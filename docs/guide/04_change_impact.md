@@ -3,6 +3,7 @@
 For a zoomable photo, use `components/zoom/ZoomablePhoto.tsx` and its `zoom.ts` geometry so trackpad behavior stays consistent.
 For search-window tabs opened from research, keep `search_window_open_url`, `search_open_url`, the URL route, and `ResearchLink` in sync.
 For the form's photo column or its large view (`features/form/{MediaColumn,LargePhoto,photoNumbers}`), keep `photoNumbers` and the Rust `form_labels` (`crates/core/src/mechanisms/photo_numbers.rs`) giving the same labels (fixture F in both tests), keep the large view portalled and measured from the fields' left edge, and keep `FormDialog`'s Esc and pointer-outside guards, or the view covers the fields or closes the form.
+For AI text that names photos (reasons, research steps, "What research saw", writer findings and questions), store the token `[[photo:<id>]]` (Rust `rules::mentions`) and render it with `MentionText` inside `FormPhotosProvider`; never show a bare id or a stored number (the chip reads the current `photoNumbers` label).
 For a source-link field, keep Research settings, `source_link.rs`, the Shopify type map, the search commands, and the window's Keep link prompt in sync.
 
 Each row: change X → also change Y → otherwise Z → check with C. Rows are verified against the code

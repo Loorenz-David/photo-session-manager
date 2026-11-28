@@ -11,6 +11,8 @@ import { requestTexts } from '@/features/sessions/reviewQueue';
 import { CONFIDENCE_LABEL, displayValue, jsonText, priorOrigin, type ConflictActions } from './AiPopover';
 import { STEP_LABEL } from './StepTabs';
 import { WriterBlock, writing } from './WriterBlock';
+import { MentionText } from '@/components/photo/PhotoMention';
+import { EvidenceLine, readFromPhotos } from './EvidenceLine';
 
 /** A field holding an AI suggestion to confirm, and the step it is on. */
 export type ReviewEntry = { field: FormField; group: Group };
@@ -96,6 +98,7 @@ function ReviewRow({ entry, conflict, actions, sessionId }: { entry: ReviewEntry
   const sources = value.ai_sources ?? [];
   return (
     <li data-review-row={definition.key} aria-label={definition.label} className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3.5 shadow-(--shadow-sm)">
+      <EvidenceLine value={value} sessionId={sessionId} />
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-sm font-semibold">{definition.label}</span>
         <span className="text-xs text-muted-foreground">· {STEP_LABEL[entry.group]}</span>
@@ -159,7 +162,7 @@ function ReviewRow({ entry, conflict, actions, sessionId }: { entry: ReviewEntry
         <div className="flex flex-col gap-1.5">
           {reason && (
             <p className="text-[13px] leading-relaxed text-muted-foreground">
-              <span className={cn('whitespace-pre-line', longReason && !more && 'line-clamp-2')}>{reason}</span>
+              <span className={cn('whitespace-pre-line', longReason && !more && 'line-clamp-2')} data-reason><MentionText text={reason} /></span>
               {longReason && (
                 <button type="button" className="ml-1 text-xs font-medium text-foreground underline-offset-2 hover:underline" onClick={() => setMore(m => !m)}>
                   {more ? 'Less' : 'More'}
@@ -168,7 +171,7 @@ function ReviewRow({ entry, conflict, actions, sessionId }: { entry: ReviewEntry
             </p>
           )}
           <div className="flex flex-wrap items-center gap-1.5" aria-label="Sources">
-            {sources.map(source => (
+            {!readFromPhotos(value) && sources.map(source => (
               <ResearchLink key={source} href={source} sessionId={sessionId} className="inline-flex h-6 max-w-[220px] items-center rounded-full border bg-background px-2 text-[11px] no-underline hover:bg-muted">
                 <span className="truncate">{siteOf(source)}</span>
               </ResearchLink>

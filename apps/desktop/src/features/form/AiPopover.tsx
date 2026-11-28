@@ -4,7 +4,9 @@ import { ResearchLink } from '@/components/ResearchLink';
 import { ActionButton } from '@/components/ui/action-button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { AttributeValue } from '@/services/attributes';
+import { MentionText } from '@/components/photo/PhotoMention';
 import { AiPill } from './AiPill';
+import { EvidenceLine, readFromPhotos } from './EvidenceLine';
 
 /** Shown text of a value held as JSON text: a string without quotes, a list joined, a measurement with its unit. */
 export function jsonText(text: string): string {
@@ -67,6 +69,7 @@ export function SuggestionBody({ value, onLooksRight, onClear, onSeeResearch, co
   const prior = conflict || showPrior ? value.ai_prior : null;
   return (
     <>
+      <EvidenceLine value={value} sessionId={sessionId} />
       <p className="text-xs font-semibold text-(--ai-foreground)" data-confidence-label>
         {CONFIDENCE_LABEL[value.ai_confidence ?? ''] ?? 'AI suggestion'}
       </p>
@@ -84,8 +87,9 @@ export function SuggestionBody({ value, onLooksRight, onClear, onSeeResearch, co
           </p>
         )
       )}
-      {value.ai_reason && <p className="text-xs text-muted-foreground">{value.ai_reason}</p>}
-      {(value.ai_sources ?? []).length > 0 && (
+      {value.ai_reason && <p className="text-xs text-muted-foreground" data-reason><MentionText text={value.ai_reason} /></p>}
+      {/* EK4: a value read from photos lists its agreeing listings only from the evidence line. */}
+      {!readFromPhotos(value) && (value.ai_sources ?? []).length > 0 && (
         <ul className="flex flex-col gap-0.5 text-xs" aria-label="Sources">
           {(value.ai_sources ?? []).map(source => (
             <li key={source} className="truncate">

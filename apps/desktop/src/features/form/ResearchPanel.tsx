@@ -11,6 +11,7 @@ import type { ResearchStatus, ResearchStep } from '@/services/research';
 import { ProductNote } from './ProductNote';
 import { WriterPanel } from './WriterPanel';
 import type { WriterStatus } from '@/services/writer';
+import { MentionText } from '@/components/photo/PhotoMention';
 
 /** The verb each step kind is shown with (08A §8). */
 export const STEP_VERB: Record<string, string> = {
@@ -115,14 +116,14 @@ function Step({ step, dimmed, sessionId }: { step: ResearchStep; dimmed: boolean
       <span className="research-step-head">
         <Icon className="research-step-icon" aria-hidden />
         <span className="research-step-verb">{verb}</span>
-        {step.summary && !step.unread && <>{' '}<span className="research-step-summary">{step.summary}</span></>}
+        {step.summary && !step.unread && <>{' '}<span className="research-step-summary"><MentionText text={step.summary} /></span></>}
       </span>
       {step.kind === 'read' && step.source_url && (
         <ResearchLink href={step.source_url} sessionId={sessionId} className="truncate text-xs">
           {step.source_title || step.source_url}
         </ResearchLink>
       )}
-      {step.detail && <span className="research-step-detail">{step.detail}</span>}
+      {step.detail && <span className="research-step-detail"><MentionText text={step.detail} /></span>}
     </li>
   );
 }

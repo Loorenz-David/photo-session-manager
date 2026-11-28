@@ -35,6 +35,7 @@ import { IdentityEditor } from './IdentityEditor';
 import { ItemTypePicker, useItemTypes } from './ItemTypePicker';
 import { MediaColumn } from './MediaColumn';
 import { LargePhoto } from './LargePhoto';
+import { FormPhotosProvider } from './FormPhotos';
 import { MetafieldInput, type FieldPresets } from './MetafieldInput';
 import type { ConflictActions } from './AiPopover';
 import { AiReviewTab, type ReviewEntry } from './AiReviewTab';
@@ -406,7 +407,7 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
   }
 
   return (
-    <>
+    <FormPhotosProvider photos={photos}>
       <header className="flex items-center gap-3 border-b px-5 py-3">
         <span className="grid size-8 place-content-center rounded-lg border" aria-hidden>
           <ClipboardList className="size-4" />
@@ -600,6 +601,6 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
       )}
       {largePhotoId !== null && <LargePhoto photoId={largePhotoId} photos={photos} fields={fieldsSection} dialog={dialogContent}
         onPhoto={onLargePhoto} onClose={() => onLargePhoto(null)} />}
-    </>
+    </FormPhotosProvider>
   );
 }

@@ -1010,6 +1010,12 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   suggestions (the item type, `features/form/ItemTypePicker.tsx`) is a combobox: an input plus the app's
   own list in a Popover (chevron, arrows, Return, `hints` per option), never a `<datalist>`. Tests pick options with
   `src/test/select.ts` (`choose`, `chooseValue`, `optionsOf`); `src/test/setup.ts` adds the jsdom no-ops Radix needs.
+- `components/photo/` (CR3, A35 (5)): `PhotoMention.tsx` (`MentionText` turns each stored `[[photo:<id>]]` into a
+  `PhotoChip` with the photo's current form number, or "a removed photo"), `PhotoPeek.tsx` (radix HoverCard, 350/80 ms,
+  with a `ZoomablePhoto`; `PhotoPreviewImage` is also the form's large view image). The form's photos reach them through
+  `features/form/FormPhotos.tsx` (`FormPhotosProvider` in `FormBody`, `useFormPhotos()`). `features/form/EvidenceLine.tsx`
+  leads the AI popover (`SuggestionBody`) and the AI review tab's entry with EK4's line ("From photos 2, C1", "also on n
+  listings").
 - State: React hooks per feature; no global store. Preview files are loaded through the Tauri asset
   protocol (`convertFileSrc`), scoped to the `previews/` folder in `lib.rs`.
 - Tests: vitest + jsdom + Testing Library, `features/<f>/__tests__/<phase>_<slug>.test.tsx`,

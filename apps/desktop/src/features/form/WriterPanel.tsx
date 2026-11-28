@@ -1,5 +1,6 @@
 import type { WriterStatus } from '@/services/writer';
 import { money } from '@/lib/money';
+import { MentionText } from '@/components/photo/PhotoMention';
 export { money } from '@/lib/money';
 
 /** A24: the words of a writer run's end state. */
@@ -64,7 +65,7 @@ export function WriterPanel({ status }: { status: WriterStatus | null }) {
         <ul className="flex flex-col gap-1" aria-label="Findings and questions">
           {status.findings.map(finding => (
             <li key={finding.id} data-writer-finding={finding.id}>
-              {finding.kind === 'question' ? 'Question' : 'Note'}: {finding.text}
+              {finding.kind === 'question' ? 'Question' : 'Note'}: <MentionText text={finding.text} />
             </li>
           ))}
         </ul>

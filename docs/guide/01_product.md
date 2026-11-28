@@ -40,6 +40,7 @@ short form with chapter pointers; when in doubt the chapter wins.
 
 Research source links open in the item's Search this photo window beside a reference photo. ⌘-click opens the default browser.
 Settings → Research can name one writable source-link field. On a dealer page, Keep link saves the page address as a human field edit with Undo. A successful Put in or accepted Ask AI fill asks once per page whether to keep its link. Shopify lists of links use the same ordered list field as tags.
+Photos the AI mentions (A35 (5)) are chips with the photo's current number (1, 2, … C1, …) in reasons, research steps, "What research saw" and writer findings and questions; hovering one shows the photo beside the text with the trackpad zoom. A mention of a photo no longer in the form reads "a removed photo". Each research value says where it came from (A35 (6)): the AI popover and the AI review tab lead with "From photos 2, 5", "From the label in photo C1", "From 3 listings" or "From the page you selected"; listings that agree with a photo value are behind "also on 3 listings". The model writing the reason is told the evidence, so a value read from the photos is explained as such.
 What the person sees; the mechanics are in `02_architecture.md` §Research.
 - **What it does.** For one item session it looks at the photos, finds visually matching listings
   (Google Lens through SerpApi), reads the pages, compares them with the piece, reads labels and

@@ -4,35 +4,9 @@ import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ZoomablePhoto } from '@/components/zoom/ZoomablePhoto';
 import { displaySequence } from '@/features/workspace/order';
-import { orientationTransform } from '@/features/workspace/StageImage';
-import { previewUrl } from '@/services/sessions';
+import { PhotoPreviewImage } from '@/components/photo/PhotoPeek';
 import type { Photo } from '@/services/photos';
 import { photoNumbers } from './photoNumbers';
-
-/**
- * A photo's preview at a size worth looking at: the adjusted preview, else the camera original turned upright (as the
- * search window's pinned photo and `Thumb` choose), else the thumbnail.
- */
-export function PhotoPreviewImage({ photo }: { photo: Photo }) {
-  if (photo.adjusted_preview_path) {
-    return <img src={previewUrl(photo.adjusted_preview_path)} alt="" className="max-h-full max-w-full object-contain" draggable={false} />;
-  }
-  if (photo.original_preview_path) {
-    return (
-      <img
-        src={previewUrl(photo.original_preview_path)}
-        alt=""
-        className="max-h-full max-w-full object-contain"
-        style={{ transform: orientationTransform(photo.orientation) }}
-        draggable={false}
-      />
-    );
-  }
-  if (photo.thumbnail_path) {
-    return <img src={previewUrl(photo.thumbnail_path)} alt="" className="max-h-full max-w-full object-contain" draggable={false} />;
-  }
-  return <p className="text-xs text-muted-foreground">No preview yet</p>;
-}
 
 type Rect = { left: number; width: number; top: number; height: number };
 
