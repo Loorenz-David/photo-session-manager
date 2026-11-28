@@ -747,6 +747,7 @@ pub mod window {
                 LogicalSize::new(1.0, 1.0),
             )
             .map_err(|e| e.to_string())?;
+        allow_magnification(&web, session_id, tab);
         // Hidden until the app's page places it as the current tab.
         let _ = web.hide();
         tracing::info!(
@@ -754,6 +755,31 @@ pub mod window {
             "search_window.tab_opened session={session_id} tab={tab}"
         );
         Ok(web)
+    }
+
+    /// Enable WebKit's own trackpad pinch on an untrusted page view. This does not
+    /// add a script or grant the page access to the app.
+    fn allow_magnification<R: Runtime>(web: &tauri::Webview<R>, session_id: i64, tab: i64) {
+        #[cfg(target_os = "macos")]
+        {
+            if web
+                .with_webview(move |platform| unsafe {
+                    use objc2::{msg_send, runtime::AnyObject};
+                    let wk = platform.inner().cast::<AnyObject>();
+                    let _: () = msg_send![wk, setAllowsMagnification: true];
+                    let allowed: bool = msg_send![wk, allowsMagnification];
+                    tracing::info!(target: "psm::search", "search_window.magnification session={session_id} tab={tab} allowed={allowed}");
+                })
+                .is_err()
+            {
+                tracing::info!(target: "psm::search", "search_window.magnification session={session_id} tab={tab} allowed=unavailable");
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = web;
+            tracing::info!(target: "psm::search", "search_window.magnification session={session_id} tab={tab} allowed=unavailable");
+        }
     }
 
     /// A18: closes a tab's page webview and forgets its route.
@@ -939,6 +965,33 @@ pub mod window {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cr2_c1a_page_capabilities_never_grant_remote_or_search_web_access() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities");
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|x| x.to_str()) != Some("json") { continue; }
+            let value: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+            assert!(value.get("remote").is_none(), "{}", path.display());
+            for key in ["windows", "webviews"] {
+                if let Some(entries) = value.get(key).and_then(|x| x.as_array()) {
+                    for entry in entries {
+                        let name = entry.as_str().unwrap();
+                        assert!(name != "*" && !name.starts_with("search-web"), "{}: {name}", path.display());
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn cr2_c1b_page_popup_script_has_no_app_channel() {
+        let script = popup_script();
+        for forbidden in ["__TAURI", "invoke", "ipc", "postMessage"] {
+            assert!(!script.contains(forbidden), "{forbidden}");
+        }
+    }
 
     #[test]
     fn a12_page_webview_loads_only_public_web_pages() {

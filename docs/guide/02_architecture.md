@@ -145,7 +145,7 @@ wrapper `services/search.ts`. Saved pages:
   (⌘+ as `CmdOrCtrl+NumpadAdd`, also ⌘=), Zoom Out (⌘−) and Actual Size (⌘0); `on_menu_event` sends `search_zoom`
   to the focused search window's app page only (`session_of_window`), which applies it to its current tab: menu key
   equivalents reach the app also while the page has the keyboard, and the page itself still talks to nothing. The
-  pinned photo zooms in the app's page (`features/search/ZoomablePhoto.tsx`: wheel/pinch, click, drag, double-click).
+  pinned photo zooms in the app's page (`features/search/ZoomablePhoto.tsx`: wheel/pinch, click, drag, double-click). Each page webview enables native WebKit trackpad magnification immediately after creation; this grants no app command access.
 - **Ask AI answers in words** (`AnswerCard.tsx`). `search_ask` takes `mode`: `suggest` (A12) or `answer`
   (`browse::AskMode::Answer`: instructions `ASK_ANSWER`, input `answer: true`, the Read schema then requires
   `answer` next to `keys`; nothing is written; `AskAnswer.answer` + `found` with each value's stored JSON). A found
