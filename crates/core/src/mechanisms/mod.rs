@@ -14,6 +14,7 @@ pub mod labels;
 pub mod missing;
 pub mod name_key;
 pub mod naming;
+pub mod photo_numbers;
 pub mod position;
 pub mod publish;
 pub mod publish_partition;

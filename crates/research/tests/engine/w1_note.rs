@@ -24,7 +24,7 @@ use psm_research::{
     config::ResearchConfig,
     domain::{RunState, RunTrigger, Stage},
     fakes,
-    rules::fingerprint::fingerprint,
+    rules::{fingerprint::fingerprint, mentions::MENTION_RULE},
     stages::OBSERVE_UNIT,
     store::{self as rstore, NewRun, OutputRow},
     writer::{
@@ -186,7 +186,7 @@ fn w1_c2a_stage_1_asks_for_a_note_over_the_details_and_condition_fields() {
     let request: Json = serde_json::from_str(&call.request).unwrap();
     let instructions = request["instructions"].as_str().unwrap();
     assert!(
-        instructions.ends_with(&format!(" {OBSERVE_NOTE_SENTENCE}")),
+        instructions.ends_with(&format!(" {OBSERVE_NOTE_SENTENCE} {MENTION_RULE}")),
         "{instructions}"
     );
 }
@@ -207,7 +207,7 @@ fn w1_c2b_a_stage_1_unit_of_instructions_version_2_is_not_reused() {
     assert_eq!(requests(&h, Stage::Observe).len(), 1);
     let config =
         ResearchConfig::from_snapshot(h.run_row(second).settings_snapshot.as_deref()).unwrap();
-    assert_eq!(config.instructions_version, 3);
+    assert_eq!(config.instructions_version, 4);
     let settings = config.stage(Stage::Observe);
     let row = h
         .outputs(second)
@@ -225,7 +225,7 @@ fn w1_c2b_a_stage_1_unit_of_instructions_version_2_is_not_reused() {
                 "long_edge": settings.image_long_edge,
                 "model": settings.model,
                 "effort": settings.effort,
-                "instructions_version": 3,
+                "instructions_version": 4,
                 "language": config.language,
             })
         )
@@ -299,7 +299,11 @@ fn w1_c4a_stage_6_numbers_its_photos_and_asks_over_the_condition_fields() {
     assert_eq!(condition.len(), 1);
     assert_eq!(
         condition[0].input["photos"],
-        json!([{"index": 1}, {"index": 2}, {"index": 3}])
+        json!([
+            {"index": 1, "label": "C1"},
+            {"index": 2, "label": "C2"},
+            {"index": 3, "label": "C3"}
+        ])
     );
     let attached: Vec<String> = photos
         .iter()
@@ -623,9 +627,9 @@ fn w1_c8f_condition_photos_are_numbered_among_the_selected_ones() {
     assert_eq!(
         shown,
         vec![
-            ("Scratch on the top", Some("condition photo 1"), true),
+            ("Scratch on the top", Some("[photo C1]"), true),
             ("Ring mark", Some(PHOTO_GONE), false),
-            ("Chipped corner", Some("condition photo 2"), true),
+            ("Chipped corner", Some("[photo C3]"), true),
         ]
     );
 }

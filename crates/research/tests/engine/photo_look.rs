@@ -92,9 +92,9 @@ fn a26_c2a_one_observe_request_for_three_photos_in_position_order() {
     assert_eq!(
         requests[0].input["photos"],
         json!([
-            {"index": 1, "role": "wide"},
-            {"index": 2, "role": "closer"},
-            {"index": 3, "role": "closer"},
+            {"index": 1, "role": "wide", "label": "1"},
+            {"index": 2, "role": "closer", "label": "2"},
+            {"index": 3, "role": "closer", "label": "3"},
         ])
     );
     let looked = looked_steps(&h, run);
@@ -198,7 +198,7 @@ fn a26_c3c_an_index_outside_the_photos_sent_is_ignored() {
     assert!(
         looked[0]
             .detail
-            .contains("marking photo 5 ignored: only 3 photos were sent"),
+            .contains("marking index 5 ignored: only 3 photos were sent"),
         "{}",
         looked[0].detail
     );
@@ -381,7 +381,7 @@ fn a26_c6b_units_of_version_1_are_not_reused() {
     assert_eq!(h.run_row(run.id).state, RunState::Finished);
     let snapshot: Json = serde_json::from_str(run.settings_snapshot.as_deref().unwrap()).unwrap();
     assert_eq!(snapshot["fingerprint_version"], json!(2));
-    assert_eq!(snapshot["instructions_version"], json!(3));
+    assert_eq!(snapshot["instructions_version"], json!(4));
     assert!(
         h.outputs(run.id)
             .iter()

@@ -1798,8 +1798,13 @@ export type ObservationDto_Deserialize = {
 	/**  The text shown: the owner's decisions replace what research saw. */
 	text: string,
 	keys: string[],
-	/**  "condition photo n", or "photo no longer in the condition photos". */
+	/**
+	 *  "[photo C<n>]" (the photo's label as the writer reads it), or "photo no longer in the
+	 *  condition photos".
+	 */
 	photo?: string | null,
+	/**  The condition photo the observation is about (PM1); the panel shows it as a chip. */
+	photo_id?: number | null,
 	/**  The text states the owner's decision ("Your decision"). */
 	owner: boolean,
 	decisions: KeyDecisionDto[],
@@ -1814,8 +1819,13 @@ export type ObservationDto_Serialize = {
 	/**  The text shown: the owner's decisions replace what research saw. */
 	text: string,
 	keys: string[],
-	/**  "condition photo n", or "photo no longer in the condition photos". */
+	/**
+	 *  "[photo C<n>]" (the photo's label as the writer reads it), or "photo no longer in the
+	 *  condition photos".
+	 */
 	photo: string | null,
+	/**  The condition photo the observation is about (PM1); the panel shows it as a chip. */
+	photo_id: number | null,
 	/**  The text states the owner's decision ("Your decision"). */
 	owner: boolean,
 	decisions: KeyDecisionDto[],

@@ -182,8 +182,13 @@ pub struct Observation {
     /// The text shown and given to the writer (replaced by the owner's decisions, WC2).
     pub text: String,
     pub keys: Vec<String>,
-    /// "condition photo n", [`PHOTO_GONE`], or none (stage 1).
+    /// `[photo C<n>]` (the photo's PN1 label, as the writer is given it, PM2), [`PHOTO_GONE`],
+    /// or none (stage 1).
     pub photo: Option<String>,
+    /// The condition photo the observation is about (PM1), when research named one; the panel
+    /// shows it as a chip with its current number.
+    #[serde(default)]
+    pub photo_id: Option<i64>,
     /// The text states the owner's decision.
     pub owner: bool,
     pub decisions: Vec<KeyDecision>,
@@ -409,22 +414,29 @@ impl ResearchService {
                 Ok(photos.into_iter().map(|p| p.id).collect())
             })?,
         };
-        let mut entries: Vec<(String, &Json, Option<String>, bool)> = Vec::new();
+        // PN1: the photos' current labels (the numbers the form shows).
+        let labels = stages::session_labels(self, session_id)?;
+        // (reference, stored entry, photo text, photo id, given to the writer)
+        type Entry<'a> = (String, &'a Json, Option<String>, Option<i64>, bool);
+        let mut entries: Vec<Entry<'_>> = Vec::new();
         for (i, entry) in main.iter().flat_map(|l| l.note.iter()).enumerate() {
-            entries.push((format!("p1.{}", i + 1), entry, None, true));
+            entries.push((format!("p1.{}", i + 1), entry, None, None, true));
         }
         for (i, entry) in condition.iter().flat_map(|l| l.note.iter()).enumerate() {
-            let (photo, kept) = match entry["photo_id"].as_i64() {
-                Some(id) => match selected.iter().position(|p| *p == id) {
-                    Some(n) => (Some(format!("condition photo {}", n + 1)), true),
-                    None => (Some(PHOTO_GONE.to_owned()), false),
+            let photo_id = entry["photo_id"].as_i64();
+            let (photo, kept) = match photo_id {
+                Some(id) => match labels.iter().find(|(p, _)| *p == id) {
+                    Some((_, label)) if selected.contains(&id) => {
+                        (Some(format!("[photo {label}]")), true)
+                    }
+                    _ => (Some(PHOTO_GONE.to_owned()), false),
                 },
                 None => (None, true),
             };
-            entries.push((format!("c1.{}", i + 1), entry, photo, kept));
+            entries.push((format!("c1.{}", i + 1), entry, photo, photo_id, kept));
         }
         let mut keys: Vec<String> = Vec::new();
-        for (_, entry, _, _) in &entries {
+        for (_, entry, _, _, _) in &entries {
             for key in entry["keys"].as_array().into_iter().flatten() {
                 if let Some(key) = key.as_str()
                     && !keys.iter().any(|k| k == key)
@@ -486,7 +498,7 @@ impl ResearchService {
             missing_main: staleness.missing_main,
             ..NoteView::default()
         };
-        for (reference, entry, photo, kept) in entries {
+        for (reference, entry, photo, photo_id, kept) in entries {
             let original = entry["text"].as_str().unwrap_or_default().to_owned();
             let keys: Vec<String> = entry["keys"]
                 .as_array()
@@ -539,6 +551,7 @@ impl ResearchService {
                     .collect(),
                 keys,
                 photo,
+                photo_id,
                 owner,
                 in_writer_input: kept,
             });

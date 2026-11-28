@@ -22,11 +22,13 @@ use crate::{
         },
         derived_condition::{LevelValue, derive},
         fingerprint::fingerprint,
+        mentions::map_mentions,
         sites::Site,
         value_map::Stated,
     },
     stages::{
         Asked, Committed, Ctx, DECIDE, ExecuteOutcome, Work, class_of, display, stated_from, step,
+        with_mention_rule,
     },
     store::{self, NewStep, OutputRow},
     writes::{self, WriteOutcome},
@@ -253,12 +255,30 @@ pub(crate) fn decide(ctx: &Ctx<'_>, used: &[Committed], stopped: bool) -> Result
                 "others": named_text(&d.named),
             })).collect::<Vec<_>>(),
         });
-        let request = ctx.model_request(Stage::Decide, UNIT, DECIDE, input, Vec::new(), Vec::new());
+        let request = ctx.model_request(
+            Stage::Decide,
+            UNIT,
+            &with_mention_rule(DECIDE),
+            input,
+            Vec::new(),
+            Vec::new(),
+        );
         let (asked, _) = ctx.ask(Stage::Decide, UNIT, request)?;
         match asked {
             Asked::Answer(Answer::Model(reply)) => {
+                // PM3: a reason may name any photo of the session.
+                let table = ctx.session_table();
                 if let Some(map) = reply.output["reasons"].as_object() {
-                    reasons = map.clone();
+                    reasons = map
+                        .iter()
+                        .map(|(key, reason)| {
+                            let reason = match reason.as_str() {
+                                Some(text) => json!(map_mentions(text, &table)),
+                                None => reason.clone(),
+                            };
+                            (key.clone(), reason)
+                        })
+                        .collect();
                 }
             }
             Asked::Answer(_) | Asked::NotDetermined(_) => {}

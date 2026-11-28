@@ -862,6 +862,19 @@ listed in the research master plan §5 "Seams".
    `mechanisms/publish_partition.rs` (frozen / withheld / pending) and holds an item with pending
    conflicts at `PublishStep::Held` (MC-A10).
 
+**Photo labels and mention tokens (CR3, A35 (5); corrections master plan §5 PN, PM).** At the start of
+`stages::execute` the run reads the session's PN1 labels (`psm_core::mechanisms::photo_numbers::form_labels`: Main
+and unreviewed `1…n`, Condition `C1…Cn`, the numbers the form shows) into `Ctx.labels`. Observe and Condition give
+each listed photo `label` beside its `index`, Labels its one photo's label, and every one of them (plus Decide and the
+writer, `writer::run::instructions_text`) adds `rules::mentions::MENTION_RULE`. Model text that is stored (Observe and
+Condition note texts, the Labels transcription, Decide reasons, writer findings and questions) goes through
+`map_mentions` with the call's `label → id` table (the listed photos; the whole session for Decide and the writer), so
+`[photo 2]` is stored as `[[photo:<id>]]`; our own step texts write the token (`mentions::token`). Old step texts
+(`photo <id>`) are converted at read by `legacy_step_text` (`runs.rs` status). The writer reads the note's tokens back
+as `[photo <label>]` (`mentions::for_model`, `writer/input.rs`); a condition observation keeps its `photo_id`
+(`writer/note.rs` `Observation`). `config::INSTRUCTIONS_VERSION` is 4, so units computed before the labels are not
+reused.
+
 ### Field classes (`rules::confidence::field_class`; first match wins)
 never-written (MC-A1, `rules::write_table::never_written`: the Product step or group; media-list,
 reference, rich-text, money and rating types; a non-writable field; the product title) · **not

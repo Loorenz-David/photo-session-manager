@@ -6,6 +6,7 @@ pub mod cost;
 pub mod derived_condition;
 pub mod fingerprint;
 pub mod image_text;
+pub mod mentions;
 pub mod photo_plan;
 pub mod run_rules;
 pub mod sites;

@@ -56,8 +56,12 @@ pub struct ObservationDto {
     /// The text shown: the owner's decisions replace what research saw.
     pub text: String,
     pub keys: Vec<String>,
-    /// "condition photo n", or "photo no longer in the condition photos".
+    /// "[photo C<n>]" (the photo's label as the writer reads it), or "photo no longer in the
+    /// condition photos".
     pub photo: Option<String>,
+    /// The condition photo the observation is about (PM1); the panel shows it as a chip.
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub photo_id: Option<i64>,
     /// The text states the owner's decision ("Your decision").
     pub owner: bool,
     pub decisions: Vec<KeyDecisionDto>,
@@ -92,6 +96,7 @@ impl From<NoteView> for NoteDto {
                     text: o.text,
                     keys: o.keys,
                     photo: o.photo,
+                    photo_id: o.photo_id,
                     owner: o.owner,
                     decisions: o
                         .decisions

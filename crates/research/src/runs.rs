@@ -18,6 +18,7 @@ use crate::{
     job::KIND,
     rules::{
         cost::{day_spend, parse_micro_usd},
+        mentions::legacy_step_text,
         photo_plan::{PhotoCandidate, look_at},
         run_rules::{
             InputSnapshot, MayStart, PrerequisiteInput, StartInput, arranged_queues, first_failing,
@@ -630,8 +631,9 @@ impl ResearchService {
                     seq: s.seq,
                     stage: s.stage,
                     kind: s.kind,
-                    summary: s.summary,
-                    detail: s.detail,
+                    // PM4: a step stored before the mention tokens named its photo by id.
+                    summary: legacy_step_text(&s.summary, &s.photo_ids),
+                    detail: legacy_step_text(&s.detail, &s.photo_ids),
                     source_url: s.source_url,
                     source_title: s.source_title,
                     photo_ids: s.photo_ids,

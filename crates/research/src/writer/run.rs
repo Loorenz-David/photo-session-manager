@@ -21,7 +21,7 @@ use crate::{
     domain::{RunState, RunTrigger, Stage, StepKind},
     gateway::{Answer, CallRequest},
     ports::ModelRequest,
-    rules::fingerprint::fingerprint,
+    rules::{fingerprint::fingerprint, mentions::map_mentions},
     service::{MODEL_ACCOUNT, ResearchService, form_snapshot},
     stages::{Asked, Ctx, ExecuteOutcome, Flow, Work, display, step},
     store::{self, NewRun, NewStep, OutputRow},
@@ -451,6 +451,8 @@ pub fn instructions_text(snapshot: &WriterSnapshot) -> String {
             defaults::dimensions_line(language)
         ));
     }
+    // PM2: the note names photos as `[photo <label>]`; findings and questions may too.
+    out.push(crate::rules::mentions::MENTION_RULE.to_owned());
     for example in &snapshot.examples {
         out.push(format!(
             "Example {}\nFields: {}\nTitle: {}\nDescription:\n{}\nCondition report: {}\n\
@@ -919,7 +921,12 @@ pub(crate) fn execute(ctx: &Ctx<'_>) -> Result<ExecuteOutcome> {
     let identity = json!({ "texts": texts, "hits": hits_json(&hits) });
     let fingerprint = fingerprint(Stage::Write.number(), &identity)
         .map_err(|e| psm_core::Error::InvalidData(e.to_string()))?;
-    let candidates = candidates(&first_answer, &hits, &key_of("condition_report"), &allowed);
+    let mut candidates = candidates(&first_answer, &hits, &key_of("condition_report"), &allowed);
+    // PM3: a finding or question may name any photo of the session.
+    let table = ctx.session_table();
+    for candidate in &mut candidates {
+        candidate.text = map_mentions(&candidate.text, &table);
+    }
     let layout: Vec<String> = ctx
         .form
         .fields

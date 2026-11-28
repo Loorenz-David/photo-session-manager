@@ -22,6 +22,7 @@ use crate::{
     rules::{
         confidence::field_class,
         fingerprint::fingerprint,
+        mentions::{MENTION_RULE, map_mentions, token},
         photo_plan::{PhotoCandidate, PhotoPlan, Role, look_at},
         sites::{Candidate, page_identity, reading_order, site_of},
         value_map::{Mapped, Stated, map_output, same_statement},
@@ -108,6 +109,64 @@ pub(crate) struct Ctx<'a> {
     pub run: store::RunRow,
     pub config: ResearchConfig,
     pub form: FormSnapshot,
+    /// PN1: `(photo id, label)` of every photo of the session when the run's work started (PM2).
+    pub labels: Vec<(i64, String)>,
+}
+
+/// PN1 labels of the session's photos now (`psm_core::mechanisms::photo_numbers::form_labels`).
+pub(crate) fn session_labels(svc: &ResearchService, session_id: i64) -> Result<Vec<(i64, String)>> {
+    let photos = svc.store.research_transaction(|tx| tx.photos(session_id))?;
+    Ok(psm_core::mechanisms::photo_numbers::form_labels(&photos))
+}
+
+impl Ctx<'_> {
+    /// The PN1 label of `photo_id` at the run's start, if it had one.
+    pub(crate) fn label_of(&self, photo_id: i64) -> Option<&str> {
+        self.labels
+            .iter()
+            .find(|(id, _)| *id == photo_id)
+            .map(|(_, label)| label.as_str())
+    }
+
+    /// PM2: the `label → photo id` table of a call that may name any photo of the session (Decide,
+    /// the writer).
+    pub(crate) fn session_table(&self) -> Vec<(String, i64)> {
+        self.labels
+            .iter()
+            .map(|(id, label)| (label.clone(), *id))
+            .collect()
+    }
+
+    /// PM2: the `label → photo id` table of a call that lists `photo_ids`.
+    pub(crate) fn table_of(&self, photo_ids: &[i64]) -> Vec<(String, i64)> {
+        photo_ids
+            .iter()
+            .filter_map(|id| self.label_of(*id).map(|label| (label.to_owned(), *id)))
+            .collect()
+    }
+}
+
+/// A stage's instructions with the mention rule (PM2).
+pub(crate) fn with_mention_rule(instructions: &str) -> String {
+    format!("{instructions} {MENTION_RULE}")
+}
+
+/// PM3: the note texts of a stage 1 or stage 6 reply with each `[photo <label>]` made a token.
+fn map_note(note: Json, table: &[(String, i64)]) -> Json {
+    match note {
+        Json::Array(entries) => Json::Array(
+            entries
+                .into_iter()
+                .map(|mut entry| {
+                    if let Some(text) = entry["text"].as_str() {
+                        entry["text"] = json!(map_mentions(text, table));
+                    }
+                    entry
+                })
+                .collect(),
+        ),
+        other => other,
+    }
 }
 
 /// The summary of a `read` step whose page could not be read (MC-A3); `StepView::unread` says it.
@@ -591,9 +650,11 @@ pub(crate) fn execute(svc: &ResearchService, run_id: i64) -> Result<ExecuteOutco
     }
     svc.gateway.close_open_calls(run.id)?;
     // W2: a writer run has one call (two with a rewrite) and reuses nothing.
+    let photo_labels = session_labels(svc, run.session_id)?;
     if run.trigger == RunTrigger::Write {
         let ctx = Ctx {
             earlier_run: None,
+            labels: photo_labels,
             config: ResearchConfig::from_snapshot(run.settings_snapshot.as_deref())?,
             form: FormSnapshot::from_text(run.form_snapshot.as_deref())?,
             svc,
@@ -621,6 +682,7 @@ pub(crate) fn execute(svc: &ResearchService, run_id: i64) -> Result<ExecuteOutco
     })?;
     let ctx = Ctx {
         earlier_run,
+        labels: photo_labels,
         config: ResearchConfig::from_snapshot(run.settings_snapshot.as_deref())?,
         form: FormSnapshot::from_text(run.form_snapshot.as_deref())?,
         svc,
@@ -835,7 +897,7 @@ fn observe(ctx: &Ctx<'_>, plan: &PhotoPlan) -> Result<Flow> {
         for chosen in &plan.chosen {
             match ctx.render(chosen.id, stage) {
                 Ok(image) => rendered.push((image, chosen.role)),
-                Err(why) => not_rendered.push(format!("photo {}: {why}", chosen.id)),
+                Err(why) => not_rendered.push(format!("{}: {why}", token(chosen.id))),
             }
         }
         let left_out = (plan.left_out > 0).then(|| {
@@ -871,12 +933,20 @@ fn observe(ctx: &Ctx<'_>, plan: &PhotoPlan) -> Result<Flow> {
         let input_photos: Vec<Json> = rendered
             .iter()
             .enumerate()
-            .map(|(i, (_, role))| json!({ "index": i + 1, "role": role.as_str() }))
+            .map(|(i, (image, role))| {
+                json!({
+                    "index": i + 1,
+                    "role": role.as_str(),
+                    "label": ctx.label_of(image.photo_id()),
+                })
+            })
             .collect();
+        let rendered_ids: Vec<i64> = rendered.iter().map(|(image, _)| image.photo_id()).collect();
+        let table = ctx.table_of(&rendered_ids);
         let request = ctx.model_request(
             stage,
             OBSERVE_UNIT,
-            OBSERVE,
+            &with_mention_rule(OBSERVE),
             json!({
                 "photos": input_photos,
                 "fields": visible.iter().map(descriptor).collect::<Vec<_>>(),
@@ -899,7 +969,7 @@ fn observe(ctx: &Ctx<'_>, plan: &PhotoPlan) -> Result<Flow> {
             Asked::Work(work) => return Ok(work),
         };
         let reads = reads(&visible, &output);
-        let note = parse_note(&output, &note_keys, None);
+        let note = map_note(parse_note(&output, &note_keys, None), &table);
         let mut marking: Vec<i64> = Vec::new();
         let mut ignored: Vec<String> = Vec::new();
         for index in output["marking_photos"].as_array().into_iter().flatten() {
@@ -930,11 +1000,11 @@ fn observe(ctx: &Ctx<'_>, plan: &PhotoPlan) -> Result<Flow> {
         detail.extend(
             dropped
                 .iter()
-                .map(|id| format!("photo {id}: {PHOTO_REMOVED}")),
+                .map(|id| format!("{}: {PHOTO_REMOVED}", token(*id))),
         );
         if !ignored.is_empty() {
             detail.push(format!(
-                "marking photo {} ignored: only {} sent",
+                "marking index {} ignored: only {} sent",
                 ignored.join(", "),
                 plural(sent_ids.len(), "photo was", "photos were")
             ));
@@ -1326,7 +1396,7 @@ fn labels(ctx: &Ctx<'_>, photo: &UsablePhoto) -> Result<Flow> {
         let mut looked = step(
             stage,
             StepKind::Looked,
-            format!("Read the marking on photo {}", photo.id),
+            format!("Read the marking on {}", token(photo.id)),
         );
         looked.photo_ids = vec![photo.id];
         let image = match ctx.render(photo.id, stage) {
@@ -1339,11 +1409,15 @@ fn labels(ctx: &Ctx<'_>, photo: &UsablePhoto) -> Result<Flow> {
                 });
             }
         };
+        let table = ctx.table_of(&[photo.id]);
         let request = ctx.model_request(
             stage,
             &unit_key,
-            LABELS,
-            json!({ "fields": keys.iter().map(descriptor).collect::<Vec<_>>() }),
+            &with_mention_rule(LABELS),
+            json!({
+                "photos": [{ "index": 1, "label": ctx.label_of(photo.id) }],
+                "fields": keys.iter().map(descriptor).collect::<Vec<_>>(),
+            }),
             vec![image.clone()],
             Vec::new(),
         );
@@ -1351,7 +1425,7 @@ fn labels(ctx: &Ctx<'_>, photo: &UsablePhoto) -> Result<Flow> {
         let (statements, text) = match asked {
             Asked::Answer(Answer::Model(reply)) => (
                 statements(&keys, &reply.output, "labels"),
-                reply.output["text"].as_str().unwrap_or_default().to_owned(),
+                map_mentions(reply.output["text"].as_str().unwrap_or_default(), &table),
             ),
             Asked::Answer(_) => (Map::new(), String::new()),
             Asked::NotDetermined(text) => (Map::new(), text),
@@ -1390,13 +1464,16 @@ fn condition(ctx: &Ctx<'_>, photos: &[&UsablePhoto]) -> Result<Flow> {
         }
         let files: Vec<String> = images.iter().map(|i| i.sha256().to_owned()).collect();
         let attached: Vec<i64> = images.iter().map(ResearchImage::photo_id).collect();
-        let input_photos: Vec<Json> = (1..=images.len())
-            .map(|index| json!({ "index": index }))
+        let input_photos: Vec<Json> = attached
+            .iter()
+            .enumerate()
+            .map(|(i, id)| json!({ "index": i + 1, "label": ctx.label_of(*id) }))
             .collect();
+        let table = ctx.table_of(&attached);
         let request = ctx.model_request(
             stage,
             "condition",
-            CONDITION,
+            &with_mention_rule(CONDITION),
             json!({
                 "photos": input_photos,
                 "fields": keys.iter().map(descriptor).collect::<Vec<_>>(),
@@ -1414,7 +1491,7 @@ fn condition(ctx: &Ctx<'_>, photos: &[&UsablePhoto]) -> Result<Flow> {
         let (read, note) = match asked {
             Asked::Answer(Answer::Model(reply)) => (
                 reads(&keys, &reply.output),
-                parse_note(&reply.output, &note_keys, Some(&sent)),
+                map_note(parse_note(&reply.output, &note_keys, Some(&sent)), &table),
             ),
             Asked::Answer(_) => (Map::new(), json!([])),
             Asked::NotDetermined(text) => {

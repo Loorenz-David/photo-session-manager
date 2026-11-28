@@ -12,7 +12,7 @@ import { writerLookAgain, writerNote } from '@/services/writer';
 const SESSION = 9;
 
 function observation(ref: string, text: string, owner: boolean, photo: string | null = null): NoteObservation {
-  return { ref, original: text, text, keys: [], photo, owner, decisions: [], in_writer_input: true };
+  return { ref, original: text, text, keys: [], photo, photo_id: null, owner, decisions: [], in_writer_input: true };
 }
 function note(extra: Partial<ProductNote> = {}): ProductNote {
   return { observations: [], research_saw: [], stale_main: false, stale_condition: false, missing_main: false, ...extra };
