@@ -21,6 +21,13 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   and intention" → run CR1 → CR2 → CR3 without waiting between milestones; answer blocked sessions from A35, the book
   and the plan; stop only for Codex out of usage or a material semantic change (card).
 
+- **CR1 implement r1 (15:35–16:05, Codex Sol medium): BLOCKED on file lists only.** U1 header (`f0d3395e`), U2 batch
+  publish (`b6230099`), U3 spending except C9 run cost (`d68047a1`). Blocks: `RunView` initialiser in `writer/api.rs`
+  outside U3's list; `p01_storage_identity` exact table list and `p09_export_action` mock broken by declared additions;
+  HD1 still reads remote pictures/cleared over all sessions. Resolved by the orchestrator from the plan's contracts:
+  master plan §3 **Perimeter rule** (for CR1–CR3) and a Continuation block in CR1 (finish C9, HD1 one-session reads,
+  the two tests, full gate). Attempt archived; CR1 relaunched.
+
 ## Milestones (to be planned)
 | Id | What it changes | State |
 |---|---|---|
@@ -29,7 +36,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR3_photos_while_checking | large photo view in the form, right-click Search, photo numbers; AI photo mentions with hover preview; evidence kind per value | planned |
 
 ## Run in flight
-`PSM_CODEX_OUT=stop tools/pipeline/run_phase.sh phase CR1_quick_fixes`, started 2026-11-28.
+`PSM_CODEX_OUT=stop tools/pipeline/run_phase.sh phase CR1_quick_fixes` (continuation), started 2026-11-28 ~16:15.
 (Before: planner: `claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_plan_r1.md`, started 2026-11-28 (orchestrator = the session that shaped A35, owner: "you will be acting as the orchestrator, we can start"); finished.)
 
 ## Next
