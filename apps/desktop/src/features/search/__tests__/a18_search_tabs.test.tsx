@@ -35,7 +35,7 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), err
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }));
 
 import { SearchWindow, tabLabel, type SearchTab } from '@/features/search/SearchWindow';
-import { FIT, keepInside, zoomAround } from '@/features/search/ZoomablePhoto';
+import { FIT, keepInside, zoomAround } from '@/components/zoom/zoom';
 import { getForm } from '@/services/attributes';
 import { getSessionView } from '@/services/photos';
 import * as search from '@/services/search';
@@ -206,7 +206,7 @@ it('a18_the_pinned_photo_zooms_with_the_wheel_and_double_click_fits_it_again', a
   await renderWindow();
   const zoomable = screen.getByTestId('zoomable-photo');
   expect(zoomable).toHaveAttribute('data-zoom', '1.00');
-  fireEvent.wheel(zoomable, { deltaY: -200, clientX: 10, clientY: 10 });
+  fireEvent.wheel(zoomable, { deltaY: -200, ctrlKey: true, clientX: 10, clientY: 10 });
   await waitFor(() => expect(Number(zoomable.getAttribute('data-zoom'))).toBeGreaterThan(1.2));
   expect(screen.getByRole('button', { name: 'Fit the photo' })).toBeInTheDocument();
   fireEvent.doubleClick(zoomable);

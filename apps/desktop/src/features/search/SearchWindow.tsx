@@ -42,7 +42,7 @@ import { displayOrder } from '@/features/workspace/order';
 import { useTheme } from '@/features/shell/ThemeToggle';
 import { SelectionBar, type AskOutcome, type Selected } from './SelectionBar';
 import { AnswerCard, type TabAnswer } from './AnswerCard';
-import { ZoomablePhoto } from './ZoomablePhoto';
+import { ZoomablePhoto } from '@/components/zoom/ZoomablePhoto';
 
 /** How often the window asks the current tab's page what is selected (ms). */
 export const SELECTION_POLL_MS = 700;
