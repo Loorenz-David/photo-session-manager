@@ -30,6 +30,13 @@ this file; a phase plan is never patched into divergence. Two book rows this tra
 orchestrator folds them).
 
 ## 3. Process deltas (flow §10 applies; these add to it)
+- **Perimeter rule (orchestrator 2026-11-28, after CR1 implement r1 BLOCKED on file lists; applies to CR1–CR3).** A unit's
+  **Files** list is the expected perimeter, not a fence. An implementer may also edit (a) a constructor, `impl`, `mod`
+  line, registration or re-export elsewhere that the compiler requires because of a declared change (e.g. a new struct
+  field's other initialisers), and (b) an existing test or mock outside the list that fails **only** because of a
+  declared addition (a new table in an exact table list, a new export missing from a module mock, a new DTO field in a
+  fixture), without changing what it asserts about behaviour. Each such file is listed under **Deviations** with one
+  line why. BLOCKED stays for a contradiction with A35/the book/§5, or a change of behaviour outside the milestone.
 - **No mechanism-inventory session** (owner, planning prompt). §5 stands in for it, as `master_plan_live.md` §5 did: one
   contract per silent-failure mechanism, each with its invariant. Trace cells cite A35 (n), the contracts of §5, the
   book's contracts (`MC-A4`, `MC-A8`, `MC-A9`, `MC-A10`, `MC-A11`, `MC-10`, `MC-13`, `MC-30`, `MC-5`, `MC-4`), and

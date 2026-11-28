@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR1 — Quick fixes (changelog A35 (9), (8), (7))
 
-**Tracker:** NOT_STARTED (2026-11-28, planner)
+**Tracker:** IN_PROGRESS (2026-11-28, orchestrator) — implement r1 BLOCKED on file lists; continuation authorised (see Continuation)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -29,6 +29,20 @@ commit of that unit's paths. Row ids `CR1·C<n>(<row>)`; tests named after their
 A35 first, then `master_plan_corrections.md` §5 and §6, then the smallest option; recorded under **Assumptions** in the
 handoff. Reviewer notes: `docs/implementation/backlog_corrections/CR1_quick_fixes.md` (new folder). Implementer: the
 runner default (Codex).
+
+**Continuation (orchestrator, 2026-11-28, after implement r1 BLOCKED — read before anything else).** Units 1 and 2 are
+built and checkpointed (`f0d3395e`, `b6230099`) and Unit 3 is built except C9 (`d68047a1`); do **not** redo them. Finish
+only: (1) **C9(a–d)** the run's cost (`RunView.cost_micro_usd`; also edit `crates/research/src/writer/api.rs`, the other
+`RunView` initialiser, as master plan §3 Perimeter rule allows). (2) **HD1 session-only reads**: `row` must read the
+remote picture inputs and the cleared flag for that one session, not through `RemoteService::row_pictures()` /
+`retention::cleared_sessions()` over all sessions; add one-session variants (Files: also
+`crates/core/src/services/remote.rs`, `crates/core/src/services/retention.rs`, and the store port/SQLite methods they
+need); C1's rows must still hold (row == list's row for that id). (3) The two out-of-list tests broken by declared
+additions: `crates/testkit/tests/suite/p01_storage_identity.rs` (add `research_call_costs` to its exact table set) and
+`apps/desktop/src/features/workspace/__tests__/p09_export_action.test.tsx` (add `sessionRow` to its sessions mock);
+assertions otherwise unchanged. (4) The closing gate in full, once (workspace suite, whole-workspace clippy and fmt,
+`cd apps/desktop && npm test`, typecheck, build). One `CHECKPOINT (not approved):` commit per item or one for all;
+then the handoff with the whole milestone's rows (r1's evidence for U1–U3 stands; re-run only what you touch).
 
 | Unit | What it builds | Criteria | Rows | Changes app files |
 |---|---|---|---|---|
