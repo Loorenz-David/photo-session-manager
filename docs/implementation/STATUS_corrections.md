@@ -17,6 +17,9 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   when landed: 07A MC-13 (`list.url`), 08B MC-A8/MC-A11 (cost ledger). Map relayed.
 - **Owner go (2026-11-28):** Codex at 100 %; the owner has resets to use, so when Codex runs out **stop and tell the
   owner** (no Opus fallback): runner switch `PSM_CODEX_OUT=stop` (flow log v1.8). Every launch of this track sets it.
+- **Owner away (2026-11-28):** "i will leave you running … you can resolve any questions or clarifications with the plan
+  and intention" → run CR1 → CR2 → CR3 without waiting between milestones; answer blocked sessions from A35, the book
+  and the plan; stop only for Codex out of usage or a material semantic change (card).
 
 ## Milestones (to be planned)
 | Id | What it changes | State |
