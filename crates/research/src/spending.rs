@@ -204,9 +204,9 @@ pub fn report(
 }
 
 /// Consistent reads from the app database for the pure report.
-pub fn read(
-    conn: &Connection,
-) -> Result<(Vec<LedgerCall>, Vec<RunCost>, Vec<(i64, String, String)>)> {
+pub type SpendingInputs = (Vec<LedgerCall>, Vec<RunCost>, Vec<(i64, String, String)>);
+
+pub fn read(conn: &Connection) -> Result<SpendingInputs> {
     let mut stmt = conn.prepare("SELECT call_id,run_id,stage,started_at,cost_micro_usd FROM research_call_costs ORDER BY call_id").map_err(crate::store::db)?;
     let raw = stmt
         .query_map([], |r| {

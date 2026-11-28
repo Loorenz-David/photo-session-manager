@@ -333,6 +333,7 @@ impl ResearchService {
         status.cost_micro_usd = run.cost_micro_usd;
         status.run = Some(RunView {
             id: run.id,
+            cost_micro_usd: run.cost_micro_usd,
             state: run.state.as_str().to_owned(),
             trigger: run.trigger.as_str().to_owned(),
             stage_reached: run.stage_reached,

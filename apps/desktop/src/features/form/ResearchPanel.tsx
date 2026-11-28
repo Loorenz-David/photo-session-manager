@@ -3,6 +3,7 @@ import { CircleCheck, CircleHelp, Eye, FileText, Scale, Search, TriangleAlert, X
 import { Button } from '@/components/ui/button';
 import { ActionButton } from '@/components/ui/action-button';
 import { cn } from '@/lib/utils';
+import { money } from '@/lib/money';
 import { ExternalLink } from '@/components/ExternalLink';
 import { ordinal } from '@/features/sessions/ResearchPill';
 import type { FormField } from '@/services/attributes';
@@ -166,6 +167,7 @@ export function ResearchPanel({ sessionId, status, fields, focusKey, onFocus, on
       {status && (
         <div className="flex flex-col gap-2 border-b px-4 py-3 text-xs" data-research-state>
           {run && DONE.has(run.state) && <p className="font-semibold">{finishedLine(status)}</p>}
+          {run && <p className="text-muted-foreground" data-run-cost>Cost {money(run.cost_micro_usd)}</p>}
           {run?.state === 'failed' && (
             <p className="text-destructive">
               Stopped at {run.stage_reached ?? 'the start'}{run.error ? `: ${run.error}` : ''}

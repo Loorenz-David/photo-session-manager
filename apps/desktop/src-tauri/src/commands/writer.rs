@@ -269,6 +269,7 @@ impl From<WriterStatus> for WriterStatusDto {
             }),
             run: s.run.map(|r| RunViewDto {
                 id: r.id,
+                cost_micro_usd: r.cost_micro_usd,
                 state: r.state,
                 trigger: r.trigger,
                 stage_reached: r.stage_reached,

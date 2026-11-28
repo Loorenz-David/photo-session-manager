@@ -2537,6 +2537,7 @@ export type RunViewDto = RunViewDto_Serialize | RunViewDto_Deserialize;
 
 export type RunViewDto_Deserialize = {
 	id: number,
+	cost_micro_usd: number,
 	state: string,
 	trigger: string,
 	stage_reached?: string | null,
@@ -2545,6 +2546,7 @@ export type RunViewDto_Deserialize = {
 
 export type RunViewDto_Serialize = {
 	id: number,
+	cost_micro_usd: number,
 	state: string,
 	trigger: string,
 	stage_reached: string | null,

@@ -92,7 +92,7 @@ function form(details: FormField[], product: FormField[] = []): Form {
   return { item_id: ITEM.id, item_type_from_integration: false, groups: [g('details', details), g('condition', []), g('product', product)] };
 }
 function research(): ResearchStatus {
-  return { reason: null, run: { id: 1, state: 'finished', trigger: 'arranged', stage_reached: null, error: null }, steps: [], fields_filled: 0, to_review: 0, can_run: true, wait_ends_at: null, queue: null };
+  return { reason: null, run: { id: 1, cost_micro_usd: 0, state: 'finished', trigger: 'arranged', stage_reached: null, error: null }, steps: [], fields_filled: 0, to_review: 0, can_run: true, wait_ends_at: null, queue: null };
 }
 function writer(): WriterStatus {
   return {

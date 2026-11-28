@@ -460,9 +460,9 @@ impl SessionsService<'_> {
         };
         let pictures = self
             .remote
-            .map(|remote| remote.row_pictures())
+            .map(|remote| remote.row_pictures_for(session_id))
             .transpose()?;
-        let cleared = self.store.cleared_sessions()?.contains(&session_id);
+        let cleared = crate::services::retention::session_cleared(self.store, session_id)?;
         Ok(Some(self.row_from_record(
             record,
             pictures.as_ref(),

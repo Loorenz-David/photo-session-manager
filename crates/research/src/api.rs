@@ -30,6 +30,7 @@ pub struct StepView {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunView {
     pub id: i64,
+    pub cost_micro_usd: i64,
     pub state: String,
     pub trigger: String,
     pub stage_reached: Option<String>,

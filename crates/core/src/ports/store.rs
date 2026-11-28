@@ -539,8 +539,14 @@ pub trait Store: Send + Sync {
     /// MC-H1.1 (H2), one read: for every item session, what the row picture rule needs about
     /// its item (the remote state inputs and the record's cover picture).
     fn remote_covers(&self) -> Result<Vec<crate::mechanisms::remote::RemoteCover>>;
+    /// The remote cover inputs for one session, without reading other sessions.
+    fn remote_cover(
+        &self,
+        session_id: i64,
+    ) -> Result<Option<crate::mechanisms::remote::RemoteCover>>;
     /// The sessions whose item's local files were cleared.
     fn cleared_sessions(&self) -> Result<Vec<i64>>;
+    fn session_cleared(&self, session_id: i64) -> Result<bool>;
     // Denied photos (changelog 46 (2); P66).
     /// Every photo denied since P66 whose files are not deleted yet, oldest deny first.
     fn pending_denials(&self) -> Result<Vec<PhotoDenial>>;

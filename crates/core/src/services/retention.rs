@@ -150,3 +150,7 @@ pub fn verify(
 pub fn cleared_sessions(store: &dyn Store) -> Result<HashSet<i64>> {
     Ok(store.cleared_sessions()?.into_iter().collect())
 }
+
+pub fn session_cleared(store: &dyn Store, session_id: i64) -> Result<bool> {
+    store.session_cleared(session_id)
+}

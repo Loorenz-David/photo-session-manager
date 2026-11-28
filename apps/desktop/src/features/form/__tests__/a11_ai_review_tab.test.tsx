@@ -58,7 +58,7 @@ function field(definition: Definition, value: AttributeValue | null = null): For
 function status(extra: Partial<ResearchStatus> = {}): ResearchStatus {
   return { reason: null, run: null, steps: [], fields_filled: 0, to_review: 0, can_run: true, wait_ends_at: null, queue: null, ...extra };
 }
-const run = (state: string) => ({ id: 1, state, trigger: 'arranged', stage_reached: null, error: null });
+const run = (state: string) => ({ id: 1, cost_micro_usd: 0, state, trigger: 'arranged', stage_reached: null, error: null });
 const prior = (value: string, provenance: string) => ({ value: JSON.stringify(value), provenance }) as AttributeValue['ai_prior'];
 
 function form(details: FormField[], condition: FormField[] = [], product: FormField[] = []): Form {

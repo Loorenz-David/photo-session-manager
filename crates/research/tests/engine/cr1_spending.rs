@@ -134,6 +134,15 @@ fn cr1_c6d_ensure_backfills_once() {
     );
 }
 
+#[test]
+fn cr1_c9a_status_reports_the_latest_runs_cost() {
+    let h = Harness::new();
+    let run = h.insert_run(RunState::Finished, None, None);
+    h.set_run_cost(run, 120_000);
+    let status = h.service.status(h.session_id).unwrap();
+    assert_eq!(status.run.unwrap().cost_micro_usd, 120_000);
+}
+
 fn insert_cost(h: &Harness, trigger: &str, stage: &str, at: i64, cost: i64) -> i64 {
     let run = h.insert_run(RunState::Finished, None, None);
     h.query(|conn| {

@@ -652,6 +652,7 @@ impl ResearchService {
             }),
             run: latest.map(|r| RunView {
                 id: r.id,
+                cost_micro_usd: r.cost_micro_usd,
                 state: r.state.as_str().to_owned(),
                 trigger: r.trigger.as_str().to_owned(),
                 stage_reached: r.stage_reached,

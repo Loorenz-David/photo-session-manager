@@ -23,7 +23,7 @@ const BUSY = 'Research is running on this session.';
 
 function status(): WriterStatus {
   return {
-    reason: null, run: { id: 9, state: 'finished', trigger: 'write', stage_reached: 'write', error: null }, texts: [], attempts: [], regenerated: [],
+    reason: null, run: { id: 9, cost_micro_usd: 0, state: 'finished', trigger: 'write', stage_reached: 'write', error: null }, texts: [], attempts: [], regenerated: [],
     findings: [{ id: 11, kind: 'question', type: 'question', keys: ['wood'], text_field: '', text: QUESTION, mode: 'ask' }],
     steps: [], cost_micro_usd: 0, inputs: { fields: 0, note: 0, listings: [] }, stale_main: false, stale_condition: false, can_write: true, finished_at: null, not_offered: [],
   };

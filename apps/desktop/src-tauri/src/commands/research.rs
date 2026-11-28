@@ -102,6 +102,8 @@ pub struct ReasonDto {
 pub struct RunViewDto {
     #[specta(type = specta_typescript::Number)]
     pub id: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub cost_micro_usd: i64,
     pub state: String,
     pub trigger: String,
     pub stage_reached: Option<String>,
@@ -131,6 +133,7 @@ impl From<ResearchStatus> for ResearchStatusDto {
             }),
             run: s.run.map(|r| RunViewDto {
                 id: r.id,
+                cost_micro_usd: r.cost_micro_usd,
                 state: r.state,
                 trigger: r.trigger,
                 stage_reached: r.stage_reached,

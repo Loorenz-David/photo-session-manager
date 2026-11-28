@@ -1764,6 +1764,71 @@ fn from_json<T: serde::de::DeserializeOwned>(text: &str) -> Result<T> {
     serde_json::from_str(text).map_err(|e| Error::InvalidData(e.to_string()))
 }
 
+fn remote_covers_for(
+    conn: &rusqlite::Connection,
+    session_id: Option<i64>,
+) -> Result<Vec<psm_core::mechanisms::remote::RemoteCover>> {
+    let predicate = if session_id.is_some() {
+        "s.id=?2"
+    } else {
+        "?2 IS NULL"
+    };
+    let mut stmt = conn
+            .prepare(&format!(
+                "SELECT s.id, i.id, i.sku, \
+                        r.cleared_at IS NOT NULL, \
+                        EXISTS(SELECT 1 FROM item_links l WHERE l.item_id=i.id AND l.integration=?1), \
+                        i.origin='linked', \
+                        (SELECT COUNT(*) FROM photos p WHERE p.session_id=s.id), \
+                        r.remote_checked_at IS NOT NULL, \
+                        (SELECT COUNT(*) FROM archived_images a WHERE a.item_id=i.id), \
+                        c.position, c.media_id, c.url, c.bytes, \
+                        (SELECT COUNT(*) FROM archived_images g WHERE g.item_id=i.id AND g.role='gallery'), \
+                        (SELECT COUNT(*) FROM archived_images k WHERE k.item_id=i.id AND k.role='condition') \
+                 FROM sessions s JOIN items i ON i.id=s.item_id \
+                 LEFT JOIN item_retention r ON r.item_id=i.id \
+                 LEFT JOIN archived_images c ON c.item_id=i.id AND c.role='gallery' \
+                   AND c.position=(SELECT MIN(position) FROM archived_images m \
+                                   WHERE m.item_id=i.id AND m.role='gallery') \
+                 WHERE {predicate} ORDER BY s.id",
+            ))
+            .map_err(db)?;
+    stmt.query_map(
+        rusqlite::params![psm_core::services::retention::INTEGRATION, session_id],
+        |r| {
+            let cover = match r.get::<_, Option<i64>>(9)? {
+                Some(position) => Some(ArchivedImage {
+                    role: psm_core::services::retention::ROLE_GALLERY.into(),
+                    position,
+                    media_id: r.get(10)?,
+                    url: r.get(11)?,
+                    bytes: r.get(12)?,
+                }),
+                None => None,
+            };
+            Ok(psm_core::mechanisms::remote::RemoteCover {
+                session_id: r.get(0)?,
+                item_id: r.get(1)?,
+                sku: r.get(2)?,
+                input: RemoteInput {
+                    cleared: r.get::<_, Option<bool>>(3)?.unwrap_or(false),
+                    linked: r.get(4)?,
+                    adopted: r.get(5)?,
+                    photo_rows: r.get::<_, i64>(6)? as usize,
+                    checked: r.get::<_, Option<bool>>(7)?.unwrap_or(false),
+                    pictures: r.get::<_, i64>(8)? as usize,
+                },
+                cover,
+                gallery: r.get::<_, i64>(13)? as usize,
+                condition: r.get::<_, i64>(14)? as usize,
+            })
+        },
+    )
+    .map_err(db)?
+    .collect::<rusqlite::Result<Vec<_>>>()
+    .map_err(db)
+}
+
 fn session_list_record(
     conn: &Connection,
     id: i64,
@@ -3642,57 +3707,16 @@ impl Store for SqliteStore {
     }
     fn remote_covers(&self) -> Result<Vec<psm_core::mechanisms::remote::RemoteCover>> {
         let conn = self.locked()?;
-        let mut stmt = conn
-            .prepare(
-                "SELECT s.id, i.id, i.sku, \
-                        r.cleared_at IS NOT NULL, \
-                        EXISTS(SELECT 1 FROM item_links l WHERE l.item_id=i.id AND l.integration=?1), \
-                        i.origin='linked', \
-                        (SELECT COUNT(*) FROM photos p WHERE p.session_id=s.id), \
-                        r.remote_checked_at IS NOT NULL, \
-                        (SELECT COUNT(*) FROM archived_images a WHERE a.item_id=i.id), \
-                        c.position, c.media_id, c.url, c.bytes, \
-                        (SELECT COUNT(*) FROM archived_images g WHERE g.item_id=i.id AND g.role='gallery'), \
-                        (SELECT COUNT(*) FROM archived_images k WHERE k.item_id=i.id AND k.role='condition') \
-                 FROM sessions s JOIN items i ON i.id=s.item_id \
-                 LEFT JOIN item_retention r ON r.item_id=i.id \
-                 LEFT JOIN archived_images c ON c.item_id=i.id AND c.role='gallery' \
-                   AND c.position=(SELECT MIN(position) FROM archived_images m \
-                                   WHERE m.item_id=i.id AND m.role='gallery') \
-                 ORDER BY s.id",
-            )
-            .map_err(db)?;
-        stmt.query_map([psm_core::services::retention::INTEGRATION], |r| {
-            let cover = match r.get::<_, Option<i64>>(9)? {
-                Some(position) => Some(ArchivedImage {
-                    role: psm_core::services::retention::ROLE_GALLERY.into(),
-                    position,
-                    media_id: r.get(10)?,
-                    url: r.get(11)?,
-                    bytes: r.get(12)?,
-                }),
-                None => None,
-            };
-            Ok(psm_core::mechanisms::remote::RemoteCover {
-                session_id: r.get(0)?,
-                item_id: r.get(1)?,
-                sku: r.get(2)?,
-                input: RemoteInput {
-                    cleared: r.get::<_, Option<bool>>(3)?.unwrap_or(false),
-                    linked: r.get(4)?,
-                    adopted: r.get(5)?,
-                    photo_rows: r.get::<_, i64>(6)? as usize,
-                    checked: r.get::<_, Option<bool>>(7)?.unwrap_or(false),
-                    pictures: r.get::<_, i64>(8)? as usize,
-                },
-                cover,
-                gallery: r.get::<_, i64>(13)? as usize,
-                condition: r.get::<_, i64>(14)? as usize,
-            })
-        })
-        .map_err(db)?
-        .collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(db)
+        remote_covers_for(&conn, None)
+    }
+    fn remote_cover(
+        &self,
+        session_id: i64,
+    ) -> Result<Option<psm_core::mechanisms::remote::RemoteCover>> {
+        let conn = self.locked()?;
+        Ok(remote_covers_for(&conn, Some(session_id))?
+            .into_iter()
+            .next())
     }
     fn archived_images(&self, item_id: i64) -> Result<Vec<ArchivedImage>> {
         let conn = self.locked()?;
@@ -3721,6 +3745,14 @@ impl Store for SqliteStore {
             .map_err(db)?
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(db)
+    }
+    fn session_cleared(&self, session_id: i64) -> Result<bool> {
+        let conn = self.locked()?;
+        conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sessions s JOIN item_retention r ON r.item_id=s.item_id WHERE s.id=?1 AND r.cleared_at IS NOT NULL)",
+            [session_id],
+            |r| r.get(0),
+        ).map_err(db)
     }
     fn pending_denials(&self) -> Result<Vec<psm_core::domain::storage::PhotoDenial>> {
         let conn = self.locked()?;

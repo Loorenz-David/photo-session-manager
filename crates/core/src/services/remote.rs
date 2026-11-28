@@ -374,6 +374,24 @@ impl RemoteItems {
         })
     }
 
+    /// The same picture inputs, scoped to the open session's row.
+    pub fn row_pictures_for(&self, session_id: i64) -> Result<RowPictures> {
+        let remote = self.commerce.is_some();
+        let covers = if remote {
+            self.store
+                .remote_cover(session_id)?
+                .map(|row| HashMap::from([(session_id, row)]))
+                .unwrap_or_default()
+        } else {
+            HashMap::new()
+        };
+        Ok(RowPictures {
+            covers,
+            previews_root: self.previews_root.clone(),
+            remote,
+        })
+    }
+
     /// MC-H1.3: replaces `source`'s not-started cover downloads with those of `session_ids`
     /// whose cover is pending. Never downloads and never waits for a running download.
     pub fn request_covers(&self, source: CoverSource, session_ids: &[i64]) -> Result<()> {
