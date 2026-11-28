@@ -11,7 +11,7 @@ against the pinned API version before its criteria are final.
 
 ## MC-10 — Confirmation and the frozen run
 
-Confirming (popover, or "Publish N confirmed") writes, in **one** SQLite transaction, one
+Confirming (popover, or "Publish N confirmed"; since changelog A35 (8) the batch also confirms in the popover) writes, in **one** SQLite transaction, one
 `publish_runs` row (`confirmed_at`, `confirmed_summary` = the exact text shown) and one
 `publish_items` row per session, holding everything the run may send, frozen:
 - `create_item`, `title` (as today);

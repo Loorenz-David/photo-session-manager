@@ -222,6 +222,12 @@ Value **and** confidence are computed by a pure core function over the stored st
 sets a confidence. Its only inputs here are values, verdicts, statements, and a `sure` flag on photo reads.
 `ai_reason` is model-written text in `research.language`. `ai_sources` = the `U` of the listing items supporting
 the written value at the decided level, in reading order.
+**Amended (owner 2026-11-28, changelog A35 (5), (6)):** the decision also yields the value's **evidence kind** — the
+row of the class table that produced it: a photo read (`photos`, with the photo ids read), a label item (`label_photo`,
+its photo p), listing items only (`listings`), or the person's selected page (`selected_page`, A12 Ask AI) — stored
+with the value. Value and confidence are unchanged by this. The Decide call that writes `ai_reason` receives the
+evidence kind and the photos by their form number, and its text refers to photos only through photo ids resolved
+for display; a reason for a `photos`/`label_photo` value never presents listings as the origin.
 
 **Field class** (the first match wins): 1 never-written (MC-A1) → skip · 2 **condition** (the definition's group
 is `condition`) · 3 **attribution** (key ∈ `research.attribution_keys`) · 4 **measured** (core type `dimension` or

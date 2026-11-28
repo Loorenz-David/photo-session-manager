@@ -226,6 +226,18 @@ Condition photo shows (owner card 4, 2026-11-12: every flaw is photographed).
   visual matches or runs one visual search of the photo. These calls are `browse` runs (recorded, costed, day
   limit, export), never the session's research run. The web page cannot reach the app; only the person's clicks
   in the app's own page act.
+  **Amended (owner, 2026-11-28, changelog A35 (1)–(6)):** a setting names the shop field that keeps the **source
+  link** (link or single-line text, or a list of either); the window's address bar has **Keep link** (a list gains
+  the page's address once, a single value is replaced), and the first put-in from a page asks once for that page
+  whether to keep its link (the person's edit, one undo step). Research **source links open as a new tab of this
+  window** (⌘-click: default browser), replacing A6's "open in the default browser". **Trackpad zoom** (pinch around
+  the pointer, two fingers to move, acting on the container under the pointer) on web pages and on every zoomable
+  photo; pages still cannot reach the app. In the form, a photo click opens it **large** beside the fields (the
+  fields keep their place and size); Search this photo moves to the photo's right-click menu; the form's photos are
+  numbered (Main 1…n, Condition C1…Cn). Every photo the AI mentions (reasons, steps, What research saw, writer
+  findings and questions) is tied to the real photo and shown as a chip with its current number; hovering shows the
+  photo in a preview card with the same zoom. Each value says **what evidence it rests on** (photos, a label in a
+  photo, listings, a selected page), photos first and agreeing listings second; the reason is written knowing it.
 
 ## 8. Domain model (additions; owner S unless stated)
 
@@ -246,6 +258,9 @@ Condition photo shows (owner card 4, 2026-11-12: every flaw is photographed).
 - `jobs.kind` (the column's real name) gains `research`.
 - `attribute_values` gains `ai_prior` (the replaced `default`/`integration` value, owner card 1);
   `ai_sources` stays the list of URLs the Decide stage relied on.
+  **Amended (changelog A35 (6)):** it also gains the value's **evidence**: its kind (`photos`, `label_photo`,
+  `listings`, `selected_page`) and the photo ids it rests on; mentions of photos in AI text are stored as photo ids,
+  never as positions or internal numbers, and shown with the photo's current number.
 - `publish_items` gains `frozen_attribute_origin` (provenance, status, confidence and prior per key at
   confirmation; the evidence for MA8), `pending_conflicts`, `resolved_attributes` and `released_at`; its step
   gains `held`, before `prepare` (08B MC-A10).
@@ -264,6 +279,9 @@ review", "n fields filled", the panel's Finished label.
   reserve is left it stops reading, decides from what it has, and ends `stopped_at_cap` with those
   suggestions; it never starts a call once its cap is reached. The day cap stops new runs from
   starting (HA6). Exact rule: 08B MC-A8.
+- **Spending shown (owner 2026-11-28, changelog A35 (7)):** Settings shows AI spending today, this month and in total,
+  by research, writer and search window and by stage, with the costliest sessions; the research panel shows its run's
+  cost. Every AI call is recorded with its cost.
 - **Language:** setting `research.language`, default English: reasons, trace text and free-text
   values are written in it. Choice values are the definition's own strings.
 - **Secrets:** provider keys in the Keychain through the existing secrets port; never in logs,
