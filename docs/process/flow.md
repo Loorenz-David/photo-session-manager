@@ -172,6 +172,9 @@ the work itself; the contracts of 08B are enumerated tables, so the risk of a ba
   Implementation stays on Opus / Codex as §2 says; no plan sets `implementer: fable`.
 
 ## Log
+- **2026-11-28 v1.8 (owner, corrections track).** The owner has Codex resets to use: with `PSM_CODEX_OUT=stop` the runner
+  stops (exit 10, marker `.pipeline/runs/CODEX_OUT`) when Codex is out of usage instead of continuing on Opus; the
+  orchestrator tells the owner, who resets Codex, then relaunches (`RESUME=1` where a handoff is DONE).
 - **2026-11-26 v1.7 (owner, live preview track).** When Codex is out of usage entirely, the runner continues the
   implement and fix sessions on Claude Opus by itself (`run_phase.sh` `run_codex`), and `PSM_IMPLEMENTER=claude` now runs
   fixes on Opus too (was Sonnet; `PSM_CLAUDE_FIX_MODEL` overrides). The owner leaves the build unattended: the orchestrator

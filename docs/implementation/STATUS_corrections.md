@@ -14,8 +14,9 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   + CR1 (3 units, 9 criteria, 37 rows), CR2 (4 units, 11, 53), CR3 (4 units, 14, 59); projection off. Findings: cost
   records deleted by retention after 30 days → permanent cost ledger; Shopify `list.url` not writable → mapped to Tags;
   three late header items (arrange, export/publish, progress); internal ids in two step texts. To fold into the book
-  when landed: 07A MC-13 (`list.url`), 08B MC-A8/MC-A11 (cost ledger). Map relayed; waiting for the owner's go and the
-  Codex answer.
+  when landed: 07A MC-13 (`list.url`), 08B MC-A8/MC-A11 (cost ledger). Map relayed.
+- **Owner go (2026-11-28):** Codex at 100 %; the owner has resets to use, so when Codex runs out **stop and tell the
+  owner** (no Opus fallback): runner switch `PSM_CODEX_OUT=stop` (flow log v1.8). Every launch of this track sets it.
 
 ## Milestones (to be planned)
 | Id | What it changes | State |
@@ -25,7 +26,8 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR3_photos_while_checking | large photo view in the form, right-click Search, photo numbers; AI photo mentions with hover preview; evidence kind per value | planned |
 
 ## Run in flight
-None. (Last: planner: `claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_plan_r1.md`, started 2026-11-28 (orchestrator = the session that shaped A35, owner: "you will be acting as the orchestrator, we can start"); finished.)
+`PSM_CODEX_OUT=stop tools/pipeline/run_phase.sh phase CR1_quick_fixes`, started 2026-11-28.
+(Before: planner: `claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_plan_r1.md`, started 2026-11-28 (orchestrator = the session that shaped A35, owner: "you will be acting as the orchestrator, we can start"); finished.)
 
 ## Next
 Relay the planner's milestone map; wait for the owner's go; ask about Codex allowance before CR1.
