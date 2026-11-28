@@ -16,6 +16,8 @@ fn has_column(conn: &Connection, table: &str, column: &str) -> rusqlite::Result<
 pub fn ensure_research_columns(conn: &Connection) -> rusqlite::Result<()> {
     for (table, column, definition) in [
         ("attribute_values", "ai_prior", "TEXT"),
+        // CR3 (EK2): `{"kind", "photo_ids"}` beside `ai_reason`.
+        ("attribute_values", "ai_evidence", "TEXT"),
         ("publish_items", "frozen_attribute_origin", "TEXT"),
         ("publish_items", "pending_conflicts", "TEXT"),
         ("publish_items", "resolved_attributes", "TEXT"),

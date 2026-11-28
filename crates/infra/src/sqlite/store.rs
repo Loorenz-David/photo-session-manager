@@ -3,8 +3,8 @@ use psm_core::{
     Error, Result,
     domain::{
         attribute::{
-            AiConfidence, AiPrior, AiStatus, AttributeGroup, CoreType, Definition, Preset,
-            Provenance, Value as AttributeValue,
+            AiConfidence, AiEvidence, AiPrior, AiStatus, AttributeGroup, CoreType, Definition,
+            Preset, Provenance, Value as AttributeValue,
         },
         camera::{
             Association, DeliveryOutcome, DeliveryRow, DeliveryState, Exposure, ExposureInitiator,
@@ -1334,7 +1334,7 @@ impl StoreTx for SqliteTx<'_> {
         Ok(())
     }
     fn attribute_values(&self, item_id: i64) -> Result<Vec<AttributeValue>> {
-        let mut stmt = self.tx.prepare("SELECT item_id,key,value,valid,provenance,ai_confidence,ai_status,ai_reason,ai_sources,updated_at,ai_prior FROM attribute_values WHERE item_id=?1 ORDER BY key").map_err(db)?;
+        let mut stmt = self.tx.prepare("SELECT item_id,key,value,valid,provenance,ai_confidence,ai_status,ai_reason,ai_sources,updated_at,ai_prior,ai_evidence FROM attribute_values WHERE item_id=?1 ORDER BY key").map_err(db)?;
         let rows = stmt
             .query_map([item_id], |r| {
                 Ok((
@@ -1349,6 +1349,7 @@ impl StoreTx for SqliteTx<'_> {
                     r.get::<_, Option<String>>(8)?,
                     r.get::<_, i64>(9)?,
                     r.get::<_, Option<String>>(10)?,
+                    r.get::<_, Option<String>>(11)?,
                 ))
             })
             .map_err(db)?
@@ -1368,6 +1369,7 @@ impl StoreTx for SqliteTx<'_> {
                     sources,
                     updated_at,
                     prior,
+                    evidence,
                 )| {
                     let bad = |what: &str| Error::InvalidData(format!("{what} of value {key}"));
                     Ok(AttributeValue {
@@ -1383,6 +1385,7 @@ impl StoreTx for SqliteTx<'_> {
                         ai_reason: reason,
                         ai_sources: sources.map(|s| from_json(&s)).transpose()?,
                         ai_prior: prior.map(|s| from_json::<AiPrior>(&s)).transpose()?,
+                        ai_evidence: evidence.as_deref().and_then(AiEvidence::from_json_text),
                         key,
                         value,
                         valid,
@@ -1511,7 +1514,8 @@ impl StoreTx for SqliteTx<'_> {
     fn put_attribute_value(&mut self, v: &AttributeValue) -> Result<()> {
         let sources = v.ai_sources.as_ref().map(to_json).transpose()?;
         let prior = v.ai_prior.as_ref().map(to_json).transpose()?;
-        self.tx.execute("INSERT INTO attribute_values(item_id,key,value,valid,provenance,ai_confidence,ai_status,ai_reason,ai_sources,updated_at,ai_prior) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11) ON CONFLICT(item_id,key) DO UPDATE SET value=excluded.value,valid=excluded.valid,provenance=excluded.provenance,ai_confidence=excluded.ai_confidence,ai_status=excluded.ai_status,ai_reason=excluded.ai_reason,ai_sources=excluded.ai_sources,updated_at=excluded.updated_at,ai_prior=excluded.ai_prior", params![v.item_id,v.key,v.value,v.valid,v.provenance.as_str(),v.ai_confidence.map(AiConfidence::as_str),v.ai_status.map(AiStatus::as_str),v.ai_reason,sources,v.updated_at,prior]).map_err(db)?;
+        let evidence = v.ai_evidence.as_ref().map(AiEvidence::to_json_text);
+        self.tx.execute("INSERT INTO attribute_values(item_id,key,value,valid,provenance,ai_confidence,ai_status,ai_reason,ai_sources,updated_at,ai_prior,ai_evidence) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12) ON CONFLICT(item_id,key) DO UPDATE SET value=excluded.value,valid=excluded.valid,provenance=excluded.provenance,ai_confidence=excluded.ai_confidence,ai_status=excluded.ai_status,ai_reason=excluded.ai_reason,ai_sources=excluded.ai_sources,updated_at=excluded.updated_at,ai_prior=excluded.ai_prior,ai_evidence=excluded.ai_evidence", params![v.item_id,v.key,v.value,v.valid,v.provenance.as_str(),v.ai_confidence.map(AiConfidence::as_str),v.ai_status.map(AiStatus::as_str),v.ai_reason,sources,v.updated_at,prior,evidence]).map_err(db)?;
         Ok(())
     }
     fn set_item_activity(&mut self, item_id: i64, at: i64) -> Result<()> {

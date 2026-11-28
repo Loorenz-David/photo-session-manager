@@ -7,7 +7,10 @@ use crate::{
 };
 use psm_core::{
     Error,
-    domain::attribute::{AttributeGroup, Definition, Form, Preset, PresetField, Provenance, Value},
+    domain::attribute::{
+        AiEvidence, AttributeGroup, Definition, EvidenceKind, Form, Preset, PresetField,
+        Provenance, Value,
+    },
     mechanisms::values::canonical_json,
     ports::{clock::SystemClock, store::Store},
     services::attributes::{AttributesService, RemoteRead},
@@ -91,6 +94,9 @@ pub struct AttributeValueDto {
     pub ai_reason: Option<String>,
     pub ai_sources: Option<Vec<String>>,
     pub ai_prior: Option<AiPriorDto>,
+    /// EK2 (CR3): where an AI value came from; absent for other rows and rows written before it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ai_evidence: Option<AiEvidenceDto>,
     #[specta(type = specta_typescript::Number)]
     pub updated_at: i64,
     /// MC-A1 conflict (`publish_partition::is_conflict`; R7·U1): the form offers Keep previous /
@@ -106,6 +112,29 @@ impl AttributeValueDto {
         Self {
             conflict,
             ..v.into()
+        }
+    }
+}
+
+/// EK2: `kind` is `photos`, `label_photo`, `listings` or `selected_page`.
+#[derive(Serialize, Type)]
+pub struct AiEvidenceDto {
+    pub kind: String,
+    #[specta(type = Vec<specta_typescript::Number>)]
+    pub photo_ids: Vec<i64>,
+}
+
+impl From<AiEvidence> for AiEvidenceDto {
+    fn from(evidence: AiEvidence) -> Self {
+        Self {
+            kind: match evidence.kind {
+                EvidenceKind::Photos => "photos",
+                EvidenceKind::LabelPhoto => "label_photo",
+                EvidenceKind::Listings => "listings",
+                EvidenceKind::SelectedPage => "selected_page",
+            }
+            .to_owned(),
+            photo_ids: evidence.photo_ids,
         }
     }
 }
@@ -134,6 +163,7 @@ impl From<Value> for AttributeValueDto {
                 valid: p.valid,
                 provenance: p.provenance.as_str().into(),
             }),
+            ai_evidence: v.ai_evidence.map(AiEvidenceDto::from),
             updated_at: v.updated_at,
             // Without its definition a value is never shown as a conflict; the form and the
             // values list use `AttributeValueDto::of`.

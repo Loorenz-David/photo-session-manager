@@ -419,6 +419,12 @@ export const commands = {
 };
 
 /* Types */
+/**  EK2: `kind` is `photos`, `label_photo`, `listings` or `selected_page`. */
+export type AiEvidenceDto = {
+	kind: string,
+	photo_ids: number[],
+};
+
 export type AiPriorDto = {
 	value: string,
 	valid: boolean,
@@ -590,6 +596,8 @@ export type AttributeValueDto_Deserialize = {
 	ai_reason?: string | null,
 	ai_sources?: string[] | null,
 	ai_prior?: AiPriorDto | null,
+	/**  EK2 (CR3): where an AI value came from; absent for other rows and rows written before it. */
+	ai_evidence?: AiEvidenceDto | null,
 	updated_at: number,
 	/**
 	 *  MC-A1 conflict (`publish_partition::is_conflict`; R7·U1): the form offers Keep previous /
@@ -615,6 +623,8 @@ export type AttributeValueDto_Serialize = {
 	ai_reason: string | null,
 	ai_sources: string[] | null,
 	ai_prior: AiPriorDto | null,
+	/**  EK2 (CR3): where an AI value came from; absent for other rows and rows written before it. */
+	ai_evidence?: AiEvidenceDto,
 	updated_at: number,
 	/**
 	 *  MC-A1 conflict (`publish_partition::is_conflict`; R7·U1): the form offers Keep previous /

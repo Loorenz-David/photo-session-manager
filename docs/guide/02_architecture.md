@@ -875,6 +875,13 @@ as `[photo <label>]` (`mentions::for_model`, `writer/input.rs`); a condition obs
 (`writer/note.rs` `Observation`). `config::INSTRUCTIONS_VERSION` is 4, so units computed before the labels are not
 reused.
 
+**The evidence kind (CR3, A35 (6); corrections master plan §5 EK).** Observe (with photos) and Condition reads
+answer `photos` (indexes of the listed photos), stored as `photo_ids` on each read; a visible field's read taken from
+a label statement keeps that label's photo (`PhotoRead.from_label`). Each `decide_*` sets `Decision.evidence` through
+`rules::evidence::evidence_of` (EK2: `photos`, `label_photo`, `listings`; Ask AI "Fill fields" writes
+`selected_page`); the value and confidence are MC-A4's and never depend on it. The Decide input gives each field
+`evidence: {kind, photos: [PN1 labels]}` and `DECIDE` says a photo value must be explained as read from the photos.
+
 ### Field classes (`rules::confidence::field_class`; first match wins)
 never-written (MC-A1, `rules::write_table::never_written`: the Product step or group; media-list,
 reference, rich-text, money and rating types; a non-writable field; the product title) · **not
@@ -890,7 +897,8 @@ chosen** (key not in `fill_keys`; treated exactly as never-written) · **derived
   (`SqliteStore::research_transaction` hands the closure the `StoreTx` and the raw connection).
   **Nothing is in the numbered migration list.** Two idempotent steps create the schema:
   `crates/infra/src/sqlite/ensure.rs` `ensure_research_columns` (run by the store at every open):
-  `attribute_values.ai_prior`, `publish_items.{frozen_attribute_origin, pending_conflicts,
+  `attribute_values.ai_prior`, `attribute_values.ai_evidence` (CR3: EK2 JSON `{kind, photo_ids}`, beside
+  `ai_reason`; `None` on older rows), `publish_items.{frozen_attribute_origin, pending_conflicts,
   resolved_attributes, released_at}`, `sessions.arranged_at`, table `research_feedback`; and
   `psm_research::schema::ensure` (called by `build_research` in integrations `lib.rs`): tables
   `research_runs`, `research_steps`, `research_calls`, `research_call_costs`, `research_outbound`,

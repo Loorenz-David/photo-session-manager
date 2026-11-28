@@ -630,6 +630,7 @@ fn a12_c4b_protected_values_are_untouched() {
         ai_reason: None,
         ai_sources: None,
         ai_prior: None,
+        ai_evidence: None,
         updated_at: 5,
     };
     let accepted = Value {
@@ -643,6 +644,7 @@ fn a12_c4b_protected_values_are_untouched() {
         ai_reason: Some("earlier".into()),
         ai_sources: Some(vec![]),
         ai_prior: None,
+        ai_evidence: None,
         updated_at: 6,
     };
     h.put(&human);

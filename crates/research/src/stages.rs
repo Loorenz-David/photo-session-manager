@@ -67,7 +67,9 @@ const CONDITION: &str = "For each listed condition field, read the wear the cond
     Mark each read sure or unsure. Also write `note`: per photo, by its index in `photos`, the wear \
     it shows and where, tagged with the condition keys from `note_fields` it bears on.";
 pub(crate) const DECIDE: &str = "Write one short paragraph per decided field explaining the \
-    decision from the evidence given.";
+    decision from the evidence given. `evidence` says where the value comes from. A value whose \
+    evidence is `photos` or `label_photo` was read from those photos: say so, and treat `sources` \
+    only as agreeing listings; never say such a value was found on the web or in the listings.";
 
 /// A committed unit's output and fingerprint.
 #[derive(Debug, Clone)]
@@ -321,8 +323,10 @@ fn statements(definitions: &[Definition], answer: &Json, field: &str) -> Map<Str
     out
 }
 
-/// Photo reads `{key: {value, sure}}`, each value mapped by MC-A2 (a failed mapping is dropped).
-fn reads(definitions: &[Definition], answer: &Json) -> Map<String, Json> {
+/// Photo reads `{key: {value, sure, photo_ids}}`, each value mapped by MC-A2 (a failed mapping is
+/// dropped). EK1: a read's `photos` are indexes (from 1) of `sent`, mapped to photo ids; an index
+/// outside it is ignored, a repeat kept once.
+fn reads(definitions: &[Definition], answer: &Json, sent: &[i64]) -> Map<String, Json> {
     let mut out = Map::new();
     for definition in definitions {
         let Some(entry) = answer.get("reads").and_then(|m| m.get(&definition.key)) else {
@@ -332,9 +336,21 @@ fn reads(definitions: &[Definition], answer: &Json) -> Map<String, Json> {
             map_output(definition, entry.get("value").unwrap_or(&Json::Null))
         {
             let sure = entry.get("sure").and_then(Json::as_bool).unwrap_or(false);
+            let mut photo_ids: Vec<i64> = Vec::new();
+            for index in entry["photos"].as_array().into_iter().flatten() {
+                if let Some(id) = index
+                    .as_u64()
+                    .and_then(|i| usize::try_from(i).ok())
+                    .filter(|i| *i >= 1)
+                    .and_then(|i| sent.get(i - 1))
+                    && !photo_ids.contains(id)
+                {
+                    photo_ids.push(*id);
+                }
+            }
             out.insert(
                 definition.key.clone(),
-                json!({ "value": value, "sure": sure }),
+                json!({ "value": value, "sure": sure, "photo_ids": photo_ids }),
             );
         }
     }
@@ -968,7 +984,7 @@ fn observe(ctx: &Ctx<'_>, plan: &PhotoPlan) -> Result<Flow> {
             Asked::NotDetermined(text) => return Ok(not_determined(text, sent_ids)),
             Asked::Work(work) => return Ok(work),
         };
-        let reads = reads(&visible, &output);
+        let reads = reads(&visible, &output, &sent_ids);
         let note = map_note(parse_note(&output, &note_keys, None), &table);
         let mut marking: Vec<i64> = Vec::new();
         let mut ignored: Vec<String> = Vec::new();
@@ -1490,7 +1506,7 @@ fn condition(ctx: &Ctx<'_>, photos: &[&UsablePhoto]) -> Result<Flow> {
             .collect();
         let (read, note) = match asked {
             Asked::Answer(Answer::Model(reply)) => (
-                reads(&keys, &reply.output),
+                reads(&keys, &reply.output, &sent),
                 map_note(parse_note(&reply.output, &note_keys, Some(&sent)), &table),
             ),
             Asked::Answer(_) => (Map::new(), json!([])),

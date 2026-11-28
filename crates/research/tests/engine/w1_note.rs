@@ -454,6 +454,7 @@ fn put(h: &Harness, key: &str, value: Json, provenance: Provenance, status: Opti
         ai_reason: None,
         ai_sources: None,
         ai_prior: None,
+        ai_evidence: None,
         updated_at: h.now(),
     });
 }

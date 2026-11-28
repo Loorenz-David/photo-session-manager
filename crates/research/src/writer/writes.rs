@@ -70,6 +70,7 @@ pub fn stored_state(
         ai_reason: None,
         ai_sources: None,
         ai_prior: None,
+        ai_evidence: None,
         updated_at: 0,
     })
 }
@@ -163,6 +164,7 @@ pub(crate) fn write_text(
         ai_reason: Some(reason.to_owned()),
         ai_sources: Some(Vec::new()),
         ai_prior,
+        ai_evidence: None,
         updated_at: now,
     };
     if row.as_ref().is_some_and(|s| same_content(s, &written)) {
@@ -189,6 +191,7 @@ mod tests {
             ai_reason: None,
             ai_sources: None,
             ai_prior: None,
+            ai_evidence: None,
             updated_at: 5,
         }
     }

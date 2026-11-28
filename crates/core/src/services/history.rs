@@ -193,6 +193,9 @@ pub fn photo_state(tx: &dyn StoreTx, photo_id: i64) -> Result<PhotoState> {
         denied_at: tx.photo_denied_at(photo_id)?,
     })
 }
+// A row state is a whole `AttributeValue` (CR3 added `ai_evidence`); boxing it would change every
+// undo/redo site for no gain (one value per field change).
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone)]
 pub enum FieldState {
     Row(Option<AttributeValue>),

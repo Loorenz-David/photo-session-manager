@@ -3,11 +3,12 @@
 
 use std::collections::BTreeSet;
 
-use psm_core::domain::attribute::{AiConfidence, AttributeGroup, CoreType, Definition};
+use psm_core::domain::attribute::{AiConfidence, AiEvidence, AttributeGroup, CoreType, Definition};
 use psm_core::mechanisms::sameness::same;
 use serde_json::Value as Json;
 
 use crate::domain::{FieldClass, LabelItem, ListingItem, PhotoRead, SiteClass, Verdict};
+use crate::rules::evidence::evidence_of;
 use crate::rules::value_map::{Stated, same_statement};
 
 /// The outcome for one field: the written value and confidence (none when not determined), the
@@ -18,6 +19,8 @@ pub struct Decision {
     pub written: Option<(Json, AiConfidence)>,
     pub sources: Vec<String>,
     pub named: Vec<Stated>,
+    /// EK2: where the written value came from (`evidence_of`); never changes value or level.
+    pub evidence: Option<AiEvidence>,
 }
 
 impl Decision {
@@ -26,6 +29,7 @@ impl Decision {
             written: None,
             sources: Vec::new(),
             named,
+            evidence: None,
         }
     }
 
@@ -241,6 +245,13 @@ pub fn decide_attribution(
     };
     match &groups[winner].stated {
         Stated::Mapped(value) => Decision {
+            evidence: evidence_of(
+                FieldClass::Attribution,
+                definition,
+                Some(value),
+                None,
+                labels,
+            ),
             written: Some((value.clone(), level.confidence())),
             sources: groups[winner].sources(level),
             named: others(Some(winner)),
@@ -278,6 +289,13 @@ pub fn decide_measured(definition: &Definition, listings: &[ListingItem]) -> Dec
     {
         *confidence = AiConfidence::Medium;
     }
+    decision.evidence = evidence_of(
+        FieldClass::Measured,
+        definition,
+        decision.value(),
+        None,
+        &[],
+    );
     decision
 }
 
@@ -292,6 +310,7 @@ pub fn decide_visible(
     let Some(read) = photo_read else {
         return match w.written {
             Some((value, _)) => Decision {
+                evidence: evidence_of(FieldClass::Visible, definition, Some(&value), None, &[]),
                 written: Some((value, AiConfidence::Low)),
                 sources: w.sources,
                 named: w.named,
@@ -325,6 +344,13 @@ pub fn decide_visible(
         Vec::new()
     };
     Decision {
+        evidence: evidence_of(
+            FieldClass::Visible,
+            definition,
+            Some(&read.value),
+            Some(read),
+            &[],
+        ),
         written: Some((read.value.clone(), confidence)),
         sources,
         named,
@@ -336,6 +362,7 @@ pub fn decide_visible(
 pub fn decide_condition(photo_read: Option<&PhotoRead>, has_condition_photo: bool) -> Decision {
     match photo_read {
         Some(read) if has_condition_photo => Decision {
+            evidence: Some(crate::rules::evidence::of_read(read)),
             written: Some((
                 read.value.clone(),
                 if read.sure {
@@ -680,6 +707,8 @@ mod tests {
         PhotoRead {
             value: json!(stated),
             sure,
+            photo_ids: Vec::new(),
+            from_label: false,
         }
     }
 
@@ -1042,6 +1071,8 @@ mod tests {
             Some(&PhotoRead {
                 value: json!("A"),
                 sure: true,
+                photo_ids: Vec::new(),
+                from_label: false,
             }),
             &[shop("shop/p", Verdict::Match, a())],
         );

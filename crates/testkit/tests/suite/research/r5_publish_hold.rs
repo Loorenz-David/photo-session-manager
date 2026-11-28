@@ -96,6 +96,7 @@ fn put(a: &TestApp, item: i64, key: &str, value: &str, provenance: Provenance, v
                 ai_reason: None,
                 ai_sources: None,
                 ai_prior: None,
+                ai_evidence: None,
                 updated_at: NOW_MS,
             })
         })

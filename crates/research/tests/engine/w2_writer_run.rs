@@ -80,6 +80,7 @@ pub(crate) fn put(
         ai_reason: None,
         ai_sources: None,
         ai_prior: None,
+        ai_evidence: None,
         updated_at: h.now(),
     });
 }

@@ -211,6 +211,7 @@ fn w5_c11a_no_text_finding_about_the_owners_own_description() {
         ai_reason: None,
         ai_sources: None,
         ai_prior: None,
+        ai_evidence: None,
         updated_at: NOW_MS,
     };
     a.store()

@@ -4,6 +4,7 @@ pub mod calls;
 pub mod confidence;
 pub mod cost;
 pub mod derived_condition;
+pub mod evidence;
 pub mod fingerprint;
 pub mod image_text;
 pub mod mentions;

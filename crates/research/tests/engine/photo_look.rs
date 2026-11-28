@@ -467,8 +467,8 @@ fn a26_c7a_three_photos_in_one_request_with_marking_photos() {
         }),
         images.clone(),
     );
-    let answer = json!({"reads": {WOOD: {"value": "Teak", "sure": true}}, "marking_photos": [2],
-                        "note": []});
+    let answer = json!({"reads": {WOOD: {"value": "Teak", "sure": true, "photos": [1]}},
+                        "marking_photos": [2], "note": []});
     let http = Arc::new(FakeResearchHttp::default());
     http.once(
         "POST",
