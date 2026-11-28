@@ -91,6 +91,7 @@ impl From<Error> for CommandError {
             Error::UploadIncomplete => "upload_incomplete",
             Error::RelativePath => "relative_path",
             Error::InvalidValue(_) => "invalid_value",
+            Error::SourceLinkUnavailable => "source_link_unavailable",
             Error::NotFound(_) => "not_found",
             Error::Timeout => "timeout",
             Error::Io(_) => "io",

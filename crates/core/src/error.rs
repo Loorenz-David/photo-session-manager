@@ -65,6 +65,8 @@ pub enum Error {
     UploadIncomplete,
     #[error("invalid_value: {0}")]
     InvalidValue(String),
+    #[error("source_link_unavailable")]
+    SourceLinkUnavailable,
     #[error("not_found: {0}")]
     NotFound(String),
     #[error("target_has_raw")]

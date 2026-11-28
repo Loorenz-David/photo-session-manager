@@ -38,6 +38,7 @@ short form with chapter pointers; when in doubt the chapter wins.
 ## Research assistant (book `08A`, `08B`; the code is `crates/research`)
 
 Research source links open in the item's Search this photo window beside a reference photo. ⌘-click opens the default browser.
+Settings → Research can name one writable source-link field. On a dealer page, Keep link saves the page address as a human field edit with Undo. A successful Put in or accepted Ask AI fill asks once per page whether to keep its link. Shopify lists of links use the same ordered list field as tags.
 What the person sees; the mechanics are in `02_architecture.md` §Research.
 - **What it does.** For one item session it looks at the photos, finds visually matching listings
   (Google Lens through SerpApi), reads the pages, compares them with the piece, reads labels and
@@ -392,6 +393,8 @@ label printed itself. Same key and store as conversations; labels need the scope
   the owner (`docs/process/flow.md`).
 
 ## Book pending updates (the code is ahead; describe the code's behaviour)
+
+- CR2: Shopify `list.url` is a writable Tags field; the book's 07A MC-13 type row should reflect this.
 | Topic | Code today | Book still says | Owner of the fix |
 |---|---|---|---|
 | AI spending ledger and Settings report (CR1) | `research_call_costs`, `spending.rs`, Settings → AI spending | `08B` MC-A8/MC-A11 describe cost in expiring call records; `08A` omits the report | orchestrator after CR1 review |

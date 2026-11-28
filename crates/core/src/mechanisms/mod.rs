@@ -23,6 +23,7 @@ pub mod retention;
 pub mod sameness;
 pub mod secrets;
 pub mod shot_order;
+pub mod source_link;
 pub mod staleness;
 pub mod status;
 pub mod template;

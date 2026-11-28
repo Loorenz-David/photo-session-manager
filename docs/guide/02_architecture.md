@@ -147,6 +147,7 @@ wrapper `services/search.ts`. Saved pages:
   equivalents reach the app also while the page has the keyboard, and the page itself still talks to nothing. The
   pinned photo zooms in the app's page (`components/zoom/ZoomablePhoto.tsx`: trackpad pinch and two-finger pan, click, drag, double-click). `components/zoom/zoom.ts` holds shared photo geometry and the wheel rule. Each page webview enables native WebKit trackpad magnification immediately after creation; this grants no app command access.
   Research source links call `search_window_open_url`: an open window receives `search_open_url` and adds a page tab; a closed window starts on a reference photo with that URL as its first tab.
+  The app page calls `search_source_field` and `search_keep_link` for the configured source field. Its page-address set asks once after successful field writes; only the app page can issue the write.
 - **Ask AI answers in words** (`AnswerCard.tsx`). `search_ask` takes `mode`: `suggest` (A12) or `answer`
   (`browse::AskMode::Answer`: instructions `ASK_ANSWER`, input `answer: true`, the Read schema then requires
   `answer` next to `keys`; nothing is written; `AskAnswer.answer` + `found` with each value's stored JSON). A found

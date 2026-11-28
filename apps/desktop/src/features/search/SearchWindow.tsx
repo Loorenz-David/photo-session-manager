@@ -25,6 +25,8 @@ import {
   researchMatches,
   savedPages,
   savePage,
+  sourceField,
+  keepLink,
   startLens,
   visualSearch,
   zoomPage,
@@ -33,6 +35,7 @@ import {
   type LensEvent,
   type PutText,
   type SavedPage,
+  type SourceField,
   type VisualMatch,
   type ZoomAction,
 } from '@/services/search';
@@ -189,6 +192,8 @@ export function SearchWindow({ sessionId, initialPhotoId, initialUrl }: { sessio
   const [theme] = useTheme();
   const [view, setView] = useState<SessionView | null>(null);
   const [fields, setFields] = useState<FormField[]>([]);
+  const [source, setSource] = useState<SourceField | null>(null);
+  const askedPages = useRef(new Set<string>());
   const [pinnedId, setPinnedId] = useState(initialPhotoId);
   const [tabs, setTabs] = useState<SearchTab[]>([]);
   const [activeId, setActiveId] = useState<number | null>(null);
@@ -234,6 +239,7 @@ export function SearchWindow({ sessionId, initialPhotoId, initialUrl }: { sessio
 
   useEffect(() => {
     let alive = true;
+    void Promise.resolve().then(() => sourceField(sessionId)).then(field => { if (alive) setSource(field); }).catch(() => undefined);
     getSessionView(sessionId)
       .then(next => {
         if (!alive) return;
@@ -334,7 +340,7 @@ export function SearchWindow({ sessionId, initialPhotoId, initialUrl }: { sessio
   const openUrlInNewTab = useCallback((url: string) => {
     if (tabsRef.current.length >= MAX_TABS) { toast.error(`At most ${MAX_TABS} searches can be open — close one first`); return; }
     const id = nextTabId.current++;
-    setTabs(current => [...current, { ...newTab(id, pinnedId), lens: 'idle', waiting: false }]);
+    setTabs(current => [...current, { ...newTab(id, pinnedId), page: { url, title: '', loading: true }, lens: 'idle', waiting: false }]);
     setActiveId(id);
     void goTo(sessionId, id, url).catch(error => toast.error(`Could not open the link: ${(error as Error).message}`));
   }, [pinnedId, sessionId]);
@@ -499,11 +505,56 @@ export function SearchWindow({ sessionId, initialPhotoId, initialUrl }: { sessio
     });
   }
 
+  function pageAddress(url: string): string { return url.split('#')[0]; }
+  function keepable(url: string): boolean {
+    try {
+      const host = new URL(url).hostname;
+      return /^https?:/.test(url) && host !== 'google.com' && !host.endsWith('.google.com')
+        && host !== 'lens.google.com';
+    } catch { return false; }
+  }
+  function alreadyHeld(url: string): boolean {
+    const value = fields.find(field => field.definition.key === source?.key)?.value?.value;
+    if (!value) return false;
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return (Array.isArray(parsed) ? parsed : [parsed]).some(entry => typeof entry === 'string' && pageAddress(entry) === pageAddress(url));
+    } catch { return false; }
+  }
+  async function keepCurrent(url: string) {
+    if (!source) return;
+    const address = pageAddress(url);
+    askedPages.current.add(address);
+    try {
+      const result = await keepLink(sessionId, address);
+      if (result.stored) setFields(current => current.map(field => field.definition.key === source.key
+        ? { ...field, value: result.stored } : field));
+      if (result.outcome === 'already') { toast.message(`Already in ${source.label}`); return; }
+      toast.success(`Link kept in ${source.label}`, { action: { label: 'Undo', onClick: () => {
+        void putBack(sessionId, source.key, result.previous).then(() => {
+          if (itemId !== undefined) void getForm(itemId).then(form => setFields(form.groups.flatMap(g => g.fields)));
+        }).catch(error => toast.error(`Could not undo: ${(error as Error).message}`));
+      } } });
+    } catch (error) { toast.error(`Could not keep the link: ${(error as Error).message}`); }
+  }
+  function offerLink() {
+    const url = tabsRef.current.find(tab => tab.id === activeRef.current)?.page?.url;
+    if (!source || !url || !keepable(url)) return;
+    const address = pageAddress(url);
+    if (askedPages.current.has(address) || alreadyHeld(address)) return;
+    askedPages.current.add(address);
+    toast.message(`Keep this page's link in ${source.label}?`, {
+      action: { label: 'Keep link', onClick: () => void keepCurrent(address) },
+      cancel: { label: 'No', onClick: () => undefined },
+    });
+  }
+
   /** "Put in <field>": the selected text. */
   async function put(field: FormField, selection: Selected) {
     const { key, label } = field.definition;
     try {
       confirmPut(key, label, selection.text, await putText(sessionId, key, selection.text));
+      offerLink();
     } catch (error) {
       toast.error((error as Error).message);
     }
@@ -513,6 +564,7 @@ export function SearchWindow({ sessionId, initialPhotoId, initialUrl }: { sessio
   async function putFound(found: AskFound) {
     try {
       confirmPut(found.key, found.label, found.value, await putValue(sessionId, found.key, found.value_json));
+      offerLink();
     } catch (error) {
       toast.error((error as Error).message);
     }
@@ -526,6 +578,7 @@ export function SearchWindow({ sessionId, initialPhotoId, initialUrl }: { sessio
       if (mode === 'answer' && tabId !== null) {
         updateTab(tabId, { answer: { question: instruction, text: answer.answer, found: answer.found, host: hostOf(selection.url) } });
       }
+      if (mode === 'suggest' && answer.suggested.length > 0) offerLink();
       return { mode, suggested: answer.suggested, notWritten: answer.not_written };
     } catch (error) {
       toast.error(`Ask AI: ${(error as Error).message}`);
@@ -651,6 +704,9 @@ export function SearchWindow({ sessionId, initialPhotoId, initialUrl }: { sessio
           ) : (
             <Button variant="outline" size="sm" title="Keep this page for this item" disabled={mode !== 'web' || !page || !/^https?:/.test(page.url)} onClick={() => void saveCurrent()}><Bookmark /> Save page</Button>
           )}
+          {source && <Button variant="outline" size="sm" disabled={!page || !keepable(page.url)}
+            title={!page || !keepable(page.url) ? 'Open a page to keep its link' : `Keep this page's link in ${source.label}`}
+            onClick={() => page && void keepCurrent(page.url)}>Keep link</Button>}
         </div>
 
         {pages.length > 0 && (

@@ -3353,6 +3353,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::conversations::conversation_attachable,
         commands::search::search_window_open,
         commands::search::search_window_open_url,
+        commands::search::search_source_field,
+        commands::search::search_keep_link,
         commands::search::search_web_place,
         commands::search::search_web_go,
         commands::search::search_web_step,

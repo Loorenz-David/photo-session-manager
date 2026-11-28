@@ -17,6 +17,7 @@ use crate::{
     },
     mechanisms::{
         publish_partition::is_conflict,
+        source_link::{self, Kept, Outcome},
         values::{
             PhotoId, canonical_json, canonicalize, is_severity_set, selected_condition_photos,
         },
@@ -512,7 +513,49 @@ pub struct AttributesService<'a> {
     history: Option<&'a History>,
 }
 
+pub struct KeepLinkResult {
+    pub outcome: Option<Outcome>,
+    pub stored: Option<Value>,
+    pub previous: Option<String>,
+}
+
 impl<'a> AttributesService<'a> {
+    pub fn keep_link(&self, item_id: i64, key: &str, url: &str) -> Result<KeepLinkResult> {
+        if key.is_empty() {
+            return Err(Error::SourceLinkUnavailable);
+        }
+        let definition = self
+            .definitions(self.integration)?
+            .into_iter()
+            .find(|d| d.key == key)
+            .filter(source_link::eligible)
+            .ok_or(Error::SourceLinkUnavailable)?;
+        let previous = self
+            .values(item_id)?
+            .into_iter()
+            .find(|v| v.key == key)
+            .map(|v| v.value);
+        let current = previous
+            .as_deref()
+            .and_then(|v| serde_json::from_str::<Json>(v).ok());
+        match source_link::keep_link(definition.core_type, current.as_ref(), url)
+            .map_err(|_| Error::SourceLinkUnavailable)?
+        {
+            Kept::Already => Ok(KeepLinkResult {
+                outcome: None,
+                stored: None,
+                previous,
+            }),
+            Kept::Write { value, outcome } => {
+                let stored = self.set_value(item_id, key, value, Provenance::Human)?;
+                Ok(KeepLinkResult {
+                    outcome: Some(outcome),
+                    stored: Some(stored),
+                    previous,
+                })
+            }
+        }
+    }
     /// Read the remote schema before opening the transaction, then replace both tables together.
     pub fn refresh_schema(&self, adapter: &dyn CommerceAdapter) -> Result<()> {
         let schema = adapter.attributes_schema()?;

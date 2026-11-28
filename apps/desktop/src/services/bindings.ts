@@ -277,6 +277,8 @@ export const commands = {
 	searchWindowOpen: (sessionId: CommandId, photoId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("search_window_open", { sessionId, photoId })),
 	/**  Opens a research source beside the session's reference photo. */
 	searchWindowOpenUrl: (sessionId: CommandId, url: string) => typedError<null, CommandError>(__TAURI_INVOKE("search_window_open_url", { sessionId, url })),
+	searchSourceField: (sessionId: CommandId) => typedError<SourceFieldDto | null, CommandError>(__TAURI_INVOKE("search_source_field", { sessionId })),
+	searchKeepLink: (sessionId: CommandId, url: string) => typedError<KeepLinkDto_Serialize, CommandError>(__TAURI_INVOKE("search_keep_link", { sessionId, url })),
 	/**
 	 *  Where the browser area is in the app's page (CSS pixels of the app's page, i.e. logical
 	 *  points), and whether the current tab's page webview shows (hidden while the window's own
@@ -1439,6 +1441,20 @@ export type ItemStockDto_Serialize = {
 	choice: StockChoiceDto | null,
 };
 
+export type KeepLinkDto = KeepLinkDto_Serialize | KeepLinkDto_Deserialize;
+
+export type KeepLinkDto_Deserialize = {
+	outcome: string,
+	stored?: AttributeValueDto_Deserialize | null,
+	previous?: string | null,
+};
+
+export type KeepLinkDto_Serialize = {
+	outcome: string,
+	stored: AttributeValueDto_Serialize | null,
+	previous: string | null,
+};
+
 /**
  *  One key of an observation and the owner's standing on it (`accepted`, `corrected`,
  *  `kept_previous`, `dismissed`, `typed`, `unchecked`, `shop_default`, `imported`, `empty`).
@@ -2426,6 +2442,7 @@ export type ResearchSettingsDto = ResearchSettingsDto_Serialize | ResearchSettin
  *  research engine validates it before it is saved (R7·U1).
  */
 export type ResearchSettingsDto_Deserialize = {
+	source_link_key: string,
 	source_wait_seconds: number,
 	attribution_keys: string[],
 	fill_keys: string[],
@@ -2449,6 +2466,7 @@ export type ResearchSettingsDto_Deserialize = {
  *  research engine validates it before it is saved (R7·U1).
  */
 export type ResearchSettingsDto_Serialize = {
+	source_link_key: string,
 	source_wait_seconds: number,
 	attribution_keys: string[],
 	fill_keys: string[],
@@ -2995,6 +3013,12 @@ export type ShownSuggestionsDto = {
 	session_id: CommandId,
 	n_withheld: number,
 	conflict_keys: string[],
+};
+
+export type SourceFieldDto = {
+	key: string,
+	label: string,
+	kind: string,
 };
 
 export type SourceSpendDto = {

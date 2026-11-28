@@ -1,5 +1,5 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { commands, type AskAnswerDto_Serialize, type AskFoundDto, type PutTextDto_Serialize, type SavedPageDto, type SelectionAnswerDto_Serialize, type VisualMatchDto_Serialize } from './bindings';
+import { commands, type AskAnswerDto_Serialize, type AskFoundDto, type PutTextDto_Serialize, type SavedPageDto, type SelectionAnswerDto_Serialize, type VisualMatchDto_Serialize, type SourceFieldDto, type KeepLinkDto_Serialize } from './bindings';
 import { unwrap } from './sessions';
 
 /** Owner correction A12: the "Search this photo" window. A18: every search runs in its own tab (`tab`). */
@@ -9,6 +9,8 @@ export type SelectionAnswer = SelectionAnswerDto_Serialize;
 export type AskAnswer = AskAnswerDto_Serialize;
 export type AskFound = AskFoundDto;
 export type PutText = PutTextDto_Serialize;
+export type SourceField = SourceFieldDto;
+export type KeepLink = KeepLinkDto_Serialize;
 /** A18: "Ask AI…" answers in words (`answer`) or sends suggestions to AI review (`suggest`). */
 export type AskMode = 'answer' | 'suggest';
 export type ZoomAction = 'in' | 'out' | 'reset';
@@ -20,6 +22,12 @@ export async function openSearchWindow(sessionId: number, photoId: number): Prom
 
 export async function openSearchWindowOnUrl(sessionId: number, url: string): Promise<void> {
   unwrap(await commands.searchWindowOpenUrl(sessionId, url));
+}
+export async function sourceField(sessionId: number): Promise<SourceField | null> {
+  return unwrap(await commands.searchSourceField(sessionId));
+}
+export async function keepLink(sessionId: number, url: string): Promise<KeepLink> {
+  return unwrap(await commands.searchKeepLink(sessionId, url));
 }
 
 /** Where the browser area is (CSS pixels of the window), which tab shows there, and whether it shows. */
