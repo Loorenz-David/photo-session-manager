@@ -43,6 +43,9 @@ additions: `crates/testkit/tests/suite/p01_storage_identity.rs` (add `research_c
 assertions otherwise unchanged. (4) The closing gate in full, once (workspace suite, whole-workspace clippy and fmt,
 `cd apps/desktop && npm test`, typecheck, build). One `CHECKPOINT (not approved):` commit per item or one for all;
 then the handoff with the whole milestone's rows (r1's evidence for U1–U3 stands; re-run only what you touch).
+**Cut session (16:06–16:08):** a continuation session started on these four items and was cut by Codex's usage limit
+after two minutes, leaving **uncommitted edits** in the tree (ResearchPanel, p09 test, store port, remote, retention,
+sessions, SQLite store, research api/runs, writer/api). Read `git diff` first: keep what serves items (1)–(3), finish it.
 
 | Unit | What it builds | Criteria | Rows | Changes app files |
 |---|---|---|---|---|
