@@ -27,16 +27,21 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   HD1 still reads remote pictures/cleared over all sessions. Resolved by the orchestrator from the plan's contracts:
   master plan §3 **Perimeter rule** (for CR1–CR3) and a Continuation block in CR1 (finish C9, HD1 one-session reads,
   the two tests, full gate). Attempt archived; CR1 relaunched.
+- **CR1 APPROVED (2026-11-28 17:27).** Continuation implement 17:01–17:14 (Codex Sol, `6e991530`); review r1
+  CHANGES_REQUESTED (two small: stage names in AI spending, a too-loose width test); fix r2 (Luna) done but its commit was
+  refused by the sandbox's git lock (implement sessions commit fine; fix sessions did not) — orchestrator committed it
+  (`599d216a`), handoff DONE, `RESUME=1`; re-review r2 APPROVED. Narrative relayed. Notes in `backlog_corrections/`.
+  Open note for later: a deleted session's AI cost drops out of totals.
 
 ## Milestones (to be planned)
 | Id | What it changes | State |
 |---|---|---|
-| CR1_quick_fixes | header that does not move; publish a selection straight to the photo confirmation; AI spending in Settings | planned |
+| CR1_quick_fixes | header that does not move; publish a selection straight to the photo confirmation; AI spending in Settings | APPROVED |
 | CR2_search_window | trackpad zoom (shared); research links open in the search window; source-link field with Keep link and ask-once | planned |
 | CR3_photos_while_checking | large photo view in the form, right-click Search, photo numbers; AI photo mentions with hover preview; evidence kind per value | planned |
 
 ## Run in flight
-`PSM_CODEX_OUT=stop tools/pipeline/run_phase.sh phase CR1_quick_fixes` (continuation, after the owner's Codex reset), started 2026-11-28.
+`PSM_CODEX_OUT=stop tools/pipeline/run_phase.sh phase CR2_search_window`, started 2026-11-28 ~17:30.
 (Before: planner: `claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_plan_r1.md`, started 2026-11-28 (orchestrator = the session that shaped A35, owner: "you will be acting as the orchestrator, we can start"); finished.)
 
 ## Next
