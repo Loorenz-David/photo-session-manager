@@ -36,16 +36,27 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   WKWebView magnification wired (log `allowed=true`), not yet tried on a real trackpad (owner try-out step 2). Notes:
   Keep link hover wording, settings hint, google country domains. Narrative relayed.
 
-## Milestones (to be planned)
+- **CR3 APPROVED_WITH_NOTES (2026-11-28 19:55).** First attempt (Codex Sol) cut by Codex usage at 18:07; owner: "you
+  can continue using claude" → archived, relaunched with `PSM_IMPLEMENTER=claude` (Opus). Implement 19:00–19:47 (four
+  units, `87ffd546`…`601f6732`), review r1, no fix. Notes in `backlog_corrections/CR3_photos_while_checking.md`; the
+  first one matters: **the Observe/Condition instructions never say a read's `photos` holds call indexes** (while the
+  mention rule says labels) → "From photos" chips can name the wrong photos; one sentence + `INSTRUCTIONS_VERSION` 5.
+  Owner told; first item of the next correction round. Narrative relayed.
+- **Wrap-up (2026-11-28):** book folded: 07A MC-13 row `list.url` → `tags`; 08B MC-A8/MC-A11 cost ledger
+  `research_call_costs` kept by retention (deleted-session gap stated as open). Guide 01 pending rows for both
+  removed. Branch pushed; PR to `main` opened; waiting for the owner.
+
+## Milestones
 | Id | What it changes | State |
 |---|---|---|
 | CR1_quick_fixes | header that does not move; publish a selection straight to the photo confirmation; AI spending in Settings | APPROVED |
 | CR2_search_window | trackpad zoom (shared); research links open in the search window; source-link field with Keep link and ask-once | APPROVED |
-| CR3_photos_while_checking | large photo view in the form, right-click Search, photo numbers; AI photo mentions with hover preview; evidence kind per value | planned |
+| CR3_photos_while_checking | large photo view in the form, right-click Search, photo numbers; AI photo mentions with hover preview; evidence kind per value | APPROVED |
 
 ## Run in flight
-`PSM_IMPLEMENTER=claude tools/pipeline/run_phase.sh phase CR3_photos_while_checking` (owner 2026-11-28: "you can continue using claude"; Opus implements and fixes), started ~18:15.
-(Before: planner: `claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_plan_r1.md`, started 2026-11-28 (orchestrator = the session that shaped A35, owner: "you will be acting as the orchestrator, we can start"); finished.)
+None.
 
 ## Next
-Relay the planner's milestone map; wait for the owner's go; ask about Codex allowance before CR1.
+The owner tries the branch (the three narratives' try-out steps; page pinch on a real trackpad; CR3 step 5 checks the
+"From photos" chips) and merges the PR. Next correction round (fresh orchestrator session): first the CR3 photo-index
+sentence, then the backlog notes the owner wants (Tab in the large view, deleted-session spend, Keep link wording).

@@ -168,8 +168,12 @@ each blank-line-separated paragraph becomes `<p>…</p>` with `& < > "` escaped.
 | `rating` | `rating` | JSON `{"value", "scale_min", "scale_max"}` as decimal strings |
 | `money` | `money` | JSON `{"amount", "currency_code"}` |
 | `url` | `url` | the URL |
+| `list.url` | `tags` | JSON array of URL strings (A35 (1): the source-link field; a link is appended with no duplicate) |
 | `list.file_reference` limited to images, **only** the definition named by `condition_photos_key` | `media_list` | MC-14, 09A MC-24 |
 | `file_reference`, `metaobject_reference`, `product_reference`, their `list.` forms, anything else | `reference` | never sent |
+
+(Row `list.url` added 2026-11-28, changelog A35, from the CR2 build: Shopify accepts a JSON array of strings for it,
+so it is writable as tags instead of falling to `reference`.)
 
 **Invariant (M20).** A publish writes only keys whose confirmed local value differs from the
 platform value; it never clears or overwrites a key the photographer has no local value for; a

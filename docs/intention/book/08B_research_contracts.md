@@ -460,6 +460,8 @@ send, `unknown` on resume, an error reply without usage) costs `fallback_call_us
 never sent (`not_sent`, class `offline`) costs 0. A reported unit that is missing from the table is charged the
 fallback and logged. `research_runs.cost` is the sum of its calls, updated in the transaction that records each
 reply.
+The same transaction writes the call's cost to the ledger of MC-A11 (A35 (7)); writer and search-window calls are
+recorded there too, so the Settings report covers all AI spending.
 
 **Stop rule** (owner card 5 = B, 2026-11-12; checked in the transaction of MC-A5 step 1, before every call):
 with `reserve` = `fallback_call_usd` of the stage 7 model, a call of stages 1–6 is made only if
@@ -619,6 +621,13 @@ every confidence. Conflicts are among them, and the form marks them.
 (`mechanisms::retention`). The check runs at launch and hourly. Kept while the item exists: `research_runs`,
 `research_steps`, `research_feedback`, `research_outbound` (the HA3 proof is small and must outlive the bytes)
 and `research_stage_outputs` (R-IA26).
+
+**Amended (A35 (7), 2026-11-28, CR1):** every call's cost is also written, in the same transaction as its reply, to
+a **cost ledger** `research_call_costs` (call id, run id, stage, `started_at`, `cost_micro_usd`) that retention
+never deletes, so Settings → AI spending (today, this month, all time; Research, Writer, Search window) stays
+whole after the detailed call records expire. Older runs whose calls were already gone count as "Earlier runs"
+from `research_runs.cost`. Open (backlog): deleting a session deletes its runs, and the report then skips that
+session's ledger rows, so its spend leaves the totals.
 
 **Export selection.** Runs whose `started_at` local date is in `[from, to]` inclusive, or all runs of the chosen
 items. Layout: `research-export-<local YYYYMMDD-HHMMSS>/<item id>-<folder key>/run-<id>/` containing
