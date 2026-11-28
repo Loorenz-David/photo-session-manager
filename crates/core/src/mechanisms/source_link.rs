@@ -75,6 +75,34 @@ pub fn keep_link(
 mod tests {
     use super::*;
     #[test]
+    fn cr2_source_link_eligibility_requires_writable_shop_single_or_list_field() {
+        use crate::domain::attribute::AttributeGroup;
+        let mut definition = Definition {
+            integration: "shopify".into(),
+            key: "custom.sources".into(),
+            label: "Sources".into(),
+            core_type: CoreType::Tags,
+            choices: vec![],
+            validations: json!({}),
+            group: AttributeGroup::Details,
+            description: None,
+            writable: true,
+        };
+        assert!(eligible(&definition));
+        definition.writable = false;
+        assert!(!eligible(&definition));
+        definition.writable = true;
+        definition.integration = "core".into();
+        assert!(!eligible(&definition));
+        definition.integration = "shopify".into();
+        definition.core_type = CoreType::Choice;
+        assert!(!eligible(&definition));
+    }
+    #[test]
+    fn cr2_page_address_removes_only_fragment() {
+        assert_eq!(page_address("https://a.se/p?q=1#top"), "https://a.se/p?q=1");
+    }
+    #[test]
     fn cr2_c7a_empty_list_adds_without_fragment() {
         assert_eq!(
             keep_link(CoreType::Tags, None, "https://a.se/p#top"),

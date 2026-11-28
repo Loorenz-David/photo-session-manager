@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR2 — The search window (changelog A35 (3), (2), (1))
 
-**Tracker:** NOT_STARTED (2026-11-28, planner)
+**Tracker:** IMPLEMENTED (2026-11-28, codex) — four unit checkpoints; native page magnification, shared photo zoom, research links in search tabs, source-link field and Keep link; closing gate green.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -377,3 +377,4 @@ On this Mac, the app built from this branch, with the real data and the trackpad
    something in: it asks again. Check the field in the form: the addresses are there, each once; ⌘Z takes back the last.
 
 ## Review log
+- 2026-11-28, codex, implement r1: U1 `48ca4908`, U2 `a4605ff4`, U3 `2e2ac56b`, U4 `20e74508`. Built native WKWebView magnification, shared photo zoom, URL-open research tabs, and source-link storage/setting/window flow. Assumptions: non-macOS magnification is unavailable; an offered source prompt counts as asked as soon as displayed; the window reads a source field's held value from the form. Deviation: removed the popup shim's no-op `postMessage` property to meet C1(b); added route wiring in `main.tsx`, settings DTO in `commands/settings.rs`, generated bindings and fixture updates. Native GUI probe not run in this unattended shell session; owner try-out covers it. Closing gate: build, workspace suite, clippy, fmt, stub sidecar, typecheck, UI suite all green. Focused criterion tests added after the closing gate passed; their four UI files and core/type-map modules were rerun green, with no production change after the gate.

@@ -32,6 +32,12 @@ it('cr2_c11b_choice_saves_the_source_key', async () => {
   screen.getByRole('button', { name: 'Save research settings' }).click();
   await waitFor(() => expect(saveResearchSettings).toHaveBeenCalledWith(expect.objectContaining({ source_link_key: 'custom.sources' })));
 });
+it('cr2_c11b_none_saves_an_empty_key', async () => {
+  render(<ResearchSection research={{ ...research, source_link_key: 'custom.sources' }} shopDomain="shop.myshopify.com" />);
+  await chooseValue(screen.getByRole('combobox', { name: 'Source link field' }), '');
+  screen.getByRole('button', { name: 'Save research settings' }).click();
+  await waitFor(() => expect(saveResearchSettings).toHaveBeenCalledWith(expect.objectContaining({ source_link_key: '' })));
+});
 it('cr2_c11c_no_shop_explains_field_cannot_be_chosen', () => {
   render(<ResearchSection research={research} shopDomain={null} />);
   expect(screen.queryByRole('combobox', { name: 'Source link field' })).toBeNull();

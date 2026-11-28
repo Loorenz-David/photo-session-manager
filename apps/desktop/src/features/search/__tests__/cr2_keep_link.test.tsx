@@ -56,9 +56,13 @@ it('cr2_c10b_keep_link_uses_page_address_and_undo', async () => {
 });
 it('cr2_c10c_google_pages_cannot_be_kept_or_prompted', async () => {
   await open('https://www.google.com/search?q=chair');
-  expect(screen.getByRole('button', { name: 'Keep link' })).toBeDisabled();
-  await put();
-  expect(toast.message).not.toHaveBeenCalledWith(expect.stringContaining('Keep this page'), expect.anything());
+  for (const url of ['https://www.google.com/search?q=chair', 'https://lens.google.com/upload', 'https://consent.google.com/x']) {
+    act(() => handlers.page({ session_id: 7, tab: 1, url, title: 'Google', loading: false }));
+    expect(screen.getByRole('button', { name: 'Keep link' })).toBeDisabled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Put in Designer' }));
+    await waitFor(() => expect(search.putText).toHaveBeenCalled());
+  }
+  expect(vi.mocked(toast.message).mock.calls.some(([title]) => String(title).startsWith('Keep this page'))).toBe(false);
 });
 it('cr2_c10d_put_in_asks_once_and_keep_calls_the_command', async () => {
   await open(); await put();
@@ -105,5 +109,17 @@ it('cr2_c10g_accepted_fill_from_ask_ai_prompts_for_the_page', async () => {
   fireEvent.click(screen.getByRole('radio', { name: /Fill fields/ }));
   fireEvent.change(screen.getByLabelText('Instruction for AI'), { target: { value: 'Who designed it?' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send to AI' }));
+  await waitFor(() => expect(toast.message).toHaveBeenCalledWith("Keep this page's link in Sources?", expect.anything()));
+});
+it('cr2_c10g_answer_mode_put_in_also_prompts_for_its_page', async () => {
+  vi.mocked(search.askAi).mockResolvedValue({ suggested: [], not_written: [], answer: 'Wegner', found: [{ key: 'custom.designer', label: 'Designer', value: 'Wegner', value_json: '"Wegner"', quote: 'Wegner' }], cost_micro_usd: 0 });
+  await open('https://www.pamono.se/r');
+  fireEvent.click(screen.getByRole('button', { name: /Ask AI/ }));
+  fireEvent.change(screen.getByLabelText('Instruction for AI'), { target: { value: 'Who designed it?' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to AI' }));
+  const card = await screen.findByRole('region', { name: 'AI answer' });
+  expect(card).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Put “Wegner” in Designer/ }));
+  await waitFor(() => expect(search.putValue).toHaveBeenCalledWith(7, 'custom.designer', '"Wegner"'));
   await waitFor(() => expect(toast.message).toHaveBeenCalledWith("Keep this page's link in Sources?", expect.anything()));
 });

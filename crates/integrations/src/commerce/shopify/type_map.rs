@@ -360,6 +360,18 @@ mod tests {
     }
 
     #[test]
+    fn cr2_c9a_list_url_is_writable_tags() {
+        assert_eq!(
+            to_core(
+                "list.url",
+                &json!([]),
+                &json!({"admin":"PUBLIC_READ_WRITE"})
+            ),
+            (CoreType::Tags, true)
+        );
+    }
+
+    #[test]
     fn mc13_from_platform_shapes() {
         assert_eq!(
             from_platform_string(
