@@ -3,7 +3,7 @@ import { money } from '@/lib/money';
 import { researchSpending, type SpendingReport } from '@/services/research';
 
 const sourceNames: Record<string, string> = { research: 'Research', writer: 'Writer', search_window: 'Search window' };
-const stageNames: Record<string, string> = { observe: 'Look at photos', find: 'Find', read: 'Read', compare: 'Compare', labels: 'Labels', condition: 'Condition', decide: 'Decide', write: 'Write' };
+const stageNames: Record<string, string> = { observe: 'Look at photos', find: 'Visual search', read: 'Read pages', compare: 'Compare', labels: 'Labels', condition: 'Condition', decide: 'Decide', write: 'Write texts' };
 
 /** A read on opening, over the durable cost ledger and the older run totals. */
 export function SpendingSection({ active }: { active: boolean }) {

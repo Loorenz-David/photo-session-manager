@@ -55,7 +55,16 @@ it('cr1_c2c_output_slot_fills_with_export', async () => {
 it('cr1_c2e_slots_have_fixed_css_width_and_flex', async () => {
   // @ts-expect-error Node types are deliberately absent from the desktop UI tsconfig.
   const css: string = await import('node:fs/promises').then(fs => fs.readFile('src/styles/globals.css', 'utf8'));
-  for (const name of ['arrange', 'output']) expect(css).toMatch(new RegExp(`\\.header-slot-${name}\\s*\\{[^}]*width:\\s*[^;]+;[^}]*flex:\\s*none`));
+  for (const name of ['arrange', 'output']) {
+    const body = css.match(new RegExp(`\\.header-slot-${name}\\s*\\{([^}]*)\\}`))?.[1];
+    expect(body).toBeDefined();
+    const declarations = new Map(body!.split(';').map(declaration => {
+      const [property, ...value] = declaration.split(':');
+      return [property.trim(), value.join(':').trim()];
+    }));
+    expect(declarations.get('width')).toBeTruthy();
+    expect(declarations.get('flex')).toBe('none');
+  }
 });
 
 it('cr1_c2f_pending_arrange_cannot_be_clicked', () => {
