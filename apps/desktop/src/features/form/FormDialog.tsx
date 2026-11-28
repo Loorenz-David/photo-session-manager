@@ -34,6 +34,7 @@ import { CustomizeMode } from './CustomizeMode';
 import { IdentityEditor } from './IdentityEditor';
 import { ItemTypePicker, useItemTypes } from './ItemTypePicker';
 import { MediaColumn } from './MediaColumn';
+import { LargePhoto } from './LargePhoto';
 import { MetafieldInput, type FieldPresets } from './MetafieldInput';
 import type { ConflictActions } from './AiPopover';
 import { AiReviewTab, type ReviewEntry } from './AiReviewTab';
@@ -135,6 +136,8 @@ function useResearchStatus(sessionId: number | undefined, onChanged: () => void)
 /** The product details form (NOTES §Screens 6–7): a dialog over the workspace. */
 export function FormDialog({ open, onOpenChange, ...rest }: FormDialogProps) {
   const closeBody = useRef<(() => void) | null>(null);
+  const dialogContent = useRef<HTMLDivElement | null>(null);
+  const [largePhotoId, setLargePhotoId] = useState<number | null>(null);
   const changeOpen = (next: boolean) => {
     if (next) onOpenChange(true);
     else if (closeBody.current) closeBody.current();
@@ -143,16 +146,27 @@ export function FormDialog({ open, onOpenChange, ...rest }: FormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       {/* P67 (changelog 46 (5)): focus is not put in the Item type picker on open (see FormBody). */}
-      <DialogContent showCloseButton={false} onOpenAutoFocus={event => event.preventDefault()} className="flex h-[min(820px,92vh)] w-[min(1120px,96vw)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
-        {open && <FormBody close={() => onOpenChange(false)} registerClose={close => { closeBody.current = close; }} {...rest} />}
+      <DialogContent ref={dialogContent} showCloseButton={false} onOpenAutoFocus={event => event.preventDefault()}
+        onEscapeKeyDown={event => { if (largePhotoId !== null) { event.preventDefault(); setLargePhotoId(null); } }}
+        onPointerDownOutside={event => { if ((event.target as Element)?.closest?.('[data-large-photo]')) event.preventDefault(); }}
+        onInteractOutside={event => { if ((event.target as Element)?.closest?.('[data-large-photo]')) event.preventDefault(); }}
+        className="flex h-[min(820px,92vh)] w-[min(1120px,96vw)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
+        {open && <FormBody close={() => { setLargePhotoId(null); onOpenChange(false); }} registerClose={close => { closeBody.current = close; }}
+          largePhotoId={largePhotoId} onLargePhoto={setLargePhotoId} dialogContent={dialogContent} {...rest} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-type FormBodyProps = Omit<FormDialogProps, 'open' | 'onOpenChange'> & { close: () => void; registerClose: (close: () => void) => void };
+type FormBodyProps = Omit<FormDialogProps, 'open' | 'onOpenChange'> & {
+  close: () => void;
+  registerClose: (close: () => void) => void;
+  largePhotoId: number | null;
+  onLargePhoto: (id: number | null) => void;
+  dialogContent: React.RefObject<HTMLDivElement | null>;
+};
 
-function FormBody({ item, photos, onItemChanged, close, registerClose, remoteRead, position, onPosition, sessionId, reviewFirst = false, review, field = null }: FormBodyProps) {
+function FormBody({ item, photos, onItemChanged, close, registerClose, largePhotoId, onLargePhoto, dialogContent, remoteRead, position, onPosition, sessionId, reviewFirst = false, review, field = null }: FormBodyProps) {
   const state = useFormState(item.id);
   const { form } = state;
   const [step, setStep] = useState<Step>(position?.step ?? 'details');
@@ -447,7 +461,7 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, remoteRea
       ) : (
         <>
           <div className="flex min-h-0 flex-1">
-            <MediaColumn photos={photos} step={step === REVIEW_STEP ? 'details' : step} />
+            <MediaColumn photos={photos} step={step === REVIEW_STEP ? 'details' : step} onView={onLargePhoto} />
             <section ref={fieldsSection} onScroll={event => onPosition?.({ step, scroll: event.currentTarget.scrollTop })} className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5" aria-label={step === REVIEW_STEP ? REVIEW_LABEL : `${STEP_LABEL[step]} fields`}>
               {readFailed && (
                 <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -584,6 +598,8 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, remoteRea
           </footer>
         </>
       )}
+      {largePhotoId !== null && <LargePhoto photoId={largePhotoId} photos={photos} fields={fieldsSection} dialog={dialogContent}
+        onPhoto={onLargePhoto} onClose={() => onLargePhoto(null)} />}
     </>
   );
 }
