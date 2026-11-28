@@ -26,6 +26,10 @@ right-click menu (View larger, Search this photo) (PN, A35 (4)).
 the export of research files; the search window (CR2); the writer's own texts (titles, descriptions) never mention
 photos and are untouched.
 
+**Cut session (orchestrator, 2026-11-28 18:07):** the first implement session started Unit 1 and was cut by Codex's
+usage limit after two minutes, leaving **uncommitted edits** (`FormDialog.tsx`, `MediaColumn.tsx`, the a12 search test,
+new `LargePhoto.tsx`, `photoNumbers.ts`). Read `git diff` and `git status` first: keep what serves Unit 1, finish it.
+
 ## How to work this plan (flow.md §10, master_plan_corrections.md §3)
 One runner phase of 4 units, in order; after each, its **Unit test commands**, then a `CHECKPOINT (not approved):`
 commit of that unit's paths. Row ids `CR3·C<n>(<row>)`; tests named after their row (`cr3_c6d_<slug>`). Open details:

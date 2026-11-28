@@ -44,7 +44,9 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR3_photos_while_checking | large photo view in the form, right-click Search, photo numbers; AI photo mentions with hover preview; evidence kind per value | planned |
 
 ## Run in flight
-`PSM_CODEX_OUT=stop tools/pipeline/run_phase.sh phase CR3_photos_while_checking`, started 2026-11-28 ~18:06.
+None. **Stopped: Codex out of usage** (CR3 implement, 18:07, two minutes in; uncommitted U1 edits kept, plan notes them).
+After the owner's reset: `rm .pipeline/runs/CODEX_OUT; tools/pipeline/run_phase.sh archive CR3_photos_while_checking;
+PSM_CODEX_OUT=stop tools/pipeline/run_phase.sh phase CR3_photos_while_checking`.
 (Before: planner: `claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_plan_r1.md`, started 2026-11-28 (orchestrator = the session that shaped A35, owner: "you will be acting as the orchestrator, we can start"); finished.)
 
 ## Next
