@@ -18,6 +18,8 @@ use tauri::State;
 pub struct PreviewItemDto {
     #[specta(type = specta_typescript::Number)]
     pub session_id: i64,
+    pub name: String,
+    pub sku: String,
     #[specta(type = Vec<specta_typescript::Number>)]
     pub main: Vec<i64>,
     #[specta(type = Vec<specta_typescript::Number>)]
@@ -90,6 +92,8 @@ impl From<PublishPreview> for PreviewDto {
                 .into_iter()
                 .map(|p| PreviewItemDto {
                     session_id: p.session_id,
+                    name: p.name,
+                    sku: p.sku,
                     main: p.main,
                     condition: p.condition,
                     main_thumbnails: p.main_thumbnails,

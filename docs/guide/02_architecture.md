@@ -783,6 +783,8 @@ of that folder (`variant_background` → `resync_folder`).
   (wrappers `labelsCheck`, `labelsPreview`, `labelsGenerate`, `labelsPartial`, `labelsDownload`; error codes
   `labels_busy`, `labels_nothing`, `labels_preview_failed`, `labels_save_failed`, `not_found` added to L1's).
 
+Batch publish opens `PublishPopover modal` directly from `SessionsPage` with all selected ids. The preview carries each product name and SKU; `PublishService::confirm` still makes one confirmed transaction.
+
 ## Research (book `08A`, `08B` + changelog 12–18; `docs/implementation/master_plan_research.md` §5, §6)
 Names below are real after R13. The engine is one isolated crate; app code changes only at the seams
 listed in the research master plan §5 "Seams".
@@ -974,7 +976,7 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   SessionsPanel, review buttons/keys/swipe, ArchivedView, `useWorkspaceState.ts`, `order.ts`,
   `outputs.ts`; shooting templates: ContainerGrid, TemplateInfoDialog, TemplateWarning, `templateDrop.ts`,
   `useTemplateView.ts`), `compose` (editor; see above), `form` (FormDialog, StepTabs, MetafieldInput, kinds,
-  ItemTypePicker, StockFields, AI pills, AiReviewTab, ResearchPanel), `publish` (PublishPopover, PublishProgress, BatchQueue,
+  ItemTypePicker, StockFields, AI pills, AiReviewTab, ResearchPanel), `publish` (PublishPopover, PublishProgress,
   FailurePopover, NotificationsDrawer, `usePublish.ts`), `settings` (SettingsPage, CameraSection,
   FingerprintBox, StorageSection, StockSection, ResearchSection, ShopFieldPicker, `cameraSteps.ts`; a drawer of sections: SettingsNav, TemplatesSection, TemplateExample), `health`, `history`, `pending`.
 - `components/ui/` shadcn primitives; `components/pending/` skeletons; `styles/tokens.css` from the

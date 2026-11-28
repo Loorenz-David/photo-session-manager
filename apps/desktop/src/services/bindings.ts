@@ -2111,6 +2111,8 @@ export type PreviewItemDto = PreviewItemDto_Serialize | PreviewItemDto_Deseriali
 
 export type PreviewItemDto_Deserialize = {
 	session_id: number,
+	name: string,
+	sku: string,
 	main: number[],
 	condition: number[],
 	main_thumbnails: (string | null)[],
@@ -2134,6 +2136,8 @@ export type PreviewItemDto_Deserialize = {
 
 export type PreviewItemDto_Serialize = {
 	session_id: number,
+	name: string,
+	sku: string,
 	main: number[],
 	condition: number[],
 	main_thumbnails: (string | null)[],

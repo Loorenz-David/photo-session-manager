@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ClipboardList, PenLine, SlidersHorizontal, Sparkles, Wand2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -6,7 +6,6 @@ import { ActionButton } from '@/components/ui/action-button';
 import { SkeletonFields } from '@/components/pending/SkeletonFields';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
-import { cn } from '@/lib/utils';
 import {
   PRODUCT_TITLE,
   acceptAllSuggestions,
@@ -74,10 +73,6 @@ type FormDialogProps = {
   photos: Photo[];
   /** SKU or barcode changed: the workspace reloads its view. */
   onItemChanged: () => void;
-  /** Filled by the publish phase (P15). */
-  publishSlot?: ReactNode;
-  queueStrip?: ReactNode;
-  queueConfirm?: () => void;
   /** P67: the batch's read of this item's linked product (read once for the batch); absent → the form reads it itself. */
   remoteRead?: Promise<FormRead | undefined>;
   /** P67: open on this step and scroll (a batch's previous form); absent → Details, top. */
@@ -157,7 +152,7 @@ export function FormDialog({ open, onOpenChange, ...rest }: FormDialogProps) {
 
 type FormBodyProps = Omit<FormDialogProps, 'open' | 'onOpenChange'> & { close: () => void; registerClose: (close: () => void) => void };
 
-function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueConfirm, close, registerClose, remoteRead, position, onPosition, sessionId, reviewFirst = false, review, field = null }: FormBodyProps) {
+function FormBody({ item, photos, onItemChanged, close, registerClose, remoteRead, position, onPosition, sessionId, reviewFirst = false, review, field = null }: FormBodyProps) {
   const state = useFormState(item.id);
   const { form } = state;
   const [step, setStep] = useState<Step>(position?.step ?? 'details');
@@ -445,7 +440,6 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
         </div>
       </header>
 
-      {queueStrip}
       {form && <StepTabs groups={form.groups} step={step} onStep={next => { if (next === REVIEW_STEP) setCustomizing(false); setStep(next); }} toReview={reviewEntries.length} />}
 
       {customizing && step !== REVIEW_STEP ? (
@@ -585,10 +579,6 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
                   {STEP_LABEL[STEPS[stepIndex + 1]]} <ArrowRight />
                 </Button>
               )}
-              <div data-slot="publish" className={cn(!publishSlot && 'hidden')}>
-                {publishSlot}
-              </div>
-              {queueConfirm && <ActionButton variant="outline" action={async () => { await state.flush(); queueConfirm(); }}>Confirm &amp; next</ActionButton>}
             </div>
           </footer>
         </>

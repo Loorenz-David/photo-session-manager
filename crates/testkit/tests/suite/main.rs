@@ -48,6 +48,7 @@ mod p01_storage_identity;
 mod p02_review_order;
 mod p03_session_state_list;
 mod cr1_session_row;
+mod cr1_batch_preview;
 mod p04_capture_one_adapter;
 mod p05_capture_arrival;
 mod p06_live_previews;
