@@ -44,7 +44,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   Owner told; first item of the next correction round. Narrative relayed.
 - **Wrap-up (2026-11-28):** book folded: 07A MC-13 row `list.url` → `tags`; 08B MC-A8/MC-A11 cost ledger
   `research_call_costs` kept by retention (deleted-session gap stated as open). Guide 01 pending rows for both
-  removed. Branch pushed; PR to `main` opened; waiting for the owner.
+  removed. Branch pushed; PR #34 to `main` opened; waiting for the owner.
 
 ## Milestones
 | Id | What it changes | State |
