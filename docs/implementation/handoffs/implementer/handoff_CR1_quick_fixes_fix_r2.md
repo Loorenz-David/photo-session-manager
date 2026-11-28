@@ -2,7 +2,7 @@
 plan: CR1_quick_fixes
 role: fix
 round: 2
-state: BLOCKED
+state: DONE
 date: 2026-11-28
 actor: codex
 ---
@@ -28,6 +28,8 @@ None.
 - This handoff.
 
 ## Checkpoint SHA
+
+**Orchestrator (2026-11-28):** committed the two files as the fix checkpoint (the sandbox could not take the git lock); state set DONE.
 
 No checkpoint SHA: commit was blocked. Exact attempted command:
 
