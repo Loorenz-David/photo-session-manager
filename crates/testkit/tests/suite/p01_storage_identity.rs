@@ -205,6 +205,7 @@ fn c1a_open_creates_all_domain_columns() {
                 "ai_sources",
                 "updated_at",
                 "ai_prior",
+                "ai_evidence",
             ],
         ),
         (
