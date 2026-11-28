@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/tooltip';
 import { ActionButton } from '@/components/ui/action-button';
 import { integrationKind, onExportProgress, openExportFolder, runExport } from '@/services/export';
-import { arrangeNext, listSessions } from '@/services/sessions';
+import { arrangeNext, sessionRow } from '@/services/sessions';
 import { CameraDot } from './CameraDot';
 import { ThemeToggle, type Theme } from './ThemeToggle';
 import { PublishPopover } from '@/features/publish/PublishPopover';
@@ -51,9 +51,8 @@ function useSessionIdentity(sessionId?: number): [SessionIdentity | null, () => 
   useEffect(() => {
     if (!sessionId || sessionId === 1) return;
     let alive = true;
-    listSessions({ filter: 'all', query: null })
-      .then(list => {
-        const row = list.groups.flatMap(group => group.rows).find(candidate => candidate.id === sessionId);
+    sessionRow(sessionId)
+      .then(row => {
         if (alive && row) setIdentity({ name: row.item_type || row.title, sku: row.sku, arranged: row.arranged, archived: row.label.kind === 'archived', changes: row.changes ?? null });
       })
       .catch(() => undefined);
@@ -211,6 +210,7 @@ export function Header({ sessionId, theme, onThemeChange, onNewSession, onAssign
           </>
         )}
       </>}>
+        {sessionId !== 1 && publish.label?.kind === 'publishing' && <PublishProgress value={publish.label.value} sessionId={sessionId} />}
         <DiskWarning />
         <CameraDot />
         <span className="header-divider" aria-hidden />
@@ -224,35 +224,31 @@ export function Header({ sessionId, theme, onThemeChange, onNewSession, onAssign
           </ActionButton>
         ) : (
           <>
-            <Hint text="Details (D)"><Button variant="outline" onClick={onDetails}><ClipboardList /> Details</Button></Hint>
-            {identity && !identity.archived && (reviewQueue && showsNextToReview(identity.arranged, research.get(sessionId), reviewQueue.left) ? (
-              // A19: reviewing — an arranged session whose research has finished, while others wait for review.
-              // W3 (WC3): the writer drafts this session's texts while the owner moves on.
-              <Button onClick={() => { requestTexts(sessionId, 'next_to_review'); reviewQueue.onNext(); }} title="Open the next session whose AI suggestions wait for review">
-                Next to review ({reviewQueue.left} left) <ArrowRight />
-              </Button>
-            ) : (
-              <ActionButton action={async () => {
-                try {
-                  const done = await arrangeNext(sessionId);
-                  // A19 (owner 2026-11-18): back to the Sessions page, the New session field ready to type.
-                  window.location.hash = '#/';
-                  onNewSession();
-                  toast.success(done.research_queued ? 'Arranged · AI research queued' : 'Arranged');
-                } catch (error) {
-                  toast.error((error as Error).message);
-                }
-              }}>{identity.arranged ? 'Arranged ✓ — next' : 'Arranged — next'}</ActionButton>
-            ))}
-            {integration === null && (
-              <ActionButton action={() => runExport(sessionId)} onError={error => toast.error(exportFailureText(error), { id: EXPORT_TOAST_ID })} disabled={exporting.has(sessionId)} title="Export the main and condition photos to the export folder">
-                <FolderDown /> Export
-              </ActionButton>
-            )}
-            {publish.label?.kind === 'publishing' && <PublishProgress value={publish.label.value} sessionId={sessionId} />}
-            {typeof integration === 'string' && <div className="relative"><ActionButton action={async () => { setPublishOpen(true); }}><CloudUpload /> Publish</ActionButton>{publishOpen && <PublishPopover sessionIds={[sessionId]} onClose={() => { setPublishOpen(false); void publish.refresh(); }} />}</div>}
+            <span data-header-slot="details"><Hint text="Details (D)"><Button variant="outline" onClick={onDetails}><ClipboardList /> Details</Button></Hint></span>
+            <span data-header-slot="arrange" className="header-slot-arrange">
+              {identity && !identity.archived && (reviewQueue && showsNextToReview(identity.arranged, research.get(sessionId), reviewQueue.left) ? (
+                <Button onClick={() => { requestTexts(sessionId, 'next_to_review'); reviewQueue.onNext(); }} title="Open the next session whose AI suggestions wait for review">
+                  Next to review ({reviewQueue.left} left) <ArrowRight />
+                </Button>
+              ) : (
+                <ActionButton action={async () => {
+                  try {
+                    const done = await arrangeNext(sessionId);
+                    window.location.hash = '#/';
+                    onNewSession();
+                    toast.success(done.research_queued ? 'Arranged · AI research queued' : 'Arranged');
+                  } catch (error) {
+                    toast.error((error as Error).message);
+                  }
+                }}>{identity.arranged ? 'Arranged ✓ — next' : 'Arranged — next'}</ActionButton>
+              ))}
+            </span>
+            <span data-header-slot="output" className="header-slot-output">
+              {integration === null && <ActionButton action={() => runExport(sessionId)} onError={error => toast.error(exportFailureText(error), { id: EXPORT_TOAST_ID })} disabled={exporting.has(sessionId)} title="Export the main and condition photos to the export folder"><FolderDown /> Export</ActionButton>}
+              {typeof integration === 'string' && <div className="relative"><ActionButton action={async () => { setPublishOpen(true); }}><CloudUpload /> Publish</ActionButton>{publishOpen && <PublishPopover sessionIds={[sessionId]} onClose={() => { setPublishOpen(false); void publish.refresh(); }} />}</div>}
+            </span>
             {/* A17: "Delete session…" (Session Manager only); afterwards the sessions list. */}
-            <SessionActionsMenu sessionId={sessionId} className="header-menu-button" onDeleted={() => { window.location.hash = '#/'; }} label={sessionLabel} labelsAccess={labels.access} />
+            <span data-header-slot="menu"><SessionActionsMenu sessionId={sessionId} className="header-menu-button" onDeleted={() => { window.location.hash = '#/'; }} label={sessionLabel} labelsAccess={labels.access} /></span>
           </>
         )}
     </PageHeader>

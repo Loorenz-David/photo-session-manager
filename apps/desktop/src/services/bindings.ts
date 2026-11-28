@@ -18,6 +18,7 @@ export const commands = {
 	itemsNextSku: () => typedError<string | null, CommandError>(__TAURI_INVOKE("items_next_sku")),
 	sessionCreate: (itemId: CommandId) => typedError<SessionResponse_Serialize, CommandError>(__TAURI_INVOKE("session_create", { itemId })),
 	sessionGet: (sessionId: CommandId) => typedError<SessionViewResponse_Serialize, CommandError>(__TAURI_INVOKE("session_get", { sessionId })),
+	sessionRow: (sessionId: CommandId) => typedError<SessionRowResponse_Serialize | null, CommandError>(__TAURI_INVOKE("session_row", { sessionId })),
 	sessionsList: (filter: SessionFilter, query: string | null) => typedError<SessionListResponse_Serialize, CommandError>(__TAURI_INVOKE("sessions_list", { filter, query })),
 	/**
 	 *  MC-H2.2: the Sessions page's list, one page of `PAGE_SIZE` rows; the page's pending covers

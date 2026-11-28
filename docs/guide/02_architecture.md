@@ -18,6 +18,8 @@ Rules that follow: `psm-core` has no Tauri, SQL, HTTP or osascript types; nothin
 platform-specific in core (H7; known debts are listed in `backlog.md` as "H7 family"); Tauri commands
 are thin and run off the app lock (`spawn_blocking`); business logic never depends on Tauri (H8).
 
+The session header reads `session_row(id)` through `SessionsService::row`; it shares the list row builder and SQLite record reader with `sessions_list`. Its right action group reserves Details, arrange, output and menu slots from the first frame.
+
 ## Crates and their key modules
 ### `crates/core` (psm-core)
 | Module | Holds |

@@ -3240,6 +3240,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::items::items_next_sku,
         commands::sessions::session_create,
         commands::sessions::session_get,
+        commands::sessions::session_row,
         commands::sessions::sessions_list,
         commands::sessions::sessions_page,
         commands::sessions::session_activate,

@@ -350,6 +350,7 @@ pub trait Store: Send + Sync {
     /// Sets the first arranged timestamp, returning whether this call set it.
     fn arrange_session_once(&self, id: i64, at: i64) -> Result<bool>;
     fn session_list_records(&self) -> Result<Vec<SessionListRecord>>;
+    fn session_list_record(&self, id: i64) -> Result<Option<SessionListRecord>>;
     fn latest_publish(&self, session_id: i64) -> Result<Option<LatestPublish>>;
     fn photo_insert_or_get(&self, photo: NewPhoto) -> Result<Photo>;
     /// MC-1 arrival: the photo row once per (session, RAW), as `classification` — at the end of

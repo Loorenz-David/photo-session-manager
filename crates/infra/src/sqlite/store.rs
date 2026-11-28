@@ -1764,6 +1764,54 @@ fn from_json<T: serde::de::DeserializeOwned>(text: &str) -> Result<T> {
     serde_json::from_str(text).map_err(|e| Error::InvalidData(e.to_string()))
 }
 
+fn session_list_record(
+    conn: &Connection,
+    id: i64,
+    sku: String,
+    item_type: String,
+    title: String,
+) -> Result<SessionListRecord> {
+    let session = session(&conn, id)?;
+    let non_deleted_missing_preview_count = conn.query_row("SELECT COUNT(*) FROM photos WHERE session_id=?1 AND classification<>'deleted' AND integrity<>'raw_missing' AND adjusted_preview_path IS NULL", [id], |r| r.get(0)).map_err(db)?;
+    let (cover_adjusted_preview_path, cover_original_preview_path) = conn.query_row("SELECT adjusted_preview_path,original_preview_path FROM photos WHERE session_id=?1 AND classification='main' AND position=1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db)?.unwrap_or((None, None));
+    let publish = latest_publish(&conn, id)?;
+    let unresolved_conflicts = if let Some(latest) = &publish {
+        if latest.step == PublishStep::Held {
+            publish_item(&conn, latest.item_id)?.unresolved_conflicts() as i64
+        } else {
+            0
+        }
+    } else {
+        0
+    };
+    let (latest_step, failed_step, uploaded, total) = match &publish {
+        Some(latest) => (
+            Some(latest.step),
+            latest.failed_step,
+            latest.uploaded,
+            latest.total,
+        ),
+        None => (None, None, 0, 0),
+    };
+    let waiting_for_editor: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM jobs WHERE kind='render_export' AND target=?1 AND status='running' AND error='waiting_for_editor')", [format!("session:{id}")], |r| r.get(0)).map_err(db)?;
+    Ok(SessionListRecord {
+        session,
+        sku,
+        item_type,
+        title,
+        non_deleted_missing_preview_count,
+        cover_adjusted_preview_path,
+        cover_original_preview_path,
+        latest_step,
+        failed_step,
+        uploaded,
+        total,
+        unresolved_conflicts,
+        publish,
+        waiting_for_editor,
+    })
+}
+
 impl Store for SqliteStore {
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>> {
         let conn = self
@@ -2525,23 +2573,24 @@ impl Store for SqliteStore {
             .map_err(db)?
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(db)?;
-        base.into_iter().map(|(id,sku,item_type,title)| {
-            let session = session(&conn, id)?;
-            let non_deleted_missing_preview_count = conn.query_row("SELECT COUNT(*) FROM photos WHERE session_id=?1 AND classification<>'deleted' AND integrity<>'raw_missing' AND adjusted_preview_path IS NULL", [id], |r| r.get(0)).map_err(db)?;
-            let (cover_adjusted_preview_path, cover_original_preview_path) = conn.query_row("SELECT adjusted_preview_path,original_preview_path FROM photos WHERE session_id=?1 AND classification='main' AND position=1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db)?.unwrap_or((None, None));
-            let publish = latest_publish(&conn, id)?;
-            let unresolved_conflicts = if let Some(latest) = &publish {
-                if latest.step == PublishStep::Held {
-                    publish_item(&conn, latest.item_id)?.unresolved_conflicts() as i64
-                } else { 0 }
-            } else { 0 };
-            let (latest_step,failed_step,uploaded,total) = match &publish {
-                Some(latest) => (Some(latest.step),latest.failed_step,latest.uploaded,latest.total),
-                None => (None,None,0,0),
-            };
-            let waiting_for_editor: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM jobs WHERE kind='render_export' AND target=?1 AND status='running' AND error='waiting_for_editor')", [format!("session:{id}")], |r| r.get(0)).map_err(db)?;
-            Ok(SessionListRecord { session,sku,item_type,title,non_deleted_missing_preview_count,cover_adjusted_preview_path,cover_original_preview_path,latest_step,failed_step,uploaded,total,unresolved_conflicts,publish,waiting_for_editor })
-        }).collect()
+        base.into_iter()
+            .map(|(id, sku, item_type, title)| {
+                session_list_record(&conn, id, sku, item_type, title)
+            })
+            .collect()
+    }
+
+    fn session_list_record(&self, id: i64) -> Result<Option<SessionListRecord>> {
+        if id == 1 {
+            return Ok(None);
+        }
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let base = conn.query_row("SELECT i.sku,i.item_type,i.title FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional().map_err(db)?;
+        base.map(|(sku, item_type, title)| session_list_record(&conn, id, sku, item_type, title))
+            .transpose()
     }
 
     fn latest_publish(

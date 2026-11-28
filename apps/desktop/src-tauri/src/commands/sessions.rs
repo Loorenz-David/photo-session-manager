@@ -499,6 +499,26 @@ pub(crate) fn session_page(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn session_row(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+) -> Result<Option<SessionRowResponse>, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(
+        move || -> Result<Option<SessionRowResponse>, CommandError> {
+            SessionsService::new(app.store.as_ref(), &SystemClock)
+                .with_remote(app.remote.as_ref())
+                .row(session_id.0)
+                .map(|row| row.map(Into::into))
+                .map_err(Into::into)
+        },
+    )
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn sessions_list(
     state: State<'_, AppState>,
     filter: SessionFilter,
