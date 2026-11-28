@@ -1,6 +1,7 @@
 # 04 — Change impact: what moves, and what breaks when it does
 
 For a zoomable photo, use `components/zoom/ZoomablePhoto.tsx` and its `zoom.ts` geometry so trackpad behavior stays consistent.
+For search-window tabs opened from research, keep `search_window_open_url`, `search_open_url`, the URL route, and `ResearchLink` in sync.
 
 Each row: change X → also change Y → otherwise Z → check with C. Rows are verified against the code
 at P70 (§Research: after R13); add a row whenever a phase creates a new coupling, delete it when the coupling goes.

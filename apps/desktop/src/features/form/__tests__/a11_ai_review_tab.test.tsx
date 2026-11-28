@@ -6,6 +6,7 @@ import type { Item } from '@/services/items';
 import type { ResearchStatus } from '@/services/research';
 
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }));
+vi.mock('@/services/search', async importOriginal => ({ ...(await importOriginal<typeof import('@/services/search')>()), openSearchWindowOnUrl: vi.fn(async () => undefined) }));
 vi.mock('@/services/attributes', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/attributes')>()),
   getForm: vi.fn(),
@@ -27,6 +28,7 @@ vi.mock('@/features/form/StockFields', () => ({ StockFields: () => null }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { openSearchWindowOnUrl } from '@/services/search';
 import { FormDialog, type FormPosition } from '@/features/form/FormDialog';
 import { emptyReason } from '@/features/form/AiReviewTab';
 import { acceptSuggestion, clearAttribute, getForm, resolveConflict } from '@/services/attributes';
@@ -111,9 +113,10 @@ it('a11_1_the_tab_lists_exactly_the_pending_suggestions_of_every_step_with_their
   expect(designer).toHaveTextContent('Hans J. Wegner');
   expect(within(designer).getByText('The field was empty')).toBeInTheDocument();
   expect(within(designer).getByText('Two dealers name him')).toBeInTheDocument();
-  // Sources open in the browser.
+  // Sources open beside the item's photos.
   fireEvent.click(within(designer).getByRole('link'));
-  expect(openUrl).toHaveBeenCalledWith('https://www.pamono.com/wegner-ch24');
+  expect(openSearchWindowOnUrl).toHaveBeenCalledWith(4, 'https://www.pamono.com/wegner-ch24');
+  expect(openUrl).not.toHaveBeenCalled();
   const model = screen.getByRole('listitem', { name: 'Model' });
   expect(model).toHaveTextContent('· Product');
   expect(model).toHaveTextContent('Medium confidence');

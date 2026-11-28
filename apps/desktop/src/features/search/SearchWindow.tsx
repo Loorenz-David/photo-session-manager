@@ -84,9 +84,9 @@ export function keptSelection(
 export const LENS_WAIT_MS = 30_000;
 
 /** `#/search/<session>/<photo>`: the search window's route (A12). */
-export function searchRoute(hash: string): { sessionId: number; photoId: number } | null {
-  const match = hash.match(/^#\/search\/(\d+)\/(\d+)$/);
-  return match ? { sessionId: Number(match[1]), photoId: Number(match[2]) } : null;
+export function searchRoute(hash: string): { sessionId: number; photoId: number; url?: string } | null {
+  const match = hash.match(/^#\/search\/(\d+)\/(\d+)(?:\?url=([^&]+))?$/);
+  return match ? { sessionId: Number(match[1]), photoId: Number(match[2]), ...(match[3] ? { url: decodeURIComponent(match[3]) } : {}) } : null;
 }
 
 /** The host of a web address, for labels. */
@@ -185,7 +185,7 @@ function lensNote(lens: LensState | null, waiting: boolean): string | null {
  * it searched, saved pages, and what is selected on the page with its actions. Each tab's page is a separate webview
  * placed over the browser area; this page never reads it except for the selected text of the current tab.
  */
-export function SearchWindow({ sessionId, initialPhotoId }: { sessionId: number; initialPhotoId: number }) {
+export function SearchWindow({ sessionId, initialPhotoId, initialUrl }: { sessionId: number; initialPhotoId: number; initialUrl?: string }) {
   const [theme] = useTheme();
   const [view, setView] = useState<SessionView | null>(null);
   const [fields, setFields] = useState<FormField[]>([]);
@@ -331,13 +331,22 @@ export function SearchWindow({ sessionId, initialPhotoId }: { sessionId: number;
     void runLens(id, forPhoto);
   }, [runLens]);
 
+  const openUrlInNewTab = useCallback((url: string) => {
+    if (tabsRef.current.length >= MAX_TABS) { toast.error(`At most ${MAX_TABS} searches can be open — close one first`); return; }
+    const id = nextTabId.current++;
+    setTabs(current => [...current, { ...newTab(id, pinnedId), lens: 'idle', waiting: false }]);
+    setActiveId(id);
+    void goTo(sessionId, id, url).catch(error => toast.error(`Could not open the link: ${(error as Error).message}`));
+  }, [pinnedId, sessionId]);
+
   // The window opens with one search of the photo it was opened on.
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    searchInNewTab(initialPhotoId);
-  }, [initialPhotoId, searchInNewTab]);
+    if (initialUrl) openUrlInNewTab(initialUrl);
+    else searchInNewTab(initialPhotoId);
+  }, [initialPhotoId, initialUrl, openUrlInNewTab, searchInNewTab]);
 
   // The tabs' Google routes and pages: events name their tab. Without results in time a tab shows its own list.
   useEffect(() => {
@@ -369,13 +378,14 @@ export function SearchWindow({ sessionId, initialPhotoId }: { sessionId: number;
         setPinnedId(next);
         searchInNewTab(next);
       },
+      openUrl: url => openUrlInNewTab(url),
       zoom: action => { void zoomActive(action); },
     })
       .then(unlisten => { if (alive) off = unlisten; else unlisten(); })
       .catch(() => undefined);
     return () => { alive = false; off?.(); };
     // zoomActive reads the current tab through refs, so the first one is enough.
-  }, [sessionId, showList, searchInNewTab, stopWaiting, updateTab]);
+  }, [sessionId, showList, searchInNewTab, openUrlInNewTab, stopWaiting, updateTab]);
 
   // What is selected on the current tab's page, asked again and again while it shows (never the hidden tabs).
   useEffect(() => {

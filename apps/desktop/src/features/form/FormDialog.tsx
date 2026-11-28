@@ -511,6 +511,7 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, remoteRea
                   }
                 } : undefined}>
                 <MetafieldInput
+                  sessionId={sessionId}
                   field={field}
                   value={editingConflict ? conflictDrafts[key] : state.valueOf(field)}
                   edited={editingConflict || state.isEdited(key)}

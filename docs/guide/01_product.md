@@ -36,6 +36,8 @@ short form with chapter pointers; when in doubt the chapter wins.
 | Retention/cleanup | Duplicates deleted 24 h after verification; Capture One preview exports deleted once copied; a storage budget (min free space, default 20 GB) with a removal order; **published, clean items are cleared N days after publish (default 4) and shown from Shopify afterwards** (amends H2); a per-item "keep files" pin | `10F`, M41 |
 
 ## Research assistant (book `08A`, `08B`; the code is `crates/research`)
+
+Research source links open in the item's Search this photo window beside a reference photo. ⌘-click opens the default browser.
 What the person sees; the mechanics are in `02_architecture.md` §Research.
 - **What it does.** For one item session it looks at the photos, finds visually matching listings
   (Google Lens through SerpApi), reads the pages, compares them with the piece, reads labels and

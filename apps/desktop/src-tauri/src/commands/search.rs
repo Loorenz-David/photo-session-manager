@@ -78,6 +78,18 @@ fn web_url(url: &str) -> Result<tauri::Url, CommandError> {
     Ok(parsed)
 }
 
+#[cfg(test)]
+mod cr2_tests {
+    use super::*;
+    #[test]
+    fn cr2_c4e_only_public_web_addresses_pass() {
+        for url in ["file:///etc/hosts", "http://localhost:1420/", "http://192.168.1.2/", "tauri://localhost", "javascript:alert(1)"] {
+            assert_eq!(web_url(url).unwrap_err().code, "not_a_web_page", "{url}");
+        }
+        assert!(web_url("https://www.pamono.se/x").is_ok());
+    }
+}
+
 /// Opens the session's search window pinned on `photo_id` (or brings it forward on that photo).
 #[tauri::command]
 #[specta::specta]
@@ -106,6 +118,27 @@ pub async fn search_window_open(
         &format!("Search this photo — {name}"),
     )
     .map_err(tauri_error)
+}
+
+/// Opens a research source beside the session's reference photo.
+#[tauri::command]
+#[specta::specta]
+pub async fn search_window_open_url(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    session_id: CommandId,
+    url: String,
+) -> Result<(), CommandError> {
+    let url = web_url(&url)?;
+    let handles = state.handles().map_err(CommandError::from)?;
+    let session = Store::session(handles.store.as_ref(), session_id.0).map_err(CommandError::from)?;
+    let photo_id = crate::search_window::pin_for_url(&Store::photos_in_session(handles.store.as_ref(), session_id.0).map_err(CommandError::from)?)
+        .ok_or_else(|| refused("no_photo", "This session has no photo"))?;
+    let item_id = session.session.item_id.ok_or_else(|| refused("no_item", "This session has no item"))?;
+    let item = Store::item(handles.store.as_ref(), item_id).map_err(CommandError::from)?;
+    let name = if item.item_type.is_empty() { &item.title } else { &item.item_type };
+    crate::search_window::window::open_with_url(&app, session_id.0, photo_id,
+        &format!("Search this photo — {name} · {}", item.sku), Some(url.as_str())).map_err(tauri_error)
 }
 
 /// Where the browser area is in the app's page (CSS pixels of the app's page, i.e. logical

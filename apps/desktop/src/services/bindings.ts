@@ -275,6 +275,8 @@ export const commands = {
 	conversationAttachable: (id: string) => typedError<AttachableDto_Serialize, CommandError>(__TAURI_INVOKE("conversation_attachable", { id })),
 	/**  Opens the session's search window pinned on `photo_id` (or brings it forward on that photo). */
 	searchWindowOpen: (sessionId: CommandId, photoId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("search_window_open", { sessionId, photoId })),
+	/**  Opens a research source beside the session's reference photo. */
+	searchWindowOpenUrl: (sessionId: CommandId, url: string) => typedError<null, CommandError>(__TAURI_INVOKE("search_window_open_url", { sessionId, url })),
 	/**
 	 *  Where the browser area is in the app's page (CSS pixels of the app's page, i.e. logical
 	 *  points), and whether the current tab's page webview shows (hidden while the window's own

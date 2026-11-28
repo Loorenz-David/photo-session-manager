@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, Check, CheckCheck, PencilLine, Sparkles, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ActionButton } from '@/components/ui/action-button';
-import { ExternalLink } from '@/components/ExternalLink';
+import { ResearchLink } from '@/components/ResearchLink';
 import { cn } from '@/lib/utils';
 import type { FormField, Group } from '@/services/attributes';
 import type { ResearchStatus } from '@/services/research';
@@ -84,7 +84,7 @@ type RowActions = {
  * how sure AI is in words; why, in one sentence (more on demand); where from, as small site chips; and three clear
  * actions: Accept, Keep previous (or Dismiss when the field was empty, so "keep what I had" is always one tap), Edit.
  */
-function ReviewRow({ entry, conflict, actions }: { entry: ReviewEntry; conflict: boolean; actions: RowActions }) {
+function ReviewRow({ entry, conflict, actions, sessionId }: { entry: ReviewEntry; conflict: boolean; actions: RowActions; sessionId?: number }) {
   const { definition } = entry.field;
   const value = entry.field.value!;
   const prior = value.ai_prior;
@@ -169,9 +169,9 @@ function ReviewRow({ entry, conflict, actions }: { entry: ReviewEntry; conflict:
           )}
           <div className="flex flex-wrap items-center gap-1.5" aria-label="Sources">
             {sources.map(source => (
-              <ExternalLink key={source} href={source} className="inline-flex h-6 max-w-[220px] items-center rounded-full border bg-background px-2 text-[11px] no-underline hover:bg-muted">
+              <ResearchLink key={source} href={source} sessionId={sessionId} className="inline-flex h-6 max-w-[220px] items-center rounded-full border bg-background px-2 text-[11px] no-underline hover:bg-muted">
                 <span className="truncate">{siteOf(source)}</span>
-              </ExternalLink>
+              </ResearchLink>
             ))}
             <button type="button" className="inline-flex h-6 items-center gap-1 rounded-full px-1.5 text-[11px] text-(--ai-foreground) hover:bg-(--ai-muted)" onClick={actions.onSeeResearch}>
               <Sparkles className="size-3" aria-hidden /> See research
@@ -315,7 +315,7 @@ function ReviewBody({ entries, acceptable, status, anyAi, onLooksRight, onClear,
             onEdit: conflict ? conflict.onEdit : () => onShowField(entry),
             onSeeResearch: () => onSeeResearch(field.definition.key),
           };
-          return <ReviewRow key={field.definition.key} entry={entry} conflict={conflict !== undefined} actions={actions} />;
+          return <ReviewRow key={field.definition.key} entry={entry} conflict={conflict !== undefined} actions={actions} sessionId={sessionId} />;
         })}
       </ul>
     </div>

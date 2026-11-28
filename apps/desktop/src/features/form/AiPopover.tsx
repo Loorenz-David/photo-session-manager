@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { ExternalLink } from '@/components/ExternalLink';
+import { ResearchLink } from '@/components/ResearchLink';
 import { ActionButton } from '@/components/ui/action-button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { AttributeValue } from '@/services/attributes';
@@ -50,6 +50,7 @@ type SuggestionBodyProps = {
   onAct?: () => void;
   /** A11: the AI review tab says what the field held before, also when it was empty. */
   showPrior?: boolean;
+  sessionId?: number;
 };
 
 /**
@@ -58,7 +59,7 @@ type SuggestionBodyProps = {
  * conflict shows the previous value and where it came from, and Keep previous / Use suggestion / Edit instead (MC-A10).
  * Shared by the AI pill's popover and the AI review tab (A11): both offer the same actions under the same rules.
  */
-export function SuggestionBody({ value, onLooksRight, onClear, onSeeResearch, conflict, onAct = () => undefined, showPrior = false }: SuggestionBodyProps) {
+export function SuggestionBody({ value, onLooksRight, onClear, onSeeResearch, conflict, onAct = () => undefined, showPrior = false, sessionId }: SuggestionBodyProps) {
   const act = (action: () => void) => () => {
     onAct();
     action();
@@ -88,7 +89,7 @@ export function SuggestionBody({ value, onLooksRight, onClear, onSeeResearch, co
         <ul className="flex flex-col gap-0.5 text-xs" aria-label="Sources">
           {(value.ai_sources ?? []).map(source => (
             <li key={source} className="truncate">
-              <ExternalLink href={source} />
+              <ResearchLink href={source} sessionId={sessionId} />
             </li>
           ))}
         </ul>
@@ -145,7 +146,7 @@ type AiPopoverProps = {
 };
 
 /** The AI pill's popover (ch08): the suggestion's body under the pill. */
-export function AiPopover({ value, label, onLooksRight, onClear, onSeeResearch, conflict, openSignal }: AiPopoverProps) {
+export function AiPopover({ value, label, onLooksRight, onClear, onSeeResearch, conflict, openSignal, sessionId }: AiPopoverProps & { sessionId?: number }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (openSignal) setOpen(true);
@@ -156,7 +157,7 @@ export function AiPopover({ value, label, onLooksRight, onClear, onSeeResearch, 
         <AiPill confidence={value.ai_confidence} />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80" aria-label={`AI suggestion for ${label}`}>
-        <SuggestionBody value={value} onLooksRight={onLooksRight} onClear={onClear} onSeeResearch={onSeeResearch} conflict={conflict} onAct={() => setOpen(false)} />
+        <SuggestionBody value={value} onLooksRight={onLooksRight} onClear={onClear} onSeeResearch={onSeeResearch} conflict={conflict} sessionId={sessionId} onAct={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
   );

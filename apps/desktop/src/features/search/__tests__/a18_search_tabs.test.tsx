@@ -7,6 +7,7 @@ import type { LensEvent, PageEvent, ZoomAction } from '@/services/search';
 
 vi.mock('@/services/search', () => ({
   openSearchWindow: vi.fn(async () => undefined),
+  openSearchWindowOnUrl: vi.fn(async () => undefined),
   placeBrowser: vi.fn(async () => undefined),
   goTo: vi.fn(async () => undefined),
   browserStep: vi.fn(async () => undefined),
@@ -72,7 +73,7 @@ const VIEW: SessionView = {
   photos: [photo(11), photo(12)],
 };
 
-type Handlers = { page: (e: PageEvent) => void; lens: (e: LensEvent) => void; photo: (id: number) => void; zoom?: (a: ZoomAction) => void };
+type Handlers = { page: (e: PageEvent) => void; lens: (e: LensEvent) => void; photo: (id: number) => void; openUrl?: (url: string) => void; zoom?: (a: ZoomAction) => void };
 let handlers: Handlers;
 
 beforeEach(() => {
@@ -92,6 +93,21 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+it('cr2_c6a_url_route_opens_one_page_tab_without_lens', async () => {
+  render(<SearchWindow sessionId={SESSION} initialPhotoId={11} initialUrl="https://www.pamono.se/x" />);
+  await waitFor(() => expect(search.goTo).toHaveBeenCalledWith(SESSION, 1, 'https://www.pamono.se/x'));
+  expect(search.startLens).not.toHaveBeenCalled();
+  expect(screen.getAllByRole('tab', { name: /pamono|New search/i })).toHaveLength(1);
+});
+
+it('cr2_c6b_open_url_event_adds_a_current_tab', async () => {
+  await renderWindow();
+  act(() => handlers.openUrl?.('https://a.se/p'));
+  await waitFor(() => expect(search.goTo).toHaveBeenCalledWith(SESSION, 2, 'https://a.se/p'));
+  expect(screen.getAllByRole('tab')).toHaveLength(2);
+  expect(screen.getAllByRole('tab')[1]).toHaveAttribute('aria-selected', 'true');
 });
 
 async function renderWindow() {

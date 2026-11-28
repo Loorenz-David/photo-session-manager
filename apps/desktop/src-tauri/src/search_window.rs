@@ -54,6 +54,33 @@ pub fn web_prefix(session_id: i64) -> String {
     format!("search-web-{session_id}-")
 }
 
+/// The reference photo for opening a source page: Main, unreviewed, then Condition.
+pub fn pin_for_url(photos: &[psm_core::domain::photo::Photo]) -> Option<i64> {
+    use psm_core::domain::photo::Classification;
+    let ordered = |kind| {
+        photos.iter().filter(|p| p.classification == kind).min_by_key(|p| match kind {
+            Classification::Unreviewed => (p.captured_at.unwrap_or(i64::MAX), p.id),
+            _ => (p.position.unwrap_or(i64::MAX), p.id),
+        }).map(|p| p.id)
+    };
+    ordered(Classification::Main).or_else(|| ordered(Classification::Unreviewed)).or_else(|| ordered(Classification::Condition))
+}
+
+pub fn search_route(session_id: i64, photo_id: i64, url: Option<&str>) -> String {
+    let mut route = format!("index.html#/search/{session_id}/{photo_id}");
+    if let Some(url) = url {
+        route.push_str("?url=");
+        for byte in url.bytes() {
+            if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
+                route.push(byte as char);
+            } else {
+                route.push_str(&format!("%{byte:02X}"));
+            }
+        }
+    }
+    route
+}
+
 /// A18: the most search tabs one window keeps open (each is a web page process).
 pub const MAX_TABS: usize = 8;
 
@@ -668,13 +695,20 @@ pub mod window {
         photo_id: i64,
         title: &str,
     ) -> tauri::Result<()> {
+        open_with_url(app, session_id, photo_id, title, None)
+    }
+
+    pub fn open_with_url<R: Runtime>(
+        app: &AppHandle<R>, session_id: i64, photo_id: i64, title: &str, url: Option<&str>,
+    ) -> tauri::Result<()> {
         if let Some(window) = app.get_window(&window_label(session_id)) {
             let _ = window.unminimize();
             window.set_focus()?;
-            app.emit(
-                "search_photo",
-                serde_json::json!({"session_id": session_id, "photo_id": photo_id}),
-            )?;
+            if let Some(url) = url {
+                app.emit("search_open_url", serde_json::json!({"session_id": session_id, "url": url}))?;
+            } else {
+                app.emit("search_photo", serde_json::json!({"session_id": session_id, "photo_id": photo_id}))?;
+            }
             return Ok(());
         }
         let width = 1_440.0;
@@ -688,7 +722,7 @@ pub mod window {
         // app's page is laid out below the title bar here and on every resize.
         let ui = WebviewBuilder::new(
             ui_label(session_id),
-            WebviewUrl::App(format!("index.html#/search/{session_id}/{photo_id}").into()),
+            WebviewUrl::App(search_route(session_id, photo_id, url).into()),
         );
         window.add_child(
             ui,
@@ -965,6 +999,33 @@ pub mod window {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use psm_core::domain::photo::{Classification, Integrity, Photo, PhotoSource};
+
+    fn cr2_photo(id: i64, classification: Classification, position: Option<i64>, captured_at: Option<i64>) -> Photo {
+        Photo { id, uid: format!("p{id}"), session_id: 7, raw_path: format!("/p{id}.arw"), raw_hash: None,
+            integrity: Integrity::Ok, provider_ref: None, original_preview_path: None, adjusted_preview_path: None,
+            thumbnail_path: None, orientation: None, classification, position, captured_at,
+            source: PhotoSource::Capture, created_at: 0 }
+    }
+    #[test]
+    fn cr2_c4a_first_main_by_position_is_pinned() {
+        assert_eq!(pin_for_url(&[cr2_photo(30, Classification::Main, Some(2), None), cr2_photo(31, Classification::Main, Some(1), None), cr2_photo(40, Classification::Condition, Some(1), None)]), Some(31));
+    }
+    #[test]
+    fn cr2_c4b_first_unreviewed_by_capture_time_is_pinned() {
+        assert_eq!(pin_for_url(&[cr2_photo(50, Classification::Unreviewed, None, Some(9)), cr2_photo(51, Classification::Unreviewed, None, Some(5)), cr2_photo(40, Classification::Condition, Some(1), None)]), Some(51));
+    }
+    #[test]
+    fn cr2_c4c_condition_is_fallback_and_deleted_is_ignored() {
+        assert_eq!(pin_for_url(&[cr2_photo(41, Classification::Condition, Some(2), None), cr2_photo(40, Classification::Condition, Some(1), None)]), Some(40));
+        assert_eq!(pin_for_url(&[]), None);
+        assert_eq!(pin_for_url(&[cr2_photo(42, Classification::Deleted, None, None)]), None);
+    }
+    #[test]
+    fn cr2_c4d_route_encodes_url_only_when_given() {
+        assert_eq!(search_route(7, 12, Some("https://www.pamono.se/x?a=1&b=2")), "index.html#/search/7/12?url=https%3A%2F%2Fwww.pamono.se%2Fx%3Fa%3D1%26b%3D2");
+        assert_eq!(search_route(7, 12, None), "index.html#/search/7/12");
+    }
 
     #[test]
     fn cr2_c1a_page_capabilities_never_grant_remote_or_search_web_access() {
