@@ -1,0 +1,7 @@
+# Corrections of 28 November (changelog A35, branch feature/corrections), single-track order. One runner phase each (flow.md §10; master_plan_corrections.md §3, §10).
+# Not read by `run_phase.sh all` (that reads phases.txt). Start each with `tools/pipeline/run_phase.sh phase <id>`.
+# Each needs the one before it approved (the Tracker line of its plan file). No projection, no inventory session (master_plan_corrections.md §3).
+# Implementer: the runner default (Codex) for all three; no plan carries `implementer: fable` (owner 2026-11-28). CR3 is difficulty: high.
+CR1_quick_fixes
+CR2_search_window
+CR3_photos_while_checking

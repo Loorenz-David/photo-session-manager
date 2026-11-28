@@ -9,17 +9,23 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 - **2026-11-28:** owner's notes after real use, organised into nine corrections and answered (source link = list or
   single by shop type; asked once per page; no Claude Design). Recorded as changelog **A35** with amendments in 08A,
   08B MC-A4, 07, 07A MC-10, 04 S-H. Planning prompt written:
-  `docs/implementation/prompts/reviewer/corrections_plan_r1.md`. Not started: planner, CR1–CR3.
+  `docs/implementation/prompts/reviewer/corrections_plan_r1.md`. Not started: CR1–CR3.
+- **2026-11-28 planner done** (Opus, handoff `handoffs/reviewer/handoff_corrections_plan_r1.md`, 0 owner cards): master plan
+  + CR1 (3 units, 9 criteria, 37 rows), CR2 (4 units, 11, 53), CR3 (4 units, 14, 59); projection off. Findings: cost
+  records deleted by retention after 30 days → permanent cost ledger; Shopify `list.url` not writable → mapped to Tags;
+  three late header items (arrange, export/publish, progress); internal ids in two step texts. To fold into the book
+  when landed: 07A MC-13 (`list.url`), 08B MC-A8/MC-A11 (cost ledger). Map relayed; waiting for the owner's go and the
+  Codex answer.
 
 ## Milestones (to be planned)
 | Id | What it changes | State |
 |---|---|---|
-| CR1_quick_fixes | header that does not move; publish a selection straight to the photo confirmation; AI spending in Settings | not planned |
-| CR2_search_window | trackpad zoom (shared); research links open in the search window; source-link field with Keep link and ask-once | not planned |
-| CR3_photos_while_checking | large photo view in the form, right-click Search, photo numbers; AI photo mentions with hover preview; evidence kind per value | not planned |
+| CR1_quick_fixes | header that does not move; publish a selection straight to the photo confirmation; AI spending in Settings | planned |
+| CR2_search_window | trackpad zoom (shared); research links open in the search window; source-link field with Keep link and ask-once | planned |
+| CR3_photos_while_checking | large photo view in the form, right-click Search, photo numbers; AI photo mentions with hover preview; evidence kind per value | planned |
 
 ## Run in flight
-planner: `claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_plan_r1.md`, started 2026-11-28 (orchestrator = the session that shaped A35, owner: "you will be acting as the orchestrator, we can start").
+None. (Last: planner: `claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_plan_r1.md`, started 2026-11-28 (orchestrator = the session that shaped A35, owner: "you will be acting as the orchestrator, we can start"); finished.)
 
 ## Next
 Relay the planner's milestone map; wait for the owner's go; ask about Codex allowance before CR1.
