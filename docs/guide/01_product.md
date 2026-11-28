@@ -42,6 +42,7 @@ What the person sees; the mechanics are in `02_architecture.md` §Research.
   condition photos, and writes **suggested** values into the item's form. Each suggestion carries a
   confidence (`low`, `medium`, `high`), a reason and the links it relied on. Models are OpenAI's, one
   model and effort per stage (Settings → Research → Stages).
+- **AI spending (A35).** Settings → AI spending shows today, this month and all time by Research, Writer and Search window, with stages and the costliest sessions. Per-call costs survive the expiry of detailed call records; older run totals without calls appear as "Earlier runs".
 - **When it runs.** Only on an explicit request: the header button **"Arranged — next"** (marks the
   open session arranged, queues its run, then goes to the Sessions page with the New session dialog
   open and its field focused (A19); shown as "Arranged ✓ — next" once marked, and an "Arranged" pill in
@@ -391,6 +392,7 @@ label printed itself. Same key and store as conversations; labels need the scope
 ## Book pending updates (the code is ahead; describe the code's behaviour)
 | Topic | Code today | Book still says | Owner of the fix |
 |---|---|---|---|
+| AI spending ledger and Settings report (CR1) | `research_call_costs`, `spending.rs`, Settings → AI spending | `08B` MC-A8/MC-A11 describe cost in expiring call records; `08A` omits the report | orchestrator after CR1 review |
 | Approve on arrival; Deny deletes the RAW after the undo window (P66, changelog 46) | `crates/core/src/services/review.rs`, `photo_denials` table, `StorageService` rule `denied` | `06` §Arrival "joins as unreviewed", §Classification "the RAW stays"; `01` H2 "bytes stay on disk" | orchestrator (STATUS 2026-11-11 19:15) |
 | Unreviewed photos publish after Main; `ready` needs a main or unreviewed photo plus every preview (P64, changelog 44) | `mechanisms/status.rs`, `mechanisms/publish.rs::frozen_main` | `04` S-G and `07` §Publish N2 "unreviewed photos never publish"; `07` §Status rule 4 | changelog 44 recorded; chapters 04/07 not reworded |
 | FTP password: 4 random digits (owner 2026-11-16; was 16 chars), shown again from the Keychain; "The Shopify client ID or secret is wrong" (P68) | `mechanisms/secrets.rs::ftp_password`, command `camera_ftp_password_get`, `core/error.rs` | `10E` R-I21 "32 characters … shown once"; `09A` "Shopify credentials rejected" | orchestrator (STATUS 2026-11-11 23:17) |

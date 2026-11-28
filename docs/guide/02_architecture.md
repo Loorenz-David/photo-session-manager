@@ -868,6 +868,8 @@ chosen** (key not in `fill_keys`; treated exactly as never-written) · **derived
 (`attribution_keys`; HA2: never above `low` on looks alone) · **measured** (dimension, weight) ·
 **visible** (everything else).
 
+`gateway.rs` writes `research_call_costs` with each call cost update. `schema::ensure` backfills older calls. Retention removes detailed `research_calls` but keeps ledger rows. `spending::report` totals the ledger and the remainder of older run costs by local calendar period; `ResearchApi::spending` supplies Settings.
+
 ### Storage
 - Every research table is in the app database and written inside the app store's transactions
   (`SqliteStore::research_transaction` hands the closure the `StoreTx` and the raw connection).
@@ -876,7 +878,7 @@ chosen** (key not in `fill_keys`; treated exactly as never-written) · **derived
   `attribute_values.ai_prior`, `publish_items.{frozen_attribute_origin, pending_conflicts,
   resolved_attributes, released_at}`, `sessions.arranged_at`, table `research_feedback`; and
   `psm_research::schema::ensure` (called by `build_research` in integrations `lib.rs`): tables
-  `research_runs`, `research_steps`, `research_calls`, `research_outbound`,
+  `research_runs`, `research_steps`, `research_calls`, `research_call_costs`, `research_outbound`,
   `research_stage_outputs`, and (W2) `writer_findings` (the writer's findings and questions per
   item; `delete_session` removes a session's rows). Columns: research master plan §6.4, writer
   master plan §4.

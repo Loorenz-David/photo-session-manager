@@ -1771,13 +1771,13 @@ fn session_list_record(
     item_type: String,
     title: String,
 ) -> Result<SessionListRecord> {
-    let session = session(&conn, id)?;
+    let session = session(conn, id)?;
     let non_deleted_missing_preview_count = conn.query_row("SELECT COUNT(*) FROM photos WHERE session_id=?1 AND classification<>'deleted' AND integrity<>'raw_missing' AND adjusted_preview_path IS NULL", [id], |r| r.get(0)).map_err(db)?;
     let (cover_adjusted_preview_path, cover_original_preview_path) = conn.query_row("SELECT adjusted_preview_path,original_preview_path FROM photos WHERE session_id=?1 AND classification='main' AND position=1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db)?.unwrap_or((None, None));
-    let publish = latest_publish(&conn, id)?;
+    let publish = latest_publish(conn, id)?;
     let unresolved_conflicts = if let Some(latest) = &publish {
         if latest.step == PublishStep::Held {
-            publish_item(&conn, latest.item_id)?.unresolved_conflicts() as i64
+            publish_item(conn, latest.item_id)?.unresolved_conflicts() as i64
         } else {
             0
         }

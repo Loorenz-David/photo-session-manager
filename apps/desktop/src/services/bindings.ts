@@ -157,6 +157,7 @@ export const commands = {
 	 */
 	attributeFillDefaults: (itemId: CommandId) => typedError<number, CommandError>(__TAURI_INVOKE("attribute_fill_defaults", { itemId })),
 	researchStatus: (sessionId: CommandId) => typedError<ResearchStatusDto_Serialize, CommandError>(__TAURI_INVOKE("research_status", { sessionId })),
+	researchSpending: () => typedError<SpendingDto, CommandError>(__TAURI_INVOKE("research_spending")),
 	/**  A6: the research state of every session that has one (or of `session_id` only), in one call. */
 	researchOverview: (sessionId: CommandId | null) => typedError<SessionResearchDto_Serialize[], CommandError>(__TAURI_INVOKE("research_overview", { sessionId })),
 	researchRun: (sessionId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("research_run", { sessionId })),
@@ -1885,6 +1886,13 @@ export type PendingViewDto_Serialize = {
 	created_at: number,
 };
 
+export type PeriodDto = {
+	total_micro_usd: number,
+	by_source: SourceSpendDto[],
+	by_stage: StageSpendDto[],
+	earlier_micro_usd: number,
+};
+
 /**
  *  The phone server: switched on (`phone.enabled`), listening, its port, and why it could not
  *  start.
@@ -2848,6 +2856,13 @@ export type SessionRowResponse_Serialize = {
 	changes: PublishedChangesResponse | null,
 };
 
+export type SessionSpendDto = {
+	session_id: number,
+	name: string,
+	sku: string,
+	micro_usd: number,
+};
+
 export type SessionStatusResponse = "publishing" | "failed" | "published" | "ready" | "in_progress";
 
 /**  `session_get`: the session, its item (null for Unassigned) and its visible photos. */
@@ -2976,6 +2991,23 @@ export type ShownSuggestionsDto = {
 	session_id: CommandId,
 	n_withheld: number,
 	conflict_keys: string[],
+};
+
+export type SourceSpendDto = {
+	source: string,
+	micro_usd: number,
+};
+
+export type SpendingDto = {
+	today: PeriodDto,
+	month: PeriodDto,
+	total: PeriodDto,
+	sessions: SessionSpendDto[],
+};
+
+export type StageSpendDto = {
+	stage: string,
+	micro_usd: number,
 };
 
 export type StepViewDto = StepViewDto_Serialize | StepViewDto_Deserialize;

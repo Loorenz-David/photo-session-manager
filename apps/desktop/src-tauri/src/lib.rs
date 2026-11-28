@@ -3304,6 +3304,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::attributes::attribute_saved_value_remove,
         commands::attributes::attribute_fill_defaults,
         commands::research::research_status,
+        commands::research::research_spending,
         commands::research::research_overview,
         commands::research::research_run,
         commands::research::research_settings_reset,

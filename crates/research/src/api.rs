@@ -113,6 +113,7 @@ pub enum ExportSelection {
 
 pub trait ResearchApi: Send + Sync {
     fn status(&self, session_id: i64) -> Result<ResearchStatus>;
+    fn spending(&self) -> Result<crate::spending::SpendingReport>;
     /// A6: the research state of every session that has one (or of `session` only), in one call.
     fn overview(&self, session: Option<i64>) -> Result<Vec<SessionResearch>>;
     fn run(&self, session_id: i64) -> Result<()>;

@@ -8,6 +8,7 @@ mod api;
 mod arranged;
 mod browse;
 mod chosen_fields;
+mod cr1_spending;
 mod defaults;
 mod derived;
 mod export;

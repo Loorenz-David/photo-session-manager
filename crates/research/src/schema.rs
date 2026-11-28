@@ -6,5 +6,9 @@ use psm_core::Result;
 use psm_infra::sqlite::store::SqliteStore;
 
 pub fn ensure(store: &SqliteStore) -> Result<()> {
-    store.research_transaction(|tx| crate::store::create_tables(tx.conn()))
+    store.research_transaction(|tx| {
+        crate::store::create_tables(tx.conn())?;
+        tx.conn().execute("INSERT OR IGNORE INTO research_call_costs SELECT id,run_id,stage,started_at,cost_micro_usd FROM research_calls", []).map_err(crate::store::db)?;
+        Ok(())
+    })
 }

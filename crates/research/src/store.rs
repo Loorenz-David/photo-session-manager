@@ -70,6 +70,13 @@ CREATE TABLE IF NOT EXISTS research_calls (
     redaction_hit INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS research_calls_run ON research_calls(run_id, stage, unit_key);
+CREATE TABLE IF NOT EXISTS research_call_costs (
+    call_id INTEGER PRIMARY KEY,
+    run_id INTEGER NOT NULL,
+    stage TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    cost_micro_usd INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS research_outbound (
     id INTEGER PRIMARY KEY,
     run_id INTEGER NOT NULL,
@@ -314,6 +321,18 @@ pub fn add_run_cost(conn: &Connection, id: i64, micro_usd: i64) -> Result<()> {
     conn.execute(
         "UPDATE research_runs SET cost_micro_usd=cost_micro_usd+?1 WHERE id=?2",
         params![micro_usd, id],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// Keeps one cost row after the request and response record expires.
+pub fn record_call_cost(conn: &Connection, call_id: i64) -> Result<()> {
+    conn.execute(
+        "INSERT INTO research_call_costs(call_id,run_id,stage,started_at,cost_micro_usd) \
+         SELECT id,run_id,stage,started_at,cost_micro_usd FROM research_calls WHERE id=?1 \
+         ON CONFLICT(call_id) DO UPDATE SET cost_micro_usd=excluded.cost_micro_usd",
+        [call_id],
     )
     .map_err(db)?;
     Ok(())

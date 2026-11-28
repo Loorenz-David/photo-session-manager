@@ -203,6 +203,99 @@ pub async fn research_status(
         .map(Into::into)
         .map_err(Into::into)
 }
+#[derive(Serialize, Type)]
+pub struct SourceSpendDto {
+    pub source: String,
+    #[specta(type = specta_typescript::Number)]
+    pub micro_usd: i64,
+}
+#[derive(Serialize, Type)]
+pub struct StageSpendDto {
+    pub stage: String,
+    #[specta(type = specta_typescript::Number)]
+    pub micro_usd: i64,
+}
+#[derive(Serialize, Type)]
+pub struct PeriodDto {
+    #[specta(type = specta_typescript::Number)]
+    pub total_micro_usd: i64,
+    pub by_source: Vec<SourceSpendDto>,
+    pub by_stage: Vec<StageSpendDto>,
+    #[specta(type = specta_typescript::Number)]
+    pub earlier_micro_usd: i64,
+}
+#[derive(Serialize, Type)]
+pub struct SessionSpendDto {
+    #[specta(type = specta_typescript::Number)]
+    pub session_id: i64,
+    pub name: String,
+    pub sku: String,
+    #[specta(type = specta_typescript::Number)]
+    pub micro_usd: i64,
+}
+#[derive(Serialize, Type)]
+pub struct SpendingDto {
+    pub today: PeriodDto,
+    pub month: PeriodDto,
+    pub total: PeriodDto,
+    pub sessions: Vec<SessionSpendDto>,
+}
+impl From<psm_research::spending::Period> for PeriodDto {
+    fn from(p: psm_research::spending::Period) -> Self {
+        Self {
+            total_micro_usd: p.total_micro_usd,
+            by_source: p
+                .by_source
+                .into_iter()
+                .map(|row| SourceSpendDto {
+                    source: match row.source {
+                        psm_research::spending::Source::Research => "research",
+                        psm_research::spending::Source::Writer => "writer",
+                        psm_research::spending::Source::SearchWindow => "search_window",
+                    }
+                    .into(),
+                    micro_usd: row.micro_usd,
+                })
+                .collect(),
+            by_stage: p
+                .by_stage
+                .into_iter()
+                .map(|row| StageSpendDto {
+                    stage: row.stage.as_str().into(),
+                    micro_usd: row.micro_usd,
+                })
+                .collect(),
+            earlier_micro_usd: p.earlier_micro_usd,
+        }
+    }
+}
+impl From<psm_research::spending::SpendingReport> for SpendingDto {
+    fn from(report: psm_research::spending::SpendingReport) -> Self {
+        Self {
+            today: report.today.into(),
+            month: report.month.into(),
+            total: report.total.into(),
+            sessions: report
+                .sessions
+                .into_iter()
+                .map(|row| SessionSpendDto {
+                    session_id: row.session_id,
+                    name: row.name,
+                    sku: row.sku,
+                    micro_usd: row.micro_usd,
+                })
+                .collect(),
+        }
+    }
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn research_spending(state: State<'_, AppState>) -> Result<SpendingDto, CommandError> {
+    engine(&state)?
+        .spending()
+        .map(Into::into)
+        .map_err(Into::into)
+}
 /// A6: the research state of every session that has one (or of `session_id` only), in one call.
 #[tauri::command]
 #[specta::specta]
