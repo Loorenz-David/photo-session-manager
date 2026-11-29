@@ -9,7 +9,7 @@ use std::fs;
 use psm_core::{
     domain::photo::{Classification as C, NewPhoto, PhotoSource},
     mechanisms::hash::sha256_file,
-    ports::{clock::Clock, store::Store},
+    ports::clock::Clock,
 };
 use psm_integrations::session_delete;
 use psm_research::{

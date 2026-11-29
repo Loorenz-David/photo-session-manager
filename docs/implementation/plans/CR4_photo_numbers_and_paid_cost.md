@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR4 — Photo numbers and paid cost (changelog A35 follow-up (10), (11))
 
-**Tracker:** NOT_STARTED (2026-11-29, planner opus)
+**Tracker:** IMPLEMENTED (2026-11-29, claude) — U1 `c4bae657`, U2 `b53e07b4`, closing commit after; 22 rows → 9 engine U1 tests, 5 engine + 4 inline + 5 suite + 1 Vitest U2 tests; gate green (workspace 2 888 Rust tests, clippy, fmt, sidecar stub, typecheck, 1 320 UI tests); one plan arithmetic slip corrected (C8/C9 total 3 000, not 3 500).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -314,3 +314,40 @@ On this Mac, the app built from this branch, with the real data:
    session: research waits with "Day limit reached", even though the session that spent it is gone. Put the limit back.
 
 ## Review log
+
+### 2026-11-29 — implement r1 (Claude Opus 5.5, `PSM_IMPLEMENTER=claude`)
+**Built.** U1 (`c4bae657`): Observe/Condition/Labels requests list photos by label only (`{label, role}`, `{label}`);
+`OBSERVE`/`CONDITION` are EK1A's texts; the schema's read `photos`, `marking_photos` and the Condition note's `photo` are
+strings with EK1A's descriptions (`adapters/openai/schema.rs` constants `READ_PHOTOS_DESCRIPTION`,
+`MARKING_PHOTOS_DESCRIPTION`, `NOTE_PHOTO_DESCRIPTION`); one table per call = `Ctx::table_of(&sent_ids)` (after the
+gateway's drop) maps reads, marking labels, note photos and note mentions (`stages::photo_of_label`); ignored marking
+items give `marking label <items> ignored: not among the photos sent`; `INSTRUCTIONS_VERSION` 5; `Ctx::reuse` copies an
+Observe or Condition unit only when the earlier run's snapshot has the same `instructions_version`. U2 (`b53e07b4`):
+`research_call_costs` in its SP1 v2 shape with the one-time backfill in `schema::ensure` (rename the CR1 table, create,
+copy, drop, one transaction, guarded by the absent `source` column); `record_call_cost` fills run, session and source
+(`spending::Source::of`, the one SP3 mapping, in Rust); `store::delete_call` detaches; `session_delete.rs` detaches with a
+`deleted_session` number (header comment says why); `spending::report(calls, sessions, now, tz)` and today's spend
+(`store::ledger_costs`, replacing `call_costs`) read the ledger alone; `SessionSpend.session_id: Option<i64>`, DTO +
+bindings; `SpendingSection` shows "Deleted session <money>" as text. Guide 01–04 updated per unit.
+**Assumptions.** (1) A snapshot whose `instructions_version` cannot be read (absent, unparsable) counts as another
+version (the raw JSON field is read, not `ResearchConfig::from_snapshot`, whose serde defaults would fill in today's
+version). (2) Backfill step 1 keeps a CR1 row's `call_id` only when its run is kept and the call record has the same id,
+run **and** `started_at` (the plan says "same `run_id`"; a call id and run id both handed out again after a delete
+would otherwise name a newer call, breaking invariant SP v2). (3) Backfill step 2 writes a row for every call with none,
+zero-cost calls included (cost 0; no effect on any total). (4) The Labels call keeps its one-photo table built before the
+call (Labels returns no photo number; EK1A). (5) `RunCost` removed (the report no longer needs runs).
+**Deviations.** (a) CR4·C8(a)/(c), C9(a)/(b): the plan's totals 3 500 / 3 570 and limits "0.0035" / "0.003501" do not match
+its own fixture: the listed costs and its own sources (2 500 + 300 + 200) sum to 3 000; tests assert 3 000 / 3 070 and use
+"0.003" / "0.003001" (limit = today's spend, then one micro-USD above), the row's intent unchanged. (b) CR4·C8(c): SQLite
+gives a new row max(id)+1, so with K's call before S's the call id that comes back is the **smallest** of S's deleted
+call ids, not the largest; the test asserts that (the outcome rows unchanged). (c) Perimeter (§3 rule (b)):
+`crates/research/tests/engine/w2_writer_run.rs` `w2_c13c` (hand-made call now records its ledger row, as `lifecycle`'s
+named fixture) — fixture only; (§3 rule (a)) `apps/desktop/src/services/research.ts` (`SpendingReport` =
+`SpendingDto_Serialize`: specta split the DTO when `session_id` became optional). (d) U1 changed tests beyond the list's
+wording, all for version 4 → 5 pins: `photo_look::a26_c6b`, `stages::a12_c1c` (fingerprint identity),
+`w1_note::w1_c2b` (two lines); renamed for the new meaning: `cr3_c7b_…_instructions_version`,
+`cr3_c9e_a_label_not_among_the_photos_sent_is_ignored`, `a26_c3c_a_label_not_among_the_photos_sent_is_ignored`,
+`w1_c4b_a_note_photo_label_names_only_the_photos_sent` (gains a dropped-photo label → null line).
+**For the reviewer.** `cargo test --workspace` stops at the first failing test program; after fixing `w2_c13c` the gate
+was run once more with `--no-fail-fast` so the app suite ran (it had not). No live probe: the OpenAI acceptance of
+`description` on strict schema properties is untested here (plan Notes); the owner's try-out step 2 shows it.
