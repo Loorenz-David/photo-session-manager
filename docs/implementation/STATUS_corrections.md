@@ -116,6 +116,18 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   every start (the new log line will show). Work-Mac build running; previous zip kept as `Session Manager (29 Nov
   afternoon).zip`.
 
+- **Zip delivered (2026-11-29 ~15:15):** `~/Desktop/Session Manager.zip` (CR6, sidecar build `6e4f272f`).
+
+- **Owner (2026-11-29, after trying the previous version again):** iPhone did not lag, an Android phone struggled
+  (read the next log per phone). New decisions, asked and answered in chat: (1) **simplified view** setting on the
+  phone (no text on live; guides, split line, opacity % while sliding, camera notice while it lasts, focus point until
+  focused stay); (2) **double-tap returns to basic**, opacity reset to 35 % (locked or not); (3) **move a template
+  shot's crop** (frame position); (4) **property rules** for templates: a rule changes framing and which shots,
+  narrowest wins, stores only differences, equals + number ranges, properties from the Mac/Shopify/session creation;
+  a shared mechanism reused later by the wireless measurement recording. Recorded as 10J **LV-D22**, 10G §3 frame
+  position and **§11**, changelog **D24**, **D25**. CR7 = (1)–(3) (prompt `corrections_plan_r5.md`); property rules
+  planned after the owner says whether the rule editor gets a Claude Design first.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -123,12 +135,14 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR2_search_window | trackpad zoom (shared); research links open in the search window; source-link field with Keep link and ask-once | APPROVED |
 | CR3_photos_while_checking | large photo view in the form, right-click Search, photo numbers; AI photo mentions with hover preview; evidence kind per value | APPROVED |
 | CR4_photo_numbers_and_paid_cost | one photo numbering for "From photos"; a deleted session's paid AI cost stays counted | APPROVED |
-| CR5_live_measurements | each hop of the live picture measured every 10 s (camera, Mac Wi-Fi, each phone, the phone's own view); no help texts over the phone preview | planning |
+| CR5_live_measurements | each hop of the live picture measured every 10 s (camera, Mac Wi-Fi, each phone, the phone's own view); no help texts over the phone preview | APPROVED |
+| CR6_right_shot_and_smooth_live | every photo in the shot current when the camera fired; gradient loading sweep; steady live pacing, reconnect on show, frame age, helper summary fixed | APPROVED |
+| CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | planning |
 
 ## Run in flight
-None (app build for the work Mac in the background).
+CR7 planning (Opus planner, prompt `corrections_plan_r5.md`).
 
 ## Next
-Zip to the Desktop; owner's measured session (right shot ×5, sweep, live smoothness, coming back, RAW S, a cable
-stretch); read the log: helper LM1 fields present, `build=`, refresh line, frame age; then decide camera-side cures.
+Plan → run CR7; owner's answer on the rule editor design → plan property rules (10G §11) as CR8+; owner's CR6 log:
+helper LM1 fields, `build=`, refresh line, frame age, RAW S, cable stretch, right shot, per phone (iPhone vs Android).
 PR #34 stays open.

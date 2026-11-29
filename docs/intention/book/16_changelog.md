@@ -537,3 +537,23 @@ the quiet band of D21 (1)); (3) the live picture made as smooth as the camera's 
 phone instead of bursts, an immediate reconnect when the page is shown again, the helper's summary fixed and the
 picture's age measured; a camera-side change (RAW size, pacing during uploads) only on the owner's word or a measured
 gain.
+
+D24. **2026-11-29 — Owner, after trying the phone again (10J LV-D22).** "The live preview is too overwhelmed with
+info around it, i just want to see what im taking and if i place guides, nothing else, we can make that a simplify
+view setting, this should also apply with the split view (no text around just view and grid i have active)."
+Decided: (1) a **simplified view** setting on the phone (⋯ menu): no text on the live picture; the guides, the split
+line, the opacity bar while sliding, a camera problem while it lasts and the focus point until focused stay; (2) a
+**double-tap** on the live screen returns to basic — template at full opacity, live only while holding, opacity
+reset to 35 % (and unlocks when locked). Also observed with the previous version: the iPhone did not lag while an
+Android phone struggled; the next log (CR6 build) is read per phone.
+
+D25. **2026-11-29 — Owner: frame position and property rules for shooting templates (10G §3, §11).** "Not only i
+need the capability of setting the zoom reframing … but also the capability of moving the frame around." And: "tables
+where it has 2 extensions have a different framing zoom for some shot templates than tables with 1 or none extension
+boards … this system should not become tedious to set up, the per item property rule is a narrow one but if the item
+type doesn't have that narrow it falls into the wide set up of the item type template"; the capability "will be used
+also on other aspects like the wireless measurement recording". Owner answers in chat: rules change framing and which
+shots; narrowest rule wins; a rule stores only its differences; conditions are equals and number ranges; properties
+come from the Mac, Shopify or the session-creation step ("it can be a mix"). Recorded as 10G §3 (frame position) and
+§11 (property rules, a shared mechanism).
+
