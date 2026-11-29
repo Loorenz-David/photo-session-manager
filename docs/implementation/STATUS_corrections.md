@@ -149,9 +149,13 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
 
 ## Run in flight
-Property rules planning (Opus planner, prompt `corrections_plan_r6.md`); work-Mac build CR7 in the background.
+None. **Paused 2026-11-29 ~21:35 at a save point (owner: low battery).** The property-rules planner was stopped before
+it finished; its partial plan was discarded (nothing of it is in the repo).
 
 ## Next
-Plan → run CR7; owner's answer on the rule editor design → plan property rules (10G §11) as CR8+; owner's CR6 log:
-helper LM1 fields, `build=`, refresh line, frame age, RAW S, cable stretch, right shot, per phone (iPhone vs Android).
-PR #34 stays open.
+1. Resume: rerun the planner with `docs/implementation/prompts/reviewer/corrections_plan_r6.md` (property rules, 10G
+   §11; one or two milestones CR8/CR9), then run them with `PSM_IMPLEMENTER=claude`.
+2. CR7 zip is on the owner's Desktop (`Session Manager.zip`, build `c51ea101`; CR6 kept as `Session Manager (29 Nov
+   CR6).zip`). When the owner brings a log: helper LM1 fields, `build=`, refresh line, frame age, RAW S, cable stretch,
+   right shot, per phone (iPhone vs Android), CR7 try-out.
+3. PR #34 stays open (body still needs CR5–CR7).
