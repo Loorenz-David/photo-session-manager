@@ -102,6 +102,10 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   dangling-temporary bug (`live_runner.cpp:46`), not a stale helper. Recorded as changelog **D23**; planning prompt
   `prompts/reviewer/corrections_plan_r4.md` → CR6.
 
+- **Owner (2026-11-29):** switches the camera from RAW size M to **RAW S** ("not much difference for what I'm doing");
+  will also try a stretch **with the cable** to compare. → CR6 try-out: note the RAW S change and a cable stretch
+  (owner's own test; the app stays wireless-first). Amend the plan's try-out when the planner returns.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
