@@ -93,6 +93,15 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   rate-limit `client_stats`; a doubled stop writes `final` twice (pre-existing). Narrative relayed. Work-Mac build:
   sidecar `--sdk` rebuilt 13:08, app build running; morning zip kept as `Session Manager (29 Nov morning).zip`.
 
+- **Measured session (owner, 2026-11-29 12:33–12:49Z; log `~/Downloads/psm.2026-11-29.log`).** "a bit better … still
+  lags"; a photo landed on the next template shot; wants a visible gradient loading on photo containers. Two
+  investigations (orchestrator-spawned agents, verified): (1) wrong shot = `match_late_exposure` runs on every exposure,
+  any session, 300 s window → claimed stray files filed with no session → chain of arrivals bound at arrival (P57
+  backlog note predicted it); (2) lag = camera fps 19 → 14 (low 9) while each ~50 MB RAW uploads over the camera's
+  Wi-Fi; Mac Wi-Fi strong; Mac→phone 0.5 % skipped; one hidden-page drop; helper LM1 fields empty from a C++
+  dangling-temporary bug (`live_runner.cpp:46`), not a stale helper. Recorded as changelog **D23**; planning prompt
+  `prompts/reviewer/corrections_plan_r4.md` → CR6.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -103,7 +112,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR5_live_measurements | each hop of the live picture measured every 10 s (camera, Mac Wi-Fi, each phone, the phone's own view); no help texts over the phone preview | planning |
 
 ## Run in flight
-None (app build for the work Mac in the background).
+`claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_plan_r4.md`, started 2026-11-29.
 
 ## Next
 Zip to the Desktop; owner installs and runs a measured real work session (wireless; one-phone stretch); owner brings

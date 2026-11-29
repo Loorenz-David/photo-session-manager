@@ -519,3 +519,21 @@ shows where it is lost. (2) **No help texts over the live preview**: the standin
 screen and photo drawer go; a camera problem (lost, busy) is still said, only while it lasts. The cure follows from
 the measured session (a later entry). Owner's alternative to weigh then: keep the phone's picture off the shared
 Wi-Fi (Ethernet for the Mac, camera on USB, or a link of their own).
+
+D23. **2026-11-29 — Owner, after the measured work session (CR5 build) (10J).** "It was a bit better this time but it
+still lags"; a photo taken on the first template shot was placed on the second after the owner moved on before it
+arrived; previews appear after a while, "understandable, but I need that container to show a loading animation …
+gradient loading". The measured log (12:33–12:49Z) shows: (a) **misplaced photo = a bug against 10J MC-LV3/M-LV4**
+(each exposure lands in the shot current when the camera fired): the late-exposure match claimed two stray files filed
+minutes earlier while no session was open, so the shutter's own file found no shutter and was bound at arrival to the
+then-current shot, and every later shutter took the previous file (a chain); (b) **the lag is mostly the camera
+making fewer live frames while it uploads each ~50 MB RAW over its own Wi-Fi** (≈19 fps without an upload, ≈14 with,
+lowest ≈9); the Mac's Wi-Fi was strong and the Mac → phone link and the phone drained what they got (0.5 % skipped);
+one drop came from the phone page being hidden; (c) the camera helper's own summary fields were empty (a helper bug),
+so the camera hop is half-measured. Decided (owner wants "smooth and reliable", wireless): (1) every photo lands in
+the shot that was current when the camera fired, whatever arrives in between; (2) a clearly visible, modern gradient
+loading sweep on every photo container from the shutter until its picture is actually shown on the phone (replaces
+the quiet band of D21 (1)); (3) the live picture made as smooth as the camera's frames allow: steady pacing on the
+phone instead of bursts, an immediate reconnect when the page is shown again, the helper's summary fixed and the
+picture's age measured; a camera-side change (RAW size, pacing during uploads) only on the owner's word or a measured
+gain.
