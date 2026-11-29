@@ -217,6 +217,16 @@ mix").
    conditions from the type's properties, then edit its shots on the same cards as the template (a changed or added
    card is marked; a left-out card shows as left out and can be brought back). Rules are ordered by dragging, can be
    deleted (with a confirmation), and every change saves at once (as §3).
+   **Built from the description, no design prototype** (owner 2026-11-29: "you can build it yourself, follow the
+   simplify style i'm after, simple, easy to use and understand, no pain to make up templates and narrow them with
+   the product properties"). **A condition is three pickers in a row: property → condition → value.** The property
+   picker lists only the fields of that item type's form (its attribute preset, i.e. the shop metafields the person
+   already uses for that type) whose kind can be compared; the condition and value pickers follow the property's
+   kind: a choice (or list of choices) → "is any of" with the shop's own options to tick; yes/no → "is yes"/"is no";
+   a number, dimension, weight or rating → "is", "at least", "at most", "between" with number fields (the unit shown);
+   text → "is any of" with typed values. Other kinds (long text, links, media, dates, colours) are not offered. "+
+   condition" adds another row (all must hold). The rule's name is written from its conditions ("Extensions is 2")
+   until the person renames it, and the rule reads back as one sentence ("Tables where Extensions is 2").
 7. **The shared mechanism.** "Conditions on item properties, narrowest wins, empty matches nothing" is one mechanism
    that knows nothing about templates; templates are its first user and the wireless measurement recording (10I)
    will be the next.
