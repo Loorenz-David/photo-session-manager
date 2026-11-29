@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR6 — The right shot, a visible loading sweep, a smoother live picture (changelog D23)
 
-**Tracker:** IMPLEMENTED (2026-11-29, opus) — implement r1: U1 `1b57edbb` (late match: same session, ≤ 15 s, after the request; `requested_at` from the helper), U2 `9d1f515a` (sweep until `load`, SW3 look), U3 `6ffea706` (playout, clock and frame age, reconnect probe, helper summary fix, helper copy and build lines). 30 rows tested; closing gate green (suite 1715, clippy, fmt, sidecar ctest, typecheck, `npm test` 1344).
+**Tracker:** APPROVED (2026-11-29, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the declared paths (`1b57edbb^..a2ec7fd4`); Review mode green on `1e2a2f2f` (suite stems 52, clock/client_stats 4, sidecar ctest 2/2, phone Vitest 307, typecheck); all 30 rows have a boundary test that fails on the wrong outcome; LR SQL has the four conditions and never writes the exposure's session; H1–H8 hold; 6 notes in `backlog_corrections/CR6_right_shot_and_smooth_live.md`. (implement r1: U1 `1b57edbb`, U2 `9d1f515a`, U3 `6ffea706`; closing gate green: suite 1715, clippy, fmt, sidecar ctest, typecheck, `npm test` 1344.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -600,3 +600,44 @@ install; the stub helper's `sdk.init` is unchanged (only the SDK backend gains `
 `components/Stage.tsx` (the `onFrameDrawn` prop type); `cr5_client_stats.test.tsx` `cr5_c7c` gains a Mac message after
 the page is shown again (RV1), its assertion unchanged. No existing ledger test changed behaviour under LR.
 
+
+### 2026-11-29 — review r1 (Claude Opus 5.5): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `1b57edbb`, `9d1f515a`, `6ffea706`, close `a2ec7fd4` in `git log`.
+**Perimeter.** `git diff --stat 1b57edbb^ a2ec7fd4` = 56 paths, exactly the handoff's declared files (units, the
+construction-only edits incl. `p45` and `Stage.tsx`, the guide, the plan line and the handoff).
+**Checks (Review mode, once, tree `1e2a2f2f` clean).** Suite `lv2_current_shot:: lv5_current_shot:: cr6_live::` 52
+passed; `phone::clock:: phone::client_stats::` 4 passed; `tools/sidecar/build.sh --stub --test` 2/2 (33 liveview cases
+incl. `cr6_c7a`, `cr6_c7b`); phone Vitest 307 passed; typecheck clean. The implementer's full-suite stamp stands.
+**Verified correct (by reading the code, then its test).**
+- *Ledger (U1).* `StoreTx::match_late_exposure` SQL has LR1 (1)–(4): `exposure_id IS NULL`, `done`, not duplicate;
+  `d.session_id IS ?3` (NULL-safe); `completed_at BETWEEN from AND to` with `from = max(exposed_at − 15 000,
+  requested_at)` in `bind_exposure`; the exposure update writes only `status='received'`. `Store::match_late_exposure`
+  is gone (port and SQLite). `FIFO_WINDOW_MS` and its uses (`associate`, `hold_times`, CS4a, `shot_order`) are
+  untouched. `ledger.late_match` logs after the commit. LR2: `ms_since_capture_request` is an integer
+  (`Fields::num`, `camera_connection.cpp:153`), parsed with `opt_i64`; `requested_at` only for a non-`none`
+  association with a `capture_id`. C1(a)–(f), C3(a), C4(a) each fail under the old rule (any session, 300 s) and
+  C1(b)/(c) pin both sides of the 15 000 ms edge; C2(a) fails without LR2 (same session, 3 s: the old path matches).
+- *Sweep (U2).* `PhotoImage` renders a text-less `photo-wait` beside the `<img>` until its `onLoad` (plain and composed
+  path), none for a later preview of a photo already shown in that instance; failure/gave-up unchanged. CSS: base
+  `--ph-divider` #cfcfcc (luminance ≈ 0.62), white band, no opacity, one `animation` 1.4 s `infinite`; gave-up and
+  reduced-motion rules kept. C5(a)–(e) observe the wait before and after `load`; C6(a) fails on the old look.
+- *Live (U3).* `Playout`: `due = now` for the first sample, else `c + base + 150` with `base ≤ transit`, so release ≤
+  arrival + 150 (constant, not adapted); `take` returns the newest due and drops older; reset on demand, on open, on
+  close, on stale. C9(a)–(d) are the plan's tables exactly; C10(a) fails without pacing (3 at T + 250). `ClockSync` and
+  the age (`now + offset − capturedAtMs`, clamped) give C11(c)'s 80. RV1: `OPEN` → probe; no message within 3 000 →
+  socket detached, `close(4000,"stale")`, recorded, connect at attempt 0; any message clears the probe (C12(a)/(b)).
+  Mac: reader order demand → clock → `client_stats`; `clock::parse` enumerated (C11(b)); age keys optional with R8
+  (C11(d)); `mac_ms` from `SystemClock`. Helper: `emit_stats` names its window and calls `stats_event_fields`;
+  `stop`'s final line uses the same function; `build.sh` passes `CRLAB_BUILD_ID` (`-dirty` per sidecar sources);
+  `HelperCopy` states and `camera.helper_copy` line (C8(a)/(b)).
+- *Unchanged by reading.* `reconnectDelay`, `PhoneTimings::default()`, hub and `LatestSlot`; no frame re-encoded;
+  `LivePacer` untouched. New log lines hold ids, states and hex digests only (no address, token or path).
+- *Changed tests.* The plan's list (`lv6_c4b`, `lv6_c4c`, `lv9_c4d`, `cr5_c7a`, `cr5_c6a`) plus `cr5_c7c`, which the
+  handoff lists under RV1 (correct; note 2). No ledger test changed under LR.
+- *Assumptions* 1–9: none contradicts the intention or the plan (narrative states them).
+- *H1–H8:* hold (no external write, no RAW touched, no pixel work, transactional match, no UI automation, core free of
+  device/Tauri concepts: `requested_at` is a plain time).
+**Findings.** None blocking.
+**Notes** (`docs/implementation/backlog_corrections/CR6_right_shot_and_smooth_live.md`): `emit_stats` reached by no test
+(check the next log); `cr5_c7c` unlisted (planner lesson); stub helper has no `build=`; `CRLAB_BUILD_ID` cached by CMake;
+`refresh_sidecar_copy` runs with no support installed; the "refreshed at every start" suspicion is for the next log.
