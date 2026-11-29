@@ -106,6 +106,10 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   will also try a stretch **with the cable** to compare. → CR6 try-out: note the RAW S change and a cable stretch
   (owner's own test; the app stays wireless-first). Amend the plan's try-out when the planner returns.
 
+- **CR6 planned (2026-11-29, Opus planner, handoff r4, 0 owner cards):** 3 units, 12 criteria, 30 rows; contracts LR
+  (late-report match), SW (sweep), PB (playout buffer), CK, LM6a, RV, HC, LM1a. Bounds chosen: 15 s late report,
+  150 ms playout delay, 3 s probe. Try-out amended by the orchestrator with the owner's RAW S switch and a cable stretch.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -116,7 +120,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR5_live_measurements | each hop of the live picture measured every 10 s (camera, Mac Wi-Fi, each phone, the phone's own view); no help texts over the phone preview | planning |
 
 ## Run in flight
-`claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_plan_r4.md`, started 2026-11-29.
+`PSM_IMPLEMENTER=claude tools/pipeline/run_phase.sh phase CR6_right_shot_and_smooth_live`, started 2026-11-29.
 
 ## Next
 Zip to the Desktop; owner installs and runs a measured real work session (wireless; one-phone stretch); owner brings

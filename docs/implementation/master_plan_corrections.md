@@ -14,16 +14,30 @@ CR4 rows of §3, §4.4, §6, §7, §8, §10.
 (owner 2026-11-29, after the first real work session with the phone): measure every hop of the live picture, change
 nothing else in it; no standing help texts over the phone's live preview. Adds §4.6, §5 **LM** and **NH**, and the CR5
 rows of §1, §2, §3, §4.4, §6, §7, §8, §9, §10.
+**v4 (2026-11-29, planner Opus 5.5, plan round 4):** the sixth milestone `CR6_right_shot_and_smooth_live` from changelog
+**D23** (owner 2026-11-29, after the measured work session with the CR5 build):
+- every photo lands in the shot that was current when the camera fired;
+- a visible loading sweep on every photo container until its picture has loaded;
+- the live picture paced on the phone, reconnected at once when shown, and its age measured;
+- the helper's summary fixed, and the helper copy and build visible in the log.
+
+Adds §4.7, §5 **LR, SW, PB, CK, RV, HC, LM1a, LM6a**, and the CR6 rows of §1, §2, §3, §4.4, §6, §7, §8, §10.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
 in A35 and the chapters it amends; §5 below is what A35 leaves to planning: the exact rules of the mechanisms that can
 fail silently. Where A35 and this file differ, A35 wins and this file is amended. **v2:** also the A35 follow-up
 (10) one numbering for photos and (11) paid AI cost stays counted (milestone CR4). **v3:** also D22 (1) the live
-picture measured end to end and (2) no help texts over the phone's live preview (milestone CR5).
+picture measured end to end and (2) no help texts over the phone's live preview (milestone CR5). **v4:** also D23 (1)
+the right shot (the late-exposure match narrowed, §5 LR), (2) the loading sweep (§5 SW), (3) the live picture made
+smoother (phone playout, reconnect when shown, frame age, helper summary fix, helper copy and build lines; §5 PB, RV, CK,
+LM6a, LM1a, HC) (milestone CR6).
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
-nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0); a Claude Design prototype (owner: "a simple and straight
+nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
+(the phone's pacing, its reconnect when shown, the `clock` text, the loading sweep; still unchanged: the Mac's hub,
+`LatestSlot`s, `PhoneTimings`, PH5a, the PH7 delays after a close, the camera-side pacing and frame bytes; and the
+camera-side items D23 leaves to the owner's word: RAW size, pull rate during uploads, re-encoding); a Claude Design prototype (owner: "a simple and straight
 forward design using what we already have": existing components and tokens only, `docs/intention/evidence/design_handoff.md`);
 the export of research files (MC-A11) does not gain the evidence kind; the measuring tape (10I, parked).
 
@@ -31,10 +45,11 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a) |
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
+| What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -77,6 +92,25 @@ orchestrator folds them).
   test bodies run in `psm_testkit::isolation::in_own_process` with a process-wide subscriber (p53 precedent). The
   sidecar part builds and tests in stub mode (`tools/sidecar/build.sh --stub --test`); **the work-Mac app must be built
   with `--sdk`** (the stub helper has no live view).
+- **CR6 (v4, 2026-11-29).** A sixth milestone of three units in the order U1 → U2 → U3: the right shot first,
+  because it is correctness (D23 (1), (2), (3)).
+  - **Gate and settings.** `depends_on: [CR5_live_measurements]` (U3 extends CR5's `client_stats` and the helper's
+    stats line). `difficulty: high` (the ledger's association runs in one transaction; the phone's playout runs on
+    timing). **Implementer: Claude** (`PSM_IMPLEMENTER=claude`, no `implementer:` key). **Projection off.**
+  - **Why projection is off.** Every fixture is this repo's own shape: our ledger rows and fake clock, our helper's
+    `capture.exposed` with its `ms_since_capture_request` (`native/camera-sidecar/src/camera_connection.cpp:150–153`),
+    our phone messages and `FakeSocket`, our CSS. The externally owned shapes a row depends on are public contracts:
+    - React's `onLoad` on `<img>`, driven in jsdom by `fireEvent.load`.
+    - The WebSocket close codes a page may send (3000–4999). The phone records its own stale close, so no row
+      depends on a browser's close event.
+    - The HTML rule that an `<img>` whose `src` changes keeps showing the old picture until the new one is available
+      ("pending request"). This is only in a note: no row asserts it.
+  - **Log rows.** The one log row is written on the test's own thread (thread-scoped capture, `lv2_current_shot.rs`
+    `logged`).
+  - **Build.** The sidecar part builds and tests in stub mode. The work-Mac app is built with `--sdk` (the
+    orchestrator), and `tools/sidecar/build.sh` now passes the helper's build id.
+  - **Perimeter.** §3's Perimeter rule names the construction-only edits expected: every `ExposureObserved` literal
+    gains `requested_at: None`, in 11 test files counted with `grep -c "ExposureObserved {"`.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -207,6 +241,14 @@ orchestrator folds them).
 - **CR5 (v3):** C++ `native/camera-sidecar/tests/test_liveview.cpp` (`cr5_c1…` cases); inline in
   `crates/integrations/src/phone/{client_stats.rs, link.rs}`; `crates/testkit/tests/suite/cr5_live_measurements.rs` (+
   its `mod` line); UI `apps/desktop/src/phone/__tests__/{cr5_client_stats.test.tsx, cr5_no_help_texts.test.tsx}`.
+- **CR6 (v4):**
+  - U1: rows `cr6_c1…`, `cr6_c3…`, `cr6_c4…` in `crates/testkit/tests/suite/lv2_current_shot.rs` (beside LV2·C7),
+    and `cr6_c2a…` in `crates/testkit/tests/suite/lv5_current_shot.rs` (fixture4, the fake helper).
+  - U2: UI `apps/desktop/src/phone/__tests__/cr6_loading_sweep.test.tsx`.
+  - U3, C++: `native/camera-sidecar/tests/test_liveview.cpp` (`cr6_c7…` cases).
+  - U3, Rust: inline in `crates/integrations/src/phone/{clock.rs, client_stats.rs}`, and
+    `crates/testkit/tests/suite/cr6_live.rs` (+ its `mod` line).
+  - U3, UI: `apps/desktop/src/phone/__tests__/{cr6_core.test.ts, cr6_live.test.tsx}`.
 
 ### 4.5 CR4 — photo numbers, paid cost (v2, 2026-11-29)
 - **Photo numbers** (research crate, `stages.rs`): `OBSERVE`, `CONDITION` texts of EK1A; request `photos` entries
@@ -268,6 +310,49 @@ orchestrator folds them).
   viewer= pairing= reason= heard_ms_ago= life_ms= frames= bytes=`, `phone.client_stats viewer= pairing= window_ms= rx=
   drawn= gap_ms_avg= gap_ms_max= draw_ms_avg= draw_ms_max= hidden_ms= reconnects= closes= net= downlink_mbps=`. The
   demand line `live.viewer viewer= pairing= live= visible= sent_10s= skipped_10s=` is unchanged.
+
+### 4.7 CR6 — the right shot, the loading sweep, the live picture (v4, 2026-11-29)
+- **Core** (`crates/core/src/domain/camera.rs`):
+  - `pub const LATE_REPORT_MS: i64 = 15_000;` (`FIFO_WINDOW_MS` stays 300 000).
+  - `ExposureObserved` gains `requested_at: Option<i64>` (ms, the helper's clock; not stored).
+- **Core ports and services:**
+  - `crates/core/src/ports/store.rs`: `StoreTx::match_late_exposure(&mut self, exposure_id: i64, session_id:
+    Option<i64>, from: i64, to: i64)`. It returns the binding plus the matched delivery's id and `completed_at` for the
+    log (shape delegated).
+  - **Removed:** `Store::match_late_exposure` and its SQLite implementation (no caller).
+  - `CurrentShots::bind_exposure(store, events, exposure, requested_at: Option<i64>)`.
+- **Integrations, camera:**
+  - `crates/integrations/src/camera/sidecar/protocol.rs`: `SidecarEvent::CaptureExposed` gains
+    `ms_since_capture_request: Option<i64>`.
+  - `crates/integrations/src/camera/support/sony.rs`: `refresh_sidecar_copy(paths, bundled) -> Result<HelperCopy>`,
+    with `pub struct HelperCopy {pub state: CopyState, pub bundle: String}` and
+    `pub enum CopyState {Refreshed, Current, NotInstalled}`.
+- **Integrations, phone:**
+  - New `crates/integrations/src/phone/clock.rs`: `pub fn parse(text: &str) -> Option<i64>`, `pub fn reply(t: i64,
+    mac_ms: i64) -> String`, and `pub const CLOCK_MAX_BYTES: usize = 128`.
+  - `client_stats::ClientStats` gains `age_ms_avg: Option<f64>`, `age_ms_max: Option<f64>`.
+- **Sidecar** (`native/camera-sidecar/`):
+  - `Fields stats_event_fields(uint32_t epoch, const LivePacer& pacer, double fps, const Fields& window)`, inline in
+    `include/crlab/liveview.hpp`.
+  - Compile definition `CRLAB_BUILD_ID` (CMake cache string, default `"unknown"`), set by `tools/sidecar/build.sh`.
+- **Phone:**
+  - `apps/desktop/src/phone/playout.ts`:
+    - `export const PLAYOUT_DELAY_MS = 150`, `export const PLAYOUT_WINDOW_MS = 2_000`.
+    - `export class Playout`, with `push(frame: Frame, now: number): void`, `take(now: number): Frame | null`,
+      `nextDue(): number | null` and `reset(): void`.
+  - `apps/desktop/src/phone/clock.ts`: `export class ClockSync` (`request(now) → {type: 'clock', t}`,
+    `reply(t, macMs, now)`, `offset(): number | null`).
+  - `socket.ts`: `export const PROBE_MS = 3_000`.
+  - `ClientStatsMessage` gains `age_ms_avg: number | null`, `age_ms_max: number | null`.
+  - `LiveCanvas` `onFrameDrawn(drawMs, capturedAtMs)`.
+  - The stale close is code `4000`, reason `"stale"`.
+- **CSS:** `.ph-photo-wait` and `.ph-photo-wait::before` (SW3); no new class.
+- **Log lines (never an address, token or path):**
+  - `ledger.late_match exposure= delivery= age_ms=` (target `psm::camera`).
+  - `camera.helper_copy state=<refreshed|current|not_installed|test|no_bundle|failed> bundle=<12 hex|->`.
+  - `camera.event sdk.init … build=<id>`.
+  - `phone.client_stats …` gains `age_ms_avg= age_ms_max=` at its end.
+  - `camera.event liveview.stats …` now carries every LM1 field (LM1a).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -679,6 +764,181 @@ stay). **Kept (gesture feedback and state, not standing help):** the Preview's s
 finger has moved past `SWIPE.hintPx`), the TEMPLATE pill and overlay readout during a hold, the mode pill, the AF LOCKED
 chip, the exposure readout, the split pills.
 
+### LR — A late camera report takes only its own late file (v4, 2026-11-29; changelog D23 (1); CR6·U1)
+**Narrows `master_plan_live.md` CS5's `match_late_exposure`; book 10J MC-LV3 / M-LV4 is the rule it serves.**
+
+**LR1 The late match.** `bind_exposure` runs the late match for every new exposure (as today), inside its
+transaction. The match takes the oldest delivery (by `completed_at`, then `id`) for which **all** of these hold:
+1. `exposure_id IS NULL`, `state = 'done'`, `outcome != 'duplicate'` (unchanged).
+2. **Same session:** `d.session_id IS e.session_id` (NULL-safe: both NULL means no session at either moment).
+3. **Late-report window:** `e.exposed_at − LATE_REPORT_MS ≤ d.completed_at ≤ e.exposed_at`, with
+   `LATE_REPORT_MS = 15 000`. Evidence F16/F20: helper reports up to ~12 s after the file.
+4. **Not before the shutter's own request:** when `requested_at` is given, `d.completed_at ≥ requested_at`.
+
+So the query's lower bound is `max(e.exposed_at − LATE_REPORT_MS, requested_at)`.
+
+On a match:
+- The delivery gets `exposure_id = e`, `association = 'fifo'`. The exposure gets `status = 'received'`.
+- The exposure's `session_id` is **never** written; it stays the active session at its report.
+- The binding follows CS5 unchanged: a matched file whose place row is bound gives the exposure that binding and no
+  advance; otherwise the exposure keeps its own binding and the current shot advances.
+- After the commit, the line `ledger.late_match exposure=<e> delivery=<d> age_ms=<e.exposed_at − d.completed_at>`
+  is logged.
+
+The non-transaction `Store::match_late_exposure` is removed.
+
+What stays unchanged: `FIFO_WINDOW_MS` (300 000) and every use of it: 10E R-I26 (3)'s FIFO association, the
+ledger's candidates, `hold_times`, CS4a on the way, and `shot_order`'s counter runs.
+
+**LR2 Request time.** `ExposureObserved.requested_at` is `Some(stamped.timestamp_ms − ms_since_capture_request)` when
+the direct adapter receives a `capture.exposed` that is not camera-initiated (`association` not starting with
+`"none"`), has a `capture_id` and has `ms_since_capture_request`. It is `None` otherwise: camera-initiated exposures,
+other providers, tests. Both times are the helper's own line stamps (one clock). It is not stored.
+
+**Invariant LR.** A delivery is claimed late only by an exposure that meets all three:
+- it is of the delivery's own session;
+- it was reported at most 15 s after the file was filed;
+- for an app capture, it was requested before the file was filed.
+
+An exposure's session is the active session at its report and is never changed. A file filed earlier with another
+session, with no session, or longer ago never takes a shutter away from its own file. So that file finds its exposure
+through the FIFO rule, and its photo lands in the shot bound at the exposure (M-LV4).
+
+### SW — The loading sweep (v4, 2026-11-29; changelog D23 (2); CR6·U2; replaces LV-D21 (1)'s quiet band)
+**SW1 Where.** Every photo container of the phone:
+- the dock tiles: one `Dock` serves the live screen's strip **and** the Preview's photo row;
+- the Preview's picture.
+
+Not the reframe editor: it opens on a picture already loaded.
+
+**SW2 When.** The placeholder `.ph-photo-wait` (`data-testid="photo-wait"`) shows in four states:
+- from the shutter, on a waiting tile (`isWaiting`, PH6b);
+- while the photo has no preview (`preview` null);
+- **while its picture downloads**, until the `load` event of the `<img>` it rendered for the current
+  `(photo_id, preview, attempt)`. This covers both the plain and the composed (PH6c) path. During the download the
+  placeholder covers the picture's box (opaque base) and carries no text;
+- after a failed load, during its retries (as today).
+
+A later `preview` of a photo whose picture has already loaded in that component instance shows **no** placeholder:
+the same `<img>` keeps the old picture until the new one is available. A picture that failed every retry is still
+(`data-gave-up`, no motion, as today). The placeholder's text ("Preparing preview…" in the Preview) shows only while
+`preview` is null or after a failure (as today).
+
+**SW3 Look.** Tokens only (design handoff).
+- **Base:** the placeholder's `background` is `var(--ph-<token>)` whose `:root` value has a relative luminance
+  ≤ 0.65 (WCAG formula). That is `--ph-divider` #cfcfcc or darker. Today's `--ph-chip-border` #e2e2e0 ≈ 0.76 is too
+  light.
+- **Band:** the `::before` band is a `linear-gradient` from transparent through `var(--ph-white)` to transparent.
+  Its `opacity` is absent or ≥ 0.9. It crosses the container every 1.2–1.6 s, `infinite` (linear or ease-in-out).
+- **One rule everywhere:** exactly the two rules `.ph-photo-wait` and `.ph-photo-wait::before`, with
+  `pointer-events: none`.
+- **Still states:** the gave-up rule and the `prefers-reduced-motion` rule stop the band (unchanged).
+
+**Invariant SW.** Between the shutter and its picture's first `load`, a photo container on the phone always shows the
+moving sweep, never blank and never a half-loaded picture. After that `load` it shows the picture only.
+
+### PB — The phone's playout buffer (v4, 2026-11-29; changelog D23 (3); CR6·U3; amends PH7 in effect)
+**PB1 Input.** Each frame the PH7 filter accepted (current `gen`, `seq` above the last) goes to `Playout.push(frame,
+now)`, with `now = Date.now()` on the phone and `c = frame.capturedAtMs` (the Mac's stamp, `live_view.rs:137`).
+- `transit = now − c` (it includes the unknown clock difference; only differences matter).
+- The window holds `(arrival, transit)` of the frames pushed in the last `PLAYOUT_WINDOW_MS` (2 000 ms). A sample with
+  `arrival < now − 2 000` is dropped at each push.
+- `base` = the smallest `transit` in the window, this frame included.
+- `due(frame)` = `now` when the window held no other sample (the first frame of a generation, or the first after
+  2 s without frames). Otherwise `due = c + base + PLAYOUT_DELAY_MS` (150).
+- `due` is fixed at push.
+
+**PB2 Bound.** `transit ≥ base` at push, so every frame is released at most `PLAYOUT_DELAY_MS` (150 ms) after its
+arrival. The delay is a constant, never adapted: when the network gets slower, `base` follows once the faster samples
+leave the window, and the hold stays ≤ 150 ms. Frames are not capped in number: at most ~150 ms of frames wait.
+
+**PB3 Release.**
+- `take(now)` returns the **newest** buffered frame whose `due ≤ now`, and removes it and every older buffered frame.
+  Those older frames are never drawn: after a stall the newest wins, and the burst is not replayed.
+- `null` when none is due.
+- A frame pushed already past its due time is released at once.
+- After each push, the caller takes at once when `nextDue() ≤ now`, with no timer. Otherwise it arms one timer for
+  `nextDue()` and takes when it fires.
+- The released frame goes to `LiveCanvas.draw` (its decode/replace rule unchanged).
+
+**PB4 Reset.** `reset()` on every new demand generation (hold, lock, unlock, release, visibility) and on every socket
+open. It empties the buffer and the window. So a released hold never shows a buffered Live frame, and the new
+generation's first frame shows at once.
+
+**Invariant PB.** For every accepted frame, its release is at most 150 ms after its arrival. Released frames are in
+`seq` order. No frame is drawn after a newer one of the same generation was drawn. Nothing on the Mac changes (hub,
+`LatestSlot`, skips).
+
+### CK — The phone's clock and the frame's age (v4, 2026-11-29; changelog D23 (3); CR6·U3; amends PH5 in effect)
+**CK1 The `clock` text.**
+- Phone → Mac: `{"type":"clock","t":<int>}`. The Mac (`clock::parse`) accepts it only when all of these hold: the
+  text is ≤ 128 bytes; it is a JSON object with exactly the keys `type` and `t`; `type` is `"clock"`; `t` is an
+  integer in 0…9 007 199 254 740 991.
+- An accepted request is answered through the socket's text queue (`outlet.push`) with
+  `{"type":"clock","t":<t>,"mac_ms":<the Mac's SystemTime in ms>}`. That is the clock `SystemClock` uses, which stamps
+  `captured_at_ms`.
+- A text that is neither a demand, a valid `clock` nor a valid `client_stats` is counted in `client_rejected_10s` and
+  never logged (LM6, unchanged).
+- A `clock` text counts as heard (PH5). The Mac's reader order is demand → clock → `client_stats` → rejected.
+
+**CK2 The phone.**
+- **Requests.** The phone sends a `clock` request on each socket open, at each `REPORT_MS` tick and as RV1's probe.
+- **Samples.** `ClockSync` keeps the last 4 answered samples. A reply whose `t` was not requested, or whose round
+  trip `now − t` exceeds 5 000 ms, is ignored.
+- **Offset.** `offset = mac_ms − (t + rtt / 2)`, taken from the sample with the smallest round trip.
+- **Age.** At each drawn frame (`drawImage` done), when an offset exists, `age = Date.now() + offset − capturedAtMs`,
+  clamped to 0…600 000.
+- **Report.** `age_ms_avg` and `age_ms_max` over the window are reported with one decimal, `null` without values.
+- **What the age covers.** Mac → phone delivery + the playout hold (≤ 150 ms) + decode. It does not cover
+  camera → Mac (the Mac stamps on arrival from the helper; that hop is in LM1's `pull_ms_*`, `frame_gaps`).
+
+### LM6a — `client_stats` age keys (v4, 2026-11-29; CR6·U3; amends LM6)
+LM6's shape gains two **optional** keys, `"age_ms_avg":num|null` and `"age_ms_max":num|null`.
+- They are inside the shape for R4, so they are not rejected as unknown keys.
+- They are not required for R5, so an older page still validates. `v` stays 1.
+- R8 applies to them: `null`, or a finite number in 0…600 000.
+
+The accepted line gains, at its end, `age_ms_avg=<one decimal|-> age_ms_max=<one decimal|->` (absent or `null` → `-`).
+
+### RV — Reconnect when the screen is shown again (v4, 2026-11-29; changelog D23 (3); CR6·U3; amends PH7 in effect)
+**RV1.** On `visibilitychange` → visible:
+- **No socket:** connect now, with attempt 0 (as today).
+- **A `CONNECTING` socket:** nothing.
+- **An `OPEN` socket:** send a `clock` probe (CK1). If no message of any kind arrives on that socket within
+  `PROBE_MS` (3 000 ms) of the probe, the phone abandons it: it stops listening to it, calls
+  `socket.close(4000, "stale")`, records the close `(4000, "stale")` in its `ClientStatsCollector` at that moment, and
+  connects at once (attempt 0). Any message within `PROBE_MS` keeps the socket.
+
+What stays unchanged: the PH7 delays after a close while visible (500, 1 000, 2 000, 4 000 ms…), no attempt while
+hidden, and stop and revoke.
+
+### HC — The helper copy and the helper's build (v4, 2026-11-29; changelog D23 (3); CR6·U3)
+**HC1.** `refresh_sidecar_copy` keeps its rule and returns `HelperCopy {state, bundle}`:
+- `bundle` = the first 12 hex digits of the SHA-256 of the bundled helper.
+- `Refreshed` when it copied (and signed) the bundle over the installed copy.
+- `Current` when the hashes were equal.
+- `NotInstalled` when no support is installed.
+
+`runtime.rs` logs once per helper start, where it calls the function today:
+`camera.helper_copy state=<refreshed|current|not_installed|test|no_bundle|failed> bundle=<12 hex|->`. Here `test` is
+an installed version `"test"` (the function is not called), `no_bundle` means `bundled_for` gave none, and `failed`
+is an error (the existing warning stays).
+
+**HC2.** The helper's `sdk.init` gains `build=<CRLAB_BUILD_ID>`.
+- `tools/sidecar/build.sh` sets it to `git rev-parse --short=12 HEAD`, plus `-dirty` when
+  `git status --porcelain -- native/camera-sidecar` is not empty.
+- Outside git it is `unknown`, the CMake default.
+- The Mac logs it through the generic `camera.event` line (no parser change).
+
+### LM1a — The helper's summary reaches the log (v4, 2026-11-29; changelog D23 (c); CR6·U3; fixes LM1's emission)
+`emit_stats` builds the event through `stats_event_fields(epoch, pacer, fps, window)`, with the window bound to a
+named local (`Fields window = stats.window(now, final);`).
+- The function returns the cumulative `epoch`, `frames`, `repeats`, `errors` and `fps` (today's computation), then
+  every field of `window` in its order.
+- The `final` line of `LiveRunner::stop` uses the same path.
+- Cause: the range-for over `stats.window(now, final).items()` iterated a reference into a destroyed temporary
+  (C++17). Every LM1 field was lost in the 29 Nov session.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -699,11 +959,14 @@ chip, the exposure readout, the split pills.
   to unlock", "No template · each capture adds a condition image", "No template · each capture adds an extra image",
   "Hold to view template · slide sideways for overlay"; unchanged "Camera busy", "Camera not connected", "Live
   unavailable on this camera" (now in the `camera-notice` element). Log lines: §4.6.
+- Phone (v4, CR6): no new or changed text. "Preparing preview…" shows as before (not during a download, SW2). The
+  stale close's reason is `"stale"` (code 4000; it is not shown). Log lines: §4.7.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
 three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines; `CR4_photo_numbers_and_paid_cost`
 `NOT_STARTED`.) (2026-11-29, v3: CR1–CR4 APPROVED per their Tracker lines; `CR5_live_measurements` `NOT_STARTED`.)
+(2026-11-29, v4: CR1–CR5 APPROVED per their Tracker lines; `CR6_right_shot_and_smooth_live` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -733,6 +996,32 @@ three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines
   `master_plan_live.md` §4.6 (log lines: `live.source … via=`, the extended `live.viewer`, `phone.viewer` fields, the new
   lines) and §5 PH5 (phone → Mac text now also `client_stats`, LM6; pings carry a number), §6 (the photo drawer's hold
   hint text, line 784, removed by NH1).
+- **(v4, CR6) The late-report window is 15 s** (LR1 (3)). It is taken from F16/F20's ~12 s, with a small margin. A
+  helper report later than that, or one after a session switch between the file and the report, does not match: the
+  file stays bound at arrival (CS6), the exposure waits, and the "taken but not received" notice shows after 60 s.
+  Visible, never a silent misplacement.
+- **(v4, CR6) A known limit that stays** (10E R-I26 (3), the FIFO rule, not changed by D23). A shutter whose file
+  never comes (a cancelled shot, a lost upload) stays `expecting`. Within 300 s it takes the **next** file of its
+  session, and the files after it shift by one until the window closes. The notice after 60 s shows it, and
+  CS2's counter runs correct what the camera's numbering can tell. Changing this needs a new association idea (e.g.
+  the camera's file number at the exposure). It is recorded for a later entry, not built.
+- **(v4, CR6) Strays filed with no session stay Unassigned files** (10E R-I28). They are never matched to a shutter
+  of a session.
+- **(v4, CR6) The sweep covers the download; a refresh does not sweep** (SW2). A newer version of a picture already
+  shown replaces it when loaded. The reframe editor is unchanged.
+- **(v4, CR6) The paced picture adds at most 0.15 s** (PB2: `PLAYOUT_DELAY_MS` 150; the prompt's example). The first
+  frame after a hold shows at once. After a stall the newest frame shows and the burst is skipped. The new
+  `age_ms_*` measures what the owner sees, so a later entry can trade more smoothness for more delay on evidence.
+- **(v4, CR6) The probe waits 3 s** (RV1 `PROBE_MS`), because the hidden phone's pongs took up to 3.5 s in the 29 Nov
+  log while its radio slept. A false "stale" costs one quick reconnect.
+- **(v4, CR6) Not verified, made visible:** the installed helper copy may be re-signed at every start, so its hash
+  never equals the bundle's. The new `camera.helper_copy` line shows it. It is harmless and not changed.
+- **(v4, CR6) Other tracks' documents CR6 makes stale** (the orchestrator folds them; CR6 does not edit them):
+  - `master_plan_live.md` §5 CS5 (the late match, LR1), PH5 (the `clock` text, CK1), PH6a and its LV-D21 (1) look
+    (SW), PH7 (playout PB, probe RV), §4.6 (log lines §4.7).
+  - `docs/implementation/backlog.md` "P57 reviewer r1, late-exposure match runs on every exposure" (resolved by LR).
+  - Book rows the code will lead (CR6 adds them to `docs/guide/01_product.md` §Book pending updates): 10E R-I25's
+    late match (LR); 10J's phone playout ≤ 150 ms and the `clock` text (PB, CK).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -763,9 +1052,10 @@ this table, the session updates it.
 | `CR3_photos_while_checking` | A35 (4) the form's photos, (5) photo mentions, (6) evidence kind | 4 | 14 | 59 | default (Codex), `difficulty: high` | no | CR2 | photos large beside the form; chips with a preview; "From photos 2, 5" |
 | `CR4_photo_numbers_and_paid_cost` (v2) | A35 follow-up (10) one numbering for photos, (11) paid AI cost stays counted | 2 | 10 | 22 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: medium` | no | CR3 | "From photos" names the photos that show the value; deleting a session leaves AI spending and the day limit unchanged ("Deleted session") |
 | `CR5_live_measurements` (v3) | D22 (1) every hop of the live picture measured every 10 s, (2) no help texts over the phone's live preview | 2 | 9 | 29 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: medium` | no | CR4 | the next real work session's log shows where the picture is lost (camera, Mac Wi-Fi, a phone's link, the phone itself); the live screen shows only the picture |
+| `CR6_right_shot_and_smooth_live` (v4) | D23 (1) the right shot, (2) the loading sweep, (3) the live picture made smoother (playout, reconnect when shown, frame age, helper summary fix, helper copy and build lines) | 3 | 12 | 30 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR5 | a photo lands in the shot it was taken on, whatever was filed before; every photo tile sweeps until its picture is there; the live picture moves evenly, returns at once after the phone was locked, and the log says how old it was |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`): 5 milestones, 15 units, 53 criteria, 200 rows; every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3
-4/3/4/3, CR4 4/6, CR5 7/2).
+`CR<n>·C<k>`): 6 milestones, 18 units, 65 criteria, 230 rows; every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3
+4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -774,7 +1064,10 @@ needs CR2's shared `ZoomablePhoto` (`components/zoom/`) for the form's large vie
 `ResearchLink` for the evidence line's listings. **CR4 (v2)** needs CR3 APPROVED: U1 rewrites the EK1 mapping, the
 labels and the tests CR3 built (`stages.rs`, `cr3_mentions.rs`, `cr3_evidence.rs`); U2 rewrites CR1's ledger and report
 in the same worktree. **CR5 (v3)** needs CR4 APPROVED: the same worktree, branch and guide files (`02`, `03`, `04`,
-`05`); no code is shared. Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the
-same for CR2, CR3, CR4 and CR5 (CR4 and CR5 launched with `PSM_IMPLEMENTER=claude`). CR5's try-out is the owner's real
+`05`); no code is shared. **CR6 (v4)** needs CR5 APPROVED: U3 extends CR5's `client_stats` (LM6a), the helper's
+stats line (LM1a) and the phone socket CR5 changed; the same worktree and guide files. Runner:
+`tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5 and CR6 (CR4, CR5 and CR6
+launched with `PSM_IMPLEMENTER=claude`). CR6's try-out is a real work session on the work Mac, on a build whose camera
+helper is built with `--sdk`. CR5's try-out is the owner's real
 work session on the work Mac, on a build whose camera helper is built with `--sdk`. Each closes with the owner's try-out on this Mac (no trackpad, Shopify or browser row is
 automated; the suite never needs a network, Shopify, Capture One or the camera).
