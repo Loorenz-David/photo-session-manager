@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR6 — The right shot, a visible loading sweep, a smoother live picture (changelog D23)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-11-29, opus) — implement r1: U1 `1b57edbb` (late match: same session, ≤ 15 s, after the request; `requested_at` from the helper), U2 `9d1f515a` (sweep until `load`, SW3 look), U3 `6ffea706` (playout, clock and frame age, reconnect probe, helper summary fix, helper copy and build lines). 30 rows tested; closing gate green (suite 1715, clippy, fmt, sidecar ctest, typecheck, `npm test` 1344).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -579,3 +579,24 @@ camera helper built for the real camera** (`tools/sidecar/build.sh --sdk …`).
    back that day's log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<date>.log`.
 
 ## Review log
+
+### 2026-11-29 — implement r1 (Claude Opus 5.5, `PSM_IMPLEMENTER=claude`)
+**Built.** U1 (`1b57edbb`): `LATE_REPORT_MS` = 15 000 and `ExposureObserved.requested_at` (`domain/camera.rs`);
+`StoreTx::match_late_exposure(exposure_id, session_id, from, to) -> Option<LateMatch {delivery_id, completed_at,
+binding}>` with LR1's SQL (`d.session_id IS ?`, `completed_at BETWEEN from AND to`; the exposure's `session_id` is never
+written); `Store::match_late_exposure` and its SQLite copy removed; `bind_exposure(…, requested_at)` passes
+`from = max(exposed_at − 15 000, requested_at)` and logs `ledger.late_match exposure= delivery= age_ms=` after the commit;
+`CaptureExposed.ms_since_capture_request` parsed; the direct adapter sets `requested_at` for an app capture. U2
+(`9d1f515a`): `PhotoImage` keeps a text-less `.ph-photo-wait` over the picture until the `<img>`'s `load` (plain and
+composed path), none for a later preview of a photo already shown in that instance; SW3 look (`--ph-divider`, full-white
+band, 1.4 s ease-in-out). U3 (`6ffea706`): `stats_event_fields` + `emit_stats` through a named window (LM1a);
+`CRLAB_BUILD_ID` → `sdk.init build=` (SDK backend), `build.sh` passes the git revision (+`-dirty`); `HelperCopy`/`CopyState`
+and the `camera.helper_copy` line; `phone/clock.rs` and the `clock` answer in `ws.rs`; `client_stats` age keys (LM6a);
+phone `Playout`, `ClockSync`, `PROBE_MS` probe with the `(4000, "stale")` close, frame age in `client_stats`.
+**Assumptions** (handoff §Assumptions): the playout lives in `PhoneSocket`'s frame path (between the PH7 filter and
+`onFrame`), not in `PhoneApp`; the C8 fixture builds the installed-support layout by hand instead of p50's archive
+install; the stub helper's `sdk.init` is unchanged (only the SDK backend gains `build=`).
+**Deviations:** construction-only edits in `p45_sidecar_and_protocol.rs` (the new `CaptureExposed` field) and
+`components/Stage.tsx` (the `onFrameDrawn` prop type); `cr5_client_stats.test.tsx` `cr5_c7c` gains a Mac message after
+the page is shown again (RV1), its assertion unchanged. No existing ledger test changed behaviour under LR.
+
