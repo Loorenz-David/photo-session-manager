@@ -137,6 +137,14 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   released within 300 ms of moving the zoom slider can be lost (backlog); planner survey slips (lesson folded into the
   r6 prompt). Not yet: the Mac session view and Template window show examples uncropped.
 
+- **Property rules planned (2026-11-30, Opus planner, handoff r6, 0 owner cards):** CR8 (3 units, 23 criteria, 70 rows)
+  + CR9 (3 units, 13 criteria, 32 rows). Found: a photo's place is stored as a position, so a rule change mid-session
+  re-numbers placed photos by their own shot (nothing moves); a left-out shot's photo stays in Main after the shots,
+  marked differing; a field change on the Mac now refreshes the phone. Delegated (accepted by the orchestrator under
+  the owner's overnight authorisation, all within 10G §11): an AI suggestion picks no rule until accepted; a removed
+  field or unconvertible unit makes the rule not apply (type template, shown in the Template window); read-back
+  "Table where Extensions is 2"; the New session step shows only for types whose rules use fields, prefilled.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -149,7 +157,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
 
 ## Run in flight
-Property rules planning (rerun of `corrections_plan_r6.md`). **Owner 2026-11-30: "you can continue with the
+CR8 implementing (Claude); CR9 follows when CR8 is approved. **Owner 2026-11-30: "you can continue with the
 implementation over night, resolve any questions or cards given the intention and plan"** → the orchestrator chains
 planning → CR8 (→ CR9) unattended, answering cards from 10G §11 and the plan (smallest reading), each answer logged here.
 
