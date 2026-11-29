@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR7 — Simplified live view, double-tap back to basic, moving a template shot's crop (changelog D24, D25 first part)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-11-29, codex) — implement r1 (Claude Opus 5.5, `PSM_IMPLEMENTER=claude`): U1 `48546a27`, U2 `87a87faf`, U3 `e648d8ba`; closing gate green (suite 1723, clippy, fmt, sidecar ctest 2/2, typecheck, `npm test` 1366).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -623,3 +623,27 @@ CR6.
    `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<date>.log`.
 
 ## Review log
+
+### 2026-11-29 — implement r1 (Claude Opus 5.5, `PSM_IMPLEMENTER=claude`)
+**Built.** U1 (`48546a27`): `SIMPLE_VIEW_KEY` / `readSimpleView` / `writeSimpleView` (`state.ts`), `PhoneApp` state
+`simpleView` (choice buzzes `HAPTIC.select`), the Item drawer's "Simplified view" row (`simple-view-row`, Off / On);
+`Stage` `simple` leaves out the exposure label, the split pills, the whole top row (mode pill, AF chip) and the template
+layer's name label, shows the reticle only until `focus.confirmed`, and gives `OverlayBar` `label={null}` (`"<n>%"`);
+`Preview` `simple` drops the hold's pill and the bar's word. U2 (`87a87faf`): `Stage`'s `up` treats every release without
+a slide mode as a tap, locked or not; a slide forgets the last tap; two taps with `isDoubleTap` set the overlay to
+`DEFAULT_OVERLAY`, buzz `HAPTIC.unlock`, and while locked unlock as before; only a single locked tap focuses. U3
+(`e648d8ba`): `FramePosition` (`CENTRE` = default), `Presets.frame_position`, `PlaceRow.pending_frame_position`;
+`zoomed(rect, zoom, at)`; validation `> 100`; `ensure_template_columns` (four columns, after `ensure_live_columns`);
+store read/write, `template_frame_unknown(…, zoom, position, at)`, `adopt_frame_tx` and the frame-by-hand clear handle
+the position with `pending_zoom`; `restore_composition` uses and passes the recorded position; `FramePositionDto` and the
+DTOs, `bindings.ts` regenerated; `PhoneShot.frame_position`; phone `CENTRE`, `cropOrigin`, `tapToFrame(…, position)`,
+`origin` on `TemplateLayer` and `LiveCanvas`; the editor card's crop drag (`useCropDrag` in `PresetPreview.tsx`, ≥ 3 px is
+a drag, one `setPresets` at release with the zoom draft, the click after a drag stopped on the crop).
+**Assumptions** (handoff §Assumptions): the template layer's "TEMPLATE · <name>" label also goes in simplified view
+(Invariant SV); "shot B" in the plan's phone fixtures is read as the current shot (`shots[1]`, A); the reopen rows use
+`TestApp::kill_and_restart` (it reopens the App on the same paths); `#[allow(clippy::too_many_arguments)]` on
+`template_frame_unknown` keeps the registry's signature.
+**Deviations:** construction-only edits in `features/workspace/__tests__/t2_template_containers.test.tsx` (fixture
+`frame_position`, not in the plan's list) and `styles/globals.css` (`.preset-crop[data-movable]` cursor/touch-action and
+`[data-dragging]` no transition); `TemplateLayer.tsx` edited in U1 (`labelled`). No earlier test changed in behaviour.
+
