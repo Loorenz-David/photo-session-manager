@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR7 — Simplified live view, double-tap back to basic, moving a template shot's crop (changelog D24, D25 first part)
 
-**Tracker:** IMPLEMENTED (2026-11-29, codex) — implement r1 (Claude Opus 5.5, `PSM_IMPLEMENTER=claude`): U1 `48546a27`, U2 `87a87faf`, U3 `e648d8ba`; closing gate green (suite 1723, clippy, fmt, sidecar ctest 2/2, typecheck, `npm test` 1366).
+**Tracker:** APPROVED (2026-11-29, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the handoff's declared files (U1 `48546a27`, U2 `87a87faf`, U3 `e648d8ba`, close `d9f58981`); Review mode green (Vitest phone+settings 470, typecheck, suite `cr7_frame_position:: t2_template_placement::` 29); all 30 rows have a boundary test that fails on a wrong outcome; assumptions within LV-D22/10G §3 and Delegated choices; H1–H8 hold; 2 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -647,3 +647,56 @@ a drag, one `setPresets` at release with the zoom draft, the click after a drag 
 `frame_position`, not in the plan's list) and `styles/globals.css` (`.preset-crop[data-movable]` cursor/touch-action and
 `[data-dragging]` no transition); `TemplateLayer.tsx` edited in U1 (`labelled`). No earlier test changed in behaviour.
 
+
+### 2026-11-29 — review r1 (Claude Opus 5.5): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `48546a27`, `87a87faf`, `e648d8ba`, close `d9f58981` in `git log`.
+**Perimeter.** `git show --stat` of the four checkpoints = exactly the handoff's declared files: U1 10 paths, U2 4, U3 41
+(incl. the disclosed `t2_template_containers.test.tsx`, `globals.css`, and `TemplateLayer.tsx` in U1), close 2 (plan,
+handoff). Tree `8ead36d5` clean at review start.
+**Checks (Review mode, once).** `npx vitest run src/phone src/features/settings` 58 files / 470 passed; `npm run
+typecheck` clean; `cargo test -p psm-testkit --test suite -- cr7_frame_position:: t2_template_placement::` 29 passed.
+The implementer's full closing-gate stamp stands (no file changed since).
+**Verified correct (by reading the code, then its test).**
+- *SV (U1).* `readSimpleView` is true only for `"on"`, failures read false; `writeSimpleView` writes `"on"`/`"off"`.
+  `Stage` with `simple` drops the exposure label, both split pills, the whole top row (mode pill + AF chip with its ×),
+  the template layer's name label, and shows the reticle only while `!focus.confirmed`; `OverlayBar` `label={null}` →
+  `"<n>%"`. With `simple` false every changed expression reduces to the pre-CR7 one (reticle `focus && live &&
+  !(false && …)`). Split line, `LiveGuides`, `LockControl`, `Flash`, camera notice, layers and gestures untouched;
+  dock, control bar, toasts outside `Stage`. `Preview` drops only the hold's pill and the bar's word. C1(a)–(c) observe
+  storage and the pressed button; C2(a)–(c) assert absences while live is shown (`live-layer` opacity 1), each present
+  with the setting off; C3(a) exact `42%`; C3(c) reticle gone after each report and back at the new point (2 `/focus`);
+  C3(d) the hold is proven by the photo's 0.35 opacity before the pill's absence.
+- *DT (U2).* `up`: a slide mode clears `lastTap` and returns (lock fade kept); otherwise a tap; `isDoubleTap` → clear
+  `lastTap` and the focus timer, `HAPTIC.unlock`, overlay `DEFAULT_OVERLAY`, and only when locked the unlock + animation;
+  else remember, and only when locked schedule focus after `TAP_FOCUS_MS`. `gestures.ts` and `Preview.tsx` untouched in
+  U2 (`isDoubleTap`, constants, Preview double-tap unchanged). C4(a)/(b) end at 0.35 from 0.42 (pre-CR7: 0.42 / no
+  reset unlocked); C5(b)/(c) pin the 300 ms / 50 px edges against C4(b)'s 299 ms / 49 px; C5(d) fails if a slide's
+  release counted as a tap.
+- *FP (U3).* `zoomed(rect, zoom, at)` = FP2 (CENTRE → `/2`, today's numbers; inline `t2_c2b`/`t2_c2c` green).
+  `preset_values` passes `presets.frame_position`. Validation adds `x > 100 || y > 100`. `ensure_template_columns`
+  (4 nullable INTEGER columns, idempotent, after `ensure_live_columns`; no migration file). Container read NULL → 50;
+  write stores both. Place row read: `Some` only with `pending_zoom` and both columns; write stores it. All three
+  pending sites (`template_frame_unknown` with `active.then_some(position)`, `adopt_frame_tx` zooms at the pending
+  position and clears all three, `restore_composition` uses and passes it) and the frame-by-hand clear handle the
+  position with `pending_zoom`; every other `PlaceRow` write is read-modify-write (`..row`), so the position is never
+  dropped beside a kept `pending_zoom`. `has_presets` unchanged. `PhoneShot.frame_position` from the container. Phone:
+  `.ph-live`/`.ph-cover` are `inset:0; 100%×100%`, so `transform-origin: x% y%` refers to the viewport, and `tapToFrame`
+  un-zooms about the same `O`; both layers get the one `origin`. Card: room = box × (base − crop), `Math.round` +
+  clamp, one `onPosition` at release when changed, click after a drag stopped on the crop; every other preset save
+  spreads `container.presets`, so the position survives split/shape/zoom edits; a failed save re-reads the template
+  (`failure` → `getTemplate`), ending the draft. Re-derived: C6–C9 rect `{0, 0.275, 0.8, 0.6}` vs centred
+  `{0.1, 0.2, 0.8, 0.6}`; C10(b) (156, 234) → (0.43359, 0.6) vs centred (0.5, 0.5); C11(b) 75/30 and `left` 15 %.
+  C7(a)/(b)/(c), C8(a), C10, C11(a)/(b)/(d) each fail if the position is dropped or centred; C11(a) fires the
+  post-drag click and fails if it reaches Replace.
+- *Changed earlier tests.* Construction-only exactly as listed (15 Rust `Presets` literals in 7 files, `p01` column
+  lists with the comment, TS fixtures and the `t1_c6d`/`t1_c6d2` expectations gaining `{50, 50}`), plus the disclosed
+  `t2_template_containers.test.tsx` fixture. No assertion changed in behaviour.
+- *Assumptions* 1–7: none contradicts the intention or the plan (1 follows Invariant SV / LV-D22 "no text on the
+  picture"; 2 and 3 are fixture readings; 4–7 are delegated choices).
+- *H1–H8:* hold (no external write; no RAW touched; CSS display transforms only; `ensure` idempotent; core
+  `FramePosition` is a plain value; commands thin).
+- *Guide:* `01_product.md`, `02_architecture.md`, `04_change_impact.md` rows updated as the plan names.
+**Findings.** None blocking.
+**Notes** (`docs/implementation/backlog_corrections/CR7_simple_view_and_frame_position.md`): a zoom change followed
+within 300 ms by a crop drag can have its delayed zoom save put the old position back; planner lesson (fixture "shot
+B" is the current shot A; the survey missed `TemplateLayer`'s label and `t2_template_containers.test.tsx`).
