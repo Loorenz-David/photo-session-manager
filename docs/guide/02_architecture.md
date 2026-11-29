@@ -1234,7 +1234,12 @@ the direct adapter only.
   - `components/` — `Stage` (the image viewport, its layers and one-finger gestures; `ImageFrame` sizes it from the
     stage and the shot's ratio and is reused by `Preview`; CR5 NH1: no hint row — `state.ts::hintText` is gone — and
     the camera notice `data-testid="camera-notice"`, absolutely placed over the picture, is rendered only while
-    `cameraNotice(state)` is non-null), `LiveCanvas` (the JPEG drawn as it arrived with
+    `cameraNotice(state)` is non-null; **CR7 SV:** with `simple` (the phone setting `simpleView`, `state.ts`
+    `SIMPLE_VIEW_KEY` = `psm.phone.simpleView`, `"on"`/`"off"`, read by `readSimpleView`, chosen in `ItemDrawer`'s
+    `simple-view-row`) it leaves out the exposure label, the split pills, the top row (mode pill, AF chip), the
+    template layer's name label (`TemplateLayer` `labelled`), shows the reticle only while `!focus.confirmed`, and
+    gives `OverlayBar` `label={null}` (text `"<n>%"`); `Preview`'s `simple` drops the hold's `preview-pill` and the
+    bar's word), `LiveCanvas` (the JPEG drawn as it arrived with
     `createImageBitmap`; always mounted, shown by opacity only once a frame of the current `gen` is drawn),
     `TemplateLayer` (the example `<img>`, `filter: grayscale(1)`: display only, H3), `LockControl`, `OverlayBar`,
     `ControlBar`, `Dock`, `Preview` (LV8: the swipe's state machine; LV9, §5 PH10: only the photo, the strip, ⋯ and ×, its root named by the kicker, no gesture while the photo drawer is open), `PhotoDrawer` (LV9: the photo's kicker, title, ratio chip (CR5 removed the hold hint) and the actions column — Retake now, LV10 adds Reframe), `ConfirmSheet` (LV8), `ItemDrawer`, `PropertiesPage`, `Toast`, `ConnectingOverlay` (LV9 removed `MoveDrawer`),

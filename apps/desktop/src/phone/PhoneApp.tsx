@@ -22,8 +22,8 @@ import { isRotated, type Point } from './geometry';
 import { buzz, DRAG, HAPTIC } from './gestures';
 import { type CaptureMessage, type FocusMessage, PhoneSocket, type ServerMessage } from './socket';
 import {
-  connected, type DockTile, initialState, itemRows, landedToast, LIVE_GUIDES_KEY, nextStep, pad, photoIds, previewHeader, previewRatio, previewSubject, readGuides, reduce,
-  stageRatio, TEXT, tileImage, wantsLive, writeGuides,
+  connected, type DockTile, initialState, itemRows, landedToast, LIVE_GUIDES_KEY, nextStep, pad, photoIds, previewHeader, previewRatio, previewSubject, readGuides, readSimpleView, reduce,
+  stageRatio, TEXT, tileImage, wantsLive, writeGuides, writeSimpleView,
 } from './state';
 
 /** While the Mac does not answer the first two requests they are asked again this often. */
@@ -383,6 +383,13 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     setLiveGuides(kind);
     writeGuides(LIVE_GUIDES_KEY, kind);
   };
+  // LV-D22 (1), SV1: the simplified live view, chosen in the Item drawer and kept on this phone.
+  const [simpleView, setSimpleView] = useState<boolean>(readSimpleView);
+  const chooseSimpleView = (on: boolean) => {
+    buzz(HAPTIC.select);
+    setSimpleView(on);
+    writeSimpleView(on);
+  };
 
   /** What the strips show: the pending arrangement while the Mac answers, else the Mac's view. */
   const arranged = pending && view && pending.id === view.id ? pending : view;
@@ -511,7 +518,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   return <div className="ph-app">
     <div className="ph-safe-top" />
     <FullscreenButton />
-    <Stage token={token} state={state} dispatch={dispatch} guides={liveGuides} enabled={free} canvas={canvas}
+    <Stage token={token} state={state} dispatch={dispatch} guides={liveGuides} simple={simpleView} enabled={free} canvas={canvas}
       isCurrentGen={gen => socket.current?.gen === gen} onFrameDrawn={(ms, capturedAtMs) => socket.current?.frameDrawn(ms, capturedAtMs)} onFocus={(mark, point) => void onFocus(mark, point)} onClearFocus={() => {
         buzz(HAPTIC.clearFocus);
         clearFocus();
@@ -523,7 +530,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       dispatch({ type: 'menu', open: true });
     }} />
     <Toast toast={state.toast} />
-    {view && subject && <Preview token={token} subject={subject} ratio={previewRatio(state, subject)} overlay={state.overlay} dispatch={dispatch}
+    {view && subject && <Preview token={token} subject={subject} ratio={previewRatio(state, subject)} overlay={state.overlay} simple={simpleView} dispatch={dispatch}
       enabled={!state.detailsOpen && confirming === null && reframed === null} onClose={() => dispatch({ type: 'preview', photo_id: null })} onDetails={() => {
         buzz(HAPTIC.menu);
         dispatch({ type: 'details', open: true });
@@ -542,6 +549,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         if (!savingNow.current) setReframing(null);
       }} onDone={result => void saveFraming(result)} />}
     {view && <ItemDrawer open={state.menuOpen} itemName={view.item.name} macName={state.hello?.mac_name ?? ''} rows={itemRows(state, view)} guides={liveGuides} onGuides={chooseGuides}
+      simpleView={simpleView} onSimpleView={chooseSimpleView}
       onClose={() => dispatch({ type: 'menu', open: false })} onProperties={() => {
         buzz(HAPTIC.menu);
         dispatch({ type: 'props', open: true });

@@ -93,6 +93,8 @@ type Props = {
   dispatch: Dispatch<Action>;
   /** The composition guides chosen for the live view (the Item drawer's Guides row). */
   guides: OverlayKind;
+  /** LV-D22 (1), SV2/SV3: the simplified view (no text on the picture but a camera problem and the sliding percentage). */
+  simple: boolean;
   /** Gestures are taken: connected, and no preview or drawer is open above the stage. */
   enabled: boolean;
   canvas: RefObject<LiveCanvasHandle | null>;
@@ -109,7 +111,7 @@ type Props = {
  * gestures on it (hold for live, slide up to lock, slide sideways for the overlay, tap to focus
  * and double-tap to unlock while locked). All in image-local coordinates.
  */
-export function Stage({ token, state, dispatch, guides, enabled, canvas, isCurrentGen, onFrameDrawn, onFocus, onClearFocus }: Props) {
+export function Stage({ token, state, dispatch, guides, simple, enabled, canvas, isCurrentGen, onFrameDrawn, onFocus, onClearFocus }: Props) {
   const shot = currentShot(state.view);
   const free = inFreeShot(state.view);
   const ratio = stageRatio(state);
@@ -223,17 +225,19 @@ export function Stage({ token, state, dispatch, guides, enabled, canvas, isCurre
     <div className="ph-layer">
       <LiveCanvas ref={canvas} isCurrent={isCurrentGen} shown={showing} scale={scale} onFrameDrawn={onFrameDrawn}
         onDrawn={(gen, width, height) => dispatch({ type: 'drawn', gen, width, height })} />
-      {showing && exposure && <span className="ph-image-label ph-image-label-right">{exposure}</span>}
+      {!simple && showing && exposure && <span className="ph-image-label ph-image-label-right">{exposure}</span>}
     </div>
-    <TemplateLayer token={token} shot={shot} opacity={free ? 0 : showing ? state.overlay / 100 : 1} scale={scale} />
+    <TemplateLayer token={token} shot={shot} opacity={free ? 0 : showing ? state.overlay / 100 : 1} scale={scale} labelled={!simple} />
     {shot?.split && <>
       <div className="ph-split-line" data-testid="split-line" style={{ left: '50%' }} />
-      <span className="ph-split-pill" style={{ left: '25%' }}>Left · 1:1</span>
-      <span className="ph-split-pill" style={{ left: '75%' }}>Right · 1:1</span>
+      {!simple && <>
+        <span className="ph-split-pill" style={{ left: '25%' }}>Left · 1:1</span>
+        <span className="ph-split-pill" style={{ left: '75%' }}>Right · 1:1</span>
+      </>}
     </>}
     <LiveGuides kind={guides} split={shot?.split ?? false} viewport={viewport} />
-    {focus && live && <div className="ph-reticle" data-testid="reticle" style={{ left: `${focus.x * 100}%`, top: `${focus.y * 100}%` }}><div className="ph-reticle-dot" /></div>}
-    <div className="ph-top-row">
+    {focus && live && !(simple && focus.confirmed) && <div className="ph-reticle" data-testid="reticle" style={{ left: `${focus.x * 100}%`, top: `${focus.y * 100}%` }}><div className="ph-reticle-dot" /></div>}
+    {!simple && <div className="ph-top-row">
       <div className={`ph-pill${dark ? ' ph-pill-dark' : ''}`} data-testid="mode-pill">
         {state.locked && <LockIcon />}
         {modeLabel(state)}
@@ -245,8 +249,8 @@ export function Stage({ token, state, dispatch, guides, enabled, canvas, isCurre
           onClearFocus();
         }}>×</button>
       </div>}
-    </div>
-    {adjust && <OverlayBar at={adjust} percent={state.overlay} label="TEMPLATE" />}
+    </div>}
+    {adjust && <OverlayBar at={adjust} percent={state.overlay} label={simple ? null : 'TEMPLATE'} />}
     {lock && <LockControl lock={lock} />}
     {/* CR5 NH1: no standing hint line; a camera problem is said only while it lasts, over the picture. */}
     {notice && <div className="ph-camera-notice-row">

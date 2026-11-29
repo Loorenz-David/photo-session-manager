@@ -62,6 +62,23 @@ export function writeGuides(key: string, kind: OverlayKind): void {
   }
 }
 
+/** LV-D22 (1), SV1: the simplified live view, kept on this phone ("on" / "off"; anything else is off). */
+export const SIMPLE_VIEW_KEY = 'psm.phone.simpleView';
+export function readSimpleView(): boolean {
+  try {
+    return window.localStorage.getItem(SIMPLE_VIEW_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
+export function writeSimpleView(on: boolean): void {
+  try {
+    window.localStorage.setItem(SIMPLE_VIEW_KEY, on ? 'on' : 'off');
+  } catch {
+    // A phone that keeps nothing still shows the choice until the app closes.
+  }
+}
+
 /** The design's default template overlay (0–100 %, shared by live view and preview). */
 export const DEFAULT_OVERLAY = 35;
 /** A shot that keeps the camera's own shape uses the live frame's; before any frame, the sensor's 3:2. */

@@ -352,6 +352,12 @@ label printed itself. Same key and store as conversations; labels need the scope
     screen's picture, live and template alike (each half of a split shot has its own; they turn with a long shot).
     Off the first time; remembered on the phone; a separate choice from the reframe editor's guides. Drawn by the
     phone only and they take no touch (a tap still focuses).
+    **Simplified view** (CR7, book 10J LV-D22 (1)): Off / On, below Guides; off the first time, remembered on the
+    phone. On, the live screen draws no text on the picture: no mode pill, exposure, Left/Right labels, AF LOCKED
+    chip or the template's name label. What stays: the picture, the guides, the split's centre line, the opacity
+    bar with only its percentage while a finger slides, a camera problem while it lasts, and the focus point until
+    the camera reports focus (a new tap shows it again; there is no × in this view). The Preview's hold shows no
+    TEMPLATE pill and its bar only the percentage. Toasts, the dock and the control bar are unchanged.
   - Haptics on Android only (iPhone browsers have none). No wake lock: the screen follows the phone's Auto-Lock; when
     it comes back the app reconnects by itself.
 
@@ -411,3 +417,4 @@ label printed itself. Same key and store as conversations; labels need the scope
 | Shopify credentials location | still `settings.json` (mode 0600) per master plan §3 | `12` says the same ("Keychain after the MVP") — consistent; noted so nobody assumes they are in the Keychain | — |
 | 10E R-I25 late match: same session, ≤ 15 s, after the capture request (CR6·U1, LR) | `services/current_shot.rs::bind_exposure`, `sqlite/store.rs` `match_late_exposure`, `domain/camera.rs::LATE_REPORT_MS`, `direct/adapter.rs` (`requested_at`) | `10E` R-I25 "a late notification links to an already filed delivery" within the FIFO window, from any session | orchestrator (`master_plan_corrections.md` §5 LR) |
 | 10J the phone's playout ≤ 150 ms and the `clock` text; reconnect when shown again (CR6·U3, PB, CK, RV) | `apps/desktop/src/phone/{playout.ts, clock.ts, socket.ts}`, `crates/integrations/src/phone/{clock.rs, ws.rs, client_stats.rs}` | `10J` §Architecture (Delivery): frames drawn as they arrive; PH5 lists no `clock` text | orchestrator (`master_plan_corrections.md` §5 PB, CK, RV) |
+| 10J LV-D22 'holding live in the Preview' = the Preview's hold over the template (it shows no live): simplified view removes its TEMPLATE pill and the overlay bar's word (CR7·U1, SV4) | `apps/desktop/src/phone/components/Preview.tsx` (`simple`) | `10J` LV-D22 (1) "while holding live in the Preview" | orchestrator |

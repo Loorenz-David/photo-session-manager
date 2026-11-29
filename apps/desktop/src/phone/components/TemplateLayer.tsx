@@ -9,15 +9,17 @@ type Props = {
   opacity: number;
   /** The shot's zoom preset as a scale about the centre (the same as the live picture's). */
   scale: number;
+  /** Its "TEMPLATE · <name>" label; off in the simplified view (Invariant SV: no text on the picture). */
+  labelled: boolean;
 };
 
 /**
  * Design §2 layer 2: the template example of the current shot, covering the viewport, black and
  * white by the phone's own display filter (H3: the file is served as stored).
  */
-export function TemplateLayer({ token, shot, opacity, scale }: Props) {
+export function TemplateLayer({ token, shot, opacity, scale, labelled }: Props) {
   return <div className="ph-layer ph-template-layer" data-testid="template-layer" style={{ opacity }}>
     {shot?.example && <img className="ph-cover ph-grey" alt="" draggable={false} src={exampleUrl(token, shot.container_id)} style={{ transform: `scale(${scale})` }} />}
-    {shot && <span className="ph-image-label ph-image-label-left">TEMPLATE · {shot.name.toUpperCase()}</span>}
+    {shot && labelled && <span className="ph-image-label ph-image-label-left">TEMPLATE · {shot.name.toUpperCase()}</span>}
   </div>;
 }
