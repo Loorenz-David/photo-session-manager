@@ -110,6 +110,12 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   (late-report match), SW (sweep), PB (playout buffer), CK, LM6a, RV, HC, LM1a. Bounds chosen: 15 s late report,
   150 ms playout delay, 3 s probe. Try-out amended by the orchestrator with the owner's RAW S switch and a cable stretch.
 
+- **CR6 APPROVED_WITH_NOTES (2026-11-29 15:12).** Implement 14:35–15:06 (Opus), review r1, no fix. Orchestrator checked
+  the helper fix (`live_runner.cpp:45` names the window) and the build id (`--sdk` build reports `6e4f272f` = HEAD).
+  Notes: `emit_stats` reached by no automated test (the next real log is the check); helper copy maybe refreshed at
+  every start (the new log line will show). Work-Mac build running; previous zip kept as `Session Manager (29 Nov
+  afternoon).zip`.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -120,8 +126,9 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR5_live_measurements | each hop of the live picture measured every 10 s (camera, Mac Wi-Fi, each phone, the phone's own view); no help texts over the phone preview | planning |
 
 ## Run in flight
-`PSM_IMPLEMENTER=claude tools/pipeline/run_phase.sh phase CR6_right_shot_and_smooth_live`, started 2026-11-29.
+None (app build for the work Mac in the background).
 
 ## Next
-Zip to the Desktop; owner installs and runs a measured real work session (wireless; one-phone stretch); owner brings
-the log → read it with guide 05 "How to read a drop" → plan the cure (D22 later entry). PR #34 stays open.
+Zip to the Desktop; owner's measured session (right shot ×5, sweep, live smoothness, coming back, RAW S, a cable
+stretch); read the log: helper LM1 fields present, `build=`, refresh line, frame age; then decide camera-side cures.
+PR #34 stays open.
