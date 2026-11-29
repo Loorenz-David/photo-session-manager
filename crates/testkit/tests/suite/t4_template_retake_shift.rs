@@ -482,6 +482,7 @@ fn expose(a: &TestApp, at: i64, n: i64) {
             at,
             initiated: ExposureInitiator::App,
             provisional: false,
+            requested_at: None,
         })
         .unwrap();
 }

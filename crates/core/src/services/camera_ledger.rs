@@ -590,6 +590,7 @@ impl CaptureSink for LedgerService {
                 created_at: self.clock.now_ms(),
                 shot: None,
             },
+            e.requested_at,
         )?;
         Ok(id)
     }

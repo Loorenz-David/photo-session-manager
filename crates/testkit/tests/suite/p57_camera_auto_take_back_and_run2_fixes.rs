@@ -235,6 +235,7 @@ fn c3a_late_exposure_finds_filed_photo() {
             at: a.clock.now_ms(),
             initiated: ExposureInitiator::Camera,
             provisional: false,
+            requested_at: None,
         })
         .unwrap();
     assert_eq!(

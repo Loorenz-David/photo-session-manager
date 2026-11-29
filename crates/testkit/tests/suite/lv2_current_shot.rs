@@ -4,7 +4,7 @@
 use psm_core::{
     Error,
     domain::{
-        camera::{CaptureId, ExposureInitiator, ExposureObserved},
+        camera::{Association, CaptureId, ExposureInitiator, ExposureObserved, ExposureStatus},
         composition::{CompositionKind, Origin, Shape},
         photo::Classification as C,
         template::{Presets, Template},
@@ -114,6 +114,7 @@ fn expose(a: &TestApp, label: &str) -> i64 {
             at: a.clock.now_ms(),
             initiated: ExposureInitiator::Camera,
             provisional: false,
+            requested_at: None,
         })
         .unwrap()
 }
@@ -773,4 +774,215 @@ fn lv2_c8f_photos_placed_before_binding_stay_and_count_as_taken() {
         (place_binding(&a, pb), place_binding(&a, pa)),
         ((0, None), (0, None))
     );
+}
+
+// ---- CR6·C1, C3, C4: the late match takes only its own late file (LR1) ----
+
+/// Sets the fake clock to `t0 + offset` (row times are absolute from t0).
+fn at(a: &TestApp, t0: i64, offset: i64) {
+    a.clock.advance(t0 + offset - a.clock.now_ms());
+}
+/// A camera-initiated shutter reported now, with the given request time (LR2).
+fn shutter(a: &TestApp, requested_at: Option<i64>) -> i64 {
+    a.ledger()
+        .exposure_observed(ExposureObserved {
+            capture_id: None,
+            at: a.clock.now_ms(),
+            initiated: ExposureInitiator::Camera,
+            provisional: false,
+            requested_at,
+        })
+        .unwrap()
+}
+/// The ledger's delivery row of a camera file name.
+fn delivery_of(a: &TestApp, name: &str) -> psm_core::domain::camera::DeliveryRow {
+    a.ledger()
+        .deliveries()
+        .unwrap()
+        .into_iter()
+        .find(|d| d.camera_filename == name)
+        .unwrap()
+}
+fn exposure_row(a: &TestApp, id: i64) -> psm_core::domain::camera::Exposure {
+    a.ledger()
+        .exposures(None)
+        .unwrap()
+        .into_iter()
+        .find(|e| e.id == id)
+        .unwrap()
+}
+/// Files `name` now (session = the active one at this moment) and takes it in; returns the photo.
+fn file_and_take_in(a: &TestApp, s: i64, name: &str) -> i64 {
+    let path = a.file_photo(name).unwrap();
+    a.take_in_photo(&path).unwrap();
+    a.store()
+        .photos_in_session(s)
+        .unwrap()
+        .into_iter()
+        .find(|p| p.raw_path == path)
+        .unwrap()
+        .id
+}
+/// C1(b)–(e)'s start: `s` active, a stray filed at t0 and taken in (bound at arrival to B).
+fn with_stray(sku: &str) -> (TestApp, i64, [i64; 3], i64) {
+    let a = app();
+    let (_, ids) = t3(&a);
+    let s = session(&a, sku, "Chair");
+    let t0 = a.clock.now_ms();
+    file_and_take_in(&a, s, "DSC07578.ARW");
+    (a, s, ids, t0)
+}
+
+#[test]
+fn cr6_c1a_a_stray_filed_with_no_session_never_takes_a_shutter() {
+    let a = app();
+    let (_, [ca, _, _]) = t3(&a);
+    let s = new_session(&a, "CR6-C1A", "Chair");
+    a.sessions().deactivate().unwrap();
+    let t0 = a.clock.now_ms();
+    a.file_photo("DSC07578.ARW").unwrap();
+    a.sessions().activate(s).unwrap();
+    at(&a, t0, 5_000);
+    let e = shutter(&a, None);
+    at(&a, t0, 9_000);
+    let p = file_and_take_in(&a, s, "DSC07580.ARW");
+    assert_eq!(delivery_of(&a, "DSC07578.ARW").exposure_id, None);
+    assert_eq!(exposure_row(&a, e).session_id, Some(s));
+    let own = delivery_of(&a, "DSC07580.ARW");
+    assert_eq!(
+        (own.exposure_id, own.association),
+        (Some(e), Association::Fifo)
+    );
+    let (class, _, slot) = place(&a, p);
+    assert_eq!((class, slot), (C::Main, Some(2)));
+    assert_eq!(current(&a, s), Some(Current::Shot(ca)));
+}
+
+#[test]
+fn cr6_c1b_a_file_filed_15_s_before_the_report_is_its_file() {
+    let (a, s, [ca, cb, _], t0) = with_stray("CR6-C1B");
+    assert_eq!(current(&a, s), Some(Current::Shot(ca)));
+    at(&a, t0, 15_000);
+    let e = shutter(&a, None);
+    assert_eq!(delivery_of(&a, "DSC07578.ARW").exposure_id, Some(e));
+    assert_eq!(exposure_binding(&a, e), (1, Some(cb)));
+    assert_eq!(current(&a, s), Some(Current::Shot(ca)));
+}
+
+#[test]
+fn cr6_c1c_a_file_filed_more_than_15_s_before_the_report_is_not_matched() {
+    let (a, s, [ca, _, cc], t0) = with_stray("CR6-C1C");
+    at(&a, t0, 15_001);
+    let e = shutter(&a, None);
+    assert_eq!(delivery_of(&a, "DSC07578.ARW").exposure_id, None);
+    assert_eq!(exposure_binding(&a, e), (1, Some(ca)));
+    assert_eq!(current(&a, s), Some(Current::Shot(cc)));
+    assert_eq!(exposure_row(&a, e).status, ExposureStatus::Expecting);
+}
+
+#[test]
+fn cr6_c1d_a_file_filed_before_the_shutters_request_is_not_its_file() {
+    let (a, s, [ca, _, cc], t0) = with_stray("CR6-C1D");
+    at(&a, t0, 3_000);
+    let e = shutter(&a, Some(t0 + 1_000));
+    assert_eq!(delivery_of(&a, "DSC07578.ARW").exposure_id, None);
+    assert_eq!(exposure_binding(&a, e), (1, Some(ca)));
+    assert_eq!(exposure_row(&a, e).status, ExposureStatus::Expecting);
+    assert_eq!(current(&a, s), Some(Current::Shot(cc)));
+}
+
+#[test]
+fn cr6_c1e_a_file_filed_after_the_shutters_request_is_its_file() {
+    let (a, s, [ca, cb, _], t0) = with_stray("CR6-C1E");
+    at(&a, t0, 3_000);
+    let e = shutter(&a, Some(t0 - 1_000));
+    assert_eq!(delivery_of(&a, "DSC07578.ARW").exposure_id, Some(e));
+    assert_eq!(exposure_binding(&a, e), (1, Some(cb)));
+    assert_eq!(current(&a, s), Some(Current::Shot(ca)));
+}
+
+#[test]
+fn cr6_c1f_a_report_12_s_after_its_file_matches_and_logs_the_late_match() {
+    let (a, _s, [_, cb, _], t0) = with_stray("CR6-C1F");
+    let d = delivery_of(&a, "DSC07578.ARW").id;
+    at(&a, t0, 12_000);
+    let (e, text) = logged(|| shutter(&a, None));
+    let wanted = format!("ledger.late_match exposure={e} delivery={d} age_ms=12000");
+    assert_eq!(
+        text.lines()
+            .filter(|l| l.contains("ledger.late_match"))
+            .count(),
+        1,
+        "{text}"
+    );
+    assert!(text.lines().any(|l| l.contains(&wanted)), "{text}");
+    assert_eq!(exposure_binding(&a, e), (1, Some(cb)));
+    at(&a, t0, 12_000 + 61_000);
+    assert!(!a.ledger().watchdog(a.clock.now_ms(), false).unwrap().raised);
+}
+
+#[test]
+fn cr6_c3a_strays_before_the_session_never_push_the_shots_along() {
+    let a = app();
+    let (_, [_, _, cc]) = t3(&a);
+    let s = new_session(&a, "CR6-C3A", "Chair");
+    a.sessions().deactivate().unwrap();
+    let t0 = a.clock.now_ms();
+    a.file_photo("DSC07578.ARW").unwrap();
+    a.file_photo("DSC07579.ARW").unwrap();
+    at(&a, t0, 100_000);
+    a.sessions().activate(s).unwrap();
+    let t1 = t0 + 154_000;
+    at(&a, t1, 0);
+    let e1 = shutter(&a, None);
+    at(&a, t1, 3_000);
+    set(&a, s, Current::Shot(cc)).unwrap();
+    at(&a, t1, 6_000);
+    let p1 = file_and_take_in(&a, s, "DSC07580.ARW");
+    at(&a, t1, 10_000);
+    let e2 = shutter(&a, None);
+    at(&a, t1, 14_000);
+    let p2 = file_and_take_in(&a, s, "DSC07581.ARW");
+    at(&a, t1, 20_000);
+    let e3 = shutter(&a, None);
+    at(&a, t1, 25_000);
+    let p3 = file_and_take_in(&a, s, "DSC07582.ARW");
+    let main_slot = |p| {
+        let (class, _, slot) = place(&a, p);
+        (class, slot)
+    };
+    assert_eq!(
+        [main_slot(p1), main_slot(p2), main_slot(p3)],
+        [(C::Main, Some(2)), (C::Main, Some(3)), (C::Main, Some(1))]
+    );
+    assert_eq!(
+        [
+            delivery_of(&a, "DSC07580.ARW").exposure_id,
+            delivery_of(&a, "DSC07581.ARW").exposure_id,
+            delivery_of(&a, "DSC07582.ARW").exposure_id,
+        ],
+        [Some(e1), Some(e2), Some(e3)]
+    );
+    assert_eq!(
+        [
+            delivery_of(&a, "DSC07578.ARW").exposure_id,
+            delivery_of(&a, "DSC07579.ARW").exposure_id,
+        ],
+        [None, None]
+    );
+    assert_eq!(
+        [e1, e2, e3].map(|e| exposure_row(&a, e).session_id),
+        [Some(s); 3]
+    );
+}
+
+#[test]
+fn cr6_c4a_a_lost_file_is_not_hidden_by_a_stray() {
+    let (a, _s, _, t0) = with_stray("CR6-C4A");
+    at(&a, t0, 20_000);
+    shutter(&a, None);
+    at(&a, t0, 20_000 + 61_000);
+    let w = a.ledger().watchdog(a.clock.now_ms(), false).unwrap();
+    assert_eq!((w.pending_count, w.raised), (1, true));
+    assert_eq!(delivery_of(&a, "DSC07578.ARW").exposure_id, None);
 }

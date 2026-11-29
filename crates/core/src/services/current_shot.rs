@@ -12,7 +12,7 @@ use std::{
 use crate::{
     Error, Result,
     domain::{
-        camera::NewExposure,
+        camera::{LATE_REPORT_MS, NewExposure},
         photo::Classification,
         template::{PlaceRow, ShotBinding, Template},
     },
@@ -354,17 +354,24 @@ impl CurrentShots {
     /// CS5: inserts the exposure row bound to the current shot of its (active, templated) session
     /// in one transaction, then moves the current shot on with the new exposure counted as a hold.
     /// A late match to a file that was bound at arrival (CS6) gives the exposure that binding and
-    /// does not advance again. Called under the ledger worker lock. Returns the exposure id.
+    /// does not advance again. The late match (LR1) takes only a file of the exposure's own
+    /// session filed at most `LATE_REPORT_MS` before it and, when `requested_at` is known, not
+    /// before the capture's request. Called under the ledger worker lock. Returns the exposure id.
     pub fn bind_exposure(
         &self,
         store: &dyn Store,
         events: &dyn EventSink,
         exposure: &NewExposure,
+        requested_at: Option<i64>,
     ) -> Result<i64> {
+        let from = (exposure.exposed_at - LATE_REPORT_MS).max(requested_at.unwrap_or(i64::MIN));
+        let to = exposure.exposed_at;
         let mut id = 0;
         let mut bound = None;
+        let mut late = None;
         store.transaction(&mut |tx| {
             bound = None;
+            late = None;
             let template = match exposure.session_id {
                 Some(s) => template_of(tx, s)?.map(|t| (s, t)),
                 None => None,
@@ -374,7 +381,7 @@ impl CurrentShots {
                     shot: None,
                     ..exposure.clone()
                 })?;
-                tx.match_late_exposure(id, exposure.exposed_at)?;
+                late = tx.match_late_exposure(id, exposure.session_id, from, to)?;
                 return Ok(());
             };
             let mut held = self.lock();
@@ -386,7 +393,8 @@ impl CurrentShots {
                 shot: Some(binding),
                 ..exposure.clone()
             })?;
-            match tx.match_late_exposure(id, exposure.exposed_at)? {
+            late = tx.match_late_exposure(id, exposure.session_id, from, to)?;
+            match late.and_then(|m| m.binding) {
                 Some(earlier) => bound = Some((s, earlier, false)),
                 None => {
                     let next = advance_after_binding(
@@ -402,6 +410,14 @@ impl CurrentShots {
             }
             Ok(())
         })?;
+        if let Some(m) = late {
+            tracing::info!(
+                target: "psm::camera",
+                "ledger.late_match exposure={id} delivery={} age_ms={}",
+                m.delivery_id,
+                exposure.exposed_at - m.completed_at
+            );
+        }
         if let Some((s, binding, advanced)) = bound {
             tracing::info!(
                 target: "psm::current_shot",

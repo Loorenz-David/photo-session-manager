@@ -529,8 +529,14 @@ impl DirectCameraAdapter {
                 capture_id,
                 transport,
                 association,
+                ms_since_capture_request,
             } => {
                 let camera_initiated = association.starts_with("none");
+                // LR2: an app capture's request time, on the helper's clock like `at`.
+                let requested_at = match (camera_initiated, capture_id, ms_since_capture_request) {
+                    (false, Some(_), Some(ms)) => Some(stamped.timestamp_ms - ms),
+                    _ => None,
+                };
                 if let Err(error) = sink.exposure_observed(ExposureObserved {
                     capture_id: capture_id
                         .clone()
@@ -543,6 +549,7 @@ impl DirectCameraAdapter {
                         ExposureInitiator::App
                     },
                     provisional: association == "latest_release_provisional",
+                    requested_at,
                 }) {
                     tracing::warn!(%error, "camera exposure not recorded");
                 }

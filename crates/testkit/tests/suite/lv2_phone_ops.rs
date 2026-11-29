@@ -408,6 +408,7 @@ fn lv2_c12a_set_exposure_and_retake_each_emit_one_session_change() {
             at: a.clock.now_ms(),
             initiated: ExposureInitiator::Camera,
             provisional: false,
+            requested_at: None,
         })
         .unwrap();
     assert_eq!(changes(&a), vec![s, s]);

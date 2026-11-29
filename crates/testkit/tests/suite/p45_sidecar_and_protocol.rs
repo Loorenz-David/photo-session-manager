@@ -356,6 +356,7 @@ fn c5a_events_flow_in_order() {
             capture_id: Some(id),
             transport: Transport::Wifi,
             association: s("latest_release_provisional"),
+            ms_since_capture_request: None,
         },
         SidecarEvent::CmdDone {
             cmd: s("capture"),

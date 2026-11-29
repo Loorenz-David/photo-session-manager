@@ -13,6 +13,15 @@ use crate::domain::{
 };
 use crate::mechanisms::remote::RemoteInput;
 
+/// LR1: what the late match took (the delivery for the log line, and the binding of its file's
+/// place row when it is bound).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LateMatch {
+    pub delivery_id: i64,
+    pub completed_at: i64,
+    pub binding: Option<ShotBinding>,
+}
+
 #[derive(Debug, Clone)]
 pub struct RawPreviewState {
     pub raw_path: String,
@@ -48,10 +57,17 @@ pub trait StoreTx {
     fn exposure_shot(&self, exposure_id: i64) -> Result<Option<ShotBinding>>;
     /// The ledger's exposure insert, inside the caller's transaction (CS5).
     fn insert_exposure(&mut self, exposure: &NewExposure) -> Result<i64>;
-    /// R-I25's late match inside the caller's transaction: the oldest completed delivery with no
-    /// exposure within the FIFO window takes `exposure_id`. When its photo's place row is bound
-    /// (CS6), the exposure takes that binding, which is returned.
-    fn match_late_exposure(&mut self, exposure_id: i64, at: i64) -> Result<Option<ShotBinding>>;
+    /// R-I25's late match inside the caller's transaction (LR1): the oldest completed delivery
+    /// with no exposure, of the same session (`session_id`, NULL-safe), completed within
+    /// `from..=to`, takes `exposure_id`; the exposure becomes `received` (its session is never
+    /// written). When the file's place row is bound (CS6), the exposure takes that binding.
+    fn match_late_exposure(
+        &mut self,
+        exposure_id: i64,
+        session_id: Option<i64>,
+        from: i64,
+        to: i64,
+    ) -> Result<Option<LateMatch>>;
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>>;
     fn photo_place_put(&mut self, row: &PlaceRow) -> Result<()>;
     fn photo_place_mark(
@@ -473,8 +489,6 @@ pub trait Store: Send + Sync {
     ) -> Result<()>;
     // Capture ledger (10E MC-33, P44).
     fn insert_exposure(&self, exposure: &NewExposure) -> Result<i64>;
-    /// Link a late camera notification to an already filed, unassociated delivery.
-    fn match_late_exposure(&self, exposure_id: i64, at: i64) -> Result<bool>;
     fn set_exposure_status(&self, id: i64, status: ExposureStatus) -> Result<()>;
     /// Every exposure with status `from` becomes `to`; returns the number changed.
     fn set_exposures_status_where(&self, from: ExposureStatus, to: ExposureStatus)

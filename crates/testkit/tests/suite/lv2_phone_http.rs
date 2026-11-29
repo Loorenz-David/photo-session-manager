@@ -441,6 +441,7 @@ fn lv2_c21a_the_phone_chooses_the_current_shot() {
                 at: f.a.clock.now_ms(),
                 initiated: ExposureInitiator::Camera,
                 provisional: false,
+                requested_at: None,
             })
             .unwrap();
     let exposure =

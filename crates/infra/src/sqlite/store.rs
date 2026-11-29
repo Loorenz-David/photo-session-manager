@@ -35,7 +35,7 @@ use psm_core::{
         },
         remote::RemoteInput,
     },
-    ports::store::{FrameCommit, PreviewCommit, RawPreviewState, Store, StoreTx},
+    ports::store::{FrameCommit, LateMatch, PreviewCommit, RawPreviewState, Store, StoreTx},
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use rusqlite_migration::{M, Migrations};
@@ -940,17 +940,24 @@ impl StoreTx for SqliteTx<'_> {
     fn insert_exposure(&mut self, e: &NewExposure) -> Result<i64> {
         insert_exposure_row(&self.tx, e)
     }
-    fn match_late_exposure(&mut self, exposure_id: i64, at: i64) -> Result<Option<ShotBinding>> {
-        let row: Option<(i64, Option<i64>)> = self
+    fn match_late_exposure(
+        &mut self,
+        exposure_id: i64,
+        session_id: Option<i64>,
+        from: i64,
+        to: i64,
+    ) -> Result<Option<LateMatch>> {
+        // LR1: same session (NULL-safe), filed within `from..=to`; never writes the exposure's session.
+        let row: Option<(i64, i64, Option<i64>)> = self
             .tx
             .query_row(
-                "SELECT d.id,(SELECT p.id FROM photos p WHERE p.raw_path=d.final_path ORDER BY p.id LIMIT 1) FROM camera_deliveries d WHERE d.exposure_id IS NULL AND d.state='done' AND d.outcome!='duplicate' AND d.completed_at BETWEEN ?1 AND ?2 ORDER BY d.completed_at,d.id LIMIT 1",
-                params![at - psm_core::domain::camera::FIFO_WINDOW_MS, at],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                "SELECT d.id,d.completed_at,(SELECT p.id FROM photos p WHERE p.raw_path=d.final_path ORDER BY p.id LIMIT 1) FROM camera_deliveries d WHERE d.exposure_id IS NULL AND d.state='done' AND d.outcome!='duplicate' AND d.session_id IS ?3 AND d.completed_at BETWEEN ?1 AND ?2 ORDER BY d.completed_at,d.id LIMIT 1",
+                params![from, to, session_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()
             .map_err(db)?;
-        let Some((delivery_id, photo_id)) = row else {
+        let Some((delivery_id, completed_at, photo_id)) = row else {
             return Ok(None);
         };
         self.tx
@@ -961,8 +968,8 @@ impl StoreTx for SqliteTx<'_> {
             .map_err(db)?;
         self.tx
             .execute(
-                "UPDATE camera_exposures SET status='received',session_id=(SELECT session_id FROM camera_deliveries WHERE id=?2) WHERE id=?1",
-                params![exposure_id, delivery_id],
+                "UPDATE camera_exposures SET status='received' WHERE id=?1",
+                params![exposure_id],
             )
             .map_err(db)?;
         let binding = match photo_id {
@@ -977,7 +984,11 @@ impl StoreTx for SqliteTx<'_> {
                 )
                 .map_err(db)?;
         }
-        Ok(binding)
+        Ok(Some(LateMatch {
+            delivery_id,
+            completed_at,
+            binding,
+        }))
     }
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>> {
         photo_place_read(&self.tx, photo_id)
@@ -3400,17 +3411,6 @@ impl Store for SqliteStore {
     }
     fn insert_exposure(&self, exposure: &NewExposure) -> Result<i64> {
         self.ledger_insert_exposure(exposure)
-    }
-    fn match_late_exposure(&self, exposure_id: i64, at: i64) -> Result<bool> {
-        let conn = self.locked()?;
-        let changed = conn.execute(
-            "UPDATE camera_deliveries SET exposure_id=?1, association='fifo' WHERE id=(SELECT id FROM camera_deliveries WHERE exposure_id IS NULL AND state='done' AND outcome!='duplicate' AND completed_at BETWEEN ?2 AND ?3 ORDER BY completed_at,id LIMIT 1)",
-            params![exposure_id, at - psm_core::domain::camera::FIFO_WINDOW_MS, at],
-        ).map_err(db)?;
-        if changed > 0 {
-            conn.execute("UPDATE camera_exposures SET status='received',session_id=(SELECT session_id FROM camera_deliveries WHERE exposure_id=?1) WHERE id=?1", [exposure_id]).map_err(db)?;
-        }
-        Ok(changed > 0)
     }
     fn set_exposure_status(&self, id: i64, status: ExposureStatus) -> Result<()> {
         self.locked()?

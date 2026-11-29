@@ -83,6 +83,8 @@ pub enum SidecarEvent {
         capture_id: Option<String>,
         transport: Transport,
         association: String,
+        /// LR2: for a capture the app sent, ms from its request to this report (helper clock).
+        ms_since_capture_request: Option<i64>,
     },
     CaptureExposureMissing {
         capture_id: String,
@@ -293,6 +295,7 @@ pub fn parse_line(line: &str) -> Result<Stamped, ProtocolError> {
             capture_id: f.opt_str("capture_id"),
             transport: f.transport()?,
             association: f.req_str("association")?,
+            ms_since_capture_request: f.opt_i64("ms_since_capture_request"),
         },
         "capture.exposure_missing" => SidecarEvent::CaptureExposureMissing {
             capture_id: f.req_str("capture_id")?,
@@ -740,6 +743,7 @@ mod tests {
                 capture_id: Some(id),
                 transport: Transport::Wifi,
                 association: s("latest_release_provisional"),
+                ms_since_capture_request: None,
             },
             CmdDone {
                 cmd: s("capture"),

@@ -176,7 +176,13 @@ wrapper `services/search.ts`. Saved pages:
   only when a non-duplicate delivery's final path appears as a photo in that session. **Binding:** `LedgerService::exposure_observed` →
   `CurrentShots::bind_exposure` inserts the `camera_exposures` row with `shot_bound = 1, shot_container_id` in the
   same store transaction, under the ledger worker lock, then advances; a file that arrived before its shutter
-  (`match_late_exposure`) gives the exposure its own binding and nothing advances. A file with no slot owner and an
+  (`match_late_exposure`) gives the exposure its own binding and nothing advances. **The late match (CR6 LR1)** takes
+  only a done, non-duplicate, unassociated delivery of the exposure's **own session** (NULL-safe), filed at most
+  `LATE_REPORT_MS` (15 s, `domain/camera.rs`) before the report and, for an app capture, not before its request
+  (`ExposureObserved.requested_at` = the helper's `capture.exposed` stamp − `ms_since_capture_request`, set by
+  `direct/adapter.rs`); it never writes the exposure's `session_id`, and logs `ledger.late_match exposure= delivery=
+  age_ms=` (target `psm::camera`). A stray file filed earlier (no session, another session, longer ago) stays
+  unmatched, so a shutter's own file finds it through the FIFO rule. A file with no slot owner and an
   unbound place row (Capture One tether, a file no shutter matched) is bound at arrival on its `photo_places` row
   (`bind_arrival`, inside `place_arrival`'s transaction). Lock order everywhere: store transaction, then the held
   value. Logs `current_shot.bound session= exposure= container=` and `current_shot.set … by=phone|retake|advance|default|classify`.

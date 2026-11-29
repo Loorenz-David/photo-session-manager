@@ -2,6 +2,9 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 pub const FIFO_WINDOW_MS: i64 = 300_000;
+/// LR1 (3): a late camera report may claim a file filed at most this long before the report
+/// (evidence F16/F20: helper reports reached the app up to ~12 s after the file).
+pub const LATE_REPORT_MS: i64 = 15_000;
 pub const WATCHDOG_MIN_AGE_MS: i64 = 60_000;
 pub const WATCHDOG_MAX_AGE_MS: i64 = 1_800_000;
 pub const TRANSFER_EXPECTED_MS: i64 = 10_000;
@@ -141,6 +144,9 @@ pub struct ExposureObserved {
     pub at: i64,
     pub initiated: ExposureInitiator,
     pub provisional: bool,
+    /// LR2: when the app requested this capture (ms, the helper's clock, like `at`); `None` for
+    /// camera-initiated exposures and other providers. Not stored.
+    pub requested_at: Option<i64>,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Delivery {
