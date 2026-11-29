@@ -128,6 +128,11 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   position and **§11**, changelog **D24**, **D25**. CR7 = (1)–(3) (prompt `corrections_plan_r5.md`); property rules
   planned after the owner says whether the rule editor gets a Claude Design first.
 
+- **CR7 planned (2026-11-29, Opus planner, handoff r5, 0 owner cards):** 3 units, 11 criteria, 30 rows. Preview hold
+  shows the template over the photo (not live) → book LV-D22 wording corrected by the orchestrator. Owner: rule editor
+  built from the description in the simple style (no Claude Design); condition = property → condition → value pickers
+  (10G §11 rule 6). Property rules planned after CR7 (not concurrently: same worktree).
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -137,10 +142,10 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR4_photo_numbers_and_paid_cost | one photo numbering for "From photos"; a deleted session's paid AI cost stays counted | APPROVED |
 | CR5_live_measurements | each hop of the live picture measured every 10 s (camera, Mac Wi-Fi, each phone, the phone's own view); no help texts over the phone preview | APPROVED |
 | CR6_right_shot_and_smooth_live | every photo in the shot current when the camera fired; gradient loading sweep; steady live pacing, reconnect on show, frame age, helper summary fixed | APPROVED |
-| CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | planning |
+| CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
 
 ## Run in flight
-CR7 planning (Opus planner, prompt `corrections_plan_r5.md`).
+CR7 implementing (Claude, `run_phase.sh phase CR7_simple_view_and_frame_position`).
 
 ## Next
 Plan → run CR7; owner's answer on the rule editor design → plan property rules (10G §11) as CR8+; owner's CR6 log:

@@ -22,6 +22,14 @@ rows of §1, §2, §3, §4.4, §6, §7, §8, §9, §10.
 - the helper's summary fixed, and the helper copy and build visible in the log.
 
 Adds §4.7, §5 **LR, SW, PB, CK, RV, HC, LM1a, LM6a**, and the CR6 rows of §1, §2, §3, §4.4, §6, §7, §8, §10.
+**v5 (2026-11-29, planner Opus 5.5, plan round 5):** the seventh milestone `CR7_simple_view_and_frame_position` from
+changelog **D24** (book 10J LV-D22) and the first part of **D25** (book 10G §3 "Frame position"):
+- a simplified view on the phone (no text on the live picture), remembered on the phone;
+- a double-tap on the live screen goes back to basic (opacity 35 %, unlocked, template at full);
+- a template shot's zoomed crop can be moved on the editor card; the photo and the phone get the same crop.
+
+10G §11 property rules (the rest of D25) are not in this track yet. Adds §4.8, §5 **SV, DT, FP**, and the CR7 rows of
+§1, §2, §3, §4.4, §6, §7, §8, §10.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -31,13 +39,17 @@ fail silently. Where A35 and this file differ, A35 wins and this file is amended
 picture measured end to end and (2) no help texts over the phone's live preview (milestone CR5). **v4:** also D23 (1)
 the right shot (the late-exposure match narrowed, §5 LR), (2) the loading sweep (§5 SW), (3) the live picture made
 smoother (phone playout, reconnect when shown, frame age, helper summary fix, helper copy and build lines; §5 PB, RV, CK,
-LM6a, LM1a, HC) (milestone CR6).
+LM6a, LM1a, HC) (milestone CR6). **v5:** also D24 (1) the phone's simplified view (§5 SV), (2) the double-tap back to
+basic (§5 DT), and D25's frame position (10G §3; §5 FP) (milestone CR7).
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
 (the phone's pacing, its reconnect when shown, the `clock` text, the loading sweep; still unchanged: the Mac's hub,
 `LatestSlot`s, `PhoneTimings`, PH5a, the PH7 delays after a close, the camera-side pacing and frame bytes; and the
-camera-side items D23 leaves to the owner's word: RAW size, pull rate during uploads, re-encoding); a Claude Design prototype (owner: "a simple and straight
+camera-side items D23 leaves to the owner's word: RAW size, pull rate during uploads, re-encoding), and CR7's D24
+changes (the live screen's text in simplified view, the basic double-tap; the dock, control bar, Preview gestures and the
+live picture's delivery unchanged); shooting templates (10G), **except** CR7's frame position (D25 first part; 10G §11
+property rules are planned later); a Claude Design prototype (owner: "a simple and straight
 forward design using what we already have": existing components and tokens only, `docs/intention/evidence/design_handoff.md`);
 the export of research files (MC-A11) does not gain the evidence kind; the measuring tape (10I, parked).
 
@@ -45,11 +57,12 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP) |
+| What D24 and D25 decide (CR7) | changelog D24, D25; book `10J` LV-D22 (amends LV-D15's double-tap), `10G` §3 "Frame position" and acceptance A10; `master_plan_live.md` §5 PH6 (+ `frame_position`), HB6 (tap about the crop's origin); `master_plan_templates.md` §5 P8 (`zoomed` with the position, the pending position); §5 SV, DT, FP of this file |
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -111,6 +124,26 @@ orchestrator folds them).
     orchestrator), and `tools/sidecar/build.sh` now passes the helper's build id.
   - **Perimeter.** §3's Perimeter rule names the construction-only edits expected: every `ExposureObserved` literal
     gains `requested_at: None`, in 11 test files counted with `grep -c "ExposureObserved {"`.
+- **CR7 (v5, 2026-11-29).** A seventh milestone of three units in the order U1 (simplified view) → U2 (basic
+  double-tap) → U3 (frame position). The two phone units come first because they touch only the phone's TypeScript.
+  - **Gate and settings.** `depends_on: [CR6_right_shot_and_smooth_live]`: the same worktree and guide files, and U1/U2
+    edit `Stage.tsx`, which CR6 touched. `difficulty: medium`. **Implementer: Claude** (`PSM_IMPLEMENTER=claude`, no
+    `implementer:` key). **Projection off.**
+  - **Why projection is off.** Every fixture is this repo's own shape: the phone's `FakeSocket`, the fake Mac and
+    `localStorage` (helpers), our store and services, our commands, the template editor's service mock. The externally
+    owned facts a row depends on are public and already used in this suite:
+    - SQLite's `ALTER TABLE … DROP COLUMN` (bundled with `rusqlite 0.40`), used only to build the older database.
+      Precedent: `p27_retire_shape_on_arrival.rs` `c4a`.
+    - jsdom keeps the inline style strings React sets (`transform`, `transformOrigin`). The rows assert those strings,
+      never rendering.
+    - jsdom's `getBoundingClientRect` returns zeros unless a test stubs it. C11 stubs it.
+    - React pointer events driven by `fireEvent`, as every phone test and `t1_templates_editor.test.tsx` already
+      drive them.
+  - **Perimeter.** §3's Perimeter rule names the construction-only edits expected:
+    - `Presets { … }` literals gain `frame_position: FramePosition::CENTRE`. That is 15 lines matching `Presets {` in 7
+      suite files, counted with `grep -c`, plus the production literals named in the plan.
+    - The TS template and phone fixtures gain `frame_position`.
+    - `p01_storage_identity.rs`'s column lists gain the four `ensure_template_columns` columns.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -249,6 +282,13 @@ orchestrator folds them).
   - U3, Rust: inline in `crates/integrations/src/phone/{clock.rs, client_stats.rs}`, and
     `crates/testkit/tests/suite/cr6_live.rs` (+ its `mod` line).
   - U3, UI: `apps/desktop/src/phone/__tests__/{cr6_core.test.ts, cr6_live.test.tsx}`.
+- **CR7 (v5):**
+  - U1: UI `apps/desktop/src/phone/__tests__/cr7_simple_view.test.tsx`.
+  - U2: UI `apps/desktop/src/phone/__tests__/cr7_basic_double_tap.test.tsx`.
+  - U3, Rust: `crates/testkit/tests/suite/cr7_frame_position.rs` (+ its `mod` line); the inline rows of
+    `crates/core/src/mechanisms/template.rs` stay (with `FramePosition::CENTRE`).
+  - U3, UI: `apps/desktop/src/phone/__tests__/cr7_frame_position.test.tsx`,
+    `apps/desktop/src/features/settings/__tests__/cr7_frame_position.test.tsx`.
 
 ### 4.5 CR4 — photo numbers, paid cost (v2, 2026-11-29)
 - **Photo numbers** (research crate, `stages.rs`): `OBSERVE`, `CONDITION` texts of EK1A; request `photos` entries
@@ -353,6 +393,43 @@ orchestrator folds them).
   - `camera.event sdk.init … build=<id>`.
   - `phone.client_stats …` gains `age_ms_avg= age_ms_max=` at its end.
   - `camera.event liveview.stats …` now carries every LM1 field (LM1a).
+
+### 4.8 CR7 — simplified view, basic double-tap, frame position (v5, 2026-11-29)
+- **Phone, simplified view** (`apps/desktop/src/phone/`):
+  - `state.ts`: `export const SIMPLE_VIEW_KEY = 'psm.phone.simpleView'` (values `"on"` / `"off"`),
+    `readSimpleView(): boolean`, `writeSimpleView(on: boolean): void`.
+  - `PhoneApp.tsx` state `simpleView`.
+  - `Stage` prop `simple: boolean`; `Preview` prop `simple: boolean`.
+  - `ItemDrawer` props `simpleView: boolean`, `onSimpleView(on: boolean)`. Its row: caption id `ph-simple-view`, group
+    `data-testid="simple-view-row"` with the buttons "Off" / "On" (`aria-pressed`).
+  - `OverlayBar` `label: 'TEMPLATE' | 'PHOTO' | null` (`null` → the text `"<n>%"`).
+- **Phone, basic double-tap:** no new name. `Stage.tsx` `up` applies `isDoubleTap` locked or not, and `HAPTIC.unlock`
+  is the basic's haptic.
+- **Core** (`crates/core/src/domain/template.rs`):
+  - `pub struct FramePosition { pub x: u8, pub y: u8 }`, with `FramePosition::CENTRE` = `{50, 50}` = `Default`.
+  - `Presets` + `#[serde(default)] frame_position: FramePosition`.
+  - `PlaceRow` + `pending_frame_position: Option<FramePosition>`.
+- **Core mechanism and ports:**
+  - `mechanisms/template.rs` `zoomed(rect: Rect, zoom: u8, at: FramePosition) -> Rect` (was two arguments).
+  - `ports/store.rs` `StoreTx::template_frame_unknown(…, zoom: Option<u8>, position: Option<FramePosition>, at)`.
+  - `services/phone_view.rs` `PhoneShot` + `frame_position: FramePosition` (JSON `{"x": n, "y": n}`).
+- **Infra:**
+  - `crates/infra/src/sqlite/ensure.rs` `pub fn ensure_template_columns(conn: &Connection) -> rusqlite::Result<()>`.
+    It adds `template_containers.frame_x INTEGER`, `template_containers.frame_y INTEGER`,
+    `photo_places.pending_frame_x INTEGER` and `photo_places.pending_frame_y INTEGER` when absent.
+  - It is called in `store.rs` after `ensure_live_columns`.
+- **Desktop** (`apps/desktop/src-tauri/src/commands/templates.rs`): `FramePositionDto {x: u8, y: u8}`; `PresetsDto` and
+  `PresetsInput` + `frame_position: FramePositionDto`; `bindings.ts` regenerated.
+- **Mac TS:**
+  - `services/templates.ts` `Presets` + `frame_position: {x: number; y: number}`.
+  - `features/settings/PresetPreview.tsx` `zoomedRect(rect, zoom, at)`, `presetRect(presets, frame)` (uses
+    `frame_position`), and the `PresetPreview` prop `onPosition?(p)`.
+- **Phone TS:**
+  - `api.ts` `PhoneShot.frame_position: {x: number; y: number}`.
+  - `geometry.ts` `export const CENTRE = {x: 50, y: 50}`, `export function cropOrigin(p: {x: number; y: number}): string`
+    (`"<x>% <y>%"`), `tapToFrame(local, viewport, frame, zoom, position = CENTRE)`.
+  - `TemplateLayer` and `LiveCanvas` prop `origin: string`.
+- **Error:** none new. `InvalidValue("preset is out of range")` also covers a position above 100.
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -939,6 +1016,132 @@ named local (`Fields window = stats.window(now, final);`).
 - Cause: the range-for over `stats.window(now, final).items()` iterated a reference into a destroyed temporary
   (C++17). Every LM1 field was lost in the 29 Nov session.
 
+### SV — The simplified view (v5, 2026-11-29; changelog D24 (1), book 10J LV-D22 (1); CR7·U1)
+**SV1 The setting.**
+- It is kept on the phone in `localStorage` under `psm.phone.simpleView`. Only a stored `"on"` reads as on. Absent,
+  any other value, or a storage failure reads as off, which is the default.
+- It is chosen in the Item drawer, below Guides, with the buttons "Off" / "On". The choice writes `"on"`/`"off"` and
+  applies at once.
+- Nothing is sent to the Mac.
+
+**SV2 What goes** while on, in `Stage` in every state (template, holding, locked, Free shot, split):
+- the mode pill;
+- the exposure readout;
+- the split labels "Left · 1:1" / "Right · 1:1";
+- the AF LOCKED chip, and with it its ×.
+
+**SV3 What stays, unchanged:**
+- the live and template layers;
+- the guides chosen (`LiveGuides`) and the split's centre line;
+- the lock control and the capture flash;
+- the camera notice (its CR5 rule: only while the camera problem lasts);
+- the overlay bar while a finger slides sideways, its text `"<n>%"` (the word goes);
+- the reticle **only while** `focus && live && !focus.confirmed` (it disappears when the camera reports focus).
+
+Outside `Stage` nothing changes: the dock, the control bar, toasts and the drawers.
+
+**SV4 The Preview's hold.** The Preview's hold shows the template through the photo (it shows no live frames). While on,
+it shows no "TEMPLATE" pill, and its overlay bar reads `"<n>%"`. Swipes, the swipe hint and the zoom are unchanged.
+
+**SV5 Focus without the ×.** No new control:
+- a new tap while locked replaces the focus point, as today;
+- a change of shot from the phone and Retake clear it, as today.
+
+**Invariant SV.** While on, no text is drawn over the live picture except a camera problem while it lasts and the
+percentage while sliding. While off, the phone's screens are exactly as before CR7.
+
+### DT — Double-tap back to basic (v5, 2026-11-29; changelog D24 (2), book 10J LV-D22 (2); CR7·U2; amends LV-D15's double-tap)
+**DT1.** On the live screen (`Stage`), a touch released with no slide mode is a **tap**, locked or not.
+
+A touch with a slide mode (lock or overlay) is never a tap and forgets an earlier tap.
+
+When a tap and the tap before it satisfy `isDoubleTap` (unchanged: < 300 ms between the two releases, < 50 px apart,
+image-local), the gesture is **basic**:
+- the overlay becomes `DEFAULT_OVERLAY` (35);
+- `HAPTIC.unlock` sounds once;
+- a pending locked-focus timer is cancelled;
+- when locked, live unlocks, with today's unlock animation and demand.
+
+Unlocked, the two taps are two short holds, as today. Each ends at its release, so live is not shown after a basic and
+the template is at full opacity (`showing` false → opacity 1).
+
+Otherwise the tap is remembered:
+- locked, it schedules the focus after `TAP_FOCUS_MS`, as today;
+- unlocked, it does nothing else.
+
+Basic keeps the focus point, the guides and the simplified-view setting.
+
+**DT2.** The Preview's double-tap is unchanged (3× zoom or back to 1×, PH11).
+
+### FP — The frame position of a template shot (v5, 2026-11-29; changelog D25, book 10G §3 "Frame position"; CR7·U3; amends `master_plan_templates.md` P8 and `master_plan_live.md` PH6, HB6 in effect)
+**FP1 Value.** `Presets.frame_position = FramePosition {x, y}`, each an integer 0–100.
+- **Meaning:** the zoomed crop's place inside the room the zoom leaves in the default rect, as % from the left and
+  from the top. `CENTRE` = 50/50 is today's crop and the default.
+- **Storage:** `template_containers.frame_x` and `frame_y`. NULL reads as 50.
+- **Validation:** `container_presets_set` refuses `x > 100` or `y > 100` with `InvalidValue("preset is out of range")`,
+  and nothing is stored.
+- **At zoom 0** the value is kept, and it changes nothing (FP2).
+
+Why this form: it means the same for every split, shape and zoom, and it can never put the crop outside the picture. So
+a 10G §11 rule can change a shot's shape or zoom and keep the position, or change the position as a difference of its
+own.
+
+**FP2 The crop.** `zoomed(rect, zoom, at)`, with `f = 1 − zoom/100`:
+- `w = rect.w·f` and `h = rect.h·f`;
+- `x = rect.x + (rect.w − w)·at.x/100` and `y = rect.y + (rect.h − h)·at.y/100`.
+
+With `CENTRE` this is today's function exactly, and for every `at` the crop lies inside `rect`.
+
+`preset_values` uses `zoomed(default_rect(kind, shape, Named, turned_frame(frame, turns)), zoom, presets.frame_position)`,
+and is otherwise unchanged. The TS copy `zoomedRect` / `presetRect` (`PresetPreview.tsx`) computes the same numbers.
+
+**FP3 The pending crop.** When placement finds the frame unknown, `template_frame_unknown` stores `pending_zoom` and the
+position (`photo_places.pending_frame_x`, `pending_frame_y`) together.
+
+`PlaceRow.pending_frame_position` is `Some` only when `pending_zoom` is set and both columns are non-NULL. An older
+build clears `pending_zoom` but not the new columns.
+
+Where the pending crop is applied, each site uses `zoomed(rect, pending_zoom, pending_frame_position or CENTRE)`:
+- `adopt_frame_tx`'s first rect, which then clears all three columns;
+- undo/redo's `restore_composition`, when a recorded composition without values meets a frame now known (and it passes
+  the position on when the frame is still unknown).
+
+A frame marked by hand clears all three columns.
+
+**FP4 The phone.** The phone session view's `PhoneShot` carries `frame_position` (`{"x", "y"}`) from the container's
+presets.
+- **Pictures.** The template picture and the live picture keep `transform: scale(zoomScale(zoom))` and gain
+  `transform-origin: <x>% <y>%` (`cropOrigin`). Scaling about the point at p·V shows exactly the crop at p of the room,
+  the same crop the photo gets.
+- **Taps.** `tapToFrame` undoes the zoom about the same point:
+  `unzoomed = O + (local − O)/scale`, with `O = (x/100·W, y/100·H)`. Then it undoes the cover crop as today.
+- **The focus marker** stays at the tapped screen point.
+
+**FP5 The editor card.**
+- While `zoom > 0`, the person drags the crop (`.preset-crop`) over the example.
+- For each axis, `% = position at the drag's start + Δpx / room_px · 100`, rounded and clamped to 0…100. Here
+  `room_px` = the example box's size × (default rect side − crop side) on that axis.
+- The crop and the result pictures follow at once.
+- At release, one `setPresets(container, {…presets, zoom: <the card's zoom>, frame_position})` is sent, when the value
+  changed (10G §3 "every change is saved immediately": a drag is one change).
+- A drag (movement ≥ 3 px) never opens Replace photo. A press and release without movement still does.
+- At zoom 0 the crop does not move.
+
+**FP6 Older data.** An older database is opened by `ensure_template_columns`. It has no numbered migration, so the
+owner's older zips still open the data:
+- every container reads `CENTRE`;
+- a pending crop reads centred.
+
+An older build opening a newer database ignores the four columns, because every read names its columns.
+
+**Invariant FP.** For every container and photo frame, three crops are the same rect,
+`zoomed(default_rect(…), zoom, frame_position)`:
+- the crop the card draws;
+- the composition the filling photo gets (presets path, pending path, Back to template, redo);
+- the crop the phone shows for the shot (template and live).
+
+A template saved before CR7 gives every one of them centred.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -961,12 +1164,17 @@ named local (`Fields window = stats.window(now, final);`).
   unavailable on this camera" (now in the `camera-notice` element). Log lines: §4.6.
 - Phone (v4, CR6): no new or changed text. "Preparing preview…" shows as before (not during a download, SW2). The
   stale close's reason is `"stale"` (code 4000; it is not shown). Log lines: §4.7.
+- Phone (v5, CR7):
+  - The Item drawer's new row: caption "Simplified view", buttons "Off" and "On".
+  - The overlay bar in simplified view: `"<n>%"` (no "TEMPLATE" / "PHOTO").
+  - No other text changes. The editor card has no new text: the crop is dragged, and the zoom output is unchanged.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
 three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines; `CR4_photo_numbers_and_paid_cost`
 `NOT_STARTED`.) (2026-11-29, v3: CR1–CR4 APPROVED per their Tracker lines; `CR5_live_measurements` `NOT_STARTED`.)
 (2026-11-29, v4: CR1–CR5 APPROVED per their Tracker lines; `CR6_right_shot_and_smooth_live` `NOT_STARTED`.)
+(2026-11-29, v5: CR1–CR6 APPROVED per their Tracker lines; `CR7_simple_view_and_frame_position` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -1022,6 +1230,24 @@ three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines
   - `docs/implementation/backlog.md` "P57 reviewer r1, late-exposure match runs on every exposure" (resolved by LR).
   - Book rows the code will lead (CR6 adds them to `docs/guide/01_product.md` §Book pending updates): 10E R-I25's
     late match (LR); 10J's phone playout ≤ 150 ms and the `clock` text (PB, CK).
+- **(v5, CR7) "Holding live in the Preview" is the Preview's hold** (SV4). The Preview never shows live frames: its hold
+  shows the template through the photo. Simplified view removes that hold's "TEMPLATE" pill and the overlay bar's word,
+  as on the live screen. CR7 adds a Book-pending row to `01_product.md` so the orchestrator can fold the wording into
+  LV-D22.
+- **(v5, CR7) No "Clear focus" control in simplified view** (SV5). A new tap replaces the focus point, and a change of
+  shot or Retake clears it, as today. The narrative offers a "Clear focus" button in the ⋯ drawer if the owner wants
+  one.
+- **(v5, CR7) Toasts stay in simplified view** (SV3). They are the app's short messages under the top edge, gone after
+  1.4 s, not text on the live picture.
+- **(v5, CR7) Basic is the live screen's double-tap only** (DT2). The Preview's double-tap keeps zooming. Basic keeps the
+  focus point and the guides. A hold released and tapped again within 300 ms also counts as basic (harmless: the
+  opacity goes back to 35 %).
+- **(v5, CR7) The frame position is % of the room the zoom leaves** (FP1), saved when the drag ends. At zoom 0 nothing
+  moves. A position chosen at one zoom is kept when the zoom changes.
+- **(v5, CR7) Other tracks' documents CR7 makes stale** (the orchestrator folds them; CR7 does not edit them):
+  - `master_plan_live.md` §5 PH6 (`PhoneShot` + `frame_position`) and HB6 (`tapToFrame` about the crop's origin).
+  - `master_plan_templates.md` §5 P8 (`zoomed` with the position; the pending position beside `pending_zoom`).
+  - Book 10J LV-D22's "holding live in the Preview" (Book-pending row above).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -1053,9 +1279,10 @@ this table, the session updates it.
 | `CR4_photo_numbers_and_paid_cost` (v2) | A35 follow-up (10) one numbering for photos, (11) paid AI cost stays counted | 2 | 10 | 22 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: medium` | no | CR3 | "From photos" names the photos that show the value; deleting a session leaves AI spending and the day limit unchanged ("Deleted session") |
 | `CR5_live_measurements` (v3) | D22 (1) every hop of the live picture measured every 10 s, (2) no help texts over the phone's live preview | 2 | 9 | 29 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: medium` | no | CR4 | the next real work session's log shows where the picture is lost (camera, Mac Wi-Fi, a phone's link, the phone itself); the live screen shows only the picture |
 | `CR6_right_shot_and_smooth_live` (v4) | D23 (1) the right shot, (2) the loading sweep, (3) the live picture made smoother (playout, reconnect when shown, frame age, helper summary fix, helper copy and build lines) | 3 | 12 | 30 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR5 | a photo lands in the shot it was taken on, whatever was filed before; every photo tile sweeps until its picture is there; the live picture moves evenly, returns at once after the phone was locked, and the log says how old it was |
+| `CR7_simple_view_and_frame_position` (v5) | D24 (1) the phone's simplified view, (2) the double-tap back to basic; D25 the frame position of a template shot (10G §3) | 3 | 11 | 30 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: medium` | no | CR6 | the live screen shows only the picture and the guides; a double-tap resets the opacity and goes back to the template; a shot's crop can be dragged and the photo and the phone get the same crop |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`): 6 milestones, 18 units, 65 criteria, 230 rows; every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3
-4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6).
+`CR<n>·C<k>`): 7 milestones, 21 units, 76 criteria, 260 rows; every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3
+4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -1065,9 +1292,12 @@ needs CR2's shared `ZoomablePhoto` (`components/zoom/`) for the form's large vie
 labels and the tests CR3 built (`stages.rs`, `cr3_mentions.rs`, `cr3_evidence.rs`); U2 rewrites CR1's ledger and report
 in the same worktree. **CR5 (v3)** needs CR4 APPROVED: the same worktree, branch and guide files (`02`, `03`, `04`,
 `05`); no code is shared. **CR6 (v4)** needs CR5 APPROVED: U3 extends CR5's `client_stats` (LM6a), the helper's
-stats line (LM1a) and the phone socket CR5 changed; the same worktree and guide files. Runner:
-`tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5 and CR6 (CR4, CR5 and CR6
-launched with `PSM_IMPLEMENTER=claude`). CR6's try-out is a real work session on the work Mac, on a build whose camera
+stats line (LM1a) and the phone socket CR5 changed; the same worktree and guide files. **CR7 (v5)** needs CR6
+APPROVED: U1/U2 edit the phone's `Stage.tsx` and `PhoneApp.tsx` that CR6 changed, U3 the guide files CR6 changed; the
+same worktree. Runner:
+`tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6 and CR7 (CR4–CR7
+launched with `PSM_IMPLEMENTER=claude`). CR7's try-out is on the phone and the work Mac (Settings → Shooting templates,
+then a shoot). CR6's try-out is a real work session on the work Mac, on a build whose camera
 helper is built with `--sdk`. CR5's try-out is the owner's real
 work session on the work Mac, on a build whose camera helper is built with `--sdk`. Each closes with the owner's try-out on this Mac (no trackpad, Shopify or browser row is
 automated; the suite never needs a network, Shopify, Capture One or the camera).
