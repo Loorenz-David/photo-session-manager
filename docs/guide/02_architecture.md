@@ -1205,7 +1205,9 @@ the direct adapter only.
   - `geometry.ts` — `viewportBox`, `isRotated` (> 1.2), `localPoint` (image-local coordinates in a rotated viewport),
     `tapToFrame` (undo the zoom about the centre, then the cover crop → 0…1 of the full live frame for `POST
     /focus`), `ratioLabel`. `gestures.ts` — the design's thresholds as pure rules (`touchMode`, `lockProgress`,
-    `overlayValue`, `isDoubleTap`), the dock's tap rule (`DOCK`: a touch within 8 px is a tap, the nearest tile within
+    `overlayValue`, `isDoubleTap`; CR7 DT: `Stage`'s `up` treats every release without a slide mode as a tap, locked
+    or not, and two taps with `isDoubleTap` are "basic" — overlay `DEFAULT_OVERLAY`, `HAPTIC.unlock`, and while locked
+    the unlock; a slide forgets the last tap; only a single locked tap focuses after `TAP_FOCUS_MS`), the dock's tap rule (`DOCK`: a touch within 8 px is a tap, the nearest tile within
     32 px; LV6 removed `tileScale` and the hold gestures) and the haptic patterns (`HAPTIC`, `buzz`).
   - `arrange.ts` (LV8; §5 PH9) — the pure rules of sort and arrange: `swipeAction` (what a Preview swipe does, by
     subject and direction), `nextPhoto` (the photo shown after a swipe), `dropTarget` (the target under a lifted

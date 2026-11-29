@@ -3,7 +3,7 @@ import { overlayLines } from '@/features/compose/overlays';
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
 import { isRotated, type LocalPoint, localPoint, type Point, type Size, tapToFrame, viewportBox, zoomScale } from '../geometry';
 import { buzz, HAPTIC, isDoubleTap, lockProgress, overlayValue, type Tap, TAP_FOCUS_MS, touchMode, type TouchMode } from '../gestures';
-import { type Action, cameraNotice, currentShot, exposureText, inFreeShot, liveShown, modeLabel, type PhoneState, stageRatio, wantsLive } from '../state';
+import { type Action, cameraNotice, currentShot, DEFAULT_OVERLAY, exposureText, inFreeShot, liveShown, modeLabel, type PhoneState, stageRatio, wantsLive } from '../state';
 import { LiveCanvas, type LiveCanvasHandle } from './LiveCanvas';
 import { LockControl, type LockState } from './LockControl';
 import { OverlayBar } from './OverlayBar';
@@ -109,7 +109,7 @@ type Props = {
 /**
  * Design §2 and §Main viewport gestures: the image viewport with its layers, and the one-finger
  * gestures on it (hold for live, slide up to lock, slide sideways for the overlay, tap to focus
- * and double-tap to unlock while locked). All in image-local coordinates.
+ * while locked, double-tap back to basic: opacity 35 %, unlocked). All in image-local coordinates.
  */
 export function Stage({ token, state, dispatch, guides, simple, enabled, canvas, isCurrentGen, onFrameDrawn, onFocus, onClearFocus }: Props) {
   const shot = currentShot(state.view);
@@ -189,21 +189,29 @@ export function Stage({ token, state, dispatch, guides, simple, enabled, canvas,
     if (!now) return;
     dispatch({ type: 'hold', holding: false });
     setAdjust(null);
-    if (now.mode === 'lock') return fadeLock(state.locked ? 450 : 0);
-    if (now.mode || !state.locked) return;
-    // A tap while locked: the second of two close taps unlocks, a single one focuses.
+    // DT1: a touch with a slide mode is never a tap and forgets an earlier tap.
+    if (now.mode) {
+      lastTap.current = null;
+      if (now.mode === 'lock') fadeLock(state.locked ? 450 : 0);
+      return;
+    }
+    // A tap, locked or not (LV-D22 (2)): the second of two close taps is "basic" — the template
+    // opacity back to the default and, while locked, unlocked. A single locked tap focuses.
     const at = pointerLocal(event, now.rect, now.rotated);
     const tap = { t: Date.now(), x: at.x, y: at.y };
     clearTimeout(timers.current.focus);
     if (lastTap.current && isDoubleTap(lastTap.current, tap)) {
       lastTap.current = null;
       buzz(HAPTIC.unlock);
+      dispatch({ type: 'overlay', overlay: DEFAULT_OVERLAY });
+      if (!state.locked) return;
       dispatch({ type: 'lock', locked: false });
       keepLock();
       setLock({ x: at.x, y: at.y + 30, p: 0, closed: false, track: false, out: false, pulse: 1 });
       return fadeLock(450);
     }
     lastTap.current = tap;
+    if (!state.locked) return;
     const frame = state.frame ?? { width: 3, height: 2 };
     const zoom = shot?.zoom ?? 0;
     timers.current.focus = setTimeout(
