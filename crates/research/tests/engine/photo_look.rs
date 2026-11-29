@@ -92,9 +92,9 @@ fn a26_c2a_one_observe_request_for_three_photos_in_position_order() {
     assert_eq!(
         requests[0].input["photos"],
         json!([
-            {"index": 1, "role": "wide", "label": "1"},
-            {"index": 2, "role": "closer", "label": "2"},
-            {"index": 3, "role": "closer", "label": "3"},
+            {"role": "wide", "label": "1"},
+            {"role": "closer", "label": "2"},
+            {"role": "closer", "label": "3"},
         ])
     );
     let looked = looked_steps(&h, run);
@@ -165,7 +165,7 @@ fn a26_c3a_the_observe_read_writes_a_visible_field() {
 fn a26_c3b_a_listed_marking_photo_gets_one_labels_request() {
     let h = Harness::chair();
     let photos = mains(&h, 3);
-    observe(&h, json!({"reads": {}, "marking_photos": [3]}));
+    observe(&h, json!({"reads": {}, "marking_photos": ["3"]}));
     let run = h.start_run(&h.stage_config());
     h.execute(run);
     let labels: Vec<_> = h
@@ -181,10 +181,10 @@ fn a26_c3b_a_listed_marking_photo_gets_one_labels_request() {
 }
 
 #[test]
-fn a26_c3c_an_index_outside_the_photos_sent_is_ignored() {
+fn a26_c3c_a_label_not_among_the_photos_sent_is_ignored() {
     let h = Harness::chair();
     mains(&h, 3);
-    observe(&h, json!({"reads": {}, "marking_photos": [5]}));
+    observe(&h, json!({"reads": {}, "marking_photos": ["5"]}));
     let run = h.start_run(&h.stage_config());
     assert_eq!(h.execute(run), ExecuteOutcome::Finished);
     assert!(
@@ -198,7 +198,7 @@ fn a26_c3c_an_index_outside_the_photos_sent_is_ignored() {
     assert!(
         looked[0]
             .detail
-            .contains("marking index 5 ignored: only 3 photos were sent"),
+            .contains("marking label 5 ignored: not among the photos sent"),
         "{}",
         looked[0].detail
     );
@@ -381,7 +381,7 @@ fn a26_c6b_units_of_version_1_are_not_reused() {
     assert_eq!(h.run_row(run.id).state, RunState::Finished);
     let snapshot: Json = serde_json::from_str(run.settings_snapshot.as_deref().unwrap()).unwrap();
     assert_eq!(snapshot["fingerprint_version"], json!(2));
-    assert_eq!(snapshot["instructions_version"], json!(4));
+    assert_eq!(snapshot["instructions_version"], json!(5));
     assert!(
         h.outputs(run.id)
             .iter()
@@ -461,14 +461,14 @@ fn a26_c7a_three_photos_in_one_request_with_marking_photos() {
         .collect();
     let request = adapter_request(
         json!({
-            "photos": [{"index": 1, "role": "wide"}, {"index": 2, "role": "closer"},
-                       {"index": 3, "role": "closer"}],
+            "photos": [{"label": "1", "role": "wide"}, {"label": "2", "role": "closer"},
+                       {"label": "3", "role": "closer"}],
             "fields": [field(WOOD, "choice", &["Oak", "Teak"])],
         }),
         images.clone(),
     );
-    let answer = json!({"reads": {WOOD: {"value": "Teak", "sure": true, "photos": [1]}},
-                        "marking_photos": [2], "note": []});
+    let answer = json!({"reads": {WOOD: {"value": "Teak", "sure": true, "photos": ["1"]}},
+                        "marking_photos": ["2"], "note": []});
     let http = Arc::new(FakeResearchHttp::default());
     http.once(
         "POST",
@@ -498,11 +498,12 @@ fn a26_c7a_three_photos_in_one_request_with_marking_photos() {
     let schema = &body["text"]["format"]["schema"];
     assert_eq!(
         schema["properties"]["marking_photos"],
-        json!({"type": "array", "items": {"type": "integer"}})
+        json!({"type": "array", "items": {"type": "string"},
+               "description": psm_research::adapters::openai::schema::MARKING_PHOTOS_DESCRIPTION})
     );
     assert_eq!(schema["required"].as_array().unwrap().len(), 3);
     assert_eq!(body["text"]["format"]["strict"], json!(true));
-    assert_eq!(reply.output["marking_photos"], json!([2]));
+    assert_eq!(reply.output["marking_photos"], json!(["2"]));
 }
 
 #[test]

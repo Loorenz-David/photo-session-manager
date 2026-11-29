@@ -73,15 +73,15 @@ pub(crate) fn fixture_f(h: &Harness) -> F {
     }
 }
 
-/// The Observe indexes of F's photos: Main by position, then unreviewed by id (11, 10, 20, 21).
-/// A marking on photo 21 is index 4.
+/// The Observe order of F's photos: Main by position, then unreviewed by id (11, 10, 20, 21).
+/// A marking on photo 21 is its label "3" (CR4, EK1A: never its place in the list).
 fn script_run(h: &Harness, decide_reason: &str, condition_note: Json) {
     h.model.reply(
         Stage::Observe,
         OBSERVE_UNIT,
         json!({
             "reads": {WOODS: {"value": ["Teak"], "sure": true}},
-            "marking_photos": [4],
+            "marking_photos": ["3"],
             "note": [{"text": "Two leaves pulled out in [photo 2]", "keys": [WOODS]}],
         }),
     );
@@ -163,16 +163,16 @@ fn cr3_c6a_the_calls_give_each_photo_its_form_label() {
     assert_eq!(
         observe["input"]["photos"],
         json!([
-            {"index": 1, "role": "wide", "label": "1"},
-            {"index": 2, "role": "closer", "label": "2"},
-            {"index": 3, "role": "closer", "label": "4"},
-            {"index": 4, "role": "closer", "label": "3"},
+            {"role": "wide", "label": "1"},
+            {"role": "closer", "label": "2"},
+            {"role": "closer", "label": "4"},
+            {"role": "closer", "label": "3"},
         ])
     );
     let condition = request(&h, run, Stage::Condition);
     assert_eq!(
         condition["input"]["photos"],
-        json!([{"index": 1, "label": "C1"}, {"index": 2, "label": "C2"}])
+        json!([{"label": "C1"}, {"label": "C2"}])
     );
     let labels = h
         .calls(run)
@@ -181,11 +181,8 @@ fn cr3_c6a_the_calls_give_each_photo_its_form_label() {
         .expect("a labels call");
     assert_eq!(labels.unit_key, format!("photo:{}", f.p21));
     let labels: Json = serde_json::from_str(&labels.request).unwrap();
-    assert_eq!(
-        labels["input"]["photos"],
-        json!([{"index": 1, "label": "3"}])
-    );
-    // The images went in the order the indexes say (11, 10, 20, 21; Condition 31, 30).
+    assert_eq!(labels["input"]["photos"], json!([{"label": "3"}]));
+    // The images went in the order listed (11, 10, 20, 21; Condition 31, 30).
     assert_eq!(observe_ids(&h, run), vec![f.p11, f.p10, f.p20, f.p21]);
     assert_eq!(condition_ids(&h, run), vec![f.p31, f.p30]);
 }
@@ -273,7 +270,7 @@ fn cr3_c6d_a_decide_reason_stores_the_photo_it_names() {
 fn noted_run() -> Run {
     run(
         "Seen in the photos.",
-        json!([{"photo": 2, "text": "Scratch on the top in [photo C2]", "keys": [SCRATCHES]}]),
+        json!([{"photo": "C2", "text": "Scratch on the top in [photo C2]", "keys": [SCRATCHES]}]),
     )
 }
 
@@ -422,7 +419,7 @@ fn cr3_c7a_every_stage_that_names_photos_has_the_mention_rule() {
 }
 
 #[test]
-fn cr3_c7b_a_new_run_records_instructions_version_4() {
+fn cr3_c7b_a_new_run_records_the_instructions_version() {
     let h = Harness::chair();
     let f = fixture_f(&h);
     assert_ne!(f.p40, f.p10);
@@ -432,5 +429,5 @@ fn cr3_c7b_a_new_run_records_instructions_version_4() {
     assert_eq!(h.run_row(run).state, RunState::Finished);
     let snapshot: Json =
         serde_json::from_str(h.run_row(run).settings_snapshot.as_deref().unwrap()).unwrap();
-    assert_eq!(snapshot["instructions_version"], json!(4));
+    assert_eq!(snapshot["instructions_version"], json!(5));
 }

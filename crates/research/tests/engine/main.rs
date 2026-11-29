@@ -11,6 +11,7 @@ mod chosen_fields;
 mod cr1_spending;
 mod cr3_evidence;
 mod cr3_mentions;
+mod cr4_photo_numbers;
 mod defaults;
 mod derived;
 mod export;

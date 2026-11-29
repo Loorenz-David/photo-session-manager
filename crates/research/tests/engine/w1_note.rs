@@ -207,7 +207,7 @@ fn w1_c2b_a_stage_1_unit_of_instructions_version_2_is_not_reused() {
     assert_eq!(requests(&h, Stage::Observe).len(), 1);
     let config =
         ResearchConfig::from_snapshot(h.run_row(second).settings_snapshot.as_deref()).unwrap();
-    assert_eq!(config.instructions_version, 4);
+    assert_eq!(config.instructions_version, 5);
     let settings = config.stage(Stage::Observe);
     let row = h
         .outputs(second)
@@ -225,7 +225,7 @@ fn w1_c2b_a_stage_1_unit_of_instructions_version_2_is_not_reused() {
                 "long_edge": settings.image_long_edge,
                 "model": settings.model,
                 "effort": settings.effort,
-                "instructions_version": 4,
+                "instructions_version": 5,
                 "language": config.language,
             })
         )
@@ -300,9 +300,9 @@ fn w1_c4a_stage_6_numbers_its_photos_and_asks_over_the_condition_fields() {
     assert_eq!(
         condition[0].input["photos"],
         json!([
-            {"index": 1, "label": "C1"},
-            {"index": 2, "label": "C2"},
-            {"index": 3, "label": "C3"}
+            {"label": "C1"},
+            {"label": "C2"},
+            {"label": "C3"}
         ])
     );
     let attached: Vec<String> = photos
@@ -325,7 +325,7 @@ fn w1_c4a_stage_6_numbers_its_photos_and_asks_over_the_condition_fields() {
 }
 
 #[test]
-fn w1_c4b_a_note_photo_index_counts_only_the_photos_sent() {
+fn w1_c4b_a_note_photo_label_names_only_the_photos_sent() {
     let h = Harness::chair();
     let photos = condition_photos(&h);
     let gone = photos[1];
@@ -354,8 +354,9 @@ fn w1_c4b_a_note_photo_index_counts_only_the_photos_sent() {
         Stage::Condition,
         "condition",
         json!({"reads": {}, "note": [
-            {"photo": 1, "text": "Scratch on the left arm", "keys": [SCRATCHES]},
-            {"photo": 2, "text": "Worn seat edge", "keys": [SCRATCHES]},
+            {"photo": "C1", "text": "Scratch on the left arm", "keys": [SCRATCHES]},
+            {"photo": "C3", "text": "Worn seat edge", "keys": [SCRATCHES]},
+            {"photo": "C2", "text": "Dent", "keys": [SCRATCHES]},
         ]}),
     );
     let run = h.start_run(&h.stage_config());
@@ -367,6 +368,7 @@ fn w1_c4b_a_note_photo_index_counts_only_the_photos_sent() {
         json!([
             {"text": "Scratch on the left arm", "keys": [SCRATCHES], "photo_id": photos[0]},
             {"text": "Worn seat edge", "keys": [SCRATCHES], "photo_id": photos[2]},
+            {"text": "Dent", "keys": [SCRATCHES], "photo_id": null},
         ])
     );
 }
@@ -378,7 +380,7 @@ fn w1_c4c_a_note_photo_out_of_range_has_no_photo() {
     h.model.reply(
         Stage::Condition,
         "condition",
-        json!({"reads": {}, "note": [{"photo": 7, "text": "Dent", "keys": []}]}),
+        json!({"reads": {}, "note": [{"photo": "C7", "text": "Dent", "keys": []}]}),
     );
     let run = h.start_run(&h.stage_config());
     h.execute(run);
@@ -603,9 +605,9 @@ fn w1_c8f_condition_photos_are_numbered_among_the_selected_ones() {
         Stage::Condition,
         "condition",
         json!({"reads": {}, "note": [
-            {"photo": 1, "text": "Scratch on the top", "keys": [CONDITION_SCRATCH]},
-            {"photo": 2, "text": "Ring mark", "keys": [CONDITION_SCRATCH]},
-            {"photo": 3, "text": "Chipped corner", "keys": [CONDITION_SCRATCH]},
+            {"photo": "C1", "text": "Scratch on the top", "keys": [CONDITION_SCRATCH]},
+            {"photo": "C2", "text": "Ring mark", "keys": [CONDITION_SCRATCH]},
+            {"photo": "C3", "text": "Chipped corner", "keys": [CONDITION_SCRATCH]},
         ]}),
     );
     let mut config = h.config();

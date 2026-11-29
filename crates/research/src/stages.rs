@@ -45,14 +45,16 @@ pub enum ExecuteOutcome {
 }
 
 /// The instructions each stage sends (ours; versioned by `INSTRUCTIONS_VERSION`).
-const OBSERVE: &str = "The photos show one piece. Each photo is listed in `photos` by its index \
-    (from 1, in the order the images are given) and its role. The wide photo says what the piece \
-    is and how many there are; read wood, material, colour and surface from the closer photos. \
-    Give one answer per listed field, from the photo that shows it best, with the field's own \
-    choice string when one names the same thing, and mark it sure or unsure. List the indexes of \
-    the photos that show a label, stamp or marking. Also write `note`: short factual observations \
-    of what the piece is, its form, construction, materials and visible details, each tagged with \
-    the keys from `note_fields` it bears on (none when it bears on no field).";
+const OBSERVE: &str = "The photos show one piece. Each photo is listed in `photos`, in the order \
+    the images are given, with its label (its number on the item's form, such as \"2\" or \"C1\") \
+    and its role. The wide photo says what the piece is and how many there are; read wood, \
+    material, colour and surface from the closer photos. Give one answer per listed field, from \
+    the photo that shows it best, with the field's own choice string when one names the same \
+    thing, and mark it sure or unsure; in its `photos`, give the labels of the photos that show \
+    it. In `marking_photos`, give the labels of the photos that show a label, stamp or marking. \
+    Also write `note`: short factual observations of what the piece is, its form, construction, \
+    materials and visible details, each tagged with the keys from `note_fields` it bears on \
+    (none when it bears on no field).";
 /// The unit key of the one stage 1 unit.
 pub const OBSERVE_UNIT: &str = "photos";
 const READ: &str = "For each listed field, quote what this listing page states and give the value \
@@ -64,8 +66,10 @@ const COMPARE: &str = "Compare the piece in the photo with the listing's images:
 const LABELS: &str = "Transcribe the label, stamp or marking and give, per listed field, what it \
     states.";
 const CONDITION: &str = "For each listed condition field, read the wear the condition photos show. \
-    Mark each read sure or unsure. Also write `note`: per photo, by its index in `photos`, the wear \
-    it shows and where, tagged with the condition keys from `note_fields` it bears on.";
+    Each photo is listed in `photos`, in the order the images are given, with its label (such as \
+    \"C1\"). Mark each read sure or unsure, and in its `photos` give the labels of the photos that \
+    show it. Also write `note`: per photo, named in `photo` by its label, the wear it shows and \
+    where, tagged with the condition keys from `note_fields` it bears on.";
 pub(crate) const DECIDE: &str = "Write one short paragraph per decided field explaining the \
     decision from the evidence given. `evidence` says where the value comes from. A value whose \
     evidence is `photos` or `label_photo` was read from those photos: say so, and treat `sources` \
@@ -323,10 +327,17 @@ fn statements(definitions: &[Definition], answer: &Json, field: &str) -> Map<Str
     out
 }
 
+/// EK1A: the photo id a label the model returned names through the call's table of the photos
+/// sent; an item that is not a string, or a string that is not a label of `table`, names none.
+pub(crate) fn photo_of_label(item: &Json, table: &[(String, i64)]) -> Option<i64> {
+    let label = item.as_str()?;
+    table.iter().find(|(l, _)| l == label).map(|(_, id)| *id)
+}
+
 /// Photo reads `{key: {value, sure, photo_ids}}`, each value mapped by MC-A2 (a failed mapping is
-/// dropped). EK1: a read's `photos` are indexes (from 1) of `sent`, mapped to photo ids; an index
-/// outside it is ignored, a repeat kept once.
-fn reads(definitions: &[Definition], answer: &Json, sent: &[i64]) -> Map<String, Json> {
+/// dropped). EK1 (amended): a read's `photos` are PN1 labels, mapped to photo ids through the
+/// call's table of the photos sent (EK1A); anything else names no photo, a repeat counts once.
+fn reads(definitions: &[Definition], answer: &Json, table: &[(String, i64)]) -> Map<String, Json> {
     let mut out = Map::new();
     for definition in definitions {
         let Some(entry) = answer.get("reads").and_then(|m| m.get(&definition.key)) else {
@@ -337,15 +348,11 @@ fn reads(definitions: &[Definition], answer: &Json, sent: &[i64]) -> Map<String,
         {
             let sure = entry.get("sure").and_then(Json::as_bool).unwrap_or(false);
             let mut photo_ids: Vec<i64> = Vec::new();
-            for index in entry["photos"].as_array().into_iter().flatten() {
-                if let Some(id) = index
-                    .as_u64()
-                    .and_then(|i| usize::try_from(i).ok())
-                    .filter(|i| *i >= 1)
-                    .and_then(|i| sent.get(i - 1))
-                    && !photo_ids.contains(id)
+            for item in entry["photos"].as_array().into_iter().flatten() {
+                if let Some(id) = photo_of_label(item, table)
+                    && !photo_ids.contains(&id)
                 {
-                    photo_ids.push(*id);
+                    photo_ids.push(id);
                 }
             }
             out.insert(
@@ -383,10 +390,15 @@ fn note_keys(fields: &[Json]) -> Vec<String> {
 
 /// The note of a stage 1 or stage 6 reply as it is stored (WC1.3): each text trimmed, blank ones
 /// dropped, cut at [`NOTE_TEXT_MAX`] characters; `keys` kept only when in `allowed`, duplicates
-/// removed, order kept; at most [`NOTE_MAX`] observations, in reply order. With `sent` (stage 6),
-/// each observation's `photo` index i becomes `photo_id` = the i-th photo sent, or null when out
-/// of range. A reply without `note` gives `[]`.
-pub(crate) fn parse_note(answer: &Json, allowed: &[String], sent: Option<&[i64]>) -> Json {
+/// removed, order kept; at most [`NOTE_MAX`] observations, in reply order. With `sent` (stage 6,
+/// the call's table of the photos sent), each observation's `photo` label becomes the `photo_id`
+/// it names there (EK1A), null for `""`, a label not in the table or a non-string. A reply without
+/// `note` gives `[]`.
+pub(crate) fn parse_note(
+    answer: &Json,
+    allowed: &[String],
+    sent: Option<&[(String, i64)]>,
+) -> Json {
     let mut out: Vec<Json> = Vec::new();
     for entry in answer["note"].as_array().into_iter().flatten() {
         if out.len() >= NOTE_MAX {
@@ -410,13 +422,7 @@ pub(crate) fn parse_note(answer: &Json, allowed: &[String], sent: Option<&[i64]>
         }
         let mut observation = json!({ "text": text, "keys": keys });
         if let Some(sent) = sent {
-            let photo = entry["photo"]
-                .as_u64()
-                .and_then(|i| usize::try_from(i).ok())
-                .filter(|i| *i >= 1)
-                .and_then(|i| sent.get(i - 1))
-                .copied();
-            observation["photo_id"] = json!(photo);
+            observation["photo_id"] = json!(photo_of_label(&entry["photo"], sent));
         }
         out.push(observation);
     }
@@ -542,6 +548,13 @@ impl Ctx<'_> {
             return Ok(None);
         };
         let output: Json = serde_json::from_str(&found.output).unwrap_or(Json::Null);
+        // EK1A: a photo look is copied only from a run of the same instructions version (the
+        // Condition identity holds none); a snapshot that cannot be read counts as another.
+        if matches!(stage, Stage::Observe | Stage::Condition)
+            && !self.same_instructions_version(earlier)?
+        {
+            return Ok(None);
+        }
         // W1 (WC1.5): a photo look committed before the note existed carries no `note`; it is
         // looked at again rather than copied, so the session gets its note.
         if matches!(stage, Stage::Observe | Stage::Condition) && output.get("note").is_none() {
@@ -564,6 +577,19 @@ impl Ctx<'_> {
             output,
             fingerprint: fingerprint.to_owned(),
         }))
+    }
+
+    /// EK1A: whether run `earlier`'s settings snapshot has this run's `instructions_version`.
+    fn same_instructions_version(&self, earlier: i64) -> Result<bool> {
+        let snapshot = self
+            .svc
+            .store
+            .research_transaction(|tx| store::run(tx.conn(), earlier))?
+            .and_then(|run| run.settings_snapshot);
+        let version = snapshot
+            .and_then(|text| serde_json::from_str::<Json>(&text).ok())
+            .and_then(|json| json.get("instructions_version").and_then(Json::as_u64));
+        Ok(version == Some(u64::from(self.config.instructions_version)))
     }
 
     /// One transaction: the unit's output, its steps and the stage reached.
@@ -898,9 +924,10 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     }
 }
 
-/// Stage 1: one call over the chosen photos, in order, each named by its index (from 1) and role.
-/// The model's marking indexes are indexes of the photos **sent** (MC-A5: a photo removed since is
-/// left out of the call), so they are mapped to photo ids from the sent list.
+/// Stage 1: one call over the chosen photos, in order, each named by its PN1 label and role (EK1A).
+/// Every photo number the reply returns (a read's `photos`, `marking_photos`) and every
+/// `[photo <label>]` of its note is mapped through the table of the photos **sent** (MC-A5: a
+/// photo removed since is left out of the call, so its label names nothing).
 fn observe(ctx: &Ctx<'_>, plan: &PhotoPlan) -> Result<Flow> {
     let stage = Stage::Observe;
     let identity = observe_identity(&ctx.config, plan);
@@ -948,17 +975,13 @@ fn observe(ctx: &Ctx<'_>, plan: &PhotoPlan) -> Result<Flow> {
         }
         let input_photos: Vec<Json> = rendered
             .iter()
-            .enumerate()
-            .map(|(i, (image, role))| {
+            .map(|(image, role)| {
                 json!({
-                    "index": i + 1,
                     "role": role.as_str(),
                     "label": ctx.label_of(image.photo_id()),
                 })
             })
             .collect();
-        let rendered_ids: Vec<i64> = rendered.iter().map(|(image, _)| image.photo_id()).collect();
-        let table = ctx.table_of(&rendered_ids);
         let request = ctx.model_request(
             stage,
             OBSERVE_UNIT,
@@ -978,26 +1001,25 @@ fn observe(ctx: &Ctx<'_>, plan: &PhotoPlan) -> Result<Flow> {
             .filter(|image| !dropped.contains(&image.photo_id()))
             .collect();
         let sent_ids: Vec<i64> = sent.iter().map(|i| i.photo_id()).collect();
+        let table = ctx.table_of(&sent_ids);
         let output = match asked {
             Asked::Answer(Answer::Model(reply)) => reply.output,
             Asked::Answer(_) => Json::Null,
             Asked::NotDetermined(text) => return Ok(not_determined(text, sent_ids)),
             Asked::Work(work) => return Ok(work),
         };
-        let reads = reads(&visible, &output, &sent_ids);
+        let reads = reads(&visible, &output, &table);
         let note = map_note(parse_note(&output, &note_keys, None), &table);
         let mut marking: Vec<i64> = Vec::new();
         let mut ignored: Vec<String> = Vec::new();
-        for index in output["marking_photos"].as_array().into_iter().flatten() {
-            let photo = index
-                .as_u64()
-                .and_then(|i| usize::try_from(i).ok())
-                .filter(|i| *i >= 1)
-                .and_then(|i| sent_ids.get(i - 1));
-            match photo {
-                Some(id) if !marking.contains(id) => marking.push(*id),
+        for item in output["marking_photos"].as_array().into_iter().flatten() {
+            match photo_of_label(item, &table) {
+                Some(id) if !marking.contains(&id) => marking.push(id),
                 Some(_) => {}
-                None => ignored.push(index.to_string()),
+                None => ignored.push(match item.as_str() {
+                    Some(label) => label.to_owned(),
+                    None => item.to_string(),
+                }),
             }
         }
         let mut looked = step(
@@ -1020,9 +1042,8 @@ fn observe(ctx: &Ctx<'_>, plan: &PhotoPlan) -> Result<Flow> {
         );
         if !ignored.is_empty() {
             detail.push(format!(
-                "marking index {} ignored: only {} sent",
-                ignored.join(", "),
-                plural(sent_ids.len(), "photo was", "photos were")
+                "marking label {} ignored: not among the photos sent",
+                ignored.join(", ")
             ));
         }
         looked.detail = detail.join("\n");
@@ -1431,7 +1452,7 @@ fn labels(ctx: &Ctx<'_>, photo: &UsablePhoto) -> Result<Flow> {
             &unit_key,
             &with_mention_rule(LABELS),
             json!({
-                "photos": [{ "index": 1, "label": ctx.label_of(photo.id) }],
+                "photos": [{ "label": ctx.label_of(photo.id) }],
                 "fields": keys.iter().map(descriptor).collect::<Vec<_>>(),
             }),
             vec![image.clone()],
@@ -1482,10 +1503,8 @@ fn condition(ctx: &Ctx<'_>, photos: &[&UsablePhoto]) -> Result<Flow> {
         let attached: Vec<i64> = images.iter().map(ResearchImage::photo_id).collect();
         let input_photos: Vec<Json> = attached
             .iter()
-            .enumerate()
-            .map(|(i, id)| json!({ "index": i + 1, "label": ctx.label_of(*id) }))
+            .map(|id| json!({ "label": ctx.label_of(*id) }))
             .collect();
-        let table = ctx.table_of(&attached);
         let request = ctx.model_request(
             stage,
             "condition",
@@ -1499,15 +1518,16 @@ fn condition(ctx: &Ctx<'_>, photos: &[&UsablePhoto]) -> Result<Flow> {
             Vec::new(),
         );
         let (asked, dropped) = ctx.ask(stage, "condition", request)?;
-        // WC1.3: a note's `photo` is the index among the images the model received.
+        // EK1A: the call's table is the labels of the photos the model received.
         let sent: Vec<i64> = attached
             .into_iter()
             .filter(|id| !dropped.contains(id))
             .collect();
+        let table = ctx.table_of(&sent);
         let (read, note) = match asked {
             Asked::Answer(Answer::Model(reply)) => (
-                reads(&keys, &reply.output, &sent),
-                map_note(parse_note(&reply.output, &note_keys, Some(&sent)), &table),
+                reads(&keys, &reply.output, &table),
+                map_note(parse_note(&reply.output, &note_keys, Some(&table)), &table),
             ),
             Asked::Answer(_) => (Map::new(), json!([])),
             Asked::NotDetermined(text) => {
@@ -1558,16 +1578,19 @@ mod tests {
         assert_eq!(texts, (1..=20).map(|i| format!("o{i}")).collect::<Vec<_>>());
         assert_eq!(parse_note(&json!({"reads": {}}), &allowed, None), json!([]));
         let condition = json!({"note": [
-            {"photo": 1, "text": "a", "keys": []},
-            {"photo": 2, "text": "b", "keys": []},
-            {"photo": 7, "text": "c", "keys": []},
+            {"photo": "C1", "text": "a", "keys": []},
+            {"photo": "C2", "text": "b", "keys": []},
+            {"photo": "C7", "text": "c", "keys": []},
+            {"photo": 1, "text": "d", "keys": []},
         ]});
+        let table = [("C1".to_owned(), 11), ("C2".to_owned(), 33)];
         assert_eq!(
-            parse_note(&condition, &allowed, Some(&[11, 33])),
+            parse_note(&condition, &allowed, Some(&table)),
             json!([
                 {"text": "a", "keys": [], "photo_id": 11},
                 {"text": "b", "keys": [], "photo_id": 33},
                 {"text": "c", "keys": [], "photo_id": null},
+                {"text": "d", "keys": [], "photo_id": null},
             ])
         );
     }

@@ -33,7 +33,7 @@ fn u(url: &str) -> String {
 }
 
 /// The photos of C9(a): Main 11 (position 1), Main 10 (position 2), unreviewed 21. Observe sends
-/// them at indexes 1–3; their PN1 labels are "1", "2", "3".
+/// them in that order; their PN1 labels are "1", "2", "3" (CR4: the reads name them by label).
 struct Photos {
     p11: i64,
     p10: i64,
@@ -141,7 +141,7 @@ fn c9a(read_photos: Json) -> (Harness, Photos, i64) {
 
 #[test]
 fn cr3_c9a_a_visible_value_read_from_photos_names_them() {
-    let (h, p, _) = c9a(json!([2, 3]));
+    let (h, p, _) = c9a(json!(["2", "3"]));
     assert_eq!(
         stored(&h, WOODS),
         Some((
@@ -157,8 +157,8 @@ fn cr3_c9a_a_visible_value_read_from_photos_names_them() {
     let _ = p.p11;
 }
 
-/// One visible row of MC-A4's table on a fresh harness: the observe read (or none, its photo index
-/// 1 = photo 11) and the pages (url, stated woods, verdict).
+/// One visible row of MC-A4's table on a fresh harness: the observe read (or none, its photo label
+/// "1" = photo 11) and the pages (url, stated woods, verdict).
 fn visible_row(read: Option<Json>, listings: &[(&str, &str, &str)]) -> (Harness, Photos) {
     let h = Harness::chair();
     let p = photos(&h);
@@ -178,8 +178,8 @@ fn visible_row(read: Option<Json>, listings: &[(&str, &str, &str)]) -> (Harness,
 
 #[test]
 fn cr3_c9b_the_other_visible_rows_keep_their_values_and_levels() {
-    let sure = json!({"value": ["Teak"], "sure": true, "photos": [1]});
-    let unsure = json!({"value": ["Teak"], "sure": false, "photos": [1]});
+    let sure = json!({"value": ["Teak"], "sure": true, "photos": ["1"]});
+    let unsure = json!({"value": ["Teak"], "sure": false, "photos": ["1"]});
     let strong_oak = [(P_E1, "Oak", "match"), (P_E2, "Oak", "match")];
     let weak_teak = [(P_OTHER, "Teak", "similar")];
     // Row 2: sure, strong listings disagreeing → the read at low.
@@ -231,7 +231,7 @@ fn cr3_c9b_the_other_visible_rows_keep_their_values_and_levels() {
 fn cr3_c9c_an_attribution_value_from_a_label_names_its_photo() {
     let h = Harness::chair();
     let p = photos(&h);
-    observe(&h, json!({}), json!([3]));
+    observe(&h, json!({}), json!(["3"]));
     h.model.reply(
         Stage::Labels,
         &format!("photo:{}", p.p21),
@@ -257,7 +257,7 @@ fn cr3_c9d_a_condition_value_names_its_photo() {
     h.model.reply(
         Stage::Condition,
         "condition",
-        json!({"reads": {SCRATCHES: {"value": "Minor", "sure": true, "photos": [1]}}, "note": []}),
+        json!({"reads": {SCRATCHES: {"value": "Minor", "sure": true, "photos": ["C1"]}}, "note": []}),
     );
     run(&h);
     assert_eq!(
@@ -271,8 +271,8 @@ fn cr3_c9d_a_condition_value_names_its_photo() {
 }
 
 #[test]
-fn cr3_c9e_an_index_outside_the_photos_sent_is_ignored() {
-    let (h, _, _) = c9a(json!([7]));
+fn cr3_c9e_a_label_not_among_the_photos_sent_is_ignored() {
+    let (h, _, _) = c9a(json!(["7"]));
     assert_eq!(
         stored(&h, WOODS),
         Some((
@@ -330,7 +330,7 @@ fn entry<'a>(request: &'a Json, key: &str) -> &'a Json {
 
 #[test]
 fn cr3_c11a_the_decide_input_says_where_each_value_comes_from() {
-    let (h, _, run) = c9a(json!([2, 3]));
+    let (h, _, run) = c9a(json!(["2", "3"]));
     let request = decide_request(&h, run);
     assert_eq!(
         entry(&request, WOODS)["evidence"],
@@ -344,7 +344,7 @@ fn cr3_c11a_the_decide_input_says_where_each_value_comes_from() {
 
 #[test]
 fn cr3_c11b_the_decide_instructions_carry_the_evidence_rule() {
-    let (h, _, run) = c9a(json!([2, 3]));
+    let (h, _, run) = c9a(json!(["2", "3"]));
     let request = decide_request(&h, run);
     assert!(
         request["instructions"].as_str().unwrap().contains(EK3),

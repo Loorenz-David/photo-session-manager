@@ -116,7 +116,7 @@ fn cr3_c10a_form_get_shows_the_evidence_of_a_run() {
     a.research_fakes().model.reply(
         Stage::Observe,
         OBSERVE_UNIT,
-        json!({"reads": {DESIGNER: {"value": "Kai Kristiansen", "sure": true, "photos": [1]}},
+        json!({"reads": {DESIGNER: {"value": "Kai Kristiansen", "sure": true, "photos": ["1"]}},
                "marking_photos": [], "note": []}),
     );
     assert!(a.app.research.as_ref().unwrap().arranged(s).unwrap());

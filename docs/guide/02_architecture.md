@@ -864,19 +864,26 @@ listed in the research master plan §5 "Seams".
 
 **Photo labels and mention tokens (CR3, A35 (5); corrections master plan §5 PN, PM).** At the start of
 `stages::execute` the run reads the session's PN1 labels (`psm_core::mechanisms::photo_numbers::form_labels`: Main
-and unreviewed `1…n`, Condition `C1…Cn`, the numbers the form shows) into `Ctx.labels`. Observe and Condition give
-each listed photo `label` beside its `index`, Labels its one photo's label, and every one of them (plus Decide and the
+and unreviewed `1…n`, Condition `C1…Cn`, the numbers the form shows) into `Ctx.labels`. Observe and Condition list
+each photo by its `label` only (CR4, EK1A: Observe `{label, role}`, Condition and Labels `{label}`; no `index` or other
+position in any request), Labels its one photo's label, and every one of them (plus Decide and the
 writer, `writer::run::instructions_text`) adds `rules::mentions::MENTION_RULE`. Model text that is stored (Observe and
 Condition note texts, the Labels transcription, Decide reasons, writer findings and questions) goes through
-`map_mentions` with the call's `label → id` table (the listed photos; the whole session for Decide and the writer), so
+`map_mentions` with the call's `label → id` table (for Observe and Condition the photos **sent**, after the gateway's
+eligibility drop: `Ctx::table_of(&sent_ids)`; the whole session for Decide and the writer), so
 `[photo 2]` is stored as `[[photo:<id>]]`; our own step texts write the token (`mentions::token`). Old step texts
 (`photo <id>`) are converted at read by `legacy_step_text` (`runs.rs` status). The writer reads the note's tokens back
 as `[photo <label>]` (`mentions::for_model`, `writer/input.rs`); a condition observation keeps its `photo_id`
-(`writer/note.rs` `Observation`). `config::INSTRUCTIONS_VERSION` is 4, so units computed before the labels are not
-reused.
+(`writer/note.rs` `Observation`). **One numbering (CR4, A35 (10)):** every photo number the model returns is a label
+mapped through that same table (`stages::photo_of_label`): a read's `photos`, Observe's `marking_photos` (the Labels
+units; anything else is ignored with the Observe detail line `marking label <items> ignored: not among the photos
+sent`) and a Condition note's `photo` (its `photo_id`); a number, `""` or a label not in the table names no photo. The
+schema (`adapters/openai/schema.rs`) makes them strings with EK1A's descriptions. `config::INSTRUCTIONS_VERSION` is 5,
+and `Ctx::reuse` copies an Observe or Condition unit only from a run whose settings snapshot has the same
+`instructions_version` (the Condition identity holds none; an unreadable snapshot counts as another version).
 
 **The evidence kind (CR3, A35 (6); corrections master plan §5 EK).** Observe (with photos) and Condition reads
-answer `photos` (indexes of the listed photos), stored as `photo_ids` on each read; a visible field's read taken from
+answer `photos` (the PN1 labels of the photos that show it, CR4), stored as `photo_ids` on each read; a visible field's read taken from
 a label statement keeps that label's photo (`PhotoRead.from_label`). Each `decide_*` sets `Decision.evidence` through
 `rules::evidence::evidence_of` (EK2: `photos`, `label_photo`, `listings`; Ask AI "Fill fields" writes
 `selected_page`); the value and confidence are MC-A4's and never depend on it. The Decide input gives each field

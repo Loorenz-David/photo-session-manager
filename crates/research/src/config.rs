@@ -17,8 +17,10 @@ use crate::{
 };
 
 /// The version of the instructions each stage sends (part of every unit identity, MC-A7). 4: photo
-/// labels and the mention rule (CR3, PM2), so no unit computed before them is reused.
-pub const INSTRUCTIONS_VERSION: u32 = 4;
+/// labels and the mention rule (CR3, PM2), so no unit computed before them is reused. 5: one
+/// numbering, every photo the model names is a label (CR4, EK1A); a photo look is reused only from
+/// a run of the same version.
+pub const INSTRUCTIONS_VERSION: u32 = 5;
 
 /// How many photos stage 1 looks at by default (R12·U1).
 pub const DEFAULT_OBSERVE_MAX_PHOTOS: u32 = 8;
