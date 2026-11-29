@@ -217,7 +217,7 @@ export function stageRatio(s: PhoneState): number {
   return shot.ratio ?? frameAspect(s);
 }
 
-/** 10J §Status: what stands in the hint's place while the person asks for Live and the camera cannot give it. */
+/** 10J §Status: what the camera notice says while the person asks for Live and the camera cannot give it (CR5 NH1). */
 export function cameraNotice(s: PhoneState): string | null {
   if (!wantsLive(s) || !s.camera) return null;
   if (s.camera.status === 'busy') return TEXT.cameraBusy;
@@ -230,12 +230,6 @@ export function cameraNotice(s: PhoneState): string | null {
 export function modeLabel(s: PhoneState): string {
   if (inFreeShot(s.view)) return s.locked ? 'FREE SHOT · LOCKED' : 'FREE SHOT · LIVE';
   return s.locked ? 'LIVE · LOCKED' : s.holding ? 'LIVE' : 'TEMPLATE';
-}
-
-/** Design §2 hint chip. In a templated session the Free shot adds Condition images (card LV7). */
-export function hintText(s: PhoneState): string {
-  if (inFreeShot(s.view)) return s.view?.templated ? 'No template · each capture adds a condition image' : 'No template · each capture adds an extra image';
-  return s.locked ? 'Tap to focus · double-tap to unlock' : 'Hold for live · slide up to lock · slide sideways for overlay';
 }
 
 /** The exposure readout on live (read-only from the camera). */

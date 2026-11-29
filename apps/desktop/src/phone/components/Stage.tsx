@@ -3,7 +3,7 @@ import { overlayLines } from '@/features/compose/overlays';
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
 import { isRotated, type LocalPoint, localPoint, type Point, type Size, tapToFrame, viewportBox, zoomScale } from '../geometry';
 import { buzz, HAPTIC, isDoubleTap, lockProgress, overlayValue, type Tap, TAP_FOCUS_MS, touchMode, type TouchMode } from '../gestures';
-import { type Action, cameraNotice, currentShot, exposureText, hintText, inFreeShot, liveShown, modeLabel, type PhoneState, stageRatio, wantsLive } from '../state';
+import { type Action, cameraNotice, currentShot, exposureText, inFreeShot, liveShown, modeLabel, type PhoneState, stageRatio, wantsLive } from '../state';
 import { LiveCanvas, type LiveCanvasHandle } from './LiveCanvas';
 import { LockControl, type LockState } from './LockControl';
 import { OverlayBar } from './OverlayBar';
@@ -248,9 +248,10 @@ export function Stage({ token, state, dispatch, guides, enabled, canvas, isCurre
     </div>
     {adjust && <OverlayBar at={adjust} percent={state.overlay} label="TEMPLATE" />}
     {lock && <LockControl lock={lock} />}
-    <div className="ph-hint-row">
-      <div className="ph-hint" data-testid="hint" style={{ opacity: notice ? 1 : state.holding || adjust || lock || !enabled ? 0 : 1 }}>{notice ?? hintText(state)}</div>
-    </div>
+    {/* CR5 NH1: no standing hint line; a camera problem is said only while it lasts, over the picture. */}
+    {notice && <div className="ph-camera-notice-row">
+      <div className="ph-camera-notice" data-testid="camera-notice">{notice}</div>
+    </div>}
     <Flash count={state.flash} />
   </>}</ImageFrame>;
 }

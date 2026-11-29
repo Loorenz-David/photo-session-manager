@@ -1202,10 +1202,12 @@ the direct adapter only.
     place (`data-testid="lift-home"`, last child of the row, no `data-dock-k`); extras and Condition images leave
     the gap. Tests read the strip's frames with `helpers.ts::stripFrames` (a blink is an extra frame).
   - `components/` — `Stage` (the image viewport, its layers and one-finger gestures; `ImageFrame` sizes it from the
-    stage and the shot's ratio and is reused by `Preview`), `LiveCanvas` (the JPEG drawn as it arrived with
+    stage and the shot's ratio and is reused by `Preview`; CR5 NH1: no hint row — `state.ts::hintText` is gone — and
+    the camera notice `data-testid="camera-notice"`, absolutely placed over the picture, is rendered only while
+    `cameraNotice(state)` is non-null), `LiveCanvas` (the JPEG drawn as it arrived with
     `createImageBitmap`; always mounted, shown by opacity only once a frame of the current `gen` is drawn),
     `TemplateLayer` (the example `<img>`, `filter: grayscale(1)`: display only, H3), `LockControl`, `OverlayBar`,
-    `ControlBar`, `Dock`, `Preview` (LV8: the swipe's state machine; LV9, §5 PH10: only the photo, the strip, ⋯ and ×, its root named by the kicker, no gesture while the photo drawer is open), `PhotoDrawer` (LV9: the photo's kicker, title, ratio chip, hold hint and the actions column — Retake now, LV10 adds Reframe), `ConfirmSheet` (LV8), `ItemDrawer`, `PropertiesPage`, `Toast`, `ConnectingOverlay` (LV9 removed `MoveDrawer`),
+    `ControlBar`, `Dock`, `Preview` (LV8: the swipe's state machine; LV9, §5 PH10: only the photo, the strip, ⋯ and ×, its root named by the kicker, no gesture while the photo drawer is open), `PhotoDrawer` (LV9: the photo's kicker, title, ratio chip (CR5 removed the hold hint) and the actions column — Retake now, LV10 adds Reframe), `ConfirmSheet` (LV8), `ItemDrawer`, `PropertiesPage`, `Toast`, `ConnectingOverlay` (LV9 removed `MoveDrawer`),
     `FullscreenButton`. `phone.css` holds the design tokens as CSS variables; values that change with state are
     inline styles. IBM Plex Mono is bundled (`@fontsource/ibm-plex-mono`, latin 400/500), never fetched at runtime.
   - **The image rule (LV6; §5 PH6a, finding F7).** Every photo preview on the phone is drawn by

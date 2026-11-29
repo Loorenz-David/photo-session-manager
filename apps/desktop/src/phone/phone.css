@@ -296,7 +296,8 @@ body,
   font-size: 10px;
   letter-spacing: 0.06em;
 }
-.ph-hint-row {
+/* CR5 NH1: the camera notice, over the picture (absolutely placed: it takes none of its space), only while it lasts. */
+.ph-camera-notice-row {
   position: absolute;
   left: 16px;
   right: 16px;
@@ -305,7 +306,7 @@ body,
   justify-content: center;
   pointer-events: none;
 }
-.ph-hint {
+.ph-camera-notice {
   padding: 8px 14px;
   border-radius: 999px;
   background: var(--ph-on-image-strong);
@@ -313,7 +314,6 @@ body,
   font-size: 12px;
   letter-spacing: 0.01em;
   text-align: center;
-  transition: opacity 0.2s;
 }
 .ph-image-label-left {
   left: 14px;
@@ -959,11 +959,6 @@ body,
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.ph-photo-hint {
-  font-size: 13px;
-  color: var(--ph-secondary);
-  text-wrap: pretty;
 }
 /* LV-D20 (1): the confirmation, above the Preview and the photo drawer. */
 .ph-sheet-confirm {

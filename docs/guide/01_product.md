@@ -262,7 +262,10 @@ label printed itself. Same key and store as conversations; labels need the scope
     template; **slide up** (55 px: half the design's distance, LV-D19) to lock live (double-tap unlocks); **slide sideways** to set how much of the template shows
     through live (0–100 %, starts at 35 %); while locked, **tap** to focus there ("AF LOCKED"; × sends the focus point
     back to the centre). Long shots turn the view 90° so the phone is held sideways. A split shot shows a centre line
-    and Left/Right. The exposure (shutter · aperture · ISO) is read-only on live.
+    and Left/Right. The exposure (shutter · aperture · ISO) is read-only on live. **No help text lies over the
+    picture** (CR5, changelog D22 (2)): no hint line in any state (template, holding, locked, Free shot, untemplated);
+    a camera problem ("Camera busy", "Camera not connected", "Live unavailable on this camera") shows over the picture
+    only while live is wanted and the problem lasts, and takes none of the picture's space. Gesture feedback stays.
   - **Shutter.** Flash and haptic at once; the toast ("Shot 04 captured", "Condition image added") comes when the Mac
     shows where the photo landed. The phone never moves the current shot itself: it shows what the Mac says.
   - **Shot dock.** Template shots in shooting order with their final numbers, extra Main images, the **Free shot** tile
@@ -290,8 +293,7 @@ label printed itself. Same key and store as conversations; labels need the scope
   - **Preview.** Minimal at first glance (LV9, book 10J LV-D21 (4)): only the captured image, the photo strip, a
     **⋯** button (bottom left) and a **close** icon (bottom right). No header, no pill or hint resting on the photo,
     no button block. **⋯** opens the photo drawer: what the photo is ("SHOT 02 · CAPTURED", the shot's name, the
-    ratio), for a template shot's photo the line "Hold to view template · slide sideways for overlay" and under
-    ACTIONS **Retake** (the photo is denied at once, undoable on the Mac, the shot is current again, the drawer and
+    ratio; CR5 removed the "Hold to view template" line) and under ACTIONS **Retake** (the photo is denied at once, undoable on the Mac, the shot is current again, the drawer and
     the Preview close). While the drawer is open the photo and the strip take no touch; it closes on its ×, on the
     backdrop and with its Preview. **×** goes back to the live screen. **Move image is gone**: dragging in the strips
     and swiping reach every place its drawer offered. **Swipe to sort** (LV8, book 10J
