@@ -69,6 +69,15 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   the sidecar changed for LV1/LV5), `npm run tauri -- build --bundles app` from `feature/corrections` @ `5543feb9`,
   zipped to `~/Desktop/Session Manager.zip`; old zip kept as `Session Manager (before corrections).zip`.
 
+- **Owner on the work Mac (2026-11-29):** live preview lags over time, missing for long stretches, few frames; help
+  texts over the preview take space ("i need a smooth experience and reliable"). Log read (owner's copy
+  `~/Downloads/logs 2/psm.2026-11-29.log`): camera Wi-Fi dropped at 09:19 and 10:17 (`NetworkErrorOccurred`, 0x8207,
+  not found; owner power-cycled ~09:50), camera fps 20 → 7–12 while phones watched, up to ~900 skipped/min to phones,
+  9 `idle` closes, pairings 1 and 3 at once. Owner: "if you place the correct logs to find the culprits i can run a
+  fresh real work test"; alternative to weigh: keep the phone's picture off the shared Wi-Fi. Recorded as changelog
+  **D22**; planning prompt `prompts/reviewer/corrections_plan_r3.md` → CR5 (measurements + no help texts), then a new
+  work-Mac build (sidecar `--sdk`).
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -76,9 +85,10 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR2_search_window | trackpad zoom (shared); research links open in the search window; source-link field with Keep link and ask-once | APPROVED |
 | CR3_photos_while_checking | large photo view in the form, right-click Search, photo numbers; AI photo mentions with hover preview; evidence kind per value | APPROVED |
 | CR4_photo_numbers_and_paid_cost | one photo numbering for "From photos"; a deleted session's paid AI cost stays counted | APPROVED |
+| CR5_live_measurements | each hop of the live picture measured every 10 s (camera, Mac Wi-Fi, each phone, the phone's own view); no help texts over the phone preview | planning |
 
 ## Run in flight
-None.
+`claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_plan_r3.md`, started 2026-11-29.
 
 ## Next
 Owner tests the branch (one combined list relayed 2026-11-29) and merges PR #34; then the work Mac. Remaining notes

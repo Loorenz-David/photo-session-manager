@@ -505,3 +505,17 @@ strip; no flicker when tiles move; a lifted template-shot photo leaves its templ
 header or button row (⋯ drawer with info and Retake, close icon); pinch to zoom in the Preview; reframe on the phone
 (10D MC-27 composition, two-finger gestures, straightening grid, composition guides); composition guides on the live
 view from the ⋯ menu. Built from the description.
+
+D22. **2026-11-29 — Owner, after the first real work session with the phone (10J).** On the work Mac the live preview
+lagged more and more, was missing for long stretches and, when shown, came at few frames. Log of 29 Nov: the camera's
+Wi-Fi dropped twice (camera `NetworkErrorOccurred`, then not found until the owner switched it off and on), the
+camera's frame rate fell from ~20 to 7–12 while phones watched, phones skipped many frames and were closed as silent
+nine times, two pairings watched at once. Owner: "i need a smooth experience and reliable"; "if you place the correct
+logs to find the culprits i can run a fresh real work test". Decided: (1) **measure before changing**: each hop of the
+live picture (camera → Mac, the Mac's own Wi-Fi link, Mac → each phone, and the phone's own view of what it received
+and drew) reports a short summary every 10 seconds in the Mac's log, with the reason of every drop; the phone's
+summary travels over its existing connection; nothing else in the live picture changes, so the next real session
+shows where it is lost. (2) **No help texts over the live preview**: the standing hint lines on the phone's live
+screen and photo drawer go; a camera problem (lost, busy) is still said, only while it lasts. The cure follows from
+the measured session (a later entry). Owner's alternative to weigh then: keep the phone's picture off the shared
+Wi-Fi (Ethernet for the Mac, camera on USB, or a link of their own).
