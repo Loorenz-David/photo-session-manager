@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR5 — Live measurements and no help texts (changelog D22)
 
-**Tracker:** IMPLEMENTED (2026-11-29, opus) — U1 `933c3d64` (sidecar window + final line + frame_size, `live.source via=`, `live.link` via CoreWLAN, per-viewer window with numbered pings, open/close fields, `client_stats` phone→Mac, guide log rows + recipe) + U2 `b66b25ef` (no hint row, camera notice only while it lasts, no drawer hold hint); 29 rows tested; closing gate green.
+**Tracker:** CHANGES_REQUESTED (2026-11-29, opus) — review r1: one B1. A failed reconnect attempt replaces the drop in the phone's `client_stats.reconnects` (the drop's code is lost; `down_ms` counts from the last failed attempt), contrary to LM7 and D22. Fix in `socket.ts`/`stats.ts` + a C7(b) failure-path test. The other 28 rows, Invariant LM, H1–H8 and the guide verified; checks green.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -366,3 +366,37 @@ unlisted connection types → `null`; draw ms by `performance.now()`.
 **Deviations:** `Stage.tsx` in U1 (prop pass-through, rule (a)); `lv3_c21c`, `lv9_c11a`, second `lv9_c12a` name the
 removed hint as a literal in their absence assertions (rule (b)); `Cargo.lock` one line (`objc2` in psm-infra, already
 locked).
+
+### 2026-11-29: review r1 (Opus 5.5, pipeline-reviewer): CHANGES_REQUESTED
+**Verified.**
+- **Perimeter.** `933c3d64` = the U1 list (34 paths). `b66b25ef` = the U2 list (9 paths). The deviations are
+  declared under §3 (a)/(b).
+- **Checks.** Run once on code `b66b25ef`: sidecar stub ctest 31/0, integrations lib 3/0, suite `cr5_live_measurements::`
+  14/0, phone Vitest 292/292, typecheck clean. The implementer's full-gate stamp stands.
+- **Rows.** C1–C6, C7(a) and (c)–(e), C8 and C9 each have a boundary test that fails on a wrong outcome. The expected
+  values were re-derived: C1(a) pull avg 0.6 and max 2.0; C7(e) gap avg 93.3.
+- **Invariant LM, by reading.**
+  - `crates/core` diff empty.
+  - `PhoneTimings::default()` 5/15/15 s plus report 10 s.
+  - `reconnectDelay` untouched.
+  - No SDK call added. No line written per frame. No address, SSID, BSSID or token logged. CoreWLAN's
+    `ssid`/`bssid`/`hardwareAddress` are never called.
+  - `final` precedes `liveview.stopped`.
+  - A rejected text is counted and never logged.
+- **Other.** H1–H8 hold. The guide has an LM row per line and the recipe. No assumption contradicts the book.
+
+**Findings.** **CR5-R1-F1 (B1, route production).**
+- **Defect.** `socket.ts` `onclose` calls `ClientStatsCollector.closed` for every close, including a reconnect
+  attempt that never opened. `closed` overwrites the pending close, so the reconnect entry carries the last failed
+  attempt's code (1006). Its `down_ms` counts from that attempt (≤ ~4.5 s), not from the drop.
+- **Probe.** A scratch Vitest file, deleted after the run: drop 4408 at +12 000, failed retry 1006 at +15 500, open at
+  +17 000 → `[{"code":1006,"down_ms":1500}]`.
+- **Authority.** D22 (1) "the reason of every drop"; §5 LM7 `reconnects`/`down_ms (close → next open)`; LM8 step 5.
+- **Correction.** Record only the first close of a socket that had opened, and keep it until the next open. Add a C7(b)
+  failure-path test: drop(4408), a retry dropped before accept, then accept → one entry, code 4408, `down_ms` from the
+  first close.
+- **Files.** `apps/desktop/src/phone/{socket.ts, stats.ts, __tests__/cr5_client_stats.test.tsx}`.
+
+**Notes** (`backlog_corrections/CR5_live_measurements.md`): the Mac does not enforce the phone's report rate; a doubled
+stop writes `final` and `stopped` twice (pre-existing). **Lesson:** "each X followed by Y" rows need a fixture with an X
+that is not followed by Y.
