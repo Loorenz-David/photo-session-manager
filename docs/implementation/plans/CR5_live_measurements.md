@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR5 — Live measurements and no help texts (changelog D22)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-11-29, opus) — U1 `933c3d64` (sidecar window + final line + frame_size, `live.source via=`, `live.link` via CoreWLAN, per-viewer window with numbered pings, open/close fields, `client_stats` phone→Mac, guide log rows + recipe) + U2 `b66b25ef` (no hint row, camera notice only while it lasts, no drawer hold hint); 29 rows tested; closing gate green.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -342,3 +342,27 @@ Wi-Fi. The `wired=` and `camera=usb` values stay in the log lines; they only rep
    (one file per day), and your notes with the times of each stretch and each problem.
 
 ## Review log
+
+### 2026-11-29 — implement r1 (Claude Opus 5.5, `PSM_IMPLEMENTER=claude`)
+**Built.** U1 (`933c3d64`): `LiveStats` (header-only, `liveview.hpp`) fed once per pull after the pacer's decision,
+`LiveViewFrame.pull_us` (steady clock around the two SDK calls; no SDK call added), `Fields::dec1`; `liveview.stats`
+gains the LM1 window; `LiveRunner::stop` writes the `final: true` window before `liveview.stopped`; `liveview.frame_size`
+on a size change. Adapter: `camera_wifi_ip` from `camera.discovered` (Wi-Fi), `live_link` from `liveview.started`,
+`via=` on `live.source`. `psm_infra::net::interfaces()`, `psm_infra::wifi::wifi_reading()` (objc2 `msg_send!`, CoreWLAN
+linked as a framework; never ssid/bssid/hardwareAddress); `phone/link.rs` (`LinkProbe`, `SystemLink`, `via`,
+`link_line`); `server.rs::link_reports` (one task per server, every `PhoneTimings.report`, while Live or a socket is
+open); `ws.rs` `ViewerWindow` in `PhoneOutlet` (bytes, send times, numbered pings ≤ 8 outstanding, pongs, rejected
+texts), open `via=`, close `heard_ms_ago= life_ms= frames= bytes=`; `phone/client_stats.rs` (R1–R11, `line`). Phone:
+`stats.ts` `ClientStatsCollector`, owned by `PhoneSocket` (report timer per open, nothing while closed, no reconnect for
+`stop()`/4401), `LiveCanvas.onFrameDrawn` through `Stage` and `PhoneApp`. Desktop setup passes `SystemLink`. Guide:
+log rows + "How to read a drop" (05), architecture (02), rule (03), change-impact row (04). U2 (`b66b25ef`): `hintText`
+and the hint row gone, `camera-notice` element only while `cameraNotice` holds, `HOLD_HINT` gone from `PhotoDrawer`,
+CSS; guide 01/02.
+**Task 0.** CoreWLAN on this Mac gave every value (en0, −53 dBm, −93 dBm, 1361 Mb/s, channel 44, 5 GHz, 160 MHz),
+returned at once, no prompt.
+**Assumptions** (handoff §Assumptions): link tests wait 3 periods + 1 period slack; `final` line under `stop`'s existing
+`streaming` condition; pings counted when handed to the socket; phone values past LM6 limits sent at the limit;
+unlisted connection types → `null`; draw ms by `performance.now()`.
+**Deviations:** `Stage.tsx` in U1 (prop pass-through, rule (a)); `lv3_c21c`, `lv9_c11a`, second `lv9_c12a` name the
+removed hint as a literal in their absence assertions (rule (b)); `Cargo.lock` one line (`objc2` in psm-infra, already
+locked).
