@@ -149,8 +149,9 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
 
 ## Run in flight
-None. **Paused 2026-11-29 ~21:35 at a save point (owner: low battery).** The property-rules planner was stopped before
-it finished; its partial plan was discarded (nothing of it is in the repo).
+Property rules planning (rerun of `corrections_plan_r6.md`). **Owner 2026-11-30: "you can continue with the
+implementation over night, resolve any questions or cards given the intention and plan"** → the orchestrator chains
+planning → CR8 (→ CR9) unattended, answering cards from 10G §11 and the plan (smallest reading), each answer logged here.
 
 ## Next
 1. Resume: rerun the planner with `docs/implementation/prompts/reviewer/corrections_plan_r6.md` (property rules, 10G
