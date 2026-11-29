@@ -3540,6 +3540,7 @@ pub fn run() {
                         app.settings.phone,
                         web_root,
                         handle.state::<commands::phone::PhoneState>().host.clone(),
+                        Arc::new(psm_integrations::phone::link::SystemLink),
                     ),
                     Arc::new(move || app_handle.state::<AppState>().handles()),
                     app.camera_runtime.live_hub(),

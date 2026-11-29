@@ -5,12 +5,15 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <cstdio>
 #include <deque>
 #include <mutex>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "crlab/json_log.hpp"
 
 namespace crlab {
 
@@ -65,6 +68,78 @@ class LivePacer {
   bool have_last_ = false;
   int64_t last_forwarded_ = -1;
   std::deque<int64_t> intervals_;
+};
+
+// LM1 (CR5): the pull loop's window since the previous `liveview.stats` line (or the epoch's
+// start). Fed once per pull after the pacer's decision; it never changes what is forwarded.
+class LiveStats {
+ public:
+  void reset(uint32_t epoch, int64_t now_ms) {
+    epoch_ = epoch; start_ms_ = now_ms; clear();
+    prev_frame_no_ = 0; have_prev_frame_no_ = false; have_size_ = false; width_ = height_ = 0;
+  }
+  void on_pull(PullKind kind, uint32_t sdk_error, int64_t pull_us, bool forwarded, uint32_t frame_no,
+               size_t jpeg_bytes) {
+    if (kind == PullKind::Unsupported) return;
+    ++pulls_; pull_us_sum_ += pull_us; pull_us_max_ = std::max(pull_us_max_, pull_us);
+    if (kind == PullKind::NotUpdated) { ++not_updated_; return; }
+    if (kind == PullKind::Error) {
+      if (sdk_error == 0) { ++empty_; return; }
+      ++failed_;
+      auto it = std::find_if(codes_.begin(), codes_.end(), [&](const auto& c) { return c.first == sdk_error; });
+      if (it == codes_.end()) codes_.emplace_back(sdk_error, 1); else ++it->second;
+      return;
+    }
+    if (!forwarded) { ++same_frames_; return; }
+    ++new_frames_; jpeg_sum_ += jpeg_bytes; jpeg_max_ = std::max(jpeg_max_, jpeg_bytes);
+    if (frame_no != 0) {
+      if (have_prev_frame_no_ && frame_no > prev_frame_no_ + 1) gaps_ += frame_no - prev_frame_no_ - 1;
+      prev_frame_no_ = frame_no; have_prev_frame_no_ = true;
+    }
+  }
+  // True for the first forwarded frame of the epoch and whenever its size differs from the previous one.
+  bool size_changed(uint16_t width, uint16_t height) {
+    bool changed = !have_size_ || width != width_ || height != height_;
+    have_size_ = true; width_ = width; height_ = height;
+    return changed;
+  }
+  bool due(int64_t now_ms) const { return now_ms - start_ms_ >= 10000; }
+  // The LM1 window fields; restarts the window at `now_ms`.
+  Fields window(int64_t now_ms, bool final) {
+    std::sort(codes_.begin(), codes_.end());
+    std::string codes;
+    for (const auto& c : codes_) {
+      char buf[32];
+      std::snprintf(buf, sizeof buf, "0x%08X:%llu", c.first, static_cast<unsigned long long>(c.second));
+      if (!codes.empty()) codes += ",";
+      codes += buf;
+    }
+    if (codes.empty()) codes = "-";
+    double avg_ms = pulls_ ? static_cast<double>(pull_us_sum_) / pulls_ / 1000.0 : 0.0;
+    uint64_t jpeg_avg = new_frames_ ? (jpeg_sum_ + new_frames_ / 2) / new_frames_ : 0;
+    Fields f;
+    f.num("window_ms", now_ms - start_ms_).unum("pulls", pulls_).unum("new_frames", new_frames_)
+        .unum("same_frames", same_frames_).unum("not_updated", not_updated_).unum("empty", empty_)
+        .unum("failed", failed_).str("error_codes", codes).dec1("pull_ms_avg", avg_ms)
+        .dec1("pull_ms_max", static_cast<double>(pull_us_max_) / 1000.0).unum("jpeg_bytes_avg", jpeg_avg)
+        .unum("jpeg_bytes_max", jpeg_max_).unum("frame_gaps", gaps_).boolean("final", final);
+    start_ms_ = now_ms; clear();
+    return f;
+  }
+  uint32_t epoch() const { return epoch_; }
+ private:
+  void clear() {
+    pulls_ = new_frames_ = same_frames_ = not_updated_ = empty_ = failed_ = gaps_ = jpeg_sum_ = 0;
+    jpeg_max_ = 0; pull_us_sum_ = pull_us_max_ = 0; codes_.clear();
+  }
+  uint32_t epoch_ = 0, prev_frame_no_ = 0;
+  int64_t start_ms_ = 0, pull_us_sum_ = 0, pull_us_max_ = 0;
+  uint64_t pulls_ = 0, new_frames_ = 0, same_frames_ = 0, not_updated_ = 0, empty_ = 0, failed_ = 0, gaps_ = 0,
+           jpeg_sum_ = 0;
+  size_t jpeg_max_ = 0;
+  std::vector<std::pair<uint32_t, uint64_t>> codes_;
+  bool have_prev_frame_no_ = false, have_size_ = false;
+  uint16_t width_ = 0, height_ = 0;
 };
 
 struct FrameRecord {

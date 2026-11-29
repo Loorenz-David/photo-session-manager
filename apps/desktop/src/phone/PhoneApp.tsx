@@ -512,7 +512,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     <div className="ph-safe-top" />
     <FullscreenButton />
     <Stage token={token} state={state} dispatch={dispatch} guides={liveGuides} enabled={free} canvas={canvas}
-      isCurrentGen={gen => socket.current?.gen === gen} onFocus={(mark, point) => void onFocus(mark, point)} onClearFocus={() => {
+      isCurrentGen={gen => socket.current?.gen === gen} onFrameDrawn={ms => socket.current?.frameDrawn(ms)} onFocus={(mark, point) => void onFocus(mark, point)} onClearFocus={() => {
         buzz(HAPTIC.clearFocus);
         clearFocus();
       }} />

@@ -3,6 +3,7 @@
  * accepted by generation and sequence, reconnect by the PH7 delays and by visibility.
  */
 import { socketUrl } from './api';
+import { ClientStatsCollector, type Connection, REPORT_MS } from './stats';
 
 /** PH5 server → phone text messages. */
 export type CameraMessage = {
@@ -82,6 +83,9 @@ export class PhoneSocket {
   /** PH7: the demand generation, in memory only; 0 = no demand sent yet (the Mac's own start value). */
   private generation = 0;
   private lastSeq = -1;
+  /** CR5 LM7: what this phone received and drew, reported every `REPORT_MS` while open. */
+  private readonly stats = new ClientStatsCollector();
+  private reportTimer: ReturnType<typeof setInterval> | null = null;
   private readonly onVisibility = () => this.visibility(document.visibilityState !== 'hidden');
 
   constructor(
@@ -96,12 +100,24 @@ export class PhoneSocket {
 
   start(): void {
     document.addEventListener('visibilitychange', this.onVisibility);
+    if (!this.visible) this.stats.hidden(Date.now());
     this.connect();
+  }
+
+  /** LM7: a frame reached the canvas; `drawMs` from decoding started to drawn. */
+  frameDrawn(drawMs: number): void {
+    this.stats.drawn(drawMs, Date.now());
+  }
+
+  private stopReports(): void {
+    if (this.reportTimer) clearInterval(this.reportTimer);
+    this.reportTimer = null;
   }
 
   stop(): void {
     this.stopped = true;
     document.removeEventListener('visibilitychange', this.onVisibility);
+    this.stopReports();
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     const socket = this.socket;
@@ -119,6 +135,8 @@ export class PhoneSocket {
   private visibility(visible: boolean): void {
     if (visible === this.visible) return;
     this.visible = visible;
+    if (visible) this.stats.visible(Date.now());
+    else this.stats.hidden(Date.now());
     this.demand();
     if (!visible) {
       // PH7: no attempt while the screen is off.
@@ -156,6 +174,14 @@ export class PhoneSocket {
       this.attempt = 0;
       // A new connection is a new viewer on the Mac: its frame numbers start over for this phone.
       this.lastSeq = -1;
+      // LM7: one report per REPORT_MS while this socket is open.
+      this.stats.opened(Date.now());
+      this.stopReports();
+      this.reportTimer = setInterval(() => {
+        if (this.socket !== socket || socket.readyState !== WebSocket.OPEN) return;
+        const connection = (navigator as Navigator & { connection?: Connection }).connection;
+        socket.send(JSON.stringify(this.stats.report(Date.now(), connection)));
+      }, REPORT_MS);
       // PH7: on open the current demand goes out under a new generation. Before any demand was
       // made there is nothing to say: the Mac's viewer starts as "not showing Live".
       if (this.generation > 0) this.demand();
@@ -174,6 +200,7 @@ export class PhoneSocket {
         return;
       }
       const frame = decodeFrame(event.data as ArrayBuffer);
+      if (frame) this.stats.received();
       // PH7 (MC-LV1): only the current generation, and only newer than the last accepted.
       if (!frame || frame.gen !== this.generation || frame.seq <= this.lastSeq) return;
       this.lastSeq = frame.seq;
@@ -182,12 +209,15 @@ export class PhoneSocket {
     socket.onclose = event => {
       if (this.socket !== socket) return;
       this.socket = null;
+      this.stopReports();
       if (this.stopped) return;
       if (event.code === REVOKED) {
         this.stopped = true;
         this.handlers.onRevoked();
         return;
       }
+      // LM7: a close followed by an open is a reconnect (not a stop, not a revoke).
+      this.stats.closed(event.code, event.reason ?? '', Date.now());
       // PH7: closed while visible → retry after 500, 1000, 2000, 4000, 4000… ms; hidden → wait for the screen.
       if (!this.visible) return;
       this.timer = setTimeout(() => {

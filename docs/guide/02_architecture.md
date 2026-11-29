@@ -1054,6 +1054,17 @@ frames and exposure properties and accepts point + half-press jobs. The command 
 the action lock gives a waiting capture priority over a new focus. The transport adapter stops and
 joins the runner before disconnecting the SDK session.
 
+**Live measurements (CR5 LM1, LM2).** The pull loop feeds `LiveStats` (`liveview.hpp`, beside `LivePacer`; the pacer
+is not touched) once per pull with the pacer's decision and the pull's time (`LiveViewFrame.pull_us`: a steady clock
+around `GetLiveViewImageInfo` + `GetLiveViewImage`; no SDK call was added). Every 10 s `liveview.stats` carries,
+besides the cumulative `frames`/`repeats`/`errors`/`fps`, the window since the last line: pulls by result,
+`error_codes` (`0x%08X:n`), `pull_ms_avg/max` (one decimal, `Fields::dec1`), JPEG sizes, `frame_gaps`, `final`.
+`LiveRunner::stop` of a streaming epoch writes one more `final: true` line (the partial window) after joining the pull
+thread and before `liveview.stopped`; `liveview.frame_size` is written when a forwarded frame's size changes. The Mac's
+parser reads none of these fields (they reach the log through the generic `camera.event` line), so an older helper
+still parses. The direct adapter keeps the camera's last Wi-Fi `camera.discovered` address and the live link and adds
+`via=` to `live.source` (`usb`, else `phone::link::via` over `psm_infra::net::interfaces()`).
+
 `camera/sidecar/frames.rs::FrameListener` reads that socket into `CameraFrame`s. The direct adapter
 maps sidecar events into neutral focus, exposure, capture and state events. `CameraRuntime` owns one
 `LiveViewHub` and the `CurrentShots` holder (LV2) across app rebuilds. Core `services/live_view.rs`
@@ -1082,6 +1093,12 @@ the direct adapter only.
   one frame in the network stack). Web root (`phone/web_root.rs`): `PSM_PHONE_WEB`, else
   `<Resources>/phone-web` (packaged: `tauri.conf.json` `bundle.resources` maps `../dist/`), else `apps/desktop/dist`
   in debug builds.
+- **The Mac's link (CR5 LM3; `phone/link.rs`).** `PhoneConfig.link: Arc<dyn LinkProbe>` (`SystemLink` in the desktop
+  setup: CoreWLAN through `psm_infra::wifi::wifi_reading` — interface name, RSSI, noise, transmit rate, channel; never
+  SSID, BSSID or hardware address, so no Location prompt — and `psm_infra::net::interfaces()`; tests use
+  `psm_testkit::phone::FakeLink`). One task per server (`server.rs::link_reports`) writes `live.link …` every
+  `PhoneTimings.report` (10 s) while the hub is Live or a socket is open, reading the probe off the runtime threads.
+  `link::via(peer, interfaces)` names the interface whose network holds an address (only names are logged).
 - **Routes (PH3, PH4; `phone/routes.rs`, wire in `phone/wire.rs`).** Static `/phone/`, `/assets/*`, `/phone/icon.png`
   (no token); token (`Authorization: Bearer` or `?pair=`) for `/phone/manifest.webmanifest` and `/api/phone/v1/*`:
   `hello`, `session` (`core/services/phone_view.rs::phone_view`), POST `capture`, `focus`, `focus/clear`,
@@ -1115,6 +1132,15 @@ the direct adapter only.
   `hello`), `session {session_id, rev}` (App events of the active session; the server's one observer is registered
   with `EventHub::observe_carried`, so `apply_settings` hands it to a rebuilt App's hub with the target and open
   sockets stay fed, LV3·C28). Logs `phone.viewer opened|closed`, `live.viewer`.
+  **Measurements (CR5 LM4–LM6).** Each ping carries its number on the socket (8 bytes little-endian; at most 8 wait in
+  `ViewerWindow.outstanding`) and the reader times the pong that answers it. `PhoneOutlet.window` (one small mutex)
+  holds the window the periodic `live.viewer` line reports and restarts every `PhoneTimings.report`: bytes and send
+  time of each completed binary write, pings, pongs and their round trip, rejected texts. The open line adds `via=`
+  (the upgrade's `ConnectInfo` peer through `link.interfaces()`); the close line adds `heard_ms_ago` (since the last
+  message of any kind), `life_ms`, `frames`, `bytes`. A text that is not a demand goes to `phone/client_stats.rs::parse`
+  (LM6 rules R1–R11, ≤ 2 048 bytes, known keys, numbers in range): accepted → one `phone.client_stats` line; anything
+  else is counted in `client_rejected_10s`, never logged and never closes the socket. Close rules and timings are
+  unchanged (a `client_stats` counts as heard like any message).
 - **Events the phones depend on (LV3·U0).** A phone Delete goes through `ReviewService::delete_announced` (Deny, then
   `PhotoChanged` + `SessionChanged`, so the Mac and other phones reload). Mac review actions now announce from
   `ReviewService` through `History` after commit; undo and redo announce every touched session. A photo's phone
@@ -1133,7 +1159,15 @@ the direct adapter only.
     Live or of visibility (`gen` in memory, +1 each time, re-sent under a new `gen` on reconnect); a binary frame is
     accepted only if its `gen` is the current one and its `seq` is above the last accepted (`decodeFrame`); reconnect
     after 500, 1000, 2000, 4000, 4000… ms while visible (`reconnectDelay`), at once when the screen comes back; close
-    4401 = removed.
+    4401 = removed. CR5: it owns a `ClientStatsCollector` (`stats.ts`) and feeds it (frames that decode, opens, closes
+    other than `stop()` and 4401, visibility); on each open a `REPORT_MS` (10 s) timer sends one `client_stats` text per
+    tick while that socket is open (nothing while closed; the counts carry to the next report). `LiveCanvas` reports
+    every drawn frame with its decode + draw ms (`onFrameDrawn`, through `Stage` and `PhoneApp` to
+    `PhoneSocket.frameDrawn`).
+  - `stats.ts` (CR5 LM7) — `ClientStatsCollector`: frames received and drawn, gaps between draws, decode + draw ms (one
+    decimal), time hidden, the last 8 reconnects (`code`, the reason with characters outside `[A-Za-z0-9_.-]` as `_`,
+    ms down), `navigator.connection` type and downlink where offered; values past the Mac's LM6 limits are sent at the
+    limit.
   - `state.ts` — one reducer and the pure selectors every component reads (`dockTiles`, `nextStep`,
     `previewSubject`, `previewHeader`, `itemRows`, the texts in `TEXT`; LV9 removed `moveTiles` and `backLabel`). The session is only ever what `GET /session` last answered
     (re-read on every `session` message, on socket open and after each of the phone's own actions); the phone never

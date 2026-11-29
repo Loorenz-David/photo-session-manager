@@ -56,6 +56,12 @@ Each rule names its source. When a rule here and the source disagree, the source
 - Secrets never appear in logs, fixtures, handoffs or narratives either (master plan §3; `12`
   rule 8). Register every new secret with `psm_infra::logging::add_secret` so the log redacts it.
   Use placeholders such as `<shop>.myshopify.com` in docs.
+- **Live measurement lines (CR5 LM0):** each hop of the live picture logs a **summary every 10 s** (`liveview.stats`,
+  `live.source`, `live.link`, `live.viewer`, `phone.client_stats`) plus one line per viewer open/close, frame-size
+  change and live-view stop; **never a line per frame**. No such line holds an IP address, SSID, BSSID, MAC address,
+  token or path (interfaces by name, `en0`); CoreWLAN's `ssid`, `bssid`, `hardwareAddress` are never called. A phone
+  text that breaks LM6 is counted (`client_rejected_10s`) and dropped, never logged verbatim. Measuring never changes
+  the live picture (pacing, hub, phone timings and reconnects are untouched).
 
 ## Camera hard rules (owner 2026-11-06; master plan §3; book `10E`; narratives P52–P57)
 - Never change the camera's network or FTP settings; the app only reads/verifies the store

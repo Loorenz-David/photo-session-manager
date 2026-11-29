@@ -2,7 +2,9 @@
 //! name and addresses for the QR code, and (LV2·U4–U5) the embedded HTTP + WebSocket server over
 //! the same core services as the Mac's commands.
 pub mod auth;
+pub mod client_stats;
 pub mod host;
+pub mod link;
 pub mod pairing;
 pub(crate) mod routes;
 pub mod server;

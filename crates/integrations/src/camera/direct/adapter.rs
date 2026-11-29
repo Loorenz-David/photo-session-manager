@@ -112,6 +112,9 @@ struct AdapterState {
     usb_present: Option<bool>,
     auto_waiting: Option<String>,
     last_live_stats: Option<(u32, u64, u64, u64)>,
+    /// CR5 LM2: the link of the running live view and the camera's last Wi-Fi address.
+    live_link: Option<Link>,
+    camera_wifi_ip: Option<std::net::IpAddr>,
 }
 
 pub struct DirectCameraAdapter {
@@ -243,6 +246,8 @@ impl DirectCameraAdapter {
                 usb_present: None,
                 auto_waiting: None,
                 last_live_stats: None,
+                live_link: None,
+                camera_wifi_ip: None,
             }),
         }
     }
@@ -638,13 +643,22 @@ impl DirectCameraAdapter {
         };
         let hub = runtime.live_hub();
         match event {
+            SidecarEvent::CameraDiscovered {
+                transport: Transport::Wifi,
+                ip_address,
+                ..
+            } => locked(&self.state).camera_wifi_ip = ip_address.parse().ok(),
             SidecarEvent::LiveviewStarted {
                 epoch,
                 transport,
                 status,
                 frame_channel,
             } => {
-                locked(&self.state).last_live_stats = None;
+                {
+                    let mut state = locked(&self.state);
+                    state.last_live_stats = None;
+                    state.live_link = link_of(*transport);
+                }
                 if status == "enabled" && frame_channel == "connected" {
                     if let Some(link) = link_of(*transport) {
                         runtime.live_start(*epoch, link);
@@ -685,14 +699,22 @@ impl DirectCameraAdapter {
                 };
                 state.last_live_stats = Some((*epoch, *frames, *repeats, *errors));
                 let link = state.inputs.session.clone();
+                let via = match (&state.live_link, state.camera_wifi_ip) {
+                    (Some(Link::Cable), _) => "usb".to_owned(),
+                    (Some(Link::Wireless), Some(ip)) => {
+                        crate::phone::link::via(ip, &psm_infra::net::interfaces())
+                    }
+                    _ => "unknown".to_owned(),
+                };
                 drop(state);
                 tracing::info!(
-                    "live.source start={} link={:?} frames_10s={} repeats_10s={} errors_10s={}",
+                    "live.source start={} link={:?} frames_10s={} repeats_10s={} errors_10s={} via={}",
                     epoch,
                     link,
                     f,
                     r,
-                    e
+                    e,
+                    via
                 );
             }
             SidecarEvent::LiveviewFocusFrame { frames } => hub.report(LiveEvent::FocusFrames(

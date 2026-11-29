@@ -36,7 +36,8 @@ phone-sized browser window (it shows the pairing text: the dev server is not the
 open `http://localhost:8686/phone/?pair=<token>` from a pairing link while the app runs). Phone tests:
 `npx vitest run src/phone` (from `apps/desktop`); server rows `cargo test -p psm-testkit --test suite -- lv2_phone_http::
 lv2_phone_ws:: lv3_server_carry::`. Log lines: `phone.server listening port=… addresses=…`, `phone.request route=… status=… pairing=…`,
-`phone.viewer opened|closed`, `current_shot.bound …`. `psm-desktop` builds only when `apps/desktop/dist/` exists
+`phone.viewer opened … via=` / `phone.viewer closed … reason= heard_ms_ago= life_ms= frames= bytes=`, `live.viewer …`
+(every 10 s per phone), `live.link …`, `phone.client_stats …` (CR5, the table below), `current_shot.bound …`. `psm-desktop` builds only when `apps/desktop/dist/` exists
 (`tauri.conf.json` bundles it as `phone-web/`).
 
 ## Tests, lint, typecheck (flow §4A; one cargo command at a time, never two, never piped into `head`)
@@ -111,6 +112,13 @@ Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yy
 | `writer.requested session= origin=next_to_review\|all_checked\|write_texts\|answer queued= reason=` (`psm::writer`, W2/W3) | a request for the session's texts and whether it queued a `write` run (reason = the `WriterBlock` code when refused; empty when an automatic origin did nothing) |
 | `writer.started run= session=` / `writer.post_check run= attempt= hits=` / `writer.finished run= written= flagged= regenerated= findings= questions= cost_micro_usd=` (`psm::writer`) | one writer run: its start, each post-check, its end with what it wrote and what it cost |
 | `camera.event <name> {fields}` | every sidecar event, redacted |
+| `camera.event liveview.stats epoch= frames= repeats= errors= fps= window_ms= pulls= new_frames= same_frames= not_updated= empty= failed= error_codes= pull_ms_avg= pull_ms_max= jpeg_bytes_avg= jpeg_bytes_max= frame_gaps= final=` (CR5 LM1) | the camera → Mac pulls every 10 s: `frames`/`repeats`/`errors` cumulative per live-view start; the rest over the window: every pull by result (a new frame, the same frame again, "not updated", an empty answer, an SDK error), the SDK error codes with counts (`0x00008207:2`, `-` when none), how long a pull took, the JPEG sizes, how many frame numbers the camera skipped (`frame_gaps` > 0 = the camera numbered frames we never got). `final=true` = the last, partial window, written just before `liveview.stopped` |
+| `camera.event liveview.frame_size epoch= width= height=` (CR5 LM1) | the live frame's size at the first frame and whenever it changes |
+| `live.source start= link= frames_10s= repeats_10s= errors_10s= via=` (LV1; `via=` CR5 LM2) | the Mac's view of the camera's live stream every 10 s; `via=usb` over the cable, else the Mac interface the camera's Wi-Fi address belongs to (`en0`), `unknown` when not known |
+| `live.link wifi= rssi= noise= tx_mbps= channel= band= width_mhz= wired= camera=` (`psm::live`, CR5 LM3) | the Mac's own network every 10 s while live view runs or a phone is open: its Wi-Fi interface (`none`), signal and noise in dBm, transmit rate, channel, band (2.4/5/6 GHz), width; `wired=` the Ethernet links up (`en7+en8`, `none`); `camera=usb\|wifi\|off`. A value macOS does not give is `-` |
+| `live.viewer viewer= pairing= sent_10s= skipped_10s= bytes_10s= send_ms_avg= send_ms_max= pings_10s= pongs_10s= ping_ms_avg= ping_ms_max= client_rejected_10s=` (`psm::live`; window fields CR5 LM4) | Mac → one phone every 10 s: frames sent, frames skipped because the phone was still busy with the previous one, bytes, how long a frame took to hand over, keep-alive pings and their round trip, phone texts that were not understood. The line with `live= visible=` is the phone's demand (unchanged) |
+| `phone.viewer opened viewer= pairing= reason=open via=` / `phone.viewer closed viewer= pairing= reason= heard_ms_ago= life_ms= frames= bytes=` (`psm::phone`, CR5 LM5) | a phone's socket: through which Mac interface it came; why it closed (`idle` = nothing heard for 15 s, `stalled`, `closed` by the phone, `revoked`, `overflow`, `write`), how long the Mac had heard nothing before, how long it lived, frames and bytes sent in its life |
+| `phone.client_stats viewer= pairing= window_ms= rx= drawn= gap_ms_avg= gap_ms_max= draw_ms_avg= draw_ms_max= hidden_ms= reconnects= closes= net= downlink_mbps=` (`psm::phone`, CR5 LM6/LM7) | the phone's own view every 10 s: frames received and drawn, time between drawn frames, decode + draw time, time its screen was hidden, its reconnects (`code:down_ms:reason`, e.g. `1006:3200:-`), its connection type and downlink where the browser tells (Chrome on Android; Safari: `-`) |
 | `camera helper restarted for the new Capture One session` / `camera helper waits: the Capture One session is missing` | P63 document handling |
 | `storage.cleared rule=<rule> path=… bytes=…` / `storage.item_cleared item=<sku> …` / `storage.not_cleared item=<sku> missing=n` | 10F clean-up, retention clearing, Shopify verification failure |
 | `recipe repaired before rendering` / `render refused: recipe missing; repairing once` | 10F §5 self-repair of `PSM Preview`/`PSM Master` |
@@ -124,6 +132,24 @@ The research record itself is not in the log: runs, steps and calls are rows (`r
 Settings → Research → "Export research" (a zip the tool's `report` and `replay` read).
 The Health page (`#/health`) lists every health item with its code and detail; the header dots show
 the first failing one. `camera_helper_log` shows the sidecar's recent stderr.
+
+### How to read a drop (CR5 LM8)
+1. **Find the time**: the owner's note, a `phone.viewer closed`, a `camera.event sdk.on_warning`.
+2. **Camera → Mac**: the `camera.event liveview.stats` lines before it. `new_frames`/`fps` falling with `frame_gaps=0`
+   and small `pull_ms_*` = the camera sent fewer frames (camera Wi-Fi, a RAW upload: book 10J §Shared Wi-Fi); `failed`
+   with its `error_codes`, `sdk.on_warning`/`sdk.on_disconnected` = the camera link dropped; the `final=true` line = the
+   last window before live view stopped; a large `pull_ms_max` = the Mac or the SDK waited. A repeat (`same_frames`)
+   moves no image over the air (the SDK buffers the camera's stream; a pull copies it on the Mac).
+3. **The Mac**: `live.link` before it. RSSI falling (below about −70), noise rising, `tx_mbps` dropping, a channel or
+   band change, `wired=` (was a cable carrying it), and `via=` of the camera (`live.source`) and of each phone
+   (`phone.viewer opened`).
+4. **Mac → phone**: `live.viewer` of that viewer. `skipped_10s` high with `send_ms_max` and `ping_ms_*` rising = that
+   phone's link is slow; then `phone.viewer closed … reason=idle heard_ms_ago=` (silent that long).
+5. **The phone**: `phone.client_stats`. `rx` well below the Mac's `sent_10s` = frames still in flight (the link);
+   `drawn` well below `rx` with high `draw_ms_*` = the phone itself cannot keep up; high `gap_ms_max` with normal `rx` =
+   drawing stalls; `hidden_ms` > 0 = screen off or app switched; `closes` with 1006 and a long `down_ms`, or
+   `net=cellular` = the phone lost the Wi-Fi.
+6. **Compare the stretches** (one phone vs two; Ethernet vs Wi-Fi).
 
 ## Debugging recipes
 | Symptom | Where to look | What it usually is |
@@ -267,5 +293,6 @@ writes one deterministic record over the channel the fake connects to at process
 640×424 records; `badframe` writes wrong magic. `{focus_cmd_id}` substitutes the last focus
 command id. `cargo test -p psm-testkit --test suite lv1_frame_channel::` checks the wired path;
 `lv1_live_hub::` checks viewer demand and focus independently of the SDK. `PSM_LOG=debug` shows
-`liveview.started`, `live.source … frames_10s=`, `focus.request` and `focus.result` when an SDK
+`liveview.started`, `live.source … frames_10s= … via=`, the `liveview.stats` window (CR5) with its `final=true` line
+before `liveview.stopped`, `focus.request` and `focus.result` when an SDK
 helper and a camera are present.

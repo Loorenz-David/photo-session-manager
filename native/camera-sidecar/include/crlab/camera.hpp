@@ -78,6 +78,7 @@ struct LiveViewState { bool ok=false; int64_t status=-1, quality=-1, protocol=-1
 enum class LvPull { Ok, NotUpdated, Error, Unsupported };
 struct LiveViewFrame {
   LvPull status=LvPull::Error; uint32_t sdk_error=0; int64_t pull_ms=0;
+  int64_t pull_us=0;  // LM1: GetLiveViewImageInfo + GetLiveViewImage, steady clock
   uint32_t frame_no=0; std::vector<uint8_t> jpeg;
 };
 struct FocusState {

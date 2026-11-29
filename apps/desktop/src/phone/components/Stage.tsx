@@ -97,6 +97,8 @@ type Props = {
   enabled: boolean;
   canvas: RefObject<LiveCanvasHandle | null>;
   isCurrentGen: (gen: number) => boolean;
+  /** CR5 LM7: each live frame drawn (its decode + draw ms). */
+  onFrameDrawn?: (drawMs: number) => void;
   /** A tap while locked: the marker (0…1 of the image) and the point of the full live frame. */
   onFocus: (mark: Point, framePoint: Point) => void;
   onClearFocus: () => void;
@@ -107,7 +109,7 @@ type Props = {
  * gestures on it (hold for live, slide up to lock, slide sideways for the overlay, tap to focus
  * and double-tap to unlock while locked). All in image-local coordinates.
  */
-export function Stage({ token, state, dispatch, guides, enabled, canvas, isCurrentGen, onFocus, onClearFocus }: Props) {
+export function Stage({ token, state, dispatch, guides, enabled, canvas, isCurrentGen, onFrameDrawn, onFocus, onClearFocus }: Props) {
   const shot = currentShot(state.view);
   const free = inFreeShot(state.view);
   const ratio = stageRatio(state);
@@ -219,7 +221,7 @@ export function Stage({ token, state, dispatch, guides, enabled, canvas, isCurre
   const focus = state.focus;
   return <ImageFrame ratio={ratio} testId="viewport" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>{viewport => <>
     <div className="ph-layer">
-      <LiveCanvas ref={canvas} isCurrent={isCurrentGen} shown={showing} scale={scale}
+      <LiveCanvas ref={canvas} isCurrent={isCurrentGen} shown={showing} scale={scale} onFrameDrawn={onFrameDrawn}
         onDrawn={(gen, width, height) => dispatch({ type: 'drawn', gen, width, height })} />
       {showing && exposure && <span className="ph-image-label ph-image-label-right">{exposure}</span>}
     </div>

@@ -279,6 +279,7 @@ fn lv2_c26a_a_viewer_that_does_not_read_gets_only_the_newest_frame() {
             ping: Duration::from_secs(30),
             idle_close: Duration::from_secs(60),
             stall_close: Duration::from_secs(30),
+            report: Duration::from_secs(10),
         },
     );
     let token = phone.pair(&a);
@@ -431,6 +432,7 @@ fn lv2_c28b_a_socket_that_stops_answering_is_closed_4408() {
             ping: Duration::from_millis(200),
             idle_close: Duration::from_millis(600),
             stall_close: Duration::from_millis(500),
+            report: Duration::from_secs(10),
         },
     );
     let token = phone.pair(&a);

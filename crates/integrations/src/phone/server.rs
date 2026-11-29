@@ -15,12 +15,20 @@ use std::{
     time::Duration,
 };
 
-use psm_core::{Result, domain::live::PhoneSettings, services::live_view::LiveViewHub};
+use psm_core::{
+    Result,
+    domain::{
+        camera::Link,
+        live::{LiveState, PhoneSettings},
+    },
+    services::live_view::LiveViewHub,
+};
 
 use crate::{
     AppHandles,
     phone::{
         host::HostInfo,
+        link::{LinkProbe, link_line},
         ws::{Feed, PhoneOutlet},
     },
 };
@@ -28,12 +36,14 @@ use crate::{
 /// Resolves the App's current handles (called per request; never kept across requests).
 pub type HandlesFn = Arc<dyn Fn() -> Result<AppHandles> + Send + Sync>;
 
-/// PH5a: WebSocket keep-alive and stalled-write limits.
+/// PH5a: WebSocket keep-alive and stalled-write limits; CR5 LM3/LM4: the period of the
+/// `live.viewer` window and `live.link` lines.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PhoneTimings {
     pub ping: Duration,
     pub idle_close: Duration,
     pub stall_close: Duration,
+    pub report: Duration,
 }
 
 impl Default for PhoneTimings {
@@ -42,6 +52,7 @@ impl Default for PhoneTimings {
             ping: Duration::from_secs(5),
             idle_close: Duration::from_secs(15),
             stall_close: Duration::from_secs(15),
+            report: Duration::from_secs(10),
         }
     }
 }
@@ -60,6 +71,8 @@ pub struct PhoneConfig {
     pub timings: PhoneTimings,
     /// The Mac's name for `hello`.
     pub host: Arc<dyn HostInfo>,
+    /// The Mac's link for `live.link` and `via=` (CR5 LM3).
+    pub link: Arc<dyn LinkProbe>,
 }
 
 impl PhoneConfig {
@@ -68,6 +81,7 @@ impl PhoneConfig {
         settings: PhoneSettings,
         web_root: Option<PathBuf>,
         host: Arc<dyn HostInfo>,
+        link: Arc<dyn LinkProbe>,
     ) -> Self {
         Self {
             enabled: settings.enabled,
@@ -76,6 +90,7 @@ impl PhoneConfig {
             web_root,
             timings: PhoneTimings::default(),
             host,
+            link,
         }
     }
 }
@@ -124,6 +139,9 @@ impl Sockets {
     pub fn remove(&self, id: u64) {
         self.lock().remove(&id);
     }
+    pub fn is_empty(&self) -> bool {
+        self.lock().is_empty()
+    }
     pub fn pairings(&self) -> HashSet<i64> {
         self.lock().values().map(|s| s.pairing).collect()
     }
@@ -151,6 +169,7 @@ pub(crate) struct Shared {
     pub web_root: Option<PathBuf>,
     pub timings: PhoneTimings,
     pub host: Arc<dyn HostInfo>,
+    pub link: Arc<dyn LinkProbe>,
     pub sockets: Sockets,
     pub feed: Feed,
 }
@@ -196,6 +215,7 @@ impl PhoneServer {
                 web_root: config.web_root,
                 timings: config.timings,
                 host: config.host,
+                link: config.link,
                 sockets: Sockets::default(),
                 feed: Feed::default(),
             }),
@@ -341,6 +361,31 @@ fn bind(addr: SocketAddr) -> std::io::Result<tokio::net::TcpListener> {
     socket.listen(1024)
 }
 
+/// LM3: one `live.link` line per `report` while live view runs or a phone socket is open (one
+/// task per server; it ends with the server's runtime). The sample is read off the runtime's
+/// threads (CoreWLAN and `getifaddrs`).
+async fn link_reports(shared: Arc<Shared>) {
+    let mut tick = tokio::time::interval(shared.timings.report);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tick.tick().await;
+        let camera = match shared.hub.state() {
+            LiveState::Live { link: Link::Cable } => "usb",
+            LiveState::Live {
+                link: Link::Wireless,
+            } => "wifi",
+            _ => "off",
+        };
+        if camera == "off" && shared.sockets.is_empty() {
+            continue;
+        }
+        let probe = shared.link.clone();
+        if let Ok(sample) = tokio::task::spawn_blocking(move || probe.sample()).await {
+            tracing::info!(target: "psm::live", "{}", link_line(&sample, camera));
+        }
+    }
+}
+
 /// Binds `addr` on a new thread with its own runtime and serves until stopped.
 fn listen(shared: Arc<Shared>, addr: SocketAddr) -> std::result::Result<Listening, String> {
     let (tx, rx) = mpsc::sync_channel(1);
@@ -379,6 +424,7 @@ fn listen(shared: Arc<Shared>, addr: SocketAddr) -> std::result::Result<Listenin
                     }
                 };
                 let _ = tx.send(Ok(local));
+                tokio::spawn(link_reports(shared.clone()));
                 let app = crate::phone::routes::router(shared)
                     .into_make_service_with_connect_info::<SocketAddr>();
                 tokio::select! {

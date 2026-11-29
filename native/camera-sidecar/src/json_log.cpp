@@ -123,6 +123,18 @@ Fields& Fields::dbl(const std::string& k, double v) {
   items_.emplace_back(k, buf);
   return *this;
 }
+Fields& Fields::dec1(const std::string& k, double v) {
+  if (!std::isfinite(v)) {
+    items_.emplace_back(k, "null");
+    return *this;
+  }
+  double r = std::round(v * 10.0) / 10.0;  // std::round: half away from zero
+  if (r == 0.0) r = 0.0;                    // no "-0.0"
+  char buf[64];
+  std::snprintf(buf, sizeof buf, "%.1f", r);
+  items_.emplace_back(k, buf);
+  return *this;
+}
 Fields& Fields::boolean(const std::string& k, bool v) {
   items_.emplace_back(k, v ? "true" : "false");
   return *this;

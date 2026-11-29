@@ -24,3 +24,4 @@ pub mod sqlite;
 pub mod storage_fs;
 pub mod trash;
 pub mod watcher;
+pub mod wifi;

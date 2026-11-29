@@ -29,6 +29,8 @@ class Fields {
   Fields& num(const std::string& k, int64_t v);
   Fields& unum(const std::string& k, uint64_t v);
   Fields& dbl(const std::string& k, double v);
+  // One decimal, rounded half away from zero ("0.6", "2.0"); a non-finite value is null (LM0).
+  Fields& dec1(const std::string& k, double v);
   Fields& boolean(const std::string& k, bool v);
   Fields& hex(const std::string& k, uint64_t v);  // "0x0000800A" (as string)
   Fields& raw(const std::string& k, const std::string& encodedJson);

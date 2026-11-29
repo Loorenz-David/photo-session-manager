@@ -34,9 +34,21 @@ struct LiveRunner::Impl {
     }
     return off==bytes.size();
   }
+  // LM1: the window's fps keeps today's computation (forwarded frames since the previous line).
+  LiveStats stats;
+  int64_t stats_at=0; uint64_t prev_frames=0;
+  void emit_stats(int64_t now,bool final) {
+    uint64_t f=pacer.frames();
+    int64_t span=now-stats_at;
+    Fields out;
+    out.unum("epoch",epoch).unum("frames",f).unum("repeats",pacer.repeats()).unum("errors",pacer.errors())
+       .dbl("fps",span>0?static_cast<double>(f-prev_frames)*1000.0/span:0.0);
+    for (const auto& kv:stats.window(now,final).items()) out.raw(kv.first,kv.second);
+    log.emit("liveview.stats",out);
+    prev_frames=f; stats_at=now;
+  }
   void pull() {
-    int64_t next=monotonic_ms(); int64_t stats_at=next;
-    uint64_t prev_frames=0,prev_repeats=0,prev_errors=0;
+    int64_t next=monotonic_ms(); stats_at=next; prev_frames=0; stats.reset(epoch,next);
     while (!stream_stop) {
       int64_t now=monotonic_ms();
       if (now<next) { std::this_thread::sleep_for(std::chrono::milliseconds(std::min<int64_t>(5,next-now))); continue; }
@@ -44,20 +56,17 @@ struct LiveRunner::Impl {
       PullKind kind=frame.status==LvPull::Ok?PullKind::Ok:frame.status==LvPull::NotUpdated?PullKind::NotUpdated:
                     frame.status==LvPull::Unsupported?PullKind::Unsupported:PullKind::Error;
       now=monotonic_ms(); auto decision=pacer.on_pull(kind,frame.frame_no,frame.jpeg,frame.sdk_error,now);
+      stats.on_pull(kind,frame.sdk_error,frame.pull_us,decision.forward,frame.frame_no,frame.jpeg.size());
       next=decision.next_ms;
       if (decision.stop) { log.emit("liveview.unavailable",Fields().str("reason","sdk")); break; }
       if (decision.forward) {
         auto dims=FrameRecord::jpeg_size(frame.jpeg);
+        if (stats.size_changed(dims.first,dims.second))
+          log.emit("liveview.frame_size",Fields().unum("epoch",epoch).unum("width",dims.first).unum("height",dims.second));
         FrameRecord record{epoch,frame.frame_no,dims.first,dims.second,std::move(frame.jpeg)};
         auto bytes=record.encode(); if (!bytes.empty()) slot.put(std::move(bytes));
       }
-      if (now-stats_at>=10000) {
-        uint64_t f=pacer.frames(),r=pacer.repeats(),e=pacer.errors();
-        log.emit("liveview.stats",Fields().unum("epoch",epoch).unum("frames",f).unum("repeats",r)
-                 .unum("errors",e).dbl("fps",static_cast<double>(f-prev_frames)*1000.0/(now-stats_at)));
-        prev_frames=f;prev_repeats=r;prev_errors=e;stats_at=now;
-        (void)prev_repeats;(void)prev_errors;
-      }
+      if (stats.due(now)) emit_stats(now,false);
     }
   }
   void sender() {
@@ -153,6 +162,7 @@ void LiveRunner::stop(const std::string& reason) {
   if (impl_->pull_thread.joinable()) impl_->pull_thread.join();
   if (impl_->sender_thread.joinable()) impl_->sender_thread.join();
   if (impl_->focus_thread.joinable()) impl_->focus_thread.join();
+  if (impl_->streaming) impl_->emit_stats(monotonic_ms(),true);  // LM1: the last window before the stop
   if (impl_->streaming) impl_->log.emit("liveview.stopped",Fields().unum("epoch",impl_->epoch).str("reason",reason)
                                   .unum("frames",impl_->pacer.frames()).unum("repeats",impl_->pacer.repeats())
                                   .unum("errors",impl_->pacer.errors()));
