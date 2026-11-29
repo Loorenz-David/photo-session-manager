@@ -78,6 +78,10 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   **D22**; planning prompt `prompts/reviewer/corrections_plan_r3.md` → CR5 (measurements + no help texts), then a new
   work-Mac build (sidecar `--sdk`).
 
+- **Owner (2026-11-29):** "wireless is the way to go" — no cables while moving around (camera USB exists but is not
+  used); a Wi-Fi travel router only if the measured session shows Wi-Fi overload; otherwise keep the setup as is.
+  → CR5's try-out drops the Ethernet stretch (amend the plan when the planner returns); keep the one-phone stretch.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
