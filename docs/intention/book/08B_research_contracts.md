@@ -223,7 +223,8 @@ sets a confidence. Its only inputs here are values, verdicts, statements, and a 
 `ai_reason` is model-written text in `research.language`. `ai_sources` = the `U` of the listing items supporting
 the written value at the decided level, in reading order.
 **Amended (owner 2026-11-28, changelog A35 (5), (6)):** the decision also yields the value's **evidence kind** — the
-row of the class table that produced it: a photo read (`photos`, with the photo ids read), a label item (`label_photo`,
+row of the class table that produced it: a photo read (`photos`, with the photo ids read; the model names them by their form number, as in its texts, and a
+number not among the photos sent names none — A35 (10)), a label item (`label_photo`,
 its photo p), listing items only (`listings`), or the person's selected page (`selected_page`, A12 Ask AI) — stored
 with the value. Value and confidence are unchanged by this. The Decide call that writes `ai_reason` receives the
 evidence kind and the photos by their form number, and its text refers to photos only through photo ids resolved
@@ -462,6 +463,7 @@ fallback and logged. `research_runs.cost` is the sum of its calls, updated in th
 reply.
 The same transaction writes the call's cost to the ledger of MC-A11 (A35 (7)); writer and search-window calls are
 recorded there too, so the Settings report covers all AI spending.
+Today's spend for the day limit is read from that ledger, so a deleted session's calls still count (A35 (11)).
 
 **Stop rule** (owner card 5 = B, 2026-11-12; checked in the transaction of MC-A5 step 1, before every call):
 with `reserve` = `fallback_call_usd` of the stage 7 model, a call of stages 1–6 is made only if
@@ -626,8 +628,9 @@ and `research_stage_outputs` (R-IA26).
 a **cost ledger** `research_call_costs` (call id, run id, stage, `started_at`, `cost_micro_usd`) that retention
 never deletes, so Settings → AI spending (today, this month, all time; Research, Writer, Search window) stays
 whole after the detailed call records expire. Older runs whose calls were already gone count as "Earlier runs"
-from `research_runs.cost`. Open (backlog): deleting a session deletes its runs, and the report then skips that
-session's ledger rows, so its spend leaves the totals.
+from `research_runs.cost`. **Paid cost stays (owner 2026-11-29, A35 (11)):** deleting a session never removes or
+skips its ledger rows; each row carries its own source and session so the report and today's spend (MC-A8, the day
+limit) count it without the run; such a session shows as "Deleted session" among the costliest.
 
 **Export selection.** Runs whose `started_at` local date is in `[from, to]` inclusive, or all runs of the chosen
 items. Layout: `research-export-<local YYYYMMDD-HHMMSS>/<item id>-<folder key>/run-<id>/` containing

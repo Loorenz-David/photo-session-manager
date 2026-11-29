@@ -46,15 +46,22 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   `research_call_costs` kept by retention (deleted-session gap stated as open). Guide 01 pending rows for both
   removed. Branch pushed; PR #34 to `main` opened; waiting for the owner.
 
+- **Owner 2026-11-29:** will test only when complete; two more before the work Mac: (10) the "From photos" numbering,
+  (11) "deleting a session takes its AI cost out of the totals — this shouldn't because that cost has been paid".
+  Recorded as **A35 follow-up (10), (11)** (changelog; 08B MC-A4, MC-A8, MC-A11). Cause of (10): contract EK1 asked for
+  call indexes while PM2's mention rule asks for form labels. Planning prompt
+  `prompts/reviewer/corrections_plan_r2.md` → milestone CR4, then run on Claude. PR #34 stays open; it gets CR4.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
 | CR1_quick_fixes | header that does not move; publish a selection straight to the photo confirmation; AI spending in Settings | APPROVED |
 | CR2_search_window | trackpad zoom (shared); research links open in the search window; source-link field with Keep link and ask-once | APPROVED |
 | CR3_photos_while_checking | large photo view in the form, right-click Search, photo numbers; AI photo mentions with hover preview; evidence kind per value | APPROVED |
+| CR4_photo_numbers_and_paid_cost | one photo numbering for "From photos"; a deleted session's paid AI cost stays counted | planning |
 
 ## Run in flight
-None.
+`claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_plan_r2.md`, started 2026-11-29.
 
 ## Next
 The owner tries the branch (the three narratives' try-out steps; page pinch on a real trackpad; CR3 step 5 checks the
