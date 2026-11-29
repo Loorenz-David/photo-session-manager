@@ -88,6 +88,11 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   round trip; Mac Wi-Fi via CoreWLAN (objc2 already in the lock; not probed live). Try-out cable stretches removed by
   the orchestrator (owner: wireless only).
 
+- **CR5 APPROVED_WITH_NOTES (2026-11-29 13:07).** Implement 12:24, review r1 CHANGES_REQUESTED (the phone's reconnect
+  report kept the last failed attempt instead of the original drop), fix r2, re-review APPROVED. Notes: the Mac does not
+  rate-limit `client_stats`; a doubled stop writes `final` twice (pre-existing). Narrative relayed. Work-Mac build:
+  sidecar `--sdk` rebuilt 13:08, app build running; morning zip kept as `Session Manager (29 Nov morning).zip`.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -98,9 +103,8 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR5_live_measurements | each hop of the live picture measured every 10 s (camera, Mac Wi-Fi, each phone, the phone's own view); no help texts over the phone preview | planning |
 
 ## Run in flight
-`PSM_IMPLEMENTER=claude tools/pipeline/run_phase.sh phase CR5_live_measurements`, started 2026-11-29.
+None (app build for the work Mac in the background).
 
 ## Next
-Owner tests the branch (one combined list relayed 2026-11-29) and merges PR #34; then the work Mac. Remaining notes
-in `backlog_corrections/` (Tab in the large view, Keep link wording, settings hint, google country domains) wait for
-the owner's next round.
+Zip to the Desktop; owner installs and runs a measured real work session (wireless; one-phone stretch); owner brings
+the log → read it with guide 05 "How to read a drop" → plan the cure (D22 later entry). PR #34 stays open.
