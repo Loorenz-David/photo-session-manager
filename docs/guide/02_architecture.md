@@ -1222,8 +1222,13 @@ the direct adapter only.
     **not** in the URL and not in `PhotoImage`'s key, so a revision raised by a container's presets never refetches
     an unchanged picture) only while the session view's
     `preview` token is a string; while it is null, or after a load error, it shows a grey placeholder (`.ph-photo-wait`;
-    "Preparing preview…" in the Preview) with a faint light sweep (LV7: `ph-photo-sweep` in `phone.css`, 1.8 s, off
-    under `prefers-reduced-motion: reduce`; it takes no pointer events). A failed load is asked again three times, 2 s apart (`&try=<n>`, which the
+    "Preparing preview…" in the Preview) with a light sweep (`ph-photo-sweep` in `phone.css`, off under
+    `prefers-reduced-motion: reduce`; it takes no pointer events). **CR6 SW2:** the placeholder (without text) also
+    covers the picture while it downloads, until the `<img>`'s `load` for the current preview and attempt (plain and
+    composed path alike); a later preview of a photo that already loaded in that `PhotoImage` instance shows none (the
+    old picture stays until the new one loads). **SW3 look:** base `var(--ph-divider)` (#cfcfcc, luminance ≈ 0.62), a
+    full-white `linear-gradient` band, 1.4 s ease-in-out, `infinite`; only the two rules `.ph-photo-wait` and
+    `::before`. A failed load is asked again three times, 2 s apart (`&try=<n>`, which the
     Mac ignores), then the placeholder is `data-gave-up` (plain grey, no sweep; LV9); a new `preview` starts over.
     The same placeholder is the waiting look of a photo on its way (LV9·U2: `state.ts::isWaiting`, the shot's
     `incoming` and the group tiles of `incoming {extras, condition}`): such a tile is outside taps, lifts, homes,

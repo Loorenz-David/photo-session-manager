@@ -49,6 +49,9 @@ test('lv6_c4b_the_picture_is_asked_for_by_its_preview_version_and_again_when_it_
   const env = phoneEnv();
   await startPhone(env, withPreview('k1'));
   expect(previewRequests(tileB())).toEqual(['/api/phone/v1/photos/201/preview?pair=T&v=k1']);
+  // CR6 SW2: the sweep stays over the picture until it has loaded.
+  expect(waits(tileB())).toBe(1);
+  fireEvent.load(tileB().querySelector('img')!);
   expect(waits(tileB())).toBe(0);
   await macChanges(env, withPreview('k2'));
   expect(previewRequests(tileB())).toEqual(['/api/phone/v1/photos/201/preview?pair=T&v=k2']);
@@ -66,7 +69,8 @@ test('lv6_c4c_a_picture_that_fails_shows_the_placeholder_and_is_tried_three_more
     expect(previewRequests(tileB())).toEqual([]);
     await advance(1);
     expect(previewRequests(tileB())).toEqual([`${base}&try=${retry}`]);
-    expect(waits(tileB())).toBe(0);
+    // CR6 SW2: the retried picture is downloading; the sweep stays until it loads.
+    expect(waits(tileB())).toBe(1);
   }
   fireEvent.error(tileB().querySelector('img')!);
   await advance(10_000);
@@ -76,7 +80,8 @@ test('lv6_c4c_a_picture_that_fails_shows_the_placeholder_and_is_tried_three_more
   // A new preview version starts over.
   await macChanges(env, withPreview('k2'));
   expect(previewRequests(tileB())).toEqual(['/api/phone/v1/photos/201/preview?pair=T&v=k2']);
-  expect(waits(tileB())).toBe(0);
+  // CR6 SW2: this photo never loaded here, so the new version's download is a wait too.
+  expect(waits(tileB())).toBe(1);
 });
 
 // ---- LV6·C5: the Preview (row C5(b), the Move drawer's tile, went with the Move drawer: LV9, book 10J LV-D21 (4), plan point P7) ----

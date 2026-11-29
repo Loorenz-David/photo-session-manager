@@ -174,8 +174,9 @@ body,
 .ph-grey {
   filter: grayscale(1);
 }
-/* A photo that is on its way, whose preview is not ready, or that did not load: a grey fill instead of a broken
-   image (PH6a). The grey is the chip border's, a step darker than --ph-fill, so the cue's light has room to show. */
+/* A photo that is on its way, whose preview is not ready, whose picture is still downloading, or that did not load:
+   a grey fill instead of a broken or half-drawn image (PH6a, CR6 SW2). The grey is the divider's (relative luminance
+   ≈ 0.62, CR6 SW3), dark enough for the white band to show clearly. */
 .ph-photo-wait {
   position: absolute;
   inset: 0;
@@ -183,7 +184,7 @@ body,
   align-items: center;
   justify-content: center;
   border-radius: inherit;
-  background: var(--ph-chip-border);
+  background: var(--ph-divider);
   color: var(--ph-secondary);
   font-size: 13px;
   pointer-events: none;
@@ -191,18 +192,16 @@ body,
   overflow: hidden;
   isolation: isolate;
 }
-/* A quiet band of light crossing the grey, slowly: the photo is on its way, nothing to wait for. Its peak is white
-   at 80 % over the grey (#e2e2e0 → #f9f9f9), about 10 % lighter (LV-D21 (1), plan point P3; LV7's was about 5 %).
-   Parked out of sight (left of the tile) when it does not move. */
+/* A clearly visible band of light crossing the grey (CR6 SW3, replaces LV-D21 (1)'s quiet band): full white at its
+   peak over #cfcfcc, crossing every 1.4 s. Parked out of sight (left of the tile) when it does not move. */
 .ph-photo-wait::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(100deg, transparent 20%, var(--ph-white) 50%, transparent 80%);
-  opacity: 0.8;
+  background: linear-gradient(100deg, transparent 15%, var(--ph-white) 50%, transparent 85%);
   transform: translateX(-100%);
-  animation: ph-photo-sweep 1.8s linear infinite;
+  animation: ph-photo-sweep 1.4s ease-in-out infinite;
   pointer-events: none;
 }
 @keyframes ph-photo-sweep {

@@ -80,6 +80,8 @@ test('lv9_c4d_the_cue_stays_from_the_shutter_until_the_picture', async () => {
   const src = tile('03 · Container 3').querySelector('img')!.getAttribute('src')!;
   expect(src.startsWith('/api/phone/v1/photos/209/preview?pair=T')).toBe(true);
   expect(src).toContain('v=k1');
+  // CR6 SW2: the cue stays until the picture has loaded.
+  fireEvent.load(tile('03 · Container 3').querySelector('img')!);
   expect(wait(tile('03 · Container 3'))).toBeNull();
 });
 

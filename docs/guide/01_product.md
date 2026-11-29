@@ -280,8 +280,9 @@ label printed itself. Same key and store as conversations; labels need the scope
     more than 48 px above or below the strip puts the photo back and asks nothing. **The drop shows at once**; if
     the Mac refuses, the strip goes back and the phone says why; after 8 s without an answer it goes back and asks the
     Mac again. An empty shot and the Free shot tile never lift (their long press is a tap). **A photo on its way
-    shows a quiet loading cue from the shutter until its picture** (LV9, book 10J LV-D21 (1)), in the live screen's
-    strip and in the Preview's: a template shot the camera has fired for shows a slow light moving over grey in
+    shows a clearly visible loading sweep from the shutter until the picture is shown** (LV9, book 10J LV-D21 (1);
+    CR6 SW: also while the picture downloads, the same in the strip, the Preview's photo row and the Preview's
+    picture), in the live screen's strip and in the Preview's: a template shot the camera has fired for shows a white band moving over grey in
     place of its template picture and keeps its number; a capture on its way to the Condition images (or to the end
     of Main in a session without a template) shows a waiting tile at the end of that group. "On its way" is the
     Mac's own rule: from the reported shutter until the photo exists on the Mac, at most 5 minutes. Waiting tiles
