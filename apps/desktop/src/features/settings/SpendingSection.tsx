@@ -5,7 +5,7 @@ import { researchSpending, type SpendingReport } from '@/services/research';
 const sourceNames: Record<string, string> = { research: 'Research', writer: 'Writer', search_window: 'Search window' };
 const stageNames: Record<string, string> = { observe: 'Look at photos', find: 'Visual search', read: 'Read pages', compare: 'Compare', labels: 'Labels', condition: 'Condition', decide: 'Decide', write: 'Write texts' };
 
-/** A read on opening, over the durable cost ledger and the older run totals. */
+/** A read on opening, over the durable cost ledger (a deleted session's cost stays, shown as "Deleted session"). */
 export function SpendingSection({ active }: { active: boolean }) {
   const [report, setReport] = useState<SpendingReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +33,9 @@ export function SpendingSection({ active }: { active: boolean }) {
       </section>)}
     {report && report.sessions.length > 0 && <section aria-label="Costliest sessions">
       <h3 className="font-semibold">Costliest sessions</h3>
-      <ul>{report.sessions.map(row => <li key={row.session_id}><button type="button" onClick={() => { window.location.hash = `#/session/${row.session_id}`; }}>{row.name} · {row.sku} {money(row.micro_usd)}</button></li>)}</ul>
+      <ul>{report.sessions.map((row, index) => row.session_id === null
+        ? <li key={`deleted-${index}`}>Deleted session {money(row.micro_usd)}</li>
+        : <li key={row.session_id}><button type="button" onClick={() => { window.location.hash = `#/session/${row.session_id}`; }}>{row.name} · {row.sku} {money(row.micro_usd)}</button></li>)}</ul>
     </section>}
   </div>;
 }

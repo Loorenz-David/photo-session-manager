@@ -427,7 +427,17 @@ fn c1a_open_creates_all_domain_columns() {
         ),
         (
             "research_call_costs",
-            &["call_id", "run_id", "stage", "started_at", "cost_micro_usd"],
+            &[
+                "id",
+                "call_id",
+                "run_id",
+                "session_id",
+                "deleted_session",
+                "source",
+                "stage",
+                "started_at",
+                "cost_micro_usd",
+            ],
         ),
         (
             "research_outbound",

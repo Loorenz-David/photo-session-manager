@@ -1,7 +1,7 @@
-import { commands, type ExportSelectionDto, type ResearchStatusDto_Serialize, type SpendingDto, type SecretsInputDto, type SecretsStateDto, type SessionResearchDto_Serialize, type StepViewDto_Serialize } from './bindings';
+import { commands, type ExportSelectionDto, type ResearchStatusDto_Serialize, type SpendingDto_Serialize, type SecretsInputDto, type SecretsStateDto, type SessionResearchDto_Serialize, type StepViewDto_Serialize } from './bindings';
 import { unwrap } from './sessions';
 
-export type SpendingReport = SpendingDto;
+export type SpendingReport = SpendingDto_Serialize;
 export async function researchSpending(): Promise<SpendingReport> {
   return unwrap(await commands.researchSpending());
 }

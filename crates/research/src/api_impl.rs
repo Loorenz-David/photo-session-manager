@@ -56,12 +56,11 @@ impl ResearchService {
 
 impl ResearchApi for ResearchService {
     fn spending(&self) -> Result<crate::spending::SpendingReport> {
-        let (calls, runs, sessions) = self
+        let (calls, sessions) = self
             .store
             .research_transaction(|tx| crate::spending::read(tx.conn()))?;
         Ok(crate::spending::report(
             &calls,
-            &runs,
             &sessions,
             self.clock.now_ms(),
             &chrono::Local,

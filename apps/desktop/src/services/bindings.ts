@@ -157,7 +157,7 @@ export const commands = {
 	 */
 	attributeFillDefaults: (itemId: CommandId) => typedError<number, CommandError>(__TAURI_INVOKE("attribute_fill_defaults", { itemId })),
 	researchStatus: (sessionId: CommandId) => typedError<ResearchStatusDto_Serialize, CommandError>(__TAURI_INVOKE("research_status", { sessionId })),
-	researchSpending: () => typedError<SpendingDto, CommandError>(__TAURI_INVOKE("research_spending")),
+	researchSpending: () => typedError<SpendingDto_Serialize, CommandError>(__TAURI_INVOKE("research_spending")),
 	/**  A6: the research state of every session that has one (or of `session_id` only), in one call. */
 	researchOverview: (sessionId: CommandId | null) => typedError<SessionResearchDto_Serialize[], CommandError>(__TAURI_INVOKE("research_overview", { sessionId })),
 	researchRun: (sessionId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("research_run", { sessionId })),
@@ -2898,8 +2898,19 @@ export type SessionRowResponse_Serialize = {
 	changes: PublishedChangesResponse | null,
 };
 
-export type SessionSpendDto = {
-	session_id: number,
+export type SessionSpendDto = SessionSpendDto_Serialize | SessionSpendDto_Deserialize;
+
+export type SessionSpendDto_Deserialize = {
+	/**  `null` = a deleted session (SP6 v2: shown as "Deleted session", not openable). */
+	session_id?: number | null,
+	name: string,
+	sku: string,
+	micro_usd: number,
+};
+
+export type SessionSpendDto_Serialize = {
+	/**  `null` = a deleted session (SP6 v2: shown as "Deleted session", not openable). */
+	session_id: number | null,
 	name: string,
 	sku: string,
 	micro_usd: number,
@@ -3046,11 +3057,20 @@ export type SourceSpendDto = {
 	micro_usd: number,
 };
 
-export type SpendingDto = {
+export type SpendingDto = SpendingDto_Serialize | SpendingDto_Deserialize;
+
+export type SpendingDto_Deserialize = {
 	today: PeriodDto,
 	month: PeriodDto,
 	total: PeriodDto,
-	sessions: SessionSpendDto[],
+	sessions: SessionSpendDto_Deserialize[],
+};
+
+export type SpendingDto_Serialize = {
+	today: PeriodDto,
+	month: PeriodDto,
+	total: PeriodDto,
+	sessions: SessionSpendDto_Serialize[],
 };
 
 export type StageSpendDto = {

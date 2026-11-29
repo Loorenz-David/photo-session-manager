@@ -25,7 +25,7 @@ fn model(stage: Stage, unit: &str) -> CallRequest {
         listing_images: vec![],
     })
 }
-fn ledger(h: &Harness) -> Vec<(i64, i64, String, i64, i64)> {
+fn ledger(h: &Harness) -> Vec<(Option<i64>, i64, String, i64, i64)> {
     h.query(|conn| { let mut stmt = conn.prepare("SELECT call_id,run_id,stage,started_at,cost_micro_usd FROM research_call_costs ORDER BY call_id").unwrap();
         stmt.query_map([], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?))).unwrap().collect::<rusqlite::Result<_>>().unwrap() })
 }
@@ -63,7 +63,7 @@ fn cr1_c6a_each_gateway_call_keeps_a_matching_ledger_row() {
         calls
             .iter()
             .map(|call| (
-                call.id,
+                Some(call.id),
                 call.run_id,
                 call.stage.clone(),
                 call.started_at,
@@ -124,7 +124,7 @@ fn cr1_c6d_ensure_backfills_once() {
         calls
             .iter()
             .map(|call| (
-                call.id,
+                Some(call.id),
                 call.run_id,
                 call.stage.clone(),
                 call.started_at,
@@ -183,7 +183,7 @@ fn cr1_c7a_spending_periods_match_the_local_day_cap_source() {
         (1_500, 1_900, 6_900)
     );
     let today = h
-        .query(|conn| store::call_costs(conn).unwrap())
+        .query(|conn| store::ledger_costs(conn).unwrap())
         .into_iter()
         .filter(|(at, _)| {
             Local
@@ -265,6 +265,13 @@ fn cr1_c7d_older_run_without_calls_counts_as_earlier_research() {
         .unwrap()
         .timestamp_millis();
     h.query(|conn| conn.execute("UPDATE research_runs SET trigger='manual',started_at=?1,cost_micro_usd=7000 WHERE id=?2", rusqlite::params![earlier,run]).unwrap());
+    // CR4 (SP1 v2): a run's cost without call rows becomes a ledger row at the backfill (here the
+    // path of a database that never had the ledger).
+    h.query(|conn| {
+        conn.execute_batch("DROP TABLE research_call_costs")
+            .unwrap()
+    });
+    schema::ensure(h.store()).unwrap();
     let report = h.service.spending().unwrap();
     assert_eq!(report.month.earlier_micro_usd, 7_000);
     assert_eq!(report.total.earlier_micro_usd, 7_000);

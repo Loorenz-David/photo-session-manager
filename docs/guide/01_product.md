@@ -47,7 +47,7 @@ What the person sees; the mechanics are in `02_architecture.md` §Research.
   condition photos, and writes **suggested** values into the item's form. Each suggestion carries a
   confidence (`low`, `medium`, `high`), a reason and the links it relied on. Models are OpenAI's, one
   model and effort per stage (Settings → Research → Stages).
-- **AI spending (A35).** Settings → AI spending shows today, this month and all time by Research, Writer and Search window, with stages and the costliest sessions. Per-call costs survive the expiry of detailed call records; older run totals without calls appear as "Earlier runs".
+- **AI spending (A35).** Settings → AI spending shows today, this month and all time by Research, Writer and Search window, with stages and the costliest sessions. Per-call costs survive the expiry of detailed call records; older run totals without calls appear as "Earlier runs". **Paid cost stays (CR4, A35 follow-up (11)):** deleting a session never lowers any total, source or stage, nor today's spend that the day limit checks; among the costliest sessions a deleted one reads "Deleted session" (one entry per deletion) and cannot be opened.
 - **When it runs.** Only on an explicit request: the header button **"Arranged — next"** (marks the
   open session arranged, queues its run, then goes to the Sessions page with the New session dialog
   open and its field focused (A19); shown as "Arranged ✓ — next" once marked, and an "Arranged" pill in

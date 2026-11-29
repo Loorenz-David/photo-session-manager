@@ -897,7 +897,15 @@ chosen** (key not in `fill_keys`; treated exactly as never-written) · **derived
 (`attribution_keys`; HA2: never above `low` on looks alone) · **measured** (dimension, weight) ·
 **visible** (everything else).
 
-`gateway.rs` writes `research_call_costs` with each call cost update. `schema::ensure` backfills older calls. Retention removes detailed `research_calls` but keeps ledger rows. `spending::report` totals the ledger and the remainder of older run costs by local calendar period; `ResearchApi::spending` supplies Settings.
+**The cost ledger (CR1; v2 CR4, corrections master plan §5 SP v2).** `research_call_costs (id, call_id UNIQUE, run_id,
+session_id, deleted_session, source, stage, started_at, cost_micro_usd)`: one row per paid call, written by the gateway
+with each cost update (`store::record_call_cost`: the call's run, the run's session, `source` = `spending::Source::of`
+the run's trigger). `call_id`, `run_id`, `session_id` name a row only while it exists: retention (`store::delete_call`)
+sets `call_id` NULL, and "Delete session" (`crates/infra/src/sqlite/session_delete.rs`) sets all three NULL and gives
+the rows a `deleted_session` number; no row is ever deleted. `schema::ensure` backfills once when it creates this shape
+(from CR1's five-column table: copied rows, orphans with source research, run remainders as stage-less rows).
+`spending::report` and today's spend for the day limit (`store::ledger_costs` → `rules::cost::day_spend`) read the
+ledger alone; `ResearchApi::spending` supplies Settings (a deleted session's entry has `session_id: None`).
 
 ### Storage
 - Every research table is in the app database and written inside the app store's transactions

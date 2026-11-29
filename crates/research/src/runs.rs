@@ -150,10 +150,12 @@ impl ResearchService {
         })
     }
 
+    /// MC-A8's today's spend over the ledger (SP4 v2): the rows the spending report reads, so a
+    /// deleted session or an expired call never lowers it.
     fn today_spend(&self) -> Result<i64> {
         let calls = self
             .store
-            .research_transaction(|tx| store::call_costs(tx.conn()))?;
+            .research_transaction(|tx| store::ledger_costs(tx.conn()))?;
         Ok(day_spend(&calls, self.clock.now_ms(), &chrono::Local))
     }
 

@@ -229,8 +229,9 @@ pub struct PeriodDto {
 }
 #[derive(Serialize, Type)]
 pub struct SessionSpendDto {
-    #[specta(type = specta_typescript::Number)]
-    pub session_id: i64,
+    /// `null` = a deleted session (SP6 v2: shown as "Deleted session", not openable).
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub session_id: Option<i64>,
     pub name: String,
     pub sku: String,
     #[specta(type = specta_typescript::Number)]
