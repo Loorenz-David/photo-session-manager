@@ -3,7 +3,9 @@
 # Each needs the one before it approved (the Tracker line of its plan file). No projection, no inventory session (master_plan_corrections.md §3).
 # Implementer: the runner default (Codex) for CR1–CR3; no plan carries `implementer: fable` (owner 2026-11-28). CR3 is difficulty: high.
 # CR4 (A35 follow-up (10), (11), added 2026-11-29): launched with PSM_IMPLEMENTER=claude (owner 2026-11-28 "you can continue using claude"); difficulty: medium.
+# CR5 (changelog D22, added 2026-11-29): launched with PSM_IMPLEMENTER=claude; difficulty: medium; the work-Mac build after it needs the sidecar built with --sdk.
 CR1_quick_fixes
 CR2_search_window
 CR3_photos_while_checking
 CR4_photo_numbers_and_paid_cost
+CR5_live_measurements

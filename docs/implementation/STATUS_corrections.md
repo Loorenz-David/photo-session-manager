@@ -82,6 +82,12 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   used); a Wi-Fi travel router only if the measured session shows Wi-Fi overload; otherwise keep the setup as is.
   → CR5's try-out drops the Ethernet stretch (amend the plan when the planner returns); keep the one-phone stretch.
 
+- **CR5 planned (2026-11-29, Opus planner, handoff r3, 0 owner cards):** 2 units, 9 criteria, 29 rows. Found: a
+  "repeat" is a local SDK copy (lab: ≤ 1 ms, no air time), so repeats do not explain the fps drop; the sidecar measured
+  pull time and dropped it, and the window before a stop was lost (→ a `final` stats line); pings get numbers for
+  round trip; Mac Wi-Fi via CoreWLAN (objc2 already in the lock; not probed live). Try-out cable stretches removed by
+  the orchestrator (owner: wireless only).
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -92,7 +98,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR5_live_measurements | each hop of the live picture measured every 10 s (camera, Mac Wi-Fi, each phone, the phone's own view); no help texts over the phone preview | planning |
 
 ## Run in flight
-`claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_plan_r3.md`, started 2026-11-29.
+`PSM_IMPLEMENTER=claude tools/pipeline/run_phase.sh phase CR5_live_measurements`, started 2026-11-29.
 
 ## Next
 Owner tests the branch (one combined list relayed 2026-11-29) and merges PR #34; then the work Mac. Remaining notes

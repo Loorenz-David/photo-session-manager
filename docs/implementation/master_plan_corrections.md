@@ -10,14 +10,20 @@ book is RATIFIED 2026-10-24, A35 recorded with the owner's answers of 28 Nov) an
 **v2 (2026-11-29, planner Opus 5.5, plan round 2):** the fourth milestone `CR4_photo_numbers_and_paid_cost` from the
 **A35 follow-up (10), (11)** (owner 2026-11-29, after the CR3 review); amends §5 EK1 and SP, adds EK1A, §4.5, and the
 CR4 rows of §3, §4.4, §6, §7, §8, §10.
+**v3 (2026-11-29, planner Opus 5.5, plan round 3):** the fifth milestone `CR5_live_measurements` from changelog **D22**
+(owner 2026-11-29, after the first real work session with the phone): measure every hop of the live picture, change
+nothing else in it; no standing help texts over the phone's live preview. Adds §4.6, §5 **LM** and **NH**, and the CR5
+rows of §1, §2, §3, §4.4, §6, §7, §8, §9, §10.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
 in A35 and the chapters it amends; §5 below is what A35 leaves to planning: the exact rules of the mechanisms that can
 fail silently. Where A35 and this file differ, A35 wins and this file is amended. **v2:** also the A35 follow-up
-(10) one numbering for photos and (11) paid AI cost stays counted (milestone CR4).
+(10) one numbering for photos and (11) paid AI cost stays counted (milestone CR4). **v3:** also D22 (1) the live
+picture measured end to end and (2) no help texts over the phone's live preview (milestone CR5).
 
-**Not in this track:** live preview (10J untouched); the phone; a Claude Design prototype (owner: "a simple and straight
+**Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
+nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0); a Claude Design prototype (owner: "a simple and straight
 forward design using what we already have": existing components and tokens only, `docs/intention/evidence/design_handoff.md`);
 the export of research files (MC-A11) does not gain the evidence kind; the measuring tape (10I, parked).
 
@@ -25,9 +31,10 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH) |
+| What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -57,6 +64,19 @@ orchestrator folds them).
   strict schemas accepting `description`, has no row and is stated in the plan's Notes). **Implementer: Claude**: the
   orchestrator launches with `PSM_IMPLEMENTER=claude` (owner 2026-11-28 "you can continue using claude"); the plan sets
   no `implementer:` key. CR4 needs no other backlog item.
+- **CR5 (v3, 2026-11-29).** A fifth milestone of two units (D22 (1), (2)), `depends_on: [CR4_photo_numbers_and_paid_cost]`
+  (same worktree and guide files; no code overlap), `difficulty: medium`, **implementer Claude** (`PSM_IMPLEMENTER=claude`,
+  no `implementer:` key). **Projection off.** Reason: every fixture is this repo's own shape (our sidecar's events, our
+  log lines, our `client_stats` message, the fake `LinkProbe`); the externally owned shapes at a test boundary are
+  grounded, not invented: a WebSocket peer answers a ping with its payload (installed `tungstenite-0.29.0`
+  `src/protocol/mod.rs:668–674`; RFC 6455 §5.5.2–5.5.3 for browsers) and axum 0.8.9 hands the pong to our reader
+  (`src/extract/ws.rs:829–834`); a browser `CloseEvent` has `code` and `reason`; `navigator.connection` has `type` (the
+  Network Information API's `ConnectionType`) and `downlink` (Mbps) where offered (Chrome on Android), nothing on Safari.
+  The one native API (CoreWLAN) has **no criterion row** (the fake probe stands in): CR5·U1 task 0 checks it on this Mac
+  and its absence only turns values into `-`. **Log rows** read lines written on the phone server's own thread, so their
+  test bodies run in `psm_testkit::isolation::in_own_process` with a process-wide subscriber (p53 precedent). The
+  sidecar part builds and tests in stub mode (`tools/sidecar/build.sh --stub --test`); **the work-Mac app must be built
+  with `--sdk`** (the stub helper has no live view).
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -184,6 +204,9 @@ orchestrator folds them).
 - **CR4 (v2):** `crates/research/tests/engine/{cr4_photo_numbers.rs, cr4_ledger.rs}`; inline in `spending.rs`;
   `crates/testkit/tests/suite/research/cr4_paid_cost.rs` (listed in `research/mod.rs`); UI
   `apps/desktop/src/features/settings/__tests__/cr4_deleted_session.test.tsx`.
+- **CR5 (v3):** C++ `native/camera-sidecar/tests/test_liveview.cpp` (`cr5_c1…` cases); inline in
+  `crates/integrations/src/phone/{client_stats.rs, link.rs}`; `crates/testkit/tests/suite/cr5_live_measurements.rs` (+
+  its `mod` line); UI `apps/desktop/src/phone/__tests__/{cr5_client_stats.test.tsx, cr5_no_help_texts.test.tsx}`.
 
 ### 4.5 CR4 — photo numbers, paid cost (v2, 2026-11-29)
 - **Photo numbers** (research crate, `stages.rs`): `OBSERVE`, `CONDITION` texts of EK1A; request `photos` entries
@@ -201,6 +224,50 @@ orchestrator folds them).
   header comment says why the ledger is detached, not deleted.
 - **Desktop:** `SessionSpendDto.session_id: Option<i64>` (TS `number | null`), bindings regenerated;
   `SpendingSection.tsx` shows a `null` id as the text "Deleted session".
+
+### 4.6 CR5 — live measurements, no help texts (v3, 2026-11-29)
+- **Sidecar** (`native/camera-sidecar/`): `LiveViewFrame.pull_us: int64_t` (`include/crlab/camera.hpp`; `pull_ms` stays);
+  `class LiveStats` in `include/crlab/liveview.hpp` (header-only, beside `LivePacer`): `reset(uint32_t epoch, int64_t
+  now_ms)`, `on_pull(PullKind kind, uint32_t sdk_error, int64_t pull_us, bool forwarded, uint32_t frame_no, size_t
+  jpeg_bytes)`, `bool size_changed(uint16_t width, uint16_t height)`, `bool due(int64_t now_ms) const` (≥ 10 000 ms since
+  the window start), `Fields window(int64_t now_ms, bool final)` (the LM1 window fields; restarts the window); a
+  1-decimal number in `Fields` (`json_log.hpp/.cpp`; name delegated). Events: `liveview.stats` (fields LM1),
+  `liveview.frame_size {epoch, width, height}`.
+- **Integrations** `crates/integrations/src/phone/link.rs`: `pub trait LinkProbe: Send + Sync { fn sample(&self) ->
+  LinkSample; fn interfaces(&self) -> Vec<Interface>; }`, `LinkSample {wifi: Option<WifiSample>, wired: Vec<String>}`,
+  `WifiSample {interface: String, rssi_dbm: Option<i32>, noise_dbm: Option<i32>, tx_mbps: Option<f64>, channel:
+  Option<u32>, band: Option<Band>, width_mhz: Option<u32>}`, `enum Band {Ghz2_4, Ghz5, Ghz6}`, `pub use
+  psm_infra::net::Interface` (below), `pub struct SystemLink`
+  (`psm_infra::wifi`, `psm_infra::net::interfaces`), `pub fn via(peer: IpAddr, interfaces: &[Interface]) -> String`,
+  `pub fn link_line(sample: &LinkSample, camera: &str) -> String`. `crates/integrations/src/phone/client_stats.rs`:
+  `ClientStats` (the LM6 fields), `Reconnect {code: u16, reason: String, down_ms: u64}`, `Net {kind: Option<String>,
+  downlink_mbps: Option<f64>}`, `pub fn parse(text: &str) -> Result<ClientStats, Rejected>`, `pub fn line(viewer: ViewerId,
+  pairing: i64, stats: &ClientStats) -> String`, `pub const CLIENT_STATS_MAX_BYTES: usize = 2048`. `PhoneTimings` +
+  `report: Duration` (default 10 s). `PhoneConfig` + `link: Arc<dyn LinkProbe>`; `PhoneConfig::for_settings(settings,
+  web_root, host, link)`.
+- **Infra** `crates/infra/src/net.rs`: `pub struct Interface {name: String, ipv4: Ipv4Addr, netmask: Ipv4Addr,
+  loopback: bool, ethernet: bool, running: bool}` and `pub fn interfaces() -> Vec<Interface>` (every interface that is up
+  with an IPv4, in `getifaddrs` order; `ethernet` = its `AF_LINK` entry has `sdl_type == IFT_ETHER`); new
+  `crates/infra/src/wifi.rs`: `pub struct WifiReading {interface: String, rssi: i64, noise: i64, transmit_rate: f64,
+  channel: Option<(i64 /*number*/, i64 /*band code*/, i64 /*width code*/)>}` (CoreWLAN's raw values) and `pub fn
+  wifi_reading() -> Option<WifiReading>` (macOS; `None` elsewhere); `SystemLink` maps it to `WifiSample` (LM3).
+  `crates/infra/Cargo.toml` + `objc2 = "0.6"` (already in `Cargo.lock`).
+- **Testkit** `crates/testkit/src/phone.rs`: `pub struct FakeLink` (a settable `LinkSample` and interface list),
+  `TestPhone::start_with_link(a, timings, link)`; `TestPhone::start` timings gain `report`.
+- **Phone** `apps/desktop/src/phone/stats.ts`: `export const REPORT_MS = 10_000`, `export class ClientStatsCollector`
+  (`received()`, `drawn(drawMs, at)`, `hidden(at)`, `visible(at)`, `closed(code, reason, at)`, `opened(at)`,
+  `report(at, connection) → ClientStatsMessage`), `export type ClientStatsMessage` (LM6). `LiveCanvas` gains a per-frame
+  draw callback (`onFrameDrawn(drawMs)`).
+- **No help texts** (U2): removed `hintText` (`state.ts`), `HOLD_HINT` (`PhotoDrawer.tsx`), `.ph-hint-row`,
+  `.ph-photo-hint` (`phone.css`); the notice element `data-testid="camera-notice"` (`Stage.tsx`).
+- **Log lines (never an address, SSID, BSSID, token or path):** `camera.event liveview.stats …` (LM1 fields),
+  `camera.event liveview.frame_size epoch= width= height=`, `live.source start= link= frames_10s= repeats_10s=
+  errors_10s= via=`, `live.link wifi= rssi= noise= tx_mbps= channel= band= width_mhz= wired= camera=`, `live.viewer
+  viewer= pairing= sent_10s= skipped_10s= bytes_10s= send_ms_avg= send_ms_max= pings_10s= pongs_10s= ping_ms_avg=
+  ping_ms_max= client_rejected_10s=`, `phone.viewer opened viewer= pairing= reason=open via=`, `phone.viewer closed
+  viewer= pairing= reason= heard_ms_ago= life_ms= frames= bytes=`, `phone.client_stats viewer= pairing= window_ms= rx=
+  drawn= gap_ms_avg= gap_ms_max= draw_ms_avg= draw_ms_max= hidden_ms= reconnects= closes= net= downlink_mbps=`. The
+  demand line `live.viewer viewer= pairing= live= visible= sent_10s= skipped_10s=` is unchanged.
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -501,6 +568,117 @@ listed as today); `selected_page` → "From the page you selected". For `photos`
 non-empty, a secondary button "also on 1 listing" / "also on <n> listings" that shows the source links (`ResearchLink`)
 when pressed. `None` → no lead (as today).
 
+### LM — Live measurements (v3, 2026-11-29; changelog D22 (1); CR5·U1)
+**LM0 Scope and cost.** Each hop of the live picture writes **one summary line per 10 s per source** (the sidecar's
+pull loop, the Mac's link, each phone viewer, each phone) plus one line per viewer open, viewer close, frame-size change
+and live-view stop; **never a line per frame**. No SDK call is added (the existing pulls are timed and counted). No line
+holds an IP address, SSID, BSSID, MAC address, token or path; interfaces are named (`en0`). Values are integers or one
+decimal (rounded half away from zero); an absent value is `-`. Unchanged: `LivePacer` and FC2's table, FC3, `FrameRecord`,
+HB1–HB5, `PhoneTimings` defaults (ping 5 s, idle close 15 s, stall close 15 s; the new `report` 10 s = today's hard-coded
+period), PH5/PH5a close rules, PH7 demand and reconnect rules. Cost: sidecar = two clock reads and a few additions per
+pull; link = a few CoreWLAN reads and one `getifaddrs` per 10 s (passive: nothing is sent); viewer = one clock read per
+write, an 8-byte ping payload on the pings already sent every 5 s; phone = counters per frame and one text of ≤ 2 048
+bytes (typically ~300) per 10 s against 1–3 MB/s of frames.
+**LM1 Sidecar window** (`liveview.stats`, the pull thread, every 10 s of its monotonic clock as today, and once more with
+`final: true` in `LiveRunner::stop` of a streaming epoch, after the pull thread is joined and before
+`liveview.stopped`). Kept as today: `epoch`, `frames`, `repeats`, `errors` (cumulative per epoch), `fps`. Added, over the
+window since the previous line (or the epoch's start): `window_ms`; `pulls` = calls of `pull_live_view_frame`; by result
+(FC2 table): `new_frames` (Ok, forwarded), `same_frames` (Ok, not forwarded: a repeat), `not_updated` (NotUpdated),
+`empty` (Error with `sdk_error` 0: buffer size 0, no data, not connected), `failed` (Error with `sdk_error` ≠ 0);
+`pulls` = their sum (Unsupported ends the loop and is not counted); `error_codes` = the `failed` pulls by code,
+`"0x%08X:<n>"` joined by `,` in ascending code order, `"-"` when none; `pull_ms_avg`, `pull_ms_max` = the time of
+`GetLiveViewImageInfo` + `GetLiveViewImage` of every pull (`pull_us`, steady clock), in ms with one decimal, `0.0` when
+no pull; `jpeg_bytes_avg` (integer, rounded), `jpeg_bytes_max` over `new_frames`, `0` when none; `frame_gaps` = Σ over
+new frames with `frame_no ≠ 0` whose previous new numbered frame of the epoch exists of `frame_no − previous − 1` when
+positive; `final` (bool). **`liveview.frame_size {epoch, width, height}`** when a forwarded frame's SOF size (`FrameRecord::jpeg_size`) differs from the
+previous forwarded frame's in the epoch, the first forwarded frame included. Every field reaches the Mac's log through
+the generic `camera.event` line (`sidecar/client.rs:94–111`); the Mac's parser reads none of the added fields, so an
+older helper's line still parses.
+**LM2 `live.source … via=`.** The adapter's existing line gains `via=`: `usb` for a Cable link; for a Wireless link
+`via(camera address, psm_infra::net::interfaces())` with the address of the camera's last `camera.discovered` over Wi-Fi;
+no address → `unknown`.
+**LM3 The Mac's link.** `live.link wifi=<interface|none> rssi=<dBm> noise=<dBm> tx_mbps=<integer> channel=<n>
+band=<2.4|5|6> width_mhz=<20|40|80|160> wired=<names joined "+"|none> camera=<usb|wifi|off>` (`link_line`). Written by the
+phone server at every `report` tick while `hub.state()` is `Live` **or** at least one socket is open (`camera` = `usb`
+for `Live{Cable}`, `wifi` for `Live{Wireless}`, else `off`); never otherwise. `SystemLink::sample`: CoreWLAN
+`[[CWWiFiClient sharedWiFiClient] interface]`; none → `wifi: None`; else `interface` = `interfaceName`, `rssi_dbm` =
+`rssiValue` and `noise_dbm` = `noiseMeasurement` (0 → absent), `tx_mbps` = `transmitRate` (0 → absent; logged rounded to
+an integer), from `wlanChannel` (nil → all three absent): `channel` = `channelNumber` (0 → absent), `band` = `channelBand`
+1 → 2.4, 2 → 5, 3 → 6, else absent, `width_mhz` = `channelWidth` 1 → 20, 2 → 40, 3 → 80, 4 → 160, else absent. **Never
+read:** `ssid`, `bssid`, `hardwareAddress`, `countryCode`, any address. `wired` = the interfaces that are up and running,
+of `AF_LINK` type Ethernet, not loopback, with a private IPv4, other than the Wi-Fi interface, in `getifaddrs` order,
+each once. `via(peer, interfaces)`: an IPv4 peer (or IPv4-mapped IPv6) → the first interface (list order) with `peer &
+netmask == ipv4 & netmask`; no match or another IPv6 → `unknown`.
+**LM4 Per-viewer window** (each socket at each `report` tick, the existing periodic line extended; window = since its
+previous line): `live.viewer viewer= pairing= sent_10s=` (binary frame writes completed, as today) `skipped_10s=`
+(offered − sent, as today, HB4) `bytes_10s=` (Σ lengths of those binary messages: 32-byte header + JPEG; text messages
+not counted) `send_ms_avg= send_ms_max=` (per completed binary write: from handing it to `sink.send` to its completion,
+one decimal; `-` when none) `pings_10s=` (pings written) `pongs_10s=` (pongs read that answer a ping of this socket)
+`ping_ms_avg= ping_ms_max=` (from handing the ping to `sink.send` to reading its pong, one decimal; `-` when none)
+`client_rejected_10s=` (texts that are neither a valid demand nor a valid `client_stats`). Each ping's payload = its
+number on the socket (from 1) as 8 bytes little-endian; a pong whose payload is not an outstanding number is not
+counted (it still counts as heard, as every message does today).
+**LM5 Open and close.** `phone.viewer opened viewer= pairing= reason=open via=<via(peer, link.interfaces())>` (peer =
+the upgrade request's connect info). `phone.viewer closed viewer= pairing= reason=<unchanged set> heard_ms_ago=<ms from
+the last message read from the phone, of any kind, to the close> life_ms=<ms since open> frames=<binary frames
+written in the socket's life> bytes=<their bytes>`.
+**LM6 `client_stats`** (phone → Mac text on the existing socket; PH5 amended in effect). Shape, every key required:
+`{"type":"client_stats","v":1,"window_ms":int,"frames_rx":int,"frames_drawn":int,"gap_ms_avg":num|null,
+"gap_ms_max":num|null,"draw_ms_avg":num|null,"draw_ms_max":num|null,"hidden_ms":int,"reconnects":[{"code":int,
+"reason":string,"down_ms":int}],"net":{"type":string|null,"downlink_mbps":num|null}|null}`. The Mac (`parse`; a text
+that is not a demand) **rejects** — ignores, counts in `client_rejected_10s`, never logs its content — when: **R1** it is
+longer than 2 048 bytes; **R2** it is not a JSON object; **R3** `type` ≠ `"client_stats"` or `v` ≠ 1; **R4** it has a key
+outside the shape (at the top, in an entry of `reconnects`, or in `net`); **R5** a key of the shape is missing; **R6**
+`window_ms`, `frames_rx`, `frames_drawn`, `hidden_ms`, `code` or `down_ms` is not a non-negative integer; **R7**
+`window_ms` or `hidden_ms` > 600 000, `frames_rx` or `frames_drawn` > 100 000, `code` > 4 999, `down_ms` > 86 400 000;
+**R8** a ms field is neither `null` nor a finite number in 0…600 000; **R9** `reconnects` is not an array or has more than
+8 entries; **R10** a `reason` is longer than 32 characters or has a character outside `[A-Za-z0-9_.-]`; **R11** `net` is
+neither `null` nor an object whose `type` is `null` or one of `bluetooth cellular ethernet mixed none other unknown
+wifi wimax` and whose `downlink_mbps` is `null` or a number in 0…10 000. Accepted → one line `phone.client_stats
+viewer= pairing= window_ms= rx=<frames_rx> drawn=<frames_drawn> gap_ms_avg= gap_ms_max= draw_ms_avg= draw_ms_max=
+hidden_ms= reconnects=<entries> closes=<code:down_ms:reason ("-" when empty) joined by ",", "-" when none>
+net=<type|-> downlink_mbps=<one decimal|->` (ms values one decimal, `null` → `-`). A `client_stats` counts as heard
+(PH5: any message). A phone page without it sends nothing; nothing else changes.
+**LM7 The phone's report** (`ClientStatsCollector`, clock `Date.now()`). The window runs from the last report **sent**
+(before the first report, from the socket's first open). `frames_rx` = binary messages that decode as a frame (before the gen/seq filter); `frames_drawn`
+= frames drawn on the canvas; `gap_ms` = between consecutive draws (the first draw after a report pairs with the last
+draw before it); `draw_ms` = from `createImageBitmap` called to `drawImage` done, per drawn frame; avg and max with one
+decimal, `null` with no value (gap needs two draws); `hidden_ms` = time with `document.visibilityState === 'hidden'`
+in the window; `reconnects` = each close of the socket that was followed by an open, in order, `{code, reason (each
+character outside [A-Za-z0-9_.-] replaced by "_", cut to 32), down_ms (close → next open)}`, the last 8 kept; `net` =
+`navigator.connection` → `{type: its type or null, downlink_mbps: its downlink to one decimal or null}`, absent →
+`null`. Sending: on each open a timer of `REPORT_MS` (10 000) starts; at each tick, if the socket is open, one message is
+sent and the counters restart; on close the timer stops (nothing is sent while closed; the counts carry to the next
+report). A close by `stop()` or a revoke (4401) is not a reconnect.
+**LM8 The guide.** `docs/guide/05_working.md` §Where the logs are gets a row per LM line (what it means) and a recipe
+**"How to read a drop"**: (1) find the time (the owner's note, a `phone.viewer closed`, a `sdk.on_warning`); (2) camera →
+Mac: the `camera.event liveview.stats` lines before it — `new_frames`/`fps` falling with `frame_gaps` 0 and small
+`pull_ms_*` = the camera sent fewer frames (camera Wi-Fi, a RAW upload: 10J §Shared Wi-Fi); `failed` and its
+`error_codes`, `sdk.on_warning`/`sdk.on_disconnected` = the camera link dropped; the `final=true` line = the last window
+before live view stopped; a large `pull_ms_max` = the Mac or the SDK waited; (3) the Mac: `live.link` before it — RSSI
+falling (below about −70), noise rising, `tx_mbps` dropping, a channel or band change, `wired=` (was the cable carrying
+it), and `via=` of the camera (`live.source`) and of each phone (`phone.viewer opened`); (4) Mac → phone: `live.viewer`
+of that viewer — `skipped_10s` high with `send_ms_max` and `ping_ms_*` rising = that phone's link is slow; then
+`phone.viewer closed … reason=idle heard_ms_ago=` (silent that long); (5) the phone: `phone.client_stats` — `rx` well
+below the Mac's `sent_10s` = frames still in flight (the link); `drawn` well below `rx` with high `draw_ms_*` = the phone
+itself cannot keep up; high `gap_ms_max` with normal `rx` = drawing stalls; `hidden_ms` > 0 = screen off or app switched;
+`closes` with 1006 and long `down_ms`, or `net=cellular` = the phone lost the Wi-Fi; (6) compare the stretches (one
+phone vs two; Ethernet vs Wi-Fi).
+**Invariant LM.** For the same inputs the live picture behaves exactly as before CR5 (frames forwarded, offered, skipped,
+sent and drawn; demand, pings every `ping`, close reasons and timings, reconnect delays); every new line is a summary at
+the LM0 cadence; no new line or message holds an address, SSID, BSSID, token or path; a phone message that breaks LM6 is
+counted and dropped, never logged and never closes the socket.
+
+### NH — No help texts over the live preview (v3, 2026-11-29; changelog D22 (2); CR5·U2)
+**NH1.** The phone's live screen shows **no** hint line in any state (template, holding, locked, Free shot, untemplated):
+`hintText` and the hint row go. The camera notice keeps its rule (`cameraNotice`: only while Live is wanted and the camera
+is busy, not connected, or has live unavailable; texts unchanged) and shows in an overlay element `data-testid=
+"camera-notice"` inside the viewport, absolutely placed (it takes none of the picture's space), rendered only while the
+rule holds. The photo drawer's "Hold to view template · slide sideways for overlay" goes (ratio chip, Retake, Reframe
+stay). **Kept (gesture feedback and state, not standing help):** the Preview's swipe feedback (`swipe-hint`, only while a
+finger has moved past `SWIPE.hintPx`), the TEMPLATE pill and overlay readout during a hold, the mode pill, the AF LOCKED
+chip, the exposure readout, the split pills.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -517,11 +695,15 @@ when pressed. `None` → no lead (as today).
 - Mentions: "a removed photo"; evidence texts as EK4.
 - Spending (v2, CR4): a deleted session among the costliest: "Deleted session" (then its money; not a button). Observe
   step detail: `marking label <items> ignored: not among the photos sent` (EK1A).
+- Phone (v3, CR5): removed "Hold for live · slide up to lock · slide sideways for overlay", "Tap to focus · double-tap
+  to unlock", "No template · each capture adds a condition image", "No template · each capture adds an extra image",
+  "Hold to view template · slide sideways for overlay"; unchanged "Camera busy", "Camera not connected", "Live
+  unavailable on this camera" (now in the `camera-notice` element). Log lines: §4.6.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
 three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines; `CR4_photo_numbers_and_paid_cost`
-`NOT_STARTED`.)
+`NOT_STARTED`.) (2026-11-29, v3: CR1–CR4 APPROVED per their Tracker lines; `CR5_live_measurements` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -540,6 +722,17 @@ three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines
 - **(v2, CR4) Two deleted sessions are two "Deleted session" entries** (one per deletion, SP5 v2), not one merged line.
 - **(v2, CR4) Book row the code will lead** (CR4 adds it to `docs/guide/01_product.md` §Book pending updates): 08B MC-A7
   reuse — a photo look is reused only from a run of the same instructions version (EK1A).
+- **(v3, CR5) A repeat pull costs no air time** (finding of the plan, from lab Exp. 07: every pull ≤ 1 ms over Wi-Fi at
+  ~400 a second while all frames arrived): the SDK buffers the camera's stream and a pull copies it on the Mac. Repeats
+  are not changed (no pacing change in CR5); the measured session confirms it through `pull_ms_*`.
+- **(v3, CR5) The swipe feedback in the Preview stays** (NH1): D22 removes standing help texts, not feedback shown while
+  a finger moves; the same for the TEMPLATE pill, mode pill, AF chip, exposure and split labels.
+- **(v3, CR5) The Mac's Wi-Fi values come from CoreWLAN** (no admin, no new crate, no SSID/BSSID so no Location
+  prompt); whatever macOS does not give shows as `-`.
+- **(v3, CR5) Other tracks' documents CR5 makes stale** (the orchestrator folds them; CR5 does not edit them):
+  `master_plan_live.md` §4.6 (log lines: `live.source … via=`, the extended `live.viewer`, `phone.viewer` fields, the new
+  lines) and §5 PH5 (phone → Mac text now also `client_stats`, LM6; pings carry a number), §6 (the photo drawer's hold
+  hint text, line 784, removed by NH1).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -554,6 +747,9 @@ three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines
 | Core inline tests | `cargo test -p psm-core --lib <module>::` | — |
 | Integrations inline tests | `cargo test -p psm-integrations --lib <module>::` | — |
 | Dev app on scratch data (manual try-out) | `cd apps/desktop && PSM_DATA_DIR=$HOME/psm-corrections-dev npm run tauri -- dev` | — |
+| Sidecar (v3, CR5) | `tools/sidecar/build.sh --stub --test` (CMake tests `transport_manager`, `liveview` = `tests/test_liveview.cpp`) | the work-Mac build uses `--sdk <CrSDK_v2.02.00_Mac>` (STATUS_corrections, work-Mac build) |
+| Phone tests (v3, CR5) | `cd apps/desktop && npx vitest run src/phone` | `__tests__/helpers.ts` fakes the socket, timers and `createImageBitmap` |
+| Log rows on another thread (v3, CR5) | body in `psm_testkit::isolation::in_own_process(module_path!(), "<test name>", …)` + `tracing_subscriber::fmt().with_writer(…).try_init()` | `p53_camera_upload_and_log.rs:235–273` |
 Closing gate of every milestone, once, one command after the other: `cd apps/desktop && npm run build` (first) ·
 `cargo test --workspace` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo fmt --all -- --check` ·
 `tools/sidecar/build.sh --stub --test` · `cd apps/desktop && npm run typecheck` · `npm test`. If reality disagrees with
@@ -566,9 +762,10 @@ this table, the session updates it.
 | `CR2_search_window` | A35 (3) trackpad zoom (shared), (2) links in the search window, (1) the source-link field | 4 | 11 | 53 | default (Codex) | no | CR1 | pages and photos zoom with the trackpad; research links open beside the photos; Keep link |
 | `CR3_photos_while_checking` | A35 (4) the form's photos, (5) photo mentions, (6) evidence kind | 4 | 14 | 59 | default (Codex), `difficulty: high` | no | CR2 | photos large beside the form; chips with a preview; "From photos 2, 5" |
 | `CR4_photo_numbers_and_paid_cost` (v2) | A35 follow-up (10) one numbering for photos, (11) paid AI cost stays counted | 2 | 10 | 22 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: medium` | no | CR3 | "From photos" names the photos that show the value; deleting a session leaves AI spending and the day limit unchanged ("Deleted session") |
+| `CR5_live_measurements` (v3) | D22 (1) every hop of the live picture measured every 10 s, (2) no help texts over the phone's live preview | 2 | 9 | 29 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: medium` | no | CR4 | the next real work session's log shows where the picture is lost (camera, Mac Wi-Fi, a phone's link, the phone itself); the live screen shows only the picture |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`): 4 milestones, 13 units, 44 criteria, 171 rows; every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3
-4/3/4/3, CR4 4/6).
+`CR<n>·C<k>`): 5 milestones, 15 units, 53 criteria, 200 rows; every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3
+4/3/4/3, CR4 4/6, CR5 7/2).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -576,6 +773,8 @@ the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both 
 needs CR2's shared `ZoomablePhoto` (`components/zoom/`) for the form's large view and the mention preview, and its
 `ResearchLink` for the evidence line's listings. **CR4 (v2)** needs CR3 APPROVED: U1 rewrites the EK1 mapping, the
 labels and the tests CR3 built (`stages.rs`, `cr3_mentions.rs`, `cr3_evidence.rs`); U2 rewrites CR1's ledger and report
-in the same worktree. Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the
-same for CR2, CR3 and CR4 (CR4 launched with `PSM_IMPLEMENTER=claude`). Each closes with the owner's try-out on this Mac (no trackpad, Shopify or browser row is
+in the same worktree. **CR5 (v3)** needs CR4 APPROVED: the same worktree, branch and guide files (`02`, `03`, `04`,
+`05`); no code is shared. Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the
+same for CR2, CR3, CR4 and CR5 (CR4 and CR5 launched with `PSM_IMPLEMENTER=claude`). CR5's try-out is the owner's real
+work session on the work Mac, on a build whose camera helper is built with `--sdk`. Each closes with the owner's try-out on this Mac (no trackpad, Shopify or browser row is
 automated; the suite never needs a network, Shopify, Capture One or the camera).
