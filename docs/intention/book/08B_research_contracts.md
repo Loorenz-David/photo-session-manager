@@ -427,6 +427,9 @@ repeat a no-op.
 latest earlier run of the same session is copied, with `reused_from_run_id`, no call and no step. The earlier
 unit's output must still be complete, meaning every file it references is present (MC-A11 retention). A
 `manual` run reuses nothing (R-IA18).
+**Amended (A35 (10), 2026-11-29, CR4):** a photo look (stage 1 Observe, stage 6 Condition) is copied only from a run
+whose settings snapshot has the same `instructions_version` (a run that records none counts as different), so a
+change of the photo numbering is never carried over by reuse.
 
 **Follow-up trigger set** (R-IA17). A follow-up is queued when, compared with the latest run's
 snapshot, any of these changed: the set of stage 1 unit identities, the cover identity, or the stage 6 Condition

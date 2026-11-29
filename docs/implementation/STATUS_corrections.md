@@ -58,18 +58,24 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   MC-A7 to fold); SQLite reuses deleted ids, so the CR1 ledger keyed by `call_id` could overwrite a paid row (→
   surrogate key, detached rows); "earlier runs" of a deleted session also dropped (→ backfilled once as ledger rows).
 
+- **CR4 APPROVED_WITH_NOTES (2026-11-29 08:33).** Implement 08:00–08:27 (Opus), review r1, no fix. Notes: the
+  schema `description` keyword not yet seen live by OpenAI (owner's first run is the check); nothing rebuilds a run's
+  remainder after the one-time backfill (guide 04 row names the rule); plan totals not derived from the fixture
+  (lesson for planners). Book folded: 08B MC-A7 same-version reuse; guide 01 pending row removed. Narrative relayed;
+  PR #34 updated. Owner tests the whole branch, then the work Mac.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
 | CR1_quick_fixes | header that does not move; publish a selection straight to the photo confirmation; AI spending in Settings | APPROVED |
 | CR2_search_window | trackpad zoom (shared); research links open in the search window; source-link field with Keep link and ask-once | APPROVED |
 | CR3_photos_while_checking | large photo view in the form, right-click Search, photo numbers; AI photo mentions with hover preview; evidence kind per value | APPROVED |
-| CR4_photo_numbers_and_paid_cost | one photo numbering for "From photos"; a deleted session's paid AI cost stays counted | planned |
+| CR4_photo_numbers_and_paid_cost | one photo numbering for "From photos"; a deleted session's paid AI cost stays counted | APPROVED |
 
 ## Run in flight
-`PSM_IMPLEMENTER=claude tools/pipeline/run_phase.sh phase CR4_photo_numbers_and_paid_cost`, started 2026-11-29.
+None.
 
 ## Next
-The owner tries the branch (the three narratives' try-out steps; page pinch on a real trackpad; CR3 step 5 checks the
-"From photos" chips) and merges the PR. Next correction round (fresh orchestrator session): first the CR3 photo-index
-sentence, then the backlog notes the owner wants (Tab in the large view, deleted-session spend, Keep link wording).
+Owner tests the branch (one combined list relayed 2026-11-29) and merges PR #34; then the work Mac. Remaining notes
+in `backlog_corrections/` (Tab in the large view, Keep link wording, settings hint, google country domains) wait for
+the owner's next round.
