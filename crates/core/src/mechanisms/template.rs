@@ -6,7 +6,7 @@ pub fn type_key(item_type: &str) -> String {
 use crate::domain::composition::{
     CompositionKind, CompositionValues, Frame, Orientation, Rect, Shape,
 };
-use crate::domain::template::{Container, Presets};
+use crate::domain::template::{Container, FramePosition, Presets};
 use crate::mechanisms::composition::{default_rect, turned_frame};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,13 +22,15 @@ pub fn expected(index: usize, containers: &[Container]) -> Expected<'_> {
         .map_or(Expected::Condition, Expected::Main)
 }
 
-pub fn zoomed(rect: Rect, zoom: u8) -> Rect {
+/// CR7 FP2: the crop `zoom` % smaller than `rect`, placed at `at` (% of the room it leaves, from the
+/// left and the top). With `FramePosition::CENTRE` it keeps `rect`'s centre; for every `at` it lies inside `rect`.
+pub fn zoomed(rect: Rect, zoom: u8, at: FramePosition) -> Rect {
     let factor = 1.0 - f64::from(zoom) / 100.0;
     let w = rect.w * factor;
     let h = rect.h * factor;
     Rect {
-        x: rect.x + (rect.w - w) / 2.0,
-        y: rect.y + (rect.h - h) / 2.0,
+        x: rect.x + (rect.w - w) * f64::from(at.x) / 100.0,
+        y: rect.y + (rect.h - h) * f64::from(at.y) / 100.0,
         w,
         h,
     }
@@ -72,6 +74,7 @@ pub fn preset_values(
             turned_frame(frame, current.quarter_turns),
         ),
         presets.zoom,
+        presets.frame_position,
     );
     CompositionValues {
         kind,
@@ -89,6 +92,7 @@ mod tests {
             split: false,
             shape,
             zoom: 0,
+            frame_position: FramePosition::CENTRE,
         }
     }
     fn ratio_near(value: Option<f64>, want: f64) -> bool {
@@ -102,6 +106,7 @@ mod tests {
             split: true,
             shape: Some(Shape::ThreeTwo),
             zoom: 20,
+            frame_position: FramePosition::CENTRE,
         };
         assert_eq!(shot_ratio(&split, Shape::Square), Some(2.0));
         assert!(ratio_near(
@@ -191,6 +196,7 @@ mod tests {
                     h: 1.0,
                 },
                 20,
+                FramePosition::CENTRE,
             ),
             Rect {
                 x: 0.1,
@@ -208,6 +214,7 @@ mod tests {
                     h: 0.5,
                 },
                 50,
+                FramePosition::CENTRE,
             ),
             Rect {
                 x: 0.25,
@@ -222,7 +229,7 @@ mod tests {
             w: 0.3,
             h: 0.4,
         };
-        rect_is(zoomed(r, 0), r);
+        rect_is(zoomed(r, 0, FramePosition::CENTRE), r);
     }
     #[test]
     fn t2_c2c_preset_values() {
@@ -246,6 +253,7 @@ mod tests {
                 split: true,
                 shape: None,
                 zoom: 20,
+                frame_position: FramePosition::CENTRE,
             },
             &original,
             frame,
@@ -266,6 +274,7 @@ mod tests {
                 split: false,
                 shape: Some(Shape::Square),
                 zoom: 0,
+                frame_position: FramePosition::CENTRE,
             },
             &original,
             frame,

@@ -89,6 +89,8 @@ export type PhoneShot = {
   ratio: number | null;
   split: boolean;
   zoom: number;
+  /** CR7 FP4: where the zoomed crop sits, % of the room the zoom leaves (50/50 = centred). */
+  frame_position: { x: number; y: number };
   example: boolean;
   photo: PhoneImage | null;
   /** PH6b: no photo yet, and a reported shutter whose photo is on its way is bound to this shot. */

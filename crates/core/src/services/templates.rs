@@ -149,7 +149,11 @@ impl<'a> TemplatesService<'a> {
             .map(|t| self.present(t))
     }
     pub fn container_presets_set(&self, container_id: i64, presets: Presets) -> Result<Template> {
-        if presets.zoom > 80 || presets.shape == Some(Shape::Free) {
+        if presets.zoom > 80
+            || presets.shape == Some(Shape::Free)
+            || presets.frame_position.x > 100
+            || presets.frame_position.y > 100
+        {
             return Err(Error::InvalidValue("preset is out of range".into()));
         }
         self.store

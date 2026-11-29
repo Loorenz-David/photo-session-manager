@@ -7,7 +7,7 @@ use psm_core::{
         camera::{Association, CaptureId, ExposureInitiator, ExposureObserved, ExposureStatus},
         composition::{CompositionKind, Origin, Shape},
         photo::Classification as C,
-        template::{Presets, Template},
+        template::{FramePosition, Presets, Template},
     },
     events::AppEvent,
     ports::{camera::CaptureSink, clock::Clock},
@@ -52,6 +52,7 @@ fn t3(a: &TestApp) -> (Template, [i64; 3]) {
                 split: false,
                 shape: Some(Shape::Square),
                 zoom: 20,
+                frame_position: FramePosition::CENTRE,
             },
         )
         .unwrap();
@@ -62,6 +63,7 @@ fn t3(a: &TestApp) -> (Template, [i64; 3]) {
                 split: true,
                 shape: None,
                 zoom: 0,
+                frame_position: FramePosition::CENTRE,
             },
         )
         .unwrap();

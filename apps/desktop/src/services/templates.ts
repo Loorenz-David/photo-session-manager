@@ -5,7 +5,8 @@ import type { ReviewResult } from './photos';
 
 export type Template = TemplateDto_Serialize;
 export type TemplateSummary = TemplateSummaryDto;
-export type Presets = { split: boolean; shape: string | null; zoom: number };
+/** CR7 FP1: `frame_position` is where the zoomed crop sits, % of the room the zoom leaves (50/50 = centred). */
+export type Presets = { split: boolean; shape: string | null; zoom: number; frame_position: { x: number; y: number } };
 export type TemplateView = TemplateViewDto_Serialize;
 export async function getTemplateView(sessionId: number): Promise<TemplateView> { return unwrap(await commands.templateSessionView(sessionId)); }
 /** T3: put a photo into container `containerNo` (fill an empty one, swap two placed photos). */

@@ -1,11 +1,31 @@
 use crate::domain::composition::Shape;
 use serde::{Deserialize, Serialize};
 
+/// 10G §3 "Frame position" (CR7 FP1): where the zoomed crop sits in the room the zoom leaves in the
+/// default rect, as % from the left (`x`) and from the top (`y`), each 0–100. `CENTRE` is the default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FramePosition {
+    pub x: u8,
+    pub y: u8,
+}
+
+impl FramePosition {
+    pub const CENTRE: Self = Self { x: 50, y: 50 };
+}
+
+impl Default for FramePosition {
+    fn default() -> Self {
+        Self::CENTRE
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Presets {
     pub split: bool,
     pub shape: Option<Shape>,
     pub zoom: u8,
+    #[serde(default)]
+    pub frame_position: FramePosition,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +66,8 @@ pub struct PlaceRow {
     pub key_at: Option<i64>,
     pub key_name: Option<String>,
     pub pending_zoom: Option<u8>,
+    /// CR7 FP3: the frame position stored with `pending_zoom`; `Some` only while `pending_zoom` is set.
+    pub pending_frame_position: Option<FramePosition>,
     /// None means the photo predates current-shot binding.
     pub shot: Option<ShotBinding>,
 }

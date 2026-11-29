@@ -1292,6 +1292,12 @@ export type FrameDto = {
 	h: number,
 };
 
+/**  CR7 FP1: where the zoomed crop sits (% of the room the zoom leaves, from the left and the top). */
+export type FramePositionDto = {
+	x: number,
+	y: number,
+};
+
 /**
  *  This Mac's address for the camera's Host Name (P68), and the sentence shown when it is no
  *  longer the address the camera last uploaded to.
@@ -2085,12 +2091,14 @@ export type PresetsDto_Deserialize = {
 	split: boolean,
 	shape?: string | null,
 	zoom: number,
+	frame_position: FramePositionDto,
 };
 
 export type PresetsDto_Serialize = {
 	split: boolean,
 	shape: string | null,
 	zoom: number,
+	frame_position: FramePositionDto,
 };
 
 export type PresetsInput = PresetsInput_Serialize | PresetsInput_Deserialize;
@@ -2099,12 +2107,14 @@ export type PresetsInput_Deserialize = {
 	split: boolean,
 	shape?: string | null,
 	zoom: number,
+	frame_position: FramePositionDto,
 };
 
 export type PresetsInput_Serialize = {
 	split: boolean,
 	shape: string | null,
 	zoom: number,
+	frame_position: FramePositionDto,
 };
 
 /**

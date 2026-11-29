@@ -496,6 +496,9 @@ fn c1a_open_creates_all_domain_columns() {
                 "zoom",
                 "name",
                 "description",
+                // CR7 (`ensure_template_columns`): the shot's frame position.
+                "frame_x",
+                "frame_y",
             ],
         ),
         (
@@ -512,6 +515,9 @@ fn c1a_open_creates_all_domain_columns() {
                 // LV2 (`ensure_live_columns`): the photo's binding at arrival.
                 "shot_bound",
                 "shot_container_id",
+                // CR7 (`ensure_template_columns`): the pending frame position beside `pending_zoom`.
+                "pending_frame_x",
+                "pending_frame_y",
             ],
         ),
         // LV2 (`ensure_live_columns`): one row per paired phone (only the token's hash).

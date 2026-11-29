@@ -13,7 +13,7 @@ use crate::{
     domain::{
         composition::{CompositionKind, CompositionState, Flip, Frame, Orientation, Rect, Shape},
         photo::{Classification, Photo},
-        template::Presets,
+        template::{FramePosition, Presets},
     },
     mechanisms::template::shot_ratio,
     ports::store::{Store, StoreTx},
@@ -78,6 +78,8 @@ pub struct PhoneShot {
     pub ratio: Option<f64>,
     pub split: bool,
     pub zoom: u8,
+    /// CR7 FP4: where the zoomed crop sits (% of the room the zoom leaves), `{"x", "y"}`.
+    pub frame_position: FramePosition,
     /// Whether the container has an example image.
     pub example: bool,
     pub photo: Option<PhoneImage>,
@@ -136,6 +138,7 @@ fn image(tx: &dyn StoreTx, photo: &Photo, default_shape: Shape) -> Result<PhoneI
                 split: c.kind == CompositionKind::Split,
                 shape: Some(c.shape),
                 zoom: 0,
+                frame_position: FramePosition::CENTRE,
             },
             default_shape,
         ),
@@ -256,6 +259,7 @@ pub fn phone_view(
                     ratio: shot_ratio(&c.presets, default_shape),
                     split: c.presets.split,
                     zoom: c.presets.zoom,
+                    frame_position: c.presets.frame_position,
                     example: c.example_file.is_some(),
                     photo: photo.map(|p| image(tx, p, default_shape)).transpose()?,
                     incoming: photo.is_none() && held.contains(&c.id),

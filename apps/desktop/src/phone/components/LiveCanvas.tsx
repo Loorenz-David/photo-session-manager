@@ -17,13 +17,15 @@ type Props = {
   shown: boolean;
   /** The current shot's zoom preset: the picture is scaled about its centre like the template. */
   scale: number;
+  /** CR7 FP4: the scale's origin (`cropOrigin` of the shot's frame position), the same as the template's. */
+  origin: string;
 };
 
 /**
  * The live picture: the camera's JPEG drawn as it arrived (H3: no processing), on a canvas that
  * stays mounted; modes switch by opacity only (design §Reliability).
  */
-export const LiveCanvas = forwardRef<LiveCanvasHandle, Props>(function LiveCanvas({ isCurrent, onDrawn, onFrameDrawn, shown, scale }, ref) {
+export const LiveCanvas = forwardRef<LiveCanvasHandle, Props>(function LiveCanvas({ isCurrent, onDrawn, onFrameDrawn, shown, scale, origin }, ref) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const waiting = useRef<Frame | null>(null);
   const busy = useRef(false);
@@ -66,5 +68,5 @@ export const LiveCanvas = forwardRef<LiveCanvasHandle, Props>(function LiveCanva
   }), []);
 
   return <canvas ref={canvas} className="ph-live" data-testid="live-layer" width={1024} height={680}
-    style={{ opacity: shown ? 1 : 0, transform: `scale(${scale})` }} />;
+    style={{ opacity: shown ? 1 : 0, transform: `scale(${scale})`, transformOrigin: origin }} />;
 });

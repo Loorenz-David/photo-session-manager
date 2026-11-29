@@ -386,7 +386,7 @@ export const PHOTO_EXTRA = 202;
 export const PHOTO_C1 = 203;
 export function chairSession(change: (session: PhoneSession) => void = () => undefined): PhoneSession {
   const shot = (container_id: number, final_no: number, shoot_no: number, name: string, photo_id: number | null) => ({
-    container_id, final_no, shoot_no, name, ratio: 1, split: false, zoom: 0, example: true,
+    container_id, final_no, shoot_no, name, ratio: 1, split: false, zoom: 0, frame_position: { x: 50, y: 50 }, example: true,
     photo: photo_id === null ? null : { photo_id, revision: 1, ratio: 1, preview: 'k0' },
     incoming: false,
   });

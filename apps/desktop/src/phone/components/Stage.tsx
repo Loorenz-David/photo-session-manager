@@ -1,7 +1,7 @@
 import { type Dispatch, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { overlayLines } from '@/features/compose/overlays';
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
-import { isRotated, type LocalPoint, localPoint, type Point, type Size, tapToFrame, viewportBox, zoomScale } from '../geometry';
+import { CENTRE, cropOrigin, isRotated, type LocalPoint, localPoint, type Point, type Size, tapToFrame, viewportBox, zoomScale } from '../geometry';
 import { buzz, HAPTIC, isDoubleTap, lockProgress, overlayValue, type Tap, TAP_FOCUS_MS, touchMode, type TouchMode } from '../gestures';
 import { type Action, cameraNotice, currentShot, DEFAULT_OVERLAY, exposureText, inFreeShot, liveShown, modeLabel, type PhoneState, stageRatio, wantsLive } from '../state';
 import { LiveCanvas, type LiveCanvasHandle } from './LiveCanvas';
@@ -119,6 +119,9 @@ export function Stage({ token, state, dispatch, guides, simple, enabled, canvas,
   const showing = liveShown(state);
   const live = wantsLive(state);
   const scale = zoomScale(shot?.zoom ?? 0);
+  // CR7 FP4: the template and live pictures are cut to the shot's crop, and a tap is undone about the same point.
+  const position = shot?.frame_position ?? CENTRE;
+  const origin = cropOrigin(position);
   const notice = cameraNotice(state);
   const exposure = exposureText(state.camera);
 
@@ -215,7 +218,7 @@ export function Stage({ token, state, dispatch, guides, simple, enabled, canvas,
     const frame = state.frame ?? { width: 3, height: 2 };
     const zoom = shot?.zoom ?? 0;
     timers.current.focus = setTimeout(
-      () => onFocus({ x: at.x / at.w, y: at.y / at.h }, tapToFrame(at, { width: at.w, height: at.h }, frame, zoom)),
+      () => onFocus({ x: at.x / at.w, y: at.y / at.h }, tapToFrame(at, { width: at.w, height: at.h }, frame, zoom, position)),
       TAP_FOCUS_MS,
     );
   };
@@ -231,11 +234,11 @@ export function Stage({ token, state, dispatch, guides, simple, enabled, canvas,
   const focus = state.focus;
   return <ImageFrame ratio={ratio} testId="viewport" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>{viewport => <>
     <div className="ph-layer">
-      <LiveCanvas ref={canvas} isCurrent={isCurrentGen} shown={showing} scale={scale} onFrameDrawn={onFrameDrawn}
+      <LiveCanvas ref={canvas} isCurrent={isCurrentGen} shown={showing} scale={scale} origin={origin} onFrameDrawn={onFrameDrawn}
         onDrawn={(gen, width, height) => dispatch({ type: 'drawn', gen, width, height })} />
       {!simple && showing && exposure && <span className="ph-image-label ph-image-label-right">{exposure}</span>}
     </div>
-    <TemplateLayer token={token} shot={shot} opacity={free ? 0 : showing ? state.overlay / 100 : 1} scale={scale} labelled={!simple} />
+    <TemplateLayer token={token} shot={shot} opacity={free ? 0 : showing ? state.overlay / 100 : 1} scale={scale} origin={origin} labelled={!simple} />
     {shot?.split && <>
       <div className="ph-split-line" data-testid="split-line" style={{ left: '50%' }} />
       {!simple && <>

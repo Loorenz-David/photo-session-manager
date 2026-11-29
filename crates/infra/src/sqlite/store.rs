@@ -25,7 +25,10 @@ use psm_core::{
             LatestPublish, PublishStep, PublishedChanges, Session, SessionDto, SessionListRecord,
         },
         storage::{ArchivedImage, ItemRetention},
-        template::{Container, PlaceRow, Presets, ShotBinding, ShotKey, Template, TemplateSummary},
+        template::{
+            Container, FramePosition, PlaceRow, Presets, ShotBinding, ShotKey, Template,
+            TemplateSummary,
+        },
     },
     mechanisms::{
         canon::canon,
@@ -59,6 +62,7 @@ impl SqliteStore {
         Migrations::new(Self::migrations()).to_latest(&mut conn)?;
         super::ensure::ensure_research_columns(&conn)?;
         super::ensure::ensure_live_columns(&conn)?;
+        super::ensure::ensure_template_columns(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
             default_shape: shape.to_string(),
@@ -167,7 +171,7 @@ fn template_read(conn: &Connection, id: i64) -> Result<Template> {
         .ok_or_else(|| Error::NotFound("template".into()))?;
     let mut stmt = conn
         .prepare(
-            "SELECT id, final_no, shoot_no, example_file, split, shape, zoom, name, description
+            "SELECT id, final_no, shoot_no, example_file, split, shape, zoom, name, description, frame_x, frame_y
          FROM template_containers WHERE template_id=?1 ORDER BY final_no",
         )
         .map_err(db)?;
@@ -185,6 +189,13 @@ fn template_read(conn: &Connection, id: i64) -> Result<Template> {
                     split: r.get::<_, i64>(4)? != 0,
                     shape,
                     zoom: r.get(6)?,
+                    // CR7 FP1: NULL (a container from before CR7 or an older build) is centred.
+                    frame_position: FramePosition {
+                        x: r.get::<_, Option<u8>>(9)?
+                            .unwrap_or(FramePosition::CENTRE.x),
+                        y: r.get::<_, Option<u8>>(10)?
+                            .unwrap_or(FramePosition::CENTRE.y),
+                    },
                 },
                 name: r.get(7)?,
                 description: r.get(8)?,
@@ -201,10 +212,15 @@ fn template_read(conn: &Connection, id: i64) -> Result<Template> {
 }
 
 fn photo_place_read(conn: &Connection, photo_id: i64) -> Result<Option<PlaceRow>> {
-    conn.query_row("SELECT photo_id,slot,place_by_hand,frame_by_hand,released,key_at,key_name,pending_zoom,shot_bound,shot_container_id FROM photo_places WHERE photo_id=?1", [photo_id], |r| Ok(PlaceRow {
+    conn.query_row("SELECT photo_id,slot,place_by_hand,frame_by_hand,released,key_at,key_name,pending_zoom,shot_bound,shot_container_id,pending_frame_x,pending_frame_y FROM photo_places WHERE photo_id=?1", [photo_id], |r| Ok(PlaceRow {
         photo_id: r.get(0)?, slot: r.get(1)?, place_by_hand: r.get::<_,i64>(2)? != 0,
         frame_by_hand: r.get::<_,i64>(3)? != 0, released: r.get::<_,i64>(4)? != 0,
         key_at: r.get(5)?, key_name: r.get(6)?, pending_zoom: r.get(7)?,
+        // CR7 FP3: only beside a pending zoom (an older build clears that, not these columns).
+        pending_frame_position: match (r.get::<_, Option<u8>>(7)?, r.get::<_, Option<u8>>(10)?, r.get::<_, Option<u8>>(11)?) {
+            (Some(_), Some(x), Some(y)) => Some(FramePosition { x, y }),
+            _ => None,
+        },
         shot: (r.get::<_, i64>(8)? != 0).then_some(ShotBinding { container_id: r.get(9)? }),
     })).optional().map_err(db)
 }
@@ -360,7 +376,11 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
     for &(id, session_id) in &rows {
         let current = composition(conn, id)?;
         if current.fingerprint.is_none() {
-            let pending_zoom = photo_place_read(conn, id)?.and_then(|r| r.pending_zoom);
+            let pending = photo_place_read(conn, id)?;
+            let pending_zoom = pending.as_ref().and_then(|r| r.pending_zoom);
+            let pending_position = pending
+                .and_then(|r| r.pending_frame_position)
+                .unwrap_or(FramePosition::CENTRE);
             let mut rect = current.rect.unwrap_or_else(|| {
                 default_rect(
                     current.kind,
@@ -370,12 +390,12 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
                 )
             });
             if let Some(zoom) = pending_zoom {
-                rect = psm_core::mechanisms::template::zoomed(rect, zoom);
+                rect = psm_core::mechanisms::template::zoomed(rect, zoom, pending_position);
             }
             conn.execute("UPDATE compositions SET x=?1,y=?2,w=?3,h=?4,frame_w=?5,frame_h=?6,frame_source=?7,geometry=?8 WHERE photo_id=?9", params![rect.x,rect.y,rect.w,rect.h,observed.frame.w,observed.frame.h,observed.source.as_str(),geometry,id]).map_err(db)?;
             if pending_zoom.is_some() {
                 conn.execute(
-                    "UPDATE photo_places SET pending_zoom=NULL WHERE photo_id=?1",
+                    "UPDATE photo_places SET pending_zoom=NULL, pending_frame_x=NULL, pending_frame_y=NULL WHERE photo_id=?1",
                     [id],
                 )
                 .map_err(db)?;
@@ -994,7 +1014,7 @@ impl StoreTx for SqliteTx<'_> {
         photo_place_read(&self.tx, photo_id)
     }
     fn photo_place_put(&mut self, row: &PlaceRow) -> Result<()> {
-        self.tx.execute("INSERT INTO photo_places(photo_id,slot,place_by_hand,frame_by_hand,released,key_at,key_name,pending_zoom,shot_bound,shot_container_id) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10) ON CONFLICT(photo_id) DO UPDATE SET slot=excluded.slot,place_by_hand=excluded.place_by_hand,frame_by_hand=excluded.frame_by_hand,released=excluded.released,key_at=excluded.key_at,key_name=excluded.key_name,pending_zoom=excluded.pending_zoom,shot_bound=excluded.shot_bound,shot_container_id=excluded.shot_container_id", params![row.photo_id,row.slot,row.place_by_hand as i64,row.frame_by_hand as i64,row.released as i64,row.key_at,row.key_name,row.pending_zoom,row.shot.is_some() as i64,row.shot.and_then(|b| b.container_id)]).map_err(db)?;
+        self.tx.execute("INSERT INTO photo_places(photo_id,slot,place_by_hand,frame_by_hand,released,key_at,key_name,pending_zoom,shot_bound,shot_container_id,pending_frame_x,pending_frame_y) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12) ON CONFLICT(photo_id) DO UPDATE SET slot=excluded.slot,place_by_hand=excluded.place_by_hand,frame_by_hand=excluded.frame_by_hand,released=excluded.released,key_at=excluded.key_at,key_name=excluded.key_name,pending_zoom=excluded.pending_zoom,shot_bound=excluded.shot_bound,shot_container_id=excluded.shot_container_id,pending_frame_x=excluded.pending_frame_x,pending_frame_y=excluded.pending_frame_y", params![row.photo_id,row.slot,row.place_by_hand as i64,row.frame_by_hand as i64,row.released as i64,row.key_at,row.key_name,row.pending_zoom,row.shot.is_some() as i64,row.shot.and_then(|b| b.container_id),row.pending_frame_position.map(|p| p.x),row.pending_frame_position.map(|p| p.y)]).map_err(db)?;
         Ok(())
     }
     fn photo_place_mark(
@@ -1026,6 +1046,7 @@ impl StoreTx for SqliteTx<'_> {
         if frame {
             row.frame_by_hand = true;
             row.pending_zoom = None;
+            row.pending_frame_position = None;
         }
         self.photo_place_put(&row)
     }
@@ -1042,13 +1063,14 @@ impl StoreTx for SqliteTx<'_> {
         shape: psm_core::domain::composition::Shape,
         origin: Origin,
         zoom: Option<u8>,
+        position: Option<FramePosition>,
         at: i64,
     ) -> Result<()> {
         self.tx.execute("UPDATE compositions SET kind=?2,shape=?3,orientation='named',x=NULL,y=NULL,w=NULL,h=NULL,origin=?4,revision=revision+1,state='ok',review_reason=NULL,updated_at=?5 WHERE photo_id=?1",params![photo_id,kind.as_str(),shape.as_str(),origin.as_str(),at]).map_err(db)?;
         self.tx
             .execute(
-                "UPDATE photo_places SET pending_zoom=?2 WHERE photo_id=?1",
-                params![photo_id, zoom],
+                "UPDATE photo_places SET pending_zoom=?2, pending_frame_x=?3, pending_frame_y=?4 WHERE photo_id=?1",
+                params![photo_id, zoom, position.map(|p| p.x), position.map(|p| p.y)],
             )
             .map_err(db)?;
         Ok(())
@@ -2083,12 +2105,14 @@ impl Store for SqliteStore {
         template_tx(self, |tx| {
             let owner = template_owner(tx, id)?;
             tx.execute(
-                "UPDATE template_containers SET split=?2, shape=?3, zoom=?4 WHERE id=?1",
+                "UPDATE template_containers SET split=?2, shape=?3, zoom=?4, frame_x=?5, frame_y=?6 WHERE id=?1",
                 params![
                     id,
                     i64::from(presets.split),
                     presets.shape.map(|s| s.as_str()),
-                    presets.zoom
+                    presets.zoom,
+                    presets.frame_position.x,
+                    presets.frame_position.y
                 ],
             )
             .map_err(db)?;

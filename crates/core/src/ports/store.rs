@@ -78,6 +78,7 @@ pub trait StoreTx {
         slot: Option<i64>,
     ) -> Result<()>;
     fn photo_place_delete(&mut self, photo_id: i64) -> Result<()>;
+    #[allow(clippy::too_many_arguments)]
     fn template_frame_unknown(
         &mut self,
         photo_id: i64,
@@ -85,6 +86,8 @@ pub trait StoreTx {
         shape: crate::domain::composition::Shape,
         origin: Origin,
         zoom: Option<u8>,
+        // CR7 FP3: the frame position stored with `zoom`.
+        position: Option<crate::domain::template::FramePosition>,
         at: i64,
     ) -> Result<()>;
     fn default_shape(&self) -> crate::domain::composition::Shape;

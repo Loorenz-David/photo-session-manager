@@ -4,7 +4,7 @@ use crate::domain::{
     photo::Classification,
     research::{Feedback, FeedbackAction},
     session::SessionDto,
-    template::PlaceRow,
+    template::{FramePosition, PlaceRow},
 };
 use crate::events::AppEvent;
 use crate::mechanisms::{
@@ -1226,7 +1226,8 @@ fn apply_template(
 
 /// Writes the recorded composition back when it differs from the stored one. A composition
 /// recorded while the frame was unknown is written as kind, shape and origin; when the frame has
-/// become known since, it gets that kind's default rect (zoomed by the row's pending zoom).
+/// become known since, it gets that kind's default rect (zoomed by the row's pending zoom, at its
+/// pending frame position, CR7 FP3).
 fn restore_composition(
     tx: &mut dyn StoreTx,
     photo_id: i64,
@@ -1242,6 +1243,8 @@ fn restore_composition(
         return Ok(());
     }
     let pending = target.row.as_ref().and_then(|r| r.pending_zoom);
+    // CR7 FP3: the frame position recorded with the pending zoom (centred when none was recorded).
+    let pending_position = pending.and(target.row.as_ref().and_then(|r| r.pending_frame_position));
     match current.frame() {
         Some(frame) => {
             let rect = default_rect(
@@ -1257,7 +1260,13 @@ fn restore_composition(
                 quarter_turns: wanted.quarter_turns,
                 flip: wanted.flip,
                 straighten: wanted.straighten,
-                rect: pending.map_or(rect, |zoom| template::zoomed(rect, zoom)),
+                rect: pending.map_or(rect, |zoom| {
+                    template::zoomed(
+                        rect,
+                        zoom,
+                        pending_position.unwrap_or(FramePosition::CENTRE),
+                    )
+                }),
             };
             if current.values().as_ref() != Some(&values) || current.origin != wanted.origin {
                 tx.save_composition(photo_id, &values, wanted.origin, at)?;
@@ -1273,6 +1282,7 @@ fn restore_composition(
                     wanted.shape,
                     wanted.origin,
                     pending,
+                    pending_position,
                     at,
                 )?;
             }

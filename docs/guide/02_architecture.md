@@ -25,7 +25,7 @@ The session header reads `session_row(id)` through `SessionsService::row`; it sh
 | Module | Holds |
 |---|---|
 | `domain/` | `item.rs`, `session.rs` (SessionStatus, PublishStep, RowLabel), `photo.rs` (Classification, Integrity), `attribute.rs`, `composition.rs` (10D values, Frame, Rect, EditorGeometry), `template.rs` (shooting templates, containers, presets), `output.rs` (OutputFormat), `publish.rs`, `camera.rs` (CameraStatus, Link, reasons, CameraSettings, Keychain account names, ledger constants), `editing.rs` (Job, ProvisionInputs, RecipeProps…), `storage.rs` (StorageSettings, ExportSettings) |
-| `mechanisms/` (pure, unit-testable; the only place plans allow unit tests) | `arrival.rs` (candidate filter, path_key), `canon.rs` (NFC canonical path), `hash.rs` (SHA-256), `position.rs`, `status.rs` (status derivation, progress %), `time.rs`, `naming.rs` (folder key, export names), `template.rs` (item type key, `expected` place, `zoomed`, `preset_values`), `shot_order.rs` (P4 shot order: slots, counter runs, holds), `values.rs` (MC-9 canonical attribute values, MC-14 selection), `attribute_write.rs` (MC-13 diff), `reconcile.rs` (MC-12 gallery diff), `publish.rs` (frozen_main, upload waves), `upload_name.rs`, `staleness.rs`, `backoff.rs` (render backoff; `editor_wait` = "Waiting for Capture One…", 10 min max), `missing.rs` (files deleted outside the app), `composition.rs` + `composition_cases.json` (shared with the TS editor), `capture_ledger.rs` (MC-33 rules), `camera_status.rs` (precedence, sentences), `secrets.rs` (FTP password), `cleanup.rs` + `retention.rs` (10F decisions), `hook_payload.rs` |
+| `mechanisms/` (pure, unit-testable; the only place plans allow unit tests) | `arrival.rs` (candidate filter, path_key), `canon.rs` (NFC canonical path), `hash.rs` (SHA-256), `position.rs`, `status.rs` (status derivation, progress %), `time.rs`, `naming.rs` (folder key, export names), `template.rs` (item type key, `expected` place, `zoomed(rect, zoom, at)` with the CR7 frame position, `preset_values`), `shot_order.rs` (P4 shot order: slots, counter runs, holds), `values.rs` (MC-9 canonical attribute values, MC-14 selection), `attribute_write.rs` (MC-13 diff), `reconcile.rs` (MC-12 gallery diff), `publish.rs` (frozen_main, upload waves), `upload_name.rs`, `staleness.rs`, `backoff.rs` (render backoff; `editor_wait` = "Waiting for Capture One…", 10 min max), `missing.rs` (files deleted outside the app), `composition.rs` + `composition_cases.json` (shared with the TS editor), `capture_ledger.rs` (MC-33 rules), `camera_status.rs` (precedence, sentences), `secrets.rs` (FTP password), `cleanup.rs` + `retention.rs` (10F decisions), `hook_payload.rs` |
 | `ports/` | `store.rs` (Store/StoreTx; one impl: SQLite), `clock.rs`, `editing.rs`, `camera.rs` (CameraProvider, CaptureSink, ArrivalSource, ArrivalFollow, CompletedNames, DeliveryFs), `commerce.rs`, `images.rs`, `raw_previews.rs`, `secrets.rs`, `system.rs`, `storage.rs`, `trash.rs` (A17: the macOS Trash), `events.rs` |
 | `services/` | `arrival`, `review`, `photos`, `sessions`, `items`, `attributes`, `composition`, `templates` (local editor, each action saved immediately), `template_placement` (placement on arrival, the session's `TemplateView`, drop onto a container / retake, Back to template, Shift the rest back), `previews`, `export`, `prepare_masters`, `publish`, `history` (25 steps per session, in memory), `health`, `settings`, `integrity`, `editing_startup`, `editing_events` (hook dispatcher), `camera` (FTP address, "address changed"), `camera_ledger` (MC-33 worker), `storage` (10F clean-up/budget, denied files), `retention` (10F clearing and its guards; the archived view is `RemoteItems::view`, H4) |
 | `events.rs` | `AppEvent` (below); `error.rs`: `Error` with snake_case codes carried to the UI as `{code, message, data}` |
@@ -164,6 +164,16 @@ wrapper `services/search.ts`. Saved pages:
   (`services/templates.rs`) over the `Store` port; every change is its own write (no Save). Example images
   are JPEG copies under `<data>/templates/<template id>/<uuid>.jpg` (`ImageOpsImpl::thumbnail`; the webview
   reads that folder through the asset protocol), shown black and white.
+- **Frame position (CR7, book 10G §3; `master_plan_corrections.md` §5 FP).** `Presets.frame_position: FramePosition
+  {x, y}` (0–100 % of the room the zoom leaves in the default rect; `CENTRE` = 50/50 = the default; `> 100` is
+  `InvalidValue("preset is out of range")`). Stored in `template_containers.frame_x/frame_y`, the pending one beside
+  `pending_zoom` in `photo_places.pending_frame_x/pending_frame_y`; the four columns come from
+  `sqlite/ensure.rs::ensure_template_columns` on every open (no numbered migration; NULL reads centred). `zoomed(rect,
+  zoom, at)` places the crop; `preset_values`, `adopt_frame_tx` (pending), `history.rs::restore_composition` (redo)
+  and `template_frame_unknown` all carry it. The card (`PresetPreview.tsx`: `zoomedRect`, `presetRect`) lets the
+  crop be dragged while `zoom > 0`: the preview follows the pointer, the release sends one `setPresets` with the
+  card's zoom draft (`TemplatesSection.tsx` `onPosition`), and a drag (≥ 3 px) never opens Replace photo. The phone
+  gets it in `PhoneShot.frame_position`.
 - **The current shot (LV2, book 10J MC-LV3; contract `master_plan_live.md` §5 CS1–CS8; replaces T2's shot
   index, T4's refill and the retake aim).** `services/current_shot.rs::CurrentShots` (one per process, held by
   `CameraRuntime::current_shots()`, memory only) holds `{session, Current::Shot(container) | Free}` for the active
@@ -1203,7 +1213,8 @@ the direct adapter only.
     (re-read on every `session` message, on socket open and after each of the phone's own actions); the phone never
     advances the current shot itself (MC-LV3). The preview is held by photo id, so it follows a moved image.
   - `geometry.ts` — `viewportBox`, `isRotated` (> 1.2), `localPoint` (image-local coordinates in a rotated viewport),
-    `tapToFrame` (undo the zoom about the centre, then the cover crop → 0…1 of the full live frame for `POST
+    `tapToFrame` (undo the zoom about the crop's origin — CR7 FP4: the point at `frame_position` % of the viewport,
+    `CENTRE` by default — then the cover crop → 0…1 of the full live frame for `POST
     /focus`), `ratioLabel`. `gestures.ts` — the design's thresholds as pure rules (`touchMode`, `lockProgress`,
     `overlayValue`, `isDoubleTap`; CR7 DT: `Stage`'s `up` treats every release without a slide mode as a tap, locked
     or not, and two taps with `isDoubleTap` are "basic" — overlay `DEFAULT_OVERLAY`, `HAPTIC.unlock`, and while locked
@@ -1243,7 +1254,8 @@ the direct adapter only.
     gives `OverlayBar` `label={null}` (text `"<n>%"`); `Preview`'s `simple` drops the hold's `preview-pill` and the
     bar's word), `LiveCanvas` (the JPEG drawn as it arrived with
     `createImageBitmap`; always mounted, shown by opacity only once a frame of the current `gen` is drawn),
-    `TemplateLayer` (the example `<img>`, `filter: grayscale(1)`: display only, H3), `LockControl`, `OverlayBar`,
+    `TemplateLayer` (the example `<img>`, `filter: grayscale(1)`: display only, H3; CR7 FP4: it and `LiveCanvas` take
+    `origin` = `geometry.ts::cropOrigin(shot.frame_position)` as `transform-origin` beside `scale(zoomScale(zoom))`), `LockControl`, `OverlayBar`,
     `ControlBar`, `Dock`, `Preview` (LV8: the swipe's state machine; LV9, §5 PH10: only the photo, the strip, ⋯ and ×, its root named by the kicker, no gesture while the photo drawer is open), `PhotoDrawer` (LV9: the photo's kicker, title, ratio chip (CR5 removed the hold hint) and the actions column — Retake now, LV10 adds Reframe), `ConfirmSheet` (LV8), `ItemDrawer`, `PropertiesPage`, `Toast`, `ConnectingOverlay` (LV9 removed `MoveDrawer`),
     `FullscreenButton`. `phone.css` holds the design tokens as CSS variables; values that change with state are
     inline styles. IBM Plex Mono is bundled (`@fontsource/ibm-plex-mono`, latin 400/500), never fetched at runtime.

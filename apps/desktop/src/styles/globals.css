@@ -99,6 +99,9 @@ button { font: inherit; }
 .template-card .preset-preview-empty { height: calc(var(--preset-stage-h) + 84px); aspect-ratio: auto; color: var(--muted); font-size: 13px; }
 .preset-source img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .preset-crop { position: absolute; box-shadow: 0 0 0 999px rgb(0 0 0 / .5); outline: 2px solid #fff; outline-offset: -1px; transition: all .12s; }
+/* CR7 FP5: a zoomed crop is dragged to where the shot is framed; it follows the pointer without easing. */
+.preset-crop[data-movable] { cursor: move; touch-action: none; }
+.preset-crop[data-dragging] { transition: none; }
 .preset-crop[data-split]::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 2px dashed #fff; }
 .preset-result { display: flex; justify-content: center; gap: 6px; height: 76px; }
 .preset-result-picture { position: relative; height: 100%; max-width: 100%; overflow: hidden; border-radius: 4px; background: var(--stage, #111); }

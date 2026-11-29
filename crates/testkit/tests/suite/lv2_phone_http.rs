@@ -7,7 +7,7 @@ use psm_core::{
         camera::{CaptureId, ExposureInitiator, ExposureObserved},
         composition::Shape,
         photo::Classification as C,
-        template::Presets,
+        template::{FramePosition, Presets},
     },
     ports::{camera::CaptureSink, clock::Clock},
     services::{current_shot::Current, templates::TemplatesService},
@@ -198,6 +198,7 @@ fn fixture(script: Option<&str>) -> Fx {
                 split: false,
                 shape: Some(Shape::Square),
                 zoom: 20,
+                frame_position: FramePosition::CENTRE,
             },
         )
         .unwrap();
@@ -208,6 +209,7 @@ fn fixture(script: Option<&str>) -> Fx {
                 split: true,
                 shape: None,
                 zoom: 0,
+                frame_position: FramePosition::CENTRE,
             },
         )
         .unwrap();

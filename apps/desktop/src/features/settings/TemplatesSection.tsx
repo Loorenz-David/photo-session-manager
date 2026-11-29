@@ -109,7 +109,8 @@ function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemov
       <RemoveButton title={title} onRemove={onRemove} />
     </div>
     <button type="button" className="template-replace" onClick={onReplace} aria-label={container.example_path ? `Replace photo, ${title}` : `Add photo, ${title}`}>
-      <PresetPreview path={container.example_path} presets={{ ...container.presets, zoom }} />
+      <PresetPreview path={container.example_path} presets={{ ...container.presets, zoom }}
+        onPosition={frame_position => onPresets({ ...container.presets, zoom, frame_position })} />
       <span className="template-replace-hint">{container.example_path ? 'Replace photo' : 'Add photo'}</span>
     </button>
     <span className="template-shoot-badge" aria-label={order === 'shooting' ? `Final image ${container.final_no}` : `Shooting number ${container.shoot_no}`}>

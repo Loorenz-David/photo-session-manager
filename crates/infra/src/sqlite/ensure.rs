@@ -48,6 +48,25 @@ pub fn ensure_research_columns(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// CR7 FP1, FP3, FP6: a template shot's frame position and the pending one beside `pending_zoom`.
+/// NULL reads as centred, so an older database opens with every crop centred.
+pub fn ensure_template_columns(conn: &Connection) -> rusqlite::Result<()> {
+    for (table, column) in [
+        ("template_containers", "frame_x"),
+        ("template_containers", "frame_y"),
+        ("photo_places", "pending_frame_x"),
+        ("photo_places", "pending_frame_y"),
+    ] {
+        if !has_column(conn, table, column)? {
+            conn.execute(
+                &format!("ALTER TABLE {table} ADD COLUMN {column} INTEGER"),
+                [],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 pub fn ensure_live_columns(conn: &Connection) -> rusqlite::Result<()> {
     for table in ["camera_exposures", "photo_places"] {
         if !has_column(conn, table, "shot_bound")? {

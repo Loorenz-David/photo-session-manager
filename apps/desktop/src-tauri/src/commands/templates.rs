@@ -9,7 +9,7 @@ use psm_core::{
     Result,
     domain::{
         composition::Shape,
-        template::{Presets, Template, TemplateSummary, TemplateView},
+        template::{FramePosition, Presets, Template, TemplateSummary, TemplateView},
     },
     services::templates::TemplatesService,
 };
@@ -18,17 +18,25 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
 
+/// CR7 FP1: where the zoomed crop sits (% of the room the zoom leaves, from the left and the top).
+#[derive(Serialize, Deserialize, Type)]
+pub struct FramePositionDto {
+    pub x: u8,
+    pub y: u8,
+}
 #[derive(Serialize, Type)]
 pub struct PresetsDto {
     pub split: bool,
     pub shape: Option<String>,
     pub zoom: u8,
+    pub frame_position: FramePositionDto,
 }
 #[derive(Deserialize, Type)]
 pub struct PresetsInput {
     pub split: bool,
     pub shape: Option<String>,
     pub zoom: u8,
+    pub frame_position: FramePositionDto,
 }
 #[derive(Serialize, Type)]
 pub struct ContainerDto {
@@ -99,6 +107,10 @@ impl From<Template> for TemplateDto {
                         split: c.presets.split,
                         shape: c.presets.shape.map(|s| s.as_str().to_owned()),
                         zoom: c.presets.zoom,
+                        frame_position: FramePositionDto {
+                            x: c.presets.frame_position.x,
+                            y: c.presets.frame_position.y,
+                        },
                     },
                     name: c.name,
                     description: c.description,
@@ -395,6 +407,10 @@ pub async fn template_container_presets_set(
                 split: presets.split,
                 shape,
                 zoom: presets.zoom,
+                frame_position: FramePosition {
+                    x: presets.frame_position.x,
+                    y: presets.frame_position.y,
+                },
             },
         )
         .map(Into::into)

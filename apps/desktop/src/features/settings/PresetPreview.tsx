@@ -1,37 +1,110 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { defaultRect } from '@/features/compose/geometry';
 import type { Frame, Rect } from '@/services/compositions';
 import { previewUrl } from '@/services/sessions';
 import type { Presets } from '@/services/templates';
 
-/** `mechanisms::template::zoomed`: the rect shrunk about its centre by `zoom` %. */
-export function zoomedRect(rect: Rect, zoom: number): Rect {
+type Position = Presets['frame_position'];
+/** CR7 FP5: below this many px a press on the crop is still a click (Replace photo). */
+const DRAG_PX = 3;
+
+/** `mechanisms::template::zoomed` (CR7 FP2): the rect shrunk by `zoom` %, placed at `at` (% of the room it leaves). */
+export function zoomedRect(rect: Rect, zoom: number, at: Position): Rect {
   const factor = 1 - zoom / 100;
   const w = rect.w * factor;
   const h = rect.h * factor;
-  return { x: rect.x + (rect.w - w) / 2, y: rect.y + (rect.h - h) / 2, w, h };
+  return { x: rect.x + (rect.w - w) * at.x / 100, y: rect.y + (rect.h - h) * at.y / 100, w, h };
 }
 
-/** The frame a container's presets give a photo shaped like its example (`preset_values`; no shape = the whole photo). */
+/** The presets' default rect before the zoom (`preset_values`; no shape = the whole photo). */
+function baseRect(presets: Presets, frame: Frame): Rect {
+  return defaultRect(presets.split ? 'split' : 'normal', presets.shape ?? 'original', 'named', frame);
+}
+
+/** The frame a container's presets give a photo shaped like its example (`preset_values`). */
 export function presetRect(presets: Presets, frame: Frame): Rect {
-  return zoomedRect(defaultRect(presets.split ? 'split' : 'normal', presets.shape ?? 'original', 'named', frame), presets.zoom);
+  return zoomedRect(baseRect(presets, frame), presets.zoom, presets.frame_position);
 }
 
 const pct = (v: number) => `${v * 100}%`;
+const clampPct = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 /** The whole example placed so that `part` fills its box (the session's output preview, CSS only). */
 const frameStyle = (part: Rect): CSSProperties => ({
   width: pct(1 / part.w), height: pct(1 / part.h), left: pct(-part.x / part.w), top: pct(-part.y / part.h),
 });
 
+type Drag = { pointerId: number; x: number; y: number; start: Position; room: { x: number; y: number }; moved: boolean; next: Position };
+
+/**
+ * CR7 FP5: dragging the crop. The preview follows the pointer at once; the release reports the new
+ * position once (when it changed). A drag that moved never reaches the Replace button's click.
+ */
+function useCropDrag(presets: Presets, frame: Frame, onPosition: ((position: Position) => void) | undefined) {
+  const drag = useRef<Drag | null>(null);
+  const dragged = useRef(false);
+  const [draft, setDraft] = useState<Position | null>(null);
+  // A stored template replaced (saved, or read again after a failure) ends the draft.
+  useEffect(() => { setDraft(null); }, [presets.frame_position]);
+  const enabled = presets.zoom > 0 && onPosition !== undefined;
+  const down = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!enabled) return;
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    const box = (event.currentTarget.parentElement ?? event.currentTarget).getBoundingClientRect();
+    const base = baseRect(presets, frame);
+    const crop = zoomedRect(base, presets.zoom, presets.frame_position);
+    const start = draft ?? presets.frame_position;
+    dragged.current = false;
+    drag.current = {
+      pointerId: event.pointerId, x: event.clientX, y: event.clientY, start,
+      room: { x: box.width * (base.w - crop.w), y: box.height * (base.h - crop.h) }, moved: false, next: start,
+    };
+  };
+  const move = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const now = drag.current;
+    if (!now || now.pointerId !== event.pointerId) return;
+    const dx = event.clientX - now.x;
+    const dy = event.clientY - now.y;
+    if (!now.moved && Math.hypot(dx, dy) < DRAG_PX) return;
+    now.moved = true;
+    now.next = {
+      x: now.room.x > 0 ? clampPct(now.start.x + dx / now.room.x * 100) : now.start.x,
+      y: now.room.y > 0 ? clampPct(now.start.y + dy / now.room.y * 100) : now.start.y,
+    };
+    setDraft(now.next);
+  };
+  const up = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const now = drag.current;
+    if (!now || now.pointerId !== event.pointerId) return;
+    drag.current = null;
+    event.stopPropagation();
+    dragged.current = now.moved;
+    if (!now.moved) return;
+    const stored = presets.frame_position;
+    if (now.next.x !== stored.x || now.next.y !== stored.y) onPosition?.(now.next);
+    else setDraft(null);
+  };
+  /** The click that ends a drag stays on the crop (no Replace photo); a plain click goes on. */
+  const click = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!dragged.current) return;
+    dragged.current = false;
+    event.stopPropagation();
+    event.preventDefault();
+  };
+  return { enabled, dragging: draft !== null, position: draft ?? presets.frame_position, handlers: enabled ? { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onClick: click } : {} };
+}
+
 /**
  * The container's example with its presets applied (owner 2026-11-16): the crop drawn on the example (dimmed outside,
  * the split's middle dashed) and the result as the session shows it, one picture or the two square halves of a Split.
+ * CR7 FP5: while zoomed, the crop is dragged to where the shot is framed (`onPosition` at release).
  */
-export function PresetPreview({ path, presets }: { path: string | null; presets: Presets }) {
+export function PresetPreview({ path, presets, onPosition }: { path: string | null; presets: Presets; onPosition?: (position: Position) => void }) {
   const [frame, setFrame] = useState<Frame>({ w: 3, h: 2 });
+  const crop = useCropDrag(presets, frame, onPosition);
   if (!path) return <div className="template-example preset-preview-empty" data-bw="true"><span>No example photo</span></div>;
   const src = previewUrl(path);
-  const rect = presetRect(presets, frame);
+  const rect = presetRect({ ...presets, frame_position: crop.position }, frame);
   const halves: Rect[] = presets.split
     ? [{ ...rect, w: rect.w / 2 }, { ...rect, x: rect.x + rect.w / 2, w: rect.w / 2 }]
     : [rect];
@@ -42,8 +115,8 @@ export function PresetPreview({ path, presets }: { path: string | null; presets:
       <div className="preset-source" style={{ '--ratio': frame.w / frame.h } as CSSProperties}>
         <img src={src} alt="Example angle" draggable={false}
           onLoad={event => { const img = event.currentTarget; if (img.naturalWidth && img.naturalHeight) setFrame({ w: img.naturalWidth, h: img.naturalHeight }); }} />
-        <div className="preset-crop" data-split={presets.split || undefined}
-          style={{ left: pct(rect.x), top: pct(rect.y), width: pct(rect.w), height: pct(rect.h) }} />
+        <div className="preset-crop" data-split={presets.split || undefined} data-movable={crop.enabled || undefined} data-dragging={crop.dragging || undefined}
+          style={{ left: pct(rect.x), top: pct(rect.y), width: pct(rect.w), height: pct(rect.h) }} {...crop.handlers} />
       </div>
     </div>
     <div className="preset-result" aria-label={presets.split ? 'Result: Left and Right' : 'Result'}>

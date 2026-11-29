@@ -8,7 +8,8 @@ use crate::{
         composition::{CompositionKind, CompositionValues, Flip, Orientation, Origin},
         photo::{Classification, Photo},
         template::{
-            Container, PlaceRow, Presets, ShotBinding, Template, TemplatePhotoView, TemplateView,
+            Container, FramePosition, PlaceRow, Presets, ShotBinding, Template, TemplatePhotoView,
+            TemplateView,
         },
     },
     events::AppEvent,
@@ -291,7 +292,16 @@ fn apply_frame(
         };
         tx.save_composition(photo_id, &values, origin, now)?;
     } else {
-        tx.template_frame_unknown(photo_id, kind, shape, origin, active.then_some(zoom), now)?;
+        let position = presets.map_or(FramePosition::CENTRE, |p| p.frame_position);
+        tx.template_frame_unknown(
+            photo_id,
+            kind,
+            shape,
+            origin,
+            active.then_some(zoom),
+            active.then_some(position),
+            now,
+        )?;
     }
     Ok(())
 }
