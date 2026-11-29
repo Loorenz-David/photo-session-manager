@@ -38,7 +38,7 @@ pub fn same(definition: &Definition, a: &Json, b: &Json) -> bool {
     }
 }
 
-fn decimal(value: &str) -> Option<(i128, i128)> {
+pub(crate) fn decimal(value: &str) -> Option<(i128, i128)> {
     let negative = value.starts_with('-');
     let digits = value.strip_prefix('-').unwrap_or(value);
     let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
@@ -53,7 +53,7 @@ fn decimal(value: &str) -> Option<(i128, i128)> {
     Some((if negative { -n } else { n }, d))
 }
 
-fn factor(ty: CoreType, neutral: &str) -> Option<(i128, i128)> {
+pub(crate) fn factor(ty: CoreType, neutral: &str) -> Option<(i128, i128)> {
     match (ty, neutral) {
         (CoreType::Dimension, "mm") => Some((1, 1)),
         (CoreType::Dimension, "cm") => Some((10, 1)),

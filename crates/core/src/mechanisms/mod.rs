@@ -16,6 +16,7 @@ pub mod name_key;
 pub mod naming;
 pub mod photo_numbers;
 pub mod position;
+pub mod property_rules;
 pub mod publish;
 pub mod publish_partition;
 pub mod reconcile;
