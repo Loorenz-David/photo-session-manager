@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR5 — Live measurements and no help texts (changelog D22)
 
-**Tracker:** IMPLEMENTED (2026-11-29, opus) — fix 1: CR5-R1-F1 resolved. `socket.ts` records a close only for a socket that opened, so a failed retry neither replaces the drop nor adds an entry; new test `cr5_c7b_a_retry_that_never_opened_keeps_the_drop_and_adds_no_entry` (red 1006/1500 before, green 4408/5000 after). Phone Vitest 293/293, `npm test` 1330/1330, typecheck, clippy, fmt green; no Rust file changed.
+**Tracker:** APPROVED (2026-11-29, opus) — re-review r2: APPROVED_WITH_NOTES. CR5-R1-F1 resolved as corrected (a close is recorded only for a socket that opened; failure-path test exact). Perimeter clean; phone Vitest 293/293, typecheck, clippy, fmt green. No blocking item left; the two r1 notes stay in `backlog_corrections/CR5_live_measurements.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -413,3 +413,30 @@ reviewer's probe value), green after.
 **Checks.** `npx vitest run src/phone` 293/293 · `npm run typecheck` clean · `npm test` 1330/1330 · `cargo clippy
 --workspace --all-targets -- -D warnings` clean · `cargo fmt --all -- --check` clean. Not run: `cargo test --workspace`,
 sidecar ctest, `npm run build` — no Rust, C++ or shared file changed; the r1 stamp stands for them.
+
+### 2026-11-29: re-review r2 (Opus 5.5, pipeline-reviewer): APPROVED_WITH_NOTES
+**Perimeter.** `git show --stat 353a6211` = `socket.ts`, `cr5_client_stats.test.tsx` and this plan file. All three are
+inside the finding's allowed list. `stats.ts` was allowed and not touched. Later commits hold only pipeline prompts and
+handoffs.
+**Checks.** Run once, one command at a time, on tree `ba42d067` (code = `353a6211`): `npx vitest run src/phone` 24 files,
+293/293 · `npm run typecheck` clean · `cargo fmt --all -- --check` clean · `cargo clippy --workspace --all-targets -- -D
+warnings` clean. No Rust or C++ file changed, so the r1 Rust and sidecar results stand.
+**CR5-R1-F1: resolved as corrected.**
+- **The fix.** A per-socket `opened` flag, set in `onopen` only when the socket is still current. `onclose` calls
+  `stats.closed` only when the flag is set. A retry that never opened therefore neither replaces the pending drop nor
+  adds an entry. The first close of an opened socket stays pending until the next open.
+- **Paths checked by reading.**
+  - Stop and revoke return before the flag is read, as before.
+  - A drop while the screen is hidden is still recorded, and is reported after the reconnect when the screen comes back.
+  - A stale socket never sets the flag.
+  - A first connect that fails before any open records nothing. This matches the correction ("only a socket that had
+    opened").
+- **The test.** `cr5_c7b_a_retry_that_never_opened_keeps_the_drop_and_adds_no_entry` sits at the `FakeSocket.sent`
+  boundary.
+  - Timings: drop at +12 000; retry after 500 ms, dropped with 1006 at +15 500; next retry after 1 000 ms, at +16 500;
+    accepted at +17 000.
+  - Expected: `[{4408, '', 5000}]`, by exact `toEqual`. A wrong code, a wrong `down_ms` or an extra entry each fails it.
+  - Red baseline 1006/1500 (this matches the r1 probe).
+**Seen in passing.** Nothing new. **Triage.** No blocking item remains: no MUST, nothing dropped. **Notes.** Unchanged
+from r1, in `backlog_corrections/CR5_live_measurements.md`. **Probes.** None. No file was touched outside this entry,
+the Tracker line, the narrative and the r2 handoff.
