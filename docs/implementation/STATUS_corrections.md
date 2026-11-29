@@ -64,6 +64,11 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   (lesson for planners). Book folded: 08B MC-A7 same-version reuse; guide 01 pending row removed. Narrative relayed;
   PR #34 updated. Owner tests the whole branch, then the work Mac.
 
+- **Work-Mac build (2026-11-29 10:00):** owner: the Desktop zip (25 Nov) predates the phone integration. Sidecar
+  rebuilt against the Sony SDK (`tools/sidecar/build.sh --sdk …/CrSDK_v2.02.00_Mac`; the worktree's copy was a stub and
+  the sidecar changed for LV1/LV5), `npm run tauri -- build --bundles app` from `feature/corrections` @ `5543feb9`,
+  zipped to `~/Desktop/Session Manager.zip`; old zip kept as `Session Manager (before corrections).zip`.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
