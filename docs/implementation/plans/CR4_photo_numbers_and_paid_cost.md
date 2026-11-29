@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR4 — Photo numbers and paid cost (changelog A35 follow-up (10), (11))
 
-**Tracker:** IMPLEMENTED (2026-11-29, claude) — U1 `c4bae657`, U2 `b53e07b4`, closing commit after; 22 rows → 9 engine U1 tests, 5 engine + 4 inline + 5 suite + 1 Vitest U2 tests; gate green (workspace 2 888 Rust tests, clippy, fmt, sidecar stub, typecheck, 1 320 UI tests); one plan arithmetic slip corrected (C8/C9 total 3 000, not 3 500).
+**Tracker:** APPROVED (2026-11-29, opus) — review r1 APPROVED_WITH_NOTES: perimeter = U1 `c4bae657` + U2 `b53e07b4` + closing `cbfa2381`, all paths declared (2 deviations disclosed under perimeter rule (a)/(b)); review-mode checks green (engine 14/14, spending lib 4/4, suite 13/13, settings Vitest 141/141, typecheck); all 22 rows have a boundary test that fails on a wrong outcome (plan arithmetic re-derived: 3 000 / 3 070, smallest call id); EK1A texts, labels-only requests, table of the photos sent, version 5 + reuse precondition, SP v2 ledger/backfill/detach/one reader read against §5; H1–H8 hold; 3 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -351,3 +351,31 @@ wording, all for version 4 → 5 pins: `photo_look::a26_c6b`, `stages::a12_c1c` 
 **For the reviewer.** `cargo test --workspace` stops at the first failing test program; after fixing `w2_c13c` the gate
 was run once more with `--no-fail-fast` so the app suite ran (it had not). No live probe: the OpenAI acceptance of
 `description` on strict schema properties is untested here (plan Notes); the owner's try-out step 2 shows it.
+
+### 2026-11-29 — review r1 (Opus 5.5, pipeline-reviewer): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `c4bae657`, `b53e07b4`, `cbfa2381` exist. **Perimeter.** Committed paths =
+the handoff's Files changed (U1 15, U2 23, closing 4); `w2_writer_run.rs` (perimeter rule (b), fixture only) and
+`services/research.ts` (rule (a), specta split the DTO) disclosed. **Checks (Review mode, once).** engine
+`cr4_photo_numbers:: cr4_ledger::` 14/14; `--lib spending::` 4/4; suite `research::cr4_paid_cost:: a17_delete_session::`
+13/13; `vitest run src/features/settings` 141/141; `npm run typecheck` clean. The implementer's full-gate stamp stands.
+**Verified correct.** No request of any stage carries `index` (Observe `{label, role}`, Condition/Labels `{label}`;
+grep: no `"index"` left in `crates/research/src`). `OBSERVE`, `CONDITION` and the three schema descriptions are EK1A's
+text, char for char. One table per call = `Ctx::table_of(&sent_ids)` after the gateway's drop (Observe and Condition),
+and it maps reads, `marking_photos`, a note's `photo` and note mentions through `photo_of_label`. A non-string or a
+label not in the table → nothing; repeats are kept once; the ignored-marking line is exact. `INSTRUCTIONS_VERSION` 5;
+`Ctx::reuse` checks the earlier snapshot's raw `instructions_version` for Observe and Condition before W1's note check.
+SP1 v2 shape; the rename→create→backfill→drop runs in one research transaction, guarded by the absent `source`
+column. Step 1 orphans on a missing run or `started_at < queued_at`; the extra `started_at` match for keeping
+`call_id` (assumption 2) is stricter than the contract and keeps invariant SP v2. Step 2 goes through
+`record_call_cost`; step 3 gives the remainders. `record_call_cost` fills run/session/source by `Source::of` (the one
+SP3 mapping). The three gateway cost sites are unchanged. `delete_call` detaches before deleting. `session_delete`
+numbers and detaches inside its transaction, before the research tables are cleared. `deleted_session` does not match
+A17's `dangling` check. `report` and `today_spend` (`ledger_costs`, the only `day_spend` caller) read the same ledger
+rows. `SessionSpendDto.session_id` `Option` → `null`; `SpendingSection` renders the text "Deleted session <money>" with
+no button. Each row's test discriminates: C2(a) label "4" → 20 vs position → 21; C8/C9 would fail on the pre-CR4 reads
+(today's spend from `research_calls` = 500 after the delete). Assumptions 1–5 sit within §5 and the Delegated choices;
+none contradicts the book. H1–H8 hold (H4: backfill idempotent, C6(c); H8: logic in the research and infra crates, the
+DTO is thin). Guide 01–04 updated for both units.
+**Notes** (`backlog_corrections/CR4_photo_numbers_and_paid_cost.md`): strict-schema `description` acceptance is
+unproven live (try-out step 2); no remainder is rebuilt after the backfill (relies on the cost-write rule); plan
+arithmetic slips (lesson for plans).
