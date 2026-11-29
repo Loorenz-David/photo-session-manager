@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR5 — Live measurements and no help texts (changelog D22)
 
-**Tracker:** CHANGES_REQUESTED (2026-11-29, opus) — review r1: one B1. A failed reconnect attempt replaces the drop in the phone's `client_stats.reconnects` (the drop's code is lost; `down_ms` counts from the last failed attempt), contrary to LM7 and D22. Fix in `socket.ts`/`stats.ts` + a C7(b) failure-path test. The other 28 rows, Invariant LM, H1–H8 and the guide verified; checks green.
+**Tracker:** IMPLEMENTED (2026-11-29, opus) — fix 1: CR5-R1-F1 resolved. `socket.ts` records a close only for a socket that opened, so a failed retry neither replaces the drop nor adds an entry; new test `cr5_c7b_a_retry_that_never_opened_keeps_the_drop_and_adds_no_entry` (red 1006/1500 before, green 4408/5000 after). Phone Vitest 293/293, `npm test` 1330/1330, typecheck, clippy, fmt green; no Rust file changed.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -400,3 +400,16 @@ locked).
 **Notes** (`backlog_corrections/CR5_live_measurements.md`): the Mac does not enforce the phone's report rate; a doubled
 stop writes `final` and `stopped` twice (pre-existing). **Lesson:** "each X followed by Y" rows need a fixture with an X
 that is not followed by Y.
+
+### 2026-11-29 — fix r2 (Claude Opus 5.5, pipeline-implementer, fix 1)
+**CR5-R1-F1.** `PhoneSocket.connect` keeps a per-socket `opened` flag, set in `onopen`; `onclose` calls
+`ClientStatsCollector.closed` only when it is set. A retry that never opened (the browser's 1006 on a failed handshake)
+therefore neither replaces the pending drop nor adds an entry, and the first attempt failing before any open records
+nothing. `stats.ts` unchanged: with the flag, two closes without an open between them cannot reach the collector.
+**Test.** Sibling `cr5_c7b_a_retry_that_never_opened_keeps_the_drop_and_adds_no_entry` at the `FakeSocket.sent` boundary:
+drop(4408) at +12 000, retry dropped with 1006 at +15 500 before `accept`, third socket accepted at +17 000 → the next
+report's `reconnects` = `[{code: 4408, reason: '', down_ms: 5000}]`. Red before the fix (received 1006 / 1500, the
+reviewer's probe value), green after.
+**Checks.** `npx vitest run src/phone` 293/293 · `npm run typecheck` clean · `npm test` 1330/1330 · `cargo clippy
+--workspace --all-targets -- -D warnings` clean · `cargo fmt --all -- --check` clean. Not run: `cargo test --workspace`,
+sidecar ctest, `npm run build` — no Rust, C++ or shared file changed; the r1 stamp stands for them.

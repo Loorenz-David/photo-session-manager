@@ -169,8 +169,11 @@ export class PhoneSocket {
     const socket = new WebSocket(socketUrl(this.token));
     socket.binaryType = 'arraybuffer';
     this.socket = socket;
+    /** LM7: only a socket that opened has a close worth reporting; a failed attempt keeps the drop's. */
+    let opened = false;
     socket.onopen = () => {
       if (this.socket !== socket) return;
+      opened = true;
       this.attempt = 0;
       // A new connection is a new viewer on the Mac: its frame numbers start over for this phone.
       this.lastSeq = -1;
@@ -216,8 +219,9 @@ export class PhoneSocket {
         this.handlers.onRevoked();
         return;
       }
-      // LM7: a close followed by an open is a reconnect (not a stop, not a revoke).
-      this.stats.closed(event.code, event.reason ?? '', Date.now());
+      // LM7: a close followed by an open is a reconnect (not a stop, not a revoke). A retry that
+      // never opened neither replaces the pending drop nor adds an entry.
+      if (opened) this.stats.closed(event.code, event.reason ?? '', Date.now());
       // PH7: closed while visible → retry after 500, 1000, 2000, 4000, 4000… ms; hidden → wait for the screen.
       if (!this.visible) return;
       this.timer = setTimeout(() => {

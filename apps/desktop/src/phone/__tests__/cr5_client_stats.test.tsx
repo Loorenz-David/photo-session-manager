@@ -69,6 +69,26 @@ test('cr5_c7b_a_close_is_reported_on_the_next_open_socket_with_its_code_and_time
   expect(reports(first)).toHaveLength(1);
 });
 
+test('cr5_c7b_a_retry_that_never_opened_keeps_the_drop_and_adds_no_entry', async () => {
+  const env = phoneEnv();
+  const t0 = await connected(env);
+  await advance(12_000);
+  await env.socket().drop(4408);
+  await advance(500);
+  expect(env.sockets).toHaveLength(2);
+  await advance(3_000);
+  // The retry fails before the Mac accepts it (no Wi-Fi): the browser closes it with 1006.
+  await env.socket().drop(1006);
+  expect(Date.now() - t0).toBe(15_500);
+  await advance(1_000);
+  expect(env.sockets).toHaveLength(3);
+  await advance(500);
+  await env.socket().accept();
+  await advance(10_000);
+  const [report] = reports(env.socket());
+  expect(report.reconnects).toEqual([{ code: 4408, reason: '', down_ms: 5_000 }]);
+});
+
 test('cr5_c7c_time_hidden_is_reported', async () => {
   const env = phoneEnv();
   await connected(env);
