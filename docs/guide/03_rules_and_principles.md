@@ -140,6 +140,8 @@ The source-link write is triggered only by a click in the app's own search page.
   `session_changed`, nothing happens); handlers decide nothing (H8). The token is never logged and never stored
   (only its SHA-256). The phone app uses relative URLs only and no secure-context API (no service worker, no wake
   lock): it runs over plain HTTP on the LAN (card LV3).
+- Live logs and the phone's picture (CR6 PB): the phone's picture is paced, never delayed more than 150 ms after a
+  frame arrives (`PLAYOUT_DELAY_MS`, a constant); after a stall the newest frame shows. No frame is re-encoded (H3).
 
 ## Stack and boundaries (`CLAUDE.md`; book `11`; master plan §6.1)
 - Rust is the backend. **No Python in the product** (`11` §Processes: a Python sidecar only for a

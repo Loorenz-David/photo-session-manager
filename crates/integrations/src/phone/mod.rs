@@ -3,6 +3,7 @@
 //! the same core services as the Mac's commands.
 pub mod auth;
 pub mod client_stats;
+pub mod clock;
 pub mod host;
 pub mod link;
 pub mod pairing;

@@ -1070,6 +1070,14 @@ thread and before `liveview.stopped`; `liveview.frame_size` is written when a fo
 parser reads none of these fields (they reach the log through the generic `camera.event` line), so an older helper
 still parses. The direct adapter keeps the camera's last Wi-Fi `camera.discovered` address and the live link and adds
 `via=` to `live.source` (`usb`, else `phone::link::via` over `psm_infra::net::interfaces()`).
+**CR6 LM1a, HC.** `LiveRunner::emit_stats` builds the event through `stats_event_fields(epoch, pacer, fps, window)`
+(`liveview.hpp`) with the window bound to a named local (`Fields window = stats.window(now, final)`): before CR6 a
+range-for over the temporary's `items()` lost every window field (C++17); the `final` line goes through the same
+function. The SDK helper's `sdk.init` carries `build=<CRLAB_BUILD_ID>` (CMake cache string, default `unknown`;
+`tools/sidecar/build.sh` passes `git rev-parse --short=12 HEAD`, `-dirty` when `native/camera-sidecar` has uncommitted
+changes). Before each helper start `CameraRuntime` logs `camera.helper_copy state=<refreshed|current|not_installed|
+test|no_bundle|failed> bundle=<first 12 hex of the bundled helper's SHA-256|->` from `support::sony::refresh_sidecar_copy`
+(now returns `HelperCopy {state: CopyState, bundle}`).
 
 `camera/sidecar/frames.rs::FrameListener` reads that socket into `CameraFrame`s. The direct adapter
 maps sidecar events into neutral focus, exposure, capture and state events. `CameraRuntime` owns one
@@ -1146,7 +1154,11 @@ the direct adapter only.
   message of any kind), `life_ms`, `frames`, `bytes`. A text that is not a demand goes to `phone/client_stats.rs::parse`
   (LM6 rules R1–R11, ≤ 2 048 bytes, known keys, numbers in range): accepted → one `phone.client_stats` line; anything
   else is counted in `client_rejected_10s`, never logged and never closes the socket. Close rules and timings are
-  unchanged (a `client_stats` counts as heard like any message).
+  unchanged (a `client_stats` counts as heard like any message). **CR6 CK1, LM6a:** the reader's order is demand →
+  `clock` → `client_stats` → rejected; a `clock` text (`phone/clock.rs::parse`: ≤ 128 bytes, exactly `type` = `"clock"`
+  and an integer `t` in 0…2^53 − 1) is answered at once through `outlet.push` with `{"type":"clock","t":<t>,
+  "mac_ms":<SystemClock ms>}` (the clock that stamps `captured_at_ms`); `client_stats` accepts two optional keys
+  `age_ms_avg`, `age_ms_max` (R8 range; `v` stays 1), logged at the end of the line (`-` when absent or `null`).
 - **Events the phones depend on (LV3·U0).** A phone Delete goes through `ReviewService::delete_announced` (Deny, then
   `PhotoChanged` + `SessionChanged`, so the Mac and other phones reload). Mac review actions now announce from
   `ReviewService` through `History` after commit; undo and redo announce every touched session. A photo's phone
@@ -1169,7 +1181,19 @@ the direct adapter only.
     other than `stop()` and 4401, visibility); on each open a `REPORT_MS` (10 s) timer sends one `client_stats` text per
     tick while that socket is open (nothing while closed; the counts carry to the next report). `LiveCanvas` reports
     every drawn frame with its decode + draw ms (`onFrameDrawn`, through `Stage` and `PhoneApp` to
-    `PhoneSocket.frameDrawn`).
+    `PhoneSocket.frameDrawn`). **CR6:** an accepted frame goes through a `Playout` (`playout.ts`, PB) before
+    `onFrame` (one timer for the next due frame; `reset` on every new demand generation and every open); the socket
+    sends `{"type":"clock","t":Date.now()}` on each open and at each report tick and hands the replies to a `ClockSync`
+    (`clock.ts`, CK2: last 4 samples, offset of the smallest round trip; replies not asked for or slower than 5 s are
+    ignored), so `frameDrawn(drawMs, capturedAtMs)` records each frame's age (`Date.now() + offset − capturedAtMs`,
+    0…600 000) for `age_ms_avg/max`. **RV1:** shown again over an `OPEN` socket it sends a `clock` probe; no message
+    of any kind within `PROBE_MS` (3 s) → it abandons that socket (`close(4000, "stale")`, the close recorded by the
+    phone itself) and connects at once (attempt 0); a `CONNECTING` socket is left alone.
+  - `playout.ts` (CR6 PB) — `Playout`: `transit = now − capturedAtMs`; `base` = the smallest transit of the arrivals in
+    the last `PLAYOUT_WINDOW_MS` (2 s); a frame is due at `capturedAtMs + base + PLAYOUT_DELAY_MS` (150), or at once
+    when the window was empty (the first frame of a generation, or after 2 s without frames); `take(now)` returns the
+    newest due frame and drops every older one (after a stall the burst is not replayed). No frame waits more than
+    150 ms after its arrival; the delay is a constant.
   - `stats.ts` (CR5 LM7) — `ClientStatsCollector`: frames received and drawn, gaps between draws, decode + draw ms (one
     decimal), time hidden, the last 8 reconnects (`code`, the reason with characters outside `[A-Za-z0-9_.-]` as `_`,
     ms down), `navigator.connection` type and downlink where offered; values past the Mac's LM6 limits are sent at the

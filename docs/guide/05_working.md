@@ -119,7 +119,9 @@ Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yy
 | `live.link wifi= rssi= noise= tx_mbps= channel= band= width_mhz= wired= camera=` (`psm::live`, CR5 LM3) | the Mac's own network every 10 s while live view runs or a phone is open: its Wi-Fi interface (`none`), signal and noise in dBm, transmit rate, channel, band (2.4/5/6 GHz), width; `wired=` the Ethernet links up (`en7+en8`, `none`); `camera=usb\|wifi\|off`. A value macOS does not give is `-` |
 | `live.viewer viewer= pairing= sent_10s= skipped_10s= bytes_10s= send_ms_avg= send_ms_max= pings_10s= pongs_10s= ping_ms_avg= ping_ms_max= client_rejected_10s=` (`psm::live`; window fields CR5 LM4) | Mac → one phone every 10 s: frames sent, frames skipped because the phone was still busy with the previous one, bytes, how long a frame took to hand over, keep-alive pings and their round trip, phone texts that were not understood. The line with `live= visible=` is the phone's demand (unchanged) |
 | `phone.viewer opened viewer= pairing= reason=open via=` / `phone.viewer closed viewer= pairing= reason= heard_ms_ago= life_ms= frames= bytes=` (`psm::phone`, CR5 LM5) | a phone's socket: through which Mac interface it came; why it closed (`idle` = nothing heard for 15 s, `stalled`, `closed` by the phone, `revoked`, `overflow`, `write`), how long the Mac had heard nothing before, how long it lived, frames and bytes sent in its life |
-| `phone.client_stats viewer= pairing= window_ms= rx= drawn= gap_ms_avg= gap_ms_max= draw_ms_avg= draw_ms_max= hidden_ms= reconnects= closes= net= downlink_mbps=` (`psm::phone`, CR5 LM6/LM7) | the phone's own view every 10 s: frames received and drawn, time between drawn frames, decode + draw time, time its screen was hidden, its reconnects (`code:down_ms:reason`, e.g. `1006:3200:-`), its connection type and downlink where the browser tells (Chrome on Android; Safari: `-`) |
+| `phone.client_stats viewer= pairing= window_ms= rx= drawn= gap_ms_avg= gap_ms_max= draw_ms_avg= draw_ms_max= hidden_ms= reconnects= closes= net= downlink_mbps= age_ms_avg= age_ms_max=` (`psm::phone`, CR5 LM6/LM7; `age_ms_*` CR6 LM6a) | the phone's own view every 10 s: frames received and drawn, time between drawn frames, decode + draw time, time its screen was hidden, its reconnects (`code:down_ms:reason`, e.g. `1006:3200:-`; `4000:…:stale` = the phone replaced a socket that stayed silent after the screen came back, CR6 RV1), its connection type and downlink where the browser tells (Chrome on Android; Safari: `-`), and how old the drawn pictures were by the Mac's clock (`-` from an older page or before the first `clock` answer) |
+| `camera.helper_copy state=refreshed\|current\|not_installed\|test\|no_bundle\|failed bundle=<12 hex\|->` (`psm::camera`, CR6 HC1) | once per camera helper start: whether the installed helper copy was replaced by the app's bundled helper (`refreshed`), already matched it (`current`), or why nothing was compared; `bundle` = the first 12 hex digits of the bundled helper's SHA-256 |
+| `camera.event sdk.init success= duration_ms= sdk_version= build=` (CR6 HC2) | the helper's SDK start and which helper build it is (`git` revision, `-dirty` = built from uncommitted helper sources, `unknown` = built outside git) |
 | `camera helper restarted for the new Capture One session` / `camera helper waits: the Capture One session is missing` | P63 document handling |
 | `storage.cleared rule=<rule> path=… bytes=…` / `storage.item_cleared item=<sku> …` / `storage.not_cleared item=<sku> missing=n` | 10F clean-up, retention clearing, Shopify verification failure |
 | `recipe repaired before rendering` / `render refused: recipe missing; repairing once` | 10F §5 self-repair of `PSM Preview`/`PSM Master` |
@@ -149,7 +151,8 @@ the first failing one. `camera_helper_log` shows the sidecar's recent stderr.
 5. **The phone**: `phone.client_stats`. `rx` well below the Mac's `sent_10s` = frames still in flight (the link);
    `drawn` well below `rx` with high `draw_ms_*` = the phone itself cannot keep up; high `gap_ms_max` with normal `rx` =
    drawing stalls; `hidden_ms` > 0 = screen off or app switched; `closes` with 1006 and a long `down_ms`, or
-   `net=cellular` = the phone lost the Wi-Fi.
+   `net=cellular` = the phone lost the Wi-Fi. `age_ms_*` = how old the picture was when drawn (Mac → phone + ≤ 150 ms
+   playout + decode; CR6); it does not include camera → Mac (that is `pull_ms_*` and `frame_gaps` in step 2).
 6. **Compare the stretches** (one phone vs two; Ethernet vs Wi-Fi).
 
 ## Debugging recipes
@@ -180,7 +183,9 @@ From STATUS entries 2026-11-09 … 2026-11-12. Nothing from the SDK is ever comm
    pipeline's tree and `binaries/` are untouched (the suite's `p45` test would put the stub back).
 2. `tools/sidecar/build.sh --sdk <path to the extracted Sony SDK on the build machine>` → the SDK
    sidecar lands in `apps/desktop/src-tauri/binaries/camera-sidecar-aarch64-apple-darwin`. Check the
-   size (SDK build ≈ 350 KB, stub ≈ 220 KB on 2026-11-12).
+   size (SDK build ≈ 350 KB, stub ≈ 220 KB on 2026-11-12). Since CR6 the helper reports its build: after the first
+   camera connection, the log's `camera.event sdk.init … build=` must be the commit you built (`git rev-parse
+   --short=12 HEAD`; no `-dirty`), and `camera.helper_copy` says whether the installed copy was refreshed.
 3. `cd apps/desktop && npm ci && npm run tauri -- build --bundles app` →
    `apps/desktop/src-tauri/target/release/bundle/macos/Session Manager.app` (ad-hoc signed; the
    worktree's target dir if you changed it).

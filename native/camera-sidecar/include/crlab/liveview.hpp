@@ -142,6 +142,17 @@ class LiveStats {
   uint16_t width_ = 0, height_ = 0;
 };
 
+// LM1a (CR6): the whole `liveview.stats` event: the cumulative `epoch frames repeats errors fps`,
+// then every field of `window` in its order. `window` must be a named object that outlives the
+// call (the C++17 range-for over a temporary's `items()` lost every LM1 field).
+inline Fields stats_event_fields(uint32_t epoch, const LivePacer& pacer, double fps, const Fields& window) {
+  Fields out;
+  out.unum("epoch", epoch).unum("frames", pacer.frames()).unum("repeats", pacer.repeats())
+      .unum("errors", pacer.errors()).dbl("fps", fps);
+  for (const auto& kv : window.items()) out.raw(kv.first, kv.second);
+  return out;
+}
+
 struct FrameRecord {
   uint32_t epoch = 0, frame_no = 0;
   uint16_t width = 0, height = 0;

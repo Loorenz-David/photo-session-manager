@@ -36,6 +36,9 @@ option(CAMERA_SIDECAR_WITH_SDK "Build camera-sidecar against the Sony SDK found 
 set(CRSDK_ROOT "" CACHE PATH "Extracted Sony Camera Remote SDK (CrSDK_vX_Mac); required with CAMERA_SIDECAR_WITH_SDK=ON")
 
 add_compile_options(-Wall -Wextra -Wno-unused-parameter)
+# HC2 (CR6): the helper's build identity in `sdk.init build=`; tools/sidecar/build.sh passes the git revision.
+set(CRLAB_BUILD_ID "unknown" CACHE STRING "Build identity reported in sdk.init (git short revision, -dirty)")
+add_compile_definitions(CRLAB_BUILD_ID="${CRLAB_BUILD_ID}")
 
 # ----------------------------------------------------------------- core
 add_library(crlab_core STATIC

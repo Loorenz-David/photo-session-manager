@@ -729,12 +729,23 @@ impl CameraRuntime {
             .unwrap()
             .clone()
             .or_else(|| super::support::bundled_for(&self.paths));
-        if let Some(bundled) = bundled
-            && super::support::installed(&self.paths).is_some_and(|s| s.version != "test")
-            && let Err(error) = super::support::sony::refresh_sidecar_copy(&self.paths, &bundled)
-        {
-            tracing::warn!(%error, "camera sidecar refresh failed");
-        }
+        // HC1: one line per helper start saying what happened to the installed helper copy.
+        let (state, bundle) = match bundled {
+            _ if super::support::installed(&self.paths).is_some_and(|s| s.version == "test") => {
+                ("test", "-".to_string())
+            }
+            None => ("no_bundle", "-".to_string()),
+            Some(bundled) => {
+                match super::support::sony::refresh_sidecar_copy(&self.paths, &bundled) {
+                    Ok(copy) => (copy.state.as_str(), copy.bundle),
+                    Err(error) => {
+                        tracing::warn!(%error, "camera sidecar refresh failed");
+                        ("failed", "-".to_string())
+                    }
+                }
+            }
+        };
+        tracing::info!(target: "psm::camera", "camera.helper_copy state={state} bundle={bundle}");
         if !self.spawn_helper(&mut guard) {
             return;
         }

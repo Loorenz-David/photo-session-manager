@@ -22,6 +22,8 @@ const TOP_KEYS: [&str; 12] = [
     "reconnects",
     "net",
 ];
+/// LM6a (CR6): optional keys inside the shape (R4) that an older page may leave out (not R5).
+const OPTIONAL_KEYS: [&str; 2] = ["age_ms_avg", "age_ms_max"];
 const RECONNECT_KEYS: [&str; 3] = ["code", "reason", "down_ms"];
 const NET_KEYS: [&str; 2] = ["type", "downlink_mbps"];
 const NET_TYPES: [&str; 9] = [
@@ -48,6 +50,9 @@ pub struct ClientStats {
     pub hidden_ms: u64,
     pub reconnects: Vec<Reconnect>,
     pub net: Option<Net>,
+    /// LM6a: how old the drawn frames were (Mac clock), `None` when absent or `null`.
+    pub age_ms_avg: Option<f64>,
+    pub age_ms_max: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,7 +115,15 @@ pub fn parse(text: &str) -> Result<ClientStats, Rejected> {
     {
         return Err(Rejected("R3"));
     }
-    only_keys(obj, &TOP_KEYS)?;
+    if obj
+        .keys()
+        .any(|k| !TOP_KEYS.contains(&k.as_str()) && !OPTIONAL_KEYS.contains(&k.as_str()))
+    {
+        return Err(Rejected("R4"));
+    }
+    if TOP_KEYS.iter().any(|k| !obj.contains_key(*k)) {
+        return Err(Rejected("R5"));
+    }
     let window_ms = count(obj, "window_ms", 600_000)?;
     let frames_rx = count(obj, "frames_rx", 100_000)?;
     let frames_drawn = count(obj, "frames_drawn", 100_000)?;
@@ -119,6 +132,12 @@ pub fn parse(text: &str) -> Result<ClientStats, Rejected> {
     let gap_ms_max = ms(obj, "gap_ms_max")?;
     let draw_ms_avg = ms(obj, "draw_ms_avg")?;
     let draw_ms_max = ms(obj, "draw_ms_max")?;
+    let optional_ms = |key: &str| match obj.contains_key(key) {
+        true => ms(obj, key),
+        false => Ok(None),
+    };
+    let age_ms_avg = optional_ms("age_ms_avg")?;
+    let age_ms_max = optional_ms("age_ms_max")?;
     let entries = obj["reconnects"].as_array().ok_or(Rejected("R9"))?;
     if entries.len() > 8 {
         return Err(Rejected("R9"));
@@ -183,6 +202,8 @@ pub fn parse(text: &str) -> Result<ClientStats, Rejected> {
         hidden_ms,
         reconnects,
         net,
+        age_ms_avg,
+        age_ms_max,
     })
 }
 
@@ -197,7 +218,7 @@ fn dec1_or_dash(v: Option<f64>) -> String {
 }
 
 /// `phone.client_stats viewer= pairing= window_ms= rx= drawn= gap_ms_avg= gap_ms_max= draw_ms_avg=
-/// draw_ms_max= hidden_ms= reconnects= closes= net= downlink_mbps=` (LM6).
+/// draw_ms_max= hidden_ms= reconnects= closes= net= downlink_mbps= age_ms_avg= age_ms_max=` (LM6, LM6a).
 pub fn line(viewer: ViewerId, pairing: i64, stats: &ClientStats) -> String {
     let closes = if stats.reconnects.is_empty() {
         "-".to_owned()
@@ -219,7 +240,8 @@ pub fn line(viewer: ViewerId, pairing: i64, stats: &ClientStats) -> String {
     let net = stats.net.as_ref();
     format!(
         "phone.client_stats viewer={} pairing={pairing} window_ms={} rx={} drawn={} gap_ms_avg={} gap_ms_max={} \
-         draw_ms_avg={} draw_ms_max={} hidden_ms={} reconnects={} closes={closes} net={} downlink_mbps={}",
+         draw_ms_avg={} draw_ms_max={} hidden_ms={} reconnects={} closes={closes} net={} downlink_mbps={} \
+         age_ms_avg={} age_ms_max={}",
         viewer.0,
         stats.window_ms,
         stats.frames_rx,
@@ -232,6 +254,8 @@ pub fn line(viewer: ViewerId, pairing: i64, stats: &ClientStats) -> String {
         stats.reconnects.len(),
         net.and_then(|n| n.kind.as_deref()).unwrap_or("-"),
         dec1_or_dash(net.and_then(|n| n.downlink_mbps)),
+        dec1_or_dash(stats.age_ms_avg),
+        dec1_or_dash(stats.age_ms_max),
     )
 }
 
@@ -277,6 +301,8 @@ mod tests {
                     kind: Some("wifi".into()),
                     downlink_mbps: Some(9.5)
                 }),
+                age_ms_avg: None,
+                age_ms_max: None,
             })
         );
         let nulls = parse(&with(|v| {
@@ -361,6 +387,37 @@ mod tests {
         ];
         for (rule, text) in cases {
             assert!(parse(&text).is_err(), "{rule} accepted: {text}");
+        }
+    }
+
+    /// CR6·C11(d): the optional age keys (LM6a): absent, numbers, `null`; R8 applies to them.
+    #[test]
+    fn cr6_c11d_the_age_keys_are_optional_and_ranged() {
+        let tail = |text: &str| {
+            let line = line(ViewerId(1), 2, &parse(text).unwrap());
+            line[line.find(" age_ms_avg=").unwrap()..].to_owned()
+        };
+        assert_eq!(tail(&v().to_string()), " age_ms_avg=- age_ms_max=-");
+        assert_eq!(
+            tail(&with(|v| {
+                v["age_ms_avg"] = json!(80.0);
+                v["age_ms_max"] = json!(120.5);
+            })),
+            " age_ms_avg=80.0 age_ms_max=120.5"
+        );
+        assert_eq!(
+            tail(&with(|v| {
+                v["age_ms_avg"] = Value::Null;
+                v["age_ms_max"] = Value::Null;
+            })),
+            " age_ms_avg=- age_ms_max=-"
+        );
+        for text in [
+            with(|v| v["age_ms_avg"] = json!(600_001)),
+            with(|v| v["age_ms_max"] = json!(-1)),
+            with(|v| v["age_ms_avg"] = json!("x")),
+        ] {
+            assert!(parse(&text).is_err(), "accepted: {text}");
         }
     }
 }

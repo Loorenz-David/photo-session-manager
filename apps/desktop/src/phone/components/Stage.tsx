@@ -98,7 +98,7 @@ type Props = {
   canvas: RefObject<LiveCanvasHandle | null>;
   isCurrentGen: (gen: number) => boolean;
   /** CR5 LM7: each live frame drawn (its decode + draw ms). */
-  onFrameDrawn?: (drawMs: number) => void;
+  onFrameDrawn?: (drawMs: number, capturedAtMs: number) => void;
   /** A tap while locked: the marker (0…1 of the image) and the point of the full live frame. */
   onFocus: (mark: Point, framePoint: Point) => void;
   onClearFocus: () => void;

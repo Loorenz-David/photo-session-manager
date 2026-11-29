@@ -28,10 +28,17 @@ async function holdAndDraw(env: PhoneEnv, n: number): Promise<void> {
 
 test('cr5_c7a_one_report_per_10_s_while_open_with_counts_that_restart', async () => {
   const env = phoneEnv();
-  await connected(env);
-  await holdAndDraw(env, 3);
+  const t0 = await connected(env);
+  // CR6 PB: frames stamped 50 ms apart and delivered 50 ms apart; the playout shows each within 150 ms.
+  press(screen.getByTestId('viewport'), 195, 305);
+  const gen = env.socket().demands().at(-1)!.gen;
+  for (let seq = 1; seq <= 3; seq += 1) {
+    if (seq > 1) await advance(50);
+    await env.socket().binary(frameBytes({ seq, gen, capturedAtMs: 1_764_150_000_000 + 50 * seq }));
+  }
+  await advance(150);
   expect(env.drawImage).toHaveBeenCalledTimes(3);
-  await advance(9_999);
+  await advance(t0 + 9_999 - Date.now());
   expect(reports(env.socket())).toEqual([]);
   await advance(1);
   expect(reports(env.socket())).toHaveLength(1);
@@ -96,6 +103,8 @@ test('cr5_c7c_time_hidden_is_reported', async () => {
   await env.setVisibility('hidden');
   await advance(4_000);
   await env.setVisibility('visible');
+  // CR6 RV1: a socket shown again keeps going only if the Mac answers within 3 s.
+  await env.socket().text({ type: 'demand_ack', gen: env.socket().demands().at(-1)!.gen });
   await advance(4_000);
   expect(reports(env.socket()).map(r => r.hidden_ms)).toEqual([4_000]);
 });

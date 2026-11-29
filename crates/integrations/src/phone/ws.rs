@@ -45,7 +45,7 @@ use crate::{
     phone::{
         auth::token_of,
         client_stats::{self, dec1},
-        link,
+        clock, link,
         routes::verify,
         server::Shared,
         wire,
@@ -440,6 +440,12 @@ async fn write_wait(
     }
 }
 
+/// CK1: the Mac's time for a `clock` answer: `SystemClock`, the clock that stamps `captured_at_ms`.
+fn mac_now_ms() -> i64 {
+    use psm_core::ports::clock::{Clock, SystemClock};
+    SystemClock.now_ms()
+}
+
 /// One socket: a hub viewer until it closes.
 async fn serve(shared: Arc<Shared>, pairing: i64, peer: SocketAddr, socket: WebSocket) {
     let opened = Instant::now();
@@ -479,6 +485,9 @@ async fn serve(shared: Arc<Shared>, pairing: i64, peer: SocketAddr, socket: WebS
                             outlet.push(
                                 json!({"type": "demand_ack", "gen": demand.r#gen}).to_string(),
                             );
+                        } else if let Some(t) = clock::parse(text.as_str()) {
+                            // CK1: answered at once with the clock that stamps `captured_at_ms`.
+                            outlet.push(clock::reply(t, mac_now_ms()));
                         } else {
                             // LM6: the phone's own report; anything else is counted, never logged.
                             match client_stats::parse(text.as_str()) {

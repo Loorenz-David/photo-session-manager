@@ -21,6 +21,9 @@ export type ClientStatsMessage = {
   hidden_ms: number;
   reconnects: { code: number; reason: string; down_ms: number }[];
   net: { type: string | null; downlink_mbps: number | null } | null;
+  /** CR6 LM6a: how old the drawn frames were (Mac clock, through the `clock` offset); `null` without values. */
+  age_ms_avg: number | null;
+  age_ms_max: number | null;
 };
 
 /** `navigator.connection` where the browser offers it (Chrome on Android; nothing on Safari). */
@@ -33,6 +36,8 @@ const MAX_WINDOW_MS = 600_000;
 const MAX_DOWN_MS = 86_400_000;
 const MAX_FRAMES = 100_000;
 const MAX_RECONNECTS = 8;
+/** CK2: a frame's age is clamped to 0…600 000 ms. */
+const MAX_AGE_MS = 600_000;
 
 /** One decimal, rounded half away from zero (LM0). */
 function dec1(value: number): number {
@@ -56,6 +61,9 @@ export class ClientStatsCollector {
   private gapCount = 0;
   private gapSum = 0;
   private gapMax = 0;
+  private ageCount = 0;
+  private ageSum = 0;
+  private ageMax = 0;
   /** The last draw ever (the first draw after a report pairs with it). */
   private lastDrawAt: number | null = null;
   private hiddenMs = 0;
@@ -68,9 +76,18 @@ export class ClientStatsCollector {
     this.framesRx += 1;
   }
 
-  /** A frame reached the canvas at `at`; `drawMs` from decoding started to drawn. */
-  drawn(drawMs: number, at: number): void {
+  /**
+   * A frame reached the canvas at `at`; `drawMs` from decoding started to drawn; `ageMs` how old it
+   * was (CK2), `null` while no clock offset is known.
+   */
+  drawn(drawMs: number, at: number, ageMs: number | null = null): void {
     this.framesDrawn += 1;
+    if (ageMs !== null && Number.isFinite(ageMs)) {
+      const age = Math.min(MAX_AGE_MS, Math.max(0, ageMs));
+      this.ageCount += 1;
+      this.ageSum += age;
+      this.ageMax = Math.max(this.ageMax, age);
+    }
     this.drawSum += drawMs;
     this.drawMax = Math.max(this.drawMax, drawMs);
     if (this.lastDrawAt !== null) {
@@ -130,6 +147,8 @@ export class ClientStatsCollector {
       hidden_ms: Math.min(MAX_WINDOW_MS, Math.max(0, Math.round(this.hiddenMs))),
       reconnects: this.reconnects,
       net: connection ? { type, downlink_mbps: downlink } : null,
+      age_ms_avg: this.ageCount ? ms(this.ageSum / this.ageCount) : null,
+      age_ms_max: this.ageCount ? ms(this.ageMax) : null,
     };
     this.windowStart = at;
     this.framesRx = 0;
@@ -139,6 +158,9 @@ export class ClientStatsCollector {
     this.gapCount = 0;
     this.gapSum = 0;
     this.gapMax = 0;
+    this.ageCount = 0;
+    this.ageSum = 0;
+    this.ageMax = 0;
     this.hiddenMs = 0;
     this.reconnects = [];
     return message;

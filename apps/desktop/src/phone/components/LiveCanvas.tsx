@@ -11,8 +11,8 @@ type Props = {
   isCurrent: (gen: number) => boolean;
   /** A frame reached the canvas (reported when its generation or size is new). */
   onDrawn: (gen: number, width: number, height: number) => void;
-  /** CR5 LM7: every frame drawn, with the ms from decoding started to drawn. */
-  onFrameDrawn?: (drawMs: number) => void;
+  /** CR5 LM7: every frame drawn, with the ms from decoding started to drawn, and (CR6 CK2) its Mac stamp. */
+  onFrameDrawn?: (drawMs: number, capturedAtMs: number) => void;
   /** The live layer shows only once a frame of the current generation is drawn. */
   shown: boolean;
   /** The current shot's zoom preset: the picture is scaled about its centre like the template. */
@@ -48,7 +48,7 @@ export const LiveCanvas = forwardRef<LiveCanvasHandle, Props>(function LiveCanva
               if (target.width !== bitmap.width) target.width = bitmap.width;
               if (target.height !== bitmap.height) target.height = bitmap.height;
               target.getContext('2d')?.drawImage(bitmap, 0, 0);
-              latest.current.onFrameDrawn?.(performance.now() - decodeStarted);
+              latest.current.onFrameDrawn?.(performance.now() - decodeStarted, next.capturedAtMs);
               const key = `${next.gen}:${bitmap.width}x${bitmap.height}`;
               if (key !== reported.current) {
                 reported.current = key;

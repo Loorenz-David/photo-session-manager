@@ -40,11 +40,10 @@ struct LiveRunner::Impl {
   void emit_stats(int64_t now,bool final) {
     uint64_t f=pacer.frames();
     int64_t span=now-stats_at;
-    Fields out;
-    out.unum("epoch",epoch).unum("frames",f).unum("repeats",pacer.repeats()).unum("errors",pacer.errors())
-       .dbl("fps",span>0?static_cast<double>(f-prev_frames)*1000.0/span:0.0);
-    for (const auto& kv:stats.window(now,final).items()) out.raw(kv.first,kv.second);
-    log.emit("liveview.stats",out);
+    double fps=span>0?static_cast<double>(f-prev_frames)*1000.0/span:0.0;
+    // LM1a: the window is a named local, so its fields outlive the merge.
+    Fields window=stats.window(now,final);
+    log.emit("liveview.stats",stats_event_fields(epoch,pacer,fps,window));
     prev_frames=f; stats_at=now;
   }
   void pull() {
