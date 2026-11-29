@@ -133,6 +133,10 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   built from the description in the simple style (no Claude Design); condition = property → condition → value pickers
   (10G §11 rule 6). Property rules planned after CR7 (not concurrently: same worktree).
 
+- **CR7 APPROVED_WITH_NOTES (2026-11-29 21:29).** Implement 20:57–21:21 (Opus), review r1, no fix. Notes: a crop drag
+  released within 300 ms of moving the zoom slider can be lost (backlog); planner survey slips (lesson folded into the
+  r6 prompt). Not yet: the Mac session view and Template window show examples uncropped.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -145,7 +149,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
 
 ## Run in flight
-CR7 implementing (Claude, `run_phase.sh phase CR7_simple_view_and_frame_position`).
+Property rules planning (Opus planner, prompt `corrections_plan_r6.md`); work-Mac build CR7 in the background.
 
 ## Next
 Plan → run CR7; owner's answer on the rule editor design → plan property rules (10G §11) as CR8+; owner's CR6 log:
