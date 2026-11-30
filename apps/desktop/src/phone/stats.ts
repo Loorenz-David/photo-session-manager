@@ -24,6 +24,14 @@ export type ClientStatsMessage = {
   /** CR6 LM6a: how old the drawn frames were (Mac clock, through the `clock` offset); `null` without values. */
   age_ms_avg: number | null;
   age_ms_max: number | null;
+  /**
+   * CR12 DF4 (optional for the Mac, always sent here): the longest gap between frames received
+   * (before the generation and sequence filter), how many of those gaps were ≥ 400 ms, and how many
+   * draw gaps were (`gap_ms_max` is the longest draw gap).
+   */
+  rx_gap_ms_max?: number | null;
+  rx_gaps_400?: number;
+  gaps_400?: number;
 };
 
 /** `navigator.connection` where the browser offers it (Chrome on Android; nothing on Safari). */
@@ -38,6 +46,8 @@ const MAX_FRAMES = 100_000;
 const MAX_RECONNECTS = 8;
 /** CK2: a frame's age is clamped to 0…600 000 ms. */
 const MAX_AGE_MS = 600_000;
+/** DF4: a gap this long or longer is a possible freeze. */
+export const FREEZE_GAP_MS = 400;
 
 /** One decimal, rounded half away from zero (LM0). */
 function dec1(value: number): number {
@@ -66,14 +76,28 @@ export class ClientStatsCollector {
   private ageMax = 0;
   /** The last draw ever (the first draw after a report pairs with it). */
   private lastDrawAt: number | null = null;
+  /** DF4: draw gaps ≥ 400 ms in the window. */
+  private gaps400 = 0;
+  /** DF4: the last frame received ever, and the window's receive gaps (as the draws'). */
+  private lastRxAt: number | null = null;
+  private rxGapCount = 0;
+  private rxGapMax = 0;
+  private rxGaps400 = 0;
   private hiddenMs = 0;
   private hiddenSince: number | null = null;
   private reconnects: { code: number; reason: string; down_ms: number }[] = [];
   private pendingClose: { code: number; reason: string; at: number } | null = null;
 
-  /** A binary message that decodes as a frame (before the generation and sequence filter). */
-  received(): void {
+  /** A binary message that decodes as a frame at `at` (before the generation and sequence filter). */
+  received(at: number): void {
     this.framesRx += 1;
+    if (this.lastRxAt !== null) {
+      const gap = at - this.lastRxAt;
+      this.rxGapCount += 1;
+      this.rxGapMax = Math.max(this.rxGapMax, gap);
+      if (gap >= FREEZE_GAP_MS) this.rxGaps400 += 1;
+    }
+    this.lastRxAt = at;
   }
 
   /**
@@ -95,6 +119,7 @@ export class ClientStatsCollector {
       this.gapCount += 1;
       this.gapSum += gap;
       this.gapMax = Math.max(this.gapMax, gap);
+      if (gap >= FREEZE_GAP_MS) this.gaps400 += 1;
     }
     this.lastDrawAt = at;
   }
@@ -149,6 +174,9 @@ export class ClientStatsCollector {
       net: connection ? { type, downlink_mbps: downlink } : null,
       age_ms_avg: this.ageCount ? ms(this.ageSum / this.ageCount) : null,
       age_ms_max: this.ageCount ? ms(this.ageMax) : null,
+      rx_gap_ms_max: this.rxGapCount ? ms(this.rxGapMax) : null,
+      rx_gaps_400: Math.min(MAX_FRAMES, this.rxGaps400),
+      gaps_400: Math.min(MAX_FRAMES, this.gaps400),
     };
     this.windowStart = at;
     this.framesRx = 0;
@@ -161,6 +189,10 @@ export class ClientStatsCollector {
     this.ageCount = 0;
     this.ageSum = 0;
     this.ageMax = 0;
+    this.gaps400 = 0;
+    this.rxGapCount = 0;
+    this.rxGapMax = 0;
+    this.rxGaps400 = 0;
     this.hiddenMs = 0;
     this.reconnects = [];
     return message;

@@ -704,7 +704,8 @@ fn cr5_c6a_the_phones_report_is_logged_once() {
             let expected = format!(
                 "phone.client_stats viewer={viewer} pairing={pairing} window_ms=10000 rx=240 drawn=231 \
                  gap_ms_avg=43.3 gap_ms_max=180.0 draw_ms_avg=11.2 draw_ms_max=38.0 hidden_ms=0 reconnects=1 \
-                 closes=1006:3200:- net=wifi downlink_mbps=9.5 age_ms_avg=- age_ms_max=-"
+                 closes=1006:3200:- net=wifi downlink_mbps=9.5 age_ms_avg=- age_ms_max=- rx_gap_ms_max=- \
+                 rx_gaps_400=- gaps_400=-"
             );
             assert_eq!(log.lines("phone.client_stats"), vec![expected]);
         },

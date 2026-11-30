@@ -720,14 +720,19 @@ impl DirectCameraAdapter {
                     _ => "unknown".to_owned(),
                 };
                 drop(state);
+                // DF4: the longest gap between the hub's forwarded publishes since the last line.
+                let (gap_max, gaps_400) = hub.take_publish_gaps();
                 tracing::info!(
-                    "live.source start={} link={:?} frames_10s={} repeats_10s={} errors_10s={} via={}",
+                    "live.source start={} link={:?} frames_10s={} repeats_10s={} errors_10s={} via={} \
+                     gap_ms_max={} gaps_400={}",
                     epoch,
                     link,
                     f,
                     r,
                     e,
-                    via
+                    via,
+                    gap_max.map_or_else(|| "-".to_owned(), crate::phone::client_stats::dec1),
+                    gaps_400
                 );
             }
             SidecarEvent::LiveviewFocusFrame { frames } => hub.report(LiveEvent::FocusFrames(

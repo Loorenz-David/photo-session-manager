@@ -16,6 +16,7 @@ mod cr10_set_orders;
 mod cr11_all_fields;
 mod cr11_comparisons;
 mod cr12_fixes;
+mod cr12_freezes;
 mod cr12_sync;
 mod cr1_batch_preview;
 mod cr1_session_row;

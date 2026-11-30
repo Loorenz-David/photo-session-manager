@@ -23,7 +23,14 @@ const TOP_KEYS: [&str; 12] = [
     "net",
 ];
 /// LM6a (CR6): optional keys inside the shape (R4) that an older page may leave out (not R5).
-const OPTIONAL_KEYS: [&str; 2] = ["age_ms_avg", "age_ms_max"];
+/// DF4 (CR12): the phone's receive gaps and its draw gaps ≥ 400 ms.
+const OPTIONAL_KEYS: [&str; 5] = [
+    "age_ms_avg",
+    "age_ms_max",
+    "rx_gap_ms_max",
+    "rx_gaps_400",
+    "gaps_400",
+];
 const RECONNECT_KEYS: [&str; 3] = ["code", "reason", "down_ms"];
 const NET_KEYS: [&str; 2] = ["type", "downlink_mbps"];
 const NET_TYPES: [&str; 9] = [
@@ -53,6 +60,12 @@ pub struct ClientStats {
     /// LM6a: how old the drawn frames were (Mac clock), `None` when absent or `null`.
     pub age_ms_avg: Option<f64>,
     pub age_ms_max: Option<f64>,
+    /// DF4 (CR12): the longest gap between frames received (before the gen/seq filter).
+    pub rx_gap_ms_max: Option<f64>,
+    /// DF4: how many receive gaps were ≥ 400 ms.
+    pub rx_gaps_400: Option<u32>,
+    /// DF4: how many draw gaps were ≥ 400 ms (`gap_ms_max` is the longest).
+    pub gaps_400: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -138,6 +151,14 @@ pub fn parse(text: &str) -> Result<ClientStats, Rejected> {
     };
     let age_ms_avg = optional_ms("age_ms_avg")?;
     let age_ms_max = optional_ms("age_ms_max")?;
+    let rx_gap_ms_max = optional_ms("rx_gap_ms_max")?;
+    // DF4: integers 0…100 000 when present (R6, R7).
+    let optional_count = |key: &str| match obj.contains_key(key) {
+        true => count(obj, key, 100_000).map(|n| Some(n as u32)),
+        false => Ok(None),
+    };
+    let rx_gaps_400 = optional_count("rx_gaps_400")?;
+    let gaps_400 = optional_count("gaps_400")?;
     let entries = obj["reconnects"].as_array().ok_or(Rejected("R9"))?;
     if entries.len() > 8 {
         return Err(Rejected("R9"));
@@ -204,6 +225,9 @@ pub fn parse(text: &str) -> Result<ClientStats, Rejected> {
         net,
         age_ms_avg,
         age_ms_max,
+        rx_gap_ms_max,
+        rx_gaps_400,
+        gaps_400,
     })
 }
 
@@ -218,7 +242,8 @@ fn dec1_or_dash(v: Option<f64>) -> String {
 }
 
 /// `phone.client_stats viewer= pairing= window_ms= rx= drawn= gap_ms_avg= gap_ms_max= draw_ms_avg=
-/// draw_ms_max= hidden_ms= reconnects= closes= net= downlink_mbps= age_ms_avg= age_ms_max=` (LM6, LM6a).
+/// draw_ms_max= hidden_ms= reconnects= closes= net= downlink_mbps= age_ms_avg= age_ms_max= rx_gap_ms_max=
+/// rx_gaps_400= gaps_400=` (LM6, LM6a, DF4).
 pub fn line(viewer: ViewerId, pairing: i64, stats: &ClientStats) -> String {
     let closes = if stats.reconnects.is_empty() {
         "-".to_owned()
@@ -241,7 +266,7 @@ pub fn line(viewer: ViewerId, pairing: i64, stats: &ClientStats) -> String {
     format!(
         "phone.client_stats viewer={} pairing={pairing} window_ms={} rx={} drawn={} gap_ms_avg={} gap_ms_max={} \
          draw_ms_avg={} draw_ms_max={} hidden_ms={} reconnects={} closes={closes} net={} downlink_mbps={} \
-         age_ms_avg={} age_ms_max={}",
+         age_ms_avg={} age_ms_max={} rx_gap_ms_max={} rx_gaps_400={} gaps_400={}",
         viewer.0,
         stats.window_ms,
         stats.frames_rx,
@@ -256,6 +281,13 @@ pub fn line(viewer: ViewerId, pairing: i64, stats: &ClientStats) -> String {
         dec1_or_dash(net.and_then(|n| n.downlink_mbps)),
         dec1_or_dash(stats.age_ms_avg),
         dec1_or_dash(stats.age_ms_max),
+        dec1_or_dash(stats.rx_gap_ms_max),
+        stats
+            .rx_gaps_400
+            .map_or_else(|| "-".to_owned(), |n| n.to_string()),
+        stats
+            .gaps_400
+            .map_or_else(|| "-".to_owned(), |n| n.to_string()),
     )
 }
 
@@ -303,6 +335,9 @@ mod tests {
                 }),
                 age_ms_avg: None,
                 age_ms_max: None,
+                rx_gap_ms_max: None,
+                rx_gaps_400: None,
+                gaps_400: None,
             })
         );
         let nulls = parse(&with(|v| {
@@ -395,7 +430,8 @@ mod tests {
     fn cr6_c11d_the_age_keys_are_optional_and_ranged() {
         let tail = |text: &str| {
             let line = line(ViewerId(1), 2, &parse(text).unwrap());
-            line[line.find(" age_ms_avg=").unwrap()..].to_owned()
+            line[line.find(" age_ms_avg=").unwrap()..line.find(" rx_gap_ms_max=").unwrap()]
+                .to_owned()
         };
         assert_eq!(tail(&v().to_string()), " age_ms_avg=- age_ms_max=-");
         assert_eq!(
@@ -419,5 +455,26 @@ mod tests {
         ] {
             assert!(parse(&text).is_err(), "accepted: {text}");
         }
+    }
+
+    /// CR12·C17(b): DF4's three optional keys: given, absent, a count out of range.
+    #[test]
+    fn cr12_c17b_the_freeze_keys_are_optional_and_ranged() {
+        let given = with(|v| {
+            v["rx_gap_ms_max"] = json!(500);
+            v["rx_gaps_400"] = json!(1);
+            v["gaps_400"] = json!(1);
+        });
+        let first = line(ViewerId(1), 2, &parse(&given).unwrap());
+        assert!(
+            first.ends_with(" rx_gap_ms_max=500.0 rx_gaps_400=1 gaps_400=1"),
+            "{first}"
+        );
+        let second = line(ViewerId(1), 2, &parse(&v().to_string()).unwrap());
+        assert!(
+            second.ends_with(" rx_gap_ms_max=- rx_gaps_400=- gaps_400=-"),
+            "{second}"
+        );
+        assert!(parse(&with(|v| v["rx_gaps_400"] = json!(-1))).is_err());
     }
 }

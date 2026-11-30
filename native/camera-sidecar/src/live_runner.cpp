@@ -55,7 +55,7 @@ struct LiveRunner::Impl {
       PullKind kind=frame.status==LvPull::Ok?PullKind::Ok:frame.status==LvPull::NotUpdated?PullKind::NotUpdated:
                     frame.status==LvPull::Unsupported?PullKind::Unsupported:PullKind::Error;
       now=monotonic_ms(); auto decision=pacer.on_pull(kind,frame.frame_no,frame.jpeg,frame.sdk_error,now);
-      stats.on_pull(kind,frame.sdk_error,frame.pull_us,decision.forward,frame.frame_no,frame.jpeg.size());
+      stats.on_pull(kind,frame.sdk_error,frame.pull_us,decision.forward,frame.frame_no,frame.jpeg.size(),now);
       next=decision.next_ms;
       if (decision.stop) { log.emit("liveview.unavailable",Fields().str("reason","sdk")); break; }
       if (decision.forward) {

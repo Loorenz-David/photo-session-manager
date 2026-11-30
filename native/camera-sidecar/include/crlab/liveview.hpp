@@ -77,9 +77,12 @@ class LiveStats {
   void reset(uint32_t epoch, int64_t now_ms) {
     epoch_ = epoch; start_ms_ = now_ms; clear();
     prev_frame_no_ = 0; have_prev_frame_no_ = false; have_size_ = false; width_ = height_ = 0;
+    have_prev_new_ = false; prev_new_at_ms_ = 0;
   }
+  // DF4 (CR12): `at_ms` is the pull's time (steady clock); a forwarded frame's gap to the previous
+  // forwarded one (of this live-view start, in this window or the one before) counts in this window.
   void on_pull(PullKind kind, uint32_t sdk_error, int64_t pull_us, bool forwarded, uint32_t frame_no,
-               size_t jpeg_bytes) {
+               size_t jpeg_bytes, int64_t at_ms) {
     if (kind == PullKind::Unsupported) return;
     ++pulls_; pull_us_sum_ += pull_us; pull_us_max_ = std::max(pull_us_max_, pull_us);
     if (kind == PullKind::NotUpdated) { ++not_updated_; return; }
@@ -92,6 +95,13 @@ class LiveStats {
     }
     if (!forwarded) { ++same_frames_; return; }
     ++new_frames_; jpeg_sum_ += jpeg_bytes; jpeg_max_ = std::max(jpeg_max_, jpeg_bytes);
+    if (have_prev_new_) {
+      int64_t gap = at_ms - prev_new_at_ms_;
+      new_gap_max_ms_ = have_gap_ ? std::max(new_gap_max_ms_, gap) : gap;
+      have_gap_ = true;
+      if (gap >= kFreezeGapMs) ++new_gaps_400_;
+    }
+    prev_new_at_ms_ = at_ms; have_prev_new_ = true;
     if (frame_no != 0) {
       if (have_prev_frame_no_ && frame_no > prev_frame_no_ + 1) gaps_ += frame_no - prev_frame_no_ - 1;
       prev_frame_no_ = frame_no; have_prev_frame_no_ = true;
@@ -122,7 +132,11 @@ class LiveStats {
         .unum("same_frames", same_frames_).unum("not_updated", not_updated_).unum("empty", empty_)
         .unum("failed", failed_).str("error_codes", codes).dec1("pull_ms_avg", avg_ms)
         .dec1("pull_ms_max", static_cast<double>(pull_us_max_) / 1000.0).unum("jpeg_bytes_avg", jpeg_avg)
-        .unum("jpeg_bytes_max", jpeg_max_).unum("frame_gaps", gaps_).boolean("final", final);
+        .unum("jpeg_bytes_max", jpeg_max_).unum("frame_gaps", gaps_);
+    // DF4: the longest gap between new frames (one decimal, "-" without a gap) and how many were ≥ 400 ms.
+    if (have_gap_) f.dec1("new_gap_ms_max", static_cast<double>(new_gap_max_ms_));
+    else f.str("new_gap_ms_max", "-");
+    f.unum("new_gaps_400", new_gaps_400_).boolean("final", final);
     start_ms_ = now_ms; clear();
     return f;
   }
@@ -131,7 +145,13 @@ class LiveStats {
   void clear() {
     pulls_ = new_frames_ = same_frames_ = not_updated_ = empty_ = failed_ = gaps_ = jpeg_sum_ = 0;
     jpeg_max_ = 0; pull_us_sum_ = pull_us_max_ = 0; codes_.clear();
+    new_gap_max_ms_ = 0; have_gap_ = false; new_gaps_400_ = 0;
   }
+  // DF4: a gap this long or longer is a freeze candidate.
+  static constexpr int64_t kFreezeGapMs = 400;
+  int64_t prev_new_at_ms_ = 0, new_gap_max_ms_ = 0;
+  uint64_t new_gaps_400_ = 0;
+  bool have_prev_new_ = false, have_gap_ = false;
   uint32_t epoch_ = 0, prev_frame_no_ = 0;
   int64_t start_ms_ = 0, pull_us_sum_ = 0, pull_us_max_ = 0;
   uint64_t pulls_ = 0, new_frames_ = 0, same_frames_ = 0, not_updated_ = 0, empty_ = 0, failed_ = 0, gaps_ = 0,

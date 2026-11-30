@@ -1,7 +1,7 @@
 use std::{
     collections::BTreeMap,
     sync::{Arc, Mutex},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use crate::{
@@ -23,6 +23,42 @@ pub trait LiveOutlet: Send + Sync {
     fn offer(&self, frame: Arc<LiveFrame>, generation: u32);
     fn withdraw(&self);
     fn event(&self, event: &LiveEvent);
+}
+
+/// DF4 (CR12): a gap between two frames this long or longer is counted as a possible freeze.
+pub const FREEZE_GAP: Duration = Duration::from_millis(400);
+
+/// DF4 (CR12): the gaps between consecutive frames at one hop. A gap counts in the window of its
+/// second frame (the frame before it may be in the previous window); `restart` forgets the last
+/// frame (a new source, a new socket).
+#[derive(Debug, Default, Clone)]
+pub struct FrameGaps {
+    last: Option<Instant>,
+    max: Option<Duration>,
+    over: u32,
+}
+impl FrameGaps {
+    /// A frame at `at`.
+    pub fn frame(&mut self, at: Instant) {
+        if let Some(last) = self.last {
+            let gap = at.saturating_duration_since(last);
+            self.max = Some(self.max.map_or(gap, |max| max.max(gap)));
+            if gap >= FREEZE_GAP {
+                self.over += 1;
+            }
+        }
+        self.last = Some(at);
+    }
+    /// The window's `(gap_ms_max, gaps_400)` (`None`: no gap in it); the next window starts.
+    pub fn take(&mut self) -> (Option<f64>, u32) {
+        let out = (self.max.map(|d| d.as_secs_f64() * 1000.0), self.over);
+        self.max = None;
+        self.over = 0;
+        out
+    }
+    pub fn restart(&mut self) {
+        *self = Self::default();
+    }
 }
 
 pub struct LatestSlot<T>(Mutex<Option<T>>);
@@ -59,6 +95,8 @@ struct Inner {
     state: LiveState,
     next_viewer: u64,
     viewers: BTreeMap<u64, Viewer>,
+    /// DF4: the gaps between consecutive `Forwarded` publishes (helper → Mac).
+    gaps: FrameGaps,
 }
 pub struct LiveViewHub {
     inner: Mutex<Inner>,
@@ -83,6 +121,7 @@ impl LiveViewHub {
                 state: LiveState::Off,
                 next_viewer: 1,
                 viewers: BTreeMap::new(),
+                gaps: FrameGaps::default(),
             }),
         }
     }
@@ -93,6 +132,7 @@ impl LiveViewHub {
         g.link = Some(link.clone());
         g.last_frame_no = None;
         g.newest = None;
+        g.gaps.restart();
         g.state = LiveState::Live { link };
         let event = LiveEvent::State(g.state.clone());
         for viewer in g.viewers.values() {
@@ -141,6 +181,7 @@ impl LiveViewHub {
             link: frame.link,
         });
         g.newest = Some(out.clone());
+        g.gaps.frame(received);
         for viewer in g.viewers.values_mut() {
             if viewer.demand.wanting() && seq > viewer.last_offered && received > viewer.switched_at
             {
@@ -149,6 +190,10 @@ impl LiveViewHub {
             }
         }
         PublishOutcome::Forwarded { seq }
+    }
+    /// DF4: `(gap_ms_max, gaps_400)` of the publishes since the last call (`live.source`).
+    pub fn take_publish_gaps(&self) -> (Option<f64>, u32) {
+        self.inner.lock().unwrap().gaps.take()
     }
     pub fn subscribe(&self, outlet: Arc<dyn LiveOutlet>) -> ViewerId {
         let mut g = self.inner.lock().unwrap();

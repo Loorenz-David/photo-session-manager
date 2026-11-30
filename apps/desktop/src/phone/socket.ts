@@ -296,7 +296,7 @@ export class PhoneSocket {
         return;
       }
       const frame = decodeFrame(event.data as ArrayBuffer);
-      if (frame) this.stats.received();
+      if (frame) this.stats.received(Date.now());
       // PH7 (MC-LV1): only the current generation, and only newer than the last accepted.
       if (!frame || frame.gen !== this.generation || frame.seq <= this.lastSeq) return;
       this.lastSeq = frame.seq;

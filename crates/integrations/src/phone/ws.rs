@@ -36,7 +36,7 @@ use psm_core::{
     },
     events::AppEvent,
     ports::{events::EventSink, store::Store},
-    services::live_view::{LatestSlot, LiveOutlet},
+    services::live_view::{FrameGaps, LatestSlot, LiveOutlet},
 };
 use serde_json::json;
 
@@ -208,6 +208,8 @@ struct ViewerWindow {
     ping_sum: Duration,
     ping_max: Duration,
     rejected: u32,
+    /// DF4 (CR12): the gaps between completed binary writes (Mac → phone).
+    gaps: FrameGaps,
     /// The last ping number written on this socket (numbers start at 1).
     last_ping: u64,
     /// Pings waiting for their pong (at most 8; older ones are dropped).
@@ -623,6 +625,7 @@ async fn serve(shared: Arc<Shared>, pairing: i64, peer: SocketAddr, socket: WebS
             let took = started.elapsed();
             {
                 let mut window = outlet.window();
+                window.gaps.frame(Instant::now());
                 window.bytes += length;
                 window.sends += 1;
                 window.send_sum += took;
@@ -703,14 +706,18 @@ fn log_demand(viewer: ViewerId, pairing: i64, demand: ViewerDemand, outlet: &Pho
 /// The periodic `live.viewer` line: HB4's counts and the LM4 window, which restarts.
 fn log_demand_counts(viewer: ViewerId, pairing: i64, outlet: &PhoneOutlet) {
     let (sent, skipped) = counts(outlet, true);
-    let window = {
+    let (window, gap_max, gaps_400) = {
         let mut window = outlet.window();
         let outstanding = std::mem::take(&mut window.outstanding);
         let last_ping = window.last_ping;
+        // DF4: the window's gaps; the last write is kept (the next gap may span the windows).
+        let mut gaps = std::mem::take(&mut window.gaps);
+        let (gap_max, gaps_400) = gaps.take();
         let taken = std::mem::take(&mut *window);
         window.outstanding = outstanding;
         window.last_ping = last_ping;
-        taken
+        window.gaps = gaps;
+        (taken, gap_max, gaps_400)
     };
     let (send_avg, send_max) = avg_max(window.sends, window.send_sum, window.send_max);
     let (ping_avg, ping_max) = avg_max(window.pongs, window.ping_sum, window.ping_max);
@@ -718,11 +725,12 @@ fn log_demand_counts(viewer: ViewerId, pairing: i64, outlet: &PhoneOutlet) {
         target: "psm::live",
         "live.viewer viewer={} pairing={pairing} sent_10s={sent} skipped_10s={skipped} bytes_10s={} \
          send_ms_avg={send_avg} send_ms_max={send_max} pings_10s={} pongs_10s={} ping_ms_avg={ping_avg} \
-         ping_ms_max={ping_max} client_rejected_10s={}",
+         ping_ms_max={ping_max} client_rejected_10s={} gap_ms_max={} gaps_400={gaps_400}",
         viewer.0,
         window.bytes,
         window.pings,
         window.pongs,
         window.rejected,
+        gap_max.map_or_else(|| "-".to_owned(), dec1),
     );
 }
