@@ -40,6 +40,18 @@ changelog **D24** (book 10J LV-D22) and the first part of **D25** (book 10G §3 
   rule's shots on the same cards) and the New session dialog's properties step.
 
 Adds §4.9, §4.10, §5 **PR, ET, RU, RE, NS**, and the CR8/CR9 rows of §1, §2, §3, §4.4, §6, §7, §8, §10.
+**v7 (2026-11-30, planner Opus 5.5, plan round 7):** the tenth and eleventh milestones, from changelog **D26** (book 10G
+§12, after the owner's first use of the CR9 editor):
+- `CR10_rule_sets_and_order_per_set`: rules shown and named as **sets** with the Original first; a set bar above the cards;
+  the set frame and line; × that says what it does; a set's own final and shooting order that sessions and the phone
+  follow; "Set in use"; the `template.rule` line after commit (CR8 backlog); a quick crop drag after the zoom slider kept
+  (CR7 backlog);
+- `CR11_all_fields_and_comparison`: every field of the type's form in set conditions with "is any of" for every kind
+  (made-up values, comma decimals, "Fields could not be read"), and the side-by-side comparison of a card with a shot of
+  another item type's template.
+
+Adds §4.11, §4.12, §5 **ET6, RE5, RE6, ZD, CP**, dated v7 amendments of **PR, ET4, RU5, RU7, RE1, RE3, RE4**, and the
+CR10/CR11 rows of §1, §2, §3, §4.4, §6, §7, §8, §10.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -52,7 +64,9 @@ smoother (phone playout, reconnect when shown, frame age, helper summary fix, he
 LM6a, LM1a, HC) (milestone CR6). **v5:** also D24 (1) the phone's simplified view (§5 SV), (2) the double-tap back to
 basic (§5 DT), and D25's frame position (10G §3; §5 FP) (milestone CR7). **v6:** also D25's property rules (10G §11):
 the shared mechanism, rules as differences, the effective template and its readers (§5 PR, ET, RU; milestone CR8), the
-editor and the session-creation properties (§5 RE, NS; milestone CR9).
+editor and the session-creation properties (§5 RE, NS; milestone CR9). **v7:** also D26 (10G §12): sets, the set bar,
+order per set, the word "set", and two carry-overs (§5 ET6, RE5, RE6, RU5, RU7, ZD; milestone CR10); every field and
+"is any of" for every kind, and the side-by-side comparison (§5 PR v7, RE1, RE3, CP; milestone CR11).
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -62,7 +76,9 @@ camera-side items D23 leaves to the owner's word: RAW size, pull rate during upl
 changes (the live screen's text in simplified view, the basic double-tap; the dock, control bar, Preview gestures and the
 live picture's delivery unchanged); shooting templates (10G), **except** CR7's frame position (D25 first part) and CR8/CR9's property
 rules (v6, 10G §11; their non-goals stay out: rules shared between types, conditions on anything but the item's
-properties, several rules at once, the measuring tape reusing the mechanism); a Claude Design prototype (owner: "a simple and straight
+properties, several rules at once, the measuring tape reusing the mechanism; v7, CR10/CR11's 10G §12: its non-goals stay
+out: comparing with a photo from a real session, comparisons on the phone, editing the compared template from the
+comparison); a Claude Design prototype (owner: "a simple and straight
 forward design using what we already have": existing components and tokens only, `docs/intention/evidence/design_handoff.md`);
 the export of research files (MC-A11) does not gain the evidence kind; the measuring tape (10I, parked).
 
@@ -70,13 +86,14 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4) |
+| What D26 decides (CR10, CR11) | changelog D26; book `10G` §12 (rules 1–6, non-goals, A17–A22; it amends §11 rules 1, 2, 6, and leaves rules 3, 4, 5, 7 unchanged); §5 PR (v7), ET4, ET6, RU5, RU7, RE1, RE3–RE6, ZD, CP of this file |
 | What D25's property rules decide (CR8, CR9) | changelog D25; book `10G` §11 (rules 1–7, non-goals, A11–A16), §3 amendment note, §4 as amended by `10J` MC-LV3, §5–§7; `master_plan_live.md` §5 CS1–CS8, PH6 (the current shot and the phone view now read the effective template); `master_plan_templates.md` §5 P1–P10 (placement unchanged, on the effective template); §5 PR, ET, RU, RE, NS of this file |
 | What D24 and D25 decide (CR7) | changelog D24, D25; book `10J` LV-D22 (amends LV-D15's double-tap), `10G` §3 "Frame position" and acceptance A10; `master_plan_live.md` §5 PH6 (+ `frame_position`), HB6 (tap about the crop's origin); `master_plan_templates.md` §5 P8 (`zoomed` with the position, the pending position); §5 SV, DT, FP of this file |
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -178,6 +195,30 @@ orchestrator folds them).
     table list gains the five ET1 tables; the two production `Template { … }` literals gain `rule: None`; the TS
     template-view and phone fixtures gain `rule_name`/`item_type` and `rule`/`item.item_type` (counted in the CR8 plan);
     a `vi.mock` of the new `services/templateRules.ts` in an existing settings test only when needed (CR9 plan).
+- **CR10, CR11 (v7, 2026-11-30).** Two milestones, CR10 of three units (U1 order per set and the service side → U2 the set
+  bar → U3 order in a set, the word "set", the zoom fix), CR11 of four (U1 all fields in the mechanism and service → U2
+  the picker → U3 comparison storage and service → U4 Compare on the card). Split where the contract is stable: CR10
+  closes green with sets usable and their orders in every session reader; CR11 widens the conditions and adds the
+  comparison, a separate table and a view only. Recorded reason for more than 8 criteria per milestone (charter): the
+  owner asked for one or two milestones; every unit stays ≤ 8 criteria (CR10 7/6/3, CR11 8/5/4/2).
+  - **Gate and settings.** CR10 `depends_on: [CR9_rule_editor_and_session_fields]` (it replaces CR9's Rules list and
+    extends CR8's `sequences`), `difficulty: high` (a set's own order changes every reader's numbering; silent
+    misplacement is the failure mode). CR11 `depends_on: [CR10_rule_sets_and_order_per_set]` (its picker lives in CR10's
+    set bar; a comparison is per set), `difficulty: medium`. **Implementer: Claude** for both (`PSM_IMPLEMENTER=claude`,
+    no `implementer:` key). **Projection off.**
+  - **Why projection is off.** Every fixture is this repo's own shape: our definitions and canonical values
+    (`values.rs`), our store, services and commands, the editor's service mocks. The externally owned facts a row depends
+    on are public contracts already used here: SQLite `ALTER TABLE … DROP COLUMN` and `DROP TABLE` to build the older
+    database (CR7 precedent `c8a`, CR8 `c14a`); SQLite's rowid choice for an `INTEGER PRIMARY KEY` without `AUTOINCREMENT`
+    (the largest rowid + 1, documented SQLite behaviour; the rows that rely on it assert the reuse as a precondition before
+    asserting our outcome); dnd-kit's `onDragEnd {active, over}` played as CR9 plays it; `ChoiceSelect` driven by
+    `@/test/select`; jsdom's `getBoundingClientRect` stubbed as `cr7_frame_position.test.tsx` does.
+  - **Perimeter.** §3's Perimeter rule names the construction-only edits expected: the 2 Rust `Rule {` literals gain
+    `final_order`/`shoot_order` (CR10); `p01_storage_identity.rs` gains the two `template_rules` columns (CR10) and the
+    `template_comparisons` table (CR11); the 2 TS `@/services/templateRules` mocks gain `templateRuleOrderReset` and the 6
+    TS `Rule` fixtures gain `own_final`/`own_shooting` (CR10). The earlier tests whose behaviour §12 changes are listed per
+    unit in the plans (CR8/CR9 rows on the Rules list, the type-shot order refusal, boolean and number pickers, stale
+    options, the wording rows).
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -334,6 +375,19 @@ orchestrator folds them).
     `apps/desktop/src/features/settings/__tests__/cr9_rules_editor.test.tsx`.
   - U2: UI `apps/desktop/src/features/settings/__tests__/cr9_rule_shots.test.tsx`.
   - U3: UI `apps/desktop/src/features/sessions/__tests__/cr9_new_session_properties.test.tsx`.
+- **CR10 (v7):**
+  - U1: inline rows `cr10_c1…` in `crates/core/src/mechanisms/template.rs`; `crates/testkit/tests/suite/cr10_set_orders.rs`
+    (+ its `mod` line).
+  - U2: UI `apps/desktop/src/features/settings/__tests__/cr10_set_bar.test.tsx`.
+  - U3: UI `apps/desktop/src/features/settings/__tests__/{cr10_set_orders.test.tsx, cr10_zoom_then_drag.test.tsx}`; the
+    `cr10_c15…` rows in `features/workspace/__tests__/cr8_rule_in_use.test.tsx`, `phone/__tests__/cr8_rule_in_use.test.tsx`
+    and `features/sessions/__tests__/cr9_new_session_properties.test.tsx`.
+- **CR11 (v7):**
+  - U1: inline rows `cr11_c1…`–`cr11_c4…`, `cr11_c8…` in `crates/core/src/mechanisms/property_rules.rs`;
+    `crates/testkit/tests/suite/cr11_all_fields.rs` (+ its `mod` line).
+  - U2: UI `apps/desktop/src/features/settings/__tests__/cr11_picker.test.tsx`.
+  - U3: `crates/testkit/tests/suite/cr11_comparisons.rs` (+ its `mod` line).
+  - U4: UI `apps/desktop/src/features/settings/__tests__/cr11_compare.test.tsx`.
 
 ### 4.5 CR4 — photo numbers, paid cost (v2, 2026-11-29)
 - **Photo numbers** (research crate, `stages.rs`): `OBSERVE`, `CONDITION` texts of EK1A; request `photos` entries
@@ -595,7 +649,64 @@ orchestrator folds them).
 - **Accessible names** (exact, used by tests): "Name of rule <n>", "Drag rule <display name>", "Delete rule <display
   name>", "Property of condition <k>", "Condition <k>", "Value of condition <k>", "From", "To", "Remove condition <k>",
   "Leave out <title>", "Bring back <title>"; buttons "+ Rule", "+ condition", "Keep", "Delete", "Bring back", "Add shot",
-  "Add without a photo", "Back to the template", "Open session".
+  "Add without a photo", "Back to the template", "Open session". (v7: CR10 replaces the Rules list's names with §4.11's.)
+
+### 4.11 CR10 — sets, the set bar, order per set (v7, 2026-11-30)
+- **Core domain** (`domain/template.rs`): `Rule` + `#[serde(default)] pub final_order: Option<Vec<i64>>`, `#[serde(default)]
+  pub shoot_order: Option<Vec<i64>>` (ET6); `RuleView` + `pub own_final: bool`, `pub own_shooting: bool`.
+- **Core mechanism** (`mechanisms/template.rs`): `sequences` honours the own lists (ET6); `effective` unchanged otherwise.
+  `mechanisms/property_rules.rs::rule_text` → "New set" with no ready condition (PR6 v7).
+- **Core service** (`services/template_rules.rs`): `TemplateRulesService::rule_order_reset(&self, rule_id: i64, order:
+  OrderKind) -> Result<Vec<RuleView>>`; `rule_shots_order_set` per RE1 (v7); `settle` queues its log line (RU5 v7).
+- **Ports** (`ports/store.rs`, StoreTx): `fn after_commit(&mut self, run: Box<dyn FnOnce() + Send>)`.
+- **Infra:** `ensure.rs::ensure_template_rule_tables` adds `template_rules.final_order TEXT` and
+  `template_rules.shoot_order TEXT` when missing; `store.rs` reads/writes them (`template_rules_read`,
+  `template_rule_save`), `template_rule_insert` writes auto name `'New set'`, `template_rules_forget_container` removes the
+  container id from both lists (ET4 v7), `SqliteTx` holds the after-commit queue and `SqliteStore::transaction` runs it
+  after `commit()` succeeds.
+- **Command** (`commands/templates.rs`): `template_rule_order_reset(rule_id, shooting: bool) -> Vec<RuleDto>`; `RuleDto` +
+  `own_final: bool`, `own_shooting: bool`; bindings regenerated. **TS:** `templateRuleOrderReset(ruleId, shooting)` in
+  `services/templateRules.ts`.
+- **Mac UI:** new `features/settings/SetBar.tsx` (`SetBar`); `features/settings/RulesList.tsx` removed; `TemplatesSection.tsx`
+  holds the open set (`null` = the Original), `.template-cards[data-set-frame]`, the line `data-testid="set-line"`;
+  CSS `.set-bar`, `.set-line`, `.template-cards[data-set-frame]` (`styles/globals.css`, existing tokens). The set list's
+  `DndContext id="template-sets"`.
+- **Accessible names** (exact, used by tests): "Previous set", "Next set", "Choose set", list `aria-label="Sets"`, a row
+  button = the set's name ("Original" first), "Drag set <name>", "+ Set", "Name of set", "Delete set <name>", "Keep",
+  "Delete", "Show the Original" (the line's "Original" button), "Delete shot <title>" (+ confirmation button "Delete
+  shot"), "Leave out <title> in this set", "Bring back <title>", "Drag <title>", "Use the Original's order".
+- **Wording:** `features/workspace/TemplateInfoDialog.tsx` (`template-rule`), `phone/state.ts` `itemRows` (label "Set"),
+  `features/sessions/SessionProperties.tsx` (hint): texts in §6 (v7). The log line keeps its name `template.rule`.
+
+### 4.12 CR11 — all fields, the comparison (v7, 2026-11-30)
+- **Core mechanism** (`mechanisms/property_rules.rs`): `comparable`, `fits`, `holds`, `state`, `condition_text` per PR (v7);
+  `pub fn number_text(text: &str) -> Option<String>` (trimmed; one `,` read as `.`; then `canonical_decimal`).
+- **Core service** (`services/property_rules.rs`): `properties` reads `product.title` from the item (PR2 v7); `rule_fields`
+  = every form field but `media_list`. `services/template_rules.rs::condition_of` per RE1 (v7).
+- **Core domain** (`domain/template.rs`): `pub struct CardRef { pub template_id: i64, pub rule_id: Option<i64>, pub
+  container_id: i64 }`; `pub struct ComparisonView { pub card: CardRef, pub other: CardRef, pub other_item_type: String,
+  pub other_set_name: String, pub other_shot: Container }`.
+- **Core service** (new `services/template_comparisons.rs`): `pub struct TemplateComparisonsService<'a>`, `new(store: &'a dyn
+  Store, clock: &'a dyn Clock, folder: PathBuf)`; `comparisons(template_id)`, `comparison_set(card: CardRef, other:
+  CardRef)`, `comparison_remove(card: CardRef)`, each `-> Result<Vec<ComparisonView>>` (the template's comparisons).
+- **Ports** (StoreTx; exact shapes delegated): read the template's comparison rows, put one, delete one.
+- **Infra:** table `template_comparisons` (CP1) in `ensure_template_rule_tables`; CP3's deletions in `template_delete`,
+  `template_rule_rows_delete`, `template_container_remove` (`template_rules_forget_container`) and `template_rule_save`
+  (added shots it drops).
+- **Commands** (`commands/templates.rs`): `template_comparisons_list(template_id)`, `template_comparison_set(template_id,
+  rule_id: Option<CommandId>, container_id, other_template_id, other_rule_id: Option<CommandId>, other_container_id)`,
+  `template_comparison_remove(template_id, rule_id: Option<CommandId>, container_id)`, each `-> Vec<ComparisonDto>`;
+  `ComparisonDto {rule_id: Option<Number>, container_id, other_template_id, other_item_type, other_rule_id:
+  Option<Number>, other_set_name, other_shot: ContainerDto}`.
+- **TS** (new `services/templateComparisons.ts`): `templateComparisonsList(templateId)`, `templateComparisonSet(templateId,
+  ruleId: number | null, containerId, otherTemplateId, otherRuleId: number | null, otherContainerId)`,
+  `templateComparisonRemove(templateId, ruleId: number | null, containerId)`; type `Comparison`.
+- **Mac UI:** `RuleConditions.tsx` per RE3 (v7); new `features/settings/ComparePicker.tsx` (`ComparePicker`);
+  `TemplateCard` + `comparison?: Comparison`, `onCompare`, `onUncompare`; `data-comparing` on the card; test ids
+  `compare-own`, `compare-other`, `compare-caption`; `TemplateExample` for the thumbnails.
+- **Accessible names:** "Compare <title>", dialog title "Compare with another shot", type buttons by item type, set
+  buttons "Original" / the set's name, shot thumbnails "<final_no> · <title>", "Back", "Remove comparison"; picker ticks
+  "Yes" / "No"; chips' "Remove <value>".
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -1359,6 +1470,39 @@ joined by " and ", or "New rule" when none is ready.
 candidate having more conditions or the same number at a lower index; a condition whose property is empty, unknown,
 of another kind or incomplete never holds.
 
+*Amended 2026-11-30 (v7, planner; book 10G §12 rule 5, changelog D26; CR11·U1). PR1's table, PR2's field list, PR3's
+`any_of` and PR4/PR6 below replace the CR8 text where they differ; PR5 and Invariant PR are unchanged.*
+**PR1 (v7) Kinds and tests.** `comparable(kind)` = every kind except `media_list` (17 of 18). `fits`:
+| Kind | Tests | `any_of` values | Unit |
+|---|---|---|---|
+| `choice`, `multi_choice` | `any_of` | ≥ 1 trimmed non-empty text: the definition's `choices` and/or typed (made-up) values | none |
+| `text`, `textarea`, `rich_text`, `url`, `color`, `date`, `reference`, `tags` | `any_of` | ≥ 1 typed trimmed non-empty text | none |
+| `boolean` | `any_of`; `yes`, `no` (kept for stored CR9 conditions; never offered by the editor) | `"yes"` and/or `"no"` | none |
+| `integer`, `decimal`, `rating` | `is`, `at_least`, `at_most` (1 value); `between` (2); `any_of` (≥ 1) | canonical decimals | none |
+| `dimension`, `weight` | the same five | canonical decimals | one of the definition's `units()` |
+| `money` | `any_of` | canonical decimals (the amount) | none |
+| `media_list` | none | — | — |
+**PR2 (v7) The properties.** `Properties` are built from `form_fields(tx, item_type, Some(integration))` for each
+integration the conditions name, so built-in fields (`integration "core"`) are included. The value of `product.title` is
+the item's own title (`items.title`, trimmed, non-empty, as a JSON string; an unaccepted AI title is not a property),
+never an attribute row; every other key reads its row as before (valid, live, not `suggested`). `rule_fields(item_type,
+integration)` = every form field of the configured integration's form (built-in and shop) except `media_list`, in
+`active_definitions` order (built-in Product fields, the integration's in import order, then "Restoration done").
+**PR3 (v7) `any_of` holds** when, per kind:
+- `choice`, `text`, `textarea`, `rich_text`, `url`, `color`, `date` (a JSON string): its `name_key` equals the `name_key`
+  of one of the values (choice was exact in CR8; `name_key` is a superset for real option lists);
+- `multi_choice`, `tags` (a list of strings): one element's `name_key` equals one value's;
+- `reference`: its text (the JSON string itself, else its canonical JSON text) by `name_key`;
+- `boolean`: `true` when `"yes"` is among the values, `false` when `"no"` is;
+- `integer`, `decimal`, `rating`, `dimension`, `weight`: the number equals one value (each value compared as `is`, with
+  PR3's unit rule for measurements);
+- `money`: the amount equals one value exactly (rationals); the currency is not compared (one shop currency, §8 v7).
+**PR4 (v7)** `Incomplete` also when an `any_of` has no value, a boolean `any_of` value is not `"yes"`/`"no"`, or a
+number/money `any_of` value is not a canonical decimal.
+**PR6 (v7) Text.** `any_of` on any kind reads "L is v1 or v2 [or …]"; a measurement's unit follows once at the end ("Width
+is 120 or 140 cm"); booleans read "yes"/"no" ("Folding is yes"). `rule_text` with no ready condition = **"New set"**
+(CR10; was "New rule").
+
 ### ET — Rules stored as differences and the effective template (v6; 10G §11 rule 2; CR8·U2)
 **ET1 Storage** (the five tables of §4.9, created by `ensure_template_rule_tables`, `IF NOT EXISTS`, on every open):
 - a rule: its template, list `position` (1…n), `name` (`NULL` = written from its conditions), `auto_name` (PR6's
@@ -1394,12 +1538,37 @@ by field (10G A14). Removing a type container deletes its change rows in the sam
 shot anchored to it (per order) to that container's predecessor in that order (`NULL` when it was first), after the
 added shots already anchored there, so it keeps its place. A container added later appears in every rule (no row).
 Deleting a template deletes its rules, their conditions, changes and shots.
+*Amended 2026-11-30 (v7; 10G §12 rule 4; CR10·U1):* removing a type container also removes its id from every
+`final_order`/`shoot_order` of the template's rules, in the same transaction. Container rowids are reused
+(`template_containers.id` has no `AUTOINCREMENT`), so without this a container added later could take the removed one's
+place in a set's own order instead of going last. *(v7, CR11·U3):* the same transactions delete the comparisons that name
+the removed container, rule or template (CP3).
 **ET5 Older data.** No numbered migration (§3 Data). An older database opens and gains the empty tables. An older build
 opening a newer database never reads them: it shows and places by the type's template (a session placed under a rule
 reads its slots by the type's numbering there; accepted for a fallback).
 **Invariant ET.** For every template and rule: the effective containers' `final_no` and `shoot_no` are each 1…n without
 gaps; type shots appear in the base's relative order in both orders; every effective container id is either a base id
 or an added shot's id ≥ 2^40; a field a rule does not store equals the base's current value.
+
+**ET6 Order per set** (v7, 2026-11-30; book 10G §12 rule 4, changelog D26; CR10·U1). A set may keep its own final order and
+its own shooting order:
+- **Storage:** `Rule.final_order`, `Rule.shoot_order` (`Option<Vec<i64>>`); columns `template_rules.final_order TEXT` and
+  `template_rules.shoot_order TEXT` (a JSON array of shot ids, type and added, left-out ones included; `NULL` = the set
+  follows the Original in that order), added by `ensure_template_rule_tables` when missing (`ALTER TABLE … ADD COLUMN`,
+  as `ensure_template_columns`; no numbered migration, §3 Data).
+- **Sequence of an order with an own list `L`** (replaces ET2 step 2 for that order): the ids of `L` that are still shots
+  of the set (a base container id, or an added shot of this rule), in `L`'s order, each once (repeats and unknown ids are
+  dropped); then every shot of the set not in `L`, in the order ET2 step 2's anchored sequence gives them. So a shot added
+  to the Original later, or added to the set later, goes **at the end**; a shot removed is gone (ET4 v7). Left-out shots
+  stay in the sequence and ET2 step 3 removes them from the numbering. **Without an own list:** ET2 step 2 unchanged.
+- **Readers:** `effective` and the editor view (`RuleShotView.final_index`/`shoot_index`) use these sequences; every reader
+  of a session's template goes through `effective` (RU1), so placement, Next, Main renumbering (P7; the publish/export
+  order), the Mac's views and the phone follow the set's own order.
+- **The view:** `RuleView.own_final` / `own_shooting` = the list is not `NULL`.
+- **Writes:** RE1 (v7) `rule_shots_order_set` and `rule_order_reset`.
+**Invariant ET6.** For every set and order: the effective numbers are 1…n without gaps; with an own list, the shots that
+are in it keep its relative order and every other shot follows them; without one, ET2's anchored order holds; a set's own
+list never changes the Original's or another set's orders.
 
 ### RU — The rule in use for a session (v6; 10G §11 rules 3–5; CR8·U3)
 **RU1 Every reader.** `current_shot::template_of(tx, session_id)` returns the **effective template** of the session's
@@ -1430,6 +1599,11 @@ person's action) moves it to its binding's place in the current template (Condit
 If the rule changes back, the photo stays where it is until Back to template.
 **RU5 Log line** (target `psm::templates`), once per change of rule, after the writes: `template.rule session=<id>
 rule=<rule id>|none reason=first|changed` (`first` = the session had no row). Only ids, never names.
+*Amended 2026-11-30 (v7; CR8 backlog note; CR10·U1):* the line is written **after the transaction commits**. `StoreTx`
+gains `after_commit(run: Box<dyn FnOnce() + Send>)`; `SqliteTx` queues the closures and `SqliteStore::transaction` runs
+them in order, on the same thread, after `commit()` returns `Ok`, and drops them when the operation or the commit fails.
+`settle` queues its `tracing::info!` (target and text unchanged). A transaction that rolls back after `settle` writes no
+line; the next read logs the change once.
 **RU6 Refresh.** An attribute action that records an undo step (`AttributesService::act` with fields) announces its
 session (`History::announce(&[], &[session])` → `SessionChanged`), as does undo/redo of such a step; the Mac's session
 view and the phone re-read, and the read settles the rule. A value written without an undo step (a Shopify read) takes
@@ -1438,6 +1612,9 @@ effect at the next read or placement.
 `item_type`; the Mac's Template window shows "Rule in use: <name>" or "<item type> template (no rule applies)".
 `PhoneSession.rule` and `PhoneItem.item_type`; the phone's Item drawer shows the row "Template" with the rule's name or
 "<item type> template" (templated sessions only). The phone's shots, dock, Next and live crop are the effective shots.
+*Amended 2026-11-30 (v7; 10G §12 rule 1 "what §11 calls a rule is shown and named a set"; CR10·U3):* the Mac's Template
+window shows "Set in use: <name>" or "Set in use: Original"; the phone's Item drawer row is labelled "Set" with the set's
+name or "Original" (templated sessions only). `rule_name`, `PhoneSession.rule` and the log line keep their names.
 **Invariant RU.** After any read or placement of a session, every Main photo with a slot sits in the container of `E`
 that has that `final_no`, and is the photo of the same container it was in before the last change of rule, unless that
 container left (then slot `NULL`, placed by hand); no change of rule writes a composition.
@@ -1471,6 +1648,34 @@ choices). Shots = the type's containers and the rule's added shots in the effect
 shots at their type position**, each with its effective presets, `mark` (`added`; `left_out` for a left-out row;
 `changed` when its row stores any field; else `template`), `final_index` / `shoot_index` (1-based positions in the
 sequences that include left-out shots), and `final_no` / `shoot_no` as in `effective` (`0` for a left-out shot).
+*Amended 2026-11-30 (v7; book 10G §12 rules 1, 4, 5, changelog D26; CR10·U1 for the order and the name, CR11·U1 for the
+values). These rules come before the editor rows that rely on them (RE3–RE6):*
+- **Order writes (CR10).** `rule_shots_order_set(rule_id, order, ids)`: `ids` must list every shot of the set exactly once
+  (every base container, left-out ones included, and every added shot), else `InvalidValue("the order must list every
+  shot of the set once")` (replaces "a rule cannot reorder the type's shots"). Then: when the set has **no own list** for
+  that order **and** the base ids appear in `ids` in the Original's relative order for that order, only the added shots'
+  anchors are written (ET1; the set keeps following the Original); otherwise `ids` becomes the set's own list for that
+  order (ET6), and it stays own (a later write replaces the list) until `rule_order_reset(rule_id, order)` sets it `NULL`.
+- **The name (CR10).** The view's `display_name` = `name`, else **"New set"** when no condition is ready, else
+  `auto_name`; `template_rule_insert` writes `auto_name = 'New set'` (older rows' `'New rule'` therefore read "New set"
+  without any data rewrite).
+- **Values (CR11).** Per PR1 (v7): choice and multi-choice values need not be among `choices` (made-up values are stored;
+  CR8's stale-option amendment above is folded in: nothing is refused for it); text-like and choice values are trimmed,
+  empty ones dropped, duplicates by `name_key` dropped; number and money values go through `number_text` (one `,` read as
+  the decimal sign, then `canonical_decimal`); a boolean `any_of` value must be `"yes"` or `"no"`. The table's rows
+  become:
+
+| Case | Message |
+|---|---|
+| a condition key not among `rule_fields(item type)` (now: not a field of the form, or a photo list) | `not a property of <item type>` |
+| a test that does not fit the kind (PR1 v7) | `the condition does not fit the property` |
+| a number or money value that is not a decimal after `number_text` | `not a number` |
+| a boolean `any_of` value other than `yes` / `no` | `not yes or no` |
+| a dimension/weight unit missing or not among `units()` | `not one of the property's units` |
+| an order list that misses, repeats or adds a shot | `the order must list every shot of the set once` |
+| names, presets | unchanged |
+The row "an `any_of` value of a choice / multi-choice not among `choices`" is retired. `stale_values` stays in the view
+(the values not among the field's current choices); the editor shows them as typed values (RE3 v7).
 **RE2 Commands** (§4.10) are thin: they build the service with the configured integration and map DTOs.
 `rule_keys(item_type)` = the condition keys of the type's rules, distinct, in rule order then condition order (`[]`
 without a template or rules).
@@ -1490,6 +1695,21 @@ without a template or rules).
   re-reads the rules;
 - states: `incomplete` → "Pick a value"; `unavailable` → "No longer in the <item type> form"; a failed rules read →
   "Rules could not be read." inside the Rules area (no alert; the template stays usable).
+*Amended 2026-11-30 (v7; 10G §12 rules 2 and 5):* the list part (heading, rows, name, drag, delete, "+ Rule", the failed
+read) moves into the set bar (RE5, CR10). The conditions part (`RuleConditions`) changes in CR11:
+- **Property picker:** every field `templateRuleFields` returns (built-in and shop; PR2 v7). When that read fails the open
+  set's conditions show "Fields could not be read", "+ condition" is disabled, and stored rows still show their own
+  property (CR9 backlog).
+- **Condition picker:** number kinds (integer, decimal, rating, dimension, weight) → "is", "at least", "at most",
+  "between", "is any of" (a new condition starts with "is", as CR9); every other kind → "is any of" only. A stored
+  `yes`/`no` condition shows as "is any of" with Yes / No ticked; the next tick saves it as `any_of`.
+- **Value for "is any of":** the field's own values as ticks (choice / multi-choice: its `choices`; boolean: "Yes" →
+  `yes`, "No" → `no`); except for booleans, a typed box adds a chip on Enter or blur; chips are removable; a choice
+  condition's values not among the choices (made-up or stale) are chips ("(no longer an option)" is retired). For number
+  kinds a typed chip is added only when it parses (a dot or a comma as the decimal sign; sent with a dot), else the row
+  shows "Not a number" and nothing is saved; a dimension/weight shows the unit's short name after the chips.
+- **Number fields** (is / at least / at most / between) accept a comma and send a dot (CR9 backlog).
+- Every tick and chip change still saves the whole list (CR9 R1-1); numbers save once they parse.
 **RE4 The rule's shots on the same cards.** With a rule selected the cards show its `shots` ordered by `final_index` or
 `shoot_index` (the order switch is shared); the number is `final_no` / `shoot_no`; marks "Changed", "Added", "Left out"
 (`data-mark`). A type card in a rule keeps split, shape, zoom and the crop drag, which save through
@@ -1500,6 +1720,46 @@ the only card with a drag handle; a drop calls `templateRuleShotsOrderSet(rule, 
 (left-out included) after `moved`; a drop that would move a type card is ignored. The add tile reads "Add shot" / "Add
 without a photo". Pressing the selected rule again (or "Back to the template") shows the type's cards. With no rule
 selected the editor is exactly CR7's.
+*Amended 2026-11-30 (v7; 10G §12 rules 2–4; CR10):* selecting is done in the set bar (RE5); "Back to the template" goes
+(the line's "Original" and the bar replace it). **× says what it does:** on the Original (and on an added card in a set,
+which exists only there) the × is "Delete shot" (`aria-label` "Delete shot <title>"; confirmation "Delete <title> and its
+example photo?" with "Keep" / "Delete shot"); on a type card in a set it is "Leave out in this set" (`aria-label` "Leave
+out <title> in this set"; no confirmation; "Bring back" undoes it). In a set **every card but a left-out one** has a drag
+handle (RE6). With the Original open the editor is CR7's except for the × wording.
+
+**RE5 The set bar** (v7, 2026-11-30; book 10G §12 rules 1–2; CR10·U2). `SetBar`, above the cards, replaces the Rules list:
+- **The open set:** its name, its sentence (the Original: "Used when no set matches") and how many shots it changes
+  (shots whose `mark` is `changed`, `added` or `left_out`: "No changes" / "1 shot changed" / "<n> shots changed"; none
+  for the Original). The Original is open when a template is shown.
+- **Moving:** "Previous set" / "Next set" step through Original, then the sets in list (priority) order, disabled at the
+  ends; "Choose set" opens the list (`aria-label="Sets"`): the Original first (no handle), then each set with its name,
+  sentence, count and a handle "Drag set <name>" (its own `DndContext id="template-sets"`; a drop calls
+  `templateRulesReorder` and shows the new order at once); pressing a row opens that set and closes the list.
+- **"+ Set"** adds a set (`templateRuleAdd`) and opens it (a new set shows one empty condition row, as CR9).
+- **The open set's panel** (not for the Original): "Name of set" (as CR9's name input: placeholder `display_name`, value
+  `name ?? ""`, saves on blur or Enter, Escape restores), its conditions (`RuleConditions`), "Delete set <name>" with the
+  confirmation "Delete the set “<name>”?" ("Keep" / "Delete"); after a delete the Original is open. The Original's panel
+  shows the hint (§6).
+- **A failed read:** "Sets could not be read." in the bar (no alert); no "+ Set"; the Original stays usable.
+- **In a set:** `.template-cards` carries `data-set-frame` (a set colour from the existing tokens) and the line
+  `data-testid="set-line"` above the cards reads "Editing set <name>: changes apply only to <sentence> · " followed by the
+  button "Original" (`aria-label="Show the Original"`); for a set that is not `usable`: "Editing set <name>: not used until
+  its conditions are complete · Original". Marks as RE4. On the Original: no frame, no line, no marks.
+- Every write's returned list replaces the sets; a failure shows its message (`role="alert"`) and re-reads (as CR9).
+
+**RE6 Order in a set** (v7; book 10G §12 rule 4; CR10·U3). With a set open, in either order (the shared switch), every
+shown card except a left-out one has a drag handle ("Drag <title>"); a drop calls `templateRuleShotsOrderSet(set, order
+=== 'shooting', moved(shownIds, active, over))` with every shown id (left-out ids where they are). When the shown order is
+the set's own (`own_final` in Final order, `own_shooting` in Shooting order) the toolbar shows "Own order" and the button
+"Use the Original's order" → `templateRuleOrderReset(set, order === 'shooting')`. Whether a drop makes the order own is
+the service's rule (RE1 v7): a drop that only moves an added shot among the Original's shots, in their Original order,
+keeps the set following the Original.
+
+**ZD The zoom draft and a quick crop drag** (v7; CR7 backlog note; CR10·U3). `useZoomDraft` (`TemplatesSection.tsx`): the
+timer, when it fires `ZOOM_SAVE_MS` after the slider rests, sends `{...latest stored presets, zoom: draft}` (the latest
+presets kept in a ref, not those captured when the slider moved); a crop drag's save (`onPosition`, which already carries
+the zoom draft) cancels a pending zoom timer. So a crop released within 300 ms of the slider is kept, and a preset changed
+meanwhile is not undone.
 
 ### NS — The properties at session creation (v6; 10G §11 rule 4, A16; CR9·U3)
 After `createSession` resolves (an existing item or a new one), the dialog reads `templateRuleKeys(item.item_type)`.
@@ -1510,6 +1770,51 @@ value (preset defaults included: `createSession` wrote them). A choice, yes/no o
 input on blur, each with `setAttributeValue(item.id, key, value)` (an undo step of the new session, which announces it,
 RU6); a failure shows its message and keeps the step. "Open session" (or Enter) → `onOpened(session)`. A key without a
 form field is skipped.
+*Amended 2026-11-30 (v7; 10G §12 rule 1; CR10·U3):* the hint reads "These decide which set of the <item type> template you
+shoot." (§6). With CR11 a rule key may be a built-in field (e.g. `product.title`); the step shows it with the form's own
+input like any other key (nothing else changes).
+
+### CP — The side-by-side comparison (v7, 2026-11-30; book 10G §12 rule 6, changelog D26; CR11·U3–U4)
+An editor aid: a shot of another item type's template shown beside a card's own shot. It knows nothing of sessions.
+**CP1 Storage.** Table `template_comparisons (template_id INTEGER NOT NULL, rule_id INTEGER NOT NULL DEFAULT 0, container_id
+INTEGER NOT NULL, other_template_id INTEGER NOT NULL, other_rule_id INTEGER NOT NULL DEFAULT 0, other_container_id INTEGER
+NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (template_id, rule_id, container_id))`, created by
+`ensure_template_rule_tables` (`IF NOT EXISTS`; no numbered migration). `rule_id` / `other_rule_id` `0` = the Original
+(`CardRef.rule_id = None`). One comparison per card per set: a new one for the same `(template, set, shot)` replaces it.
+**CP2 Service** (`TemplateComparisonsService`, one transaction per call; each returns the template's comparisons in
+`(rule_id, container_id)` order):
+- `comparison_set(card, other)`: the card's shot must be a shot of its set (a base container of `card.template_id`, or an
+  added shot of `card.rule_id`, which belongs to that template), and the same for `other` in its template, else
+  `NotFound("container")` (or `NotFound("rule")` for an unknown set); `other.template_id == card.template_id` →
+  `InvalidValue("compare with a shot of another item type")`. Nothing is stored on a refusal.
+- `comparison_remove(card)`: deletes the card's comparison in that set (none → nothing).
+- `comparisons(template_id)`: each row as a `ComparisonView`: `other_item_type` (the other template's item type),
+  `other_set_name` ("Original", or the set's `display_name`), `other_shot` = the compared shot **as its set has it**: the
+  Original's container, or the set's shot from `sequences`/`entry_container` with its effective presets (a left-out shot
+  included, with its changed presets), `example_path` presented as `TemplatesService` does, `final_no` its number in that
+  set (`0` when left out). A row whose card or compared shot, set or template no longer resolves is not returned.
+- Reading and writing a comparison never touches either template (no `updated_at` change, no rule or container write).
+**CP3 Quiet removal.** In the same transaction as the deletion, the store deletes every comparison row naming, on either
+side: a deleted template (`template_delete`: `template_id` or `other_template_id`), a deleted set (`template_rule_rows_delete`:
+`rule_id` or `other_rule_id`), a removed type container (`template_container_remove`: `container_id` with `template_id`, or
+`other_container_id` with `other_template_id`), an added shot dropped by `template_rule_save` (`container_id` or
+`other_container_id` among the dropped ids). Container rowids are reused, so a later container never inherits a
+comparison. No message is shown (10G §12 rule 6, stated by planning: the comparison is a view only).
+**CP4 A view only.** Nothing but the editor's commands reads `template_comparisons`: sessions, placement, the current shot,
+the phone and the Template window are unchanged by any comparison.
+**CP5 The editor** (`ComparePicker`, `TemplateCard`): each shown card that is not left out has "Compare <title>"; the
+dialog "Compare with another shot" steps through **Item type** (`listTemplates()` minus the open type; none → "No other
+item type has a template yet."), **Set** (`getTemplate(type)` and `templateRulesList(id)`: "Original", then the sets by
+name in list order), **Shot** (thumbnails with `TemplateExample`, labelled "<final_no> · <title>": the Original's
+containers by `final_no`; a set's shots without left-out ones by `final_index`), with "Back" between steps; choosing a
+shot calls `templateComparisonSet(…)`, the returned list replaces the comparisons, and the dialog closes. The editor reads
+`templateComparisonsList(template.id)` with the template (a rejection = no comparisons, no alert). A card whose `(open
+set, container)` has a comparison carries `data-comparing` and shows `compare-own` (its own `PresetPreview`, crop drag
+unchanged) and `compare-other` (a `PresetPreview` of the compared path and presets, no `onPosition`), the same size, with
+the caption `compare-caption` "<item type> · <set name> · <shot title>" and × "Remove comparison" →
+`templateComparisonRemove`. The compared shot is read by reference: its later edits show.
+**Invariant CP.** Every returned comparison names a card and a shot that exist in their sets now; no comparison changes a
+template, a session or the phone.
 
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
@@ -1554,6 +1859,31 @@ form field is skipped.
     "Back to the template"; the added card's remove confirmation as today ("Remove <title> and its example photo?").
   - New session step: heading "Properties for the shots"; hint "These decide which of the <item type> template's shots
     you take."; button "Open session".
+- Sets (v7, CR10; replaces the CR9 Rules list texts and "Back to the template"):
+  - Set bar: "Original"; the Original's sentence "Used when no set matches"; counts "No changes", "1 shot changed", "<n>
+    shots changed"; buttons "Previous set", "Next set", "Choose set", "+ Set"; the Original's hint "A set changes the shots
+    for items with given properties. Items that match no set use the Original."; "Name of set"; delete confirmation
+    "Delete the set “<name>”?" with "Keep" / "Delete"; "Sets could not be read."; a new set's name "New set".
+  - Line in a set: "Editing set <name>: changes apply only to <sentence> · Original" ("Original" is the button); not usable:
+    "Editing set <name>: not used until its conditions are complete · Original".
+  - Cards: × "Delete shot" (confirmation "Delete <title> and its example photo?", "Keep" / "Delete shot") on the Original
+    and on a set's added card; × "Leave out in this set" on a type card in a set; marks "Changed", "Added", "Left out",
+    "Bring back" unchanged; add tile in a set "Add shot" / "Add without a photo" unchanged.
+  - Order in a set: "Own order"; button "Use the Original's order".
+  - Mac Template window (`template-rule`): "Set in use: <name>" / "Set in use: Original".
+  - Phone Item drawer row: label "Set", value "<name>" / "Original".
+  - New session step hint: "These decide which set of the <item type> template you shoot." (heading "Properties for the
+    shots" and "Open session" unchanged).
+  - Log line unchanged: `template.rule session=<id> rule=<id>|none reason=first|changed` (the code name stays).
+- All fields and Compare (v7, CR11):
+  - Conditions: "Fields could not be read"; "Not a number"; boolean ticks "Yes" / "No"; chip remove "Remove <value>";
+    "(no longer an option)" retired; test labels unchanged.
+  - Rule names written from conditions add: "Extensions is 1 or 2", "Folding is yes", "Width is 120 or 140 cm", "Price is
+    1500", "Title is Oak table".
+  - Compare: card button "Compare" (`aria-label` "Compare <title>"); dialog title "Compare with another shot"; step
+    headings "Item type", "Set", "Shot"; "Back"; "No other item type has a template yet."; shot thumbnails "<n> · <title>";
+    caption "<item type> · <set name> · <shot title>"; × `aria-label` "Remove comparison". Service message "compare with a
+    shot of another item type".
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -1562,7 +1892,8 @@ three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines
 (2026-11-29, v4: CR1–CR5 APPROVED per their Tracker lines; `CR6_right_shot_and_smooth_live` `NOT_STARTED`.)
 (2026-11-29, v5: CR1–CR6 APPROVED per their Tracker lines; `CR7_simple_view_and_frame_position` `NOT_STARTED`.)
 (2026-11-30, v6: CR1–CR7 APPROVED per their Tracker lines; `CR8_property_rules` and `CR9_rule_editor_and_session_fields`
-`NOT_STARTED`.)
+`NOT_STARTED`.) (2026-11-30, v7: CR1–CR9 APPROVED per their Tracker lines; `CR10_rule_sets_and_order_per_set` and
+`CR11_all_fields_and_comparison` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -1670,6 +2001,38 @@ three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines
   `PhoneSession.rule`, `PhoneItem.item_type`), `master_plan_templates.md` §5 P1 ("templated" = the effective template
   non-empty) and the vocabulary of 10G §2 (a rule, the effective template). Book row the code will lead (CR8 adds it to
   `docs/guide/01_product.md` §Book pending updates): 10G §11 rule 4's "keeps its place" read as "keeps its shot" (RU3).
+- **(v7, CR10) "Once dragged in a set" = once the Original's shots are reordered in that set** (RE1 v7). A drag that only
+  moves an added shot among the Original's shots keeps the set following the Original (§11 rule 2's "added shots where the
+  person placed them"), so later reorders of the Original still reach it. Once own, an order stays own until "Use the
+  Original's order". Book row the code will lead (CR10 adds it to `01_product.md` §Book pending updates).
+- **(v7, CR10) Each order is its own:** a set can have its own final order and follow the Original's shooting order, or the
+  reverse; "Own order" and the reset button show for the order on screen and reset only that one.
+- **(v7, CR10) A left-out shot does not drag** and keeps its place in a set's own order (it returns there when brought
+  back).
+- **(v7, CR10) Reordering a set while one of its sessions is open moves no placed photo by number** (RU2 "the same rule,
+  other slots", 10G §7, as for the Original today); new shots follow the new order. A **change of set** (a property
+  changed) keeps every photo in its own shot (RU3, proven with differing orders, CR10·C4).
+- **(v7, CR10) "Rule" stays in code and storage names** (`template_rules`, `RuleDto`, `TemplateRulesService`, the log line
+  `template.rule`); every text the person reads says "set" (§6 v7). A set with no complete condition reads "New set";
+  older rows stored as "New rule" read "New set" without a data rewrite.
+- **(v7, CR10) "Original" in the line is a button** back to the Original; "Previous set"/"Next set" stop at the ends.
+- **(v7, CR11) A typed (made-up) value of a choice field matches only items that really hold it** (PR2 reads valid rows; a
+  value outside the shop's options is stored invalid at write, `values.rs`). It is useful for an option the shop adds
+  later or a stale one; it never matches by a guess.
+- **(v7, CR11) Choice values compare by the name rule** (case, accents form, punctuation and spaces folded, `name_key`),
+  like text; "round" ticks the same items as "Round".
+- **(v7, CR11) A yes/no field offers two ticks and no typed box** (nothing else can be made up for yes/no); conditions stored
+  as "is yes"/"is no" keep working and show as the matching tick.
+- **(v7, CR11) Money compares the amount only** (one shop currency); dates, colours, links and references compare as text
+  by the name rule (so "2024/02/29" equals "2024-02-29").
+- **(v7, CR11) Numbers keep "is" as the first test** of a new condition; "is any of" is the last option of the five.
+- **(v7, CR11) The title is read from the item itself**; an AI title not yet accepted does not choose a set (as PR2).
+- **(v7, CR11) One comparison per card per set**, read live (the compared shot's later edits show; a left-out compared
+  shot still shows with its set's framing); it travels with the database like the templates. Deleting the compared
+  template, set or shot, or the card itself, removes it without a message.
+- **(v7) Other tracks' documents CR10/CR11 make stale** (the orchestrator folds them; these milestones do not edit them):
+  `master_plan_live.md` §5 PH (the phone drawer's row "Template" is now "Set"); book 10G §2 vocabulary (a set, the
+  Original) and §11 rule 5's "names the rule in use" (now "Set in use", by §12 rule 1).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -1704,9 +2067,11 @@ this table, the session updates it.
 | `CR7_simple_view_and_frame_position` (v5) | D24 (1) the phone's simplified view, (2) the double-tap back to basic; D25 the frame position of a template shot (10G §3) | 3 | 11 | 30 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: medium` | no | CR6 | the live screen shows only the picture and the guides; a double-tap resets the opacity and goes back to the template; a shot's crop can be dragged and the photo and the phone get the same crop |
 | `CR8_property_rules` (v6) | D25 / 10G §11: the shared mechanism (narrowest matching rule), rules as differences, the effective template, every reader of a session's template on it (rule chosen again on a property change, placed photos keep their shot and framing, log line, rule named on the Mac and phone) | 3 | 23 | 70 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR7 | rules made through the service apply to sessions everywhere; templates without rules behave exactly as before and the Template window and phone say "<type> template" |
 | `CR9_rule_editor_and_session_fields` (v6) | D25 / 10G §11 rule 6 and rule 4: the Rules editor (three pickers per condition, the rule's shots on the cards) and the New session properties step | 3 | 13 | 32 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: medium` | no | CR8 | rules are made in Settings without pain; a new table session asks for Extensions before it opens (A11–A16 by hand) |
+| `CR10_rule_sets_and_order_per_set` (v7) | D26 / 10G §12 rules 1–4: sets with the Original first, the set bar, the frame and line, × wording, order per set followed by sessions and the phone, "Set in use"; carry-overs: `template.rule` after commit, the zoom-then-drag fix | 3 | 16 | 45 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR9 | the owner always sees which set is being edited and steps through sets above the cards; a set can shoot and publish in its own order (A17–A20 by hand) |
+| `CR11_all_fields_and_comparison` (v7) | D26 / 10G §12 rules 5–6: every form field and "is any of" for every kind (typed values, comma decimals, "Fields could not be read"), and the side-by-side comparison with another item type's shot | 4 | 19 | 55 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: medium` | no | CR10 | any field narrows a set, with the field's values as ticks; framing is matched against another type's shot side by side (A21, A22 by hand) |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`): 9 milestones, 27 units, 112 criteria, 362 rows; every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3
-4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8 7/8/8, CR9 7/4/2).
+`CR<n>·C<k>`): 11 milestones, 34 units, 147 criteria, 462 rows; every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3
+4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -1720,9 +2085,12 @@ stats line (LM1a) and the phone socket CR5 changed; the same worktree and guide 
 APPROVED: U1/U2 edit the phone's `Stage.tsx` and `PhoneApp.tsx` that CR6 changed, U3 the guide files CR6 changed; the
 same worktree. **CR8 (v6)** needs CR7 APPROVED: a rule overrides FP's `frame_position` as one of its framing fields,
 and CR8 edits the template storage, placement and phone view CR7 changed. **CR9 (v6)** needs CR8 APPROVED: its commands
-and editor call CR8's service, and its session step relies on RU6's refresh. Runner:
-`tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8 and CR9
-(CR4–CR9 launched with `PSM_IMPLEMENTER=claude`). CR8's try-out is short (nothing changes without rules); CR9's
+and editor call CR8's service, and its session step relies on RU6's refresh. **CR10 (v7)** needs CR9 APPROVED: it
+replaces CR9's Rules list and changes the order code CR8 wrote (`sequences`), in the same worktree and guide files.
+**CR11 (v7)** needs CR10 APPROVED: its picker lives in CR10's set bar, and a comparison is stored per set. Runner:
+`tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8, CR9, CR10 and
+CR11 (CR4–CR11 launched with `PSM_IMPLEMENTER=claude`). CR10's try-out is A17–A20 on the work Mac and the phone,
+starting from the owner's real "Sets" set on Armchairs; CR11's is A21–A22 in Settings. CR8's try-out is short (nothing changes without rules); CR9's
 try-out is the owner's A11–A16 on the work Mac and the phone. CR7's try-out is on the phone and the work Mac (Settings → Shooting templates,
 then a shoot). CR6's try-out is a real work session on the work Mac, on a build whose camera
 helper is built with `--sdk`. CR5's try-out is the owner's real

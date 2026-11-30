@@ -161,6 +161,10 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   all with the field's values loaded and made-up values allowed; **side-by-side comparison** with any shot of another
   item type's template (editor aid). Planning prompt `corrections_plan_r7.md` (with CR7/CR8/CR9 carry-overs).
 
+- **Rule sets planned (2026-11-30, Opus planner, handoff r7, 0 owner cards):** CR10 + CR11. Reading accepted by the
+  orchestrator: "own order" starts when the Original's shots are reordered inside the set (placing an added shot keeps
+  following the Original); reordering a set with a session open moves no placed photo.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -173,7 +177,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
 
 ## Run in flight
-Rule sets planning (Opus planner, prompt `corrections_plan_r7.md`), then CR10 (→ CR11) with `PSM_IMPLEMENTER=claude`.
+CR10 implementing (Claude); CR11 follows when CR10 is approved.
 
 ## Next
 1. Owner's morning: install the zip; try CR7 (simplified view, double-tap, crop) and CR9 (rules, New session fields);
