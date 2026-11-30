@@ -400,6 +400,8 @@ pub fn session_view_at(store: &dyn Store, now: i64, session_id: i64) -> Result<T
         differs: 0,
         can_shift_back: false,
         next_shot: None,
+        rule_name: None,
+        item_type: String::new(),
     };
     store.transaction(&mut |tx| {
         result.photos.clear();
@@ -410,6 +412,8 @@ pub fn session_view_at(store: &dyn Store, now: i64, session_id: i64) -> Result<T
         let plan = shot_plan(tx, session_id, now, &template)?;
         result.templated = true;
         result.template_id = Some(template.id);
+        result.rule_name = template.rule.as_ref().map(|r| r.name.clone());
+        result.item_type = template.item_type.clone();
         for photo in tx.photos(session_id)? {
             if photo.classification == Classification::Deleted {
                 continue;
@@ -582,6 +586,11 @@ pub fn renumber_main(tx: &mut dyn StoreTx, session_id: i64) -> Result<()> {
     if template_of(tx, session_id)?.is_none() {
         return Ok(());
     }
+    renumber_main_with(tx, session_id)
+}
+
+/// P7 for Main, the session known to be templated (CR8 RU3 calls it from `settle`).
+pub(crate) fn renumber_main_with(tx: &mut dyn StoreTx, session_id: i64) -> Result<()> {
     let main: Vec<_> = tx
         .photos(session_id)?
         .into_iter()
@@ -598,7 +607,10 @@ pub fn renumber_main(tx: &mut dyn StoreTx, session_id: i64) -> Result<()> {
 /// Photos that share a slot keep the order they had, so a drag (which writes the dragged
 /// photo's position and slot first) keeps the dragged order, and a photo returned to its
 /// container by undo or Back to template takes that container's place.
-fn main_positions(main: &[&Photo], rows: &HashMap<i64, Option<PlaceRow>>) -> Vec<(i64, i64)> {
+pub(crate) fn main_positions(
+    main: &[&Photo],
+    rows: &HashMap<i64, Option<PlaceRow>>,
+) -> Vec<(i64, i64)> {
     let slot = |p: &Photo| {
         rows.get(&p.id)
             .and_then(Option::as_ref)

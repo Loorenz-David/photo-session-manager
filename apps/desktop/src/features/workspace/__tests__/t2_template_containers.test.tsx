@@ -57,11 +57,13 @@ function chairView(slots: Array<[number, number | null]>, next_shot: number | nu
     photos: slots.map(([photo_id, slot]) => ({ photo_id, slot, by_hand: false, differs: false })),
     differs: 0,
     can_shift_back: false,
+    rule_name: null,
+    item_type: 'Chair',
     next_shot,
   };
 }
 
-const untemplated: TemplateView = { templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null };
+const untemplated: TemplateView = { templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null, rule_name: null, item_type: '' };
 
 function panel(photos: Photo[], templateView: TemplateView) {
   render(

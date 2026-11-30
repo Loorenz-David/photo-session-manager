@@ -140,6 +140,10 @@ The source-link write is triggered only by a click in the app's own search page.
   `session_changed`, nothing happens); handlers decide nothing (H8). The token is never logged and never stored
   (only its SHA-256). The phone app uses relative URLs only and no secure-context API (no service worker, no wake
   lock): it runs over plain HTTP on the LAN (card LV3).
+- Property rules (CR8 PR4, PR5): a condition that cannot be evaluated (empty, not in the form, kind changed,
+  incomplete) holds for no item; a rule never applies by default (a rule without a condition matches nothing). Only
+  one rule applies at a time, chosen from the item's current properties at every read (`template_of`), and a change of
+  rule never moves a placed photo out of its shot nor rewrites its framing.
 - Live logs and the phone's picture (CR6 PB): the phone's picture is paced, never delayed more than 150 ms after a
   frame arrives (`PLAYOUT_DELAY_MS`, a constant); after a stall the newest frame shows. No frame is re-encoded (H3).
 

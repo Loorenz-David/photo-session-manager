@@ -41,6 +41,9 @@ pub struct PhoneSession {
     pub incoming: PhoneIncoming,
     /// PH6c: the `default_shape` setting (what the phone's Reset frames with).
     pub default_shape: Shape,
+    /// CR8 RU7: the display name of the property rule in use; `null` for the type's template or
+    /// an untemplated session.
+    pub rule: Option<String>,
 }
 
 /// PH6b: the exposures on the way (CS4a) that will join a group rather than fill a shot.
@@ -59,6 +62,8 @@ pub struct PhoneItem {
     pub sku: String,
     /// The item's barcode (owner card 1, 2026-11-26).
     pub article_number: Option<String>,
+    /// CR8 RU7: the item's type, `""` for Unassigned.
+    pub item_type: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -187,6 +192,7 @@ pub fn phone_view(
                 name: item.title,
                 sku: item.sku,
                 article_number: item.barcode.filter(|b| !b.trim().is_empty()),
+                item_type: item.item_type,
             }
         }
         // Unassigned has no item.
@@ -194,6 +200,7 @@ pub fn phone_view(
             name: "Unassigned".into(),
             sku: String::new(),
             article_number: None,
+            item_type: String::new(),
         },
     };
     let current = shots.current(store, session_id, now)?;
@@ -289,6 +296,10 @@ pub fn phone_view(
             counts,
             incoming,
             default_shape,
+            rule: template
+                .as_ref()
+                .and_then(|t| t.rule.as_ref())
+                .map(|r| r.name.clone()),
         });
         Ok(())
     })?;

@@ -191,6 +191,21 @@ wrapper `services/search.ts`. Saved pages:
   delete; one transaction per call) returns `RuleView`s: marks Template/Changed/Added/LeftOut, indexes in sequences
   that keep left-out shots, condition states and stale options, the sentence "<type> where …". `TemplatesService::get`
   stays the type's template (the editor's base).
+- **The rule in use for a session (CR8 RU; `master_plan_corrections.md` §5 RU).** Every core reader of a session's
+  template goes through `current_shot::template_of(&mut tx, session)` → `template_rules::settle`: the type template
+  (`template_for_session`, read elsewhere only by the store's `photo_place_mark`), its rules, the item's properties
+  (`services/property_rules.rs::properties`: valid, live, accepted values of the type's form fields), `choose`,
+  `effective`. Against the stored `session_template_rules` row (`rule_id` or `NULL`, `slots` = the `(final_no,
+  container_id)` pairs the session's slots were written with; no row = no rule, slots read by the type's numbering): a
+  **change of rule** remaps every place row with a slot (Main, Condition, Deleted) to its container's new number, a
+  Main photo whose container left becomes placed by hand with slot `NULL` (it shows after the shots and differs),
+  Main positions are re-derived (`renumber_main_with`), the row is written and `template.rule session= rule=<id>|none
+  reason=first|changed` is logged (`psm::templates`); the same rule with other slots (a template or rule edit) only
+  rewrites the stored slots (10G §7: no photo moves). No composition, classification or binding is written.
+  `TemplateView.rule_name` / `item_type` (DTO `TemplateViewDto`) feed `TemplateInfoDialog.tsx`'s
+  `data-testid="template-rule"` line. An attribute action that records an undo step announces its session
+  (`AttributesService::act` → `History::announce`, `SessionChanged`; undo/redo already did), so the Mac and the phone
+  re-read and the read settles the rule.
 - **The current shot (LV2, book 10J MC-LV3; contract `master_plan_live.md` §5 CS1–CS8; replaces T2's shot
   index, T4's refill and the retake aim).** `services/current_shot.rs::CurrentShots` (one per process, held by
   `CameraRuntime::current_shots()`, memory only) holds `{session, Current::Shot(container) | Free}` for the active
@@ -1155,7 +1170,10 @@ the direct adapter only.
   them to the Mac's TypeScript geometry unchanged) only when the stored composition has a rect and a frame **and** the
   photo's `adjusted_preview_path` is set and on disk: the picture the preview route serves is then the full frame MC-27
   measures in. Otherwise `null` (the camera's own preview: shown as it is, not reframable). `PhoneSession.default_shape`
-  is the setting (what the phone's Reset frames with).
+  is the setting (what the phone's Reset frames with). CR8 RU7: `PhoneSession.rule` (the rule in use's display name,
+  `null` for the type's template or untemplated) and `PhoneItem.item_type` (`""` for Unassigned); the shots are the
+  effective template's (added shots carry ids ≥ 2^40; their examples are served from the template's folder). The
+  phone's Item drawer (`state.ts::itemRows`) shows the row "Template" for a templated session.
 - **What is on its way (PH6b, LV9·U1).** `phone_view` reads CS4a's "on the way" set once, at `now`, inside its
   transaction (`current_shot::shot_plan`: the reported shutters of the session within `FIFO_WINDOW_MS` whose photo
   does not exist yet, `StoreTx::hold_times`): a shot's `incoming` is true iff it has no photo and such a shutter is

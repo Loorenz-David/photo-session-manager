@@ -88,6 +88,10 @@ pub struct TemplateViewDto {
     pub can_shift_back: bool,
     #[specta(type = Option<specta_typescript::Number>)]
     pub next_shot: Option<i64>,
+    /// CR8 RU7: the property rule in use (its display name), `null` for the type's template.
+    pub rule_name: Option<String>,
+    /// CR8 RU7: the template's item type (`""` when untemplated).
+    pub item_type: String,
 }
 impl From<Template> for TemplateDto {
     fn from(t: Template) -> Self {
@@ -153,6 +157,8 @@ impl From<TemplateView> for TemplateViewDto {
             differs: v.differs,
             can_shift_back: v.can_shift_back,
             next_shot: v.next_shot,
+            rule_name: v.rule_name,
+            item_type: v.item_type,
         }
     }
 }

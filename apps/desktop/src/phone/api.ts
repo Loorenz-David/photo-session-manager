@@ -99,7 +99,8 @@ export type PhoneShot = {
 export type PhoneCurrent = { kind: 'shot'; container_id: number } | { kind: 'free' };
 export type PhoneSession = {
   id: number;
-  item: { name: string; sku: string; article_number: string | null };
+  /** CR8 RU7: `item_type` is the item's type (`""` for Unassigned). */
+  item: { name: string; sku: string; article_number: string | null; item_type: string };
   templated: boolean;
   /** `null` for an untemplated session. */
   current: PhoneCurrent | null;
@@ -116,6 +117,8 @@ export type PhoneSession = {
   incoming: { extras: number; condition: number };
   /** PH6c: the Mac's `default_shape` setting (what Reset frames with); absent = `1:1`. */
   default_shape?: string;
+  /** CR8 RU7: the property rule in use (its name); `null` = the type's template, or untemplated. */
+  rule: string | null;
 };
 export type PhoneSessionView = { session: PhoneSession | null };
 /** PH4 `POST /photos/<id>/move` targets. */

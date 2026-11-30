@@ -3248,6 +3248,10 @@ export type TemplateViewDto_Deserialize = {
 	differs: number,
 	can_shift_back: boolean,
 	next_shot?: number | null,
+	/**  CR8 RU7: the property rule in use (its display name), `null` for the type's template. */
+	rule_name?: string | null,
+	/**  CR8 RU7: the template's item type (`""` when untemplated). */
+	item_type: string,
 };
 
 export type TemplateViewDto_Serialize = {
@@ -3258,6 +3262,10 @@ export type TemplateViewDto_Serialize = {
 	differs: number,
 	can_shift_back: boolean,
 	next_shot: number | null,
+	/**  CR8 RU7: the property rule in use (its display name), `null` for the type's template. */
+	rule_name: string | null,
+	/**  CR8 RU7: the template's item type (`""` when untemplated). */
+	item_type: string,
 };
 
 /**

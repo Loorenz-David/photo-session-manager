@@ -712,3 +712,104 @@ impl<'a> TemplateRulesService<'a> {
         self.run(|tx| property_rules::rule_fields(tx, item_type, self.integration))
     }
 }
+
+/// RU2: the `(final_no, container_id)` pairs of a template.
+fn slots_of(template: &Template) -> Vec<(i64, i64)> {
+    template
+        .containers
+        .iter()
+        .map(|c| (c.final_no, c.id))
+        .collect()
+}
+
+/// RU3, RU4 on a change of rule: every place row of the session with a slot (Main, Condition and
+/// Deleted alike) is remapped by its container (`old` = the slots it was written with) to that
+/// container's number in `effective`; a container `effective` lacks gives `NULL`, and a Main photo
+/// in it becomes placed by hand. Main positions are re-derived from the slots (P7). No
+/// composition, classification or binding is written.
+fn remap(
+    tx: &mut dyn StoreTx,
+    session_id: i64,
+    old: &[(i64, i64)],
+    effective: &Template,
+) -> Result<()> {
+    let photos = tx.photos(session_id)?;
+    for photo in &photos {
+        let Some(mut row) = tx.photo_place_row(photo.id)? else {
+            continue;
+        };
+        let Some(slot) = row.slot else {
+            continue;
+        };
+        let next = old
+            .iter()
+            .find(|(n, _)| *n == slot)
+            .and_then(|(_, id)| effective.containers.iter().find(|c| c.id == *id))
+            .map(|c| c.final_no);
+        let by_hand = row.place_by_hand
+            || (next.is_none()
+                && photo.classification == crate::domain::photo::Classification::Main);
+        if next == row.slot && by_hand == row.place_by_hand {
+            continue;
+        }
+        row.slot = next;
+        row.place_by_hand = by_hand;
+        tx.photo_place_put(&row)?;
+    }
+    crate::services::template_placement::renumber_main_with(tx, session_id)
+}
+
+/// RU1–RU5: the effective template of the session's item (`None` when its type has no template):
+/// the type's template with the rule `choose` picks from the item's current properties. A change
+/// of rule (against the stored `session_template_rules` row; no row = none) remaps the session's
+/// slots by container (RU3, RU4), stores the rule with the new slots and logs `template.rule`
+/// (RU5); the same rule with other slots (a template or rule edit) only stores the new slots
+/// (10G §7: editing a template moves no placed photo). Runs inside the caller's transaction.
+pub(crate) fn settle(tx: &mut dyn StoreTx, session_id: i64) -> Result<Option<Template>> {
+    let Some(base) = tx.template_for_session(session_id)? else {
+        return Ok(None);
+    };
+    let rules = tx.template_rules(base.id)?;
+    let chosen = match tx.session(session_id)?.item_id {
+        Some(item_id) if !rules.is_empty() => {
+            let mut integrations: Vec<&str> = rules
+                .iter()
+                .flat_map(|r| r.conditions.iter().map(|c| c.integration.as_str()))
+                .collect();
+            integrations.sort_unstable();
+            integrations.dedup();
+            let props = property_rules::properties(tx, item_id, &integrations)?;
+            let candidates: Vec<&[Condition]> =
+                rules.iter().map(|r| r.conditions.as_slice()).collect();
+            crate::mechanisms::property_rules::choose(&candidates, &props).map(|i| &rules[i])
+        }
+        _ => None,
+    };
+    let effective = effective(&base, chosen);
+    let slots = slots_of(&effective);
+    let stored = tx.session_rule(session_id)?;
+    let chosen_id = chosen.map(|r| r.id);
+    let stored_id = stored.as_ref().and_then(|row| row.rule_id);
+    if chosen_id != stored_id {
+        let old = stored
+            .as_ref()
+            .map_or_else(|| slots_of(&base), |row| row.slots.clone());
+        remap(tx, session_id, &old, &effective)?;
+        tx.session_rule_put(&crate::domain::template::SessionRule {
+            session_id,
+            rule_id: chosen_id,
+            slots,
+        })?;
+        tracing::info!(
+            target: "psm::templates",
+            "template.rule session={session_id} rule={} reason={}",
+            chosen_id.map_or_else(|| "none".to_owned(), |id| id.to_string()),
+            if stored.is_none() { "first" } else { "changed" }
+        );
+    } else if let Some(row) = stored
+        && row.slots != slots
+    {
+        tx.session_rule_put(&crate::domain::template::SessionRule { slots, ..row })?;
+    }
+    Ok(Some(effective))
+}

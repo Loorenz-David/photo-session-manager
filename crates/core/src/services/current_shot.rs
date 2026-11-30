@@ -81,9 +81,10 @@ pub fn order(template: &Template) -> Vec<i64> {
 }
 
 /// The template of a templated session (10G P1): one exists for the item's type and has containers.
-pub(crate) fn template_of(tx: &dyn StoreTx, session_id: i64) -> Result<Option<Template>> {
-    Ok(tx
-        .template_for_session(session_id)?
+/// CR8 RU1: the **effective** template (the type's with the rule in use, chosen from the item's
+/// current properties at this read; `template_rules::settle`). Every reader goes through here.
+pub(crate) fn template_of(tx: &mut dyn StoreTx, session_id: i64) -> Result<Option<Template>> {
+    Ok(crate::services::template_rules::settle(tx, session_id)?
         .filter(|t| !t.containers.is_empty()))
 }
 

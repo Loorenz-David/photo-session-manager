@@ -396,6 +396,8 @@ export function itemRows(s: PhoneState, view: PhoneSession): { label: string; va
     ...(view.item.article_number !== null ? [{ label: 'Article number', value: view.item.article_number }] : []),
     { label: 'Current shot', value: shot ? `${pad(shot.final_no)}/${pad(view.shots.length)} · ${ratio}` : `FREE SHOT · ${ratio}` },
     { label: 'Angle', value: shot?.name ?? '' },
+    // CR8 RU7 (10G §11 rule 5): the rule in use, or the type's template.
+    ...(view.templated ? [{ label: 'Template', value: view.rule ?? `${view.item.item_type} template` }] : []),
     { label: 'Images', value: `${view.counts.main} main · ${view.counts.condition} condition` },
   ];
 }

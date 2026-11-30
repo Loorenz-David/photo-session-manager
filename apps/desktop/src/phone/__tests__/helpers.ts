@@ -392,7 +392,7 @@ export function chairSession(change: (session: PhoneSession) => void = () => und
   });
   const session: PhoneSession = {
     id: 7,
-    item: { name: 'Oak Lounge Chair', sku: 'BEY-123', article_number: null },
+    item: { name: 'Oak Lounge Chair', sku: 'BEY-123', article_number: null, item_type: 'Chair' },
     templated: true,
     current: { kind: 'shot', container_id: A },
     shots: [shot(B, 2, 1, 'Back', PHOTO_B), shot(A, 1, 2, 'Front', null), shot(C, 3, 3, 'Container 3', null)],
@@ -400,6 +400,7 @@ export function chairSession(change: (session: PhoneSession) => void = () => und
     condition: [{ photo_id: PHOTO_C1, revision: 1, ratio: 1, preview: 'k0' }],
     counts: { main: 2, condition: 1 },
     incoming: { extras: 0, condition: 0 },
+    rule: null,
   };
   change(session);
   return session;

@@ -216,4 +216,8 @@ pub struct TemplateView {
     /// The shooting number (`shoot_no`) of the container the next shot goes to, or `None` when the
     /// next shot lands after the last container (Condition). Display only (10G §5 guidance).
     pub next_shot: Option<i64>,
+    /// CR8 RU7: the display name of the property rule in use, `None` for the type's template.
+    pub rule_name: Option<String>,
+    /// CR8 RU7: the template's item type, `""` for an untemplated session.
+    pub item_type: String,
 }

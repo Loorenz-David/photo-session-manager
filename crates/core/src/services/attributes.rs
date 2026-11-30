@@ -668,6 +668,8 @@ impl<'a> AttributesService<'a> {
                 },
                 act.merge,
             );
+            // CR8 RU6: the session's views re-read, and the read chooses the rule again.
+            history.announce(&[], &[session_id]);
         }
         if let (Some(history), Some(released)) = (self.history, released) {
             history.emit_released(released);
