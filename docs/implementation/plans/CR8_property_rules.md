@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR8 — Property rules: mechanism, storage, effective template, applying it (book 10G §11, changelog D25)
 
-**Tracker:** IMPLEMENTED (2026-11-30, codex) — implement r1 (Claude Opus 5.5, `PSM_IMPLEMENTER=claude`): U1 `4ec68618`, U2 `b36c7dca`, U3 `b64c85c9`; closing gate green (core 223, desktop 133, suite 1759, clippy, fmt, sidecar ctest 2/2, typecheck, `npm test` 1369); 2 earlier tests changed by RU6 (handoff Deviations).
+**Tracker:** APPROVED (2026-11-30, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the handoff's declared files (U1 `4ec68618`, U2 `b36c7dca`, U3 `b64c85c9`, close `8919bb2f`); Review mode green (core `property_rules:: template::` 36, suite `cr8_template_rules:: cr8_rules_in_session::` 36, Vitest phone+workspace 435, typecheck); all 70 rows have a boundary test that fails on a wrong outcome; assumptions within 10G §11 and PR/ET/RU/RE1; the two RU6 test changes follow from RU6; H1–H8 hold; 2 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -577,3 +577,42 @@ literals, TS fixtures). Extra StoreTx methods `template_by_id`, `template_rule_o
 extra query (`template_rules`) and nothing is written. The first full `cargo test --workspace` stopped at `psm-desktop`
 (r6_a20); after the fix it was re-run with `--no-fail-fast` (the other crates had not run), then only the p40 file.
 
+### 2026-11-30 — review r1 (Opus 5.5): APPROVED_WITH_NOTES
+**Gate.** Tracker `IMPLEMENTED`; checkpoints `4ec68618`, `b36c7dca`, `b64c85c9`, close `8919bb2f` in `git log`. Perimeter:
+the four commits' paths equal the handoff's declared files (U1 5, U2 17, U3 25, close 5); `store.rs` `session_rule` /
+`session_rule_put` landed in U2 rather than U3 (same file, declared). Working tree clean.
+**Checks (Review mode, once each).** `cargo test -p psm-core --lib -- property_rules:: template::` 36 passed;
+`cargo test -p psm-testkit --test suite -- cr8_template_rules:: cr8_rules_in_session::` 36 passed (17 + 19);
+`npx vitest run src/phone src/features/workspace` 435 passed; `npm run typecheck` clean. The implementer's full-gate stamp
+stands (tree unchanged since the close checkpoint).
+**Verified correct (by reading).**
+- **PR.** `holds` uses i128 rationals with `checked_mul` (`compare`, `scale`); no `f64`. Every unknown case is false:
+  missing key / other integration / kind changed → `Unavailable`; test not fitting, wrong count, non-canonical number,
+  no unit → `Incomplete`; `None` value → false; unit without a factor (`neutral` → `factor`) → `None` → false. `between`
+  accepts bounds in either order. `choose` keeps the first of equal size (`is_none_or(.. len > most)`). `rule_text`
+  matches PR6 (en dash, neutral unit name).
+- **ET.** Added shots live only in `template_rule_shots` (never `template_containers`); `sqlite_sequence` seeded at
+  2^40 − 1 once; `effective` sorts type containers by their own number, inserts added shots by `(rank, id)` per anchor,
+  sends unknown anchors last, drops left-out shots after anchoring, numbers 1…n in each order, merges changes field by
+  field (`changed_presets`). `template_rules_forget_container` deletes change rows and re-anchors to the predecessor
+  behind existing shots; `template_delete` deletes rules and rows; `session_delete` deletes the session row. No
+  numbered migration (`ensure_template_rule_tables` on open).
+- **RU.** `template_for_session` is read only by `settle` and `photo_place_mark` (grep); all 15 readers go through
+  `template_of`. `settle`: change of rule → `remap` over every photo's place row with a slot (Main, Condition, Deleted)
+  by the stored slots (type numbering when no row); only a Main photo whose container left gets `place_by_hand` with
+  slot `NULL`; Main positions re-derived (`renumber_main_with`); no composition, classification or binding written; row
+  written, one `template.rule` line. Same rule with other slots → slots only. No rule and no row → nothing written.
+  RU6: `act` announces the session unless the same step's release already announces it; undo announces (p40 c7a now 2).
+- **Tests.** Each of the 70 rows has its named test asserting the row's exact outcome at its boundary; C21(c)
+  discriminates (before RU6 an edit announced nothing: p40 c7a counted 1 for edit + undo). Earlier tests changed: the
+  construction-only list, `lv3_c24a` (new row, disclosed), and `r6_a20` / `p40 c7a` (direct consequence of RU6,
+  disclosed with its clause).
+- **Assumptions** (20): none contradicts the intention. No. 4 (a stale choice value the rule already holds may be
+  re-saved) reconciles RE1's options check with RE3's "stale values ticked, every pick saves the whole list"; no. 5
+  follows `Definition::units()` returning `None` for no list.
+- **H1–H8.** No external write, no RAW, no pixels; idempotent per transaction; no UI automation; with no commerce
+  integration there are no rules and `settle` returns the type template (H6); conditions name generic attribute
+  definitions (`integration`, `key`) as attribute presets already do (H7); logic in core services, the DTO thin (H8).
+**Findings.** None blocking.
+**Notes** (`backlog_corrections/CR8_property_rules.md`): (1) `settle`'s log line can precede a rolled-back
+transaction; (2) planner lesson: RE1's table should state Assumption 4 before CR9's editor relies on it.
