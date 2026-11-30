@@ -79,6 +79,24 @@ button { font: inherit; }
 .template-card[data-dragging] { z-index: 2; box-shadow: var(--shadow-md, 0 8px 24px rgb(0 0 0 / .18)); }
 .template-card[data-mark] { border-color: var(--color-text); }
 .template-card[data-mark="left_out"] { opacity: .5; border-style: dashed; }
+/* CR10 RE5: the set bar above the cards, the open set's frame and its line (existing tokens; the set colour is the accent). */
+.set-bar { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--color-bg); }
+.set-bar[data-open-set]:not([data-open-set="original"]) { border-color: var(--color-accent); box-shadow: inset 3px 0 0 var(--color-accent); }
+.set-bar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.set-current { display: flex; flex-direction: column; min-width: 220px; flex: 1; }
+.set-name { font-weight: 700; }
+.set-sentence, .set-count { font-size: 12px; color: var(--color-text); opacity: .75; }
+.set-panel { display: flex; flex-direction: column; gap: 8px; }
+.set-panel-heading { display: flex; align-items: center; gap: 8px; }
+.set-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.set-row { display: flex; align-items: center; gap: 6px; }
+.set-row-spacer { flex: none; width: 24px; }
+.set-row-open { flex: 1; display: flex; flex-direction: column; align-items: flex-start; padding: 6px 8px; border-radius: 6px; text-align: left; color: var(--color-text); }
+.set-row-open:hover { background: var(--color-surface); }
+.set-row-open[aria-current] { background: var(--color-surface); box-shadow: inset 3px 0 0 var(--color-accent); }
+.set-line { margin: 0 0 8px; font-size: 13px; color: var(--color-text); }
+.set-line-original { font-weight: 600; text-decoration: underline; color: var(--color-accent); }
+.template-cards[data-set-frame] { padding: 10px; border: 2px solid var(--color-accent); border-radius: 12px; background: var(--color-surface); }
 .template-card-mark { flex: none; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--color-surface); }
 .template-name-fixed { display: inline-flex; align-items: center; }
 .template-card-heading { display: flex; align-items: center; gap: 6px; }

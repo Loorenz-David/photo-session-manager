@@ -1,26 +1,26 @@
 import '@testing-library/jest-dom/vitest';
 import { createElement, type ComponentProps } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TemplatesSection } from '../TemplatesSection';
 import { getTemplate, listTemplates, type Template } from '@/services/templates';
 import {
-  templateRuleAdd, templateRuleConditionsSet, templateRuleDelete, templateRuleFields, templateRuleNameSet, templateRulesList,
-  templateRulesReorder, type ConditionInput, type Rule, type RuleCondition, type RuleField,
+  templateRuleConditionsSet, templateRuleFields, templateRulesList, type ConditionInput, type Rule, type RuleCondition, type RuleField,
 } from '@/services/templateRules';
 import { chooseValue, optionsOf } from '@/test/select';
 
-// CR9·U1 — the Rules list and the conditions (corrections master plan §5 RE3; book 10G §11 rule 6):
-// rows CR9·C2–C7.
+// CR9·U1 — the conditions (corrections master plan §5 RE3; book 10G §11 rule 6): rows CR9·C3, C4, C7. CR10·U2 moved
+// the list into the set bar (RE5): its rows C2, C5, C6 are replaced by CR10·C8–C11 (`cr10_set_bar.test.tsx`), and a set
+// is opened here through the bar ("Choose set", the set's row).
 
-/** The drag ends of the editor's two sorts (the cards' and the rules'), captured from the real DndContexts. */
-const drag = vi.hoisted(() => ({ cards: null as null | ((event: unknown) => void), rules: null as null | ((event: unknown) => void) }));
+/** The drag ends of the editor's two sorts (the cards' and the set list's), captured from the real DndContexts. */
+const drag = vi.hoisted(() => ({ cards: null as null | ((event: unknown) => void), sets: null as null | ((event: unknown) => void) }));
 vi.mock('@dnd-kit/core', async importOriginal => {
   const real = await importOriginal<typeof import('@dnd-kit/core')>();
   return {
     ...real,
     DndContext: (props: ComponentProps<typeof real.DndContext>) => {
-      if (props.id === 'template-rules') drag.rules = props.onDragEnd as (event: unknown) => void;
+      if (props.id === 'template-sets') drag.sets = props.onDragEnd as (event: unknown) => void;
       else drag.cards = props.onDragEnd as (event: unknown) => void;
       return createElement(real.DndContext, props);
     },
@@ -69,7 +69,6 @@ const rule2: Rule = {
     { container: c(3, 'Detail', 4, 3), mark: 'template', final_index: 4, shoot_index: 3 },
   ],
 };
-const newRule: Rule = { ...rule2, id: 42, display_name: 'New rule', sentence: 'Table: add a condition', usable: false, conditions: [] };
 const ruleRound: Rule = { ...rule2, id: 43, position: 2, display_name: 'Shape is Round', sentence: 'Table where Shape is Round', conditions: [shape(['Round'])] };
 
 /** The service's answer to a conditions write, as far as these rows need it: the rule with those conditions. */
@@ -90,56 +89,23 @@ beforeEach(() => {
   vi.mocked(templateRuleFields).mockResolvedValue(FIELDS);
   vi.mocked(templateRulesList).mockResolvedValue([rule2]);
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); drag.cards = null; drag.rules = null; });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); drag.cards = null; drag.sets = null; });
 
 async function open() {
   render(<TemplatesSection />);
   fireEvent.change(screen.getByRole('combobox', { name: 'Item type' }), { target: { value: 'Table' } });
   await screen.findByTestId('template-card-1');
-  await screen.findByRole('heading', { name: 'Rules' });
+  await screen.findByRole('button', { name: '+ Set' });
 }
-/** Opens "Table" and selects the rule whose sentence is `sentence`. */
-async function select(sentence = 'Table where Extensions is 2') {
+/** Opens "Table" and, through the set bar, the set named `name`. */
+async function select(name = 'Extensions is 2') {
   await open();
-  fireEvent.click(await screen.findByRole('button', { name: sentence }));
+  fireEvent.click(screen.getByRole('button', { name: 'Choose set' }));
+  fireEvent.click(within(await screen.findByRole('list', { name: 'Sets' })).getByRole('button', { name }));
   await screen.findByRole('combobox', { name: 'Property of condition 1' });
 }
 const row = (k: number) => screen.getByTestId(`rule-condition-${k}`);
 const lastSave = () => vi.mocked(templateRuleConditionsSet).mock.calls.at(-1);
-
-it('cr9_c2a_plus_rule_adds_and_selects_a_rule_with_an_empty_condition_row', async () => {
-  vi.mocked(templateRulesList).mockResolvedValue([]);
-  vi.mocked(templateRuleAdd).mockResolvedValue([newRule]);
-  await open();
-  expect(templateRulesList).toHaveBeenCalledExactlyOnceWith(8);
-  const heading = screen.getByRole('heading', { name: 'Rules' });
-  expect(document.querySelector('.template-cards')!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '+ Rule' }));
-  await waitFor(() => expect(templateRuleAdd).toHaveBeenCalledExactlyOnceWith(8));
-  const pressed = await screen.findByRole('button', { name: 'Table: add a condition' });
-  await waitFor(() => expect(pressed).toHaveAttribute('aria-pressed', 'true'));
-  expect(screen.getByRole('textbox', { name: 'Name of rule 1' })).toHaveAttribute('placeholder', 'New rule');
-  const property = screen.getByRole('combobox', { name: 'Property of condition 1' });
-  expect(FIELDS.map(f => f.label)).not.toContain(property.textContent);
-  expect(screen.queryByRole('combobox', { name: 'Property of condition 2' })).not.toBeInTheDocument();
-});
-
-it('cr9_c2b_a_row_shows_the_written_name_as_placeholder_and_the_sentence', async () => {
-  await open();
-  const name = screen.getByRole('textbox', { name: 'Name of rule 1' });
-  expect(name).toHaveValue('');
-  expect(name).toHaveAttribute('placeholder', 'Extensions is 2');
-  expect(screen.getByText('Table where Extensions is 2')).toBeInTheDocument();
-});
-
-it('cr9_c2c_a_failed_rules_read_shows_quietly_and_the_cards_stay', async () => {
-  vi.mocked(templateRulesList).mockRejectedValue(new Error('no database'));
-  render(<TemplatesSection />);
-  fireEvent.change(screen.getByRole('combobox', { name: 'Item type' }), { target: { value: 'Table' } });
-  expect(await screen.findByText('Rules could not be read.')).toBeInTheDocument();
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  expect(screen.getAllByTestId(/template-card-/)).toHaveLength(3);
-});
 
 it('cr9_c3a_choosing_a_property_saves_the_condition_with_the_kinds_first_test', async () => {
   vi.mocked(templateRuleConditionsSet).mockImplementation(echo(rule2));
@@ -174,7 +140,7 @@ it('cr9_c3b_ticking_options_of_a_choice_saves_each_and_offers_only_is_any_of', a
 it('cr9_c3b_unticking_the_last_option_saves_the_condition_with_no_values', async () => {
   vi.mocked(templateRulesList).mockResolvedValue([ruleRound]);
   vi.mocked(templateRuleConditionsSet).mockImplementation(echo(ruleRound));
-  await select('Table where Shape is Round');
+  await select('Shape is Round');
   fireEvent.click(within(row(1)).getByRole('checkbox', { name: 'Round' }));
   await waitFor(() => expect(templateRuleConditionsSet).toHaveBeenCalledExactlyOnceWith(43, [
     { key: 'custom.table_shape', test: 'any_of', values: [], unit: null },
@@ -245,50 +211,13 @@ it('cr9_c4c_removing_a_condition_saves_the_list_without_it', async () => {
   ]));
 });
 
-it('cr9_c5a_renaming_saves_the_name_and_blank_goes_back_to_the_written_name', async () => {
-  vi.mocked(templateRuleNameSet).mockResolvedValueOnce([{ ...rule2, name: '2 ext', display_name: '2 ext' }]).mockResolvedValueOnce([rule2]);
-  await open();
-  const name = screen.getByRole('textbox', { name: 'Name of rule 1' });
-  name.focus();
-  fireEvent.change(name, { target: { value: '2 ext' } });
-  fireEvent.keyDown(name, { key: 'Enter' });
-  await waitFor(() => expect(templateRuleNameSet).toHaveBeenCalledExactlyOnceWith(41, '2 ext'));
-  const renamed = await screen.findByDisplayValue('2 ext');
-  fireEvent.change(renamed, { target: { value: '' } });
-  fireEvent.blur(renamed);
-  await waitFor(() => expect(templateRuleNameSet).toHaveBeenNthCalledWith(2, 41, ''));
-});
-
-it('cr9_c6a_dragging_a_rule_reorders_the_list_at_once', async () => {
-  vi.mocked(templateRulesList).mockResolvedValue([rule2, ruleRound]);
-  vi.mocked(templateRulesReorder).mockReturnValue(new Promise(() => {}));
-  await open();
-  await waitFor(() => expect(drag.rules).not.toBeNull());
-  act(() => drag.rules!({ active: { id: 43 }, over: { id: 41 } }));
-  expect(templateRulesReorder).toHaveBeenCalledExactlyOnceWith(8, [43, 41]);
-  expect(screen.getAllByTestId(/rule-row-/).map(r => r.getAttribute('data-testid'))).toEqual(['rule-row-43', 'rule-row-41']);
-});
-
-it('cr9_c6b_deleting_a_rule_asks_first', async () => {
-  vi.mocked(templateRuleDelete).mockResolvedValue([]);
-  await open();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete rule Extensions is 2' }));
-  expect(await screen.findByText('Delete the rule “Extensions is 2”?')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
-  expect(templateRuleDelete).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete rule Extensions is 2' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
-  await waitFor(() => expect(templateRuleDelete).toHaveBeenCalledExactlyOnceWith(41));
-  await waitFor(() => expect(screen.queryAllByTestId(/rule-row-/)).toHaveLength(0));
-});
-
 it('cr9_c7a_an_unavailable_condition_says_it_is_no_longer_in_the_form', async () => {
   const legs: RuleCondition = { key: 'custom.legs', label: 'custom.legs', kind: 'integer', test: 'is', values: ['4'], unit: null, state: 'unavailable', stale_values: [] };
   const sentence = 'Table where Extensions is 2 — not used until every condition is complete';
   vi.mocked(templateRulesList).mockResolvedValue([{ ...rule2, sentence, usable: false, conditions: [ext2, legs] }]);
-  await select(sentence);
+  await select();
   expect(within(row(2)).getByText('No longer in the Table form')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: sentence })).toBeInTheDocument();
+  expect(within(screen.getByTestId('set-current')).getByText(sentence)).toBeInTheDocument();
 });
 
 it('cr9_c7b_a_stale_option_is_ticked_and_once_unticked_not_offered', async () => {
@@ -309,7 +238,7 @@ it('cr9_c7b_a_stale_option_is_ticked_and_once_unticked_not_offered', async () =>
 
 it('cr9_c7c_an_incomplete_condition_asks_for_a_value', async () => {
   vi.mocked(templateRulesList).mockResolvedValue([{ ...rule2, usable: false, conditions: [{ ...ext2, values: [], state: 'incomplete' }] }]);
-  await select('Table where Extensions is 2');
+  await select();
   expect(within(row(1)).getByText('Pick a value')).toBeInTheDocument();
 });
 
@@ -330,6 +259,6 @@ it('cr9_c7e_the_read_back_follows_the_saved_rule', async () => {
   await select();
   fireEvent.click(screen.getByRole('button', { name: '+ condition' }));
   await chooseValue(screen.getByRole('combobox', { name: 'Property of condition 2' }), 'custom.table_shape');
-  expect(await screen.findByRole('button', { name: 'Table where Extensions is 2 and Shape is Round' })).toBeInTheDocument();
-  expect(screen.getByRole('textbox', { name: 'Name of rule 1' })).toHaveAttribute('placeholder', 'Extensions is 2 and Shape is Round');
+  expect(await within(screen.getByTestId('set-current')).findByText('Table where Extensions is 2 and Shape is Round')).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Name of set' })).toHaveAttribute('placeholder', 'Extensions is 2 and Shape is Round');
 });

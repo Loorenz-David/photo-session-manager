@@ -215,7 +215,7 @@ wrapper `services/search.ts`. Saved pages:
   template's whole `Vec<RuleDto>` (no client-side merge); `rule_keys(item_type)` = the condition keys of the type's
   rules, distinct, in rule then condition order. TS wrappers in `src/services/templateRules.ts` (a module of its own so
   the tests that mock `@/services/templates` stay unchanged). `TemplatesSection.tsx` holds the rules (re-read whenever
-  the type's template changes, since a rule's shots follow it) and `selectedRule`; `RulesList.tsx` under the cards
+  the type's template changes, since a rule's shots follow it) and `selectedRule`; `RulesList.tsx` (CR9; replaced by `SetBar.tsx` in CR10) under the cards
   (select button = the sentence, `aria-pressed`; name input with the written name as placeholder; its own dnd-kit
   `DndContext id="template-rules"`; delete with a Keep/Delete popover; "+ Rule" adds and selects); `RuleConditions.tsx`
   shows the selected rule's conditions as three pickers (property from `templateRuleFields`, the kind's tests, the value
@@ -232,6 +232,19 @@ wrapper `services/search.ts`. Saved pages:
   `templateRuleShotsOrderSet(rule, shooting, every shown id)`; a drop moving a type card is ignored). The add tile reads
   "Add shot" / "Add without a photo"; "Back to the template" (or pressing the selected rule again) shows the type's cards.
   No rule selected = CR7's editor unchanged.
+- **The set bar (CR10 RE5, RE4 amended; book 10G §12 rules 1–3).** `features/settings/SetBar.tsx` (`SetBar`) replaces
+  `RulesList.tsx` and sits above the cards: the open set (`TemplatesSection`'s `selectedRule`, `null` = the Original) with
+  its name, sentence and count (`changeCount`: shots whose mark is not `template`), "Previous set"/"Next set" over
+  [Original, …sets] (disabled at the ends), "Choose set" (a Popover with the list `aria-label="Sets"`: the Original row,
+  then each set with a handle "Drag set <name>" in its own `DndContext id="template-sets"`; a drop calls
+  `templateRulesReorder` and shows the order at once), "+ Set"; the open set's panel ("Name of set", `RuleConditions`
+  unchanged, "Delete set <name>" with Keep/Delete) or, on the Original, the hint; a failed read shows "Sets could not be
+  read." with no alert and no "+ Set". The bar keeps no state but the list's open/closed; every write's returned list
+  replaces the sets. With a set open `.template-cards` carries `data-set-frame` and the line `data-testid="set-line"`
+  ("Editing set …: changes apply only to … · " + the button "Original", `aria-label="Show the Original"`) sits above the
+  cards. × on the Original and on an added card is "Delete shot <title>" (confirmation "Delete <title> and its example
+  photo?", Keep / Delete shot); on a type card in a set "Leave out <title> in this set" (no confirmation). "Back to the
+  template" is gone. CSS `.set-bar`, `.set-line`, `.template-cards[data-set-frame]` (the accent token).
 - **Properties at session creation (CR9 NS).** `features/sessions/NewSessionDialog.tsx`, after `createSession` resolves
   (existing or new item), reads `templateRuleKeys(item.item_type)`; `[]`, an empty type or a failed read →
   `onOpened` at once. Otherwise `getForm(item.id)` and `SessionProperties.tsx` shows, in rule-key order, each form field

@@ -11,16 +11,17 @@ import {
 import { chooseValue } from '@/test/select';
 
 // CR9·U2 — the rule's shots on the same cards (corrections master plan §5 RE4; book 10G §11 rule 6):
-// rows CR9·C8–C11.
+// rows CR9·C8–C11. CR10·U2: a set is opened through the set bar, the Original comes back with the line's "Original",
+// and × says "Leave out … in this set" / "Delete shot …" (RE4 amended).
 
-/** The drag ends of the editor's two sorts (the cards' and the rules'), captured from the real DndContexts. */
-const drag = vi.hoisted(() => ({ cards: null as null | ((event: unknown) => void), rules: null as null | ((event: unknown) => void) }));
+/** The drag ends of the editor's two sorts (the cards' and the set list's), captured from the real DndContexts. */
+const drag = vi.hoisted(() => ({ cards: null as null | ((event: unknown) => void), sets: null as null | ((event: unknown) => void) }));
 vi.mock('@dnd-kit/core', async importOriginal => {
   const real = await importOriginal<typeof import('@dnd-kit/core')>();
   return {
     ...real,
     DndContext: (props: ComponentProps<typeof real.DndContext>) => {
-      if (props.id === 'template-rules') drag.rules = props.onDragEnd as (event: unknown) => void;
+      if (props.id === 'template-sets') drag.sets = props.onDragEnd as (event: unknown) => void;
       else drag.cards = props.onDragEnd as (event: unknown) => void;
       return createElement(real.DndContext, props);
     },
@@ -69,13 +70,15 @@ beforeEach(() => {
   vi.mocked(templateRuleFields).mockResolvedValue([]);
   vi.mocked(templateRulesList).mockResolvedValue([rule2]);
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); drag.cards = null; drag.rules = null; });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); drag.cards = null; drag.sets = null; });
 
-/** Opens "Table" and presses rule2's row. */
+/** Opens "Table" and, through the set bar, rule2's set. */
 async function selectRule2() {
   render(<TemplatesSection />);
   fireEvent.change(screen.getByRole('combobox', { name: 'Item type' }), { target: { value: 'Table' } });
-  fireEvent.click(await screen.findByRole('button', { name: 'Table where Extensions is 2' }));
+  await screen.findByRole('button', { name: '+ Set' });
+  fireEvent.click(screen.getByRole('button', { name: 'Choose set' }));
+  fireEvent.click(within(await screen.findByRole('list', { name: 'Sets' })).getByRole('button', { name: 'Extensions is 2' }));
   await screen.findByTestId(`template-card-${T}`);
 }
 const cardIds = () => screen.getAllByTestId(/template-card-/).map(card => Number(card.getAttribute('data-testid')!.split('-').pop()));
@@ -100,7 +103,7 @@ it('cr9_c8b_shooting_order_then_back_to_the_types_cards', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Shooting order' }));
   expect(cardIds()).toEqual([1, 2, 3, T]);
   expect(numbers()).toEqual(['1', '2', '3', '4']);
-  fireEvent.click(screen.getByRole('button', { name: 'Table where Extensions is 2' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Show the Original' }));
   await waitFor(() => expect(cardIds()).toEqual([1, 2, 3]));
   expect(document.querySelectorAll('[data-mark]')).toHaveLength(0);
 });
@@ -117,7 +120,7 @@ it('cr9_c9a_framing_a_type_card_in_a_rule_saves_the_rules_change', async () => {
 it('cr9_c9b_leaving_out_a_type_card_and_bringing_it_back', async () => {
   vi.mocked(templateRuleShotSet).mockResolvedValueOnce([detailLeftOut]).mockResolvedValueOnce([rule2]);
   await selectRule2();
-  fireEvent.click(within(card(3)).getByRole('button', { name: 'Leave out Detail' }));
+  fireEvent.click(within(card(3)).getByRole('button', { name: 'Leave out Detail in this set' }));
   await waitFor(() => expect(templateRuleShotSet).toHaveBeenCalledExactlyOnceWith(41, 3,
     { left_out: true, split: false, shape: null, zoom: 0, frame_position: { x: 50, y: 50 } }));
   expect(screen.queryByRole('button', { name: 'Keep' })).not.toBeInTheDocument();
@@ -133,8 +136,8 @@ it('cr9_c9c_a_type_card_in_a_rule_cannot_rename_replace_or_remove_the_types_shot
   await selectRule2();
   expect(within(card(1)).queryByRole('textbox')).not.toBeInTheDocument();
   expect(within(card(1)).queryByRole('button', { name: /Replace photo|Add photo/ })).not.toBeInTheDocument();
-  expect(within(card(1)).queryByRole('button', { name: 'Remove Front' })).not.toBeInTheDocument();
-  fireEvent.click(within(card(1)).getByRole('button', { name: 'Leave out Front' }));
+  expect(within(card(1)).queryByRole('button', { name: 'Delete shot Front' })).not.toBeInTheDocument();
+  fireEvent.click(within(card(1)).getByRole('button', { name: 'Leave out Front in this set' }));
   expect(removeContainer).not.toHaveBeenCalled();
 });
 
@@ -155,9 +158,9 @@ it('cr9_c10b_an_added_card_is_a_full_card_over_the_rule_shot_commands', async ()
   fireEvent.change(name, { target: { value: 'Top' } });
   fireEvent.blur(name);
   await waitFor(() => expect(templateRuleShotLabelSet).toHaveBeenCalledExactlyOnceWith(T, 'Top', ''));
-  fireEvent.click(within(card(T)).getByRole('button', { name: 'Remove Top view' }));
+  fireEvent.click(within(card(T)).getByRole('button', { name: 'Delete shot Top view' }));
   expect(templateRuleShotRemove).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete shot' }));
   await waitFor(() => expect(templateRuleShotRemove).toHaveBeenCalledExactlyOnceWith(T));
 });
 
@@ -176,5 +179,5 @@ it('cr9_c11b_dragging_in_shooting_order_moves_only_added_cards', async () => {
   await waitFor(() => expect(templateRuleShotsOrderSet).toHaveBeenCalledExactlyOnceWith(41, true, [T, 1, 2, 3]));
   act(() => drag.cards!({ active: { id: 2 }, over: { id: 1 } }));
   expect(templateRuleShotsOrderSet).toHaveBeenCalledTimes(1);
-  expect(screen.getAllByRole('button', { name: /^Drag / }).map(b => b.getAttribute('aria-label'))).toEqual(['Drag Top view', 'Drag rule Extensions is 2']);
+  expect(screen.getAllByRole('button', { name: /^Drag / }).map(b => b.getAttribute('aria-label'))).toEqual(['Drag Top view']);
 });

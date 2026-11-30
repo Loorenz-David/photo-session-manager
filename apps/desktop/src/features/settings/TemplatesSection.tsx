@@ -21,7 +21,7 @@ import {
   templateRuleShotSet, templateRuleShotsOrderSet, templateRulesList, type Rule, type RuleShot,
 } from '@/services/templateRules';
 import { PresetPreview } from './PresetPreview';
-import { RulesList } from './RulesList';
+import { SetBar } from './SetBar';
 
 type Container = Template['containers'][number];
 type Order = 'final' | 'shooting';
@@ -77,17 +77,18 @@ function DescriptionButton({ container, title, onSave }: { container: Container;
   </Popover>;
 }
 
+/** CR10 RE4: × on the Original (and on a set's added shot, which exists only there) deletes the shot, after asking. */
 function RemoveButton({ title, onRemove }: { title: string; onRemove: () => void }) {
   const [open, setOpen] = useState(false);
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
-      <button type="button" className="template-icon-button" aria-label={`Remove ${title}`}><X aria-hidden /></button>
+      <button type="button" className="template-icon-button" aria-label={`Delete shot ${title}`}><X aria-hidden /></button>
     </PopoverTrigger>
     <PopoverContent align="end" className="w-64">
-      <p>Remove {title} and its example photo?</p>
+      <p>Delete {title} and its example photo?</p>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>Keep</Button>
-        <Button type="button" size="sm" onClick={() => { setOpen(false); onRemove(); }}>Remove</Button>
+        <Button type="button" size="sm" onClick={() => { setOpen(false); onRemove(); }}>Delete shot</Button>
       </div>
     </PopoverContent>
   </Popover>;
@@ -97,10 +98,10 @@ const MARK_WORDS = { changed: 'Changed', added: 'Added', left_out: 'Left out' } 
 type Mark = keyof typeof MARK_WORDS;
 
 /**
- * One container card. With no `mark` and no `typeInRule` it is the type template's card (CR7's editor). In a selected
- * rule (CR9 RE4) an added shot is the same full card with `mark="added"`; a type shot (`typeInRule`) keeps split, shape,
- * zoom and the crop drag but not the type's name, description or photo, its × leaves it out (no confirmation), and a
- * left-out one shows only "Bring back".
+ * One container card. With no `mark` and no `typeInRule` it is the Original's card (CR7's editor; × "Delete shot"). In an
+ * open set (CR9 RE4, CR10 RE4) an added shot is the same full card with `mark="added"`; a type shot (`typeInRule`) keeps
+ * split, shape, zoom and the crop drag but not the type's name, description or photo, its × "Leave out in this set"
+ * leaves it out (no confirmation), and a left-out one shows only "Bring back".
  */
 function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemove, mark, typeInRule = false, onBringBack }:
   { container: Container; order: Order; onPresets: (presets: Presets) => void;
@@ -126,7 +127,7 @@ function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemov
       {mark && <span className="template-card-mark">{MARK_WORDS[mark]}</span>}
       {!typeInRule && <DescriptionButton container={container} title={title} onSave={description => onLabel(container.name ?? '', description)} />}
       {typeInRule
-        ? !leftOut && <button type="button" className="template-icon-button" aria-label={`Leave out ${title}`} onClick={onRemove}><X aria-hidden /></button>
+        ? !leftOut && <button type="button" className="template-icon-button" aria-label={`Leave out ${title} in this set`} onClick={onRemove}><X aria-hidden /></button>
         : <RemoveButton title={title} onRemove={onRemove} />}
     </div>
     {leftOut
@@ -175,7 +176,8 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<Order>('final');
   const [deleteOpen, setDeleteOpen] = useState(false);
-  // CR9 RE3: the type's property rules (`null` until read), whether reading them failed, the selected rule.
+  // CR9 RE3, CR10 RE5: the template's sets (code: rules; `null` until read), whether reading them failed, the open set
+  // (`null` = the Original).
   const [rules, setRules] = useState<Rule[] | null>(null);
   const [rulesFailed, setRulesFailed] = useState(false);
   const [selectedRule, setSelectedRule] = useState<number | null>(null);
@@ -206,7 +208,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const choices = useMemo(() => Array.from(new Set([...summaries.map(s => s.item_type), ...(shopTypes.types ?? [])])), [shopTypes.types, summaries]);
   const hints = useMemo(() => Object.fromEntries(summaries.map(s => [s.item_type, s.container_count === 1 ? '1 container' : `${s.container_count} containers`])), [summaries]);
   const ordered = template?.containers.slice().sort((a, b) => order === 'shooting' ? a.shoot_no - b.shoot_no : a.final_no - b.final_no) ?? [];
-  // CR9 RE4: a selected rule turns the cards into its shots (left-out ones included), in the same order switch.
+  // CR9 RE4, CR10 RE5: an open set turns the cards into its shots (left-out ones included), in the same order switch.
   const rule = rules?.find(r => r.id === selectedRule) ?? null;
   const ruleShots = rule?.shots.slice().sort((a, b) => order === 'shooting' ? a.shoot_index - b.shoot_index : a.final_index - b.final_index) ?? [];
   const shownIds = rule ? ruleShots.map(s => s.container.id) : ordered.map(c => c.id);
@@ -310,20 +312,25 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
     {error && <p role="alert">{error}</p>}
     {itemType.trim() && !template && <Button type="button" onClick={() => void create()}>Create template</Button>}
     {template && <>
+      <SetBar templateId={template.id} itemType={template.item_type} sets={rules} failed={rulesFailed}
+        open={selectedRule} onOpen={setSelectedRule} onSets={setRules} change={ruleChange} />
       <div className="template-toolbar">
         <div className="template-order-switch" role="group" aria-label="Order">
           <button type="button" aria-pressed={order === 'final'} onClick={() => setOrder('final')}>Final order</button>
           <button type="button" aria-pressed={order === 'shooting'} onClick={() => setOrder('shooting')}>Shooting order</button>
         </div>
-        {rule && <Button type="button" variant="outline" onClick={() => setSelectedRule(null)}>Back to the template</Button>}
         <Button type="button" variant="outline" className="template-delete" onClick={() => setDeleteOpen(true)}>Delete template</Button>
       </div>
       <p className="health-detail">{order === 'shooting'
         ? 'Drag the containers into the order you shoot them. The final image order stays as it is.'
         : 'Drag the containers into the order the images are published in.'}</p>
+      {rule && <p className="set-line" data-testid="set-line">
+        Editing set {rule.display_name}: {rule.usable ? `changes apply only to ${rule.sentence}` : 'not used until its conditions are complete'}
+        {' · '}<button type="button" className="set-line-original" aria-label="Show the Original" onClick={() => setSelectedRule(null)}>Original</button>
+      </p>}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
         <SortableContext items={shownIds} strategy={rectSortingStrategy}>
-          <div className="template-cards">
+          <div className="template-cards" data-set-frame={rule ? true : undefined}>
             {rule ? <>
               {ruleShots.map(shot => ruleCard(rule.id, shot))}
               <div className="template-add-tile">
@@ -348,8 +355,6 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
           </div>
         </SortableContext>
       </DndContext>
-      <RulesList templateId={template.id} itemType={template.item_type} rules={rules} failed={rulesFailed}
-        selected={selectedRule} onSelect={setSelectedRule} onRules={setRules} change={ruleChange} />
     </>}
     <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
       <DialogContent>

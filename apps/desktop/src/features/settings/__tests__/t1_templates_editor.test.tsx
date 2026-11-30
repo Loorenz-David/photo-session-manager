@@ -197,11 +197,11 @@ it('t1_c6i_names_and_describes_a_container', async () => {
 it('t1_c6j_the_corner_x_removes_a_container_after_a_confirmation', async () => {
   vi.mocked(removeContainer).mockResolvedValue(t([c(1), c(3, 2, 2)]));
   await show();
-  fireEvent.click(within(card(2)).getByRole('button', { name: 'Remove Container 2' }));
+  fireEvent.click(within(card(2)).getByRole('button', { name: 'Delete shot Container 2' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Keep' }));
   expect(removeContainer).not.toHaveBeenCalled();
-  fireEvent.click(within(card(2)).getByRole('button', { name: 'Remove Container 2' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+  fireEvent.click(within(card(2)).getByRole('button', { name: 'Delete shot Container 2' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete shot' }));
   await waitFor(() => expect(removeContainer).toHaveBeenCalledExactlyOnceWith(2));
   await waitFor(() => expect(cardIds()).toEqual([1, 3]));
 });
