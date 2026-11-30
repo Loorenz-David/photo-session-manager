@@ -33,7 +33,7 @@ test('lv3_c24a_the_menu_button_opens_the_items_information', async () => {
     ['Current shot', '01/03 · 1:1'],
     ['Angle', 'Front'],
     // CR8 RU7: a templated session names its template (the fixture's Chair, no rule).
-    ['Template', 'Chair template'],
+    ['Set', 'Original'],
     ['Images', '2 main · 1 condition'],
   ]);
 });

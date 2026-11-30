@@ -171,13 +171,11 @@ it('cr9_c11a_dragging_an_added_card_in_final_order', async () => {
   await waitFor(() => expect(templateRuleShotsOrderSet).toHaveBeenCalledExactlyOnceWith(41, false, [1, 2, 3, T]));
 });
 
-it('cr9_c11b_dragging_in_shooting_order_moves_only_added_cards', async () => {
+// CR10·U3 (RE6): a type card in a set drags too; its second half (a type card's drop) is CR10·C14(c).
+it('cr9_c11b_dragging_an_added_card_in_shooting_order', async () => {
   vi.mocked(templateRuleShotsOrderSet).mockResolvedValue([rule2]);
   await selectRule2();
   fireEvent.click(screen.getByRole('button', { name: 'Shooting order' }));
   act(() => drag.cards!({ active: { id: T }, over: { id: 1 } }));
   await waitFor(() => expect(templateRuleShotsOrderSet).toHaveBeenCalledExactlyOnceWith(41, true, [T, 1, 2, 3]));
-  act(() => drag.cards!({ active: { id: 2 }, over: { id: 1 } }));
-  expect(templateRuleShotsOrderSet).toHaveBeenCalledTimes(1);
-  expect(screen.getAllByRole('button', { name: /^Drag / }).map(b => b.getAttribute('aria-label'))).toEqual(['Drag Top view']);
 });

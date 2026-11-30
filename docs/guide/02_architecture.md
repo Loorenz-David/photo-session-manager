@@ -228,7 +228,7 @@ wrapper `services/search.ts`. Saved pages:
   their type position), `TemplateCard` gets `mark` (`data-mark` changed/added/left_out, the word beside the name) and
   `typeInRule`: a type shot keeps split/shape/zoom/the crop drag (→ `templateRuleShotSet(rule, id, {left_out: false,
   …presets})`), has no name input, description or Replace, its × leaves it out (no confirmation), a left-out card shows
-  only "Bring back"; an added shot is the full card over the rule-shot commands and the only draggable card (a drop →
+  only "Bring back"; an added shot is the full card over the rule-shot commands and (CR9) the only draggable card (a drop →
   `templateRuleShotsOrderSet(rule, shooting, every shown id)`; a drop moving a type card is ignored). The add tile reads
   "Add shot" / "Add without a photo"; "Back to the template" (or pressing the selected rule again) shows the type's cards.
   No rule selected = CR7's editor unchanged.
@@ -245,6 +245,14 @@ wrapper `services/search.ts`. Saved pages:
   cards. × on the Original and on an added card is "Delete shot <title>" (confirmation "Delete <title> and its example
   photo?", Keep / Delete shot); on a type card in a set "Leave out <title> in this set" (no confirmation). "Back to the
   template" is gone. CSS `.set-bar`, `.set-line`, `.template-cards[data-set-frame]` (the accent token).
+- **Order in a set (CR10 RE6, ZD).** With a set open every card but a left-out one has the handle "Drag <title>" in either
+  order; a drop calls `templateRuleShotsOrderSet(set, order === 'shooting', moved(shownIds, active, over))` with every
+  shown id (left-out ones where they are) and the service decides whether the order becomes own (RE1 amended). When the
+  shown order is the set's own (`own_final` / `own_shooting`) the toolbar shows "Own order" and "Use the Original's order"
+  (`templateRuleOrderReset`). `useZoomDraft` keeps the latest stored presets in a ref (the timer sends `{...latest,
+  zoom}`) and returns `cancel`, which a crop drag's save calls (it already carries the draft), so a crop released right
+  after the slider is kept. Wording: `TemplateInfoDialog` "Set in use: <name>" / "Set in use: Original", the phone's
+  Item drawer row "Set", `SessionProperties` "These decide which set of the <type> template you shoot."
 - **Properties at session creation (CR9 NS).** `features/sessions/NewSessionDialog.tsx`, after `createSession` resolves
   (existing or new item), reads `templateRuleKeys(item.item_type)`; `[]`, an empty type or a failed read →
   `onOpened` at once. Otherwise `getForm(item.id)` and `SessionProperties.tsx` shows, in rule-key order, each form field
@@ -1234,7 +1242,8 @@ the direct adapter only.
   is the setting (what the phone's Reset frames with). CR8 RU7: `PhoneSession.rule` (the rule in use's display name,
   `null` for the type's template or untemplated) and `PhoneItem.item_type` (`""` for Unassigned); the shots are the
   effective template's (added shots carry ids ≥ 2^40; their examples are served from the template's folder). The
-  phone's Item drawer (`state.ts::itemRows`) shows the row "Template" for a templated session.
+  phone's Item drawer (`state.ts::itemRows`) shows the row "Set" (the set's name or "Original"; CR10) for a templated
+  session.
 - **What is on its way (PH6b, LV9·U1).** `phone_view` reads CS4a's "on the way" set once, at `now`, inside its
   transaction (`current_shot::shot_plan`: the reported shutters of the session within `FIFO_WINDOW_MS` whose photo
   does not exist yet, `StoreTx::hold_times`): a shot's `incoming` is true iff it has no photo and such a shutter is

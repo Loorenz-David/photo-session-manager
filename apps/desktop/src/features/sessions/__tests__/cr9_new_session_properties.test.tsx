@@ -78,6 +78,13 @@ it('cr9_c12a_a_new_table_shows_only_the_rule_fields_before_the_session_opens', a
   expect(setAttributeValue).toHaveBeenCalledTimes(1);
 });
 
+it('cr10_c15c_the_new_session_hint_says_set', async () => {
+  vi.mocked(templateRuleKeys).mockResolvedValue(['custom.extensions']);
+  vi.mocked(getForm).mockResolvedValue(form(7, [field('custom.extensions', 'Extensions', 'integer'), field('custom.notes', 'Notes', 'textarea')]));
+  await createNew('Oak table', 'Table', vi.fn());
+  expect(await screen.findByText('These decide which set of the Table template you shoot.')).toBeInTheDocument();
+});
+
 it('cr9_c12b_an_existing_item_is_prefilled_and_a_choice_saves_on_change', async () => {
   const onOpened = vi.fn();
   vi.mocked(templateRuleKeys).mockResolvedValue(['custom.extensions', 'custom.table_shape']);

@@ -1,5 +1,5 @@
-// CR8·C23(a) — the Mac's Template window names the property rule in use, or says the type's
-// template is in use (book 10G §11 rule 5; `master_plan_corrections.md` §5 RU7, §6).
+// CR10·C15(a) (was CR8·C23(a)) — the Mac's Template window names the set in use, or the Original (book 10G §11 rule 5,
+// §12 rule 1; `master_plan_corrections.md` §5 RU7 amended, §6 v7).
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
@@ -31,9 +31,9 @@ function tableView(rule_name: string | null): TemplateView {
   };
 }
 
-it('cr8_c23a_the_template_window_names_the_rule_in_use', () => {
+it('cr10_c15a_the_template_window_names_the_set_in_use', () => {
   const { rerender } = render(<TemplateInfoDialog view={tableView('Extensions is 2')} open onOpenChange={() => undefined} />);
-  expect(screen.getByTestId('template-rule')).toHaveTextContent(/^Rule in use: Extensions is 2$/);
+  expect(screen.getByTestId('template-rule')).toHaveTextContent(/^Set in use: Extensions is 2$/);
   rerender(<TemplateInfoDialog view={tableView(null)} open onOpenChange={() => undefined} />);
-  expect(screen.getByTestId('template-rule')).toHaveTextContent(/^Table template \(no rule applies\)$/);
+  expect(screen.getByTestId('template-rule')).toHaveTextContent(/^Set in use: Original$/);
 });

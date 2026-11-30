@@ -95,6 +95,7 @@ button { font: inherit; }
 .set-row-open:hover { background: var(--color-surface); }
 .set-row-open[aria-current] { background: var(--color-surface); box-shadow: inset 3px 0 0 var(--color-accent); }
 .set-line { margin: 0 0 8px; font-size: 13px; color: var(--color-text); }
+.template-own-order { flex: none; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-accent); }
 .set-line-original { font-weight: 600; text-decoration: underline; color: var(--color-accent); }
 .template-cards[data-set-frame] { padding: 10px; border: 2px solid var(--color-accent); border-radius: 12px; background: var(--color-surface); }
 .template-card-mark { flex: none; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--color-surface); }

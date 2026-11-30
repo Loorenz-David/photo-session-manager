@@ -37,7 +37,7 @@ export function SessionProperties({ itemId, title, itemType, fields, onOpen }:
   return <form className="sku-entry" onSubmit={event => { event.preventDefault(); void open(); }}>
     <h3 className="text-sm font-semibold">Properties for the shots</h3>
     <p className="text-sm">{title}</p>
-    <p className="health-detail">These decide which of the {itemType} template's shots you take.</p>
+    <p className="health-detail">These decide which set of the {itemType} template you shoot.</p>
     {fields.map(field => {
       const definition = field.definition;
       const key = definition.key;

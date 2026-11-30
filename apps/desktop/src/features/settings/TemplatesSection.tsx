@@ -18,7 +18,7 @@ import {
 } from '@/services/templates';
 import {
   templateRuleShotAdd, templateRuleShotExampleSet, templateRuleShotLabelSet, templateRuleShotPresetsSet, templateRuleShotRemove,
-  templateRuleShotSet, templateRuleShotsOrderSet, templateRulesList, type Rule, type RuleShot,
+  templateRuleOrderReset, templateRuleShotSet, templateRuleShotsOrderSet, templateRulesList, type Rule, type RuleShot,
 } from '@/services/templateRules';
 import { PresetPreview } from './PresetPreview';
 import { SetBar } from './SetBar';
@@ -42,18 +42,28 @@ export function moved(ids: number[], active: number, over: number): number[] | n
   return next;
 }
 
-/** The container's zoom slider: the preview follows the slider at once, the value is saved once it rests. */
+/**
+ * The container's zoom slider: the preview follows the slider at once, the value is saved once it rests. CR10 ZD: the
+ * save carries the latest stored presets (a preset changed meanwhile is not undone), and `cancel` drops a pending save
+ * (a crop drag's save already carries the draft).
+ */
 function useZoomDraft(container: Container, onPresets: (presets: Presets) => void) {
   const [draft, setDraft] = useState(container.presets.zoom);
   const timer = useRef<number | undefined>(undefined);
+  const latest = useRef(container.presets);
+  latest.current = container.presets;
   useEffect(() => { setDraft(container.presets.zoom); }, [container.presets.zoom]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const change = (zoom: number) => {
     setDraft(zoom);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => { if (zoom !== container.presets.zoom) onPresets({ ...container.presets, zoom }); }, ZOOM_SAVE_MS);
+    timer.current = window.setTimeout(() => {
+      timer.current = undefined;
+      if (zoom !== latest.current.zoom) onPresets({ ...latest.current, zoom });
+    }, ZOOM_SAVE_MS);
   };
-  return [draft, change] as const;
+  const cancel = () => { window.clearTimeout(timer.current); timer.current = undefined; };
+  return [draft, change, cancel] as const;
 }
 
 function DescriptionButton({ container, title, onSave }: { container: Container; title: string; onSave: (description: string) => void }) {
@@ -107,16 +117,17 @@ function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemov
   { container: Container; order: Order; onPresets: (presets: Presets) => void;
     onLabel: (name: string, description: string) => void; onReplace: () => void; onRemove: () => void;
     mark?: Mark; typeInRule?: boolean; onBringBack?: () => void }) {
-  const sortable = useSortable({ id: container.id, disabled: typeInRule });
-  const [zoom, setZoom] = useZoomDraft(container, onPresets);
+  const leftOut = mark === 'left_out';
+  // CR10 RE6: in a set every card but a left-out one can be dragged (the service decides whether the order becomes own).
+  const sortable = useSortable({ id: container.id, disabled: leftOut });
+  const [zoom, setZoom, cancelZoom] = useZoomDraft(container, onPresets);
   const number = order === 'shooting' ? container.shoot_no : container.final_no;
   const title = container.name ?? `Container ${container.final_no}`;
   const saveName = (value: string) => { if (value.trim() !== (container.name ?? '')) onLabel(value, container.description ?? ''); };
-  const leftOut = mark === 'left_out';
   return <article ref={sortable.setNodeRef} className="template-card" data-testid={`template-card-${container.id}`} data-dragging={sortable.isDragging || undefined}
     data-mark={mark} style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}>
     <div className="template-card-heading">
-      {!typeInRule && <button type="button" className="template-drag-handle" aria-label={`Drag ${title}`} {...sortable.attributes} {...sortable.listeners}><GripVertical aria-hidden /></button>}
+      {!leftOut && <button type="button" className="template-drag-handle" aria-label={`Drag ${title}`} {...sortable.attributes} {...sortable.listeners}><GripVertical aria-hidden /></button>}
       {!leftOut && <span className="template-card-number" aria-label={order === 'shooting' ? `Shot ${number}` : `Image ${number}`}>{number}</span>}
       {typeInRule
         ? <span className="template-name template-name-fixed">{title}</span>
@@ -133,15 +144,16 @@ function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemov
     {leftOut
       ? <Button type="button" variant="outline" size="sm" aria-label={`Bring back ${title}`} onClick={onBringBack}>Bring back</Button>
       : <TemplateCardBody container={container} order={order} title={title} zoom={zoom} setZoom={setZoom} typeInRule={typeInRule}
-        onPresets={onPresets} onReplace={onReplace} />}
+        onPresets={onPresets} onReplace={onReplace} onPosition={cancelZoom} />}
   </article>;
 }
 
-function TemplateCardBody({ container, order, title, zoom, setZoom, typeInRule, onPresets, onReplace }:
+function TemplateCardBody({ container, order, title, zoom, setZoom, typeInRule, onPresets, onReplace, onPosition }:
   { container: Container; order: Order; title: string; zoom: number; setZoom: (zoom: number) => void; typeInRule: boolean;
-    onPresets: (presets: Presets) => void; onReplace: () => void }) {
+    onPresets: (presets: Presets) => void; onReplace: () => void; onPosition: () => void }) {
+  // CR10 ZD: the crop's save carries the zoom draft, so a pending zoom save is dropped.
   const preview = <PresetPreview path={container.example_path} presets={{ ...container.presets, zoom }}
-    onPosition={frame_position => onPresets({ ...container.presets, zoom, frame_position })} />;
+    onPosition={frame_position => { onPosition(); onPresets({ ...container.presets, zoom, frame_position }); }} />;
   return <>
     {typeInRule
       ? <div className="template-replace">{preview}</div>
@@ -252,9 +264,8 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const dragEnd = (event: DragEndEvent) => {
     if (!template || !event.over) return;
     if (rule) {
-      // Only an added shot moves; the type's shots keep their order in a rule.
-      const active = ruleShots.find(s => s.container.id === Number(event.active.id));
-      if (active?.mark !== 'added') return;
+      // CR10 RE6: any shown card moves (every shown id is sent, left-out ones where they are); the service keeps the set
+      // following the Original when only added shots moved among the Original's shots in their order.
       const ids = moved(shownIds, Number(event.active.id), Number(event.over.id));
       if (ids) void ruleChange(() => templateRuleShotsOrderSet(rule.id, order === 'shooting', ids));
       return;
@@ -319,6 +330,10 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
           <button type="button" aria-pressed={order === 'final'} onClick={() => setOrder('final')}>Final order</button>
           <button type="button" aria-pressed={order === 'shooting'} onClick={() => setOrder('shooting')}>Shooting order</button>
         </div>
+        {rule && (order === 'shooting' ? rule.own_shooting : rule.own_final) && <>
+          <span className="template-own-order">Own order</span>
+          <Button type="button" variant="outline" size="sm" onClick={() => void ruleChange(() => templateRuleOrderReset(rule.id, order === 'shooting'))}>Use the Original's order</Button>
+        </>}
         <Button type="button" variant="outline" className="template-delete" onClick={() => setDeleteOpen(true)}>Delete template</Button>
       </div>
       <p className="health-detail">{order === 'shooting'
