@@ -220,7 +220,15 @@ wrapper `services/search.ts`. Saved pages:
   (either side's template), `template_rule_rows_delete` (either side's set), `template_rules_forget_container` (a removed
   type container on either side; rowids are reused) and `template_rule_save` (added shots it drops). Commands
   `template_comparisons_list`, `template_comparison_set`, `template_comparison_remove` (`ComparisonDto`), TS wrappers in
-  `src/services/templateComparisons.ts`. Nothing else reads the table (CP4).
+  `src/services/templateComparisons.ts`. Nothing else reads the table (CP4). The editor (CP5): `TemplatesSection.tsx` reads
+  `templateComparisonsList(template.id)` with the template (a rejection = none, no alert) and passes each card its
+  comparison in the open set (`rule_id ?? null === selectedRule`), `onCompare`, `onUncompare`; `TemplateCard` shows
+  "Compare <title>" (not on a left-out card), `data-comparing`, `compare-own` (its own preview, crop drag unchanged) and
+  `ComparedShot` (`compare-other`: a `PresetPreview` without `onPosition`, the caption `compare-caption`, × "Remove
+  comparison"). `features/settings/ComparePicker.tsx` (`ComparePicker`) is the dialog "Compare with another shot": Item
+  type (`listTemplates()` minus the open type) → Set (`getTemplate` + `templateRulesList`: Original, then the sets) → Shot
+  (`TemplateExample` thumbnails "<final_no> · <title>", a set's left-out shots omitted), "Back" between steps. CSS
+  `.template-card[data-comparing]` spans two grid columns, `.template-compare` puts the two previews side by side.
 - **Order per set (CR10 ET6, RE1 amended; book 10G §12 rule 4).** A rule ("set" on screen) may keep its own final and
   shooting order: `template_rules.final_order` / `shoot_order` (JSON arrays of shot ids, `NULL` = follows the Original;
   added by `ensure_template_rule_tables` with `ALTER TABLE … ADD COLUMN` when missing), `Rule.final_order` /

@@ -20,6 +20,10 @@ import {
   templateRuleShotAdd, templateRuleShotExampleSet, templateRuleShotLabelSet, templateRuleShotPresetsSet, templateRuleShotRemove,
   templateRuleOrderReset, templateRuleShotSet, templateRuleShotsOrderSet, templateRulesList, type Rule, type RuleShot,
 } from '@/services/templateRules';
+import {
+  templateComparisonRemove, templateComparisonSet, templateComparisonsList, type Comparison,
+} from '@/services/templateComparisons';
+import { ComparePicker } from './ComparePicker';
 import { PresetPreview } from './PresetPreview';
 import { SetBar } from './SetBar';
 
@@ -113,10 +117,12 @@ type Mark = keyof typeof MARK_WORDS;
  * split, shape, zoom and the crop drag but not the type's name, description or photo, its × "Leave out in this set"
  * leaves it out (no confirmation), and a left-out one shows only "Bring back".
  */
-function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemove, mark, typeInRule = false, onBringBack }:
+function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemove, mark, typeInRule = false, onBringBack,
+  comparison, onCompare, onUncompare }:
   { container: Container; order: Order; onPresets: (presets: Presets) => void;
     onLabel: (name: string, description: string) => void; onReplace: () => void; onRemove: () => void;
-    mark?: Mark; typeInRule?: boolean; onBringBack?: () => void }) {
+    mark?: Mark; typeInRule?: boolean; onBringBack?: () => void;
+    comparison?: Comparison; onCompare?: () => void; onUncompare?: () => void }) {
   const leftOut = mark === 'left_out';
   // CR10 RE6: in a set every card but a left-out one can be dragged (the service decides whether the order becomes own).
   const sortable = useSortable({ id: container.id, disabled: leftOut });
@@ -125,7 +131,7 @@ function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemov
   const title = container.name ?? `Container ${container.final_no}`;
   const saveName = (value: string) => { if (value.trim() !== (container.name ?? '')) onLabel(value, container.description ?? ''); };
   return <article ref={sortable.setNodeRef} className="template-card" data-testid={`template-card-${container.id}`} data-dragging={sortable.isDragging || undefined}
-    data-mark={mark} style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}>
+    data-mark={mark} data-comparing={comparison && !leftOut ? true : undefined} style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}>
     <div className="template-card-heading">
       {!leftOut && <button type="button" className="template-drag-handle" aria-label={`Drag ${title}`} {...sortable.attributes} {...sortable.listeners}><GripVertical aria-hidden /></button>}
       {!leftOut && <span className="template-card-number" aria-label={order === 'shooting' ? `Shot ${number}` : `Image ${number}`}>{number}</span>}
@@ -136,6 +142,7 @@ function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemov
           onBlur={event => saveName(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') { event.currentTarget.value = container.name ?? ''; event.currentTarget.blur(); } }} />}
       {mark && <span className="template-card-mark">{MARK_WORDS[mark]}</span>}
+      {!leftOut && onCompare && <Button type="button" variant="outline" size="sm" className="template-compare-button" aria-label={`Compare ${title}`} onClick={onCompare}>Compare</Button>}
       {!typeInRule && <DescriptionButton container={container} title={title} onSave={description => onLabel(container.name ?? '', description)} />}
       {typeInRule
         ? !leftOut && <button type="button" className="template-icon-button" aria-label={`Leave out ${title} in this set`} onClick={onRemove}><X aria-hidden /></button>
@@ -144,23 +151,43 @@ function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemov
     {leftOut
       ? <Button type="button" variant="outline" size="sm" aria-label={`Bring back ${title}`} onClick={onBringBack}>Bring back</Button>
       : <TemplateCardBody container={container} order={order} title={title} zoom={zoom} setZoom={setZoom} typeInRule={typeInRule}
-        onPresets={onPresets} onReplace={onReplace} onPosition={cancelZoom} />}
+        onPresets={onPresets} onReplace={onReplace} onPosition={cancelZoom} comparison={comparison} onUncompare={onUncompare} />}
   </article>;
 }
 
-function TemplateCardBody({ container, order, title, zoom, setZoom, typeInRule, onPresets, onReplace, onPosition }:
+/** CR11 CP5: the compared shot beside the card's own, the same size, with its own crop (not draggable) and a caption. */
+function ComparedShot({ comparison, onUncompare }: { comparison: Comparison; onUncompare?: () => void }) {
+  const shot = comparison.other_shot;
+  const title = shot.name ?? `Container ${shot.final_no}`;
+  return <div className="template-compare-other" data-testid="compare-other">
+    <PresetPreview path={shot.example_path} presets={shot.presets} />
+    <div className="template-compare-caption">
+      <span data-testid="compare-caption">{`${comparison.other_item_type} · ${comparison.other_set_name} · ${title}`}</span>
+      <button type="button" className="template-icon-button" aria-label="Remove comparison" onClick={onUncompare}><X aria-hidden /></button>
+    </div>
+  </div>;
+}
+
+function TemplateCardBody({ container, order, title, zoom, setZoom, typeInRule, onPresets, onReplace, onPosition, comparison, onUncompare }:
   { container: Container; order: Order; title: string; zoom: number; setZoom: (zoom: number) => void; typeInRule: boolean;
-    onPresets: (presets: Presets) => void; onReplace: () => void; onPosition: () => void }) {
+    onPresets: (presets: Presets) => void; onReplace: () => void; onPosition: () => void;
+    comparison?: Comparison; onUncompare?: () => void }) {
   // CR10 ZD: the crop's save carries the zoom draft, so a pending zoom save is dropped.
   const preview = <PresetPreview path={container.example_path} presets={{ ...container.presets, zoom }}
     onPosition={frame_position => { onPosition(); onPresets({ ...container.presets, zoom, frame_position }); }} />;
+  const own = typeInRule
+    ? <div className="template-replace">{preview}</div>
+    : <button type="button" className="template-replace" onClick={onReplace} aria-label={container.example_path ? `Replace photo, ${title}` : `Add photo, ${title}`}>
+      {preview}
+      <span className="template-replace-hint">{container.example_path ? 'Replace photo' : 'Add photo'}</span>
+    </button>;
   return <>
-    {typeInRule
-      ? <div className="template-replace">{preview}</div>
-      : <button type="button" className="template-replace" onClick={onReplace} aria-label={container.example_path ? `Replace photo, ${title}` : `Add photo, ${title}`}>
-        {preview}
-        <span className="template-replace-hint">{container.example_path ? 'Replace photo' : 'Add photo'}</span>
-      </button>}
+    {comparison
+      ? <div className="template-compare">
+        <div className="template-compare-own" data-testid="compare-own">{own}</div>
+        <ComparedShot comparison={comparison} onUncompare={onUncompare} />
+      </div>
+      : own}
     <span className="template-shoot-badge" aria-label={order === 'shooting' ? `Final image ${container.final_no}` : `Shooting number ${container.shoot_no}`}>
       {order === 'shooting' ? `Image ${container.final_no}` : `Shot ${container.shoot_no}`}
     </span>
@@ -193,6 +220,9 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const [rules, setRules] = useState<Rule[] | null>(null);
   const [rulesFailed, setRulesFailed] = useState(false);
   const [selectedRule, setSelectedRule] = useState<number | null>(null);
+  // CR11 CP5: the template's comparisons (a failed read = none, no alert) and the card whose Compare picker is open.
+  const [comparisons, setComparisons] = useState<Comparison[]>([]);
+  const [comparing, setComparing] = useState<{ ruleId: number | null; containerId: number } | null>(null);
   const shopTypes = useItemTypes(active);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -216,6 +246,13 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
     return () => { live = false; };
   }, [template]);
   useEffect(() => { setSelectedRule(null); }, [template?.id]);
+  useEffect(() => {
+    let live = true;
+    setComparisons([]);
+    if (template?.id === undefined) return;
+    void templateComparisonsList(template.id).then(found => { if (live) setComparisons(found); }).catch(() => { if (live) setComparisons([]); });
+    return () => { live = false; };
+  }, [template?.id]);
   // Types with a template come first, then the shop's other types.
   const choices = useMemo(() => Array.from(new Set([...summaries.map(s => s.item_type), ...(shopTypes.types ?? [])])), [shopTypes.types, summaries]);
   const hints = useMemo(() => Object.fromEntries(summaries.map(s => [s.item_type, s.container_count === 1 ? '1 container' : `${s.container_count} containers`])), [summaries]);
@@ -249,6 +286,15 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
       return null;
     }
   };
+  const compareChange = async (op: () => Promise<Comparison[]>) => {
+    try { setComparisons(await op()); setError(null); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+  };
+  /** The card's comparison in the open set, and its Compare / × handlers. */
+  const compareProps = (containerId: number) => ({
+    comparison: comparisons.find(c => (c.rule_id ?? null) === selectedRule && c.container_id === containerId),
+    onCompare: () => setComparing({ ruleId: selectedRule, containerId }),
+    onUncompare: () => { if (template) void compareChange(() => templateComparisonRemove(template.id, selectedRule, containerId)); },
+  });
   const create = async () => {
     try { setTemplate(await createTemplate(itemType)); setError(null); refreshList(); } catch (cause) { await failure(cause); }
   };
@@ -299,13 +345,13 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const ruleCard = (ruleId: number, shot: RuleShot) => {
     const container = shot.container;
     if (shot.mark === 'added') {
-      return <TemplateCard key={container.id} container={container} order={order} mark="added"
+      return <TemplateCard key={container.id} container={container} order={order} mark="added" {...compareProps(container.id)}
         onPresets={presets => void ruleChange(() => templateRuleShotPresetsSet(container.id, presets))}
         onLabel={(name, description) => void ruleChange(() => templateRuleShotLabelSet(container.id, name, description))}
         onReplace={() => void replaceRuleExample(container.id)} onRemove={() => void ruleChange(() => templateRuleShotRemove(container.id))} />;
     }
     const set = (left_out: boolean, presets: Presets) => void ruleChange(() => templateRuleShotSet(ruleId, container.id, { left_out, ...presets }));
-    return <TemplateCard key={container.id} container={container} order={order} typeInRule
+    return <TemplateCard key={container.id} container={container} order={order} typeInRule {...compareProps(container.id)}
       mark={shot.mark === 'changed' || shot.mark === 'left_out' ? shot.mark : undefined}
       onPresets={presets => set(false, presets)} onLabel={() => {}} onReplace={() => {}}
       onRemove={() => set(true, container.presets)} onBringBack={() => set(false, container.presets)} />;
@@ -355,7 +401,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
                 <button type="button" className="template-add-empty" onClick={() => void ruleChange(() => templateRuleShotAdd(rule.id, null))}>Add without a photo</button>
               </div>
             </> : <>
-            {ordered.map(container => <TemplateCard key={container.id} container={container} order={order}
+            {ordered.map(container => <TemplateCard key={container.id} container={container} order={order} {...compareProps(container.id)}
               onPresets={presets => void change(() => setPresets(container.id, presets))}
               onLabel={(name, description) => void change(() => setLabel(container.id, name, description))}
               onReplace={() => void replace(container)} onRemove={() => remove(container)} />)}
@@ -371,6 +417,13 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
         </SortableContext>
       </DndContext>
     </>}
+    {template && <ComparePicker open={comparing !== null} itemType={template.item_type}
+      onOpenChange={next => { if (!next) setComparing(null); }}
+      onChoose={(otherTemplateId, otherRuleId, otherContainerId) => {
+        const card = comparing;
+        setComparing(null);
+        if (card) void compareChange(() => templateComparisonSet(template.id, card.ruleId, card.containerId, otherTemplateId, otherRuleId, otherContainerId));
+      }} />}
     <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
       <DialogContent>
         <DialogTitle>Delete shooting template?</DialogTitle>
