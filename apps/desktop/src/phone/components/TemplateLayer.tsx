@@ -21,7 +21,7 @@ type Props = {
  */
 export function TemplateLayer({ token, shot, opacity, scale, origin, labelled }: Props) {
   return <div className="ph-layer ph-template-layer" data-testid="template-layer" style={{ opacity }}>
-    {shot?.example && <img className="ph-cover ph-grey" alt="" draggable={false} src={exampleUrl(token, shot.container_id)} style={{ transform: `scale(${scale})`, transformOrigin: origin }} />}
+    {shot?.example && <img className="ph-cover ph-grey" alt="" draggable={false} src={exampleUrl(token, shot.container_id, shot.example_version)} style={{ transform: `scale(${scale})`, transformOrigin: origin }} />}
     {shot && labelled && <span className="ph-image-label ph-image-label-left">TEMPLATE · {shot.name.toUpperCase()}</span>}
   </div>;
 }

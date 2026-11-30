@@ -92,6 +92,8 @@ export type PhoneShot = {
   /** CR7 FP4: where the zoomed crop sits, % of the room the zoom leaves (50/50 = centred). */
   frame_position: { x: number; y: number };
   example: boolean;
+  /** SY4: the example file's version (`&v=` of its URL); `null` or absent without one, or from an older Mac. */
+  example_version?: string | null;
   photo: PhoneImage | null;
   /** PH6b: no photo yet, and a reported shutter whose photo is on its way is bound to this shot. */
   incoming: boolean;
@@ -120,7 +122,10 @@ export type PhoneSession = {
   /** CR8 RU7: the property rule in use (its name); `null` = the type's template, or untemplated. */
   rule: string | null;
 };
-export type PhoneSessionView = { session: PhoneSession | null };
+/** SY2: `rev` is the Mac's session revision the view holds (absent from an older Mac). */
+export type PhoneSessionView = { session: PhoneSession | null; rev?: number };
+/** SY2: what an action answers besides its own fields: the revision and the session after it (absent from an older Mac). */
+export type ActionAnswer = { rev?: number; session?: PhoneSession | null };
 /** PH4 `POST /photos/<id>/move` targets. */
 export type MoveTarget =
   | { kind: 'container'; container_id: number }
@@ -153,22 +158,22 @@ async function request<T>(method: 'GET' | 'POST', path: string, token: string, b
 
 export const hello = (token: string) => request<Hello>('GET', '/hello', token);
 export const session = (token: string) => request<PhoneSessionView>('GET', '/session', token);
-export const capture = (token: string, session_id: number) => request<{ capture_id: string }>('POST', '/capture', token, { session_id });
+export const capture = (token: string, session_id: number) => request<{ capture_id: string } & ActionAnswer>('POST', '/capture', token, { session_id });
 export const focus = (token: string, session_id: number, x: number, y: number) =>
   request<{ focus_id: string }>('POST', '/focus', token, { session_id, x, y });
 export const focusClear = (token: string, session_id: number) => request<{ focus_id: string }>('POST', '/focus/clear', token, { session_id });
 /** `container_id` null = Free shot (Condition in a templated session, card LV7). */
 export const setCurrent = (token: string, session_id: number, container_id: number | null) =>
-  request<unknown>('POST', '/current', token, { session_id, container_id });
+  request<ActionAnswer>('POST', '/current', token, { session_id, container_id });
 export const retake = (token: string, session_id: number, container_id: number) =>
-  request<unknown>('POST', '/retake', token, { session_id, container_id });
+  request<ActionAnswer>('POST', '/retake', token, { session_id, container_id });
 export const movePhoto = (token: string, photo_id: number, session_id: number, target: MoveTarget) =>
-  request<unknown>('POST', `/photos/${photo_id}/move`, token, { session_id, target });
+  request<ActionAnswer>('POST', `/photos/${photo_id}/move`, token, { session_id, target });
 /** PH4a: the swipe to Main or to Condition (and a drop into the other group); the Mac decides what that changes. */
 export const classifyPhoto = (token: string, photo_id: number, session_id: number, to: 'main' | 'condition') =>
-  request<unknown>('POST', `/photos/${photo_id}/classify`, token, { session_id, to });
+  request<ActionAnswer>('POST', `/photos/${photo_id}/classify`, token, { session_id, to });
 export const deletePhoto = (token: string, photo_id: number, session_id: number) =>
-  request<unknown>('POST', `/photos/${photo_id}/delete`, token, { session_id });
+  request<ActionAnswer>('POST', `/photos/${photo_id}/delete`, token, { session_id });
 /** PH4b `values`: a framing in the Mac's spellings (what `PhoneComposition` carries, without its frame and state). */
 export type CompositionValuesBody = Pick<PhoneComposition, 'kind' | 'shape' | 'orientation' | 'quarter_turns' | 'flip' | 'straighten' | 'rect'>;
 /**
@@ -177,10 +182,10 @@ export type CompositionValuesBody = Pick<PhoneComposition, 'kind' | 'shape' | 'o
  * editor (400 `composition_invalid`) and answers the new revision.
  */
 export const saveComposition = (token: string, photo_id: number, session_id: number, revision: number, values: CompositionValuesBody) =>
-  request<{ revision: number }>('POST', `/photos/${photo_id}/composition`, token, { session_id, revision, values });
+  request<{ revision: number } & ActionAnswer>('POST', `/photos/${photo_id}/composition`, token, { session_id, revision, values });
 /** PH4b: Done after Reset: the Mac's own default framing, behind the same revision check. */
 export const resetComposition = (token: string, photo_id: number, session_id: number, revision: number) =>
-  request<{ revision: number }>('POST', `/photos/${photo_id}/composition/reset`, token, { session_id, revision });
+  request<{ revision: number } & ActionAnswer>('POST', `/photos/${photo_id}/composition/reset`, token, { session_id, revision });
 
 /**
  * The photo's preview as the Mac shows it, or `null` while the Mac has none to serve (PH6a: never
@@ -194,8 +199,12 @@ export function previewUrl(token: string, image: PhoneImage, attempt = 0): strin
   const url = `${API}/photos/${image.photo_id}/preview?pair=${encodeURIComponent(token)}&v=${encodeURIComponent(image.preview)}`;
   return attempt > 0 ? `${url}&try=${attempt}` : url;
 }
-/** The container's template example as stored (black and white is the phone's own display filter, H3). */
-export const exampleUrl = (token: string, container_id: number) => `${API}/containers/${container_id}/example?pair=${encodeURIComponent(token)}`;
+/**
+ * The container's template example as stored (black and white is the phone's own display filter, H3).
+ * SY4: with its `version`, the URL names that file, so the phone may keep it.
+ */
+export const exampleUrl = (token: string, container_id: number, version?: string | null) =>
+  `${API}/containers/${container_id}/example?pair=${encodeURIComponent(token)}${typeof version === 'string' ? `&v=${encodeURIComponent(version)}` : ''}`;
 /** PH5: the socket's address follows the page's scheme (`ws:` from `http:`, `wss:` from `https:`). */
 export const socketUrl = (token: string) =>
   `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}${API}/ws?pair=${encodeURIComponent(token)}`;

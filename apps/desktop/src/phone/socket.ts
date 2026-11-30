@@ -31,9 +31,11 @@ export type FocusMessage = {
   outcome: 'focused' | 'not_focused' | 'no_report' | 'superseded' | 'refused' | 'failed';
   reason: string | null;
 };
-export type CaptureMessage = { type: 'capture'; capture_id: string; state: 'acknowledged' | 'exposed' | 'failed' };
+/** SY2: `rev` is the Mac's session revision when the report was written (absent from an older Mac). */
+export type CaptureMessage = { type: 'capture'; capture_id: string; state: 'acknowledged' | 'exposed' | 'failed'; rev?: number };
 export type ServerMessage =
   | { type: 'hello'; viewer_id: number }
+  /** SY1: `rev` is the session revision this change was announced with (SY3 reads by it). */
   | { type: 'session'; session_id: number | null; rev: number }
   | CameraMessage
   | FocusMessage

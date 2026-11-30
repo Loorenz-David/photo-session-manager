@@ -319,7 +319,7 @@ export function Preview({ token, subject, ratio, overlay, dispatch, enabled, onC
     <div className="ph-safe-top" />
     <ImageFrame ratio={ratio} testId="preview-viewport" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancelled}>
       <div className="ph-zoom" data-testid="preview-zoom" data-settling={shown.settling || undefined} style={{ transform: zoomCss(shown.zoom) }}>
-        {hasTemplate && subject.shot.example && <img className="ph-cover ph-grey" alt="" draggable={false} src={exampleUrl(token, subject.shot.container_id)} />}
+        {hasTemplate && subject.shot.example && <img className="ph-cover ph-grey" alt="" draggable={false} src={exampleUrl(token, subject.shot.container_id, subject.shot.example_version)} />}
         <PhotoImage key={photoId} token={token} image={subject.image} className="ph-cover ph-preview-photo" testId="preview-photo" style={photoStyle}>Preparing preview…</PhotoImage>
         {hasTemplate && subject.shot.split && !composedOf(subject.image) && <div className="ph-split-line" style={{ left: '50%' }} />}
       </div>

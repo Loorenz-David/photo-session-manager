@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
 import {
-  ApiError, capture, classifyPhoto, deletePhoto, focus, focusClear, forgetToken, hello, movePhoto, type PhoneSession, resetComposition, retake, saveComposition, session, setCurrent,
-  takeToken, Unpaired,
+  type ActionAnswer, ApiError, capture, classifyPhoto, deletePhoto, focus, focusClear, forgetToken, hello, movePhoto, type PhoneSession, resetComposition, retake, saveComposition, session,
+  setCurrent, takeToken, Unpaired,
 } from './api';
 import { applyDrop, type Drop, nextPhoto, type SwipeAction } from './arrange';
 import { ConfirmSheet } from './components/ConfirmSheet';
@@ -21,6 +21,7 @@ import { Toast } from './components/Toast';
 import { isRotated, type Point } from './geometry';
 import { buzz, DRAG, HAPTIC } from './gestures';
 import { type CaptureMessage, type FocusMessage, PhoneSocket, type ServerMessage } from './socket';
+import { SessionSync, type SyncView } from './sync';
 import {
   connected, type DockTile, initialState, itemRows, landedToast, LIVE_GUIDES_KEY, nextStep, pad, photoIds, previewHeader, previewRatio, previewSubject, readGuides, readSimpleView, reduce,
   stageRatio, TEXT, tileImage, wantsLive, writeGuides, writeSimpleView,
@@ -34,8 +35,10 @@ type Chain = {
   shown: PhoneSession;
   /** Each outstanding request's 8 s bound, by the request's number. */
   open: Map<number, ReturnType<typeof setTimeout>>;
-  /** Once every request is answered: the session reads asked by then (a later read ends the chain). */
+  /** Once every request is answered: the session reads started by then (an older Mac: a later read ends the chain). */
   after: number | null;
+  /** Once every request is answered: the last answer's revision (a view with `rev` ≥ it ends the chain, CR12). */
+  afterRev: number | undefined;
   /** The bound of that later read. */
   follow: ReturnType<typeof setTimeout> | null;
 };
@@ -86,8 +89,10 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
 
   // PH9.5a, the pending chain: while the Mac answers drops and swipes, both strips show them applied
   // (`pending`), each one on top of what the strips showed when it was made. The chain ends exactly
-  // four ways: (a) every request is answered and a session read started after the last answer
-  // returns (`after` = the reads asked by then); (b) the Mac refuses one; (c) one has no answer
+  // four ways: (a) every request is answered and a view with `rev` ≥ the last answer's `rev` is applied
+  // (that answer's own `session` counts; CR12 SY3), or, from an older Mac whose answers carry no
+  // `rev`, a session read started after the last answer returns (`after` = the reads started by
+  // then); (b) the Mac refuses one; (c) one has no answer
   // `DRAG.pendingMs` after it was sent (`open` holds each outstanding request's own bound, stopped
   // by its answer); (d) the read that follows the last answer has not returned in that time
   // (`follow`). At every end the strips show the last view from the Mac.
@@ -105,24 +110,34 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   }, []);
   useEffect(() => endPending, [endPending]);
 
-  // The session is only ever what the Mac last answered; a slower, older answer never replaces a newer one.
-  const asked = useRef(0);
-  const readSession = useCallback(async () => {
-    const mine = ++asked.current;
-    try {
-      const answer = await session(token);
-      if (mine === asked.current) {
-        reconcile(answer.session);
-        dispatch({ type: 'view', view: answer.session });
-        // PH9.5a (a): a read started before the last answer may predate that change: only a later one ends the chain.
-        if (chain.current && chain.current.after !== null && mine > chain.current.after) endPending();
-      }
-      return true;
-    } catch (error) {
-      if (error instanceof Unpaired) onRemoved();
-      return false;
+  // SY3: the session is only ever a view of the Mac's no older than the one shown (its revision); a
+  // `session` message the phone already shows starts nothing, several during a read cost one more,
+  // and the phone's own actions are answered with the new session.
+  const applyView = useRef<(view: SyncView, read: number | null) => void>(() => undefined);
+  applyView.current = (view, read) => {
+    reconcile(view.session);
+    dispatch({ type: 'view', view: view.session });
+    // PH9.5a (a): only a view as new as the last answer (or, from an older Mac, a read started after it) ends the chain.
+    const now = chain.current;
+    if (now && now.after !== null) {
+      const ends = now.afterRev !== undefined ? view.rev !== undefined && view.rev >= now.afterRev : read !== null && read > now.after;
+      if (ends) endPending();
     }
-  }, [token, onRemoved, reconcile, endPending]);
+  };
+  const readFailed = useRef<(error: unknown) => void>(() => undefined);
+  readFailed.current = error => {
+    if (error instanceof Unpaired) onRemoved();
+  };
+  const syncRef = useRef<SessionSync | null>(null);
+  if (syncRef.current === null) {
+    syncRef.current = new SessionSync({
+      read: () => session(token),
+      apply: (view, read) => applyView.current(view, read),
+      failed: error => readFailed.current(error),
+    });
+  }
+  const sync = syncRef.current;
+  const readSession = useCallback(() => sync.read(), [sync]);
 
   /** A request the Mac refused: its code decides what the person is told (master_plan_live §6). */
   const refused = useCallback((error: unknown, otherwise: string) => {
@@ -130,13 +145,13 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     const code = error instanceof ApiError ? error.code : '';
     if (code === 'session_changed') {
       toast(TEXT.sessionChanged);
-      void readSession();
+      sync.refresh();
     } else if (code === 'camera_not_connected') toast(TEXT.cameraNotConnected);
     else {
       toast(otherwise);
-      void readSession();
+      sync.refresh();
     }
-  }, [onRemoved, readSession, toast]);
+  }, [onRemoved, sync, toast]);
 
   const captureReport = useCallback((id: string, report: CaptureMessage['state']) => {
     const c = captures.current;
@@ -158,7 +173,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
 
   const onMessage = useRef<(message: ServerMessage) => void>(() => undefined);
   onMessage.current = message => {
-    if (message.type === 'session') void readSession();
+    if (message.type === 'session') sync.message(message.rev);
     else if (message.type === 'camera') dispatch({ type: 'camera', camera: message });
     else if (message.type === 'capture') {
       // The report can overtake the answer to the capture request itself.
@@ -194,8 +209,8 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       onMessage: message => onMessage.current(message),
       onFrame: frame => canvas.current?.draw(frame),
       onDemand: gen => dispatch({ type: 'demand', gen }),
-      // What happened while the socket was away is not replayed: read the session again.
-      onOpen: () => void readSession(),
+      // What happened while the socket was away is not replayed: read the session again (SY3 (5)).
+      onOpen: () => void sync.opened(),
       onRevoked: onRemoved,
     });
     socket.current = live;
@@ -206,7 +221,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       live.stop();
       socket.current = null;
     };
-  }, [token, onRemoved, readSession]);
+  }, [token, onRemoved, readSession, sync]);
 
   // PH7: every change of showing Live is a new demand.
   const wants = isConnected && wantsLive(state);
@@ -274,7 +289,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     }
   };
 
-  /** The person chooses the current shot (`null` = Free shot); the Mac decides, the phone re-reads. */
+  /** The person chooses the current shot (`null` = Free shot); the Mac decides and answers with its session (SY2). */
   const choose = async (container_id: number | null) => {
     if (!view?.templated) return;
     const now = view.current?.kind === 'shot' ? view.current.container_id : null;
@@ -282,8 +297,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     buzz(HAPTIC.select);
     clearFocus();
     try {
-      await setCurrent(token, view.id, container_id);
-      void readSession();
+      await sync.act(() => setCurrent(token, view.id, container_id));
     } catch (error) {
       refused(error, TEXT.failed);
     }
@@ -312,10 +326,9 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     buzz(HAPTIC.retake);
     try {
       clearFocus();
-      await retake(token, view.id, subject.shot.container_id);
+      await sync.act(() => retake(token, view.id, subject.shot.container_id));
       toast(`Shot ${pad(subject.shot.final_no)} reopened`);
       dispatch({ type: 'preview', photo_id: null });
-      void readSession();
     } catch (error) {
       refused(error, TEXT.failed);
     }
@@ -352,19 +365,20 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     savingNow.current = true;
     setSaving(true);
     try {
-      if (result.kind === 'reset') await resetComposition(token, reframing.photo_id, view.id, reframing.revision);
-      else await saveComposition(token, reframing.photo_id, view.id, reframing.revision, { ...result.values, straighten: result.values.straighten ?? 0 });
+      const photoId = reframing.photo_id;
+      const revision = reframing.revision;
+      if (result.kind === 'reset') await sync.act(() => resetComposition(token, photoId, view.id, revision));
+      else await sync.act(() => saveComposition(token, photoId, view.id, revision, { ...result.values, straighten: result.values.straighten ?? 0 }));
       setReframing(null);
       buzz(HAPTIC.select);
       toast(TEXT.framingSaved);
-      void readSession();
     } catch (error) {
       const code = error instanceof ApiError ? error.code : '';
       if (error instanceof Unpaired) onRemoved();
       else if (code === 'composition_changed') {
         setReframing(null);
         toast(TEXT.framingChanged);
-        void readSession();
+        sync.refresh();
       } else if (code === 'composition_invalid') toast(TEXT.framingInvalid);
       else if (code === 'session_changed') {
         setReframing(null);
@@ -399,11 +413,12 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   /** PH9.5a: a drop or a swipe is sent and the strips show `shown` from now on. Returns the request's number. */
   const ask = (shown: PhoneSession): number => {
     const n = ++sent.current;
-    const now = chain.current ?? { shown, open: new Map(), after: null, follow: null };
+    const now = chain.current ?? { shown, open: new Map(), after: null, afterRev: undefined, follow: null };
     // Sent while the read after the last answer is awaited: the chain waits for answers again.
     if (now.follow) clearTimeout(now.follow);
     now.follow = null;
     now.after = null;
+    now.afterRev = undefined;
     now.shown = shown;
     now.open.set(n, setTimeout(() => {
       // (c) No answer in time: the Mac is asked what is true.
@@ -415,15 +430,21 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     setPending(shown);
     return n;
   };
-  /** PH9.5a: the Mac answered request `n`; after the last one, the read asked next ends the chain (a), or its bound does (d). */
-  const answered = (n: number) => {
+  /**
+   * PH9.5a: the Mac answered request `n`; after the last one, a view as new as its answer ends the
+   * chain (a) — the answer's own session already does (SY3 (4)) — or its bound does (d).
+   */
+  const answered = (n: number, answer: ActionAnswer) => {
     const now = chain.current;
     const bound = now?.open.get(n);
     if (!now || bound === undefined) return;
     clearTimeout(bound);
     now.open.delete(n);
     if (now.open.size > 0) return;
-    now.after = asked.current;
+    now.after = sync.readsStarted;
+    now.afterRev = answer.rev;
+    const shown = sync.shownRev;
+    if (answer.rev !== undefined && shown !== null && shown >= answer.rev) return endPending();
     now.follow = setTimeout(() => {
       if (chain.current === now) endPending();
     }, DRAG.pendingMs);
@@ -448,11 +469,11 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     // A template shot that loses its photo to the other group becomes the current shot (plan point P6).
     if (target.kind !== 'swap' && target.kind !== 'insert' && previewSubject(base, photoId)?.kind === 'shot') clearFocus();
     try {
-      if (target.kind === 'swap') await movePhoto(token, photoId, view.id, { kind: 'container', container_id: target.container_id });
-      else if (target.kind === 'insert') await movePhoto(token, photoId, view.id, { kind: target.group === 'extra' ? 'extra_insert' : 'condition_insert', index: target.index });
-      else await classifyPhoto(token, photoId, view.id, target.kind === 'to_condition' ? 'condition' : 'main');
-      answered(n);
-      void readSession();
+      const onAnswer = (answer: ActionAnswer) => answered(n, answer);
+      if (target.kind === 'swap') await sync.act(() => movePhoto(token, photoId, view.id, { kind: 'container', container_id: target.container_id }), onAnswer);
+      else if (target.kind === 'insert') {
+        await sync.act(() => movePhoto(token, photoId, view.id, { kind: target.group === 'extra' ? 'extra_insert' : 'condition_insert', index: target.index }), onAnswer);
+      } else await sync.act(() => classifyPhoto(token, photoId, view.id, target.kind === 'to_condition' ? 'condition' : 'main'), onAnswer);
     } catch (error) {
       refusedAhead(n);
       refused(error, TEXT.failed);
@@ -477,19 +498,18 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     if (subject.kind === 'shot') clearFocus();
     try {
       let done: string;
+      const onAnswer = (answer: ActionAnswer) => answered(n, answer);
       if (action === 'retake' && subject.kind === 'shot') {
-        await retake(token, view.id, subject.shot.container_id);
+        await sync.act(() => retake(token, view.id, subject.shot.container_id), onAnswer);
         done = `Shot ${pad(subject.shot.final_no)} reopened`;
       } else if (action === 'main' || action === 'condition') {
-        await classifyPhoto(token, id, view.id, action);
+        await sync.act(() => classifyPhoto(token, id, view.id, action), onAnswer);
         done = action === 'main' ? TEXT.movedToMain : TEXT.sentToCondition;
       } else {
-        await deletePhoto(token, id, view.id);
+        await sync.act(() => deletePhoto(token, id, view.id), onAnswer);
         done = TEXT.imageDeleted;
       }
-      answered(n);
       toast(done);
-      void readSession();
     } catch (error) {
       refusedAhead(n);
       refused(error, TEXT.failed);

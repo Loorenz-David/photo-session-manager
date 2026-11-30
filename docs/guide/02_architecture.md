@@ -1370,9 +1370,16 @@ the direct adapter only.
     ms down), `navigator.connection` type and downlink where offered; values past the Mac's LM6 limits are sent at the
     limit.
   - `state.ts` — one reducer and the pure selectors every component reads (`dockTiles`, `nextStep`,
-    `previewSubject`, `previewHeader`, `itemRows`, the texts in `TEXT`; LV9 removed `moveTiles` and `backLabel`). The session is only ever what `GET /session` last answered
-    (re-read on every `session` message, on socket open and after each of the phone's own actions); the phone never
-    advances the current shot itself (MC-LV3). The preview is held by photo id, so it follows a moved image.
+    `previewSubject`, `previewHeader`, `itemRows`, the texts in `TEXT`; LV9 removed `moveTiles` and `backLabel`). The session is only ever a view of the Mac's no older than the
+    one shown; the phone never advances the current shot itself (MC-LV3).
+  - `sync.ts` (CR12 SY3) — `SessionSync`, the phone's reading rules on the Mac's revision (`rev`): a view is applied
+    iff it has no `rev` or `rev ≥ shown` (`shown` = the `rev` on screen, forgotten at every socket open, so a relaunched
+    Mac is never ignored); a `session` message with `rev ≤ shown` starts nothing, others raise `wanted` and start a read
+    only when no read or action is in flight; after a read, one more iff `wanted > shown`; an action's answer
+    (`sync.act`: `choose`, `retakeShot`, `saveFraming`, `drop`, `swipe`) offers its own `session` and reads only when the
+    answer had none (an older Mac) or a message announced something newer. A refusal reads once (`sync.refresh`). So a
+    burst of messages costs at most one more read and the phone's own actions cost none. The example picture's URL
+    carries `&v=<example_version>` (`api.ts::exampleUrl`). The preview is held by photo id, so it follows a moved image.
   - `geometry.ts` — `viewportBox`, `isRotated` (> 1.2), `localPoint` (image-local coordinates in a rotated viewport),
     `tapToFrame` (undo the zoom about the crop's origin — CR7 FP4: the point at `frame_position` % of the viewport,
     `CENTRE` by default — then the cover crop → 0…1 of the full live frame for `POST
@@ -1398,7 +1405,8 @@ the direct adapter only.
     drop **or a swipe** is shown in both strips at once as `applyDrop` of what the strips show (a swipe's Deny is the
     kind `remove`, Main / Condition are `to_main` / `to_condition`), several stack, and the Preview's next photo is
     `nextPhoto` of that arrangement. The chain ends exactly four ways, each back to the Mac's last view: every
-    request answered and a session read started after the **last** answer returned; a refusal (toast by code,
+    request answered and a view with `rev` ≥ the last answer's `rev` applied (that answer's own session counts; CR12;
+    from an older Mac without `rev`, a session read started after the **last** answer returned); a refusal (toast by code,
     re-read); a request without an answer 8 s after it was sent (re-read, no toast; a successful answer stops its
     own bound); the read after the last answer not back in 8 s. While anything is pending nothing lifts; swipes stay
     allowed. The Preview's subject is still resolved from the Mac's view. *The lift home:* while a template shot's

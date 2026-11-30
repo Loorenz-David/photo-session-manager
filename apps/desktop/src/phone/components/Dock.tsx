@@ -367,7 +367,7 @@ export function Dock({ token, view, rotated, enabled, onSelect, onDrop, pending,
               {image && <PhotoImage token={token} image={image} className="ph-dock-image" />}
               {waiting && <div className="ph-photo-wait" data-testid="photo-wait" />}
               {!image && !waiting && tile.kind === 'shot' && tile.shot.example
-                && <img className="ph-dock-image ph-grey" alt="" draggable={false} src={exampleUrl(token, tile.shot.container_id)} />}
+                && <img className="ph-dock-image ph-grey" alt="" draggable={false} src={exampleUrl(token, tile.shot.container_id, tile.shot.example_version)} />}
               {tile.kind === 'free' && <svg className="ph-dock-plus" width="50%" height="50%" viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>}
               {tile.kind === 'shot' && tile.shot.split && <div className="ph-dock-split" data-testid="dock-split" style={{ left: '50%' }} />}
               {tile.tag && <span className={`ph-tag${tile.kind === 'shot' ? '' : ' ph-tag-inverted'}`}>{tile.tag}</span>}
@@ -379,7 +379,7 @@ export function Dock({ token, view, rotated, enabled, onSelect, onDrop, pending,
         })}
         {/* LV-D21 (3): under a lifted template-shot photo its shot looks empty (the grey template picture, the number), not a gap. */}
         {drag?.home && <div key="lift-home" className="ph-dock-tile ph-lift-home" data-testid="lift-home" aria-hidden style={{ left: drag.home.left, top: drag.home.top, transform: turn }}>
-          {drag.home.shot.example && <img className="ph-dock-image ph-grey" alt="" draggable={false} src={exampleUrl(token, drag.home.shot.container_id)} />}
+          {drag.home.shot.example && <img className="ph-dock-image ph-grey" alt="" draggable={false} src={exampleUrl(token, drag.home.shot.container_id, drag.home.shot.example_version)} />}
           {drag.home.shot.split && <div className="ph-dock-split" style={{ left: '50%' }} />}
           <span className="ph-tag">{pad(drag.home.shot.final_no)}</span>
         </div>}
