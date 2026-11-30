@@ -8,6 +8,8 @@ import type { ConditionInput, Rule, RuleCondition, RuleField, RuleTest } from '@
 
 // CR9 RE3 (book 10G §11 rule 6): a rule's conditions, each three pickers in a row —
 // property → condition → value. Every pick, tick and chip saves the whole list; a number once it parses.
+// CR11 RE3 (v7; 10G §12 rule 5): every field, "is any of" for every kind (numbers keep is / at least / at most /
+// between first), the field's own values as ticks plus typed values, a comma as the decimal sign.
 
 const TEST_LABELS: Record<RuleTest, string> = {
   any_of: 'is any of', yes: 'is yes', no: 'is no', is: 'is', at_least: 'at least', at_most: 'at most', between: 'between',
@@ -15,15 +17,23 @@ const TEST_LABELS: Record<RuleTest, string> = {
 const NUMBER_KINDS = ['integer', 'decimal', 'rating', 'dimension', 'weight'];
 const MEASURE_KINDS = ['dimension', 'weight'];
 
-/** PR1: the tests a property kind can take, the first being the one a new condition starts with. */
+/** PR1 (v7): the tests the editor offers for a kind, the first being the one a new condition starts with. */
 export function testsOf(kind: string): RuleTest[] {
-  if (kind === 'boolean') return ['yes', 'no'];
-  if (NUMBER_KINDS.includes(kind)) return ['is', 'at_least', 'at_most', 'between'];
+  if (NUMBER_KINDS.includes(kind)) return ['is', 'at_least', 'at_most', 'between', 'any_of'];
   return ['any_of'];
 }
-const isNumber = (text: string) => /^-?\d+(\.\d+)?$/.test(text.trim());
+/** A typed number with a dot or one comma as the decimal sign, sent with a dot; `null` when it is not a number. */
+export function numberText(text: string): string | null {
+  const trimmed = text.trim();
+  const dotted = (trimmed.match(/,/g) ?? []).length === 1 ? trimmed.replace(',', '.') : trimmed;
+  return /^-?\d+(\.\d+)?$/.test(dotted) ? dotted : null;
+}
+const isNumber = (text: string) => numberText(text) !== null;
 const input = (c: Pick<RuleCondition, 'key' | 'test' | 'values' | 'unit'>): ConditionInput =>
   ({ key: c.key, test: c.test as RuleTest, values: c.values, unit: c.unit ?? null });
+/** A stored CR9 `yes` / `no` condition shows as "is any of" with that tick (RE3 v7). */
+const shown = (c: Pick<RuleCondition, 'test' | 'values'>): Draft =>
+  c.test === 'yes' || c.test === 'no' ? { test: 'any_of', values: [c.test] } : { test: c.test as RuleTest, values: c.values };
 
 /** Whether the values are enough for the test (PR4's count; numbers must parse). */
 function complete(test: RuleTest, values: string[]): boolean {
@@ -41,10 +51,10 @@ function ConditionRow({ index, condition, itemType, fields, onSave, onRemove }:
   const k = index + 1;
   const field = fields.find(f => f.key === condition.key);
   const kind = condition.state === 'unavailable' ? condition.kind : field?.kind ?? condition.kind;
-  const [draft, setDraft] = useState<Draft>({ test: condition.test as RuleTest, values: condition.values });
+  const [draft, setDraft] = useState<Draft>(shown(condition));
   const [typed, setTyped] = useState('');
-  useEffect(() => { setDraft({ test: condition.test as RuleTest, values: condition.values }); },
-    [condition.test, condition.values]);
+  const [notNumber, setNotNumber] = useState(false);
+  useEffect(() => { setDraft(shown(condition)); }, [condition.test, condition.values]);
   const unit = condition.unit ?? field?.units[0]?.code ?? null;
   const unitShort = unit ? field?.units.find(u => u.code === unit)?.short ?? unit : null;
   const save = (next: Draft) => {
@@ -65,35 +75,56 @@ function ConditionRow({ index, condition, itemType, fields, onSave, onRemove }:
   const numberField = (position: number, label: string) => <Input className="rule-condition-number h-8 w-20" aria-label={label} inputMode="decimal"
     value={draft.values[position] ?? ''}
     onChange={event => { const values = draft.values.slice(); values[position] = event.target.value; setDraft({ ...draft, values }); }}
-    onBlur={() => save({ ...draft, values: draft.values.map(v => v.trim()) })}
+    onBlur={() => save({ ...draft, values: Array.from(draft.values, v => numberText(v ?? '') ?? (v ?? '').trim()) })}
     onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />;
+  const numbers = NUMBER_KINDS.includes(kind);
+  const choices = kind === 'choice' || kind === 'multi_choice' ? field?.choices ?? [] : [];
+  // A typed value adds a chip (a number only when it parses, sent with a dot); a choice's own option is ticked instead.
   const addTyped = () => {
     const text = typed.trim();
+    if (!text) { setNotNumber(false); return; }
+    let next = text;
+    if (numbers) {
+      const parsed = numberText(text);
+      if (parsed === null) { setNotNumber(true); return; }
+      next = parsed;
+    } else {
+      next = choices.find(option => option.toLowerCase() === text.toLowerCase()) ?? text;
+    }
     setTyped('');
-    if (text && !draft.values.includes(text)) save({ ...draft, values: [...draft.values, text] });
+    setNotNumber(false);
+    if (!draft.values.some(v => v.toLowerCase() === next.toLowerCase())) save({ ...draft, values: [...draft.values, next] });
   };
+  const tick = (option: string, checked: boolean) =>
+    save({ ...draft, values: checked ? [...draft.values, option] : draft.values.filter(v => v !== option) });
 
   let value: ReactNode = null;
-  if (draft.test === 'any_of' && (kind === 'choice' || kind === 'multi_choice')) {
-    const options = [...(field?.choices ?? []), ...draft.values.filter(v => !(field?.choices ?? []).includes(v))];
+  if (draft.test === 'any_of' && kind === 'boolean') {
     value = <div className="rule-condition-options flex flex-wrap items-center gap-3" role="group" aria-label={`Value of condition ${k}`}>
-      {options.map(option => {
-        const stale = !(field?.choices ?? []).includes(option);
-        const label = stale ? `${option} (no longer an option)` : option;
-        return <label key={option} className="rule-condition-option flex items-center gap-1 text-sm">
-          <Checkbox aria-label={label} checked={draft.values.includes(option)}
-            onCheckedChange={checked => save({ ...draft, values: checked === true ? [...draft.values, option] : draft.values.filter(v => v !== option) })} />
-          {label}
-        </label>;
-      })}
+      {([['yes', 'Yes'], ['no', 'No']] as const).map(([option, label]) => <label key={option} className="rule-condition-option flex items-center gap-1 text-sm">
+        <Checkbox aria-label={label} checked={draft.values.includes(option)} onCheckedChange={checked => tick(option, checked === true)} />
+        {label}
+      </label>)}
     </div>;
   } else if (draft.test === 'any_of') {
-    value = <div className="rule-condition-chips flex flex-wrap items-center gap-2">
-      {draft.values.map(text => <span key={text} className="rule-condition-chip inline-flex items-center gap-1 rounded-md border px-2 text-sm">{text}
-        <button type="button" aria-label={`Remove ${text}`} onClick={() => save({ ...draft, values: draft.values.filter(v => v !== text) })}><X aria-hidden /></button>
-      </span>)}
-      <Input aria-label={`Value of condition ${k}`} value={typed} onChange={event => setTyped(event.target.value)}
-        onBlur={addTyped} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addTyped(); } }} />
+    const chips = draft.values.filter(v => !choices.includes(v));
+    value = <div className="rule-condition-values flex flex-wrap items-center gap-3">
+      {choices.length > 0 && <div className="rule-condition-options flex flex-wrap items-center gap-3" role="group" aria-label={`Options of condition ${k}`}>
+        {choices.map(option => <label key={option} className="rule-condition-option flex items-center gap-1 text-sm">
+          <Checkbox aria-label={option} checked={draft.values.includes(option)} onCheckedChange={checked => tick(option, checked === true)} />
+          {option}
+        </label>)}
+      </div>}
+      <div className="rule-condition-chips flex flex-wrap items-center gap-2">
+        {chips.map(text => <span key={text} className="rule-condition-chip inline-flex items-center gap-1 rounded-md border px-2 text-sm">{text}
+          <button type="button" aria-label={`Remove ${text}`} onClick={() => save({ ...draft, values: draft.values.filter(v => v !== text) })}><X aria-hidden /></button>
+        </span>)}
+        <Input className="h-8 w-32" aria-label={`Value of condition ${k}`} placeholder="Type a value" value={typed}
+          inputMode={numbers ? 'decimal' : undefined}
+          onChange={event => { setTyped(event.target.value); if (!event.target.value.trim()) setNotNumber(false); }}
+          onBlur={addTyped} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addTyped(); } }} />
+        {unitShort && MEASURE_KINDS.includes(kind) && <span className="rule-condition-unit text-sm">{unitShort}</span>}
+      </div>
     </div>;
   } else if (draft.test === 'between') {
     value = <div className="rule-condition-numbers flex items-center gap-2">{numberField(0, 'From')}<span aria-hidden>–</span>{numberField(1, 'To')}
@@ -115,6 +146,7 @@ function ConditionRow({ index, condition, itemType, fields, onSave, onRemove }:
       {value}
       <button type="button" className="template-icon-button" aria-label={`Remove condition ${k}`} onClick={onRemove}><X aria-hidden /></button>
     </div>
+    {notNumber && <p className="health-detail">Not a number</p>}
     {condition.state === 'unavailable'
       ? <p className="health-detail">No longer in the {itemType} form</p>
       : incomplete && <p className="health-detail">Pick a value</p>}
@@ -134,8 +166,8 @@ function NewConditionRow({ index, fields, onChoose, onRemove }:
   </li>;
 }
 
-export function RuleConditions({ rule, itemType, fields, onSave }:
-  { rule: Rule; itemType: string; fields: RuleField[]; onSave: (conditions: ConditionInput[]) => void }) {
+export function RuleConditions({ rule, itemType, fields, fieldsFailed = false, onSave }:
+  { rule: Rule; itemType: string; fields: RuleField[]; fieldsFailed?: boolean; onSave: (conditions: ConditionInput[]) => void }) {
   // A new rule shows one empty row at once.
   const [extra, setExtra] = useState(rule.conditions.length === 0 ? 1 : 0);
   const stored = rule.conditions.map(input);
@@ -152,6 +184,7 @@ export function RuleConditions({ rule, itemType, fields, onSave }:
         }}
         onRemove={() => setExtra(count => Math.max(0, count - 1))} />)}
     </ul>
-    <Button type="button" variant="outline" size="sm" onClick={() => setExtra(count => count + 1)}>+ condition</Button>
+    {fieldsFailed && <p className="health-detail">Fields could not be read</p>}
+    <Button type="button" variant="outline" size="sm" disabled={fieldsFailed} onClick={() => setExtra(count => count + 1)}>+ condition</Button>
   </div>;
 }

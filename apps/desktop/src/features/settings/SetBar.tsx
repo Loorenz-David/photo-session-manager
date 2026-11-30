@@ -61,6 +61,7 @@ export function SetBar({ templateId, itemType, sets, failed, open, onOpen, onSet
     onOpen: (id: number | null) => void; onSets: (sets: Rule[]) => void;
     change: (op: () => Promise<Rule[]>) => Promise<Rule[] | null> }) {
   const [fields, setFields] = useState<RuleField[]>([]);
+  const [fieldsFailed, setFieldsFailed] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -68,7 +69,9 @@ export function SetBar({ templateId, itemType, sets, failed, open, onOpen, onSet
   );
   useEffect(() => {
     let live = true;
-    void templateRuleFields(itemType).then(found => { if (live) setFields(found); }).catch(() => { if (live) setFields([]); });
+    setFieldsFailed(false);
+    void templateRuleFields(itemType).then(found => { if (live) setFields(found); })
+      .catch(() => { if (live) { setFields([]); setFieldsFailed(true); } });
     return () => { live = false; };
   }, [itemType]);
 
@@ -136,7 +139,7 @@ export function SetBar({ templateId, itemType, sets, failed, open, onOpen, onSet
             onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') { event.currentTarget.value = current.name ?? ''; event.currentTarget.blur(); } }} />
           <DeleteSetButton name={current.display_name} onDelete={() => void change(() => templateRuleDelete(current.id))} />
         </div>
-        <RuleConditions key={current.id} rule={current} itemType={itemType} fields={fields}
+        <RuleConditions key={current.id} rule={current} itemType={itemType} fields={fields} fieldsFailed={fieldsFailed}
           onSave={conditions => void change(() => templateRuleConditionsSet(current.id, conditions))} />
       </div>
       : <p className="health-detail">A set changes the shots for items with given properties. Items that match no set use the Original.</p>}

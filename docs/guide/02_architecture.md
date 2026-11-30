@@ -202,6 +202,12 @@ wrapper `services/search.ts`. Saved pages:
   form field but photo lists. `condition_of` stores made-up choice values (they hold only for an item whose stored value
   is valid), trims and de-duplicates texts by `name_key`, reads numbers through `number_text` (one `,` = the decimal
   sign) and refuses a boolean `any_of` value other than yes/no ("not yes or no").
+  The picker (`RuleConditions.tsx`, CR11 RE3 v7): `testsOf` = numbers → is / at least / at most / between / is any of,
+  every other kind → is any of; a stored `yes`/`no` shows as "is any of" with that tick (`shown`); "is any of" values are
+  ticks (choice options, boolean Yes/No) plus a typed box "Value of condition <k>" adding chips "Remove <value>" (none for
+  booleans); number chips and number fields go through `numberText` (dot or one comma, sent with a dot; a typed chip that
+  does not parse shows "Not a number"). `SetBar.tsx` passes `fieldsFailed` when `templateRuleFields` rejects: "Fields could
+  not be read", "+ condition" disabled, stored rows show their own property.
 - **Order per set (CR10 ET6, RE1 amended; book 10G §12 rule 4).** A rule ("set" on screen) may keep its own final and
   shooting order: `template_rules.final_order` / `shoot_order` (JSON arrays of shot ids, `NULL` = follows the Original;
   added by `ensure_template_rule_tables` with `ALTER TABLE … ADD COLUMN` when missing), `Rule.final_order` /

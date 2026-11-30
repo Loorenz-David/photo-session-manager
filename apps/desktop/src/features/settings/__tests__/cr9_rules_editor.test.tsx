@@ -11,7 +11,8 @@ import { chooseValue, optionsOf } from '@/test/select';
 
 // CR9·U1 — the conditions (corrections master plan §5 RE3; book 10G §11 rule 6): rows CR9·C3, C4, C7. CR10·U2 moved
 // the list into the set bar (RE5): its rows C2, C5, C6 are replaced by CR10·C8–C11 (`cr10_set_bar.test.tsx`), and a set
-// is opened here through the bar ("Choose set", the set's row).
+// is opened here through the bar ("Choose set", the set's row). CR11·U2 (RE3 v7) replaced C3(c) (yes/no) by CR11·C11(a)
+// and C7(b) (stale option) by CR11·C10(c) (`cr11_picker.test.tsx`); C4(a)'s condition picker gained "is any of".
 
 /** The drag ends of the editor's two sorts (the cards' and the set list's), captured from the real DndContexts. */
 const drag = vi.hoisted(() => ({ cards: null as null | ((event: unknown) => void), sets: null as null | ((event: unknown) => void) }));
@@ -149,27 +150,11 @@ it('cr9_c3b_unticking_the_last_option_saves_the_condition_with_no_values', async
   expect(within(row(1)).getByText('Pick a value')).toBeInTheDocument();
 });
 
-it('cr9_c3c_a_yes_no_property_saves_is_yes_then_is_no_with_no_value_field', async () => {
-  vi.mocked(templateRuleConditionsSet).mockImplementation(echo(rule2));
-  await select();
-  fireEvent.click(screen.getByRole('button', { name: '+ condition' }));
-  await chooseValue(screen.getByRole('combobox', { name: 'Property of condition 2' }), 'custom.folding');
-  await waitFor(() => expect(lastSave()).toEqual([41, [
-    { key: 'custom.extensions', test: 'is', values: ['2'], unit: null },
-    { key: 'custom.folding', test: 'yes', values: [], unit: null },
-  ]]));
-  await chooseValue(await screen.findByRole('combobox', { name: 'Condition 2' }), 'no');
-  await waitFor(() => expect(templateRuleConditionsSet).toHaveBeenCalledTimes(2));
-  expect(lastSave()![1][1]).toEqual({ key: 'custom.folding', test: 'no', values: [], unit: null });
-  expect(within(row(2)).queryByRole('textbox')).not.toBeInTheDocument();
-  expect(within(row(2)).queryByRole('checkbox')).not.toBeInTheDocument();
-});
-
 it('cr9_c4a_a_number_between_saves_once_both_bounds_parse', async () => {
   vi.mocked(templateRuleConditionsSet).mockImplementation(echo(rule2));
   await select();
   const test = screen.getByRole('combobox', { name: 'Condition 1' });
-  expect(await optionsOf(test)).toEqual(['is', 'at least', 'at most', 'between']);
+  expect(await optionsOf(test)).toEqual(['is', 'at least', 'at most', 'between', 'is any of']);
   await chooseValue(test, 'between');
   const from = within(row(1)).getByRole('textbox', { name: 'From' });
   fireEvent.change(from, { target: { value: '7' } });
@@ -218,22 +203,6 @@ it('cr9_c7a_an_unavailable_condition_says_it_is_no_longer_in_the_form', async ()
   await select();
   expect(within(row(2)).getByText('No longer in the Table form')).toBeInTheDocument();
   expect(within(screen.getByTestId('set-current')).getByText(sentence)).toBeInTheDocument();
-});
-
-it('cr9_c7b_a_stale_option_is_ticked_and_once_unticked_not_offered', async () => {
-  const stale = { ...rule2, conditions: [ext2, shape(['Round', 'Hexagon'], ['Hexagon'])] };
-  vi.mocked(templateRulesList).mockResolvedValue([stale]);
-  vi.mocked(templateRuleConditionsSet).mockImplementation(echo(stale));
-  await select();
-  expect(within(row(2)).getByRole('checkbox', { name: 'Round' })).toBeChecked();
-  const hexagon = within(row(2)).getByRole('checkbox', { name: 'Hexagon (no longer an option)' });
-  expect(hexagon).toBeChecked();
-  fireEvent.click(hexagon);
-  await waitFor(() => expect(templateRuleConditionsSet).toHaveBeenCalledExactlyOnceWith(41, [
-    { key: 'custom.extensions', test: 'is', values: ['2'], unit: null },
-    { key: 'custom.table_shape', test: 'any_of', values: ['Round'], unit: null },
-  ]));
-  await waitFor(() => expect(within(row(2)).queryByRole('checkbox', { name: /Hexagon/ })).not.toBeInTheDocument());
 });
 
 it('cr9_c7c_an_incomplete_condition_asks_for_a_value', async () => {
