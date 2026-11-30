@@ -565,3 +565,19 @@ own final and shooting order**; the property picker offers **every field** of th
 all, the field's own values loaded and made-up values allowed (comma decimals accepted, a message when fields cannot
 be read); and a **side-by-side comparison** of a shot with any shot of another item type's template, as an editor aid.
 
+D27. **2026-11-30 — Owner, after a real work day with the CR11 build (10J LV-D23, 10G §12 rule 6 amendment).** "The
+phone app is nice but on workflows it seems slow … it has to wait for the response of the server in order to execute
+its actions … what the frontend of this app is missing is an optimistic system". The day's log (read on the Mac,
+not copied): each action is decided by the Mac in under a millisecond but shows on the phone only after its answer
+and 3–5 full re-reads (0.4–0.9 s); a new photo shows ≈13 s after the shutter (camera 0.6 s, before sending 0.9 s,
+sending ≈39 MB 3.3 s, filing 1.1 s, Capture One's styled preview 6.8 s); photos landed in the right shot all day;
+the live picture ran ≈17 fps, ≈0.17 s behind the camera, with a ≥0.4 s freeze in 30 % of 10-s stretches (46 %
+before), not tied to uploads or downloads; four camera drops (the camera sleeping or off) reconnected in ≈1 s once it
+was back, but the first attempt after a drop hangs 75 s. Decided: actions show at once and settle in the background
+(a refusal undoes quietly with a reason); the live picture at the moment the camera fires is the photo's **quick
+picture** on the phone and the Mac, croppable, replaced by Capture One's preview (no built-in JPEG step); fewer trips
+(state in the answer, one read for several changes, pictures kept, no database write per picture); a shorter first
+reconnect after a drop; opening a session without waiting for Capture One; an unchangeable storage warning told once;
+one measurement to find the remaining live freezes. In the editor, the comparison's two crop previews sit together.
+Owner, not changed: the Shopify key may stay without store locations; the owner checks the deferred Shopify picture
+of the left session.
