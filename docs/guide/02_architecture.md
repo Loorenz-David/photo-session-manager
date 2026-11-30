@@ -431,7 +431,11 @@ a stale session. Each Capture One step logs `capture_one.switch_step`, each swit
 **claims the filing target** (`SwitchOrder::claim` + `SessionsService::claim_target`, a short lock of
 its own, never behind a running Capture One switch; `arrival.target` logs every change), then waits for
 its turn for the Capture One steps (`with_target_claimed` keeps an older switch finishing late from
-taking the target back). The switch's last step, `collection_switched`, only notes the switch: the
+taking the target back). **DF2 (CR12):** both commands call `psm_integrations::session_switch::{open, leave}`;
+with the target claimed, the call **returns at the claim** and the Capture One steps run on their own thread
+(`capture-one-switch`) through `CAPTURE_TARGET_ORDER.run` (same tickets, same skip); with a tethered camera (no
+claim) it still waits. A Capture One failure shows through `editor_not_following` as before; a failed thread logs
+`capture_one.switch_failed`. The switch's last step, `collection_switched`, only notes the switch: the
 follow-up runs on the background loop (`CaptureOneFollow::tick` → `switch_follow_up` →
 `PreviewService::session_opened`) and looks only at **the opened session's photos**
 (`Store::preview_states_in_session`), logged as `capture_one.switch_follow_up`. Per-switch cost:
@@ -468,6 +472,10 @@ query per RAW).
      loop (`flush` before `CaptureOneFollow::tick`); without it (tests) it stays inline. A16: the
      cheap part (`ArrivalFollow::arrival_noted`: style eligibility, wait for the variant) runs at once
      on the arrival thread, so the photo's `render_preview` job cannot render it before its Style.
+   - **Filed files at once (DF5, CR12):** `ArrivalService::observe` takes a file the capture ledger filed — a
+     `done` `camera_deliveries` row whose `final_path` is the file and whose `size` is its length
+     (`Store::filed_delivery_size`) — at once, with no pending entry and no 1 s look (complete by construction,
+     10E R-I27); every other file keeps the stability look. `filed_to_row_ms` then measures the watcher.
 2. `ArrivalService` (`services/arrival.rs`): `is_candidate` (RAW extension, no dot-prefixed folder),
    `path_key`, attribute to the active session else Unassigned; inserts the photo **approved** (P66),
    a `capture_events` row, queues `original_preview` + `hash` jobs; emits `photo_added`.
@@ -584,6 +592,13 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
   owns; `camera_files_not_received` belongs to the ledger watchdog. Fingerprints: the sidecar reports
   an unpinned Wi-Fi host key → `camera_fingerprint_pending` event → Settings/header card → confirm
   pins it under `<data>/camera/fingerprints/`.
+- **The reach check (DF1, CR12; `native/camera-sidecar/{include/crlab/reach.hpp, src/reach.cpp}`).** Before a cached
+  (`direct-ip:`, P63) Wi-Fi connect, `SdkCameraAdapter::connect` makes one non-blocking TCP connect bounded by
+  `kReachTimeoutMs` (3 s) to port 22 (SSH: `ssh_user` set, the fingerprint is fetched first) else 15740 (PTP/IP):
+  no answer, `EHOSTUNREACH`, `ENETUNREACH`, `EHOSTDOWN` → `ConnectResult {ok: false, fatal: false, message: "camera
+  not reachable"}` and the event `connect.unreachable {transport, port, duration_ms}` (logged by the Mac as
+  `camera.event connect.unreachable …`), with no SDK call; P63's recovery then tries again. Refused or connected →
+  the connect runs as before. Enumerated endpoints are not probed. Tests inject the probe (`set_reach`).
 - FTP receiver (`infra/ftp/`): started by the runtime with the Keychain password; a port change in
   settings reopens the listener in place. The "last upload address" (P68) drives the
   `camera_address_changed` health item (`services/camera.rs`).
@@ -608,6 +623,14 @@ take-back, export or publish runs; deletes at most a batch per tick; rules in `m
 H1 (10H): retention never clears a shop-only item, nor an item brought back after its last completed publish
 (`RetentionInput.shop_only`, `restored_at`); the verification records each picture's size (`archived_images.bytes`)
 and is not started for further items of a scan while the call budget is low (`must_wait`, scan requested again).
+**DF3 (CR12): blocked items.** `retention::verify` answers `ProductGone` (the shop's `media_readback` → `NotFound`)
+or `Missing(MissingImages {not_uploaded, no_media_id, not_on_shop})` (per expected image of the latest Done publish:
+its link not `ready`; ready without a media id; a media the shop does not list). Neither can change without a new
+publish, so the item is **blocked** (`item_retention.blocked_reason` `product_gone` | `images_missing`,
+`blocked_seq` = the session's `published_seq`, `blocked_missing` = the count the text names; `ensure_retention_columns`):
+one `storage.not_cleared item=… reason=…` line at blocking, the health text (`storage::blocked_text`) on every scan
+while it is blocked, no shop read until `published_seq` changes (then the block is lifted and the item verified
+again). Persisted, so a relaunch does not ask again. Any other failed read keeps `VERIFY_RETRY` (900 s).
 
 ### Remote items (book `10H`; master plan `master_plan_archive.md` §4, §5 MC-H3, MC-H5; H1)
 An item is **remote** when its pictures are only in the shop: **archived** (`item_retention.cleared_at` set) or

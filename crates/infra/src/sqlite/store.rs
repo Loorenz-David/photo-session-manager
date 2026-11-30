@@ -25,7 +25,7 @@ use psm_core::{
         session::{
             LatestPublish, PublishStep, PublishedChanges, Session, SessionDto, SessionListRecord,
         },
-        storage::{ArchivedImage, ItemRetention},
+        storage::{ArchivedImage, ItemRetention, RetentionBlock},
         template::{
             AddedShot, CardRef, Container, FramePosition, PlaceRow, Presets, Rule, SessionRule,
             ShotBinding, ShotChange, ShotKey, Template, TemplateSummary,
@@ -65,6 +65,7 @@ impl SqliteStore {
         super::ensure::ensure_live_columns(&conn)?;
         super::ensure::ensure_template_columns(&conn)?;
         super::ensure::ensure_template_rule_tables(&conn)?;
+        super::ensure::ensure_retention_columns(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
             default_shape: shape.to_string(),
@@ -4038,6 +4039,18 @@ impl Store for SqliteStore {
             .optional()
             .map_err(db)
     }
+    fn filed_delivery_size(&self, canonical: &str) -> Result<Option<u64>> {
+        self.locked()?
+            .query_row(
+                "SELECT size FROM camera_deliveries WHERE final_path=?1 AND state='done' \
+                 ORDER BY id DESC LIMIT 1",
+                [canonical],
+                |r| r.get::<_, i64>(0),
+            )
+            .optional()
+            .map_err(db)
+            .map(|size| size.and_then(|s| u64::try_from(s).ok()))
+    }
     fn completed_names_since(&self, since_ms: i64) -> Result<Vec<(String, u64, i64)>> {
         self.ledger_completed_names_since(since_ms)
     }
@@ -4052,14 +4065,26 @@ impl Store for SqliteStore {
         let conn = self.locked()?;
         Ok(conn
             .query_row(
-                "SELECT keep_files,cleared_at,restored_at,remote_checked_at FROM item_retention WHERE item_id=?1",
+                "SELECT keep_files,cleared_at,restored_at,remote_checked_at,blocked_reason,blocked_seq,\
+                 blocked_missing FROM item_retention WHERE item_id=?1",
                 [item_id],
                 |r| {
+                    let reason: Option<String> = r.get(4)?;
+                    let seq: Option<i64> = r.get(5)?;
+                    let missing: Option<i64> = r.get(6)?;
+                    let block = match reason.as_deref() {
+                        Some("product_gone") => Some(RetentionBlock::ProductGone),
+                        Some("images_missing") => Some(RetentionBlock::ImagesMissing {
+                            missing: u32::try_from(missing.unwrap_or(0)).unwrap_or(0),
+                        }),
+                        _ => None,
+                    };
                     Ok(ItemRetention {
                         keep_files: r.get::<_, i64>(0)? != 0,
                         cleared_at: r.get(1)?,
                         restored_at: r.get(2)?,
                         remote_checked_at: r.get(3)?,
+                        blocked: block.zip(seq),
                     })
                 },
             )
@@ -4074,6 +4099,33 @@ impl Store for SqliteStore {
             params![item_id, keep as i64],
         )
         .map_err(db)?;
+        Ok(())
+    }
+    fn item_retention_block(
+        &self,
+        item_id: i64,
+        block: Option<(RetentionBlock, i64)>,
+    ) -> Result<()> {
+        let (reason, seq, missing) = match block {
+            Some((why, seq)) => (
+                Some(why.as_str()),
+                Some(seq),
+                match why {
+                    RetentionBlock::ImagesMissing { missing } => Some(i64::from(missing)),
+                    RetentionBlock::ProductGone => None,
+                },
+            ),
+            None => (None, None, None),
+        };
+        self.locked()?
+            .execute(
+                "INSERT INTO item_retention(item_id,blocked_reason,blocked_seq,blocked_missing) \
+                 VALUES (?1,?2,?3,?4) ON CONFLICT(item_id) DO UPDATE SET \
+                 blocked_reason=excluded.blocked_reason,blocked_seq=excluded.blocked_seq,\
+                 blocked_missing=excluded.blocked_missing",
+                params![item_id, reason, seq, missing],
+            )
+            .map_err(db)?;
         Ok(())
     }
     fn mark_item_cleared(&self, item_id: i64, at: i64, images: &[ArchivedImage]) -> Result<()> {

@@ -53,16 +53,44 @@ pub fn archived_file_name(image: &ArchivedImage) -> String {
 pub enum Verification {
     /// Every published image is there: the images, gallery then condition, each in order.
     Holds(Vec<ArchivedImage>),
-    /// `n` published images are not on the platform (or the app cannot say which they are).
-    Missing(usize),
+    /// DF3 (CR12): the platform no longer has the product (`media_readback` → `NotFound`).
+    ProductGone,
+    /// DF3 (CR12): published images that are not on the platform, by why.
+    Missing(MissingImages),
 }
 
-/// The platform ids expected for one role, in order (`None` for a slot without a ready link).
-type Expected = Vec<Option<String>>;
+/// DF3 (CR12): the missing images of the latest Done publish, each counted once by why.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MissingImages {
+    /// Its photo link is not `ready` (or there is none).
+    pub not_uploaded: u32,
+    /// Its link is ready without a media id.
+    pub no_media_id: u32,
+    /// The shop does not list that media (with a picture).
+    pub not_on_shop: u32,
+}
+
+impl MissingImages {
+    pub fn total(&self) -> u32 {
+        self.not_uploaded + self.no_media_id + self.not_on_shop
+    }
+}
+
+/// One expected image of the latest publish (DF3: why one can be missing).
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Slot {
+    /// No `ready` link.
+    NotUploaded,
+    /// A `ready` link without a media id.
+    NoMediaId,
+    Media(String),
+}
+
+/// The platform media expected for one role, in order.
+type Expected = Vec<Slot>;
 
 /// The published images of the item's last completed publish: the selected main photos'
 /// output slots (gallery links) and condition photos' slots (condition-field links), in order.
-/// `None` for a slot without a ready link.
 fn published_images(
     store: &dyn Store,
     commerce: &dyn CommerceAdapter,
@@ -91,10 +119,10 @@ fn published_images(
             }
             for slot in store.composition(photo_id)?.kind.slots() {
                 let link = store.photo_link(photo_id, item_id, role, *slot)?;
-                out.push(
-                    link.filter(|l| l.upload_state == "ready")
-                        .and_then(|l| l.external_id),
-                );
+                out.push(match link.filter(|l| l.upload_state == "ready") {
+                    None => Slot::NotUploaded,
+                    Some(link) => link.external_id.map_or(Slot::NoMediaId, Slot::Media),
+                });
             }
         }
     }
@@ -102,7 +130,8 @@ fn published_images(
 }
 
 /// 10F Rules / M41: reads the item's media back from the platform and checks that every
-/// published image is present (with a URL to show it from). An error means the read failed.
+/// published image is present (with a URL to show it from). DF3: a product the platform no
+/// longer has is `ProductGone`; any other error means the read failed.
 pub fn verify(
     store: &dyn Store,
     commerce: &dyn CommerceAdapter,
@@ -114,17 +143,32 @@ pub fn verify(
         .ok_or_else(|| Error::NotFound(format!("shop link of item {item_id}")))?
         .external_id;
     let (gallery, condition) = published_images(store, commerce, item_id, session_id)?;
-    let readback = commerce.media_readback(&external)?;
-    let mut missing = 0;
+    let readback = match commerce.media_readback(&external) {
+        Ok(readback) => readback,
+        Err(Error::NotFound(_)) => return Ok(Verification::ProductGone),
+        Err(error) => return Err(error),
+    };
+    let mut missing = MissingImages::default();
     let mut images = Vec::new();
     for (expected, held, role) in [
         (&gallery, &readback.gallery, ROLE_GALLERY),
         (&condition, &readback.condition, ROLE_CONDITION),
     ] {
-        for (index, id) in expected.iter().enumerate() {
-            let found = id
-                .as_ref()
-                .and_then(|id| held.iter().find(|m: &&MediaImage| &m.id == id))
+        for (index, slot) in expected.iter().enumerate() {
+            let id = match slot {
+                Slot::NotUploaded => {
+                    missing.not_uploaded += 1;
+                    continue;
+                }
+                Slot::NoMediaId => {
+                    missing.no_media_id += 1;
+                    continue;
+                }
+                Slot::Media(id) => id,
+            };
+            let found = held
+                .iter()
+                .find(|m: &&MediaImage| &m.id == id)
                 .and_then(|m| m.url.clone().map(|url| (m.id.clone(), url, m.bytes)));
             match found {
                 Some((media_id, url, bytes)) => images.push(ArchivedImage {
@@ -134,11 +178,11 @@ pub fn verify(
                     url,
                     bytes,
                 }),
-                None => missing += 1,
+                None => missing.not_on_shop += 1,
             }
         }
     }
-    Ok(if missing == 0 {
+    Ok(if missing.total() == 0 {
         Verification::Holds(images)
     } else {
         Verification::Missing(missing)

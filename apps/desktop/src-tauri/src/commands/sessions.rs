@@ -12,7 +12,7 @@ use psm_core::{
         session::{LatestPublish, PublishStep, SessionDto, SessionView},
     },
     ports::clock::SystemClock,
-    services::sessions::{CAPTURE_TARGET_ORDER, SessionsService},
+    services::sessions::SessionsService,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -581,84 +581,32 @@ pub async fn session_arrange_next(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
+/// DF2 (CR12): returns once the filing target is stored when the camera does not shoot through
+/// Capture One; Capture One follows on its own thread (`psm_integrations::session_switch`).
 #[tauri::command]
 #[specta::specta]
 pub async fn session_activate(
     state: State<'_, AppState>,
     session_id: CommandId,
 ) -> Result<(), CommandError> {
-    let (store, editing, health, provision, camera, follow, remote, events) = {
-        let app = state.handles().map_err(CommandError::from)?;
-        (
-            app.store.clone(),
-            app.editing.clone(),
-            app.health.clone(),
-            app.provision.clone(),
-            app.camera.clone(),
-            app.follow.clone(),
-            app.remote.clone(),
-            app.events.clone(),
-        )
-    };
-    // A10: switches apply in the order they were asked for (the ticket is taken now).
-    let ticket = CAPTURE_TARGET_ORDER.ticket();
+    let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        // MC-H3.4: both the filing-target claim and the switch read the item's remote state.
-        let service = || {
-            SessionsService::new(store.as_ref(), &SystemClock)
-                .with_editing(editing.as_ref(), health.as_ref(), &provision)
-                .with_camera(camera.as_ref())
-                .with_follow(follow.as_ref())
-                .with_remote(remote.as_ref())
-                .with_events(events.as_ref())
-        };
-        // A16: photos are filed to this session from now on, whatever Capture One is doing.
-        let claimed =
-            CAPTURE_TARGET_ORDER.claim(ticket, || service().claim_target(Some(session_id.0)))?;
-        CAPTURE_TARGET_ORDER.run(ticket, &format!("open session {}", session_id.0), || {
-            service()
-                .with_target_claimed(claimed)
-                .activate(session_id.0)
-        })
+        psm_integrations::session_switch::open(&app, session_id.0)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
     .map_err(Into::into)
 }
 
+/// DF2 (CR12): as `session_activate`, back to the list.
 #[tauri::command]
 #[specta::specta]
 pub async fn session_deactivate(state: State<'_, AppState>) -> Result<(), CommandError> {
-    let (store, editing, health, provision, camera, follow, events) = {
-        let app = state.handles().map_err(CommandError::from)?;
-        (
-            app.store.clone(),
-            app.editing.clone(),
-            app.health.clone(),
-            app.provision.clone(),
-            app.camera.clone(),
-            app.follow.clone(),
-            app.events.clone(),
-        )
-    };
-    let ticket = CAPTURE_TARGET_ORDER.ticket();
-    tauri::async_runtime::spawn_blocking(move || {
-        let service = || {
-            SessionsService::new(store.as_ref(), &SystemClock)
-                .with_editing(editing.as_ref(), health.as_ref(), &provision)
-                .with_camera(camera.as_ref())
-                .with_follow(follow.as_ref())
-                .with_events(events.as_ref())
-        };
-        // A16: photos are filed to Unassigned from now on, whatever Capture One is doing.
-        let claimed = CAPTURE_TARGET_ORDER.claim(ticket, || service().claim_target(None))?;
-        CAPTURE_TARGET_ORDER.run(ticket, "leave session", || {
-            service().with_target_claimed(claimed).deactivate()
-        })
-    })
-    .await
-    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
-    .map_err(Into::into)
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || psm_integrations::session_switch::leave(&app))
+        .await
+        .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
+        .map_err(Into::into)
 }
 
 /// A17: what the "Delete session" confirm dialog shows.

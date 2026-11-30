@@ -212,6 +212,20 @@ impl ArrivalService {
             None,
         )?;
         let metadata = fs::metadata(&canonical)?;
+        // DF5 (CR12): a file the capture ledger filed (a `done` delivery with this final path and
+        // this size) is complete by construction (received, size-checked and renamed into place
+        // without replacing, 10E R-I27): taken at once, without the stability look.
+        if self
+            .store
+            .filed_delivery_size(&canonical.to_string_lossy())?
+            == Some(metadata.len())
+        {
+            self.pending
+                .lock()
+                .map_err(|e| crate::Error::InvalidData(e.to_string()))?
+                .remove(&canonical);
+            return self.accept(&canonical, PhotoSource::Capture);
+        }
         let now = self.clock.mono();
         let mut pending = self
             .pending

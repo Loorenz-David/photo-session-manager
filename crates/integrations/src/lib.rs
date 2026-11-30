@@ -8,6 +8,7 @@ pub mod phone;
 pub mod photo_files;
 pub mod render_output;
 pub mod session_delete;
+pub mod session_switch;
 
 use psm_research::{api::ResearchApi, writer::api::WriterApi};
 

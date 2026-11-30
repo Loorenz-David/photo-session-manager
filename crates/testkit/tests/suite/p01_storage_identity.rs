@@ -325,6 +325,9 @@ fn c1a_open_creates_all_domain_columns() {
                 "cleared_at",
                 "restored_at",
                 "remote_checked_at",
+                "blocked_reason",
+                "blocked_seq",
+                "blocked_missing",
             ],
         ),
         (

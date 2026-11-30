@@ -1,5 +1,6 @@
 // SdkCameraAdapter: plugs CameraSession into the TransportManager.
 // Compiled for both the real SDK and the stub (it only uses the facade).
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <unistd.h>
@@ -49,6 +50,19 @@ ConnectResult SdkCameraAdapter::connect(const CameraEndpoint& ep) {
     r = session_.connect(nullptr, opt);
   } else if (ep.address.rfind("direct-ip:", 0) == 0) {
     opt.usb_serial.clear();
+    // DF1 (CR12): a cached endpoint is first checked to answer at all (the port the session's
+    // connect opens first: SSH for the fingerprint when it is used, else PTP/IP), so a camera that
+    // is off fails within kReachTimeoutMs instead of the Mac's unanswered-connect time, with no SDK
+    // call. Enumerated endpoints are not probed.
+    const std::string ip = ep.address.substr(10);
+    const uint16_t port = opt.ssh_user.empty() ? kPtpIpPort : kSshPort;
+    const auto started = std::chrono::steady_clock::now();
+    if (reach_(ip, port, kReachTimeoutMs) == Reach::Unreachable) {
+      const int64_t ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
+      log_.emit("connect.unreachable", Fields().str("transport", "wifi").num("port", port).num("duration_ms", ms));
+      r.message = "camera not reachable";
+      return r;
+    }
     r = session_.connect(nullptr, opt);
   } else {
     int idx = std::atoi(ep.address.c_str());

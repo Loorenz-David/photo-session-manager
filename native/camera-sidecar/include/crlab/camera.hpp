@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "crlab/reach.hpp"
 #include "crlab/json_log.hpp"
 #include "crlab/transport.hpp"
 
@@ -175,6 +176,8 @@ class SdkCameraAdapter : public CameraAdapter {
   CameraSession& session() { return session_; }
   void set_usb_serial_hint(const std::string& serial) { usb_serial_hint_ = serial; }
   void set_before_disconnect(std::function<void()> fn) { before_disconnect_ = std::move(fn); }
+  // DF1 (CR12): the reach check run before a cached (`direct-ip:`) Wi-Fi connect; `reach` by default.
+  void set_reach(ReachProbe probe) { reach_ = std::move(probe); }
 
  private:
   // Connect sequence after a successful session connect (R-I19): SetSaveInfo(save_dir), then the
@@ -188,6 +191,7 @@ class SdkCameraAdapter : public CameraAdapter {
   std::vector<DiscoveredCamera> last_found_;
   std::string usb_serial_hint_;
   std::function<void()> before_disconnect_;
+  ReachProbe reach_ = reach;
 };
 
 // Host diagnostics (no SDK): processes known to compete for the camera.

@@ -8,7 +8,7 @@ use crate::domain::{
     photo::{Classification, Integrity, NewPhoto, Photo},
     publish::{DefinitionLink, Notification, PhotoLink, PublishItem},
     session::{LatestPublish, Session, SessionDto, SessionListRecord},
-    storage::{ArchivedImage, DeletedRows, ItemRetention, PhotoDenial},
+    storage::{ArchivedImage, DeletedRows, ItemRetention, PhotoDenial, RetentionBlock},
     template::{
         CardRef, PlaceRow, Presets, Rule, SessionRule, ShotBinding, ShotKey, Template,
         TemplateSummary,
@@ -545,6 +545,9 @@ pub trait Store: Send + Sync {
     /// `(its session if that session still exists, the matched exposure's exposed_at else the
     /// delivery's completed_at)`.
     fn delivery_for_path(&self, canonical: &str) -> Result<Option<(Option<i64>, i64)>>;
+    /// DF5 (CR12): the size of the latest `done` delivery the capture ledger filed at `canonical`
+    /// (its `final_path`), if any.
+    fn filed_delivery_size(&self, canonical: &str) -> Result<Option<u64>>;
     /// `(camera_filename, size, completed_at)` of `done` deliveries completed at or after
     /// `since_ms`, one per name (the latest), oldest first.
     fn completed_names_since(&self, since_ms: i64) -> Result<Vec<(String, u64, i64)>>;
@@ -555,6 +558,12 @@ pub trait Store: Send + Sync {
     /// The item's pin and clearing time (both unset for an item never pinned or cleared).
     fn item_retention(&self, item_id: i64) -> Result<ItemRetention>;
     fn set_item_keep_files(&self, item_id: i64, keep: bool) -> Result<()>;
+    /// DF3 (CR12): blocks the item's clearing (`Some((why, published_seq))`) or lifts the block.
+    fn item_retention_block(
+        &self,
+        item_id: i64,
+        block: Option<(RetentionBlock, i64)>,
+    ) -> Result<()>;
     /// Marks the item cleared at `at` and stores the published images it is shown from.
     fn mark_item_cleared(&self, item_id: i64, at: i64, images: &[ArchivedImage]) -> Result<()>;
     /// The item's remote pictures, gallery first, each role in order.

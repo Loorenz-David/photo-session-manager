@@ -58,7 +58,7 @@ add_executable(crlab-usb-watch src/usb_watch_main.cpp)
 target_link_libraries(crlab-usb-watch PRIVATE crlab_core crlab_usb)
 
 enable_testing()
-add_executable(camera_sidecar_tests tests/test_transport_manager.cpp tests/test_fingerprint_policy.cpp src/sdk_adapter.cpp src/sdk_stub.cpp)
+add_executable(camera_sidecar_tests tests/test_transport_manager.cpp tests/test_fingerprint_policy.cpp tests/test_reach.cpp src/sdk_adapter.cpp src/reach.cpp src/sdk_stub.cpp)
 target_link_libraries(camera_sidecar_tests PRIVATE crlab_core crlab_usb)
 add_test(NAME transport_manager COMMAND camera_sidecar_tests)
 add_executable(camera_liveview_tests tests/test_liveview.cpp)
@@ -72,7 +72,7 @@ set(CRLAB_SDK_SOURCES
   src/camera_capture.cpp
   src/live_view.cpp
 )
-set(CRLAB_CLI_SOURCES src/main.cpp src/sdk_adapter.cpp src/live_runner.cpp)
+set(CRLAB_CLI_SOURCES src/main.cpp src/sdk_adapter.cpp src/reach.cpp src/live_runner.cpp)
 
 if(NOT CAMERA_SIDECAR_WITH_SDK)
   message(STATUS "camera-sidecar: stub backend (no camera access). Pass -DCAMERA_SIDECAR_WITH_SDK=ON -DCRSDK_ROOT=<dir> for the SDK build.")

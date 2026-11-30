@@ -91,6 +91,24 @@ pub fn ensure_live_columns(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// DF3 (CR12): why an item's clearing waits for a new publish (`product_gone` | `images_missing`),
+/// the session's `published_seq` then, and the missing count the health text names.
+pub fn ensure_retention_columns(conn: &Connection) -> rusqlite::Result<()> {
+    for (column, definition) in [
+        ("blocked_reason", "TEXT"),
+        ("blocked_seq", "INTEGER"),
+        ("blocked_missing", "INTEGER"),
+    ] {
+        if !has_column(conn, "item_retention", column)? {
+            conn.execute(
+                &format!("ALTER TABLE item_retention ADD COLUMN {column} {definition}"),
+                [],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 /// CR8 ET1, ET3: the property rules of shooting templates (five tables, `IF NOT EXISTS`, on every
 /// open; no numbered migration). An older build never reads them. `template_rule_shots` ids start
 /// at `RULE_SHOT_ID_BASE` (2^40): `sqlite_sequence` is seeded once, so an added shot's id is never
