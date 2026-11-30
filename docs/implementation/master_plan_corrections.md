@@ -1445,6 +1445,9 @@ container left (then slot `NULL`, placed by hand); no change of rule writes a co
 ### RE — The rule editor and its service (v6; 10G §11 rule 6; RE1 CR8·U2, RE2–RE4 CR9)
 **RE1 Service and errors** (`TemplateRulesService`, one transaction per call; each returns the template's `RuleView`s).
 Validation (`Error::InvalidValue(<message>)`; nothing stored):
+*Amended 2026-11-30 (orchestrator, CR8 review r1 lesson; as built in CR8, handoff Assumption 4):* an `any_of` value
+not among `choices` is refused **unless the rule already stores that value for that key** (a stale option, RE3 shows it
+ticked "(no longer an option)"); saving the condition list again with it is accepted; a new unknown value is refused.
 | Case | Message |
 |---|---|
 | a condition key not among `rule_fields(item type)` | `not a property of <item type>` |

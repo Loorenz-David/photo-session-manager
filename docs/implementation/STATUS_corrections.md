@@ -145,6 +145,10 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   field or unconvertible unit makes the rule not apply (type template, shown in the Template window); read-back
   "Table where Extensions is 2"; the New session step shows only for types whose rules use fields, prefilled.
 
+- **CR8 APPROVED_WITH_NOTES (2026-11-30 01:29).** Implement 00:50–01:24 (Opus, effort high), review r1 (thorough: 70
+  rows checked, perimeter clean), no fix. Notes: `template.rule` line logged before commit (backlog); RE1 stale option
+  rule → folded into the master plan RE1 by the orchestrator before CR9.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -157,7 +161,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
 
 ## Run in flight
-CR8 implementing (Claude); CR9 follows when CR8 is approved. **Owner 2026-11-30: "you can continue with the
+CR9 implementing (Claude). **Owner 2026-11-30: "you can continue with the
 implementation over night, resolve any questions or cards given the intention and plan"** → the orchestrator chains
 planning → CR8 (→ CR9) unattended, answering cards from 10G §11 and the plan (smallest reading), each answer logged here.
 
