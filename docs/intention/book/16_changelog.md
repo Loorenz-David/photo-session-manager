@@ -557,3 +557,11 @@ shots; narrowest rule wins; a rule stores only its differences; conditions are e
 come from the Mac, Shopify or the session-creation step ("it can be a mix"). Recorded as 10G §3 (frame position) and
 §11 (property rules, a shared mechanism).
 
+D26. **2026-11-30 — Owner, after first use of the rule editor (10G §12).** The owner could not tell whether the cards
+showed the template or a rule, nor how to get back to the template. Decided: rules are **sets**, the Original template
+is the first set (empty, always there); a **set bar** above the cards moves through the sets (previous/next and a
+list) and shows what each set changes; × says Delete shot (Original) or Leave out in this set; a set can have **its
+own final and shooting order**; the property picker offers **every field** of the type's form with **is any of** for
+all, the field's own values loaded and made-up values allowed (comma decimals accepted, a message when fields cannot
+be read); and a **side-by-side comparison** of a shot with any shot of another item type's template, as an editor aid.
+

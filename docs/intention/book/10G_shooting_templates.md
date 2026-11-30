@@ -244,3 +244,66 @@ shot 1 (it did not change it). A15 extensions set from empty to 2 mid-session: t
 already placed do not move. A16 the session-creation step shows the extensions field for a table and the rule follows
 what is entered.
 
+## 12. Rule sets, all fields, order per set, side-by-side comparison (owner 2026-11-30, changelog D26)
+
+> **Amends §11** rules 1, 2 and 6 (the editor) after the owner's first use of the CR9 editor. §11 rules 3, 4, 5 and 7
+> (narrowest wins, when a rule is chosen, where it shows, the shared mechanism) are unchanged.
+
+**What happened (owner's words).** The owner made a rule ("Sets": Armchairs where Quantity is 1–5) and could not find
+how to change the template again: the cards look the same whether the template or a rule is being edited, and the
+rule list sits far below them. A switch between "template" and each rule "will turn up to be a mess to find that
+combination"; "we should treat rules as sets, so i can move through the rule set and that shows what that rule set
+modifies from the original shot template; the original shot template ever created is the first rule set, created
+empty". "Right now the condition property i can only select very few fields from the product, i need all options we
+can see for now; the 'is any of' makes it easy to experiment with the predefined values and made-up values also; we
+should always load the option values coming from the field." "The shooting order and the publishing order might also
+change given the properties rule set." And: "for some shot templates i want to compare the framing to other shot
+templates (coming from other item types) … select any shot template of another item type, then select one of those
+shots and place it side by side the shot i want of the shooting template i'm currently editing."
+
+1. **Rule sets.** What §11 calls a rule is shown and named a **set**. Every template has its **Original** set first:
+   the type's own shots, with no conditions, always present, never deleted (it is the template of §2–§10). Every
+   other set has conditions (§11 rule 1) and stores only what it changes from the Original (§11 rule 2).
+2. **Moving through the sets.** At the top of the template, above the cards, a **set bar**: the Original, then every
+   set in priority order (the order that decides a tie, §11 rule 3), each showing its name, its condition sentence
+   ("Armchairs where Quantity is 1–5") and how many shots it changes; arrows step to the previous/next set and a list
+   jumps to any set (so a template with many combinations stays easy to search). The set being edited is always
+   visible and highlighted; **+ Set** adds one. The cards below show **that set**: in a set other than the Original
+   the cards are framed in a set colour and a line says "Editing set *Sets*: changes apply only to Armchairs where
+   Quantity is 1–5 · Original", and each changed, added or left-out shot is marked (Changed / Added / Left out with
+   Bring back). The set's conditions, name, priority (drag in the list) and delete are edited in the set bar's open
+   set, next to the cards, not far below them.
+3. **× says what it does.** On the Original a card's × is **Delete shot** (with a confirmation, as §3); in a set it is
+   **Leave out in this set** (no confirmation, Bring back undoes it).
+4. **Order per set.** In a set, the person can drag the cards into another **final (publishing) order** and another
+   **shooting order** (the same Final order / Shooting order switch as §3). Until dragged, a set follows the
+   Original's orders (with its added shots where the person placed them, §11 rule 2); once dragged in a set, that
+   set keeps **its own order**, marked "Own order" with **Use the Original's order** to go back. A shot added to the
+   Original later goes at the end of a set's own orders. Placement, Next, the Main/publish order and the phone follow
+   the order of the set in use (§11 rule 5).
+5. **All fields, "is any of" for everything.** The property picker offers **every field of the item type's form**
+   (built-in and shop fields), not only some kinds; only photo lists are not offered. Every field offers **is any
+   of**: the field's own predefined values (its choices, yes/no) are always loaded as ticks, and the person can also
+   **type made-up values** (for experimenting). Numbers, measurements and weights keep is / at least / at most /
+   between in addition. A typed number accepts a comma or a dot as the decimal sign ("1,5" = 1.5). If the fields
+   cannot be read, the picker says so ("Fields could not be read") instead of being empty.
+6. **Side-by-side comparison (editor aid).** On any card, **Compare** opens a picker: choose **any other item type**
+   that has a template, then one of its sets (the Original first), then one of its shots (thumbnails). That shot
+   appears **beside** the card's own shot, the same size, each with its own crop and presets, so the framing can be
+   matched while the zoom and crop of the own shot are adjusted. The comparison is remembered on that card (in that
+   set) until removed with ×, and it is only a view: it changes nothing in either template and is not shown in
+   sessions or on the phone.
+
+**Non-goals (for now):** comparing with a photo from a real session; comparisons on the phone; editing the compared
+template from the comparison.
+
+**Acceptance.** A17 a template with sets: the Original is first in the set bar; stepping to "Sets" frames the cards
+and names the set; stepping back shows the Original with no marks. A18 with five sets the list jumps to the fourth.
+A19 × on the Original asks and deletes the shot; × in a set leaves it out, Bring back returns it. A20 in a set, drag
+shot 4 before shot 2 in the final order and the last shot first in the shooting order: a session matching the set
+asks for and publishes in those orders; the Original and other sets are unchanged; "Use the Original's order"
+returns. A21 the property picker lists a text field and a built-in field of the type's form; a choice field shows its
+options as ticks and accepts a typed value; "1,5" is saved as 1.5. A22 Compare on the Armchairs shot 2 → Dining chair
+→ Original → shot 3: both show side by side; quit and reopen: still there; × removes it; the dining-chair template is
+unchanged.
+
