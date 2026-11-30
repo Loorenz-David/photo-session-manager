@@ -191,6 +191,17 @@ wrapper `services/search.ts`. Saved pages:
   delete; one transaction per call) returns `RuleView`s: marks Template/Changed/Added/LeftOut, indexes in sequences
   that keep left-out shots, condition states and stale options, the sentence "<type> where …". `TemplatesService::get`
   stays the type's template (the editor's base).
+- **All fields in conditions (CR11 PR v7, RE1 v7; book 10G §12 rule 5).** `property_rules::comparable` is every kind but
+  `media_list`; `fits`: `any_of` for every comparable kind, numbers (integer, decimal, rating, dimension, weight) also
+  `is` / `at_least` / `at_most` / `between`, booleans also the stored CR9 `yes` / `no`. `holds` for `any_of` has one rule
+  per kind: string kinds (choice, text, textarea, rich text, url, colour, date) by `name_key`; multi-choice and tags one
+  element by `name_key`; reference its JSON string or canonical JSON text by `name_key`; boolean `"yes"`/`"no"`; numbers
+  each value as `is` (with the unit rule for measurements); money the amount only. Built-in fields are properties too:
+  `services/property_rules.rs::properties` reads `product.title` from `items.title` (trimmed, non-empty; never a row) and
+  every other built-in key (description, tags, search texts, "Restoration done") from its row; `rule_fields` = every
+  form field but photo lists. `condition_of` stores made-up choice values (they hold only for an item whose stored value
+  is valid), trims and de-duplicates texts by `name_key`, reads numbers through `number_text` (one `,` = the decimal
+  sign) and refuses a boolean `any_of` value other than yes/no ("not yes or no").
 - **Order per set (CR10 ET6, RE1 amended; book 10G §12 rule 4).** A rule ("set" on screen) may keep its own final and
   shooting order: `template_rules.final_order` / `shoot_order` (JSON arrays of shot ids, `NULL` = follows the Original;
   added by `ensure_template_rule_tables` with `ALTER TABLE … ADD COLUMN` when missing), `Rule.final_order` /

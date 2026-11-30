@@ -1,7 +1,8 @@
 //! PR (corrections master plan §5; 10G §11 rules 1, 3, 7): conditions on an item's properties, all
 //! must hold, an empty property matches nothing, the narrowest matching rule wins. Pure; knows
-//! nothing of templates, sessions or the store (10I will reuse it). Numbers are exact rationals of
-//! i128 compared by cross-multiplication; an overflow holds nothing; no floating point.
+//! nothing of templates, sessions or the store (10I will reuse it). CR11 (PR v7): every kind but
+//! the photo list is comparable and `any_of` fits each with one rule per kind. Numbers are exact
+//! rationals of i128 compared by cross-multiplication; an overflow holds nothing; no floating point.
 
 use std::cmp::Ordering;
 
@@ -11,26 +12,14 @@ use crate::domain::attribute::CoreType;
 use crate::domain::property_rule::{Condition, ConditionState, Field, Properties, TestKind};
 use crate::mechanisms::name_key::name_key;
 use crate::mechanisms::sameness::{decimal, factor};
-use crate::mechanisms::values::canonical_decimal;
+use crate::mechanisms::values::{canonical_decimal, canonical_json};
 
 /// The neutral unit names MC-A1 knows a factor for (`sameness.rs` `factor`).
 const NEUTRAL_UNITS: [&str; 7] = ["mm", "cm", "m", "in", "g", "kg", "lb"];
 
-/// PR1: the nine kinds a condition can test.
+/// PR1 (v7): every kind but the photo list can be tested.
 pub fn comparable(kind: CoreType) -> bool {
-    use CoreType as T;
-    matches!(
-        kind,
-        T::Choice
-            | T::MultiChoice
-            | T::Text
-            | T::Boolean
-            | T::Integer
-            | T::Decimal
-            | T::Rating
-            | T::Dimension
-            | T::Weight
-    )
+    kind != CoreType::MediaList
 }
 
 fn numeric(kind: CoreType) -> bool {
@@ -45,18 +34,38 @@ fn measured(kind: CoreType) -> bool {
     matches!(kind, CoreType::Dimension | CoreType::Weight)
 }
 
-/// PR1: the tests a kind offers.
+/// PR1 (v7): the tests a kind offers. `any_of` fits every comparable kind; booleans keep the
+/// stored `yes`/`no` tests; numbers keep `is` / `at_least` / `at_most` / `between`.
 pub fn fits(kind: CoreType, test: TestKind) -> bool {
     use CoreType as T;
     match kind {
-        T::Choice | T::MultiChoice | T::Text => test == TestKind::AnyOf,
-        T::Boolean => matches!(test, TestKind::Yes | TestKind::No),
+        T::MediaList => false,
+        T::Boolean => matches!(test, TestKind::AnyOf | TestKind::Yes | TestKind::No),
         _ if numeric(kind) => matches!(
             test,
-            TestKind::Is | TestKind::AtLeast | TestKind::AtMost | TestKind::Between
+            TestKind::Is
+                | TestKind::AtLeast
+                | TestKind::AtMost
+                | TestKind::Between
+                | TestKind::AnyOf
         ),
-        _ => false,
+        _ => test == TestKind::AnyOf,
     }
+}
+
+/// RE1 (v7): a typed number as a canonical decimal: trimmed, one `,` read as the decimal sign.
+pub fn number_text(text: &str) -> Option<String> {
+    let text = text.trim();
+    let text = if text.matches(',').count() == 1 {
+        text.replacen(',', ".", 1)
+    } else {
+        text.to_owned()
+    };
+    canonical_decimal(&text)
+}
+
+fn canonical(v: &str) -> bool {
+    canonical_decimal(v).as_deref() == Some(v)
 }
 
 /// PR4 on the condition alone (the field, when there is one, already checked).
@@ -65,14 +74,21 @@ fn complete(c: &Condition) -> bool {
         return false;
     }
     match c.test {
-        TestKind::AnyOf => !c.values.is_empty() && c.values.iter().all(|v| !v.trim().is_empty()),
+        TestKind::AnyOf => {
+            !c.values.is_empty()
+                && c.values.iter().all(|v| match c.kind {
+                    CoreType::Boolean => v == "yes" || v == "no",
+                    CoreType::Money => canonical(v),
+                    kind if numeric(kind) => canonical(v),
+                    _ => !v.trim().is_empty(),
+                })
+                && (!measured(c.kind) || c.unit.as_deref().is_some_and(|u| !u.is_empty()))
+        }
         TestKind::Yes | TestKind::No => true,
         TestKind::Is | TestKind::AtLeast | TestKind::AtMost | TestKind::Between => {
             let count = if c.test == TestKind::Between { 2 } else { 1 };
             c.values.len() == count
-                && c.values
-                    .iter()
-                    .all(|v| canonical_decimal(v).as_deref() == Some(v.as_str()))
+                && c.values.iter().all(|v| canonical(v))
                 && (!measured(c.kind) || c.unit.as_deref().is_some_and(|u| !u.is_empty()))
         }
     }
@@ -147,6 +163,15 @@ fn number(c: &Condition, field: &Field, value: &Json) -> Option<(Ratio, Ratio)> 
 fn holds_number(c: &Condition, field: &Field, value: &Json) -> Option<bool> {
     let (v, bound_scale) = number(c, field, value)?;
     let bound = |text: &str| -> Option<Ratio> { scale(decimal(text)?, bound_scale) };
+    if c.test == TestKind::AnyOf {
+        // PR3 (v7): each value compared as `is`.
+        for text in &c.values {
+            if compare(v, bound(text)?)? == Ordering::Equal {
+                return Some(true);
+            }
+        }
+        return Some(false);
+    }
     let first = bound(c.values.first()?)?;
     let at = compare(v, first)?;
     Some(match c.test {
@@ -163,6 +188,51 @@ fn holds_number(c: &Condition, field: &Field, value: &Json) -> Option<bool> {
     })
 }
 
+/// One of the values by `name_key` (PR3 v7, the name rule).
+fn among(text: &str, values: &[String]) -> bool {
+    let key = name_key(text);
+    values.iter().any(|w| name_key(w) == key)
+}
+
+/// PR3 (v7): `any_of`, one rule per kind.
+fn holds_any_of(c: &Condition, field: &Field, value: &Json) -> bool {
+    use CoreType as T;
+    match c.kind {
+        T::Choice | T::Text | T::Textarea | T::RichText | T::Url | T::Color | T::Date => {
+            value.as_str().is_some_and(|v| among(v, &c.values))
+        }
+        T::MultiChoice | T::Tags => value.as_array().is_some_and(|items| {
+            items
+                .iter()
+                .filter_map(Json::as_str)
+                .any(|v| among(v, &c.values))
+        }),
+        T::Reference => match value.as_str() {
+            Some(text) => among(text, &c.values),
+            None => among(&canonical_json(value), &c.values),
+        },
+        T::Boolean => match value.as_bool() {
+            Some(true) => c.values.iter().any(|v| v == "yes"),
+            Some(false) => c.values.iter().any(|v| v == "no"),
+            None => false,
+        },
+        T::Money => holds_money(c, value).unwrap_or(false),
+        kind if numeric(kind) => holds_number(c, field, value).unwrap_or(false),
+        _ => false,
+    }
+}
+
+/// PR3 (v7): the amount equals one value exactly; the currency is not compared.
+fn holds_money(c: &Condition, value: &Json) -> Option<bool> {
+    let amount = decimal(value.get("amount")?.as_str()?)?;
+    for text in &c.values {
+        if compare(amount, decimal(text)?)? == Ordering::Equal {
+            return Some(true);
+        }
+    }
+    Some(false)
+}
+
 fn holds_field(c: &Condition, field: &Field) -> bool {
     if state_of(c, Some(field)) != ConditionState::Ready {
         return false;
@@ -171,22 +241,7 @@ fn holds_field(c: &Condition, field: &Field) -> bool {
         return false;
     };
     match c.test {
-        TestKind::AnyOf => match c.kind {
-            CoreType::Choice => value
-                .as_str()
-                .is_some_and(|v| c.values.iter().any(|w| w == v)),
-            CoreType::Text => value.as_str().is_some_and(|v| {
-                let key = name_key(v);
-                c.values.iter().any(|w| name_key(w) == key)
-            }),
-            CoreType::MultiChoice => value.as_array().is_some_and(|items| {
-                items
-                    .iter()
-                    .filter_map(Json::as_str)
-                    .any(|v| c.values.iter().any(|w| w == v))
-            }),
-            _ => false,
-        },
+        TestKind::AnyOf => holds_any_of(c, field, value),
         TestKind::Yes => value.as_bool() == Some(true),
         TestKind::No => value.as_bool() == Some(false),
         _ => holds_number(c, field, value).unwrap_or(false),
@@ -230,7 +285,7 @@ pub fn condition_text(c: &Condition, field: Option<&Field>) -> Option<String> {
     };
     let first = c.values.first().map(String::as_str).unwrap_or_default();
     Some(match c.test {
-        TestKind::AnyOf => format!("{label} is {}", c.values.join(" or ")),
+        TestKind::AnyOf => format!("{label} is {}{unit}", c.values.join(" or ")),
         TestKind::Yes => format!("{label} is yes"),
         TestKind::No => format!("{label} is no"),
         TestKind::Is => format!("{label} is {first}{unit}"),
@@ -336,6 +391,30 @@ mod tests {
                 CoreType::Weight,
                 &[],
                 json!({"units": ["KILOGRAMS", "POUNDS"], "unit_names": {"kg": "KILOGRAMS", "lb": "POUNDS"}}),
+            ),
+            // CR11: one definition per further kind.
+            def("custom.title", "Title", CoreType::Text, &[], json!({})),
+            def("custom.story", "Story", CoreType::RichText, &[], json!({})),
+            def("custom.link", "Link", CoreType::Url, &[], json!({})),
+            def("custom.colour", "Colour", CoreType::Color, &[], json!({})),
+            def("custom.made", "Made", CoreType::Date, &[], json!({})),
+            def("custom.ref", "Ref", CoreType::Reference, &[], json!({})),
+            def("custom.tags", "Tags", CoreType::Tags, &[], json!({})),
+            def(
+                "custom.wood",
+                "Wood",
+                CoreType::MultiChoice,
+                &["Oak", "Teak"],
+                json!({}),
+            ),
+            def("custom.price", "Price", CoreType::Money, &[], json!({})),
+            def("custom.rating", "Rating", CoreType::Rating, &[], json!({})),
+            def(
+                "custom.photos",
+                "Photos",
+                CoreType::MediaList,
+                &[],
+                json!({}),
             ),
         ]
     }
@@ -568,11 +647,6 @@ mod tests {
                 "quantity",
                 json!(9),
             ),
-            (
-                c("extensions", TestKind::AnyOf, &["2"], None),
-                "extensions",
-                json!(2),
-            ),
         ];
         for (cond, key, value) in cases {
             let p = props(&[(key, value)]);
@@ -658,6 +732,276 @@ mod tests {
         assert_eq!(
             rule_text(&[c("extensions", TestKind::Is, &[], None)], &props(&[])),
             "New set"
+        );
+    }
+
+    // CR11 (PR v7): every kind but the photo list, `any_of` with one rule per kind.
+
+    fn any(key: &str, values: &[&str]) -> Condition {
+        c(key, TestKind::AnyOf, values, None)
+    }
+
+    #[test]
+    fn cr11_c1a_every_kind_but_the_photo_list_is_comparable() {
+        for kind in CoreType::ALL {
+            assert_eq!(comparable(kind), kind != CoreType::MediaList, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn cr11_c1b_the_tests_each_kind_offers() {
+        use CoreType as T;
+        use TestKind as K;
+        let numbers = vec![K::AnyOf, K::Is, K::AtLeast, K::AtMost, K::Between];
+        for kind in CoreType::ALL {
+            let expected: Vec<TestKind> = match kind {
+                T::Choice
+                | T::MultiChoice
+                | T::Text
+                | T::Textarea
+                | T::RichText
+                | T::Url
+                | T::Color
+                | T::Date
+                | T::Reference
+                | T::Tags
+                | T::Money => vec![K::AnyOf],
+                T::Boolean => vec![K::AnyOf, K::Yes, K::No],
+                T::Integer | T::Decimal | T::Rating | T::Dimension | T::Weight => numbers.clone(),
+                T::MediaList => vec![],
+            };
+            let got: Vec<TestKind> = TestKind::ALL
+                .into_iter()
+                .filter(|t| fits(kind, *t))
+                .collect();
+            assert_eq!(got, expected, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn cr11_c2a_choice_any_of_by_name_key() {
+        assert!(holds_with(
+            &any("table_shape", &["round"]),
+            "table_shape",
+            json!("Round")
+        ));
+        assert!(!holds_with(
+            &any("table_shape", &["Square"]),
+            "table_shape",
+            json!("Round")
+        ));
+    }
+
+    #[test]
+    fn cr11_c2b_text_any_of_by_name_key() {
+        assert!(holds_with(
+            &any("title", &["oak table"]),
+            "title",
+            json!("Oak  Table")
+        ));
+        assert!(!holds_with(
+            &any("title", &["oak"]),
+            "title",
+            json!("Oak  Table")
+        ));
+    }
+
+    #[test]
+    fn cr11_c2c_long_texts_any_of_by_name_key() {
+        for key in ["notes", "story"] {
+            let value = json!("Line one\nLine two");
+            assert!(
+                holds_with(&any(key, &["line one line two"]), key, value.clone()),
+                "{key}"
+            );
+            assert!(!holds_with(&any(key, &["line one"]), key, value), "{key}");
+        }
+    }
+
+    #[test]
+    fn cr11_c2d_url_any_of() {
+        let value = json!("https://shop.se/a");
+        assert!(holds_with(
+            &any("link", &["https://shop.se/a"]),
+            "link",
+            value.clone()
+        ));
+        assert!(!holds_with(
+            &any("link", &["https://shop.se/b"]),
+            "link",
+            value
+        ));
+    }
+
+    #[test]
+    fn cr11_c2e_color_any_of() {
+        assert!(holds_with(
+            &any("colour", &["#A1B2C3"]),
+            "colour",
+            json!("#a1b2c3")
+        ));
+        assert!(!holds_with(
+            &any("colour", &["#a1b2c4"]),
+            "colour",
+            json!("#a1b2c3")
+        ));
+    }
+
+    #[test]
+    fn cr11_c2f_date_any_of() {
+        assert!(holds_with(
+            &any("made", &["2024-02-29"]),
+            "made",
+            json!("2024-02-29")
+        ));
+        assert!(!holds_with(
+            &any("made", &["2024-03-01"]),
+            "made",
+            json!("2024-02-29")
+        ));
+    }
+
+    #[test]
+    fn cr11_c2g_reference_any_of_by_its_text() {
+        assert!(holds_with(
+            &any("ref", &["gid://shopify/Metaobject/7"]),
+            "ref",
+            json!("gid://shopify/Metaobject/7")
+        ));
+        assert!(holds_with(
+            &any("ref", &["{\"id\":7}"]),
+            "ref",
+            json!({"id": 7})
+        ));
+        assert!(!holds_with(&any("ref", &["8"]), "ref", json!({"id": 7})));
+    }
+
+    #[test]
+    fn cr11_c3a_multi_choice_one_element_among_the_values() {
+        let value = json!(["Oak", "Teak"]);
+        assert!(holds_with(&any("wood", &["teak"]), "wood", value.clone()));
+        assert!(!holds_with(&any("wood", &["Pine"]), "wood", value));
+    }
+
+    #[test]
+    fn cr11_c3b_tags_one_tag_among_the_values() {
+        let value = json!(["vintage", "danish"]);
+        assert!(holds_with(&any("tags", &["Danish"]), "tags", value.clone()));
+        assert!(!holds_with(&any("tags", &["swedish"]), "tags", value));
+    }
+
+    #[test]
+    fn cr11_c3c_boolean_any_of_yes_no() {
+        let got = [
+            holds_with(&any("folding", &["yes"]), "folding", json!(true)),
+            holds_with(&any("folding", &["no"]), "folding", json!(true)),
+            holds_with(&any("folding", &["no"]), "folding", json!(false)),
+            holds_with(&any("folding", &["yes", "no"]), "folding", json!(false)),
+            holds_with(
+                &c("folding", TestKind::Yes, &[], None),
+                "folding",
+                json!(true),
+            ),
+        ];
+        assert_eq!(got, [true, false, true, true, true]);
+    }
+
+    #[test]
+    fn cr11_c3d_money_the_amount_only() {
+        let value = json!({"amount": "1500", "currency": "SEK"});
+        assert!(holds_with(&any("price", &["1500"]), "price", value.clone()));
+        assert!(!holds_with(&any("price", &["1499"]), "price", value));
+    }
+
+    #[test]
+    fn cr11_c4a_integer_any_of_each_value_as_is() {
+        assert!(holds_with(
+            &any("extensions", &["1", "2"]),
+            "extensions",
+            json!(2)
+        ));
+        assert!(!holds_with(
+            &any("extensions", &["3"]),
+            "extensions",
+            json!(2)
+        ));
+    }
+
+    #[test]
+    fn cr11_c4b_decimal_and_rating_any_of() {
+        assert!(holds_with(&any("depth", &["1.5"]), "depth", json!("1.5")));
+        let rating = json!({"value": "4", "min": "1", "max": "5"});
+        assert!(holds_with(
+            &any("rating", &["4", "5"]),
+            "rating",
+            rating.clone()
+        ));
+        assert!(!holds_with(&any("rating", &["3"]), "rating", rating));
+    }
+
+    #[test]
+    fn cr11_c4c_measurement_any_of_with_the_unit_rule() {
+        let cond = c(
+            "width",
+            TestKind::AnyOf,
+            &["120", "140"],
+            Some("CENTIMETERS"),
+        );
+        assert!(holds_with(
+            &cond,
+            "width",
+            json!({"value": "1200", "unit": "MILLIMETERS"})
+        ));
+        assert!(!holds_with(
+            &cond,
+            "width",
+            json!({"value": "1200", "unit": "INCHES"})
+        ));
+    }
+
+    #[test]
+    fn cr11_c4d_incomplete_any_of() {
+        let cases = [
+            (any("table_shape", &[]), "table_shape", json!("Round")),
+            (any("folding", &["maybe"]), "folding", json!(true)),
+            (any("extensions", &["1,5"]), "extensions", json!(1)),
+        ];
+        for (cond, key, value) in cases {
+            let p = props(&[(key, value)]);
+            assert_eq!(state(&cond, &p), ConditionState::Incomplete, "{cond:?}");
+            assert!(!holds(&cond, &p), "{cond:?}");
+        }
+    }
+
+    #[test]
+    fn cr11_c8a_condition_text_for_any_of() {
+        let p = props(&[]);
+        let text = |cond: Condition| condition_text(&cond, p.get(&cond.key));
+        assert_eq!(
+            text(any("extensions", &["1", "2"])).as_deref(),
+            Some("Extensions is 1 or 2")
+        );
+        assert_eq!(
+            text(any("folding", &["yes"])).as_deref(),
+            Some("Folding is yes")
+        );
+        assert_eq!(
+            text(c(
+                "width",
+                TestKind::AnyOf,
+                &["120", "140"],
+                Some("CENTIMETERS")
+            ))
+            .as_deref(),
+            Some("Width is 120 or 140 cm")
+        );
+        assert_eq!(
+            text(any("price", &["1500"])).as_deref(),
+            Some("Price is 1500")
+        );
+        assert_eq!(
+            text(any("notes", &["chipped"])).as_deref(),
+            Some("Notes is chipped")
         );
     }
 }

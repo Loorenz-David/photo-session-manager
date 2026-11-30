@@ -295,29 +295,12 @@ fn cr8_c11a_conditions_are_validated() {
     let t = table(&a);
     let (r, _) = r2(&a, &t);
     let before = rules(&a).rules(t.id).unwrap();
-    let product_title = ConditionInput {
-        key: "product.title".into(),
-        test: TestKind::AnyOf,
-        values: vec!["Table".into()],
-        unit: None,
-    };
+    // CR11 (RE1 v7): `notes`, `product.title`, `extensions any_of` and a made-up option are now
+    // accepted; CR11·C7(c) covers the new refusals.
     let cases = [
-        (
-            cond("notes", TestKind::AnyOf, &["x"], None),
-            "not a property of Table",
-        ),
-        (product_title, "not a property of Table"),
-        (
-            cond("extensions", TestKind::AnyOf, &["2"], None),
-            "the condition does not fit the property",
-        ),
         (
             cond("extensions", TestKind::Is, &["two"], None),
             "not a number",
-        ),
-        (
-            cond("table_shape", TestKind::AnyOf, &["Hexagon"], None),
-            "not one of the property's options",
         ),
         (
             cond("width", TestKind::AtLeast, &["120"], Some("FEET")),
@@ -617,26 +600,4 @@ fn cr8_c15b_an_option_the_shop_removed_stays_visible_as_stale() {
     assert_eq!(shape.state, ConditionState::Ready);
     assert_eq!(shape.condition.values, vec!["Round", "Oval"]);
     assert_eq!(shape.stale_values, vec!["Oval"]);
-}
-
-#[test]
-fn cr8_c15c_rule_fields_are_the_comparable_shop_fields_of_the_form() {
-    let a = app();
-    shop(&a);
-    let keys: Vec<String> = rules(&a)
-        .rule_fields("Table")
-        .unwrap()
-        .into_iter()
-        .map(|d| d.key)
-        .collect();
-    assert_eq!(
-        keys,
-        vec![
-            "custom.extensions",
-            "custom.table_shape",
-            "custom.quantity",
-            "custom.width",
-            "custom.folding"
-        ]
-    );
 }

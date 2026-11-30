@@ -20,9 +20,8 @@ use crate::{
     },
     mechanisms::{
         name_key::name_key,
-        property_rules::{fits, rule_text, state},
+        property_rules::{fits, number_text, rule_text, state},
         template::{Entry, effective, entry_container, left_out, sequences},
-        values::canonical_decimal,
     },
     ports::{
         clock::Clock,
@@ -101,42 +100,45 @@ fn form_properties(
         .collect())
 }
 
-/// RE1 validation and normalisation of one condition against its definition. `kept` are the
-/// values the rule already stores for this key (an option the shop removed stays allowed).
-fn condition_of(
-    input: ConditionInput,
-    definition: &Definition,
-    kept: &[String],
-) -> Result<Condition> {
+/// RE1 (v7) validation and normalisation of one condition against its definition: made-up
+/// values are stored; texts trimmed, empty ones and `name_key` duplicates dropped; numbers through
+/// `number_text`; a boolean `any_of` value is `yes` or `no`.
+fn condition_of(input: ConditionInput, definition: &Definition) -> Result<Condition> {
     let kind = definition.core_type;
     if !fits(kind, input.test) {
         return Err(invalid("the condition does not fit the property"));
     }
     let mut values: Vec<String> = Vec::new();
     match kind {
-        CoreType::Choice | CoreType::MultiChoice => {
-            for value in input.values {
-                if !definition.choices.contains(&value) && !kept.contains(&value) {
-                    return Err(invalid("not one of the property's options"));
-                }
-                if !values.contains(&value) {
-                    values.push(value);
+        CoreType::Boolean => {
+            if input.test == TestKind::AnyOf {
+                for value in input.values {
+                    let value = value.trim().to_owned();
+                    if value != "yes" && value != "no" {
+                        return Err(invalid("not yes or no"));
+                    }
+                    if !values.contains(&value) {
+                        values.push(value);
+                    }
                 }
             }
         }
-        CoreType::Text => {
+        CoreType::Integer
+        | CoreType::Decimal
+        | CoreType::Rating
+        | CoreType::Dimension
+        | CoreType::Weight
+        | CoreType::Money => {
+            for value in input.values {
+                values.push(number_text(&value).ok_or_else(|| invalid("not a number"))?);
+            }
+        }
+        _ => {
             for value in input.values {
                 let value = value.trim().to_owned();
                 if !value.is_empty() && !values.iter().any(|v| name_key(v) == name_key(&value)) {
                     values.push(value);
                 }
-            }
-        }
-        CoreType::Boolean => {}
-        _ => {
-            for value in input.values {
-                values
-                    .push(canonical_decimal(value.trim()).ok_or_else(|| invalid("not a number"))?);
             }
         }
     }
@@ -508,13 +510,7 @@ impl<'a> TemplateRulesService<'a> {
                 let definition = fields.iter().find(|d| d.key == input.key).ok_or_else(|| {
                     Error::InvalidValue(format!("not a property of {}", template.item_type))
                 })?;
-                let kept: Vec<String> = rule
-                    .conditions
-                    .iter()
-                    .filter(|c| c.key == input.key)
-                    .flat_map(|c| c.values.iter().cloned())
-                    .collect();
-                written.push(condition_of(input, definition, &kept)?);
+                written.push(condition_of(input, definition)?);
             }
             let props = form_properties(tx, &template.item_type, self.integration)?;
             rule.auto_name = rule_text(&written, &props);
