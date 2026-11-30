@@ -9,7 +9,9 @@ use crate::domain::{
     publish::{DefinitionLink, Notification, PhotoLink, PublishItem},
     session::{LatestPublish, Session, SessionDto, SessionListRecord},
     storage::{ArchivedImage, DeletedRows, ItemRetention, PhotoDenial},
-    template::{PlaceRow, Presets, ShotBinding, ShotKey, Template, TemplateSummary},
+    template::{
+        PlaceRow, Presets, Rule, SessionRule, ShotBinding, ShotKey, Template, TemplateSummary,
+    },
 };
 use crate::mechanisms::remote::RemoteInput;
 
@@ -51,6 +53,27 @@ pub struct FrameCommit {
 
 pub trait StoreTx {
     fn template_for_session(&self, session_id: i64) -> Result<Option<Template>>;
+    /// CR8: the type template `id` (`NotFound("template")` when absent).
+    fn template_by_id(&self, id: i64) -> Result<Template>;
+    /// CR8 ET1: the template's rules in list order, each with its conditions (in order), changes
+    /// and added shots (`example_path` not filled).
+    fn template_rules(&self, template_id: i64) -> Result<Vec<Rule>>;
+    /// CR8: the template a rule belongs to, `None` when there is no such rule.
+    fn template_rule_owner(&self, rule_id: i64) -> Result<Option<i64>>;
+    /// CR8: the rule an added shot belongs to, `None` when there is no such shot.
+    fn template_rule_shot_owner(&self, shot_id: i64) -> Result<Option<i64>>;
+    /// CR8: a new rule at the end of the template's list (no condition, auto name "New rule").
+    fn template_rule_insert(&mut self, template_id: i64, at: i64) -> Result<i64>;
+    /// CR8 ET1: writes the rule's position, names, conditions and changes (replaced), and its
+    /// added shots (upserted by id; the rule's shots not in `rule.added` are deleted).
+    fn template_rule_save(&mut self, rule: &Rule, at: i64) -> Result<()>;
+    /// CR8 ET3: a new added shot of the rule with default presets; its id (≥ 2^40).
+    fn template_rule_shot_insert(&mut self, rule_id: i64) -> Result<i64>;
+    /// CR8: deletes the rule with its conditions, changes and added shots.
+    fn template_rule_delete(&mut self, rule_id: i64) -> Result<()>;
+    /// CR8 RU2: the session's stored rule row.
+    fn session_rule(&self, session_id: i64) -> Result<Option<SessionRule>>;
+    fn session_rule_put(&mut self, row: &SessionRule) -> Result<()>;
     fn shot_keys(&self, session_id: i64) -> Result<Vec<ShotKey>>;
     fn hold_times(&self, session_id: i64, now_ms: i64) -> Result<Vec<(i64, i64)>>;
     /// The binding of a `camera_exposures` row (`None` when `shot_bound = 0` or no such row).

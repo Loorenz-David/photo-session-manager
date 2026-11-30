@@ -520,6 +520,70 @@ fn c1a_open_creates_all_domain_columns() {
                 "pending_frame_y",
             ],
         ),
+        // CR8 (`ensure_template_rule_tables`): property rules on a template and the rule a
+        // session's slots were written with.
+        (
+            "template_rules",
+            &[
+                "id",
+                "template_id",
+                "position",
+                "name",
+                "auto_name",
+                "created_at",
+                "updated_at",
+            ],
+        ),
+        (
+            "template_rule_conditions",
+            &[
+                "id",
+                "rule_id",
+                "position",
+                "integration",
+                "key",
+                "kind",
+                "test",
+                "rule_values",
+                "unit",
+            ],
+        ),
+        (
+            "template_rule_changes",
+            &[
+                "rule_id",
+                "container_id",
+                "left_out",
+                "split",
+                "shape",
+                "zoom",
+                "frame_x",
+                "frame_y",
+            ],
+        ),
+        (
+            "template_rule_shots",
+            &[
+                "id",
+                "rule_id",
+                "example_file",
+                "name",
+                "description",
+                "split",
+                "shape",
+                "zoom",
+                "frame_x",
+                "frame_y",
+                "final_after",
+                "final_rank",
+                "shoot_after",
+                "shoot_rank",
+            ],
+        ),
+        (
+            "session_template_rules",
+            &["session_id", "rule_id", "slots"],
+        ),
         // LV2 (`ensure_live_columns`): one row per paired phone (only the token's hash).
         (
             "phone_pairings",

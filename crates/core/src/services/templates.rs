@@ -70,7 +70,7 @@ impl<'a> TemplatesService<'a> {
         }
         Ok(())
     }
-    fn copy_example(&self, template_id: i64, source: &Path) -> Result<String> {
+    pub(crate) fn copy_example(&self, template_id: i64, source: &Path) -> Result<String> {
         let file = format!("{}.jpg", uuid::Uuid::new_v4());
         let dest = self.folder.join(template_id.to_string()).join(&file);
         match self.imaging.thumbnail(source, &dest, 1600) {

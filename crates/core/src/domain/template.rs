@@ -1,4 +1,5 @@
 use crate::domain::composition::Shape;
+use crate::domain::property_rule::{Condition, ConditionState};
 use serde::{Deserialize, Serialize};
 
 /// 10G §3 "Frame position" (CR7 FP1): where the zoomed crop sits in the room the zoom leaves in the
@@ -47,6 +48,115 @@ pub struct Template {
     pub id: i64,
     pub item_type: String,
     pub containers: Vec<Container>,
+    /// CR8 ET2: the property rule this effective template applies; `None` for a type template.
+    #[serde(default)]
+    pub rule: Option<RuleInUse>,
+}
+
+/// CR8 ET2: the rule an effective template applies (its display name: `name ?? auto_name`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuleInUse {
+    pub id: i64,
+    pub name: String,
+}
+
+/// CR8 ET1: a rule's change of one type shot. `None` fields follow the type's current value;
+/// `shape: Some(None)` = no shape preset.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShotChange {
+    pub container_id: i64,
+    pub left_out: bool,
+    pub split: Option<bool>,
+    pub shape: Option<Option<Shape>>,
+    pub zoom: Option<u8>,
+    pub frame_position: Option<FramePosition>,
+}
+
+/// CR8 ET1: a shot a rule adds, placed after a type container in each order (`None` = before
+/// the first), ranked among the added shots of the same anchor. Its id is ≥ `RULE_SHOT_ID_BASE`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AddedShot {
+    pub id: i64,
+    pub example_file: Option<String>,
+    pub example_path: Option<String>,
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub presets: Presets,
+    pub final_after: Option<i64>,
+    pub final_rank: i64,
+    pub shoot_after: Option<i64>,
+    pub shoot_rank: i64,
+}
+
+/// CR8 ET1 (10G §11 rules 1–2): a property rule on a template, stored as differences only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rule {
+    pub id: i64,
+    pub template_id: i64,
+    pub position: i64,
+    pub name: Option<String>,
+    pub auto_name: String,
+    pub conditions: Vec<Condition>,
+    pub changes: Vec<ShotChange>,
+    pub added: Vec<AddedShot>,
+}
+
+/// CR8 RU2: the rule in use for a session and the `(final_no, container_id)` pairs of the
+/// effective template its slots were written with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionRule {
+    pub session_id: i64,
+    pub rule_id: Option<i64>,
+    pub slots: Vec<(i64, i64)>,
+}
+
+/// CR8 RE1: how a shot of a rule differs from the type's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShotMark {
+    Template,
+    Changed,
+    Added,
+    LeftOut,
+}
+
+/// CR8 RE1: one shot as the rule editor shows it (left-out shots included, numbered 0).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuleShotView {
+    pub container: Container,
+    pub mark: ShotMark,
+    pub final_index: i64,
+    pub shoot_index: i64,
+}
+
+/// CR8 RE1: one condition as the rule editor shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConditionView {
+    pub condition: Condition,
+    pub label: String,
+    pub state: ConditionState,
+    pub stale_values: Vec<String>,
+}
+
+/// CR8 RE1: a rule read back for the editor.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuleView {
+    pub id: i64,
+    pub position: i64,
+    pub name: Option<String>,
+    pub display_name: String,
+    pub sentence: String,
+    pub usable: bool,
+    pub conditions: Vec<ConditionView>,
+    pub shots: Vec<RuleShotView>,
+}
+
+/// CR8 RE1: which of a rule's two orders a list sets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OrderKind {
+    Final,
+    Shooting,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

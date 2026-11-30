@@ -90,3 +90,70 @@ pub fn ensure_live_columns(conn: &Connection) -> rusqlite::Result<()> {
     )?;
     Ok(())
 }
+
+/// CR8 ET1, ET3: the property rules of shooting templates (five tables, `IF NOT EXISTS`, on every
+/// open; no numbered migration). An older build never reads them. `template_rule_shots` ids start
+/// at `RULE_SHOT_ID_BASE` (2^40): `sqlite_sequence` is seeded once, so an added shot's id is never
+/// reused and never equals a type container's rowid.
+pub fn ensure_template_rule_tables(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS template_rules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        template_id INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        name TEXT,
+        auto_name TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS template_rule_conditions (
+        id INTEGER PRIMARY KEY,
+        rule_id INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        integration TEXT NOT NULL,
+        key TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        test TEXT NOT NULL,
+        rule_values TEXT NOT NULL DEFAULT '[]',
+        unit TEXT
+    );
+    CREATE TABLE IF NOT EXISTS template_rule_changes (
+        rule_id INTEGER NOT NULL,
+        container_id INTEGER NOT NULL,
+        left_out INTEGER NOT NULL DEFAULT 0,
+        split INTEGER,
+        shape TEXT,
+        zoom INTEGER,
+        frame_x INTEGER,
+        frame_y INTEGER,
+        PRIMARY KEY (rule_id, container_id)
+    );
+    CREATE TABLE IF NOT EXISTS template_rule_shots (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        rule_id INTEGER NOT NULL,
+        example_file TEXT,
+        name TEXT,
+        description TEXT,
+        split INTEGER NOT NULL DEFAULT 0,
+        shape TEXT,
+        zoom INTEGER NOT NULL DEFAULT 0,
+        frame_x INTEGER,
+        frame_y INTEGER,
+        final_after INTEGER,
+        final_rank INTEGER NOT NULL DEFAULT 0,
+        shoot_after INTEGER,
+        shoot_rank INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS session_template_rules (
+        session_id INTEGER PRIMARY KEY,
+        rule_id INTEGER,
+        slots TEXT NOT NULL
+    );",
+    )?;
+    conn.execute(
+        "INSERT INTO sqlite_sequence(name, seq) SELECT 'template_rule_shots', ?1 \
+         WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='template_rule_shots')",
+        [psm_core::mechanisms::template::RULE_SHOT_ID_BASE - 1],
+    )?;
+    Ok(())
+}

@@ -270,6 +270,21 @@ pub fn form_keys(
         .collect())
 }
 
+/// CR8 PR2: the definitions of the fields `form_get` shows for `item_type` (`form_keys`), in
+/// `active_definitions` order (built-in Product fields, the integration's in import order, then
+/// the other built-in fields).
+pub(crate) fn form_fields(
+    tx: &dyn StoreTx,
+    item_type: &str,
+    integration: Option<&str>,
+) -> Result<Vec<Definition>> {
+    let keys = form_keys(tx, item_type, integration)?;
+    Ok(active_definitions(tx, integration)?
+        .into_iter()
+        .filter(|d| keys.contains(&d.key))
+        .collect())
+}
+
 /// The item's title presented as the value of `product.title`: the title has one home, `items.title`
 /// (ch05), so this is the single source of the field. An empty title is no value.
 fn title_value(item: &Item) -> Option<Value> {

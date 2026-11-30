@@ -19,6 +19,7 @@ use psm_core::{
         live::PhonePairing,
         output::slot_name,
         photo::{Classification, Integrity, NewPhoto, Photo, PhotoSource},
+        property_rule::{Condition, TestKind},
         publish::{DefinitionLink, Notification, PhotoLink, PublishItem},
         research::{Feedback, FeedbackAction},
         session::{
@@ -26,8 +27,8 @@ use psm_core::{
         },
         storage::{ArchivedImage, ItemRetention},
         template::{
-            Container, FramePosition, PlaceRow, Presets, ShotBinding, ShotKey, Template,
-            TemplateSummary,
+            AddedShot, Container, FramePosition, PlaceRow, Presets, Rule, SessionRule, ShotBinding,
+            ShotChange, ShotKey, Template, TemplateSummary,
         },
     },
     mechanisms::{
@@ -63,6 +64,7 @@ impl SqliteStore {
         super::ensure::ensure_research_columns(&conn)?;
         super::ensure::ensure_live_columns(&conn)?;
         super::ensure::ensure_template_columns(&conn)?;
+        super::ensure::ensure_template_rule_tables(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
             default_shape: shape.to_string(),
@@ -208,7 +210,226 @@ fn template_read(conn: &Connection, id: i64) -> Result<Template> {
         id,
         item_type,
         containers,
+        rule: None,
     })
+}
+
+fn frame_of(x: Option<u8>, y: Option<u8>) -> Option<FramePosition> {
+    match (x, y) {
+        (Some(x), Some(y)) => Some(FramePosition { x, y }),
+        _ => None,
+    }
+}
+
+/// CR8 ET1: the template's rules in list order with their conditions, changes and added shots.
+fn template_rules_read(conn: &Connection, template_id: i64) -> Result<Vec<Rule>> {
+    let mut stmt = conn
+        .prepare("SELECT id, position, name, auto_name FROM template_rules WHERE template_id=?1 ORDER BY position, id")
+        .map_err(db)?;
+    let heads = stmt
+        .query_map([template_id], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, String>(3)?,
+            ))
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)?;
+    let mut rules = Vec::with_capacity(heads.len());
+    for (id, position, name, auto_name) in heads {
+        rules.push(Rule {
+            id,
+            template_id,
+            position,
+            name,
+            auto_name,
+            conditions: rule_conditions_read(conn, id)?,
+            changes: rule_changes_read(conn, id)?,
+            added: rule_shots_read(conn, id)?,
+        });
+    }
+    Ok(rules)
+}
+
+fn rule_conditions_read(conn: &Connection, rule_id: i64) -> Result<Vec<Condition>> {
+    let mut stmt = conn
+        .prepare("SELECT integration, key, kind, test, rule_values, unit FROM template_rule_conditions WHERE rule_id=?1 ORDER BY position, id")
+        .map_err(db)?;
+    let rows = stmt
+        .query_map([rule_id], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, String>(4)?,
+                r.get::<_, Option<String>>(5)?,
+            ))
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)?;
+    rows.into_iter()
+        .map(|(integration, key, kind, test, values, unit)| {
+            Ok(Condition {
+                integration,
+                key,
+                kind: CoreType::parse(&kind)
+                    .ok_or_else(|| Error::InvalidData(format!("rule condition kind {kind}")))?,
+                test: TestKind::parse(&test)
+                    .ok_or_else(|| Error::InvalidData(format!("rule condition test {test}")))?,
+                values: serde_json::from_str(&values)
+                    .map_err(|e| Error::InvalidData(e.to_string()))?,
+                unit,
+            })
+        })
+        .collect()
+}
+
+fn rule_changes_read(conn: &Connection, rule_id: i64) -> Result<Vec<ShotChange>> {
+    let mut stmt = conn
+        .prepare("SELECT container_id, left_out, split, shape, zoom, frame_x, frame_y FROM template_rule_changes WHERE rule_id=?1 ORDER BY container_id")
+        .map_err(db)?;
+    stmt.query_map([rule_id], |r| {
+        let shape: Option<String> = r.get(3)?;
+        let shape = match shape {
+            None => None,
+            Some(text) if text == "none" => Some(None),
+            Some(text) => Some(Some(parse_enum(text)?)),
+        };
+        Ok(ShotChange {
+            container_id: r.get(0)?,
+            left_out: r.get::<_, i64>(1)? != 0,
+            split: r.get::<_, Option<i64>>(2)?.map(|v| v != 0),
+            shape,
+            zoom: r.get(4)?,
+            frame_position: frame_of(r.get(5)?, r.get(6)?),
+        })
+    })
+    .map_err(db)?
+    .collect::<rusqlite::Result<Vec<_>>>()
+    .map_err(db)
+}
+
+fn rule_shots_read(conn: &Connection, rule_id: i64) -> Result<Vec<AddedShot>> {
+    let mut stmt = conn
+        .prepare("SELECT id, example_file, name, description, split, shape, zoom, frame_x, frame_y, final_after, final_rank, shoot_after, shoot_rank FROM template_rule_shots WHERE rule_id=?1 ORDER BY id")
+        .map_err(db)?;
+    stmt.query_map([rule_id], |r| {
+        let shape: Option<String> = r.get(5)?;
+        Ok(AddedShot {
+            id: r.get(0)?,
+            example_file: r.get(1)?,
+            example_path: None,
+            name: r.get(2)?,
+            description: r.get(3)?,
+            presets: Presets {
+                split: r.get::<_, i64>(4)? != 0,
+                shape: shape.map(parse_enum).transpose()?,
+                zoom: r.get(6)?,
+                frame_position: frame_of(r.get(7)?, r.get(8)?).unwrap_or(FramePosition::CENTRE),
+            },
+            final_after: r.get(9)?,
+            final_rank: r.get(10)?,
+            shoot_after: r.get(11)?,
+            shoot_rank: r.get(12)?,
+        })
+    })
+    .map_err(db)?
+    .collect::<rusqlite::Result<Vec<_>>>()
+    .map_err(db)
+}
+
+/// CR8: the rule's rows (conditions, changes, added shots) and the rule itself.
+fn template_rule_rows_delete(conn: &Connection, rule_id: i64) -> Result<()> {
+    for sql in [
+        "DELETE FROM template_rule_conditions WHERE rule_id=?1",
+        "DELETE FROM template_rule_changes WHERE rule_id=?1",
+        "DELETE FROM template_rule_shots WHERE rule_id=?1",
+        "DELETE FROM template_rules WHERE id=?1",
+    ] {
+        conn.execute(sql, [rule_id]).map_err(db)?;
+    }
+    Ok(())
+}
+
+/// CR8 ET4: a type container is removed: its change rows go, and each added shot anchored to it
+/// (per order) is anchored to its predecessor in that order (`None` when it was first), after
+/// the added shots already anchored there.
+fn template_rules_forget_container(
+    conn: &Connection,
+    old: &Template,
+    container_id: i64,
+) -> Result<()> {
+    conn.execute(
+        "DELETE FROM template_rule_changes WHERE container_id=?1 AND rule_id IN (SELECT id FROM template_rules WHERE template_id=?2)",
+        params![container_id, old.id],
+    )
+    .map_err(db)?;
+    for (after, rank, by_shoot) in [
+        ("final_after", "final_rank", false),
+        ("shoot_after", "shoot_rank", true),
+    ] {
+        let mut order: Vec<&Container> = old.containers.iter().collect();
+        order.sort_by_key(|c| if by_shoot { c.shoot_no } else { c.final_no });
+        let Some(at) = order.iter().position(|c| c.id == container_id) else {
+            continue;
+        };
+        let predecessor = at.checked_sub(1).map(|i| order[i].id);
+        let rules = {
+            let mut stmt = conn
+                .prepare(&format!(
+                    "SELECT DISTINCT s.rule_id FROM template_rule_shots s JOIN template_rules r ON r.id=s.rule_id WHERE r.template_id=?1 AND s.{after}=?2"
+                ))
+                .map_err(db)?;
+            stmt.query_map(params![old.id, container_id], |r| r.get::<_, i64>(0))
+                .map_err(db)?
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .map_err(db)?
+        };
+        for rule_id in rules {
+            // Behind the shots already anchored at the predecessor, in their own rank order.
+            let offset: i64 = conn
+                .query_row(
+                    &format!(
+                        "SELECT COALESCE(MAX({rank}), -1) + 1 FROM template_rule_shots WHERE rule_id=?1 AND {after} IS ?2"
+                    ),
+                    params![rule_id, predecessor],
+                    |r| r.get(0),
+                )
+                .map_err(db)?;
+            conn.execute(
+                &format!(
+                    "UPDATE template_rule_shots SET {rank}={rank}+?3, {after}=?4 WHERE rule_id=?1 AND {after}=?2"
+                ),
+                params![rule_id, container_id, offset, predecessor],
+            )
+            .map_err(db)?;
+        }
+    }
+    Ok(())
+}
+
+fn session_rule_read(conn: &Connection, session_id: i64) -> Result<Option<SessionRule>> {
+    let row: Option<(Option<i64>, String)> = conn
+        .query_row(
+            "SELECT rule_id, slots FROM session_template_rules WHERE session_id=?1",
+            [session_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(db)?;
+    row.map(|(rule_id, slots)| {
+        Ok(SessionRule {
+            session_id,
+            rule_id,
+            slots: serde_json::from_str(&slots).map_err(|e| Error::InvalidData(e.to_string()))?,
+        })
+    })
+    .transpose()
 }
 
 fn photo_place_read(conn: &Connection, photo_id: i64) -> Result<Option<PlaceRow>> {
@@ -901,6 +1122,145 @@ fn feedback_rows(
 }
 
 impl StoreTx for SqliteTx<'_> {
+    fn template_by_id(&self, id: i64) -> Result<Template> {
+        template_read(&self.tx, id)
+    }
+    fn template_rules(&self, template_id: i64) -> Result<Vec<Rule>> {
+        template_rules_read(&self.tx, template_id)
+    }
+    fn template_rule_owner(&self, rule_id: i64) -> Result<Option<i64>> {
+        self.tx
+            .query_row(
+                "SELECT template_id FROM template_rules WHERE id=?1",
+                [rule_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db)
+    }
+    fn template_rule_shot_owner(&self, shot_id: i64) -> Result<Option<i64>> {
+        self.tx
+            .query_row(
+                "SELECT rule_id FROM template_rule_shots WHERE id=?1",
+                [shot_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db)
+    }
+    fn template_rule_insert(&mut self, template_id: i64, at: i64) -> Result<i64> {
+        self.tx
+            .execute(
+                "INSERT INTO template_rules(template_id, position, name, auto_name, created_at, updated_at) \
+                 VALUES (?1, (SELECT COALESCE(MAX(position), 0) + 1 FROM template_rules WHERE template_id=?1), NULL, 'New rule', ?2, ?2)",
+                params![template_id, at],
+            )
+            .map_err(db)?;
+        Ok(self.tx.last_insert_rowid())
+    }
+    fn template_rule_save(&mut self, rule: &Rule, at: i64) -> Result<()> {
+        let tx = &self.tx;
+        tx.execute(
+            "UPDATE template_rules SET position=?2, name=?3, auto_name=?4, updated_at=?5 WHERE id=?1",
+            params![rule.id, rule.position, rule.name, rule.auto_name, at],
+        )
+        .map_err(db)?;
+        tx.execute(
+            "DELETE FROM template_rule_conditions WHERE rule_id=?1",
+            [rule.id],
+        )
+        .map_err(db)?;
+        for (n, c) in rule.conditions.iter().enumerate() {
+            let values =
+                serde_json::to_string(&c.values).map_err(|e| Error::InvalidData(e.to_string()))?;
+            tx.execute(
+                "INSERT INTO template_rule_conditions(rule_id, position, integration, key, kind, test, rule_values, unit) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+                params![rule.id, n as i64 + 1, c.integration, c.key, c.kind.as_str(), c.test.as_str(), values, c.unit],
+            )
+            .map_err(db)?;
+        }
+        tx.execute(
+            "DELETE FROM template_rule_changes WHERE rule_id=?1",
+            [rule.id],
+        )
+        .map_err(db)?;
+        for ch in &rule.changes {
+            let shape = ch
+                .shape
+                .map(|shape| shape.map_or("none", |s| s.as_str()).to_owned());
+            tx.execute(
+                "INSERT INTO template_rule_changes(rule_id, container_id, left_out, split, shape, zoom, frame_x, frame_y) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+                params![
+                    rule.id,
+                    ch.container_id,
+                    i64::from(ch.left_out),
+                    ch.split.map(i64::from),
+                    shape,
+                    ch.zoom,
+                    ch.frame_position.map(|p| p.x),
+                    ch.frame_position.map(|p| p.y)
+                ],
+            )
+            .map_err(db)?;
+        }
+        let kept = serde_json::to_string(&rule.added.iter().map(|a| a.id).collect::<Vec<_>>())
+            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        tx.execute(
+            "DELETE FROM template_rule_shots WHERE rule_id=?1 AND id NOT IN (SELECT value FROM json_each(?2))",
+            params![rule.id, kept],
+        )
+        .map_err(db)?;
+        for a in &rule.added {
+            tx.execute(
+                "UPDATE template_rule_shots SET example_file=?3, name=?4, description=?5, split=?6, shape=?7, zoom=?8, frame_x=?9, frame_y=?10, final_after=?11, final_rank=?12, shoot_after=?13, shoot_rank=?14 WHERE id=?1 AND rule_id=?2",
+                params![
+                    a.id,
+                    rule.id,
+                    a.example_file,
+                    a.name,
+                    a.description,
+                    i64::from(a.presets.split),
+                    a.presets.shape.map(|s| s.as_str()),
+                    a.presets.zoom,
+                    a.presets.frame_position.x,
+                    a.presets.frame_position.y,
+                    a.final_after,
+                    a.final_rank,
+                    a.shoot_after,
+                    a.shoot_rank
+                ],
+            )
+            .map_err(db)?;
+        }
+        Ok(())
+    }
+    fn template_rule_shot_insert(&mut self, rule_id: i64) -> Result<i64> {
+        self.tx
+            .execute(
+                "INSERT INTO template_rule_shots(rule_id) VALUES (?1)",
+                [rule_id],
+            )
+            .map_err(db)?;
+        Ok(self.tx.last_insert_rowid())
+    }
+    fn template_rule_delete(&mut self, rule_id: i64) -> Result<()> {
+        template_rule_rows_delete(&self.tx, rule_id)
+    }
+    fn session_rule(&self, session_id: i64) -> Result<Option<SessionRule>> {
+        session_rule_read(&self.tx, session_id)
+    }
+    fn session_rule_put(&mut self, row: &SessionRule) -> Result<()> {
+        let slots =
+            serde_json::to_string(&row.slots).map_err(|e| Error::InvalidData(e.to_string()))?;
+        self.tx
+            .execute(
+                "INSERT INTO session_template_rules(session_id, rule_id, slots) VALUES (?1,?2,?3) \
+                 ON CONFLICT(session_id) DO UPDATE SET rule_id=excluded.rule_id, slots=excluded.slots",
+                params![row.session_id, row.rule_id, slots],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
     fn template_for_session(&self, session_id: i64) -> Result<Option<Template>> {
         let Some(item_id) = session(&self.tx, session_id)?.session.item_id else {
             return Ok(None);
@@ -1974,6 +2334,10 @@ impl Store for SqliteStore {
     fn template_delete(&self, id: i64) -> Result<()> {
         template_tx(self, |tx| {
             template_read(tx, id)?;
+            // CR8 ET4: the template's rules go with it (their example files go with the folder).
+            for rule in template_rules_read(tx, id)? {
+                template_rule_rows_delete(tx, rule.id)?;
+            }
             tx.execute("DELETE FROM template_containers WHERE template_id=?1", [id])
                 .map_err(db)?;
             tx.execute("DELETE FROM shooting_templates WHERE id=?1", [id])
@@ -2030,6 +2394,7 @@ impl Store for SqliteStore {
                 .and_then(|c| c.example_file.clone());
             tx.execute("DELETE FROM template_containers WHERE id=?1", [id])
                 .map_err(db)?;
+            template_rules_forget_container(tx, &old, id)?;
             let mut final_order: Vec<_> = old.containers.iter().filter(|c| c.id != id).collect();
             final_order.sort_by_key(|c| c.final_no);
             for (n, c) in final_order.iter().enumerate() {

@@ -216,6 +216,15 @@ pub fn delete_session_rows(tx: &Transaction<'_>, session_id: i64) -> Result<Dele
         .map_err(db)?;
     }
 
+    // CR8 RU2: the rule the session's template was read with.
+    if table_exists(tx, "session_template_rules")? {
+        tx.execute(
+            "DELETE FROM session_template_rules WHERE session_id=?1",
+            [session_id],
+        )
+        .map_err(db)?;
+    }
+
     // The photos and what hangs off them.
     for table in ["compositions", "photo_places", "photo_denials"] {
         tx.execute(

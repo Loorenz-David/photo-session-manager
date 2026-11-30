@@ -18,6 +18,7 @@ mod cr2_source_link;
 mod cr5_live_measurements;
 mod cr6_live;
 mod cr7_frame_position;
+mod cr8_template_rules;
 mod h1_remote_record;
 mod h1_shopify_reads;
 mod h2_pages_and_search;

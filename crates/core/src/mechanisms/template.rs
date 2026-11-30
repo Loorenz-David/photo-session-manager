@@ -6,7 +6,9 @@ pub fn type_key(item_type: &str) -> String {
 use crate::domain::composition::{
     CompositionKind, CompositionValues, Frame, Orientation, Rect, Shape,
 };
-use crate::domain::template::{Container, FramePosition, Presets};
+use crate::domain::template::{
+    AddedShot, Container, FramePosition, Presets, Rule, RuleInUse, ShotChange, Template,
+};
 use crate::mechanisms::composition::{default_rect, turned_frame};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,6 +84,166 @@ pub fn preset_values(
         orientation,
         rect,
         ..current.clone()
+    }
+}
+
+/// CR8 ET3: the first id of a rule's added shot (`template_rule_shots` is seeded so its ids start
+/// here); a type container's rowid is far below it. Exact in JSON and TypeScript (< 2^53).
+pub const RULE_SHOT_ID_BASE: i64 = 1 << 40;
+
+/// One shot of a rule's sequence: a type container or an added shot.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Entry<'a> {
+    Type(&'a Container),
+    Added(&'a AddedShot),
+}
+
+impl Entry<'_> {
+    pub(crate) fn id(&self) -> i64 {
+        match self {
+            Entry::Type(c) => c.id,
+            Entry::Added(a) => a.id,
+        }
+    }
+}
+
+/// ET2 step 2 for one order: the base containers by `number`, each followed by the added shots
+/// anchored after it (`None` = before the first) by `(rank, id)`; an unknown anchor goes last.
+/// Left-out shots are still in the sequence.
+fn sequence<'a>(
+    base: &'a [Container],
+    added: &'a [AddedShot],
+    number: impl Fn(&Container) -> i64,
+    place: impl Fn(&AddedShot) -> (Option<i64>, i64),
+) -> Vec<Entry<'a>> {
+    let mut types: Vec<&Container> = base.iter().collect();
+    types.sort_by_key(|c| (number(c), c.id));
+    let anchored = |anchor: Option<i64>| -> Vec<Entry<'a>> {
+        let mut shots: Vec<&AddedShot> = added.iter().filter(|a| place(a).0 == anchor).collect();
+        shots.sort_by_key(|a| (place(a).1, a.id));
+        shots.into_iter().map(Entry::Added).collect()
+    };
+    let mut out = anchored(None);
+    for c in &types {
+        out.push(Entry::Type(c));
+        out.extend(anchored(Some(c.id)));
+    }
+    let mut lost: Vec<&AddedShot> = added
+        .iter()
+        .filter(|a| {
+            place(a)
+                .0
+                .is_some_and(|id| !base.iter().any(|c| c.id == id))
+        })
+        .collect();
+    lost.sort_by_key(|a| (place(a).1, a.id));
+    out.extend(lost.into_iter().map(Entry::Added));
+    out
+}
+
+/// ET2 step 2: the final and the shooting sequence of `base` under `rule`, left-out shots included.
+pub(crate) fn sequences<'a>(
+    base: &'a Template,
+    rule: &'a Rule,
+) -> (Vec<Entry<'a>>, Vec<Entry<'a>>) {
+    (
+        sequence(
+            &base.containers,
+            &rule.added,
+            |c| c.final_no,
+            |a| (a.final_after, a.final_rank),
+        ),
+        sequence(
+            &base.containers,
+            &rule.added,
+            |c| c.shoot_no,
+            |a| (a.shoot_after, a.shoot_rank),
+        ),
+    )
+}
+
+/// ET2 step 3: the base presets with a change's stored fields in place.
+pub fn changed_presets(base: &Presets, change: Option<&ShotChange>) -> Presets {
+    let Some(change) = change else {
+        return base.clone();
+    };
+    Presets {
+        split: change.split.unwrap_or(base.split),
+        shape: change.shape.unwrap_or(base.shape),
+        zoom: change.zoom.unwrap_or(base.zoom),
+        frame_position: change.frame_position.unwrap_or(base.frame_position),
+    }
+}
+
+/// An entry as a container of the rule (numbers left at 0).
+pub(crate) fn entry_container(entry: Entry<'_>, rule: &Rule) -> Container {
+    match entry {
+        Entry::Type(c) => Container {
+            presets: changed_presets(
+                &c.presets,
+                rule.changes.iter().find(|ch| ch.container_id == c.id),
+            ),
+            final_no: 0,
+            shoot_no: 0,
+            ..c.clone()
+        },
+        Entry::Added(a) => Container {
+            id: a.id,
+            final_no: 0,
+            shoot_no: 0,
+            example_file: a.example_file.clone(),
+            example_path: a.example_path.clone(),
+            presets: a.presets.clone(),
+            name: a.name.clone(),
+            description: a.description.clone(),
+        },
+    }
+}
+
+/// Whether the rule leaves this shot out.
+pub(crate) fn left_out(rule: &Rule, id: i64) -> bool {
+    rule.changes
+        .iter()
+        .any(|ch| ch.container_id == id && ch.left_out)
+}
+
+/// CR8 ET2: the effective template = the type's template with the rule applied. `None` → the
+/// base unchanged. Type containers keep their ids, names and examples; numbers are 1…n in each
+/// order; left-out shots are removed; changes of shots not in the base are ignored.
+pub fn effective(base: &Template, rule: Option<&Rule>) -> Template {
+    let Some(rule) = rule else {
+        return Template {
+            rule: None,
+            ..base.clone()
+        };
+    };
+    let (finals, shoots) = sequences(base, rule);
+    let kept = |e: &&Entry<'_>| !left_out(rule, e.id());
+    let shoot_no = |id: i64| -> i64 {
+        shoots
+            .iter()
+            .filter(kept)
+            .position(|e| e.id() == id)
+            .map_or(0, |p| p as i64 + 1)
+    };
+    let containers = finals
+        .iter()
+        .filter(kept)
+        .enumerate()
+        .map(|(n, e)| Container {
+            final_no: n as i64 + 1,
+            shoot_no: shoot_no(e.id()),
+            ..entry_container(*e, rule)
+        })
+        .collect();
+    Template {
+        id: base.id,
+        item_type: base.item_type.clone(),
+        containers,
+        rule: Some(RuleInUse {
+            id: rule.id,
+            name: rule.name.clone().unwrap_or_else(|| rule.auto_name.clone()),
+        }),
     }
 }
 
@@ -290,5 +452,196 @@ mod tests {
                 h: 1.0,
             },
         );
+    }
+
+    fn cr8_container(id: i64, final_no: i64, shoot_no: i64, presets: Presets) -> Container {
+        Container {
+            id,
+            final_no,
+            shoot_no,
+            example_file: None,
+            example_path: None,
+            presets,
+            name: Some(format!("c{id}")),
+            description: None,
+        }
+    }
+    fn cr8_presets(split: bool, shape: Option<Shape>, zoom: u8) -> Presets {
+        Presets {
+            split,
+            shape,
+            zoom,
+            frame_position: FramePosition::CENTRE,
+        }
+    }
+    /// The suite's `table`: A=1 "Front", B=2 "Side" (Square, zoom 30), C=3 "Detail".
+    fn cr8_table() -> Template {
+        Template {
+            id: 7,
+            item_type: "Table".into(),
+            containers: vec![
+                cr8_container(1, 1, 1, Presets::default()),
+                cr8_container(2, 2, 2, cr8_presets(false, Some(Shape::Square), 30)),
+                cr8_container(3, 3, 3, Presets::default()),
+            ],
+            rule: None,
+        }
+    }
+    fn cr8_rule(changes: Vec<ShotChange>, added: Vec<AddedShot>) -> Rule {
+        Rule {
+            id: 5,
+            template_id: 7,
+            position: 1,
+            name: None,
+            auto_name: "Extensions is 2".into(),
+            conditions: vec![],
+            changes,
+            added,
+        }
+    }
+    fn cr8_added(
+        id: i64,
+        final_after: Option<i64>,
+        final_rank: i64,
+        shoot_after: Option<i64>,
+        shoot_rank: i64,
+    ) -> AddedShot {
+        AddedShot {
+            id,
+            presets: cr8_presets(true, None, 0),
+            final_after,
+            final_rank,
+            shoot_after,
+            shoot_rank,
+            ..AddedShot::default()
+        }
+    }
+    /// `(id, final_no, shoot_no)` in container order.
+    fn cr8_numbers(t: &Template) -> Vec<(i64, i64, i64)> {
+        t.containers
+            .iter()
+            .map(|c| (c.id, c.final_no, c.shoot_no))
+            .collect()
+    }
+    fn cr8_shoot_order(t: &Template) -> Vec<i64> {
+        let mut c: Vec<_> = t.containers.iter().collect();
+        c.sort_by_key(|c| c.shoot_no);
+        c.into_iter().map(|c| c.id).collect()
+    }
+
+    #[test]
+    fn cr8_c8a_no_rule_is_the_base() {
+        let base = Template {
+            id: 1,
+            item_type: "Chair".into(),
+            containers: vec![
+                cr8_container(1, 1, 2, cr8_presets(true, None, 10)),
+                cr8_container(2, 2, 1, Presets::default()),
+                cr8_container(3, 3, 3, cr8_presets(false, Some(Shape::Square), 20)),
+            ],
+            rule: None,
+        };
+        let got = effective(&base, None);
+        assert_eq!(got, base);
+        assert_eq!(got.rule, None);
+    }
+
+    #[test]
+    fn cr8_c8b_changes_and_added_shots() {
+        let t = RULE_SHOT_ID_BASE + 1;
+        let rule = cr8_rule(
+            vec![ShotChange {
+                container_id: 2,
+                zoom: Some(10),
+                ..ShotChange::default()
+            }],
+            vec![cr8_added(t, Some(1), 0, Some(3), 0)],
+        );
+        let got = effective(&cr8_table(), Some(&rule));
+        assert_eq!(
+            cr8_numbers(&got),
+            vec![(1, 1, 1), (t, 2, 4), (2, 3, 2), (3, 4, 3)]
+        );
+        assert_eq!(
+            got.containers[2].presets,
+            cr8_presets(false, Some(Shape::Square), 10)
+        );
+        assert_eq!(got.containers[1].presets, cr8_presets(true, None, 0));
+        assert_eq!(
+            got.rule,
+            Some(RuleInUse {
+                id: 5,
+                name: "Extensions is 2".into()
+            })
+        );
+    }
+
+    #[test]
+    fn cr8_c8c_left_out_and_one_field_changed() {
+        let moved = FramePosition { x: 0, y: 100 };
+        let rule = cr8_rule(
+            vec![
+                ShotChange {
+                    container_id: 3,
+                    left_out: true,
+                    ..ShotChange::default()
+                },
+                ShotChange {
+                    container_id: 1,
+                    frame_position: Some(moved),
+                    ..ShotChange::default()
+                },
+            ],
+            vec![],
+        );
+        let got = effective(&cr8_table(), Some(&rule));
+        assert_eq!(cr8_numbers(&got), vec![(1, 1, 1), (2, 2, 2)]);
+        let a = &got.containers[0].presets;
+        assert_eq!((a.split, a.zoom, a.frame_position), (false, 0, moved));
+        // The other fields follow the type's current values, whatever they are.
+        let mut base = cr8_table();
+        base.containers[0].presets = cr8_presets(true, None, 25);
+        let a = &effective(&base, Some(&rule)).containers[0].presets;
+        assert_eq!((a.split, a.zoom, a.frame_position), (true, 25, moved));
+    }
+
+    #[test]
+    fn cr8_c8d_anchor_none_and_ranks() {
+        let (u, v) = (RULE_SHOT_ID_BASE + 1, RULE_SHOT_ID_BASE + 2);
+        let rule = cr8_rule(
+            vec![],
+            vec![
+                cr8_added(u, None, 1, Some(2), 2),
+                cr8_added(v, None, 0, Some(2), 1),
+            ],
+        );
+        let got = effective(&cr8_table(), Some(&rule));
+        let finals: Vec<i64> = got.containers.iter().map(|c| c.id).collect();
+        assert_eq!(finals, vec![v, u, 1, 2, 3]);
+        assert_eq!(cr8_shoot_order(&got), vec![1, 2, v, u, 3]);
+    }
+
+    #[test]
+    fn cr8_c8e_unknown_anchor_last_and_missing_change_ignored() {
+        let x = RULE_SHOT_ID_BASE + 1;
+        let rule = cr8_rule(
+            vec![ShotChange {
+                container_id: 98,
+                zoom: Some(40),
+                ..ShotChange::default()
+            }],
+            vec![cr8_added(x, Some(99), 0, Some(99), 0)],
+        );
+        let got = effective(&cr8_table(), Some(&rule));
+        let finals: Vec<i64> = got.containers.iter().map(|c| c.id).collect();
+        assert_eq!(finals, vec![1, 2, 3, x]);
+        assert_eq!(
+            got.containers
+                .iter()
+                .map(|c| c.final_no)
+                .collect::<Vec<_>>(),
+            vec![1, 2, 3, 4]
+        );
+        assert!(got.containers.iter().all(|c| c.id != 98));
     }
 }

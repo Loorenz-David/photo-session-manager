@@ -137,6 +137,7 @@ impl From<TemplateView> for TemplateViewDto {
                 id: 0,
                 item_type: String::new(),
                 containers: v.containers,
+                rule: None,
             })
             .containers,
             photos: v
