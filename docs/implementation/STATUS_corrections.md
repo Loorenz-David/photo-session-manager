@@ -172,6 +172,14 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 - **CR11 APPROVED_WITH_NOTES (2026-11-30 10:42).** Implement 10:10–10:36, review r1, no fix. Notes: money typed values
   not checked in the editor; compared picture ~12 px narrower (CSS; owner try-out A22); dedupe rules differ (harmless).
 
+- **Owner, after a real work day with CR11 (2026-11-30 evening; 10J LV-D23, 10G §12 rule 6 amendment, changelog D27).**
+  Phone feels slow in workflows → instant actions settled in the background; the live frame at the exposure as the
+  photo's **quick picture** on phone and Mac (croppable; owner dropped the RAW built-in JPEG step); fewer trips; fixes
+  (first reconnect after a drop, session open without waiting for Capture One, storage warning told once, live-freeze
+  measurement); compare crop previews together. Log read on the Mac (not copied): ≈13 s shutter → photo on phone, 952
+  session reads (235 duplicates), photos all in the right shot, live ≈17 fps / ≈165 ms. Owner: no Shopify store
+  locations needed; checks the deferred Shopify picture tomorrow. Planning prompt `corrections_plan_r8.md`.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -181,10 +189,15 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR4_photo_numbers_and_paid_cost | one photo numbering for "From photos"; a deleted session's paid AI cost stays counted | APPROVED |
 | CR5_live_measurements | each hop of the live picture measured every 10 s (camera, Mac Wi-Fi, each phone, the phone's own view); no help texts over the phone preview | APPROVED |
 | CR6_right_shot_and_smooth_live | every photo in the shot current when the camera fired; gradient loading sweep; steady live pacing, reconnect on show, frame age, helper summary fixed | APPROVED |
-| CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
+| CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | APPROVED |
+| CR8_property_rules | rules on item properties choose a template's framing and shots (narrowest wins, differences only) | APPROVED |
+| CR9_rule_editor_and_session_fields | rule editor (property → condition → value), New session shows the rules' fields | APPROVED |
+| CR10_rule_sets_and_order_per_set | rules are sets (Original first) with a set bar; own order per set | APPROVED |
+| CR11_all_fields_and_comparison | every field with "is any of"; Compare side by side | APPROVED |
+| CR12–CR14 | instant phone, quick picture, fewer trips, the day's fixes, compare previews together (LV-D23, D27) | planning |
 
 ## Run in flight
-None. Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`); CR9 kept as `Session Manager (30 Nov CR9).zip`.
+Planner r8 (CR12–CR14). Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`), installed on this Mac; older zips removed by the owner.
 
 ## Next
 1. Owner tries CR10/CR11 from the real "Sets" set on Armchairs (A17–A22; set-priority drag in Choose set; Compare width),
