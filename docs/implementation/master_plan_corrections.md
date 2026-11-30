@@ -52,6 +52,20 @@ Adds §4.9, §4.10, §5 **PR, ET, RU, RE, NS**, and the CR8/CR9 rows of §1, §2
 
 Adds §4.11, §4.12, §5 **ET6, RE5, RE6, ZD, CP**, dated v7 amendments of **PR, ET4, RU5, RU7, RE1, RE3, RE4**, and the
 CR10/CR11 rows of §1, §2, §3, §4.4, §6, §7, §8, §10.
+**v8 (2026-11-30, planner Opus 5.5, plan round 8):** the twelfth to fourteenth milestones, from changelog **D27** (book
+10J **LV-D23**, 10G §12 rule 6 amendment, after a real work day with the CR11 build):
+- `CR12_fewer_trips_and_fixes`: the session revision in every answer, the phone's own actions answered with the new state,
+  one read for several changes, pictures and app files kept by the phone, no database write per picture; a camera that
+  dropped reconnects without the 75 s hang; opening a session without waiting for Capture One; an unchangeable storage
+  warning told once; files the ledger filed taken without the 1 s look; one measurement locating the live freezes; the
+  comparison's two crop previews together;
+- `CR13_instant_actions`: request ids, and one pending layer on the phone showing every action at once by the Mac's own
+  rules (choose, Next, retake, move, delete, Main/Condition, reframe), undone quietly with a reason when refused;
+- `CR14_quick_picture`: the live frame at the exposure as the photo's picture on the Mac and the phone, under the sweep,
+  croppable, until Capture One's preview; the phone's shutter showing its own frame and moving on at once.
+
+Adds §4.13–§4.15, §5 **CP5a, SY, RQ, PL, QP, DF** and the v8 notes on CS, PB, LM, SW, PH, and the CR12–CR14 rows of §1,
+§2, §3, §4.4, §6, §7, §8, §10.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -66,7 +80,12 @@ basic (§5 DT), and D25's frame position (10G §3; §5 FP) (milestone CR7). **v6
 the shared mechanism, rules as differences, the effective template and its readers (§5 PR, ET, RU; milestone CR8), the
 editor and the session-creation properties (§5 RE, NS; milestone CR9). **v7:** also D26 (10G §12): sets, the set bar,
 order per set, the word "set", and two carry-overs (§5 ET6, RE5, RE6, RU5, RU7, ZD; milestone CR10); every field and
-"is any of" for every kind, and the side-by-side comparison (§5 PR v7, RE1, RE3, CP; milestone CR11).
+"is any of" for every kind, and the side-by-side comparison (§5 PR v7, RE1, RE3, CP; milestone CR11). **v8:** also D27
+(10J LV-D23 (1)–(4) and its three fixes, 10G §12 rule 6 amended): fewer trips, the day's fixes and the crop previews
+together (§5 SY, DF, CP5a; milestone CR12); instant actions on the phone (§5 RQ, PL; milestone CR13); the quick picture on
+both apps (§5 QP; milestone CR14). LV-D23 opens the phone's sync, its pending chain (PH9.5a), the live hub's newest frame
+(read, never changed) and the preview order to this track; the hub's delivery, `LatestSlot`s, `PhoneTimings`, the
+playout (PB), the sidecar's pacing and the camera-side items stay unchanged.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -86,14 +105,15 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes) |
+| What D27 decides (CR12, CR13, CR14) | changelog D27; book `10J` LV-D23 (it touches LV-D21 (1), D23 (2)'s sweep and PH9.5a), MC-LV1–LV3, `10G` §12 rule 6 (amended); `master_plan_live.md` §5 CS1, CS4, CS4a, CS5, CS7, PH4–PH7, PH9, PH12, HB; `master_plan_corrections.md` §5 SW, PB, LM, LR; §5 SY, RQ, PL, QP, DF, CP5a of this file |
 | What D26 decides (CR10, CR11) | changelog D26; book `10G` §12 (rules 1–6, non-goals, A17–A22; it amends §11 rules 1, 2, 6, and leaves rules 3, 4, 5, 7 unchanged); §5 PR (v7), ET4, ET6, RU5, RU7, RE1, RE3–RE6, ZD, CP of this file |
 | What D25's property rules decide (CR8, CR9) | changelog D25; book `10G` §11 (rules 1–7, non-goals, A11–A16), §3 amendment note, §4 as amended by `10J` MC-LV3, §5–§7; `master_plan_live.md` §5 CS1–CS8, PH6 (the current shot and the phone view now read the effective template); `master_plan_templates.md` §5 P1–P10 (placement unchanged, on the effective template); §5 PR, ET, RU, RE, NS of this file |
 | What D24 and D25 decide (CR7) | changelog D24, D25; book `10J` LV-D22 (amends LV-D15's double-tap), `10G` §3 "Frame position" and acceptance A10; `master_plan_live.md` §5 PH6 (+ `frame_position`), HB6 (tap about the crop's origin); `master_plan_templates.md` §5 P8 (`zoomed` with the position, the pending position); §5 SV, DT, FP of this file |
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -219,6 +239,40 @@ orchestrator folds them).
     TS `Rule` fixtures gain `own_final`/`own_shooting` (CR10). The earlier tests whose behaviour §12 changes are listed per
     unit in the plans (CR8/CR9 rows on the Rules list, the type-shot order refusal, boolean and number pickers, stale
     options, the wording rows).
+- **CR12, CR13, CR14 (v8, 2026-11-30).** Three milestones ordered by risk, each closing green on its own:
+  - `CR12_fewer_trips_and_fixes`, five units: U1 sync on the Mac (SY1, SY2, SY4–SY6) → U2 sync on the phone (SY3, SY4's
+    example version) → U3 the day's fixes (DF1, DF2, DF3, DF5) → U4 the freeze measurement (DF4) → U5 the crop previews
+    together (CP5a). It changes no rule the phone shows; it removes trips and waits.
+  - `CR13_instant_actions`, three units: U1 request ids on the Mac (RQ1–RQ5, SY2's `capture` `rev`) → U2 the prediction
+    rules and their parity file (PL2, PL3) → U3 the pending layer and every action on it (PL1, PL4–PL6). The seam: CR12
+    already answers with the session and its revision, so the layer only adds prediction on top.
+  - `CR14_quick_picture`, three units: U1 kept, stored, passed on and served (QP1–QP4, QP6) → U2 the Mac shows it (QP3,
+    QP4, QP5, QP8) → U3 the phone shows it, frames on it, and the shutter's own frame and advance (QP3–QP5, QP7, QP8; on
+    CR13's layer).
+  - Recorded reason for more than 8 criteria per milestone (charter): the owner's planning prompt asks for two or three
+    milestones; every unit stays ≤ 8 criteria (counts in §10).
+  - **Gates and settings.** CR12 `depends_on: [CR11_all_fields_and_comparison]` (U5 edits CR11's comparison; same worktree
+    and guide files), `difficulty: high` (a revision rule that drops the wrong view, or an answer read before its change,
+    shows stale state silently). CR13 `depends_on: [CR12_fewer_trips_and_fixes]` (the layer stands on SY's revision and
+    answers), `difficulty: high` (prediction must equal the Mac's rules; a repeat must not act twice). CR14 `depends_on:
+    [CR13_instant_actions]` (QP7's advance is a pending action), `difficulty: high` (geometry carried from the quick frame to
+    the real photo; files kept and removed by rule). **Implementer: Claude** for all three (`PSM_IMPLEMENTER=claude`, no
+    `implementer:` key). **Projection off.**
+  - **Why projection is off.** Every row's fixture is this repo's own shape: our phone wire, `TestPhone`, `FakeMac`,
+    `FakeSocket`, our store, ledger, hub (`source_started` / `publish` are public and already driven by
+    `lv5_phone_socket.rs`), our fake Capture One (`call_delay_ms`) and fake commerce (`media_readback` of an unknown product
+    errs as the real adapter's null product, `shopify/adapter.rs:1784–1787`). The externally owned facts are public
+    contracts, and no row asserts them: HTTP caching (RFC 9111, 8246, 9110: the rows assert our headers only); POSIX
+    non-blocking `connect`/`poll` with `ECONNREFUSED` on a closed local port (used on loopback only; the timeout branch is
+    proven through the injected probe and `reach_outcome`); the Fetch standard's rejected promise on a network error
+    (`FakeMac` rejects); `URL.createObjectURL` (jsdom: stubbed in the CR14 phone tests as `helpers.ts` stubs
+    `createImageBitmap`). The 75 s of DF1 is macOS's unanswered-connect time and is in no row (the probe bounds it
+    whatever it is).
+  - **Perimeter.** §3's Perimeter rule names the construction-only edits expected: the phone `FakeMac` (helpers) gains the
+    `boot` in `hello` (CR13) and keeps answering without `rev`/`session` unless a test sets them (SY3 (1), (4)); the two
+    `LedgerService` literals in `camera/runtime.rs` gain the hub and folder (CR14); `p01_storage_identity.rs` gains the
+    `item_retention` columns (CR12) and the `quick_pictures` table (CR14). The earlier tests whose asserted answer gains
+    fields are listed per unit (CR12·U1).
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -388,6 +442,24 @@ orchestrator folds them).
   - U2: UI `apps/desktop/src/features/settings/__tests__/cr11_picker.test.tsx`.
   - U3: `crates/testkit/tests/suite/cr11_comparisons.rs` (+ its `mod` line).
   - U4: UI `apps/desktop/src/features/settings/__tests__/cr11_compare.test.tsx`.
+- **CR12 (v8):**
+  - U1: `crates/testkit/tests/suite/cr12_sync.rs` (+ its `mod` line).
+  - U2: UI `apps/desktop/src/phone/__tests__/cr12_sync.test.tsx`.
+  - U3: C++ `native/camera-sidecar/tests/test_reach.cpp` (`cr12_c…` cases, in `camera_sidecar_tests`);
+    `crates/testkit/tests/suite/cr12_fixes.rs` (+ its `mod` line).
+  - U4: C++ `native/camera-sidecar/tests/test_liveview.cpp` (`cr12_c…` cases); `crates/testkit/tests/suite/cr12_freezes.rs`
+    (+ its `mod` line); inline in `crates/integrations/src/phone/client_stats.rs`; UI
+    `apps/desktop/src/phone/__tests__/cr12_freezes.test.tsx`.
+  - U5: UI `apps/desktop/src/features/settings/__tests__/cr12_compare_results.test.tsx`.
+- **CR13 (v8):**
+  - U1: `crates/testkit/tests/suite/cr13_requests.rs` (+ its `mod` line).
+  - U2: `crates/testkit/tests/suite/cr13_prediction_cases.rs` (+ its `mod` line); UI
+    `apps/desktop/src/phone/__tests__/cr13_predict.test.ts`; the fixture `__tests__/fixtures/prediction_cases.json`.
+  - U3: UI `apps/desktop/src/phone/__tests__/cr13_instant.test.tsx`.
+- **CR14 (v8):**
+  - U1: `crates/testkit/tests/suite/cr14_quick_picture.rs` (+ its `mod` line).
+  - U2: UI `apps/desktop/src/features/workspace/__tests__/cr14_quick_picture.test.tsx`.
+  - U3: UI `apps/desktop/src/phone/__tests__/cr14_quick_picture.test.tsx`.
 
 ### 4.5 CR4 — photo numbers, paid cost (v2, 2026-11-29)
 - **Photo numbers** (research crate, `stages.rs`): `OBSERVE`, `CONDITION` texts of EK1A; request `photos` entries
@@ -707,6 +779,81 @@ orchestrator folds them).
 - **Accessible names:** "Compare <title>", dialog title "Compare with another shot", type buttons by item type, set
   buttons "Original" / the set's name, shot thumbnails "<final_no> · <title>", "Back", "Remove comparison"; picker ticks
   "Yes" / "No"; chips' "Remove <value>".
+
+### 4.13 CR12 — fewer trips, the day's fixes, compare previews (v8, 2026-11-30)
+- **Phone server** (`crates/integrations/src/phone/`): `ws.rs` `Feed::new(seed: u64)` and `pub(crate) fn rev(&self) -> u64`
+  (SY1); `PhoneServer` seeds it from its clock at creation. `wire.rs`: `pub const SEEN_WRITE_MS: i64 = 60_000`; `pub fn
+  etag(len: u64, modified_ms: i64) -> String`; `pub enum CacheRule { Immutable, Revalidate, Day, NoStore }` and `pub fn
+  cache_control(rule) -> &'static str` (SY4's four strings). `routes.rs`: the answers of SY2 (one helper that reads `rev`
+  then `phone_view`; name delegated); `phone.request … ms=`.
+- **Core** (`services/phone_view.rs`): `PhoneShot` + `pub example_version: Option<String>`; one `metadata` per image
+  (SY6). **Store:** `phone_pairing_seen` writes per SY5 (signature unchanged).
+- **Phone** (`apps/desktop/src/phone/`): new `sync.ts` (`SessionSync`, SY3); `api.ts` `PhoneSessionView` + `rev?: number`,
+  `ActionAnswer = { rev?: number; session?: PhoneSession | null }` (the action wrappers return it), `PhoneShot` +
+  `example_version?: string | null`, `exampleUrl(token, container_id, version?)`; `socket.ts` `ServerMessage` `session`
+  carries `rev` (already sent).
+- **Sidecar** (`native/camera-sidecar/`): new `include/crlab/reach.hpp` + `src/reach.cpp`: `enum class Reach { Reachable,
+  Unreachable }`, `Reach reach(const std::string& ip, uint16_t port, int timeout_ms)`, `Reach reach_outcome(int err)`,
+  `constexpr int kReachTimeoutMs = 3000`, `constexpr uint16_t kSshPort = 22, kPtpIpPort = 15740`;
+  `SdkCameraAdapter::set_reach(std::function<Reach(const std::string&, uint16_t, int)>)` (default `reach`); event
+  `connect.unreachable {transport, port, duration_ms}`. `LiveStats::on_pull` + `int64_t at_ms`; `liveview.stats` +
+  `new_gap_ms_max`, `new_gaps_400`. CMake: `src/reach.cpp` in the CLI sources and `camera_sidecar_tests`; new
+  `tests/test_reach.cpp` in `camera_sidecar_tests`.
+- **Sessions** (new `crates/integrations/src/session_switch.rs`): `pub fn open(h: &AppHandles, session_id: i64) ->
+  Result<()>`, `pub fn leave(h: &AppHandles) -> Result<()>` (DF2); `commands/sessions.rs` `session_activate` /
+  `session_deactivate` call them. Testkit: `TestApp::handles(&self) -> AppHandles` if missing.
+- **Retention** (DF3): `retention::Verification` + `ProductGone`, `Missing(MissingImages {not_uploaded: u32, no_media_id:
+  u32, not_on_shop: u32})` (replacing `Missing(n)`); `item_retention` + `blocked_reason`, `blocked_seq` (`ensure.rs`);
+  `ItemRetention` (`ports/store.rs:556`) + `blocked: Option<(RetentionBlock, i64)>`, `enum RetentionBlock { ProductGone,
+  ImagesMissing }`; store
+  write `item_retention_block(item_id, Option<(RetentionBlock, i64)>)` (exact port shape delegated).
+- **Arrival** (DF5): `ArrivalService::observe` asks the store for a done delivery by `final_path` with its size (existing
+  `delivery_for_path` extended or a sibling; delegated).
+- **Live measurements** (DF4): `live.source … gap_ms_max= gaps_400=`; `live.viewer … gap_ms_max= gaps_400=`;
+  `client_stats.rs` `ClientStats` + `rx_gap_ms_max: Option<f64>`, `rx_gaps_400: Option<u32>`, `gaps_400: Option<u32>`;
+  `stats.ts` `ClientStatsMessage` + the same optional keys.
+- **Mac UI** (CP5a): `PresetPreview` + `result?: boolean` (default `true`); new export `PresetResult` (the "Result" block);
+  `TemplateCardBody`'s comparison renders `compare-results` (`aria-label="Results"`); CSS `.template-compare-results`
+  (`styles/globals.css`, existing tokens).
+- **Log lines:** `phone.request route= status= pairing= ms=`; `connect.unreachable transport=wifi port= duration_ms=`
+  (through `camera.event`); `storage.not_cleared item= reason=product_gone`, `storage.not_cleared item=
+  reason=images_missing missing= not_uploaded= no_media_id= not_on_shop=`; the DF4 fields.
+
+### 4.14 CR13 — instant actions (v8, 2026-11-30)
+- **Phone server:** `wire.rs` `pub const REQUEST_HEADER: &str = "x-psm-request"`, `pub fn request_id(value: &str) ->
+  Result<String>` (RQ1); new `crates/integrations/src/phone/requests.rs`: `pub(crate) struct RecentRequests` (per pairing:
+  the lock of RQ3 and the memory of RQ2), `pub const REQUEST_MEMORY_COUNT: usize = 64`, `pub const REQUEST_MEMORY_MS: i64
+  = 600_000`; `Hello` + `boot: String` (RQ4); `phone.request … request= repeat=` (RQ5); PH5 `capture` + `rev` (SY2).
+- **Phone:** new `predict.ts` (`predict`, `taken`, `nextUntaken`, `settleCurrent`, `shownOf`, `type PendingAction`,
+  `type PhoneAction`); `state.ts` `PhoneState` + `mac`, `pending` (and `view` derived, PL1), actions `pending-add`,
+  `pending-sent`, `pending-answered`, `pending-drop`; `nextStep` uses `taken`; `TEXT` + the §6 v8 notices; `api.ts` every
+  action wrapper takes the request id and sends `X-PSM-Request`; `Hello` + `boot`. PH9.5a's `Chain` goes from
+  `PhoneApp.tsx`.
+- **Fixture file:** `apps/desktop/src/phone/__tests__/fixtures/prediction_cases.json` (PL3), written by the suite with
+  `PSM_WRITE_CASES=1`.
+
+### 4.15 CR14 — the quick picture (v8, 2026-11-30)
+- **Core:** `domain/camera.rs` `pub const QUICK_MAX_AGE_MS: i64 = 2_000`, `pub const QUICK_KEEP_MS: i64 = 86_400_000`;
+  new `services/quick_pictures.rs` (`QuickPictures`, given the quick folder as a `PathBuf` by the caller: `keep(exposure_id,
+  frame)`, `for_photo(photo_id)`,
+  `for_exposure(exposure_id)`, `sweep(now)`, `drop_for_photo(photo_id)`); `LedgerService` + `live: Option<Arc<LiveViewHub>>`
+  and the quick folder (constructed in `camera/runtime.rs`, both literals); `phone_view.rs` `PhoneShot` + `quick:
+  Option<QuickRef>`, `PhoneSession` + `incoming_quick: IncomingQuick {extras, condition}`, `PhoneImage` + `quick: bool`,
+  `pub struct QuickRef { exposure_id: i64, v: String }`; `domain/template.rs` `TemplateView` + `incoming:
+  Vec<IncomingShot>`, `pub struct IncomingShot { exposure_id: i64, container_id: Option<i64>, quick_preview_path:
+  Option<String> }`.
+- **Ports/infra:** table `quick_pictures` (QP2) in new `ensure.rs::ensure_quick_pictures`; store reads/writes (shapes
+  delegated); `AppPaths` + the `quick` folder.
+- **Phone server:** route `GET /api/phone/v1/exposures/{id}/quick`.
+- **Desktop:** `PhotoResponse` + `quick_preview_path: Option<String>` (as `upload_state` was added); `TemplateViewDto` +
+  `incoming`; bindings regenerated.
+- **Mac UI:** `Thumb`, `StageImage`, `ContainerGrid`, `PhotoGrid` show the quick picture; `.photo-wait`,
+  `.photo-wait[data-over]` (`features/workspace/workspace.css`, existing tokens).
+- **Phone:** `LiveCanvasHandle` + `lastFrame(): { jpeg: Blob; at: number } | null`; `QUICK_LOCAL_MS = 1000`
+  (`gestures.ts` or `state.ts`, delegated); `api.ts` `quickUrl(token, ref)`, `PhoneImage` + `quick?: boolean`, `PhoneShot`
+  + `quick?: QuickRef | null`, `PhoneSession` + `incoming_quick?`; `.ph-photo-wait[data-over]` (`phone.css`).
+- **Log lines:** `quick.kept exposure= seq= age_ms= bytes=`, `quick.none exposure= reason=no_live|stale`, `quick.dropped
+  exposure= reason=preview|never_came|expired`.
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -1815,6 +1962,299 @@ the caption `compare-caption` "<item type> · <set name> · <shot title>" and ×
 `templateComparisonRemove`. The compared shot is read by reference: its later edits show.
 **Invariant CP.** Every returned comparison names a card and a shot that exist in their sets now; no comparison changes a
 template, a session or the phone.
+**CP5a The crop previews together (v8, 2026-11-30; 10G §12 rule 6 amended, changelog D27; CR12·U5).** A card with a
+comparison shows two rows: the two pictures with their crop frames (`compare-own`, `compare-other`, as CP5), then **one**
+row `data-testid="compare-results"` holding the two crop previews (`PresetPreview`'s "Result" block, `.preset-result`):
+the own one first, the compared one second, side by side and touching (no gap, no border between them), both the same
+height. Neither `compare-own` nor `compare-other` holds a `.preset-result` then. A card without a comparison is unchanged
+(its result under its picture). The two columns are the same width: `.template-compare-other` loses its `padding-left:
+10px` and `border-left: 2px` (the "about 12 px narrower" of the CR11 backlog); the compared column is marked by its
+caption only. The crop of the own picture still drags (CP5); the compared one still does not.
+
+### SY — Fewer trips between the phone and the Mac (v8, 2026-11-30; book 10J LV-D23 (4), changelog D27; CR12·U1–U2; amends `master_plan_live.md` PH4, PH5, PH6, PH7 in effect)
+**SY1 The session revision.** The phone server's existing counter `Feed.rev` (PH5's `rev`, `phone/ws.rs:103–159`) is the
+session revision. It starts at `seed = max(1, clock.now_ms()) × 1000` when the `PhoneServer` is created (so a relaunched
+Mac counts above its previous run unless its wall clock went back further than its events ÷ 1000 ms; SY3 (5) covers that
+case) and grows by one at every `session` message (unchanged triggers: `ActiveSessionChanged`, and `SessionChanged` /
+`PhotoAdded` / `PhotoChanged` of the active session). The App's events reach the bridge synchronously (`EventHub::emit`
+calls each observer on the emitting thread, `crates/integrations/src/lib.rs:1619–1635`), so when a service call returns,
+the revision already counts the changes it announced. **Reading rule:** an answer that carries a session reads `rev`
+**before** it builds the view; a view tagged `r` therefore holds every change announced with a `rev ≤ r` (it may hold
+later, unannounced ones too).
+**SY2 Answers.** `GET /session` → `{session, rev}`. Action POSTs answer their present fields plus `rev` and `session` (the
+active session's `PhoneSession` read after the action as SY1 says; `null` when no session is active):
+`/current`, `/retake`, `/photos/<id>/move`, `/photos/<id>/classify`, `/photos/<id>/delete` → `{ok: true, rev, session}`;
+`/capture` → `{capture_id, rev, session}`; `/photos/<id>/composition`, `/photos/<id>/composition/reset` → `{revision,
+rev, session}`. `/focus`, `/focus/clear` are unchanged. A view that fails to build after the action committed → the
+answer without `session` (status 200; the phone then reads once, SY3 (4)). A refusal keeps `{error: {code, message}}`.
+PH5's `capture` message gains `rev` (the Feed's `rev` when it is written; the adapter reports the exposure to the ledger,
+whose CS5 binding announces `SessionChanged`, before the hub reports `Exposed`, so that `rev` counts the binding).
+**SY3 The phone's reading rules** (`phone/sync.ts`, `SessionSync`; a core mechanism). State: `shown` (the `rev` of the
+view on screen; `null` before the first view and after each socket open), `wanted` (the highest `rev` a message
+announced), `reading` (a session read in flight), `acting` (an action request in flight, PL4).
+1. A view with a `rev` is applied iff `shown` is `null` or `rev ≥ shown`; then `shown = rev`. A view without `rev` is
+   applied and leaves `shown` as it was (an older Mac; in practice only the tests' `FakeMac`).
+2. A `session` message whose `rev ≤ shown` starts nothing. Otherwise `wanted = max(wanted, rev)`, and a read starts now
+   iff neither `reading` nor `acting`.
+3. When a read returns: (1) applies; then one more read iff `wanted > shown`.
+4. When an action answer returns: its `session`, if present, is offered to (1); then one read iff `wanted > shown` or the
+   answer had no `session` (or was a refusal, PL5).
+5. A socket open → `shown = null`, then one read (PH7's "read the session again", kept).
+So a burst of `session` messages during a read costs at most one more read, and the phone's own actions cost none.
+**SY4 Cache headers** (RFC 9111 `Cache-Control`, RFC 8246 `immutable`, RFC 9110 §8.8.3 `ETag` and §13.1.2
+`If-None-Match`; the rows assert our headers, never a browser's cache):
+
+| Route | When | `Cache-Control` | Also |
+|---|---|---|---|
+| `/assets/<file>` | 200 | `public, max-age=31536000, immutable` | Vite gives a changed file a new hashed name |
+| `/phone`, `/phone/` | 200 | `no-cache` | `ETag: "<byte length>-<modified ms>"`; a request whose `If-None-Match` equals it → `304`, empty body |
+| `/phone/icon.png` | 200 | `public, max-age=86400` | |
+| `/phone/manifest.webmanifest` | 200 | `no-store` | (it carries the token) |
+| `/photos/<id>/preview`, `/containers/<id>/example`, (CR14) `/exposures/<id>/quick` | 200 and the request's `v` equals the served file's current token | `private, max-age=31536000, immutable` | |
+| the same | 200 and `v` absent or not the current token | `no-store` | |
+| any error answer | | `no-store` | |
+
+`PhoneShot` + `example_version: string | null`: the PH6a token rule applied to the example file (`null` when the shot has
+no example). The phone's `exampleUrl(token, container_id, version)` adds `&v=<version>` when it is a string.
+**SY5 Pairing writes.** `verify` reads the pairing on every request as today; it writes `last_seen_at` only when the
+stored value is `NULL` or older than `SEEN_WRITE_MS` (60 000 ms) at `now` (one conditional `UPDATE … AND (last_seen_at IS
+NULL OR last_seen_at < ?now − 60000)` inside `phone_pairing_seen`, then the read). Settings → Phone's "last seen" is at
+most a minute old; a picture request no longer writes the database.
+**SY6 The cost of a read, stated, and the request time.** Today one `phone_view` makes two store transactions
+(`CurrentShots::current`, then the view's), each running `template_of` (CR8's `settle`), reads one place row per Main
+photo (in `taken` and again in the view), one composition per shown photo, and per shown photo **two** file-system calls
+(`is_file` of the adjusted preview for PH6c, `metadata` of the served file for PH6a). Changed: **one** `metadata` of the
+served file per photo (it says both that the file is there and when it changed; PH6c's "adjusted preview on disk" = the
+served file is the adjusted path and that call succeeded). The rest stays (in-process SQLite reads, no network); the
+saving that matters is SY2–SY3 (≈ 3–5 full reads per action → 0–1). `phone.request` gains `ms=<integer>` (the handler's
+start to its response, rounded) on every line it writes.
+**Invariant SY.** The phone never replaces a view with one of a lower revision; every change the Mac announces reaches the
+phone through an answer or at most one read after the read in flight; a pairing's picture requests write the database at
+most once a minute; a file served under a versioned URL with `immutable` is the file that token names.
+
+### RQ — Request ids (v8, 2026-11-30; book 10J LV-D23 (1) "each with its own id so a resend after a Wi-Fi hiccup happens once"; CR13·U1)
+**RQ1 Shape.** Every action POST (`/capture`, `/current`, `/retake`, `/photos/<id>/move`, `/photos/<id>/classify`,
+`/photos/<id>/delete`, `/photos/<id>/composition`, `/photos/<id>/composition/reset`) may carry the header
+`X-PSM-Request: <id>`, 1–64 characters of `[A-Za-z0-9_-]`; any other value → `400 invalid_value`, nothing done. No header →
+handled as today (done each time). The request bodies are unchanged. `/focus` and `/focus/clear` take none.
+**RQ2 Memory.** Per pairing, in memory (`RecentRequests`): the last `REQUEST_MEMORY_COUNT` (64) ids handled, each with its
+outcome — the status and `{error}` body of a refusal, or the result fields of a success (`ok`, `capture_id`, `revision`);
+never the session. An entry is forgotten `REQUEST_MEMORY_MS` (600 000 ms, the App's clock) after it was stored, or when a
+65th newer one is stored. A relaunch forgets every entry (RQ4).
+**RQ3 Order and repeats.** A pairing's action POSTs are handled one at a time in the order they reach the server: a
+per-pairing lock is taken before the id is looked up and released after the outcome is stored. A request whose id is
+remembered gets that outcome back, with `rev` and `session` read now (SY2), and nothing is done again. Two pairings never
+share an entry.
+**RQ4 The server's start.** `GET /hello` + `boot`: 16 lowercase hex characters drawn at the `PhoneServer`'s creation
+(`getrandom`). The phone reads `hello` at load and at each socket open; a `boot` other than the last one it saw means the
+Mac forgot its ids: PL5 (e).
+**RQ5 Log.** `phone.request route= status= pairing= ms= request=<id>|- repeat=<true|false>` (never the token).
+**Invariant RQ.** While remembered, a pairing's request id is acted on at most once, and every repeat answers the first
+outcome.
+
+### PL — The pending layer (v8, 2026-11-30; book 10J LV-D23 (1)(2); CR13·U2–U3; replaces `master_plan_live.md` PH9.5 and PH9.5a's scope)
+**PL1 State** (the phone's reducer, `phone/state.ts`). `mac` (the last view applied by SY3, with its `rev`), `pending:
+PendingAction[]` (in the order made: `{request_id, action, sent, first_sent_at, answered_rev: number | null}`), and
+`view` = `shownOf(mac, pending)`: the pending actions folded over `mac` with `predict` (PL2), an action the prediction
+refuses being skipped. `view` is computed only when `mac` or `pending` changes, never per live frame (`drawn` is dispatched
+only when a frame's generation or size is new, `Stage.tsx:238`). **Every reader of the session reads `state.view`**, so all
+of them show the pending actions: `Stage` and `TemplateLayer` (`currentShot`, `inFreeShot`, `stageRatio`, the Free shot
+part of `wantsLive`), `ControlBar` (`nextStep`), both `Dock`s (live screen and Preview), `previewSubject` (Preview,
+`PhotoDrawer`, `ReframeEditor`'s image, the Move confirmation), `itemRows`, `landedToast` and the capture `reconcile`.
+PH9.5a's `pending` / `arranged` / `chain` state goes; "while anything is pending nothing lifts" reads `pending.length > 0`.
+**PL2 Prediction** (`phone/predict.ts`, a core mechanism; the Mac's rules as cited). `predict(view, action) → {view} |
+{refused: code}`. `order` = `view.shots` (shooting order, PH6). `taken(view)` = the shots with a photo or `incoming`
+(the Mac's `taken` counts the containers held by shutters on the way, `current_shot.rs:162–180`, CS4a). `nextUntaken(order,
+taken, from)` = `mechanisms/current_shot.rs::next_untaken` (the first after `from` not taken, wrapping to the start, else
+none). After every predicted action `settleCurrent`: when `current` is a shot `c ∈ taken` → `nextUntaken(order, taken, c)`
+(none → Free) (CS1's `resolve`, `current_shot.rs:243–256`); `counts = {main: shots with a photo + extras, condition:
+condition.length}`. An action whose `session_id` ≠ `view.id` → `session_changed`.
+
+| Action (phone) | Refused (code) when | Predicted view (then `settleCurrent`) |
+|---|---|---|
+| choose a shot `c` (tap, Next) | untemplated → `no_template`; `c` not among the shots → `not_in_template`; `c ∈ taken` → `shot_filled` | `current = c` (CS7 `set`, `current_shot.rs:303–334`) |
+| choose Free | untemplated → `no_template` | `current = Free` |
+| retake `c` (drawer, swipe left) | `c` has no photo → `not_in_template` | `c`'s photo → none, `incoming` false; `current = c` (CS7 Retake, `template_placement.rs:650–711`) |
+| move `p` onto shot `t` (drop) | untemplated → `no_template`; `p` not in the view → `not_found` | `applyDrop` swap (`move_photo`'s swap arms, `template_placement.rs:1100–1112`) |
+| move `p` `extra_insert i` / `condition_insert i` | `p` not in that group, or `i` outside `1..group length` → `invalid_value` | `applyDrop` insert |
+| classify `p` to Main | — | from a shot: the shot empties, `p` at the extras' end, `current` = that shot (`set_after_take_out`); from Condition: to the extras' end; an extra: unchanged (`classify_to`, :975–987) |
+| classify `p` to Condition | — | from a shot: the shot empties, `p` at Condition's end, `current` = that shot; an extra: to Condition's end; a Condition photo: unchanged |
+| delete `p` (swipe left on an extra or a Condition photo) | `p` not in the view → `not_found` | `p` leaves its group (`ReviewService::delete`) |
+| reframe Done `p` with `values` | `p` has no `composition` → `frame_unknown` | `p`'s composition = `values`, `revision + 1` (`set_at_revision`) |
+| reframe Reset then Done `p` | the same | `values = resetValues(frame, default_shape)` (PH12), `revision + 1` |
+| capture (CR14) | — | QP7 |
+
+Not predicted (the Mac's alone): presets, the set in use, other shutters' `incoming`, previews and their tokens.
+**PL3 Parity.** The Mac's rules live in `crates/core/src/services/current_shot.rs` (`set`, `taken`, `resolve`),
+`crates/core/src/mechanisms/current_shot.rs` (`next_untaken`), `crates/core/src/services/template_placement.rs` (`retake`,
+`move_photo`, `classify_to`), `ReviewService::delete` and `CompositionService::{set_at_revision, reset_at_revision}`; the
+phone's in `apps/desktop/src/phone/predict.ts` (with `arrange.ts`'s `applyDrop`). One committed file holds the expected
+outcomes both sides are checked against: `apps/desktop/src/phone/__tests__/fixtures/prediction_cases.json`, an array of
+`{name, before: PhoneSession, action, after: PhoneSession | {refused: code}}`. The suite (`cr13_prediction_cases.rs`)
+builds each case through the real services, takes `before` from `phone_view`, runs the action through the phone server's
+route (`TestPhone`), takes `after` (the answer's `session`, or the refusal's code), and compares the whole list with the
+committed file (equal, else it fails); with `PSM_WRITE_CASES=1` it writes the file instead. Tokens that hold file times
+(`preview`, `example_version`, and from CR14 `quick.v`) are written as `"<token>"` when non-null. Vitest (`cr13_predict.test.ts`)
+runs `predict(before, action)` on every case and compares the fields the prediction owns (each shot's photo id and
+`incoming`, `current`, the extras' and Condition's ids in order, `counts`, each image's composition values) with `after`.
+A rule changed on the Mac changes the file, so the suite fails until it is rewritten, and the rewritten file fails the
+phone until `predict` follows.
+**PL4 Sending.** Each action gets a request id `<page>-<n>` (`page` = 8 base-36 characters from `Math.random()` at page load,
+no secure-context API, card LV3; `n` counts from 1) and goes out **in order, one at a time**: the next is sent when the
+one before has its answer or has left `pending`. Just before it is sent, an action is predicted again on the view without
+it; refused → it leaves `pending` unsent (PL5 (b)'s notice).
+**PL5 Ends** (per action):
+- (a) **answered** → `answered_rev = answer.rev` (its `session` offered to SY3); the action stays applied until `mac.rev ≥
+  answered_rev` (the Mac's view includes it), then leaves `pending`. An answer without `rev` (an older Mac; the tests'
+  `FakeMac`) → the action leaves `pending` at the next view applied after the answer;
+- (b) **refused** (an `{error}` answer) → it leaves `pending`, and so does every later action the prediction now refuses
+  on what remains ("what was stacked on it": unsent ones are not sent); the notice for its code (§6 v8); one read (SY3 (4)).
+  Actions that still predict stay. A refused `session_changed` drops every action of that session;
+- (c) **no HTTP answer** (the request rejected: network) → it stays applied, unsent; sent again with the **same** id at
+  the next socket open, or 1 000 ms later while the socket is open;
+- (d) `PENDING_MS` (8 000 ms, `DRAG.pendingMs`) after its **first** send without an answer → it leaves `pending` (and what
+  was stacked on it, as (b)), one read, no notice;
+- (e) a socket open whose `hello.boot` differs from the last seen (RQ4) → every action not yet answered leaves `pending`
+  unsent; one read.
+PH9.5a's 8 s bounds (per request, and on the read after the last answer) are replaced by (d); the follow-up read is no
+longer needed (SY2).
+**PL6 Unchanged.** PH9.1–PH9.4 decide which action a gesture makes; `applyDrop` stays the arrangement rule; tiles keyed by
+photo (LV9); PH12's editor (Done sends one request; it no longer waits for the answer to close).
+**Invariant PL.** What the phone shows is the Mac's last view with the person's unconfirmed actions applied by the Mac's
+rules; an action leaves the screen only when the Mac's view includes it, the Mac refuses it, or 8 s pass without an answer;
+a refusal changes nothing but that action and what depended on it.
+
+### QP — The quick picture (v8, 2026-11-30; book 10J LV-D23 (3), changelog D27; CR14; amends SW2/SW3 and PH6c in effect)
+**QP1 When.** At every `exposure_observed` (CS5; the phone's, the Mac's or the camera body's shutter alike, any
+`capture.exposed` association), inside the ledger's worker lock, after the exposure row is bound: `frame =
+hub.newest()` (`LiveViewHub::newest`, `live_view.rs:200`). The Mac holds a frame whenever the camera is connected with live
+view, viewer or not: the helper starts its live runner as soon as a link is up (`native/camera-sidecar/src/main.cpp:
+576–578`) and the hub stores `newest` on every publish whatever the demand (`live_view.rs:143`; MC-LV2's no-sleep rule).
+No pull is added and no rate changes; the cost is one file write of the frame as received (≈ 60–110 KB, H3) per exposure.
+Not used: no `newest` (live off or unavailable, a Capture One tether, a stopped source: HB1 clears it) → `quick.none
+exposure=<id> reason=no_live`; a frame whose `captured_at_ms` (the hub's stamp, the App's clock) is more than
+`QUICK_MAX_AGE_MS` (2 000 ms) before the exposure's `created_at` (the same clock) → `quick.none exposure=<id>
+reason=stale`. Then the shot shows the sweep alone, as today.
+**QP2 Storage** (additive: `ensure.rs::ensure_quick_pictures`, no numbered migration). Table `quick_pictures (exposure_id
+INTEGER PRIMARY KEY, file TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, seq INTEGER NOT NULL, age_ms
+INTEGER NOT NULL, created_at INTEGER NOT NULL)`; the file `<data root>/quick/<exposure_id>.jpg` (`AppPaths.root`), written
+before its row. Log `quick.kept exposure=<id> seq=<frame seq> age_ms=<exposure created_at − frame captured_at_ms>
+bytes=<n>`. A
+failed write → no row, a warning; the exposure, its binding and its file are unaffected.
+**QP3 Before the photo row** (the exposure is on the way, CS4a). Phone: `PhoneShot` + `quick: {exposure_id, v} | null`
+(non-null only while `incoming`; `v` = the PH6a token rule on the quick file); `PhoneSession` + `incoming_quick: {extras:
+(QuickRef | null)[], condition: (QuickRef | null)[]}` (one per waiting tile of PH6b, in exposure order, the same lengths
+as PH6b's counts); route `GET /api/phone/v1/exposures/<id>/quick?pair=&v=` serves the file of an exposure of the active
+session (else 404; SY4's cache rule). Mac: `TemplateView` + `incoming: Vec<IncomingShot {exposure_id, container_id:
+Option<i64>, quick_preview_path: Option<String>}>` (the CS4a set at the read; `container_id` = its binding; `None` →
+Condition in a templated session, the end of Main in an untemplated one).
+**QP4 At arrival** (the photo row of a delivery whose exposure has a quick picture; for a late match (LR1), at the match):
+- the photo's quick picture is its exposure's;
+- its frame: `adopt_frame(raw, Fingerprint {frame: the quick picture's width × height, source: Camera})`, P58's provisional
+  camera frame (`crates/infra/src/sqlite/store.rs:649–733`): the composition is fractions of it; Capture One's frame
+  replaces it later keeping the fractions (re-fitted only if the rect no longer validates: `refit_rect` restores the
+  shape's ratio about its centre, `mechanisms/composition.rs:165–196`); a Capture One frame of the other orientation
+  makes a default framing again and turns a framing made by hand into `needs_review` ("Re-frame", visible). The
+  embedded-JPEG job (`OriginalPreviewJob`) is unchanged; its camera frame is skipped once one exists (P58);
+- what a photo shows, first that exists: Capture One's adjusted preview → **the quick picture** → the camera's embedded
+  JPEG → the thumbnail. Phone: `preview_file` and its token follow that order; `PhoneImage` + `quick: bool` (the served file
+  is the quick picture); PH6c's `composition` is given when the served file is the adjusted preview **or the quick
+  picture**. Mac: `PhotoResponse` + `quick_preview_path: Option<String>` (while the file exists); `Thumb` and `StageImage`
+  show adjusted → quick → original.
+- **Geometry.** The live frame is 1024×680 (LV-S1, High quality; aspect 1.506) and the a7R V's RAW 3:2 (1.5). A crop is
+  stored as fractions of the quick frame and means the same fractions of the real photo; a shape-constrained rect that no
+  longer validates on the real frame (here ≤ 0.4 % off) is restored to its exact shape by `refit_rect`.
+**QP5 Framing on the quick picture.** Reframe (the phone's PH12, the Mac's compose) works on a photo whose picture is the
+quick picture (it has a frame by QP4), saved as any composition (MC-27), and kept when Capture One's preview arrives (QP4).
+Before the photo row exists (its file still on its way, ≈ 1–5 s on Wi-Fi) there is no photo to frame: the waiting tile
+takes no tap (PH6b, unchanged).
+**QP6 Retention.** A quick picture (file and row) is deleted:
+- after the photo's first Capture One preview is committed (`PreviewService`, beside `arrival.preview_ready`,
+  `previews.rs:479–495`), so the adjusted preview is served before the quick file goes;
+- at each new exposure and at start, when its exposure is no longer on the way and has no photo (the file never came:
+  CS4a's `FIFO_WINDOW_MS`), or when it is older than `QUICK_KEEP_MS` (24 h: a photo Capture One never rendered then shows
+  its embedded JPEG).
+A Retake or Deny of a photo showing its quick picture denies it as today; its quick picture goes by these rules.
+**QP7 The phone's own frame, and the advance** (the phone's shutter; CR14·U3 on CR13's layer). `LiveCanvas` keeps the last
+drawn frame's JPEG and when it was drawn (`lastFrame(): {jpeg: Blob, at: number} | null`). The shutter makes a `capture`
+pending action. Its prediction: the current shot `c` becomes `incoming` (with Free: one more Condition waiting tile in a
+templated session, one more at the end of Main in an untemplated one), showing the local picture (an object URL of that
+Blob) iff live is shown (`liveShown`) and that frame was drawn within `QUICK_LOCAL_MS` (1 000 ms), else the sweep alone;
+then `current = nextUntaken(order, taken ∪ {c}, c)` (CS5's `advance_after_binding`, `current_shot.rs:212–226`). Its ends:
+(a) the `capture` message `exposed` with `rev` r → `answered_rev = r` (PL5 (a)); (b) `failed` → it leaves, notice "Not
+taken. Try again."; (c) PL5 (d). The local picture stays on its tile until the Mac's picture for that tile has loaded (the
+same `<img>` keeps the old picture until the new one is available); its object URL is then revoked.
+**QP8 The sweep over a quick picture** (amends SW2, SW3; Mac and phone). While a shown picture is a quick picture (the
+Mac's or the phone's own), the sweep runs over it: SW3's band, `pointer-events: none`, no base (`background:
+transparent`), so the picture shows under the band: phone `.ph-photo-wait[data-over]`, Mac `.photo-wait[data-over]`. The
+Mac's waiting tile without a picture uses `.photo-wait` with SW3's rules in Mac tokens. The sweep goes when the real
+picture has loaded; reduced motion stops the band (SW3).
+**Invariant QP.** From the camera's exposure until Capture One's preview, a photo whose exposure had a live frame shows
+that frame wherever it shows, on the Mac and the phone, under the sweep; a crop made on it is the crop of the real photo;
+no quick picture is kept past 24 h; the photo's binding, placement and files are exactly as without it.
+
+### DF — The day's fixes (v8, 2026-11-30; changelog D27; CR12·U3–U4)
+**DF1 Reach before a cached Wi-Fi connect.** In `SdkCameraAdapter::connect` for a `direct-ip:` endpoint (P63's cached
+endpoint, `native/camera-sidecar/src/sdk_adapter.cpp:50–52`), before `session_.connect`: `reach(ip, port,
+REACH_TIMEOUT_MS)` with port 22 when SSH is used (`ssh_user` set: the fingerprint is fetched over SSH,
+`camera_connection.cpp:452–476`) else 15740 (PTP/IP). `reach` is a non-blocking TCP connect bounded by `poll`: connected,
+or refused (`ECONNREFUSED`: the camera answered) → `Reachable`; no answer within the bound, `EHOSTUNREACH`, `ENETUNREACH`,
+`EHOSTDOWN`, `ETIMEDOUT` → `Unreachable`; any other error → `Reachable` (the SDK decides). `Unreachable` → `ConnectResult
+{ok: false, fatal: false, sdk_error: 0, message: "camera not reachable"}` and `connect.unreachable transport=wifi port=<p>
+duration_ms=<n>`, with no SDK call; P63's recovery branch then tries again at once (unchanged,
+`transport_manager.cpp:410–423`). `REACH_TIMEOUT_MS` = 3 000. Why: after a drop the first attempt fetched the fingerprint
+from a camera that was off and waited for the Mac's own TCP connect timeout (75 s on macOS: the log's `duration_ms=75001`);
+a camera that is on answers in milliseconds on the LAN, so a slow but good connect passes the probe and then runs exactly
+as today (`connect_timeout_s` 20 for `OnConnected`). Enumerated discovery endpoints are not probed.
+**DF2 Opening a session does not wait for Capture One.** With a camera that does not shoot through Capture One (A16:
+`claim_target` returns true), `session_activate` and `session_deactivate` return once the filing target is stored (the
+active session changed, `ActiveSessionChanged` emitted, photos filed there from that moment); the Capture One part
+(`activate` / `deactivate` with the target claimed) then runs on its own thread through `CAPTURE_TARGET_ORDER.run`
+(tickets in request order; a newer request skips an older one not yet started: A10, unchanged). With a tethered camera
+(`claim_target` false: Capture One's folder is where photos land) the command still waits. A Capture One failure reaches
+the person as today, through the health item `editor_not_following`. **Ordering guarantee:** a photo whose file arrives
+during the switch belongs to the session its delivery names (A16; `arrival.rs:304–313`), whatever Capture One shows; the
+switch's `collection_switched` follow-up catches Capture One up. The commands' bodies move to
+`psm_integrations::session_switch::{open, leave}` so the suite calls the same code.
+**DF3 A "not cleared" that cannot change is told once.** `retention::verify` tells apart `ProductGone` (`media_readback` →
+`Error::NotFound`, the Shopify adapter's answer for a null product, `crates/integrations/src/commerce/shopify/adapter.rs:
+1784–1787`) and `ImagesMissing {not_uploaded, no_media_id, not_on_shop}` (per missing image of the latest Done publish,
+`retention.rs:66–146`: its photo link is not `ready`; it is ready without a media id; the shop does not list that media).
+Neither can change without a new publish (the expected images are that publish's links), so the item is **blocked**:
+`item_retention` + `blocked_reason TEXT` (`product_gone` | `images_missing`) and `blocked_seq INTEGER` (the session's
+`published_seq` then), added by `ensure`. A blocked item is not verified again (no shop read, no line) while its session's
+`published_seq` is unchanged; a new publish unblocks it at the next scan. Told once: one line at blocking,
+`storage.not_cleared item=<sku> reason=product_gone` or `… reason=images_missing missing=<n> not_uploaded=<a>
+no_media_id=<b> not_on_shop=<c>`; the storage health text names it while it is blocked (§6 v8). Any other failed read
+(network, a 5xx) keeps today's `VERIFY_RETRY` (900 s). Persisted, so a relaunch does not ask again.
+**DF4 One measurement for the live freezes** (amends LM1, LM4, LM6, LM8). The same two numbers at every hop, per 10-s
+window: `gap_ms_max` (the longest time between two consecutive frames at that hop, one decimal; `-` / `null` with fewer than
+two frames) and `gaps_400` (how many of those gaps were ≥ 400 ms):
+- camera → helper: `liveview.stats` + `new_gap_ms_max`, `new_gaps_400` between consecutive new (forwarded) frames, steady
+  clock (`LiveStats::on_pull` gains the pull's time);
+- helper → Mac: `live.source` + `gap_ms_max`, `gaps_400` between consecutive `Forwarded` publishes of the hub;
+- Mac → phone: `live.viewer` + `gap_ms_max`, `gaps_400` between consecutive completed binary writes of that socket;
+- the phone: `client_stats` + `rx_gap_ms_max` (between frames received, before the gen/seq filter), `rx_gaps_400`,
+  `gaps_400` (draw gaps; `gap_ms_max` exists): optional keys as LM6a (inside the shape for R4, not required for R5; R8 for
+  `rx_gap_ms_max`; the two counts integers 0…100 000); the Mac's line + `rx_gap_ms_max= rx_gaps_400= gaps_400=`.
+A freeze is located at the first hop (in that order) whose window has `gaps_400 > 0`. LM8 gains "How to read a freeze".
+Nothing else of the live picture changes (LM0).
+**DF5 Filed files are taken at once.** A file the capture ledger filed — a `camera_deliveries` row with `state = 'done'`
+whose `final_path` is the file and whose `size` equals its length — is complete by construction (received, size-checked
+and renamed into place without replacing, 10E R-I27): `ArrivalService::observe` accepts it at once (no pending entry, no
+1 s look, `arrival.rs:203–233`). Every other file keeps the stability look. `filed_to_row_ms` then measures the watcher's
+latency, not the 1 s look.
+
+### v8 notes on other contracts (2026-11-30, LV-D23)
+- **CS** (`master_plan_live.md` §5): CS1's `resolve`, CS4's `next_untaken`, CS7's `set` and Retake and PH4a's classify are
+  also predicted on the phone (PL2); a change to them changes `prediction_cases.json` (PL3). PH5's `capture` + `rev` (SY2).
+- **PB**: unchanged. The quick picture takes the Mac's hub frame (QP1), not the playout; the phone's own frame is the one
+  `LiveCanvas` last drew after the playout (QP7).
+- **LM**: DF4 extends LM1, LM4, LM6 (optional keys) and LM8.
+- **SW**: QP8 adds the sweep over a quick picture (phone and Mac).
+- **PH**: PH4 answers + `rev`/`session` (SY2), `hello` + `boot` (RQ4), `X-PSM-Request` (RQ1); PH6 + `example_version`
+  (SY4), `quick` / `incoming_quick` (QP3), `PhoneImage.quick` (QP4); PH6c's `composition` also on a quick picture (QP4);
+  PH7's "read after every action" → SY3; PH9.5 / PH9.5a → PL.
 
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
@@ -1884,6 +2324,35 @@ template, a session or the phone.
     headings "Item type", "Set", "Shot"; "Back"; "No other item type has a template yet."; shot thumbnails "<n> · <title>";
     caption "<item type> · <set name> · <shot title>"; × `aria-label` "Remove comparison". Service message "compare with a
     shot of another item type".
+- Fewer trips, fixes, compare (v8, CR12):
+  - Compare: no new text (the results row has `aria-label` "Results" on its container; each result keeps "Result" /
+    "Result: Left and Right").
+  - Storage health (DF3): "Not cleared: <sku> — the product is no longer on Shopify; its files are kept"; "Not cleared:
+    <sku> — Shopify is missing <n> images; publish it again to replace them" (`<n>` = 1 → "1 image"). "Not cleared: <sku>
+    — Shopify could not be read" unchanged.
+  - Log lines: §4.13.
+- Instant actions (v8, CR13). The phone's notice for a refused action, by the answer's `code` (PL5 (b)); the action is
+  undone quietly and this shows as the usual toast:
+
+  | `code` | Notice |
+  |---|---|
+  | `session_changed` | "Session changed on the Mac" (unchanged) |
+  | `shot_filled` | "That shot already has a photo" |
+  | `not_in_template` | "That shot changed on the Mac" |
+  | `no_template` | "This session has no template" |
+  | `not_found` | "That photo is no longer in the session" |
+  | `invalid_value` | "That move is not possible" |
+  | `frame_unknown` | "The photo's picture is not ready yet" |
+  | `composition_changed` | "Framing changed on the Mac. Open Reframe again." (unchanged) |
+  | `composition_invalid` | "That framing could not be saved." (unchanged) |
+  | `camera_not_connected` | "Camera not connected" (unchanged) |
+  | any other code, or no code | "That did not work. Try again." (unchanged) |
+
+  The same table answers a refusal the phone's own prediction makes before sending (PL4). A refused or failed capture
+  keeps "Not taken. Try again." (except `camera_not_connected`). The success toasts ("Shot NN reopened", "Moved to main
+  images", "Sent to condition images", "Image deleted", "Framing saved") now show at the action, not after the answer.
+- Quick picture (v8, CR14): no new text. The waiting tile keeps "Photo on its way"; the Mac's tile "Processing" badge
+  stays while the picture is not Capture One's.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -1893,7 +2362,8 @@ three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines
 (2026-11-29, v5: CR1–CR6 APPROVED per their Tracker lines; `CR7_simple_view_and_frame_position` `NOT_STARTED`.)
 (2026-11-30, v6: CR1–CR7 APPROVED per their Tracker lines; `CR8_property_rules` and `CR9_rule_editor_and_session_fields`
 `NOT_STARTED`.) (2026-11-30, v7: CR1–CR9 APPROVED per their Tracker lines; `CR10_rule_sets_and_order_per_set` and
-`CR11_all_fields_and_comparison` `NOT_STARTED`.)
+`CR11_all_fields_and_comparison` `NOT_STARTED`.) (2026-11-30, v8: CR1–CR11 APPROVED per their Tracker lines;
+`CR12_fewer_trips_and_fixes`, `CR13_instant_actions` and `CR14_quick_picture` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -2033,6 +2503,47 @@ three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines
 - **(v7) Other tracks' documents CR10/CR11 make stale** (the orchestrator folds them; these milestones do not edit them):
   `master_plan_live.md` §5 PH (the phone drawer's row "Template" is now "Set"); book 10G §2 vocabulary (a set, the
   Original) and §11 rule 5's "names the rule in use" (now "Set in use", by §12 rule 1).
+- **(v8, CR12) The phone's own actions cost no read** (SY3): their answers carry the session; `session` messages that arrive
+  while an action is in flight only raise `wanted`. Other changes (the Mac, a photo arriving, a preview) cost one read,
+  plus at most one more when messages keep coming during it.
+- **(v8, CR12) A view with the same revision as the one shown is applied** (SY3 (1)); it holds the same announced changes
+  and possibly later ones. The revision starts at the Mac's wall time × 1000, and the phone forgets the shown revision at
+  every reconnect, so a relaunched Mac is never ignored.
+- **(v8, CR12) "Last seen" in Settings → Phone is up to a minute old** (SY5).
+- **(v8, CR12) The camera check before a cached reconnect waits 3 s at most** (DF1) and, while the camera stays off, is
+  tried again at once within P63's recovery window (one small TCP connect every ~3 s, nothing else); a camera that is on
+  answers it in milliseconds.
+- **(v8, CR12) "Missing images" are treated like a deleted product** (DF3): both come from what the latest publish
+  recorded, so neither can change until the item is published again. The line now says which kind each missing image is,
+  so the cause of the owner's four `missing=n` items shows in the next log (planning could not read the day's log from its
+  session; the causes the code allows are those three).
+- **(v8, CR12) Only files the ledger filed skip the 1 s look** (DF5); a file copied into a capture folder by hand still
+  waits until it stops changing.
+- **(v8, CR13) Actions go to the Mac one at a time, in order** (PL4). At ≈ 20–50 ms per answer on the studio Wi-Fi this is
+  invisible, and it makes "undo that action and what was stacked on it" exact.
+- **(v8, CR13) Next skips a shot whose photo is on its way** (PL2's `taken`): today's `nextStep` counts only shots with a
+  photo, so Next could aim at a shot the Mac then refuses ("shot filled"). Found by planning.
+- **(v8, CR13) An action the Mac never answers is dropped after 8 s** (PL5 (d)) and the phone shows what the Mac has; one
+  that could not be sent is sent again with the same id when the phone is back (PL5 (c)); after a Mac relaunch unanswered
+  actions are dropped, not resent (PL5 (e)).
+- **(v8, CR14) The quick picture is the newest live frame when the Mac hears of the exposure** (QP1): ≈ 0.1–0.2 s around
+  the moment the camera fired. If the camera's live view goes dark at the shutter, that dark frame could be kept; the
+  `quick.kept … age_ms=` line measures it and the try-out looks for it. Choosing an earlier frame needs the hub to keep
+  more than one frame (not built).
+- **(v8, CR14) The quick picture outranks the camera's embedded JPEG** (QP4): with a quick picture there is no in-between
+  picture (owner: no built-in JPEG step); the embedded-JPEG job still runs (it gives the camera frame and is the fallback
+  when there was no live picture: then the shot shows the sweep and then that JPEG, as today).
+- **(v8, CR14) Framing on the quick picture opens once the photo's file has reached the Mac** (QP5), ≈ 1–5 s after the
+  shutter on Wi-Fi; before that the waiting tile shows the quick picture and takes no tap. Book row the code will lead
+  (CR14 adds it to `01_product.md` §Book pending updates): 10J LV-D23 (3) "crop and frame on the quick picture".
+- **(v8, CR14) A framing made on the quick picture of a photo the camera took upright** (portrait) shows "Re-frame" when
+  Capture One's preview arrives (QP4, P58): live view is always the sensor's way round. Visible, never silent.
+- **(v8, CR14) Quick pictures are kept at most 24 h** (QP6) in `<data>/quick/`; usually they go seconds after the shutter,
+  when Capture One's preview is ready.
+- **(v8) Other tracks' documents CR12–CR14 make stale** (the orchestrator folds them; these milestones do not edit them):
+  `master_plan_live.md` §5 PH4 (answers, `boot`, `X-PSM-Request`), PH5 (`capture` + `rev`), PH6 (`example_version`, quick
+  fields), PH6c (composition on a quick picture), PH7 (reads, SY3), PH9.5 / PH9.5a (replaced by PL), §4.6 (log lines);
+  CS (the phone predicts CS1/CS4/CS7, PL3); SW (QP8). Book 10J PH-level wording of "the phone re-reads".
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -2069,9 +2580,13 @@ this table, the session updates it.
 | `CR9_rule_editor_and_session_fields` (v6) | D25 / 10G §11 rule 6 and rule 4: the Rules editor (three pickers per condition, the rule's shots on the cards) and the New session properties step | 3 | 13 | 32 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: medium` | no | CR8 | rules are made in Settings without pain; a new table session asks for Extensions before it opens (A11–A16 by hand) |
 | `CR10_rule_sets_and_order_per_set` (v7) | D26 / 10G §12 rules 1–4: sets with the Original first, the set bar, the frame and line, × wording, order per set followed by sessions and the phone, "Set in use"; carry-overs: `template.rule` after commit, the zoom-then-drag fix | 3 | 16 | 45 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR9 | the owner always sees which set is being edited and steps through sets above the cards; a set can shoot and publish in its own order (A17–A20 by hand) |
 | `CR11_all_fields_and_comparison` (v7) | D26 / 10G §12 rules 5–6: every form field and "is any of" for every kind (typed values, comma decimals, "Fields could not be read"), and the side-by-side comparison with another item type's shot | 4 | 19 | 55 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: medium` | no | CR10 | any field narrows a set, with the field's values as ticks; framing is matched against another type's shot side by side (A21, A22 by hand) |
+| `CR12_fewer_trips_and_fixes` (v8) | D27 / 10J LV-D23 (4) and the day's fixes, 10G §12 rule 6 amended: the session revision and answers with the session, one read for several changes, cache headers, no write per picture; the reach check before a cached reconnect, opening a session without waiting for Capture One, a storage warning that cannot change told once, filed files at once; the freeze measurement; the crop previews together | 5 | 18 | 51 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR11 | a phone action shows as soon as the Mac answers with no second step; the camera is back seconds after it is switched on; a session opens at once; the storage warning is quiet; a freeze in the log says where it happened; the two crop previews sit together |
+| `CR13_instant_actions` (v8) | D27 / 10J LV-D23 (1)(2): request ids, the prediction rules and their case file, one pending layer on the phone for every action | 3 | 14 | 37 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR12 | every phone action shows at the tap and settles in the background; a refusal goes back quietly with a reason |
+| `CR14_quick_picture` (v8) | D27 / 10J LV-D23 (3): the live frame at the exposure as the photo's picture on the Mac and the phone, under the sweep, croppable, until Capture One's preview; the phone's shutter shows its own frame and moves on | 3 | 14 | 30 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR13 | a shot shows its picture at the shutter on both apps; the crop made on it is the real photo's |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`): 11 milestones, 34 units, 147 criteria, 462 rows; every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3
-4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2).
+`CR<n>·C<k>`): 14 milestones, 45 units, 193 criteria, 580 rows; every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3
+4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13
+3/3/8, CR14 6/3/5).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -2087,9 +2602,13 @@ same worktree. **CR8 (v6)** needs CR7 APPROVED: a rule overrides FP's `frame_pos
 and CR8 edits the template storage, placement and phone view CR7 changed. **CR9 (v6)** needs CR8 APPROVED: its commands
 and editor call CR8's service, and its session step relies on RU6's refresh. **CR10 (v7)** needs CR9 APPROVED: it
 replaces CR9's Rules list and changes the order code CR8 wrote (`sequences`), in the same worktree and guide files.
-**CR11 (v7)** needs CR10 APPROVED: its picker lives in CR10's set bar, and a comparison is stored per set. Runner:
-`tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8, CR9, CR10 and
-CR11 (CR4–CR11 launched with `PSM_IMPLEMENTER=claude`). CR10's try-out is A17–A20 on the work Mac and the phone,
+**CR11 (v7)** needs CR10 APPROVED: its picker lives in CR10's set bar, and a comparison is stored per set. **CR12 (v8)**
+needs CR11 APPROVED: U5 changes CR11's comparison, and U2 moves PH9.5a's end onto revisions in the phone CR6–CR10
+changed. **CR13 (v8)** needs CR12 APPROVED: the pending layer stands on CR12's revision, answers and reading rules.
+**CR14 (v8)** needs CR13 APPROVED: the phone's shutter advance is a pending action and its prediction joins CR13's case
+file. Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
+CR9, CR10, CR11, CR12, CR13 and CR14 (CR4–CR14 launched with `PSM_IMPLEMENTER=claude`). CR12–CR14's try-outs are real
+wireless sessions on the work Mac and the phone, on a build whose camera helper is built with `--sdk`. CR10's try-out is A17–A20 on the work Mac and the phone,
 starting from the owner's real "Sets" set on Armchairs; CR11's is A21–A22 in Settings. CR8's try-out is short (nothing changes without rules); CR9's
 try-out is the owner's A11–A16 on the work Mac and the phone. CR7's try-out is on the phone and the work Mac (Settings → Shooting templates,
 then a shoot). CR6's try-out is a real work session on the work Mac, on a build whose camera

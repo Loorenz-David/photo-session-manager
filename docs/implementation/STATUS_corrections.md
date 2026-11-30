@@ -180,6 +180,14 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   session reads (235 duplicates), photos all in the right shot, live ≈17 fps / ≈165 ms. Owner: no Shopify store
   locations needed; checks the deferred Shopify picture tomorrow. Planning prompt `corrections_plan_r8.md`.
 
+- **Instant phone planned (2026-11-30, Opus planner, handoff r8, 0 owner cards):** CR12_fewer_trips_and_fixes,
+  CR13_instant_actions, CR14_quick_picture. Readings accepted by the orchestrator: framing on the quick picture opens
+  once the photo's file reached the Mac (≈1–5 s); "missing images" treated as unchangeable like a deleted product; the
+  embedded-JPEG job keeps running (its `original.jpg` feeds the AI photo reads) but is no longer shown in between — the
+  owner's "no need of the small jpeg" is read as "not shown", the extraction is a cheap byte copy. Found by the planner:
+  the 75 s is macOS's connect timeout to a camera that is off (a 3 s check first); session open already filed at once
+  (only the screen waited); a fixed 1 s look before each filed photo (skipped for ledger-filed files).
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -194,10 +202,12 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR9_rule_editor_and_session_fields | rule editor (property → condition → value), New session shows the rules' fields | APPROVED |
 | CR10_rule_sets_and_order_per_set | rules are sets (Original first) with a set bar; own order per set | APPROVED |
 | CR11_all_fields_and_comparison | every field with "is any of"; Compare side by side | APPROVED |
-| CR12–CR14 | instant phone, quick picture, fewer trips, the day's fixes, compare previews together (LV-D23, D27) | planning |
+| CR12_fewer_trips_and_fixes | session revision, answers with state, one read per burst, cache headers; reconnect check, session open, storage told once, freeze measure; compare previews together | implementing |
+| CR13_instant_actions | every phone action shows at once, settles in the background, refusal undoes quietly | planned |
+| CR14_quick_picture | the live frame at the exposure is the photo's quick picture on phone and Mac, croppable | planned |
 
 ## Run in flight
-Planner r8 (CR12–CR14). Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`), installed on this Mac; older zips removed by the owner.
+CR12_fewer_trips_and_fixes (implementing). Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`), installed on this Mac; older zips removed by the owner.
 
 ## Next
 1. Owner tries CR10/CR11 from the real "Sets" set on Armchairs (A17–A22; set-priority drag in Choose set; Compare width),
