@@ -208,6 +208,15 @@ pub struct PhoneServer {
 impl PhoneServer {
     /// Creates the server and, when enabled, listens on `config.bind:config.port`.
     pub fn start(config: PhoneConfig, handles: HandlesFn, hub: Arc<LiveViewHub>) -> Self {
+        // SY1: the session revision starts at the App's time × 1000 (`SystemClock` when the
+        // handles cannot be resolved yet).
+        let now_ms = handles().map_or_else(
+            |_| psm_core::ports::clock::Clock::now_ms(&psm_core::ports::clock::SystemClock),
+            |h| h.clock.now_ms(),
+        );
+        let seed = u64::try_from(now_ms.max(1))
+            .unwrap_or(1)
+            .saturating_mul(1000);
         let server = Self {
             shared: Arc::new(Shared {
                 handles,
@@ -217,7 +226,7 @@ impl PhoneServer {
                 host: config.host,
                 link: config.link,
                 sockets: Sockets::default(),
-                feed: Feed::default(),
+                feed: Feed::new(seed),
             }),
             state: Mutex::new(State {
                 enabled: config.enabled,

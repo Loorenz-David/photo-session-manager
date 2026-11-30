@@ -376,8 +376,11 @@ fn lv2_c27abcd_events_reach_every_viewer_whatever_its_demand() {
             state: CaptureReportState::Exposed,
         });
         for ws in [&mut x, &mut y] {
+            let mut capture = until(ws, "capture").await;
+            // CR12 SY2: the message also carries the session revision.
+            capture.as_object_mut().unwrap().remove("rev");
             assert_eq!(
-                until(ws, "capture").await,
+                capture,
                 json!({"type": "capture", "capture_id": "c1", "state": "exposed"})
             );
         }

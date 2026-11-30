@@ -101,8 +101,8 @@ fn live_of(state: &LiveState) -> (String, Option<String>) {
 }
 
 /// The server's state for the sockets: the camera view, the active session and the `rev` counter
-/// of `session` messages, fed by the App's events (one observer, carried across App rebuilds).
-#[derive(Default)]
+/// of `session` messages (SY1: the session revision), fed by the App's events (one observer,
+/// carried across App rebuilds).
 pub(crate) struct Feed {
     camera: Mutex<CameraView>,
     active: Mutex<Option<i64>>,
@@ -112,6 +112,23 @@ pub(crate) struct Feed {
 }
 
 impl Feed {
+    /// SY1: the revision starts at `seed` (`max(1, now_ms) × 1000` at the server's creation), so a
+    /// relaunched Mac counts above its previous run.
+    pub(crate) fn new(seed: u64) -> Self {
+        Self {
+            camera: Mutex::default(),
+            active: Mutex::default(),
+            rev: AtomicU64::new(seed),
+            bridge: std::sync::OnceLock::new(),
+        }
+    }
+
+    /// SY1: the session revision now (the `rev` of the last `session` message, or the seed). An
+    /// answer that carries a session reads it before it builds the view.
+    pub(crate) fn rev(&self) -> u64 {
+        self.rev.load(Ordering::SeqCst)
+    }
+
     fn camera(&self) -> std::sync::MutexGuard<'_, CameraView> {
         self.camera.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -154,7 +171,7 @@ impl EventSink for AppEventsBridge {
 }
 
 fn session_message(feed: &Feed, session_id: Option<i64>) -> String {
-    let rev = feed.rev.fetch_add(1, Ordering::Relaxed) + 1;
+    let rev = feed.rev.fetch_add(1, Ordering::SeqCst) + 1;
     json!({"type": "session", "session_id": session_id, "rev": rev}).to_string()
 }
 
@@ -330,6 +347,8 @@ impl LiveOutlet for PhoneOutlet {
                     },
                 })).collect::<Vec<_>>(),
             }),
+            // SY2: the Feed's `rev` when the message is written (the ledger's binding has already
+            // announced its `SessionChanged` when the hub reports `Exposed`).
             LiveEvent::Capture { capture_id, state } => json!({
                 "type": "capture",
                 "capture_id": capture_id,
@@ -338,6 +357,7 @@ impl LiveOutlet for PhoneOutlet {
                     CaptureReportState::Exposed => "exposed",
                     CaptureReportState::Failed => "failed",
                 },
+                "rev": self.feed.upgrade().map(|shared| shared.feed.rev()),
             }),
             LiveEvent::State(state) => {
                 let Some(shared) = self.feed.upgrade() else {
@@ -370,6 +390,7 @@ pub(crate) async fn upgrade(
     RawQuery(query): RawQuery,
     ws: WebSocketUpgrade,
 ) -> Response {
+    let started = Instant::now();
     let token = token_of(&headers, query.as_deref());
     let checked = tokio::task::spawn_blocking({
         let shared = shared.clone();
@@ -389,8 +410,9 @@ pub(crate) async fn upgrade(
                 .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
             tracing::info!(
                 target: "psm::phone",
-                "phone.request route=/api/phone/v1/ws status={} pairing=none",
-                status.as_u16()
+                "phone.request route=/api/phone/v1/ws status={} pairing=none ms={}",
+                status.as_u16(),
+                started.elapsed().as_millis()
             );
             (status, Json(wire::error_body(&error))).into_response()
         }

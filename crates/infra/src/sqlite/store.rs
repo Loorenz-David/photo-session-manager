@@ -2985,8 +2985,11 @@ impl Store for SqliteStore {
     }
     fn phone_pairing_seen(&self, token_sha256: &str, at: i64) -> Result<Option<PhonePairing>> {
         let conn = self.locked()?;
+        // SY5: written only when unset or older than a minute (the phone server's
+        // `wire::SEEN_WRITE_MS`), so a picture request does not write the database.
         conn.execute(
-            "UPDATE phone_pairings SET last_seen_at=?2 WHERE token_sha256=?1 AND revoked_at IS NULL",
+            "UPDATE phone_pairings SET last_seen_at=?2 WHERE token_sha256=?1 AND revoked_at IS NULL \
+             AND (last_seen_at IS NULL OR last_seen_at < ?2 - 60000)",
             params![token_sha256, at],
         )
         .map_err(db)?;

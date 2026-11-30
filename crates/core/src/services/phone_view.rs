@@ -87,6 +87,8 @@ pub struct PhoneShot {
     pub frame_position: FramePosition,
     /// Whether the container has an example image.
     pub example: bool,
+    /// SY4: the example file's version (the phone's `&v=`), `null` without an example.
+    pub example_version: Option<String>,
     pub photo: Option<PhoneImage>,
     /// PH6b: no photo yet, and a reported shutter on the way (CS4a) is bound to this container.
     pub incoming: bool,
@@ -126,18 +128,21 @@ pub struct PhoneCounts {
 }
 
 /// An image's ratio: the shot ratio of its own composition (split, or its shape).
+/// SY6: one file-system call per shown photo: the served file's `metadata` says both that it is
+/// there (PH6a, PH6c) and when it changed (PH6a's token).
 fn image(tx: &dyn StoreTx, photo: &Photo, default_shape: Shape) -> Result<PhoneImage> {
     let c = tx.composition(photo.id)?;
+    let served = preview_file(photo);
+    let metadata = served.and_then(|path| Path::new(path).metadata().ok());
+    // PH6c: the served file is Capture One's adjusted preview and it is on disk.
+    let full_frame = photo.adjusted_preview_path.is_some()
+        && metadata.as_ref().is_some_and(std::fs::Metadata::is_file);
     Ok(PhoneImage {
         photo_id: photo.id,
         revision: c.revision,
-        preview: preview_file(photo).and_then(|path| {
-            let modified = Path::new(path).metadata().ok()?.modified().ok()?;
-            let mut hash = std::collections::hash_map::DefaultHasher::new();
-            path.hash(&mut hash);
-            modified.hash(&mut hash);
-            Some(format!("{:016x}", hash.finish()))
-        }),
+        preview: served
+            .zip(metadata.as_ref())
+            .and_then(|(path, metadata)| preview_token(path, metadata)),
         ratio: shot_ratio(
             &Presets {
                 split: c.kind == CompositionKind::Split,
@@ -148,7 +153,7 @@ fn image(tx: &dyn StoreTx, photo: &Photo, default_shape: Shape) -> Result<PhoneI
             default_shape,
         ),
         composition: match (c.values(), c.frame()) {
-            (Some(v), Some(frame)) if full_frame_preview(photo) => Some(PhoneComposition {
+            (Some(v), Some(frame)) if full_frame => Some(PhoneComposition {
                 kind: v.kind,
                 shape: v.shape,
                 orientation: v.orientation,
@@ -164,12 +169,28 @@ fn image(tx: &dyn StoreTx, photo: &Photo, default_shape: Shape) -> Result<PhoneI
     })
 }
 
-/// PH6c: the preview route serves Capture One's adjusted preview (set and on disk).
-fn full_frame_preview(photo: &Photo) -> bool {
-    photo
-        .adjusted_preview_path
-        .as_deref()
-        .is_some_and(|path| Path::new(path).is_file())
+/// PH6a: the token of a served file: a hash of its path and modification time (never a path).
+fn preview_token(path: &str, metadata: &std::fs::Metadata) -> Option<String> {
+    let modified = metadata.modified().ok()?;
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    path.hash(&mut hash);
+    modified.hash(&mut hash);
+    Some(format!("{:016x}", hash.finish()))
+}
+
+/// PH6a: the token of the preview the route serves for `photo` now (`None`: no file to serve).
+pub fn preview_version(photo: &Photo) -> Option<String> {
+    let path = preview_file(photo)?;
+    preview_token(path, &Path::new(path).metadata().ok()?)
+}
+
+/// SY4: the version of a container's example file. An example is written once under a new name
+/// (`TemplatesService::copy_example`) and removed when replaced, so its path names its content.
+pub fn example_version(template_id: i64, file: &str) -> String {
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    template_id.hash(&mut hash);
+    file.hash(&mut hash);
+    format!("{:016x}", hash.finish())
 }
 
 /// PH6 for `session_id` (the active session; `None` → `{session: null}`). `now` is the time the
@@ -268,6 +289,10 @@ pub fn phone_view(
                     zoom: c.presets.zoom,
                     frame_position: c.presets.frame_position,
                     example: c.example_file.is_some(),
+                    example_version: c
+                        .example_file
+                        .as_deref()
+                        .map(|file| example_version(template.id, file)),
                     photo: photo.map(|p| image(tx, p, default_shape)).transpose()?,
                     incoming: photo.is_none() && held.contains(&c.id),
                 });
@@ -326,13 +351,14 @@ pub fn session_photo(store: &dyn Store, session_id: Option<i64>, photo_id: i64) 
 }
 
 /// PH4 `GET /containers/<id>/example`: the stored example file of a container of the active
-/// session's template (`<templates root>/<template id>/<file>`), or `NotFound`.
+/// session's template (`<templates root>/<template id>/<file>`) and its version (SY4), or
+/// `NotFound`.
 pub fn example_file(
     store: &dyn Store,
     templates_root: &std::path::Path,
     session_id: Option<i64>,
     container_id: i64,
-) -> Result<std::path::PathBuf> {
+) -> Result<(std::path::PathBuf, String)> {
     let not_found = || crate::Error::NotFound(format!("container {container_id}"));
     let session_id = session_id.ok_or_else(not_found)?;
     let mut found = None;
@@ -342,7 +368,12 @@ pub fn example_file(
                 .iter()
                 .find(|c| c.id == container_id)
                 .and_then(|c| c.example_file.clone())
-                .map(|file| templates_root.join(t.id.to_string()).join(file))
+                .map(|file| {
+                    (
+                        templates_root.join(t.id.to_string()).join(&file),
+                        example_version(t.id, &file),
+                    )
+                })
         });
         Ok(())
     })?;

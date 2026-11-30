@@ -1240,7 +1240,9 @@ the direct adapter only.
 ## The phone server (LV2; book 11 §Phone remote, 10J; `master_plan_live.md` §5 PH)
 - **Pairing (PH1).** `crates/integrations/src/phone/pairing.rs::PhonePairings` over the `Store` port: a token of 32
   random bytes (unpadded base64url, 43 characters) is returned once; only its lowercase hex SHA-256 is stored in
-  `phone_pairings` (created by `ensure_live_columns`). `verify` updates `last_seen_at`; `revoke` sets `revoked_at`
+  `phone_pairings` (created by `ensure_live_columns`). `verify` updates `last_seen_at` only when it is unset or older
+  than a minute (CR12 SY5, `wire::SEEN_WRITE_MS`; the store's conditional `UPDATE`): a picture request no longer writes
+  the database and Settings' "last seen" is at most a minute old; `revoke` sets `revoked_at`
   and the server closes that phone's sockets (4401). `phone/host.rs` gives the Mac's Bonjour name
   (`scutil --get LocalHostName`), the first private IPv4 and the QR codes (`qrcode` SVG).
 - **Settings → Phone.** `features/settings/PhoneSection.tsx` → `services/phone.ts` → `commands/phone.rs`
@@ -1271,7 +1273,23 @@ the direct adapter only.
   409 `composition_changed`, 409 `frame_unknown`) (each with the session guard: a non-active
   `session_id` is 409 `session_changed`), GET `photos/<id>/preview`, `containers/<id>/example`. Handlers only parse,
   check auth and the guard, call core services on a blocking thread and serialize (H8). Log
-  `phone.request route= status= pairing=` (never the token).
+  `phone.request route= status= pairing= ms=` (never the token; `ms` = the handler's start to its response, CR12 SY6).
+- **Revision and answers (CR12 SY1, SY2).** `ws.rs::Feed.rev` is the session revision: seeded at
+  `max(1, clock.now_ms()) × 1000` when the `PhoneServer` is created (the App's clock through the handles, so a relaunched
+  Mac counts higher), +1 per `session` message. `GET /session` → `{session, rev}`; `current`, `retake`, `move`,
+  `classify`, `delete` → `{ok, rev, session}`; `capture` → `{capture_id, rev, session}`; the two composition routes →
+  `{revision, rev, session}` (`routes.rs::with_session`; `focus` unchanged). **Reading rule:** `rev` is read before the
+  view is built; the App's events reach the socket bridge synchronously, so a view tagged `r` holds every change announced
+  up to `r`. A view that fails after the action committed → the answer without `session`. Refusals keep
+  `{error: {code, message}}`. The socket's `capture` message carries `rev` too (the direct adapter hands an exposure to
+  the ledger, whose binding announces `SessionChanged`, before the hub reports `Exposed`).
+- **Cache headers (CR12 SY4; `wire::CacheRule`, `cache_control`, `etag`).** `/assets/*` `public, max-age=31536000,
+  immutable` (Vite hashes the names); `/phone/` `no-cache` with `ETag: "<len>-<modified ms>"` and `304` on a matching
+  `If-None-Match`; `/phone/icon.png` `public, max-age=86400`; the manifest `no-store` (it carries the token); a preview
+  or an example `private, max-age=31536000, immutable` when the URL's `v` is the served file's current token
+  (`phone_view::preview_version`; `PhoneShot.example_version` = `phone_view::example_version(template id, file)`: an
+  example file is written once under a new name), else `no-store`; every error `no-store`. `phone_view::image` makes
+  one `metadata` call per shown photo (it gives the token and PH6c's "adjusted preview on disk").
 - **The composition on the wire (PH6c, LV10·U1).** `phone_view.rs::image` gives `PhoneImage.composition` (`{kind, shape,
   orientation, quarter_turns, flip, straighten, rect, frame: {w, h}, state}`, core's serde spellings, so the phone hands
   them to the Mac's TypeScript geometry unchanged) only when the stored composition has a rect and a frame **and** the
@@ -1296,7 +1314,7 @@ the direct adapter only.
   stalled for 15 s), 4409 (event queue full), 4401 (pairing removed). A write in flight is polled alongside revoke,
   reader close and the stall timer; newer live frames replace the waiting frame in the one-slot mailbox. Text: `hello`, `demand_ack`, `focus`,
   `focus_frames`, `capture` (hub events), `camera` (hub state/exposure and `CameraStatusChanged`; one snapshot after
-  `hello`), `session {session_id, rev}` (App events of the active session; the server's one observer is registered
+  `hello`), `session {session_id, rev}` (App events of the active session; `rev` = CR12's session revision; the server's one observer is registered
   with `EventHub::observe_carried`, so `apply_settings` hands it to a rebuilt App's hub with the target and open
   sockets stay fed, LV3·C28). Logs `phone.viewer opened|closed`, `live.viewer`.
   **Measurements (CR5 LM4–LM6).** Each ping carries its number on the socket (8 bytes little-endian; at most 8 wait in

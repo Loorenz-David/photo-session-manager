@@ -184,6 +184,42 @@ pub fn manifest(token: &str) -> serde_json::Value {
     })
 }
 
+/// SY5: a pairing's `last_seen_at` is written at most once per this many milliseconds (the store's
+/// `phone_pairing_seen` applies it).
+pub const SEEN_WRITE_MS: i64 = 60_000;
+
+/// SY4: the `ETag` of the phone page: `"<byte length>-<modified ms>"` (quotes included).
+pub fn etag(len: u64, modified_ms: i64) -> String {
+    format!("\"{len}-{modified_ms}\"")
+}
+
+/// SY4: how long a phone may keep an answer (RFC 9111, RFC 8246).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CacheRule {
+    /// `/assets/<file>`: Vite gives a changed file a new hashed name.
+    Immutable,
+    /// A picture whose request's `v` is the served file's current token (CR12: SY4's private
+    /// immutable row, beside the four of the registry).
+    Versioned,
+    /// The phone page: kept, but asked again each time (`ETag`, `304`).
+    Revalidate,
+    /// The icon.
+    Day,
+    /// The manifest (it carries the token), a picture without its current `v`, any error.
+    NoStore,
+}
+
+/// SY4's `Cache-Control` strings.
+pub fn cache_control(rule: CacheRule) -> &'static str {
+    match rule {
+        CacheRule::Immutable => "public, max-age=31536000, immutable",
+        CacheRule::Versioned => "private, max-age=31536000, immutable",
+        CacheRule::Revalidate => "no-cache",
+        CacheRule::Day => "public, max-age=86400",
+        CacheRule::NoStore => "no-store",
+    }
+}
+
 /// The content type of a static file by its extension.
 pub fn content_type(path: &std::path::Path) -> &'static str {
     match path

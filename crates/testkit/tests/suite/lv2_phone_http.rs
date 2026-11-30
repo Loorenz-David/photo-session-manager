@@ -386,10 +386,7 @@ fn lv2_c19b_the_session_follows_the_macs_switch() {
 fn lv2_c19c_no_active_session_is_null() {
     let f = fixture(None);
     f.a.sessions().deactivate().unwrap();
-    assert_eq!(
-        f.get("/api/phone/v1/session").json(),
-        json!({"session": null})
-    );
+    assert!(f.get("/api/phone/v1/session").json()["session"].is_null());
 }
 
 // ---- LV2·C20: capture ----

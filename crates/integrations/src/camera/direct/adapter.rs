@@ -500,7 +500,12 @@ impl DirectCameraAdapter {
         sink: &dyn CaptureSink,
         out: &mut StepOutcome,
     ) {
-        self.apply_live(&stamped.event);
+        // SY2 (CR12): an exposure reaches the ledger (whose binding announces `SessionChanged`)
+        // before the hub reports `Exposed`, so the phone's `capture` message counts the binding.
+        let exposure = matches!(stamped.event, SidecarEvent::CaptureExposed { .. });
+        if !exposure {
+            self.apply_live(&stamped.event);
+        }
         if let SidecarEvent::SshFingerprint {
             status,
             fingerprint: Some(fp),
@@ -553,6 +558,7 @@ impl DirectCameraAdapter {
                 }) {
                     tracing::warn!(%error, "camera exposure not recorded");
                 }
+                self.apply_live(&stamped.event);
                 if *transport == Transport::Usb {
                     let mut state = locked(&self.state);
                     state.expected_transfer = Some(now);
