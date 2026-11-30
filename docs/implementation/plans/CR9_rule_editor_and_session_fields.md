@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR9 — The rule editor and the properties at session creation (book 10G §11 rules 4 and 6, changelog D25)
 
-**Tracker:** IMPLEMENTED (2026-11-30, codex) — U1 `bc53a984`, U2 `6354c42b`, U3 `20c43821`: rule commands + Rules list + condition pickers, the rule's shots on the cards, the New session properties step; closing gate green.
+**Tracker:** CHANGES_REQUESTED (2026-11-30, opus) — review r1: one B1 (unticking the last option, or removing the last chip, of an "is any of" condition saves nothing, so the stored rule keeps applying while the editor shows it empty; RE3/RE1); all 32 rows otherwise verified, checks green, perimeter matches.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -412,4 +412,35 @@ just closes it; a failed `getForm` or no matching form field opens the session a
 "three pickers in a row"; the plan allowed `globals.css` only for the mark). No earlier test changed; no
 construction-only edit was needed (`t1_templates_editor`, `cr7_frame_position` and the sessions tests pass unchanged:
 the unmocked rules read rejects quietly).
+
+### 2026-11-30 — review r1 (Opus 5.5) — CHANGES_REQUESTED
+**Gate.** Tracker IMPLEMENTED; checkpoints `bc53a984`, `6354c42b`, `20c43821` (+ close `b6a2884f`) exist. **Perimeter:**
+the committed paths of each unit are exactly the handoff's declared files (U2's `RulesList.tsx`/`RuleConditions.tsx`
+layout utilities are a declared deviation; no earlier test changed). **Checks (Review mode, once each):** `npx vitest run
+src/features/settings src/features/sessions` 45 files / 247 tests green; `npm run typecheck` green; `cargo test -p
+psm-testkit --test suite -- cr9_rule_fields::` 1 passed. The implementer's closing-gate stamp (workspace, clippy, fmt,
+sidecar stub, `npm test`) stands.
+**Verified correct.** `rule_keys` (distinct, rule then condition order, type key, `[]` without a template); the fifteen
+commands are thin (`rules_run` builds `TemplateRulesService` with `attributes::integration`; only DTO mapping and
+`TestKind::parse`; `state`/`mark` serde names are snake_case); `ContainerDto::from`/`presets_of` refactor is
+output-identical. Editor with no rule selected renders CR7's DOM (the body split is a fragment, `data-mark` absent, the
+sortable not disabled); a type card in a rule has no name input, no description, no Replace, its × calls
+`templateRuleShotSet(left_out: true)` with no confirmation and can never reach `removeContainer`; only added cards carry
+a drag handle and a drop whose active card is not `added` makes no call; every rule write goes through `ruleChange`
+(the returned list replaces the state; a failure sets the alert and re-reads `templateRulesList`). New session: both
+paths go through `proceed`; `[]`, an empty type, a failed keys read, a failed `getForm` or no matching form field call
+`onOpened` at once. Every row C1–C13 has a test at its boundary that asserts the row's exact outcome and would fail on a
+wrong one (read; C3(b), C4(a), C9(b), C11(b), C13(c) traced through the code paths). H1–H8 hold (no external write, no
+file or pixel work, commands thin, no platform literal added to core).
+**Finding R1-1 (B1, route production).** `RuleConditions.tsx` `ConditionRow.save` saves only when `complete(test,
+values)`; for `any_of` that withholds the save when the last option is unticked or the last chip removed. RE3: "every
+pick, tick, chip and number (on blur or Enter, when it parses) saves the whole condition list"; RE1: "Conditions may be
+stored incomplete … the editor saves each pick". Reproduced (temporary Vitest probe, deleted): rule "Shape is Round",
+untick Round → 0 saves, the box shows unticked and "Pick a value", the sentence still reads "Table where Shape is
+Round", and the stored rule keeps matching round tables; reopening shows Round ticked again. Correction: save every
+`any_of` tick and chip change (values may be empty); keep the parse gate only for number fields (C4(a)). Files:
+`RuleConditions.tsx`, `cr9_rules_editor.test.tsx` (the untick case beside C3(b)/C7(b)), `docs/guide/02_architecture.md`
+(its "once the values are complete" sentence).
+**Notes** (backlog_corrections/CR9_rule_editor_and_session_fields.md): comma or leading-dot decimals in a number
+condition are held silently; an empty property picker when `templateRuleFields` fails shows no message.
 
