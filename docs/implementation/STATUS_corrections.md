@@ -207,7 +207,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR14_quick_picture | the live frame at the exposure is the photo's quick picture on phone and Mac, croppable | planned |
 
 ## Run in flight
-CR12_fewer_trips_and_fixes (implementing). Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`), installed on this Mac; older zips removed by the owner.
+CR12 stopped 19:48 (implementer exited 1, likely the usage limit) after U1–U4 checkpoints; U5 (compare previews together) left uncommitted in PresetPreview.tsx, TemplatesSection.tsx, globals.css — resume CR12 U5, then review. Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`), installed on this Mac; older zips removed by the owner.
 
 ## Next
 1. Owner tries CR10/CR11 from the real "Sets" set on Armchairs (A17–A22; set-priority drag in Choose set; Compare width),
