@@ -154,6 +154,13 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   applied), re-review r2 APPROVED. Backlog: comma decimals not taken; empty property picker without a reason.
   Work-Mac zip built for the morning.
 
+- **Owner (2026-11-30 morning), after first use of the rule editor:** could not find how to edit the template again once
+  a rule was open (cards identical, Rules list below). Decided (10G **§12**, changelog **D26**): rules shown as **sets**,
+  Original first (empty, permanent); a set bar above the cards (prev/next + list); × = Delete shot vs Leave out in this
+  set; **own final and shooting order per set**; property picker = **every field** of the type's form, **is any of** for
+  all with the field's values loaded and made-up values allowed; **side-by-side comparison** with any shot of another
+  item type's template (editor aid). Planning prompt `corrections_plan_r7.md` (with CR7/CR8/CR9 carry-overs).
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -166,7 +173,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
 
 ## Run in flight
-None. Overnight run finished: CR7–CR9 approved; zip `~/Desktop/Session Manager.zip` (build `c7ba4282`, Sony SDK helper, codesign ok); CR7 kept as `Session Manager (29 Nov CR7).zip`.
+Rule sets planning (Opus planner, prompt `corrections_plan_r7.md`), then CR10 (→ CR11) with `PSM_IMPLEMENTER=claude`.
 
 ## Next
 1. Owner's morning: install the zip; try CR7 (simplified view, double-tap, crop) and CR9 (rules, New session fields);
