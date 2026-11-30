@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR10 — Rule sets and order per set (book 10G §12 rules 1–4, changelog D26)
 
-**Tracker:** IMPLEMENTED (2026-11-30, opus via `PSM_IMPLEMENTER=claude`; implement r1) — U1 `b75cab62`, U2 `ce5dae97`, U3 `791ede8e`; closing gate green (workspace suite, clippy, fmt, sidecar stub, typecheck, npm test 1417).
+**Tracker:** APPROVED (2026-11-30, opus; review r1 APPROVED_WITH_NOTES) — U1 `b75cab62`, U2 `ce5dae97`, U3 `791ede8e`; perimeter = declared files; Review-mode checks green (core 15, suite `cr10_set_orders` 16, Vitest 97 files / 699, typecheck); all 45 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; 3 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -505,3 +505,49 @@ C5(a), C6(a)–(b) deleted, the rest open the set through the bar; cr9_rule_shot
 half removed; cr8_rule_in_use ×2 → C15(a), (b); lv3_drawers row; cr8_c7d "New set") plus construction-only edits
 (p01 columns, two `Rule {` literals, two TS mocks, two `rule2` fixtures).
 
+
+### 2026-11-30 — review r1 (Opus 5.5) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `b75cab62`, `ce5dae97`, `791ede8e` (+ close `5aa36cdf`) exist.
+**Perimeter.** `git show --stat` of the three unit checkpoints = the handoff's declared files per unit, nothing extra or
+missing (U3's one-line `globals.css` edit is declared). HEAD differs from `791ede8e` only by docs (plan, handoffs), so the
+implementer's closing-gate stamp (workspace suite 1775, clippy, fmt, sidecar stub, typecheck, npm test 1417) stands.
+**Checks (once each, Review mode):** `cargo test -p psm-core --lib mechanisms::template::` 15 passed;
+`cargo test -p psm-testkit --test suite -- cr10_set_orders::` 16 passed; `npx vitest run src/features/settings
+src/features/workspace src/features/sessions src/phone` 97 files / 699 passed; `npm run typecheck` clean.
+**Verified correct (by reading).**
+- *One order code.* `own_sequence` wraps ET2's anchored `sequence` per order inside `sequences`; the only callers are
+  `effective` and `rule_view` (`template_rules.rs:320`). No other reader orders by anchors (anchor columns appear only in
+  store read/write, `forget_container` and the service's anchor writes). Listed ids that are shots of the set, once, then
+  the rest in anchored order = ET6 exactly; left-out ids stay in the sequence and ET2 step 3 drops their numbers.
+- *Service.* `rule_shots_order_set` compares the sorted `ids` with the sorted set of base + added ids (catches missing,
+  repeated and unknown ids with the RE1 v7 message, nothing stored); anchors only when no own list for that order and the
+  base ids keep the Original's relative order, else the list becomes own; `rule_order_reset` sets that order `NULL`.
+  `display_name` = name, else "New set" with no ready condition, else `auto_name`; insert writes 'New set'.
+- *Removal.* `template_rules_forget_container` removes the id from both columns of every rule of the template in the
+  caller's connection/transaction, before the re-anchor step (ET4 v7). Added-shot ids never reuse (ET3), so only
+  containers need it.
+- *Log.* `settle` queues the line with `after_commit`; both `SqliteTx` constructions (`transaction`, the generic
+  `research_transaction`) take the queue before `commit()` and run it only after `Ok`, outside the lock; `?` on `op` or
+  commit drops it. No other statement moved out of the transaction.
+- *Older data.* `ensure_template_rule_tables` adds both columns with `has_column` + `ALTER TABLE … ADD COLUMN`.
+- *Command.* `template_rule_order_reset` is a thin `rules_run` over the service (H8); `RuleDto` carries `own_final` /
+  `own_shooting`; registered; bindings regenerated.
+- *Editor.* `SetBar` follows RE5 (Original first with its sentence, Previous/Next disabled at the ends, list with
+  `DndContext id="template-sets"` and optimistic reorder, + Set opening the new set, name/conditions/delete in the panel,
+  the Original's hint, quiet failed read with no + Set). `TemplatesSection`: frame and line per RE5 (usable vs not), ×
+  "Delete shot" (Original and added, with confirmation) / "Leave out … in this set" (type card in a set, none), every
+  non-left-out card draggable in a set with every shown id sent, "Own order" + reset per shown order (RE6); with the
+  Original open the editor is CR7's except for the × wording. `useZoomDraft` reads the latest presets from a ref and the
+  crop save cancels the pending timer (ZD). Wording per RU7 v7 and NS v7.
+- *Tests.* Every row C1–C16 has a test at its boundary that asserts the exact outcome and would fail on a wrong one
+  (e.g. C7(a) sees a line from the rolled-back drop if the log stayed in the transaction; C5(a) asserts the rowid reuse
+  precondition and D last; C16(a) gets two `setPresets` calls on the pre-fix code, whose timer compared the captured
+  zoom). Changed earlier tests = exactly the plan's list (`cr8_c11b` deleted, t1 c6j, cr9_rules_editor deletions and
+  bar-opening, cr9_rule_shots wording/`template-sets`/c11b's second half, cr8_rule_in_use ×2, lv3_drawers, cr8_c7d) plus
+  construction-only edits (p01 columns, two `Rule {` literals, two TS mocks, the `rule2` fixtures).
+**Assumptions.** None contradicts the book. Assumption 1 (C3(c) in the phone's shooting order) is the existing PH6
+behaviour, and the test asserts the exact list and the final numbers. The rest are delegated layout and storage choices.
+**H1–H8** hold (no external write, no RAW/pixel work, thin command, nothing platform-specific in core).
+**Notes** (`backlog_corrections/CR10_rule_sets_and_order_per_set.md`): the set-list drag is unverified in the real
+popover (owner try-out step 2); plan lesson on C3(c)'s phone order; plan lesson: clearing a set's name is no longer
+covered after CR9·C5(a) was deleted. Narrative written.
