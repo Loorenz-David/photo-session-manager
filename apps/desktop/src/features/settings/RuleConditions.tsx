@@ -7,7 +7,7 @@ import { ChoiceSelect } from '@/components/ui/select';
 import type { ConditionInput, Rule, RuleCondition, RuleField, RuleTest } from '@/services/templateRules';
 
 // CR9 RE3 (book 10G §11 rule 6): a rule's conditions, each three pickers in a row —
-// property → condition → value. Every complete pick saves the whole list.
+// property → condition → value. Every pick, tick and chip saves the whole list; a number once it parses.
 
 const TEST_LABELS: Record<RuleTest, string> = {
   any_of: 'is any of', yes: 'is yes', no: 'is no', is: 'is', at_least: 'at least', at_most: 'at most', between: 'between',
@@ -49,7 +49,8 @@ function ConditionRow({ index, condition, itemType, fields, onSave, onRemove }:
   const unitShort = unit ? field?.units.find(u => u.code === unit)?.short ?? unit : null;
   const save = (next: Draft) => {
     setDraft(next);
-    if (complete(next.test, next.values)) onSave({ key: condition.key, test: next.test, values: next.values, unit: MEASURE_KINDS.includes(kind) ? unit : null });
+    // Ticks and chips always save, even down to no value (RE1 stores it incomplete); numbers wait until they parse.
+    if (next.test === 'any_of' || complete(next.test, next.values)) onSave({ key: condition.key, test: next.test, values: next.values, unit: MEASURE_KINDS.includes(kind) ? unit : null });
   };
   const properties = fields.map(f => ({ value: f.key, label: f.label }));
   if (!field) properties.push({ value: condition.key, label: condition.label });

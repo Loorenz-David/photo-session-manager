@@ -170,6 +170,18 @@ it('cr9_c3b_ticking_options_of_a_choice_saves_each_and_offers_only_is_any_of', a
   expect(await optionsOf(screen.getByRole('combobox', { name: 'Condition 2' }))).toEqual(['is any of']);
 });
 
+it('cr9_c3b_unticking_the_last_option_saves_the_condition_with_no_values', async () => {
+  vi.mocked(templateRulesList).mockResolvedValue([ruleRound]);
+  vi.mocked(templateRuleConditionsSet).mockImplementation(echo(ruleRound));
+  await select('Table where Shape is Round');
+  fireEvent.click(within(row(1)).getByRole('checkbox', { name: 'Round' }));
+  await waitFor(() => expect(templateRuleConditionsSet).toHaveBeenCalledExactlyOnceWith(43, [
+    { key: 'custom.table_shape', test: 'any_of', values: [], unit: null },
+  ]));
+  expect(within(row(1)).getByRole('checkbox', { name: 'Round' })).not.toBeChecked();
+  expect(within(row(1)).getByText('Pick a value')).toBeInTheDocument();
+});
+
 it('cr9_c3c_a_yes_no_property_saves_is_yes_then_is_no_with_no_value_field', async () => {
   vi.mocked(templateRuleConditionsSet).mockImplementation(echo(rule2));
   await select();

@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR9 — The rule editor and the properties at session creation (book 10G §11 rules 4 and 6, changelog D25)
 
-**Tracker:** CHANGES_REQUESTED (2026-11-30, opus) — review r1: one B1 (unticking the last option, or removing the last chip, of an "is any of" condition saves nothing, so the stored rule keeps applying while the editor shows it empty; RE3/RE1); all 32 rows otherwise verified, checks green, perimeter matches.
+**Tracker:** IMPLEMENTED (2026-11-30, opus; fix 1) — R1-1 resolved: an "is any of" condition saves on every tick and chip change, also down to no value (stored incomplete); number fields keep the parse gate. Settings Vitest 30 files / 172 tests green, typecheck green.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -444,3 +444,12 @@ Round", and the stored rule keeps matching round tables; reopening shows Round t
 **Notes** (backlog_corrections/CR9_rule_editor_and_session_fields.md): comma or leading-dot decimals in a number
 condition are held silently; an empty property picker when `templateRuleFields` fails shows no message.
 
+### 2026-11-30 — fix r2 (Opus 5.5) — IMPLEMENTED (fix 1)
+**R1-1.** `RuleConditions.tsx` `ConditionRow.save` now calls `onSave` when the test is `any_of` or the values are
+complete; the `complete()` gate therefore still holds number tests (is / at least / at most / between) until they
+parse, as C4(a) requires, while every tick and chip change of an `any_of` condition saves, down to `values: []`
+(CR8 stores it incomplete; the sentence and matching follow the stored rule). Test
+`cr9_c3b_unticking_the_last_option_saves_the_condition_with_no_values` (rule "Shape is Round", untick Round → exactly one save `any_of` with `[]`, box
+unticked, "Pick a value"). Guide `02_architecture.md` sentence updated. **Checks:** `npx vitest run
+src/features/settings` 30 files / 172 tests green; `npm run typecheck` green. No Rust file changed (no clippy, fmt or
+suite run needed). **Divergences:** none.

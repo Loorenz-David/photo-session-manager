@@ -203,8 +203,9 @@ wrapper `services/search.ts`. Saved pages:
   `DndContext id="template-rules"`; delete with a Keep/Delete popover; "+ Rule" adds and selects); `RuleConditions.tsx`
   shows the selected rule's conditions as three pickers (property from `templateRuleFields`, the kind's tests, the value
   by kind: option checkboxes with stale options ticked, typed chips, none for yes/no, number fields with the unit's
-  short name, From/To for between). A pick saves the whole condition list once the values are complete for the test
-  (a property pick saves at once with the kind's first test); a failed rules read shows quietly in the Rules area; a
+  short name, From/To for between). Every tick, chip and yes/no pick saves the whole condition list (unticking the
+  last option saves `any_of` with no values, stored incomplete); a number condition saves only once its numbers parse (both bounds for between) (a property pick
+  saves at once with the kind's first test); a failed rules read shows quietly in the Rules area; a
   failed write shows the section's alert and re-reads the rules. **The rule's shots (RE4):** with a rule selected the
   same cards show `RuleDto.shots` ordered by `final_index`/`shoot_index` (the order switch is shared; left-out shots at
   their type position), `TemplateCard` gets `mark` (`data-mark` changed/added/left_out, the word beside the name) and
