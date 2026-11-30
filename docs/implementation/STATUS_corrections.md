@@ -184,7 +184,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
 
 ## Run in flight
-Work-Mac build (CR11) in the background.
+None. Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`); CR9 kept as `Session Manager (30 Nov CR9).zip`.
 
 ## Next
 1. Owner tries CR10/CR11 from the real "Sets" set on Armchairs (A17–A22; set-priority drag in Choose set; Compare width),
