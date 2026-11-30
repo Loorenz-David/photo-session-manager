@@ -16,7 +16,10 @@ import {
   removeContainer, reorderContainers, setExample, setLabel, setPresets, setShootingOrder,
   type Presets, type Template, type TemplateSummary,
 } from '@/services/templates';
-import { templateRulesList, type Rule } from '@/services/templateRules';
+import {
+  templateRuleShotAdd, templateRuleShotExampleSet, templateRuleShotLabelSet, templateRuleShotPresetsSet, templateRuleShotRemove,
+  templateRuleShotSet, templateRuleShotsOrderSet, templateRulesList, type Rule, type RuleShot,
+} from '@/services/templateRules';
 import { PresetPreview } from './PresetPreview';
 import { RulesList } from './RulesList';
 
@@ -90,31 +93,61 @@ function RemoveButton({ title, onRemove }: { title: string; onRemove: () => void
   </Popover>;
 }
 
-function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemove }:
+const MARK_WORDS = { changed: 'Changed', added: 'Added', left_out: 'Left out' } as const;
+type Mark = keyof typeof MARK_WORDS;
+
+/**
+ * One container card. With no `mark` and no `typeInRule` it is the type template's card (CR7's editor). In a selected
+ * rule (CR9 RE4) an added shot is the same full card with `mark="added"`; a type shot (`typeInRule`) keeps split, shape,
+ * zoom and the crop drag but not the type's name, description or photo, its × leaves it out (no confirmation), and a
+ * left-out one shows only "Bring back".
+ */
+function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemove, mark, typeInRule = false, onBringBack }:
   { container: Container; order: Order; onPresets: (presets: Presets) => void;
-    onLabel: (name: string, description: string) => void; onReplace: () => void; onRemove: () => void }) {
-  const sortable = useSortable({ id: container.id });
+    onLabel: (name: string, description: string) => void; onReplace: () => void; onRemove: () => void;
+    mark?: Mark; typeInRule?: boolean; onBringBack?: () => void }) {
+  const sortable = useSortable({ id: container.id, disabled: typeInRule });
   const [zoom, setZoom] = useZoomDraft(container, onPresets);
   const number = order === 'shooting' ? container.shoot_no : container.final_no;
   const title = container.name ?? `Container ${container.final_no}`;
   const saveName = (value: string) => { if (value.trim() !== (container.name ?? '')) onLabel(value, container.description ?? ''); };
+  const leftOut = mark === 'left_out';
   return <article ref={sortable.setNodeRef} className="template-card" data-testid={`template-card-${container.id}`} data-dragging={sortable.isDragging || undefined}
-    style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}>
+    data-mark={mark} style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}>
     <div className="template-card-heading">
-      <button type="button" className="template-drag-handle" aria-label={`Drag ${title}`} {...sortable.attributes} {...sortable.listeners}><GripVertical aria-hidden /></button>
-      <span className="template-card-number" aria-label={order === 'shooting' ? `Shot ${number}` : `Image ${number}`}>{number}</span>
-      <Input key={`${container.id}-${container.name ?? ''}`} className="template-name" aria-label={`Name of container ${container.final_no}`}
-        placeholder={`Container ${container.final_no}`} defaultValue={container.name ?? ''} maxLength={60}
-        onBlur={event => saveName(event.target.value)}
-        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') { event.currentTarget.value = container.name ?? ''; event.currentTarget.blur(); } }} />
-      <DescriptionButton container={container} title={title} onSave={description => onLabel(container.name ?? '', description)} />
-      <RemoveButton title={title} onRemove={onRemove} />
+      {!typeInRule && <button type="button" className="template-drag-handle" aria-label={`Drag ${title}`} {...sortable.attributes} {...sortable.listeners}><GripVertical aria-hidden /></button>}
+      {!leftOut && <span className="template-card-number" aria-label={order === 'shooting' ? `Shot ${number}` : `Image ${number}`}>{number}</span>}
+      {typeInRule
+        ? <span className="template-name template-name-fixed">{title}</span>
+        : <Input key={`${container.id}-${container.name ?? ''}`} className="template-name" aria-label={`Name of container ${container.final_no}`}
+          placeholder={`Container ${container.final_no}`} defaultValue={container.name ?? ''} maxLength={60}
+          onBlur={event => saveName(event.target.value)}
+          onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') { event.currentTarget.value = container.name ?? ''; event.currentTarget.blur(); } }} />}
+      {mark && <span className="template-card-mark">{MARK_WORDS[mark]}</span>}
+      {!typeInRule && <DescriptionButton container={container} title={title} onSave={description => onLabel(container.name ?? '', description)} />}
+      {typeInRule
+        ? !leftOut && <button type="button" className="template-icon-button" aria-label={`Leave out ${title}`} onClick={onRemove}><X aria-hidden /></button>
+        : <RemoveButton title={title} onRemove={onRemove} />}
     </div>
-    <button type="button" className="template-replace" onClick={onReplace} aria-label={container.example_path ? `Replace photo, ${title}` : `Add photo, ${title}`}>
-      <PresetPreview path={container.example_path} presets={{ ...container.presets, zoom }}
-        onPosition={frame_position => onPresets({ ...container.presets, zoom, frame_position })} />
-      <span className="template-replace-hint">{container.example_path ? 'Replace photo' : 'Add photo'}</span>
-    </button>
+    {leftOut
+      ? <Button type="button" variant="outline" size="sm" aria-label={`Bring back ${title}`} onClick={onBringBack}>Bring back</Button>
+      : <TemplateCardBody container={container} order={order} title={title} zoom={zoom} setZoom={setZoom} typeInRule={typeInRule}
+        onPresets={onPresets} onReplace={onReplace} />}
+  </article>;
+}
+
+function TemplateCardBody({ container, order, title, zoom, setZoom, typeInRule, onPresets, onReplace }:
+  { container: Container; order: Order; title: string; zoom: number; setZoom: (zoom: number) => void; typeInRule: boolean;
+    onPresets: (presets: Presets) => void; onReplace: () => void }) {
+  const preview = <PresetPreview path={container.example_path} presets={{ ...container.presets, zoom }}
+    onPosition={frame_position => onPresets({ ...container.presets, zoom, frame_position })} />;
+  return <>
+    {typeInRule
+      ? <div className="template-replace">{preview}</div>
+      : <button type="button" className="template-replace" onClick={onReplace} aria-label={container.example_path ? `Replace photo, ${title}` : `Add photo, ${title}`}>
+        {preview}
+        <span className="template-replace-hint">{container.example_path ? 'Replace photo' : 'Add photo'}</span>
+      </button>}
     <span className="template-shoot-badge" aria-label={order === 'shooting' ? `Final image ${container.final_no}` : `Shooting number ${container.shoot_no}`}>
       {order === 'shooting' ? `Image ${container.final_no}` : `Shot ${container.shoot_no}`}
     </span>
@@ -131,7 +164,7 @@ function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemov
         <output aria-label={`Zoom of container ${container.final_no}`}>{zoom === 0 ? 'None' : `${zoom} % · ${(100 / (100 - zoom)).toFixed(2).replace(/\.?0+$/, '')}×`}</output>
       </div>
     </div>
-  </article>;
+  </>;
 }
 
 /** Templates are local database settings; each editor action commits its own change. */
@@ -173,6 +206,10 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const choices = useMemo(() => Array.from(new Set([...summaries.map(s => s.item_type), ...(shopTypes.types ?? [])])), [shopTypes.types, summaries]);
   const hints = useMemo(() => Object.fromEntries(summaries.map(s => [s.item_type, s.container_count === 1 ? '1 container' : `${s.container_count} containers`])), [summaries]);
   const ordered = template?.containers.slice().sort((a, b) => order === 'shooting' ? a.shoot_no - b.shoot_no : a.final_no - b.final_no) ?? [];
+  // CR9 RE4: a selected rule turns the cards into its shots (left-out ones included), in the same order switch.
+  const rule = rules?.find(r => r.id === selectedRule) ?? null;
+  const ruleShots = rule?.shots.slice().sort((a, b) => order === 'shooting' ? a.shoot_index - b.shoot_index : a.final_index - b.final_index) ?? [];
+  const shownIds = rule ? ruleShots.map(s => s.container.id) : ordered.map(c => c.id);
   const refreshList = () => { void listTemplates().then(setSummaries).catch(e => setError(String(e))); };
   const failure = async (cause: unknown) => {
     setError(cause instanceof Error ? cause.message : String(cause));
@@ -212,6 +249,14 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   };
   const dragEnd = (event: DragEndEvent) => {
     if (!template || !event.over) return;
+    if (rule) {
+      // Only an added shot moves; the type's shots keep their order in a rule.
+      const active = ruleShots.find(s => s.container.id === Number(event.active.id));
+      if (active?.mark !== 'added') return;
+      const ids = moved(shownIds, Number(event.active.id), Number(event.over.id));
+      if (ids) void ruleChange(() => templateRuleShotsOrderSet(rule.id, order === 'shooting', ids));
+      return;
+    }
     const ids = moved(ordered.map(c => c.id), Number(event.active.id), Number(event.over.id));
     if (!ids) return;
     // Show the new order at once; the stored template replaces it when the write returns.
@@ -225,6 +270,32 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
       const paths = await pickExampleFiles();
       if (paths[0]) await change(() => setExample(container.id, paths[0]));
     } catch (cause) { await failure(cause); }
+  };
+  const addRulePhotos = async (ruleId: number) => {
+    try {
+      const paths = await pickExampleFiles();
+      for (const path of paths) await ruleChange(() => templateRuleShotAdd(ruleId, path));
+    } catch (cause) { await failure(cause); }
+  };
+  const replaceRuleExample = async (shotId: number) => {
+    try {
+      const paths = await pickExampleFiles();
+      if (paths[0]) await ruleChange(() => templateRuleShotExampleSet(shotId, paths[0]));
+    } catch (cause) { await failure(cause); }
+  };
+  const ruleCard = (ruleId: number, shot: RuleShot) => {
+    const container = shot.container;
+    if (shot.mark === 'added') {
+      return <TemplateCard key={container.id} container={container} order={order} mark="added"
+        onPresets={presets => void ruleChange(() => templateRuleShotPresetsSet(container.id, presets))}
+        onLabel={(name, description) => void ruleChange(() => templateRuleShotLabelSet(container.id, name, description))}
+        onReplace={() => void replaceRuleExample(container.id)} onRemove={() => void ruleChange(() => templateRuleShotRemove(container.id))} />;
+    }
+    const set = (left_out: boolean, presets: Presets) => void ruleChange(() => templateRuleShotSet(ruleId, container.id, { left_out, ...presets }));
+    return <TemplateCard key={container.id} container={container} order={order} typeInRule
+      mark={shot.mark === 'changed' || shot.mark === 'left_out' ? shot.mark : undefined}
+      onPresets={presets => set(false, presets)} onLabel={() => {}} onReplace={() => {}}
+      onRemove={() => set(true, container.presets)} onBringBack={() => set(false, container.presets)} />;
   };
   const remove = (container: Container) => { void change(() => removeContainer(container.id).then(t => { refreshList(); return t; })); };
   const deleteCurrent = async () => {
@@ -244,14 +315,24 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
           <button type="button" aria-pressed={order === 'final'} onClick={() => setOrder('final')}>Final order</button>
           <button type="button" aria-pressed={order === 'shooting'} onClick={() => setOrder('shooting')}>Shooting order</button>
         </div>
+        {rule && <Button type="button" variant="outline" onClick={() => setSelectedRule(null)}>Back to the template</Button>}
         <Button type="button" variant="outline" className="template-delete" onClick={() => setDeleteOpen(true)}>Delete template</Button>
       </div>
       <p className="health-detail">{order === 'shooting'
         ? 'Drag the containers into the order you shoot them. The final image order stays as it is.'
         : 'Drag the containers into the order the images are published in.'}</p>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
-        <SortableContext items={ordered.map(c => c.id)} strategy={rectSortingStrategy}>
+        <SortableContext items={shownIds} strategy={rectSortingStrategy}>
           <div className="template-cards">
+            {rule ? <>
+              {ruleShots.map(shot => ruleCard(rule.id, shot))}
+              <div className="template-add-tile">
+                <button type="button" className="template-add-main" onClick={() => void addRulePhotos(rule.id)}>
+                  <Plus aria-hidden /><span>Add shot</span><small>Choose one or more example photos</small>
+                </button>
+                <button type="button" className="template-add-empty" onClick={() => void ruleChange(() => templateRuleShotAdd(rule.id, null))}>Add without a photo</button>
+              </div>
+            </> : <>
             {ordered.map(container => <TemplateCard key={container.id} container={container} order={order}
               onPresets={presets => void change(() => setPresets(container.id, presets))}
               onLabel={(name, description) => void change(() => setLabel(container.id, name, description))}
@@ -263,6 +344,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
               <button type="button" className="template-add-empty"
                 onClick={() => void change(() => addContainer(template.id, null).then(t => { refreshList(); return t; }))}>Add without a photo</button>
             </div>
+            </>}
           </div>
         </SortableContext>
       </DndContext>

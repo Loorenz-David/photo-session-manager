@@ -205,7 +205,15 @@ wrapper `services/search.ts`. Saved pages:
   by kind: option checkboxes with stale options ticked, typed chips, none for yes/no, number fields with the unit's
   short name, From/To for between). A pick saves the whole condition list once the values are complete for the test
   (a property pick saves at once with the kind's first test); a failed rules read shows quietly in the Rules area; a
-  failed write shows the section's alert and re-reads the rules.
+  failed write shows the section's alert and re-reads the rules. **The rule's shots (RE4):** with a rule selected the
+  same cards show `RuleDto.shots` ordered by `final_index`/`shoot_index` (the order switch is shared; left-out shots at
+  their type position), `TemplateCard` gets `mark` (`data-mark` changed/added/left_out, the word beside the name) and
+  `typeInRule`: a type shot keeps split/shape/zoom/the crop drag (→ `templateRuleShotSet(rule, id, {left_out: false,
+  …presets})`), has no name input, description or Replace, its × leaves it out (no confirmation), a left-out card shows
+  only "Bring back"; an added shot is the full card over the rule-shot commands and the only draggable card (a drop →
+  `templateRuleShotsOrderSet(rule, shooting, every shown id)`; a drop moving a type card is ignored). The add tile reads
+  "Add shot" / "Add without a photo"; "Back to the template" (or pressing the selected rule again) shows the type's cards.
+  No rule selected = CR7's editor unchanged.
 - **The rule in use for a session (CR8 RU; `master_plan_corrections.md` §5 RU).** Every core reader of a session's
   template goes through `current_shot::template_of(&mut tx, session)` → `template_rules::settle`: the type template
   (`template_for_session`, read elsewhere only by the store's `photo_place_mark`), its rules, the item's properties

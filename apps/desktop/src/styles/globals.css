@@ -77,6 +77,10 @@ button { font: inherit; }
 .template-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; align-items: stretch; }
 .template-card { --preset-stage-h: 170px; position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--hair-strong); border-radius: 10px; padding: 10px; background: var(--color-bg); display: flex; flex-direction: column; gap: 10px; }
 .template-card[data-dragging] { z-index: 2; box-shadow: var(--shadow-md, 0 8px 24px rgb(0 0 0 / .18)); }
+.template-card[data-mark] { border-color: var(--color-text); }
+.template-card[data-mark="left_out"] { opacity: .5; border-style: dashed; }
+.template-card-mark { flex: none; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--color-surface); }
+.template-name-fixed { display: inline-flex; align-items: center; }
 .template-card-heading { display: flex; align-items: center; gap: 6px; }
 .template-drag-handle { cursor: grab; display: inline-grid; place-items: center; width: 22px; height: 28px; border-radius: 6px; color: var(--muted); touch-action: none; }
 .template-drag-handle:hover { background: var(--color-surface); color: var(--color-text); }

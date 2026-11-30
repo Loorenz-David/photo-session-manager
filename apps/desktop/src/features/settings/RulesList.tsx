@@ -37,15 +37,15 @@ function RuleRow({ rule, index, selected, itemType, fields, onSelect, change }:
     onSelect: () => void; change: (op: () => Promise<Rule[]>) => void }) {
   const sortable = useSortable({ id: rule.id });
   const saveName = (value: string) => { if (value.trim() !== (rule.name ?? '')) change(() => templateRuleNameSet(rule.id, value)); };
-  return <li ref={sortable.setNodeRef} className="rule-row" data-testid={`rule-row-${rule.id}`} data-selected={selected || undefined}
+  return <li ref={sortable.setNodeRef} className="rule-row flex flex-col gap-2" data-testid={`rule-row-${rule.id}`} data-selected={selected || undefined}
     style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}>
-    <div className="rule-row-heading">
+    <div className="rule-row-heading flex items-center gap-2">
       <button type="button" className="template-drag-handle" aria-label={`Drag rule ${rule.display_name}`} {...sortable.attributes} {...sortable.listeners}><GripVertical aria-hidden /></button>
-      <Input key={`${rule.id}-${rule.name ?? ''}`} className="rule-name" aria-label={`Name of rule ${index + 1}`}
+      <Input key={`${rule.id}-${rule.name ?? ''}`} className="rule-name h-8 w-48" aria-label={`Name of rule ${index + 1}`}
         placeholder={rule.display_name} defaultValue={rule.name ?? ''} maxLength={60}
         onBlur={event => saveName(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') { event.currentTarget.value = rule.name ?? ''; event.currentTarget.blur(); } }} />
-      <button type="button" className="rule-sentence" aria-pressed={selected} onClick={onSelect}>{rule.sentence}</button>
+      <button type="button" className="rule-sentence flex-1 rounded-md px-2 py-1 text-left text-sm aria-pressed:bg-[var(--color-surface)] aria-pressed:font-semibold" aria-pressed={selected} onClick={onSelect}>{rule.sentence}</button>
       <DeleteRuleButton name={rule.display_name} onDelete={() => change(() => templateRuleDelete(rule.id))} />
     </div>
     {selected && <RuleConditions key={rule.id} rule={rule} itemType={itemType} fields={fields}
@@ -82,13 +82,13 @@ export function RulesList({ templateId, itemType, rules, failed, selected, onSel
     void change(() => templateRulesReorder(templateId, ids));
   };
 
-  return <section className="template-rules" aria-label="Rules">
+  return <section className="template-rules mt-6 flex flex-col items-start gap-2" aria-label="Rules">
     <h3>Rules</h3>
     <p className="health-detail">A rule changes the shots for items with given properties. Items that match no rule use the template above.</p>
     {failed && <p className="health-detail">Rules could not be read.</p>}
     {rules && rules.length > 0 && <DndContext id="template-rules" sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
       <SortableContext items={rules.map(r => r.id)} strategy={verticalListSortingStrategy}>
-        <ul className="rule-list">
+        <ul className="rule-list flex w-full flex-col gap-3">
           {rules.map((rule, index) => <RuleRow key={rule.id} rule={rule} index={index} selected={rule.id === selected} itemType={itemType}
             fields={fields} onSelect={() => onSelect(rule.id === selected ? null : rule.id)} change={op => { void change(op); }} />)}
         </ul>

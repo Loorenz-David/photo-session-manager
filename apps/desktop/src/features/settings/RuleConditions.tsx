@@ -61,7 +61,7 @@ function ConditionRow({ index, condition, itemType, fields, onSave, onRemove }:
     const values = test === 'yes' || test === 'no' ? [] : test === 'between' ? [draft.values[0] ?? '', draft.values[1] ?? ''] : draft.values.slice(0, 1);
     save({ test, values });
   };
-  const numberField = (position: number, label: string) => <Input className="rule-condition-number" aria-label={label} inputMode="decimal"
+  const numberField = (position: number, label: string) => <Input className="rule-condition-number h-8 w-20" aria-label={label} inputMode="decimal"
     value={draft.values[position] ?? ''}
     onChange={event => { const values = draft.values.slice(); values[position] = event.target.value; setDraft({ ...draft, values }); }}
     onBlur={() => save({ ...draft, values: draft.values.map(v => v.trim()) })}
@@ -75,11 +75,11 @@ function ConditionRow({ index, condition, itemType, fields, onSave, onRemove }:
   let value: ReactNode = null;
   if (draft.test === 'any_of' && (kind === 'choice' || kind === 'multi_choice')) {
     const options = [...(field?.choices ?? []), ...draft.values.filter(v => !(field?.choices ?? []).includes(v))];
-    value = <div className="rule-condition-options" role="group" aria-label={`Value of condition ${k}`}>
+    value = <div className="rule-condition-options flex flex-wrap items-center gap-3" role="group" aria-label={`Value of condition ${k}`}>
       {options.map(option => {
         const stale = !(field?.choices ?? []).includes(option);
         const label = stale ? `${option} (no longer an option)` : option;
-        return <label key={option} className="rule-condition-option">
+        return <label key={option} className="rule-condition-option flex items-center gap-1 text-sm">
           <Checkbox aria-label={label} checked={draft.values.includes(option)}
             onCheckedChange={checked => save({ ...draft, values: checked === true ? [...draft.values, option] : draft.values.filter(v => v !== option) })} />
           {label}
@@ -87,23 +87,23 @@ function ConditionRow({ index, condition, itemType, fields, onSave, onRemove }:
       })}
     </div>;
   } else if (draft.test === 'any_of') {
-    value = <div className="rule-condition-chips">
-      {draft.values.map(text => <span key={text} className="rule-condition-chip">{text}
+    value = <div className="rule-condition-chips flex flex-wrap items-center gap-2">
+      {draft.values.map(text => <span key={text} className="rule-condition-chip inline-flex items-center gap-1 rounded-md border px-2 text-sm">{text}
         <button type="button" aria-label={`Remove ${text}`} onClick={() => save({ ...draft, values: draft.values.filter(v => v !== text) })}><X aria-hidden /></button>
       </span>)}
       <Input aria-label={`Value of condition ${k}`} value={typed} onChange={event => setTyped(event.target.value)}
         onBlur={addTyped} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addTyped(); } }} />
     </div>;
   } else if (draft.test === 'between') {
-    value = <div className="rule-condition-numbers">{numberField(0, 'From')}<span aria-hidden>–</span>{numberField(1, 'To')}
-      {unitShort && <span className="rule-condition-unit">{unitShort}</span>}</div>;
+    value = <div className="rule-condition-numbers flex items-center gap-2">{numberField(0, 'From')}<span aria-hidden>–</span>{numberField(1, 'To')}
+      {unitShort && <span className="rule-condition-unit text-sm">{unitShort}</span>}</div>;
   } else if (draft.test !== 'yes' && draft.test !== 'no') {
-    value = <div className="rule-condition-numbers">{numberField(0, `Value of condition ${k}`)}
-      {unitShort && <span className="rule-condition-unit">{unitShort}</span>}</div>;
+    value = <div className="rule-condition-numbers flex items-center gap-2">{numberField(0, `Value of condition ${k}`)}
+      {unitShort && <span className="rule-condition-unit text-sm">{unitShort}</span>}</div>;
   }
 
   return <li className="rule-condition" data-testid={`rule-condition-${k}`}>
-    <div className="rule-condition-pickers">
+    <div className="rule-condition-pickers flex flex-wrap items-center gap-2">
       <ChoiceSelect aria-label={`Property of condition ${k}`} value={condition.key} choices={properties}
         onValueChange={key => {
           const next = fields.find(f => f.key === key);
@@ -125,7 +125,7 @@ function NewConditionRow({ index, fields, onChoose, onRemove }:
   { index: number; fields: RuleField[]; onChoose: (field: RuleField) => void; onRemove: () => void }) {
   const k = index + 1;
   return <li className="rule-condition" data-testid={`rule-condition-${k}`}>
-    <div className="rule-condition-pickers">
+    <div className="rule-condition-pickers flex flex-wrap items-center gap-2">
       <ChoiceSelect aria-label={`Property of condition ${k}`} value="" choices={fields.map(f => ({ value: f.key, label: f.label }))}
         placeholder="Property" onValueChange={key => { const field = fields.find(f => f.key === key); if (field) onChoose(field); }} />
       <button type="button" className="template-icon-button" aria-label={`Remove condition ${k}`} onClick={onRemove}><X aria-hidden /></button>
@@ -138,8 +138,8 @@ export function RuleConditions({ rule, itemType, fields, onSave }:
   // A new rule shows one empty row at once.
   const [extra, setExtra] = useState(rule.conditions.length === 0 ? 1 : 0);
   const stored = rule.conditions.map(input);
-  return <div className="rule-conditions">
-    <ul className="rule-condition-list">
+  return <div className="rule-conditions flex flex-col items-start gap-2 pl-8">
+    <ul className="rule-condition-list flex flex-col gap-2">
       {rule.conditions.map((condition, index) => <ConditionRow key={`${index}-${condition.key}`} index={index} condition={condition}
         itemType={itemType} fields={fields}
         onSave={next => onSave(stored.map((c, i) => i === index ? next : c))}
