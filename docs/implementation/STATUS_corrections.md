@@ -165,6 +165,10 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   orchestrator: "own order" starts when the Original's shots are reordered inside the set (placing an added shot keeps
   following the Original); reordering a set with a session open moves no placed photo.
 
+- **CR10 APPROVED_WITH_NOTES (2026-11-30 10:09).** Implement 09:30–10:03, review r1, no fix. Notes: set-priority drag in
+  the popover list only tested via onDragEnd (owner try-out A18 is the check); planner lessons (phone shots list in
+  shooting order since PH6; carry over CR9 name-clear row).
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -177,7 +181,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
 
 ## Run in flight
-CR10 implementing (Claude); CR11 follows when CR10 is approved.
+CR11 implementing (Claude).
 
 ## Next
 1. Owner's morning: install the zip; try CR7 (simplified view, double-tap, crop) and CR9 (rules, New session fields);
