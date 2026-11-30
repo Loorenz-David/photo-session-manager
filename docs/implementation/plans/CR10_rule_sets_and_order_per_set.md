@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR10 — Rule sets and order per set (book 10G §12 rules 1–4, changelog D26)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-11-30, opus via `PSM_IMPLEMENTER=claude`; implement r1) — U1 `b75cab62`, U2 `ce5dae97`, U3 `791ede8e`; closing gate green (workspace suite, clippy, fmt, sidecar stub, typecheck, npm test 1417).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -472,3 +472,36 @@ your real **Armchairs** template and its set **"Sets"** (Quantity is any of 1–
    change of set).
 
 ## Review log
+
+### 2026-11-30 — implement r1 (Claude Opus 5.5, `PSM_IMPLEMENTER=claude`)
+**Built.** U1 (`b75cab62`): `Rule.final_order`/`shoot_order` (`#[serde(default)]`), `RuleView.own_final`/`own_shooting`;
+`ensure_template_rule_tables` adds `template_rules.final_order`/`shoot_order TEXT` when missing; `template_rules_read` /
+`template_rule_save` read and write them (JSON arrays); `sequences` honours an own list (`own_sequence`: listed ids that
+are shots of the set, once, then the rest in anchored order); `rule_shots_order_set` checks "every shot of the set
+once", keeps anchors while the set has no own list and the type shots keep the Original's relative order, else stores
+the own list; `rule_order_reset`; the view's "New set" for a set with no ready condition, `rule_text` and the insert's
+auto name "New set"; `template_rules_forget_container` removes the id from both own lists; `StoreTx::after_commit`
+(`SqliteTx` queue run by `SqliteStore::transaction` and `research_transaction` after `commit()` succeeds, once the
+connection lock is released); `settle` queues its `template.rule` line; command `template_rule_order_reset`,
+`RuleDto.own_final`/`own_shooting`, bindings, `templateRuleOrderReset`; suite `cr10_set_orders.rs` (16 rows), inline
+`cr10_c1a–e`. U2 (`ce5dae97`): `SetBar.tsx` (open set with name, sentence, count; Previous/Next disabled at the ends;
+"Choose set" popover list with the Original first and draggable sets in `DndContext id="template-sets"`; "+ Set"; the
+open set's "Name of set", `RuleConditions`, "Delete set"; the Original's hint; "Sets could not be read."),
+`RulesList.tsx` removed, `TemplatesSection.tsx` (bar above the toolbar, `data-set-frame`, `set-line` with "Show the
+Original", × "Delete shot …" / "Leave out … in this set", no "Back to the template"), CSS; Vitest `cr10_set_bar` (15).
+U3 (`791ede8e`): drag in a set for every card but a left-out one, any drop sends every shown id; "Own order" + "Use the
+Original's order"; `useZoomDraft` latest-presets ref and `cancel` called by the crop save; "Set in use: …", phone row
+"Set", New session hint; Vitest `cr10_set_orders` (4), `cr10_zoom_then_drag` (2), C15 rows in the rewritten
+`cr8_rule_in_use` ×2 and `cr9_new_session_properties`. Guide 01, 02, 04, 05.
+**Assumptions** (handoff §Assumptions): the phone lists shots in shooting order (PH6), so CR10·C3(c) asserts that list
+(T, C, B, A) and, sorted by `final_no`, C, A, T, B with 1–4; own lists stored as JSON arrays and written on every save;
+`Box<dyn FnOnce() + Send>`; after-commit closures run after the connection lock is released; the open-set block is
+separate from "Choose set", the count sits under the sentence, Previous/Next stop at the ends; the frame and the set
+colour use `--color-accent`; "Own order" sits beside the order switch; a left-out card shows no handle; the set bar sits
+above the toolbar.
+**Deviations:** `research_transaction` also runs the after-commit queue (same file). `cr8_c11b` deleted (C2(b), C2(e)
+cover both halves). C3(c) as above. Earlier tests changed as listed by the plan (t1 c6j; cr9_rules_editor C2(a)–(c),
+C5(a), C6(a)–(b) deleted, the rest open the set through the bar; cr9_rule_shots wording, `template-sets`, c11b's second
+half removed; cr8_rule_in_use ×2 → C15(a), (b); lv3_drawers row; cr8_c7d "New set") plus construction-only edits
+(p01 columns, two `Rule {` literals, two TS mocks, two `rule2` fixtures).
+
