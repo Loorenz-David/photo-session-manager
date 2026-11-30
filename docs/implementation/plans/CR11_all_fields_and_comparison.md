@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR11 — All fields and the side-by-side comparison (book 10G §12 rules 5–6, changelog D26)
 
-**Tracker:** IMPLEMENTED (2026-11-30, codex; implementer Claude Opus 5.5 per PSM_IMPLEMENTER=claude) — U1 `1d6cdc84`, U2 `b4f059cf`, U3 `096261b5`, U4 `4d8d13ba`; 55 rows each with a boundary test; closing gate green (Rust 3051 passed, clippy, fmt, sidecar stub, typecheck, Vitest 196 files / 1433).
+**Tracker:** APPROVED (2026-11-30, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the declared files of U1–U4 (`1d6cdc84^..4d8d13ba`); review-mode checks green (core 44, suite cr11 19, Vitest settings 35 files / 203, typecheck); all 55 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; 5 notes in `backlog_corrections/CR11_all_fields_and_comparison.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -475,3 +475,63 @@ the typed box sits after the ticks, placeholder "Type a value". (5) A card with 
 **Deviations.** `p01_storage_identity.rs` gained the `template_comparisons` entry (construction-only, §3 as named).
 No other file outside the declared perimeter.
 
+
+### 2026-11-30 — review r1 (Opus 5.5) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `1d6cdc84`, `b4f059cf`, `096261b5`, `4d8d13ba` (+ close `7db2061a`) exist.
+**Perimeter.** `git diff --stat 1d6cdc84^ 7db2061a` = the handoff's declared files per unit plus the close's plan and
+handoff, nothing extra or missing. The one file outside the units' named lists, `p01_storage_identity.rs`, is the
+construction-only table entry the plan names. HEAD (`4b00c69c`) differs from `7db2061a` only by the review prompt, so
+the implementer's closing-gate stamp stands (workspace 3051, clippy, fmt, sidecar stub, typecheck, npm test 196/1433).
+**Checks (once each, Review mode):** `cargo test -p psm-core --lib mechanisms::property_rules::` 44 passed;
+`cargo test -p psm-testkit --test suite -- cr11_all_fields:: cr11_comparisons::` 19 passed; `npx vitest run
+src/features/settings` 35 files / 203 passed; `npm run typecheck` clean.
+**Verified correct (by reading).**
+- *One rule per kind (PR1/PR3/PR4 v7).* `comparable` = `kind != MediaList`. `fits`: MediaList none, Boolean
+  {any_of, yes, no}, numbers the five tests, every other kind {any_of}. `holds_any_of` has one arm per kind as the PR3
+  table says: the string kinds by `name_key`, multi-choice/tags one element, reference the JSON string else
+  `canonical_json`, boolean yes/no, money the amount by rationals with the currency ignored, numbers through
+  `holds_number` as `is` with the unit rule. The fallback `_ => false` is reachable only for MediaList, which never
+  passes `fits`. `complete` marks an empty `any_of`, a boolean value other than yes/no, a non-canonical number or
+  amount, and a measurement without a unit `Incomplete`. C1(b) checks the full 18 × 7 table.
+- *Built-in values (PR2 v7).* `properties` takes `product.title` from `items.title` (trimmed, non-empty, a JSON string)
+  and skips its row. Every other key reads its row as before (valid, live, not suggested). An AI title becomes
+  `items.title` only on accept (`title_follows`), so an unaccepted one never chooses a set. `rule_fields` drops only
+  `!comparable`. C5(a) uses two items whose only difference is the title. C6(a) gives the exact key list.
+- *RE1 v7.* `condition_of` no longer checks options. Booleans: `any_of` values must be yes/no ("not yes or no").
+  Numbers and money go through `number_text` (one comma = the decimal sign) or are refused "not a number". Every other
+  kind is trimmed, empties dropped and repeats removed by `name_key`. The fits/key/unit refusals are unchanged. C7(c)
+  checks each refusal leaves `rules(t)` unchanged.
+- *Picker (RE3 v7).* `testsOf` puts numbers' five tests first with "is", and every other kind gets `any_of`. A stored
+  `yes`/`no` shows as `any_of` with that tick, and the next tick saves `any_of`. Choice options are ticks and other values
+  are chips. Typed number chips are added only when `numberText` parses them, otherwise "Not a number" and no save.
+  Number fields save with a dot. A failed `templateRuleFields` shows "Fields could not be read" and disables
+  "+ condition", while stored rows keep their own property (the `!field` fallback).
+- *Quiet removal (CP3).* All four sites delete in their own transaction: `template_delete` (either side),
+  `template_rule_rows_delete` (either rule column), `template_rules_forget_container` called from
+  `template_container_remove` (container + template, either side), and `template_rule_save` (the dropped added-shot
+  ids, either side). Added-shot ids start at 2^40 (ET3), so the id-only match in `template_rule_save` cannot hit a type
+  container. C16(c) proves the reused rowid case, because the revived row *would* resolve.
+- *A view only (CP4).* `template_comparisons` is read only by the store's three methods, `TemplateComparisonsService`
+  and the three commands. Sessions, placement, the phone and the Template window have no path to it. C17(a) compares
+  view, phone, the other template and its rules before and after.
+- *Service (CP2).* `resolve` checks the card and the compared shot are each a shot of their own set, else
+  NotFound("template" | "rule" | "container"). Comparing with the card's own template is refused with InvalidValue.
+  The view resolves a set's shot from `effective`, falling back to `entry_container` (left-out included, final_no 0),
+  presents `example_path` from the template folder, and skips rows that do not resolve. Writes never touch either
+  template.
+- *Editor (CP5).* Compare is shown only on non-left-out cards. The picker leaves out the open type, lists the Original
+  then the sets, shows the Original's shots by `final_no` and a set's by `final_index` without left-out shots, saves
+  through `templateComparisonSet`, and closes. The comparison is found by `(selectedRule, container)`. `compare-other`
+  is a `PresetPreview` without `onPosition`. A failed read gives `[]` with no alert. Commands are thin (H8).
+- *Earlier tests.* Exactly the listed changes: `cr8_c5d` lost its third case, `cr8_c11a` lost four cases, `cr8_c15c`,
+  `cr9_c3c` and `cr9_c7b` were deleted, and `cr9_c4a` gained "is any of". Plus the construction-only
+  `p01_storage_identity` entry.
+- *H1–H8.* No external write and no RAW, pixel or app-automation path. Comparisons are editor-only and add no
+  Shopify concept to core (H7). Commands only map DTOs (H8). No secrets, and no live service in tests.
+**Assumptions.** None contradicts 10G §12 or the PR/RE/CP contracts. The set name read from the stored name (not
+re-derived) and the double-width card are reported to the owner in the narrative.
+**Findings.** None blocking.
+**Notes** (`backlog_corrections/CR11_all_fields_and_comparison.md`): money's typed value is not checked in the editor;
+the editor and the service remove repeats by different rules; C16(b) is also satisfied by the read-time filter
+(harmless, AUTOINCREMENT); "the same size" is about 12 px off by CSS padding (owner try-out); the prompt and the plan
+name different backlog files.
