@@ -169,6 +169,9 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   the popover list only tested via onDragEnd (owner try-out A18 is the check); planner lessons (phone shots list in
   shooting order since PH6; carry over CR9 name-clear row).
 
+- **CR11 APPROVED_WITH_NOTES (2026-11-30 10:42).** Implement 10:10–10:36, review r1, no fix. Notes: money typed values
+  not checked in the editor; compared picture ~12 px narrower (CSS; owner try-out A22); dedupe rules differ (harmless).
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -181,11 +184,10 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
 
 ## Run in flight
-CR11 implementing (Claude).
+Work-Mac build (CR11) in the background.
 
 ## Next
-1. Owner's morning: install the zip; try CR7 (simplified view, double-tap, crop) and CR9 (rules, New session fields);
-   bring the log (CR6 checks per phone, RAW S, cable stretch).
-2. Backlog candidates for a small polish round if the owner wants: comma decimals in rule numbers; a reason when the
-   property picker is empty; CR7 slide-then-drag crop jump; `template.rule` logged before commit.
-3. PR #34 stays open (body updated for CR4–CR9); the owner merges.
+1. Owner tries CR10/CR11 from the real "Sets" set on Armchairs (A17–A22; set-priority drag in Choose set; Compare width),
+   and CR6/CR7 in work; brings the log (per phone).
+2. Backlog for a small settings polish round if wanted: money typed values; Compare width; set-priority drag if it fails.
+3. PR #34 open (body to update for CR10/CR11); the owner merges.
