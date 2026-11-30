@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR9 — The rule editor and the properties at session creation (book 10G §11 rules 4 and 6, changelog D25)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-11-30, codex) — U1 `bc53a984`, U2 `6354c42b`, U3 `20c43821`: rule commands + Rules list + condition pickers, the rule's shots on the cards, the New session properties step; closing gate green.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -388,3 +388,28 @@ table type with an "Extensions" field (a number) and a chair type with a "Quanti
    change of rule).
 
 ## Review log
+
+### 2026-11-30 — implement r1 (Claude Opus 5.5, `PSM_IMPLEMENTER=claude`)
+**Built.** U1 (`bc53a984`): `TemplateRulesService::rule_keys` (distinct condition keys in rule then condition order, `[]`
+without a template; type key lookup); fifteen thin commands + DTOs in `commands/templates.rs` (`rules_run` builds the
+service with `attributes::integration`; `ContainerDto::from(Container)` and `presets_of` factored out of the existing
+mapping, no behaviour change), registered, `bindings.ts` regenerated; `services/templateRules.ts`; `RulesList.tsx` (heading,
+hint, rows: name input, sentence as the select button with `aria-pressed`, drag handle in its own `DndContext
+id="template-rules"`, delete popover, "+ Rule" adds and selects); `RuleConditions.tsx` (property / condition / value
+pickers by kind, "+ condition", ×, states); `TemplatesSection.tsx` holds the rules and `selectedRule`; suite
+`cr9_rule_fields.rs` (C1), Vitest `cr9_rules_editor` (C2–C7, 17 tests). U2 (`6354c42b`): the cards follow the selected
+rule (`TemplateCard` + `mark`, `typeInRule`, `onBringBack`; the card body split into `TemplateCardBody`, same DOM with no
+rule), rule add tile, rule drag (added cards only), "Back to the template"; `.template-card[data-mark]` CSS; Vitest
+`cr9_rule_shots` (C8–C11, 9 tests). U3 (`20c43821`): `SessionProperties.tsx`, `NewSessionDialog.tsx` reads
+`templateRuleKeys` after `createSession` on both paths; Vitest `cr9_new_session_properties` (C12–C13, 5 tests). Guide
+01, 02, 04.
+**Assumptions** (handoff §Assumptions): choosing a test whose values are not complete yet (e.g. "between" from "is 2")
+is held on the row until the numbers parse, then saved (C4(a)); the rules are re-read whenever the type's template
+object changes (a rule's shots follow it); the select button is the sentence; closing the dialog at the properties step
+just closes it; a failed `getForm` or no matching form field opens the session at once; an emptied field is cleared
+(`clearAttribute`) as the form does; typed kinds also save on "Open session".
+**Deviations:** U2's commit also touches `RulesList.tsx` and `RuleConditions.tsx` (Tailwind layout utilities for the
+"three pickers in a row"; the plan allowed `globals.css` only for the mark). No earlier test changed; no
+construction-only edit was needed (`t1_templates_editor`, `cr7_frame_position` and the sessions tests pass unchanged:
+the unmocked rules read rejects quietly).
+
