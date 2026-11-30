@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR9 — The rule editor and the properties at session creation (book 10G §11 rules 4 and 6, changelog D25)
 
-**Tracker:** IMPLEMENTED (2026-11-30, opus; fix 1) — R1-1 resolved: an "is any of" condition saves on every tick and chip change, also down to no value (stored incomplete); number fields keep the parse gate. Settings Vitest 30 files / 172 tests green, typecheck green.
+**Tracker:** APPROVED (2026-11-30, opus; re-review r2) — R1-1 resolved as corrected (an emptied "is any of" condition saves); perimeter clean; settings Vitest 172 green, typecheck, clippy, fmt green. Two r1 notes stay in the backlog.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -453,3 +453,21 @@ parse, as C4(a) requires, while every tick and chip change of an `any_of` condit
 unticked, "Pick a value"). Guide `02_architecture.md` sentence updated. **Checks:** `npx vitest run
 src/features/settings` 30 files / 172 tests green; `npm run typecheck` green. No Rust file changed (no clippy, fmt or
 suite run needed). **Divergences:** none.
+
+### 2026-11-30 — re-review r2 (Opus 5.5) — APPROVED
+**Gate.** Tracker IMPLEMENTED (fix 1); fix checkpoint `536538de` exists. **Perimeter:** `git show --stat 536538de` =
+`RuleConditions.tsx`, `cr9_rules_editor.test.tsx`, `docs/guide/02_architecture.md` (R1-1's allowed files) + this plan
+(Tracker, Review log) + the fix handoff; nothing else. HEAD `a7964b8a` differs from the checkpoint only by the r2 prompt.
+**Checks (once each):** `npx vitest run src/features/settings` 30 files / 172 tests green (includes
+`cr9_rules_editor.test.tsx`, 18 tests); `npm run typecheck` green; `cargo clippy --workspace --all-targets -- -D
+warnings` green; `cargo fmt --all -- --check` green. No Rust file changed, so no cargo suite.
+**R1-1 resolved as corrected.** `ConditionRow.save` calls `onSave` when `next.test === 'any_of'` or `complete(...)`:
+every checkbox tick/untick (stale options included) and chip removal of an `any_of` condition saves the whole list, down
+to `values: []`; `addTyped` still saves only a non-empty new chip (an empty blur makes no call); number tests keep the
+parse gate (C4(a) unchanged and green); yes/no unaffected. `changeTest` cannot reach `any_of` with a truncating slice:
+choice/text kinds offer only `any_of` and the Radix select fires `onValueChange` only on a change. New test
+`cr9_c3b_unticking_the_last_option_saves_the_condition_with_no_values` asserts exactly one
+`templateRuleConditionsSet(43, [{…, test: 'any_of', values: [], unit: null}])`, the box unticked and "Pick a value"; it
+fails on the pre-fix code (r1 probe: 0 calls). Guide sentence updated; no other guide line states the old gate.
+**Triage:** no blocking item remains. **Notes:** none new; the two r1 notes stay in
+`backlog_corrections/CR9_rule_editor_and_session_fields.md`. Narrative written.
