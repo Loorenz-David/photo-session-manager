@@ -2128,7 +2128,12 @@ mod r6_command_tests {
             json!({"itemId": item.id, "key": "k1", "action": "keep_previous", "value": null}),
         )
         .unwrap();
-        assert_eq!(told(), Vec::<String>::new(), "one conflict still waits");
+        // CR8 RU6: the recorded attribute step announces its session; no publish progress yet.
+        assert_eq!(
+            told(),
+            vec![format!("session_changed {session}")],
+            "one conflict still waits"
+        );
         call(
             &w,
             "attribute_conflict_resolve",

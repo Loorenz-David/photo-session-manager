@@ -533,7 +533,8 @@ fn c7a_attribute_undo_announces_session() {
             .iter()
             .filter(|e| matches!(e, AppEvent::SessionChanged { session_id } if *session_id == s))
             .count(),
-        1
+        // CR8 RU6: the recorded edit announces its session too, then the undo does.
+        2
     );
     assert!(
         !events

@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR8 — Property rules: mechanism, storage, effective template, applying it (book 10G §11, changelog D25)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-11-30, codex) — implement r1 (Claude Opus 5.5, `PSM_IMPLEMENTER=claude`): U1 `4ec68618`, U2 `b36c7dca`, U3 `b64c85c9`; closing gate green (core 223, desktop 133, suite 1759, clippy, fmt, sidecar ctest 2/2, typecheck, `npm test` 1369); 2 earlier tests changed by RU6 (handoff Deviations).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -538,3 +538,42 @@ templates without rules. The full try-out of rules (A10–A16) is in the next mi
    `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<date>.log`.
 
 ## Review log
+
+### 2026-11-30 — implement r1 (Claude Opus 5.5, `PSM_IMPLEMENTER=claude`)
+**Built.** U1 (`4ec68618`): `domain/property_rule.rs` (`TestKind`, `Condition`, `Field`, `Properties`,
+`ConditionState`) and `mechanisms/property_rules.rs` (`comparable`, `fits`, `state`, `holds`, `matches`, `choose`,
+`condition_text`, `rule_text`): exact i128 rationals cross-multiplied with `checked_mul` (overflow holds nothing), units
+converted only through `unit_names` with `sameness.rs` `factor` (`decimal`, `factor` now `pub(crate)`), 26 inline rows.
+U2 (`b36c7dca`): the rule types in `domain/template.rs` (`Template.rule` `#[serde(default)]`); `RULE_SHOT_ID_BASE`,
+`effective` (+ `sequences`, `changed_presets`) in `mechanisms/template.rs` (5 rows); `ensure_template_rule_tables` (five
+tables, `sqlite_sequence` seeded at 2^40 − 1, called after `ensure_template_columns`); StoreTx rule methods and their
+SQLite bodies; ET4 in `template_container_remove` (change rows deleted, anchors moved to the predecessor behind the
+shots already there) and `template_delete`; `session_delete.rs` deletes `session_template_rules`;
+`services/property_rules.rs` (`properties`, `rule_fields`), `attributes::form_fields`; `TemplateRulesService` (RE1
+validation and messages, ET1 normalisation, the `RuleView` read-back); suite `cr8_template_rules.rs` (17 rows); guide 02,
+04. U3 (`b64c85c9`): `template_rules::settle` (RU1–RU5: choose from the item's current properties, `effective`, change
+of rule → remap every place row with a slot by the stored slots, Main photo whose shot left → by hand with slot `NULL`,
+Main renumbered, row written, `template.rule` logged; same rule with other slots → slots rewritten only);
+`current_shot::template_of(&mut tx, …)` calls it (every caller already held `&mut`); `TemplateView.rule_name/item_type`,
+`PhoneSession.rule`, `PhoneItem.item_type`, `TemplateViewDto`, `bindings.ts`; RU6 announce in `AttributesService::act`
+(undo/redo already announce: `apply` pushes the Attribute step's session into `touched`); `TemplateInfoDialog`
+`template-rule` line; phone `itemRows` "Template" row; suite `cr8_rules_in_session.rs` (19 rows), Vitest
+`cr8_rule_in_use` ×2 (3 rows); guide 01–05.
+**Assumptions** (handoff §Assumptions, 20 items; the main ones): a condition whose field belongs to another integration
+is `Unavailable`; yes/no conditions ignore values (the service stores none); a choice value already stored in the rule
+for that key stays allowed on a re-save (the editor re-saves stale options it shows ticked); a dimension/weight
+definition without a `units` list accepts any non-empty unit; the log line is written inside the reading transaction
+after its writes; RU6's announce is skipped when a release of the same session already announces it; slots JSON is
+`[[final_no, container_id], …]`; `settle` lives in `template_rules.rs`, the rule line sits under the dialog's
+description.
+**Deviations:** RU6 changes two earlier tests the plan did not list: `apps/desktop/src-tauri/src/lib.rs`
+`r6_a20_release_emits_session_changed_and_publish_progress` (after the first conflict resolution the recorded step now
+announces `session_changed`; no publish progress, as before) and `p40_undo_history_values::c7a_attribute_undo_announces_session`
+(an edit + its undo now give 2 `SessionChanged`, was 1). `lv3_drawers.test.tsx` `lv3_c24a` reads every Item drawer row:
+the new "Template" row is in its list. Construction-only edits as the plan lists (p01 table list, two `rule: None`
+literals, TS fixtures). Extra StoreTx methods `template_by_id`, `template_rule_owner`, `template_rule_shot_owner`
+(Delegated choice "exact shapes"); `template_placement::renumber_main_with` (`pub(crate)`) beside `main_positions`.
+**Observations for the reviewer.** `settle` runs at every `template_of` (several per arrival); without rules it costs one
+extra query (`template_rules`) and nothing is written. The first full `cargo test --workspace` stopped at `psm-desktop`
+(r6_a20); after the fix it was re-run with `--no-fail-fast` (the other crates had not run), then only the p40 file.
+
