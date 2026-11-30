@@ -357,11 +357,21 @@ impl<'a> TemplateRulesService<'a> {
             id: rule.id,
             position: rule.position,
             name: rule.name.clone(),
-            display_name: rule.name.clone().unwrap_or_else(|| rule.auto_name.clone()),
+            // CR10 RE1 (amended): a set with no ready condition reads "New set", whatever its
+            // stored auto name (older rows hold "New rule").
+            display_name: rule.name.clone().unwrap_or_else(|| {
+                if ready == 0 {
+                    "New set".to_owned()
+                } else {
+                    rule.auto_name.clone()
+                }
+            }),
             sentence,
             usable: !conditions.is_empty() && ready == conditions.len(),
             conditions,
             shots,
+            own_final: rule.final_order.is_some(),
+            own_shooting: rule.shoot_order.is_some(),
         }
     }
 
@@ -647,8 +657,11 @@ impl<'a> TemplateRulesService<'a> {
         })
     }
 
-    /// RE1, ET1: places the rule's added shots in one order. `ids` lists every type shot (left-out
-    /// ones included) in the type's own order and every added shot once.
+    /// RE1 (CR10 amended), ET1, ET6: one order of the set. `ids` lists every shot of the set once
+    /// (every type shot, left-out ones included, and every added shot). While the set has no own
+    /// list for that order and the type shots keep the Original's relative order, only the added
+    /// shots' anchors are written (the set keeps following the Original); otherwise `ids` becomes
+    /// the set's own list for that order.
     pub fn rule_shots_order_set(
         &self,
         rule_id: i64,
@@ -664,21 +677,33 @@ impl<'a> TemplateRulesService<'a> {
                 OrderKind::Shooting => (c.shoot_no, c.id),
             });
             let type_ids: Vec<i64> = types.iter().map(|c| c.id).collect();
+            let mut have: Vec<i64> = type_ids
+                .iter()
+                .copied()
+                .chain(rule.added.iter().map(|a| a.id))
+                .collect();
+            have.sort_unstable();
+            let mut given = ids.to_vec();
+            given.sort_unstable();
+            if given != have {
+                return Err(invalid("the order must list every shot of the set once"));
+            }
+            let own = match order {
+                OrderKind::Final => rule.final_order.is_some(),
+                OrderKind::Shooting => rule.shoot_order.is_some(),
+            };
             let given_types: Vec<i64> = ids
                 .iter()
                 .copied()
                 .filter(|id| type_ids.contains(id))
                 .collect();
-            let mut given_added: Vec<i64> = ids
-                .iter()
-                .copied()
-                .filter(|id| !type_ids.contains(id))
-                .collect();
-            given_added.sort_unstable();
-            let mut have_added: Vec<i64> = rule.added.iter().map(|a| a.id).collect();
-            have_added.sort_unstable();
-            if given_types != type_ids || given_added != have_added {
-                return Err(invalid("a rule cannot reorder the type's shots"));
+            if own || given_types != type_ids {
+                match order {
+                    OrderKind::Final => rule.final_order = Some(ids.to_vec()),
+                    OrderKind::Shooting => rule.shoot_order = Some(ids.to_vec()),
+                }
+                tx.template_rule_save(&rule, now)?;
+                return self.view(tx, template.id);
             }
             let mut anchor: Option<i64> = None;
             let mut rank = 0;
@@ -701,6 +726,21 @@ impl<'a> TemplateRulesService<'a> {
                     }
                     rank += 1;
                 }
+            }
+            tx.template_rule_save(&rule, now)?;
+            self.view(tx, template.id)
+        })
+    }
+
+    /// CR10 RE1, ET6: the set follows the Original's order again in `order` ("Use the Original's
+    /// order"); its added shots keep their anchors.
+    pub fn rule_order_reset(&self, rule_id: i64, order: OrderKind) -> Result<Vec<RuleView>> {
+        let now = self.clock.now_ms();
+        self.run(|tx| {
+            let (template, mut rule) = Self::rule_of(tx, rule_id)?;
+            match order {
+                OrderKind::Final => rule.final_order = None,
+                OrderKind::Shooting => rule.shoot_order = None,
             }
             tx.template_rule_save(&rule, now)?;
             self.view(tx, template.id)
@@ -782,8 +822,9 @@ fn remap(
 /// the type's template with the rule `choose` picks from the item's current properties. A change
 /// of rule (against the stored `session_template_rules` row; no row = none) remaps the session's
 /// slots by container (RU3, RU4), stores the rule with the new slots and logs `template.rule`
-/// (RU5); the same rule with other slots (a template or rule edit) only stores the new slots
-/// (10G §7: editing a template moves no placed photo). Runs inside the caller's transaction.
+/// (RU5, after the commit); the same rule with other slots (a template or rule edit) only stores
+/// the new slots (10G §7: editing a template moves no placed photo). Runs inside the caller's
+/// transaction.
 pub(crate) fn settle(tx: &mut dyn StoreTx, session_id: i64) -> Result<Option<Template>> {
     let Some(base) = tx.template_for_session(session_id)? else {
         return Ok(None);
@@ -819,12 +860,16 @@ pub(crate) fn settle(tx: &mut dyn StoreTx, session_id: i64) -> Result<Option<Tem
             rule_id: chosen_id,
             slots,
         })?;
-        tracing::info!(
-            target: "psm::templates",
-            "template.rule session={session_id} rule={} reason={}",
-            chosen_id.map_or_else(|| "none".to_owned(), |id| id.to_string()),
-            if stored.is_none() { "first" } else { "changed" }
-        );
+        // CR10 RU5 (amended): logged once the change is committed; a rolled-back caller logs
+        // nothing and the next read logs the change.
+        let rule = chosen_id.map_or_else(|| "none".to_owned(), |id| id.to_string());
+        let reason = if stored.is_none() { "first" } else { "changed" };
+        tx.after_commit(Box::new(move || {
+            tracing::info!(
+                target: "psm::templates",
+                "template.rule session={session_id} rule={rule} reason={reason}"
+            );
+        }));
     } else if let Some(row) = stored
         && row.slots != slots
     {

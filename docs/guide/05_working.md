@@ -74,7 +74,7 @@ Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yy
 (or `<PSM_DATA_DIR>/logs/`). Secrets are redacted. Useful greps:
 | Line | Meaning |
 |---|---|
-| `template.rule session= rule=<id>\|none reason=first\|changed` (`psm::templates`, CR8 RU5) | the property rule in use for a session changed (`first` = the session had no rule recorded): the next shots follow it; placed photos keep their shot |
+| `template.rule session= rule=<id>\|none reason=first\|changed` (`psm::templates`, CR8 RU5) | the property rule (a "set" on screen) in use for a session changed (`first` = the session had no rule recorded): the next shots follow it; placed photos keep their shot. Written once the change is saved (CR10): an action that fails writes none, and the next read logs the change |
 | `publish.timing item=<sku> masters_ms= outputs_ms= upload_ms= shopify_ms= total_ms= masters_reused=n/m` | one per finished publish item: wait for Capture One masters, the app's own render, upload, Shopify calls (P69) |
 | `publish.seo item=<publish item id> written=<bool>` | the publish's search-texts step (W5): `written=false` when the shop already held the frozen texts (or none were frozen, then no line); `verified=false` added when the read-back differed |
 | `capture_one.sync …` / `capture_one.variant_seen … after_ms=` | the app asked Capture One to look at the folder; how long until the variant existed (P65) |

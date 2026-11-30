@@ -155,5 +155,15 @@ pub fn ensure_template_rule_tables(conn: &Connection) -> rusqlite::Result<()> {
          WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='template_rule_shots')",
         [psm_core::mechanisms::template::RULE_SHOT_ID_BASE - 1],
     )?;
+    // CR10 ET6: a set's own final and shooting order (JSON arrays of shot ids; NULL = follows
+    // the Original), added to an older database's table.
+    for column in ["final_order", "shoot_order"] {
+        if !has_column(conn, "template_rules", column)? {
+            conn.execute(
+                &format!("ALTER TABLE template_rules ADD COLUMN {column} TEXT"),
+                [],
+            )?;
+        }
+    }
     Ok(())
 }

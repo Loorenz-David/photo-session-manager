@@ -493,6 +493,9 @@ pub struct RuleDto {
     pub usable: bool,
     pub conditions: Vec<RuleConditionDto>,
     pub shots: Vec<RuleShotDto>,
+    /// CR10 ET6: the set keeps its own final / shooting order.
+    pub own_final: bool,
+    pub own_shooting: bool,
 }
 /// A unit of a dimension/weight property: its code and its neutral short name.
 #[derive(Serialize, Type)]
@@ -541,6 +544,8 @@ impl From<RuleView> for RuleDto {
             display_name: v.display_name,
             sentence: v.sentence,
             usable: v.usable,
+            own_final: v.own_final,
+            own_shooting: v.own_shooting,
             conditions: v
                 .conditions
                 .into_iter()
@@ -806,6 +811,24 @@ pub async fn template_rule_shots_order_set(
         };
         s.rule_shots_order_set(rule_id.0, order, &ids_of(&ids))
             .map(rule_dtos)
+    })
+    .await
+}
+/// CR10 RE1: the set follows the Original's order again in that order.
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_order_reset(
+    state: State<'_, AppState>,
+    rule_id: CommandId,
+    shooting: bool,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        let order = if shooting {
+            OrderKind::Shooting
+        } else {
+            OrderKind::Final
+        };
+        s.rule_order_reset(rule_id.0, order).map(rule_dtos)
     })
     .await
 }

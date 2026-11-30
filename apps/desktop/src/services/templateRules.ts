@@ -36,6 +36,10 @@ export async function templateRuleShotLabelSet(shotId: number, name: string, des
 export async function templateRuleShotsOrderSet(ruleId: number, shooting: boolean, ids: number[]): Promise<Rule[]> {
   return unwrap(await commands.templateRuleShotsOrderSet(ruleId, shooting, ids));
 }
+/** CR10: the set follows the Original's order again in that order ("Use the Original's order"). */
+export async function templateRuleOrderReset(ruleId: number, shooting: boolean): Promise<Rule[]> {
+  return unwrap(await commands.templateRuleOrderReset(ruleId, shooting));
+}
 /** The properties a rule of this item type may test (the editor's property picker). */
 export async function templateRuleFields(itemType: string): Promise<RuleField[]> { return unwrap(await commands.templateRuleFields(itemType)); }
 /** NS: the properties the type's rules use, in rule then condition order. */

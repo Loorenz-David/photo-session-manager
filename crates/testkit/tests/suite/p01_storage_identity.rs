@@ -532,6 +532,9 @@ fn c1a_open_creates_all_domain_columns() {
                 "auto_name",
                 "created_at",
                 "updated_at",
+                // CR10 ET6: a set's own orders.
+                "final_order",
+                "shoot_order",
             ],
         ),
         (

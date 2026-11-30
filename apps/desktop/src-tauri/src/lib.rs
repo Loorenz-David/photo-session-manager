@@ -3429,6 +3429,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::templates::template_rule_shot_presets_set,
         commands::templates::template_rule_shot_label_set,
         commands::templates::template_rule_shots_order_set,
+        commands::templates::template_rule_order_reset,
         commands::templates::template_rule_fields,
         commands::templates::template_rule_keys,
         commands::phone::phone_pairing_create,

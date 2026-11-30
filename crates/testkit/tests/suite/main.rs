@@ -12,6 +12,7 @@ mod c1_conversations_sync;
 mod c2_conversations_lists;
 mod c3_conversations_answer;
 mod c4_conversations_visit;
+mod cr10_set_orders;
 mod cr1_batch_preview;
 mod cr1_session_row;
 mod cr2_source_link;

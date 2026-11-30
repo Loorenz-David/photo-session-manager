@@ -420,6 +420,8 @@ export const commands = {
 	templateRuleShotPresetsSet: (shotId: CommandId, presets: PresetsInput_Deserialize) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_presets_set", { shotId, presets })),
 	templateRuleShotLabelSet: (shotId: CommandId, name: string, description: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_label_set", { shotId, name, description })),
 	templateRuleShotsOrderSet: (ruleId: CommandId, shooting: boolean, ids: CommandId[]) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shots_order_set", { ruleId, shooting, ids })),
+	/**  CR10 RE1: the set follows the Original's order again in that order. */
+	templateRuleOrderReset: (ruleId: CommandId, shooting: boolean) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_order_reset", { ruleId, shooting })),
 	templateRuleFields: (itemType: string) => typedError<RuleFieldDto[], CommandError>(__TAURI_INVOKE("template_rule_fields", { itemType })),
 	templateRuleKeys: (itemType: string) => typedError<string[], CommandError>(__TAURI_INVOKE("template_rule_keys", { itemType })),
 	/**  PH1: a new pairing (named, or "Phone <n>") with the URLs and QR codes that open the phone app. */
@@ -2660,6 +2662,9 @@ export type RuleDto_Deserialize = {
 	usable: boolean,
 	conditions: RuleConditionDto_Deserialize[],
 	shots: RuleShotDto_Deserialize[],
+	/**  CR10 ET6: the set keeps its own final / shooting order. */
+	own_final: boolean,
+	own_shooting: boolean,
 };
 
 /**  RE1: one rule of a template as the editor shows it. */
@@ -2672,6 +2677,9 @@ export type RuleDto_Serialize = {
 	usable: boolean,
 	conditions: RuleConditionDto_Serialize[],
 	shots: RuleShotDto_Serialize[],
+	/**  CR10 ET6: the set keeps its own final / shooting order. */
+	own_final: boolean,
+	own_shooting: boolean,
 };
 
 /**  PR2: a property a rule may test (the editor's property picker). */

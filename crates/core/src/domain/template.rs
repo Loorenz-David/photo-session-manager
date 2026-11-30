@@ -99,6 +99,13 @@ pub struct Rule {
     pub conditions: Vec<Condition>,
     pub changes: Vec<ShotChange>,
     pub added: Vec<AddedShot>,
+    /// CR10 ET6: the set's own final order (shot ids, type and added, left-out ones included);
+    /// `None` = the set follows the Original's final order (ET2's anchors).
+    #[serde(default)]
+    pub final_order: Option<Vec<i64>>,
+    /// CR10 ET6: the set's own shooting order, as `final_order`.
+    #[serde(default)]
+    pub shoot_order: Option<Vec<i64>>,
 }
 
 /// CR8 RU2: the rule in use for a session and the `(final_no, container_id)` pairs of the
@@ -149,6 +156,10 @@ pub struct RuleView {
     pub usable: bool,
     pub conditions: Vec<ConditionView>,
     pub shots: Vec<RuleShotView>,
+    /// CR10 ET6: the set keeps its own final order.
+    pub own_final: bool,
+    /// CR10 ET6: the set keeps its own shooting order.
+    pub own_shooting: bool,
 }
 
 /// CR8 RE1: which of a rule's two orders a list sets.

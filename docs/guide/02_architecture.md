@@ -191,6 +191,23 @@ wrapper `services/search.ts`. Saved pages:
   delete; one transaction per call) returns `RuleView`s: marks Template/Changed/Added/LeftOut, indexes in sequences
   that keep left-out shots, condition states and stale options, the sentence "<type> where …". `TemplatesService::get`
   stays the type's template (the editor's base).
+- **Order per set (CR10 ET6, RE1 amended; book 10G §12 rule 4).** A rule ("set" on screen) may keep its own final and
+  shooting order: `template_rules.final_order` / `shoot_order` (JSON arrays of shot ids, `NULL` = follows the Original;
+  added by `ensure_template_rule_tables` with `ALTER TABLE … ADD COLUMN` when missing), `Rule.final_order` /
+  `shoot_order`. `mechanisms/template.rs::sequences` is the only order code: with an own list, the listed ids that are
+  still shots of the set in its order (unknown ids and repeats dropped), then every other shot in the anchored order (a
+  shot added later goes last); without one, ET2's anchors. `effective`, the editor's `RuleShotView` indexes and so every
+  session reader (placement, Next, Main/publish order, the phone) follow it. `rule_shots_order_set` takes every shot of
+  the set once (else "the order must list every shot of the set once"): while the set has no own list for that order
+  and the type shots keep the Original's relative order only the added shots' anchors are written, otherwise the list
+  becomes the set's own; `rule_order_reset(rule, order)` (command `template_rule_order_reset(rule_id, shooting)`,
+  wrapper `templateRuleOrderReset`) clears it. `RuleView`/`RuleDto` carry `own_final` / `own_shooting`; a set with no
+  ready condition reads "New set" (new rows store `auto_name` 'New set'). Removing a type container also takes its id out
+  of every own list (`template_rules_forget_container`; container rowids are reused).
+- **After-commit work (CR10 RU5 amended).** `StoreTx::after_commit(Box<dyn FnOnce() + Send>)`: `SqliteTx` queues the
+  closures and `SqliteStore::transaction` (and `research_transaction`) runs them in order after `commit()` succeeded,
+  once the connection lock is released; a failed operation or commit drops them. `settle` queues its `template.rule`
+  line there, so a rolled-back caller logs nothing.
 - **Rule editor (CR9, book 10G §11 rule 6; `master_plan_corrections.md` §4.10, §5 RE2–RE4).** Fifteen thin commands in
   `commands/templates.rs` (`template_rules_list`, `template_rule_add`, `…_delete`, `template_rules_reorder`,
   `template_rule_name_set`, `template_rule_conditions_set`, the rule-shot commands, `template_rule_fields`,
@@ -231,7 +248,7 @@ wrapper `services/search.ts`. Saved pages:
   **change of rule** remaps every place row with a slot (Main, Condition, Deleted) to its container's new number, a
   Main photo whose container left becomes placed by hand with slot `NULL` (it shows after the shots and differs),
   Main positions are re-derived (`renumber_main_with`), the row is written and `template.rule session= rule=<id>|none
-  reason=first|changed` is logged (`psm::templates`); the same rule with other slots (a template or rule edit) only
+  reason=first|changed` is logged (`psm::templates`, after the commit: `StoreTx::after_commit`); the same rule with other slots (a template or rule edit) only
   rewrites the stored slots (10G §7: no photo moves). No composition, classification or binding is written.
   `TemplateView.rule_name` / `item_type` (DTO `TemplateViewDto`) feed `TemplateInfoDialog.tsx`'s
   `data-testid="template-rule"` line. An attribute action that records an undo step announces its session

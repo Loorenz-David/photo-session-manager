@@ -36,6 +36,7 @@ vi.mock('@/services/templateRules', () => ({
   templateRuleNameSet: vi.fn(), templateRuleConditionsSet: vi.fn(), templateRuleShotSet: vi.fn(), templateRuleShotAdd: vi.fn(),
   templateRuleShotRemove: vi.fn(), templateRuleShotExampleSet: vi.fn(), templateRuleShotPresetsSet: vi.fn(),
   templateRuleShotLabelSet: vi.fn(), templateRuleShotsOrderSet: vi.fn(), templateRuleFields: vi.fn(), templateRuleKeys: vi.fn(),
+  templateRuleOrderReset: vi.fn(),
 }));
 vi.mock('@/services/items', () => ({ listItemTypes: vi.fn().mockResolvedValue([]) }));
 vi.mock('@/services/sessions', () => ({ previewUrl: (path: string) => `asset:${path}` }));
@@ -59,7 +60,7 @@ const shape = (values: string[], stale: string[] = []): RuleCondition => ({
   state: values.length ? 'ready' : 'incomplete', stale_values: stale,
 });
 const rule2: Rule = {
-  id: 41, position: 1, name: null, display_name: 'Extensions is 2', sentence: 'Table where Extensions is 2', usable: true,
+  id: 41, position: 1, name: null, display_name: 'Extensions is 2', sentence: 'Table where Extensions is 2', usable: true, own_final: false, own_shooting: false,
   conditions: [ext2],
   shots: [
     { container: c(1, 'Front', 1, 1), mark: 'template', final_index: 1, shoot_index: 1 },

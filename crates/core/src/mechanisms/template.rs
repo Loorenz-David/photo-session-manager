@@ -141,23 +141,55 @@ fn sequence<'a>(
     out
 }
 
-/// ET2 step 2: the final and the shooting sequence of `base` under `rule`, left-out shots included.
+/// CR10 ET6: an order with the set's own list `own`: the ids of `own` that are shots of the set
+/// (entries of `anchored`), in `own`'s order, each once; then every other shot in `anchored`'s
+/// order (a shot added later goes at the end). Without a list: `anchored` unchanged.
+fn own_sequence<'a>(anchored: Vec<Entry<'a>>, own: Option<&[i64]>) -> Vec<Entry<'a>> {
+    let Some(own) = own else {
+        return anchored;
+    };
+    let mut out: Vec<Entry<'a>> = Vec::with_capacity(anchored.len());
+    for id in own {
+        if out.iter().any(|e| e.id() == *id) {
+            continue;
+        }
+        if let Some(entry) = anchored.iter().find(|e| e.id() == *id) {
+            out.push(*entry);
+        }
+    }
+    for entry in &anchored {
+        if !out.iter().any(|e| e.id() == entry.id()) {
+            out.push(*entry);
+        }
+    }
+    out
+}
+
+/// ET2 step 2 (with CR10 ET6's own lists): the final and the shooting sequence of `base` under
+/// `rule`, left-out shots included. The only order code: `effective`, the editor view and so every
+/// session reader use it.
 pub(crate) fn sequences<'a>(
     base: &'a Template,
     rule: &'a Rule,
 ) -> (Vec<Entry<'a>>, Vec<Entry<'a>>) {
     (
-        sequence(
-            &base.containers,
-            &rule.added,
-            |c| c.final_no,
-            |a| (a.final_after, a.final_rank),
+        own_sequence(
+            sequence(
+                &base.containers,
+                &rule.added,
+                |c| c.final_no,
+                |a| (a.final_after, a.final_rank),
+            ),
+            rule.final_order.as_deref(),
         ),
-        sequence(
-            &base.containers,
-            &rule.added,
-            |c| c.shoot_no,
-            |a| (a.shoot_after, a.shoot_rank),
+        own_sequence(
+            sequence(
+                &base.containers,
+                &rule.added,
+                |c| c.shoot_no,
+                |a| (a.shoot_after, a.shoot_rank),
+            ),
+            rule.shoot_order.as_deref(),
         ),
     )
 }
@@ -497,6 +529,8 @@ mod tests {
             conditions: vec![],
             changes,
             added,
+            final_order: None,
+            shoot_order: None,
         }
     }
     fn cr8_added(
@@ -643,5 +677,88 @@ mod tests {
             vec![1, 2, 3, 4]
         );
         assert!(got.containers.iter().all(|c| c.id != 98));
+    }
+
+    // CR10 ET6: the suite's set "Extensions is 2" — T added, final after A, shooting after C.
+    const CR10_T: i64 = RULE_SHOT_ID_BASE + 1;
+    fn cr10_rule(final_order: Option<Vec<i64>>, shoot_order: Option<Vec<i64>>) -> Rule {
+        Rule {
+            final_order,
+            shoot_order,
+            ..cr8_rule(vec![], vec![cr8_added(CR10_T, Some(1), 0, Some(3), 0)])
+        }
+    }
+    fn cr10_ids(t: &Template) -> Vec<i64> {
+        t.containers.iter().map(|c| c.id).collect()
+    }
+
+    #[test]
+    fn cr10_c1a_own_final_order() {
+        let (a, b, c, t) = (1, 2, 3, CR10_T);
+        let got = effective(&cr8_table(), Some(&cr10_rule(Some(vec![c, a, t, b]), None)));
+        assert_eq!(
+            cr8_numbers(&got),
+            vec![(c, 1, 3), (a, 2, 1), (t, 3, 4), (b, 4, 2)]
+        );
+    }
+
+    #[test]
+    fn cr10_c1b_own_shooting_order_only() {
+        let (a, b, c, t) = (1, 2, 3, CR10_T);
+        let got = effective(&cr8_table(), Some(&cr10_rule(None, Some(vec![t, c, b, a]))));
+        assert_eq!(
+            cr8_numbers(&got),
+            vec![(a, 1, 4), (t, 2, 1), (b, 3, 3), (c, 4, 2)]
+        );
+    }
+
+    #[test]
+    fn cr10_c1c_a_shot_added_to_the_original_later_goes_last() {
+        let (a, b, c, d, t) = (1, 2, 3, 4, CR10_T);
+        let mut base = cr8_table();
+        base.containers
+            .push(cr8_container(d, 4, 4, Presets::default()));
+        let got = effective(&base, Some(&cr10_rule(Some(vec![c, a, t, b]), None)));
+        assert_eq!(cr10_ids(&got), vec![c, a, t, b, d]);
+        assert_eq!(
+            got.containers
+                .iter()
+                .map(|c| c.final_no)
+                .collect::<Vec<_>>(),
+            vec![1, 2, 3, 4, 5]
+        );
+        assert_eq!(got.containers[4].shoot_no, 5);
+    }
+
+    #[test]
+    fn cr10_c1d_unknown_ids_and_repeats_are_dropped() {
+        let (a, b, c, t) = (1, 2, 3, CR10_T);
+        let got = effective(
+            &cr8_table(),
+            Some(&cr10_rule(Some(vec![c, 99, a, t, b, c]), None)),
+        );
+        assert_eq!(cr10_ids(&got), vec![c, a, t, b]);
+        assert_eq!(
+            got.containers
+                .iter()
+                .map(|c| c.final_no)
+                .collect::<Vec<_>>(),
+            vec![1, 2, 3, 4]
+        );
+    }
+
+    #[test]
+    fn cr10_c1e_a_left_out_shot_keeps_its_place_unnumbered() {
+        let (a, b, c, t) = (1, 2, 3, CR10_T);
+        let rule = Rule {
+            changes: vec![ShotChange {
+                container_id: b,
+                left_out: true,
+                ..ShotChange::default()
+            }],
+            ..cr10_rule(Some(vec![c, b, a, t]), None)
+        };
+        let got = effective(&cr8_table(), Some(&rule));
+        assert_eq!(cr8_numbers(&got), vec![(c, 1, 2), (a, 2, 1), (t, 3, 3)]);
     }
 }

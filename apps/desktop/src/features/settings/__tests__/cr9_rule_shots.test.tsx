@@ -36,6 +36,7 @@ vi.mock('@/services/templateRules', () => ({
   templateRuleNameSet: vi.fn(), templateRuleConditionsSet: vi.fn(), templateRuleShotSet: vi.fn(), templateRuleShotAdd: vi.fn(),
   templateRuleShotRemove: vi.fn(), templateRuleShotExampleSet: vi.fn(), templateRuleShotPresetsSet: vi.fn(),
   templateRuleShotLabelSet: vi.fn(), templateRuleShotsOrderSet: vi.fn(), templateRuleFields: vi.fn(), templateRuleKeys: vi.fn(),
+  templateRuleOrderReset: vi.fn(),
 }));
 vi.mock('@/services/items', () => ({ listItemTypes: vi.fn().mockResolvedValue([]) }));
 vi.mock('@/services/sessions', () => ({ previewUrl: (path: string) => `asset:${path}` }));
@@ -47,7 +48,7 @@ const c = (id: number, name: string, final_no = id, shoot_no = id) => ({
 });
 const t = (): Template => ({ id: 8, item_type: 'Table', containers: [c(1, 'Front'), c(2, 'Side'), c(3, 'Detail')] });
 const rule2: Rule = {
-  id: 41, position: 1, name: null, display_name: 'Extensions is 2', sentence: 'Table where Extensions is 2', usable: true,
+  id: 41, position: 1, name: null, display_name: 'Extensions is 2', sentence: 'Table where Extensions is 2', usable: true, own_final: false, own_shooting: false,
   conditions: [{ key: 'custom.extensions', label: 'Extensions', kind: 'integer', test: 'is', values: ['2'], unit: null, state: 'ready', stale_values: [] }],
   shots: [
     { container: c(1, 'Front', 1, 1), mark: 'template', final_index: 1, shoot_index: 1 },

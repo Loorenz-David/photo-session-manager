@@ -334,21 +334,6 @@ fn cr8_c11a_conditions_are_validated() {
 }
 
 #[test]
-fn cr8_c11b_a_rule_cannot_reorder_the_type_shots() {
-    let a = app();
-    shop(&a);
-    let t = table(&a);
-    let (ca, cb, cc) = abc(&t);
-    let (r, top) = r2(&a, &t);
-    let before = rules(&a).rules(t.id).unwrap();
-    match rules(&a).rule_shots_order_set(r, OrderKind::Final, &[cb, ca, top, cc]) {
-        Err(Error::InvalidValue(got)) => assert_eq!(got, "a rule cannot reorder the type's shots"),
-        other => panic!("{other:?}"),
-    }
-    assert_eq!(rules(&a).rules(t.id).unwrap(), before);
-}
-
-#[test]
 fn cr8_c12a_unchanged_fields_follow_later_type_edits() {
     let a = app();
     shop(&a);

@@ -128,17 +128,25 @@ impl SqliteStore {
         &self,
         op: impl FnOnce(&mut SqliteTx<'_>) -> Result<T>,
     ) -> Result<T> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
-        let tx = conn.transaction().map_err(db)?;
-        let mut store_tx = SqliteTx {
-            tx,
-            default_shape: self.default_shape.clone(),
+        let (value, after) = {
+            let mut conn = self
+                .conn
+                .lock()
+                .map_err(|e| Error::InvalidData(e.to_string()))?;
+            let tx = conn.transaction().map_err(db)?;
+            let mut store_tx = SqliteTx {
+                tx,
+                default_shape: self.default_shape.clone(),
+                after_commit: Vec::new(),
+            };
+            let value = op(&mut store_tx)?;
+            let after = std::mem::take(&mut store_tx.after_commit);
+            store_tx.tx.commit().map_err(db)?;
+            (value, after)
         };
-        let value = op(&mut store_tx)?;
-        store_tx.tx.commit().map_err(db)?;
+        for run in after {
+            run();
+        }
         Ok(value)
     }
 }
@@ -224,7 +232,7 @@ fn frame_of(x: Option<u8>, y: Option<u8>) -> Option<FramePosition> {
 /// CR8 ET1: the template's rules in list order with their conditions, changes and added shots.
 fn template_rules_read(conn: &Connection, template_id: i64) -> Result<Vec<Rule>> {
     let mut stmt = conn
-        .prepare("SELECT id, position, name, auto_name FROM template_rules WHERE template_id=?1 ORDER BY position, id")
+        .prepare("SELECT id, position, name, auto_name, final_order, shoot_order FROM template_rules WHERE template_id=?1 ORDER BY position, id")
         .map_err(db)?;
     let heads = stmt
         .query_map([template_id], |r| {
@@ -233,13 +241,15 @@ fn template_rules_read(conn: &Connection, template_id: i64) -> Result<Vec<Rule>>
                 r.get::<_, i64>(1)?,
                 r.get::<_, Option<String>>(2)?,
                 r.get::<_, String>(3)?,
+                r.get::<_, Option<String>>(4)?,
+                r.get::<_, Option<String>>(5)?,
             ))
         })
         .map_err(db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
     let mut rules = Vec::with_capacity(heads.len());
-    for (id, position, name, auto_name) in heads {
+    for (id, position, name, auto_name, final_order, shoot_order) in heads {
         rules.push(Rule {
             id,
             template_id,
@@ -249,9 +259,24 @@ fn template_rules_read(conn: &Connection, template_id: i64) -> Result<Vec<Rule>>
             conditions: rule_conditions_read(conn, id)?,
             changes: rule_changes_read(conn, id)?,
             added: rule_shots_read(conn, id)?,
+            final_order: order_read(final_order)?,
+            shoot_order: order_read(shoot_order)?,
         });
     }
     Ok(rules)
+}
+
+/// CR10 ET6: a stored own order (`NULL` → `None`, else its JSON array of shot ids).
+fn order_read(text: Option<String>) -> Result<Option<Vec<i64>>> {
+    text.map(|t| serde_json::from_str(&t).map_err(|e| Error::InvalidData(e.to_string())))
+        .transpose()
+}
+
+/// CR10 ET6: an own order as stored.
+fn order_text(order: Option<&Vec<i64>>) -> Result<Option<String>> {
+    order
+        .map(|o| serde_json::to_string(o).map_err(|e| Error::InvalidData(e.to_string())))
+        .transpose()
 }
 
 fn rule_conditions_read(conn: &Connection, rule_id: i64) -> Result<Vec<Condition>> {
@@ -358,7 +383,9 @@ fn template_rule_rows_delete(conn: &Connection, rule_id: i64) -> Result<()> {
 
 /// CR8 ET4: a type container is removed: its change rows go, and each added shot anchored to it
 /// (per order) is anchored to its predecessor in that order (`None` when it was first), after
-/// the added shots already anchored there.
+/// the added shots already anchored there. CR10 ET4 (amended): its id also leaves every own
+/// order of the template's rules (container rowids are reused, so a later container must not
+/// take its place there).
 fn template_rules_forget_container(
     conn: &Connection,
     old: &Template,
@@ -369,6 +396,35 @@ fn template_rules_forget_container(
         params![container_id, old.id],
     )
     .map_err(db)?;
+    for column in ["final_order", "shoot_order"] {
+        let lists = {
+            let mut stmt = conn
+                .prepare(&format!(
+                    "SELECT id, {column} FROM template_rules WHERE template_id=?1 AND {column} IS NOT NULL"
+                ))
+                .map_err(db)?;
+            stmt.query_map([old.id], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+            })
+            .map_err(db)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(db)?
+        };
+        for (rule_id, text) in lists {
+            let Some(mut list) = order_read(Some(text))? else {
+                continue;
+            };
+            if !list.contains(&container_id) {
+                continue;
+            }
+            list.retain(|id| *id != container_id);
+            conn.execute(
+                &format!("UPDATE template_rules SET {column}=?2 WHERE id=?1"),
+                params![rule_id, order_text(Some(&list))?],
+            )
+            .map_err(db)?;
+        }
+    }
     for (after, rank, by_shoot) in [
         ("final_after", "final_rank", false),
         ("shoot_after", "shoot_rank", true),
@@ -1054,6 +1110,8 @@ fn enqueue_mirror_tag(conn: &Connection, raw_path: &str, photo_id: i64, now_ms: 
 pub struct SqliteTx<'a> {
     tx: Transaction<'a>,
     default_shape: String,
+    /// CR10 RU5: closures to run after the commit (`StoreTx::after_commit`).
+    after_commit: Vec<Box<dyn FnOnce() + Send>>,
 }
 
 impl SqliteTx<'_> {
@@ -1152,7 +1210,7 @@ impl StoreTx for SqliteTx<'_> {
         self.tx
             .execute(
                 "INSERT INTO template_rules(template_id, position, name, auto_name, created_at, updated_at) \
-                 VALUES (?1, (SELECT COALESCE(MAX(position), 0) + 1 FROM template_rules WHERE template_id=?1), NULL, 'New rule', ?2, ?2)",
+                 VALUES (?1, (SELECT COALESCE(MAX(position), 0) + 1 FROM template_rules WHERE template_id=?1), NULL, 'New set', ?2, ?2)",
                 params![template_id, at],
             )
             .map_err(db)?;
@@ -1161,8 +1219,16 @@ impl StoreTx for SqliteTx<'_> {
     fn template_rule_save(&mut self, rule: &Rule, at: i64) -> Result<()> {
         let tx = &self.tx;
         tx.execute(
-            "UPDATE template_rules SET position=?2, name=?3, auto_name=?4, updated_at=?5 WHERE id=?1",
-            params![rule.id, rule.position, rule.name, rule.auto_name, at],
+            "UPDATE template_rules SET position=?2, name=?3, auto_name=?4, updated_at=?5, final_order=?6, shoot_order=?7 WHERE id=?1",
+            params![
+                rule.id,
+                rule.position,
+                rule.name,
+                rule.auto_name,
+                at,
+                order_text(rule.final_order.as_ref())?,
+                order_text(rule.shoot_order.as_ref())?
+            ],
         )
         .map_err(db)?;
         tx.execute(
@@ -1260,6 +1326,9 @@ impl StoreTx for SqliteTx<'_> {
             )
             .map_err(db)?;
         Ok(())
+    }
+    fn after_commit(&mut self, run: Box<dyn FnOnce() + Send>) {
+        self.after_commit.push(run);
     }
     fn template_for_session(&self, session_id: i64) -> Result<Option<Template>> {
         let Some(item_id) = session(&self.tx, session_id)?.session.item_id else {
@@ -2986,17 +3055,28 @@ impl Store for SqliteStore {
         job(&conn, id)
     }
     fn transaction(&self, op: &mut dyn FnMut(&mut dyn StoreTx) -> Result<()>) -> Result<()> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
-        let tx = conn.transaction().map_err(db)?;
-        let mut store_tx = SqliteTx {
-            tx,
-            default_shape: self.default_shape.clone(),
+        // CR10 RU5: the queued closures run only once the commit succeeded (after the connection
+        // is released); a failed operation or commit drops them unrun.
+        let after = {
+            let mut conn = self
+                .conn
+                .lock()
+                .map_err(|e| Error::InvalidData(e.to_string()))?;
+            let tx = conn.transaction().map_err(db)?;
+            let mut store_tx = SqliteTx {
+                tx,
+                default_shape: self.default_shape.clone(),
+                after_commit: Vec::new(),
+            };
+            op(&mut store_tx)?;
+            let after = std::mem::take(&mut store_tx.after_commit);
+            store_tx.tx.commit().map_err(db)?;
+            after
         };
-        op(&mut store_tx)?;
-        store_tx.tx.commit().map_err(db)
+        for run in after {
+            run();
+        }
+        Ok(())
     }
 
     fn item(&self, id: i64) -> Result<Item> {

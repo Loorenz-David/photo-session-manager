@@ -62,7 +62,7 @@ pub trait StoreTx {
     fn template_rule_owner(&self, rule_id: i64) -> Result<Option<i64>>;
     /// CR8: the rule an added shot belongs to, `None` when there is no such shot.
     fn template_rule_shot_owner(&self, shot_id: i64) -> Result<Option<i64>>;
-    /// CR8: a new rule at the end of the template's list (no condition, auto name "New rule").
+    /// CR8: a new rule at the end of the template's list (no condition, auto name "New set", CR10).
     fn template_rule_insert(&mut self, template_id: i64, at: i64) -> Result<i64>;
     /// CR8 ET1: writes the rule's position, names, conditions and changes (replaced), and its
     /// added shots (upserted by id; the rule's shots not in `rule.added` are deleted).
@@ -74,6 +74,9 @@ pub trait StoreTx {
     /// CR8 RU2: the session's stored rule row.
     fn session_rule(&self, session_id: i64) -> Result<Option<SessionRule>>;
     fn session_rule_put(&mut self, row: &SessionRule) -> Result<()>;
+    /// CR10 RU5 (amended): `run` is called, in queue order on the same thread, once the
+    /// transaction has committed; it is dropped unrun when the operation or the commit fails.
+    fn after_commit(&mut self, run: Box<dyn FnOnce() + Send>);
     fn shot_keys(&self, session_id: i64) -> Result<Vec<ShotKey>>;
     fn hold_times(&self, session_id: i64, now_ms: i64) -> Result<Vec<(i64, i64)>>;
     /// The binding of a `camera_exposures` row (`None` when `shot_bound = 0` or no such row).

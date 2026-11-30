@@ -243,14 +243,14 @@ pub fn condition_text(c: &Condition, field: Option<&Field>) -> Option<String> {
     })
 }
 
-/// PR6: the ready conditions' texts joined by " and ", or "New rule" when none is ready.
+/// PR6: the ready conditions' texts joined by " and ", or "New set" when none is ready (CR10).
 pub fn rule_text(conditions: &[Condition], p: &Properties) -> String {
     let texts: Vec<String> = conditions
         .iter()
         .filter_map(|c| condition_text(c, p.get(&c.key)))
         .collect();
     if texts.is_empty() {
-        "New rule".to_owned()
+        "New set".to_owned()
     } else {
         texts.join(" and ")
     }
@@ -657,7 +657,7 @@ mod tests {
         );
         assert_eq!(
             rule_text(&[c("extensions", TestKind::Is, &[], None)], &props(&[])),
-            "New rule"
+            "New set"
         );
     }
 }
