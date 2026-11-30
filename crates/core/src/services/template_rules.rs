@@ -711,6 +711,25 @@ impl<'a> TemplateRulesService<'a> {
     pub fn rule_fields(&self, item_type: &str) -> Result<Vec<Definition>> {
         self.run(|tx| property_rules::rule_fields(tx, item_type, self.integration))
     }
+
+    /// CR9 RE2: the condition keys of the type's rules, distinct, in rule order then condition
+    /// order (`[]` without a template or rules). The New session dialog reads them (NS).
+    pub fn rule_keys(&self, item_type: &str) -> Result<Vec<String>> {
+        let Some(template) = self
+            .store
+            .template_get(&crate::mechanisms::template::type_key(item_type))?
+        else {
+            return Ok(Vec::new());
+        };
+        let rules = self.run(|tx| tx.template_rules(template.id))?;
+        let mut keys: Vec<String> = Vec::new();
+        for condition in rules.iter().flat_map(|r| r.conditions.iter()) {
+            if !keys.contains(&condition.key) {
+                keys.push(condition.key.clone());
+            }
+        }
+        Ok(keys)
+    }
 }
 
 /// RU2: the `(final_no, container_id)` pairs of a template.

@@ -16,7 +16,9 @@ import {
   removeContainer, reorderContainers, setExample, setLabel, setPresets, setShootingOrder,
   type Presets, type Template, type TemplateSummary,
 } from '@/services/templates';
+import { templateRulesList, type Rule } from '@/services/templateRules';
 import { PresetPreview } from './PresetPreview';
+import { RulesList } from './RulesList';
 
 type Container = Template['containers'][number];
 type Order = 'final' | 'shooting';
@@ -140,6 +142,10 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<Order>('final');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // CR9 RE3: the type's property rules (`null` until read), whether reading them failed, the selected rule.
+  const [rules, setRules] = useState<Rule[] | null>(null);
+  const [rulesFailed, setRulesFailed] = useState(false);
+  const [selectedRule, setSelectedRule] = useState<number | null>(null);
   const shopTypes = useItemTypes(active);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -153,6 +159,16 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
     void getTemplate(itemType).then(found => { if (live) setTemplate(found); }).catch(e => { if (live) setError(String(e)); });
     return () => { live = false; };
   }, [active, itemType]);
+  // A rule's shots follow the type's template, so the rules are read again whenever it changes.
+  useEffect(() => {
+    let live = true;
+    if (!template) { setRules(null); setRulesFailed(false); setSelectedRule(null); return; }
+    void templateRulesList(template.id)
+      .then(found => { if (live) { setRules(found); setRulesFailed(false); } })
+      .catch(() => { if (live) { setRules(null); setRulesFailed(true); } });
+    return () => { live = false; };
+  }, [template]);
+  useEffect(() => { setSelectedRule(null); }, [template?.id]);
   // Types with a template come first, then the shop's other types.
   const choices = useMemo(() => Array.from(new Set([...summaries.map(s => s.item_type), ...(shopTypes.types ?? [])])), [shopTypes.types, summaries]);
   const hints = useMemo(() => Object.fromEntries(summaries.map(s => [s.item_type, s.container_count === 1 ? '1 container' : `${s.container_count} containers`])), [summaries]);
@@ -166,6 +182,21 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   };
   const change = async (op: () => Promise<Template>) => {
     try { setTemplate(await op()); setError(null); } catch (cause) { await failure(cause); }
+  };
+  const ruleChange = async (op: () => Promise<Rule[]>): Promise<Rule[] | null> => {
+    try {
+      const next = await op();
+      setRules(next);
+      setError(null);
+      if (selectedRule !== null && !next.some(r => r.id === selectedRule)) setSelectedRule(null);
+      return next;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+      if (template) {
+        try { setRules(await templateRulesList(template.id)); } catch { /* keep the visible failure */ }
+      }
+      return null;
+    }
   };
   const create = async () => {
     try { setTemplate(await createTemplate(itemType)); setError(null); refreshList(); } catch (cause) { await failure(cause); }
@@ -235,6 +266,8 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
           </div>
         </SortableContext>
       </DndContext>
+      <RulesList templateId={template.id} itemType={template.item_type} rules={rules} failed={rulesFailed}
+        selected={selectedRule} onSelect={setSelectedRule} onRules={setRules} change={ruleChange} />
     </>}
     <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
       <DialogContent>

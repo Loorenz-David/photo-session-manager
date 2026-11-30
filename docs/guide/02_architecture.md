@@ -191,6 +191,21 @@ wrapper `services/search.ts`. Saved pages:
   delete; one transaction per call) returns `RuleView`s: marks Template/Changed/Added/LeftOut, indexes in sequences
   that keep left-out shots, condition states and stale options, the sentence "<type> where …". `TemplatesService::get`
   stays the type's template (the editor's base).
+- **Rule editor (CR9, book 10G §11 rule 6; `master_plan_corrections.md` §4.10, §5 RE2–RE4).** Fifteen thin commands in
+  `commands/templates.rs` (`template_rules_list`, `template_rule_add`, `…_delete`, `template_rules_reorder`,
+  `template_rule_name_set`, `template_rule_conditions_set`, the rule-shot commands, `template_rule_fields`,
+  `template_rule_keys`) build `TemplateRulesService` with the configured integration (`rules_run`) and return the
+  template's whole `Vec<RuleDto>` (no client-side merge); `rule_keys(item_type)` = the condition keys of the type's
+  rules, distinct, in rule then condition order. TS wrappers in `src/services/templateRules.ts` (a module of its own so
+  the tests that mock `@/services/templates` stay unchanged). `TemplatesSection.tsx` holds the rules (re-read whenever
+  the type's template changes, since a rule's shots follow it) and `selectedRule`; `RulesList.tsx` under the cards
+  (select button = the sentence, `aria-pressed`; name input with the written name as placeholder; its own dnd-kit
+  `DndContext id="template-rules"`; delete with a Keep/Delete popover; "+ Rule" adds and selects); `RuleConditions.tsx`
+  shows the selected rule's conditions as three pickers (property from `templateRuleFields`, the kind's tests, the value
+  by kind: option checkboxes with stale options ticked, typed chips, none for yes/no, number fields with the unit's
+  short name, From/To for between). A pick saves the whole condition list once the values are complete for the test
+  (a property pick saves at once with the kind's first test); a failed rules read shows quietly in the Rules area; a
+  failed write shows the section's alert and re-reads the rules.
 - **The rule in use for a session (CR8 RU; `master_plan_corrections.md` §5 RU).** Every core reader of a session's
   template goes through `current_shot::template_of(&mut tx, session)` → `template_rules::settle`: the type template
   (`template_for_session`, read elsewhere only by the store's `photo_place_mark`), its rules, the item's properties

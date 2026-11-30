@@ -1,5 +1,6 @@
 use crate::{
     commands::{
+        attributes::integration,
         items::{CommandError, CommandId},
         photos::ReviewResponse,
     },
@@ -8,10 +9,18 @@ use crate::{
 use psm_core::{
     Result,
     domain::{
+        attribute::Definition,
         composition::Shape,
-        template::{FramePosition, Presets, Template, TemplateSummary, TemplateView},
+        property_rule::TestKind,
+        template::{
+            Container, FramePosition, OrderKind, Presets, RuleView, Template, TemplateSummary,
+            TemplateView,
+        },
     },
-    services::templates::TemplatesService,
+    services::{
+        template_rules::{ConditionInput, ShotChangeInput, TemplateRulesService},
+        templates::TemplatesService,
+    },
 };
 use psm_infra::imaging::ImageOpsImpl;
 use serde::{Deserialize, Serialize};
@@ -98,28 +107,29 @@ impl From<Template> for TemplateDto {
         Self {
             id: t.id,
             item_type: t.item_type,
-            containers: t
-                .containers
-                .into_iter()
-                .map(|c| ContainerDto {
-                    id: c.id,
-                    final_no: c.final_no,
-                    shoot_no: c.shoot_no,
-                    example_file: c.example_file,
-                    example_path: c.example_path,
-                    presets: PresetsDto {
-                        split: c.presets.split,
-                        shape: c.presets.shape.map(|s| s.as_str().to_owned()),
-                        zoom: c.presets.zoom,
-                        frame_position: FramePositionDto {
-                            x: c.presets.frame_position.x,
-                            y: c.presets.frame_position.y,
-                        },
-                    },
-                    name: c.name,
-                    description: c.description,
-                })
-                .collect(),
+            containers: t.containers.into_iter().map(ContainerDto::from).collect(),
+        }
+    }
+}
+impl From<Container> for ContainerDto {
+    fn from(c: Container) -> Self {
+        Self {
+            id: c.id,
+            final_no: c.final_no,
+            shoot_no: c.shoot_no,
+            example_file: c.example_file,
+            example_path: c.example_path,
+            presets: PresetsDto {
+                split: c.presets.split,
+                shape: c.presets.shape.map(|s| s.as_str().to_owned()),
+                zoom: c.presets.zoom,
+                frame_position: FramePositionDto {
+                    x: c.presets.frame_position.x,
+                    y: c.presets.frame_position.y,
+                },
+            },
+            name: c.name,
+            description: c.description,
         }
     }
 }
@@ -403,26 +413,31 @@ pub async fn template_container_presets_set(
     presets: PresetsInput,
 ) -> std::result::Result<TemplateDto, CommandError> {
     run(state, move |s| {
-        let shape = presets
-            .shape
-            .as_deref()
-            .map(Shape::parse)
-            .transpose_shape()?;
-        s.container_presets_set(
-            container_id.0,
-            Presets {
-                split: presets.split,
-                shape,
-                zoom: presets.zoom,
-                frame_position: FramePosition {
-                    x: presets.frame_position.x,
-                    y: presets.frame_position.y,
-                },
-            },
-        )
-        .map(Into::into)
+        s.container_presets_set(container_id.0, presets.into_presets()?)
+            .map(Into::into)
     })
     .await
+}
+impl PresetsInput {
+    fn into_presets(self) -> Result<Presets> {
+        presets_of(self.split, self.shape, self.zoom, self.frame_position)
+    }
+}
+fn presets_of(
+    split: bool,
+    shape: Option<String>,
+    zoom: u8,
+    frame_position: FramePositionDto,
+) -> Result<Presets> {
+    Ok(Presets {
+        split,
+        shape: shape.as_deref().map(Shape::parse).transpose_shape()?,
+        zoom,
+        frame_position: FramePosition {
+            x: frame_position.x,
+            y: frame_position.y,
+        },
+    })
 }
 trait ParseShape {
     fn transpose_shape(self) -> Result<Option<Shape>>;
@@ -435,4 +450,382 @@ impl ParseShape for Option<Option<Shape>> {
             Some(None) => Err(psm_core::Error::InvalidValue("unknown shape".into())),
         }
     }
+}
+
+// ---- CR9 (corrections master plan §4.10, §5 RE2): the property-rule editor's commands. ----
+
+/// RE1: one condition as the editor shows it.
+#[derive(Serialize, Type)]
+pub struct RuleConditionDto {
+    pub key: String,
+    pub label: String,
+    /// `CoreType::as_str`.
+    pub kind: String,
+    /// The test's serde name (`any_of`, `yes`, `no`, `is`, `at_least`, `at_most`, `between`).
+    pub test: String,
+    pub values: Vec<String>,
+    pub unit: Option<String>,
+    /// `ready`, `incomplete` or `unavailable`.
+    pub state: String,
+    pub stale_values: Vec<String>,
+}
+/// RE1: one shot of a rule (left-out shots included, numbered 0).
+#[derive(Serialize, Type)]
+pub struct RuleShotDto {
+    pub container: ContainerDto,
+    /// `template`, `changed`, `added` or `left_out`.
+    pub mark: String,
+    #[specta(type = specta_typescript::Number)]
+    pub final_index: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub shoot_index: i64,
+}
+/// RE1: one rule of a template as the editor shows it.
+#[derive(Serialize, Type)]
+pub struct RuleDto {
+    #[specta(type = specta_typescript::Number)]
+    pub id: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub position: i64,
+    pub name: Option<String>,
+    pub display_name: String,
+    pub sentence: String,
+    pub usable: bool,
+    pub conditions: Vec<RuleConditionDto>,
+    pub shots: Vec<RuleShotDto>,
+}
+/// A unit of a dimension/weight property: its code and its neutral short name.
+#[derive(Serialize, Type)]
+pub struct RuleUnitDto {
+    pub code: String,
+    pub short: String,
+}
+/// PR2: a property a rule may test (the editor's property picker).
+#[derive(Serialize, Type)]
+pub struct RuleFieldDto {
+    pub key: String,
+    pub label: String,
+    pub kind: String,
+    pub choices: Vec<String>,
+    pub units: Vec<RuleUnitDto>,
+}
+#[derive(Deserialize, Type)]
+pub struct ConditionInputDto {
+    pub key: String,
+    pub test: String,
+    pub values: Vec<String>,
+    pub unit: Option<String>,
+}
+#[derive(Deserialize, Type)]
+pub struct ShotChangeInputDto {
+    pub left_out: bool,
+    pub split: bool,
+    pub shape: Option<String>,
+    pub zoom: u8,
+    pub frame_position: FramePositionDto,
+}
+
+fn serde_name<T: Serialize>(value: &T) -> String {
+    serde_json::to_value(value)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+impl From<RuleView> for RuleDto {
+    fn from(v: RuleView) -> Self {
+        Self {
+            id: v.id,
+            position: v.position,
+            name: v.name,
+            display_name: v.display_name,
+            sentence: v.sentence,
+            usable: v.usable,
+            conditions: v
+                .conditions
+                .into_iter()
+                .map(|c| RuleConditionDto {
+                    key: c.condition.key,
+                    label: c.label,
+                    kind: c.condition.kind.as_str().to_owned(),
+                    test: c.condition.test.as_str().to_owned(),
+                    values: c.condition.values,
+                    unit: c.condition.unit,
+                    state: serde_name(&c.state),
+                    stale_values: c.stale_values,
+                })
+                .collect(),
+            shots: v
+                .shots
+                .into_iter()
+                .map(|s| RuleShotDto {
+                    container: s.container.into(),
+                    mark: serde_name(&s.mark),
+                    final_index: s.final_index,
+                    shoot_index: s.shoot_index,
+                })
+                .collect(),
+        }
+    }
+}
+impl From<Definition> for RuleFieldDto {
+    fn from(d: Definition) -> Self {
+        let names = d.validations.get("unit_names").and_then(|n| n.as_object());
+        let units = d
+            .units()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|code| RuleUnitDto {
+                code: code.to_owned(),
+                short: names
+                    .and_then(|names| {
+                        names
+                            .iter()
+                            .find(|(_, v)| v.as_str() == Some(code))
+                            .map(|(k, _)| k.clone())
+                    })
+                    .unwrap_or_else(|| code.to_owned()),
+            })
+            .collect();
+        Self {
+            key: d.key,
+            label: d.label,
+            kind: d.core_type.as_str().to_owned(),
+            choices: d.choices,
+            units,
+        }
+    }
+}
+
+fn rule_dtos(views: Vec<RuleView>) -> Vec<RuleDto> {
+    views.into_iter().map(Into::into).collect()
+}
+
+/// Runs `op` on the rules service of the wired app (the configured integration's fields).
+async fn rules_run<T: Send + 'static>(
+    state: State<'_, AppState>,
+    op: impl FnOnce(&TemplateRulesService<'_>) -> Result<T> + Send + 'static,
+) -> std::result::Result<T, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let imaging = ImageOpsImpl;
+        let integration = integration(&app);
+        let service = TemplateRulesService::new(
+            app.store.as_ref(),
+            app.clock.as_ref(),
+            &imaging,
+            app.paths.root.join("templates"),
+            integration.as_deref(),
+        );
+        op(&service).map_err(CommandError::from)
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
+}
+
+fn ids_of(ids: &[CommandId]) -> Vec<i64> {
+    ids.iter().map(|id| id.0).collect()
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rules_list(
+    state: State<'_, AppState>,
+    template_id: CommandId,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| s.rules(template_id.0).map(rule_dtos)).await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_add(
+    state: State<'_, AppState>,
+    template_id: CommandId,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| s.rule_add(template_id.0).map(rule_dtos)).await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_delete(
+    state: State<'_, AppState>,
+    rule_id: CommandId,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| s.rule_delete(rule_id.0).map(rule_dtos)).await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rules_reorder(
+    state: State<'_, AppState>,
+    template_id: CommandId,
+    ids: Vec<CommandId>,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        s.rules_reorder(template_id.0, &ids_of(&ids)).map(rule_dtos)
+    })
+    .await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_name_set(
+    state: State<'_, AppState>,
+    rule_id: CommandId,
+    name: String,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        s.rule_name_set(rule_id.0, &name).map(rule_dtos)
+    })
+    .await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_conditions_set(
+    state: State<'_, AppState>,
+    rule_id: CommandId,
+    conditions: Vec<ConditionInputDto>,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        let inputs = conditions
+            .into_iter()
+            .map(|c| {
+                Ok(ConditionInput {
+                    key: c.key,
+                    test: TestKind::parse(&c.test).ok_or_else(|| {
+                        psm_core::Error::InvalidValue(
+                            "the condition does not fit the property".into(),
+                        )
+                    })?,
+                    values: c.values,
+                    unit: c.unit,
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        s.rule_conditions_set(rule_id.0, inputs).map(rule_dtos)
+    })
+    .await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_shot_set(
+    state: State<'_, AppState>,
+    rule_id: CommandId,
+    container_id: CommandId,
+    change: ShotChangeInputDto,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        let presets = presets_of(
+            change.split,
+            change.shape,
+            change.zoom,
+            change.frame_position,
+        )?;
+        s.rule_shot_set(
+            rule_id.0,
+            container_id.0,
+            ShotChangeInput {
+                left_out: change.left_out,
+                presets,
+            },
+        )
+        .map(rule_dtos)
+    })
+    .await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_shot_add(
+    state: State<'_, AppState>,
+    rule_id: CommandId,
+    source: Option<String>,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        s.rule_shot_add(rule_id.0, source.as_deref().map(std::path::Path::new))
+            .map(rule_dtos)
+    })
+    .await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_shot_remove(
+    state: State<'_, AppState>,
+    shot_id: CommandId,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| s.rule_shot_remove(shot_id.0).map(rule_dtos)).await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_shot_example_set(
+    state: State<'_, AppState>,
+    shot_id: CommandId,
+    source: String,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        s.rule_shot_example_set(shot_id.0, std::path::Path::new(&source))
+            .map(rule_dtos)
+    })
+    .await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_shot_presets_set(
+    state: State<'_, AppState>,
+    shot_id: CommandId,
+    presets: PresetsInput,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        s.rule_shot_presets_set(shot_id.0, presets.into_presets()?)
+            .map(rule_dtos)
+    })
+    .await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_shot_label_set(
+    state: State<'_, AppState>,
+    shot_id: CommandId,
+    name: String,
+    description: String,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        s.rule_shot_label_set(shot_id.0, &name, &description)
+            .map(rule_dtos)
+    })
+    .await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_shots_order_set(
+    state: State<'_, AppState>,
+    rule_id: CommandId,
+    shooting: bool,
+    ids: Vec<CommandId>,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        let order = if shooting {
+            OrderKind::Shooting
+        } else {
+            OrderKind::Final
+        };
+        s.rule_shots_order_set(rule_id.0, order, &ids_of(&ids))
+            .map(rule_dtos)
+    })
+    .await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_fields(
+    state: State<'_, AppState>,
+    item_type: String,
+) -> std::result::Result<Vec<RuleFieldDto>, CommandError> {
+    rules_run(state, move |s| {
+        s.rule_fields(&item_type)
+            .map(|v| v.into_iter().map(Into::into).collect())
+    })
+    .await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_keys(
+    state: State<'_, AppState>,
+    item_type: String,
+) -> std::result::Result<Vec<String>, CommandError> {
+    rules_run(state, move |s| s.rule_keys(&item_type)).await
 }

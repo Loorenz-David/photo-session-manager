@@ -20,6 +20,7 @@ mod cr6_live;
 mod cr7_frame_position;
 mod cr8_rules_in_session;
 mod cr8_template_rules;
+mod cr9_rule_fields;
 mod h1_remote_record;
 mod h1_shopify_reads;
 mod h2_pages_and_search;

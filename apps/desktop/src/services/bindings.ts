@@ -407,6 +407,21 @@ export const commands = {
 	templateBack: (sessionId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("template_back", { sessionId })),
 	/**  T4: Shift the rest back for the session; the touched session. */
 	templateShiftBack: (sessionId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("template_shift_back", { sessionId })),
+	templateRulesList: (templateId: CommandId) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rules_list", { templateId })),
+	templateRuleAdd: (templateId: CommandId) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_add", { templateId })),
+	templateRuleDelete: (ruleId: CommandId) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_delete", { ruleId })),
+	templateRulesReorder: (templateId: CommandId, ids: CommandId[]) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rules_reorder", { templateId, ids })),
+	templateRuleNameSet: (ruleId: CommandId, name: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_name_set", { ruleId, name })),
+	templateRuleConditionsSet: (ruleId: CommandId, conditions: ConditionInputDto_Deserialize[]) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_conditions_set", { ruleId, conditions })),
+	templateRuleShotSet: (ruleId: CommandId, containerId: CommandId, change: ShotChangeInputDto_Deserialize) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_set", { ruleId, containerId, change })),
+	templateRuleShotAdd: (ruleId: CommandId, source: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_add", { ruleId, source })),
+	templateRuleShotRemove: (shotId: CommandId) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_remove", { shotId })),
+	templateRuleShotExampleSet: (shotId: CommandId, source: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_example_set", { shotId, source })),
+	templateRuleShotPresetsSet: (shotId: CommandId, presets: PresetsInput_Deserialize) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_presets_set", { shotId, presets })),
+	templateRuleShotLabelSet: (shotId: CommandId, name: string, description: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_label_set", { shotId, name, description })),
+	templateRuleShotsOrderSet: (ruleId: CommandId, shooting: boolean, ids: CommandId[]) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shots_order_set", { ruleId, shooting, ids })),
+	templateRuleFields: (itemType: string) => typedError<RuleFieldDto[], CommandError>(__TAURI_INVOKE("template_rule_fields", { itemType })),
+	templateRuleKeys: (itemType: string) => typedError<string[], CommandError>(__TAURI_INVOKE("template_rule_keys", { itemType })),
 	/**  PH1: a new pairing (named, or "Phone <n>") with the URLs and QR codes that open the phone app. */
 	phonePairingCreate: (name: string | null) => typedError<PairingCreatedDto, CommandError>(__TAURI_INVOKE("phone_pairing_create", { name })),
 	/**  PH1: the pairings not removed, oldest first. */
@@ -815,6 +830,22 @@ export type CompositionValuesDto = {
 	flip: string,
 	straighten: number | null,
 	rect: RectDto,
+};
+
+export type ConditionInputDto = ConditionInputDto_Serialize | ConditionInputDto_Deserialize;
+
+export type ConditionInputDto_Deserialize = {
+	key: string,
+	test: string,
+	values: string[],
+	unit?: string | null,
+};
+
+export type ConditionInputDto_Serialize = {
+	key: string,
+	test: string,
+	values: string[],
+	unit: string | null,
 };
 
 export type ConditionLevelDto = ConditionLevelDto_Serialize | ConditionLevelDto_Deserialize;
@@ -2583,6 +2614,102 @@ export type RowLabelResponse = { kind: "waiting_for_you"; value: number } | { ki
 /**  Changelog 45 (P65): the publish waits for Capture One (`Waiting for Capture One…`). */
 { kind: "waiting_for_editor" };
 
+/**  RE1: one condition as the editor shows it. */
+export type RuleConditionDto = RuleConditionDto_Serialize | RuleConditionDto_Deserialize;
+
+/**  RE1: one condition as the editor shows it. */
+export type RuleConditionDto_Deserialize = {
+	key: string,
+	label: string,
+	/**  `CoreType::as_str`. */
+	kind: string,
+	/**  The test's serde name (`any_of`, `yes`, `no`, `is`, `at_least`, `at_most`, `between`). */
+	test: string,
+	values: string[],
+	unit?: string | null,
+	/**  `ready`, `incomplete` or `unavailable`. */
+	state: string,
+	stale_values: string[],
+};
+
+/**  RE1: one condition as the editor shows it. */
+export type RuleConditionDto_Serialize = {
+	key: string,
+	label: string,
+	/**  `CoreType::as_str`. */
+	kind: string,
+	/**  The test's serde name (`any_of`, `yes`, `no`, `is`, `at_least`, `at_most`, `between`). */
+	test: string,
+	values: string[],
+	unit: string | null,
+	/**  `ready`, `incomplete` or `unavailable`. */
+	state: string,
+	stale_values: string[],
+};
+
+/**  RE1: one rule of a template as the editor shows it. */
+export type RuleDto = RuleDto_Serialize | RuleDto_Deserialize;
+
+/**  RE1: one rule of a template as the editor shows it. */
+export type RuleDto_Deserialize = {
+	id: number,
+	position: number,
+	name?: string | null,
+	display_name: string,
+	sentence: string,
+	usable: boolean,
+	conditions: RuleConditionDto_Deserialize[],
+	shots: RuleShotDto_Deserialize[],
+};
+
+/**  RE1: one rule of a template as the editor shows it. */
+export type RuleDto_Serialize = {
+	id: number,
+	position: number,
+	name: string | null,
+	display_name: string,
+	sentence: string,
+	usable: boolean,
+	conditions: RuleConditionDto_Serialize[],
+	shots: RuleShotDto_Serialize[],
+};
+
+/**  PR2: a property a rule may test (the editor's property picker). */
+export type RuleFieldDto = {
+	key: string,
+	label: string,
+	kind: string,
+	choices: string[],
+	units: RuleUnitDto[],
+};
+
+/**  RE1: one shot of a rule (left-out shots included, numbered 0). */
+export type RuleShotDto = RuleShotDto_Serialize | RuleShotDto_Deserialize;
+
+/**  RE1: one shot of a rule (left-out shots included, numbered 0). */
+export type RuleShotDto_Deserialize = {
+	container: ContainerDto_Deserialize,
+	/**  `template`, `changed`, `added` or `left_out`. */
+	mark: string,
+	final_index: number,
+	shoot_index: number,
+};
+
+/**  RE1: one shot of a rule (left-out shots included, numbered 0). */
+export type RuleShotDto_Serialize = {
+	container: ContainerDto_Serialize,
+	/**  `template`, `changed`, `added` or `left_out`. */
+	mark: string,
+	final_index: number,
+	shoot_index: number,
+};
+
+/**  A unit of a dimension/weight property: its code and its neutral short name. */
+export type RuleUnitDto = {
+	code: string,
+	short: string,
+};
+
 export type RunViewDto = RunViewDto_Serialize | RunViewDto_Deserialize;
 
 export type RunViewDto_Deserialize = {
@@ -3044,6 +3171,24 @@ export type SettingsPatchDto_Serialize = {
 	export?: ExportSettingsDto,
 	research?: ResearchSettingsDto_Serialize,
 	phone?: PhoneSettingsPatchDto_Serialize,
+};
+
+export type ShotChangeInputDto = ShotChangeInputDto_Serialize | ShotChangeInputDto_Deserialize;
+
+export type ShotChangeInputDto_Deserialize = {
+	left_out: boolean,
+	split: boolean,
+	shape?: string | null,
+	zoom: number,
+	frame_position: FramePositionDto,
+};
+
+export type ShotChangeInputDto_Serialize = {
+	left_out: boolean,
+	split: boolean,
+	shape: string | null,
+	zoom: number,
+	frame_position: FramePositionDto,
 };
 
 /**
