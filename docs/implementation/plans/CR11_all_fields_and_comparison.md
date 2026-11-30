@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR11 — All fields and the side-by-side comparison (book 10G §12 rules 5–6, changelog D26)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-11-30, codex; implementer Claude Opus 5.5 per PSM_IMPLEMENTER=claude) — U1 `1d6cdc84`, U2 `b4f059cf`, U3 `096261b5`, U4 `4d8d13ba`; 55 rows each with a boundary test; closing gate green (Rust 3051 passed, clippy, fmt, sidecar stub, typecheck, Vitest 196 files / 1433).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -455,3 +455,23 @@ The orchestrator builds the app from this branch for the work Mac (camera helper
    `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<date>.log`.
 
 ## Review log
+
+### 2026-11-30 — implement r1 (Claude Opus 5.5, launched as `codex` actor per the runner)
+**Built.** U1: `property_rules` PR v7 (every kind but `media_list` comparable; `any_of` with one rule per kind; numbers
+keep the four tests; `number_text`); `properties` reads `product.title` from `items.title`; `rule_fields` = every form
+field but photo lists; `condition_of` RE1 v7 (made-up values stored, texts trimmed/deduplicated by `name_key`, comma
+decimals, "not yes or no"). U2: `RuleConditions.tsx` RE3 v7 (tests per kind, ticks + typed chips, Yes/No ticks, stored
+`yes`/`no` shown as a tick, comma decimals, "Not a number", "Fields could not be read" from `SetBar.tsx`). U3: table
+`template_comparisons`, `TemplateComparisonsService`, CP3's deletions in the four store sites, three commands,
+`ComparisonDto`, bindings, `services/templateComparisons.ts`. U4: `ComparePicker.tsx`, the card's Compare button,
+`compare-own` / `compare-other` / caption / ×, CSS.
+**Assumptions.** (1) `number_text` lives in `property_rules.rs` (one function; the editor's `numberText` mirrors it). (2)
+A comparison's `other_set_name` is the set's `name`, else its stored `auto_name` ("New set" for an empty/"New rule" one):
+the service's constructor (§4.12) has no integration, so readiness is not re-derived. (3) `ComparisonView.other_shot.final_no`
+is the shot's number in its set (0 when left out); the picker labels set shots with it. (4) A typed choice value equal to
+an option (case-insensitive) ticks the option; "Not a number" clears at the next valid chip or when the box is emptied;
+the typed box sits after the ticks, placeholder "Type a value". (5) A card with a comparison spans two grid columns.
+(6) The comparison write's failure shows the section's alert (as other writes); only the read is quiet.
+**Deviations.** `p01_storage_identity.rs` gained the `template_comparisons` entry (construction-only, §3 as named).
+No other file outside the declared perimeter.
+
