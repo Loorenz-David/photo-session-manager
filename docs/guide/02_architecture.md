@@ -214,6 +214,13 @@ wrapper `services/search.ts`. Saved pages:
   `templateRuleShotsOrderSet(rule, shooting, every shown id)`; a drop moving a type card is ignored). The add tile reads
   "Add shot" / "Add without a photo"; "Back to the template" (or pressing the selected rule again) shows the type's cards.
   No rule selected = CR7's editor unchanged.
+- **Properties at session creation (CR9 NS).** `features/sessions/NewSessionDialog.tsx`, after `createSession` resolves
+  (existing or new item), reads `templateRuleKeys(item.item_type)`; `[]`, an empty type or a failed read →
+  `onOpened` at once. Otherwise `getForm(item.id)` and `SessionProperties.tsx` shows, in rule-key order, each form field
+  whose key is a rule key with the form's own input (`INPUTS[kindOf(definition)]`, prefilled with `storedValue`): typed
+  kinds save on blur (and on Open session), the others on change, with `setAttributeValue` (`clearAttribute` when
+  emptied); the session exists already, so the write is an undo step of it and announces it (CR8 RU6). "Open session"
+  (or Enter) → `onOpened`; closing the dialog at the step just closes it (the session is in the list).
 - **The rule in use for a session (CR8 RU; `master_plan_corrections.md` §5 RU).** Every core reader of a session's
   template goes through `current_shot::template_of(&mut tx, session)` → `template_rules::settle`: the type template
   (`template_for_session`, read elsewhere only by the store's `photo_place_mark`), its rules, the item's properties
