@@ -166,7 +166,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
 
 ## Run in flight
-Work-Mac build (CR9) in the background.
+None. Overnight run finished: CR7–CR9 approved; zip `~/Desktop/Session Manager.zip` (build `c7ba4282`, Sony SDK helper, codesign ok); CR7 kept as `Session Manager (29 Nov CR7).zip`.
 
 ## Next
 1. Owner's morning: install the zip; try CR7 (simplified view, double-tap, crop) and CR9 (rules, New session fields);
