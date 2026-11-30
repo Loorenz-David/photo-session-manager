@@ -13,11 +13,12 @@ use psm_core::{
         composition::Shape,
         property_rule::TestKind,
         template::{
-            Container, FramePosition, OrderKind, Presets, RuleView, Template, TemplateSummary,
-            TemplateView,
+            CardRef, ComparisonView, Container, FramePosition, OrderKind, Presets, RuleView,
+            Template, TemplateSummary, TemplateView,
         },
     },
     services::{
+        template_comparisons::TemplateComparisonsService,
         template_rules::{ConditionInput, ShotChangeInput, TemplateRulesService},
         templates::TemplatesService,
     },
@@ -851,4 +852,101 @@ pub async fn template_rule_keys(
     item_type: String,
 ) -> std::result::Result<Vec<String>, CommandError> {
     rules_run(state, move |s| s.rule_keys(&item_type)).await
+}
+
+/// CR11 CP2: a card's comparison as the editor reads it (`rule_id` `null` = the Original).
+#[derive(Serialize, Type)]
+pub struct ComparisonDto {
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub rule_id: Option<i64>,
+    #[specta(type = specta_typescript::Number)]
+    pub container_id: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub other_template_id: i64,
+    pub other_item_type: String,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub other_rule_id: Option<i64>,
+    pub other_set_name: String,
+    pub other_shot: ContainerDto,
+}
+impl From<ComparisonView> for ComparisonDto {
+    fn from(v: ComparisonView) -> Self {
+        Self {
+            rule_id: v.card.rule_id,
+            container_id: v.card.container_id,
+            other_template_id: v.other.template_id,
+            other_item_type: v.other_item_type,
+            other_rule_id: v.other.rule_id,
+            other_set_name: v.other_set_name,
+            other_shot: v.other_shot.into(),
+        }
+    }
+}
+
+/// Runs `op` on the comparisons service of the wired app (CP4: only the editor reads it).
+async fn comparisons_run(
+    state: State<'_, AppState>,
+    op: impl FnOnce(&TemplateComparisonsService<'_>) -> Result<Vec<ComparisonView>> + Send + 'static,
+) -> std::result::Result<Vec<ComparisonDto>, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let service = TemplateComparisonsService::new(
+            app.store.as_ref(),
+            app.clock.as_ref(),
+            app.paths.root.join("templates"),
+        );
+        op(&service)
+            .map(|views| views.into_iter().map(Into::into).collect())
+            .map_err(CommandError::from)
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn template_comparisons_list(
+    state: State<'_, AppState>,
+    template_id: CommandId,
+) -> std::result::Result<Vec<ComparisonDto>, CommandError> {
+    comparisons_run(state, move |s| s.comparisons(template_id.0)).await
+}
+#[tauri::command]
+#[specta::specta]
+#[allow(clippy::too_many_arguments)]
+pub async fn template_comparison_set(
+    state: State<'_, AppState>,
+    template_id: CommandId,
+    rule_id: Option<CommandId>,
+    container_id: CommandId,
+    other_template_id: CommandId,
+    other_rule_id: Option<CommandId>,
+    other_container_id: CommandId,
+) -> std::result::Result<Vec<ComparisonDto>, CommandError> {
+    let card = CardRef {
+        template_id: template_id.0,
+        rule_id: rule_id.map(|id| id.0),
+        container_id: container_id.0,
+    };
+    let other = CardRef {
+        template_id: other_template_id.0,
+        rule_id: other_rule_id.map(|id| id.0),
+        container_id: other_container_id.0,
+    };
+    comparisons_run(state, move |s| s.comparison_set(card, other)).await
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn template_comparison_remove(
+    state: State<'_, AppState>,
+    template_id: CommandId,
+    rule_id: Option<CommandId>,
+    container_id: CommandId,
+) -> std::result::Result<Vec<ComparisonDto>, CommandError> {
+    let card = CardRef {
+        template_id: template_id.0,
+        rule_id: rule_id.map(|id| id.0),
+        container_id: container_id.0,
+    };
+    comparisons_run(state, move |s| s.comparison_remove(card)).await
 }

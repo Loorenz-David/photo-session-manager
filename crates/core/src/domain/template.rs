@@ -43,6 +43,27 @@ pub struct Container {
     pub description: Option<String>,
 }
 
+/// CR11 CP1: a card of a template's editor: a shot (`container_id`, a type container or an added
+/// shot) in a set (`rule_id`, `None` = the Original).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CardRef {
+    pub template_id: i64,
+    pub rule_id: Option<i64>,
+    pub container_id: i64,
+}
+
+/// CR11 CP2: a card's comparison: the compared shot of another item type's template as its set
+/// has it (effective presets, `example_path` filled, `final_no` its number in that set, `0` when
+/// left out).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ComparisonView {
+    pub card: CardRef,
+    pub other: CardRef,
+    pub other_item_type: String,
+    pub other_set_name: String,
+    pub other_shot: Container,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Template {
     pub id: i64,

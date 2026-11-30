@@ -27,8 +27,8 @@ use psm_core::{
         },
         storage::{ArchivedImage, ItemRetention},
         template::{
-            AddedShot, Container, FramePosition, PlaceRow, Presets, Rule, SessionRule, ShotBinding,
-            ShotChange, ShotKey, Template, TemplateSummary,
+            AddedShot, CardRef, Container, FramePosition, PlaceRow, Presets, Rule, SessionRule,
+            ShotBinding, ShotChange, ShotKey, Template, TemplateSummary,
         },
     },
     mechanisms::{
@@ -375,6 +375,8 @@ fn template_rule_rows_delete(conn: &Connection, rule_id: i64) -> Result<()> {
         "DELETE FROM template_rule_changes WHERE rule_id=?1",
         "DELETE FROM template_rule_shots WHERE rule_id=?1",
         "DELETE FROM template_rules WHERE id=?1",
+        // CR11 CP3: the comparisons naming the set, on either side (0 is the Original, never a rule id).
+        "DELETE FROM template_comparisons WHERE rule_id=?1 OR other_rule_id=?1",
     ] {
         conn.execute(sql, [rule_id]).map_err(db)?;
     }
@@ -393,6 +395,13 @@ fn template_rules_forget_container(
 ) -> Result<()> {
     conn.execute(
         "DELETE FROM template_rule_changes WHERE container_id=?1 AND rule_id IN (SELECT id FROM template_rules WHERE template_id=?2)",
+        params![container_id, old.id],
+    )
+    .map_err(db)?;
+    // CR11 CP3: the comparisons naming the removed shot, on either side, in this transaction
+    // (container rowids are reused, so a later container must not inherit them).
+    conn.execute(
+        "DELETE FROM template_comparisons WHERE (template_id=?2 AND container_id=?1) OR (other_template_id=?2 AND other_container_id=?1)",
         params![container_id, old.id],
     )
     .map_err(db)?;
@@ -1271,6 +1280,14 @@ impl StoreTx for SqliteTx<'_> {
         }
         let kept = serde_json::to_string(&rule.added.iter().map(|a| a.id).collect::<Vec<_>>())
             .map_err(|e| Error::InvalidData(e.to_string()))?;
+        // CR11 CP3: the comparisons naming an added shot this save drops (added-shot ids are
+        // never reused and never a type container's).
+        tx.execute(
+            "DELETE FROM template_comparisons WHERE container_id IN (SELECT id FROM template_rule_shots WHERE rule_id=?1 AND id NOT IN (SELECT value FROM json_each(?2))) \
+             OR other_container_id IN (SELECT id FROM template_rule_shots WHERE rule_id=?1 AND id NOT IN (SELECT value FROM json_each(?2)))",
+            params![rule.id, kept],
+        )
+        .map_err(db)?;
         tx.execute(
             "DELETE FROM template_rule_shots WHERE rule_id=?1 AND id NOT IN (SELECT value FROM json_each(?2))",
             params![rule.id, kept],
@@ -1311,6 +1328,62 @@ impl StoreTx for SqliteTx<'_> {
     }
     fn template_rule_delete(&mut self, rule_id: i64) -> Result<()> {
         template_rule_rows_delete(&self.tx, rule_id)
+    }
+    fn template_comparisons(&self, template_id: i64) -> Result<Vec<(CardRef, CardRef)>> {
+        let rule = |id: i64| (id != 0).then_some(id);
+        let mut stmt = self
+            .tx
+            .prepare(
+                "SELECT rule_id, container_id, other_template_id, other_rule_id, other_container_id \
+                 FROM template_comparisons WHERE template_id=?1 ORDER BY rule_id, container_id",
+            )
+            .map_err(db)?;
+        stmt.query_map([template_id], |r| {
+            Ok((
+                CardRef {
+                    template_id,
+                    rule_id: rule(r.get(0)?),
+                    container_id: r.get(1)?,
+                },
+                CardRef {
+                    template_id: r.get(2)?,
+                    rule_id: rule(r.get(3)?),
+                    container_id: r.get(4)?,
+                },
+            ))
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)
+    }
+    fn template_comparison_put(&mut self, card: &CardRef, other: &CardRef, at: i64) -> Result<()> {
+        self.tx
+            .execute(
+                "INSERT INTO template_comparisons(template_id, rule_id, container_id, other_template_id, other_rule_id, other_container_id, created_at) \
+                 VALUES (?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(template_id, rule_id, container_id) DO UPDATE SET \
+                 other_template_id=excluded.other_template_id, other_rule_id=excluded.other_rule_id, \
+                 other_container_id=excluded.other_container_id, created_at=excluded.created_at",
+                params![
+                    card.template_id,
+                    card.rule_id.unwrap_or(0),
+                    card.container_id,
+                    other.template_id,
+                    other.rule_id.unwrap_or(0),
+                    other.container_id,
+                    at
+                ],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn template_comparison_delete(&mut self, card: &CardRef) -> Result<()> {
+        self.tx
+            .execute(
+                "DELETE FROM template_comparisons WHERE template_id=?1 AND rule_id=?2 AND container_id=?3",
+                params![card.template_id, card.rule_id.unwrap_or(0), card.container_id],
+            )
+            .map_err(db)?;
+        Ok(())
     }
     fn session_rule(&self, session_id: i64) -> Result<Option<SessionRule>> {
         session_rule_read(&self.tx, session_id)
@@ -2407,6 +2480,12 @@ impl Store for SqliteStore {
             for rule in template_rules_read(tx, id)? {
                 template_rule_rows_delete(tx, rule.id)?;
             }
+            // CR11 CP3: the comparisons naming the template, on either side.
+            tx.execute(
+                "DELETE FROM template_comparisons WHERE template_id=?1 OR other_template_id=?1",
+                [id],
+            )
+            .map_err(db)?;
             tx.execute("DELETE FROM template_containers WHERE template_id=?1", [id])
                 .map_err(db)?;
             tx.execute("DELETE FROM shooting_templates WHERE id=?1", [id])

@@ -208,6 +208,19 @@ wrapper `services/search.ts`. Saved pages:
   booleans); number chips and number fields go through `numberText` (dot or one comma, sent with a dot; a typed chip that
   does not parse shows "Not a number"). `SetBar.tsx` passes `fieldsFailed` when `templateRuleFields` rejects: "Fields could
   not be read", "+ condition" disabled, stored rows show their own property.
+- **The side-by-side comparison (CR11 CP1–CP4; book 10G §12 rule 6).** An editor aid: table `template_comparisons`
+  (`ensure_template_rule_tables`, no numbered migration; key `(template_id, rule_id, container_id)`, `rule_id` /
+  `other_rule_id` `0` = the Original), one comparison per card per set. `services/template_comparisons.rs`
+  (`TemplateComparisonsService`: `comparisons`, `comparison_set`, `comparison_remove`, one transaction each, each returning
+  the template's `ComparisonView`s in `(rule_id, container_id)` order) resolves both sides live: the Original's
+  container, or the set's shot from `sequences` with its effective presets (a left-out one numbered 0), `example_path`
+  as `TemplatesService` presents it, `other_set_name` "Original" or the set's name; a row whose card or compared shot no
+  longer resolves is skipped. Same item type → "compare with a shot of another item type"; a shot not in its set →
+  `NotFound("container")`. The store deletes comparison rows in the deleting transaction (CP3): `template_delete`
+  (either side's template), `template_rule_rows_delete` (either side's set), `template_rules_forget_container` (a removed
+  type container on either side; rowids are reused) and `template_rule_save` (added shots it drops). Commands
+  `template_comparisons_list`, `template_comparison_set`, `template_comparison_remove` (`ComparisonDto`), TS wrappers in
+  `src/services/templateComparisons.ts`. Nothing else reads the table (CP4).
 - **Order per set (CR10 ET6, RE1 amended; book 10G §12 rule 4).** A rule ("set" on screen) may keep its own final and
   shooting order: `template_rules.final_order` / `shoot_order` (JSON arrays of shot ids, `NULL` = follows the Original;
   added by `ensure_template_rule_tables` with `ALTER TABLE … ADD COLUMN` when missing), `Rule.final_order` /

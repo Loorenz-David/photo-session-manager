@@ -587,6 +587,19 @@ fn c1a_open_creates_all_domain_columns() {
             "session_template_rules",
             &["session_id", "rule_id", "slots"],
         ),
+        // CR11 CP1 (`ensure_template_rule_tables`): one comparison per card per set.
+        (
+            "template_comparisons",
+            &[
+                "template_id",
+                "rule_id",
+                "container_id",
+                "other_template_id",
+                "other_rule_id",
+                "other_container_id",
+                "created_at",
+            ],
+        ),
         // LV2 (`ensure_live_columns`): one row per paired phone (only the token's hash).
         (
             "phone_pairings",

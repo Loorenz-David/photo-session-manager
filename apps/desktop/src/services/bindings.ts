@@ -424,6 +424,9 @@ export const commands = {
 	templateRuleOrderReset: (ruleId: CommandId, shooting: boolean) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_order_reset", { ruleId, shooting })),
 	templateRuleFields: (itemType: string) => typedError<RuleFieldDto[], CommandError>(__TAURI_INVOKE("template_rule_fields", { itemType })),
 	templateRuleKeys: (itemType: string) => typedError<string[], CommandError>(__TAURI_INVOKE("template_rule_keys", { itemType })),
+	templateComparisonsList: (templateId: CommandId) => typedError<ComparisonDto_Serialize[], CommandError>(__TAURI_INVOKE("template_comparisons_list", { templateId })),
+	templateComparisonSet: (templateId: CommandId, ruleId: CommandId | null, containerId: CommandId, otherTemplateId: CommandId, otherRuleId: CommandId | null, otherContainerId: CommandId) => typedError<ComparisonDto_Serialize[], CommandError>(__TAURI_INVOKE("template_comparison_set", { templateId, ruleId, containerId, otherTemplateId, otherRuleId, otherContainerId })),
+	templateComparisonRemove: (templateId: CommandId, ruleId: CommandId | null, containerId: CommandId) => typedError<ComparisonDto_Serialize[], CommandError>(__TAURI_INVOKE("template_comparison_remove", { templateId, ruleId, containerId })),
 	/**  PH1: a new pairing (named, or "Phone <n>") with the URLs and QR codes that open the phone app. */
 	phonePairingCreate: (name: string | null) => typedError<PairingCreatedDto, CommandError>(__TAURI_INVOKE("phone_pairing_create", { name })),
 	/**  PH1: the pairings not removed, oldest first. */
@@ -772,6 +775,31 @@ export type CommandError = {
 };
 
 export type CommandId = number;
+
+/**  CR11 CP2: a card's comparison as the editor reads it (`rule_id` `null` = the Original). */
+export type ComparisonDto = ComparisonDto_Serialize | ComparisonDto_Deserialize;
+
+/**  CR11 CP2: a card's comparison as the editor reads it (`rule_id` `null` = the Original). */
+export type ComparisonDto_Deserialize = {
+	rule_id?: number | null,
+	container_id: number,
+	other_template_id: number,
+	other_item_type: string,
+	other_rule_id?: number | null,
+	other_set_name: string,
+	other_shot: ContainerDto_Deserialize,
+};
+
+/**  CR11 CP2: a card's comparison as the editor reads it (`rule_id` `null` = the Original). */
+export type ComparisonDto_Serialize = {
+	rule_id: number | null,
+	container_id: number,
+	other_template_id: number,
+	other_item_type: string,
+	other_rule_id: number | null,
+	other_set_name: string,
+	other_shot: ContainerDto_Serialize,
+};
 
 export type CompositionApplyItemDto = {
 	photo_id: CommandId,

@@ -10,7 +10,8 @@ use crate::domain::{
     session::{LatestPublish, Session, SessionDto, SessionListRecord},
     storage::{ArchivedImage, DeletedRows, ItemRetention, PhotoDenial},
     template::{
-        PlaceRow, Presets, Rule, SessionRule, ShotBinding, ShotKey, Template, TemplateSummary,
+        CardRef, PlaceRow, Presets, Rule, SessionRule, ShotBinding, ShotKey, Template,
+        TemplateSummary,
     },
 };
 use crate::mechanisms::remote::RemoteInput;
@@ -71,6 +72,13 @@ pub trait StoreTx {
     fn template_rule_shot_insert(&mut self, rule_id: i64) -> Result<i64>;
     /// CR8: deletes the rule with its conditions, changes and added shots.
     fn template_rule_delete(&mut self, rule_id: i64) -> Result<()>;
+    /// CR11 CP1: the template's comparison rows `(card, other)` in `(rule_id, container_id)`
+    /// order (the Original first). Read only by the editor's service (CP4).
+    fn template_comparisons(&self, template_id: i64) -> Result<Vec<(CardRef, CardRef)>>;
+    /// CR11 CP1: stores the card's comparison, replacing the one it had in that set.
+    fn template_comparison_put(&mut self, card: &CardRef, other: &CardRef, at: i64) -> Result<()>;
+    /// CR11 CP2: deletes the card's comparison in that set (none → nothing).
+    fn template_comparison_delete(&mut self, card: &CardRef) -> Result<()>;
     /// CR8 RU2: the session's stored rule row.
     fn session_rule(&self, session_id: i64) -> Result<Option<SessionRule>>;
     fn session_rule_put(&mut self, row: &SessionRule) -> Result<()>;

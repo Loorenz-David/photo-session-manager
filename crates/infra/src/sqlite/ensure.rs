@@ -148,6 +148,16 @@ pub fn ensure_template_rule_tables(conn: &Connection) -> rusqlite::Result<()> {
         session_id INTEGER PRIMARY KEY,
         rule_id INTEGER,
         slots TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS template_comparisons (
+        template_id INTEGER NOT NULL,
+        rule_id INTEGER NOT NULL DEFAULT 0,
+        container_id INTEGER NOT NULL,
+        other_template_id INTEGER NOT NULL,
+        other_rule_id INTEGER NOT NULL DEFAULT 0,
+        other_container_id INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (template_id, rule_id, container_id)
     );",
     )?;
     conn.execute(
