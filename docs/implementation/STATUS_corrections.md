@@ -149,6 +149,11 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   rows checked, perimeter clean), no fix. Notes: `template.rule` line logged before commit (backlog); RE1 stale option
   rule → folded into the master plan RE1 by the orchestrator before CR9.
 
+- **CR9 APPROVED (2026-11-30 02:03).** Implement 01:2x–01:52, review r1 → one fix (unticking the last option/removing
+  the last word saved nothing, so the rule kept matching the old value; now kept as unfinished "Pick a value" and not
+  applied), re-review r2 APPROVED. Backlog: comma decimals not taken; empty property picker without a reason.
+  Work-Mac zip built for the morning.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -161,14 +166,11 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | implementing |
 
 ## Run in flight
-CR9 implementing (Claude). **Owner 2026-11-30: "you can continue with the
-implementation over night, resolve any questions or cards given the intention and plan"** → the orchestrator chains
-planning → CR8 (→ CR9) unattended, answering cards from 10G §11 and the plan (smallest reading), each answer logged here.
+Work-Mac build (CR9) in the background.
 
 ## Next
-1. Resume: rerun the planner with `docs/implementation/prompts/reviewer/corrections_plan_r6.md` (property rules, 10G
-   §11; one or two milestones CR8/CR9), then run them with `PSM_IMPLEMENTER=claude`.
-2. CR7 zip is on the owner's Desktop (`Session Manager.zip`, build `c51ea101`; CR6 kept as `Session Manager (29 Nov
-   CR6).zip`). When the owner brings a log: helper LM1 fields, `build=`, refresh line, frame age, RAW S, cable stretch,
-   right shot, per phone (iPhone vs Android), CR7 try-out.
-3. PR #34 stays open (body still needs CR5–CR7).
+1. Owner's morning: install the zip; try CR7 (simplified view, double-tap, crop) and CR9 (rules, New session fields);
+   bring the log (CR6 checks per phone, RAW S, cable stretch).
+2. Backlog candidates for a small polish round if the owner wants: comma decimals in rule numbers; a reason when the
+   property picker is empty; CR7 slide-then-drag crop jump; `template.rule` logged before commit.
+3. PR #34 stays open (body updated for CR4–CR9); the owner merges.
