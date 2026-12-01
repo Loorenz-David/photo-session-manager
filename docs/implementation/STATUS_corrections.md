@@ -222,9 +222,11 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR14_quick_picture | the live frame at the exposure is the photo's quick picture on phone and Mac, croppable | APPROVED |
 
 ## Run in flight
-Building the CR14 app. Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`), installed on this Mac; older zips removed by the owner.
+None. Zip `~/Desktop/Session Manager.zip` = CR14 (build `09eda0d8`, 2026-12-01 08:19, not installed yet); CR11 kept as `Session Manager (CR11).zip` (installed on this Mac).
 
 ## Next
+0. Owner tries CR12–CR14 together (narratives' try-outs; shutter from phone and camera body, crop on the quick picture,
+   change shots fast, camera off/on, open a session, storage text, Compare previews) and brings the log.
 1. Owner tries CR10/CR11 from the real "Sets" set on Armchairs (A17–A22; set-priority drag in Choose set; Compare width),
    and CR6/CR7 in work; brings the log (per phone).
 2. Backlog for a small settings polish round if wanted: money typed values; Compare width; set-priority drag if it fails.
