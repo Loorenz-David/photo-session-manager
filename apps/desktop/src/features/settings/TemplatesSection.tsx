@@ -24,7 +24,7 @@ import {
   templateComparisonRemove, templateComparisonSet, templateComparisonsList, type Comparison,
 } from '@/services/templateComparisons';
 import { ComparePicker } from './ComparePicker';
-import { INITIAL_FRAME, PresetPreview, PresetResult, type PresetShown } from './PresetPreview';
+import { INITIAL_FRAME, PresetPreview, PresetResult, SAVE_REST_MS, type PresetShown } from './PresetPreview';
 import { SetBar } from './SetBar';
 
 type Container = Template['containers'][number];
@@ -34,7 +34,7 @@ const SHAPES = [
   { value: '1:1', label: '1:1' }, { value: '4:5', label: '4:5' },
   { value: '3:2', label: '3:2' }, { value: '2:3', label: '2:3' }, { value: '16:9', label: '16:9' },
 ];
-const ZOOM_SAVE_MS = 300;
+const ZOOM_SAVE_MS = SAVE_REST_MS;
 
 /** The ids of `ids` with `active` moved to where `over` is (dnd-kit's sortable move). */
 export function moved(ids: number[], active: number, over: number): number[] | null {
@@ -181,7 +181,9 @@ function TemplateCardBody({ container, order, title, zoom, setZoom, typeInRule, 
   const ownPresets = { ...container.presets, zoom };
   // CR10 ZD: the crop's save carries the zoom draft, so a pending zoom save is dropped.
   const preview = <PresetPreview path={container.example_path} presets={ownPresets} result={!comparison} onShown={comparison ? setOwnShown : undefined}
-    onPosition={frame_position => { onPosition(); onPresets({ ...container.presets, zoom, frame_position }); }} />;
+    onPosition={frame_position => { onPosition(); onPresets({ ...container.presets, zoom, frame_position }); }}
+    // CR17 TK1: an arrow's move drops the slider's pending save at once; its own save carries the zoom draft.
+    onNudge={onPosition} />;
   const own = typeInRule
     ? <div className="template-replace">{preview}</div>
     : <button type="button" className="template-replace" onClick={onReplace} aria-label={container.example_path ? `Replace photo, ${title}` : `Add photo, ${title}`}>
