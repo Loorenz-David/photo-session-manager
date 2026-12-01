@@ -141,7 +141,7 @@ echo "$line2"
 
 echo "$line3"
 codesign --verify --deep --strict "$app"
-details="$(codesign -dv "$app" 2>&1)"
+details="$(codesign -dv --verbose=2 "$app" 2>&1)"
 if [ "$signed_by" = "ad hoc" ]; then
   grep -q "^Signature=adhoc" <<<"$details" || { echo "The app is not signed ad hoc:" >&2; echo "$details" >&2; exit 1; }
 else

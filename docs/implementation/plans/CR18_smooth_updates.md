@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR18 — Installing a new version just works (changelog D29; book 11 "Updating to a new version", decisions 1–4)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-01, opus) — review r1: one B1 (`R1-B1`, route production): `release.sh` step 3 checks the local signature with `codesign -dv`, which never prints `Authority=` (only `--verbose=2` does), so every release signed with the local identity stops at step 3 and no zip is written; fix = `codesign -dv --verbose=2` in `tools/release/release.sh` only. Everything else verified: perimeter = declared paths of U1–U3 + close; Review mode green (suite cr18 + p42 31/31, stub ctest 4/4, `camera::leftovers::` 2/2); 21/21 rows tested at their boundary; H1–H8 hold; 6 notes in `backlog_corrections/CR18_smooth_updates.md`.
+**Tracker:** IMPLEMENTED (2026-12-01, claude-opus) — fix 1: R1-B1 resolved, `tools/release/release.sh` step 3 reads the signature with `codesign -dv --verbose=2` (`Authority=` lines present; `Signature=adhoc` still present); suite `cr18_smooth_updates::` 19/19, clippy, fmt, typecheck green. (Review r1 was CHANGES_REQUESTED with that one B1; 6 notes in `backlog_corrections/CR18_smooth_updates.md`.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -437,3 +437,12 @@ details with `codesign -dv --verbose=2 "$app"` (the guide `04` already names tha
 the deadline's `app.quit forced` line is lost after a clean quit's flush; the dry-run tests call `security find-identity`;
 three plan facts the implementer corrected (helper started at App open, p42 c1c, `in_own_process` with `_exit`); the
 installer's "could not be ended" stop says "Nothing was changed." after signalling; tracker actor `codex`.
+
+### 2026-12-01 — fix r2 (claude-opus): R1-B1
+**R1-B1 → fixed.** `tools/release/release.sh:144` now reads `details="$(codesign -dv --verbose=2 "$app" 2>&1)"`; the two
+greps are unchanged. Checked by reading real output on this Mac (read-only `codesign -d`): a Developer ID app prints 0
+`Authority=` lines at `-dv` and 3 at `-dv --verbose=2`; the installed ad hoc `Session Manager.app` still prints
+`Signature=adhoc` at `-dv --verbose=2`. No test added (the review asked for none: signing is outside the suite).
+**Runs, once each, one at a time:** `bash -n` ok; `cargo test -p psm-testkit --test suite cr18_smooth_updates::` 19/19;
+`cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo fmt --all -- --check` clean; `npm run typecheck` ok.
+No shared code changed, so no full suite. Divergences: none. Files: `tools/release/release.sh`, this file, the fix handoff.
