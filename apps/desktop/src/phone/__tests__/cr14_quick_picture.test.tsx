@@ -126,11 +126,13 @@ test('cr14_c10c_capture_ones_preview_ends_the_sweep_once_loaded', async () => {
 
 // ---- CR14·C11: the shutter's own frame and the advance (QP7) ----
 
-test('cr14_c11a_the_shutter_shows_the_phones_own_frame_and_moves_on_at_once', async () => {
+// CR19 AX2 (declared change of behaviour; was "moves on at once"): the shot shows the phone's own frame at the press
+// and stays current until the camera's report.
+test('cr14_c11a_the_shutter_shows_the_phones_own_frame_and_stays_until_the_report', async () => {
   const env = await shotWithLive();
   expect(sources(front())).toEqual(['blob:frame-1']);
   expect(over(front())).toBe(1);
-  expect(current()).toBe('03 · Container 3');
+  expect(current()).toBe('01 · Front');
   // CR15 SF6: the capture names the shot shown as current (A), with the tap time (no clock offset yet) and its wait.
   expect(env.mac.posts('/capture')).toEqual([{ session_id: 7, shot: { container_id: 11 }, tapped_at: null, wait_ms: 0 }]);
 });
@@ -142,7 +144,8 @@ test('cr14_c11b_without_a_live_frame_the_shot_shows_the_sweep_alone', async () =
   expect(sources(front())).toEqual([]);
   expect(waits(front())).toBe(1);
   expect(over(front())).toBe(0);
-  expect(current()).toBe('03 · Container 3');
+  // CR19 AX2 (declared change of behaviour; was Container 3): the current shot stays until the camera's report.
+  expect(current()).toBe('01 · Front');
   expect(made).toBe(0);
 });
 
@@ -159,7 +162,8 @@ test('cr14_c11c_the_camera_refuses_and_the_shot_comes_back', async () => {
   await advance(0);
   expect(front().innerHTML).toBe(before);
   expect(current()).toBe('01 · Front');
-  expect(toast().textContent).toBe('Not taken. Try again.');
+  // CR19 AX3 (§6 v11): the notice's new words.
+  expect(toast().textContent).toBe('The camera did not take the picture');
 });
 
 test('cr14_c11d_the_macs_quick_picture_replaces_the_phones_own_frame_once_loaded', async () => {

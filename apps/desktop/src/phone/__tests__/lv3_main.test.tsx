@@ -426,7 +426,8 @@ test('lv3_c14e_a_capture_the_camera_did_not_take_says_not_taken', async () => {
   env.mac.answer('POST /api/phone/v1/capture', 200, { capture_id: 'c1' });
   await shoot();
   await env.socket().text({ type: 'capture', capture_id: 'c1', state: 'failed' });
-  expect(toast().textContent).toBe('Not taken. Try again.');
+  // CR19 AX3 (§6 v11): the notice's new words.
+  expect(toast().textContent).toBe('The camera did not take the picture');
   expect(toast().style.opacity).toBe('1');
 });
 

@@ -22,7 +22,8 @@ export const TEXT = {
   cameraBusy: 'Camera busy',
   couldNotFocus: 'Could not focus there',
   focusAreaNotMovable: "Set the camera's Focus Area to a movable spot (e.g. Flexible Spot) to focus from the phone",
-  notTaken: 'Not taken. Try again.',
+  /** CR19 AX3 (§6 v11): a capture with no exposure (`failed`, or no report within the 8 s bound). */
+  notTaken: 'The camera did not take the picture',
   sessionChanged: 'Session changed on the Mac',
   conditionAdded: 'Condition image added',
   noSession: 'Open a session in Session Manager to start shooting.',
@@ -453,7 +454,9 @@ export const tileImage = (tile: DockTile): PhoneImage | null => (tile.kind === '
  * LV-D21 (1): the tile stands for a photo on its way (a template shot the camera has fired for, or
  * a group's waiting tile). It shows the loading cue and takes no tap, lift or drop (plan point P2).
  */
-export const isWaiting = (tile: DockTile): boolean => tile.kind === 'incoming' || (tile.kind === 'shot' && tile.shot.photo === null && tile.shot.incoming);
+/** CR19 AX2: a shot waits while a reported shutter is on its way (`incoming`) or the phone's capture is `taking` it. */
+export const isWaiting = (tile: DockTile): boolean =>
+  tile.kind === 'incoming' || (tile.kind === 'shot' && tile.shot.photo === null && (tile.shot.incoming || tile.shot.taking === true));
 
 /** CR14 QP3, QP7: the picture a waiting tile shows under the sweep (`null`: the sweep alone). */
 export function waitingPicture(tile: DockTile): WaitingPicture | null {

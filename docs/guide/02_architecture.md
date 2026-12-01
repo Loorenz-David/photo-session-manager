@@ -1647,7 +1647,12 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
     `LiveCanvasHandle.lastFrame()` (the JPEG of the last frame drawn, kept until the next) when `liveShown` and that
     frame is at most `QUICK_LOCAL_MS` (1 000 ms, `state.ts`) old. Its HTTP answer `{capture_id}` does not end it
     (`pending-accepted` sets `awaiting`; the queue skips it); the socket's `capture` message does: `exposed` → answered
-    at its `rev`, `failed` → dropped with "Not taken. Try again." and one read; else the 8 s bound. The dock's waiting
+    at its `rev`, `failed` → dropped with "The camera did not take the picture" and one read; else the 8 s bound (the
+    same notice, one read). **CR19 AX2:** before its `exposed` report (`answered_rev === null`) `shownOf` folds a
+    capture with `taking(view, action)`, not `predict`: the named shot (among the shots, no photo) gets the phone-only
+    `taking: true` with the local picture and stays current; in Free (or a named shot not among the shots or holding a
+    photo) one more waiting tile; the current shot moves on only once `exposed` came. `taken` ignores `taking`;
+    `isWaiting` = no photo and (`incoming` or `taking`). `predict` and the case file are unchanged. The dock's waiting
     tiles show `shot.quick` / `incoming_quick` (the Mac's `QuickRef` via `quickUrl`, or the phone's `{local}`) in a
     `WaitingImage` (`PhotoImage.tsx`) under `.ph-photo-wait[data-over]`; the same `<img>` keeps the phone's frame until
     the Mac's picture has loaded, then revokes the object URL. `PhotoImage` keeps the sweep over a photo whose

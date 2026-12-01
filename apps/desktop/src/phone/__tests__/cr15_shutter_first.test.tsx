@@ -76,10 +76,11 @@ test('cr15_c11b_a_shot_chosen_but_not_sent_is_carried_by_the_capture', async () 
   await env.mac.release();
   await advance(2000);
   expect(env.mac.posts('/current')).toEqual([]);
-  // C is on its way; the current shot is the next not taken after C (B has a photo): A.
+  // CR19 AX2 (declared change of behaviour; was "the current shot is A"): with no report yet C shows it is being taken
+  // and stays current.
   expect(incoming('03 · Container 3')).toBe(true);
   expect(incoming('01 · Front')).toBe(false);
-  expect(current()).toBe('01 · Front');
+  expect(current()).toBe('03 · Container 3');
 });
 
 test('cr15_c11c_a_shutter_in_free_names_no_shot', async () => {

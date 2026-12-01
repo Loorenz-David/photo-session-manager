@@ -308,12 +308,41 @@ export function predict(view: PhoneSession, action: PhoneAction): Prediction {
 }
 
 /**
+ * CR19 AX2: a capture before the camera's report. Its shot (the named one, SF6, else the current one) shows it is being
+ * taken (`taking`, with QP7's local picture) when it is among the shots and has no photo; in Free, or for a named shot
+ * not among the shots or holding a photo, one more waiting tile as QP7 (Condition's end templated, Main's end
+ * untemplated). `current` does not move on: it is the shot being taken (the named shot, which may carry an unsent shot
+ * choice, SF6), and moves on only at `exposed` (`predict` from then on).
+ */
+export function taking(view: PhoneSession, action: Extract<PhoneAction, { kind: 'capture' }>): PhoneSession {
+  if (action.session_id !== view.id) return view;
+  const picture: WaitingPicture | null = action.local ? { local: action.local } : null;
+  const c = action.shot !== undefined ? action.shot.container_id : view.current?.kind === 'shot' ? view.current.container_id : null;
+  const shot = c === null ? undefined : view.shots.find(candidate => candidate.container_id === c);
+  if (shot && shot.photo === null) {
+    // The shot the capture names stays (or is) the current one: it carries a shot choice that was not sent (SF6).
+    const shots = view.shots.map(candidate => (candidate === shot ? { ...candidate, taking: true as const, quick: picture } : candidate));
+    return { ...view, shots, current: shotCurrent(shot.container_id) };
+  }
+  const quick = view.incoming_quick ?? {
+    extras: Array.from({ length: view.incoming.extras }, () => null),
+    condition: Array.from({ length: view.incoming.condition }, () => null),
+  };
+  if (!view.templated) {
+    return { ...view, incoming: { ...view.incoming, extras: view.incoming.extras + 1 }, incoming_quick: { ...quick, extras: [...quick.extras, picture] } };
+  }
+  return { ...view, incoming: { ...view.incoming, condition: view.incoming.condition + 1 }, incoming_quick: { ...quick, condition: [...quick.condition, picture] } };
+}
+
+/**
  * PL1: what the phone shows: the pending actions folded over the Mac's view in the order they were
- * made, an action the prediction refuses skipped.
+ * made, an action the prediction refuses skipped. CR19 AX2: a capture folds with `predict` (QP7) only once its
+ * `exposed` report came (`answered_rev !== null`); before that with `taking`.
  */
 export function shownOf(mac: PhoneSession | null | undefined, pending: readonly PendingAction[]): PhoneSession | null | undefined {
   if (!mac || pending.length === 0) return mac;
   return pending.reduce((view, entry) => {
+    if (entry.action.kind === 'capture' && entry.answered_rev === null) return taking(view, entry.action);
     const result = predict(view, entry.action);
     return 'view' in result ? result.view : view;
   }, mac);

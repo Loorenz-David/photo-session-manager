@@ -190,6 +190,8 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         if (!now || now.answered_rev !== null) return;
         if (inFlight.current === id) inFlight.current = null;
         stopWaiting();
+        // CR19 AX3 (c): a capture with no report in its bound: the camera did not take the picture (PL5 (d) v11).
+        if (now.action.kind === 'capture') toast(TEXT.notTaken);
         dispatch({ type: 'pending-drop', request_id: id });
         sync.refresh();
       }, DRAG.pendingMs));
@@ -334,8 +336,9 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
 
   /**
    * CR14 QP7 ends of a pending capture, on the camera's report: (a) `exposed` with `rev` r → answered at r (it stays
-   * shown until the Mac's view holds r; without `rev` it leaves at the next view, PL5 (a)); (b) `failed` → it leaves
-   * with what was stacked on it, "Not taken. Try again." and one read. (c) is PL5 (d)'s 8 s bound.
+   * shown until the Mac's view holds r; without `rev` it leaves at the next view, PL5 (a)); CR19 AX3: from then on the
+   * shot moves on (`shownOf` folds it with `predict`); (b) `failed` → it leaves with what was stacked on it, "The camera
+   * did not take the picture" and one read. (c) is PL5 (d)'s 8 s bound (the same notice for a capture).
    */
   const captureReport = (message: CaptureMessage) => {
     const c = captures.current;

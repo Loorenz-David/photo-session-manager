@@ -117,6 +117,11 @@ export type PhoneShot = {
   incoming: boolean;
   /** CR14 QP3: that shutter's quick picture (non-null only while `incoming`); QP7: or the phone's own frame. */
   quick?: WaitingPicture | null;
+  /**
+   * CR19 AX2 (phone-only, never on the wire): a capture of the phone names this shot and the camera has not reported
+   * its exposure yet. Shown as waiting; never counted in `taken`.
+   */
+  taking?: true;
 };
 export type PhoneCurrent = { kind: 'shot'; container_id: number } | { kind: 'free' };
 export type PhoneSession = {
