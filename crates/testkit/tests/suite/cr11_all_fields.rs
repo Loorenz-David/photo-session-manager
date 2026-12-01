@@ -323,8 +323,14 @@ fn cr11_c7c_what_is_still_refused() {
             cond("photos", TestKind::AnyOf, &["x"], None),
             "not a property of Table",
         ),
+        // CR19 NC2, NC3 (declared change): a choice now takes `is` (compared as a number), so a
+        // non-number is refused as one; a test a choice still does not take is refused as before.
         (
             cond("table_shape", TestKind::Is, &["Round"], None),
+            "not a number",
+        ),
+        (
+            cond("table_shape", TestKind::Yes, &[], None),
             "the condition does not fit the property",
         ),
         (

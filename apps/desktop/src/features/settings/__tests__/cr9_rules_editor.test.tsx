@@ -48,10 +48,10 @@ const c = (id: number, name: string, final_no = id, shoot_no = id) => ({
 });
 const t = (): Template => ({ id: 8, item_type: 'Table', containers: [c(1, 'Front'), c(2, 'Side'), c(3, 'Detail')] });
 const FIELDS: RuleField[] = [
-  { key: 'custom.extensions', label: 'Extensions', kind: 'integer', choices: [], units: [] },
-  { key: 'custom.table_shape', label: 'Shape', kind: 'choice', choices: ['Round', 'Square', 'Oval'], units: [] },
-  { key: 'custom.width', label: 'Width', kind: 'dimension', choices: [], units: [{ code: 'CENTIMETERS', short: 'cm' }, { code: 'MILLIMETERS', short: 'mm' }] },
-  { key: 'custom.folding', label: 'Folding', kind: 'boolean', choices: [], units: [] },
+  { key: 'custom.extensions', label: 'Extensions', kind: 'integer', choices: [], units: [], numeric: true },
+  { key: 'custom.table_shape', label: 'Shape', kind: 'choice', choices: ['Round', 'Square', 'Oval'], units: [], numeric: false },
+  { key: 'custom.width', label: 'Width', kind: 'dimension', choices: [], units: [{ code: 'CENTIMETERS', short: 'cm' }, { code: 'MILLIMETERS', short: 'mm' }], numeric: true },
+  { key: 'custom.folding', label: 'Folding', kind: 'boolean', choices: [], units: [], numeric: false },
 ];
 const ext2: RuleCondition = {
   key: 'custom.extensions', label: 'Extensions', kind: 'integer', test: 'is', values: ['2'], unit: null, state: 'ready', stale_values: [],
@@ -154,7 +154,8 @@ it('cr9_c4a_a_number_between_saves_once_both_bounds_parse', async () => {
   vi.mocked(templateRuleConditionsSet).mockImplementation(echo(rule2));
   await select();
   const test = screen.getByRole('combobox', { name: 'Condition 1' });
-  expect(await optionsOf(test)).toEqual(['is', 'at least', 'at most', 'between', 'is any of']);
+  // CR19 NC6 (declared change): number kinds also offer greater than / less than.
+  expect(await optionsOf(test)).toEqual(['is', 'greater than', 'less than', 'at least', 'at most', 'between', 'is any of']);
   await chooseValue(test, 'between');
   const from = within(row(1)).getByRole('textbox', { name: 'From' });
   fireEvent.change(from, { target: { value: '7' } });

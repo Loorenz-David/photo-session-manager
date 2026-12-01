@@ -4,7 +4,8 @@ import { commands, type RuleConditionDto_Serialize, type RuleDto_Serialize, type
 import { unwrap } from './sessions';
 import type { Presets } from './templates';
 
-export type RuleTest = 'any_of' | 'yes' | 'no' | 'is' | 'at_least' | 'at_most' | 'between';
+/** CR19 NC1: `greater_than` and `less_than` beside CR17's seven. */
+export type RuleTest = 'any_of' | 'yes' | 'no' | 'is' | 'at_least' | 'at_most' | 'between' | 'greater_than' | 'less_than';
 export type RuleCondition = RuleConditionDto_Serialize;
 export type RuleShot = RuleShotDto_Serialize;
 export type Rule = RuleDto_Serialize;

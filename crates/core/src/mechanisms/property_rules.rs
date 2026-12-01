@@ -34,21 +34,29 @@ fn measured(kind: CoreType) -> bool {
     matches!(kind, CoreType::Dimension | CoreType::Weight)
 }
 
-/// PR1 (v7): the tests a kind offers. `any_of` fits every comparable kind; booleans keep the
-/// stored `yes`/`no` tests; numbers keep `is` / `at_least` / `at_most` / `between`.
+/// NC2 (CR19): the six tests that compare a number.
+fn number_test(test: TestKind) -> bool {
+    matches!(
+        test,
+        TestKind::Is
+            | TestKind::GreaterThan
+            | TestKind::LessThan
+            | TestKind::AtLeast
+            | TestKind::AtMost
+            | TestKind::Between
+    )
+}
+
+/// PR1 (v7), NC2 (CR19): the tests a kind offers. `any_of` fits every comparable kind; booleans
+/// keep the stored `yes`/`no` tests; numbers and `choice`/`text` (compared as numbers) take the six
+/// number tests.
 pub fn fits(kind: CoreType, test: TestKind) -> bool {
     use CoreType as T;
     match kind {
         T::MediaList => false,
         T::Boolean => matches!(test, TestKind::AnyOf | TestKind::Yes | TestKind::No),
-        _ if numeric(kind) => matches!(
-            test,
-            TestKind::Is
-                | TestKind::AtLeast
-                | TestKind::AtMost
-                | TestKind::Between
-                | TestKind::AnyOf
-        ),
+        T::Choice | T::Text => test == TestKind::AnyOf || number_test(test),
+        _ if numeric(kind) => test == TestKind::AnyOf || number_test(test),
         _ => test == TestKind::AnyOf,
     }
 }
@@ -62,6 +70,18 @@ pub fn number_text(text: &str) -> Option<String> {
         text.to_owned()
     };
     canonical_decimal(&text)
+}
+
+/// NC5 (CR19): texts that are all numbers (`number_text` parses each); none → false.
+pub fn numeric_texts<'a>(texts: impl IntoIterator<Item = &'a str>) -> bool {
+    let mut any = false;
+    for text in texts {
+        if number_text(text).is_none() {
+            return false;
+        }
+        any = true;
+    }
+    any
 }
 
 fn canonical(v: &str) -> bool {
@@ -85,7 +105,12 @@ fn complete(c: &Condition) -> bool {
                 && (!measured(c.kind) || c.unit.as_deref().is_some_and(|u| !u.is_empty()))
         }
         TestKind::Yes | TestKind::No => true,
-        TestKind::Is | TestKind::AtLeast | TestKind::AtMost | TestKind::Between => {
+        TestKind::Is
+        | TestKind::AtLeast
+        | TestKind::AtMost
+        | TestKind::Between
+        | TestKind::GreaterThan
+        | TestKind::LessThan => {
             let count = if c.test == TestKind::Between { 2 } else { 1 };
             c.values.len() == count
                 && c.values.iter().all(|v| canonical(v))
@@ -145,6 +170,8 @@ fn number(c: &Condition, field: &Field, value: &Json) -> Option<(Ratio, Ratio)> 
         CoreType::Integer => Some(((i128::from(value.as_i64()?), 1), one)),
         CoreType::Decimal => Some((decimal(value.as_str()?)?, one)),
         CoreType::Rating => Some((decimal(value.get("value")?.as_str()?)?, one)),
+        // NC4 (CR19): a choice or text value is a number when it is a string `number_text` reads.
+        CoreType::Choice | CoreType::Text => Some((decimal(&number_text(value.as_str()?)?)?, one)),
         CoreType::Dimension | CoreType::Weight => {
             let n = decimal(value.get("value")?.as_str()?)?;
             let unit = value.get("unit")?.as_str()?;
@@ -178,6 +205,8 @@ fn holds_number(c: &Condition, field: &Field, value: &Json) -> Option<bool> {
         TestKind::Is => at == Ordering::Equal,
         TestKind::AtLeast => at != Ordering::Less,
         TestKind::AtMost => at != Ordering::Greater,
+        TestKind::GreaterThan => at == Ordering::Greater,
+        TestKind::LessThan => at == Ordering::Less,
         TestKind::Between => {
             let second = bound(c.values.get(1)?)?;
             let other = compare(v, second)?;
@@ -291,6 +320,8 @@ pub fn condition_text(c: &Condition, field: Option<&Field>) -> Option<String> {
         TestKind::Is => format!("{label} is {first}{unit}"),
         TestKind::AtLeast => format!("{label} at least {first}{unit}"),
         TestKind::AtMost => format!("{label} at most {first}{unit}"),
+        TestKind::GreaterThan => format!("{label} is greater than {first}{unit}"),
+        TestKind::LessThan => format!("{label} is less than {first}{unit}"),
         TestKind::Between => {
             let second = c.values.get(1).map(String::as_str).unwrap_or_default();
             format!("{label} {first}–{second}{unit}")
@@ -415,6 +446,28 @@ mod tests {
                 CoreType::MediaList,
                 &[],
                 json!({}),
+            ),
+            // CR19: the owner's numeric choice fields, and a length with metres.
+            def(
+                "custom.quantity_choice",
+                "Quantity",
+                CoreType::Choice,
+                &["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+                json!({}),
+            ),
+            def(
+                "custom.extension_quantity",
+                "Extension Quantity",
+                CoreType::Choice,
+                &["1", "2", "3", "4", "5", "6", "7", "8"],
+                json!({}),
+            ),
+            def(
+                "custom.length",
+                "Length",
+                CoreType::Dimension,
+                &[],
+                json!({"units": ["CENTIMETERS", "METERS"], "unit_names": {"cm": "CENTIMETERS", "m": "METERS"}}),
             ),
         ]
     }
@@ -752,12 +805,20 @@ mod tests {
     fn cr11_c1b_the_tests_each_kind_offers() {
         use CoreType as T;
         use TestKind as K;
-        let numbers = vec![K::AnyOf, K::Is, K::AtLeast, K::AtMost, K::Between];
+        // CR19 NC2: number kinds gain greater/less than; choice and text take the number tests.
+        let numbers = vec![
+            K::AnyOf,
+            K::Is,
+            K::AtLeast,
+            K::AtMost,
+            K::Between,
+            K::GreaterThan,
+            K::LessThan,
+        ];
         for kind in CoreType::ALL {
             let expected: Vec<TestKind> = match kind {
-                T::Choice
-                | T::MultiChoice
-                | T::Text
+                T::Choice | T::Text => numbers.clone(),
+                T::MultiChoice
                 | T::Textarea
                 | T::RichText
                 | T::Url
@@ -1003,5 +1064,139 @@ mod tests {
             text(any("notes", &["chipped"])).as_deref(),
             Some("Notes is chipped")
         );
+    }
+
+    // ---------------------------------------------------------------- CR19 NC: number conditions
+
+    fn n(key: &str, test: TestKind, values: &[&str]) -> Condition {
+        c(key, test, values, None)
+    }
+
+    #[test]
+    fn cr19_c9a_greater_and_less_on_a_numeric_choice() {
+        let gt = n("quantity_choice", TestKind::GreaterThan, &["2"]);
+        assert!(holds_with(&gt, "quantity_choice", json!("3")));
+        assert!(!holds_with(&gt, "quantity_choice", json!("2")));
+        let lt = n("quantity_choice", TestKind::LessThan, &["3"]);
+        assert!(holds_with(&lt, "quantity_choice", json!("2")));
+        assert!(!holds_with(&lt, "quantity_choice", json!("3")));
+    }
+
+    #[test]
+    fn cr19_c9b_the_other_number_tests_on_a_choice() {
+        let q = "quantity_choice";
+        assert!(holds_with(&n(q, TestKind::Is, &["2"]), q, json!("2")));
+        assert!(!holds_with(&n(q, TestKind::Is, &["2"]), q, json!("3")));
+        assert!(holds_with(&n(q, TestKind::AtLeast, &["2"]), q, json!("2")));
+        assert!(!holds_with(&n(q, TestKind::AtLeast, &["2"]), q, json!("1")));
+        assert!(holds_with(&n(q, TestKind::AtMost, &["2"]), q, json!("2")));
+        assert!(!holds_with(&n(q, TestKind::AtMost, &["2"]), q, json!("3")));
+        assert!(holds_with(
+            &n(q, TestKind::Between, &["4", "2"]),
+            q,
+            json!("4")
+        ));
+        assert!(!holds_with(
+            &n(q, TestKind::Between, &["4", "2"]),
+            q,
+            json!("5")
+        ));
+    }
+
+    #[test]
+    fn cr19_c9c_a_comma_decimal_value() {
+        let q = "quantity_choice";
+        assert!(holds_with(&n(q, TestKind::Is, &["1.5"]), q, json!("1,5")));
+        assert!(holds_with(
+            &n(q, TestKind::GreaterThan, &["1"]),
+            q,
+            json!("1,5")
+        ));
+    }
+
+    #[test]
+    fn cr19_c9d_not_a_number_never_matches() {
+        let q = "quantity_choice";
+        let tests = [
+            n(q, TestKind::Is, &["3"]),
+            n(q, TestKind::GreaterThan, &["1"]),
+            n(q, TestKind::LessThan, &["9"]),
+            n(q, TestKind::AtLeast, &["1"]),
+            n(q, TestKind::AtMost, &["9"]),
+            n(q, TestKind::Between, &["1", "9"]),
+        ];
+        let values = [Some(json!("many")), Some(json!("")), None, Some(json!(3))];
+        let mut checked = 0;
+        for value in &values {
+            let mut p = props(&[]);
+            p.get_mut("custom.quantity_choice").unwrap().value = value.clone();
+            for cond in &tests {
+                assert!(!holds(cond, &p), "{value:?} {:?}", cond.test);
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 24);
+    }
+
+    #[test]
+    fn cr19_c9e_number_kinds_gain_greater_and_less() {
+        let gt = n("extensions", TestKind::GreaterThan, &["2"]);
+        assert!(holds_with(&gt, "extensions", json!(3)));
+        assert!(!holds_with(&gt, "extensions", json!(2)));
+        let lt = n("depth", TestKind::LessThan, &["2.5"]);
+        assert!(!holds_with(&lt, "depth", json!("2.5")));
+        assert!(holds_with(&lt, "depth", json!("2.4")));
+        let length = c("length", TestKind::GreaterThan, &["1"], Some("METERS"));
+        assert!(holds_with(
+            &length,
+            "length",
+            json!({"value": "120", "unit": "CENTIMETERS"})
+        ));
+    }
+
+    #[test]
+    fn cr19_c9f_a_text_field_compares_as_a_number() {
+        let gt = n("model", TestKind::GreaterThan, &["10"]);
+        assert!(holds_with(&gt, "model", json!("12")));
+    }
+
+    #[test]
+    fn cr19_c10a_the_read_back_sentences() {
+        let p = props(&[]);
+        let text = |cond: Condition| condition_text(&cond, p.get(&cond.key));
+        assert_eq!(
+            text(n("extension_quantity", TestKind::GreaterThan, &["2"])).as_deref(),
+            Some("Extension Quantity is greater than 2")
+        );
+        assert_eq!(
+            text(n("extension_quantity", TestKind::LessThan, &["2"])).as_deref(),
+            Some("Extension Quantity is less than 2")
+        );
+        assert_eq!(
+            text(n("quantity_choice", TestKind::Is, &["2"])).as_deref(),
+            Some("Quantity is 2")
+        );
+        assert_eq!(
+            text(n("extensions", TestKind::AtLeast, &["2"])).as_deref(),
+            Some("Extensions at least 2")
+        );
+    }
+
+    #[test]
+    fn cr19_c10b_narrowest_wins_unchanged() {
+        let one = [n("extension_quantity", TestKind::GreaterThan, &["2"])];
+        let two = [
+            n("extension_quantity", TestKind::GreaterThan, &["1"]),
+            n("quantity_choice", TestKind::AnyOf, &["1"]),
+        ];
+        let candidates: [&[Condition]; 2] = [&one, &two];
+        let item = |quantity: &str| {
+            props(&[
+                ("extension_quantity", json!("3")),
+                ("quantity_choice", json!(quantity)),
+            ])
+        };
+        assert_eq!(choose(&candidates, &item("1")), Some(1));
+        assert_eq!(choose(&candidates, &item("2")), Some(0));
     }
 }

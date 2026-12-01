@@ -2785,6 +2785,8 @@ export type RuleFieldDto = {
 	kind: string,
 	choices: string[],
 	units: RuleUnitDto[],
+	/**  NC5 (CR19): the field compares as a number (`numeric_keys`): the editor offers number tests. */
+	numeric: boolean,
 };
 
 /**  RE1: one shot of a rule (left-out shots included, numbered 0). */

@@ -46,12 +46,12 @@ const c = (id: number, name: string, final_no = id, shoot_no = id) => ({
 });
 const t = (): Template => ({ id: 8, item_type: 'Armchairs', containers: [c(1, 'Front'), c(2, 'Side'), c(3, 'Detail')] });
 const FIELDS: RuleField[] = [
-  { key: 'product.title', label: 'Title', kind: 'text', choices: [], units: [] },
-  { key: 'custom.extensions', label: 'Extensions', kind: 'integer', choices: [], units: [] },
-  { key: 'custom.table_shape', label: 'Shape', kind: 'choice', choices: ['Round', 'Square', 'Oval'], units: [] },
-  { key: 'custom.width', label: 'Width', kind: 'dimension', choices: [], units: [{ code: 'CENTIMETERS', short: 'cm' }, { code: 'MILLIMETERS', short: 'mm' }] },
-  { key: 'custom.folding', label: 'Folding', kind: 'boolean', choices: [], units: [] },
-  { key: 'custom.notes', label: 'Notes', kind: 'textarea', choices: [], units: [] },
+  { key: 'product.title', label: 'Title', kind: 'text', choices: [], units: [], numeric: false },
+  { key: 'custom.extensions', label: 'Extensions', kind: 'integer', choices: [], units: [], numeric: true },
+  { key: 'custom.table_shape', label: 'Shape', kind: 'choice', choices: ['Round', 'Square', 'Oval'], units: [], numeric: false },
+  { key: 'custom.width', label: 'Width', kind: 'dimension', choices: [], units: [{ code: 'CENTIMETERS', short: 'cm' }, { code: 'MILLIMETERS', short: 'mm' }], numeric: true },
+  { key: 'custom.folding', label: 'Folding', kind: 'boolean', choices: [], units: [], numeric: false },
+  { key: 'custom.notes', label: 'Notes', kind: 'textarea', choices: [], units: [], numeric: false },
 ];
 const plain = (): RuleShot[] => [
   { container: c(1, 'Front'), mark: 'template', final_index: 1, shoot_index: 1 },
@@ -129,8 +129,9 @@ it('cr11_c9b_the_condition_picker_per_kind', async () => {
   for (const k of [1, 2, 3]) {
     expect(await optionsOf(screen.getByRole('combobox', { name: `Condition ${k}` }))).toEqual(['is any of']);
   }
+  // CR19 NC6 (declared change): number kinds also offer greater than / less than.
   expect(await optionsOf(screen.getByRole('combobox', { name: 'Condition 4' })))
-    .toEqual(['is', 'at least', 'at most', 'between', 'is any of']);
+    .toEqual(['is', 'greater than', 'less than', 'at least', 'at most', 'between', 'is any of']);
 });
 
 it('cr11_c10a_a_choice_accepts_a_typed_value_beside_its_ticks', async () => {

@@ -47,8 +47,8 @@ const c = (id: number, name: string, final_no = id, shoot_no = id) => ({
 });
 const t = (): Template => ({ id: 8, item_type: 'Armchairs', containers: [c(1, 'Front'), c(2, 'Side'), c(3, 'Detail')] });
 const FIELDS: RuleField[] = [
-  { key: 'custom.quantity', label: 'Quantity', kind: 'choice', choices: ['1', '2', '3', '4', '5', '6'], units: [] },
-  { key: 'custom.shape', label: 'Shape', kind: 'choice', choices: ['Round', 'Square'], units: [] },
+  { key: 'custom.quantity', label: 'Quantity', kind: 'choice', choices: ['1', '2', '3', '4', '5', '6'], units: [], numeric: false },
+  { key: 'custom.shape', label: 'Shape', kind: 'choice', choices: ['Round', 'Square'], units: [], numeric: false },
 ];
 const plain = (): RuleShot[] => [
   { container: c(1, 'Front'), mark: 'template', final_index: 1, shoot_index: 1 },

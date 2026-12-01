@@ -11,15 +11,22 @@ import type { ConditionInput, Rule, RuleCondition, RuleField, RuleTest } from '@
 // CR11 RE3 (v7; 10G §12 rule 5): every field, "is any of" for every kind (numbers keep is / at least / at most /
 // between first), the field's own values as ticks plus typed values, a comma as the decimal sign.
 
+// CR19 NC6 (10G §14): number tests for number fields and for choice / text fields whose values are numbers.
+
 const TEST_LABELS: Record<RuleTest, string> = {
   any_of: 'is any of', yes: 'is yes', no: 'is no', is: 'is', at_least: 'at least', at_most: 'at most', between: 'between',
+  greater_than: 'greater than', less_than: 'less than',
 };
 const NUMBER_KINDS = ['integer', 'decimal', 'rating', 'dimension', 'weight'];
 const MEASURE_KINDS = ['dimension', 'weight'];
 
-/** PR1 (v7): the tests the editor offers for a kind, the first being the one a new condition starts with. */
-export function testsOf(kind: string): RuleTest[] {
-  if (NUMBER_KINDS.includes(kind)) return ['is', 'at_least', 'at_most', 'between', 'any_of'];
+/**
+ * PR1 (v7), NC6 (CR19): the tests the editor offers for a kind, the first being the one a new condition starts with.
+ * `numeric`: a choice or text field whose values are all numbers (the field's `numeric`).
+ */
+export function testsOf(kind: string, numeric = false): RuleTest[] {
+  if (NUMBER_KINDS.includes(kind)) return ['is', 'greater_than', 'less_than', 'at_least', 'at_most', 'between', 'any_of'];
+  if (numeric && (kind === 'choice' || kind === 'text')) return ['any_of', 'is', 'greater_than', 'less_than', 'at_least', 'at_most', 'between'];
   return ['any_of'];
 }
 /** A typed number with a dot or one comma as the decimal sign, sent with a dot; `null` when it is not a number. */
@@ -64,7 +71,10 @@ function ConditionRow({ index, condition, itemType, fields, onSave, onRemove }:
   };
   const properties = fields.map(f => ({ value: f.key, label: f.label }));
   if (!field) properties.push({ value: condition.key, label: condition.label });
-  const tests = testsOf(kind).map(test => ({ value: test, label: TEST_LABELS[test] }));
+  // NC6: the condition's own stored test is always offered (a field that stopped being numeric still shows it).
+  const offered = testsOf(kind, field?.numeric ?? false);
+  const own = shown(condition).test;
+  const tests = (offered.includes(own) ? offered : [...offered, own]).map(test => ({ value: test, label: TEST_LABELS[test] ?? test }));
   const incomplete = condition.state === 'incomplete' || !complete(draft.test, draft.values);
 
   const changeTest = (value: string) => {
@@ -140,7 +150,7 @@ function ConditionRow({ index, condition, itemType, fields, onSave, onRemove }:
         onValueChange={key => {
           const next = fields.find(f => f.key === key);
           if (!next || key === condition.key) return;
-          onSave({ key, test: testsOf(next.kind)[0], values: [], unit: MEASURE_KINDS.includes(next.kind) ? next.units[0]?.code ?? null : null });
+          onSave({ key, test: testsOf(next.kind, next.numeric)[0], values: [], unit: MEASURE_KINDS.includes(next.kind) ? next.units[0]?.code ?? null : null });
         }} />
       <ChoiceSelect aria-label={`Condition ${k}`} value={draft.test} choices={tests} onValueChange={changeTest} />
       {value}
@@ -180,7 +190,7 @@ export function RuleConditions({ rule, itemType, fields, fieldsFailed = false, o
       {Array.from({ length: extra }, (_, n) => <NewConditionRow key={`new-${n}`} index={rule.conditions.length + n} fields={fields}
         onChoose={field => {
           setExtra(count => Math.max(0, count - 1));
-          onSave([...stored, { key: field.key, test: testsOf(field.kind)[0], values: [], unit: MEASURE_KINDS.includes(field.kind) ? field.units[0]?.code ?? null : null }]);
+          onSave([...stored, { key: field.key, test: testsOf(field.kind, field.numeric)[0], values: [], unit: MEASURE_KINDS.includes(field.kind) ? field.units[0]?.code ?? null : null }]);
         }}
         onRemove={() => setExtra(count => Math.max(0, count - 1))} />)}
     </ul>

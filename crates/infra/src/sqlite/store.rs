@@ -286,7 +286,7 @@ fn order_text(order: Option<&Vec<i64>>) -> Result<Option<String>> {
 
 fn rule_conditions_read(conn: &Connection, rule_id: i64) -> Result<Vec<Condition>> {
     let mut stmt = conn
-        .prepare("SELECT integration, key, kind, test, rule_values, unit FROM template_rule_conditions WHERE rule_id=?1 ORDER BY position, id")
+        .prepare("SELECT integration, key, kind, test, rule_values, unit, test_exact FROM template_rule_conditions WHERE rule_id=?1 ORDER BY position, id")
         .map_err(db)?;
     let rows = stmt
         .query_map([rule_id], |r| {
@@ -297,20 +297,26 @@ fn rule_conditions_read(conn: &Connection, rule_id: i64) -> Result<Vec<Condition
                 r.get::<_, String>(3)?,
                 r.get::<_, String>(4)?,
                 r.get::<_, Option<String>>(5)?,
+                r.get::<_, Option<String>>(6)?,
             ))
         })
         .map_err(db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
     rows.into_iter()
-        .map(|(integration, key, kind, test, values, unit)| {
+        .map(|(integration, key, kind, test, values, unit, exact)| {
+            // NC8 (CR19): `test_exact` when present and known, else `test`.
+            let test = exact
+                .as_deref()
+                .and_then(TestKind::parse)
+                .or_else(|| TestKind::parse(&test))
+                .ok_or_else(|| Error::InvalidData(format!("rule condition test {test}")))?;
             Ok(Condition {
                 integration,
                 key,
                 kind: CoreType::parse(&kind)
                     .ok_or_else(|| Error::InvalidData(format!("rule condition kind {kind}")))?,
-                test: TestKind::parse(&test)
-                    .ok_or_else(|| Error::InvalidData(format!("rule condition test {test}")))?,
+                test,
                 values: serde_json::from_str(&values)
                     .map_err(|e| Error::InvalidData(e.to_string()))?,
                 unit,
@@ -1357,9 +1363,16 @@ impl StoreTx for SqliteTx<'_> {
         for (n, c) in rule.conditions.iter().enumerate() {
             let values =
                 serde_json::to_string(&c.values).map_err(|e| Error::InvalidData(e.to_string()))?;
+            // NC8 (CR19): `test` only ever holds a name an older build reads (CR17's seven); the
+            // two newer tests are stored as their nearest stand-in with the exact test beside it.
+            let (test, exact) = match c.test {
+                TestKind::GreaterThan => (TestKind::AtLeast, Some(c.test.as_str())),
+                TestKind::LessThan => (TestKind::AtMost, Some(c.test.as_str())),
+                other => (other, None),
+            };
             tx.execute(
-                "INSERT INTO template_rule_conditions(rule_id, position, integration, key, kind, test, rule_values, unit) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
-                params![rule.id, n as i64 + 1, c.integration, c.key, c.kind.as_str(), c.test.as_str(), values, c.unit],
+                "INSERT INTO template_rule_conditions(rule_id, position, integration, key, kind, test, rule_values, unit, test_exact) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                params![rule.id, n as i64 + 1, c.integration, c.key, c.kind.as_str(), test.as_str(), values, c.unit, exact],
             )
             .map_err(db)?;
         }

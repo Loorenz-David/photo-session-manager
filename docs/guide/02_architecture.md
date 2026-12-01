@@ -208,6 +208,17 @@ wrapper `services/search.ts`. Saved pages:
   booleans); number chips and number fields go through `numberText` (dot or one comma, sent with a dot; a typed chip that
   does not parse shows "Not a number"). `SetBar.tsx` passes `fieldsFailed` when `templateRuleFields` rejects: "Fields could
   not be read", "+ condition" disabled, stored rows show their own property.
+- **Number conditions (CR19 NC1–NC8; book 10G §14).** `TestKind` gains `greater_than` and `less_than` (9 in `ALL`).
+  `fits`: number kinds take `any_of` and the six number tests (is, greater than, less than, at least, at most, between);
+  `choice` and `text` take `any_of` and the same six, compared as numbers (a JSON string `number_text` reads; anything
+  else holds nothing; `any_of` unchanged). `condition_of` passes every number test's values through `number_text` on every
+  kind ("not a number"). `TemplateRulesService::numeric_keys(item_type)` (`services/property_rules.rs`) = the `rule_fields`
+  keys of number kinds, of choices whose options all parse, and of text fields / option-less choices whose P67 saved
+  values are all numbers; `RuleFieldDto.numeric` = membership, and `testsOf(kind, numeric)` offers the number tests to a
+  numeric choice/text (after "is any of"); a condition's own stored test is always offered. Storage (NC8):
+  `template_rule_conditions.test` only ever holds CR17's seven names — `greater_than` is written `test = 'at_least'`,
+  `less_than` `'at_most'`, with the exact name in `test_exact` (added by `ensure_template_rule_tables`); the read takes
+  `test_exact` when present and known, else `test`. So the CR17 build reads every row (greater acts as at least there).
 - **The side-by-side comparison (CR11 CP1–CP4; book 10G §12 rule 6).** An editor aid: table `template_comparisons`
   (`ensure_template_rule_tables`, no numbered migration; key `(template_id, rule_id, container_id)`, `rule_id` /
   `other_rule_id` `0` = the Original), one comparison per card per set. `services/template_comparisons.rs`

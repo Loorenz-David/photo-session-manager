@@ -551,6 +551,8 @@ pub struct RuleFieldDto {
     pub kind: String,
     pub choices: Vec<String>,
     pub units: Vec<RuleUnitDto>,
+    /// NC5 (CR19): the field compares as a number (`numeric_keys`): the editor offers number tests.
+    pub numeric: bool,
 }
 #[derive(Deserialize, Type)]
 pub struct ConditionInputDto {
@@ -638,6 +640,7 @@ impl From<Definition> for RuleFieldDto {
             kind: d.core_type.as_str().to_owned(),
             choices: d.choices,
             units,
+            numeric: false,
         }
     }
 }
@@ -879,8 +882,17 @@ pub async fn template_rule_fields(
     item_type: String,
 ) -> std::result::Result<Vec<RuleFieldDto>, CommandError> {
     rules_run(state, move |s| {
-        s.rule_fields(&item_type)
-            .map(|v| v.into_iter().map(Into::into).collect())
+        let numeric = s.numeric_keys(&item_type)?;
+        Ok(s.rule_fields(&item_type)?
+            .into_iter()
+            .map(|d| {
+                let is_numeric = numeric.contains(&d.key);
+                RuleFieldDto {
+                    numeric: is_numeric,
+                    ..d.into()
+                }
+            })
+            .collect())
     })
     .await
 }

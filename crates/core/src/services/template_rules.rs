@@ -109,7 +109,14 @@ fn condition_of(input: ConditionInput, definition: &Definition) -> Result<Condit
         return Err(invalid("the condition does not fit the property"));
     }
     let mut values: Vec<String> = Vec::new();
+    // NC3 (CR19): a number test's values are numbers on every kind (a choice or text included).
+    let number_test = !matches!(input.test, TestKind::AnyOf | TestKind::Yes | TestKind::No);
     match kind {
+        _ if number_test => {
+            for value in input.values {
+                values.push(number_text(&value).ok_or_else(|| invalid("not a number"))?);
+            }
+        }
         CoreType::Boolean => {
             if input.test == TestKind::AnyOf {
                 for value in input.values {
@@ -746,6 +753,12 @@ impl<'a> TemplateRulesService<'a> {
     /// RE1, PR1: the properties a rule of `item_type` may test (the editor's picker).
     pub fn rule_fields(&self, item_type: &str) -> Result<Vec<Definition>> {
         self.run(|tx| property_rules::rule_fields(tx, item_type, self.integration))
+    }
+
+    /// NC5 (CR19): the keys of `rule_fields`, in their order, whose field compares as a number (what
+    /// the editor offers; never what holds).
+    pub fn numeric_keys(&self, item_type: &str) -> Result<Vec<String>> {
+        self.run(|tx| property_rules::numeric_keys(tx, item_type, self.integration))
     }
 
     /// CR9 RE2: the condition keys of the type's rules, distinct, in rule order then condition

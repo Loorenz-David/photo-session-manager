@@ -193,6 +193,14 @@ pub fn ensure_template_rule_tables(conn: &Connection) -> rusqlite::Result<()> {
             )?;
         }
     }
+    // NC8 (CR19): the exact test when `test` holds an older build's readable stand-in (NULL = `test`
+    // is exact), added to an older database's table.
+    if !has_column(conn, "template_rule_conditions", "test_exact")? {
+        conn.execute(
+            "ALTER TABLE template_rule_conditions ADD COLUMN test_exact TEXT",
+            [],
+        )?;
+    }
     Ok(())
 }
 

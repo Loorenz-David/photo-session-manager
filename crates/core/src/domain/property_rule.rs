@@ -18,10 +18,14 @@ pub enum TestKind {
     AtLeast,
     AtMost,
     Between,
+    /// NC1 (CR19): v > n.
+    GreaterThan,
+    /// NC1 (CR19): v < n.
+    LessThan,
 }
 
 impl TestKind {
-    pub const ALL: [TestKind; 7] = [
+    pub const ALL: [TestKind; 9] = [
         Self::AnyOf,
         Self::Yes,
         Self::No,
@@ -29,6 +33,8 @@ impl TestKind {
         Self::AtLeast,
         Self::AtMost,
         Self::Between,
+        Self::GreaterThan,
+        Self::LessThan,
     ];
 
     /// The serde name (stored in `template_rule_conditions.test`).
@@ -41,6 +47,8 @@ impl TestKind {
             Self::AtLeast => "at_least",
             Self::AtMost => "at_most",
             Self::Between => "between",
+            Self::GreaterThan => "greater_than",
+            Self::LessThan => "less_than",
         }
     }
 
