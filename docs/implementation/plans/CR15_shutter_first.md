@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR15 — The shutter first (book 10J LV-D24 (1), (2), (3), (5), (6); changelog D28)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-01, claude-opus) — U1 `27de1881`, U2 `d51a152a`, U3 `48717682`, U4 `8ffb269c`; 35 rows: suite `cr15_shutter_first` 22/22, case 28 in `cr13_prediction_cases`, Vitest `cr15_quick_readers` 2/2 + `cr15_shutter_first` 7/7 + `cr13_predict` case 28, desktop inline 2/2; closing gate green (suite 1869/1869, npm test 1520/1520).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -408,3 +408,55 @@ The orchestrator builds the app from this branch for the work Mac (camera helper
    camera focused, and `phone.view … ms=` what each session read cost.
 
 ## Review log
+
+### 2026-12-01 — implement r1 (claude-opus; launched with `PSM_IMPLEMENTER=claude`)
+**Built.** U1 (`27de1881`): `lib.rs::asset_scope_dirs` = previews, templates, quick; the setup allows each through one
+loop; `PhotoPeek` and the search window's pinned photo show adjusted → quick → embedded JPEG. U2 (`d51a152a`):
+`routes.rs::capture` + `fire` is the shutter lane (no turn; per-pairing `RecentRequests::capture_lock` with an id; answer
+`{capture_id, rev}`; `ensure_fed` after the command); `PhoneServer::hold_turn` → `TurnGuard`; `wire::CaptureBody` /
+`NamedShot`; `CurrentShots::capture_named` / `take_named` (`NAMED_SHOT_MS` 60 000, `NAMED_SHOT_COUNT` 32, cleared by
+`clear`); `bind_exposure` binds to the named shot (`in_template`) and advances from it; `direct/adapter.rs::FocusMemory`
+(SF4, `FOCUS_FRESH_MS` in `domain/camera.rs`), `capture.request`; `capture.tap`. U3 (`48717682`): SA1 (`drop(turn)` after
+the stored outcome, before `with_session`); `phone/view_cache.rs::ViewCache` (`VIEW_CACHE_MS` 2 000) used by
+`routes.rs::session_at` for every answer and `GET /session`; `view=` on `phone.request`; `phone_view_build` →
+`ViewBuild {view, cost, holds_until}` and `phone.view`. U4 (`8ffb269c`): `onCapture` names its shot, `tapped_at`,
+`pressed_at`; reducer `capture-add` drops the unsent shot choices; `sendCapture` sends at once beside the queue (the queue
+skips captures; `captureWaiting` for the no-answer resend); `SessionSync.act(…, {sessionless})`; quiet `shot_filled` of a
+carried choice; `predict` uses `action.shot`; case 28 `capture_named_shot`.
+
+**U3 task 1 — the measurement (SA4).** Scratch test (deleted, not committed): 400 sessions × 25 photos (399 bulk-inserted
+with an exposure and a filed delivery each; the active one through arrival, 25 photos with compositions, adjusted
+preview files, an exposure + delivery each within the FIFO window), template "Table" with 8 shots and two sets whose
+conditions read shop fields (`custom.extensions is 2` in use, `custom.quantity is 7`). Median of 30 `phone_view` builds:
+
+| | ms | current_ms | build_ms | files_ms |
+|---|---|---|---|---|
+| before (release) | 0.95 | 0.09 | 0.84 | 0.04 |
+| before (debug) | 1.25 | 0.15 | 1.08 | 0.04 |
+| one transaction, one settle, batched rows, files after the lock (release) | 0.58 | (in the tx) | 0.53 | 0.03 |
+| the same (debug) | 0.79 | (in the tx) | 0.71 | 0.05 |
+| + indexes `camera_exposures(session_id, exposed_at)`, `camera_deliveries(exposure_id)` (release) | **0.36** | (in the tx) | 0.30 | 0.03 |
+
+Parts measured alone (release): per-photo place/composition/quick reads 0.39 ms (25 photos × 3 queries: the largest),
+`hold_times` 0.24 ms (a scan of every exposure ever recorded: grows with the archive; 0.015 ms with the index),
+`CurrentShots::current` 0.09 ms, `shot_keys` 0.03 ms. Removed: the per-photo reads (one query each:
+`StoreTx::session_compositions`, `session_place_rows`, `session_quick_pictures`), the second `settle`
+(`CurrentShots::current_in` inside the view's transaction), the file calls under the store lock (`assemble` after the
+transaction), and the scan (`ensure_view_indexes`). **Finding:** at this scale a view costs ≈ 1 ms, so the owner's 0.6 s
+answers were not the view's own work: the remaining candidates are waiting for the store's one connection (other work
+holding it) and the turn queue (`phone.request ms` counted the wait for the turn). SA1 and the cache remove the second;
+the new `phone.view` line (`ms` vs `build_ms` + `files_ms`; `build_ms` includes waiting for the store) will show the
+first in the owner's next log.
+
+**Assumptions** (smallest option, recorded): see the handoff `handoff_CR15_shutter_first_implement_r1.md` §Assumptions
+(19 items; the ones a reviewer should look at first: SF3's record under the named-shot lock; SF4's memory keyed to the
+newest focus request; `build_ms` includes the store-lock wait; the quick picture's 24 h is not computed in SA3 (b)).
+
+**Deviations.** C8(c) makes its change through the Mac's service (a phone `POST /current` caches its own answer's view
+at the new revision, so the next read is `cached` by C8(b)'s rule); C8(d) builds 0.5 s before the window ends and moves
+501 ms (so it fails without SA3 (b)); C7(a) uses the App clock's `now` (≥ 50 000) with `tapped_at = now − 300`; C13(a)
+asserts `wait_ms = 0` (the phone sends in the same instant as the press); case 28 empties C first (U1's C has a photo).
+Earlier tests changed beyond the plan's list: `cr12_c4d` (SA3 (c): the re-read after a template edit advances
+`VIEW_CACHE_MS + 1`), `cr13_c3a` (the tail check stops before the new ` view=`), `cr14_c11a` and `lv7_c3a` (the capture
+body, SF6). Files outside the lists: `camera/runtime.rs` (`now_ms`), `phone/mod.rs`, `ports/store.rs`,
+`sqlite/{store,ensure}.rs`, `phone/socket.ts` (`clockOffset`).
