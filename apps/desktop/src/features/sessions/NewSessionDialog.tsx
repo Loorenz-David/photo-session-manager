@@ -34,6 +34,11 @@ function inShop(item: Item): boolean {
   return item.origin !== 'local';
 }
 
+/** SH5 (CR17, §6 v9): a hit whose barcode equals the typed text (trimmed) says so. */
+function foundByBarcode(item: Item, typed: string): boolean {
+  return !!item.barcode && typed.trim() !== '' && item.barcode === typed.trim();
+}
+
 function conflictText(check: SkuCheck): string | null {
   if (!check.conflict) return null;
   return inShop(check.conflict)
@@ -210,7 +215,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="new-session-dialog" showCloseButton={false}>
         <DialogTitle className="dialog-eyebrow">New session</DialogTitle>
-        <DialogDescription className="sr-only">Search items by title or SKU, or create a new item.</DialogDescription>
+        <DialogDescription className="sr-only">Search items by title, SKU or barcode, or create a new item.</DialogDescription>
         {step ? <SessionProperties itemId={step.item.id} title={step.item.title} itemType={step.item.item_type} fields={step.fields}
           onOpen={() => onOpened(step.sessionId)} /> : <>
         <Command shouldFilter={false} className="new-session-command">
@@ -221,8 +226,8 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
               setCreating(false);
               setError(null);
             }}
-            placeholder="Title or SKU"
-            aria-label="Search items by title or SKU"
+            placeholder="Title, SKU or barcode"
+            aria-label="Search items by title, SKU or barcode"
             autoFocus
           />
           {title !== '' && (
@@ -236,6 +241,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
                       <small>
                         {item.sku}
                         {item.item_type ? ` · ${item.item_type}` : ''} · {inShop(item) ? 'in the shop' : 'local item'}
+                        {foundByBarcode(item, title) ? ` · barcode ${item.barcode}` : ''}
                       </small>
                     </span>
                   </CommandItem>

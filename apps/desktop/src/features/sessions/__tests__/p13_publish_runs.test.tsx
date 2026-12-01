@@ -20,7 +20,7 @@ it('C9(f) shop search hit is adopted before opening its session',async()=>{
   vi.mocked(adoptItem).mockResolvedValue({id:42,sku:'K-1',folder_key:'K-1',barcode:null,item_type:'',title:'Oak chair',origin:'linked',external_id:null,created_at:0,updated_at:0});
   vi.mocked(createSession).mockResolvedValue({id:7} as Awaited<ReturnType<typeof createSession>>);
   const opened=vi.fn();render(<NewSessionDialog open onOpenChange={()=>undefined} onOpened={opened}/>);
-  fireEvent.change(screen.getByLabelText('Search items by title or SKU'),{target:{value:'Oak'}});
+  fireEvent.change(screen.getByLabelText('Search items by title, SKU or barcode'),{target:{value:'Oak'}});
   const hit=await screen.findByText('Oak chair');expect(screen.getByText('K-1 · in the shop')).toBeInTheDocument();
   fireEvent.click(hit);
   await waitFor(()=>expect(opened).toHaveBeenCalledWith(7));

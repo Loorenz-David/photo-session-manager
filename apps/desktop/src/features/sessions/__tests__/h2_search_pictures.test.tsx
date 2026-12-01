@@ -54,7 +54,7 @@ const dialogs: [string, () => ReactElement][] = [
 
 async function searchFor(dialog: () => ReactElement, query: string) {
   render(dialog());
-  fireEvent.change(screen.getByLabelText('Search items by title or SKU'), { target: { value: query } });
+  fireEvent.change(screen.getByLabelText(/^Search items by title/), { target: { value: query } });
 }
 
 /** H2·C14(a): a result with a picture shows it; one without shows its first letter. */

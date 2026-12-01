@@ -40,7 +40,8 @@ impl<'a> ItemsService<'a> {
         self
     }
 
-    /// Local items whose SKU or title contains `query` (case-insensitive).
+    /// Local items whose SKU, title or (SH5, CR17) barcode contains `query` (trimmed,
+    /// case-insensitive).
     pub fn search_local(&self, query: &str) -> Result<Vec<Item>> {
         let needle = query.trim().to_lowercase();
         if needle.is_empty() {
@@ -54,6 +55,10 @@ impl<'a> ItemsService<'a> {
                 .filter(|item| {
                     item.sku.to_lowercase().contains(&needle)
                         || item.title.to_lowercase().contains(&needle)
+                        || item
+                            .barcode
+                            .as_deref()
+                            .is_some_and(|b| b.to_lowercase().contains(&needle))
                 })
                 .collect();
             Ok(())

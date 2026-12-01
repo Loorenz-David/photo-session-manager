@@ -41,7 +41,7 @@ async function createNew(title: string, type: string, onOpened: (id: number) => 
   vi.mocked(createItem).mockResolvedValue(item(7, title, type));
   vi.mocked(createSession).mockResolvedValue({ id: 70 } as Awaited<ReturnType<typeof createSession>>);
   render(<NewSessionDialog open onOpenChange={() => undefined} onOpened={onOpened} />);
-  fireEvent.change(screen.getByLabelText('Search items by title or SKU'), { target: { value: title } });
+  fireEvent.change(screen.getByLabelText('Search items by title, SKU or barcode'), { target: { value: title } });
   fireEvent.click(await screen.findByText(`Create “${title}”`));
   await waitFor(() => expect(screen.getByLabelText('SKU')).toHaveValue('SKU-7'));
   fireEvent.change(screen.getByLabelText('Item type'), { target: { value: type } });
@@ -54,7 +54,7 @@ async function openExisting(onOpened: (id: number) => void) {
   vi.mocked(searchItems).mockResolvedValue([item(9, 'Round table', 'Table')]);
   vi.mocked(createSession).mockResolvedValue({ id: 90 } as Awaited<ReturnType<typeof createSession>>);
   render(<NewSessionDialog open onOpenChange={() => undefined} onOpened={onOpened} />);
-  fireEvent.change(screen.getByLabelText('Search items by title or SKU'), { target: { value: 'Round table' } });
+  fireEvent.change(screen.getByLabelText('Search items by title, SKU or barcode'), { target: { value: 'Round table' } });
   fireEvent.click(await screen.findByText('Round table'));
   await waitFor(() => expect(createSession).toHaveBeenCalledWith(9));
 }

@@ -425,3 +425,27 @@ fn cr17_c3a_set_conditions_see_the_proposals_before() {
     service(&a).accept(item, EXT).unwrap();
     assert_eq!(rule_name(&a, session), None);
 }
+
+#[test]
+fn cr17_c5a_local_search_finds_an_item_by_its_barcode() {
+    let a = app();
+    let (with, _) = a
+        .items()
+        .create_local("T-101", "Oak table", "Tables", Some(BARCODE))
+        .unwrap();
+    let (without, _) = a
+        .items()
+        .create_local("T-102", "Pine table", "Tables", Some("4006381333931"))
+        .unwrap();
+    for query in [BARCODE, "73500"] {
+        let ids: Vec<i64> = a
+            .items()
+            .search_local(query)
+            .unwrap()
+            .into_iter()
+            .map(|item| item.id)
+            .collect();
+        assert_eq!(ids, vec![with.id], "{query}");
+        assert!(!ids.contains(&without.id));
+    }
+}
