@@ -81,6 +81,17 @@ CR14 build in real work):
 
 Adds §4.16–§4.18, §5 **SF, SA, QF, SH, IR, WR, TK**, the dated v9 amendments of **SY2, SY3, RQ3, PL2, PL4, PL5, QP4, QP5,
 QP6, PR2**, and the CR15–CR17 rows of §1, §2, §3, §6, §7, §8, §10.
+**v10 (2026-12-01, planner Opus 5.5, plan round 10):** the eighteenth milestone `CR18_smooth_updates` from changelog
+**D29** (book 11 "Updating to a new version", decisions 1–4; the work Mac's update of that morning left the new app
+bouncing until a restart, then the keychain asked again for every saved key):
+- quitting always ends within a few seconds (a hard deadline, the stops side by side, the quit logged and flushed; a
+  terminate signal quits like ⌘Q); the camera helper ends within 2 s of the app going; a helper of an earlier run is
+  ended at start, nothing else;
+- an installer step in the zip (quits the running app, asking first; puts the new one in Applications, keeping the old
+  one until the new one is in place; opens it); one release command; one local signing identity so the keychain stops
+  asking.
+
+Adds §4.19, §5 **QT, HE, LO, IN, RS, SG** and the M39 reading, and the CR18 rows of §1, §2, §3, §6, §7, §8, §9, §10.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -105,7 +116,11 @@ playout (PB), the sidecar's pacing and the camera-side items stay unchanged. **v
 (§5 SF, SA; milestone CR15); framing on the quick picture (§5 QF; milestone CR16); the shop's values at pick and their
 precedence, barcode, the instant review page, the publisher's rules, arrow keys on a template card (§5 SH, IR, WR, TK;
 milestone CR17). LV-D24 opens to this track the capture's autofocus flag (the adapter's `af`; the helper unchanged) and
-the phone server's turn and answers; the live picture's delivery stays unchanged.
+the phone server's turn and answers; the live picture's delivery stays unchanged. **v10:** also D29 (book 11 "Updating
+to a new version", decisions 1–4): the quit's bound, the helper's end, leftovers at start, the installer, the release
+command and the local signature (§5 QT, HE, LO, IN, RS, SG; milestone CR18). D29 opens to this track the app's exit hook,
+the helper's stdin reader and `version` line, the camera runtime's first spawn, and new release tooling under
+`tools/release/`; the helper's camera work, the phone server and the camera runtime's other paths stay unchanged.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -125,7 +140,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading) |
+| What D29 decides (CR18) | changelog D29; book `11_architecture_and_packaging.md` "Updating to a new version" (decisions 1–4) and "Not in the MVP"; `14_measurement_ledger.md` M39; `10E` MC-31; `01` H4; §5 QT, HE, LO, IN, RS, SG of this file |
 | What D28 decides (CR15, CR16, CR17) | changelog D28; book `10J` LV-D24, `10G` §13, `08A` §7 amendment, `08C` §6 and §7 amendments, `09_integrations.md` Shopify adapter amendment; §5 SF, SA, QF, SH, IR, WR, TK and the v9 amendments of this file; `master_plan_writer.md` §5 WC5.7, WC6; `master_plan_research.md` MC-A1's write table |
 | What D27 decides (CR12, CR13, CR14) | changelog D27; book `10J` LV-D23 (it touches LV-D21 (1), D23 (2)'s sweep and PH9.5a), MC-LV1–LV3, `10G` §12 rule 6 (amended); `master_plan_live.md` §5 CS1, CS4, CS4a, CS5, CS7, PH4–PH7, PH9, PH12, HB; `master_plan_corrections.md` §5 SW, PB, LM, LR; §5 SY, RQ, PL, QP, DF, CP5a of this file |
 | What D26 decides (CR10, CR11) | changelog D26; book `10G` §12 (rules 1–6, non-goals, A17–A22; it amends §11 rules 1, 2, 6, and leaves rules 3, 4, 5, 7 unchanged); §5 PR (v7), ET4, ET6, RU5, RU7, RE1, RE3–RE6, ZD, CP of this file |
@@ -134,7 +150,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -328,6 +344,29 @@ orchestrator folds them).
     `exposure_id: null` where the generated types require them (CR16); `prediction_cases.json` is rewritten by the suite
     in each milestone that adds cases (CR15 case 28, CR16 cases 29–30). The earlier tests whose behaviour changes are listed
     per unit (`cr12_c3c`, `lv3_c14a` in CR15; the writer default and instruction tests in CR17).
+- **CR18 (v10, 2026-12-01).** One milestone, `CR18_smooth_updates`, three units: U1 quitting always finishes (QT1–QT5) →
+  U2 the helper's end and leftovers at start (HE1–HE2, LO1–LO3) → U3 the installer, the release command, the local
+  signature (IN, RS, SG; scripts only). 8 criteria, 21 rows; every unit ≤ 8 criteria (4/2/2).
+  - **Gate and settings.** `depends_on: [CR17_shop_values_review_and_writer]` (same worktree and guide files; no code
+    overlap), `difficulty: high` (code that ends processes: a wrong match ends someone else's program; a quit that must
+    end whatever runs). **Implementer: Claude** (`PSM_IMPLEMENTER=claude`, no `implementer:` key). **Projection off.**
+  - **Why projection is off.** Every row's observable is our own: our quit report and log line, a child process's exit
+    status, our fake helper and its recording, our scripts' output and the files they move. The shapes owned outside our
+    code, and how each is held:
+    - `ps -axww -o pid=,ppid=,args=` (macOS) and a process's first argument = the path it was started by: the suite
+      starts its fakes by that path (`CommandExt::arg0`, or the per-test link for the fake helper), so the row's fixture
+      is produced by the same OS call production meets; `processes.rs`'s `a20` fixture shows full paths in `ps` output;
+    - `lsappinfo info -only pid -app <id>`: run on this Mac (`"pid"=690` for Finder; empty for an unknown id); the suite
+      only uses an unknown id, so no row asserts it;
+    - `xattr` (quarantine), `ditto`, `zipinfo`, `codesign --verify`/`-dv`, `security find-identity`: standard macOS tools;
+      rows assert our scripts' results (an attribute absent, a zip's listing), never the tools; no row runs `codesign`
+      with an identity or touches a keychain item;
+    - Tauri 2.12.4's `--config` merge and hardened-runtime default: the installed CLI's `--help` and `config.schema.json`;
+      no row asserts them (the try-out's "signed by …" line and RS3's `codesign -dv` check do);
+    - the keychain's access list and the designated requirement (SG): Apple's code-signing model; manual try-out steps
+      5–6 only.
+  - **Perimeter.** §3's Perimeter rule names the construction-only edits expected: callers of `open_logged` (if its
+    return changes), `testkit/src/bin/fake_sidecar.rs` (`ignore_term`), the helper's CMake lists.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -954,6 +993,33 @@ orchestrator folds them).
   run=<id> outcome=read|failed|not_linked`.
 - **Test stems:** `cr17_shop_values` (suite), `cr17_shop_read`, `cr17_writer_rules` (research engine),
   `cr17_barcode.test.tsx`, `cr17_instant_review.test.tsx`, `cr17_template_keys.test.tsx`.
+
+### 4.19 CR18 — quit, the helper's end, leftovers, installer, release, signature (v10, 2026-12-01)
+- **Integrations:** new `crates/integrations/src/quit.rs`: `pub const QUIT_CLEAN_MS: u64 = 4000`, `pub const
+  QUIT_HARD_MS: u64 = 6000`; `pub struct QuitBounds { pub clean: Duration, pub hard: Duration }` (`Default` = the two
+  constants); `pub struct QuitStep { pub name: &'static str, pub run: Box<dyn FnOnce() + Send> }`; `pub struct QuitReport
+  { pub clean: bool, pub elapsed_ms: u64, pub left: Vec<&'static str> }`; `pub fn run(steps: Vec<QuitStep>, bounds:
+  QuitBounds, end_process: impl FnOnce() + Send + 'static) -> QuitReport`; `pub fn app_steps(handles: impl FnOnce() ->
+  Option<AppHandles> + Send + 'static, phone: Option<Arc<PhoneServer>>) -> Vec<QuitStep>` (names `"phone"`, `"camera"`);
+  `pub fn end_process() -> !` (flush the log, `libc::_exit(0)`); `pub fn on_terminate(f: impl Fn() + Send + Sync +
+  'static)`. New `crates/integrations/src/camera/leftovers.rs`: `pub fn pick(listing: &str, data_root: &Path, own_pid:
+  u32) -> Vec<u32>`, `pub fn end_leftovers(paths: &AppPaths)`.
+- **Infra:** `psm_infra::logging::flush()` (drops the log's `WorkerGuard`, flushing it; later lines are lost); new
+  `crates/infra/src/process_end.rs`: `pub fn listing() -> Result<String>` (`ps -axww -o pid=,ppid=,args=`), `pub fn
+  end(pid: u32) -> Ended` (`Ended::{Term, Kill, Stuck}`).
+- **Helper:** `native/camera-sidecar/include/crlab/eof_guard.hpp` + `src/eof_guard.cpp` (the reader with its guard);
+  `HELPER_EOF_EXIT_MS = 2000`; `crlab.version` field `build`. CMake test names `eof_guard`, `version_build`.
+- **Testkit:** fake helper behaviour `"ignore_term": true` (SIGTERM ignored).
+- **Scripts:** `tools/release/install_session_manager.command` (packed as `Install Session Manager.command`),
+  `tools/release/release.sh` (`--sdk <root>`, `--out <zip>` (default `~/Desktop/Session Manager.zip`), `--dry-run`,
+  `--package <app>`), `tools/release/make_signing_identity.sh` (`--run`).
+- **Environment variables:** installer `PSM_INSTALL_APPS_DIR` (default `/Applications`), `PSM_INSTALL_DATA_DIR` (default
+  `~/Library/Application Support/com.loorenz.sessionmanager`), `PSM_INSTALL_BUNDLE_ID` (default
+  `com.loorenz.sessionmanager`), `PSM_INSTALL_QUIT_WAIT_S` (default 10), `PSM_INSTALL_OPEN_CMD` (default `open`); both
+  release scripts `PSM_SIGNING_IDENTITY` (default `Session Manager Local Signing`).
+- **Log lines:** `app.quit clean=<true|false> ms=<n> left=<names comma-separated|->`; `app.quit forced after_ms=<n>`;
+  `camera.leftover ended pid=<pid> signal=<term|kill>`; `camera.leftover stuck pid=<pid>`.
+- **Test stems:** `cr18_smooth_updates` (suite); `test_eof_guard.cpp` (helper).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -2596,6 +2662,112 @@ draft and cancels the slider's pending save); no save when the position equals t
   would replace is (book 09 amendment: "a set's conditions … see the shop's values").
 - **CS5 v9.** The binding of a phone capture that named its shot is that shot (SF3); everything else of CS5 unchanged.
 
+### QT — The quit always finishes (v10, 2026-12-01; book 11 "Updating to a new version" decision 1, changelog D29; CR18·U1)
+**QT1 (bounds).** From the moment the quit begins, the clean stop gets `QUIT_CLEAN_MS` (4000) and the process ends no
+later than `QUIT_HARD_MS` (6000), whatever is still running. (Today's slowest clean part, the helper's `quit_grace` of
+3 s, fits inside the clean bound.)
+**QT2 (`quit::run`).** In this order: (1) start the hard deadline: a detached thread that sleeps `hard` from the call,
+then logs `app.quit forced after_ms=<n>` and calls `end_process`; (2) start every step at once, each on its own thread
+(no step waits for another); (3) wait until every step has returned or `clean` has passed since the call, whichever is
+first; (4) log `app.quit clean=<bool> ms=<n> left=<names>` (`left` = the steps not returned, in step order; `-` when
+none) and return `QuitReport`. A step that panics counts as returned. The deadline is never cancelled: after a clean
+stop the process normally ends long before it (QT3).
+**QT3 (the desktop's quit).** The exit hook (`RunEvent::Exit`) does nothing before `quit::run` starts:
+`quit::run(quit::app_steps(<the App's handles, resolved inside the step>, commands::phone::server()),
+QuitBounds::default(), quit::end_process)`; then `psm_infra::logging::flush()`; then returns to Tauri. Steps: `"phone"` =
+`PhoneServer::stop`; `"camera"` = `handles().camera_runtime.shutdown()` (unchanged: the helper gets `quit`, then is
+killed after `quit_grace`). `end_process` = `logging::flush()`, then `libc::_exit(0)`.
+**QT4 (a terminate signal).** `quit::on_terminate(f)` installs a SIGTERM handler once per process; the handler only wakes
+a thread, which calls `f` (never work inside the handler). The desktop's `setup` passes `move || app_handle.exit(0)`, the
+same path as ⌘Q, so the installer's polite ask (IN3) runs QT2.
+**QT5 (what is left behind).** A step still running at the clean bound keeps running until the process ends; nothing
+waits for it. The helper, if still there, sees the end of its stdin when the app is gone (HE1). An end at any point is
+safe by H4 (as after a crash: the next start resumes).
+
+### HE — The helper ends with the app (v10; book 11 decision 1; CR18·U2)
+**HE1.** One reader reads the helper's stdin, the credentials line included (no second reader, never `std::cin` mixed with
+the raw descriptor). Each line is queued in order; at the end of stdin it queues `quit` (as today) and, `HELPER_EOF_EXIT_MS`
+(2000) later, ends the process (`_exit(0)`) if it is still there. The orderly quit (the loop sees `quit`, stops live view,
+releases the SDK) runs first and normally ends the process well before.
+**HE2.** `camera-sidecar version`'s `crlab.version` line gains `"build":"<CRLAB_BUILD_ID>"` (the value `build.sh` configured,
+as `sdk.init`'s `build`), in the stub and the SDK build.
+
+### LO — Leftovers ended at start (v10; book 11 decision 2; CR18·U2; M39 as read below)
+**LO1 (which).** Once per `CameraRuntime`, before its first helper spawn: one process listing (`ps -axww -o
+pid=,ppid=,args=`); a process is a leftover when its argument line begins with `<data root>/camera/sony/` (the root
+exactly as `AppPaths.root` spells it, then `/camera/sony/`), followed by one path segment (any version folder, `.old-…`
+included), then `/camera-sidecar`, then the end of the line or a space; and its pid is not this process's. (The parent
+is not looked at: this runtime has started no helper yet, and the data root alone separates apps and tests; the suite's
+leftovers are children of the test process.)
+**LO2 (how).** Each leftover: SIGTERM; still alive 1 s later → SIGKILL; still alive 1 s after that → `camera.leftover
+stuck pid=<pid>` and the start goes on. Otherwise `camera.leftover ended pid=<pid> signal=<term|kill>`. No line when there
+is none.
+**LO3 (never).** No other process is ever signalled: not by name, not a helper under another data folder (a sibling folder
+whose name begins with ours included), not the copy inside an app bundle, not Capture One, not any other app.
+**M39 read with D29.** M39's "no other process is ever killed" stands. A helper of an earlier run of this app, on this data
+folder, is ours (MC-31: one sidecar per app process; D29 decision 2 orders it ended); the installer (IN) ends only
+Session Manager and our helper. One data folder serves one app at a time (§8 v10).
+
+### IN — The installer step (v10; book 11 decision 3; CR18·U3)
+In `Install Session Manager.command` (zsh), beside `Session Manager.app` in the unpacked zip. `$APPS` = `PSM_INSTALL_APPS_DIR`,
+`$DATA` = `PSM_INSTALL_DATA_DIR`, `$ID` = `PSM_INSTALL_BUNDLE_ID` (§4.19 defaults). Texts in §6 v10.
+**IN1 (check).** The new app = `<script folder>/Session Manager.app`; missing → stop. Its `CFBundleIdentifier` ≠ `$ID` →
+stop. A stop changes nothing.
+**IN2 (find the running app).** The pids whose argument line begins with `$APPS/Session Manager.app/Contents/MacOS/`, plus
+the pid `lsappinfo info -only pid -app "$ID"` names (an app with this bundle id run from elsewhere).
+**IN3 (ask, then end).** Only after IN5's copy is complete: SIGTERM to each (the app quits as with ⌘Q, QT4; an app from
+before CR18 ends at once, safe by H4); wait up to `PSM_INSTALL_QUIT_WAIT_S` (10) for all to be gone; any still there →
+SIGKILL, wait up to 2 s; any still there → stop (remove the copy; the old app stays).
+**IN4 (our helper).** Then the processes whose argument line begins with `$DATA/camera/sony/` and whose program is
+`…/camera-sidecar` (LO1's rule on `$DATA`): SIGTERM, 1 s, SIGKILL. Nothing else is ever signalled. `$DATA` is only read.
+**IN5 (copy beside, then swap).** First `ditto` the new app to `$APPS/.Session Manager.app.installing-<pid>` and remove
+`com.apple.quarantine` from it recursively; a failure → remove the partial copy, stop. After IN3–IN4: move the old app (if
+any) to `$APPS/.Session Manager.app.previous-<pid>`, move the copy to `$APPS/Session Manager.app`; if that move fails,
+move the previous one back and stop; then remove the previous one. At no moment is the old app gone before the new copy
+is complete.
+**IN6 (open).** `$PSM_INSTALL_OPEN_CMD "$APPS/Session Manager.app"` (default `open`), once.
+**IN7 (say it).** One plain line per thing done (§6 v10), ending with "Done. You can close this window."
+**IN8 (outcome).** Exit 0 after IN6; ≠ 0 after a stop, whose last line is "Nothing was changed." (or, for the swap,
+"The previous version was kept.").
+
+### RS — The release command (v10; book 11 decisions 3–4; CR18·U3)
+**RS1.** `tools/release/release.sh --sdk <root> [--out <zip>]`: the SDK folder must exist (else stop, "SDK folder not
+found: <path>"); five steps, each printed as `step <k>/5 <what>: <command>` (§6 v10) before it runs; a failing step stops
+the script with no zip written.
+**RS2 (signing).** The identity = `PSM_SIGNING_IDENTITY` or `Session Manager Local Signing`. Present in `security
+find-identity -v -p codesigning` → the app build gets `--config '{"bundle":{"macOS":{"signingIdentity":"<name>"}}}'`
+(`tauri.conf.json` keeps `"-"`); absent → the build stays ad hoc and the script prints §6 v10's warning first.
+**RS3 (checks).** Step 3: `codesign --verify --deep --strict` on the built app, and `codesign -dv` shows `Authority=<name>`
+when RS2 chose the identity (`Signature=adhoc` otherwise), else stop. Step 4: the bundled helper's `version` `build`
+equals `git rev-parse --short=12 HEAD` (no `-dirty`), else stop.
+**RS4 (pack).** Step 5: a zip whose top level holds exactly `Session Manager.app/` and `Install Session Manager.command`
+(mode 755, from `tools/release/install_session_manager.command`); an existing zip at `--out` is first renamed
+`<stem> (previous).zip` (replacing an older one of that name). `--dry-run` prints "Dry run: nothing is built, signed or
+written." and the five step lines (and the warning when it applies), checks RS1's folder, and runs nothing else.
+`--package <app> --out <zip>` runs step 5 only, on that app. The last line of a real run: "Release ready: <zip> (build
+<id>, signed by <name>|ad hoc, <size>)".
+
+### SG — One local signature (v10; book 11 decision 4; CR18·U3)
+**SG1 (made once).** `tools/release/make_signing_identity.sh` without `--run` prints what it will do and changes nothing.
+With `--run`, on the build Mac, once: if the identity exists (`security find-identity -v -p codesigning`) it says so and
+stops; else it makes a self-signed code-signing certificate and key with `/usr/bin/openssl` (LibreSSL: its PKCS#12 imports
+into the keychain; CN = the identity's name, extended key usage `codeSigning`, 10 years), imports them into the login
+keychain with `security import … -T /usr/bin/codesign`, trusts the certificate for code signing (`security add-trusted-cert
+-r trustRoot -p codeSign`, which shows macOS's password dialog), signs a temporary copy of `/usr/bin/true` once with it (so
+macOS's "codesign wants to use the key" question, answered "Always Allow", comes now and not inside a background build),
+checks `find-identity` lists it, removes its temporary files, and ends with "Signing identity ready: <name>". No personal
+name, path or password is in the repo; nothing is written but the keychain.
+**SG2 (why it stops the questions).** An ad hoc signature's designated requirement is its code hash, new with every build;
+the keychain's saved keys list the requirement of the app that may read them, so each build is a stranger. A certificate
+signature's requirement is `identifier "com.loorenz.sessionmanager" and certificate leaf = H"<certificate hash>"`, the
+same for every build signed by that certificate. The first such build asks once per saved key ("Always Allow" adds it);
+later builds ask nothing. The work Mac needs neither the certificate nor its trust (the installer removes the download
+mark, so Gatekeeper does not judge the app). Re-making the certificate brings the questions back once. The same identity
+is expected to keep macOS's Local Network permission and the Capture One Automation permission across versions (the
+try-out confirms).
+**SG3 (fallback).** Without the identity a release is still made, ad hoc, with the warning (RS2): nothing breaks, the
+keychain asks as before.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -2723,6 +2895,26 @@ draft and cancels the slider's pending save); no save when the position equals t
     aldrig igen om ett fält som ägaren redan har svarat på: använd svaret som det står, i dess försiktigaste läsning."
     (Field names and stored values stay as the fields store them, in both languages, as the instruction already does.)
   - Template card (CR17·U5): no new text.
+- **v10 (2026-12-01, CR18; no text in the app).**
+  - Installer (IN7, English, one line each, in this order as they apply): "Installing the new Session Manager." ·
+    "Session Manager.app was not found next to this installer. Unpack the whole zip and open the installer from that
+    folder. Nothing was changed." · "The app next to this installer is not Session Manager. Nothing was changed." · "The
+    new version could not be copied into Applications (<reason>). Nothing was changed." · "Session Manager is open;
+    asking it to quit…" · "Session Manager quit." · "Session Manager did not quit in time (<n> s), so it was ended." ·
+    "Session Manager could not be ended. Quit it yourself (or restart the Mac) and open the installer again. Nothing was
+    changed." · "Ended a camera helper left from an earlier run." · "The new version could not be put in place
+    (<reason>). The previous version was kept." · "The new version is in Applications." · "Opening Session Manager." ·
+    "Done. You can close this window."
+  - Release (RS): "Dry run: nothing is built, signed or written." · "SDK folder not found: <path>" · step lines
+    `step 1/5 build the camera helper: tools/sidecar/build.sh --sdk <absolute path>` · `step 2/5 build the app (signing:
+    <name>|ad hoc): npm run tauri -- build --bundles app[ --config …]` · `step 3/5 check the signature: codesign --verify
+    --deep --strict <app>` · `step 4/5 check the helper's build: <app>/Contents/MacOS/camera-sidecar version → build
+    <git short 12>` · `step 5/5 pack <zip>: Session Manager.app + Install Session Manager.command` · warning "Warning: no
+    local signing identity \"<name>\" on this Mac. This build is signed ad hoc, so the work Mac will ask again for the
+    saved keys. Run tools/release/make_signing_identity.sh once to fix this." · "Release ready: <zip> (build <id>, signed
+    by <name>|ad hoc, <size>)".
+  - Signing identity (SG1): "Signing identity ready: <name>"; "Signing identity \"<name>\" already exists; nothing to do.";
+    without `--run` its first line is "This is what --run will do (nothing has been changed):".
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -2735,7 +2927,8 @@ three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines
 `CR11_all_fields_and_comparison` `NOT_STARTED`.) (2026-11-30, v8: CR1–CR11 APPROVED per their Tracker lines;
 `CR12_fewer_trips_and_fixes`, `CR13_instant_actions` and `CR14_quick_picture` `NOT_STARTED`.) (2026-12-01, v9: CR1–CR14
 APPROVED per their Tracker lines; `CR15_shutter_first`, `CR16_framing_on_the_quick_picture` and
-`CR17_shop_values_review_and_writer` `NOT_STARTED`.)
+`CR17_shop_values_review_and_writer` `NOT_STARTED`.) (2026-12-01, v10: CR1–CR17 APPROVED per their Tracker lines;
+`CR18_smooth_updates` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -2957,6 +3150,28 @@ APPROVED per their Tracker lines; `CR15_shutter_first`, `CR16_framing_on_the_qui
   fields), §4.6 (log lines); `master_plan_writer.md` §5 WC5.7 (WR1's words), WC6 (rule 5a), §4 Settings (the
   `missing_in_text` default, `defaults_version`); `master_plan_research.md` MC-A1 (the shop's value as `ai_prior` at a
   run's start); `master_plan_templates.md` FP5 (TK1).
+- **(v10, CR18) The quit gives the clean stop 4 s and ends the app by 6 s** (QT1), "a few seconds" of book 11 decision 1.
+  A normal quit (the helper answers `quit`) closes in about a second, as before.
+- **(v10, CR18) The installer asks with the standard terminate signal** (IN3, QT4), which the app treats like ⌘Q. Not an
+  Apple Event: that would add a macOS "Terminal wants to control Session Manager" question. The version before CR18 has
+  no such handling and ends at once on the first install (safe by H4, as after a crash).
+- **(v10, CR18) The installer copies the new app first, then asks the running one to quit** (IN5): a failed copy changes
+  nothing and leaves the open app open.
+- **(v10, CR18) One data folder serves one app at a time** (LO1): a development build started on the real data folder
+  while the installed app runs would end the other's helper at its start. Development uses `PSM_DATA_DIR` scratch
+  (guide `05_working.md`), so this does not arise.
+- **(v10, CR18) The installer's first open may need "Open Anyway"** (Gatekeeper, a `.command` from a downloaded zip); the
+  app itself then opens without it (IN5 removes the mark). Unsigned scripts cannot avoid this short of notarisation (book
+  11: not in the MVP).
+- **(v10, CR18) The keychain asks one last time with the first signed version** (SG2, book 11 decision 4); re-making the
+  signing identity (a new certificate) would bring the questions back once. Keep the build Mac's login keychain.
+- **(v10, CR18) Found by planning, left as they are (the quit's bound covers them):** `App::reopen` (a settings save)
+  joins five background threads without a bound while it holds the App's lock; the FTP receiver's runtime is dropped
+  without `shutdown_timeout`; the helper copy is refreshed (copied and re-signed) under the supervisor lock, probably at
+  every start (CR6 note). Each can still slow a settings save or a start; none can hold up a quit beyond QT1.
+- **(v10) The orchestrator's release recipe changes**: after CR18 it is `tools/release/release.sh --sdk <root>` (guide
+  `05_working.md`, updated by CR18). The orchestrator's own files (`STATUS_corrections.md`, `docs/process/orchestrator.md`)
+  are not edited by this milestone.
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -2974,6 +3189,8 @@ APPROVED per their Tracker lines; `CR15_shutter_first`, `CR16_framing_on_the_qui
 | Sidecar (v3, CR5) | `tools/sidecar/build.sh --stub --test` (CMake tests `transport_manager`, `liveview` = `tests/test_liveview.cpp`) | the work-Mac build uses `--sdk <CrSDK_v2.02.00_Mac>` (STATUS_corrections, work-Mac build) |
 | Phone tests (v3, CR5) | `cd apps/desktop && npx vitest run src/phone` | `__tests__/helpers.ts` fakes the socket, timers and `createImageBitmap` |
 | Log rows on another thread (v3, CR5) | body in `psm_testkit::isolation::in_own_process(module_path!(), "<test name>", …)` + `tracing_subscriber::fmt().with_writer(…).try_init()` | `p53_camera_upload_and_log.rs:235–273` |
+| Build Mac facts (v10, CR18; read 2026-12-01) | `sw_vers -productVersion` · `/usr/bin/openssl version` · `security find-identity -v -p codesigning` · `lsappinfo info -only pid -app com.apple.finder` | 26.5.2 · LibreSSL 3.3.6 · "0 valid identities found" · `"pid"=690` (an unknown id prints nothing); `@tauri-apps/cli` 2.12.4 (`--config` merges JSON over `tauri.conf.json`) |
+| Release (v10, CR18) | `tools/release/release.sh --sdk <CrSDK root> [--out <zip>]`; `--dry-run`; `--package <app> --out <zip>`; once per build Mac `tools/release/make_signing_identity.sh --run` | replaces the four manual commands of the guide's §Release build |
 Closing gate of every milestone, once, one command after the other: `cd apps/desktop && npm run build` (first) ·
 `cargo test --workspace` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo fmt --all -- --check` ·
 `tools/sidecar/build.sh --stub --test` · `cd apps/desktop && npm run typecheck` · `npm test`. If reality disagrees with
@@ -2999,10 +3216,11 @@ this table, the session updates it.
 | `CR15_shutter_first` (v9) | D28 / 10J LV-D24 (1), (2), (3), (5), (6): the Mac shows the quick picture; the shutter lane on the Mac (no turn, no session, the named shot, no second focus, the tap time); one view per revision and its cost; the shutter lane on the phone | 4 | 14 | 35 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR14 | the camera fires at the tap, in the shot chosen, without a second focus after tap-to-focus; the Mac shows the quick picture; the log says where a late shutter's time went |
 | `CR16_framing_on_the_quick_picture` (v9) | D28 / 10J LV-D24 (4): framing on the quick picture before the photo, held on the exposure and carried at arrival, on the phone and the Mac | 3 | 14 | 29 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR15 | a crop made seconds after the shutter, on either app, is the real photo's crop |
 | `CR17_shop_values_review_and_writer` (v9) | D28 / 09 amendment, 08A §7 (a)(b), 08C §6 and §7 amendments, 10G §13: the shop's values at pick and their precedence, research's re-read, barcode, the instant review page, the publisher's rules, arrow keys on a template card | 5 | 16 | 46 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR16 | a picked table brings its extension quantity (and its set); research starts from the shop's values; a barcode finds the product; review buttons answer at once; the writer stops repeating questions; template crops move with the arrows |
+| `CR18_smooth_updates` (v10) | D29 / book 11 "Updating to a new version" decisions 1–4: the quit's bound and forced end, a terminate signal as ⌘Q, the helper's end with its input, leftovers ended at start; the installer step, the release command, the local signing identity | 3 | 8 | 21 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR17 | quitting closes the app within seconds whatever the camera does; a new version installs from the zip with one step and opens; after the first signed version the keychain stops asking |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 17 milestones, 57 units, 237 criteria, 690 rows; every unit ≤ 8
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 18 milestones, 60 units, 245 criteria, 711 rows; every unit ≤ 8
 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8 7/8/8, CR9 7/4/2, CR10 7/6/3,
-CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17 4/3/3/5/1).
+CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17 4/3/3/5/1, CR18 4/2/2).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -3025,8 +3243,12 @@ changed. **CR13 (v8)** needs CR12 APPROVED: the pending layer stands on CR12's r
 file. **CR15 (v9)** needs CR14 APPROVED: it reworks CR14's capture path (QP7's lane) and the Mac's quick readers.
 **CR16 (v9)** needs CR15 APPROVED: QF7's pending save stands on SF6's lane and SA1's turn, and both rewrite the case
 file. **CR17 (v9)** needs CR16 APPROVED: no code overlap, but the same worktree and guide files (`02`, `03`, `04`, `05`).
+**CR18 (v10)** needs CR17 APPROVED: no code overlap, but the same worktree and guide files (`02`, `03`, `04`, `05`); its
+U2 changes the helper, so the work-Mac build after it needs the helper built with `--sdk` (`release.sh` does that).
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
-CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16 and CR17 (CR4–CR17 launched with `PSM_IMPLEMENTER=claude`). CR15's and
+CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17 and CR18 (CR4–CR18 launched with `PSM_IMPLEMENTER=claude`). CR18's
+try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over
+the running old version; quit while the camera searches; the next version opens without keychain questions). CR15's and
 CR16's try-outs are real wireless sessions on the work Mac and the phone (helper built with `--sdk`); CR17's is on the
 work Mac with Shopify connected. CR12–CR14's try-outs are real
 wireless sessions on the work Mac and the phone, on a build whose camera helper is built with `--sdk`. CR10's try-out is A17–A20 on the work Mac and the phone,
