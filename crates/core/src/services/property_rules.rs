@@ -16,7 +16,8 @@ use crate::{
 /// PR2 (v7): the item type's form fields of each integration (built-in ones included), each with
 /// the item's value: `product.title` is the item's own title (trimmed, non-empty, a JSON string),
 /// never a row; every other key its stored row when valid, live and not an unaccepted
-/// suggestion, as canonical JSON; else `None`.
+/// suggestion, as canonical JSON; an unaccepted suggestion's value is its `ai_prior`'s when that
+/// prior is valid (PR2 v9); else `None`.
 pub fn properties(tx: &dyn StoreTx, item_id: i64, integrations: &[&str]) -> Result<Properties> {
     let item = tx.item(item_id)?;
     let item_type = item.item_type;
@@ -33,14 +34,17 @@ pub fn properties(tx: &dyn StoreTx, item_id: i64, integrations: &[&str]) -> Resu
             let value = rows
                 .iter()
                 .find(|row| row.key == definition.key)
-                .filter(|row| {
-                    row.valid
-                        && !matches!(
-                            row.ai_status,
-                            Some(AiStatus::Cleared) | Some(AiStatus::Suggested)
-                        )
-                })
-                .and_then(|row| row.json());
+                .and_then(|row| match row.ai_status {
+                    Some(AiStatus::Cleared) => None,
+                    // PR2 v9: an unaccepted suggestion is not a property; what it would
+                    // replace (its valid "before") is.
+                    Some(AiStatus::Suggested) => row
+                        .ai_prior
+                        .as_ref()
+                        .filter(|prior| prior.valid)
+                        .and_then(|prior| serde_json::from_str(&prior.value).ok()),
+                    _ => row.valid.then(|| row.json()).flatten(),
+                });
             out.insert(definition.key.clone(), Field { definition, value });
         }
     }

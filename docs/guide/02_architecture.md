@@ -1010,6 +1010,21 @@ of that folder (`variant_background` → `resync_folder`).
 
 Batch publish opens `PublishPopover modal` directly from `SessionsPage` with all selected ids. The preview carries each product name and SKU; `PublishService::confirm` still makes one confirmed transaction.
 
+### Attributes and the form: the shop's values (book `09` amendment 2026-12-01; CR17 SH1–SH4, PR2 v9)
+- **One place a shop value meets a stored row:** `AttributesService::apply_remote` (`crates/core/src/services/attributes.rs`),
+  called only by `read_integration_values` (one `product_values` request; the type and title rules of P67). SH2's
+  table, per active definition with a non-empty shop value: no row, a `Default` or an earlier `Integration` row → the
+  shop's value (`Integration`); a live `Human` row, a cleared row and an `Ai` `Accepted` row stay; an `Ai` `Suggested`
+  row whose prior is none, `Default` or `Integration` stays open and its `ai_prior` becomes the shop's value (the
+  proposal's "before"; Keep previous restores it); one whose prior is `Human` or `Ai` stays. An empty shop value: the
+  type's default, or the `Integration` row deleted (as before). Nothing is written to the shop.
+- **Three readers go through it:** the form (`form_read_integration`), the pick (`crates/integrations/src/item_pick.rs`
+  `adopt` = `ItemsService::adopt` then the read; `refresh` = the read only; the commands `item_adopt` / `item_refresh`
+  call them, so New session's step shows the shop's values; a failed read never fails the pick; line
+  `item.shop_read`) and research's run start (`runs.rs::shop_read`, SH4).
+- **Set conditions** (`property_rules::properties`, PR2 v9): an unaccepted suggestion is not a property; its valid
+  `ai_prior` is, so a set reads the shop's value under an open proposal.
+
 ## Research (book `08A`, `08B` + changelog 12–18; `docs/implementation/master_plan_research.md` §5, §6)
 Names below are real after R13. The engine is one isolated crate; app code changes only at the seams
 listed in the research master plan §5 "Seams".
@@ -1046,6 +1061,10 @@ listed in the research master plan §5 "Seams".
    `next_session_id` is no longer followed). `publish_preview` marks unmarked sessions the same way
    (`arranged::preview_for_publish`) and reports `researching` per item. `research_run` (the panel's
    Research / Run again) queues a `manual` run. A photo change creates no run.
+   **CR17 SH4:** at a run's start (every trigger), before the form and input snapshots, `runs.rs::shop_read` reads
+   the item's shop values again through `read_integration_values` (the adapter from `CommerceShopFacts::adapter`); a
+   failure starts on the local values; line `research.shop_read`. MC-A1's write then takes the shop's value as
+   `ai_prior`.
 2. **Prerequisites** (`rules::run_rules::first_failing`, first failing wins; the panel shows its
    sentence): no integration · no model key · no visual-search key · a price missing · nothing to
    research · no field chosen · day limit · offline; plus `WaitingForEditor` while a run waits for

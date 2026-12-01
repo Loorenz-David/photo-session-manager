@@ -498,10 +498,36 @@ impl ResearchService {
         Ok(None)
     }
 
+    /// SH4 (CR17, 08A §7 (b)): before a run's form and input snapshots, the item's shop values
+    /// are read again (SH2's precedence), so research sees the shop's value and MC-A1 takes it as
+    /// a proposal's "before". Best effort: a failure starts the run on the local values. One line
+    /// `research.shop_read`; nothing without a configured shop.
+    fn shop_read(&self, run_id: i64, item_id: i64) {
+        let Some(shop) = &self.shop else {
+            return;
+        };
+        let read = psm_core::services::attributes::AttributesService::new(
+            self.store.as_ref(),
+            self.clock.as_ref(),
+            self.integration.as_deref(),
+        )
+        .read_integration_values(Some(shop.adapter()), item_id);
+        let outcome = match read {
+            Ok(psm_core::services::attributes::RemoteRead::Read) => "read",
+            Ok(psm_core::services::attributes::RemoteRead::NotLinked) => "not_linked",
+            Ok(psm_core::services::attributes::RemoteRead::Failed(_)) | Err(_) => "failed",
+        };
+        tracing::info!(
+            target: "psm::research",
+            "research.shop_read run={run_id} outcome={outcome}"
+        );
+    }
+
     /// The start transaction: `running`, `started_at`, the settings, form and input snapshots,
     /// and one `jobs` row of kind `research` whose target is the run. Nothing is written when
     /// another run started first (returns `false`).
     fn start(&self, run: &RunRow, settings: &ResearchSettings) -> Result<bool> {
+        self.shop_read(run.id, run.item_id);
         let facts = match &self.shop {
             Some(shop) => shop.facts(self.external_id(run.item_id)?.as_deref())?,
             None => ShopFacts::default(),

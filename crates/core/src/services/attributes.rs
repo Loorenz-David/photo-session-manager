@@ -7,7 +7,7 @@ use crate::{
     Error, Result,
     domain::{
         attribute::{
-            AiConfidence, AiStatus, AttributeGroup, CoreType, Definition, Form, FormField,
+            AiConfidence, AiPrior, AiStatus, AttributeGroup, CoreType, Definition, Form, FormField,
             FormGroup, Preset, PresetField, PriorReview, Provenance, Value,
         },
         item::Item,
@@ -1335,7 +1335,8 @@ impl<'a> AttributesService<'a> {
     /// shows its values in the form. A field the photographer owns locally (a human or AI value,
     /// or one they cleared) is never replaced; a default or an earlier read is replaced by a
     /// non-empty product value; a field the product leaves empty gets the item type's default
-    /// (changelog 46 (4)). The type follows the product while the local type is the one last read
+    /// (changelog 46 (4)). CR17 SH2: an open AI proposal over no person's value takes the
+    /// product value as its "before" (`ai_prior`); the precedence table is `apply_remote`'s. The type follows the product while the local type is the one last read
     /// (changelog 42); so does the title. Nothing is written to the platform.
     pub fn read_integration_values(
         &self,
@@ -1412,9 +1413,36 @@ impl<'a> AttributesService<'a> {
                     continue;
                 }
                 let current = stored.get(&definition.key);
-                if current.is_some_and(|v| {
-                    !v.is_live() || matches!(v.provenance, Provenance::Human | Provenance::Ai)
-                }) {
+                let shop = incoming.get(&definition.key).filter(|v| !is_empty_json(v));
+                // SH2 rows 4–8: a person's value, a cleared row and a review decision stay; an
+                // open proposal over no person's value takes the shop's value as its "before".
+                if let Some(current) = current
+                    && (!current.is_live()
+                        || matches!(current.provenance, Provenance::Human | Provenance::Ai))
+                {
+                    let open_over_machine = current.is_live()
+                        && current.provenance == Provenance::Ai
+                        && current.ai_status == Some(AiStatus::Suggested)
+                        && current.ai_prior.as_ref().is_none_or(|prior| {
+                            matches!(
+                                prior.provenance,
+                                Provenance::Default | Provenance::Integration
+                            )
+                        });
+                    if let (true, Some(raw)) = (open_over_machine, shop) {
+                        let (value, valid) = stored_form(&definition, raw.clone());
+                        let prior = AiPrior {
+                            value,
+                            valid,
+                            provenance: Provenance::Integration,
+                            review: None,
+                        };
+                        if current.ai_prior.as_ref() != Some(&prior) {
+                            let mut next = current.clone();
+                            next.ai_prior = Some(prior);
+                            tx.put_attribute_value(&next)?;
+                        }
+                    }
                     continue;
                 }
                 let row = |value: String, valid: bool, provenance: Provenance| Value {
@@ -1431,7 +1459,7 @@ impl<'a> AttributesService<'a> {
                     ai_evidence: None,
                     updated_at: now,
                 };
-                let next = match incoming.get(&definition.key).filter(|v| !is_empty_json(v)) {
+                let next = match shop {
                     Some(raw) => {
                         let (value, valid) = stored_form(&definition, raw.clone());
                         Some(row(value, valid, Provenance::Integration))

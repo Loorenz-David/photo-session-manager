@@ -3,6 +3,7 @@ pub mod camera;
 pub mod commerce;
 pub mod conversations;
 pub mod editing;
+pub mod item_pick;
 pub mod labels;
 pub mod phone;
 pub mod photo_files;

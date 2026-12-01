@@ -112,6 +112,13 @@ The source-link write is triggered only by a click in the app's own search page.
 | Research tests: rules as inline unit tests in `crates/research/src/rules/`; engine behaviour in `crates/research/tests/engine/<stem>.rs` and tool behaviour in `crates/research-tool/tests/tool/<stem>.rs` (**both `autotests = false`: a file needs its `mod` line in that folder's `main.rs`**); app-seam behaviour in `crates/testkit/tests/suite/research/<stem>.rs` (listed in `research/mod.rs`). Tests are named after their criterion row (`a07_c1a_<slug>`) | research master plan §0, §6.1; flow §10 | — |
 | Research track documents stay apart: `STATUS_research.md`, `backlog_research/<milestone>.md`, `phases_research.txt`, the Tracker line in each `plans/R*.md`. No `implementer: fable`; projection only where a plan says so | research master plan §0, §3; flow §10 | — |
 
+## The shop's values (CR17 SH2; book `09` amendment 2026-12-01, `08A` §7 (b))
+- A person's value (typed in the form or the New session step) and a review decision (accepted, cleared) are never
+  replaced by a shop read. A shop value fills every other field of a linked item, and an open AI proposal keeps the
+  person's review and shows the shop's value as its "before". The only code where this happens is
+  `AttributesService::apply_remote`; the pick, the form and research's run start all reach it through
+  `read_integration_values`. Nothing is written to the shop by a read.
+
 ## Writer hard rules (book `08C` §2 HW1–HW7, same standing as H1–H8; `docs/implementation/master_plan_writer.md` §5 WC1–WC8)
 | Rule | Source | Where it bites in code |
 |---|---|---|

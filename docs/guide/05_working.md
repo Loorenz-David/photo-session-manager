@@ -75,6 +75,8 @@ Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yy
 | Line | Meaning |
 |---|---|
 | `template.rule session= rule=<id>\|none reason=first\|changed` (`psm::templates`, CR8 RU5) | the property rule (a "set" on screen) in use for a session changed (`first` = the session had no rule recorded): the next shots follow it; placed photos keep their shot. Written once the change is saved (CR10): an action that fails writes none, and the next read logs the change |
+| `item.shop_read item=<sku> outcome=read\|failed\|not_linked ms=<n> [reason=<code>]` (`psm::items`, CR17 SH1) | a shop product was picked in New session (or a linked item refreshed): its shop values were read into the item before the step showed; `failed` = the step showed what the Mac had (the pick itself went through) |
+| `research.shop_read run=<id> outcome=read\|failed\|not_linked` (`psm::research`, CR17 SH4) | a research run read the item's shop values again before it started; `failed` = it started on the local values |
 | `publish.timing item=<sku> masters_ms= outputs_ms= upload_ms= shopify_ms= total_ms= masters_reused=n/m` | one per finished publish item: wait for Capture One masters, the app's own render, upload, Shopify calls (P69) |
 | `publish.seo item=<publish item id> written=<bool>` | the publish's search-texts step (W5): `written=false` when the shop already held the frozen texts (or none were frozen, then no line); `verified=false` added when the read-back differed |
 | `capture_one.sync …` / `capture_one.variant_seen … after_ms=` | the app asked Capture One to look at the folder; how long until the variant existed (P65) |
