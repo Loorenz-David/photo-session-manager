@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR19 — The shutter always fires, and number conditions (changelog D30; book 10J LV-D25, 10G §14)
 
-**Tracker:** IMPLEMENTED (2026-12-01, codex) — U1–U4 built (checkpoints 4c8d1579, dbb18bcd, f484c032, 6a76f249); closing gate green (suite 1935/1935 after the p01 column list, clippy, fmt, sidecar ctest 5/5, typecheck, npm test 1557/1557).
+**Tracker:** APPROVED (2026-12-01, opus) — review r1: APPROVED_WITH_NOTES. Perimeter = the declared files per unit (U1–U4 + closing); Review mode green (sidecar ctest 5/5 incl. `shutter_control` 15/15; suite `cr19_shutter_always_fires:: cr19_number_conditions::` 16/16; `mechanisms::property_rules::` 52/52; vitest phone+shell+settings 88 files / 688); all 49 rows have a boundary test that fails on the wrong outcome; H1–H8 hold; 6 notes in `backlog_corrections/CR19_shutter_always_fires_and_number_conditions.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -509,3 +509,38 @@ and is not used up.
 plan's listed phone tests and construction edits. The SDK half of the helper could not be compiled here (no Sony SDK on
 this Mac): build the work-Mac app with `--sdk` before the try-out.
 
+### 2026-12-01 — review r1 (opus): APPROVED_WITH_NOTES
+**Gate:** Tracker `IMPLEMENTED`; checkpoints `4c8d1579` (U1), `dbb18bcd` (U2), `f484c032` (U3), `6a76f249` (U4), closing
+`ff9620cf` present; `git status` clean at `5d239571` (= closing + the review prompt). **Perimeter:** each unit's
+`git show --stat` equals the handoff's declared list (incl. the declared extras `sdk_stub.cpp`, `phone/api.ts`,
+`services/property_rules.rs`, `p01_storage_identity.rs`); one undeclared path: U2 created a 1-line placeholder
+`crates/testkit/tests/suite/cr19_number_conditions.rs` (its `mod` line), filled in U4 (note 3).
+**Runs (Review mode, once each, one at a time):** `tools/sidecar/build.sh --stub --test` 5/5 (`shutter_control` 15 cases);
+`cargo test -p psm-testkit --test suite -- cr19_shutter_always_fires:: cr19_number_conditions::` 16/16;
+`cargo test -p psm-core --lib mechanisms::property_rules::` 52/52; `npx vitest run src/phone src/features/shell
+src/features/settings` 88 files / 688. Clippy, fmt, typecheck, full suite: the implementer's closing stamp stands (same
+code tree).
+**Verified correct (by reading).** U1: `ShutterControl` holds no SDK type; `run_focus` keeps S1 only on `focused` with an
+accepted lock (FH1); every hold end goes through `end_hold_locked_out` (one `s1(false)`, one `focus.hold ended`); the
+callbacks (`notify_af_status`, `notify_exposure`) only mark state, the unlock comes at `tick()` (focus thread under
+`lock_focus`) or from the capture under `lock_capture`; `LiveRunner::stop` ends the hold under `lock_capture` after the
+focus thread joined, on every stop path (`before_disconnect` via `tm.step()` on the main loop and `quit`, neither inside
+ActionLock); at most two presses (`presses_`); one pending list decides every association; C1–C3's ctest cases assert
+the exact call order, times and event fields of each row. U2: `FocusMemory` sets `held` only for the newest request,
+forgets at hold end / new request / `liveview.stopped` / session closed or lost, and `capture_af` takes it once; every
+capture goes through `DirectCameraAdapter::capture`; `capture.not_exposed` → hub `Failed` + `capture_not_taken` (the
+only delegating sink, `RoutingSink`, forwards it; `Unbound` has no ledger) + log; NR6's memory is separate from SF3's
+named shots and cleared by `clear`; C4–C6 observe the helper's stdin line, the log line, the event list, the exposure rows'
+bindings and the current shot, each of which goes wrong without the change (C6(a)/(b) bind to the current shot without
+NR6). U3: `predict` and the case file unchanged (diff adds `taking` and the `shownOf` fold only); `taken` counts
+`photo`/`incoming`, never `taking`; C8 asserts the tile, `current()`, the toast text and the read count. U4: `fits`,
+`holds_number`, `condition_text`, `condition_of`, `numeric_keys`, the write maps `greater_than`/`less_than` to
+`at_least`/`at_most` + `test_exact`, the read prefers a known `test_exact`; the `test` column only ever holds CR17's seven
+names; C9–C12 assert exact values. Assumptions 1–10 checked against LV-D25 and §5 FH/NR/AX/NC: none contradicts the
+intention. Guide 02/04/05 carry the new lines. H1–H8 hold (no camera word in core; Tauri emit thin).
+**Notes** (`backlog_corrections/CR19_shutter_always_fires_and_number_conditions.md`): (1) a press the SDK refuses ends
+with `capture.acknowledged success=false` only — no `capture.not_exposed`, so no Mac toast, no retry (Assumption 2;
+Invariant NR's "every capture ends with an exposure or `not_exposed`" holds only for accepted presses); (2) C3(a)'s third
+notification is `none` because the tail is used by the second, so the 3 000 ms tail bound is not discriminated
+(route: plan); (3) the U2 placeholder file; (4) `LiveRunner::stop` now takes ActionLock; (5) `cr11_c7c`'s refusal text
+changed ("not a number"), consistent with NC2/NC3; (6) the tracker actor written as `codex` on a Claude run.
