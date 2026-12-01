@@ -3465,10 +3465,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
 pub fn open_logged(
     paths: AppPaths,
     open: impl FnOnce(AppPaths) -> psm_core::Result<psm_integrations::App>,
-) -> psm_core::Result<(
-    Option<tracing_appender::non_blocking::WorkerGuard>,
-    psm_integrations::App,
-)> {
+) -> psm_core::Result<(Option<psm_infra::logging::LogGuard>, psm_integrations::App)> {
     paths.create()?;
     let guard = psm_infra::logging::init(&paths);
     let app = open(paths)?;
@@ -3559,6 +3556,9 @@ pub fn run() {
             let _ = app.emit("edit_menu", serde_json::json!({ "action": action }));
         })
         .setup(|handle| {
+            // QT4 (CR18): a terminate signal (the installer's polite ask) quits like ⌘Q.
+            let exit_handle = handle.handle().clone();
+            psm_integrations::quit::on_terminate(move || exit_handle.exit(0));
             let state = handle.state::<AppState>();
             // C2: whether the main window has the focus, kept by its focus events (the banner rule).
             let focused = Arc::new(std::sync::atomic::AtomicBool::new(
@@ -3626,12 +3626,18 @@ pub fn run() {
         .expect("build Session Manager")
         .run(|handle, event| {
             if let tauri::RunEvent::Exit = event {
-                if let Some(server) = commands::phone::server() {
-                    server.stop();
-                }
-                if let Ok(h) = handle.state::<AppState>().handles() {
-                    h.camera_runtime.shutdown();
-                }
+                // QT3 (CR18): nothing runs before `quit::run` starts its hard deadline; the App's
+                // handles (a lock a settings save can hold) are resolved inside the "camera" step.
+                let app_handle = handle.clone();
+                psm_integrations::quit::run(
+                    psm_integrations::quit::app_steps(
+                        move || app_handle.state::<AppState>().handles().ok(),
+                        commands::phone::server(),
+                    ),
+                    psm_integrations::quit::QuitBounds::default(),
+                    || psm_integrations::quit::end_process(),
+                );
+                psm_infra::logging::flush();
             }
         });
 }

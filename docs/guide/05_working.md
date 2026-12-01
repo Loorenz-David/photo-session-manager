@@ -74,6 +74,9 @@ Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yy
 (or `<PSM_DATA_DIR>/logs/`). Secrets are redacted. Useful greps:
 | Line | Meaning |
 |---|---|
+| `app.quit clean=<true\|false> ms=<n> left=<names\|->` (`psm::app`, CR18 QT2) | the app quit: whether every stop (`phone`, `camera`) finished within 4 s, how long it took, and which were still running (the process ended anyway). No line at all means the quit did not reach the exit hook (a crash or a force quit) |
+| `app.quit forced after_ms=<n>` (`psm::app`, CR18 QT2) | the hard bound (6 s) ended the process while something was still running; the line is flushed before the end |
+| `app.quit terminate signal` (`psm::app`, CR18 QT4) | a terminate signal (the installer's polite ask) started the quit, as ⌘Q would |
 | `template.rule session= rule=<id>\|none reason=first\|changed` (`psm::templates`, CR8 RU5) | the property rule (a "set" on screen) in use for a session changed (`first` = the session had no rule recorded): the next shots follow it; placed photos keep their shot. Written once the change is saved (CR10): an action that fails writes none, and the next read logs the change |
 | `item.shop_read item=<sku> outcome=read\|failed\|not_linked ms=<n> [reason=<code>]` (`psm::items`, CR17 SH1) | a shop product was picked in New session (or a linked item refreshed): its shop values were read into the item before the step showed; `failed` = the step showed what the Mac had (the pick itself went through) |
 | `research.shop_read run=<id> outcome=read\|failed\|not_linked` (`psm::research`, CR17 SH4) | a research run read the item's shop values again before it started; `failed` = it started on the local values |

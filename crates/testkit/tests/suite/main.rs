@@ -24,6 +24,7 @@ mod cr14_quick_picture;
 mod cr15_shutter_first;
 mod cr16_quick_framing;
 mod cr17_shop_values;
+mod cr18_smooth_updates;
 mod cr1_batch_preview;
 mod cr1_session_row;
 mod cr2_source_link;

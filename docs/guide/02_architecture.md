@@ -428,6 +428,21 @@ wrapper `services/search.ts`. Saved pages:
    `PreparedSettings::Runtime`), transfers the event target, and shuts the old one down
    (`AppState::settings_set` in `src-tauri/src/state.rs`); the camera runtime, gate and lanes survive.
 
+### Quit and process lifetime (CR18 QT1–QT5; book `11` "Updating to a new version" decision 1; `crates/integrations/src/quit.rs`)
+1. ⌘Q, the window's close and a **terminate signal** (`quit::on_terminate`, installed in the desktop's `setup`: the
+   handler only writes one byte to a pipe; a thread then calls `app_handle.exit(0)`, the same path as ⌘Q) all reach the
+   exit hook (`RunEvent::Exit` in `psm_desktop_lib::run`).
+2. The exit hook runs nothing before `quit::run` has started its **hard deadline** (a detached thread: at `QUIT_HARD_MS`
+   = 6 s it logs `app.quit forced after_ms=<n>` and calls `quit::end_process` = `logging::flush()` then `libc::_exit(0)`).
+3. `quit::app_steps` = `"phone"` (`PhoneServer::stop`) and `"camera"` (the App's handles are resolved **inside** the
+   step, because a settings save can hold the App's lock, then `camera_runtime.shutdown()`: the helper gets `quit`, and
+   is killed after `quit_grace`). They run side by side; `run` waits at most `QUIT_CLEAN_MS` = 4 s, logs
+   `app.quit clean=<bool> ms=<n> left=<names|->` and returns; the hook flushes the log and returns to Tauri.
+4. A step still running at the clean bound keeps running until the process ends (nothing waits for it); the helper then
+   sees the end of its stdin. An end at any point is safe by H4.
+5. The log's writer guard lives in a process-wide slot (`psm_infra::logging::init` puts it there; `logging::flush()`
+   drops it, writing the buffered lines). Lines logged after a flush are lost.
+
 ### Capture target switches (A10)
 `session_activate` / `session_deactivate` take a ticket from `CAPTURE_TARGET_ORDER`
 (`services/sessions.rs`, `SwitchOrder`) when called and run one at a time; a request a newer one
@@ -1312,6 +1327,8 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
 name and `duration_ms` (`osascript.rs`); camera lines use target `psm::camera` (`ftp.upload …`,
 `camera.event …`); storage lines `storage.cleared` / `storage.item_cleared` / `storage.not_cleared`;
 publish `publish.timing`; Capture One sync `capture_one.sync` / `capture_one.variant_seen after_ms=`.
+The quit (CR18) logs `app.quit …` (target `psm::app`) and flushes the file (`logging::flush`, the guard is held
+process-wide because `tauri::App::run` never returns on macOS).
 The camera helper's own stderr is kept in memory for the Health page (`camera_helper_log`).
 
 ## Live camera frames (LV1; book 10J, master_plan_live §5 FC/HB)

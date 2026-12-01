@@ -204,6 +204,14 @@ emit `SessionChanged` so `phone/ws.rs` sends `session` and the phone re-reads th
 | `apply_remote`'s precedence (CR17 SH2, `services/attributes.rs`) or `property_rules::properties` (PR2 v9) | research's priors (MC-A1 `rules/write_table.rs::decide_write` takes the stored row as `ai_prior`, so what a shop read leaves is the proposal's "before"); set conditions (`template_rules::settle` reads `properties`); `item_pick.rs` and `runs.rs::shop_read` (they only call it); guide 03 "The shop's values" | a shop read replaces a person's value or a review decision (HW3), a proposal shows a stale "before", or a set is chosen from an unaccepted suggestion | suite `cr17_shop_values::`, `cr8_rules_in_session::`, `p67_form_values_defaults_and_batch_step::`; engine `cr17_shop_read::` |
 | Add a research test file | `mod <stem>;` in `crates/research/tests/engine/main.rs`, `crates/research-tool/tests/tool/main.rs` or `crates/testkit/tests/suite/research/mod.rs` | the file never compiles or runs, and nothing warns | the command must list your tests |
 
+## Process lifetime and the quit (CR18 QT; `crates/integrations/src/quit.rs`)
+| If you change… | You must also change… | Otherwise… | Check |
+|---|---|---|---|
+| Add a long-running component that must stop at quit (a thread pool, a server, a child process) | a `QuitStep` in `quit::app_steps` (it runs side by side with the others, bounded by `QUIT_CLEAN_MS`) | it is cut off by `_exit` at `QUIT_HARD_MS` without its own stop | `cargo test -p psm-testkit --test suite -- cr18_smooth_updates::` |
+| `QUIT_CLEAN_MS` (4 s) / `QUIT_HARD_MS` (6 s), or the helper's `quit_grace` (3 s) | keep `quit_grace` < `QUIT_CLEAN_MS` < `QUIT_HARD_MS`; book 11 decision 1 says "within a few seconds" | a normal quit is reported unclean, or a stuck one keeps the old app alive and blocks the next version's start | `cr18_c3a`, `cr18_c3b` |
+| The exit hook in `psm_desktop_lib::run` | nothing may run before `quit::run` starts its deadline (no lock, no `AppState::handles`) | a settings save holding the App's lock blocks the quit with no bound | read the hook |
+| `psm_infra::logging::init` / the log guard | `logging::flush` must still reach the guard from any thread | the last lines (the quit's) are lost on `_exit` | `cr18_c2a` |
+
 ## Tests and build
 | If you change… | You must also change… | Otherwise… | Check |
 |---|---|---|---|
