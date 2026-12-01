@@ -1250,6 +1250,35 @@ fn store_findings(
             .collect::<rusqlite::Result<Vec<String>>>()
             .map_err(store::db)?
     };
+    // WR4 (CR17): every key and text field of the item's answered findings and questions.
+    let answered_keys: Vec<String> = {
+        let mut stmt = conn
+            .prepare(
+                "SELECT keys, text_field FROM writer_findings WHERE item_id=?1 \
+                 AND state='answered'",
+            )
+            .map_err(store::db)?;
+        let rows = stmt
+            .query_map([target.item_id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            })
+            .map_err(store::db)?
+            .collect::<rusqlite::Result<Vec<(String, String)>>>()
+            .map_err(store::db)?;
+        let mut out: Vec<String> = Vec::new();
+        for (keys, text_field) in rows {
+            let keys: Vec<String> = serde_json::from_str(&keys).unwrap_or_default();
+            for key in keys
+                .into_iter()
+                .chain((!text_field.is_empty()).then_some(text_field))
+            {
+                if !out.contains(&key) {
+                    out.push(key);
+                }
+            }
+        }
+        out
+    };
     let filtered = filter(
         candidates,
         &FilterInput {
@@ -1257,6 +1286,7 @@ fn store_findings(
             layout,
             states: &states,
             resolved: &resolved,
+            answered_keys: &answered_keys,
             max_questions: settings.max_questions,
             written,
         },

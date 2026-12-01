@@ -4430,7 +4430,8 @@ mod w4_tests {
                 "visible_keys": null,
                 "safeguard": {
                     "field_vs_photos": "ask", "field_vs_field": "note",
-                    "field_vs_listings": "note", "missing_in_text": "ask", "text_vs_facts": "ask",
+                    // CR17 WR3: Missing in text is a note by default.
+                    "field_vs_listings": "note", "missing_in_text": "note", "text_vs_facts": "ask",
                 },
                 "max_questions": 3,
                 "shop_name": "",

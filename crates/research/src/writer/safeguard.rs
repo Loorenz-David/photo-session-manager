@@ -1,7 +1,8 @@
 //! W2·U5: the safeguard (`master_plan_writer.md` §5 WC6; book 08C §6; HW3). [`filter`] decides,
 //! before anything is stored, which findings and questions of a writer run survive: never one
-//! about a key the photographer reviewed, never one already answered or dismissed, never more
-//! asks than `max_questions`.
+//! about a key the photographer reviewed, never one already answered or dismissed, never a
+//! question about a field the owner already answered about (WR4), never more asks than
+//! `max_questions`.
 
 use std::collections::BTreeMap;
 
@@ -139,6 +140,9 @@ pub struct FilterInput<'a> {
     pub states: &'a BTreeMap<String, KeyState>,
     /// The identities of the item's `answered` and `dismissed` findings.
     pub resolved: &'a [String],
+    /// WR4 (CR17): the union of the `keys` and `text_field` of the item's `answered` findings and
+    /// questions.
+    pub answered_keys: &'a [String],
     pub max_questions: u32,
     /// The text keys this run wrote or found unchanged (write outcome `written` / `unchanged`).
     pub written: &'a [String],
@@ -236,6 +240,15 @@ pub fn filter(candidates: &[Candidate], input: &FilterInput<'_>) -> Filtered {
         // 5. Never again once answered or dismissed; once per run.
         let id = identity(candidate, &keys);
         if input.resolved.contains(&id) || seen.contains(&id) {
+            continue;
+        }
+        // 5a (WR4, CR17, 08C §6 (3)). One question per thing: nothing is asked again about a
+        // field the owner already answered about.
+        if mode == Mode::Ask
+            && (keys.iter().any(|k| input.answered_keys.contains(k))
+                || (!candidate.text_field.is_empty()
+                    && input.answered_keys.contains(&candidate.text_field)))
+        {
             continue;
         }
         seen.push(id.clone());
@@ -347,6 +360,7 @@ mod tests {
                 layout: &layout(),
                 states: &states,
                 resolved: &resolved,
+                answered_keys: &[],
                 max_questions,
                 written: &written(),
             },
@@ -400,6 +414,7 @@ mod tests {
                 layout: &layout(),
                 states: &states,
                 resolved: &[],
+                answered_keys: &[],
                 max_questions: 3,
                 written: &written,
             },
@@ -436,10 +451,19 @@ mod tests {
         assert_eq!(typed.stored[0].identity, "field_vs_photos|custom.wood|");
     }
 
+    /// The modes with Missing in text set to Ask (the owner's choice; the default is a note
+    /// since CR17 WR3), for the rules below that concern asks.
+    fn asking() -> SafeguardModes {
+        SafeguardModes {
+            missing_in_text: "ask".into(),
+            ..SafeguardModes::default()
+        }
+    }
+
     #[test]
     fn w2_c21c_a_text_the_photographer_accepted_is_not_questioned() {
         let candidates = [finding(FindingType::MissingInText, &[ERA], REPORT)];
-        let modes = SafeguardModes::default();
+        let modes = asking();
         let accepted = run(
             &candidates,
             &modes,
@@ -492,7 +516,7 @@ mod tests {
 
     #[test]
     fn w2_c21e_at_most_max_questions_asks_and_questions() {
-        let modes = SafeguardModes::default();
+        let modes = asking();
         let candidates = [
             finding(FindingType::TextVsFacts, &[], "product.title"),
             finding(FindingType::MissingInText, &[WOOD], REPORT),
@@ -553,5 +577,42 @@ mod tests {
         let b = question(&[], "Who made it?");
         assert_eq!(identity(&a, &[]), "question|||is it a set");
         assert_ne!(identity(&a, &[]), identity(&b, &[]));
+    }
+
+    #[test]
+    fn cr17_c13a_one_question_per_thing() {
+        // CR17·C13(a) (WR4): an answered finding on Condition.Upholstery; a new question naming it
+        // (with Damage details) is not asked; one about Era is.
+        const UPHOLSTERY: &str = "custom.condition_upholstery";
+        const DAMAGE_DETAILS: &str = "custom.damage_details";
+        let layout: Vec<String> = [UPHOLSTERY, DAMAGE_DETAILS, ERA]
+            .iter()
+            .map(|k| (*k).to_owned())
+            .collect();
+        let answered = vec![UPHOLSTERY.to_owned()];
+        let states: BTreeMap<String, KeyState> = BTreeMap::new();
+        let out = filter(
+            &[
+                question(&[UPHOLSTERY, DAMAGE_DETAILS], "Is the fabric marked?"),
+                question(&[ERA], "Which decade is it from?"),
+            ],
+            &FilterInput {
+                modes: &SafeguardModes::default(),
+                layout: &layout,
+                states: &states,
+                resolved: &[],
+                answered_keys: &answered,
+                max_questions: 3,
+                written: &written(),
+            },
+        );
+        assert_eq!(
+            out.stored
+                .iter()
+                .map(|s| (s.kind.as_str(), s.keys.clone()))
+                .collect::<Vec<_>>(),
+            [("question", vec![ERA.to_owned()])]
+        );
+        assert!(out.dropped_questions.is_empty());
     }
 }

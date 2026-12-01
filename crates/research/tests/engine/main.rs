@@ -9,6 +9,7 @@ mod arranged;
 mod browse;
 mod chosen_fields;
 mod cr17_shop_read;
+mod cr17_writer_rules;
 mod cr1_spending;
 mod cr3_evidence;
 mod cr3_mentions;

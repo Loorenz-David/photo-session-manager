@@ -5,7 +5,10 @@ use std::{collections::BTreeMap, sync::Arc};
 use psm_core::ports::clock::Clock as _;
 use psm_research::writer::{
     api::{HitView, Requested, WriterApi, WriterStatus},
-    config::{Example, Instruction, LANGUAGES, Lengths, SafeguardModes, WriterSettings},
+    config::{
+        Example, Instruction, LANGUAGES, Lengths, SafeguardModes, WRITER_DEFAULTS_VERSION,
+        WriterSettings,
+    },
     note::NoteView,
     run::Origin,
 };
@@ -681,6 +684,8 @@ fn settings_of(dto: WriterSettingsDto) -> WriterSettings {
         stability_sentence: dto.stability_sentence,
         title_formula: dto.title_formula,
         dimensions_line: dto.dimensions_line,
+        // CR17 WR3: the form showed (and the owner saves) the settings under the current defaults.
+        defaults_version: WRITER_DEFAULTS_VERSION,
     }
 }
 
