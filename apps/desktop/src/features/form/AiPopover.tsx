@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ResearchLink } from '@/components/ResearchLink';
-import { ActionButton } from '@/components/ui/action-button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { AttributeValue } from '@/services/attributes';
 import { MentionText } from '@/components/photo/PhotoMention';
@@ -101,12 +100,13 @@ export function SuggestionBody({ value, onLooksRight, onClear, onSeeResearch, co
       {conflict ? (
         <>
           <div className="flex flex-wrap gap-1.5">
-            <ActionButton size="sm" variant="outline" action={async () => { onAct(); await conflict.onKeepPrevious(); }}>
+            {/* CR17 IR1: the decision shows at the tap; nothing waits for its call. */}
+            <Button size="sm" variant="outline" onClick={act(() => void conflict.onKeepPrevious())}>
               Keep previous
-            </ActionButton>
-            <ActionButton size="sm" action={async () => { onAct(); await conflict.onUseSuggestion(); }}>
+            </Button>
+            <Button size="sm" onClick={act(() => void conflict.onUseSuggestion())}>
               Use suggestion
-            </ActionButton>
+            </Button>
             <Button size="sm" variant="outline" onClick={act(conflict.onEdit)}>
               Edit
             </Button>
@@ -121,13 +121,13 @@ export function SuggestionBody({ value, onLooksRight, onClear, onSeeResearch, co
       ) : (
         <div className="flex gap-1.5">
           {value.ai_status === 'suggested' && (
-            <ActionButton size="sm" action={async () => { onAct(); await onLooksRight(); }}>
+            <Button size="sm" onClick={act(() => void onLooksRight())}>
               Looks right
-            </ActionButton>
+            </Button>
           )}
-          <ActionButton size="sm" variant="outline" action={async () => { onAct(); await onClear(); }}>
+          <Button size="sm" variant="outline" onClick={act(() => void onClear())}>
             Clear
-          </ActionButton>
+          </Button>
           <Button size="sm" variant="ghost" onClick={act(onSeeResearch)}>
             See research
           </Button>

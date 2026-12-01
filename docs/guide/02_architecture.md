@@ -1262,7 +1262,10 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   SessionsPanel, review buttons/keys/swipe, ArchivedView, `useWorkspaceState.ts`, `order.ts`,
   `outputs.ts`; shooting templates: ContainerGrid, TemplateInfoDialog, TemplateWarning, `templateDrop.ts`,
   `useTemplateView.ts`), `compose` (editor; see above), `form` (FormDialog, StepTabs, MetafieldInput, kinds,
-  ItemTypePicker, StockFields, AI pills, AiReviewTab, ResearchPanel), `publish` (PublishPopover, PublishProgress,
+  ItemTypePicker, StockFields, AI pills, AiReviewTab, ResearchPanel; CR17 IR: `useReviewDecisions.ts` holds the AI
+  review's pending decisions: `FormBody` shows `predictForm(stored form, pending)` everywhere (list, counts, fields,
+  "checked" state), the calls run one at a time on `FormDialog`'s action queue, one `getForm` when the last finishes,
+  a refused decision dropped with its toast; review buttons are plain buttons, never busy), `publish` (PublishPopover, PublishProgress,
   FailurePopover, NotificationsDrawer, `usePublish.ts`), `settings` (SettingsPage, CameraSection,
   FingerprintBox, StorageSection, StockSection, ResearchSection, ShopFieldPicker, `cameraSteps.ts`; a drawer of sections: SettingsNav, TemplatesSection, TemplateExample), `health`, `history`, `pending`.
 - **What a photo shows on the Mac (CR14 QP4, QP8):** `Thumb` (`PhotoTile.tsx`) and `StageImage` take Capture One's

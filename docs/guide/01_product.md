@@ -81,7 +81,11 @@ What the person sees; the mechanics are in `02_architecture.md` §Research.
   preset default"), the suggestion, confidence, reason and sources, and the same actions as the pill
   (`SuggestionBody`, shared with the popover, so the same rules and undo apply): Looks right / Clear, or a
   conflict's Keep previous / Use suggestion / Edit, where Edit goes to the field on its own step. **Show field**
-  goes to the field and opens its popover. **Accept all** is at the top of the tab. At zero the tab stays
+  goes to the field and opens its popover. **Accept all** is at the top of the tab. **Every review button answers at
+  the tap (CR17, 08A §7 (a)):** Accept / Looks right, Keep previous, Dismiss / Clear, a conflict's Use suggestion and
+  Keep previous, and Accept all show their result at once (the row leaves, the count drops, the field shows the
+  value); the work runs in order behind, the form is read again once when it is done, a refusal brings the suggestion
+  back with "<failure>: <reason>", and Next to review or closing never wait. At zero the tab stays
   visible and says why: research is running, hasn't run (and why it can't), every suggestion was
   checked, or the run suggested nothing. The form header's **"n to review"** chip and the session
   header's "AI · n to review" pill open the form on this tab. The header's Research button opens the **research

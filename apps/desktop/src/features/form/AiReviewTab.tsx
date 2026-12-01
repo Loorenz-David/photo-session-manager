@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, Check, CheckCheck, PencilLine, Sparkles, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ActionButton } from '@/components/ui/action-button';
 import { ResearchLink } from '@/components/ResearchLink';
 import { cn } from '@/lib/utils';
 import type { FormField, Group } from '@/services/attributes';
@@ -184,17 +183,18 @@ function ReviewRow({ entry, conflict, actions, sessionId }: { entry: ReviewEntry
       )}
 
       <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-        <ActionButton size="sm" action={actions.onAccept} title="Use the suggested value">
+        {/* CR17 IR1: a decision shows its result at the tap; the work runs behind, so no button waits. */}
+        <Button size="sm" onClick={() => void actions.onAccept()} title="Use the suggested value">
           <Check /> Accept
-        </ActionButton>
+        </Button>
         {actions.onKeepPrevious ? (
-          <ActionButton size="sm" variant="outline" action={actions.onKeepPrevious} title={prior ? `Keep ${jsonText(prior.value)}` : 'Keep the previous value'}>
+          <Button size="sm" variant="outline" onClick={() => void actions.onKeepPrevious?.()} title={prior ? `Keep ${jsonText(prior.value)}` : 'Keep the previous value'}>
             <Undo2 /> Keep previous
-          </ActionButton>
+          </Button>
         ) : actions.onDismiss ? (
-          <ActionButton size="sm" variant="outline" action={actions.onDismiss} title="Don't use the suggestion; the field stays empty">
+          <Button size="sm" variant="outline" onClick={() => void actions.onDismiss?.()} title="Don't use the suggestion; the field stays empty">
             <X /> Dismiss
-          </ActionButton>
+          </Button>
         ) : null}
         <Button size="sm" variant="ghost" onClick={actions.onEdit} title="Type your own value in the field">
           <PencilLine /> Edit
@@ -299,9 +299,9 @@ function ReviewBody({ entries, acceptable, status, anyAi, onLooksRight, onClear,
         <Button size="sm" variant="ghost" className="text-(--ai-foreground)" onClick={() => onSeeResearch(null)}>
           <Sparkles /> See research
         </Button>
-        <ActionButton size="sm" disabled={acceptable === 0} action={onAcceptAll}>
+        <Button size="sm" disabled={acceptable === 0} onClick={() => void onAcceptAll()}>
           <Check /> Accept all{acceptable > 0 ? ` (${acceptable})` : ''}
-        </ActionButton>
+        </Button>
       </div>
       <ul className="flex flex-col gap-3" aria-label="Suggestions to confirm">
         {entries.map(entry => {
