@@ -11,7 +11,8 @@
  *    read starts now iff nothing is being read or acted on.
  * 3. When a read returns: (1) applies; then one more read iff `wanted > shown`.
  * 4. When an action answer returns: its `session`, if present, is offered to (1); then one read iff
- *    `wanted > shown` or the answer had no `session`.
+ *    `wanted > shown` or the answer had no `session` (CR15 SY3 (4) v9: except the capture's answer, which carries
+ *    none by design: its state arrives with its `capture` message, so only `wanted > shown` reads).
  * 5. A socket open → `shown = null`, then one read.
  * So a burst of `session` messages during a read costs at most one more read, and the phone's own
  * actions cost none.
@@ -134,7 +135,7 @@ export class SessionSync {
    * was offered and before any read it causes starts. A refusal is thrown on (its handler decides
    * what the person is told); messages that arrived meanwhile are read then.
    */
-  async act<T extends ActionAnswer>(send: () => Promise<T>, onAnswer?: (answer: T) => void): Promise<T> {
+  async act<T extends ActionAnswer>(send: () => Promise<T>, onAnswer?: (answer: T) => void, options?: { sessionless?: boolean }): Promise<T> {
     this.acting += 1;
     const wantedAtStart = this.wanted;
     let answer: T;
@@ -149,7 +150,7 @@ export class SessionSync {
     const carried = answer !== null && typeof answer === 'object' && answer.session !== undefined;
     if (carried) this.offer({ session: answer.session ?? null, rev: answer.rev }, wantedAtStart, null);
     onAnswer?.(answer);
-    if (carried) this.follow();
+    if (carried || options?.sessionless) this.follow();
     else this.refresh();
     return answer;
   }

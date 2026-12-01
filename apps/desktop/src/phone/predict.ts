@@ -23,9 +23,12 @@ export type PhoneAction =
   | { kind: 'composition_reset'; session_id: number; photo_id: number; revision: number }
   /**
    * CR14 QP7: the shutter. `local` is the phone's own last drawn frame (an object URL) when live was shown and that
-   * frame is at most `QUICK_LOCAL_MS` old, else absent (the sweep alone). The Mac's route takes only `session_id`.
+   * frame is at most `QUICK_LOCAL_MS` old, else absent (the sweep alone). CR15 SF6: `shot` is the shot the person saw as
+   * current at the press (`{container_id: null}` = Free; absent: the Mac's current shot, an older capture), `tapped_at`
+   * the press in the Mac's clock (`null` without a clock offset) and `pressed_at` the press on the phone's clock (for
+   * `wait_ms`); only `session_id`, `shot` and SF5's fields go to the Mac.
    */
-  | { kind: 'capture'; session_id: number; local?: string | null };
+  | { kind: 'capture'; session_id: number; local?: string | null; shot?: { container_id: number | null }; tapped_at?: number | null; pressed_at?: number };
 
 /**
  * PL1: an action made on the phone and not yet in the Mac's view: its request id (PL4), whether it
@@ -196,12 +199,16 @@ function apply(view: PhoneSession, action: PhoneAction): Prediction {
       // in a templated session, at the end of Main in an untemplated one (PH6b), and the current
       // shot becomes the first not taken (`advance_after_binding` from none); an untemplated session
       // has no current shot.
+      // CR15 PL2 v9 (SF3): a capture that names its shot binds to that shot (a container not among the shots counts as
+      // none, CS3), else to the current shot. A named shot that already has a photo holds it without a waiting tile
+      // (the Mac's `incoming` needs an empty shot).
       const picture: WaitingPicture | null = action.local ? { local: action.local } : null;
-      const c = view.current?.kind === 'shot' ? view.current.container_id : null;
+      const c = action.shot !== undefined ? action.shot.container_id : view.current?.kind === 'shot' ? view.current.container_id : null;
       if (c !== null && view.shots.some(shot => shot.container_id === c)) {
-        const shots = view.shots.map(shot => (shot.container_id === c ? { ...shot, incoming: true, quick: picture } : shot));
+        const shots = view.shots.map(shot => (shot.container_id === c && shot.photo === null ? { ...shot, incoming: true, quick: picture } : shot));
         const bound = { ...view, shots };
-        return { view: { ...bound, current: shotCurrent(nextUntaken(shots.map(shot => shot.container_id), taken(bound), c)) } };
+        const takenSet = new Set([...taken(bound), c]);
+        return { view: { ...bound, current: shotCurrent(nextUntaken(shots.map(shot => shot.container_id), takenSet, c)) } };
       }
       const quick = view.incoming_quick ?? {
         extras: Array.from({ length: view.incoming.extras }, () => null),

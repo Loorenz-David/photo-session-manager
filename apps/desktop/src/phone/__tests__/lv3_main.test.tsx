@@ -361,7 +361,8 @@ test('lv3_c14a_the_shutter_presses_in_then_captures_with_a_flash', async () => {
   expect(disc()).toBe('scale(0.86)');
   expect(env.mac.posts('/capture')).toEqual([]);
   fireEvent.pointerUp(shutter(), { pointerId: 3 });
-  expect(env.mac.posts('/capture')).toEqual([{ session_id: 7 }]);
+  // CR15 SF6: the capture names the shot shown as current (A), with the tap time (no clock offset yet) and its wait.
+  expect(env.mac.posts('/capture')).toEqual([{ session_id: 7, shot: { container_id: 11 }, tapped_at: null, wait_ms: 0 }]);
   expect(flash().opacity).toBe('1');
   expect(buzzed(env, [80, 40, 120])).toBe(1);
   expect(disc()).toBe('scale(1)');

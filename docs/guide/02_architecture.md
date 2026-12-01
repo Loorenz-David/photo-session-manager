@@ -1502,6 +1502,18 @@ success is remembered and at most `FOCUS_FRESH_MS` (10 s, `domain/camera.rs`) ol
     `PhoneSocket.open`, or at the next socket open once `hello.boot` is the same; 8 s (`DRAG.pendingMs`) after the
     first send without an answer → dropped, one read, no notice; another `boot` at a socket open →
     `pending-drop-unanswered`. While anything is pending nothing lifts (`Dock` `pending`); swipes and taps stay.
+  - **The shutter lane (CR15 SF5, SF6, PL2/PL4/PL5 (b)/SY3 (4) v9; `PhoneApp.tsx` `onCapture`, `sendCapture`).** A
+    capture is **sent at once when made**, outside the one-at-a-time queue (the queue skips `capture` actions; the
+    others keep their order among themselves): `onCapture` names `shot` = the current shot of the view shown (the
+    pending actions applied; `{container_id: null}` for Free), `tapped_at` = the press + `PhoneSocket.clockOffset()`
+    (CK2; `null` before the first `clock` answer) and `pressed_at`; `capture-add` (reducer) drops the **unsent** shot
+    choices (`current` actions) before it (the capture carries the choice), then `sendCapture` posts it at once with
+    `wait_ms` = the request's start − the press. Its answer `{capture_id, rev}` starts no read (`SessionSync.act` with
+    `sessionless`: only `wanted > shown` reads); it ends on the `capture` message as before. No HTTP answer → it waits
+    beside the queue (`captureWaiting`) and goes again with its id 1 s later while the socket is open, or at the next
+    open. A `shot_filled` refusal of a shot choice whose shot a pending capture names is dropped without its notice.
+    `predict` binds a capture to `action.shot` when given (a container not among the shots → none), else the current
+    shot (case 28 `capture_named_shot` of the case file).
   - **The shutter (CR14 QP7).** `onCapture` makes a `capture` pending action: `predict` binds the current shot (it
     becomes `incoming`, CS5) and moves the current shot as `advance_after_binding` does; in Free one more waiting tile
     (Condition, or the end of Main untemplated) and the first shot not taken. Its `local` is an object URL of

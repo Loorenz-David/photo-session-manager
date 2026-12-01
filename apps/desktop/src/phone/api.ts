@@ -179,8 +179,13 @@ async function request<T>(method: 'GET' | 'POST', path: string, token: string, b
 export const hello = (token: string) => request<Hello>('GET', '/hello', token);
 export const session = (token: string) => request<PhoneSessionView>('GET', '/session', token);
 /** Every action wrapper takes the action's request id (RQ1, PL4): a resend with the same id is done once. */
-export const capture = (token: string, session_id: number, requestId: string) =>
-  request<{ capture_id: string } & ActionAnswer>('POST', '/capture', token, { session_id }, requestId);
+/**
+ * CR15 SF3, SF5, SF6: the shutter names the shot the person saw as current (`{container_id: null}` = Free), the press in
+ * the Mac's clock (`tapped_at`, `null` while no clock offset is known) and the phone's wait from the press to this
+ * request (`wait_ms`). The answer is `{capture_id, rev}` (no session, SF2).
+ */
+export const capture = (token: string, session_id: number, shot: { container_id: number | null }, tapped_at: number | null, wait_ms: number, requestId: string) =>
+  request<{ capture_id: string } & ActionAnswer>('POST', '/capture', token, { session_id, shot, tapped_at, wait_ms }, requestId);
 export const focus = (token: string, session_id: number, x: number, y: number) =>
   request<{ focus_id: string }>('POST', '/focus', token, { session_id, x, y });
 export const focusClear = (token: string, session_id: number) => request<{ focus_id: string }>('POST', '/focus/clear', token, { session_id });

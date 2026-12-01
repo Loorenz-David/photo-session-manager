@@ -337,6 +337,17 @@ const READY: &str = r#"{"timestamp":"2026-11-06T10:00:00.000Z","source":"sdk","e
 /// `current`: `before` from `GET /session`, the phone's `POST /capture`, the fake helper's
 /// `capture.exposed` for it, then `after` from `GET /session` once the exposure is bound.
 fn capture_case(name: &str, current: impl FnOnce(&U1) -> Current) -> Value {
+    capture_case_with(name, |_, _, _| {}, current, |_| None)
+}
+
+/// CR15 C14 (SF3, PL2 v9): `capture_case` with `prepare` run on the fixture first and the shot the capture names
+/// (`shot`: `{container_id}`, or `None` for a body without it).
+fn capture_case_with(
+    name: &str,
+    prepare: impl FnOnce(&TestApp, i64, &U1),
+    current: impl FnOnce(&U1) -> Current,
+    shot: impl FnOnce(&U1) -> Option<Value>,
+) -> Value {
     let a = TestApp::with_camera_script(READY).unwrap();
     let connected = std::time::Instant::now() + std::time::Duration::from_secs(5);
     while !a
@@ -351,20 +362,31 @@ fn capture_case(name: &str, current: impl FnOnce(&U1) -> Current) -> Value {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     let (s, ids) = build_u1(&a);
+    prepare(&a, s, &ids);
     // As `choose_shot_on_its_way`: past FIFO_WINDOW_MS and LATE_REPORT_MS from the fixture's files.
     a.clock.advance(310_000);
     set(&a, s, current(&ids));
+    let shot = shot(&ids);
     let phone = TestPhone::start(&a);
     let token = phone.pair(&a);
     let (status, view) = send("GET", &phone.url("/api/phone/v1/session"), &token, None);
     assert_eq!(status, 200, "{name}: GET /session");
     let before = view["session"].clone();
-    let action = json!({"kind": "capture", "session_id": s});
+    let (action, body) = match shot {
+        Some(shot) => (
+            json!({"kind": "capture", "session_id": s, "shot": shot}),
+            json!({"session_id": s, "shot": shot}),
+        ),
+        None => (
+            json!({"kind": "capture", "session_id": s}),
+            json!({"session_id": s}),
+        ),
+    };
     let (status, answer) = send(
         "POST",
         &phone.url("/api/phone/v1/capture"),
         &token,
-        Some(json!({"session_id": s})),
+        Some(body),
     );
     assert_eq!(status, 200, "{name}: POST /capture {answer}");
     let id = answer["capture_id"]
@@ -391,7 +413,7 @@ fn capture_case(name: &str, current: impl FnOnce(&U1) -> Current) -> Value {
     json!({"name": name, "before": masked(before), "action": action, "after": masked(view["session"].clone())})
 }
 
-/// The 25 cases of the plan, in its order, then CR14's two shutter cases (26, 27).
+/// The 25 cases of the plan, in its order, then CR14's two shutter cases (26, 27), then CR15's named shot (28).
 fn cases() -> Vec<Value> {
     let mut v = vec![
         u1_case(
@@ -528,6 +550,26 @@ fn cases() -> Vec<Value> {
         Current::Shot(ids.containers[1])
     }));
     v.push(capture_case("capture_in_free", |_| Current::Free));
+    // CR15 C14(a) (SF3): as case 26 (current B), C emptied first (its photo retaken), the capture naming C.
+    v.push(capture_case_with(
+        "capture_named_shot",
+        |a, s, ids| {
+            template_placement::retake(
+                &HandAction {
+                    store: a.store(),
+                    clock: a.clock.as_ref(),
+                    events: a.events.as_ref(),
+                    history: a.app.history.as_ref(),
+                    shots: a.app.camera_runtime.current_shots(),
+                },
+                s,
+                ids.containers[2],
+            )
+            .unwrap();
+        },
+        |ids| Current::Shot(ids.containers[1]),
+        |ids| Some(json!({"container_id": ids.containers[2]})),
+    ));
     v
 }
 
@@ -547,7 +589,7 @@ fn cr13_c4a_the_case_file_is_what_the_mac_answers() {
         .iter()
         .map(|c| c["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names.len(), 27);
+    assert_eq!(names.len(), 28);
     let path = case_file();
     if std::env::var("PSM_WRITE_CASES").as_deref() == Ok("1") {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();

@@ -184,6 +184,11 @@ export type Action =
   | { type: 'view'; view: PhoneSession | null; rev?: number }
   /** PL4: an action made: shown at once, sent in its turn. */
   | { type: 'pending-add'; entry: PendingAction }
+  /**
+   * CR15 SF6: a capture made: the unsent shot choices before it (of its session) leave without being sent (the capture
+   * carries the choice in its `shot`), then it is shown like any pending action.
+   */
+  | { type: 'capture-add'; entry: PendingAction }
   /** PL4: it went out (`at`: the time of its first send is kept). */
   | { type: 'pending-sent'; request_id: string; at: number }
   /** PL5 (c): no HTTP answer: it stays shown, unsent, to be sent again with the same id. */
@@ -251,6 +256,11 @@ export function reduce(state: PhoneState, action: Action): PhoneState {
     }
     case 'pending-add':
       return withPending(state, state.mac, state.macRev, [...state.pending, action.entry]);
+    case 'capture-add': {
+      const session = action.entry.action.session_id;
+      const kept = state.pending.filter(entry => entry.sent || entry.action.kind !== 'current' || entry.action.session_id !== session);
+      return withPending(state, state.mac, state.macRev, [...kept, action.entry]);
+    }
     case 'pending-sent':
       return withPending(state, state.mac, state.macRev, state.pending.map(entry => (entry.request_id === action.request_id ? { ...entry, sent: true, first_sent_at: entry.first_sent_at ?? action.at } : entry)));
     case 'pending-unsent':

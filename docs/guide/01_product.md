@@ -295,7 +295,17 @@ label printed itself. Same key and store as conversations; labels need the scope
     second) on that shot at once and moves to the next shot straight away, as the Mac will; the Mac's quick picture
     replaces it once loaded; if the camera does not fire, the shot comes back with "Not taken. Try again." **Reframe**
     works on a photo showing its quick picture, from the moment its file has reached the Mac (a few seconds after the
-    shutter); a waiting tile takes no tap.
+    shutter); a waiting tile takes no tap. **CR15:** the Mac's window may now read the quick-picture folder, so the Mac
+    really shows it (containers, tiles, the large view), and the hover peek and the search window's pinned photo show it
+    too.
+  - **The shutter first (CR15, book 10J LV-D24 (1), (2), (5), (6)).** The phone sends the shutter the moment it is
+    pressed, beside any action still waiting for its answer, and names the shot the person saw as current, so the photo
+    lands there even when a shot choice made just before has not reached the Mac yet (that choice is carried by the
+    shutter and not sent). On the Mac the shutter never waits for another phone action nor for a session view; its answer
+    is only its id. After a tap-to-focus that succeeded in the last 10 s (and no new tap or clear since) the camera fires
+    without focusing again, also from the Mac's own shutter. The Mac reuses one session view per revision (for at most
+    2 s, or until a shot on its way ends) and logs what each view cost (`phone.view`) and when the person tapped
+    (`capture.tap`).
   - **Shot dock.** Template shots in shooting order with their final numbers, extra Main images, the **Free shot** tile
     (in a templated session its captures are Condition, card LV7), then Condition images (C1…). 56 px tiles that
     **scroll sideways**; a **tap** selects an empty shot or opens an image's preview (LV6, book 10J LV-D19: no
@@ -448,4 +458,5 @@ label printed itself. Same key and store as conversations; labels need the scope
 | 10G §11 rule 4 'a photo already placed keeps its place' = it keeps its **shot** (its slot is remapped to the same container's number when a change of rule renumbers; CR8 RU3) | `services/template_rules.rs::settle` (`remap`), `session_template_rules` | `10G` §11 rule 4 "keeps its place and framing" | orchestrator (`master_plan_corrections.md` §5 RU3, §8 v6) |
 | 10G §12 rule 4 'once dragged in a set' = once the **Original's shots are reordered** in that set; a drag that only moves an added shot among the Original's shots keeps the set following the Original (CR10 RE1 amended) | `services/template_rules.rs::rule_shots_order_set`, `mechanisms/template.rs::sequences` | `10G` §12 rule 4 "once dragged in a set, that set keeps its own order" | orchestrator (`master_plan_corrections.md` §5 RE1 v7, §8 v7) |
 | 10J LV-D23 (3) "crop and frame on the quick picture" = once the photo's file has reached the Mac (≈ 1–5 s after the shutter on Wi-Fi); before that the waiting tile shows the quick picture and takes no tap (CR14 QP5) | `crates/core/src/services/arrival.rs` (the quick frame at arrival), `apps/desktop/src/phone/components/PhotoDrawer.tsx` (`canReframe`) | `10J` LV-D23 (3) "the person can crop and frame on the quick picture" | orchestrator (`master_plan_corrections.md` §8 v8) |
+| 10J LV-D24 (2) "no second focusing" also holds for the Mac's own shutter (every app capture through the direct camera; the camera body's own button is the camera's) (CR15 SF4) | `crates/integrations/src/camera/direct/adapter.rs` (`FocusMemory`, `capture`) | `10J` LV-D24 (2) speaks of the person tapping to focus on the phone and the shutter | orchestrator (`master_plan_corrections.md` §8 v9) |
 | 10J LV-D22 'holding live in the Preview' = the Preview's hold over the template (it shows no live): simplified view removes its TEMPLATE pill and the overlay bar's word (CR7·U1, SV4) | `apps/desktop/src/phone/components/Preview.tsx` (`simple`) | `10J` LV-D22 (1) "while holding live in the Preview" | orchestrator |

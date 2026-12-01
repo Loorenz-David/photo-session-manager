@@ -41,8 +41,8 @@ const PAGE = `${Math.random().toString(36).slice(2)}00000000`.slice(0, 8);
 let requestCount = 0;
 const nextRequestId = () => `${PAGE}-${++requestCount}`;
 
-/** The action's request, with its request id (RQ1). */
-function post(token: string, action: PhoneAction, id: string) {
+/** The action's request, with its request id (RQ1); `at` is when it starts (the phone's clock). */
+function post(token: string, action: PhoneAction, id: string, at: number) {
   switch (action.kind) {
     case 'current': return setCurrent(token, action.session_id, action.container_id, id);
     case 'retake': return retake(token, action.session_id, action.container_id, id);
@@ -51,7 +51,12 @@ function post(token: string, action: PhoneAction, id: string) {
     case 'delete': return deletePhoto(token, action.photo_id, action.session_id, id);
     case 'composition': return saveComposition(token, action.photo_id, action.session_id, action.revision, action.values, id);
     case 'composition_reset': return resetComposition(token, action.photo_id, action.session_id, action.revision, id);
-    case 'capture': return capture(token, action.session_id, id);
+    case 'capture': {
+      // CR15 SF5, SF6: the shot it names, the press in the Mac's clock, and the wait from the press to this request.
+      const shot = action.shot ?? { container_id: null };
+      const wait = Math.max(0, at - (action.pressed_at ?? at));
+      return capture(token, action.session_id, shot, action.tapped_at ?? null, wait, id);
+    }
   }
 }
 
@@ -172,8 +177,9 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   const send = useRef<(entry: PendingAction) => Promise<void>>(async () => undefined);
   send.current = async entry => {
     const id = entry.request_id;
-    inFlight.current = id;
-    dispatch({ type: 'pending-sent', request_id: id, at: Date.now() });
+    if (entry.action.kind !== 'capture') inFlight.current = id;
+    const at = Date.now();
+    dispatch({ type: 'pending-sent', request_id: id, at });
     if (!bounds.current.has(id)) {
       bounds.current.set(id, setTimeout(() => {
         // (d) No answer in time: it leaves with what was stacked on it, and the Mac is asked what is true.
@@ -186,14 +192,15 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         sync.refresh();
       }, DRAG.pendingMs));
     }
+    const lane = entry.action.kind === 'capture';
     try {
-      await sync.act(() => post(token, entry.action, id), answer => {
+      await sync.act(() => post(token, entry.action, id, at), answer => {
         // CR14 QP7: the Mac accepted a capture: it stays shown (and its 8 s bound runs) until the camera's report.
-        const captureId = entry.action.kind === 'capture' ? (answer as { capture_id?: string }).capture_id : undefined;
+        const captureId = lane ? (answer as { capture_id?: string }).capture_id : undefined;
         if (captureId !== undefined) return accepted.current(id, captureId);
         clearBound(id);
         if (isPending(id)) dispatch({ type: 'pending-answered', request_id: id, rev: answer.rev ?? null });
-      });
+      }, { sessionless: lane });
       if (inFlight.current === id) inFlight.current = null;
     } catch (error) {
       if (inFlight.current === id) inFlight.current = null;
@@ -202,6 +209,18 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         // (c) The request got no HTTP answer: it stays shown and is sent again with the same id.
         if (isPending(id)) {
           dispatch({ type: 'pending-unsent', request_id: id });
+          if (lane) {
+            // CR15 SF6: a capture waits beside the queue, never in it.
+            captureWaiting.current.add(id);
+            if (socket.current?.open) {
+              setTimeout(() => {
+                if (!socket.current?.open) return;
+                captureWaiting.current.delete(id);
+                nextTurn();
+              }, RESEND_MS);
+            }
+            return nextTurn();
+          }
           waiting.current = true;
           if (socket.current?.open) {
             resend.current = setTimeout(() => {
@@ -216,20 +235,39 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       }
       clearBound(id);
       if (isPending(id)) {
-        // (b) Refused: it leaves, and so does what was stacked on it; the person is told why.
+        // (b) Refused: it leaves, and so does what was stacked on it; the person is told why. CR15 PL5 (b) v9: a shot
+        // choice refused `shot_filled` whose shot a later pending capture names says nothing (the capture carries it).
+        const carried = error.code === 'shot_filled' && entry.action.kind === 'current' && carriedByCapture(entry.action.container_id);
         if (error.code === 'session_changed') dispatch({ type: 'pending-drop-session', session_id: entry.action.session_id });
         else dispatch({ type: 'pending-drop', request_id: id });
-        notice(error.code);
+        if (!carried) notice(error.code);
         sync.refresh();
       }
     }
     nextTurn();
   };
+  /** CR15 PL5 (b) v9: a capture still pending names shot `container_id`. */
+  const carriedByCapture = (container_id: number | null) => latest.current.pending.some(entry =>
+    entry.action.kind === 'capture' && entry.action.shot !== undefined && entry.action.shot.container_id === container_id);
+  /** CR15 SF6: the captures sent now (beside the queue), and those waiting to be sent again after no HTTP answer. */
+  const captureSending = useRef(new Set<string>());
+  const captureWaiting = useRef(new Set<string>());
+  const sendCapture = (entry: PendingAction) => {
+    const id = entry.request_id;
+    if (captureSending.current.has(id)) return;
+    captureSending.current.add(id);
+    void send.current(entry).finally(() => captureSending.current.delete(id));
+  };
   useEffect(() => {
-    if (inFlight.current !== null || waiting.current) return;
     const { mac, pending } = latest.current;
-    // A capture the Mac accepted is not sent again: it waits for the camera's report (QP7).
-    const index = pending.findIndex(entry => entry.answered_rev === null && entry.awaiting === undefined);
+    // CR15 SF6: a capture is sent at once, outside the one-at-a-time order (also again, with its id, after no answer).
+    for (const entry of pending) {
+      if (entry.action.kind === 'capture' && !entry.sent && entry.answered_rev === null && entry.awaiting === undefined
+        && !captureWaiting.current.has(entry.request_id)) sendCapture(entry);
+    }
+    if (inFlight.current !== null || waiting.current) return;
+    // A capture is not in this order; one the Mac accepted is not sent again: it waits for the camera's report (QP7).
+    const index = pending.findIndex(entry => entry.answered_rev === null && entry.awaiting === undefined && entry.action.kind !== 'capture');
     if (index < 0) return;
     const entry = pending[index];
     const before = shownOf(mac, pending.slice(0, index));
@@ -274,6 +312,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     }
     lastBoot.current = { boot };
     stopWaiting();
+    captureWaiting.current.clear();
     nextTurn();
   };
 
@@ -448,11 +487,28 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
    */
   const onCapture = () => {
     if (!view) return;
+    // CR15 SF5: the press, and in the Mac's clock when the phone knows the offset (CK2).
+    const pressed_at = Date.now();
+    const offset = socket.current?.clockOffset() ?? null;
+    const tapped_at = offset === null ? null : Math.round(pressed_at + offset);
     buzz(HAPTIC.capture);
     dispatch({ type: 'flash' });
     const frame = canvas.current?.lastFrame() ?? null;
     const local = frame && liveShown(latest.current) && Date.now() - frame.at <= QUICK_LOCAL_MS ? URL.createObjectURL(frame.jpeg) : null;
-    if (!act({ kind: 'capture', session_id: view.id, local }) && local) URL.revokeObjectURL(local);
+    // CR15 SF6: it names the shot the person sees as current (the pending actions applied).
+    const shown = latest.current.view;
+    const shot = { container_id: shown?.current?.kind === 'shot' ? shown.current.container_id : null };
+    const action: PhoneAction = { kind: 'capture', session_id: view.id, local, shot, tapped_at, pressed_at };
+    const check = shown ? predict(shown, action) : { refused: 'session_changed' };
+    if ('refused' in check) {
+      notice(check.refused);
+      if (local) URL.revokeObjectURL(local);
+      return;
+    }
+    const entry: PendingAction = { request_id: nextRequestId(), action, sent: false, first_sent_at: null, answered_rev: null };
+    dispatch({ type: 'capture-add', entry });
+    // Sent at once, beside whatever action is in flight.
+    sendCapture(entry);
   };
 
   /** The person chooses the current shot (`null` = Free shot): shown at once, the Mac decides (PL2's CS7 `set`). */

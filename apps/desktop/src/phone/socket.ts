@@ -120,6 +120,11 @@ export class PhoneSocket {
     return this.generation;
   }
 
+  /** CR15 SF5: Mac clock − phone clock (CK2), `null` before the first `clock` answer. */
+  clockOffset(): number | null {
+    return this.clock.offset();
+  }
+
   /** CR13 PL5 (c): the socket is open now (an action without an HTTP answer is sent again only then). */
   get open(): boolean {
     return this.socket !== null && this.socket.readyState === WebSocket.OPEN;

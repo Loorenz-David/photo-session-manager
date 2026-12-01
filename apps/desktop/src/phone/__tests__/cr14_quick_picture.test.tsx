@@ -131,7 +131,8 @@ test('cr14_c11a_the_shutter_shows_the_phones_own_frame_and_moves_on_at_once', as
   expect(sources(front())).toEqual(['blob:frame-1']);
   expect(over(front())).toBe(1);
   expect(current()).toBe('03 · Container 3');
-  expect(env.mac.posts('/capture')).toEqual([{ session_id: 7 }]);
+  // CR15 SF6: the capture names the shot shown as current (A), with the tap time (no clock offset yet) and its wait.
+  expect(env.mac.posts('/capture')).toEqual([{ session_id: 7, shot: { container_id: 11 }, tapped_at: null, wait_ms: 0 }]);
 });
 
 test('cr14_c11b_without_a_live_frame_the_shot_shows_the_sweep_alone', async () => {

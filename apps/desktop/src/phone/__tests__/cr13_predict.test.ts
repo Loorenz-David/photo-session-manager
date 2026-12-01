@@ -65,6 +65,9 @@ describe('CR13·C5 predict equals the Mac', () => {
   // CR14·C14(b) (QP7, CS5): the shutter — the current shot on its way and the next not taken current; in Free one more
   // Condition on its way and the first not taken current.
   test.each(named(['capture_on_current_shot', 'capture_in_free']))('cr14_c14b_capture_$name', entry => expectTheMacs(entry, false, true));
+  // CR15·C14(b) (PL2 v9, SF3): a shutter that names its shot binds there (C on its way), and the current shot is the
+  // next not taken after C.
+  test.each(named(['capture_named_shot']))('cr15_c14b_capture_$name', entry => expectTheMacs(entry, false, true));
   test('cr13_c5g_another_sessions_action_is_refused_session_changed', () => {
     const [entry] = named(['other_session']);
     expect(predict(entry.before, entry.action)).toEqual({ refused: 'session_changed' });
