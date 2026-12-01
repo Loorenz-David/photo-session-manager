@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR18 — Installing a new version just works (changelog D29; book 11 "Updating to a new version", decisions 1–4)
 
-**Tracker:** IMPLEMENTED (2026-12-01, claude-opus) — fix 1: R1-B1 resolved, `tools/release/release.sh` step 3 reads the signature with `codesign -dv --verbose=2` (`Authority=` lines present; `Signature=adhoc` still present); suite `cr18_smooth_updates::` 19/19, clippy, fmt, typecheck green. (Review r1 was CHANGES_REQUESTED with that one B1; 6 notes in `backlog_corrections/CR18_smooth_updates.md`.)
+**Tracker:** APPROVED (2026-12-01, opus) — re-review r2: APPROVED_WITH_NOTES. R1-B1 resolved as corrected (`release.sh` step 3 reads `codesign -dv --verbose=2`; both branches checked on real output); fix perimeter = `release.sh` + bookkeeping; suite `cr18_smooth_updates::` 19/19, clippy, fmt, typecheck green; no blocking item, triage empty; r1's 6 notes stay in `backlog_corrections/CR18_smooth_updates.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -446,3 +446,17 @@ greps are unchanged. Checked by reading real output on this Mac (read-only `code
 **Runs, once each, one at a time:** `bash -n` ok; `cargo test -p psm-testkit --test suite cr18_smooth_updates::` 19/19;
 `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo fmt --all -- --check` clean; `npm run typecheck` ok.
 No shared code changed, so no full suite. Divergences: none. Files: `tools/release/release.sh`, this file, the fix handoff.
+
+### 2026-12-01 — re-review r2 (opus): APPROVED_WITH_NOTES
+**Gate:** Tracker `IMPLEMENTED` with the fix note; checkpoint `413f8795` present. **Perimeter:** `git show --stat
+413f8795` = `tools/release/release.sh` (1 line), this file (Tracker line + the fix r2 entry), the fix handoff; nothing
+else; `git diff 413f8795 HEAD` outside `docs/implementation/prompts/` is empty; `git status` clean.
+**R1-B1 → resolved as corrected.** Line 144 is `details="$(codesign -dv --verbose=2 "$app" 2>&1)"`; the two greps are
+unchanged. Checked read-only on this Mac: `/Applications/Claude.app` → 0 `Authority=` lines at `-dv`, three at
+`-dv --verbose=2` (so `grep -F "Authority=<identity>"` now has lines to match); the installed ad hoc
+`/Applications/Session Manager.app` → `Signature=adhoc` at `-dv --verbose=2` (the ad hoc branch still passes). No
+suite test reaches line 144 (C8 runs `--dry-run`, which exits before step 3, and `--package`, which is step 5 only); none
+is asked for, as in r1 (real build and signing stay outside the suite). **Runs, once each, one at a time:** `bash -n` ok;
+`cargo test -p psm-testkit --test suite cr18_smooth_updates::` 19/19; clippy `-D warnings` clean; `cargo fmt --check`
+clean; `npm run typecheck` ok. **Triage:** no blocking item remains; nothing to classify. **Notes:** r1's six stay open
+in `backlog_corrections/CR18_smooth_updates.md` (note 1's code half is now fixed; its contract-text half remains).

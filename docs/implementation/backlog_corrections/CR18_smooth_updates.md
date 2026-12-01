@@ -28,3 +28,6 @@
   - Why it matters: wording only; the owner would see the app gone or half-quit and read "Nothing was changed."
 - **CR18 reviewer r1 (note): the implementer wrote the tracker actor as `codex`** on the prompt's instruction while
   running on Claude Opus (`PSM_IMPLEMENTER=claude`).
+- **CR18 reviewer r2 (status): note 1's code half is fixed, its contract half is open.**
+  - Fix r2 made `release.sh` step 3 read `codesign -dv --verbose=2`. `master_plan_corrections.md` §5 RS3 and the plan's
+    "What planning found" still say `codesign -dv`. The re-review added no new note; the six above carry forward as written.
