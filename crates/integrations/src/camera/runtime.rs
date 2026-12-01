@@ -496,6 +496,8 @@ impl CameraRuntime {
                 capture_root: ledger.capture_root.clone(),
                 shared: self.ledger_shared.clone(),
                 current_shots: self.current_shots.clone(),
+                live: ledger.live.clone(),
+                quick_folder: ledger.quick_folder.clone(),
             });
         }
     }
@@ -686,9 +688,21 @@ impl CameraRuntime {
             capture_root: self.capture_root_fn(),
             shared: self.ledger_shared.clone(),
             current_shots: self.current_shots.clone(),
+            live: Some(self.live_hub.clone()),
+            quick_folder: self.paths.quick(),
         });
         if let Err(error) = ledger.recover_pending() {
             tracing::warn!(%error, "camera ledger recovery failed");
+        }
+        // QP6 (CR14) at start: the quick pictures whose file never came or that are older than
+        // a day go.
+        if let Err(error) = psm_core::services::quick_pictures::QuickPictures::new(
+            ledger.store.clone(),
+            ledger.quick_folder.clone(),
+        )
+        .sweep(self.clock.now_ms())
+        {
+            tracing::warn!(%error, "quick.sweep_failed");
         }
         *self.binding.write().expect("camera binding") = Some(binding);
         self.set_auto_take_back(settings.auto_take_back);

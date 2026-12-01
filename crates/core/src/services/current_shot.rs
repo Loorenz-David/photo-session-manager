@@ -71,6 +71,9 @@ pub(crate) struct ShotPlan {
     pub held: HashSet<i64>,
     /// PH6b: the reported shutters on the way that are bound to no container (→ Condition).
     pub held_free: u32,
+    /// QP3 (CR14): each reported shutter on the way, in shot order: its exposure and the container
+    /// its slot is bound to (`None` → Condition).
+    pub holds: Vec<(i64, Option<i64>)>,
 }
 
 /// The containers of the template in shooting order (`shoot_no` ascending).
@@ -120,6 +123,7 @@ pub(crate) fn shot_plan(
         photos: HashMap::new(),
         held: HashSet::new(),
         held_free: 0,
+        holds: Vec::new(),
     };
     for (i, slot) in shot_order::slot_owners(shots, tx.hold_times(session_id, now)?)
         .into_iter()
@@ -143,13 +147,17 @@ pub(crate) fn shot_plan(
                     },
                 );
             }
-            Occupant::Hold(_) => match owner_binding.map(|b| in_template(b, template)) {
+            Occupant::Hold(exposure) => match owner_binding.map(|b| in_template(b, template)) {
                 Some(ShotBinding {
                     container_id: Some(c),
                 }) => {
                     plan.held.insert(c);
+                    plan.holds.push((exposure, Some(c)));
                 }
-                Some(ShotBinding { container_id: None }) => plan.held_free += 1,
+                Some(ShotBinding { container_id: None }) => {
+                    plan.held_free += 1;
+                    plan.holds.push((exposure, None));
+                }
                 None => {}
             },
         }

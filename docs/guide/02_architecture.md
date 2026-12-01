@@ -496,6 +496,20 @@ query per RAW).
    candidate rule is unchanged: **a `.jpg` written into a capture folder is never an arrival** (RAWs only).
 4. `CaptureOneFollow` (`follow.rs`): sets Capture One's current collection to the folder and calls
    `sync_folder` so the variant appears in seconds (P65); applies the Style once (`raw_state.style_applied_at`).
+4a. **The quick picture (CR14 QP1–QP4, QP6; `services/quick_pictures.rs`).** At every exposure the ledger
+   (`LedgerService::exposure_observed`, under the worker lock, after `bind_exposure`) keeps the live hub's newest
+   frame (`LiveViewHub::newest`, no pull) as `<data>/quick/<exposure id>.jpg` + a `quick_pictures` row, unless there is
+   none (`quick.none reason=no_live`) or it is older than `QUICK_MAX_AGE_MS` (2 s) at the exposure (`reason=stale`).
+   The binding's events are held until the row is written, so the first read after `SessionChanged` already shows it.
+   A photo meets its quick picture through its delivery (`camera_deliveries.final_path = photos.raw_path`, the
+   delivery's `exposure_id`); at arrival (`ArrivalService::accept`, after `place_arrival`) and at a late match (the
+   ledger, after `keep`) the photo takes the quick picture's size as P58's provisional camera frame
+   (`adopt_frame`, `FrameSource::Camera`), so the embedded-JPEG job's frame is skipped. What a photo shows, first
+   that exists: adjusted preview → quick picture → embedded JPEG → thumbnail (`phone_view::preview_file`, Mac
+   `PhotoResponse.quick_preview_path`). Removed (row first, then file; `quick.dropped reason=`): when Capture One's
+   preview of the RAW is committed (`PreviewService`, `preview`), and by `QuickPictures::sweep` at each exposure and
+   at each ledger bind (start) when the exposure is past CS4a's window with no photo (`never_came`) or the row is
+   older than `QUICK_KEEP_MS` (24 h, `expired`). The exposure's binding, placement and files are untouched.
 5. `PreviewService` (`services/previews.rs`): asks Capture One to `process` the variant with `PSM Preview`;
    the `processing_done` hook returns → `adjusted-<g>.jpg` + `thumb-<g>.jpg`; stale after an edit
    (`variant_adjusted` hook or settings-sidecar fingerprint), re-render after `preview_delay_s`
@@ -519,6 +533,11 @@ session is Ready and Capture One is idle, P69) → `render_output` job (`integra
 → `infra/imaging/render.rs`: turn, flip, straighten, crop, resize, JPEG 4:4:4 sRGB with `output_format`
 `{long_edge, quality}`) → `outputs/<pk>/<uid12>-<slot>-g<gen>-r<rev>-<format_key>.jpg`. Recipes are
 checked and repaired before each render batch (10F §5).
+**The provisional frame (P58, CR14 QP4).** A composition is fractions of a frame. Until Capture One's preview measures
+it, the frame is a camera one (`frame_source` `camera`): the quick picture's size (1024 × 680, the live frame) when the
+photo has one, else the embedded JPEG's. Capture One's frame replaces it keeping the fractions; `refit_rect` restores a
+shape-constrained rect that no longer validates; the other orientation remakes a default framing and turns a framing
+made by hand into `needs_review` ("Re-frame"). So a crop made on the quick picture is the real photo's crop.
 
 ### Export (book `07` §Completion, `05A` MC-8)
 `export_run` → `ExportService::run` (`services/export.rs`): refuses with `needs_review{photos}` if a
@@ -1166,11 +1185,13 @@ recorded stage of one run, optionally with another model, effort or instructions
 ## Persistence
 | Where | What |
 |---|---|
-| `~/Library/Application Support/com.loorenz.sessionmanager/` (`PSM_DATA_DIR` overrides; `AppPaths`, master plan §6.3) | `session_manager.db` (SQLite, WAL) · `settings.json` (0600) · `previews/<pk[0..2]>/<pk>/{original.jpg, adjusted-<g>.jpg, thumb-<g>.jpg}` · `masters/…/master-<g>.tif` · `outputs/…` · `hooks/*.scpt` + `hooks/jxa/*.js` · `spool/`, `spool/bad/` · `logs/psm.<yyyy-mm-dd>.log` · `backup/session_manager-<stamp>.db` (last 30) · `camera/sony/<ver>/` (support package + sidecar copy) · `camera/fingerprints/` · `camera/staging/` · `research/images/<sha[0..2]>/<sha>.jpg` (research copies of photos, listing images) · `templates/<template id>/<uuid>.jpg` (shooting-template examples) · `previews/remote/<item id>/cover-<12 hex of sha256(media id)>.jpg` (H2: a remote item's row picture, 320 px, one per item) · `previews/remote/search/<16 hex of sha256(url without query)>.jpg` (H2: shop search pictures, 160 px, at most 200 MB, oldest first) · `previews/archived/<item id>/<role>-<NN>-<12 hex>.jpg` (P62: 1600 px remote pictures) |
+| `~/Library/Application Support/com.loorenz.sessionmanager/` (`PSM_DATA_DIR` overrides; `AppPaths`, master plan §6.3) | `session_manager.db` (SQLite, WAL) · `settings.json` (0600) · `previews/<pk[0..2]>/<pk>/{original.jpg, adjusted-<g>.jpg, thumb-<g>.jpg}` · `masters/…/master-<g>.tif` · `outputs/…` · `hooks/*.scpt` + `hooks/jxa/*.js` · `spool/`, `spool/bad/` · `logs/psm.<yyyy-mm-dd>.log` · `backup/session_manager-<stamp>.db` (last 30) · `camera/sony/<ver>/` (support package + sidecar copy) · `camera/fingerprints/` · `camera/staging/` · `research/images/<sha[0..2]>/<sha>.jpg` (research copies of photos, listing images) · `templates/<template id>/<uuid>.jpg` (shooting-template examples) · `quick/<exposure id>.jpg` (CR14: the live frame
+kept at an exposure, at most 24 h) · `previews/remote/<item id>/cover-<12 hex of sha256(media id)>.jpg` (H2: a remote item's row picture, 320 px, one per item) · `previews/remote/search/<16 hex of sha256(url without query)>.jpg` (H2: shop search pictures, 160 px, at most 200 MB, oldest first) · `previews/archived/<item id>/<role>-<NN>-<12 hex>.jpg` (P62: 1600 px remote pictures) |
 | Under the capture root (`<document folder>/Capture`) | item folders by `folder_key`; `.incoming/` (FTP parts, `sdk-<run>/`); `.duplicates/`; Capture One's own `CaptureOne/` and `Output/_session_manager/` |
 | SQLite schema | `crates/infra/src/sqlite/migrations/001_init.sql … 020_remote_items.sql`, applied by `rusqlite_migration` at `App::open`, then the idempotent `ensure` steps
 (`sqlite/ensure.rs`: `ensure_research_columns`; LV2 `ensure_live_columns` — `camera_exposures` and
-`photo_places` gain `shot_bound`, `shot_container_id`; table `phone_pairings`) (`SqliteStore::migrations()`); numbering is sequential, files are append-only (a new change = `014_*.sql` + a new `M::up(include_str!)` line in `sqlite/store.rs`). Tables: master plan §6.5 (+ 008 `raw_state.settings_fingerprint`, 009 `publish_items.frozen_item_type`/`item_links.item_type_base`, 010 `item_retention`/`archived_images`, 011 `item_stock`/`publish_item_stock`, 012 `photo_denials`, 013 `attribute_saved_values`/`item_remote_titles`, 014 `shooting_templates`/`template_containers`, 015 `photo_places`, 016 container labels, 017 `session_changes` (A10: one row per counted change with its `kind` arrival/editor/app/auto and the `seq` it produced; read by `published_changes` for "Changed after publishing", pruned when a publish completes), 018 `saved_pages`, 019 `conversation_sync`/`conversations`/`conversation_messages`/`conversation_outbox` (C1; no session, item or photo column, so Delete session never touches them), 020 `item_retention.restored_at`/`remote_checked_at` and `archived_images.bytes` (H1: the record of remote pictures; `ALTER TABLE … ADD COLUMN`, so the `p27` rewind test drops them); 014, 015, 017 and 019 use `CREATE TABLE IF NOT EXISTS`, names in `master_plan_templates.md` §4) |
+`photo_places` gain `shot_bound`, `shot_container_id`; table `phone_pairings`; CR14 `ensure_quick_pictures` — table
+`quick_pictures (exposure_id PK, file, width, height, seq, age_ms, created_at)`, its files in `<data>/quick/`) (`SqliteStore::migrations()`); numbering is sequential, files are append-only (a new change = `014_*.sql` + a new `M::up(include_str!)` line in `sqlite/store.rs`). Tables: master plan §6.5 (+ 008 `raw_state.settings_fingerprint`, 009 `publish_items.frozen_item_type`/`item_links.item_type_base`, 010 `item_retention`/`archived_images`, 011 `item_stock`/`publish_item_stock`, 012 `photo_denials`, 013 `attribute_saved_values`/`item_remote_titles`, 014 `shooting_templates`/`template_containers`, 015 `photo_places`, 016 container labels, 017 `session_changes` (A10: one row per counted change with its `kind` arrival/editor/app/auto and the `seq` it produced; read by `published_changes` for "Changed after publishing", pruned when a publish completes), 018 `saved_pages`, 019 `conversation_sync`/`conversations`/`conversation_messages`/`conversation_outbox` (C1; no session, item or photo column, so Delete session never touches them), 020 `item_retention.restored_at`/`remote_checked_at` and `archived_images.bytes` (H1: the record of remote pictures; `ALTER TABLE … ADD COLUMN`, so the `p27` rewind test drops them); 014, 015, 017 and 019 use `CREATE TABLE IF NOT EXISTS`, names in `master_plan_templates.md` §4) |
 | `settings.json` (`psm_infra::settings_file::Settings`; keys master plan §6.8) | `camera {receiver_port, passive_port_start, passive_port_end, auto_take_back}`, `document_id`, `preview_recipe`, `master_recipe`, `output_format {long_edge, quality}`, `style_name`, `default_shape`, `export_folder`, `preview_delay_s`, `theme`, `sku_prefix`, `integration {kind, shop_domain, api_version, client_id, client_secret, condition_photos_key}`, `storage {min_free_gb, retention_days_after_publish}`, `export {prepare_masters}`, `commerce {inventory_default}`, `research` (an opaque slot; shape in §Research), `conversations {server, sound, banner}` (C1; read live through `ConversationSettingsSlot`, the default server stored as none, never rebuilds the App), `phone {enabled, port}` (LV2; never rebuilds the App). A file that does not parse never stops the app (health `settings_invalid`) |
 | Keychain (`infra/keychain.rs`; names in `domain/camera.rs::secrets`) | service `com.loorenz.sessionmanager.camera`, accounts `access-auth-user`, `access-auth-password`, `ftp-password`, the three `research-*-key` accounts (§Research), and `conversations-api-key` (C1: the Pricing key, registered for log redaction on `set` and on the first read). What research redacts and the export looks for (`integrations::research_secret_values`): the three `research-*-key` accounts plus the client secret, nothing of the camera's (A9: the short FTP code turned up by chance in records and image headers). Shopify client id/secret: `settings.json` only; access token: memory only |
 | `settings` table | app state, not user config (`mechanisms_version`, `active_session_id`, spool dedupe keys) |
@@ -1262,7 +1283,8 @@ test|no_bundle|failed> bundle=<first 12 hex of the bundled helper's SHA-256|->` 
 maps sidecar events into neutral focus, exposure, capture and state events. `CameraRuntime` owns one
 `LiveViewHub` and the `CurrentShots` holder (LV2) across app rebuilds. Core `services/live_view.rs`
 keeps one newest frame, increments a process-wide sequence and offers frames only to outlets whose
-Live demand is visible; each outlet owns a one-frame slot. The phone's WebSocket viewer is the first
+Live demand is visible; each outlet owns a one-frame slot. The newest frame is stored whatever the demand, and the
+ledger reads it at each exposure as that shot's quick picture (CR14 QP1, §Arrival 4a). The phone's WebSocket viewer is the first
 outlet (LV2, below); the Mac outlet waits for its own design. The `CameraProvider` port declares `live_view` and
 `focus_point` capabilities, and focus accepts normalized 0..1 points; Sony's 640×480 grid lives in
 the direct adapter only.

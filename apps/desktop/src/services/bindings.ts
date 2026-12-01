@@ -1432,6 +1432,23 @@ export type HistoryStateDto_Serialize = {
 	redo: string | null,
 };
 
+/**  QP3 (CR14): a shutter on the way and its quick picture. */
+export type IncomingShotDto = IncomingShotDto_Serialize | IncomingShotDto_Deserialize;
+
+/**  QP3 (CR14): a shutter on the way and its quick picture. */
+export type IncomingShotDto_Deserialize = {
+	exposure_id: number,
+	container_id?: number | null,
+	quick_preview_path?: string | null,
+};
+
+/**  QP3 (CR14): a shutter on the way and its quick picture. */
+export type IncomingShotDto_Serialize = {
+	exposure_id: number,
+	container_id: number | null,
+	quick_preview_path: string | null,
+};
+
 /**  An earlier instruction text, newest first. */
 export type InstructionVersionDto = {
 	saved_at: number,
@@ -2078,6 +2095,11 @@ export type PhotoResponse_Deserialize = {
 	source: string,
 	integrity: string,
 	upload_state?: string | null,
+	/**
+	 *  QP4 (CR14): the photo's quick picture while its file exists (shown after the adjusted
+	 *  preview and before the original).
+	 */
+	quick_preview_path?: string | null,
 };
 
 /**  One visible photo of the workspace (P08): what the stage, grid and strip need. */
@@ -2095,6 +2117,11 @@ export type PhotoResponse_Serialize = {
 	source: string,
 	integrity: string,
 	upload_state: string | null,
+	/**
+	 *  QP4 (CR14): the photo's quick picture while its file exists (shown after the adjusted
+	 *  preview and before the original).
+	 */
+	quick_preview_path: string | null,
 };
 
 /**  One note of a check item: its kind, the message as given, the address (or null). */
@@ -3438,6 +3465,8 @@ export type TemplateViewDto_Deserialize = {
 	rule_name?: string | null,
 	/**  CR8 RU7: the template's item type (`""` when untemplated). */
 	item_type: string,
+	/**  QP3 (CR14): the shutters on the way (container, or `null`: Condition / end of Main). */
+	incoming: IncomingShotDto_Deserialize[],
 };
 
 export type TemplateViewDto_Serialize = {
@@ -3452,6 +3481,8 @@ export type TemplateViewDto_Serialize = {
 	rule_name: string | null,
 	/**  CR8 RU7: the template's item type (`""` when untemplated). */
 	item_type: string,
+	/**  QP3 (CR14): the shutters on the way (container, or `null`: Condition / end of Main). */
+	incoming: IncomingShotDto_Serialize[],
 };
 
 /**

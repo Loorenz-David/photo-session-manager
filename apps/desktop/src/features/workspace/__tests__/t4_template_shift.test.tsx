@@ -39,6 +39,7 @@ function photo(id: number, classification: Photo['classification'], position: nu
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
   };
 }
 
@@ -57,6 +58,7 @@ function view(entries: Array<[number, number | null, boolean]>, can_shift_back: 
     can_shift_back,
     rule_name: null,
     item_type: 'Chair',
+    incoming: [],
     next_shot: null,
   };
 }

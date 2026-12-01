@@ -603,6 +603,19 @@ fn c1a_open_creates_all_domain_columns() {
                 "created_at",
             ],
         ),
+        // CR14 QP2 (`ensure_quick_pictures`): the live frame kept at each exposure.
+        (
+            "quick_pictures",
+            &[
+                "exposure_id",
+                "file",
+                "width",
+                "height",
+                "seq",
+                "age_ms",
+                "created_at",
+            ],
+        ),
         // LV2 (`ensure_live_columns`): one row per paired phone (only the token's hash).
         (
             "phone_pairings",

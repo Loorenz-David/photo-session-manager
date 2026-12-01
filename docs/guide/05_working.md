@@ -122,6 +122,9 @@ Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yy
 | `phone.viewer opened viewer= pairing= reason=open via=` / `phone.viewer closed viewer= pairing= reason= heard_ms_ago= life_ms= frames= bytes=` (`psm::phone`, CR5 LM5) | a phone's socket: through which Mac interface it came; why it closed (`idle` = nothing heard for 15 s, `stalled`, `closed` by the phone, `revoked`, `overflow`, `write`), how long the Mac had heard nothing before, how long it lived, frames and bytes sent in its life |
 | `phone.client_stats viewer= pairing= window_ms= rx= drawn= gap_ms_avg= gap_ms_max= draw_ms_avg= draw_ms_max= hidden_ms= reconnects= closes= net= downlink_mbps= age_ms_avg= age_ms_max= rx_gap_ms_max= rx_gaps_400= gaps_400=` (`psm::phone`, CR5 LM6/LM7; `age_ms_*` CR6 LM6a; the last three CR12 DF4) | the phone's own view every 10 s: frames received and drawn, time between drawn frames, decode + draw time, time its screen was hidden, its reconnects (`code:down_ms:reason`, e.g. `1006:3200:-`; `4000:…:stale` = the phone replaced a socket that stayed silent after the screen came back, CR6 RV1), its connection type and downlink where the browser tells (Chrome on Android; Safari: `-`), and how old the drawn pictures were by the Mac's clock (`-` from an older page or before the first `clock` answer); the longest time between two frames **received** and how many received gaps and how many **drawn** gaps were ≥ 400 ms (`-` from an older page) |
 | `camera.helper_copy state=refreshed\|current\|not_installed\|test\|no_bundle\|failed bundle=<12 hex\|->` (`psm::camera`, CR6 HC1) | once per camera helper start: whether the installed helper copy was replaced by the app's bundled helper (`refreshed`), already matched it (`current`), or why nothing was compared; `bundle` = the first 12 hex digits of the bundled helper's SHA-256 |
+| `quick.kept exposure=<id> seq=<frame seq> age_ms=<n> bytes=<n>` (`psm::camera`, CR14 QP2) | the live frame was kept as that shot's quick picture; `age_ms` = how old the frame was when the Mac heard of the exposure (a dark quick picture with a small `age_ms` means the camera blanked its live view at the shutter) |
+| `quick.none exposure=<id> reason=no_live\|stale` (CR14 QP1) | no quick picture: no live frame at that moment (live off, Capture One's tether, a stopped source), or the newest was older than 2 s; the shot shows the sweep alone |
+| `quick.dropped exposure=<id> reason=preview\|never_came\|expired` (CR14 QP6) | a quick picture was removed: Capture One's preview is there, the file never came (5 min after the shutter), or it was a day old |
 | `camera.event sdk.init success= duration_ms= sdk_version= build=` (CR6 HC2) | the helper's SDK start and which helper build it is (`git` revision, `-dirty` = built from uncommitted helper sources, `unknown` = built outside git) |
 | `camera helper restarted for the new Capture One session` / `camera helper waits: the Capture One session is missing` | P63 document handling |
 | `storage.cleared rule=<rule> path=… bytes=…` / `storage.item_cleared item=<sku> …` | 10F clean-up, retention clearing |
@@ -164,7 +167,8 @@ the first failing one. `camera_helper_log` shows the sidecar's recent stderr.
 its answer after, recorded from the Mac's routes. After changing a Mac rule the phone predicts (`04_change_impact.md`),
 rewrite it with `PSM_WRITE_CASES=1 cargo test -p psm-testkit --test suite -- cr13_prediction_cases::`, check the diff,
 run the same command without the variable (it must pass), then make the phone pass `cd apps/desktop && npx vitest run
-src/phone/__tests__/cr13_predict.test.ts`. Picture tokens are written as `"<token>"`.
+src/phone/__tests__/cr13_predict.test.ts`. Picture tokens (`preview`, `example_version`, a quick picture's `v`) are
+written as `"<token>"`.
 
 ### How to read a freeze (CR12 DF4)
 Every hop reports, per 10-s window, its longest gap between two frames and how many gaps were ≥ 400 ms. A gap counts in

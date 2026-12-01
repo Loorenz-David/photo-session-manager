@@ -162,6 +162,9 @@ pub struct PhotoResponse {
     pub source: String,
     pub integrity: String,
     pub upload_state: Option<String>,
+    /// QP4 (CR14): the photo's quick picture while its file exists (shown after the adjusted
+    /// preview and before the original).
+    pub quick_preview_path: Option<String>,
 }
 
 impl PhotoResponse {
@@ -195,6 +198,7 @@ impl PhotoResponse {
             }
             .into(),
             upload_state: None,
+            quick_preview_path: None,
         }
     }
 }
@@ -218,10 +222,12 @@ impl From<SessionView> for SessionViewResponse {
                 .photos
                 .into_iter()
                 .zip(view.upload_states)
+                .zip(view.quick_previews)
                 .zip(view.compositions)
-                .map(|((photo, upload_state), composition)| {
+                .map(|(((photo, upload_state), quick), composition)| {
                     let mut response = PhotoResponse::from_photo(photo, composition.into());
                     response.upload_state = upload_state;
+                    response.quick_preview_path = quick;
                     response
                 })
                 .collect(),

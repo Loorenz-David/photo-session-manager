@@ -39,11 +39,29 @@ pub struct PhoneSession {
     pub counts: PhoneCounts,
     /// PH6b: the reported shutters whose photo does not exist yet and that no shot shows.
     pub incoming: PhoneIncoming,
+    /// QP3 (CR14): the quick picture of each of those waiting tiles, in exposure order (the same
+    /// lengths as `incoming`'s counts).
+    pub incoming_quick: IncomingQuick,
     /// PH6c: the `default_shape` setting (what the phone's Reset frames with).
     pub default_shape: Shape,
     /// CR8 RU7: the display name of the property rule in use; `null` for the type's template or
     /// an untemplated session.
     pub rule: Option<String>,
+}
+
+/// QP3 (CR14): a quick picture as the phone asks for it (`/exposures/<exposure_id>/quick?v=<v>`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct QuickRef {
+    pub exposure_id: i64,
+    /// PH6a's token rule on the quick file.
+    pub v: String,
+}
+
+/// QP3 (CR14): per waiting tile of PH6b, its quick picture (`null`: none, the sweep alone).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+pub struct IncomingQuick {
+    pub extras: Vec<Option<QuickRef>>,
+    pub condition: Vec<Option<QuickRef>>,
 }
 
 /// PH6b: the exposures on the way (CS4a) that will join a group rather than fill a shot.
@@ -92,6 +110,8 @@ pub struct PhoneShot {
     pub photo: Option<PhoneImage>,
     /// PH6b: no photo yet, and a reported shutter on the way (CS4a) is bound to this container.
     pub incoming: bool,
+    /// QP3 (CR14): that shutter's quick picture; non-null only while `incoming`.
+    pub quick: Option<QuickRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -103,8 +123,10 @@ pub struct PhoneImage {
     pub preview: Option<String>,
     pub ratio: Option<f64>,
     /// PH6c: the stored composition, given only while the served preview is Capture One's
-    /// full-frame preview (the frame MC-27 measures in).
+    /// full-frame preview (the frame MC-27 measures in) or, QP4 (CR14), the quick picture.
     pub composition: Option<PhoneComposition>,
+    /// QP4 (CR14): the served picture is the quick picture (the phone shows the sweep over it).
+    pub quick: bool,
 }
 
 /// PH6c: a composition as the phone draws and edits it (core's serde spellings).
@@ -132,11 +154,20 @@ pub struct PhoneCounts {
 /// there (PH6a, PH6c) and when it changed (PH6a's token).
 fn image(tx: &dyn StoreTx, photo: &Photo, default_shape: Shape) -> Result<PhoneImage> {
     let c = tx.composition(photo.id)?;
-    let served = preview_file(photo);
-    let metadata = served.and_then(|path| Path::new(path).metadata().ok());
-    // PH6c: the served file is Capture One's adjusted preview and it is on disk.
-    let full_frame = photo.adjusted_preview_path.is_some()
-        && metadata.as_ref().is_some_and(std::fs::Metadata::is_file);
+    let quick = tx.quick_picture_for_photo(photo.id)?;
+    let quick_path = quick.as_ref().map(|q| q.file.as_str());
+    let mut served = preview_file(photo, quick_path);
+    let mut metadata = served.and_then(|path| Path::new(path).metadata().ok());
+    if metadata.is_none() && quick_path.is_some() && served == quick_path {
+        // QP4: a quick picture whose file is gone is not served (the next picture is).
+        served = preview_file(photo, None);
+        metadata = served.and_then(|path| Path::new(path).metadata().ok());
+    }
+    let on_disk = metadata.as_ref().is_some_and(std::fs::Metadata::is_file);
+    let is_quick = on_disk && photo.adjusted_preview_path.is_none() && served == quick_path;
+    // PH6c: the served file is Capture One's adjusted preview, or (QP4) the quick picture, and it
+    // is on disk.
+    let full_frame = (photo.adjusted_preview_path.is_some() || is_quick) && on_disk;
     Ok(PhoneImage {
         photo_id: photo.id,
         revision: c.revision,
@@ -166,7 +197,19 @@ fn image(tx: &dyn StoreTx, photo: &Photo, default_shape: Shape) -> Result<PhoneI
             }),
             _ => None,
         },
+        quick: is_quick,
     })
+}
+
+/// QP3 (CR14): the quick picture of an exposure on the way, while its file exists.
+fn quick_ref(tx: &dyn StoreTx, exposure_id: i64) -> Result<Option<QuickRef>> {
+    Ok(tx.quick_picture(exposure_id)?.and_then(|q| {
+        let metadata = Path::new(&q.file).metadata().ok()?;
+        Some(QuickRef {
+            exposure_id,
+            v: preview_token(&q.file, &metadata)?,
+        })
+    }))
 }
 
 /// PH6a: the token of a served file: a hash of its path and modification time (never a path).
@@ -179,8 +222,8 @@ fn preview_token(path: &str, metadata: &std::fs::Metadata) -> Option<String> {
 }
 
 /// PH6a: the token of the preview the route serves for `photo` now (`None`: no file to serve).
-pub fn preview_version(photo: &Photo) -> Option<String> {
-    let path = preview_file(photo)?;
+pub fn preview_version(photo: &Photo, quick: Option<&str>) -> Option<String> {
+    let path = preview_file(photo, quick)?;
     preview_token(path, &Path::new(path).metadata().ok()?)
 }
 
@@ -250,15 +293,25 @@ pub fn phone_view(
         let mut in_container = std::collections::HashSet::new();
         // PH6b: CS4a's "on the way" set, read once at `now`.
         let mut incoming = PhoneIncoming::default();
-        let held = match &template {
+        let mut incoming_quick = IncomingQuick::default();
+        let (held, holds) = match &template {
             Some(template) => {
                 let plan = current_shot::shot_plan(tx, session_id, now, template)?;
                 incoming.condition = plan.held_free;
-                plan.held
+                for (exposure, container) in &plan.holds {
+                    if container.is_none() {
+                        incoming_quick.condition.push(quick_ref(tx, *exposure)?);
+                    }
+                }
+                (plan.held, plan.holds)
             }
             None => {
-                incoming.extras = tx.hold_times(session_id, now)?.len() as u32;
-                Default::default()
+                let times = tx.hold_times(session_id, now)?;
+                incoming.extras = times.len() as u32;
+                for (_, exposure) in &times {
+                    incoming_quick.extras.push(quick_ref(tx, *exposure)?);
+                }
+                (Default::default(), Vec::new())
             }
         };
         if let Some(template) = &template {
@@ -275,6 +328,11 @@ pub fn phone_view(
                 if let Some(p) = photo {
                     in_container.insert(p.id);
                 }
+                let incoming = photo.is_none() && held.contains(&c.id);
+                let quick = match holds.iter().find(|(_, held)| *held == Some(c.id)) {
+                    Some((exposure, _)) if incoming => quick_ref(tx, *exposure)?,
+                    _ => None,
+                };
                 shot_list.push(PhoneShot {
                     container_id: c.id,
                     final_no: c.final_no,
@@ -294,7 +352,8 @@ pub fn phone_view(
                         .as_deref()
                         .map(|file| example_version(template.id, file)),
                     photo: photo.map(|p| image(tx, p, default_shape)).transpose()?,
-                    incoming: photo.is_none() && held.contains(&c.id),
+                    incoming,
+                    quick,
                 });
             }
         }
@@ -320,6 +379,7 @@ pub fn phone_view(
             condition,
             counts,
             incoming,
+            incoming_quick: incoming_quick.clone(),
             default_shape,
             rule: template
                 .as_ref()
@@ -332,13 +392,32 @@ pub fn phone_view(
 }
 
 /// PH4 `GET /photos/<id>/preview`: the preview the Mac's session view shows for the photo — the
-/// developed preview, else the camera's original preview, else the thumbnail.
-pub fn preview_file(photo: &Photo) -> Option<&str> {
+/// developed preview, else (QP4, CR14) its quick picture `quick`, else the camera's original
+/// preview, else the thumbnail.
+pub fn preview_file<'a>(photo: &'a Photo, quick: Option<&'a str>) -> Option<&'a str> {
     photo
         .adjusted_preview_path
         .as_deref()
+        .or(quick)
         .or(photo.original_preview_path.as_deref())
         .or(photo.thumbnail_path.as_deref())
+}
+
+/// QP3 (CR14) `GET /exposures/<id>/quick`: the quick file of an exposure of the active session
+/// `session_id` and its version (SY4), or `NotFound`.
+pub fn quick_file(
+    store: &dyn Store,
+    session_id: Option<i64>,
+    exposure_id: i64,
+) -> Result<(std::path::PathBuf, Option<String>)> {
+    let not_found = || crate::Error::NotFound(format!("quick picture of exposure {exposure_id}"));
+    let session_id = session_id.ok_or_else(not_found)?;
+    let quick = store
+        .quick_picture_in_session(session_id, exposure_id)?
+        .ok_or_else(not_found)?;
+    let metadata = Path::new(&quick.file).metadata().map_err(|_| not_found())?;
+    let version = preview_token(&quick.file, &metadata);
+    Ok((std::path::PathBuf::from(quick.file), version))
 }
 
 /// PH4: the photo of the active session `session_id` (any other session's photo → `NotFound`:

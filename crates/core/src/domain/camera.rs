@@ -9,6 +9,35 @@ pub const WATCHDOG_MIN_AGE_MS: i64 = 60_000;
 pub const WATCHDOG_MAX_AGE_MS: i64 = 1_800_000;
 pub const TRANSFER_EXPECTED_MS: i64 = 10_000;
 pub const COMPLETED_NAMES_WINDOW_MS: i64 = 86_400_000;
+/// QP1 (CR14): a live frame older than this at the exposure is not kept as its quick picture.
+pub const QUICK_MAX_AGE_MS: i64 = 2_000;
+/// QP6 (CR14): a quick picture is kept at most this long.
+pub const QUICK_KEEP_MS: i64 = 86_400_000;
+
+/// QP2 (CR14): a `quick_pictures` row: the live frame kept at an exposure.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuickPicture {
+    pub exposure_id: i64,
+    /// The file `<data root>/quick/<exposure_id>.jpg`.
+    pub file: String,
+    pub width: i64,
+    pub height: i64,
+    /// The hub's `seq` of the frame.
+    pub seq: i64,
+    /// The exposure's `created_at` minus the frame's `captured_at_ms`.
+    pub age_ms: i64,
+    pub created_at: i64,
+}
+
+/// QP6 (CR14): a quick picture with what its retention depends on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuickPictureState {
+    pub picture: QuickPicture,
+    /// The exposure's `exposed_at` (`None`: the exposure row is gone).
+    pub exposed_at: Option<i64>,
+    /// A photo row exists for a delivery of the exposure.
+    pub has_photo: bool,
+}
 
 pub mod secrets {
     pub const SERVICE: &str = "com.loorenz.sessionmanager.camera";

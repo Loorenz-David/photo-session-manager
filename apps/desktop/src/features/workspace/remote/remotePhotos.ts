@@ -40,6 +40,7 @@ export function remotePhotos(view: RemoteView): Photo[] {
       source: 'import',
       integrity: 'ok',
       upload_state: 'ready',
+      quick_preview_path: null,
     };
   });
 }

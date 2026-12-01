@@ -5,7 +5,7 @@
 //! `after` is the answer's `session` or `{refused: <code>}`. The list must equal the committed
 //! `apps/desktop/src/phone/__tests__/fixtures/prediction_cases.json`; with `PSM_WRITE_CASES=1` the
 //! file is written instead (the suite is its only writer). Tokens that hold file times (`preview`,
-//! `example_version`) are written as `"<token>"` when not null.
+//! `example_version`, CR14's quick picture `v`) are written as `"<token>"` when not null.
 //!
 //! Fixture U1 (as `lv8_phone_sort.rs`): T3 (A final 1 shoot 2, B final 2 shoot 1, C final 3
 //! shoot 3); templated session S active; P in A, Q in C; Condition K1, K2, K3; extras E1, E2, E3;
@@ -215,13 +215,16 @@ fn values_json() -> Value {
 
 // ---- running a case ----
 
-/// `preview` and `example_version` hold file times: written as `"<token>"` when not null.
+/// `preview`, `example_version` and a quick picture's `v` (CR14 QP3, the only `v` of the view)
+/// hold file times: written as `"<token>"` when not null.
 fn masked(value: Value) -> Value {
     match value {
         Value::Object(map) => Value::Object(
             map.into_iter()
                 .map(|(key, v)| {
-                    let v = if (key == "preview" || key == "example_version") && v.is_string() {
+                    let v = if (key == "preview" || key == "example_version" || key == "v")
+                        && v.is_string()
+                    {
                         json!("<token>")
                     } else {
                         masked(v)

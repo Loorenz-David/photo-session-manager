@@ -195,3 +195,19 @@ pub fn ensure_template_rule_tables(conn: &Connection) -> rusqlite::Result<()> {
     }
     Ok(())
 }
+
+/// QP2 (CR14): the quick pictures kept at exposures (additive, `IF NOT EXISTS` on every open; no
+/// numbered migration). Each row's file is `<data root>/quick/<exposure_id>.jpg`.
+pub fn ensure_quick_pictures(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS quick_pictures (
+        exposure_id INTEGER PRIMARY KEY,
+        file TEXT NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        seq INTEGER NOT NULL,
+        age_ms INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+    )",
+    )
+}

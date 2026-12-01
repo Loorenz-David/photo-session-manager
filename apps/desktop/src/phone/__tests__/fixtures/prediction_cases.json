@@ -11,6 +11,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -18,6 +19,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -25,6 +27,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -43,6 +46,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -50,6 +54,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -57,6 +62,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -65,6 +71,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -86,6 +96,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -106,9 +117,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -129,9 +142,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -146,6 +161,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -153,6 +169,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -160,6 +177,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -177,6 +195,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -184,6 +203,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -191,6 +211,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -199,6 +220,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -220,6 +245,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -240,9 +266,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -263,9 +291,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -291,6 +321,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -298,6 +329,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -305,6 +337,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -323,6 +356,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -330,6 +364,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -337,6 +372,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -345,6 +381,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -366,6 +406,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -386,9 +427,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -409,9 +452,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -437,6 +482,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -444,6 +490,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -451,6 +498,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -468,6 +516,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -475,6 +524,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -482,6 +532,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -490,6 +541,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -511,6 +566,7 @@
           "incoming": true,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -531,9 +587,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -554,9 +612,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -579,6 +639,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -586,6 +647,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -593,6 +655,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -610,6 +673,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -617,6 +681,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -624,6 +689,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -632,6 +698,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -653,6 +723,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -673,9 +744,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -696,9 +769,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -713,6 +788,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -720,6 +796,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -727,6 +804,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -745,6 +823,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -752,6 +831,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -759,6 +839,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -767,6 +848,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -788,6 +873,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -808,9 +894,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -831,9 +919,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -859,6 +949,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -874,6 +965,7 @@
           "composition": null,
           "photo_id": 1,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -881,6 +973,7 @@
           "composition": null,
           "photo_id": 2,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -888,6 +981,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -896,6 +990,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -924,6 +1022,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -931,6 +1030,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -938,6 +1038,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -956,6 +1057,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -963,6 +1065,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -970,6 +1073,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -978,6 +1082,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -999,6 +1107,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -1019,9 +1128,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -1042,9 +1153,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -1067,6 +1180,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1074,6 +1188,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1081,6 +1196,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1099,6 +1215,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1106,6 +1223,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1113,6 +1231,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1121,6 +1240,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -1142,6 +1265,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -1159,6 +1283,7 @@
           "incoming": false,
           "name": "Container 1",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -1179,9 +1304,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -1196,6 +1323,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1203,6 +1331,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1210,6 +1339,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1228,6 +1358,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1235,6 +1366,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1242,6 +1374,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1250,6 +1383,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -1271,6 +1408,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -1291,9 +1429,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -1314,9 +1454,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -1342,6 +1484,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1349,6 +1492,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1356,6 +1500,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1374,6 +1519,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1381,6 +1527,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1388,6 +1535,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1396,6 +1544,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -1417,6 +1569,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -1437,9 +1590,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -1460,9 +1615,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -1489,6 +1646,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1496,6 +1654,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1503,6 +1662,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1521,6 +1681,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1528,6 +1689,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1535,6 +1697,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1543,6 +1706,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -1564,6 +1731,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -1584,9 +1752,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -1607,9 +1777,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -1624,6 +1796,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1631,6 +1804,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1638,6 +1812,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1656,6 +1831,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1663,6 +1839,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1670,6 +1847,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1678,6 +1856,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -1699,6 +1881,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -1719,9 +1902,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -1742,9 +1927,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -1771,6 +1958,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1778,6 +1966,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1785,6 +1974,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1803,6 +1993,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1810,6 +2001,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1817,6 +2009,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1825,6 +2018,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -1849,9 +2046,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -1869,6 +2068,7 @@
           "incoming": false,
           "name": "Container 1",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -1889,9 +2089,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -1906,6 +2108,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1913,6 +2116,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1920,6 +2124,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1938,6 +2143,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1945,6 +2151,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -1952,6 +2159,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -1960,6 +2168,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -1981,6 +2193,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -2001,9 +2214,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -2024,9 +2239,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -2053,6 +2270,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2060,6 +2278,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2067,6 +2286,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2085,6 +2305,7 @@
           "composition": null,
           "photo_id": 1,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2092,6 +2313,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2099,6 +2321,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2107,6 +2330,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -2128,6 +2355,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -2148,9 +2376,11 @@
             "composition": null,
             "photo_id": 6,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -2171,9 +2401,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -2188,6 +2420,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2195,6 +2428,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2202,6 +2436,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2220,6 +2455,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2227,6 +2463,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2234,6 +2471,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2242,6 +2480,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -2263,6 +2505,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -2283,9 +2526,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -2306,9 +2551,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -2335,6 +2582,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2342,6 +2590,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2359,6 +2608,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2366,6 +2616,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2373,6 +2624,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2381,6 +2633,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -2405,9 +2661,11 @@
             "composition": null,
             "photo_id": 3,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -2428,9 +2686,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -2451,9 +2711,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -2468,6 +2730,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2475,6 +2738,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2482,6 +2746,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2500,6 +2765,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2507,6 +2773,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2514,6 +2781,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2522,6 +2790,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -2543,6 +2815,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -2563,9 +2836,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -2586,9 +2861,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -2615,6 +2892,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2622,6 +2900,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2629,6 +2908,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2647,6 +2927,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2654,6 +2935,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2661,6 +2943,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2669,6 +2952,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -2690,6 +2977,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -2710,9 +2998,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -2733,9 +3023,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -2750,6 +3042,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2757,6 +3050,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2764,6 +3058,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2782,6 +3077,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2789,6 +3085,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2796,6 +3093,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2804,6 +3102,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -2825,6 +3127,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -2845,9 +3148,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -2868,9 +3173,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -2897,6 +3204,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2904,6 +3212,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2911,6 +3220,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2929,6 +3239,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2936,6 +3247,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -2943,6 +3255,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -2951,6 +3264,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -2972,6 +3289,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -2992,9 +3310,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -3015,9 +3335,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -3032,6 +3354,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3039,6 +3362,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3046,6 +3370,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3064,6 +3389,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3071,6 +3397,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3078,6 +3405,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3086,6 +3414,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -3107,6 +3439,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -3127,9 +3460,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -3150,9 +3485,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -3182,6 +3519,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3189,6 +3527,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3196,6 +3535,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3214,6 +3554,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3221,6 +3562,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3228,6 +3570,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3236,6 +3579,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -3257,6 +3604,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -3277,9 +3625,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -3300,9 +3650,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -3326,6 +3678,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3333,6 +3686,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3340,6 +3694,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3347,6 +3702,7 @@
           "composition": null,
           "photo_id": 1,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3365,6 +3721,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3372,6 +3729,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3379,6 +3737,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3387,6 +3746,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -3408,6 +3771,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -3425,6 +3789,7 @@
           "incoming": false,
           "name": "Container 1",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -3445,9 +3810,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -3462,6 +3829,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3469,6 +3837,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3476,6 +3845,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3494,6 +3864,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3501,6 +3872,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3508,6 +3880,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3516,6 +3889,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -3537,6 +3914,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -3557,9 +3935,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -3580,9 +3960,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -3606,6 +3988,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3613,6 +3996,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3631,6 +4015,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3638,6 +4023,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3645,6 +4031,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3652,6 +4039,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3660,6 +4048,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -3681,6 +4073,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -3701,9 +4094,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -3724,9 +4119,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -3741,6 +4138,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3748,6 +4146,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3755,6 +4154,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3773,6 +4173,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3780,6 +4181,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3787,6 +4189,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3795,6 +4198,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -3816,6 +4223,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -3836,9 +4244,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -3859,9 +4269,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -3885,6 +4297,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3892,6 +4305,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3899,6 +4313,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3917,6 +4332,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3924,6 +4340,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -3931,6 +4348,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -3939,6 +4357,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -3960,6 +4382,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -3980,9 +4403,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -4003,9 +4428,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -4020,6 +4447,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4027,6 +4455,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4034,6 +4463,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4052,6 +4482,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4059,6 +4490,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4066,6 +4498,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4074,6 +4507,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -4095,6 +4532,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -4115,9 +4553,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -4138,9 +4578,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -4164,6 +4606,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4171,6 +4614,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4178,6 +4622,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4185,6 +4630,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4203,6 +4649,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4210,6 +4657,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4218,6 +4666,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -4239,6 +4691,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -4259,9 +4712,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -4282,9 +4737,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -4299,6 +4756,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4306,6 +4764,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4313,6 +4772,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4331,6 +4791,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4338,6 +4799,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4345,6 +4807,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4353,6 +4816,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -4374,6 +4841,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -4394,9 +4862,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -4417,9 +4887,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -4442,6 +4914,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4449,6 +4922,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4456,6 +4930,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4474,6 +4949,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4481,6 +4957,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4489,6 +4966,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -4510,6 +4991,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -4530,9 +5012,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -4553,9 +5037,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -4570,6 +5056,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4577,6 +5064,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4584,6 +5072,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4602,6 +5091,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4609,6 +5099,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4616,6 +5107,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4624,6 +5116,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -4645,6 +5141,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -4665,9 +5162,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -4688,9 +5187,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -4713,6 +5214,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4720,6 +5222,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4738,6 +5241,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4745,6 +5249,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4752,6 +5257,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4760,6 +5266,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -4781,6 +5291,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -4801,9 +5312,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -4824,9 +5337,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -4841,6 +5356,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4848,6 +5364,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4855,6 +5372,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4873,6 +5391,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4880,6 +5399,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -4887,6 +5407,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -4895,6 +5416,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -4916,6 +5441,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -4936,9 +5462,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -4959,9 +5487,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -5024,6 +5554,7 @@
           },
           "photo_id": 1,
           "preview": "<token>",
+          "quick": false,
           "ratio": 1.0,
           "revision": 1
         }
@@ -5032,6 +5563,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -5074,6 +5609,7 @@
           },
           "photo_id": 1,
           "preview": "<token>",
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -5082,6 +5618,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -5133,6 +5673,7 @@
           },
           "photo_id": 1,
           "preview": "<token>",
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -5141,6 +5682,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -5183,6 +5728,7 @@
           },
           "photo_id": 1,
           "preview": "<token>",
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -5191,6 +5737,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -5234,6 +5784,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -5241,6 +5792,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -5248,6 +5800,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -5266,6 +5819,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -5273,6 +5827,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -5280,6 +5835,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -5288,6 +5844,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -5309,6 +5869,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -5329,9 +5890,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -5352,9 +5915,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,
@@ -5380,6 +5945,7 @@
           "composition": null,
           "photo_id": 3,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -5387,6 +5953,7 @@
           "composition": null,
           "photo_id": 4,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -5394,6 +5961,7 @@
           "composition": null,
           "photo_id": 5,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -5412,6 +5980,7 @@
           "composition": null,
           "photo_id": 6,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -5419,6 +5988,7 @@
           "composition": null,
           "photo_id": 7,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         },
@@ -5426,6 +5996,7 @@
           "composition": null,
           "photo_id": 8,
           "preview": null,
+          "quick": false,
           "ratio": 1.0,
           "revision": 0
         }
@@ -5434,6 +6005,10 @@
       "incoming": {
         "condition": 0,
         "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
       },
       "item": {
         "article_number": null,
@@ -5455,6 +6030,7 @@
           "incoming": false,
           "name": "Container 2",
           "photo": null,
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 1,
           "split": false,
@@ -5475,9 +6051,11 @@
             "composition": null,
             "photo_id": 1,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 2,
           "split": false,
@@ -5498,9 +6076,11 @@
             "composition": null,
             "photo_id": 2,
             "preview": null,
+            "quick": false,
             "ratio": 1.0,
             "revision": 0
           },
+          "quick": null,
           "ratio": 1.0,
           "shoot_no": 3,
           "split": false,

@@ -8,8 +8,8 @@ use crate::{
         composition::{CompositionKind, CompositionValues, Flip, Orientation, Origin},
         photo::{Classification, Photo},
         template::{
-            Container, FramePosition, PlaceRow, Presets, ShotBinding, Template, TemplatePhotoView,
-            TemplateView,
+            Container, FramePosition, IncomingShot, PlaceRow, Presets, ShotBinding, Template,
+            TemplatePhotoView, TemplateView,
         },
     },
     events::AppEvent,
@@ -402,14 +402,37 @@ pub fn session_view_at(store: &dyn Store, now: i64, session_id: i64) -> Result<T
         next_shot: None,
         rule_name: None,
         item_type: String::new(),
+        incoming: Vec::new(),
     };
     store.transaction(&mut |tx| {
         result.photos.clear();
         result.differs = 0;
+        result.incoming.clear();
+        let quick_path = |tx: &dyn StoreTx, exposure: i64| -> Result<Option<String>> {
+            Ok(tx
+                .quick_picture(exposure)?
+                .map(|q| q.file)
+                .filter(|file| std::path::Path::new(file).is_file()))
+        };
         let Some(template) = template_of(tx, session_id)? else {
+            // QP3: an untemplated session's shutters on the way join the end of Main.
+            for (_, exposure) in tx.hold_times(session_id, now)? {
+                result.incoming.push(IncomingShot {
+                    exposure_id: exposure,
+                    container_id: None,
+                    quick_preview_path: quick_path(tx, exposure)?,
+                });
+            }
             return Ok(());
         };
         let plan = shot_plan(tx, session_id, now, &template)?;
+        for (exposure, container) in &plan.holds {
+            result.incoming.push(IncomingShot {
+                exposure_id: *exposure,
+                container_id: *container,
+                quick_preview_path: quick_path(tx, *exposure)?,
+            });
+        }
         result.templated = true;
         result.template_id = Some(template.id);
         result.rule_name = template.rule.as_ref().map(|r| r.name.clone());

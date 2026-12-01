@@ -120,6 +120,7 @@ function photo(id: number, classification: Photo['classification'], extra: Parti
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
     ...extra,
   };
 }

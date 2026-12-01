@@ -1,7 +1,10 @@
 use crate::Result;
 use crate::domain::{
     attribute::{AttributeGroup, Definition, Preset, Value as AttributeValue},
-    camera::{DeliveryRow, Exposure, ExposureStatus, NewDelivery, NewExposure, PendingUpdate},
+    camera::{
+        DeliveryRow, Exposure, ExposureStatus, NewDelivery, NewExposure, PendingUpdate,
+        QuickPicture, QuickPictureState,
+    },
     composition::{Composition, CompositionValues, Fingerprint, Origin},
     editing::Job,
     item::{Item, NewItem},
@@ -89,6 +92,11 @@ pub trait StoreTx {
     fn hold_times(&self, session_id: i64, now_ms: i64) -> Result<Vec<(i64, i64)>>;
     /// The binding of a `camera_exposures` row (`None` when `shot_bound = 0` or no such row).
     fn exposure_shot(&self, exposure_id: i64) -> Result<Option<ShotBinding>>;
+    /// QP3 (CR14): the quick picture kept at that exposure.
+    fn quick_picture(&self, exposure_id: i64) -> Result<Option<QuickPicture>>;
+    /// QP4 (CR14): the quick picture of the photo's exposure (through the delivery whose
+    /// `final_path` is the photo's RAW).
+    fn quick_picture_for_photo(&self, photo_id: i64) -> Result<Option<QuickPicture>>;
     /// The ledger's exposure insert, inside the caller's transaction (CS5).
     fn insert_exposure(&mut self, exposure: &NewExposure) -> Result<i64>;
     /// R-I25's late match inside the caller's transaction (LR1): the oldest completed delivery
@@ -539,6 +547,23 @@ pub trait Store: Send + Sync {
     fn deliveries_by_stem(&self, stem_key: &str) -> Result<Vec<DeliveryRow>>;
     /// Delivery rows (any state) associated with that exposure, in id order.
     fn deliveries_for_exposure(&self, exposure_id: i64) -> Result<Vec<DeliveryRow>>;
+    /// QP2 (CR14): stores a quick picture's row (its file is written first).
+    fn insert_quick_picture(&self, picture: &QuickPicture) -> Result<()>;
+    /// QP3 (CR14): the quick picture kept at that exposure.
+    fn quick_picture_of_exposure(&self, exposure_id: i64) -> Result<Option<QuickPicture>>;
+    /// QP4 (CR14): the quick picture of the photo's exposure.
+    fn quick_picture_of_photo(&self, photo_id: i64) -> Result<Option<QuickPicture>>;
+    /// QP3 (CR14): the quick picture of an exposure of session `session_id` (none for an exposure
+    /// of another session).
+    fn quick_picture_in_session(
+        &self,
+        session_id: i64,
+        exposure_id: i64,
+    ) -> Result<Option<QuickPicture>>;
+    /// QP6 (CR14): every quick picture with its exposure's time and whether its photo exists.
+    fn quick_picture_states(&self) -> Result<Vec<QuickPictureState>>;
+    /// QP6 (CR14): removes the row of that exposure's quick picture.
+    fn delete_quick_picture(&self, exposure_id: i64) -> Result<()>;
     fn pending_deliveries(&self) -> Result<Vec<DeliveryRow>>;
     fn pending_delivery_for_written_path(&self, written_path: &str) -> Result<Option<DeliveryRow>>;
     /// MC-2 rule 0: the delivery (pending or done) whose `final_path` equals `canonical` →

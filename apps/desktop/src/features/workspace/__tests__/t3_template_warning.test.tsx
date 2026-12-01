@@ -37,6 +37,7 @@ function photo(id: number, classification: Photo['classification'], position: nu
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
   };
 }
 
@@ -55,6 +56,7 @@ function view(entries: Array<[number, number | null, boolean]>): TemplateView {
     can_shift_back: false,
     rule_name: null,
     item_type: 'Chair',
+    incoming: [],
     next_shot: null,
   };
 }
@@ -109,6 +111,6 @@ it('T3·C4(d) dropAction: container placeholders and placed tiles are template d
   expect(dropAction(14, 'photo:13', templated, photos)).toEqual({ kind: 'default' });
   expect(dropAction(12, 'photo:13', templated, photos)).toEqual({ kind: 'default' });
   expect(dropAction(12, 'group:condition', templated, photos)).toEqual({ kind: 'default' });
-  const untemplated: TemplateView = { templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null, rule_name: null, item_type: '' };
+  const untemplated: TemplateView = { templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null, rule_name: null, item_type: '', incoming: [] };
   expect(dropAction(12, 'photo:11', untemplated, photos)).toEqual({ kind: 'default' });
 });

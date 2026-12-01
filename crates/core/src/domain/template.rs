@@ -252,4 +252,17 @@ pub struct TemplateView {
     pub rule_name: Option<String>,
     /// CR8 RU7: the template's item type, `""` for an untemplated session.
     pub item_type: String,
+    /// QP3 (CR14): the reported shutters on the way (CS4a) at the read, in shot order.
+    pub incoming: Vec<IncomingShot>,
+}
+
+/// QP3 (CR14): a shutter on the way, as the Mac shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IncomingShot {
+    pub exposure_id: i64,
+    /// Its binding; `None` → Condition in a templated session, the end of Main in an untemplated
+    /// one.
+    pub container_id: Option<i64>,
+    /// The quick picture's file, while it exists (`None`: the sweep alone).
+    pub quick_preview_path: Option<String>,
 }

@@ -40,6 +40,7 @@ function photo(id: number, classification: Photo['classification'], position: nu
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
   };
 }
 
@@ -59,11 +60,12 @@ function chairView(slots: Array<[number, number | null]>, next_shot: number | nu
     can_shift_back: false,
     rule_name: null,
     item_type: 'Chair',
+    incoming: [],
     next_shot,
   };
 }
 
-const untemplated: TemplateView = { templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null, rule_name: null, item_type: '' };
+const untemplated: TemplateView = { templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null, rule_name: null, item_type: '', incoming: [] };
 
 function panel(photos: Photo[], templateView: TemplateView) {
   render(

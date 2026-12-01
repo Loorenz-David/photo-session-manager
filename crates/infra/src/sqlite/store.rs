@@ -8,7 +8,8 @@ use psm_core::{
         },
         camera::{
             Association, DeliveryOutcome, DeliveryRow, DeliveryState, Exposure, ExposureInitiator,
-            ExposureStatus, Link, NewDelivery, NewExposure, PendingUpdate,
+            ExposureStatus, Link, NewDelivery, NewExposure, PendingUpdate, QuickPicture,
+            QuickPictureState,
         },
         composition::{
             Composition, CompositionState, CompositionValues, Fingerprint, Frame, FrameSource,
@@ -66,6 +67,7 @@ impl SqliteStore {
         super::ensure::ensure_template_columns(&conn)?;
         super::ensure::ensure_template_rule_tables(&conn)?;
         super::ensure::ensure_retention_columns(&conn)?;
+        super::ensure::ensure_quick_pictures(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
             default_shape: shape.to_string(),
@@ -1117,6 +1119,47 @@ fn enqueue_mirror_tag(conn: &Connection, raw_path: &str, photo_id: i64, now_ms: 
     Ok(())
 }
 
+const QUICK_COLUMNS: &str = "q.exposure_id,q.file,q.width,q.height,q.seq,q.age_ms,q.created_at";
+
+fn quick_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<QuickPicture> {
+    Ok(QuickPicture {
+        exposure_id: r.get(0)?,
+        file: r.get(1)?,
+        width: r.get(2)?,
+        height: r.get(3)?,
+        seq: r.get(4)?,
+        age_ms: r.get(5)?,
+        created_at: r.get(6)?,
+    })
+}
+
+/// QP3 (CR14): the quick picture of an exposure.
+fn quick_of_exposure(conn: &Connection, exposure_id: i64) -> Result<Option<QuickPicture>> {
+    conn.query_row(
+        &format!("SELECT {QUICK_COLUMNS} FROM quick_pictures q WHERE q.exposure_id=?1"),
+        [exposure_id],
+        quick_row,
+    )
+    .optional()
+    .map_err(db)
+}
+
+/// QP4 (CR14): the quick picture of a photo: the exposure of the latest filed, non-duplicate
+/// delivery whose `final_path` is the photo's RAW (CS2's join).
+fn quick_of_photo(conn: &Connection, photo_id: i64) -> Result<Option<QuickPicture>> {
+    conn.query_row(
+        &format!(
+            "SELECT {QUICK_COLUMNS} FROM photos p JOIN camera_deliveries d ON d.final_path=p.raw_path \
+             AND d.state='done' AND d.outcome!='duplicate' JOIN quick_pictures q ON \
+             q.exposure_id=d.exposure_id WHERE p.id=?1 ORDER BY d.id DESC LIMIT 1"
+        ),
+        [photo_id],
+        quick_row,
+    )
+    .optional()
+    .map_err(db)
+}
+
 pub struct SqliteTx<'a> {
     tx: Transaction<'a>,
     default_shape: String,
@@ -1459,6 +1502,12 @@ impl StoreTx for SqliteTx<'_> {
             .optional()
             .map(Option::flatten)
             .map_err(db)
+    }
+    fn quick_picture(&self, exposure_id: i64) -> Result<Option<QuickPicture>> {
+        quick_of_exposure(&self.tx, exposure_id)
+    }
+    fn quick_picture_for_photo(&self, photo_id: i64) -> Result<Option<QuickPicture>> {
+        quick_of_photo(&self.tx, photo_id)
     }
     fn insert_exposure(&mut self, e: &NewExposure) -> Result<i64> {
         insert_exposure_row(&self.tx, e)
@@ -4017,6 +4066,69 @@ impl Store for SqliteStore {
     }
     fn deliveries_for_exposure(&self, exposure_id: i64) -> Result<Vec<DeliveryRow>> {
         deliveries_where(&*self.locked()?, "exposure_id=?1", [exposure_id])
+    }
+    fn insert_quick_picture(&self, q: &QuickPicture) -> Result<()> {
+        self.locked()?
+            .execute(
+                "INSERT OR REPLACE INTO quick_pictures(exposure_id,file,width,height,seq,age_ms,created_at) \
+                 VALUES (?1,?2,?3,?4,?5,?6,?7)",
+                params![q.exposure_id, q.file, q.width, q.height, q.seq, q.age_ms, q.created_at],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn quick_picture_of_exposure(&self, exposure_id: i64) -> Result<Option<QuickPicture>> {
+        quick_of_exposure(&*self.locked()?, exposure_id)
+    }
+    fn quick_picture_of_photo(&self, photo_id: i64) -> Result<Option<QuickPicture>> {
+        quick_of_photo(&*self.locked()?, photo_id)
+    }
+    fn quick_picture_in_session(
+        &self,
+        session_id: i64,
+        exposure_id: i64,
+    ) -> Result<Option<QuickPicture>> {
+        self.locked()?
+            .query_row(
+                &format!(
+                    "SELECT {QUICK_COLUMNS} FROM quick_pictures q JOIN camera_exposures e ON \
+                     e.id=q.exposure_id WHERE q.exposure_id=?1 AND e.session_id=?2"
+                ),
+                params![exposure_id, session_id],
+                quick_row,
+            )
+            .optional()
+            .map_err(db)
+    }
+    fn quick_picture_states(&self) -> Result<Vec<QuickPictureState>> {
+        let conn = self.locked()?;
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT {QUICK_COLUMNS},e.exposed_at,EXISTS(SELECT 1 FROM camera_deliveries d \
+                 JOIN photos p ON p.raw_path=d.final_path WHERE d.exposure_id=q.exposure_id AND \
+                 d.outcome!='duplicate') FROM quick_pictures q LEFT JOIN camera_exposures e ON \
+                 e.id=q.exposure_id ORDER BY q.exposure_id"
+            ))
+            .map_err(db)?;
+        stmt.query_map([], |r| {
+            Ok(QuickPictureState {
+                picture: quick_row(r)?,
+                exposed_at: r.get(7)?,
+                has_photo: r.get::<_, i64>(8)? != 0,
+            })
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)
+    }
+    fn delete_quick_picture(&self, exposure_id: i64) -> Result<()> {
+        self.locked()?
+            .execute(
+                "DELETE FROM quick_pictures WHERE exposure_id=?1",
+                [exposure_id],
+            )
+            .map_err(db)?;
+        Ok(())
     }
     fn pending_deliveries(&self) -> Result<Vec<DeliveryRow>> {
         deliveries_where(&*self.locked()?, "state='pending'", [])

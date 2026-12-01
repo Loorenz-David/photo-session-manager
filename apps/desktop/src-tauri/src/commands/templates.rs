@@ -86,6 +86,15 @@ pub struct TemplatePhotoViewDto {
     pub by_hand: bool,
     pub differs: bool,
 }
+/// QP3 (CR14): a shutter on the way and its quick picture.
+#[derive(Serialize, Type)]
+pub struct IncomingShotDto {
+    #[specta(type = specta_typescript::Number)]
+    pub exposure_id: i64,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub container_id: Option<i64>,
+    pub quick_preview_path: Option<String>,
+}
 #[derive(Serialize, Type)]
 pub struct TemplateViewDto {
     pub templated: bool,
@@ -102,6 +111,8 @@ pub struct TemplateViewDto {
     pub rule_name: Option<String>,
     /// CR8 RU7: the template's item type (`""` when untemplated).
     pub item_type: String,
+    /// QP3 (CR14): the shutters on the way (container, or `null`: Condition / end of Main).
+    pub incoming: Vec<IncomingShotDto>,
 }
 impl From<Template> for TemplateDto {
     fn from(t: Template) -> Self {
@@ -170,6 +181,15 @@ impl From<TemplateView> for TemplateViewDto {
             next_shot: v.next_shot,
             rule_name: v.rule_name,
             item_type: v.item_type,
+            incoming: v
+                .incoming
+                .into_iter()
+                .map(|i| IncomingShotDto {
+                    exposure_id: i.exposure_id,
+                    container_id: i.container_id,
+                    quick_preview_path: i.quick_preview_path,
+                })
+                .collect(),
         }
     }
 }

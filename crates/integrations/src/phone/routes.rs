@@ -82,6 +82,7 @@ pub(crate) fn router(shared: Arc<Shared>) -> Router {
         )
         .route("/api/phone/v1/photos/{id}/preview", get(preview))
         .route("/api/phone/v1/containers/{id}/example", get(example))
+        .route("/api/phone/v1/exposures/{id}/quick", get(quick))
         .route("/api/phone/v1/ws", get(crate::phone::ws::upgrade))
         .layer(middleware::from_fn(peers))
         .with_state(shared)
@@ -832,10 +833,31 @@ async fn preview(
     file(shared, route, token, version_of(q.as_deref()), move |h| {
         let photo =
             phone_view::session_photo(h.store.as_ref(), h.store.active_session_id()?, photo_id)?;
-        let path = phone_view::preview_file(&photo)
+        // QP4 (CR14): adjusted → the quick picture (while its file exists) → original → thumbnail.
+        let quick = h
+            .store
+            .quick_picture_of_photo(photo_id)?
+            .map(|q| q.file)
+            .filter(|file| Path::new(file).is_file());
+        let path = phone_view::preview_file(&photo, quick.as_deref())
             .map(PathBuf::from)
             .ok_or_else(|| Error::NotFound(format!("preview of photo {photo_id}")))?;
-        Ok((path, phone_view::preview_version(&photo)))
+        Ok((path, phone_view::preview_version(&photo, quick.as_deref())))
+    })
+    .await
+}
+
+/// QP3 (CR14): the quick picture of an exposure of the active session (else 404), SY4's cache rule.
+async fn quick(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    UrlPath(exposure_id): UrlPath<i64>,
+) -> Response {
+    let route = "/api/phone/v1/exposures/{id}/quick";
+    let token = token_of(&headers, q.as_deref());
+    file(shared, route, token, version_of(q.as_deref()), move |h| {
+        phone_view::quick_file(h.store.as_ref(), h.store.active_session_id()?, exposure_id)
     })
     .await
 }

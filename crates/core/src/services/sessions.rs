@@ -434,6 +434,17 @@ impl<'a> SessionsService<'a> {
                     .map(|link| link.upload_state))
             })
             .collect::<Result<Vec<_>>>()?;
+        // QP4 (CR14): the quick picture each photo shows until Capture One's preview exists.
+        let quick_previews = photos
+            .iter()
+            .map(|photo| {
+                Ok(self
+                    .store
+                    .quick_picture_of_photo(photo.id)?
+                    .map(|q| q.file)
+                    .filter(|file| std::path::Path::new(file).is_file()))
+            })
+            .collect::<Result<Vec<_>>>()?;
         Ok(crate::domain::session::SessionView {
             session,
             item,
@@ -446,6 +457,7 @@ impl<'a> SessionsService<'a> {
             photos,
             publish,
             upload_states,
+            quick_previews,
         })
     }
     pub fn unassigned(&self) -> Result<SessionDto> {

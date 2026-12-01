@@ -28,6 +28,7 @@ function tableView(rule_name: string | null): TemplateView {
     next_shot: 1,
     rule_name,
     item_type: 'Table',
+    incoming: [],
   };
 }
 

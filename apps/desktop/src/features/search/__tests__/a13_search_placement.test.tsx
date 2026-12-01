@@ -56,7 +56,7 @@ function photo(id: number): Photo {
   return {
     id, session_id: SESSION, classification: 'main', position: id, captured_at: id, original_preview_path: null, adjusted_preview_path: `/p/${id}.jpg`, thumbnail_path: null,
     composition: { photo_id: id, kind: 'normal', shape: '1:1', orientation: 'named', quarter_turns: 0, flip: 'none', straighten: 0, rect: null, frame: null, frame_source: null, origin: 'default', revision: 0, state: 'ok', review_reason: null, updated_at: 0 },
-    orientation: null, source: 'capture', integrity: 'ok', upload_state: null,
+    orientation: null, source: 'capture', integrity: 'ok', upload_state: null, quick_preview_path: null,
   };
 }
 const VIEW: SessionView = {
