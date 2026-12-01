@@ -552,6 +552,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "test",
                 "rule_values",
                 "unit",
+                // CR19 NC8: the exact test beside the old-readable `test`.
+                "test_exact",
             ],
         ),
         (

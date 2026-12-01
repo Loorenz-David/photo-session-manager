@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR19 — The shutter always fires, and number conditions (changelog D30; book 10J LV-D25, 10G §14)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-01, codex) — U1–U4 built (checkpoints 4c8d1579, dbb18bcd, f484c032, 6a76f249); closing gate green (suite 1935/1935 after the p01 column list, clippy, fmt, sidecar ctest 5/5, typecheck, npm test 1557/1557).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -487,3 +487,25 @@ On the work Mac with the camera on Wi-Fi and the phone (the build made with `too
    step 4 `capture.not_taken`.
 
 ## Review log
+
+### 2026-12-01 — implement r1 (Claude Opus, `PSM_IMPLEMENTER=claude`)
+**Built.** U1: `ShutterControl` over `ShutterOps` (`native/camera-sidecar/{include/crlab/shutter_control.hpp,
+src/shutter_control.cpp}`) owns the hold (FH1–FH2), the shutter on a hold, the retry with focusing, the bound and the
+exposure association (FH3, NR1–NR4); `CameraSession` owns it (`shutter()`), its SDK ops are in `camera_capture.cpp`, the
+callbacks only mark state, the live runner runs focus jobs and ticks through it and ends the hold at stop; ctest
+`shutter_control` (15 rows). U2: FH4 in `FocusMemory` (held focus, used once), the three helper events in `protocol.rs`,
+`capture_not_exposed` → phone `failed` + `CaptureSink::capture_not_taken` (forwarded by `RoutingSink`) →
+`AppEvent::CaptureNotTaken` → `capture_not_taken` → `CaptureToasts` ("The camera did not take the picture"); NR6's
+bound-capture memory in `CurrentShots`. U3: `predict.ts::taking` and `shownOf` (a capture folds with `predict` only after
+`exposed`), `isWaiting`, `TEXT.notTaken`, the bound's notice for a capture. U4: `GreaterThan`/`LessThan`, number tests on
+choice/text, `numeric_texts`, `numeric_keys`, `RuleFieldDto.numeric`, `testsOf(kind, numeric)`, `test_exact` (NC8).
+**Assumptions** (handoff §Assumptions): `retry_af` emitted after the retry's AF wait (`waited_ms` = 1 500); a press the SDK
+refuses ends the capture (no retry, no `not_exposed`); the retry tail is cleared by a new capture; the hold ends after the
+focus thread is joined; the control lives in `CameraSession`; a stale hold sends `af=1` with its age; the phone's taking
+shot is the current shot (CR15·C11(b)); AX2's waiting tile for a named shot holding a photo; NR6 keeps the row's binding
+and is not used up.
+**Deviations:** `cr11_all_fields::cr11_c7c` (choice + `is ["Round"]` now "not a number"), `cr9_c4a` and `cr11_c9b`
+(number kinds gain greater/less than), `p01_storage_identity::c1a` (`test_exact` column) — beyond the plan's lists; the
+plan's listed phone tests and construction edits. The SDK half of the helper could not be compiled here (no Sony SDK on
+this Mac): build the work-Mac app with `--sdk` before the try-out.
+
