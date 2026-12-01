@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR16 — Framing on the quick picture (book 10J LV-D24 (4); changelog D28)
 
-**Tracker:** IMPLEMENTED (2026-12-01, codex) — implement r1 (run on Claude Opus, `PSM_IMPLEMENTER=claude`): U1 `b2ca9d21`, U2 `34a39c00`, U3 `1cfe3621` (+ close, docs only); 29/29 rows with boundary tests (suite cr16_quick_framing 14, desktop cr16_c2d 1, phone Vitest 6 + cr13_predict 2, Mac Vitest 6, case file 30 cases); closing gate green once (suite 1883 passed, workspace green, clippy, fmt, sidecar stub, typecheck, Vitest 207 files / 1534 tests).
+**Tracker:** APPROVED (2026-12-01, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the declared paths of U1 `b2ca9d21`, U2 `34a39c00`, U3 `1cfe3621` (+ close `56fa906e`, docs only); reviewer run green on clean `bc0d9449` (suite cr16_quick_framing + cr13_prediction_cases 15/15, Vitest src/phone + src/features/compose + src/features/workspace 83 files 733/733, typecheck); implementer's closing-gate stamp stands; all 29 rows have a boundary test that fails on a wrong outcome; one start function (`arrival_framing` + `first_rect`) for QF2 and arrival, carry-over after the quick frame marks `frame_by_hand`, QF4 (d) checked against the row's `photo_revision`, held rows removed only by QF6; H1–H8 hold; no assumption contradicts 10J LV-D24 (4); 4 backlog notes (first: the Mac's stand-in editor sends the photo's revision as the next exposure revision, so a second save in the instant after arrival is refused).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -372,3 +372,48 @@ C9(b)'s action in flight is a shot choice (Free), not a move, and the Mac's view
 phone starts no read while an action is out, SY3); C9(a)/C9(c)/C10(a) observe the shown framing and revision through a
 second Done from a reopened editor; C12(a)'s `src` is `asset:///q/51.jpg` (the compose harness's `previewUrl`); C11(a) is
 `cr13_c4a` with 30 cases (as CR15's case 28).
+
+### 2026-12-01 — review r1 (Opus 5.5 as `pipeline-reviewer`): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints U1 `b2ca9d21`, U2 `34a39c00`, U3 `1cfe3621` (+ close `56fa906e`) in `git log`.
+Each commit's paths equal the handoff's declared list for its unit; the out-of-list paths are the disclosed ones
+(`domain/{camera,session}.rs`, `services/{sessions,mod,composition}.rs`, `mechanisms/template.rs`, `ports/store.rs`,
+`lib.rs`, phone `state.ts`, `cr13_predict.test.ts`, `remotePhotos.ts`, the CR14/p01 tests and 19 TS fixtures). Tree clean.
+**Checks (Review mode, once each, one at a time).** `cargo test -p psm-testkit --test suite -- cr16_quick_framing::
+cr13_prediction_cases::` 15/15; `npx vitest run src/phone src/features/compose src/features/workspace` 83 files 733/733;
+`npm run typecheck` clean. The implementer's closing-gate stamp on tree `1cfe3621` stands (only docs changed since).
+**Verified correct (by reading the code each row makes true, then its test).**
+- QF2: `template_placement::arrival_framing` = `frame_plan` (now also `apply_frame`'s, same kind/shape/origin/zoom/position
+  as before the refactor) completed by `template::first_rect` (now also `adopt_frame_tx`'s frameless branch, same
+  `turned_frame(frame, quarter_turns)`). A new photo's stored shape is `default_shape`, so `frame_plan(presets,
+  default_shape, default_shape)` is what arrival computes; `split` implies `has_presets`, so the inactive branch never
+  diverges. C1(a) computes the rect with core's `default_rect`/`zoomed`; C1(b) compares the arrived photo exactly.
+- QF3: `held_in` only for holds, only with the quick row; the phone's `QuickRef` drops with its file; the Mac's
+  `IncomingShot.framing` only while `quick_path` is a file. `PhoneImage.exposure_id` / `PhotoResponse.exposure_id` from
+  `session_photo_exposures` (latest filed non-duplicate delivery; `final_path` indexed).
+- QF4 (`QuickFraming::write`): (a) active session + `exposure_in_session` + quick row or held row → else 404; (b)
+  `validate` on the quick frame; (c) `revision == held` → row revision + 1, `SessionChanged`, `quick.framing_saved`;
+  (d) row with `photo_id` → `set_at_revision`/`reset_at_revision` at the row's `photo_revision` (a photo save by anyone
+  after arrival bumps the photo's revision → 409), then the row's revision + 1 and `photo_revision` = the answer's. Frame
+  adoption (`adopt_frame_tx`) does not bump the composition revision, so Capture One's preview alone never refuses a save.
+  Routes are `action` POSTs; commands thin (H8).
+- QF5 (`carry`): runs only after `adopt_quick_frame` succeeded (arrival) and per late-matched photo (ledger); saves the
+  held values with origin user and `photo_place_mark(…, false, true, None)` (frame only, place untouched), one
+  `quick.framing_carried`; always records `photo_id`/`photo_revision`. C3(a) fails without the carry (values, by-hand).
+- QF6: `remove` deletes the held row for `never_came` and `expired`, not `preview`; `sweep` also deletes rows older than
+  24 h by `updated_at`. No other delete path exists.
+- U2: `framedQuick` covers shot and `incoming` tiles; Done → `compose_quick[_reset]` posted to the exposure route with
+  the opened revision; `predict` aims at the image with that `exposure_id`, else the `QuickRef`, else `not_found`.
+  C9(b) proves the re-aim (photo 9 revision 5) and the unchanged target route; C11(a)/(b) parity on 30 cases.
+- U3: `composePreview` adjusted → quick (unturned) → embedded; `canCompose` accepts the quick picture only on a camera
+  frame; the stand-in lives in `WorkspacePage` state (no list); saves go to `exposureCompositionSet` until
+  `state.photos` holds the photo of that exposure, then `setComposition` (C13(a)/(b)).
+- Earlier tests changed: CR14 c2a/c2b strip only the new fields; p01 adds the table; fixtures gain `exposure_id: null` /
+  `framing: null`. No assertion weakened. H1–H8 hold (no pixel work, no RAW touched, exposure is an existing core concept).
+**Assumptions.** None contradicts 10J LV-D24 (4); (1) follows plan row C10(a), which itself calls `resetValues` the start.
+**Notes** (`backlog_corrections/CR16_framing_on_the_quick_picture.md`): (1) the Mac's stand-in takes the (d) answer
+(the photo's revision) as its next exposure revision, so a second save in the instant between arrival and the
+workspace's switch is refused 409 in a session whose container has presets; (2) arrival and the carry-over are separate
+transactions (H4-adjacent, as CR14's quick frame); (3) earlier tests changed beyond the plan's "none" (construction only,
+declared); (4) QF4 (b)'s "(a reset uses the start)" vs QF7's `resetValues` (plan lesson).
+**Lessons for the plans.** QF4 (d) should state which revision the next exposure save carries (the answer's is the
+photo's, the check is the held one); a contract that bumps two revisions answers the one the caller sends back.
