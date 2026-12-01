@@ -318,3 +318,15 @@ and I require precision also, so I need the capability of moving the frame with 
 session re-framing something." Decided: on a template card (Original or a set), the zoomed crop moves with the arrow
 keys exactly as re-framing a photo in an open session does (the same keys, the same steps, the same limits), on the
 card being edited; each move is saved like a drag. Nothing else in the editor changes.
+
+## 14. Greater than, less than, equal to (owner 2026-12-01, changelog D30)
+
+Owner: "on the shooting template I can choose 'is any of' condition which is great, but I also need greater than, less
+than, equal to condition when doing that." The owner's Quantity (choices 1–10) and Extension Quantity (choices 1–8)
+are shop choice fields whose options are numbers, so the set editor offered only "is any of". Decided: (1) a choice or
+text field whose choices (or values) are all numbers is compared **as a number**: it offers **is** (equal to),
+**greater than**, **less than**, **at least**, **at most** and **between**, and still **is any of**; (2) number fields
+gain **greater than** and **less than** beside the conditions they have; (3) the read-back sentence says it in words
+("Tables where Extension Quantity is greater than 2"); (4) a stored condition keeps working unchanged; an item whose
+value is not a number (empty, or a made-up text) does not match a number condition. §11 rules (narrowest wins: a
+number condition counts as one condition) are unchanged.

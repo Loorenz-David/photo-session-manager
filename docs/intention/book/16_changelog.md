@@ -608,3 +608,12 @@ restart; every build carried a one-off signature. Decided: quitting always finis
 helper ends with the app; leftovers of an earlier run are ended at start; the zip holds an install step that quits the
 running app, replaces it and opens the new one; every build is signed with one local signature so the keychain stops
 asking (one last time with the first such build).
+
+D30. **2026-12-01 — Owner, trying the CR17 build (10J LV-D25, 10G §14).** A shutter right after a tap-to-focus did
+not take the photo: the camera focused again and gave up, yet the app moved to the next shot. Cause: the no-refocus
+shutter sent only a short full press while the tap's focus had already been let go, and the shot counted as taken
+when the Mac accepted the shutter. Decided: a missed press is repeated once with focusing (no photo lost); the tap's
+focus is held until the shutter (≤ 10 s); the shot moves on only when the camera fired, else it stays with "The
+camera did not take the picture". Also: set conditions on fields whose choices are numbers (Quantity, Extension
+Quantity) compare as numbers, with is, greater than, less than, at least, at most, between and is any of; number
+fields gain greater than and less than.
