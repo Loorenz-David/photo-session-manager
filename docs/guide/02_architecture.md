@@ -1225,6 +1225,14 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   ItemTypePicker, StockFields, AI pills, AiReviewTab, ResearchPanel), `publish` (PublishPopover, PublishProgress,
   FailurePopover, NotificationsDrawer, `usePublish.ts`), `settings` (SettingsPage, CameraSection,
   FingerprintBox, StorageSection, StockSection, ResearchSection, ShopFieldPicker, `cameraSteps.ts`; a drawer of sections: SettingsNav, TemplatesSection, TemplateExample), `health`, `history`, `pending`.
+- **What a photo shows on the Mac (CR14 QP4, QP8):** `Thumb` (`PhotoTile.tsx`) and `StageImage` take Capture One's
+  thumbnail/adjusted preview, else `quick_preview_path` (the live frame, no EXIF orientation), else the embedded JPEG;
+  while the quick picture shows, `PhotoWait` (`.photo-wait[data-over]`, `workspace.css`) runs the sweep over it with no
+  base; the stage keeps the quick picture it showed under the adjusted layer until that one has loaded. Shutters on
+  their way come in `TemplateView.incoming`: `ContainerGrid`'s placeholder shows the quick picture (or `.photo-wait`
+  alone) instead of the example; `PhotoGrid`'s `WaitingTile`s sit at the end of Main (untemplated) or Condition
+  (templated, Free); they take no click. The Mac has no white token: the sweep's base is `--color-accent-600`, its
+  band `--color-bg`.
 - `components/ui/` shadcn primitives; `components/pending/` skeletons; `styles/tokens.css` from the
   design handoff. **Drop-downs** are `components/ui/select.tsx` (Radix Select; `ChoiceSelect` for plain
   value/label lists, "" = none), never a native `<select>` (owner 2026-11-16). A typed field with

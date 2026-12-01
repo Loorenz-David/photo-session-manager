@@ -280,6 +280,15 @@ label printed itself. Same key and store as conversations; labels need the scope
     photo's picture is not ready yet"; the framing and camera texts as before); only that action and what was made on
     top of it go back, nothing else jumps. An action the Mac never answers goes back after 8 s without a notice; one
     that could not be sent is sent again when the phone is back on the Wi-Fi (not after a relaunch of the Mac).
+  - **The quick picture (CR14, book 10J LV-D23 (3)).** Whoever fires the shutter (the phone, the Mac or the camera
+    body), the live picture the Mac holds at that moment becomes the shot's picture at once, under the loading sweep,
+    until Capture One's styled preview replaces it (usually 6–13 s later). **On the Mac** a container whose shot is on
+    its way shows it (or the sweep alone when there was no live picture), a session without a template shows a
+    waiting tile at the end of Main (Condition for a Free shot in a templated session), and once the photo exists its
+    tile, the folded strip and the large view show the quick picture (never the camera's built-in JPEG in between);
+    its "Processing" badge stays until Capture One's picture is there. A crop made on the quick picture is the real
+    photo's crop; a photo taken with the camera upright asks to "Re-frame" when Capture One's picture arrives (live
+    view is always the camera's sideways picture). Quick pictures are kept at most a day (`<data>/quick/`).
   - **Shot dock.** Template shots in shooting order with their final numbers, extra Main images, the **Free shot** tile
     (in a templated session its captures are Condition, card LV7), then Condition images (C1…). 56 px tiles that
     **scroll sideways**; a **tap** selects an empty shot or opens an image's preview (LV6, book 10J LV-D19: no

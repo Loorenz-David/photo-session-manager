@@ -6,9 +6,10 @@ import { TemplateExample } from '@/features/settings/TemplateExample';
 import type { Photo } from '@/services/photos';
 import type { TemplateView } from '@/services/templates';
 import { outputNumbers } from './outputs';
-import { groupDropId, type TileHandlers } from './PhotoGrid';
+import { groupDropId, type IncomingShot, type TileHandlers } from './PhotoGrid';
+import { previewUrl } from '@/services/sessions';
 import { PhotoContextMenu } from './PhotoMenu';
-import { PhotoTile, photoDragId } from './PhotoTile';
+import { PhotoTile, PhotoWait, photoDragId } from './PhotoTile';
 import { containerDropId } from './templateDrop';
 
 type Props = TileHandlers & { photos: Photo[]; view: TemplateView };
@@ -18,8 +19,10 @@ type ContainerView = TemplateView['containers'][number];
 /**
  * A faded numbered empty container; a photo dropped on it goes into that container (10G §6.1). It shows its example
  * (black and white) and its place in the shooting order; the container the next shot goes to is outlined ("Next").
+ * CR14 QP3, QP8: while a shutter bound to it is on its way it shows that shot's quick picture under the sweep (or the
+ * sweep alone) instead of the example.
  */
-function Placeholder({ container, next }: { container: ContainerView; next: boolean }) {
+function Placeholder({ container, next, incoming }: { container: ContainerView; next: boolean; incoming?: IncomingShot }) {
   const number = container.final_no;
   const { setNodeRef, isOver } = useDroppable({ id: containerDropId(number) });
   return (
@@ -30,9 +33,13 @@ function Placeholder({ container, next }: { container: ContainerView; next: bool
       data-empty="true"
       data-next={next || undefined}
       data-over={isOver || undefined}
-      aria-label={`Empty container ${number}${container.name ? ` (${container.name})` : ''}, shot ${container.shoot_no}${next ? ', next to shoot' : ''}`}
+      data-incoming={incoming ? 'true' : undefined}
+      aria-label={`${incoming ? 'Photo on its way in container' : 'Empty container'} ${number}${container.name ? ` (${container.name})` : ''}, shot ${container.shoot_no}${next ? ', next to shoot' : ''}`}
     >
-      {container.example_path && <TemplateExample path={container.example_path} />}
+      {incoming ? <>
+        {incoming.quick_preview_path && <img className="container-quick thumb-image" src={previewUrl(incoming.quick_preview_path)} alt="" draggable={false} />}
+        <PhotoWait over={Boolean(incoming.quick_preview_path)} />
+      </> : container.example_path && <TemplateExample path={container.example_path} />}
       <span className="container-number">{number}</span>
       {container.name && <span className="container-name">{container.name}</span>}
       <span className="container-shot">{next ? `Next · Shot ${container.shoot_no}` : `Shot ${container.shoot_no}`}</span>
@@ -76,7 +83,7 @@ export function ContainerGrid({ photos, view, activeId, selection, onOpen, onTog
     <SortableContext id="main" items={ordered.map(photo => photoDragId(photo.id))} strategy={rectSortingStrategy}>
       <div ref={setNodeRef} className="photo-group group-grid container-grid" data-group="main" data-over={isOver || undefined}>
         {cells.map((cell, index) => cell.kind === 'empty' ? (
-          <Placeholder key={`empty-${cell.container.final_no}`} container={cell.container} next={cell.container.final_no === nextFinal} />
+          <Placeholder key={`empty-${cell.container.final_no}`} container={cell.container} next={cell.container.final_no === nextFinal} incoming={view.incoming.find(entry => entry.container_id === cell.container.id)} />
         ) : (
           <PhotoContextMenu key={cell.photo.id} photo={cell.photo} onAction={onMenu} canApply={selection.size > 0}>
             <div className="tile-wrap" data-next={(cell.slot !== null && cell.slot === nextFinal) || undefined}>

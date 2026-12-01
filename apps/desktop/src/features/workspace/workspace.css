@@ -175,3 +175,43 @@
 /* H4 (10H §6): the line under the header of a product whose photos are on Shopify. */
 .remote-note { flex: none; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); background: var(--color-bg); border-bottom: 1px solid var(--hair); }
 .remote-note span { flex: 1; min-width: 0; }
+
+/* CR14 QP8 (SW3 in Mac tokens): the loading sweep. On a tile whose shot is on its way without a quick picture it covers
+   the tile with an opaque base (`--color-accent-600`, #484848, relative luminance ≈ 0.07, ≤ 0.65); over a quick picture
+   (`data-over`) it has no base, so the picture shows under the band. The band is the Mac's white ground
+   (`--color-bg`), crossing every 1.4 s; reduced motion stops it. It never takes a click. */
+.photo-wait {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-accent-600);
+  pointer-events: none;
+  overflow: hidden;
+  isolation: isolate;
+}
+.photo-wait::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(100deg, transparent 15%, var(--color-bg) 50%, transparent 85%);
+  transform: translateX(-100%);
+  animation: photo-sweep 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+.photo-wait[data-over] {
+  background: transparent;
+}
+@keyframes photo-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-wait::before {
+    animation: none;
+  }
+}
+/* A container whose shot is on its way is shown at full strength, its picture filling it. */
+.container-placeholder[data-incoming] { opacity: 1; border-style: solid; }
+.container-placeholder .container-quick { position: absolute; inset: 0; }
+.waiting-tile { cursor: default; }
