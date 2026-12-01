@@ -1,5 +1,6 @@
 //! CR18 — installing a new version just works (book 11 "Updating to a new version", D29).
-//! U1: quitting always finishes (QT1–QT5).
+//! U1: quitting always finishes (QT1–QT5). U2: the helper ends with the app; leftovers ended at start
+//! (LO1–LO3). U3: the installer and the release command (IN1–IN8, RS1–RS4).
 
 use psm_infra::paths::AppPaths;
 use psm_integrations::{
@@ -521,5 +522,454 @@ fn cr18_c6c_no_other_process_is_ever_ended() {
             end_test_process(tool.pid);
             let _ = std::fs::remove_dir_all(&sibling);
         },
+    );
+}
+
+// ---- U3: the installer (IN1–IN8) and the release command (RS1–RS4) ----
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+fn unique() -> String {
+    let mut bytes = [0u8; 8];
+    getrandom::fill(&mut bytes).unwrap();
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+fn write_exec(path: &Path, text: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::write(path, text).unwrap();
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+/// A fake `Session Manager.app` in `folder`: its Info.plist (bundle id, version) and its executable.
+fn fake_app(folder: &Path, id: &str, version: &str) -> PathBuf {
+    let app = folder.join("Session Manager.app");
+    std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+    std::fs::write(
+        app.join("Contents/Info.plist"),
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>{id}</string><key>CFBundleShortVersionString</key><string>{version}</string></dict></plist>\n"
+        ),
+    )
+    .unwrap();
+    write_exec(
+        &app.join("Contents/MacOS/psm-desktop"),
+        &format!("#!/bin/sh\necho {version}\n"),
+    );
+    app
+}
+fn version_of(app: &Path) -> String {
+    let text = std::fs::read_to_string(app.join("Contents/Info.plist")).unwrap();
+    let start = text
+        .find("<key>CFBundleShortVersionString</key><string>")
+        .unwrap()
+        + "<key>CFBundleShortVersionString</key><string>".len();
+    text[start..start + text[start..].find('<').unwrap()].to_owned()
+}
+fn quarantined(path: &Path) -> bool {
+    Command::new("/usr/bin/xattr")
+        .args(["-p", "com.apple.quarantine"])
+        .arg(path)
+        .output()
+        .unwrap()
+        .status
+        .success()
+}
+/// Every file under `dir` (relative path → bytes), hidden ones included.
+fn snapshot(dir: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
+    fn walk(base: &Path, dir: &Path, out: &mut std::collections::BTreeMap<PathBuf, Vec<u8>>) {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            let rel = path.strip_prefix(base).unwrap().to_path_buf();
+            if path.is_dir() {
+                out.insert(rel.join(""), Vec::new());
+                walk(base, &path, out);
+            } else {
+                out.insert(rel, std::fs::read(&path).unwrap_or_default());
+            }
+        }
+    }
+    let mut out = std::collections::BTreeMap::new();
+    walk(dir, dir, &mut out);
+    out
+}
+
+/// C7's fixture: a temporary root with `Applications/`, a data folder, a unique bundle id, an opener that
+/// records its argument, a quit wait of 1 s, the old app installed, and the new app beside a copy of the
+/// installer, both bundle and executable carrying the download mark.
+struct Install {
+    root: tempfile::TempDir,
+    id: String,
+}
+impl Install {
+    fn new(new_id: Option<&str>) -> Self {
+        let root = tempfile::tempdir().unwrap();
+        let id = format!("com.example.psm-test-{}", unique());
+        let fx = Self { root, id };
+        std::fs::create_dir_all(fx.apps()).unwrap();
+        std::fs::create_dir_all(fx.data()).unwrap();
+        fake_app(&fx.apps(), &fx.id, "old");
+        let zip = fx.root.path().join("unpacked");
+        std::fs::create_dir_all(&zip).unwrap();
+        let new = fake_app(&zip, new_id.unwrap_or(&fx.id), "new");
+        for path in [new.clone(), new.join("Contents/MacOS/psm-desktop")] {
+            assert!(
+                Command::new("/usr/bin/xattr")
+                    .args(["-w", "com.apple.quarantine", "0081;00000000;Test;"])
+                    .arg(&path)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+        std::fs::copy(
+            repo_root().join("tools/release/install_session_manager.command"),
+            zip.join("Install Session Manager.command"),
+        )
+        .unwrap();
+        write_exec(
+            &fx.root.path().join("opener.sh"),
+            &format!(
+                "#!/bin/sh\necho \"$1\" >> '{}'\n",
+                fx.root.path().join("opened.txt").display()
+            ),
+        );
+        fx
+    }
+    fn apps(&self) -> PathBuf {
+        self.root.path().join("Applications")
+    }
+    fn data(&self) -> PathBuf {
+        self.root.path().join("data")
+    }
+    fn installed(&self) -> PathBuf {
+        self.apps().join("Session Manager.app")
+    }
+    fn new_app(&self) -> PathBuf {
+        self.root.path().join("unpacked/Session Manager.app")
+    }
+    fn asked(&self) -> PathBuf {
+        self.root.path().join("asked.txt")
+    }
+    /// The installer run with `zsh <copy>`: (exit code, output, how long it took).
+    fn run(&self) -> (Option<i32>, String, Duration) {
+        let started = Instant::now();
+        let output = Command::new("/bin/zsh")
+            .arg(
+                self.root
+                    .path()
+                    .join("unpacked/Install Session Manager.command"),
+            )
+            .env("PSM_INSTALL_APPS_DIR", self.apps())
+            .env("PSM_INSTALL_DATA_DIR", self.data())
+            .env("PSM_INSTALL_BUNDLE_ID", &self.id)
+            .env("PSM_INSTALL_OPEN_CMD", self.root.path().join("opener.sh"))
+            .env("PSM_INSTALL_QUIT_WAIT_S", "1")
+            .output()
+            .unwrap();
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        (output.status.code(), text, started.elapsed())
+    }
+    /// A running app: `/bin/zsh` started as `<Applications>/Session Manager.app/Contents/MacOS/psm-desktop`;
+    /// `on_term` is its TERM trap.
+    fn running_app(&self, on_term: &str) -> Started {
+        let started = start_reaped(
+            Path::new("/bin/zsh"),
+            &self.installed().join("Contents/MacOS/psm-desktop"),
+            &[
+                "-c",
+                &format!("trap {on_term} TERM; while true; do sleep 0.05; done"),
+            ],
+        );
+        thread::sleep(Duration::from_millis(200));
+        started
+    }
+    /// The installed app is the new one, nothing else is left in Applications, the download mark is gone and
+    /// the opener got the installed path once.
+    fn assert_installed_new(&self, out: &str) {
+        assert_eq!(version_of(&self.installed()), "new", "{out}");
+        let names: Vec<String> = std::fs::read_dir(self.apps())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, vec!["Session Manager.app".to_owned()], "{out}");
+        assert!(!quarantined(&self.installed()));
+        assert!(!quarantined(
+            &self.installed().join("Contents/MacOS/psm-desktop")
+        ));
+        let opened = std::fs::read_to_string(self.root.path().join("opened.txt")).unwrap();
+        assert_eq!(opened, format!("{}\n", self.installed().display()));
+        assert!(out.contains("The new version is in Applications."), "{out}");
+        assert!(out.contains("Opening Session Manager."), "{out}");
+    }
+}
+
+#[test]
+fn cr18_c7a_the_installer_puts_the_new_app_in_place_and_opens_it() {
+    let fx = Install::new(None);
+    let (code, out, _) = fx.run();
+    assert_eq!(code, Some(0), "{out}");
+    fx.assert_installed_new(&out);
+    assert!(!out.contains("asking it to quit"), "{out}");
+}
+
+#[test]
+fn cr18_c7b_a_running_app_is_asked_to_quit_first() {
+    let fx = Install::new(None);
+    let app = fx.running_app(&format!(
+        "'echo asked > \"{}\"; exit 0'",
+        fx.asked().display()
+    ));
+    let (code, out, _) = fx.run();
+    assert_eq!(code, Some(0), "{out}");
+    assert!(fx.asked().exists(), "{out}");
+    assert!(wait_until(Duration::from_secs(2), || !alive(app.pid)));
+    fx.assert_installed_new(&out);
+    assert!(
+        out.contains("Session Manager is open; asking it to quit…"),
+        "{out}"
+    );
+    assert!(out.contains("Session Manager quit."), "{out}");
+}
+
+#[test]
+fn cr18_c7c_an_app_that_does_not_quit_is_ended() {
+    let fx = Install::new(None);
+    let app = fx.running_app("''");
+    let (code, out, took) = fx.run();
+    assert_eq!(code, Some(0), "{out}");
+    assert!(
+        took < Duration::from_secs(1) + Duration::from_secs(5),
+        "{took:?}"
+    );
+    assert!(wait_until(Duration::from_secs(2), || !alive(app.pid)));
+    fx.assert_installed_new(&out);
+    assert!(
+        out.contains("Session Manager did not quit in time (1 s), so it was ended."),
+        "{out}"
+    );
+}
+
+#[test]
+fn cr18_c7d_the_old_app_stays_until_the_new_one_is_complete() {
+    use std::os::unix::fs::PermissionsExt;
+    let fx = Install::new(None);
+    let locked = fx.new_app().join("Contents/Resources/locked.bin");
+    std::fs::create_dir_all(locked.parent().unwrap()).unwrap();
+    std::fs::write(&locked, b"secret resource").unwrap();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let before = snapshot(&fx.apps());
+    let app = fx.running_app(&format!(
+        "'echo asked > \"{}\"; exit 0'",
+        fx.asked().display()
+    ));
+    let (code, out, _) = fx.run();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert_ne!(code, Some(0), "{out}");
+    assert_eq!(snapshot(&fx.apps()), before, "{out}");
+    assert_eq!(version_of(&fx.installed()), "old");
+    assert!(!fx.asked().exists(), "{out}");
+    assert!(alive(app.pid));
+    assert!(out.trim_end().ends_with("Nothing was changed."), "{out}");
+    end_test_process(app.pid);
+}
+
+#[test]
+fn cr18_c7e_not_our_app_changes_nothing() {
+    let fx = Install::new(Some("com.example.other"));
+    let before = snapshot(&fx.apps());
+    let (code, out, _) = fx.run();
+    assert_ne!(code, Some(0), "{out}");
+    assert_eq!(snapshot(&fx.apps()), before);
+    assert!(
+        out.contains("The app next to this installer is not Session Manager. Nothing was changed."),
+        "{out}"
+    );
+}
+
+#[test]
+fn cr18_c7f_our_helper_is_ended_and_nothing_else() {
+    let fx = Install::new(None);
+    let ours = start_reaped(
+        Path::new("/bin/sleep"),
+        &fx.data().join("camera/sony/test/camera-sidecar"),
+        &["30"],
+    );
+    let sibling = start_reaped(
+        Path::new("/bin/sleep"),
+        &PathBuf::from(format!("{}-other", fx.data().display()))
+            .join("camera/sony/test/camera-sidecar"),
+        &["30"],
+    );
+    let elsewhere = start_reaped(
+        Path::new("/bin/sleep"),
+        &fx.root
+            .path()
+            .join("Other Apps/Session Manager.app/Contents/MacOS/psm-desktop"),
+        &["30"],
+    );
+    let (code, out, _) = fx.run();
+    assert_eq!(code, Some(0), "{out}");
+    assert!(wait_until(Duration::from_secs(2), || !alive(ours.pid)));
+    assert!(alive(sibling.pid) && alive(elsewhere.pid));
+    fx.assert_installed_new(&out);
+    assert!(
+        out.contains("Ended a camera helper left from an earlier run."),
+        "{out}"
+    );
+    end_test_process(sibling.pid);
+    end_test_process(elsewhere.pid);
+}
+
+/// `bash tools/release/release.sh <args>` with an absent identity: (exit code, output).
+fn release(args: &[&str]) -> (Option<i32>, String) {
+    let output = Command::new("/bin/bash")
+        .arg(repo_root().join("tools/release/release.sh"))
+        .args(args)
+        .env(
+            "PSM_SIGNING_IDENTITY",
+            format!("psm-test-absent-{}", unique()),
+        )
+        .output()
+        .unwrap();
+    (
+        output.status.code(),
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        ),
+    )
+}
+
+#[test]
+fn cr18_c8a_a_dry_run_prints_the_five_steps_and_writes_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let sdk = tmp.path().join("sdk");
+    std::fs::create_dir_all(&sdk).unwrap();
+    let out_zip = tmp.path().join("out.zip");
+    let (code, out) = release(&[
+        "--sdk",
+        sdk.to_str().unwrap(),
+        "--out",
+        out_zip.to_str().unwrap(),
+        "--dry-run",
+    ]);
+    assert_eq!(code, Some(0), "{out}");
+    let steps: Vec<&str> = out.lines().filter(|l| l.starts_with("step ")).collect();
+    let numbers: Vec<&str> = steps
+        .iter()
+        .map(|l| l.split_whitespace().nth(1).unwrap())
+        .collect();
+    assert_eq!(numbers, vec!["1/5", "2/5", "3/5", "4/5", "5/5"], "{out}");
+    assert!(
+        steps[0].contains(&format!("tools/sidecar/build.sh --sdk {}", sdk.display())),
+        "{out}"
+    );
+    assert!(steps[4].contains(&out_zip.display().to_string()), "{out}");
+    assert!(!out_zip.exists());
+}
+
+#[test]
+fn cr18_c8b_a_missing_sdk_folder_stops() {
+    let tmp = tempfile::tempdir().unwrap();
+    let missing = tmp.path().join("missing");
+    let out_zip = tmp.path().join("out.zip");
+    let (code, out) = release(&[
+        "--sdk",
+        missing.to_str().unwrap(),
+        "--out",
+        out_zip.to_str().unwrap(),
+        "--dry-run",
+    ]);
+    assert_ne!(code, Some(0), "{out}");
+    assert!(
+        out.contains(&format!("SDK folder not found: {}", missing.display())),
+        "{out}"
+    );
+    assert!(!out_zip.exists());
+}
+
+#[test]
+fn cr18_c8c_without_the_identity_the_build_is_ad_hoc_with_a_warning() {
+    let tmp = tempfile::tempdir().unwrap();
+    let sdk = tmp.path().join("sdk");
+    std::fs::create_dir_all(&sdk).unwrap();
+    let (code, out) = release(&[
+        "--sdk",
+        sdk.to_str().unwrap(),
+        "--out",
+        tmp.path().join("out.zip").to_str().unwrap(),
+        "--dry-run",
+    ]);
+    assert_eq!(code, Some(0), "{out}");
+    assert!(
+        out.lines()
+            .any(|l| l.starts_with("Warning: no local signing identity")),
+        "{out}"
+    );
+    let step2 = out.lines().find(|l| l.starts_with("step 2/5")).unwrap();
+    assert!(step2.contains("signing: ad hoc"), "{step2}");
+}
+
+#[test]
+fn cr18_c8d_package_packs_the_app_and_the_installer() {
+    let tmp = tempfile::tempdir().unwrap();
+    let app = fake_app(
+        &tmp.path().join("built"),
+        "com.loorenz.sessionmanager",
+        "new",
+    );
+    let zip = tmp.path().join("p.zip");
+    let (code, out) = release(&[
+        "--package",
+        app.to_str().unwrap(),
+        "--out",
+        zip.to_str().unwrap(),
+    ]);
+    assert_eq!(code, Some(0), "{out}");
+    let listing = Command::new("/usr/bin/zipinfo")
+        .arg("-1")
+        .arg(&zip)
+        .output()
+        .unwrap();
+    let mut top: Vec<String> = String::from_utf8_lossy(&listing.stdout)
+        .lines()
+        .map(|entry| match entry.split_once('/') {
+            Some((first, _)) => format!("{first}/"),
+            None => entry.to_owned(),
+        })
+        .collect();
+    top.sort();
+    top.dedup();
+    assert_eq!(
+        top,
+        vec![
+            "Install Session Manager.command".to_owned(),
+            "Session Manager.app/".to_owned()
+        ]
+    );
+    let unpacked = tmp.path().join("unpacked");
+    assert!(
+        Command::new("/usr/bin/ditto")
+            .args(["-x", "-k"])
+            .arg(&zip)
+            .arg(&unpacked)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let command = unpacked.join("Install Session Manager.command");
+    use std::os::unix::fs::PermissionsExt;
+    assert_ne!(
+        std::fs::metadata(&command).unwrap().permissions().mode() & 0o111,
+        0
+    );
+    assert_eq!(
+        std::fs::read(&command).unwrap(),
+        std::fs::read(repo_root().join("tools/release/install_session_manager.command")).unwrap()
     );
 }

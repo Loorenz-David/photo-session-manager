@@ -214,6 +214,14 @@ emit `SessionChanged` so `phone/ws.rs` sends `session` and the phone re-reads th
 | The exit hook in `psm_desktop_lib::run` | nothing may run before `quit::run` starts its deadline (no lock, no `AppState::handles`) | a settings save holding the App's lock blocks the quit with no bound | read the hook |
 | `psm_infra::logging::init` / the log guard | `logging::flush` must still reach the guard from any thread | the last lines (the quit's) are lost on `_exit` | `cr18_c2a` |
 
+## Release, signing and the installer (CR18 IN, RS, SG; `tools/release/`)
+| If you change… | You must also change… | Otherwise… | Check |
+|---|---|---|---|
+| The signature of a release (the local identity, a new certificate, back to ad hoc) | nothing in code; know it: the keychain's saved keys (Shopify, AI keys, camera login, FTP password), macOS's Local Network permission and the Capture One Automation permission are tied to the app's designated requirement | the work Mac asks again for every saved key (and Local Network / Automation) with the next version; one round of "Always Allow" per new certificate | `codesign -dv --verbose=2 "Session Manager.app"` shows `Authority=Session Manager Local Signing` |
+| The app's name (`productName`), executable (`psm-desktop`) or bundle id (`com.loorenz.sessionmanager`) in `tauri.conf.json` | `tools/release/install_session_manager.command` (IN1 bundle id, IN2 `Session Manager.app/Contents/MacOS/`, the target path), `release.sh` (the bundle path), the data folder default `PSM_INSTALL_DATA_DIR` | the installer refuses the new app, or does not find (and so does not quit) the running one, which then blocks the new version's start | `cargo test -p psm-testkit --test suite -- cr18_smooth_updates::` |
+| The helper's file name or folder under the data folder | the installer's IN4 match as well as `camera::leftovers::pick` (see §Camera sidecar and support) | the installer leaves an earlier helper holding the camera | `cr18_c7f` |
+| The release zip's layout or the installer's file | `release.sh` step 5 (`--package`), the guide's `05_working.md` §Release build | the unpacked zip has no installer beside the app | `cr18_c8d` |
+
 ## Tests and build
 | If you change… | You must also change… | Otherwise… | Check |
 |---|---|---|---|
@@ -248,7 +256,8 @@ emit `SessionChanged` so `phone/ws.rs` sends `session` and the phone re-reads th
 - `p45` c2a rewrites the sidecar binary → tauri-build re-runs → `psm-desktop` rebuilds every full run.
 - Hooks block Capture One while they run (evidence VERIFY-2); keep hook bodies fire-and-forget.
 - Keychain prompts can block the sidecar spawn after an ad-hoc re-sign (P47 finding); the first
-  launches of a new build ask 3–4 times.
+  launches of a new build ask 3–4 times. Since CR18 a release signed with the local identity asks only once (its first
+  version); an ad hoc build (no identity on the build Mac, a `tauri dev` build) still asks every time.
 - Sony's SDK download zip is refused by the installer (runtime files nested in `RemoteCli.zip`);
   install from a zip holding the seven dylibs at top level (`sony_camera_lab.md` A0).
 - `ptpcamerad` claims the cable when Capture One starts; only the take-back sequence wins it back.

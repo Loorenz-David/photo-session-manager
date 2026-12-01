@@ -220,30 +220,39 @@ is still counted once.
 | Item stuck at "Waiting for you · n conflicts" | the publish popover's conflict list | a confirmed item with unresolved conflicts is `held` by design (MC-A10): resolve each (Keep previous / Use suggestion / Edit) or cancel |
 
 ## Release build with the SDK sidecar and distribution to the other Mac
-From STATUS entries 2026-11-09 … 2026-11-12. Nothing from the SDK is ever committed or bundled.
-1. Build from a clean tree, ideally a **detached worktree with its own target dir** so the running
-   pipeline's tree and `binaries/` are untouched (the suite's `p45` test would put the stub back).
-2. `tools/sidecar/build.sh --sdk <path to the extracted Sony SDK on the build machine>` → the SDK
-   sidecar lands in `apps/desktop/src-tauri/binaries/camera-sidecar-aarch64-apple-darwin`. Check the
-   size (SDK build ≈ 350 KB, stub ≈ 220 KB on 2026-11-12). Since CR6 the helper reports its build: after the first
-   camera connection, the log's `camera.event sdk.init … build=` must be the commit you built (`git rev-parse
-   --short=12 HEAD`; no `-dirty`), and `camera.helper_copy` says whether the installed copy was refreshed.
-3. `cd apps/desktop && npm ci && npm run tauri -- build --bundles app` →
-   `apps/desktop/src-tauri/target/release/bundle/macos/Session Manager.app` (ad-hoc signed; the
-   worktree's target dir if you changed it).
-4. Install locally: move the previous build out of `/Applications`, copy the new one in, launch once.
-   Expect Keychain prompts (first use after a re-sign, 3–4 times) and the Automation prompt for
-   Capture One.
-5. For the work Mac: zip the `.app` (`Session Manager.zip`), transfer it, unzip into `/Applications`.
-   Gatekeeper: first launch via right-click Open or System Settings → Privacy & Security → "Open
-   Anyway" (ad-hoc signature, not notarised).
-6. On the work Mac, once: Settings → Camera → install Sony support from a zip that holds the seven
-   runtime dylibs at top level (Sony's own download nests them in `RemoteCli.zip` and is refused);
-   generate the FTP password and type it, the user `sessionmanager`, and this Mac's address into the
-   camera's FTP server entry; confirm the camera's fingerprint when the card appears; enter the Access
-   Authentication login; choose the Capture One session; enter the shop domain and client id/secret.
-7. Afterwards put the repo back on the stub (`tools/sidecar/build.sh --stub`) if you built in the
-   main tree. Never commit `binaries/`.
+Since CR18 (book 11 "Updating to a new version", D29) one command builds, checks and packs a release; nothing from the SDK
+is ever committed or bundled.
+1. **Once per build Mac: the local signature.** `tools/release/make_signing_identity.sh` prints what it will do;
+   `tools/release/make_signing_identity.sh --run` makes the self-signed code-signing identity "Session Manager Local
+   Signing" (`PSM_SIGNING_IDENTITY` overrides the name) in the login keychain. macOS asks for the password (trust for code
+   signing) and whether codesign may use the key (choose "Always Allow"). It ends with "Signing identity ready: <name>".
+   Every build signed with it has the same designated requirement, so the keychain's saved keys stop asking after the
+   first signed version (that one asks once per key: "Always Allow"). Re-making it brings the questions back once.
+2. **The release.** Build from a clean tree, ideally a **detached worktree with its own target dir** (the suite's `p45`
+   test puts the stub helper back into `binaries/`): `tools/release/release.sh --sdk <extracted Sony SDK root> [--out
+   <zip>]` (default `~/Desktop/Session Manager.zip`; an older zip there becomes `Session Manager (previous).zip`). Its
+   five steps, each printed before it runs: (1) `tools/sidecar/build.sh --sdk <root>`; (2) `npm run tauri -- build
+   --bundles app`, with `--config '{"bundle":{"macOS":{"signingIdentity":"<name>"}}}'` when the identity is on this Mac
+   (else ad hoc with a warning; `tauri.conf.json` keeps `"-"`); (3) `codesign --verify --deep --strict` and
+   `Authority=<name>` (or `Signature=adhoc`); (4) the bundled helper's `version` build = `git rev-parse --short=12 HEAD`
+   (commit the helper's sources first: a `-dirty` build stops here); (5) the zip with `Session Manager.app` and
+   `Install Session Manager.command`. Last line: "Release ready: <zip> (build <id>, signed by <name>|ad hoc, <size>)".
+   `--dry-run` prints the steps and checks only the SDK folder; `--package <app> --out <zip>` runs step 5 alone. Run
+   `npm ci` in `apps/desktop` first on a fresh worktree.
+3. **The work Mac.** Copy the zip, unpack it, open "Install Session Manager". A `.command` from a downloaded zip asks once
+   (macOS 15 and later: System Settings → Privacy & Security → "Open Anyway"; earlier: right-click → Open); a zip copied
+   by USB stick or a network folder carries no download mark. The installer copies the new app into Applications under a
+   hidden name (`.Session Manager.app.installing-<pid>`) and clears the download mark, asks a running Session Manager to
+   quit (terminate signal = ⌘Q, waits up to 10 s, then ends it), ends a camera helper left from an earlier run, swaps the
+   new app in (the old one is kept until the new one is in place), opens it and says what it did. A failure before the
+   swap changes nothing. Moving the app by hand still works.
+4. On the work Mac, once: Settings → Camera → install Sony support from a zip that holds the seven runtime dylibs at top
+   level (Sony's own download nests them in `RemoteCli.zip` and is refused); generate the FTP password and type it, the
+   user `sessionmanager`, and this Mac's address into the camera's FTP server entry; confirm the camera's fingerprint when
+   the card appears; enter the Access Authentication login; choose the Capture One session; enter the shop domain and
+   client id/secret. After the first camera connection the log's `camera.event sdk.init … build=` is the commit built.
+5. Afterwards put the repo back on the stub (`tools/sidecar/build.sh --stub`) if you built in the main tree. Never commit
+   `binaries/`.
 
 ## Research tool (`crates/research-tool`; usage text: `USAGE` in `crates/research-tool/src/lib.rs`)
 ```

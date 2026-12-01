@@ -443,6 +443,16 @@ wrapper `services/search.ts`. Saved pages:
 5. The log's writer guard lives in a process-wide slot (`psm_infra::logging::init` puts it there; `logging::flush()`
    drops it, writing the buffered lines). Lines logged after a flush are lost.
 
+### Release artefacts (CR18; book 11 "Updating to a new version" decisions 3–4; `tools/release/`)
+- `release.sh --sdk <root>`: the SDK helper, the app (signed with the local identity "Session Manager Local Signing"
+  when the build Mac has it, else ad hoc), the signature and helper-build checks, then the zip `Session Manager.app` +
+  `Install Session Manager.command` (`--dry-run`, `--package`).
+- `install_session_manager.command` (zsh; packed as `Install Session Manager.command`): checks the bundle id, copies the
+  new app into Applications under a hidden name, asks the running app to quit (SIGTERM → QT4) and ends it after 10 s,
+  ends our camera helper of an earlier run (LO1's rule on the data folder), swaps, opens. Overrides for tests:
+  `PSM_INSTALL_APPS_DIR`, `PSM_INSTALL_DATA_DIR`, `PSM_INSTALL_BUNDLE_ID`, `PSM_INSTALL_QUIT_WAIT_S`, `PSM_INSTALL_OPEN_CMD`.
+- `make_signing_identity.sh [--run]`: the one-time self-signed code-signing identity in the build Mac's login keychain.
+
 ### Capture target switches (A10)
 `session_activate` / `session_deactivate` take a ticket from `CAPTURE_TARGET_ORDER`
 (`services/sessions.rs`, `SwitchOrder`) when called and run one at a time; a request a newer one
