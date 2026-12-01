@@ -22,12 +22,16 @@ type ContainerView = TemplateView['containers'][number];
  * CR14 QP3, QP8: while a shutter bound to it is on its way it shows that shot's quick picture under the sweep (or the
  * sweep alone) instead of the example.
  */
-function Placeholder({ container, next, incoming }: { container: ContainerView; next: boolean; incoming?: IncomingShot }) {
+function Placeholder({ container, next, incoming, onOpenIncoming }: { container: ContainerView; next: boolean; incoming?: IncomingShot; onOpenIncoming?: (entry: IncomingShot) => void }) {
   const number = container.final_no;
   const { setNodeRef, isOver } = useDroppable({ id: containerDropId(number) });
+  // CR16 QF8: a click on a container whose shot is on its way with a framing on its quick picture opens Compose on it.
+  const open = incoming?.framing && incoming.quick_preview_path && onOpenIncoming ? () => onOpenIncoming(incoming) : undefined;
   return (
     <div
       ref={setNodeRef}
+      onClick={open}
+      data-composable={open ? 'true' : undefined}
       className="container-placeholder"
       data-container={number}
       data-empty="true"
@@ -63,7 +67,7 @@ type Cell = { kind: 'photo'; photo: Photo; slot: number | null } | { kind: 'empt
  * tiles) or, when none, a faded numbered placeholder; then the Main photos without a container and the unreviewed
  * ones. Placeholders exist only here: they are not photos, not selectable, not counted and never exported.
  */
-export function ContainerGrid({ photos, view, activeId, selection, onOpen, onToggleSelected, onMenu }: Props) {
+export function ContainerGrid({ photos, view, activeId, selection, onOpen, onToggleSelected, onMenu, onOpenIncoming }: Props) {
   const { setNodeRef, isOver } = useDroppable({ id: groupDropId('main') });
   const slots = new Map(view.photos.map(entry => [entry.photo_id, entry.slot]));
   const main = photos.filter(photo => photo.classification === 'main');
@@ -83,7 +87,7 @@ export function ContainerGrid({ photos, view, activeId, selection, onOpen, onTog
     <SortableContext id="main" items={ordered.map(photo => photoDragId(photo.id))} strategy={rectSortingStrategy}>
       <div ref={setNodeRef} className="photo-group group-grid container-grid" data-group="main" data-over={isOver || undefined}>
         {cells.map((cell, index) => cell.kind === 'empty' ? (
-          <Placeholder key={`empty-${cell.container.final_no}`} container={cell.container} next={cell.container.final_no === nextFinal} incoming={view.incoming.find(entry => entry.container_id === cell.container.id)} />
+          <Placeholder key={`empty-${cell.container.final_no}`} container={cell.container} next={cell.container.final_no === nextFinal} incoming={view.incoming.find(entry => entry.container_id === cell.container.id)} onOpenIncoming={onOpenIncoming} />
         ) : (
           <PhotoContextMenu key={cell.photo.id} photo={cell.photo} onAction={onMenu} canApply={selection.size > 0}>
             <div className="tile-wrap" data-next={(cell.slot !== null && cell.slot === nextFinal) || undefined}>

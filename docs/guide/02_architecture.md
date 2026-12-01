@@ -1252,8 +1252,19 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   base; the stage keeps the quick picture it showed under the adjusted layer until that one has loaded. Shutters on
   their way come in `TemplateView.incoming`: `ContainerGrid`'s placeholder shows the quick picture (or `.photo-wait`
   alone) instead of the example; `PhotoGrid`'s `WaitingTile`s sit at the end of Main (untemplated) or Condition
-  (templated, Free); they take no click. The Mac has no white token: the sweep's base is `--color-accent-600`, its
+  (templated, Free); they take no click unless they have a framing (CR16, below). The Mac has no white token: the sweep's base is `--color-accent-600`, its
   band `--color-bg`.
+- **Compose on the quick picture (CR16 QF8, QP4 v9).** `services/compositions.ts`: `canCompose` admits the quick
+  picture like the embedded JPEG (a camera frame); `composePreview` is adjusted → quick (`camera`, `quick`: shown
+  unturned, `editorPicture` applies `orientationTransform` to the embedded JPEG only) → embedded. A click on a waiting
+  container (`ContainerGrid` placeholder) or `WaitingTile` whose `IncomingShot.framing` is given (`TileHandlers.
+  onOpenIncoming`) opens Compose with a **stand-in** subject (`WorkspacePage.tsx::standInOf`: `id` −exposure, its quick
+  picture, the held framing's frame, values and revision, `frame_source` camera), held in the workspace's own state and
+  in no photo list, count or number. `ComposeMode` saves a stand-in through `useCompositionSaves`' `save` option to
+  `setExposureComposition(exposure, revision, values)` (latest-wins; the next revision from each answer) and resets it
+  with `resetExposureComposition` (then reads the template view's framing back). When `state.photos` holds the photo whose
+  `exposure_id` is the stand-in's, the workspace makes it the active photo and drops the stand-in: the editor switches
+  to it (`SwitchPhoto`, its stored values) and saves go to `setComposition`.
 - `components/ui/` shadcn primitives; `components/pending/` skeletons; `styles/tokens.css` from the
   design handoff. **Drop-downs** are `components/ui/select.tsx` (Radix Select; `ChoiceSelect` for plain
   value/label lists, "" = none), never a native `<select>` (owner 2026-11-16). A typed field with

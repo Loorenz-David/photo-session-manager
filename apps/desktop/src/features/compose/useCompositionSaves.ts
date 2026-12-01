@@ -12,6 +12,11 @@ type SavesOptions = {
   onSettled: (photoId: number, composition: Composition) => void;
   /** The last composition known to be stored for the photo (the workspace view's row). */
   storedOf: (photoId: number) => Composition | null;
+  /**
+   * CR16 QF8: where a save of the subject `photoId` goes, answering the stored row; default the photo's own
+   * `setComposition` (a quick picture's stand-in saves to its exposure).
+   */
+  save?: (photoId: number, values: CompositionValues) => Promise<Composition>;
 };
 
 type Entry = { inFlight: boolean; pending: CompositionValues | null; latest: number };
@@ -66,7 +71,7 @@ export function useCompositionSaves(options: SavesOptions): (photoId: number, va
       const entry = entries.get(photoId)!;
       const ticket = ++entry.latest;
       entry.inFlight = true;
-      setComposition(photoId, values).then(
+      (latest.current.save ?? setComposition)(photoId, values).then(
         composition => settle(photoId, ticket, composition, null),
         error => settle(photoId, ticket, null, error),
       );

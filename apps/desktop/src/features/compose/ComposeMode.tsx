@@ -8,7 +8,8 @@ import { FoldedStrip } from '@/features/workspace/FoldedStrip';
 import { PhotoPanel } from '@/features/workspace/PhotoPanel';
 import { pickAndImport } from '@/features/workspace/ImportDropZone';
 import type { ViewMode } from '@/features/workspace/useWorkspaceState';
-import { canCompose, resetComposition, type Composition } from '@/services/compositions';
+import { canCompose, resetComposition, resetExposureComposition, setComposition, setExposureComposition, type Composition, type CompositionValues } from '@/services/compositions';
+import { getTemplateView } from '@/services/templates';
 import type { Photo } from '@/services/photos';
 import { EditorToolbar } from './EditorToolbar';
 import { ComposeStage } from './ComposeStage';
@@ -33,7 +34,11 @@ export const COMPOSE_HINT_KEY = 'compose.hintShown';
 
 type ComposeModeProps = {
   photos: readonly Photo[];
-  /** The photo on the stage; `canCompose(active)` holds while this is mounted. */
+  /**
+   * The photo on the stage; `canCompose(active)` holds while this is mounted. CR16 QF8: or the stand-in of a shot on its
+   * way (`id` = −its exposure, `exposure_id` set, its quick picture and held framing), which is in no photo list; its
+   * saves go to the exposure.
+   */
   active: Photo;
   mode: ViewMode;
   onMenu: (action: PhotoMenuAction, photo: Photo) => void;
@@ -100,12 +105,27 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
     return () => observer?.disconnect();
   }, []);
 
+  // CR16 QF8: the last stand-in of a shot on its way, and the revision each exposure's next save is checked against.
+  const standIn = useRef<Photo | null>(active.id < 0 ? active : null);
+  if (active.id < 0) standIn.current = active;
+  const exposureRevisions = useRef(new Map<number, number>());
+  const storedOf = useCallback((photoId: number) => photosRef.current.find(photo => photo.id === photoId)?.composition
+    ?? (standIn.current?.id === photoId ? standIn.current.composition : null), []);
   const save = useCompositionSaves({
     onStored: useCallback((photoId: number, composition: Composition) => patchPhoto(photoId, { composition }), [patchPhoto]),
     onSettled: useCallback((photoId: number, composition: Composition) => {
       dispatchRef.current({ type: 'Saved', photoId, composition });
     }, []),
-    storedOf: useCallback((photoId: number) => photosRef.current.find(photo => photo.id === photoId)?.composition ?? null, []),
+    storedOf,
+    // QF8: a stand-in saves to its exposure (latest-wins as a photo's), at the revision the last answer gave.
+    save: useCallback(async (photoId: number, values: CompositionValues) => {
+      const subject = standIn.current;
+      if (photoId >= 0 || subject?.id !== photoId || subject.exposure_id === null) return setComposition(photoId, values);
+      const revision = exposureRevisions.current.get(photoId) ?? subject.composition.revision;
+      const next = await setExposureComposition(subject.exposure_id, revision, values);
+      exposureRevisions.current.set(photoId, next);
+      return { ...subject.composition, ...values, origin: 'user', revision: next, state: 'ok', review_reason: null };
+    }, []),
   });
 
   const controller = useComposeGesture({ stageRef, imageRef, photo: active, stageBox, onSave: save, onExit, onSwitch, snapEnabled: prefs.snap });
@@ -154,6 +174,23 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
   /** Reset (⌘⌥R): the backend's default composition becomes the stored row and the view (machine rule 16). */
   const reset = useCallback(() => {
     const photoId = activeRef.current.id;
+    const subject = activeRef.current;
+    if (photoId < 0 && subject.exposure_id !== null) {
+      // CR16 QF4: a stand-in's reset goes to its exposure; the framing it stored is read back from the template view.
+      const exposureId = subject.exposure_id;
+      const revision = exposureRevisions.current.get(photoId) ?? subject.composition.revision;
+      resetExposureComposition(exposureId, revision)
+        .then(async next => {
+          exposureRevisions.current.set(photoId, next);
+          const framing = (await getTemplateView(subject.session_id)).incoming.find(entry => entry.exposure_id === exposureId)?.framing;
+          if (!framing) return;
+          const composition: Composition = { ...subject.composition, ...framing.values, frame: framing.frame, revision: framing.revision, origin: 'user', state: 'ok', review_reason: null };
+          patchPhoto(photoId, { composition });
+          dispatchRef.current({ type: 'Saved', photoId, composition });
+        })
+        .catch(error => toast.error(`Not reset: ${(error as Error).message}`));
+      return;
+    }
     resetComposition(photoId).then(
       composition => {
         patchPhoto(photoId, { composition });

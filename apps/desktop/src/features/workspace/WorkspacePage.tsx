@@ -51,6 +51,7 @@ import { useWorkspaceState, type WorkspaceState } from './useWorkspaceState';
 import { useTemplateView } from './useTemplateView';
 import { dropAction } from './templateDrop';
 import type { TemplateView } from '@/services/templates';
+import type { IncomingShot } from './PhotoGrid';
 import './workspace.css';
 
 export const UNASSIGNED_SESSION_ID = 1;
@@ -195,6 +196,8 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
   const [overId, setOverId] = useState<string | number | null>(null);
   const [failureOpen, setFailureOpen] = useState(false);
   const [composing, setComposing] = useState(false);
+  /** CR16 QF8: the editor's subject while it is a shot on its way (a stand-in in no list), else the stage photo. */
+  const [standIn, setStandIn] = useState<Photo | null>(null);
   const shownFailure = useRef<number | null>(null);
   const shownFailureSession = useRef(sessionId);
   const drop = useDrop(state, templateView);
@@ -277,10 +280,32 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
     },
     [state, remote, askBringBack],
   );
+  /**
+   * CR16 QF8: a click on a waiting container (or waiting tile) whose quick picture has a framing opens Compose with the
+   * exposure as its subject; each save goes to the exposure.
+   */
+  const openIncoming = useCallback(
+    (entry: IncomingShot) => {
+      if (remote) { askBringBack(); return; }
+      if (!entry.framing || !entry.quick_preview_path) return;
+      setStandIn(standInOf(entry, sessionId));
+      setComposing(true);
+    },
+    [remote, askBringBack, sessionId],
+  );
+  // QF8: once the workspace holds the photo of that exposure, the editor is on that photo (its saves go to it).
+  const arrived = standIn ? state.photos.find(photo => photo.exposure_id === standIn.exposure_id) ?? null : null;
+  const { setActiveId } = state;
+  useEffect(() => {
+    if (!arrived || !canCompose(arrived)) return;
+    setActiveId(arrived.id);
+    setStandIn(null);
+  }, [arrived, setActiveId]);
+  const subject = standIn ?? active;
   // The editor needs a frame: when the stage photo loses it (or the stage empties) the normal stage returns.
   useEffect(() => {
-    if (composing && (!active || !canCompose(active))) setComposing(false);
-  }, [composing, active]);
+    if (composing && (!subject || !canCompose(subject))) setComposing(false);
+  }, [composing, subject]);
 
   /**
    * Split / Normal from the grid (10D: "Allowed for Main and Condition photos"; plan P33 task 4): every named photo whose
@@ -433,6 +458,7 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
     onOpen: state.setActiveId,
     onToggleSelected: state.toggleSelected,
     onMenu,
+    onOpenIncoming: openIncoming,
   };
 
   if (state.loadError && !state.view) {
@@ -459,18 +485,18 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
     <PublishFailedContext.Provider value={failure !== null}>
     <DndContext sensors={sensors} collisionDetection={collisions} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={() => { setDraggingId(null); setOverId(null); }}>
       <main className="workspace" data-folded={folded || undefined} data-composing={composing || undefined}>
-        {composing && active && canCompose(active) ? (
+        {composing && subject && canCompose(subject) ? (
           // The editor owns its folded strip while composing; workspace folding is restored when it closes.
           <ComposeMode
             photos={state.photos}
-            active={active}
+            active={subject}
             mode={state.mode}
             onMenu={onMenu}
             onItemCard={() => setItemCardOpen(current => !current)}
             tiles={{ activeId: state.activeId, selection: state.selection, onToggleSelected: state.toggleSelected, onMenu }}
-            onExit={() => setComposing(false)}
-            onSwitch={state.setActiveId}
-            patchPhoto={state.patchPhoto}
+            onExit={() => { setComposing(false); setStandIn(null); }}
+            onSwitch={photoId => { if (photoId >= 0) setStandIn(null); state.setActiveId(photoId); }}
+            patchPhoto={(photoId, patch) => (standIn?.id === photoId ? setStandIn(current => current && { ...current, ...patch }) : state.patchPhoto(photoId, patch))}
             sessionsOpen={sessionsOpen}
             onToggleSessions={() => setSessionsOpen(open => !open)}
           >
@@ -532,4 +558,34 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
     </DndContext>
     </PublishFailedContext.Provider>
   );
+}
+
+/**
+ * CR16 QF8: the editor's stand-in for a shot on its way (never a photo of any list, count or number): `id` −its
+ * exposure, its quick picture as the picture, the frame, values and revision of its held framing, a camera frame.
+ */
+function standInOf(entry: IncomingShot, sessionId: number): Photo | null {
+  const framing = entry.framing;
+  if (!framing || !entry.quick_preview_path) return null;
+  const id = -entry.exposure_id;
+  return {
+    id,
+    session_id: sessionId,
+    classification: 'main',
+    position: null,
+    captured_at: null,
+    original_preview_path: null,
+    adjusted_preview_path: null,
+    thumbnail_path: null,
+    composition: {
+      photo_id: id, ...framing.values, frame: framing.frame, frame_source: 'camera', origin: 'user',
+      revision: framing.revision, state: 'ok', review_reason: null, updated_at: 0,
+    },
+    orientation: null,
+    source: 'capture',
+    integrity: 'ok',
+    upload_state: null,
+    quick_preview_path: entry.quick_preview_path,
+    exposure_id: entry.exposure_id,
+  };
 }
