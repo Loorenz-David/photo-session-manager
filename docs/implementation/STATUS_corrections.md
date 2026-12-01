@@ -198,6 +198,11 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   pairing's turn, composition revision +1 on re-apply, parity case 23 starts from the default → CR14 carry-over; plan
   lessons (list earlier tests reading a changed shared reader/sending order; check each row's input against PL1/SY3).
 
+- **CR14 APPROVED_WITH_NOTES (2026-12-01 08:17).** Implement 07:32–08:12, review r1, no fix. Notes: an orphan quick
+  file after a crash between file and row; the phone's own frame leaves early when the Mac kept none; **the shutter waits
+  behind an action already on its way** (owner try-out: if felt, let `capture` skip the queue); the Mac's sweep inverts in
+  the dark theme; `previews.rs` `?` after commit can skip events.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -214,10 +219,10 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR11_all_fields_and_comparison | every field with "is any of"; Compare side by side | APPROVED |
 | CR12_fewer_trips_and_fixes | session revision, answers with state, one read per burst, cache headers; reconnect check, session open, storage told once, freeze measure; compare previews together | APPROVED |
 | CR13_instant_actions | every phone action shows at once, settles in the background, refusal undoes quietly | APPROVED |
-| CR14_quick_picture | the live frame at the exposure is the photo's quick picture on phone and Mac, croppable | implementing |
+| CR14_quick_picture | the live frame at the exposure is the photo's quick picture on phone and Mac, croppable | APPROVED |
 
 ## Run in flight
-CR14_quick_picture (implementing). Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`), installed on this Mac; older zips removed by the owner.
+Building the CR14 app. Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`), installed on this Mac; older zips removed by the owner.
 
 ## Next
 1. Owner tries CR10/CR11 from the real "Sets" set on Armchairs (A17–A22; set-priority drag in Choose set; Compare width),
