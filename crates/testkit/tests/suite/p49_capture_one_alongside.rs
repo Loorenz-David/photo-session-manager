@@ -335,6 +335,14 @@ fn c3c_late_variant_recovers_with_backoff_and_no_failure() {
     }
     let mut expected: Vec<_> = (1..=15).collect();
     expected.extend([15, 16, 18, 22, 30, 46]);
+    // CR12 DF5: the ledger-filed photo is taken at the watcher event, one second before `clear`
+    // (`arrival_photo` then ticks 1 s). The schedule counted from the photo is unchanged; its
+    // poll at 1 s fell before `clear`.
+    let expected: Vec<_> = expected
+        .into_iter()
+        .map(|second| second - 1)
+        .filter(|second| *second > 0)
+        .collect();
     assert_eq!(polls_at, expected);
     a.fake.add_image(&raw, &["late"], false);
     a.tick(32_000).unwrap();

@@ -130,8 +130,10 @@ fn c1a_filed_photo_is_synced_and_styled_within_the_sync_delay() {
     assert_eq!(a.fake.state.lock().unwrap().sync_delay_ms, 3_000);
     a.fake.state.lock().unwrap().ops.clear();
     let ((raw, filed_at, issued_at), log) = logged(|| {
-        let raw = a.arrival_photo(session, "DSC05161.ARW").unwrap();
+        // CR12 DF5: the ledger-filed photo is taken at the watcher event, before
+        // `arrival_photo`'s 1 s tick.
         let filed_at = a.clock.now_ms();
+        let raw = a.arrival_photo(session, "DSC05161.ARW").unwrap();
         let mut issued_at = None;
         for _ in 0..20 {
             a.tick(1_000).unwrap();

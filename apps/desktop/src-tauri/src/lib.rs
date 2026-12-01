@@ -2613,6 +2613,23 @@ mod h4_tests {
         let (_dir, _app, w) = wired(a);
         call(&w, "session_activate", json!({"sessionId": b}));
         assert_eq!(store.active_session_id().unwrap(), Some(b));
+        // CR12 DF2: with the direct camera the command returns once the filing target is stored;
+        // Capture One follows on its own thread. Wait for it before counting what comes next.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !fake
+            .state
+            .lock()
+            .unwrap()
+            .ops
+            .iter()
+            .any(|op| op.starts_with("set_current_collection:") && op.ends_with("/B-CAM"))
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "Capture One never followed B"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
         let before = fake.state.lock().unwrap().ops.len();
         assert_eq!(
             call(&w, "session_activate", json!({"sessionId": archived})),

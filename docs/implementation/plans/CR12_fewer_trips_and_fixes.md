@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR12 — Fewer trips and the day's fixes (book 10J LV-D23 (4) and its three fixes, 10G §12 rule 6 amended, changelog D27)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-01, codex) — implement r1 (Claude Opus 5.5, resumed after a usage-limit stop): U1–U5 checkpointed (`698d96df`, `3f641853`, `01c6ee90`, `7d9763c0`, `c999d6e6`); 18 criteria / 51 rows with boundary tests; three unlisted earlier tests re-anchored for DF2/DF5 (`h4_c2c`, `p49 c3c`, `p65 c1a`, declared); closing gate green.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -499,3 +499,20 @@ The orchestrator builds the app from this branch for the work Mac (camera helper
    `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<date>.log`.
 
 ## Review log
+- **2026-12-01 implement r1 (Claude Opus 5.5, `PSM_IMPLEMENTER=claude`; U1–U4 on 2026-11-30, the run stopped at the usage
+  limit during U5, resumed for U5 and the close).** Built U1 sync on the Mac (revision seeded at the App's clock × 1000,
+  `{…, rev, session}` answers, `wire::CacheRule` with ETag/304, `last_seen_at` once a minute, one `metadata` per picture,
+  `phone.request … ms=`); U2 `phone/sync.ts` `SessionSync` (class) behind every read and action, example URL versioned
+  (Dock, Preview and TemplateLayer); U3 `reach`/`reach_outcome` + `set_reach` (3 s probe of port 22, or 15740 without SSH),
+  `session_switch::{open, leave}`, retention blocks (`blocked_reason`, `blocked_seq`, plus `blocked_missing` so the health
+  text survives a relaunch), filed deliveries taken at once; U4 gap fields at the four hops; U5 `PresetResult` and the
+  `compare-results` row. Assumptions and deviations: the handoff
+  (`handoffs/implementer/handoff_CR12_fewer_trips_and_fixes_implement_r1.md`). Deviations in short: `camera/direct/adapter.rs`
+  (U1: the exposure reaches the ledger before the hub's `Exposed`, so C3(c)'s `capture` message counts the binding),
+  `lv2_phone_ws.rs` (the `capture` message gains `rev`), `cr5_live_measurements.rs` (the `client_stats` line gains the three
+  optional keys), `test_transport_manager.cpp` (P57's cached-endpoint case answers the reach probe), the third retention
+  column. The closing gate found three earlier tests that timed what DF2/DF5 changed; their assertions were kept and
+  re-anchored: `apps/desktop/src-tauri/src/lib.rs` `h4_c2c` (waits for Capture One to follow B before counting, DF2),
+  `p49 c3c` and `p65 c1a` (a ledger-filed photo is taken at the watcher event, 1 s before the helper's tick, DF5);
+  `bindings.ts` regenerated (doc comments). Gate: build, `cargo test --workspace` (3081 + fixes green), clippy, fmt,
+  sidecar 2/2, typecheck, `npm test` 199/1447 — all green.

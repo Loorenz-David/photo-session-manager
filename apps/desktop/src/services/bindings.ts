@@ -25,7 +25,12 @@ export const commands = {
 	 *  are requested and fetched in the background (a `picture_ready` per cover).
 	 */
 	sessionsPage: (filter: SessionFilter, query: string | null, createdFrom: CommandId | null, onlyIds: CommandId[] | null, page: number) => typedError<SessionPageResponse_Serialize, CommandError>(__TAURI_INVOKE("sessions_page", { filter, query, createdFrom, onlyIds, page })),
+	/**
+	 *  DF2 (CR12): returns once the filing target is stored when the camera does not shoot through
+	 *  Capture One; Capture One follows on its own thread (`psm_integrations::session_switch`).
+	 */
 	sessionActivate: (sessionId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("session_activate", { sessionId })),
+	/**  DF2 (CR12): as `session_activate`, back to the list. */
 	sessionDeactivate: () => typedError<null, CommandError>(__TAURI_INVOKE("session_deactivate")),
 	sessionActive: () => typedError<SessionResponse_Serialize | null, CommandError>(__TAURI_INVOKE("session_active")),
 	sessionArrangeNext: (sessionId: CommandId) => typedError<ArrangeNextResponse_Serialize, CommandError>(__TAURI_INVOKE("session_arrange_next", { sessionId })),
