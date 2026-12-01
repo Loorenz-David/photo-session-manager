@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR17 — The shop's values, the instant review page and the publisher's rules (changelog D28; book 09 amendment, 08A §7 amendment, 08C §6 and §7 amendments, 10G §13)
 
-**Tracker:** IMPLEMENTED (2026-12-01, codex) — implement r1 (run on Claude Opus, `PSM_IMPLEMENTER=claude`): U1 `91b468dc`, U2 `5619be0f`, U3 `c8f2d2a1`, U4 `6254e989`, U5 `87d89dad` (+ close: r8 test scripting, docs); 46/46 rows with boundary tests (suite cr17_shop_values 14 + p12 cr17_c6 3, engine cr17_shop_read 3 + cr17_writer_rules 3, research lib writer:: 10, Vitest cr17_barcode 1 + cr17_instant_review 7 + cr17_template_keys 5); closing gate green (suite 1900 after one fix, workspace green, clippy, fmt, sidecar stub, typecheck, Vitest 210 files / 1547 tests).
+**Tracker:** APPROVED (2026-12-01, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the declared paths of U1–U5 + close (`91b468dc`…`ab959067`); Review mode green (suite cr17_shop_values + p12 90/90, engine 6/6, research lib writer:: 99/99, Vitest form/sessions/settings 77 files / 438, typecheck); all 46 rows have a boundary test that fails on a wrong outcome (C13(b) run with a changed input); H1–H8 hold, nothing written to the shop; 6 notes in `backlog_corrections/CR17_shop_values_review_and_writer.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -491,3 +491,57 @@ modules green unchanged).
 **Observations.** The barcode filter of `productVariants` is not in the pinned evidence; the fixture is synthetic and the
 try-out step 3 confirms it. Every shop search now sends one extra request (the barcode one), whatever was typed.
 
+
+### 2026-12-01 — review r1 (opus): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `91b468dc` (U1), `5619be0f` (U2), `c8f2d2a1` (U3), `6254e989` (U4), `87d89dad`
+(U5), `ab959067` (close) in `git log`.
+**Perimeter.** `git show --stat` of each checkpoint = the handoff's declared files per unit, including the declared
+deviations (`integrations/src/lib.rs`, `testkit/src/fake_commerce.rs`, `commands/writer.rs`, desktop `lib.rs` w4_tests,
+the six dialog tests, `r8_shop_facts.rs`, `w2_safeguard.rs`). No extra or missing path. The plan's U1 `items.rs` edit was
+delegated to `item_pick::refresh` (Assumption 3); `ItemsService::refresh` unchanged.
+**Checks (Review mode, once each).** `cargo test -p psm-testkit --test suite -- cr17_shop_values:: p12_shopify_adapter::`
+90 passed; `cargo test -p psm-research --test engine -- cr17_shop_read:: cr17_writer_rules::` 6 passed (the plan's form
+without `--` is rejected by cargo); `cargo test -p psm-research --lib writer::` 99 passed; `npx vitest run
+src/features/form src/features/sessions src/features/settings` 77 files / 438 passed; `npm run typecheck` clean. The
+implementer's full closing-gate stamp stands (not contradicted).
+**Verified correct.**
+- SH1: `item_pick::adopt` = `ItemsService::adopt` + `read_integration_values`, `refresh` = the read only; both best
+  effort (read result logged, never returned as an error); the integration from `settings.integration.kind` as the form
+  command; commands thin (H8). C1(a)–(d) observe the stored row, the log line, no shop mutation and `session_view`'s
+  `rule_name`; each fails without the read.
+- SH2: `apply_remote` changes only row 7 (live `Ai` `Suggested`, prior none / `Default` / `Integration`, non-empty shop
+  value) by writing `ai_prior` = shop value (stored form, valid, integration, no review), only when it differs (H4); rows
+  4–6 and 8 skip as before; an empty shop value leaves rows 4–8. C2(a)–(h) compare the whole row where the row says
+  "unchanged". It is the only place a shop value meets a stored row (pick, form read, research re-read all call
+  `read_integration_values`); the barcode search stores nothing.
+- PR2 v9: a `Suggested` row's property is its valid prior's value, a cleared row none. C3(a) fails without it and checks
+  the accepted "4" drops the set.
+- SH4: `ResearchService::shop_read` at the top of `start`, before the form and input snapshots, every trigger, no-op
+  without a shop; C4(a)–(c) observe the form snapshot, the line, and MC-A1's `ai_prior` = the re-read value.
+- SH5: `search_local` matches a barcode substring; `item_find` sends the barcode `VariantSearch` after the SKU request,
+  keeps a variant whose barcode equals q after NFC, swallows only that request's error; the dialog's placeholder, label
+  and "· barcode <b>" on an exact match (§6 v9). C5–C7 observe each.
+- IR1–IR4: every listed review action goes through `decide` (tab, conflict pair, Accept all in tab and research panel,
+  the popover's accept and clear); the shown form = `predictForm(stored, pending)` feeds the list, counts, fields and
+  checked state; calls run one at a time on the form's queue, one `getForm` when the last finishes; a refusal drops only
+  its decision with "<failure>: <message>"; Next to review / close never await the queue. C8–C10 hold the calls with
+  unresolved promises and assert at once.
+- WR1: 17 groups exactly as the table; a label word without a group is a term in English, none in Swedish; the owner's
+  terms still replace. WR2/WR3: `missing_in_text` default `note`; `defaults_version` serde-default 0, the one-time
+  upgrade in `from_slot` (also on the tolerant path), a slot at 1 read as stored; Settings → Writer save stores 1.
+  WR4: `answered_keys` from the item's answered rows (keys + text_field), rule 5a only for ask-mode candidates. WR5: the
+  §6 v9 paragraph in both languages, the upholstery example gone, the old texts frozen as `_V0`. C11–C15 observe each;
+  C13(b) was run with the stored answer changed to `dismissed` and failed (question kept), then restored byte-identical.
+- TK1: the crop is focusable only while zoomed; the step `max(1, round(px×100/room))`, Shift 10 px, clamp 0–100, an
+  axis with no room or a no-op key not prevented; save after 300 ms through the drag's `onPosition` (zoom draft
+  carried), `onNudge` cancels the slider's pending save. C16(a)–(e) observe the shown box and `setPresets`.
+- H1–H8: nothing written to the shop (reads only; C1(a) asserts no mutation); H6 holds without a shop; no Shopify term
+  in core beyond the existing link constant (H7); commands thin (H8); no live service in tests (synthetic fixture).
+- Assumptions 1–11 checked against 09 amendment, 08A §7, 08C §6–§7, 10G §13: none contradicts the intention.
+- Changed earlier tests: exactly the declared ones, each construction-only or with WR3 as its clause.
+**Notes** (in `backlog_corrections/CR17_shop_values_review_and_writer.md`): short damage stems ("ring", "mark", "slag",
+"lös") match inside common words and hide real misses (route: plan, WR1 matching); one extra Shopify request per search;
+SKU-less variants not found by barcode; a superseded queue read can show a decided suggestion for a moment; an arrow
+move < 0.3 s before the card unmounts is not saved (as the slider); plan lessons (C10(a) variants, the Review mode
+command, the tracker actor).
+**Probes.** One test-input change (C13(b), test file only), reverted and checksum-verified; no production file touched.
