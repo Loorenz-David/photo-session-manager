@@ -212,6 +212,12 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   restored" = usual work; writer decides upholstery material from photos until a shop field exists. Book: 10J LV-D24,
   10G §13, 08A §7, 08C §6/§7, 09 amendment, changelog D28. Planning prompt r9 → CR15–CR17; planner started.
 
+- **CR15, CR16, CR17 APPROVED_WITH_NOTES (2026-12-01 13:16, 13:59, 14:42).** Chain run on Claude, review r1 each, no fix.
+  Notes: a phone view takes the store lock ≈5×, the build itself ≈1 ms (0.6 s answers likely store waits; read
+  `phone.view` lines next); Mac Compose may refuse one save (409) while the photo lands mid-edit; carry-over in its own
+  transaction; Reset on a quick picture = default framing; short damage stems ("ring", "mark", "slag", "lös") match
+  inside words (follow-up: word-start for ≤4 letters); barcode search unconfirmed + one extra Shopify request per search.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -229,12 +235,15 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR12_fewer_trips_and_fixes | session revision, answers with state, one read per burst, cache headers; reconnect check, session open, storage told once, freeze measure; compare previews together | APPROVED |
 | CR13_instant_actions | every phone action shows at once, settles in the background, refusal undoes quietly | APPROVED |
 | CR14_quick_picture | the live frame at the exposure is the photo's quick picture on phone and Mac, croppable | APPROVED |
+| CR15_shutter_first | Mac shows the quick picture; shutter sent at once naming its shot; no re-focus after a tap-to-focus within 10 s; session view reused; tap time logged | APPROVED |
+| CR16_framing_on_the_quick_picture | crop on the quick picture on phone and Mac, carried to the photo on arrival | APPROVED |
+| CR17_shop_values_review_and_writer | picked product brings shop values; research re-reads them; barcode search; instant AI review; publisher rules; template arrow keys | APPROVED |
 
 ## Run in flight
-Planner r9 done (CR15_shutter_first, CR16_framing_on_the_quick_picture, CR17_shop_values_review_and_writer; 0 owner cards). CR15→CR16→CR17 running in a chain (Claude), started 2026-12-01. Zip `~/Desktop/Session Manager.zip` = CR14 (build `09eda0d8`, 2026-12-01 08:19, not installed yet); CR11 kept as `Session Manager (CR11).zip` (installed on this Mac).
+None. Zip `~/Desktop/Session Manager.zip` = CR17 (build `22448ce5`, 2026-12-01 14:44, not installed); CR14 kept as `Session Manager (CR14).zip`, CR11 as `Session Manager (CR11).zip`.
 
 ## Next
-00. After the planner: run CR15, CR16(, CR17) with Claude; build the zip; owner tries them.
+00. Owner tries CR15–CR17 (narratives' try-outs) and brings the log from the work Mac's logs folder (not a 3 MB copy). Small follow-up candidates: short damage stems at word start; Compose 409 on arrival; barcode request only for no-space queries.
 0. Owner tries CR12–CR14 together (narratives' try-outs; shutter from phone and camera body, crop on the quick picture,
    change shots fast, camera off/on, open a session, storage text, Compare previews) and brings the log.
 1. Owner tries CR10/CR11 from the real "Sets" set on Armchairs (A17–A22; set-priority drag in Choose set; Compare width),
