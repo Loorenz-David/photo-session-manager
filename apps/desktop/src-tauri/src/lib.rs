@@ -4703,7 +4703,9 @@ mod cr15_asset_scope_tests {
             "the allow call is the loop's body"
         );
         assert!(production[sites[0]..].starts_with(concat!(".allow_", "directory(dir, true)")));
-        let scope_at = before.rfind("let scope = {").expect("the scope list binding");
+        let scope_at = before
+            .rfind("let scope = {")
+            .expect("the scope list binding");
         assert!(
             before[scope_at..loop_at].contains("asset_scope_dirs(&app.paths)"),
             "the scope is asset_scope_dirs of the App's paths"

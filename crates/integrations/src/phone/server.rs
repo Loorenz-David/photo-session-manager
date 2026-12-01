@@ -214,6 +214,9 @@ struct State {
     error: Option<String>,
 }
 
+/// SF1 (CR15): a held action turn (`PhoneServer::hold_turn`); dropping it releases the turn.
+pub struct TurnGuard(#[allow(dead_code)] tokio::sync::OwnedMutexGuard<()>);
+
 /// The phone server (PH2).
 pub struct PhoneServer {
     shared: Arc<Shared>,
@@ -339,6 +342,13 @@ impl PhoneServer {
     /// PH1: closes every open socket of `pairing` (code 4401); its token no longer verifies.
     pub fn close_pairing(&self, pairing: i64) {
         self.shared.sockets.close_pairing(pairing);
+    }
+
+    /// SF1 (CR15): holds the action turn of the pairing whose requests carry `token` until the
+    /// guard is dropped (tests and diagnostics only; nothing in the app calls it). Blocks until the
+    /// turn is free; call it outside the async runtime.
+    pub fn hold_turn(&self, token: &str) -> TurnGuard {
+        TurnGuard(self.shared.requests.hold_turn(token))
     }
 
     /// The address listened on (tests bind port 0).

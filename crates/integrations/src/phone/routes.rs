@@ -46,9 +46,9 @@ use crate::{
         requests::Outcome,
         server::Shared,
         wire::{
-            self, CacheRule, ClassifyBody, ClassifyToDto, CompositionBody, CurrentBody, FEATURES,
-            FocusBody, Hello, MoveBody, MoveTargetDto, PairingRef, REQUEST_HEADER, ResetBody,
-            RetakeBody, SessionBody,
+            self, CacheRule, CaptureBody, ClassifyBody, ClassifyToDto, CompositionBody,
+            CurrentBody, FEATURES, FocusBody, Hello, MoveBody, MoveTargetDto, PairingRef,
+            REQUEST_HEADER, ResetBody, RetakeBody, SessionBody,
         },
     },
 };
@@ -260,7 +260,7 @@ fn request_of(headers: &HeaderMap) -> Result<Option<String>> {
         .transpose()
 }
 
-/// An action POST (RQ1–RQ3, SY2). The phone's turn is taken before anything else, so its actions
+/// An action POST (RQ1–RQ3, SY2; not `/capture`, which has its own lane, SF1). The phone's turn is taken before anything else, so its actions
 /// run one at a time in the order they reached the server; inside it, a remembered request id
 /// answers its first outcome (with `rev` and `session` read now) and nothing is done again;
 /// otherwise `f` runs and, with an id, its outcome is stored before the turn is released. `f`'s
@@ -586,25 +586,144 @@ fn body<T: serde::de::DeserializeOwned>(bytes: &axum::body::Bytes) -> Result<T> 
     serde_json::from_slice(bytes).map_err(|e| Error::InvalidValue(e.to_string()))
 }
 
+/// SF1–SF3, SF5 (CR15): the shutter lane. `POST /capture` never takes the pairing's action turn
+/// (so it never waits behind another phone action) and builds no session view. Before the camera
+/// command it does only the pairing check, the session guard, the request-id lookup and the named
+/// shot's record; with an `X-PSM-Request` id its own per-pairing capture lock covers recall →
+/// command → store, so one id fires the camera at most once while remembered (RQ2's memory). The
+/// answer is `{capture_id, rev}` (SF2; a repeat answers the first `capture_id` with the current
+/// `rev`); the capture ends on the phone by PH5's `capture` message.
 async fn capture(
     State(shared): Shared_,
     headers: HeaderMap,
     RawQuery(q): RawQuery,
     bytes: axum::body::Bytes,
 ) -> Response {
-    action(
-        shared,
-        "/api/phone/v1/capture",
-        &headers,
-        q.as_deref(),
-        move |h| {
-            let b: SessionBody = body(&bytes)?;
-            guard(h, b.session_id)?;
-            let id = CameraService::new(h.camera.as_ref(), h.health.as_ref()).capture()?;
-            Ok(serde_json::json!({"capture_id": id.0}))
-        },
-    )
+    let route = "/api/phone/v1/capture";
+    let started = Instant::now();
+    let token = token_of(&headers, q.as_deref());
+    let request = request_of(&headers);
+    let id = request.as_ref().ok().cloned().flatten();
+    type Handled = (Option<i64>, bool, Outcome);
+    let joined = tokio::task::spawn_blocking(move || -> Handled {
+        let refused = |e: &Error| Outcome::Refused {
+            status: status_of(e).as_u16(),
+            body: wire::error_body(e),
+        };
+        let handles = match (shared.handles)() {
+            Ok(handles) => handles,
+            Err(e) => return (None, false, refused(&e)),
+        };
+        let started_ms = handles.clock.now_ms();
+        let pairing = match verify(&handles, token.as_deref()) {
+            Ok(pairing) => pairing,
+            Err(e) => return (None, false, refused(&e)),
+        };
+        let id = match request {
+            Ok(id) => id,
+            Err(e) => return (Some(pairing.id), false, refused(&e)),
+        };
+        let lock = id
+            .as_ref()
+            .map(|_| shared.requests.capture_lock(pairing.id));
+        let held = lock
+            .as_ref()
+            .map(|lock| lock.lock().unwrap_or_else(|e| e.into_inner()));
+        let remembered = id.as_deref().and_then(|id| {
+            shared
+                .requests
+                .recall(pairing.id, id, handles.clock.now_ms())
+        });
+        let repeat = remembered.is_some();
+        let outcome = remembered.unwrap_or_else(|| {
+            let outcome = match fire(&handles, &bytes, started_ms, id.as_deref()) {
+                Ok(fields) => Outcome::Done(fields),
+                Err(e) => refused(&e),
+            };
+            if let Some(id) = id.as_deref() {
+                shared
+                    .requests
+                    .store(pairing.id, id, outcome.clone(), handles.clock.now_ms());
+            }
+            outcome
+        });
+        drop(held);
+        crate::phone::ws::ensure_fed(&shared, &handles);
+        let answered = match outcome {
+            Outcome::Done(mut fields) => {
+                if let Some(object) = fields.as_object_mut() {
+                    object.insert("rev".into(), shared.feed.rev().into());
+                }
+                Outcome::Done(fields)
+            }
+            refusal => refusal,
+        };
+        (Some(pairing.id), repeat, answered)
+    })
     .await
+    .unwrap_or_else(|e| {
+        let e = Error::InvalidData(e.to_string());
+        (
+            None,
+            false,
+            Outcome::Refused {
+                status: status_of(&e).as_u16(),
+                body: wire::error_body(&e),
+            },
+        )
+    });
+    let (pairing, repeat, outcome) = joined;
+    match outcome {
+        Outcome::Done(value) => {
+            log_request(
+                route,
+                StatusCode::OK,
+                pairing,
+                started,
+                id.as_deref(),
+                repeat,
+            );
+            (StatusCode::OK, Json(value)).into_response()
+        }
+        Outcome::Refused { status, body } => {
+            let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+            log_request(route, status, pairing, started, id.as_deref(), repeat);
+            cached((status, Json(body)).into_response(), CacheRule::NoStore)
+        }
+    }
+}
+
+/// The capture itself (SF1, SF3, SF5): the session guard, then the camera command (through the
+/// named shot's record when the phone named one), then the tap-time line. `started_ms` is the
+/// handler's start on the App's clock. Its value is the answer's own fields.
+fn fire(
+    h: &AppHandles,
+    bytes: &axum::body::Bytes,
+    started_ms: i64,
+    request: Option<&str>,
+) -> Result<serde_json::Value> {
+    let b: CaptureBody = body(bytes)?;
+    guard(h, b.session_id)?;
+    let camera = CameraService::new(h.camera.as_ref(), h.health.as_ref());
+    let id = match &b.shot {
+        Some(shot) => h.camera_runtime.current_shots().capture_named(
+            b.session_id,
+            shot.container_id,
+            h.clock.now_ms(),
+            || camera.capture(),
+        )?,
+        None => camera.capture()?,
+    };
+    let or_dash = |v: Option<i64>| v.map_or("-".to_owned(), |v| v.to_string());
+    tracing::info!(
+        target: "psm::phone",
+        "capture.tap capture={} request={} tap_to_mac_ms={} phone_wait_ms={}",
+        id.0,
+        request.unwrap_or("-"),
+        or_dash(b.tapped_at.map(|tapped| started_ms - tapped)),
+        or_dash(b.wait_ms),
+    );
+    Ok(serde_json::json!({"capture_id": id.0}))
 }
 
 async fn focus(

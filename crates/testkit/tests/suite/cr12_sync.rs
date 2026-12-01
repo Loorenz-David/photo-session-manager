@@ -520,7 +520,7 @@ fn cr12_c3b_a_composition_reset_answers_with_the_session() {
 }
 
 #[test]
-fn cr12_c3c_capture_answers_with_the_session_and_its_message_counts_the_binding() {
+fn cr12_c3c_capture_answers_with_its_rev_and_its_message_counts_the_binding() {
     let f = fixture_with(TestApp::with_camera_script(READY).unwrap());
     let end = Instant::now() + Duration::from_secs(5);
     while !f
@@ -544,7 +544,8 @@ fn cr12_c3c_capture_answers_with_the_session_and_its_message_counts_the_binding(
     let v = r.json();
     let id = v["capture_id"].as_str().expect("capture_id").to_owned();
     assert!(v["rev"].is_u64(), "{v}");
-    assert!(v["session"].is_object(), "{v}");
+    // CR15 SF2: the capture's answer builds no session view.
+    assert!(v.get("session").is_none(), "{v}");
     f.a.inject(
         "capture.exposed",
         json!({"capture_id": id, "success": true, "transport": "wifi", "association": "pending"}),

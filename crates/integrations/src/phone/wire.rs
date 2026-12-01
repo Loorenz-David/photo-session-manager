@@ -64,10 +64,30 @@ pub fn frame_header(
     h
 }
 
-/// `POST /capture`, `/focus/clear`, `/photos/<id>/delete`.
+/// `POST /focus/clear`, `/photos/<id>/delete`.
 #[derive(Debug, Deserialize)]
 pub struct SessionBody {
     pub session_id: i64,
+}
+
+/// SF3, SF5 (CR15): `POST /capture`: the session, and from a newer phone the shot the person saw as
+/// current (`shot`), the press time in the Mac's clock (`tapped_at`, `null` while the phone knows no
+/// offset) and the phone's wait from the press to the request (`wait_ms`). Each is optional.
+#[derive(Debug, Deserialize)]
+pub struct CaptureBody {
+    pub session_id: i64,
+    #[serde(default)]
+    pub shot: Option<NamedShot>,
+    #[serde(default)]
+    pub tapped_at: Option<i64>,
+    #[serde(default)]
+    pub wait_ms: Option<i64>,
+}
+
+/// SF3: the named shot: a container, or `null` for Free.
+#[derive(Debug, Deserialize)]
+pub struct NamedShot {
+    pub container_id: Option<i64>,
 }
 
 /// `POST /focus`: a point of the live frame, 0…1 each.

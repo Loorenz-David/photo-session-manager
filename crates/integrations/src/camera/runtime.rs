@@ -444,6 +444,10 @@ impl CameraRuntime {
     pub fn run_id(&self) -> &str {
         &self.run_id
     }
+    /// SF4 (CR15): the App's clock (the adapter's focus memory and capture read it).
+    pub(crate) fn now_ms(&self) -> i64 {
+        self.clock.now_ms()
+    }
     pub fn live_hub(&self) -> Arc<LiveViewHub> {
         self.live_hub.clone()
     }

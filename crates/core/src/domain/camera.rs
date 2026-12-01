@@ -13,6 +13,9 @@ pub const COMPLETED_NAMES_WINDOW_MS: i64 = 86_400_000;
 pub const QUICK_MAX_AGE_MS: i64 = 2_000;
 /// QP6 (CR14): a quick picture is kept at most this long.
 pub const QUICK_KEEP_MS: i64 = 86_400_000;
+/// SF4 (CR15): a capture skips the camera's focusing when a tap-to-focus succeeded at most this long
+/// ago (the App's clock) and no focus request was made since.
+pub const FOCUS_FRESH_MS: i64 = 10_000;
 
 /// QP2 (CR14): a `quick_pictures` row: the live frame kept at an exposure.
 #[derive(Debug, Clone, PartialEq, Eq)]

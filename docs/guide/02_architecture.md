@@ -1296,6 +1296,12 @@ ledger reads it at each exposure as that shot's quick picture (CR14 QP1, §Arriv
 outlet (LV2, below); the Mac outlet waits for its own design. The `CameraProvider` port declares `live_view` and
 `focus_point` capabilities, and focus accepts normalized 0..1 points; Sony's 640×480 grid lives in
 the direct adapter only.
+**No second focus (CR15 SF4; `direct/adapter.rs::FocusMemory`).** The direct adapter remembers the newest focus request
+(a tap, or the clear: a focus request with `af = false`) and, when its `focus.result` maps to `Focused`, when (the App's
+clock through `CameraRuntime::now_ms`); a new request, any other outcome, or a result of an older request forgets it.
+Every `capture` through the adapter (the phone's, the Mac's command, any `CameraService::capture`) sends `af=0` iff a
+success is remembered and at most `FOCUS_FRESH_MS` (10 s, `domain/camera.rs`) old, else `af=1`, and logs
+`capture.request capture= af=<0|1> focus_age_ms=<n|->`. The helper's `capture(id, af, …)` is unchanged.
 
 ## The phone server (LV2; book 11 §Phone remote, 10J; `master_plan_live.md` §5 PH)
 - **Pairing (PH1).** `crates/integrations/src/phone/pairing.rs::PhonePairings` over the `Store` port: a token of 32
@@ -1346,10 +1352,26 @@ the direct adapter only.
   `REQUEST_MEMORY_COUNT` (64) ids for `REQUEST_MEMORY_MS` (10 min, the App's clock); two pairings never share one.
   `GET /hello` carries `boot` (16 lowercase hex characters drawn with `getrandom` when the `PhoneServer` is created):
   a different `boot` tells the phone the Mac relaunched and forgot its ids.
+- **The shutter lane (CR15 SF1–SF5; `routes.rs::capture`, `fire`).** `POST /capture` takes **no turn**: it never waits
+  behind another phone action and never holds one (`PhoneServer::hold_turn(token)` holds a turn for tests and diagnostics
+  only). Before the camera command it does only the pairing check, the session guard, the request-id lookup and the named
+  shot's record; with `X-PSM-Request` a per-pairing **capture lock** (`RecentRequests::capture_lock`, not the turn) covers
+  recall → command → store, so one id fires the camera once while remembered (RQ2's memory). The answer is
+  `{capture_id, rev}` with no session view (SF2); the capture ends on the phone with the socket's `capture` message. The
+  body (`wire::CaptureBody`) may carry `shot: {container_id: <id> | null}` (SF3: the shot the person saw as current),
+  `tapped_at` (the press in the Mac's clock, `null` without the phone's clock offset) and `wait_ms`. **The named shot:**
+  `CurrentShots::capture_named` sends the command while holding the named-shot lock and records `(capture id → session,
+  shot)` before releasing it; `bind_exposure` takes that lock first, so the record exists before the exposure can be bound
+  (by construction). The exposure binds to the named shot (a container outside the effective template → none; `null` →
+  none, Free), then CS5's advance runs from it; without `shot` (an older phone, the Mac, the camera body) it binds to the
+  current shot as before. A record is used once and forgotten at use, at a session switch (`CurrentShots::clear`) or
+  after `NAMED_SHOT_MS` (60 s); at most `NAMED_SHOT_COUNT` (32). Log `capture.tap capture= request= tap_to_mac_ms=
+  phone_wait_ms=` once per capture handled (not for a repeat): `tap_to_mac_ms` = the handler's start on the App's clock −
+  `tapped_at`.
 - **Revision and answers (CR12 SY1, SY2).** `ws.rs::Feed.rev` is the session revision: seeded at
   `max(1, clock.now_ms()) × 1000` when the `PhoneServer` is created (the App's clock through the handles, so a relaunched
   Mac counts higher), +1 per `session` message. `GET /session` → `{session, rev}`; `current`, `retake`, `move`,
-  `classify`, `delete` → `{ok, rev, session}`; `capture` → `{capture_id, rev, session}`; the two composition routes →
+  `classify`, `delete` → `{ok, rev, session}`; `capture` → `{capture_id, rev}` (CR15 SF2: no view); the two composition routes →
   `{revision, rev, session}` (`routes.rs::with_session`; `focus` unchanged). **Reading rule:** `rev` is read before the
   view is built; the App's events reach the socket bridge synchronously, so a view tagged `r` holds every change announced
   up to `r`. A view that fails after the action committed → the answer without `session`. Refusals keep

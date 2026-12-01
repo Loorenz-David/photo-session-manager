@@ -5,14 +5,14 @@
 //!
 //! Lock order: the store's transaction first, then the held value (never the other way round).
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     sync::Mutex,
 };
 
 use crate::{
     Error, Result,
     domain::{
-        camera::{LATE_REPORT_MS, NewExposure},
+        camera::{CaptureId, LATE_REPORT_MS, NewExposure},
         photo::Classification,
         template::{PlaceRow, ShotBinding, Template},
     },
@@ -51,6 +51,22 @@ impl Current {
 #[derive(Default)]
 pub struct CurrentShots {
     held: Mutex<Option<(i64, Current)>>,
+    /// SF3 (CR15): the shots phone captures named, oldest first.
+    named: Mutex<VecDeque<NamedShot>>,
+}
+
+/// SF3 (CR15): how long a capture's named shot is kept (the App's clock).
+pub const NAMED_SHOT_MS: i64 = 60_000;
+/// SF3 (CR15): how many named shots are kept (the oldest goes).
+pub const NAMED_SHOT_COUNT: usize = 32;
+
+/// SF3 (CR15): the shot a phone capture named, by its capture id.
+struct NamedShot {
+    capture_id: String,
+    session_id: i64,
+    /// `None` = Free (bound to no container).
+    container_id: Option<i64>,
+    at: i64,
 }
 
 /// One photo's place in the session's shot order (CS2, CS3).
@@ -281,9 +297,58 @@ impl CurrentShots {
         self.held.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// CS7: a session switch (`ActiveSessionChanged`) forgets the held value.
+    /// CS7: a session switch (`ActiveSessionChanged`) forgets the held value (and, SF3, the named
+    /// shots of captures not yet bound).
     pub fn clear(&self) {
         *self.lock() = None;
+        self.named().clear();
+    }
+
+    fn named(&self) -> std::sync::MutexGuard<'_, VecDeque<NamedShot>> {
+        self.named.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// SF3: sends a phone capture that named its shot (`container_id`, `None` = Free) through
+    /// `capture` and records `(capture id → session, shot)` before the named-shot lock is released.
+    /// The binding of that capture's exposure (`bind_exposure`) takes the same lock first, so the
+    /// record exists before the exposure can be bound, by construction. At most
+    /// `NAMED_SHOT_COUNT` records are kept (the oldest goes).
+    pub fn capture_named(
+        &self,
+        session_id: i64,
+        container_id: Option<i64>,
+        now: i64,
+        capture: impl FnOnce() -> Result<CaptureId>,
+    ) -> Result<CaptureId> {
+        let mut named = self.named();
+        let id = capture()?;
+        named.retain(|n| now - n.at < NAMED_SHOT_MS);
+        named.push_back(NamedShot {
+            capture_id: id.0.clone(),
+            session_id,
+            container_id,
+            at: now,
+        });
+        while named.len() > NAMED_SHOT_COUNT {
+            named.pop_front();
+        }
+        Ok(id)
+    }
+
+    /// SF3: the named shot of `capture_id` for `session_id` at `now`, forgotten at use (a record
+    /// older than `NAMED_SHOT_MS`, or of another session, is not used). `Some(None)` = Free.
+    fn take_named(
+        &self,
+        capture_id: Option<&str>,
+        session_id: Option<i64>,
+        now: i64,
+    ) -> Option<Option<i64>> {
+        let capture_id = capture_id?;
+        let mut named = self.named();
+        named.retain(|n| now - n.at < NAMED_SHOT_MS);
+        let at = named.iter().position(|n| n.capture_id == capture_id)?;
+        let record = named.remove(at)?;
+        (Some(record.session_id) == session_id).then_some(record.container_id)
     }
 
     /// CS1 `current(s)`: `None` for an untemplated session (nothing held changes). For the active
@@ -366,6 +431,8 @@ impl CurrentShots {
     /// does not advance again. The late match (LR1) takes only a file of the exposure's own
     /// session filed at most `LATE_REPORT_MS` before it and, when `requested_at` is known, not
     /// before the capture's request. Called under the ledger worker lock. Returns the exposure id.
+    /// SF3 (CR15): a phone capture that named its shot is bound to that shot (a container no longer
+    /// in the effective template counts as none), and the current shot moves on from it.
     pub fn bind_exposure(
         &self,
         store: &dyn Store,
@@ -373,6 +440,11 @@ impl CurrentShots {
         exposure: &NewExposure,
         requested_at: Option<i64>,
     ) -> Result<i64> {
+        let named = self.take_named(
+            exposure.capture_id.as_deref(),
+            exposure.session_id,
+            exposure.created_at,
+        );
         let from = (exposure.exposed_at - LATE_REPORT_MS).max(requested_at.unwrap_or(i64::MIN));
         let to = exposure.exposed_at;
         let mut id = 0;
@@ -395,8 +467,11 @@ impl CurrentShots {
             };
             let mut held = self.lock();
             let current = Self::resolve(&mut held, tx, s, exposure.created_at, &template)?;
-            let binding = ShotBinding {
-                container_id: current.container(),
+            let binding = match named {
+                Some(container_id) => in_template(ShotBinding { container_id }, &template),
+                None => ShotBinding {
+                    container_id: current.container(),
+                },
             };
             id = tx.insert_exposure(&NewExposure {
                 shot: Some(binding),

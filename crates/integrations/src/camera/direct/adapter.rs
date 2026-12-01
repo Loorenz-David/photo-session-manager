@@ -17,7 +17,8 @@ use psm_core::{
         HealthItem,
         camera::{
             BusyReason, CameraCapabilities, CameraName, CameraStatus, CaptureId, Delivery,
-            ExposureInitiator, ExposureObserved, Link, NeedsActionReason, TRANSFER_EXPECTED_MS,
+            ExposureInitiator, ExposureObserved, FOCUS_FRESH_MS, Link, NeedsActionReason,
+            TRANSFER_EXPECTED_MS,
         },
         live::{
             CaptureReportState, FocusId, FocusOutcome, FocusPoint, FocusRefusal, LiveEvent,
@@ -120,6 +121,35 @@ struct AdapterState {
 pub struct DirectCameraAdapter {
     runtime: Weak<CameraRuntime>,
     state: Mutex<AdapterState>,
+    /// SF4 (CR15): the last focus request and when it succeeded.
+    focus: Mutex<FocusMemory>,
+}
+
+/// SF4 (CR15): the newest focus request (a tap, or the clear) and, once its `focus.result` maps to
+/// `Focused`, when (the App's clock). A new request or any other outcome forgets the success.
+#[derive(Default)]
+struct FocusMemory {
+    latest: Option<String>,
+    focused_at: Option<i64>,
+}
+
+impl FocusMemory {
+    /// A focus request is about to be sent: it replaces the remembered one and its success.
+    fn requested(&mut self, id: &str) {
+        self.latest = Some(id.to_owned());
+        self.focused_at = None;
+    }
+    /// A `focus.result` arrived: a success of the newest request is remembered at `now`; anything
+    /// else (another outcome, or a result of an older request) forgets the success.
+    fn result(&mut self, cmd_id: &str, focused: bool, now: i64) {
+        self.focused_at = (focused && self.latest.as_deref() == Some(cmd_id)).then_some(now);
+    }
+    /// SF4: `(af, focus_age_ms)` for a capture at `now`: no autofocus iff a success is remembered
+    /// and at most `FOCUS_FRESH_MS` old.
+    fn capture_af(&self, now: i64) -> (bool, Option<i64>) {
+        let age = self.focused_at.map(|at| now - at);
+        (!age.is_some_and(|age| age <= FOCUS_FRESH_MS), age)
+    }
 }
 
 fn link_of(transport: Transport) -> Option<Link> {
@@ -249,6 +279,7 @@ impl DirectCameraAdapter {
                 live_link: None,
                 camera_wifi_ip: None,
             }),
+            focus: Mutex::new(FocusMemory::default()),
         }
     }
 
@@ -776,6 +807,12 @@ impl DirectCameraAdapter {
                     outcome,
                     total_ms
                 );
+                // SF4: remember when the newest tap-to-focus succeeded (anything else forgets it).
+                locked(&self.focus).result(
+                    cmd_id,
+                    outcome == FocusOutcome::Focused,
+                    runtime.now_ms(),
+                );
                 hub.report(LiveEvent::Focus {
                     focus_id: FocusId(cmd_id.clone()),
                     outcome,
@@ -1013,10 +1050,18 @@ impl CameraProvider for DirectCameraAdapter {
                 return Err(Error::CameraNotConnected);
             }
         }
+        let runtime = self.runtime()?;
         let id = uuid::Uuid::new_v4().to_string();
-        self.runtime()?.send_command(Command::Capture {
+        // SF4: no second focusing within FOCUS_FRESH_MS of a tap-to-focus that succeeded.
+        let (af, age) = locked(&self.focus).capture_af(runtime.now_ms());
+        tracing::info!(
+            "capture.request capture={id} af={} focus_age_ms={}",
+            u8::from(af),
+            age.map_or("-".to_owned(), |age| age.to_string())
+        );
+        runtime.send_command(Command::Capture {
             id: id.clone(),
-            af: true,
+            af,
             cmd_id: String::new(),
         })?;
         Ok(CaptureId(id))
@@ -1043,6 +1088,8 @@ impl CameraProvider for DirectCameraAdapter {
         }
         let (x, y) = to_grid(point);
         let id = uuid::Uuid::new_v4().simple().to_string();
+        // SF4: a new focus request (a tap, or the clear) forgets the remembered success.
+        locked(&self.focus).requested(&id);
         tracing::info!(
             "focus.request focus={} x={} y={} af={}",
             id,

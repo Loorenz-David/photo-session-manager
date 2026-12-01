@@ -2,6 +2,7 @@
 //! time in the order they reach the server, and an action that carries an `X-PSM-Request` id is
 //! done once while the id is remembered: a repeat (a resend after a Wi-Fi hiccup) gets the first
 //! outcome back. In memory only; a relaunch forgets every entry (RQ4's `boot` tells the phone).
+//! SF1 (CR15): a capture takes no turn; its repeats are kept by its own per-pairing lock.
 use std::{
     collections::{HashMap, VecDeque},
     sync::{Arc, Mutex},
@@ -38,6 +39,9 @@ pub(crate) struct RecentRequests {
     turns: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     /// The last outcomes by pairing, oldest first.
     memory: Mutex<HashMap<i64, VecDeque<Entry>>>,
+    /// SF1 (CR15): each pairing's capture lock (not the turn): recall → command → store of a
+    /// capture with an id, so one id fires the camera at most once while remembered.
+    captures: Mutex<HashMap<i64, Arc<Mutex<()>>>>,
 }
 
 impl RecentRequests {
@@ -51,6 +55,24 @@ impl RecentRequests {
             turns.entry(token.to_owned()).or_default().clone()
         };
         lock.lock_owned().await
+    }
+
+    /// SF1: holds a pairing's action turn from a thread outside the async runtime (tests and
+    /// diagnostics: `PhoneServer::hold_turn`).
+    pub fn hold_turn(&self, token: &str) -> tokio::sync::OwnedMutexGuard<()> {
+        let lock = {
+            let mut turns = self.turns.lock().unwrap_or_else(|e| e.into_inner());
+            turns.retain(|_, lock| Arc::strong_count(lock) > 1);
+            turns.entry(token.to_owned()).or_default().clone()
+        };
+        lock.blocking_lock_owned()
+    }
+
+    /// SF1: the capture lock of `pairing` (kept while anyone holds it).
+    pub fn capture_lock(&self, pairing: i64) -> Arc<Mutex<()>> {
+        let mut captures = self.captures.lock().unwrap_or_else(|e| e.into_inner());
+        captures.retain(|_, lock| Arc::strong_count(lock) > 1);
+        captures.entry(pairing).or_default().clone()
     }
 
     /// The outcome stored for `id` of `pairing`, unless it was forgotten at `now` (RQ2).
