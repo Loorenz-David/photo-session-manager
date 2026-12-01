@@ -5,7 +5,8 @@ project(camera_sidecar LANGUAGES CXX)
 # Session Manager camera sidecar (imported from the Sony camera lab's `crlab`).
 #
 #   Always built (no SDK needed):
-#     crlab_core            logging, transport manager, sha256, diagnostics, percent-decoding
+#     crlab_core            logging, transport manager, sha256, diagnostics, percent-decoding,
+#                           the shutter control (CR19; no SDK type)
 #     crlab-usb-watch       IOKit Sony USB hot-plug monitor (diagnostics)
 #     camera_sidecar_tests  transport manager tests (mock camera), registered with ctest
 #   camera-sidecar          the sidecar executable:
@@ -47,6 +48,7 @@ add_library(crlab_core STATIC
   src/transport_manager.cpp
   src/sha256_macos.cpp
   src/diagnostics.cpp
+  src/shutter_control.cpp
 )
 target_include_directories(crlab_core PUBLIC include)
 
@@ -64,6 +66,10 @@ add_test(NAME transport_manager COMMAND camera_sidecar_tests)
 add_executable(camera_liveview_tests tests/test_liveview.cpp)
 target_link_libraries(camera_liveview_tests PRIVATE crlab_core)
 add_test(NAME liveview COMMAND camera_liveview_tests)
+# FH1–FH3, NR1–NR4 (CR19): the focus hold, the shutter, the retry and the association on a fake camera.
+add_executable(camera_shutter_control_tests tests/test_shutter_control.cpp)
+target_link_libraries(camera_shutter_control_tests PRIVATE crlab_core)
+add_test(NAME shutter_control COMMAND camera_shutter_control_tests)
 # HE1 (CR18): the helper's stdin guard on a real pipe.
 add_executable(camera_eof_guard_tests tests/test_eof_guard.cpp src/eof_guard.cpp)
 target_include_directories(camera_eof_guard_tests PRIVATE include)

@@ -9,6 +9,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <string>
 
@@ -17,6 +18,7 @@
 #include "ICrCameraObjectInfo.h"
 #include "IDeviceCallback.h"
 #include "crlab/camera.hpp"
+#include "crlab/shutter_control.hpp"
 #include "crlab_sdk_features.h"
 
 namespace SDK = SCRSDK;
@@ -70,15 +72,11 @@ struct CameraSession::Impl final : public SDK::IDeviceCallback {
 
   // --- capture/download correlation ----------------------------------------
   std::deque<std::pair<std::string, int64_t>> awaiting_download;  // (capture_id, requested mono ms)
-  // Captures whose shutter was released and that await CrNotify_Captured_Event.
-  // Matched to the MOST RECENT release before the notification (Exp 04 showed
-  // FIFO matching goes off by one when a command does not fire).
-  struct ExposureWait {
-    std::string capture_id;
-    int64_t requested_ms;
-    int64_t released_ms;
-  };
-  std::deque<ExposureWait> awaiting_exposure;
+  // CR19: the captures awaiting CrNotify_Captured_Event live in `shutter` (one list decides every
+  // association: the most recent release before the notification, NR4). The callbacks only hand
+  // it the notification; every S1 write and press is made by the ActionLock holder.
+  std::unique_ptr<ShutterOps> shutter_ops;
+  std::unique_ptr<ShutterControl> shutter;
   int af_status = 0;          // last CrWarningExt_AFStatus param (1 unlocked, 2 focused, 3 not focused)
   uint64_t af_status_seq = 0; // increments on every AF status notification
   bool cancel_focus = false;
@@ -128,5 +126,8 @@ struct CameraSession::Impl final : public SDK::IDeviceCallback {
   bool read_property(uint32_t code, uint64_t* value, uint32_t* type);
   uint32_t write_camera(WriteIntent intent, uint64_t value, uint32_t type);
 };
+
+// CR19: the SDK build's ShutterOps (S1 write, the press, the AF verdict wait) over a session.
+std::unique_ptr<ShutterOps> make_shutter_ops(CameraSession& session, CameraSession::Impl& impl);
 
 }  // namespace crlab

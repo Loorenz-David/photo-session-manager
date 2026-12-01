@@ -76,11 +76,13 @@ output options:
   --experiment ID            experiment id stamped on events (default "adhoc")
   --log FILE                 also append events to FILE
 
-stdin commands (session/auto):  capture [id=..] [count=N] [interval_ms=M] [af=1] | props [all=1] | ftp-status
+stdin commands (session/auto):  capture [id=..] [count=N] [interval_ms=M] [af=0|1] | props [all=1] | ftp-status
                                 | store-dest value=camera|pc+camera
                                 | save dir=.. dest=camera|pc+camera | status | busy reason=..|none
                                 | usb-retry (auto) | accept-fingerprint fp=<percent-encoded> [replace=1] | sleep ms=N | quit
                                 | focus x=0..639 y=0..479 af=0|1 cmd_id=<id>
+  capture af=0 uses a held focus (a focus with af=1 that found focus keeps it up to 10 s), else focuses;
+  a capture ends with capture.exposed or capture.not_exposed before the next command is read.
 )";
 
 struct Args {

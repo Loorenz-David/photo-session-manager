@@ -206,35 +206,6 @@ bool CameraSession::set_focus_point(int x, int y, int64_t* verify_ms, uint32_t* 
 
 
 
-std::string CameraSession::autofocus(int timeout_ms, int64_t* duration_ms, uint32_t* s1_error) {
-  if (duration_ms) *duration_ms = 0;
-  if (s1_error) *s1_error = 0;
-  if (!connected()) return "not_connected";
-#if CRLAB_HAS_PROP_S1 && CRLAB_HAS_LockIndicatorLocked && CRLAB_HAS_UnlockIndicator
-  auto& im = *impl_;
-  int64_t t0 = monotonic_ms();
-  uint64_t seq0;
-  {
-    std::lock_guard<std::mutex> lk(im.mu);
-    seq0 = im.af_status_seq;
-  }
-  auto e = im.write_camera(WriteIntent::HalfPress, SDK::CrLockIndicator_Locked, static_cast<uint32_t>(SDK::CrDataType_UInt16));
-  if (s1_error) *s1_error = e;
-  int af = 0;
-  {
-    std::unique_lock<std::mutex> lk(im.mu);
-    im.cv.wait_for(lk, std::chrono::milliseconds(timeout_ms),
-                   [&] { return im.cancel_focus || (im.af_status_seq != seq0 && (im.af_status == 2 || im.af_status == 3)); });
-    af = (!im.cancel_focus && im.af_status_seq != seq0) ? im.af_status : 0;
-  }
-  if (duration_ms) *duration_ms = monotonic_ms() - t0;
-  im.write_camera(WriteIntent::HalfPress, SDK::CrLockIndicator_Unlocked, static_cast<uint32_t>(SDK::CrDataType_UInt16));
-  return af == 2 ? "focused" : af == 3 ? "not_focused" : "no_af_report";
-#else
-  return "unsupported";
-#endif
-}
-
 std::vector<FocusFrame> CameraSession::focus_frames(bool* ok) {
   std::vector<FocusFrame> out;
   if (ok) *ok = false;

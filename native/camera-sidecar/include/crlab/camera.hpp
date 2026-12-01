@@ -18,6 +18,8 @@
 
 namespace crlab {
 
+class ShutterControl;
+
 struct DiscoveredCamera {
   int index = -1;
   std::string model;
@@ -119,17 +121,19 @@ class CameraSession {
   PropertyReadResult read_properties(Fields& out, bool all = false);
   PropertyReadResult read_ftp_status(Fields& out);
 
-  // Remote shutter. capture_id is echoed in events for ledger correlation.
-  // af=true: half-press (S1 lock), wait for the camera's AF status (focused /
-  // not focused, up to af_timeout_ms), full press, release, S1 unlock —
-  // the RemoteCli "af_shutter" sequence. af=false: full press/release only.
+  // Remote shutter. capture_id is echoed in events for ledger correlation. CR19: decided by the
+  // session's ShutterControl — on a held focus the press without focusing (FH3, pressed again with
+  // focusing once when no exposure came, NR2); otherwise (af=0 without a hold, or af=1) the
+  // half-press, the AF verdict wait (up to af_timeout_ms), the press, S1 unlock 1 s later. Returns
+  // after the exposure or `capture.not_exposed` (NR3).
   CaptureResult capture(const std::string& capture_id, bool af = false, int af_timeout_ms = 3000);
+  // CR19: the focus hold, the shutter and the exposure association of this session.
+  ShutterControl& shutter();
 
   LiveViewState live_view_state();
   LiveViewFrame pull_live_view_frame();
   FocusState focus_state();
   bool set_focus_point(int x, int y, int64_t* verify_ms, uint32_t* sdk_error);
-  std::string autofocus(int timeout_ms, int64_t* duration_ms, uint32_t* s1_error);
   std::vector<FocusFrame> focus_frames(bool* ok);
   void cancel_autofocus();
   void resume_autofocus();

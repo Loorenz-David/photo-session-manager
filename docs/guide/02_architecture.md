@@ -680,6 +680,19 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
   segment>/camera-sidecar` (then the end or a space), other than this process, is ended by `process_end::end` (SIGTERM,
   1 s, SIGKILL, 1 s, else `stuck`) and logged `camera.leftover …`. In the suite a second runtime on the same data folder
   (`TestApp::kill_and_restart`) therefore ends the first runtime's helper if it is still running.
+- **The held focus, the retry and the bound (CR19 FH1–FH3, NR1–NR4; `native/camera-sidecar/{include/crlab/
+  shutter_control.hpp, src/shutter_control.cpp}`).** `ShutterControl` decides every half-press (S1), press, wait and
+  report through `ShutterOps` (SDK build: `CameraSession`'s ops in `camera_capture.cpp`; ctest `shutter_control`: a
+  scripted fake on a manual clock). A focus job with `af=1` whose verdict is `focused` keeps S1 locked (the **hold**,
+  `focus.hold started`); it ends (S1 Unlocked once, `focus.hold ended reason=`) at the shutter, a new focus job, 10 s
+  (`kFocusHoldMs`, the focus thread's tick ≤ 25 ms), the live view stopping (`LiveRunner::stop`), the camera's AF status
+  `unlocked`, or an exposure with no capture pending. SDK callbacks (`OnWarning`, `OnWarningExt`) only mark state; every
+  S1 write and press is made under `ActionLock`. A capture on a live hold presses without focusing; no exposure within
+  `kRetryAfAfterMs` (1.5 s) → the hold ends and the capture is pressed again once with focusing (`capture.retry_af`,
+  `skipped:true` if the first exposure came during that AF wait). A focusing press with no exposure within
+  `kExposeWaitMs` (1.5 s) → `capture.not_exposed` and the pending entry is forgotten. The command loop finishes a
+  capture before reading the next command. The association list lives in the control (latest release, as before); a
+  retried capture's second exposure within `kRetryTailMs` (3 s) is `association: "retry_second"` with its capture id.
 - FTP receiver (`infra/ftp/`): started by the runtime with the Keychain password; a port change in
   settings reopens the listener in place. The "last upload address" (P68) drives the
   `camera_address_changed` health item (`services/camera.rs`).

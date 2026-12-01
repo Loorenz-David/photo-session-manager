@@ -8,6 +8,7 @@
 
 #include "crlab/camera.hpp"
 #include "crlab/liveview.hpp"
+#include "crlab/shutter_control.hpp"
 
 namespace crlab {
 
@@ -113,23 +114,13 @@ struct LiveRunner::Impl {
       auto job=focus_queue.take(std::chrono::milliseconds(25));
       if (stop) break;
       if (job) {
+        // CR19 (FH1, FH2): the control ends a hold, sets the point, focuses and may keep the focus.
         action.lock_focus();
-        int64_t start=monotonic_ms(),point_ms=0,af_ms=0; uint32_t err=0;
-        auto state=session.focus_state();
-        if (!focus_area_movable(state.focus_area,state.focus_area>=0,state.af_position_writable)) {
-          log.emit("focus.result",Fields().str("cmd_id",job->cmd_id).num("x",job->x).num("y",job->y)
-                   .str("af","skipped").boolean("point_set",false).str("refused","focus_area_not_movable")
-                   .num("point_ms",0).num("af_ms",0).num("total_ms",monotonic_ms()-start));
-        } else {
-          bool point=session.set_focus_point(job->x,job->y,&point_ms,&err);
-          std::string af="skipped";
-          if (point && job->af && !stop) af=session.autofocus(3000,&af_ms,&err);
-          log.emit("focus.result",Fields().str("cmd_id",job->cmd_id).num("x",job->x).num("y",job->y)
-                   .str("af",af).boolean("point_set",point).num("point_ms",point_ms)
-                   .num("af_ms",af_ms).num("total_ms",monotonic_ms()-start));
-        }
+        session.shutter().run_focus(*job,&stop);
         action.unlock();
       }
+      // FH2: a hold that timed out or that a callback marked is let go here, under ActionLock.
+      if (session.shutter().tick_due()) { action.lock_focus(); session.shutter().tick(); action.unlock(); }
       int64_t now=monotonic_ms();
       if (now-focus_at>=250) { emit_focus_frames(); focus_at=now; }
       if (now-exposure_at>=1000) { emit_exposure(); exposure_at=now; }
@@ -161,6 +152,9 @@ void LiveRunner::stop(const std::string& reason) {
   if (impl_->pull_thread.joinable()) impl_->pull_thread.join();
   if (impl_->sender_thread.joinable()) impl_->sender_thread.join();
   if (impl_->focus_thread.joinable()) impl_->focus_thread.join();
+  // FH2 `live_stopped`: every path that stops the live view lets go of a held focus (no focus job
+  // can start a new one once the focus thread is joined).
+  impl_->action.lock_capture(); impl_->session.shutter().end_hold("live_stopped"); impl_->action.unlock();
   if (impl_->streaming) impl_->emit_stats(monotonic_ms(),true);  // LM1: the last window before the stop
   if (impl_->streaming) impl_->log.emit("liveview.stopped",Fields().unum("epoch",impl_->epoch).str("reason",reason)
                                   .unum("frames",impl_->pacer.frames()).unum("repeats",impl_->pacer.repeats())
