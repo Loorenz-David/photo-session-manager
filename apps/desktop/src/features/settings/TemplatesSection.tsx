@@ -24,7 +24,7 @@ import {
   templateComparisonRemove, templateComparisonSet, templateComparisonsList, type Comparison,
 } from '@/services/templateComparisons';
 import { ComparePicker } from './ComparePicker';
-import { PresetPreview } from './PresetPreview';
+import { INITIAL_FRAME, PresetPreview, PresetResult, type PresetShown } from './PresetPreview';
 import { SetBar } from './SetBar';
 
 type Container = Template['containers'][number];
@@ -155,12 +155,15 @@ function TemplateCard({ container, order, onPresets, onLabel, onReplace, onRemov
   </article>;
 }
 
-/** CR11 CP5: the compared shot beside the card's own, the same size, with its own crop (not draggable) and a caption. */
-function ComparedShot({ comparison, onUncompare }: { comparison: Comparison; onUncompare?: () => void }) {
+/**
+ * CR11 CP5: the compared shot beside the card's own, the same size, with its own crop (not draggable) and a caption.
+ * CR12 CP5a: its result is drawn in the card's results row (`onShown`).
+ */
+function ComparedShot({ comparison, onUncompare, onShown }: { comparison: Comparison; onUncompare?: () => void; onShown: (shown: PresetShown) => void }) {
   const shot = comparison.other_shot;
   const title = shot.name ?? `Container ${shot.final_no}`;
   return <div className="template-compare-other" data-testid="compare-other">
-    <PresetPreview path={shot.example_path} presets={shot.presets} />
+    <PresetPreview path={shot.example_path} presets={shot.presets} result={false} onShown={onShown} />
     <div className="template-compare-caption">
       <span data-testid="compare-caption">{`${comparison.other_item_type} · ${comparison.other_set_name} · ${title}`}</span>
       <button type="button" className="template-icon-button" aria-label="Remove comparison" onClick={onUncompare}><X aria-hidden /></button>
@@ -172,8 +175,12 @@ function TemplateCardBody({ container, order, title, zoom, setZoom, typeInRule, 
   { container: Container; order: Order; title: string; zoom: number; setZoom: (zoom: number) => void; typeInRule: boolean;
     onPresets: (presets: Presets) => void; onReplace: () => void; onPosition: () => void;
     comparison?: Comparison; onUncompare?: () => void }) {
+  // CR12 CP5a: with a comparison, both results sit together under the two pictures, each from what its picture shows.
+  const [ownShown, setOwnShown] = useState<PresetShown>({ frame: INITIAL_FRAME, position: container.presets.frame_position });
+  const [otherShown, setOtherShown] = useState<PresetShown>({ frame: INITIAL_FRAME, position: comparison?.other_shot.presets.frame_position ?? container.presets.frame_position });
+  const ownPresets = { ...container.presets, zoom };
   // CR10 ZD: the crop's save carries the zoom draft, so a pending zoom save is dropped.
-  const preview = <PresetPreview path={container.example_path} presets={{ ...container.presets, zoom }}
+  const preview = <PresetPreview path={container.example_path} presets={ownPresets} result={!comparison} onShown={comparison ? setOwnShown : undefined}
     onPosition={frame_position => { onPosition(); onPresets({ ...container.presets, zoom, frame_position }); }} />;
   const own = typeInRule
     ? <div className="template-replace">{preview}</div>
@@ -183,10 +190,16 @@ function TemplateCardBody({ container, order, title, zoom, setZoom, typeInRule, 
     </button>;
   return <>
     {comparison
-      ? <div className="template-compare">
-        <div className="template-compare-own" data-testid="compare-own">{own}</div>
-        <ComparedShot comparison={comparison} onUncompare={onUncompare} />
-      </div>
+      ? <>
+        <div className="template-compare">
+          <div className="template-compare-own" data-testid="compare-own">{own}</div>
+          <ComparedShot comparison={comparison} onUncompare={onUncompare} onShown={setOtherShown} />
+        </div>
+        <div className="template-compare-results" data-testid="compare-results" aria-label="Results">
+          <PresetResult path={container.example_path} presets={ownPresets} shown={ownShown} />
+          <PresetResult path={comparison.other_shot.example_path} presets={comparison.other_shot.presets} shown={otherShown} />
+        </div>
+      </>
       : own}
     <span className="template-shoot-badge" aria-label={order === 'shooting' ? `Final image ${container.final_no}` : `Shooting number ${container.shoot_no}`}>
       {order === 'shooting' ? `Image ${container.final_no}` : `Shot ${container.shoot_no}`}

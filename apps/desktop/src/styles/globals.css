@@ -611,7 +611,12 @@ button.research-pill { cursor: pointer; }
 .template-card[data-comparing] { grid-column: span 2; }
 .template-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
 .template-compare-own, .template-compare-other { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.template-compare-other { padding-left: 10px; border-left: 2px solid var(--color-accent); }
+/* CR12 CP5a: the two columns are the same width (the compared one is marked by its caption only); the two crop
+   previews sit together in one row under the pictures, touching, at the same height. */
+.template-compare-results { display: grid; grid-template-columns: 1fr 1fr; gap: 0; align-items: stretch; margin-top: 8px; }
+.template-compare-results > .preset-result { height: 76px; gap: 0; }
+.template-compare-results > .preset-result:first-child { justify-content: flex-end; }
+.template-compare-results > .preset-result:last-child { justify-content: flex-start; }
 .template-compare-caption { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--muted); }
 .template-compare-button { flex: none; height: 28px; padding: 0 8px; font-size: 12px; }
 .compare-step { margin: 4px 0; font-size: 13px; font-weight: 600; }

@@ -94,21 +94,50 @@ function useCropDrag(presets: Presets, frame: Frame, onPosition: ((position: Pos
   return { enabled, dragging: draft !== null, position: draft ?? presets.frame_position, handlers: enabled ? { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onClick: click } : {} };
 }
 
+/** What a preview shows now: the example's frame and where its crop sits (a drag's draft included). */
+export type PresetShown = { frame: Frame; position: Position };
+
 /**
- * The container's example with its presets applied (owner 2026-11-16): the crop drawn on the example (dimmed outside,
- * the split's middle dashed) and the result as the session shows it, one picture or the two square halves of a Split.
- * CR7 FP5: while zoomed, the crop is dragged to where the shot is framed (`onPosition` at release).
+ * The "Result" block: the example cropped as the session shows it, one picture or the two square halves of a Split.
+ * CR12 CP5a: also drawn on its own, under two compared pictures, from what each preview shows (`PresetShown`).
  */
-export function PresetPreview({ path, presets, onPosition }: { path: string | null; presets: Presets; onPosition?: (position: Position) => void }) {
-  const [frame, setFrame] = useState<Frame>({ w: 3, h: 2 });
-  const crop = useCropDrag(presets, frame, onPosition);
-  if (!path) return <div className="template-example preset-preview-empty" data-bw="true"><span>No example photo</span></div>;
+export function PresetResult({ path, presets, shown }: { path: string | null; presets: Presets; shown: PresetShown }) {
+  if (!path) return <div className="preset-result preset-result-empty" />;
   const src = previewUrl(path);
-  const rect = presetRect({ ...presets, frame_position: crop.position }, frame);
+  const { frame } = shown;
+  const rect = presetRect({ ...presets, frame_position: shown.position }, frame);
   const halves: Rect[] = presets.split
     ? [{ ...rect, w: rect.w / 2 }, { ...rect, x: rect.x + rect.w / 2, w: rect.w / 2 }]
     : [rect];
   const resultRatio = (rect.w * frame.w) / (rect.h * frame.h);
+  return <div className="preset-result" aria-label={presets.split ? 'Result: Left and Right' : 'Result'}>
+    {halves.map((part, index) => <div key={index} className="preset-result-picture"
+      style={{ aspectRatio: presets.split ? '1 / 1' : `${resultRatio}` }} data-side={presets.split ? (index === 0 ? 'left' : 'right') : undefined}>
+      <div className="preset-result-frame" style={frameStyle(part)}><img src={src} alt="" draggable={false} /></div>
+    </div>)}
+  </div>;
+}
+
+/** The frame a preview starts with, before its example's size is known. */
+export const INITIAL_FRAME: Frame = { w: 3, h: 2 };
+
+/**
+ * The container's example with its presets applied (owner 2026-11-16): the crop drawn on the example (dimmed outside,
+ * the split's middle dashed) and the result as the session shows it, one picture or the two square halves of a Split.
+ * CR7 FP5: while zoomed, the crop is dragged to where the shot is framed (`onPosition` at release).
+ * CR12 CP5a: `result` false leaves the result out (drawn elsewhere with `PresetResult`); `onShown` tells what it shows.
+ */
+export function PresetPreview({ path, presets, onPosition, result = true, onShown }: {
+  path: string | null; presets: Presets; onPosition?: (position: Position) => void; result?: boolean; onShown?: (shown: PresetShown) => void;
+}) {
+  const [frame, setFrame] = useState<Frame>(INITIAL_FRAME);
+  const crop = useCropDrag(presets, frame, onPosition);
+  const shownX = crop.position.x;
+  const shownY = crop.position.y;
+  useEffect(() => { onShown?.({ frame, position: { x: shownX, y: shownY } }); }, [onShown, frame, shownX, shownY]);
+  if (!path) return <div className="template-example preset-preview-empty" data-bw="true"><span>No example photo</span></div>;
+  const src = previewUrl(path);
+  const rect = presetRect({ ...presets, frame_position: crop.position }, frame);
   return <div className="preset-preview" data-bw="true">
     {/* A fixed-height stage (owner 2026-11-16: every card the same height); the photo fits inside it. */}
     <div className="preset-stage">
@@ -119,11 +148,6 @@ export function PresetPreview({ path, presets, onPosition }: { path: string | nu
           style={{ left: pct(rect.x), top: pct(rect.y), width: pct(rect.w), height: pct(rect.h) }} {...crop.handlers} />
       </div>
     </div>
-    <div className="preset-result" aria-label={presets.split ? 'Result: Left and Right' : 'Result'}>
-      {halves.map((part, index) => <div key={index} className="preset-result-picture"
-        style={{ aspectRatio: presets.split ? '1 / 1' : `${resultRatio}` }} data-side={presets.split ? (index === 0 ? 'left' : 'right') : undefined}>
-        <div className="preset-result-frame" style={frameStyle(part)}><img src={src} alt="" draggable={false} /></div>
-      </div>)}
-    </div>
+    {result && <PresetResult path={path} presets={presets} shown={{ frame, position: crop.position }} />}
   </div>;
 }

@@ -229,6 +229,13 @@ wrapper `services/search.ts`. Saved pages:
   type (`listTemplates()` minus the open type) → Set (`getTemplate` + `templateRulesList`: Original, then the sets) → Shot
   (`TemplateExample` thumbnails "<final_no> · <title>", a set's left-out shots omitted), "Back" between steps. CSS
   `.template-card[data-comparing]` spans two grid columns, `.template-compare` puts the two previews side by side.
+  **The crop previews together (CR12 CP5a; 10G §12 rule 6 amended).** `PresetPreview` takes `result` (default true) and
+  `onShown` (`PresetShown`: the example's frame and the crop's position, a drag's draft included); the "Result" block is
+  `PresetResult` (exported, drawn from a `PresetShown`). With a comparison `TemplateCardBody` renders both previews with
+  `result={false}`, keeps each one's `PresetShown` in state and draws the two `PresetResult`s in `compare-results`
+  (`.template-compare-results`: two `1fr` columns, `gap: 0`, `align-items: stretch`, both 76 px high, the own one pushed
+  right and the compared one left so they touch) after the two pictures; without a comparison the result stays inside the
+  preview as before. `.template-compare-other` has no padding or border, so both columns are the same width.
 - **Order per set (CR10 ET6, RE1 amended; book 10G §12 rule 4).** A rule ("set" on screen) may keep its own final and
   shooting order: `template_rules.final_order` / `shoot_order` (JSON arrays of shot ids, `NULL` = follows the Original;
   added by `ensure_template_rule_tables` with `ALTER TABLE … ADD COLUMN` when missing), `Rule.final_order` /
