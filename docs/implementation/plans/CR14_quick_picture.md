@@ -28,6 +28,11 @@ advance (a CR13 pending action).
 and stays behind the quick picture); keeping more than one live frame; framing before the photo's file reaches the Mac
 (QP5).
 
+**Carry-over (CR12 review, 2026-12-01):** the phone's own shutter (`capture`) does not yet use its answer's `session`
+(SY2 answers `{capture_id, rev, session}`, but the capture call is outside `SessionSync.act`), so each shutter press
+still costs one read. When this milestone reworks the capture path, route the capture through `SessionSync.act` so its
+answer is applied like the other actions.
+
 ## How to work this plan (flow.md §10, master_plan_corrections.md §3)
 One runner phase of 3 units, **in order**. After each unit, run its **Unit test commands**, then make a
 `CHECKPOINT (not approved):` commit of that unit's paths.

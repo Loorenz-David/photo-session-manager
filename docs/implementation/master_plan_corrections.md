@@ -2222,14 +2222,16 @@ switch's `collection_switched` follow-up catches Capture One up. The commands' b
 `retention.rs:66–146`: its photo link is not `ready`; it is ready without a media id; the shop does not list that media).
 Neither can change without a new publish (the expected images are that publish's links), so the item is **blocked**:
 `item_retention` + `blocked_reason TEXT` (`product_gone` | `images_missing`) and `blocked_seq INTEGER` (the session's
-`published_seq` then), added by `ensure`. A blocked item is not verified again (no shop read, no line) while its session's
+`published_seq` then), plus `blocked_missing INTEGER` (the missing count, so the health text reads the same after a
+relaunch; amended 2026-12-01 from the CR12 review), added by `ensure`. A blocked item is not verified again (no shop read, no line) while its session's
 `published_seq` is unchanged; a new publish unblocks it at the next scan. Told once: one line at blocking,
 `storage.not_cleared item=<sku> reason=product_gone` or `… reason=images_missing missing=<n> not_uploaded=<a>
 no_media_id=<b> not_on_shop=<c>`; the storage health text names it while it is blocked (§6 v8). Any other failed read
 (network, a 5xx) keeps today's `VERIFY_RETRY` (900 s). Persisted, so a relaunch does not ask again.
 **DF4 One measurement for the live freezes** (amends LM1, LM4, LM6, LM8). The same two numbers at every hop, per 10-s
-window: `gap_ms_max` (the longest time between two consecutive frames at that hop, one decimal; `-` / `null` with fewer than
-two frames) and `gaps_400` (how many of those gaps were ≥ 400 ms):
+window: `gap_ms_max` (the longest time between two consecutive frames at that hop, one decimal; a gap counts in the window of the frame that ends it, so a single-frame window shows the gap back
+to the previous window's last frame; `-` / `null` only after a (re)start with fewer than two frames; amended 2026-12-01
+from the CR12 review) and `gaps_400` (how many of those gaps were ≥ 400 ms):
 - camera → helper: `liveview.stats` + `new_gap_ms_max`, `new_gaps_400` between consecutive new (forwarded) frames, steady
   clock (`LiveStats::on_pull` gains the pull's time);
 - helper → Mac: `live.source` + `gap_ms_max`, `gaps_400` between consecutive `Forwarded` publishes of the hub;
