@@ -188,6 +188,12 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   the 75 s is macOS's connect timeout to a camera that is off (a 3 s check first); session open already filed at once
   (only the screen waited); a fixed 1 s look before each filed photo (skipped for ledger-filed files).
 
+- **CR12 APPROVED_WITH_NOTES (2026-12-01 06:45).** Implement 2026-11-30 19:10–19:48 (U1–U4; cut off by the usage
+  limit in U5), resumed 2026-12-01 with a resume note (`.pipeline/runs/CR12_resume_note.md`) → U5 + close 06:38; review r1
+  via `RESUME=1`, no fix. Notes folded: DF3 `blocked_missing`, DF4 gap window wording (master plan), phone capture not
+  yet through `SessionSync.act` → CR14 carry-over; C12(c) test reads the last op early (re-check when
+  `CAPTURE_TARGET_ORDER` changes); planner lesson: list earlier tests that time arrivals or compare whole messages.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -202,12 +208,12 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR9_rule_editor_and_session_fields | rule editor (property → condition → value), New session shows the rules' fields | APPROVED |
 | CR10_rule_sets_and_order_per_set | rules are sets (Original first) with a set bar; own order per set | APPROVED |
 | CR11_all_fields_and_comparison | every field with "is any of"; Compare side by side | APPROVED |
-| CR12_fewer_trips_and_fixes | session revision, answers with state, one read per burst, cache headers; reconnect check, session open, storage told once, freeze measure; compare previews together | implementing |
-| CR13_instant_actions | every phone action shows at once, settles in the background, refusal undoes quietly | planned |
+| CR12_fewer_trips_and_fixes | session revision, answers with state, one read per burst, cache headers; reconnect check, session open, storage told once, freeze measure; compare previews together | APPROVED |
+| CR13_instant_actions | every phone action shows at once, settles in the background, refusal undoes quietly | implementing |
 | CR14_quick_picture | the live frame at the exposure is the photo's quick picture on phone and Mac, croppable | planned |
 
 ## Run in flight
-CR12 stopped 19:48 (implementer exited 1, likely the usage limit) after U1–U4 checkpoints; U5 (compare previews together) left uncommitted in PresetPreview.tsx, TemplatesSection.tsx, globals.css — resume CR12 U5, then review. Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`), installed on this Mac; older zips removed by the owner.
+CR13_instant_actions (implementing). Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`), installed on this Mac; older zips removed by the owner.
 
 ## Next
 1. Owner tries CR10/CR11 from the real "Sets" set on Armchairs (A17–A22; set-priority drag in Choose set; Compare width),
