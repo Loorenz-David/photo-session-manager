@@ -231,7 +231,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR14_quick_picture | the live frame at the exposure is the photo's quick picture on phone and Mac, croppable | APPROVED |
 
 ## Run in flight
-Planner r9 (CR15–CR17, D28) started 2026-12-01. Zip `~/Desktop/Session Manager.zip` = CR14 (build `09eda0d8`, 2026-12-01 08:19, not installed yet); CR11 kept as `Session Manager (CR11).zip` (installed on this Mac).
+Planner r9 done (CR15_shutter_first, CR16_framing_on_the_quick_picture, CR17_shop_values_review_and_writer; 0 owner cards). CR15→CR16→CR17 running in a chain (Claude), started 2026-12-01. Zip `~/Desktop/Session Manager.zip` = CR14 (build `09eda0d8`, 2026-12-01 08:19, not installed yet); CR11 kept as `Session Manager (CR11).zip` (installed on this Mac).
 
 ## Next
 00. After the planner: run CR15, CR16(, CR17) with Claude; build the zip; owner tries them.
