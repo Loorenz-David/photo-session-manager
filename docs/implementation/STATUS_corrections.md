@@ -225,6 +225,14 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   Extension Quantity are choice fields with numeric options). Book 10J LV-D25, 10G §14; prompt r11 → CR19 (planner +
   run chained).
 
+- **CR19 APPROVED_WITH_NOTES (2026-12-01 16:58).** Focus held after tap (≤10 s), retry with AF after no exposure,
+  shot advances only on exposure, "The camera did not take the picture"; number tests on numeric choice fields.
+  Notes: an SDK-refused press gives no Mac toast/retry; retry tail test not discriminating. **Release:** owner made the
+  signing identity; `release.sh --sdk` failed at step 4 (runs the bundled helper, which cannot load libCr_Core outside
+  its installed copy) → orchestrator checked signer (`Authority=Session Manager Local Signing`) and helper build
+  (`strings` = HEAD 2fc6b1099189) by hand and packed with `--package`. Follow-up: step 4 must read the build id
+  without running the helper.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -245,10 +253,11 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR15_shutter_first | Mac shows the quick picture; shutter sent at once naming its shot; no re-focus after a tap-to-focus within 10 s; session view reused; tap time logged | APPROVED |
 | CR16_framing_on_the_quick_picture | crop on the quick picture on phone and Mac, carried to the photo on arrival | APPROVED |
 | CR18_smooth_updates | bounded quit, helper ends with the app, installer, release script, one signature | APPROVED |
+| CR19_shutter_always_fires_and_number_conditions | tap focus held, retry with AF, advance only on exposure; greater/less/equal on numeric choices | APPROVED |
 | CR17_shop_values_review_and_writer | picked product brings shop values; research re-reads them; barcode search; instant AI review; publisher rules; template arrow keys | APPROVED |
 
 ## Run in flight
-CR19 planner + phase chained (started 2026-12-01 ~16:05). Desktop zip still = CR17 (build `22448ce5`). Next release with `tools/release/release.sh` once the owner ran `make_signing_identity.sh --run`.
+None. Zip `~/Desktop/Session Manager.zip` = CR19 (build `2fc6b109`, signed Session Manager Local Signing, with Install Session Manager.command, 2026-12-01 17:00); CR17, CR14, CR11 zips kept.
 
 ## Next
 00. Owner tries CR15–CR17 (narratives' try-outs) and brings the log from the work Mac's logs folder (not a 3 MB copy). Small follow-up candidates: short damage stems at word start; Compose 409 on arrival; barcode request only for no-space queries.
