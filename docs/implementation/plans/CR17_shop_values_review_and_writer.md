@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR17 — The shop's values, the instant review page and the publisher's rules (changelog D28; book 09 amendment, 08A §7 amendment, 08C §6 and §7 amendments, 10G §13)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-01, codex) — implement r1 (run on Claude Opus, `PSM_IMPLEMENTER=claude`): U1 `91b468dc`, U2 `5619be0f`, U3 `c8f2d2a1`, U4 `6254e989`, U5 `87d89dad` (+ close: r8 test scripting, docs); 46/46 rows with boundary tests (suite cr17_shop_values 14 + p12 cr17_c6 3, engine cr17_shop_read 3 + cr17_writer_rules 3, research lib writer:: 10, Vitest cr17_barcode 1 + cr17_instant_review 7 + cr17_template_keys 5); closing gate green (suite 1900 after one fix, workspace green, clippy, fmt, sidecar stub, typecheck, Vitest 210 files / 1547 tests).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -435,3 +435,59 @@ On the work Mac, Shopify connected.
    for bigger steps); reopen: the position is kept.
 
 ## Review log
+
+### 2026-12-01 — implement r1 (claude-opus; launched with `PSM_IMPLEMENTER=claude`)
+**Built.** U1 (`91b468dc`): SH2 in `AttributesService::apply_remote` (rows 4–8 skip as before, except an `Ai` `Suggested`
+row whose prior is none / `Default` / `Integration` takes `ai_prior := {shop value (stored form), valid, integration, no
+review}`, written only when it differs, the row otherwise untouched, `updated_at` included); PR2 v9 in
+`property_rules::properties` (a `Suggested` row's property = its valid prior); `psm_integrations::item_pick::{adopt,
+refresh}` (adopt = `ItemsService::adopt` + `read_integration_values`; refresh = the read only; best effort; line
+`item.shop_read`); `item_adopt` / `item_refresh` call them; SH4 `ResearchService::shop_read` at the top of `runs.rs::start`
+(adapter via the new `CommerceShopFacts::adapter`; line `research.shop_read`). U2 (`5619be0f`): `search_local` matches a
+barcode substring; the Shopify adapter's `item_find` sends a second `VariantSearch` with `barcode_query(q)` after the
+SKU request (`variant_items` shared with `item_search`; a variant is kept when one of its barcodes equals q after NFC; an
+error loses only those hits); the dialog's placeholder / label / sr-only description and the "· barcode <b>" note. U3
+(`c8f2d2a1`): `features/form/useReviewDecisions.ts` (`predictForm`, `acceptAllKeys`, `useReviewDecisions`): FormBody
+shows `predictForm(stored, pending)` everywhere; accept / keep previous / dismiss / clear / conflict's two / Accept all
+(tab and research panel) / the popover's actions go through `decide` on FormDialog's action queue (one call at a time,
+one `getForm` when the last finishes, a refused decision dropped with its toast); the review rows' and popover's buttons
+are plain buttons. U4 (`6254e989`): `postcheck.rs` `DAMAGE_WORDS` (WR1's 17 groups) replace `DAMAGE_SV`;
+`FilterInput.answered_keys` + rule 5a, read in `run.rs` from the item's `answered` rows (keys and text_field);
+`missing_in_text` defaults to `note`; `WriterSettings.defaults_version` (`#[serde(default)]` 0, `WRITER_DEFAULTS_VERSION`
+1) with the one-time upgrade in `from_slot` (also on the tolerant path); `INSTRUCTION_EN_V0` / `_SV_V0` frozen verbatim,
+`INSTRUCTION_EN` / `_SV` with §6 v9's paragraph before the examples paragraph and the example list without the
+upholstery case. U5 (`87d89dad`): the zoomed crop is focusable (`tabIndex 0`, focused on press); arrows move it by
+max(1, round(px × 100 / room_px)) per axis (Shift 10 px), shown at once; `SAVE_REST_MS` (300) after the last press the
+drag's `onPosition` saves (zoom draft carried); each press calls `onNudge` = the slider's `cancel`.
+**Assumptions** (smallest option consistent with the cited chapters): (1) SH1's `reason=<error code>` is the error text up
+to its first `:`, spaces as `_` (`provider`, `no_integration`): `Error` has no codes. (2) `item_pick` reads the
+integration from `settings.integration.kind` as the form command does (the suite's test app writes no integration block,
+so its tests set that kind on the handles they pass). (3) Delegated: `item_pick::refresh` reads `product_values` only (one
+request; `ItemsService::refresh` is unchanged and still used by its p59 tests). (4) The fake shop's `fail_before_effect`
+now also fails a read of that op once (C1(b), C4(b) name it; before, only writes honoured it). (5) C4's engine field is
+the harness's Condition choice `custom.scratches` (stored "None" from the shop, shop "Moderate", proposal "Minor"): the
+engine harness's Chair layout has no number field `EXT`; the rule is field-independent. The item is linked under
+`shopify` (`LINK_INTEGRATION`), which `read_integration_values` reads. (6) Delegated: the barcode request goes after the
+SKU request and before the title search; a hit found by barcode keeps the matched barcode. (7) IR: the shown form keeps
+the stored `filled` counts until the read; a decision that no longer applies to the stored row (already stored, read
+back) changes nothing, so nothing flashes. (8) C10(a): the checked state is "All checked ✓" + Next to review with a
+review queue, and the sentence "Every AI suggestion on this item has been checked." without one (A19's two variants);
+the test shows both at the tap. (9) WR4's keys are the candidate's layout keys (as stored), plus its `text_field`.
+(10) WR3: `settings_of` (the Settings → Writer save) stores `defaults_version` 1: the form shows the upgraded values, so
+a later "Ask" is the owner's. (11) TK1: a press focuses the crop and Tab reaches it; a plain click still opens Replace
+photo (FP5: "a press and release without movement still does"); a key that moves nothing (zoom 0, at the limit, an axis
+with no room) is not swallowed.
+**Deviations** (§3 Perimeter rule). Compiler / construction: `crates/integrations/src/lib.rs` (`mod item_pick`),
+`crates/testkit/src/fake_commerce.rs` (see assumption 4), `apps/desktop/src-tauri/src/commands/writer.rs` (`settings_of`
+sets `defaults_version`; U4 had "no app file", this one is required by the new field). Earlier tests changed without
+changing what they assert about their own behaviour: `p18_item_search`, `p13_publish_runs`, `p59_item_type_picker`,
+`cr9_new_session_properties`, `p07_shell_sessions_ui` (the box's label, §6 v9), `h2_search_pictures` (one helper for both
+dialogs now finds the box by `/^Search items by title/`); `research/r8_shop_facts.rs` a17_c6a (its scripted shop answers
+the new `ProductValues` read with no product; it failed only on the unmatched request). Earlier tests changed with WR3 as
+their clause: `writer::config` w2_c1a (default `missing_in_text` "note", `defaults_version` 1), `writer::safeguard`
+w2_c21c and w2_c21e (their modes now set Missing in text to Ask explicitly), engine `w2_safeguard` w2_c23a (the owner's
+Ask set in the slot at version 1), desktop `w4_tests` (the default shown is "note"). No `p67` / `cr8` test changed (both
+modules green unchanged).
+**Observations.** The barcode filter of `productVariants` is not in the pinned evidence; the fixture is synthetic and the
+try-out step 3 confirms it. Every shop search now sends one extra request (the barcode one), whatever was typed.
+
