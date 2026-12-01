@@ -6,12 +6,16 @@ import { previewUrl } from '@/services/sessions';
 import type { Photo } from '@/services/photos';
 
 /**
- * A photo's preview at a size worth looking at: the adjusted preview, else the camera original turned upright (as the
- * search window's pinned photo and `Thumb` choose), else the thumbnail.
+ * A photo's preview at a size worth looking at (QP4 v9): the adjusted preview, else the quick picture (the live frame at
+ * the exposure: no EXIF orientation, no sweep: a peek is a glance), else the camera original turned upright (as the search
+ * window's pinned photo and `Thumb` choose), else the thumbnail.
  */
 export function PhotoPreviewImage({ photo }: { photo: Photo }) {
   if (photo.adjusted_preview_path) {
     return <img src={previewUrl(photo.adjusted_preview_path)} alt="" className="max-h-full max-w-full object-contain" draggable={false} />;
+  }
+  if (photo.quick_preview_path) {
+    return <img src={previewUrl(photo.quick_preview_path)} alt="" className="max-h-full max-w-full object-contain" draggable={false} />;
   }
   if (photo.original_preview_path) {
     return (

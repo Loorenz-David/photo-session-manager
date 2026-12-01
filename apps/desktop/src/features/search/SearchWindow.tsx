@@ -162,6 +162,10 @@ function PinnedPhoto({ photo }: { photo: Photo }) {
   if (photo.adjusted_preview_path) {
     return <img src={previewUrl(photo.adjusted_preview_path)} alt="Pinned photo" className="max-h-full max-w-full object-contain" draggable={false} />;
   }
+  // QP4 v9: the quick picture (the live frame at the exposure) before the camera's embedded JPEG.
+  if (photo.quick_preview_path) {
+    return <img src={previewUrl(photo.quick_preview_path)} alt="Pinned photo" className="max-h-full max-w-full object-contain" draggable={false} />;
+  }
   if (photo.original_preview_path) {
     return (
       <img

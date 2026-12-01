@@ -3473,6 +3473,16 @@ pub fn open_logged(
     Ok((guard, app))
 }
 
+/// QP4 v9 (CR15): the folders the window may read through the asset protocol, one list: the
+/// previews, the template examples and the quick pictures. The setup allows each and nothing else.
+pub fn asset_scope_dirs(paths: &AppPaths) -> Vec<std::path::PathBuf> {
+    vec![
+        paths.root.join("previews"),
+        paths.root.join("templates"),
+        paths.quick(),
+    ]
+}
+
 pub fn run() {
     let paths = AppPaths::from_env_or_default();
     let (_logging, app) =
@@ -3555,7 +3565,7 @@ pub fn run() {
                     .and_then(|window| window.is_focused().ok())
                     .unwrap_or(true),
             ));
-            let (previews, templates) = {
+            let scope = {
                 let app = state.handles().expect("app state");
                 let reader = focused.clone();
                 app.events.set_target(Arc::new(TauriEvents::new(
@@ -3563,7 +3573,7 @@ pub fn run() {
                     Arc::new(alerts::SystemAlerts::new(handle.handle().clone(), app.paths.root.clone())),
                     Arc::new(move || reader.load(std::sync::atomic::Ordering::Relaxed)),
                 )));
-                (app.paths.root.join("previews"), app.paths.root.join("templates"))
+                asset_scope_dirs(&app.paths)
             };
             // LV2 (PH2): the phone server, once per process, over the App's current handles.
             {
@@ -3588,11 +3598,11 @@ pub fn run() {
                 );
                 commands::phone::set_server(Arc::new(server));
             }
-            // The workspace loads preview files through the asset protocol; only the previews folder is readable.
-            handle
-                .asset_protocol_scope()
-                .allow_directory(previews, true)?;
-            handle.asset_protocol_scope().allow_directory(templates, true)?;
+            // The workspace loads picture files through the asset protocol; only the folders of
+            // `asset_scope_dirs` are readable (QP4 v9: one list, so a new picture folder cannot be forgotten).
+            for dir in scope {
+                handle.asset_protocol_scope().allow_directory(dir, true)?;
+            }
             if let Some(window) = handle.get_webview_window("main") {
                 let app_handle = handle.handle().clone();
                 window.on_window_event(move |event| {
@@ -4648,6 +4658,61 @@ mod w4_tests {
                 ("gpt-6.1-terra", "low")
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod cr15_asset_scope_tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn cr15_c1a_asset_scope_has_previews_templates_and_quick() {
+        let paths = AppPaths::for_dir("/d");
+        let dirs = asset_scope_dirs(&paths);
+        assert_eq!(
+            dirs,
+            vec![
+                PathBuf::from("/d/previews"),
+                PathBuf::from("/d/templates"),
+                PathBuf::from("/d/quick"),
+            ]
+        );
+        assert_eq!(dirs[2], paths.quick());
+    }
+
+    #[test]
+    fn cr15_c1b_asset_scope_setup_allows_only_the_list() {
+        // This file up to this test module (so the test's own text is not counted).
+        let source = include_str!("lib.rs");
+        let production = &source[..source
+            .find(concat!("#[cfg(test)]\nmod cr15_", "asset_scope_tests"))
+            .expect("test module marker")];
+        let call = concat!(".allow_", "directory(");
+        let sites: Vec<usize> = production.match_indices(call).map(|(i, _)| i).collect();
+        // One call site, inside the loop over `asset_scope_dirs`, so the number of folders allowed is
+        // exactly the number of elements of the list.
+        assert_eq!(sites.len(), 1, "allow_directory call sites: {sites:?}");
+        let before = &production[..sites[0]];
+        let loop_at = before
+            .rfind("for dir in scope {")
+            .expect("the allow call sits in the loop over the scope list");
+        let loop_body = &production[loop_at..sites[0]];
+        assert!(
+            !loop_body.contains('}'),
+            "the allow call is the loop's body"
+        );
+        assert!(production[sites[0]..].starts_with(concat!(".allow_", "directory(dir, true)")));
+        let scope_at = before.rfind("let scope = {").expect("the scope list binding");
+        assert!(
+            before[scope_at..loop_at].contains("asset_scope_dirs(&app.paths)"),
+            "the scope is asset_scope_dirs of the App's paths"
+        );
+        assert_eq!(
+            production.matches("asset_protocol_scope()").count(),
+            1,
+            "one use of the asset scope"
+        );
     }
 }
 
