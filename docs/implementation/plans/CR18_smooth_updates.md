@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR18 — Installing a new version just works (changelog D29; book 11 "Updating to a new version", decisions 1–4)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-01, codex) — U1 `a4b5d4b0`, U2 `513aedaf`, U3 `96c85283`: bounded quit (4 s clean / 6 s hard, flushed log, SIGTERM = ⌘Q), the helper ends 2 s after its input closes, earlier-run helpers ended at start, installer + `release.sh` + `make_signing_identity.sh`; 21/21 rows tested; gate green (3202 Rust tests; `npm test` 1546/1547, the known intermittent p33 C4(d) passed alone); 5 declared deviations (incl. p42 c1c's changed behaviour).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -380,3 +380,36 @@ On the build Mac, then the work Mac.
 7. **Moving by hand still works.** Quit the app, drag the app from the zip's folder into Applications, replace, open.
 
 ## Review log
+
+### 2026-12-01 — implement r1 (claude-opus; launched with `PSM_IMPLEMENTER=claude`)
+**Built.** U1 (`a4b5d4b0`): `psm_integrations::quit` (`QUIT_CLEAN_MS` 4000, `QUIT_HARD_MS` 6000, `QuitBounds`, `QuitStep`,
+`QuitReport`, `run` = detached hard deadline first, steps on their own threads, wait ≤ clean, `app.quit clean= ms= left=`;
+`app_steps` = `"phone"` + `"camera"` (handles resolved inside the step); `end_process` = `logging::flush` + `libc::_exit(0)`;
+`on_terminate` = SIGTERM self-pipe, a thread calls `f`); `psm_infra::logging::flush` with the guard in a process-wide slot
+(`init` returns a `LogGuard` that flushes on drop); the desktop's exit hook = `quit::run(app_steps(…), default,
+end_process)` then `flush`; `setup` installs `on_terminate(move || app_handle.exit(0))`. U2 (`513aedaf`): the helper's
+`StdinGuard` (`eof_guard.hpp/.cpp`, `kHelperEofExitMs` 2000; the one reader of stdin, credentials line included; `session`
+uses it too) and `"build"` in `crlab.version`; CMake tests `eof_guard`, `version_build`; `psm_infra::process_end::{listing,
+end, Ended}`; `camera::leftovers::{pick, end_leftovers}` run once per runtime (`std::sync::Once`) just before the first
+`Supervisor::new` in `spawn_helper`; the fake's `ignore_term`. U3 (`96c85283`): `tools/release/{install_session_manager.command,
+release.sh, make_signing_identity.sh}` (755). Guide: `02` (quit and process lifetime, the helper's end, leftovers, release
+artefacts), `03` (M39 read with D29), `04` (quit, helper path ↔ LO1/IN4, stdin reader, signing ↔ keychain, app name/bundle
+id ↔ installer, zip layout), `05` (`app.quit`, `camera.leftover` lines; §Release build rewritten around `release.sh`).
+**Assumptions** (each in the handoff): the log guard slot and `LogGuard`; thread names, a step's panic logged, target
+`psm::app`, an extra `app.quit terminate signal` line; the self-pipe handler; `app_steps` without a phone server has only
+"camera"; HE1 reads the raw fd (a last unterminated line is queued); LO1 runs at the first real spawn, a failed listing
+logs `camera.leftover not_checked` and the start goes on, `end` never signals pid 0 / > `i32::MAX`; installer details
+(PlistBuddy, one helper line per helper, `<reason>` = last line of the tool's error, one-program open command); the zip
+via `ditto -c -k --norsrc --noextattr --noacl` through a partial file; "signed by ad hoc" read literally; the PKCS#12
+throwaway password on `security import -P` for one command.
+**Deviations.** (1) Construction: `libc` in `psm-integrations` (+ `Cargo.lock`), `mod` lines, `open_logged`'s return type.
+(2) **`p42_camera_runtime::c1c_restart_reaps_old_child` changed behaviour** (the plan said none): `kill_and_restart` opens a
+second runtime on the same data folder whose first spawn (at App open) now ends the first runtime's still-running helper
+(LO1, D29 decision 2); its "last line `quit`, exit 0" assertions were replaced by "two helpers, the new one alive" (the old
+one gone, as before). (3) C6's fixture: the TestApp starts its helper when the App opens (`bind`), not at a first tick, so
+the C6 tests shut that helper down, start the leftovers, and use `kill_and_restart` as the start step; inputs and outcomes
+as the rows say. (4) `p45` c2a's ctest count 2 → 4 (the two new CMake tests). (5) C2(a)/C4(a) launch their own child
+(`in_own_process` requires "1 passed", which a child that exits by `_exit`/`exit` never prints).
+**Lesson for plans.** The suite has two runtimes on one data folder wherever a camera test restarts the app; a rule that
+acts on "a helper of an earlier run" meets them. All other restarting camera stems passed unchanged.
+**Stamp.** closing gate once on the U3 tree: npm build ok; `cargo test --workspace` 3202 passed / 0 failed; clippy and fmt clean; stub ctest 4/4; typecheck ok; `npm test` 1546/1547 (the known intermittent `p33_split_grid` C4(d), passed alone 7/7).
