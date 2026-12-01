@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR14 — The quick picture (book 10J LV-D23 (3), changelog D27)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-01, codex (implementer Claude Opus 5.5, PSM_IMPLEMENTER=claude)) — U1 `cb357e23`, U2 `e2d0d641`, U3 `4da326a7`; 30 rows: suite cr14_quick_picture 13/13 + cr13_prediction_cases 1/1 (27 cases), Vitest workspace cr14 6/6, phone cr14 9/9 + cr13_predict 29/29; closing gate green (suite 1847, clippy, fmt, sidecar 2/2, typecheck, npm test 1510).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -381,3 +381,58 @@ The orchestrator builds the app from this branch for the work Mac (camera helper
    `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<date>.log`.
 
 ## Review log
+
+### 2026-12-01 — implement r1 (Claude Opus 5.5 as `pipeline-implementer`)
+**Built.** U1: `services/quick_pictures.rs` (`QuickPictures {store, folder}`: `keep` decides QP1 — none → `quick.none
+reason=no_live`, older than `QUICK_MAX_AGE_MS` at the exposure's `created_at` → `reason=stale` — writes
+`<data>/quick/<id>.jpg` then the row, `quick.kept …`; `for_photo`, `for_exposure` (while the file exists), `sweep(now)`
+(`expired` > `QUICK_KEEP_MS`, `never_came` past `FIFO_WINDOW_MS` with no photo), `drop_for_photo` (`preview`); row first,
+then file); `adopt_quick_frame` / `adopt_for_exposure` (P58's camera frame from the quick picture's size).
+`LedgerService` + `live`, `quick_folder`: after `bind_exposure` (whose events are held until the quick row is stored),
+`sweep` then `keep`; a late match adopts the frame for the photo already filed and announces `PhotoChanged`. The runtime
+sweeps at each ledger bind (start). Table `quick_pictures` (`ensure_quick_pictures`), `AppPaths::quick()`. Arrival adopts
+the quick frame after `place_arrival`. `PreviewService.quick` drops the quick pictures of the RAW's photos once a preview
+is committed. `phone_view`: `QuickRef`, `PhoneShot.quick` (only while `incoming`), `PhoneSession.incoming_quick`,
+`PhoneImage.quick`, `preview_file(photo, quick)` = adjusted → quick → original → thumbnail, PH6c's composition also on the
+quick picture; route `GET /exposures/{id}/quick` (`quick_file`, active session only, SY4's rule). `ShotPlan.holds` (each
+hold's exposure and container, slot order) feeds `TemplateView.incoming` (`IncomingShot`) and the phone's quick refs.
+`PhotoResponse.quick_preview_path` (from `SessionView.quick_previews`), `TemplateViewDto.incoming`; bindings regenerated.
+U2: `PhotoTile.tsx` (`showsQuick`, `PhotoWait`, `Thumb` adjusted → quick → original), `StageImage` (quick as the base
+layer, kept under the adjusted layer until that one loads, sweep over it), `ContainerGrid` (an empty container with an
+incoming entry shows its quick picture or the sweep alone instead of the example), `PhotoGrid` (`WaitingTile`s at the end;
+`PhotoPanel` passes Main's (untemplated) or Condition's (templated, Free) entries), `.photo-wait` CSS in Mac tokens.
+U3: `api.ts` (`QuickRef`, `LocalPicture`, `quickUrl`, `waitingUrl`, the optional fields), `LiveCanvas.lastFrame()`,
+`predict.ts` `capture` (CS5 binding + `advance_after_binding`, Free → Condition/extras waiting tile + first not taken),
+`state.ts` (`QUICK_LOCAL_MS`, `pending-accepted`/`awaiting`, waiting tiles' pictures), `PhoneApp.tsx` (the shutter as a
+pending action through the queue and `SessionSync.act`: the HTTP answer is acceptance, the `capture` message ends it —
+`exposed` at its `rev`, `failed` → dropped + "Not taken. Try again."), `Dock` + `WaitingImage` (the phone's frame kept
+on the same `<img>` until the Mac's has loaded, then revoked), `PhotoImage` (the sweep over a quick picture until the
+next picture has loaded), `.ph-photo-wait[data-over]`. Cases 26–27 in `prediction_cases.json`.
+**Judgment calls.** (1) A photo meets its quick picture through the join (delivery `final_path` = photo `raw_path`, the
+delivery's `exposure_id`), no new column. (2) `sweep` runs inside `exposure_observed` under the worker lock, before
+`keep`; "at start" = each ledger bind. (3) The binding's events are held until the quick row is written, so the first
+read after `SessionChanged` already has it (still one event). (4) `keep(exposure_id, frame, created_at)`: the QP1 decision
+lives in `keep`. (5) The drop runs at every committed preview of the RAW, for every photo of it (Deleted included: C6(b));
+after the first it finds nothing. (6) `PreviewService.quick` is an optional field set in `App::build` (as `health`).
+(7) `TemplateView.incoming` is every CS4a hold in slot order (a container that already holds a photo included; the Mac
+draws it only on an empty container); the exposure is the hold's own, the container its slot's binding. (8) The Mac has no
+white token: the sweep's base is `--color-accent-600` (#484848, luminance ≈ 0.07) and its band `--color-bg` (#f3f2f2,
+≈ 0.89); C9(a) checks the band's token is ≥ 0.85 for "white". In the dark theme the two invert. (9) The Mac also shows
+waiting tiles in Condition for a templated session's Free shutters (QP3); the folded strip shows none. (10) The phone's
+own frame is kept until the next frame (`Date.now()` stamp) and shown in the tile's own `<img>` (`WaitingImage`); its
+object URL is also revoked when the tile stops waiting. (11) A capture answer without `capture_id` (older Mac) ends like
+any action. (12) The sweep over a quick picture starts after its first `load` (before, SW2's opaque download placeholder).
+**CR13 carry-overs.** (1) Checked: the direct adapter's `capture` only writes the command and answers at acceptance
+(`direct/adapter.rs::capture`), so the turn stays short; no change. (2) Applied: `predict` changes nothing for a save the
+view already holds (values equal, state ok). (3) Applied: case 23 `compose_reset` saves `values_json()` first.
+**Deviations (construction-only, §3 Perimeter rule).** 19 TS fixtures gain `quick_preview_path: null`, 4 `incoming: []`
+(the generated types require them); `remotePhotos.ts` gains `quick_preview_path: null`; `p01_storage_identity.rs` gains
+`quick_pictures`. Outside the Files lists, needed for the declared changes: `domain/session.rs` + `services/sessions.rs`
+(`SessionView.quick_previews`), `integrations/src/lib.rs` (`PreviewService.quick`), `current_shot.rs` (`ShotPlan.holds`),
+`PhotoPanel.tsx` (passes the incoming entries). One `TemplateView {` literal (production); no test literal. Changed earlier
+test: `lv3_c14f` (renamed `…_never_asks_to_advance`; QP7: the shutter now shows the advance at once; it keeps "no
+`/current` is posted"). C2(b) calls `session_view_at(store, clock, s)` (`session_view` reads the system clock; the
+fixture's clock starts at 0). C3(a) stores the embedded-JPEG job's outcome with `set_original_preview` (the fixture's RAW
+is not a real ARW). Not edited though listed: `Preview.tsx`, `PhotoDrawer.tsx`, `helpers.ts` (`PhotoImage` and
+`canReframe` already cover them).
+
