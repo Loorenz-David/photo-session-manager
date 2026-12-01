@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
 import {
-  type ActionAnswer, ApiError, capture, classifyPhoto, deletePhoto, focus, focusClear, forgetToken, hello, movePhoto, type PhoneSession, resetComposition, retake, saveComposition, session,
+  ApiError, capture, classifyPhoto, deletePhoto, focus, focusClear, forgetToken, hello, movePhoto, type PhoneSession, resetComposition, retake, saveComposition, session,
   setCurrent, takeToken, Unpaired,
 } from './api';
-import { applyDrop, type Drop, nextPhoto, type SwipeAction } from './arrange';
+import { type Drop, nextPhoto, type SwipeAction } from './arrange';
 import { ConfirmSheet } from './components/ConfirmSheet';
 import { ConnectingOverlay } from './components/ConnectingOverlay';
 import { ControlBar } from './components/ControlBar';
@@ -21,27 +21,38 @@ import { Toast } from './components/Toast';
 import { isRotated, type Point } from './geometry';
 import { buzz, DRAG, HAPTIC } from './gestures';
 import { type CaptureMessage, type FocusMessage, PhoneSocket, type ServerMessage } from './socket';
+import { type PendingAction, type PhoneAction, predict, shownOf } from './predict';
 import { SessionSync, type SyncView } from './sync';
 import {
   connected, type DockTile, initialState, itemRows, landedToast, LIVE_GUIDES_KEY, nextStep, pad, photoIds, previewHeader, previewRatio, previewSubject, readGuides, readSimpleView, reduce,
-  stageRatio, TEXT, tileImage, wantsLive, writeGuides, writeSimpleView,
+  refusalNotice, stageRatio, TEXT, tileImage, wantsLive, writeGuides, writeSimpleView,
 } from './state';
 
 /** While the Mac does not answer the first two requests they are asked again this often. */
 const RETRY_MS = 2000;
+/** PL5 (c): an action without an HTTP answer is sent again this long after, while the socket is open. */
+const RESEND_MS = 1000;
 
-/** PH9.5a: the drops and swipes the Mac is still answering, and what the strips show meanwhile. */
-type Chain = {
-  shown: PhoneSession;
-  /** Each outstanding request's 8 s bound, by the request's number. */
-  open: Map<number, ReturnType<typeof setTimeout>>;
-  /** Once every request is answered: the session reads started by then (an older Mac: a later read ends the chain). */
-  after: number | null;
-  /** Once every request is answered: the last answer's revision (a view with `rev` ≥ it ends the chain, CR12). */
-  afterRev: number | undefined;
-  /** The bound of that later read. */
-  follow: ReturnType<typeof setTimeout> | null;
-};
+/**
+ * PL4: this page's request ids, `<page>-<n>`: 8 base-36 characters drawn at page load (no
+ * secure-context API, card LV3), then a count from 1.
+ */
+const PAGE = `${Math.random().toString(36).slice(2)}00000000`.slice(0, 8);
+let requestCount = 0;
+const nextRequestId = () => `${PAGE}-${++requestCount}`;
+
+/** The action's request, with its request id (RQ1). */
+function post(token: string, action: PhoneAction, id: string) {
+  switch (action.kind) {
+    case 'current': return setCurrent(token, action.session_id, action.container_id, id);
+    case 'retake': return retake(token, action.session_id, action.container_id, id);
+    case 'move': return movePhoto(token, action.photo_id, action.session_id, action.target, id);
+    case 'classify': return classifyPhoto(token, action.photo_id, action.session_id, action.to, id);
+    case 'delete': return deletePhoto(token, action.photo_id, action.session_id, id);
+    case 'composition': return saveComposition(token, action.photo_id, action.session_id, action.revision, action.values, id);
+    case 'composition_reset': return resetComposition(token, action.photo_id, action.session_id, action.revision, id);
+  }
+}
 
 /**
  * The Shoot Companion (book 10J §The phone design): the phone follows the Mac's active session
@@ -69,12 +80,15 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   const toast = useCallback((text: string) => dispatch({ type: 'toast', text }), []);
 
   // Capture feedback is reconciled with the camera (10J, C3: an acknowledgement is not an
-  // exposure, an exposure is not a file): the toast names where the Mac placed the new photo.
+  // exposure, an exposure is not a file): the toast names where the new photo is (PL1: read from the
+  // view shown). The photos seen in a session are only ever added to, so a photo the person's
+  // pending action took out and a refusal put back is never taken for a new one.
   const captures = useRef({ mine: new Set<string>(), early: new Map<string, CaptureMessage['state']>(), exposed: 0, session: null as number | null, known: new Set<number>() });
   const reconcile = useCallback((next: PhoneSession | null) => {
     const c = captures.current;
     const ids = next ? photoIds(next) : [];
-    if (next && next.id === c.session) {
+    const same = next !== null && next.id === c.session;
+    if (same) {
       for (const id of ids) {
         if (c.exposed === 0) break;
         if (c.known.has(id)) continue;
@@ -84,46 +98,18 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       }
     } else c.exposed = 0;
     c.session = next?.id ?? null;
-    c.known = new Set(ids);
+    c.known = same ? new Set([...c.known, ...ids]) : new Set(ids);
   }, [toast]);
-
-  // PH9.5a, the pending chain: while the Mac answers drops and swipes, both strips show them applied
-  // (`pending`), each one on top of what the strips showed when it was made. The chain ends exactly
-  // four ways: (a) every request is answered and a view with `rev` ≥ the last answer's `rev` is applied
-  // (that answer's own `session` counts; CR12 SY3), or, from an older Mac whose answers carry no
-  // `rev`, a session read started after the last answer returns (`after` = the reads started by
-  // then); (b) the Mac refuses one; (c) one has no answer
-  // `DRAG.pendingMs` after it was sent (`open` holds each outstanding request's own bound, stopped
-  // by its answer); (d) the read that follows the last answer has not returned in that time
-  // (`follow`). At every end the strips show the last view from the Mac.
-  const [pending, setPending] = useState<PhoneSession | null>(null);
-  const chain = useRef<Chain | null>(null);
-  const sent = useRef(0);
-  const endPending = useCallback(() => {
-    const now = chain.current;
-    chain.current = null;
-    if (now) {
-      now.open.forEach(timer => clearTimeout(timer));
-      if (now.follow) clearTimeout(now.follow);
-    }
-    setPending(null);
-  }, []);
-  useEffect(() => endPending, [endPending]);
+  useEffect(() => {
+    if (state.view !== undefined) reconcile(state.view);
+  }, [state.view, reconcile]);
 
   // SY3: the session is only ever a view of the Mac's no older than the one shown (its revision); a
   // `session` message the phone already shows starts nothing, several during a read cost one more,
-  // and the phone's own actions are answered with the new session.
-  const applyView = useRef<(view: SyncView, read: number | null) => void>(() => undefined);
-  applyView.current = (view, read) => {
-    reconcile(view.session);
-    dispatch({ type: 'view', view: view.session });
-    // PH9.5a (a): only a view as new as the last answer (or, from an older Mac, a read started after it) ends the chain.
-    const now = chain.current;
-    if (now && now.after !== null) {
-      const ends = now.afterRev !== undefined ? view.rev !== undefined && view.rev >= now.afterRev : read !== null && read > now.after;
-      if (ends) endPending();
-    }
-  };
+  // and the phone's own actions are answered with the new session. PL1: the reducer keeps it as
+  // `mac` and shows it with the pending actions applied.
+  const applyView = useRef<(view: SyncView) => void>(() => undefined);
+  applyView.current = view => dispatch({ type: 'view', view: view.session, rev: view.rev });
   const readFailed = useRef<(error: unknown) => void>(() => undefined);
   readFailed.current = error => {
     if (error instanceof Unpaired) onRemoved();
@@ -132,12 +118,157 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   if (syncRef.current === null) {
     syncRef.current = new SessionSync({
       read: () => session(token),
-      apply: (view, read) => applyView.current(view, read),
+      apply: view => applyView.current(view),
       failed: error => readFailed.current(error),
     });
   }
   const sync = syncRef.current;
   const readSession = useCallback(() => sync.read(), [sync]);
+
+  // ---- PL4, PL5: the send queue ----
+  // Every action is shown at once (`pending-add`) and goes to the Mac in order, one at a time, with
+  // its request id: the next is sent when the one before has its answer or has left `pending`. Just
+  // before it is sent it is predicted again on the view without it (refused → it leaves unsent, with
+  // the notice). Its ends: (a) answered → it stays shown until the Mac's view includes it (the
+  // reducer); (b) refused → it leaves with what was stacked on it, the notice, one read; (c) no HTTP
+  // answer → it stays, unsent, and is sent again with the same id at the next socket open (once the
+  // Mac's `hello` names the same start) or 1 s later while the socket is open; (d) 8 s after its
+  // first send without an answer → it leaves with what was stacked on it, one read, no notice;
+  // (e) a socket open whose `hello.boot` is another start → every action not yet answered leaves.
+  const latest = useRef(state);
+  latest.current = state;
+  /** The request id being sent now. */
+  const inFlight = useRef<string | null>(null);
+  /** (c): the head action had no HTTP answer and waits for the socket's open or the resend timer. */
+  const waiting = useRef(false);
+  const resend = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** (d): each action's 8 s bound from its first send. */
+  const bounds = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  /** RQ4: the `boot` of the last `hello` (`null` before the first). */
+  const lastBoot = useRef<{ boot: string | undefined } | null>(null);
+  /** Re-renders so the queue looks again with the reducer's state (never from a stale one). */
+  const [turn, setTurn] = useState(0);
+  const nextTurn = useCallback(() => setTurn(n => n + 1), []);
+  const notice = useCallback((code: string) => toast(refusalNotice(code)), [toast]);
+  const isPending = (id: string) => latest.current.pending.some(entry => entry.request_id === id);
+  const clearBound = (id: string) => {
+    const bound = bounds.current.get(id);
+    if (bound !== undefined) clearTimeout(bound);
+    bounds.current.delete(id);
+  };
+  const stopWaiting = () => {
+    waiting.current = false;
+    if (resend.current) clearTimeout(resend.current);
+    resend.current = null;
+  };
+  useEffect(() => () => {
+    bounds.current.forEach(bound => clearTimeout(bound));
+    if (resend.current) clearTimeout(resend.current);
+  }, []);
+
+  const send = useRef<(entry: PendingAction) => Promise<void>>(async () => undefined);
+  send.current = async entry => {
+    const id = entry.request_id;
+    inFlight.current = id;
+    dispatch({ type: 'pending-sent', request_id: id, at: Date.now() });
+    if (!bounds.current.has(id)) {
+      bounds.current.set(id, setTimeout(() => {
+        // (d) No answer in time: it leaves with what was stacked on it, and the Mac is asked what is true.
+        bounds.current.delete(id);
+        const now = latest.current.pending.find(candidate => candidate.request_id === id);
+        if (!now || now.answered_rev !== null) return;
+        if (inFlight.current === id) inFlight.current = null;
+        stopWaiting();
+        dispatch({ type: 'pending-drop', request_id: id });
+        sync.refresh();
+      }, DRAG.pendingMs));
+    }
+    try {
+      await sync.act(() => post(token, entry.action, id), answer => {
+        clearBound(id);
+        if (isPending(id)) dispatch({ type: 'pending-answered', request_id: id, rev: answer.rev ?? null });
+      });
+      if (inFlight.current === id) inFlight.current = null;
+    } catch (error) {
+      if (inFlight.current === id) inFlight.current = null;
+      if (error instanceof Unpaired) return onRemoved();
+      if (!(error instanceof ApiError)) {
+        // (c) The request got no HTTP answer: it stays shown and is sent again with the same id.
+        if (isPending(id)) {
+          dispatch({ type: 'pending-unsent', request_id: id });
+          waiting.current = true;
+          if (socket.current?.open) {
+            resend.current = setTimeout(() => {
+              resend.current = null;
+              if (!socket.current?.open) return;
+              waiting.current = false;
+              nextTurn();
+            }, RESEND_MS);
+          }
+        }
+        return nextTurn();
+      }
+      clearBound(id);
+      if (isPending(id)) {
+        // (b) Refused: it leaves, and so does what was stacked on it; the person is told why.
+        if (error.code === 'session_changed') dispatch({ type: 'pending-drop-session', session_id: entry.action.session_id });
+        else dispatch({ type: 'pending-drop', request_id: id });
+        notice(error.code);
+        sync.refresh();
+      }
+    }
+    nextTurn();
+  };
+  useEffect(() => {
+    if (inFlight.current !== null || waiting.current) return;
+    const { mac, pending } = latest.current;
+    const index = pending.findIndex(entry => entry.answered_rev === null);
+    if (index < 0) return;
+    const entry = pending[index];
+    const before = shownOf(mac, pending.slice(0, index));
+    const check = before ? predict(before, entry.action) : { refused: 'session_changed' };
+    if ('refused' in check) {
+      dispatch({ type: 'pending-drop', request_id: entry.request_id });
+      notice(check.refused);
+      return;
+    }
+    void send.current(entry);
+  }, [state.mac, state.pending, turn, notice]);
+
+  /**
+   * PL1, PL4: the person made `action`: shown at once by the Mac's rules and queued for the Mac. One
+   * the prediction refuses on what is shown is not made; its notice says why. True when made.
+   */
+  const act = (action: PhoneAction): boolean => {
+    const shown = latest.current.view;
+    const check = shown ? predict(shown, action) : { refused: 'session_changed' };
+    if ('refused' in check) {
+      notice(check.refused);
+      return false;
+    }
+    dispatch({ type: 'pending-add', entry: { request_id: nextRequestId(), action, sent: false, first_sent_at: null, answered_rev: null } });
+    return true;
+  };
+
+  /** RQ4, PL5 (c), (e): at each socket open the Mac's start is asked again. */
+  const opened = useRef<() => Promise<void>>(async () => undefined);
+  opened.current = async () => {
+    let boot: string | undefined;
+    try {
+      boot = (await hello(token)).boot;
+    } catch (error) {
+      if (error instanceof Unpaired) onRemoved();
+      return;
+    }
+    if (lastBoot.current !== null && lastBoot.current.boot !== boot) {
+      // (e) Another start of the Mac: it forgot its request ids, so nothing unanswered is sent again.
+      inFlight.current = null;
+      dispatch({ type: 'pending-drop-unanswered' });
+    }
+    lastBoot.current = { boot };
+    stopWaiting();
+    nextTurn();
+  };
 
   /** A request the Mac refused: its code decides what the person is told (master_plan_live §6). */
   const refused = useCallback((error: unknown, otherwise: string) => {
@@ -196,6 +327,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         try {
           const answer = await hello(token);
           greeted = true;
+          if (lastBoot.current === null) lastBoot.current = { boot: answer.boot };
           if (!stopped) dispatch({ type: 'hello', hello: answer });
         } catch (error) {
           if (error instanceof Unpaired) return onRemoved();
@@ -209,8 +341,12 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       onMessage: message => onMessage.current(message),
       onFrame: frame => canvas.current?.draw(frame),
       onDemand: gen => dispatch({ type: 'demand', gen }),
-      // What happened while the socket was away is not replayed: read the session again (SY3 (5)).
-      onOpen: () => void sync.opened(),
+      // What happened while the socket was away is not replayed: read the session again (SY3 (5)),
+      // and ask which start of the Mac answers before anything is sent again (RQ4, PL5 (c), (e)).
+      onOpen: () => {
+        void sync.opened();
+        void opened.current();
+      },
       onRevoked: onRemoved,
     });
     socket.current = live;
@@ -278,7 +414,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     buzz(HAPTIC.capture);
     dispatch({ type: 'flash' });
     try {
-      const { capture_id } = await capture(token, view.id);
+      const { capture_id } = await capture(token, view.id, nextRequestId());
       const c = captures.current;
       c.mine.add(capture_id);
       const early = c.early.get(capture_id);
@@ -289,18 +425,14 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     }
   };
 
-  /** The person chooses the current shot (`null` = Free shot); the Mac decides and answers with its session (SY2). */
-  const choose = async (container_id: number | null) => {
+  /** The person chooses the current shot (`null` = Free shot): shown at once, the Mac decides (PL2's CS7 `set`). */
+  const choose = (container_id: number | null) => {
     if (!view?.templated) return;
     const now = view.current?.kind === 'shot' ? view.current.container_id : null;
     if (now === container_id) return;
     buzz(HAPTIC.select);
     clearFocus();
-    try {
-      await sync.act(() => setCurrent(token, view.id, container_id));
-    } catch (error) {
-      refused(error, TEXT.failed);
-    }
+    act({ kind: 'current', session_id: view.id, container_id });
   };
 
   /** Design §Selecting a tile: an image opens its preview; an empty template shot (or Free shot) becomes current. */
@@ -309,10 +441,10 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     if (image) {
       buzz(HAPTIC.select);
       dispatch({ type: 'preview', photo_id: image.photo_id });
-    } else void choose(tile.kind === 'shot' ? tile.shot.container_id : null);
+    } else choose(tile.kind === 'shot' ? tile.shot.container_id : null);
   };
 
-  // The open preview follows its photo wherever the Mac's session has it now (design §Move
+  // The open preview follows its photo wherever the shown session has it now (design §Move
   // semantics); a photo that left the session closes it.
   const subject = previewSubject(view, state.preview);
   const orphaned = state.preview !== null && state.view !== undefined && !subject;
@@ -320,18 +452,17 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     if (orphaned) dispatch({ type: 'preview', photo_id: null });
   }, [orphaned]);
 
-  /** Design §Preview actions, from the photo drawer since LV-D21 (4): Retake reopens a template shot (card LV6) and closes the drawer and the preview. */
-  const retakeShot = async () => {
+  /**
+   * Design §Preview actions, from the photo drawer since LV-D21 (4): Retake reopens a template shot
+   * (card LV6) and closes the drawer and the preview, at once (PL1; the Mac's answer follows).
+   */
+  const retakeShot = () => {
     if (!view || subject?.kind !== 'shot') return;
     buzz(HAPTIC.retake);
-    try {
-      clearFocus();
-      await sync.act(() => retake(token, view.id, subject.shot.container_id));
-      toast(`Shot ${pad(subject.shot.final_no)} reopened`);
-      dispatch({ type: 'preview', photo_id: null });
-    } catch (error) {
-      refused(error, TEXT.failed);
-    }
+    clearFocus();
+    if (!act({ kind: 'retake', session_id: view.id, container_id: subject.shot.container_id })) return;
+    toast(`Shot ${pad(subject.shot.final_no)} reopened`);
+    dispatch({ type: 'preview', photo_id: null });
   };
 
   // LV-D20 (1): a template shot's photo goes to the extra Main photos only after "Move"; asked
@@ -352,42 +483,20 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   }, [reframing, reframed]);
 
   /**
-   * PH12: Done in the reframe editor. One request per Done (Done waits for its answer). Saved: the
-   * editor closes and the Mac's next view shows the new framing. Refused: a framing changed on the
-   * Mac meanwhile closes the editor (nothing is overwritten; the re-read brings the Mac's framing);
-   * one the Mac finds invalid, or a request that did not work, leaves the editor as it is; a session
-   * changed on the Mac closes it as every refused action does.
+   * PH12, PL6: Done in the reframe editor sends one request and closes the editor at once; the
+   * Preview draws the new framing (PL2's composition save) until the Mac's view has it. A refusal
+   * puts the framing it had back, with its notice (PL5 (b)).
    */
-  const [saving, setSaving] = useState(false);
-  const savingNow = useRef(false);
-  const saveFraming = async (result: ReframeResult) => {
-    if (!view || !reframing || savingNow.current) return;
-    savingNow.current = true;
-    setSaving(true);
-    try {
-      const photoId = reframing.photo_id;
-      const revision = reframing.revision;
-      if (result.kind === 'reset') await sync.act(() => resetComposition(token, photoId, view.id, revision));
-      else await sync.act(() => saveComposition(token, photoId, view.id, revision, { ...result.values, straighten: result.values.straighten ?? 0 }));
-      setReframing(null);
-      buzz(HAPTIC.select);
-      toast(TEXT.framingSaved);
-    } catch (error) {
-      const code = error instanceof ApiError ? error.code : '';
-      if (error instanceof Unpaired) onRemoved();
-      else if (code === 'composition_changed') {
-        setReframing(null);
-        toast(TEXT.framingChanged);
-        sync.refresh();
-      } else if (code === 'composition_invalid') toast(TEXT.framingInvalid);
-      else if (code === 'session_changed') {
-        setReframing(null);
-        refused(error, TEXT.failed);
-      } else toast(TEXT.failed);
-    } finally {
-      savingNow.current = false;
-      setSaving(false);
-    }
+  const saveFraming = (result: ReframeResult) => {
+    if (!view || !reframing) return;
+    const { photo_id, revision } = reframing;
+    setReframing(null);
+    const made = result.kind === 'reset'
+      ? act({ kind: 'composition_reset', session_id: view.id, photo_id, revision })
+      : act({ kind: 'composition', session_id: view.id, photo_id, revision, values: { ...result.values, straighten: result.values.straighten ?? 0 } });
+    if (!made) return;
+    buzz(HAPTIC.select);
+    toast(TEXT.framingSaved);
   };
 
   // LV-D21 (7): the composition guides over the live view, chosen in the Item drawer and kept on this phone.
@@ -405,115 +514,42 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     writeSimpleView(on);
   };
 
-  /** What the strips show: the pending arrangement while the Mac answers, else the Mac's view. */
-  const arranged = pending && view && pending.id === view.id ? pending : view;
-  /** The same, read where a drop or a swipe is made (a second one may come before the strips are drawn again). */
-  const shownNow = (mac: PhoneSession) => (chain.current && chain.current.shown.id === mac.id ? chain.current.shown : mac);
-
-  /** PH9.5a: a drop or a swipe is sent and the strips show `shown` from now on. Returns the request's number. */
-  const ask = (shown: PhoneSession): number => {
-    const n = ++sent.current;
-    const now = chain.current ?? { shown, open: new Map(), after: null, afterRev: undefined, follow: null };
-    // Sent while the read after the last answer is awaited: the chain waits for answers again.
-    if (now.follow) clearTimeout(now.follow);
-    now.follow = null;
-    now.after = null;
-    now.afterRev = undefined;
-    now.shown = shown;
-    now.open.set(n, setTimeout(() => {
-      // (c) No answer in time: the Mac is asked what is true.
-      if (!chain.current?.open.has(n)) return;
-      endPending();
-      void readSession();
-    }, DRAG.pendingMs));
-    chain.current = now;
-    setPending(shown);
-    return n;
-  };
   /**
-   * PH9.5a: the Mac answered request `n`; after the last one, a view as new as its answer ends the
-   * chain (a) — the answer's own session already does (SY3 (4)) — or its bound does (d).
+   * PH9.2–PH9.4, PL: a lifted photo was released on a target. A swap or an insert is a move, the
+   * other group is a classify; the strips show it at once (PL1) and a successful drop says nothing.
    */
-  const answered = (n: number, answer: ActionAnswer) => {
-    const now = chain.current;
-    const bound = now?.open.get(n);
-    if (!now || bound === undefined) return;
-    clearTimeout(bound);
-    now.open.delete(n);
-    if (now.open.size > 0) return;
-    now.after = sync.readsStarted;
-    now.afterRev = answer.rev;
-    const shown = sync.shownRev;
-    if (answer.rev !== undefined && shown !== null && shown >= answer.rev) return endPending();
-    now.follow = setTimeout(() => {
-      if (chain.current === now) endPending();
-    }, DRAG.pendingMs);
-  };
-  /** PH9.5a (b): the Mac refused request `n`: the strips go back to its last view. */
-  const refusedAhead = (n: number) => {
-    if (chain.current?.open.has(n)) endPending();
-  };
-
-  /**
-   * PH9.2–PH9.5a: a lifted photo was released on a target. The Mac is asked (a swap or an insert is
-   * a move, the other group is a classify) and the strips show the drop at once; a successful drop
-   * says nothing (the Mac's next view shows it), a refused one goes back and says why, and one the
-   * Mac has not answered in 8 s goes back and asks the Mac what is true.
-   */
-  const drop = async (photoId: number, target: Drop) => {
+  const drop = (photoId: number, target: Drop) => {
     if (!view) return;
     if (target.kind === 'main_confirm') return setConfirming({ photo_id: photoId, dropped: true });
-    const base = shownNow(view);
-    const n = ask(applyDrop(base, photoId, target));
+    const action: PhoneAction = target.kind === 'swap'
+      ? { kind: 'move', session_id: view.id, photo_id: photoId, target: { kind: 'container', container_id: target.container_id } }
+      : target.kind === 'insert'
+        ? { kind: 'move', session_id: view.id, photo_id: photoId, target: { kind: target.group === 'extra' ? 'extra_insert' : 'condition_insert', index: target.index } }
+        : { kind: 'classify', session_id: view.id, photo_id: photoId, to: target.kind === 'to_condition' ? 'condition' : 'main' };
     buzz(HAPTIC.move);
     // A template shot that loses its photo to the other group becomes the current shot (plan point P6).
-    if (target.kind !== 'swap' && target.kind !== 'insert' && previewSubject(base, photoId)?.kind === 'shot') clearFocus();
-    try {
-      const onAnswer = (answer: ActionAnswer) => answered(n, answer);
-      if (target.kind === 'swap') await sync.act(() => movePhoto(token, photoId, view.id, { kind: 'container', container_id: target.container_id }), onAnswer);
-      else if (target.kind === 'insert') {
-        await sync.act(() => movePhoto(token, photoId, view.id, { kind: target.group === 'extra' ? 'extra_insert' : 'condition_insert', index: target.index }), onAnswer);
-      } else await sync.act(() => classifyPhoto(token, photoId, view.id, target.kind === 'to_condition' ? 'condition' : 'main'), onAnswer);
-    } catch (error) {
-      refusedAhead(n);
-      refused(error, TEXT.failed);
-    }
+    if (target.kind !== 'swap' && target.kind !== 'insert' && previewSubject(view, photoId)?.kind === 'shot') clearFocus();
+    act(action);
   };
 
   /**
-   * PH9.1, PH9.5a: a counted swipe on the previewed photo. Both strips show it at once (a Deny
-   * takes the photo out, Main and Condition put it at that group's end) and the Preview shows the
-   * next photo of what the strips show, before any re-read could close it because its photo left;
-   * then the Mac is asked. A refusal puts the strips back, says why and re-reads; the Preview does
-   * not go back.
+   * PH9.1, PL: a counted swipe on the previewed photo. The Preview shows the next photo of what is
+   * shown and the swipe's result shows at once (a Deny takes the photo out, Main and Condition put it
+   * at that group's end), with its toast; a refusal puts it back and says why; the Preview does not
+   * go back.
    */
-  const swipe = async (action: Exclude<SwipeAction, 'none' | 'main_confirm'>) => {
+  const swipe = (action: Exclude<SwipeAction, 'none' | 'main_confirm'>) => {
     if (!view || !subject) return;
     const id = subject.image.photo_id;
-    const base = shownNow(view);
-    dispatch({ type: 'preview', photo_id: nextPhoto(base, id) });
-    const n = ask(applyDrop(base, id, { kind: action === 'main' ? 'to_main' : action === 'condition' ? 'to_condition' : 'remove' }));
+    dispatch({ type: 'preview', photo_id: nextPhoto(view, id) });
     buzz(action === 'retake' || action === 'delete' ? HAPTIC.retake : HAPTIC.move);
     // A template shot that loses its photo becomes the current shot (plan point P6).
     if (subject.kind === 'shot') clearFocus();
-    try {
-      let done: string;
-      const onAnswer = (answer: ActionAnswer) => answered(n, answer);
-      if (action === 'retake' && subject.kind === 'shot') {
-        await sync.act(() => retake(token, view.id, subject.shot.container_id), onAnswer);
-        done = `Shot ${pad(subject.shot.final_no)} reopened`;
-      } else if (action === 'main' || action === 'condition') {
-        await sync.act(() => classifyPhoto(token, id, view.id, action), onAnswer);
-        done = action === 'main' ? TEXT.movedToMain : TEXT.sentToCondition;
-      } else {
-        await sync.act(() => deletePhoto(token, id, view.id), onAnswer);
-        done = TEXT.imageDeleted;
-      }
-      toast(done);
-    } catch (error) {
-      refusedAhead(n);
-      refused(error, TEXT.failed);
-    }
+    if (action === 'retake' && subject.kind === 'shot') {
+      if (act({ kind: 'retake', session_id: view.id, container_id: subject.shot.container_id })) toast(`Shot ${pad(subject.shot.final_no)} reopened`);
+    } else if (action === 'main' || action === 'condition') {
+      if (act({ kind: 'classify', session_id: view.id, photo_id: id, to: action })) toast(action === 'main' ? TEXT.movedToMain : TEXT.sentToCondition);
+    } else if (act({ kind: 'delete', session_id: view.id, photo_id: id })) toast(TEXT.imageDeleted);
   };
 
   /** Plan point P11: in the Preview's strip a photo is shown; an empty shot or Free shot becomes current and the Preview closes. */
@@ -524,10 +560,12 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       return dispatch({ type: 'preview', photo_id: image.photo_id });
     }
     dispatch({ type: 'preview', photo_id: null });
-    void choose(tile.kind === 'shot' ? tile.shot.container_id : null);
+    choose(tile.kind === 'shot' ? tile.shot.container_id : null);
   };
 
   const next = nextStep(view);
+  /** PL1: while anything is pending nothing lifts (swipes stay allowed). */
+  const busy = state.pending.length > 0;
   const rotated = isRotated(stageRatio(state));
   const free = isConnected && !subject && !state.menuOpen && confirming === null;
   if (isConnected && !view) {
@@ -543,9 +581,8 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         buzz(HAPTIC.clearFocus);
         clearFocus();
       }} />
-    {arranged && <Dock token={token} view={arranged} rotated={rotated} enabled={free} onSelect={select} onDrop={(photoId, target) => void drop(photoId, target)}
-      pending={pending !== null} />}
-    <ControlBar rotated={rotated} next={next} onCapture={() => void onCapture()} onNext={() => void choose(next.container_id)} onMenu={() => {
+    {view && <Dock token={token} view={view} rotated={rotated} enabled={free} onSelect={select} onDrop={drop} pending={busy} />}
+    <ControlBar rotated={rotated} next={next} onCapture={() => void onCapture()} onNext={() => choose(next.container_id)} onMenu={() => {
       buzz(HAPTIC.menu);
       dispatch({ type: 'menu', open: true });
     }} />
@@ -554,9 +591,9 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       enabled={!state.detailsOpen && confirming === null && reframed === null} onClose={() => dispatch({ type: 'preview', photo_id: null })} onDetails={() => {
         buzz(HAPTIC.menu);
         dispatch({ type: 'details', open: true });
-      }} onSwipe={action => (action === 'main_confirm' ? setConfirming({ photo_id: subject.image.photo_id, dropped: false }) : void swipe(action))}
-      strip={arranged && <Dock token={token} view={arranged} rotated={isRotated(previewRatio(state, subject))} enabled={!state.detailsOpen && confirming === null && reframed === null}
-        onSelect={selectInPreview} onDrop={(photoId, target) => void drop(photoId, target)} pending={pending !== null} testId="preview-strip"
+      }} onSwipe={action => (action === 'main_confirm' ? setConfirming({ photo_id: subject.image.photo_id, dropped: false }) : swipe(action))}
+      strip={<Dock token={token} view={view} rotated={isRotated(previewRatio(state, subject))} enabled={!state.detailsOpen && confirming === null && reframed === null}
+        onSelect={selectInPreview} onDrop={drop} pending={busy} testId="preview-strip"
         marked={subject.image.photo_id} />} />}
     {view && subject && <PhotoDrawer open={state.detailsOpen} {...previewHeader(subject, previewRatio(state, subject))} hasTemplate={subject.kind === 'shot'}
       canReframe={!!subject.image.composition} onClose={() => dispatch({ type: 'details', open: false })} onRetake={() => void retakeShot()} onReframe={() => {
@@ -564,10 +601,8 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         dispatch({ type: 'details', open: false });
         setReframing({ photo_id: subject.image.photo_id, revision: subject.image.revision });
       }} />}
-    {view && reframed && <ReframeEditor key={reframed.photo_id} token={token} image={reframed} defaultShape={view.default_shape ?? '1:1'} busy={saving}
-      onCancel={() => {
-        if (!savingNow.current) setReframing(null);
-      }} onDone={result => void saveFraming(result)} />}
+    {view && reframed && <ReframeEditor key={reframed.photo_id} token={token} image={reframed} defaultShape={view.default_shape ?? '1:1'} 
+      onCancel={() => setReframing(null)} onDone={saveFraming} />}
     {view && <ItemDrawer open={state.menuOpen} itemName={view.item.name} macName={state.hello?.mac_name ?? ''} rows={itemRows(state, view)} guides={liveGuides} onGuides={chooseGuides}
       simpleView={simpleView} onSimpleView={chooseSimpleView}
       onClose={() => dispatch({ type: 'menu', open: false })} onProperties={() => {
@@ -577,8 +612,8 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     <ConfirmSheet open={asksStill} text={TEXT.confirmMain} confirmLabel="Move" onCancel={() => setConfirming(null)} onConfirm={() => {
       setConfirming(null);
       if (!confirming) return;
-      if (confirming.dropped) void drop(confirming.photo_id, { kind: 'to_main' });
-      else if (subject?.image.photo_id === confirming.photo_id) void swipe('main');
+      if (confirming.dropped) drop(confirming.photo_id, { kind: 'to_main' });
+      else if (subject?.image.photo_id === confirming.photo_id) swipe('main');
     }} />
     {state.propsOpen && <PropertiesPage onBack={() => dispatch({ type: 'props', open: false })} />}
     <ConnectingOverlay connected={isConnected} macName={state.hello?.mac_name ?? null} itemName={view?.item.name ?? null} />

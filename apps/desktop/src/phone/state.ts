@@ -1,14 +1,15 @@
 /**
  * The phone app's state (design README §State Management, adapted to the Mac's `PhoneSessionView`,
- * PH6). The Mac owns the session: shots, photos and the current shot are only ever what
- * `GET /session` last answered (MC-LV3: one current shot, server-side).
+ * PH6). The Mac owns the session (MC-LV3: one current shot, server-side): `mac` is the last view it
+ * sent. CR13 PL1: `view`, what every reader shows, is `mac` with the person's actions the Mac has not
+ * yet included (`pending`) applied by the Mac's rules (`predict.ts`).
  */
 import { composedLayout } from '@/features/compose/composed';
 import { OVERLAY_ORDER, type OverlayKind } from '@/features/compose/useComposePrefs';
 import type { CompositionValues, Frame } from '@/services/compositions';
 import type { Hello, PhoneImage, PhoneSession, PhoneShot } from './api';
 import { ratioLabel } from './geometry';
-import { taken } from './predict';
+import { type PendingAction, predict, shownOf, taken } from './predict';
 import type { CameraMessage } from './socket';
 
 /** master_plan_live §6: the phone's texts. */
@@ -26,6 +27,13 @@ export const TEXT = {
   conditionAdded: 'Condition image added',
   noSession: 'Open a session in Session Manager to start shooting.',
   failed: 'That did not work. Try again.',
+  /** CR13 §6 v8: the notices of a refused action, by the answer's code (PL5 (b)). */
+  shotFilled: 'That shot already has a photo',
+  shotChanged: 'That shot changed on the Mac',
+  noTemplate: 'This session has no template',
+  photoGone: 'That photo is no longer in the session',
+  moveNotPossible: 'That move is not possible',
+  pictureNotReady: "The photo's picture is not ready yet",
   /** LV-D20 (1): asked before a template shot's photo leaves its shot for the extra Main photos. */
   confirmMain: 'Move this photo to Main, outside its template order?',
   imageDeleted: 'Image deleted',
@@ -37,6 +45,23 @@ export const TEXT = {
   framingChanged: 'Framing changed on the Mac. Open Reframe again.',
   framingInvalid: 'That framing could not be saved.',
 } as const;
+
+/** CR13 §6 v8: what the person is told when the Mac (or the phone's own prediction, PL4) refuses an action with `code`. */
+export function refusalNotice(code: string): string {
+  switch (code) {
+    case 'session_changed': return TEXT.sessionChanged;
+    case 'shot_filled': return TEXT.shotFilled;
+    case 'not_in_template': return TEXT.shotChanged;
+    case 'no_template': return TEXT.noTemplate;
+    case 'not_found': return TEXT.photoGone;
+    case 'invalid_value': return TEXT.moveNotPossible;
+    case 'frame_unknown': return TEXT.pictureNotReady;
+    case 'composition_changed': return TEXT.framingChanged;
+    case 'composition_invalid': return TEXT.framingInvalid;
+    case 'camera_not_connected': return TEXT.cameraNotConnected;
+    default: return TEXT.failed;
+  }
+}
 
 /** master_plan_live §6 (v1.3): the composition guides' names (10D Overlay), in the Mac's order. */
 export const GUIDE_LABELS: Record<OverlayKind, string> = { off: 'Off', thirds: 'Thirds', grid: 'Grid', golden: 'Golden ratio', diagonals: 'Diagonals' };
@@ -92,7 +117,16 @@ export type FocusMark = { x: number; y: number; id: string | null; confirmed: bo
 
 export type PhoneState = {
   hello: Hello | null;
-  /** `undefined` until `GET /session` first answered; `null` when no session is open on the Mac. */
+  /** The Mac's last view applied (SY3): `undefined` until `GET /session` first answered; `null` when no session is open on the Mac. */
+  mac: PhoneSession | null | undefined;
+  /** Its revision (`null` from an older Mac, or before the first view). */
+  macRev: number | null;
+  /** PL1: the person's actions the Mac has not included yet, in the order they were made. */
+  pending: PendingAction[];
+  /**
+   * PL1: what every reader shows: `shownOf(mac, pending)`. Recomputed only when `mac` or `pending`
+   * changes (never per live frame).
+   */
   view: PhoneSession | null | undefined;
   camera: CameraMessage | null;
   /** Hold for live (released on pointer up, cancel, blur). */
@@ -121,6 +155,9 @@ export type PhoneState = {
 
 export const initialState: PhoneState = {
   hello: null,
+  mac: undefined,
+  macRev: null,
+  pending: [],
   view: undefined,
   camera: null,
   holding: false,
@@ -140,7 +177,22 @@ export const initialState: PhoneState = {
 
 export type Action =
   | { type: 'hello'; hello: Hello }
-  | { type: 'view'; view: PhoneSession | null }
+  /** A view of the Mac's applied (SY3) with its revision. */
+  | { type: 'view'; view: PhoneSession | null; rev?: number }
+  /** PL4: an action made: shown at once, sent in its turn. */
+  | { type: 'pending-add'; entry: PendingAction }
+  /** PL4: it went out (`at`: the time of its first send is kept). */
+  | { type: 'pending-sent'; request_id: string; at: number }
+  /** PL5 (c): no HTTP answer: it stays shown, unsent, to be sent again with the same id. */
+  | { type: 'pending-unsent'; request_id: string }
+  /** PL5 (a): the Mac answered it (`rev` null: an answer without one, from an older Mac). */
+  | { type: 'pending-answered'; request_id: string; rev: number | null }
+  /** PL5 (b), (d): it leaves, and with it every later action the prediction now refuses. */
+  | { type: 'pending-drop'; request_id: string }
+  /** PL5 (b): a refused `session_changed` drops every action of that session. */
+  | { type: 'pending-drop-session'; session_id: number }
+  /** PL5 (e): the Mac relaunched: every action not yet answered leaves. */
+  | { type: 'pending-drop-unanswered' }
   | { type: 'camera'; camera: CameraMessage }
   | { type: 'hold'; holding: boolean }
   | { type: 'lock'; locked: boolean }
@@ -158,12 +210,60 @@ export type Action =
   | { type: 'details'; open: boolean }
   | { type: 'props'; open: boolean };
 
+/** `answered_rev` of an answer without `rev` (an older Mac): it leaves at the next view applied (PL5 (a)). */
+const ANSWERED_WITHOUT_REV = -1;
+
+/** PL1: `mac` and `pending` changed: `view` follows (the only place it is computed). */
+function withPending(state: PhoneState, mac: PhoneSession | null | undefined, macRev: number | null, pending: PendingAction[]): PhoneState {
+  return { ...state, mac, macRev, pending, view: shownOf(mac, pending) };
+}
+
+/** PL5 (b): without `request_id`, and without every later action the prediction now refuses on what remains. */
+export function dropWithDependants(mac: PhoneSession | null | undefined, pending: readonly PendingAction[], request_id: string): PendingAction[] {
+  const at = pending.findIndex(entry => entry.request_id === request_id);
+  if (at < 0) return [...pending];
+  const kept = pending.slice(0, at);
+  let shown = shownOf(mac, kept);
+  for (const entry of pending.slice(at + 1)) {
+    const result = shown ? predict(shown, entry.action) : { refused: 'session_changed' };
+    if ('refused' in result) continue;
+    kept.push(entry);
+    shown = result.view;
+  }
+  return kept;
+}
+
 export function reduce(state: PhoneState, action: Action): PhoneState {
   switch (action.type) {
     case 'hello':
       return { ...state, hello: action.hello };
-    case 'view':
-      return { ...state, view: action.view };
+    case 'view': {
+      // PL5 (a): an answered action leaves once the Mac's view includes it (`rev` ≥ its answer's); one
+      // answered without a revision leaves at this view.
+      const rev = action.rev ?? null;
+      const pending = state.pending.filter(entry => entry.answered_rev === null || (rev !== null && entry.answered_rev !== ANSWERED_WITHOUT_REV && rev < entry.answered_rev));
+      return withPending(state, action.view, rev, pending);
+    }
+    case 'pending-add':
+      return withPending(state, state.mac, state.macRev, [...state.pending, action.entry]);
+    case 'pending-sent':
+      return withPending(state, state.mac, state.macRev, state.pending.map(entry => (entry.request_id === action.request_id ? { ...entry, sent: true, first_sent_at: entry.first_sent_at ?? action.at } : entry)));
+    case 'pending-unsent':
+      return withPending(state, state.mac, state.macRev, state.pending.map(entry => (entry.request_id === action.request_id ? { ...entry, sent: false } : entry)));
+    case 'pending-answered': {
+      const rev = action.rev ?? ANSWERED_WITHOUT_REV;
+      // The answer's own session was applied just before (SY3 (4)): if it already holds the action, it leaves now.
+      const included = action.rev !== null && state.macRev !== null && state.macRev >= action.rev;
+      const pending = included ? state.pending.filter(entry => entry.request_id !== action.request_id)
+        : state.pending.map(entry => (entry.request_id === action.request_id ? { ...entry, answered_rev: rev } : entry));
+      return withPending(state, state.mac, state.macRev, pending);
+    }
+    case 'pending-drop':
+      return withPending(state, state.mac, state.macRev, dropWithDependants(state.mac, state.pending, action.request_id));
+    case 'pending-drop-session':
+      return withPending(state, state.mac, state.macRev, state.pending.filter(entry => entry.action.session_id !== action.session_id));
+    case 'pending-drop-unanswered':
+      return withPending(state, state.mac, state.macRev, state.pending.filter(entry => entry.answered_rev !== null));
     case 'camera':
       return { ...state, camera: action.camera };
     case 'hold':

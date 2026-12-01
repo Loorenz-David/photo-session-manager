@@ -120,6 +120,11 @@ export class PhoneSocket {
     return this.generation;
   }
 
+  /** CR13 PL5 (c): the socket is open now (an action without an HTTP answer is sent again only then). */
+  get open(): boolean {
+    return this.socket !== null && this.socket.readyState === WebSocket.OPEN;
+  }
+
   start(): void {
     document.addEventListener('visibilitychange', this.onVisibility);
     if (!this.visible) this.stats.hidden(Date.now());

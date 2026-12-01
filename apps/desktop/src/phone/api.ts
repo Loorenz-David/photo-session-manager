@@ -47,7 +47,8 @@ export class ApiError extends Error {
   }
 }
 
-export type Hello = { api: number; pairing: { id: number; name: string }; mac_name: string; features: string[] };
+/** RQ4: `boot` names the server's start (a different one: the Mac relaunched and forgot its request ids); absent from an older Mac. */
+export type Hello = { api: number; pairing: { id: number; name: string }; mac_name: string; features: string[]; boot?: string };
 /**
  * PH6 `Image`. `ratio` null = the photo keeps the camera's own shape. PH6a: `preview` is null while
  * the Mac has no preview file to serve, otherwise a token that changes whenever that file does.
@@ -138,9 +139,13 @@ export type MoveTarget =
   /** PH4a: the same among the Condition images. */
   | { kind: 'condition_insert'; index: number };
 
-async function request<T>(method: 'GET' | 'POST', path: string, token: string, body?: unknown): Promise<T> {
+/** RQ1: the header an action's request id travels in (the bodies are unchanged). */
+export const REQUEST_HEADER = 'X-PSM-Request';
+
+async function request<T>(method: 'GET' | 'POST', path: string, token: string, body?: unknown, requestId?: string): Promise<T> {
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (requestId !== undefined) headers[REQUEST_HEADER] = requestId;
   const response = await fetch(`${API}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   if (response.status === 401) throw new Unpaired('pairing_unknown');
   if (!response.ok) {
@@ -158,22 +163,24 @@ async function request<T>(method: 'GET' | 'POST', path: string, token: string, b
 
 export const hello = (token: string) => request<Hello>('GET', '/hello', token);
 export const session = (token: string) => request<PhoneSessionView>('GET', '/session', token);
-export const capture = (token: string, session_id: number) => request<{ capture_id: string } & ActionAnswer>('POST', '/capture', token, { session_id });
+/** Every action wrapper takes the action's request id (RQ1, PL4): a resend with the same id is done once. */
+export const capture = (token: string, session_id: number, requestId: string) =>
+  request<{ capture_id: string } & ActionAnswer>('POST', '/capture', token, { session_id }, requestId);
 export const focus = (token: string, session_id: number, x: number, y: number) =>
   request<{ focus_id: string }>('POST', '/focus', token, { session_id, x, y });
 export const focusClear = (token: string, session_id: number) => request<{ focus_id: string }>('POST', '/focus/clear', token, { session_id });
 /** `container_id` null = Free shot (Condition in a templated session, card LV7). */
-export const setCurrent = (token: string, session_id: number, container_id: number | null) =>
-  request<ActionAnswer>('POST', '/current', token, { session_id, container_id });
-export const retake = (token: string, session_id: number, container_id: number) =>
-  request<ActionAnswer>('POST', '/retake', token, { session_id, container_id });
-export const movePhoto = (token: string, photo_id: number, session_id: number, target: MoveTarget) =>
-  request<ActionAnswer>('POST', `/photos/${photo_id}/move`, token, { session_id, target });
+export const setCurrent = (token: string, session_id: number, container_id: number | null, requestId: string) =>
+  request<ActionAnswer>('POST', '/current', token, { session_id, container_id }, requestId);
+export const retake = (token: string, session_id: number, container_id: number, requestId: string) =>
+  request<ActionAnswer>('POST', '/retake', token, { session_id, container_id }, requestId);
+export const movePhoto = (token: string, photo_id: number, session_id: number, target: MoveTarget, requestId: string) =>
+  request<ActionAnswer>('POST', `/photos/${photo_id}/move`, token, { session_id, target }, requestId);
 /** PH4a: the swipe to Main or to Condition (and a drop into the other group); the Mac decides what that changes. */
-export const classifyPhoto = (token: string, photo_id: number, session_id: number, to: 'main' | 'condition') =>
-  request<ActionAnswer>('POST', `/photos/${photo_id}/classify`, token, { session_id, to });
-export const deletePhoto = (token: string, photo_id: number, session_id: number) =>
-  request<ActionAnswer>('POST', `/photos/${photo_id}/delete`, token, { session_id });
+export const classifyPhoto = (token: string, photo_id: number, session_id: number, to: 'main' | 'condition', requestId: string) =>
+  request<ActionAnswer>('POST', `/photos/${photo_id}/classify`, token, { session_id, to }, requestId);
+export const deletePhoto = (token: string, photo_id: number, session_id: number, requestId: string) =>
+  request<ActionAnswer>('POST', `/photos/${photo_id}/delete`, token, { session_id }, requestId);
 /** PH4b `values`: a framing in the Mac's spellings (what `PhoneComposition` carries, without its frame and state). */
 export type CompositionValuesBody = Pick<PhoneComposition, 'kind' | 'shape' | 'orientation' | 'quarter_turns' | 'flip' | 'straighten' | 'rect'>;
 /**
@@ -181,11 +188,11 @@ export type CompositionValuesBody = Pick<PhoneComposition, 'kind' | 'shape' | 'o
  * only if its framing is still that one (else 409 `composition_changed`), validates as for its own
  * editor (400 `composition_invalid`) and answers the new revision.
  */
-export const saveComposition = (token: string, photo_id: number, session_id: number, revision: number, values: CompositionValuesBody) =>
-  request<{ revision: number } & ActionAnswer>('POST', `/photos/${photo_id}/composition`, token, { session_id, revision, values });
+export const saveComposition = (token: string, photo_id: number, session_id: number, revision: number, values: CompositionValuesBody, requestId: string) =>
+  request<{ revision: number } & ActionAnswer>('POST', `/photos/${photo_id}/composition`, token, { session_id, revision, values }, requestId);
 /** PH4b: Done after Reset: the Mac's own default framing, behind the same revision check. */
-export const resetComposition = (token: string, photo_id: number, session_id: number, revision: number) =>
-  request<{ revision: number } & ActionAnswer>('POST', `/photos/${photo_id}/composition/reset`, token, { session_id, revision });
+export const resetComposition = (token: string, photo_id: number, session_id: number, revision: number, requestId: string) =>
+  request<{ revision: number } & ActionAnswer>('POST', `/photos/${photo_id}/composition/reset`, token, { session_id, revision }, requestId);
 
 /**
  * The photo's preview as the Mac shows it, or `null` while the Mac has none to serve (PH6a: never

@@ -1412,14 +1412,38 @@ the direct adapter only.
     ms down), `navigator.connection` type and downlink where offered; values past the Mac's LM6 limits are sent at the
     limit.
   - `state.ts` — one reducer and the pure selectors every component reads (`dockTiles`, `nextStep`,
-    `previewSubject`, `previewHeader`, `itemRows`, the texts in `TEXT`; LV9 removed `moveTiles` and `backLabel`). The session is only ever a view of the Mac's no older than the
-    one shown; the phone never advances the current shot itself (MC-LV3).
+    `previewSubject`, `previewHeader`, `itemRows`, the texts in `TEXT`; LV9 removed `moveTiles` and `backLabel`). The Mac's
+    session is only ever a view no older than the one shown; the phone never decides for the Mac (MC-LV3).
+    **The pending layer (CR13 PL1):** the reducer keeps `mac` (the Mac's last view applied by SY3, with `macRev`) and
+    `pending: PendingAction[]` (`{request_id, action, sent, first_sent_at, answered_rev}`, in the order made), and
+    `view = shownOf(mac, pending)` (`predict.ts`: the actions folded over `mac`, one the prediction refuses skipped),
+    recomputed only by `view` and the `pending-*` actions (`pending-add`, `-sent`, `-unsent`, `-answered`, `-drop` with
+    what was stacked on it, `-drop-session`, `-drop-unanswered`), never per live frame. Every reader reads `state.view`:
+    `Stage`/`TemplateLayer`, `ControlBar` (`nextStep`), both `Dock`s, `previewSubject` (Preview, `PhotoDrawer`,
+    `ReframeEditor`, the Move confirmation), `itemRows`, `landedToast` and the capture `reconcile` (its known photos
+    only grow within a session, so a photo a refusal puts back is not taken for a new one). An answered action leaves
+    once `mac.rev ≥` its answer's `rev` (an answer without `rev`: at the next view applied). `refusalNotice(code)` gives
+    §6 v8's notice.
+  - `predict.ts` (CR13 PL2, a core mechanism) — `predict(view, action)` with the Mac's rules (CS7 `set`, Retake,
+    `move_photo` via `arrange.ts::applyDrop`, `classify_to`, delete, the composition saves; `settleCurrent` = CS1
+    `resolve` + the counts; `taken` = a photo or `incoming`; `nextUntaken` = CS4 `next_untaken`), each branch citing its
+    rule; checked against the Mac by `__tests__/fixtures/prediction_cases.json` (PL3, written by the suite).
+  - **The send queue (CR13 PL4, PL5; `PhoneApp.tsx`).** `act(action)` refuses at once what the prediction refuses on
+    the view shown (notice), else `pending-add`. An effect sends the first unanswered action when nothing is in flight:
+    predicted again on the view without it (refused → dropped unsent, notice), then `post` with the request id
+    `<page>-<n>` (`page` 8 base-36 characters from `Math.random()` at load) through `SessionSync.act`. Ends: answered →
+    `pending-answered`; refused (`ApiError`) → `pending-drop` (or `-drop-session` for `session_changed`), notice, one
+    read; no HTTP answer (a rejected fetch) → `pending-unsent`, sent again with the same id 1 s later while
+    `PhoneSocket.open`, or at the next socket open once `hello.boot` is the same; 8 s (`DRAG.pendingMs`) after the
+    first send without an answer → dropped, one read, no notice; another `boot` at a socket open →
+    `pending-drop-unanswered`. While anything is pending nothing lifts (`Dock` `pending`); swipes and taps stay.
   - `sync.ts` (CR12 SY3) — `SessionSync`, the phone's reading rules on the Mac's revision (`rev`): a view is applied
     iff it has no `rev` or `rev ≥ shown` (`shown` = the `rev` on screen, forgotten at every socket open, so a relaunched
     Mac is never ignored); a `session` message with `rev ≤ shown` starts nothing, others raise `wanted` and start a read
     only when no read or action is in flight; after a read, one more iff `wanted > shown`; an action's answer
     (`sync.act`: `choose`, `retakeShot`, `saveFraming`, `drop`, `swipe`) offers its own `session` and reads only when the
-    answer had none (an older Mac) or a message announced something newer. A refusal reads once (`sync.refresh`). So a
+    answer had none (an older Mac) or a message announced something newer (CR13: every action goes through it from the
+    send queue). A refusal reads once (`sync.refresh`). So a
     burst of messages costs at most one more read and the phone's own actions cost none. The example picture's URL
     carries `&v=<example_version>` (`api.ts::exampleUrl`). The preview is held by photo id, so it follows a moved image.
   - `geometry.ts` — `viewportBox`, `isRotated` (> 1.2), `localPoint` (image-local coordinates in a rotated viewport),
@@ -1439,7 +1463,8 @@ the direct adapter only.
     drag as one state machine (pressing → tap | scrolling | moved | lifted → dragging → drop or cancel) on pointer
     events with pointer capture; **no HTML5 drag and drop**. Every cancel cause reaches one function. The phone
     never decides a placement.
-  - **One visual step per move (LV9; §5 PH9.5a, book 10J LV-D21 (2)).** *Tiles follow their photos:*
+  - **One visual step per move (LV9; §5 PH9.5a, book 10J LV-D21 (2); CR13 replaced the pending chain by the pending
+    layer above).** *Tiles follow their photos:*
     `state.ts::dockTiles` keys a tile `p<photo_id>` wherever its photo stands (a template shot included), an empty
     shot `s<container_id>`, the Free shot `free`, a waiting tile `w<group><n>`, and `Dock` renders one **flat** keyed
     list, so React moves a moved photo's element and its `<img>`; nothing is drawn anew or fetched again. *The

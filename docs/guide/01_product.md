@@ -267,7 +267,19 @@ label printed itself. Same key and store as conversations; labels need the scope
     a camera problem ("Camera busy", "Camera not connected", "Live unavailable on this camera") shows over the picture
     only while live is wanted and the problem lasts, and takes none of the picture's space. Gesture feedback stays.
   - **Shutter.** Flash and haptic at once; the toast ("Shot 04 captured", "Condition image added") comes when the Mac
-    shows where the photo landed. The phone never moves the current shot itself: it shows what the Mac says.
+    shows where the photo landed. The phone never decides the current shot: it shows what the Mac says, and its own
+    actions as the Mac's rules will make them until the Mac's answer is in (CR13).
+  - **Instant actions (CR13, book 10J LV-D23 (1), (2)).** Choosing a shot, Next, Retake (drawer or swipe), a drop, a
+    swipe to Main or Condition, a delete and Reframe Done / Reset show their result **at the tap**, worked out with the
+    Mac's own rules (the current shot moves on where the Mac would move it; Next skips a shot whose photo is on its
+    way), with their toast at once ("Shot 01 reopened", "Image deleted", "Framing saved"…); the editor closes at Done.
+    The actions go to the Mac in the background, in order, one at a time, each with its own id, so a resend after a
+    Wi-Fi hiccup is done once. The result stays shown over whatever the Mac sends until the Mac's view has it. **A
+    refusal goes back quietly** with a short notice ("That shot already has a photo", "That move is not possible",
+    "That shot changed on the Mac", "This session has no template", "That photo is no longer in the session", "The
+    photo's picture is not ready yet"; the framing and camera texts as before); only that action and what was made on
+    top of it go back, nothing else jumps. An action the Mac never answers goes back after 8 s without a notice; one
+    that could not be sent is sent again when the phone is back on the Wi-Fi (not after a relaunch of the Mac).
   - **Shot dock.** Template shots in shooting order with their final numbers, extra Main images, the **Free shot** tile
     (in a templated session its captures are Condition, card LV7), then Condition images (C1…). 56 px tiles that
     **scroll sideways**; a **tap** selects an empty shot or opens an image's preview (LV6, book 10J LV-D19: no
@@ -279,7 +291,7 @@ label printed itself. Same key and store as conversations; labels need the scope
     finger, the phone taking the touch away, leaving the app, the Mac changing the photos meanwhile, or letting go
     more than 48 px above or below the strip puts the photo back and asks nothing. **The drop shows at once**; if
     the Mac refuses, the strip goes back and the phone says why; after 8 s without an answer it goes back and asks the
-    Mac again. An empty shot and the Free shot tile never lift (their long press is a tap). **A photo on its way
+    Mac again (CR13: every action works this way, see Instant actions). An empty shot and the Free shot tile never lift (their long press is a tap). **A photo on its way
     shows a clearly visible loading sweep from the shutter until the picture is shown** (LV9, book 10J LV-D21 (1);
     CR6 SW: also while the picture downloads, the same in the strip, the Preview's photo row and the Preview's
     picture), in the live screen's strip and in the Preview's: a template shot the camera has fired for shows a white band moving over grey in

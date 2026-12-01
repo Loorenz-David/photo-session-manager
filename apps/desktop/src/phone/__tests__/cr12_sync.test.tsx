@@ -39,7 +39,7 @@ function heldReads(env: PhoneEnv): ((body: unknown) => Promise<void>)[] {
   const waiting: ((body: unknown) => Promise<void>)[] = [];
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     if (String(input).endsWith('/session')) {
-      env.mac.requests.push({ method: 'GET', path: String(input), authorization: null, body: undefined });
+      env.mac.requests.push({ method: 'GET', path: String(input), authorization: null, request: null, body: undefined });
       return new Promise<Response>(resolve => {
         waiting.push(async body => {
           await act(async () => {
