@@ -22,6 +22,7 @@ pub mod prepare_masters;
 pub mod previews;
 pub mod property_rules;
 pub mod publish;
+pub mod quick_framing;
 pub mod quick_pictures;
 pub mod remote;
 pub mod retention;

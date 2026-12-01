@@ -237,7 +237,7 @@ pub struct TemplatePhotoView {
     pub differs: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TemplateView {
     pub templated: bool,
     pub template_id: Option<i64>,
@@ -257,7 +257,7 @@ pub struct TemplateView {
 }
 
 /// QP3 (CR14): a shutter on the way, as the Mac shows it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct IncomingShot {
     pub exposure_id: i64,
     /// Its binding; `None` → Condition in a templated session, the end of Main in an untemplated
@@ -265,4 +265,15 @@ pub struct IncomingShot {
     pub container_id: Option<i64>,
     /// The quick picture's file, while it exists (`None`: the sweep alone).
     pub quick_preview_path: Option<String>,
+    /// QF3 (CR16): the framing on the quick picture (given while the quick picture is).
+    pub framing: Option<HeldFraming>,
+}
+
+/// QF2, QF3 (CR16): a framing held on an exposure's quick picture: the quick frame, its values (the
+/// stored ones, else the start) and its revision (0 before any save).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HeldFraming {
+    pub frame: crate::domain::composition::Frame,
+    pub values: crate::domain::composition::CompositionValues,
+    pub revision: i64,
 }

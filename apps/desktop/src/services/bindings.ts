@@ -100,6 +100,10 @@ export const commands = {
 	compositionSet: (photoId: CommandId, values: CompositionValuesDto) => typedError<CompositionDto_Serialize, CommandError>(__TAURI_INVOKE("composition_set", { photoId, values })),
 	compositionApply: (items: CompositionApplyItemDto[]) => typedError<ApplyResultDto, CommandError>(__TAURI_INVOKE("composition_apply", { items })),
 	compositionReset: (photoId: CommandId) => typedError<CompositionDto_Serialize, CommandError>(__TAURI_INVOKE("composition_reset", { photoId })),
+	/**  QF4, QF8 (CR16): the Mac's Compose on a waiting container saves to its exposure. */
+	exposureCompositionSet: (exposureId: CommandId, revision: CommandId, values: CompositionValuesDto) => typedError<ExposureCompositionDto, CommandError>(__TAURI_INVOKE("exposure_composition_set", { exposureId, revision, values })),
+	/**  QF4 (CR16): Reset on an exposure's quick picture. */
+	exposureCompositionReset: (exposureId: CommandId, revision: CommandId) => typedError<ExposureCompositionDto, CommandError>(__TAURI_INVOKE("exposure_composition_reset", { exposureId, revision })),
 	/**
 	 *  Starts the local export of the session (ch07 §Completion without an integration). Progress and
 	 *  the outcome arrive as `export_progress` events; a changed or missing RAW fails here, before any render.
@@ -1247,6 +1251,14 @@ export type ExportSettingsDto = {
 	prepare_masters: boolean,
 };
 
+/**
+ *  QF4 (CR16): the answer of a framing saved on an exposure's quick picture: the held revision, or
+ *  the photo's once it arrived (QF4 (d)).
+ */
+export type ExposureCompositionDto = {
+	revision: number,
+};
+
 /**  A21: what "Fix photo files location" did. */
 export type FilesFixedResponse = {
 	moved: number,
@@ -1402,6 +1414,16 @@ export type HealthReportDto = {
 	items: HealthItemDto[],
 };
 
+/**
+ *  QF3 (CR16): a framing held on an exposure's quick picture: the quick frame, the values, the
+ *  revision to save at.
+ */
+export type HeldFramingDto = {
+	frame: FrameDto,
+	values: CompositionValuesDto,
+	revision: number,
+};
+
 export type HistoryDirectionDto = "undone" | "redone";
 
 export type HistoryOutcomeDto = HistoryOutcomeDto_Serialize | HistoryOutcomeDto_Deserialize;
@@ -1440,6 +1462,8 @@ export type IncomingShotDto_Deserialize = {
 	exposure_id: number,
 	container_id?: number | null,
 	quick_preview_path?: string | null,
+	/**  QF3 (CR16): the framing on the quick picture (`null` without one). */
+	framing?: HeldFramingDto | null,
 };
 
 /**  QP3 (CR14): a shutter on the way and its quick picture. */
@@ -1447,6 +1471,8 @@ export type IncomingShotDto_Serialize = {
 	exposure_id: number,
 	container_id: number | null,
 	quick_preview_path: string | null,
+	/**  QF3 (CR16): the framing on the quick picture (`null` without one). */
+	framing: HeldFramingDto | null,
 };
 
 /**  An earlier instruction text, newest first. */
@@ -2100,6 +2126,11 @@ export type PhotoResponse_Deserialize = {
 	 *  preview and before the original).
 	 */
 	quick_preview_path?: string | null,
+	/**
+	 *  QF3 (CR16): the exposure of the photo's delivery (the Mac's editor goes on from a quick
+	 *  picture's exposure to its photo, QF8).
+	 */
+	exposure_id?: number | null,
 };
 
 /**  One visible photo of the workspace (P08): what the stage, grid and strip need. */
@@ -2122,6 +2153,11 @@ export type PhotoResponse_Serialize = {
 	 *  preview and before the original).
 	 */
 	quick_preview_path: string | null,
+	/**
+	 *  QF3 (CR16): the exposure of the photo's delivery (the Mac's editor goes on from a quick
+	 *  picture's exposure to its photo, QF8).
+	 */
+	exposure_id: number | null,
 };
 
 /**  One note of a check item: its kind, the message as given, the address (or null). */

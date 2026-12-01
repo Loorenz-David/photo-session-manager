@@ -445,6 +445,16 @@ impl<'a> SessionsService<'a> {
                     .filter(|file| std::path::Path::new(file).is_file()))
             })
             .collect::<Result<Vec<_>>>()?;
+        // QF3 (CR16): the exposure of each photo (the Mac's editor follows it onto the photo).
+        let mut by_photo = std::collections::HashMap::new();
+        self.store.transaction(&mut |tx| {
+            by_photo = tx.session_photo_exposures(id)?;
+            Ok(())
+        })?;
+        let exposures = photos
+            .iter()
+            .map(|p| by_photo.get(&p.id).copied())
+            .collect();
         Ok(crate::domain::session::SessionView {
             session,
             item,
@@ -458,6 +468,7 @@ impl<'a> SessionsService<'a> {
             publish,
             upload_states,
             quick_previews,
+            exposures,
         })
     }
     pub fn unassigned(&self) -> Result<SessionDto> {

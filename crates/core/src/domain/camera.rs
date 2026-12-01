@@ -42,6 +42,21 @@ pub struct QuickPictureState {
     pub has_photo: bool,
 }
 
+/// QF1 (CR16): a `held_framings` row: the framing saved on an exposure's quick picture before (or
+/// while) its photo arrives, and the photo it was carried to (QF5).
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeldFramingRow {
+    pub exposure_id: i64,
+    pub values: crate::domain::composition::CompositionValues,
+    /// 0 before any save (the row then only records the photo, QF5); + 1 at every save.
+    pub revision: i64,
+    /// The photo QF5 carried the framing to (`None`: no photo yet).
+    pub photo_id: Option<i64>,
+    /// That photo's composition revision after the carry-over or after the last save to it.
+    pub photo_revision: Option<i64>,
+    pub updated_at: i64,
+}
+
 pub mod secrets {
     pub const SERVICE: &str = "com.loorenz.sessionmanager.camera";
     pub const ACCESS_AUTH_USER: &str = "access-auth-user";

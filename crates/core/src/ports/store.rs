@@ -2,8 +2,8 @@ use crate::Result;
 use crate::domain::{
     attribute::{AttributeGroup, Definition, Preset, Value as AttributeValue},
     camera::{
-        DeliveryRow, Exposure, ExposureStatus, NewDelivery, NewExposure, PendingUpdate,
-        QuickPicture, QuickPictureState,
+        DeliveryRow, Exposure, ExposureStatus, HeldFramingRow, NewDelivery, NewExposure,
+        PendingUpdate, QuickPicture, QuickPictureState,
     },
     composition::{Composition, CompositionValues, Fingerprint, Origin},
     editing::Job,
@@ -102,6 +102,18 @@ pub trait StoreTx {
         &self,
         session_id: i64,
     ) -> Result<std::collections::HashMap<i64, QuickPicture>>;
+    /// QF1 (CR16): the framing held on that exposure's quick picture.
+    fn held_framing(&self, exposure_id: i64) -> Result<Option<HeldFramingRow>>;
+    /// QF1 (CR16): inserts or replaces the exposure's held framing.
+    fn put_held_framing(&mut self, row: &HeldFramingRow) -> Result<()>;
+    /// QF4 (a) (CR16): whether that exposure exists and belongs to session `session_id`.
+    fn exposure_in_session(&self, exposure_id: i64, session_id: i64) -> Result<bool>;
+    /// QF3 (CR16): the exposure of each photo of the session that has one (its latest filed,
+    /// non-duplicate delivery's), by photo id, in one read.
+    fn session_photo_exposures(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, i64>>;
     /// SA4 (CR15): the place rows of the session's photos, by photo id, in one read.
     fn session_place_rows(
         &self,
@@ -579,6 +591,10 @@ pub trait Store: Send + Sync {
     fn quick_picture_states(&self) -> Result<Vec<QuickPictureState>>;
     /// QP6 (CR14): removes the row of that exposure's quick picture.
     fn delete_quick_picture(&self, exposure_id: i64) -> Result<()>;
+    /// QF6 (CR16): removes the exposure's held framing.
+    fn delete_held_framing(&self, exposure_id: i64) -> Result<()>;
+    /// QF6 (CR16): removes the held framings last updated before `cutoff`; returns how many.
+    fn delete_held_framings_before(&self, cutoff: i64) -> Result<usize>;
     fn pending_deliveries(&self) -> Result<Vec<DeliveryRow>>;
     fn pending_delivery_for_written_path(&self, written_path: &str) -> Result<Option<DeliveryRow>>;
     /// MC-2 rule 0: the delivery (pending or done) whose `final_path` equals `canonical` →

@@ -64,6 +64,7 @@ function photo(id: number, paths: Partial<Pick<Photo, 'adjusted_preview_path' | 
     integrity: 'ok',
     upload_state: null,
     quick_preview_path: '/q/51.jpg',
+    exposure_id: null,
     ...paths,
   };
 }

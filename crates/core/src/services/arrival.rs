@@ -395,12 +395,25 @@ impl ArrivalService {
             // provisional camera frame) before the embedded-JPEG job runs.
             match self.store.quick_picture_of_photo(photo.id) {
                 Ok(Some(quick)) => {
-                    if let Err(error) = crate::services::quick_pictures::adopt_quick_frame(
+                    match crate::services::quick_pictures::adopt_quick_frame(
                         self.store.as_ref(),
                         &photo.raw_path,
                         &quick,
                     ) {
-                        tracing::warn!(photo_id = photo.id, %error, "quick.frame_failed");
+                        // QF5 (CR16): then a framing held on the quick picture becomes the photo's.
+                        Ok(()) => {
+                            if let Err(error) = crate::services::quick_framing::carry(
+                                self.store.as_ref(),
+                                self.clock.now_ms(),
+                                quick.exposure_id,
+                                photo.id,
+                            ) {
+                                tracing::warn!(photo_id = photo.id, %error, "quick.carry_failed");
+                            }
+                        }
+                        Err(error) => {
+                            tracing::warn!(photo_id = photo.id, %error, "quick.frame_failed");
+                        }
                     }
                 }
                 Ok(None) => {}

@@ -3307,6 +3307,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::compositions::composition_set,
         commands::compositions::composition_apply,
         commands::compositions::composition_reset,
+        commands::compositions::exposure_composition_set,
+        commands::compositions::exposure_composition_reset,
         commands::export::export_run,
         commands::export::export_open_folder,
         commands::export::integration_get,
@@ -4714,6 +4716,133 @@ mod cr15_asset_scope_tests {
             production.matches("asset_protocol_scope()").count(),
             1,
             "one use of the asset scope"
+        );
+    }
+}
+
+#[cfg(test)]
+mod cr16_exposure_composition_tests {
+    use super::*;
+    use psm_core::{
+        domain::{
+            camera::{CaptureId, ExposureInitiator, ExposureObserved, Link},
+            composition::{CompositionValues, Shape},
+            live::CameraFrame,
+            template::{FramePosition, Presets},
+        },
+        ports::{camera::CaptureSink, clock::Clock},
+        services::{template_placement, templates::TemplatesService},
+    };
+    use serde_json::{Value, json};
+    use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
+    use tauri::{
+        ipc::{CallbackFn, InvokeBody, InvokeResponseBody},
+        webview::InvokeRequest,
+    };
+
+    /// CR16·C2(d): C1(a) (B current, 1:1 zoom 20 % at {30, 70}; a live 1024 × 680 frame; B's
+    /// shutter on its way), then the Mac's `exposure_composition_set(exposure, 0, FRAMING)`.
+    #[test]
+    fn cr16_c2d_exposure_composition_set_saves_on_the_exposure() {
+        let a = psm_testkit::TestApp::with_camera().unwrap();
+        let templates = || {
+            TemplatesService::new(
+                a.store(),
+                a.clock.as_ref(),
+                &psm_infra::imaging::ImageOpsImpl,
+                a.app.paths.root.join("templates"),
+            )
+        };
+        let t = templates().create("Chair").unwrap();
+        let t = (0..3).fold(t, |t, _| templates().container_add(t.id, None).unwrap());
+        let ids = [t.containers[0].id, t.containers[1].id, t.containers[2].id];
+        templates()
+            .shooting_order_set(t.id, &[ids[1], ids[0], ids[2]])
+            .unwrap();
+        templates()
+            .container_presets_set(
+                ids[1],
+                Presets {
+                    split: false,
+                    shape: Some(Shape::Square),
+                    zoom: 20,
+                    frame_position: FramePosition { x: 30, y: 70 },
+                },
+            )
+            .unwrap();
+        let s = a
+            .items()
+            .create_local("CR16-C2D", "CR16-C2D", "Chair", None)
+            .unwrap()
+            .1
+            .session
+            .id;
+        a.sessions().activate(s).unwrap();
+        a.live_hub().source_started(Link::Wireless, 1);
+        a.live_hub().publish(CameraFrame {
+            source: 1,
+            frame_no: 1,
+            width: 1024,
+            height: 680,
+            jpeg: psm_testkit::fixtures::synthetic_jpeg::SyntheticJpeg::rgb(
+                1024,
+                680,
+                [30, 120, 200],
+            ),
+            link: Link::Wireless,
+        });
+        let e = a
+            .ledger()
+            .exposure_observed(ExposureObserved {
+                capture_id: Some(CaptureId("cr16-c2d".into())),
+                at: a.clock.now_ms(),
+                initiated: ExposureInitiator::Camera,
+                provisional: false,
+                requested_at: None,
+            })
+            .unwrap();
+        let store = a.app.store.clone();
+        let clock = a.clock.clone();
+        let psm_testkit::TestApp { dir: _dir, app, .. } = a;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::compositions::exposure_composition_set
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        let framing = json!({
+            "kind": "normal", "shape": "1:1", "orientation": "named", "quarter_turns": 0,
+            "flip": "none", "straighten": 0.0,
+            "rect": {"x": 0.3, "y": 0.1, "w": 0.4 * 680.0 / 1024.0, "h": 0.4},
+        });
+        let answer = get_ipc_response(
+            &w,
+            InvokeRequest {
+                cmd: "exposure_composition_set".into(),
+                callback: CallbackFn(0),
+                error: CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: InvokeBody::Json(
+                    json!({"exposureId": e, "revision": 0, "values": framing.clone()}),
+                ),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        )
+        .map(|body| match body {
+            InvokeResponseBody::Json(s) => serde_json::from_str::<Value>(&s).unwrap(),
+            InvokeResponseBody::Raw(_) => panic!("raw"),
+        })
+        .unwrap();
+        assert_eq!(answer["revision"], json!(1));
+        let view = template_placement::session_view_at(store.as_ref(), clock.now_ms(), s).unwrap();
+        assert_eq!(
+            view.incoming[0].framing.as_ref().unwrap().values,
+            serde_json::from_value::<CompositionValues>(framing).unwrap()
         );
     }
 }

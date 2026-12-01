@@ -510,6 +510,12 @@ query per RAW).
    preview of the RAW is committed (`PreviewService`, `preview`), and by `QuickPictures::sweep` at each exposure and
    at each ledger bind (start) when the exposure is past CS4a's window with no photo (`never_came`) or the row is
    older than `QUICK_KEEP_MS` (24 h, `expired`). The exposure's binding, placement and files are untouched.
+4b. **The held framing carried (CR16 QF5; `services/quick_framing.rs::carry`).** Right after the quick frame is adopted
+   (arrival) and for each photo already filed at a late match (the ledger), a framing saved on the exposure's quick
+   picture before the photo (a `held_framings` row with revision ≥ 1 and no `photo_id`) becomes the photo's composition
+   (origin `user`, the place row's `frame_by_hand`, so CS3 never re-frames it; `quick.framing_carried exposure= photo=`).
+   In every case the row then records `photo_id` and the photo's composition revision (`photo_revision`), which QF4 (d)
+   compares a later exposure save against. Nothing else of the arrival changes.
 5. `PreviewService` (`services/previews.rs`): asks Capture One to `process` the variant with `PSM Preview`;
    the `processing_done` hook returns → `adjusted-<g>.jpg` + `thumb-<g>.jpg`; stale after an edit
    (`variant_adjusted` hook or settings-sidecar fingerprint), re-render after `preview_delay_s`
@@ -538,6 +544,19 @@ it, the frame is a camera one (`frame_source` `camera`): the quick picture's siz
 photo has one, else the embedded JPEG's. Capture One's frame replaces it keeping the fractions; `refit_rect` restores a
 shape-constrained rect that no longer validates; the other orientation remakes a default framing and turns a framing
 made by hand into `needs_review` ("Re-frame"). So a crop made on the quick picture is the real photo's crop.
+**Framing before the photo row (CR16 QF1–QF6, `services/quick_framing.rs`).** A shutter on its way with a quick picture
+offers a framing on the quick frame: its `held_framings` row's values, else **the start** —
+`template_placement::arrival_framing` (CS3's frame plan for the binding's container presets, completed by
+`mechanisms::template::first_rect`, the same function `adopt_frame` completes a frameless composition with), so the start
+is exactly what the photo would get at arrival. It is shown as the phone's `QuickRef.composition`/`revision` and the
+Mac's `IncomingShot.framing`. Saves (`QuickFraming::save`/`reset`; the phone's `POST /exposures/<id>/composition[/reset]`,
+the Mac's `exposure_composition_set`/`_reset`): 404 unless the exposure is the active session's with a quick picture or a
+held row; values validated on the quick frame (400); revision = the held one (409); no photo yet → stored on the row
+(revision + 1, `SessionChanged`, `quick.framing_saved`); the photo exists (QF5 recorded it) → saved to the photo through
+`CompositionService::set_at_revision`/`reset_at_revision` at the recorded `photo_revision` (409 when the photo's framing
+changed after arrival), the answer's revision is the photo's. A reset stores `composition::reset_values` (the photo
+reset's framing). Rows go only with QP6's sweep (never came, 24 h) and 24 h after `updated_at`, never at Capture One's
+preview.
 
 ### Export (book `07` §Completion, `05A` MC-8)
 `export_run` → `ExportService::run` (`services/export.rs`): refuses with `needs_review{photos}` if a
@@ -1191,7 +1210,9 @@ kept at an exposure, at most 24 h) · `previews/remote/<item id>/cover-<12 hex o
 | SQLite schema | `crates/infra/src/sqlite/migrations/001_init.sql … 020_remote_items.sql`, applied by `rusqlite_migration` at `App::open`, then the idempotent `ensure` steps
 (`sqlite/ensure.rs`: `ensure_research_columns`; LV2 `ensure_live_columns` — `camera_exposures` and
 `photo_places` gain `shot_bound`, `shot_container_id`; table `phone_pairings`; CR14 `ensure_quick_pictures` — table
-`quick_pictures (exposure_id PK, file, width, height, seq, age_ms, created_at)`, its files in `<data>/quick/`) (`SqliteStore::migrations()`); numbering is sequential, files are append-only (a new change = `014_*.sql` + a new `M::up(include_str!)` line in `sqlite/store.rs`). Tables: master plan §6.5 (+ 008 `raw_state.settings_fingerprint`, 009 `publish_items.frozen_item_type`/`item_links.item_type_base`, 010 `item_retention`/`archived_images`, 011 `item_stock`/`publish_item_stock`, 012 `photo_denials`, 013 `attribute_saved_values`/`item_remote_titles`, 014 `shooting_templates`/`template_containers`, 015 `photo_places`, 016 container labels, 017 `session_changes` (A10: one row per counted change with its `kind` arrival/editor/app/auto and the `seq` it produced; read by `published_changes` for "Changed after publishing", pruned when a publish completes), 018 `saved_pages`, 019 `conversation_sync`/`conversations`/`conversation_messages`/`conversation_outbox` (C1; no session, item or photo column, so Delete session never touches them), 020 `item_retention.restored_at`/`remote_checked_at` and `archived_images.bytes` (H1: the record of remote pictures; `ALTER TABLE … ADD COLUMN`, so the `p27` rewind test drops them); 014, 015, 017 and 019 use `CREATE TABLE IF NOT EXISTS`, names in `master_plan_templates.md` §4) |
+`quick_pictures (exposure_id PK, file, width, height, seq, age_ms, created_at)`, its files in `<data>/quick/`; CR16
+`ensure_held_framings` — table `held_framings (exposure_id PK, values_json, revision, photo_id, photo_revision,
+updated_at)`, QF1) (`SqliteStore::migrations()`); numbering is sequential, files are append-only (a new change = `014_*.sql` + a new `M::up(include_str!)` line in `sqlite/store.rs`). Tables: master plan §6.5 (+ 008 `raw_state.settings_fingerprint`, 009 `publish_items.frozen_item_type`/`item_links.item_type_base`, 010 `item_retention`/`archived_images`, 011 `item_stock`/`publish_item_stock`, 012 `photo_denials`, 013 `attribute_saved_values`/`item_remote_titles`, 014 `shooting_templates`/`template_containers`, 015 `photo_places`, 016 container labels, 017 `session_changes` (A10: one row per counted change with its `kind` arrival/editor/app/auto and the `seq` it produced; read by `published_changes` for "Changed after publishing", pruned when a publish completes), 018 `saved_pages`, 019 `conversation_sync`/`conversations`/`conversation_messages`/`conversation_outbox` (C1; no session, item or photo column, so Delete session never touches them), 020 `item_retention.restored_at`/`remote_checked_at` and `archived_images.bytes` (H1: the record of remote pictures; `ALTER TABLE … ADD COLUMN`, so the `p27` rewind test drops them); 014, 015, 017 and 019 use `CREATE TABLE IF NOT EXISTS`, names in `master_plan_templates.md` §4) |
 | `settings.json` (`psm_infra::settings_file::Settings`; keys master plan §6.8) | `camera {receiver_port, passive_port_start, passive_port_end, auto_take_back}`, `document_id`, `preview_recipe`, `master_recipe`, `output_format {long_edge, quality}`, `style_name`, `default_shape`, `export_folder`, `preview_delay_s`, `theme`, `sku_prefix`, `integration {kind, shop_domain, api_version, client_id, client_secret, condition_photos_key}`, `storage {min_free_gb, retention_days_after_publish}`, `export {prepare_masters}`, `commerce {inventory_default}`, `research` (an opaque slot; shape in §Research), `conversations {server, sound, banner}` (C1; read live through `ConversationSettingsSlot`, the default server stored as none, never rebuilds the App), `phone {enabled, port}` (LV2; never rebuilds the App). A file that does not parse never stops the app (health `settings_invalid`) |
 | Keychain (`infra/keychain.rs`; names in `domain/camera.rs::secrets`) | service `com.loorenz.sessionmanager.camera`, accounts `access-auth-user`, `access-auth-password`, `ftp-password`, the three `research-*-key` accounts (§Research), and `conversations-api-key` (C1: the Pricing key, registered for log redaction on `set` and on the first read). What research redacts and the export looks for (`integrations::research_secret_values`): the three `research-*-key` accounts plus the client secret, nothing of the camera's (A9: the short FTP code turned up by chance in records and image headers). Shopify client id/secret: `settings.json` only; access token: memory only |
 | `settings` table | app state, not user config (`mechanisms_version`, `active_session_id`, spool dedupe keys) |

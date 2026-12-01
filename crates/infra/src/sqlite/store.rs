@@ -8,8 +8,8 @@ use psm_core::{
         },
         camera::{
             Association, DeliveryOutcome, DeliveryRow, DeliveryState, Exposure, ExposureInitiator,
-            ExposureStatus, Link, NewDelivery, NewExposure, PendingUpdate, QuickPicture,
-            QuickPictureState,
+            ExposureStatus, HeldFramingRow, Link, NewDelivery, NewExposure, PendingUpdate,
+            QuickPicture, QuickPictureState,
         },
         composition::{
             Composition, CompositionState, CompositionValues, Fingerprint, Frame, FrameSource,
@@ -68,6 +68,7 @@ impl SqliteStore {
         super::ensure::ensure_template_rule_tables(&conn)?;
         super::ensure::ensure_retention_columns(&conn)?;
         super::ensure::ensure_quick_pictures(&conn)?;
+        super::ensure::ensure_held_framings(&conn)?;
         super::ensure::ensure_view_indexes(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
@@ -694,17 +695,21 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
             let pending_position = pending
                 .and_then(|r| r.pending_frame_position)
                 .unwrap_or(FramePosition::CENTRE);
-            let mut rect = current.rect.unwrap_or_else(|| {
-                default_rect(
+            // QF2 (CR16): the same completion as the start of a framing on a quick picture.
+            let rect = match current.rect {
+                None => psm_core::mechanisms::template::first_rect(
                     current.kind,
                     current.shape,
                     current.orientation,
-                    turned_frame(observed.frame, current.quarter_turns),
-                )
-            });
-            if let Some(zoom) = pending_zoom {
-                rect = psm_core::mechanisms::template::zoomed(rect, zoom, pending_position);
-            }
+                    current.quarter_turns,
+                    observed.frame,
+                    pending_zoom,
+                    pending_position,
+                ),
+                Some(rect) => pending_zoom.map_or(rect, |zoom| {
+                    psm_core::mechanisms::template::zoomed(rect, zoom, pending_position)
+                }),
+            };
             conn.execute("UPDATE compositions SET x=?1,y=?2,w=?3,h=?4,frame_w=?5,frame_h=?6,frame_source=?7,geometry=?8 WHERE photo_id=?9", params![rect.x,rect.y,rect.w,rect.h,observed.frame.w,observed.frame.h,observed.source.as_str(),geometry,id]).map_err(db)?;
             if pending_zoom.is_some() {
                 conn.execute(
@@ -1168,6 +1173,42 @@ fn quick_of_exposure(conn: &Connection, exposure_id: i64) -> Result<Option<Quick
     .map_err(db)
 }
 
+/// QF1 (CR16): the held framing of an exposure.
+fn held_framing_of(conn: &Connection, exposure_id: i64) -> Result<Option<HeldFramingRow>> {
+    let row = conn
+        .query_row(
+            "SELECT exposure_id,values_json,revision,photo_id,photo_revision,updated_at FROM \
+             held_framings WHERE exposure_id=?1",
+            [exposure_id],
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)?,
+                    r.get::<_, Option<i64>>(3)?,
+                    r.get::<_, Option<i64>>(4)?,
+                    r.get::<_, i64>(5)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(db)?;
+    row.map(
+        |(exposure_id, values, revision, photo_id, photo_revision, updated_at)| {
+            Ok(HeldFramingRow {
+                exposure_id,
+                values: serde_json::from_str(&values)
+                    .map_err(|e| Error::InvalidData(e.to_string()))?,
+                revision,
+                photo_id,
+                photo_revision,
+                updated_at,
+            })
+        },
+    )
+    .transpose()
+}
+
 /// QP4 (CR14): the quick picture of a photo: the exposure of the latest filed, non-duplicate
 /// delivery whose `final_path` is the photo's RAW (CS2's join).
 fn quick_of_photo(conn: &Connection, photo_id: i64) -> Result<Option<QuickPicture>> {
@@ -1532,6 +1573,61 @@ impl StoreTx for SqliteTx<'_> {
     }
     fn quick_picture_for_photo(&self, photo_id: i64) -> Result<Option<QuickPicture>> {
         quick_of_photo(&self.tx, photo_id)
+    }
+    fn held_framing(&self, exposure_id: i64) -> Result<Option<HeldFramingRow>> {
+        held_framing_of(&self.tx, exposure_id)
+    }
+    fn put_held_framing(&mut self, row: &HeldFramingRow) -> Result<()> {
+        let values =
+            serde_json::to_string(&row.values).map_err(|e| Error::InvalidData(e.to_string()))?;
+        self.tx
+            .execute(
+                "INSERT OR REPLACE INTO held_framings(exposure_id,values_json,revision,photo_id,\
+                 photo_revision,updated_at) VALUES (?1,?2,?3,?4,?5,?6)",
+                params![
+                    row.exposure_id,
+                    values,
+                    row.revision,
+                    row.photo_id,
+                    row.photo_revision,
+                    row.updated_at
+                ],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn exposure_in_session(&self, exposure_id: i64, session_id: i64) -> Result<bool> {
+        self.tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM camera_exposures WHERE id=?1 AND session_id=?2)",
+                params![exposure_id, session_id],
+                |r| r.get(0),
+            )
+            .map_err(db)
+    }
+    fn session_photo_exposures(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, i64>> {
+        let mut stmt = self
+            .tx
+            .prepare(
+                "SELECT p.id,(SELECT d.exposure_id FROM camera_deliveries d WHERE \
+                 d.final_path=p.raw_path AND d.state='done' AND d.outcome!='duplicate' ORDER BY \
+                 d.id DESC LIMIT 1) FROM photos p WHERE p.session_id=?1",
+            )
+            .map_err(db)?;
+        let rows = stmt
+            .query_map([session_id], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i64>>(1)?))
+            })
+            .map_err(db)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(db)?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(photo, exposure)| exposure.map(|e| (photo, e)))
+            .collect())
     }
     fn session_quick_pictures(
         &self,
@@ -4206,6 +4302,20 @@ impl Store for SqliteStore {
             )
             .map_err(db)?;
         Ok(())
+    }
+    fn delete_held_framing(&self, exposure_id: i64) -> Result<()> {
+        self.locked()?
+            .execute(
+                "DELETE FROM held_framings WHERE exposure_id=?1",
+                [exposure_id],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn delete_held_framings_before(&self, cutoff: i64) -> Result<usize> {
+        self.locked()?
+            .execute("DELETE FROM held_framings WHERE updated_at<?1", [cutoff])
+            .map_err(db)
     }
     fn pending_deliveries(&self) -> Result<Vec<DeliveryRow>> {
         deliveries_where(&*self.locked()?, "state='pending'", [])

@@ -22,6 +22,7 @@ mod cr13_prediction_cases;
 mod cr13_requests;
 mod cr14_quick_picture;
 mod cr15_shutter_first;
+mod cr16_quick_framing;
 mod cr1_batch_preview;
 mod cr1_session_row;
 mod cr2_source_link;

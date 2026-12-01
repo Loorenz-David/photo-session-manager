@@ -135,6 +135,9 @@ impl QuickPictures {
             self.remove(&state.picture, reason)?;
             dropped += 1;
         }
+        // QF6 (CR16): a held framing goes in any case 24 h after it was last written.
+        self.store
+            .delete_held_framings_before(now - QUICK_KEEP_MS)?;
         Ok(dropped)
     }
 
@@ -149,9 +152,14 @@ impl QuickPictures {
         }
     }
 
-    /// The row first (nothing serves it after), then the file.
+    /// The row first (nothing serves it after), then the file. QF6 (CR16): the exposure's held
+    /// framing goes with it when the file never came or it expired, never at Capture One's preview
+    /// (an editor still open on it can save, QF4 (d)).
     fn remove(&self, picture: &QuickPicture, reason: DropReason) -> Result<()> {
         self.store.delete_quick_picture(picture.exposure_id)?;
+        if reason != DropReason::Preview {
+            self.store.delete_held_framing(picture.exposure_id)?;
+        }
         if let Err(error) = std::fs::remove_file(&picture.file)
             && error.kind() != std::io::ErrorKind::NotFound
         {

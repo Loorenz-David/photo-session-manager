@@ -371,8 +371,12 @@ fn cr14_c2a_the_phone_sees_and_fetches_the_quick_picture_of_a_shot_on_its_way() 
     assert_eq!(shot["incoming"], json!(true));
     assert_eq!(shot["quick"]["exposure_id"], json!(e));
     let v = shot["quick"]["v"].as_str().unwrap().to_owned();
+    // CR16 QF3 adds `revision` and `composition` (asserted by CR16·C1); CR14's two are these.
+    let mut fields = shot["quick"].clone();
+    fields.as_object_mut().unwrap().remove("revision");
+    fields.as_object_mut().unwrap().remove("composition");
     assert_eq!(
-        shot["quick"],
+        fields,
         json!({"exposure_id": e, "v": v}),
         "exactly the two fields"
     );
@@ -395,11 +399,12 @@ fn cr14_c2b_the_mac_view_lists_the_shutter_on_its_way_with_its_quick_picture() {
     let e = expose(&a, 1);
     let v = template_placement::session_view_at(a.store(), a.clock.now_ms(), s).unwrap();
     assert_eq!(
-        v.incoming,
+        without_framing(v.incoming),
         vec![IncomingShot {
             exposure_id: e,
             container_id: Some(cb),
             quick_preview_path: Some(quick_file(&a, e).to_string_lossy().into_owned()),
+            framing: None,
         }]
     );
     // An untemplated session: the shutter joins the end of Main (no container).
@@ -414,13 +419,21 @@ fn cr14_c2b_the_mac_view_lists_the_shutter_on_its_way_with_its_quick_picture() {
     let e2 = expose(&a, 2);
     let v = template_placement::session_view_at(a.store(), a.clock.now_ms(), u).unwrap();
     assert_eq!(
-        v.incoming,
+        without_framing(v.incoming),
         vec![IncomingShot {
             exposure_id: e2,
             container_id: None,
             quick_preview_path: Some(quick_file(&a, e2).to_string_lossy().into_owned()),
+            framing: None,
         }]
     );
+}
+/// CR14's fields of the incoming shots (CR16 QF3's `framing` is asserted by CR16·C1(c)).
+fn without_framing(incoming: Vec<IncomingShot>) -> Vec<IncomingShot> {
+    incoming
+        .into_iter()
+        .map(|i| IncomingShot { framing: None, ..i })
+        .collect()
 }
 
 // ---- CR14·C3: at arrival (QP4) ----

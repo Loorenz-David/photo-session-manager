@@ -13,7 +13,7 @@ use crate::{
     domain::{
         composition::{CompositionKind, CompositionState, Flip, Frame, Orientation, Rect, Shape},
         photo::{Classification, Photo},
-        template::{FramePosition, Presets},
+        template::{FramePosition, HeldFraming, Presets},
     },
     mechanisms::template::shot_ratio,
     ports::store::{Store, StoreTx},
@@ -50,15 +50,20 @@ pub struct PhoneSession {
 }
 
 /// QP3 (CR14): a quick picture as the phone asks for it (`/exposures/<exposure_id>/quick?v=<v>`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct QuickRef {
     pub exposure_id: i64,
     /// PH6a's token rule on the quick file.
     pub v: String,
+    /// QF3 (CR16): the held framing's revision (0 before any save).
+    pub revision: i64,
+    /// QF3 (CR16): the framing on the quick picture (its saved values, else the start, QF2), on the
+    /// quick frame; the same shape as `PhoneImage.composition`.
+    pub composition: Option<PhoneComposition>,
 }
 
 /// QP3 (CR14): per waiting tile of PH6b, its quick picture (`null`: none, the sweep alone).
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
 pub struct IncomingQuick {
     pub extras: Vec<Option<QuickRef>>,
     pub condition: Vec<Option<QuickRef>>,
@@ -127,6 +132,8 @@ pub struct PhoneImage {
     pub composition: Option<PhoneComposition>,
     /// QP4 (CR14): the served picture is the quick picture (the phone shows the sweep over it).
     pub quick: bool,
+    /// QF3 (CR16): the exposure of the photo's delivery (`null`: none, e.g. an import).
+    pub exposure_id: Option<i64>,
 }
 
 /// PH6c: a composition as the phone draws and edits it (core's serde spellings).
@@ -155,6 +162,7 @@ struct ImageRow {
     photo: Photo,
     composition: crate::domain::composition::Composition,
     quick_file: Option<String>,
+    exposure_id: Option<i64>,
 }
 
 /// An image's ratio: the shot ratio of its own composition (split, or its shape).
@@ -206,23 +214,55 @@ fn image(row: &ImageRow, default_shape: Shape) -> PhoneImage {
             _ => None,
         },
         quick: is_quick,
+        exposure_id: row.exposure_id,
     }
 }
 
-/// QP3 (CR14): the quick picture file of an exposure on the way (read in the view's transaction).
-fn quick_row(tx: &dyn StoreTx, exposure_id: i64) -> Result<Option<(i64, String)>> {
-    Ok(tx
-        .quick_picture(exposure_id)?
-        .map(|q| (exposure_id, q.file)))
+/// QP3 (CR14): a waiting tile's quick picture as the view's transaction read it: its exposure, its
+/// file and (QF3, CR16) the framing on it.
+#[derive(Debug, Clone)]
+struct QuickRow {
+    exposure_id: i64,
+    file: String,
+    framing: Option<HeldFraming>,
+}
+
+/// QP3 (CR14): the quick picture file of an exposure on the way bound to a container with `presets`
+/// (none: no container), read in the view's transaction.
+fn quick_row(
+    tx: &dyn StoreTx,
+    exposure_id: i64,
+    presets: Option<&Presets>,
+) -> Result<Option<QuickRow>> {
+    let Some(quick) = tx.quick_picture(exposure_id)? else {
+        return Ok(None);
+    };
+    Ok(Some(QuickRow {
+        exposure_id,
+        file: quick.file,
+        framing: crate::services::quick_framing::held_in(tx, exposure_id, presets)?,
+    }))
 }
 
 /// QP3 (CR14): its reference, while its file exists (SA4: after the store's lock is released).
-fn quick_ref(row: Option<&(i64, String)>) -> Option<QuickRef> {
-    let (exposure_id, file) = row?;
-    let metadata = Path::new(file).metadata().ok()?;
+fn quick_ref(row: Option<&QuickRow>) -> Option<QuickRef> {
+    let row = row?;
+    let metadata = Path::new(&row.file).metadata().ok()?;
     Some(QuickRef {
-        exposure_id: *exposure_id,
-        v: preview_token(file, &metadata)?,
+        exposure_id: row.exposure_id,
+        v: preview_token(&row.file, &metadata)?,
+        revision: row.framing.as_ref().map_or(0, |f| f.revision),
+        composition: row.framing.as_ref().map(|f| PhoneComposition {
+            kind: f.values.kind,
+            shape: f.values.shape,
+            orientation: f.values.orientation,
+            quarter_turns: f.values.quarter_turns,
+            flip: f.values.flip,
+            straighten: f.values.straighten,
+            rect: f.values.rect,
+            frame: f.frame,
+            state: CompositionState::Ok,
+        }),
     })
 }
 
@@ -342,12 +382,14 @@ pub fn phone_view_build(
         let places = tx.session_place_rows(session_id)?;
         let mut compositions = tx.session_compositions(session_id)?;
         let mut quick = tx.session_quick_pictures(session_id)?;
+        let exposures = tx.session_photo_exposures(session_id)?;
         let mut row_of = |p: Photo| -> Result<ImageRow> {
             let composition = compositions
                 .remove(&p.id)
                 .ok_or_else(|| crate::Error::NotFound(format!("composition {}", p.id)))?;
             let quick_file = quick.remove(&p.id).map(|q| q.file);
             Ok(ImageRow {
+                exposure_id: exposures.get(&p.id).copied(),
                 photo: p,
                 composition,
                 quick_file,
@@ -381,7 +423,7 @@ pub fn phone_view_build(
                 incoming.condition = plan.held_free;
                 for (exposure, container) in &plan.holds {
                     if container.is_none() {
-                        incoming_quick.1.push(quick_row(tx, *exposure)?);
+                        incoming_quick.1.push(quick_row(tx, *exposure, None)?);
                     }
                 }
                 (plan.held, plan.holds)
@@ -390,7 +432,7 @@ pub fn phone_view_build(
                 let times = tx.hold_times(session_id, now)?;
                 incoming.extras = times.len() as u32;
                 for (_, exposure) in &times {
-                    incoming_quick.0.push(quick_row(tx, *exposure)?);
+                    incoming_quick.0.push(quick_row(tx, *exposure, None)?);
                 }
                 (Default::default(), Vec::new())
             }
@@ -403,7 +445,7 @@ pub fn phone_view_build(
                     && held.contains(&c.id)
                     && let Some((exposure, _)) = holds.iter().find(|(_, h)| *h == Some(c.id))
                 {
-                    shot_quick.insert(c.id, quick_row(tx, *exposure)?);
+                    shot_quick.insert(c.id, quick_row(tx, *exposure, Some(&c.presets))?);
                 }
             }
         }
@@ -436,7 +478,7 @@ pub fn phone_view_build(
 }
 
 /// QP3: a waiting tile's quick picture: its exposure and file, if one was kept.
-type QuickFile = Option<(i64, String)>;
+type QuickFile = Option<QuickRow>;
 
 /// What the view's transaction read (SA4).
 struct ViewRows {
@@ -449,7 +491,7 @@ struct ViewRows {
     incoming_quick: (Vec<QuickFile>, Vec<QuickFile>),
     held: std::collections::HashSet<i64>,
     /// QP3: per waiting shot, its quick picture file.
-    shot_quick: std::collections::HashMap<i64, Option<(i64, String)>>,
+    shot_quick: std::collections::HashMap<i64, QuickFile>,
 }
 
 /// The view from its rows; the file-system calls (one per shown picture) happen here, after the

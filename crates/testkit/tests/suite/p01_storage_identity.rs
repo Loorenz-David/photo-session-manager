@@ -616,6 +616,18 @@ fn c1a_open_creates_all_domain_columns() {
                 "created_at",
             ],
         ),
+        // CR16 QF1 (`ensure_held_framings`): the framing held on an exposure's quick picture.
+        (
+            "held_framings",
+            &[
+                "exposure_id",
+                "values_json",
+                "revision",
+                "photo_id",
+                "photo_revision",
+                "updated_at",
+            ],
+        ),
         // LV2 (`ensure_live_columns`): one row per paired phone (only the token's hash).
         (
             "phone_pairings",

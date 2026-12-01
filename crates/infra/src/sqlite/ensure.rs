@@ -212,6 +212,21 @@ pub fn ensure_quick_pictures(conn: &Connection) -> rusqlite::Result<()> {
     )
 }
 
+/// QF1 (CR16): the framings held on exposures' quick pictures (additive, `IF NOT EXISTS` on every
+/// open; no numbered migration). `values_json` is the serde form of `CompositionValues`.
+pub fn ensure_held_framings(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS held_framings (
+        exposure_id INTEGER PRIMARY KEY,
+        values_json TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        photo_id INTEGER,
+        photo_revision INTEGER,
+        updated_at INTEGER NOT NULL
+    )",
+    )
+}
+
 /// SA4 (CR15): indexes for the phone view's reads that grow with every session ever shot: the
 /// session's exposures (CS4a's "on the way", `hold_times`) and a delivery by its exposure.
 pub fn ensure_view_indexes(conn: &Connection) -> rusqlite::Result<()> {

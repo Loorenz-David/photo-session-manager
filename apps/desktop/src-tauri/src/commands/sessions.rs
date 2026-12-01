@@ -165,6 +165,10 @@ pub struct PhotoResponse {
     /// QP4 (CR14): the photo's quick picture while its file exists (shown after the adjusted
     /// preview and before the original).
     pub quick_preview_path: Option<String>,
+    /// QF3 (CR16): the exposure of the photo's delivery (the Mac's editor goes on from a quick
+    /// picture's exposure to its photo, QF8).
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub exposure_id: Option<i64>,
 }
 
 impl PhotoResponse {
@@ -199,6 +203,7 @@ impl PhotoResponse {
             .into(),
             upload_state: None,
             quick_preview_path: None,
+            exposure_id: None,
         }
     }
 }
@@ -224,12 +229,16 @@ impl From<SessionView> for SessionViewResponse {
                 .zip(view.upload_states)
                 .zip(view.quick_previews)
                 .zip(view.compositions)
-                .map(|(((photo, upload_state), quick), composition)| {
-                    let mut response = PhotoResponse::from_photo(photo, composition.into());
-                    response.upload_state = upload_state;
-                    response.quick_preview_path = quick;
-                    response
-                })
+                .zip(view.exposures)
+                .map(
+                    |((((photo, upload_state), quick), composition), exposure)| {
+                        let mut response = PhotoResponse::from_photo(photo, composition.into());
+                        response.upload_state = upload_state;
+                        response.quick_preview_path = quick;
+                        response.exposure_id = exposure;
+                        response
+                    },
+                )
                 .collect(),
         }
     }

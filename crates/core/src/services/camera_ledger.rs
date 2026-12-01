@@ -622,6 +622,15 @@ impl CaptureSink for LedgerService {
             match adopt_for_exposure(self.store.as_ref(), id, &kept) {
                 Ok(photos) => {
                     for photo in photos {
+                        // QF5 (CR16): the late-matched photo's row records it.
+                        if let Err(error) = crate::services::quick_framing::carry(
+                            self.store.as_ref(),
+                            created_at,
+                            id,
+                            photo.id,
+                        ) {
+                            tracing::warn!(target: "psm::camera", %error, "quick.carry_failed exposure={id}");
+                        }
                         held.emit(crate::events::AppEvent::PhotoChanged {
                             photo_id: photo.id,
                             session_id: photo.session_id,

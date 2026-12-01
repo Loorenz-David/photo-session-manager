@@ -44,6 +44,7 @@ function photo(id: number, paths: Partial<Pick<Photo, 'quick_preview_path' | 'or
     integrity: 'ok',
     upload_state: null,
     quick_preview_path: null,
+    exposure_id: null,
     ...paths,
   };
 }
@@ -96,7 +97,7 @@ const sources = (root: Element) => Array.from(root.querySelectorAll('img')).map(
 // ---- CR14·C7: the containers and the waiting tile (QP3, QP8) ----
 
 it('cr14_c7a_a_container_whose_shot_is_on_its_way_shows_its_quick_picture_under_the_sweep', () => {
-  const main = panel([], templated([{ exposure_id: 51, container_id: B, quick_preview_path: '/q/51.jpg' }]));
+  const main = panel([], templated([{ exposure_id: 51, container_id: B, quick_preview_path: '/q/51.jpg', framing: null }]));
   const b = main.querySelector('[data-container="2"]')!;
   expect(sources(b)).toEqual(['asset:/q/51.jpg']);
   expect(b.querySelectorAll('.photo-wait[data-over]')).toHaveLength(1);
@@ -106,7 +107,7 @@ it('cr14_c7a_a_container_whose_shot_is_on_its_way_shows_its_quick_picture_under_
 });
 
 it('cr14_c7b_without_a_quick_picture_the_container_shows_the_sweep_alone', () => {
-  const main = panel([], templated([{ exposure_id: 51, container_id: B, quick_preview_path: null }]));
+  const main = panel([], templated([{ exposure_id: 51, container_id: B, quick_preview_path: null, framing: null }]));
   const b = main.querySelector('[data-container="2"]')!;
   expect(sources(b)).toEqual([]);
   const waits = b.querySelectorAll('.photo-wait');
@@ -116,7 +117,7 @@ it('cr14_c7b_without_a_quick_picture_the_container_shows_the_sweep_alone', () =>
 
 it('cr14_c7c_an_untemplated_session_shows_a_waiting_tile_at_the_end_of_main', () => {
   const main = panel([photo(1, { adjusted_preview_path: '/a1.jpg', thumbnail_path: '/t1.jpg' })],
-    untemplated([{ exposure_id: 51, container_id: null, quick_preview_path: '/q/51.jpg' }]));
+    untemplated([{ exposure_id: 51, container_id: null, quick_preview_path: '/q/51.jpg', framing: null }]));
   const tiles = main.querySelectorAll('.photo-tile');
   expect(tiles).toHaveLength(2);
   const last = tiles[tiles.length - 1];

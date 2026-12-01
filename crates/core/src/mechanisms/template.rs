@@ -38,6 +38,22 @@ pub fn zoomed(rect: Rect, zoom: u8, at: FramePosition) -> Rect {
     }
 }
 
+/// P58 / QF2 (CR16): the rect a frameless composition gets on its first frame: the default rect of
+/// its shape on `frame` (turned by `quarter_turns`), then `zoom` % smaller at `at` when a shot's zoom
+/// is pending. Arrival's frame adoption and the start of a framing on a quick picture both use it.
+pub fn first_rect(
+    kind: CompositionKind,
+    shape: Shape,
+    orientation: Orientation,
+    quarter_turns: u8,
+    frame: Frame,
+    zoom: Option<u8>,
+    at: FramePosition,
+) -> Rect {
+    let rect = default_rect(kind, shape, orientation, turned_frame(frame, quarter_turns));
+    zoom.map_or(rect, |zoom| zoomed(rect, zoom, at))
+}
+
 /// PH6 (`master_plan_live.md` §5): the width/height ratio the phone shows for a shot: split → 2.0;
 /// else the presets' shape (or `default_shape` when the container has none): `1:1` 1.0, `4:5` 0.8,
 /// `3:2` 1.5, `2:3` 0.6667, `16:9` 1.7778; `original` and `free` → `None` (the phone uses the live

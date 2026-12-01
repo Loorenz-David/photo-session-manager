@@ -32,6 +32,7 @@ use psm_core::{
         current_shot::Current,
         live_view,
         phone_view::{self, phone_view_build},
+        quick_framing::QuickFraming,
         review::ReviewService,
         template_placement::{self, ClassifyTo, HandAction, MoveTarget},
     },
@@ -83,6 +84,14 @@ pub(crate) fn router(shared: Arc<Shared>) -> Router {
         .route("/api/phone/v1/photos/{id}/preview", get(preview))
         .route("/api/phone/v1/containers/{id}/example", get(example))
         .route("/api/phone/v1/exposures/{id}/quick", get(quick))
+        .route(
+            "/api/phone/v1/exposures/{id}/composition",
+            post(save_exposure_composition),
+        )
+        .route(
+            "/api/phone/v1/exposures/{id}/composition/reset",
+            post(reset_exposure_composition),
+        )
         .route("/api/phone/v1/ws", get(crate::phone::ws::upgrade))
         .layer(middleware::from_fn(peers))
         .with_state(shared)
@@ -1007,6 +1016,44 @@ async fn reset_composition(
         phone_view::session_photo(h.store.as_ref(), Some(b.session_id), photo_id)?;
         let saved = h.compositions.reset_at_revision(photo_id, b.revision)?;
         Ok(serde_json::json!({"revision": saved.revision}))
+    })
+    .await
+}
+
+/// QF4 (CR16): a framing saved on an exposure's quick picture (before its photo, or after it under
+/// QF4 (d)); an action POST (RQ1–RQ3, SA1) answering `{revision, rev, session}` (SY2 v9).
+async fn save_exposure_composition(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    UrlPath(exposure_id): UrlPath<i64>,
+    bytes: axum::body::Bytes,
+) -> Response {
+    let route = "/api/phone/v1/exposures/{id}/composition";
+    action(shared, route, &headers, q.as_deref(), move |h| {
+        let b: CompositionBody = body(&bytes)?;
+        guard(h, b.session_id)?;
+        let revision =
+            QuickFraming::new(&h.compositions).save(exposure_id, b.revision, b.values)?;
+        Ok(serde_json::json!({"revision": revision}))
+    })
+    .await
+}
+
+/// QF4 (CR16): the phone's Reset then Done on an exposure's quick picture.
+async fn reset_exposure_composition(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    UrlPath(exposure_id): UrlPath<i64>,
+    bytes: axum::body::Bytes,
+) -> Response {
+    let route = "/api/phone/v1/exposures/{id}/composition/reset";
+    action(shared, route, &headers, q.as_deref(), move |h| {
+        let b: ResetBody = body(&bytes)?;
+        guard(h, b.session_id)?;
+        let revision = QuickFraming::new(&h.compositions).reset(exposure_id, b.revision)?;
+        Ok(serde_json::json!({"revision": revision}))
     })
     .await
 }

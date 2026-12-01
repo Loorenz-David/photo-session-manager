@@ -94,6 +94,17 @@ pub struct IncomingShotDto {
     #[specta(type = Option<specta_typescript::Number>)]
     pub container_id: Option<i64>,
     pub quick_preview_path: Option<String>,
+    /// QF3 (CR16): the framing on the quick picture (`null` without one).
+    pub framing: Option<HeldFramingDto>,
+}
+/// QF3 (CR16): a framing held on an exposure's quick picture: the quick frame, the values, the
+/// revision to save at.
+#[derive(Serialize, Type)]
+pub struct HeldFramingDto {
+    pub frame: crate::commands::compositions::FrameDto,
+    pub values: crate::commands::compositions::CompositionValuesDto,
+    #[specta(type = specta_typescript::Number)]
+    pub revision: i64,
 }
 #[derive(Serialize, Type)]
 pub struct TemplateViewDto {
@@ -188,6 +199,14 @@ impl From<TemplateView> for TemplateViewDto {
                     exposure_id: i.exposure_id,
                     container_id: i.container_id,
                     quick_preview_path: i.quick_preview_path,
+                    framing: i.framing.map(|f| HeldFramingDto {
+                        frame: crate::commands::compositions::FrameDto {
+                            w: f.frame.w,
+                            h: f.frame.h,
+                        },
+                        values: f.values.into(),
+                        revision: f.revision,
+                    }),
                 })
                 .collect(),
         }

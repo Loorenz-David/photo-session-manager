@@ -7,7 +7,7 @@ use psm_core::{
     domain::composition::{
         Composition, CompositionKind, CompositionValues, Flip, Orientation, Rect, Shape,
     },
-    services::composition::ApplyResult,
+    services::{composition::ApplyResult, quick_framing::QuickFraming},
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -66,6 +66,24 @@ impl From<ApplyResult> for ApplyResultDto {
                     reason: r.reason,
                 })
                 .collect(),
+        }
+    }
+}
+impl From<CompositionValues> for CompositionValuesDto {
+    fn from(v: CompositionValues) -> Self {
+        Self {
+            kind: v.kind.as_str().into(),
+            shape: v.shape.as_str().into(),
+            orientation: v.orientation.as_str().into(),
+            quarter_turns: v.quarter_turns,
+            flip: v.flip.as_str().into(),
+            straighten: v.straighten,
+            rect: RectDto {
+                x: v.rect.x,
+                y: v.rect.y,
+                w: v.rect.w,
+                h: v.rect.h,
+            },
         }
     }
 }
@@ -216,6 +234,51 @@ pub async fn composition_apply(
         result.applied.extend(applied.applied);
         result.refused.extend(applied.refused);
         Ok(ApplyResultDto::from(result))
+    })
+    .await
+    .map_err(|e| CommandError::from(Error::InvalidData(e.to_string())))?
+}
+
+/// QF4 (CR16): the answer of a framing saved on an exposure's quick picture: the held revision, or
+/// the photo's once it arrived (QF4 (d)).
+#[derive(Serialize, Type)]
+pub struct ExposureCompositionDto {
+    #[specta(type = specta_typescript::Number)]
+    pub revision: i64,
+}
+/// QF4, QF8 (CR16): the Mac's Compose on a waiting container saves to its exposure.
+#[tauri::command]
+#[specta::specta]
+pub async fn exposure_composition_set(
+    state: State<'_, AppState>,
+    exposure_id: CommandId,
+    revision: CommandId,
+    values: CompositionValuesDto,
+) -> Result<ExposureCompositionDto, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        QuickFraming::new(&app.compositions)
+            .save(exposure_id.0, revision.0, values.try_into()?)
+            .map(|revision| ExposureCompositionDto { revision })
+            .map_err(CommandError::from)
+    })
+    .await
+    .map_err(|e| CommandError::from(Error::InvalidData(e.to_string())))?
+}
+/// QF4 (CR16): Reset on an exposure's quick picture.
+#[tauri::command]
+#[specta::specta]
+pub async fn exposure_composition_reset(
+    state: State<'_, AppState>,
+    exposure_id: CommandId,
+    revision: CommandId,
+) -> Result<ExposureCompositionDto, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        QuickFraming::new(&app.compositions)
+            .reset(exposure_id.0, revision.0)
+            .map(|revision| ExposureCompositionDto { revision })
+            .map_err(CommandError::from)
     })
     .await
     .map_err(|e| CommandError::from(Error::InvalidData(e.to_string())))?
