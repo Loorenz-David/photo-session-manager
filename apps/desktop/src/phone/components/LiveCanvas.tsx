@@ -4,6 +4,11 @@ import type { Frame } from '../socket';
 export type LiveCanvasHandle = {
   /** Draws an accepted frame (PH7). Decoding is asynchronous: a newer frame replaces one still waiting. */
   draw: (frame: Frame) => void;
+  /**
+   * CR14 QP7: the JPEG of the last frame drawn and when it was drawn (`Date.now()`), kept until the next frame is
+   * drawn; `null` before the first.
+   */
+  lastFrame: () => { jpeg: Blob; at: number } | null;
 };
 
 type Props = {
@@ -30,6 +35,7 @@ export const LiveCanvas = forwardRef<LiveCanvasHandle, Props>(function LiveCanva
   const waiting = useRef<Frame | null>(null);
   const busy = useRef(false);
   const reported = useRef('');
+  const last = useRef<{ jpeg: Blob; at: number } | null>(null);
   const latest = useRef({ isCurrent, onDrawn, onFrameDrawn });
   latest.current = { isCurrent, onDrawn, onFrameDrawn };
 
@@ -44,12 +50,14 @@ export const LiveCanvas = forwardRef<LiveCanvasHandle, Props>(function LiveCanva
           waiting.current = null;
           try {
             const decodeStarted = performance.now();
-            const bitmap = await createImageBitmap(new Blob([next.jpeg as BlobPart], { type: 'image/jpeg' }));
+            const jpeg = new Blob([next.jpeg as BlobPart], { type: 'image/jpeg' });
+            const bitmap = await createImageBitmap(jpeg);
             const target = canvas.current;
             if (target && latest.current.isCurrent(next.gen)) {
               if (target.width !== bitmap.width) target.width = bitmap.width;
               if (target.height !== bitmap.height) target.height = bitmap.height;
               target.getContext('2d')?.drawImage(bitmap, 0, 0);
+              last.current = { jpeg, at: Date.now() };
               latest.current.onFrameDrawn?.(performance.now() - decodeStarted, next.capturedAtMs);
               const key = `${next.gen}:${bitmap.width}x${bitmap.height}`;
               if (key !== reported.current) {
@@ -65,6 +73,7 @@ export const LiveCanvas = forwardRef<LiveCanvasHandle, Props>(function LiveCanva
         busy.current = false;
       })();
     },
+    lastFrame: () => last.current,
   }), []);
 
   return <canvas ref={canvas} className="ph-live" data-testid="live-layer" width={1024} height={680}

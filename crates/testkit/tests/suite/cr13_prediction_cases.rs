@@ -329,7 +329,69 @@ fn delete(s: i64, photo: i64) -> Value {
     json!({"kind": "delete", "session_id": s, "photo_id": photo})
 }
 
-/// The 25 cases of the plan, in its order.
+/// CR14 C14: the direct camera, connected (the helper's `connection.ready`, as `cr12_sync.rs`).
+const READY: &str = r#"{"timestamp":"2026-11-06T10:00:00.000Z","source":"sdk","event":"connection.ready","transport":"usb","model":"ILCE-7RM5","store_destination":"verified","store_value":"0x0003"}
+"#;
+
+/// CR14 C14 (QP7, CS5): a shutter case on fixture U1 with the camera connected and the current shot
+/// `current`: `before` from `GET /session`, the phone's `POST /capture`, the fake helper's
+/// `capture.exposed` for it, then `after` from `GET /session` once the exposure is bound.
+fn capture_case(name: &str, current: impl FnOnce(&U1) -> Current) -> Value {
+    let a = TestApp::with_camera_script(READY).unwrap();
+    let connected = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !a
+        .camera_status()
+        .is_ok_and(|s| matches!(s, psm_core::domain::camera::CameraStatus::Connected { .. }))
+    {
+        assert!(
+            std::time::Instant::now() < connected,
+            "{name}: camera did not connect"
+        );
+        a.tick(0).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let (s, ids) = build_u1(&a);
+    // As `choose_shot_on_its_way`: past FIFO_WINDOW_MS and LATE_REPORT_MS from the fixture's files.
+    a.clock.advance(310_000);
+    set(&a, s, current(&ids));
+    let phone = TestPhone::start(&a);
+    let token = phone.pair(&a);
+    let (status, view) = send("GET", &phone.url("/api/phone/v1/session"), &token, None);
+    assert_eq!(status, 200, "{name}: GET /session");
+    let before = view["session"].clone();
+    let action = json!({"kind": "capture", "session_id": s});
+    let (status, answer) = send(
+        "POST",
+        &phone.url("/api/phone/v1/capture"),
+        &token,
+        Some(json!({"session_id": s})),
+    );
+    assert_eq!(status, 200, "{name}: POST /capture {answer}");
+    let id = answer["capture_id"]
+        .as_str()
+        .expect("capture_id")
+        .to_owned();
+    let exposures = a.ledger().exposures(None).unwrap().len();
+    a.inject(
+        "capture.exposed",
+        json!({"capture_id": id, "success": true, "transport": "wifi", "association": "pending"}),
+    )
+    .unwrap();
+    let bound = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while a.ledger().exposures(None).unwrap().len() == exposures {
+        assert!(
+            std::time::Instant::now() < bound,
+            "{name}: the exposure was not bound"
+        );
+        a.tick(0).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let (status, view) = send("GET", &phone.url("/api/phone/v1/session"), &token, None);
+    assert_eq!(status, 200, "{name}: GET /session after");
+    json!({"name": name, "before": masked(before), "action": action, "after": masked(view["session"].clone())})
+}
+
+/// The 25 cases of the plan, in its order, then CR14's two shutter cases (26, 27).
 fn cases() -> Vec<Value> {
     let mut v = vec![
         u1_case(
@@ -429,10 +491,17 @@ fn cases() -> Vec<Value> {
     }
     {
         let (a, s, p) = composed();
+        // CR13 review note (3), applied in CR14: a framing that is not the default first, so the
+        // reset changes the values (and the case proves the phone's `resetValues`).
+        a.app
+            .compositions
+            .set(p, serde_json::from_value(values_json()).unwrap())
+            .unwrap();
+        let revision = a.composition(p).unwrap().revision;
         v.push(case(
             "compose_reset",
             &a,
-            json!({"kind": "composition_reset", "session_id": s, "photo_id": p, "revision": 0}),
+            json!({"kind": "composition_reset", "session_id": s, "photo_id": p, "revision": revision}),
         ));
     }
     v.push(u1_case("compose_without_frame", nothing, |s, ids| {
@@ -455,6 +524,10 @@ fn cases() -> Vec<Value> {
             choose(other, Some(ids.containers[1])),
         ));
     }
+    v.push(capture_case("capture_on_current_shot", |ids| {
+        Current::Shot(ids.containers[1])
+    }));
+    v.push(capture_case("capture_in_free", |_| Current::Free));
     v
 }
 
@@ -474,7 +547,7 @@ fn cr13_c4a_the_case_file_is_what_the_mac_answers() {
         .iter()
         .map(|c| c["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names.len(), 25);
+    assert_eq!(names.len(), 27);
     let path = case_file();
     if std::env::var("PSM_WRITE_CASES").as_deref() == Ok("1") {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();

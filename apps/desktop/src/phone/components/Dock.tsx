@@ -1,9 +1,9 @@
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { exampleUrl, type PhoneSession, type PhoneShot } from '../api';
+import { exampleUrl, type PhoneSession, type PhoneShot, waitingUrl } from '../api';
 import { arrangementKey, type Drop, dropTarget, type Home } from '../arrange';
 import { buzz, DOCK, DRAG, HAPTIC } from '../gestures';
-import { type DockTile, dockTiles, isWaiting, pad, tileImage } from '../state';
-import { PhotoImage } from './PhotoImage';
+import { type DockTile, dockTiles, isWaiting, pad, tileImage, waitingPicture } from '../state';
+import { PhotoImage, WaitingImage } from './PhotoImage';
 
 type Pointer = ReactPointerEvent<HTMLDivElement>;
 type Props = {
@@ -355,6 +355,8 @@ export function Dock({ token, view, rotated, enabled, onSelect, onDrop, pending,
         {tiles.flatMap((tile, index) => {
           const image = tileImage(tile);
           const waiting = isWaiting(tile);
+          // CR14 QP3, QP7: a shot on its way shows its quick picture (or the phone's own frame) under the sweep.
+          const picture = waitingPicture(tile);
           const lifted = drag?.key === tile.key;
           const slid = aside(tile);
           const transform = lifted ? `translate(${drag.dx}px, ${drag.dy}px) ${turn} scale(${DRAG.liftScale})` : slid !== 0 ? `translateX(${slid}px) ${turn}` : turn;
@@ -365,7 +367,8 @@ export function Dock({ token, view, rotated, enabled, onSelect, onDrop, pending,
               className={`ph-dock-tile${tile.kind === 'free' ? ' ph-dock-free' : ''}`}
               style={{ transform, outline: `2px solid ${outlined(tile) ? '#111' : 'transparent'}`, outlineOffset: '2px' }}>
               {image && <PhotoImage token={token} image={image} className="ph-dock-image" />}
-              {waiting && <div className="ph-photo-wait" data-testid="photo-wait" />}
+              {waiting && picture && <WaitingImage className="ph-dock-image" src={waitingUrl(token, picture)} />}
+              {waiting && <div className="ph-photo-wait" data-testid="photo-wait" data-over={picture ? '' : undefined} />}
               {!image && !waiting && tile.kind === 'shot' && tile.shot.example
                 && <img className="ph-dock-image ph-grey" alt="" draggable={false} src={exampleUrl(token, tile.shot.container_id, tile.shot.example_version)} />}
               {tile.kind === 'free' && <svg className="ph-dock-plus" width="50%" height="50%" viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>}

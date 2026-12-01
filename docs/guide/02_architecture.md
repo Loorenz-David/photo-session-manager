@@ -1467,6 +1467,17 @@ the direct adapter only.
     `PhoneSocket.open`, or at the next socket open once `hello.boot` is the same; 8 s (`DRAG.pendingMs`) after the
     first send without an answer → dropped, one read, no notice; another `boot` at a socket open →
     `pending-drop-unanswered`. While anything is pending nothing lifts (`Dock` `pending`); swipes and taps stay.
+  - **The shutter (CR14 QP7).** `onCapture` makes a `capture` pending action: `predict` binds the current shot (it
+    becomes `incoming`, CS5) and moves the current shot as `advance_after_binding` does; in Free one more waiting tile
+    (Condition, or the end of Main untemplated) and the first shot not taken. Its `local` is an object URL of
+    `LiveCanvasHandle.lastFrame()` (the JPEG of the last frame drawn, kept until the next) when `liveShown` and that
+    frame is at most `QUICK_LOCAL_MS` (1 000 ms, `state.ts`) old. Its HTTP answer `{capture_id}` does not end it
+    (`pending-accepted` sets `awaiting`; the queue skips it); the socket's `capture` message does: `exposed` → answered
+    at its `rev`, `failed` → dropped with "Not taken. Try again." and one read; else the 8 s bound. The dock's waiting
+    tiles show `shot.quick` / `incoming_quick` (the Mac's `QuickRef` via `quickUrl`, or the phone's `{local}`) in a
+    `WaitingImage` (`PhotoImage.tsx`) under `.ph-photo-wait[data-over]`; the same `<img>` keeps the phone's frame until
+    the Mac's picture has loaded, then revokes the object URL. `PhotoImage` keeps the sweep over a photo whose
+    `PhoneImage.quick` is true, and after it until the next picture has loaded (QP8).
   - `sync.ts` (CR12 SY3) — `SessionSync`, the phone's reading rules on the Mac's revision (`rev`): a view is applied
     iff it has no `rev` or `rev ≥ shown` (`shown` = the `rev` on screen, forgotten at every socket open, so a relaunched
     Mac is never ignored); a `session` message with `rev ≤ shown` starts nothing, others raise `wanted` and start a read

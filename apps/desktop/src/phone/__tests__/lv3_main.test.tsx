@@ -439,15 +439,17 @@ test('lv3_c14e_a_session_changed_on_the_mac_says_so_and_is_read_again', async ()
   expect(env.mac.gets('/session')).toHaveLength(reads + 1);
 });
 
-test('lv3_c14f_next_follows_the_macs_current_shot_and_the_phone_never_advances_by_itself', async () => {
+test('lv3_c14f_next_follows_the_macs_current_shot_and_the_phone_never_asks_to_advance', async () => {
   const env = phoneEnv();
   await startPhone(env);
   env.mac.answer('POST /api/phone/v1/capture', 200, { capture_id: 'c1' });
   await shoot();
   await env.socket().text({ type: 'capture', capture_id: 'c1', state: 'exposed' });
   await advance(2000);
-  // Nothing moved on the phone: the Mac has not said so.
-  expect(screen.getByText('Next shot')).toBeTruthy();
+  // CR14 QP7 (declared deviation; was "nothing moved on the phone"): the shutter is a pending action, so A is on its
+  // way and the phone shows the Mac's advance at once (C, the last shot: Next reads "Free shot"); it never asks the
+  // Mac to move the current shot.
+  expect(screen.getByText('Free shot')).toBeTruthy();
   expect(env.mac.posts('/current')).toEqual([]);
   // The Mac filled A and made C (the last shot) current.
   await macChanges(env, chairSession(s => {

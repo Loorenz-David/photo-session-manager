@@ -24,8 +24,8 @@ import { type CaptureMessage, type FocusMessage, PhoneSocket, type ServerMessage
 import { type PendingAction, type PhoneAction, predict, shownOf } from './predict';
 import { SessionSync, type SyncView } from './sync';
 import {
-  connected, type DockTile, initialState, itemRows, landedToast, LIVE_GUIDES_KEY, nextStep, pad, photoIds, previewHeader, previewRatio, previewSubject, readGuides, readSimpleView, reduce,
-  refusalNotice, stageRatio, TEXT, tileImage, wantsLive, writeGuides, writeSimpleView,
+  connected, type DockTile, initialState, itemRows, landedToast, LIVE_GUIDES_KEY, liveShown, nextStep, pad, photoIds, previewHeader, previewRatio, previewSubject, QUICK_LOCAL_MS, readGuides,
+  readSimpleView, reduce, refusalNotice, stageRatio, TEXT, tileImage, wantsLive, writeGuides, writeSimpleView,
 } from './state';
 
 /** While the Mac does not answer the first two requests they are asked again this often. */
@@ -51,6 +51,7 @@ function post(token: string, action: PhoneAction, id: string) {
     case 'delete': return deletePhoto(token, action.photo_id, action.session_id, id);
     case 'composition': return saveComposition(token, action.photo_id, action.session_id, action.revision, action.values, id);
     case 'composition_reset': return resetComposition(token, action.photo_id, action.session_id, action.revision, id);
+    case 'capture': return capture(token, action.session_id, id);
   }
 }
 
@@ -83,7 +84,9 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   // exposure, an exposure is not a file): the toast names where the new photo is (PL1: read from the
   // view shown). The photos seen in a session are only ever added to, so a photo the person's
   // pending action took out and a refusal put back is never taken for a new one.
-  const captures = useRef({ mine: new Set<string>(), early: new Map<string, CaptureMessage['state']>(), exposed: 0, session: null as number | null, known: new Set<number>() });
+  // CR14 QP7: `mine` maps a capture the Mac accepted to the request id of its pending action; `early` keeps a report
+  // that overtook the answer to the capture request.
+  const captures = useRef({ mine: new Map<string, string>(), early: new Map<string, CaptureMessage>(), exposed: 0, session: null as number | null, known: new Set<number>() });
   const reconcile = useCallback((next: PhoneSession | null) => {
     const c = captures.current;
     const ids = next ? photoIds(next) : [];
@@ -185,6 +188,9 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     }
     try {
       await sync.act(() => post(token, entry.action, id), answer => {
+        // CR14 QP7: the Mac accepted a capture: it stays shown (and its 8 s bound runs) until the camera's report.
+        const captureId = entry.action.kind === 'capture' ? (answer as { capture_id?: string }).capture_id : undefined;
+        if (captureId !== undefined) return accepted.current(id, captureId);
         clearBound(id);
         if (isPending(id)) dispatch({ type: 'pending-answered', request_id: id, rev: answer.rev ?? null });
       });
@@ -222,7 +228,8 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   useEffect(() => {
     if (inFlight.current !== null || waiting.current) return;
     const { mac, pending } = latest.current;
-    const index = pending.findIndex(entry => entry.answered_rev === null);
+    // A capture the Mac accepted is not sent again: it waits for the camera's report (QP7).
+    const index = pending.findIndex(entry => entry.answered_rev === null && entry.awaiting === undefined);
     if (index < 0) return;
     const entry = pending[index];
     const before = shownOf(mac, pending.slice(0, index));
@@ -284,13 +291,39 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     }
   }, [onRemoved, sync, toast]);
 
-  const captureReport = useCallback((id: string, report: CaptureMessage['state']) => {
+  /**
+   * CR14 QP7 ends of a pending capture, on the camera's report: (a) `exposed` with `rev` r → answered at r (it stays
+   * shown until the Mac's view holds r; without `rev` it leaves at the next view, PL5 (a)); (b) `failed` → it leaves
+   * with what was stacked on it, "Not taken. Try again." and one read. (c) is PL5 (d)'s 8 s bound.
+   */
+  const captureReport = (message: CaptureMessage) => {
     const c = captures.current;
-    if (report === 'acknowledged') return;
-    c.mine.delete(id);
-    if (report === 'exposed') c.exposed += 1;
-    else toast(TEXT.notTaken);
-  }, [toast]);
+    if (message.state === 'acknowledged') return;
+    const requestId = c.mine.get(message.capture_id);
+    c.mine.delete(message.capture_id);
+    if (requestId !== undefined) clearBound(requestId);
+    const still = requestId !== undefined && isPending(requestId);
+    if (message.state === 'exposed') {
+      c.exposed += 1;
+      if (still) dispatch({ type: 'pending-answered', request_id: requestId, rev: message.rev ?? null });
+      return;
+    }
+    toast(TEXT.notTaken);
+    if (still) {
+      dispatch({ type: 'pending-drop', request_id: requestId });
+      sync.refresh();
+    }
+  };
+  /** The Mac accepted capture `captureId` for the pending action `id` (its report may already be here). */
+  const accepted = useRef<(id: string, captureId: string) => void>(() => undefined);
+  accepted.current = (id, captureId) => {
+    const c = captures.current;
+    const early = c.early.get(captureId);
+    c.early.clear();
+    c.mine.set(captureId, id);
+    if (isPending(id)) dispatch({ type: 'pending-accepted', request_id: id, capture_id: captureId });
+    if (early) captureReport(early);
+  };
 
   // The camera's answer to a tap (LV-D14): the marker is confirmed, or taken away with the reason.
   const focusAsked = useRef<{ id: string | null; early: FocusMessage[] }>({ id: null, early: [] });
@@ -308,8 +341,8 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     else if (message.type === 'camera') dispatch({ type: 'camera', camera: message });
     else if (message.type === 'capture') {
       // The report can overtake the answer to the capture request itself.
-      if (captures.current.mine.has(message.capture_id)) captureReport(message.capture_id, message.state);
-      else captures.current.early.set(message.capture_id, message.state);
+      if (captures.current.mine.has(message.capture_id)) captureReport(message);
+      else captures.current.early.set(message.capture_id, message);
     } else if (message.type === 'focus') {
       if (focusAsked.current.id === message.focus_id) focusReport(message);
       else if (focusAsked.current.id === null) focusAsked.current.early.push(message);
@@ -408,21 +441,18 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     }
   };
 
-  const onCapture = async () => {
+  /**
+   * Design §Shutter: the flash and the haptic are immediate; the toast waits for the camera. CR14 QP7: the shutter is a
+   * pending `capture` action: at once the current shot shows the phone's own last frame (when live is shown and that
+   * frame is at most `QUICK_LOCAL_MS` old; else the sweep alone) and the current shot moves on as the Mac will move it.
+   */
+  const onCapture = () => {
     if (!view) return;
-    // Design §Shutter: the flash and the haptic are immediate; the toast waits for the camera.
     buzz(HAPTIC.capture);
     dispatch({ type: 'flash' });
-    try {
-      const { capture_id } = await capture(token, view.id, nextRequestId());
-      const c = captures.current;
-      c.mine.add(capture_id);
-      const early = c.early.get(capture_id);
-      c.early.clear();
-      if (early) captureReport(capture_id, early);
-    } catch (error) {
-      refused(error, TEXT.notTaken);
-    }
+    const frame = canvas.current?.lastFrame() ?? null;
+    const local = frame && liveShown(latest.current) && Date.now() - frame.at <= QUICK_LOCAL_MS ? URL.createObjectURL(frame.jpeg) : null;
+    if (!act({ kind: 'capture', session_id: view.id, local }) && local) URL.revokeObjectURL(local);
   };
 
   /** The person chooses the current shot (`null` = Free shot): shown at once, the Mac decides (PL2's CS7 `set`). */
@@ -582,7 +612,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         clearFocus();
       }} />
     {view && <Dock token={token} view={view} rotated={rotated} enabled={free} onSelect={select} onDrop={drop} pending={busy} />}
-    <ControlBar rotated={rotated} next={next} onCapture={() => void onCapture()} onNext={() => choose(next.container_id)} onMenu={() => {
+    <ControlBar rotated={rotated} next={next} onCapture={onCapture} onNext={() => choose(next.container_id)} onMenu={() => {
       buzz(HAPTIC.menu);
       dispatch({ type: 'menu', open: true });
     }} />

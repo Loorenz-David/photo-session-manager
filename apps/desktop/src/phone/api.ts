@@ -64,7 +64,18 @@ export type PhoneImage = {
    * be reframed yet.
    */
   composition?: PhoneComposition | null;
+  /**
+   * CR14 QP4: the picture served is the photo's quick picture (the live frame at the exposure): it shows under the
+   * loading sweep until Capture One's preview replaces it. Absent from an older Mac.
+   */
+  quick?: boolean;
 };
+/** CR14 QP3: a shot's quick picture on the Mac (`/exposures/<exposure_id>/quick?v=<v>`). */
+export type QuickRef = { exposure_id: number; v: string };
+/** CR14 QP7: the phone's own last drawn frame (an object URL), shown on the shot its shutter fired until the Mac's picture has loaded. */
+export type LocalPicture = { local: string };
+/** What a shot on its way shows: the Mac's quick picture or the phone's own frame. */
+export type WaitingPicture = QuickRef | LocalPicture;
 /**
  * PH6c: a composition as the Mac stores it, in its own spellings (`normal`/`split`; `original`,
  * `1:1`, `4:5`, `3:2`, `2:3`, `16:9`, `free`; `named`/`turned`; `none`/`horizontal`), so the values go
@@ -98,6 +109,8 @@ export type PhoneShot = {
   photo: PhoneImage | null;
   /** PH6b: no photo yet, and a reported shutter whose photo is on its way is bound to this shot. */
   incoming: boolean;
+  /** CR14 QP3: that shutter's quick picture (non-null only while `incoming`); QP7: or the phone's own frame. */
+  quick?: WaitingPicture | null;
 };
 export type PhoneCurrent = { kind: 'shot'; container_id: number } | { kind: 'free' };
 export type PhoneSession = {
@@ -118,6 +131,8 @@ export type PhoneSession = {
    * without a template (`extras`), the Condition images in a templated one (`condition`).
    */
   incoming: { extras: number; condition: number };
+  /** CR14 QP3: each of those waiting tiles' quick picture, in exposure order (QP7: or the phone's own frame). */
+  incoming_quick?: { extras: (WaitingPicture | null)[]; condition: (WaitingPicture | null)[] };
   /** PH6c: the Mac's `default_shape` setting (what Reset frames with); absent = `1:1`. */
   default_shape?: string;
   /** CR8 RU7: the property rule in use (its name); `null` = the type's template, or untemplated. */
@@ -212,6 +227,11 @@ export function previewUrl(token: string, image: PhoneImage, attempt = 0): strin
  */
 export const exampleUrl = (token: string, container_id: number, version?: string | null) =>
   `${API}/containers/${container_id}/example?pair=${encodeURIComponent(token)}${typeof version === 'string' ? `&v=${encodeURIComponent(version)}` : ''}`;
+/** CR14 QP3: a shot's quick picture on the Mac; `v` names the file, so the phone may keep it (SY4). */
+export const quickUrl = (token: string, ref: QuickRef) =>
+  `${API}/exposures/${ref.exposure_id}/quick?pair=${encodeURIComponent(token)}&v=${encodeURIComponent(ref.v)}`;
+/** The address of what a shot on its way shows: the Mac's quick picture, or the phone's own frame (QP7). */
+export const waitingUrl = (token: string, picture: WaitingPicture) => ('local' in picture ? picture.local : quickUrl(token, picture));
 /** PH5: the socket's address follows the page's scheme (`ws:` from `http:`, `wss:` from `https:`). */
 export const socketUrl = (token: string) =>
   `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}${API}/ws?pair=${encodeURIComponent(token)}`;

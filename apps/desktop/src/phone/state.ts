@@ -7,7 +7,7 @@
 import { composedLayout } from '@/features/compose/composed';
 import { OVERLAY_ORDER, type OverlayKind } from '@/features/compose/useComposePrefs';
 import type { CompositionValues, Frame } from '@/services/compositions';
-import type { Hello, PhoneImage, PhoneSession, PhoneShot } from './api';
+import type { Hello, PhoneImage, PhoneSession, PhoneShot, WaitingPicture } from './api';
 import { ratioLabel } from './geometry';
 import { type PendingAction, predict, shownOf, taken } from './predict';
 import type { CameraMessage } from './socket';
@@ -107,6 +107,9 @@ export function writeSimpleView(on: boolean): void {
 
 /** The design's default template overlay (0–100 %, shared by live view and preview). */
 export const DEFAULT_OVERLAY = 35;
+/** CR14 QP7: the shutter shows the phone's own last frame only if it was drawn at most this long before the press. */
+export const QUICK_LOCAL_MS = 1000;
+
 /** A shot that keeps the camera's own shape uses the live frame's; before any frame, the sensor's 3:2. */
 const SENSOR_ASPECT = 1.5;
 /** The Free shot's viewport (the design's session ratio). */
@@ -187,6 +190,8 @@ export type Action =
   | { type: 'pending-unsent'; request_id: string }
   /** PL5 (a): the Mac answered it (`rev` null: an answer without one, from an older Mac). */
   | { type: 'pending-answered'; request_id: string; rev: number | null }
+  /** CR14 QP7: the Mac accepted the capture (`capture_id`); it stays until the camera's report. */
+  | { type: 'pending-accepted'; request_id: string; capture_id: string }
   /** PL5 (b), (d): it leaves, and with it every later action the prediction now refuses. */
   | { type: 'pending-drop'; request_id: string }
   /** PL5 (b): a refused `session_changed` drops every action of that session. */
@@ -258,6 +263,8 @@ export function reduce(state: PhoneState, action: Action): PhoneState {
         : state.pending.map(entry => (entry.request_id === action.request_id ? { ...entry, answered_rev: rev } : entry));
       return withPending(state, state.mac, state.macRev, pending);
     }
+    case 'pending-accepted':
+      return withPending(state, state.mac, state.macRev, state.pending.map(entry => (entry.request_id === action.request_id ? { ...entry, awaiting: action.capture_id } : entry)));
     case 'pending-drop':
       return withPending(state, state.mac, state.macRev, dropWithDependants(state.mac, state.pending, action.request_id));
     case 'pending-drop-session':
@@ -392,8 +399,8 @@ export type DockTile =
   | { key: string; kind: 'extra'; image: PhoneImage; tag: string; label: string; current: false }
   | { key: 'free'; kind: 'free'; tag: ''; label: string; current: boolean }
   | { key: string; kind: 'condition'; image: PhoneImage; tag: string; label: string; current: false }
-  /** LV-D21 (1): a photo on its way to the end of a group (PH6b); it has no number yet. */
-  | { key: string; kind: 'incoming'; group: 'extra' | 'condition'; tag: ''; label: string; current: false };
+  /** LV-D21 (1): a photo on its way to the end of a group (PH6b); it has no number yet. CR14 QP3, QP7: its picture. */
+  | { key: string; kind: 'incoming'; group: 'extra' | 'condition'; tag: ''; label: string; current: false; quick: WaitingPicture | null };
 
 /** master_plan_live §6 (v1.3): what a group's waiting tile is called. */
 export const INCOMING_LABEL = 'Photo on its way';
@@ -411,6 +418,7 @@ export function dockTiles(view: PhoneSession): DockTile[] {
   const now = currentShot(view);
   const incoming = (group: 'extra' | 'condition', count: number) => Array.from({ length: count }, (_, index): DockTile => ({
     key: `w${group}${index + 1}`, kind: 'incoming', group, tag: '', label: INCOMING_LABEL, current: false,
+    quick: view.incoming_quick?.[group === 'extra' ? 'extras' : 'condition'][index] ?? null,
   }));
   return [
     ...view.shots.map((shot): DockTile => ({
@@ -436,6 +444,12 @@ export const tileImage = (tile: DockTile): PhoneImage | null => (tile.kind === '
  * a group's waiting tile). It shows the loading cue and takes no tap, lift or drop (plan point P2).
  */
 export const isWaiting = (tile: DockTile): boolean => tile.kind === 'incoming' || (tile.kind === 'shot' && tile.shot.photo === null && tile.shot.incoming);
+
+/** CR14 QP3, QP7: the picture a waiting tile shows under the sweep (`null`: the sweep alone). */
+export function waitingPicture(tile: DockTile): WaitingPicture | null {
+  if (tile.kind === 'incoming') return tile.quick;
+  return tile.kind === 'shot' && isWaiting(tile) ? tile.shot.quick ?? null : null;
+}
 
 /** What an open preview shows: a template shot's photo, an extra Main image, or a Condition image. */
 export type PreviewSubject =

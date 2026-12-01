@@ -163,7 +163,8 @@ the first failing one. `camera_helper_log` shows the sidecar's recent stderr.
 6. **Compare the stretches** (one phone vs two; Ethernet vs Wi-Fi).
 
 ### The phone's prediction case file (CR13 PL3)
-`apps/desktop/src/phone/__tests__/fixtures/prediction_cases.json` holds 25 phone actions with the Mac's view before and
+`apps/desktop/src/phone/__tests__/fixtures/prediction_cases.json` holds 27 phone actions (CR14 added the two shutter
+cases) with the Mac's view before and
 its answer after, recorded from the Mac's routes. After changing a Mac rule the phone predicts (`04_change_impact.md`),
 rewrite it with `PSM_WRITE_CASES=1 cargo test -p psm-testkit --test suite -- cr13_prediction_cases::`, check the diff,
 run the same command without the variable (it must pass), then make the phone pass `cd apps/desktop && npx vitest run

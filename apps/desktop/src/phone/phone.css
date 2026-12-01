@@ -208,6 +208,12 @@ body,
   0% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
 }
+/* CR14 QP8: over a quick picture (the Mac's, or the phone's own frame) the band runs with no base, so the picture
+   shows under it; the sweep goes when Capture One's picture has loaded. */
+.ph-photo-wait[data-over] {
+  background: transparent;
+  pointer-events: none;
+}
 /* A picture that failed every retry is not on its way: plain grey, nothing moves (plan point P3). */
 .ph-photo-wait[data-gave-up]::before {
   animation: none;

@@ -289,6 +289,13 @@ label printed itself. Same key and store as conversations; labels need the scope
     its "Processing" badge stays until Capture One's picture is there. A crop made on the quick picture is the real
     photo's crop; a photo taken with the camera upright asks to "Re-frame" when Capture One's picture arrives (live
     view is always the camera's sideways picture). Quick pictures are kept at most a day (`<data>/quick/`).
+    **On the phone** the dock and the Preview's strip show a shot on its way with its quick picture under the sweep,
+    and a photo showing its quick picture keeps the sweep over it until Capture One's picture has loaded. **The
+    phone's own shutter** shows the picture you just saw (the last live frame drawn, if live was shown in the last
+    second) on that shot at once and moves to the next shot straight away, as the Mac will; the Mac's quick picture
+    replaces it once loaded; if the camera does not fire, the shot comes back with "Not taken. Try again." **Reframe**
+    works on a photo showing its quick picture, from the moment its file has reached the Mac (a few seconds after the
+    shutter); a waiting tile takes no tap.
   - **Shot dock.** Template shots in shooting order with their final numbers, extra Main images, the **Free shot** tile
     (in a templated session its captures are Condition, card LV7), then Condition images (C1…). 56 px tiles that
     **scroll sideways**; a **tap** selects an empty shot or opens an image's preview (LV6, book 10J LV-D19: no
@@ -440,4 +447,5 @@ label printed itself. Same key and store as conversations; labels need the scope
 | 10J the phone's playout ≤ 150 ms and the `clock` text; reconnect when shown again (CR6·U3, PB, CK, RV) | `apps/desktop/src/phone/{playout.ts, clock.ts, socket.ts}`, `crates/integrations/src/phone/{clock.rs, ws.rs, client_stats.rs}` | `10J` §Architecture (Delivery): frames drawn as they arrive; PH5 lists no `clock` text | orchestrator (`master_plan_corrections.md` §5 PB, CK, RV) |
 | 10G §11 rule 4 'a photo already placed keeps its place' = it keeps its **shot** (its slot is remapped to the same container's number when a change of rule renumbers; CR8 RU3) | `services/template_rules.rs::settle` (`remap`), `session_template_rules` | `10G` §11 rule 4 "keeps its place and framing" | orchestrator (`master_plan_corrections.md` §5 RU3, §8 v6) |
 | 10G §12 rule 4 'once dragged in a set' = once the **Original's shots are reordered** in that set; a drag that only moves an added shot among the Original's shots keeps the set following the Original (CR10 RE1 amended) | `services/template_rules.rs::rule_shots_order_set`, `mechanisms/template.rs::sequences` | `10G` §12 rule 4 "once dragged in a set, that set keeps its own order" | orchestrator (`master_plan_corrections.md` §5 RE1 v7, §8 v7) |
+| 10J LV-D23 (3) "crop and frame on the quick picture" = once the photo's file has reached the Mac (≈ 1–5 s after the shutter on Wi-Fi); before that the waiting tile shows the quick picture and takes no tap (CR14 QP5) | `crates/core/src/services/arrival.rs` (the quick frame at arrival), `apps/desktop/src/phone/components/PhotoDrawer.tsx` (`canReframe`) | `10J` LV-D23 (3) "the person can crop and frame on the quick picture" | orchestrator (`master_plan_corrections.md` §8 v8) |
 | 10J LV-D22 'holding live in the Preview' = the Preview's hold over the template (it shows no live): simplified view removes its TEMPLATE pill and the overlay bar's word (CR7·U1, SV4) | `apps/desktop/src/phone/components/Preview.tsx` (`simple`) | `10J` LV-D22 (1) "while holding live in the Preview" | orchestrator |

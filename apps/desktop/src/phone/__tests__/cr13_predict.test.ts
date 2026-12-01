@@ -31,7 +31,7 @@ function compositions(view: PhoneSession) {
 }
 
 /** `predict(before, action)` equals the Mac's `after` on the owned fields, or refuses with the same code. */
-function expectTheMacs(entry: Case, withCompositions = false) {
+function expectTheMacs(entry: Case, withCompositions = false, withIncoming = false) {
   const result = predict(entry.before, entry.action);
   if ('refused' in entry.after) {
     expect(result, entry.name).toEqual({ refused: entry.after.refused });
@@ -41,6 +41,8 @@ function expectTheMacs(entry: Case, withCompositions = false) {
   if (!('view' in result)) return;
   expect(owned(result.view), entry.name).toEqual(owned(entry.after));
   if (withCompositions) expect(compositions(result.view), entry.name).toEqual(compositions(entry.after));
+  // CR14 C14(b): a shutter also owns the waiting tiles of the groups (PH6b's counts).
+  if (withIncoming) expect(result.view.incoming, entry.name).toEqual(entry.after.incoming);
 }
 
 const named = (names: string[]) => names.map(name => {
@@ -60,6 +62,9 @@ describe('CR13·C5 predict equals the Mac', () => {
   test.each(named(['shot_photo_to_condition', 'condition_to_main', 'extra_to_main_nothing', 'extra_to_condition']))('cr13_c5d_classify_$name', entry => expectTheMacs(entry));
   test.each(named(['delete_extra', 'delete_condition']))('cr13_c5e_delete_$name', entry => expectTheMacs(entry));
   test.each(named(['compose', 'compose_reset', 'compose_without_frame']))('cr13_c5f_reframe_$name', entry => expectTheMacs(entry, true));
+  // CR14·C14(b) (QP7, CS5): the shutter — the current shot on its way and the next not taken current; in Free one more
+  // Condition on its way and the first not taken current.
+  test.each(named(['capture_on_current_shot', 'capture_in_free']))('cr14_c14b_capture_$name', entry => expectTheMacs(entry, false, true));
   test('cr13_c5g_another_sessions_action_is_refused_session_changed', () => {
     const [entry] = named(['other_session']);
     expect(predict(entry.before, entry.action)).toEqual({ refused: 'session_changed' });

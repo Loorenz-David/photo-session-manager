@@ -9,7 +9,7 @@
  * their tokens.
  */
 import { applyDrop } from './arrange';
-import type { CompositionValuesBody, MoveTarget, PhoneComposition, PhoneCurrent, PhoneImage, PhoneSession, PhoneShot } from './api';
+import type { CompositionValuesBody, MoveTarget, PhoneComposition, PhoneCurrent, PhoneImage, PhoneSession, PhoneShot, WaitingPicture } from './api';
 import { resetValues } from './reframe';
 
 /** A phone action as its route takes it (`{kind, session_id, …}`, one kind per action POST). */
@@ -20,7 +20,12 @@ export type PhoneAction =
   | { kind: 'classify'; session_id: number; photo_id: number; to: 'main' | 'condition' }
   | { kind: 'delete'; session_id: number; photo_id: number }
   | { kind: 'composition'; session_id: number; photo_id: number; revision: number; values: CompositionValuesBody }
-  | { kind: 'composition_reset'; session_id: number; photo_id: number; revision: number };
+  | { kind: 'composition_reset'; session_id: number; photo_id: number; revision: number }
+  /**
+   * CR14 QP7: the shutter. `local` is the phone's own last drawn frame (an object URL) when live was shown and that
+   * frame is at most `QUICK_LOCAL_MS` old, else absent (the sweep alone). The Mac's route takes only `session_id`.
+   */
+  | { kind: 'capture'; session_id: number; local?: string | null };
 
 /**
  * PL1: an action made on the phone and not yet in the Mac's view: its request id (PL4), whether it
@@ -32,6 +37,11 @@ export type PendingAction = {
   sent: boolean;
   first_sent_at: number | null;
   answered_rev: number | null;
+  /**
+   * CR14 QP7: a capture the Mac accepted (its `capture_id`), waiting for the camera's report: its HTTP answer does
+   * not end it; the `capture` message does (`exposed` → answered with its `rev`, `failed` → it leaves).
+   */
+  awaiting?: string;
 };
 
 /** The predicted view, or the code the Mac would refuse with. */
@@ -105,6 +115,13 @@ const composed = (composition: PhoneComposition, values: CompositionValuesBody):
   ...composition, kind: values.kind, shape: values.shape, orientation: values.orientation, quarter_turns: values.quarter_turns, flip: values.flip, straighten: values.straighten, rect: values.rect,
 });
 
+/** Whether a composition already holds `values` (the Mac compares the stored values exactly). */
+function sameValues(composition: PhoneComposition, values: CompositionValuesBody): boolean {
+  return composition.kind === values.kind && composition.shape === values.shape && composition.orientation === values.orientation
+    && composition.quarter_turns === values.quarter_turns && composition.flip === values.flip && composition.straighten === values.straighten
+    && composition.rect.x === values.rect.x && composition.rect.y === values.rect.y && composition.rect.w === values.rect.w && composition.rect.h === values.rect.h;
+}
+
 /** The view the action leaves before `settleCurrent`, or the Mac's refusal. */
 function apply(view: PhoneSession, action: PhoneAction): Prediction {
   switch (action.kind) {
@@ -171,6 +188,31 @@ function apply(view: PhoneSession, action: PhoneAction): Prediction {
       if (!whereIs(view, action.photo_id)) return { refused: 'not_found' };
       return { view: applyDrop(view, action.photo_id, { kind: 'remove' }) };
     }
+    case 'capture': {
+      // CS5 (`current_shot.rs::bind_exposure`): the exposure is bound to the current shot `c`, which
+      // counts as taken at once (CS4a: `incoming`) and shows the phone's own frame when it has one
+      // (QP7); then `advance_after_binding`: the first shot after `c` not taken (`nextUntaken` over
+      // `taken ∪ {c}`), wrapping, none → Free. Bound to no shot (Free) it waits at Condition's end
+      // in a templated session, at the end of Main in an untemplated one (PH6b), and the current
+      // shot becomes the first not taken (`advance_after_binding` from none); an untemplated session
+      // has no current shot.
+      const picture: WaitingPicture | null = action.local ? { local: action.local } : null;
+      const c = view.current?.kind === 'shot' ? view.current.container_id : null;
+      if (c !== null && view.shots.some(shot => shot.container_id === c)) {
+        const shots = view.shots.map(shot => (shot.container_id === c ? { ...shot, incoming: true, quick: picture } : shot));
+        const bound = { ...view, shots };
+        return { view: { ...bound, current: shotCurrent(nextUntaken(shots.map(shot => shot.container_id), taken(bound), c)) } };
+      }
+      const quick = view.incoming_quick ?? {
+        extras: Array.from({ length: view.incoming.extras }, () => null),
+        condition: Array.from({ length: view.incoming.condition }, () => null),
+      };
+      if (!view.templated) {
+        return { view: { ...view, incoming: { ...view.incoming, extras: view.incoming.extras + 1 }, incoming_quick: { ...quick, extras: [...quick.extras, picture] } } };
+      }
+      const waiting = { ...view, incoming: { ...view.incoming, condition: view.incoming.condition + 1 }, incoming_quick: { ...quick, condition: [...quick.condition, picture] } };
+      return { view: { ...waiting, current: shotCurrent(nextUntaken(view.shots.map(shot => shot.container_id), taken(waiting), null)) } };
+    }
     case 'composition':
     case 'composition_reset': {
       // `CompositionService::{set_at_revision, reset_at_revision}`: a photo without its full frame
@@ -182,6 +224,10 @@ function apply(view: PhoneSession, action: PhoneAction): Prediction {
       if (!composition) return { refused: 'frame_unknown' };
       const reset = resetValues(composition.frame, view.default_shape ?? '1:1');
       const values: CompositionValuesBody = action.kind === 'composition' ? action.values : { ...reset, straighten: reset.straighten ?? 0 };
+      // The Mac saves nothing (and keeps its revision) when the stored framing already is these values
+      // (`save_composition`); so a save re-applied over a view that already holds it changes nothing
+      // (CR13 review note (2), applied in CR14).
+      if (composition.state === 'ok' && sameValues(composition, values)) return { view };
       return { view: withImage(view, action.photo_id, current => ({ ...current, revision: current.revision + 1, composition: composed(composition, values) })) };
     }
   }

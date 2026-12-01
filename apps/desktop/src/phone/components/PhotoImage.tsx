@@ -41,6 +41,8 @@ export function PhotoImage({ token, image, className, style, testId, children }:
   const [load, setLoad] = useState({ key, attempt: 0, failed: false, loaded: false });
   // The photos that have shown a picture in this instance (SW2: a new version of one is not a wait).
   const shown = useRef(new Set<number>());
+  // CR14 QP8: the picture last loaded here was a quick picture: the sweep stays over it until the next one has loaded.
+  const lastQuick = useRef(false);
   // What the Mac serves changed: whatever happened to the earlier picture no longer counts.
   const now = load.key === key ? load : { key, attempt: 0, failed: false, loaded: false };
   const waiting = now.failed && now.attempt < RETRIES;
@@ -56,15 +58,20 @@ export function PhotoImage({ token, image, className, style, testId, children }:
   const onError = () => setLoad({ key, attempt: now.attempt, failed: true, loaded: false });
   const onLoad = () => {
     shown.current.add(image.photo_id);
+    lastQuick.current = image.quick === true;
     setLoad({ key, attempt: now.attempt, failed: false, loaded: true });
   };
   // SW2: the download is a wait too, the first time this photo is drawn here.
   const downloading = !now.loaded && !shown.current.has(image.photo_id)
     ? <div className="ph-photo-wait" data-testid="photo-wait" /> : null;
+  // CR14 QP8: over a quick picture the sweep runs with no base, until Capture One's picture has loaded.
+  const over = !downloading && (image.quick === true || (lastQuick.current && !now.loaded))
+    ? <div className="ph-photo-wait" data-testid="photo-wait" data-over="" /> : null;
   const composed = composedOf(image);
   if (!composed) return <>
     <img className={className} style={style} data-testid={testId} alt="" draggable={false} src={src} onError={onError} onLoad={onLoad} />
     {downloading}
+    {over}
   </>;
   const layout = composedLayout(composed.values, composed.frame);
   return <>
@@ -77,5 +84,27 @@ export function PhotoImage({ token, image, className, style, testId, children }:
       </div>
     </div>
     {downloading}
+    {over}
   </>;
+}
+
+/**
+ * CR14 QP3, QP7: the picture of a shot on its way: the Mac's quick picture, or the phone's own last frame (an object
+ * URL). The same `<img>` keeps the phone's frame until the Mac's picture has loaded (a browser keeps an `<img>`'s old
+ * picture until the new `src` is available); the object URL is then revoked, and also when the tile stops waiting.
+ */
+export function WaitingImage({ src, className }: { src: string; className: string }) {
+  const local = useRef<string | null>(null);
+  if (src.startsWith('blob:')) local.current = src;
+  useEffect(() => () => {
+    if (local.current) URL.revokeObjectURL(local.current);
+    local.current = null;
+  }, []);
+  const onLoad = () => {
+    if (local.current && local.current !== src) {
+      URL.revokeObjectURL(local.current);
+      local.current = null;
+    }
+  };
+  return <img className={className} alt="" draggable={false} src={src} onLoad={onLoad} />;
 }
