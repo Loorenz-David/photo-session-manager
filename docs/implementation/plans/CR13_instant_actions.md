@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR13 — Instant actions (book 10J LV-D23 (1)(2), changelog D27)
 
-**Tracker:** IMPLEMENTED (2026-12-01, codex (implementer Claude Opus 5.5, PSM_IMPLEMENTER=claude)) — U1 `8de3cfee`, U2 `75744e51`, U3 `000a1fa4`; 37 rows: suite cr13_requests 8/8 + cr13_prediction_cases 1/1, Vitest cr13_predict 27 + cr13_instant 19; closing gate green (suite 1834, clippy, fmt, sidecar 2/2, typecheck, npm test 1493).
+**Tracker:** APPROVED (2026-12-01, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the declared paths of U1 `8de3cfee`, U2 `75744e51`, U3 `000a1fa4`; reviewer run green (suite cr13_requests + cr13_prediction_cases 9/9, Vitest src/phone 384/384, typecheck); implementer's closing-gate stamp stands; all 37 rows have a boundary test that fails on a wrong outcome; one layer, view recomputed only on view/pending-*, case file suite-written; H1–H8 hold; no assumption contradicts 10J LV-D23; 5 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -414,4 +414,43 @@ and derived `view`, `refusalNotice` (§6 v8), the send queue in `PhoneApp.tsx` (
 
 **Observations.** The full suite ran once (1834 behaviour tests, 308 s); no pre-existing failures. `predict` matched all
 25 recorded cases on the first run, including the reset rect to the last float digit.
+
+### 2026-12-01 — review r1 (Opus 5.5 as `pipeline-reviewer`): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `8de3cfee`, `75744e51`, `000a1fa4` in `git log`; each commit's paths equal the
+handoff's declared list for its unit (deviations disclosed: `lv2_phone_http.rs`, `socket.ts`, `cr12_sync.test.tsx`,
+four earlier phone tests).
+**Checks (Review mode, once each).** `cargo test -p psm-testkit --test suite -- cr13_requests:: cr13_prediction_cases::`
+9/9 (C4 green without `PSM_WRITE_CASES`); `npx vitest run src/phone` 35 files, 384/384; `npm run typecheck` clean. The
+implementer's closing-gate stamp (suite 1834, clippy, fmt, sidecar, npm test 1493) stands: the tree since differs only in
+docs.
+**Verified correct.**
+- RQ1–RQ5 (`routes.rs::action`, `requests.rs`): the turn is taken in the async handler before the blocking call (fair
+  `tokio::sync::Mutex`, per token), the id is recalled and stored inside it, the guard drops after the response is built;
+  a remembered id returns its stored fields with `rev`/`session` read now (`with_session`) or its stored refusal; a bad
+  header → 400 `invalid_value` before `f` runs; memory per verified pairing, `now − stored_at < 600 000`, 64 kept;
+  every action route (incl. `/capture`, both composition routes) goes through `action`; `boot` = 8 `getrandom` bytes in
+  hex; log tail `request=<id>|- repeat=`.
+- PL2 (`predict.ts`): each branch matches §5 PL2's table and cites its Mac rule; `taken` counts `incoming`;
+  `nextUntaken` wraps; `settleCurrent` moves a taken or vanished current and recounts; re-applying an action the Mac's
+  view already holds is a no-op or a skipped refusal for every kind (swap onto its own shot, classify into its own group,
+  retake/delete refused), so a read that overtakes an answer makes nothing jump.
+- PL1 (`state.ts`): `view = shownOf(mac, pending)` is computed only in `withPending` (the `view` and `pending-*` cases);
+  PH9.5a's chain, `arranged` and `shownNow` are gone; every reader takes `state.view` (`PhoneApp`'s `view`, `Stage`,
+  `itemRows`, `previewSubject`, both `Dock`s, `reconcile`); "nothing lifts" reads `pending.length > 0`.
+- PL4–PL5 (`PhoneApp.tsx`): ids `<8 base-36>-<n>`; one in flight; re-prediction on the view without it before sending;
+  (a) answered → leaves when `macRev ≥ answered_rev` (or at the next view without `rev`); (b) refused → `dropWithDependants`
+  + notice + one read, `session_changed` drops the session's actions; (c) non-`ApiError` rejection → unsent, resent with
+  the same id 1 s later while the socket is open or at the next open whose `hello.boot` matches; (d) 8 s from the first
+  send → dropped with dependants, one read, no notice; (e) another `boot` → unanswered dropped.
+- Tests: every C1–C14 row's test observes its outcome at its boundary and fails on a wrong one (C1(b)/(f) move to Free
+  first so "not done" is distinguishable; C1(c) runs after a retake made A current, so a shared id would answer A;
+  C12(b)'s toast tells dependant-dropping from the send-time re-prediction; C11(b) starts from a non-default framing).
+- H1–H8 hold (no external write, no file touched, H4 strengthened by RQ, no pixel work, no other-app automation, core
+  unchanged, rules remain the Mac's: the phone only predicts and the case file pins it to the Mac).
+- Assumptions 1–11: none contradicts 10J LV-D23 or §5 RQ/PL; they go to the owner in the narrative.
+**Findings.** None blocking.
+**Notes** (`docs/implementation/backlog_corrections/CR13_instant_actions.md`): case 23 `compose_reset` starts from the
+default framing; four earlier tests changed beyond the plan's list; C12(b) and C13(b) inputs not reachable as written;
+a composition re-applied over a view that already holds it shows a revision one too high; capture takes the pairing's
+turn.
 
