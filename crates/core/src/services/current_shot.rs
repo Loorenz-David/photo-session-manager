@@ -362,14 +362,28 @@ impl CurrentShots {
             let Some(template) = template_of(tx, session_id)? else {
                 return Ok(());
             };
-            value = Some(if active {
-                Self::resolve(&mut self.lock(), tx, session_id, now, &template)?
-            } else {
-                default_shot(tx, session_id, now, &template)?
-            });
+            value = Some(self.current_in(tx, session_id, now, &template, active)?);
             Ok(())
         })?;
         Ok(value)
+    }
+
+    /// CS1 `current(s)` inside the caller's transaction, with the session's effective template
+    /// the caller already settled (SA4, CR15: the phone view settles it once per build). `active`:
+    /// whether `session_id` is the active session.
+    pub(crate) fn current_in(
+        &self,
+        tx: &dyn StoreTx,
+        session_id: i64,
+        now: i64,
+        template: &Template,
+        active: bool,
+    ) -> Result<Current> {
+        if active {
+            Self::resolve(&mut self.lock(), tx, session_id, now, template)
+        } else {
+            default_shot(tx, session_id, now, template)
+        }
     }
 
     /// CS7 `set(s, Shot(c) | Free)`: the person (the phone) chooses the current shot.

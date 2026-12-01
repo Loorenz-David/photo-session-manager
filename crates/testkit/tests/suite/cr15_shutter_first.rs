@@ -8,7 +8,7 @@
 //! clock past `FIFO_WINDOW_MS` and `LATE_REPORT_MS` of the fixture's files; the current shot is B.
 use psm_core::{
     domain::camera::CameraStatus,
-    ports::clock::Clock,
+    ports::{camera::CaptureSink, clock::Clock},
     services::{
         current_shot::Current,
         template_placement::{self, HandAction, MoveTarget},
@@ -640,4 +640,245 @@ fn cr15_c7b_no_offset_on_the_phone() {
             )]
         );
     });
+}
+
+// ---------------------------------------------------------------- CR15·C8–C10: one view per revision
+
+impl F {
+    /// U1 with the current shot B and a paired phone, no camera connection (the views only).
+    fn plain() -> Self {
+        let a = TestApp::with_camera().unwrap();
+        let (s, ids) = build_u1(&a);
+        a.clock.advance(310_000);
+        set(&a, s, Current::Shot(ids[1]));
+        let phone = TestPhone::start(&a);
+        let token = phone.pair(&a);
+        Self {
+            a,
+            phone,
+            token,
+            s,
+            ids,
+        }
+    }
+    /// `GET /session`'s body (200).
+    fn read(&self) -> Value {
+        let r = self.get("/api/phone/v1/session");
+        assert_eq!(r.status, 200, "{}", String::from_utf8_lossy(&r.body));
+        r.json()
+    }
+}
+
+/// The `view=` of each `phone.request` line of `route`, in order.
+fn views(log: &Log, route: &str) -> Vec<String> {
+    let needle = format!("route={route} ");
+    log.lines("phone.request")
+        .into_iter()
+        .filter(|l| l.contains(&needle))
+        .map(|l| {
+            let (_, view) = l
+                .rsplit_once(" view=")
+                .unwrap_or_else(|| panic!("no view= in {l}"));
+            view.to_owned()
+        })
+        .collect()
+}
+const SESSION: &str = "/api/phone/v1/session";
+
+#[test]
+fn cr15_c8a_a_read_with_nothing_changed_reuses_the_view() {
+    in_own_process(
+        module_path!(),
+        "cr15_c8a_a_read_with_nothing_changed_reuses_the_view",
+        || {
+            let log = Log::capture();
+            let f = F::plain();
+            let first = f.read();
+            let second = f.read();
+            assert_eq!(first, second);
+            assert_eq!(views(&log, SESSION), vec!["built", "cached"]);
+            assert_eq!(
+                log.lines("phone.view").len(),
+                1,
+                "{:?}",
+                log.lines("phone.view")
+            );
+        },
+    );
+}
+
+#[test]
+fn cr15_c8b_an_actions_view_is_reused_by_the_read() {
+    in_own_process(
+        module_path!(),
+        "cr15_c8b_an_actions_view_is_reused_by_the_read",
+        || {
+            let log = Log::capture();
+            let f = F::plain();
+            let r = f.post(
+                "/api/phone/v1/current",
+                None,
+                json!({"session_id": f.s, "container_id": null}),
+            );
+            assert_eq!(r.status, 200, "{}", String::from_utf8_lossy(&r.body));
+            let answer = r.json();
+            let read = f.read();
+            assert_eq!(read["rev"], answer["rev"]);
+            assert_eq!(read["session"], answer["session"]);
+            assert_eq!(views(&log, "/api/phone/v1/current"), vec!["built"]);
+            assert_eq!(views(&log, SESSION), vec!["cached"]);
+        },
+    );
+}
+
+#[test]
+fn cr15_c8c_a_change_builds_the_view_again() {
+    in_own_process(
+        module_path!(),
+        "cr15_c8c_a_change_builds_the_view_again",
+        || {
+            let log = Log::capture();
+            let f = F::plain();
+            let before = f.read();
+            assert_eq!(
+                before["session"]["current"],
+                json!({"kind": "shot", "container_id": f.ids[1]})
+            );
+            // A change the Mac announces through the App's events (SessionChanged → a new revision).
+            f.a.app
+                .camera_runtime
+                .current_shots()
+                .set(
+                    f.a.store(),
+                    f.a.app.events.as_ref(),
+                    f.s,
+                    Current::Free,
+                    f.a.clock.now_ms(),
+                )
+                .unwrap();
+            let after = f.read();
+            assert!(after["rev"].as_u64() > before["rev"].as_u64(), "{after}");
+            assert_eq!(after["session"]["current"], json!({"kind": "free"}));
+            assert_eq!(views(&log, SESSION), vec!["built", "built"]);
+        },
+    );
+}
+
+#[test]
+fn cr15_c8d_a_shot_on_its_way_ends_the_view_at_its_window() {
+    in_own_process(
+        module_path!(),
+        "cr15_c8d_a_shot_on_its_way_ends_the_view_at_its_window",
+        || {
+            let log = Log::capture();
+            let f = F::plain();
+            let cb = f.ids[1];
+            f.a.ledger()
+                .exposure_observed(psm_core::domain::camera::ExposureObserved {
+                    capture_id: Some(psm_core::domain::camera::CaptureId("cr15-c8d".into())),
+                    at: f.a.clock.now_ms(),
+                    initiated: psm_core::domain::camera::ExposureInitiator::Camera,
+                    provisional: false,
+                    requested_at: None,
+                })
+                .unwrap();
+            let shot = |v: &Value| {
+                v["session"]["shots"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|s| s["container_id"] == json!(cb))
+                    .unwrap()
+                    .clone()
+            };
+            // 0.5 s before the exposure's window ends (well inside VIEW_CACHE_MS of the build).
+            f.a.clock
+                .advance(psm_core::domain::camera::FIFO_WINDOW_MS - 500);
+            let on_way = f.read();
+            assert_eq!(shot(&on_way)["incoming"], json!(true));
+            assert_eq!(f.read(), on_way);
+            f.a.clock.advance(501);
+            let ended = f.read();
+            assert_eq!(ended["rev"], on_way["rev"]);
+            assert_eq!(shot(&ended)["incoming"], json!(false));
+            assert_eq!(views(&log, SESSION), vec!["built", "cached", "built"]);
+        },
+    );
+}
+
+#[test]
+fn cr15_c8e_a_view_is_reused_for_at_most_two_seconds() {
+    in_own_process(
+        module_path!(),
+        "cr15_c8e_a_view_is_reused_for_at_most_two_seconds",
+        || {
+            use psm_integrations::phone::view_cache::VIEW_CACHE_MS;
+            let log = Log::capture();
+            let f = F::plain();
+            f.read();
+            f.a.clock.advance(VIEW_CACHE_MS - 1);
+            f.read();
+            f.a.clock.advance(2);
+            f.read();
+            assert_eq!(views(&log, SESSION), vec!["built", "cached", "built"]);
+        },
+    );
+}
+
+#[test]
+fn cr15_c9a_each_build_logs_its_cost() {
+    in_own_process(module_path!(), "cr15_c9a_each_build_logs_its_cost", || {
+        let log = Log::capture();
+        let f = F::plain();
+        let read = f.read();
+        let lines = log.lines("phone.view");
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        let fields: Vec<(&str, &str)> = lines[0]
+            .trim_start_matches("phone.view ")
+            .split_whitespace()
+            .map(|pair| pair.split_once('=').expect("key=value"))
+            .collect();
+        let keys: Vec<&str> = fields.iter().map(|(k, _)| *k).collect();
+        assert_eq!(
+            keys,
+            vec![
+                "session",
+                "rev",
+                "ms",
+                "current_ms",
+                "build_ms",
+                "files_ms",
+                "photos"
+            ]
+        );
+        assert_eq!(fields[0].1, f.s.to_string());
+        assert_eq!(fields[1].1, read["rev"].to_string());
+        for (key, value) in &fields[2..6] {
+            assert!(
+                value.parse::<f64>().is_ok_and(|n| n >= 0.0),
+                "{key}={value}"
+            );
+        }
+        // P, Q, E1–E3 (Main) and K1–K3 (Condition).
+        assert_eq!(fields[6].1, "8");
+    });
+}
+
+#[test]
+fn cr15_c10a_the_capture_builds_no_view() {
+    in_own_process(
+        module_path!(),
+        "cr15_c10a_the_capture_builds_no_view",
+        || {
+            let log = Log::capture();
+            let f = F::new();
+            f.capture(None, json!({"session_id": f.s}));
+            assert_eq!(views(&log, "/api/phone/v1/capture"), vec!["-"]);
+            assert!(
+                log.lines("phone.view").is_empty(),
+                "{:?}",
+                log.lines("phone.view")
+            );
+        },
+    );
 }

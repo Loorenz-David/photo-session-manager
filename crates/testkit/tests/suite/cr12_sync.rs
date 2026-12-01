@@ -690,6 +690,10 @@ fn cr12_c4d_an_example_carries_its_version() {
     );
     let other = example(&f.a, "example-a2.jpg", [10, 200, 30]);
     templates(&f.a).container_example_set(ca, &other).unwrap();
+    // CR15 SA3 (c): a template edit announces no `session` message; a read shows it once the
+    // reused view's age bound has passed.
+    f.a.clock
+        .advance(psm_integrations::phone::view_cache::VIEW_CACHE_MS + 1);
     let after = f.get("/api/phone/v1/session").json();
     let replaced = f.shot(&after["session"], ca)["example_version"]
         .as_str()

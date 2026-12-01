@@ -149,13 +149,21 @@ pub struct PhoneCounts {
     pub condition: i64,
 }
 
+/// What the store gives for one shown photo (SA4: read inside the view's transaction; its files are
+/// looked at after it).
+struct ImageRow {
+    photo: Photo,
+    composition: crate::domain::composition::Composition,
+    quick_file: Option<String>,
+}
+
 /// An image's ratio: the shot ratio of its own composition (split, or its shape).
 /// SY6: one file-system call per shown photo: the served file's `metadata` says both that it is
-/// there (PH6a, PH6c) and when it changed (PH6a's token).
-fn image(tx: &dyn StoreTx, photo: &Photo, default_shape: Shape) -> Result<PhoneImage> {
-    let c = tx.composition(photo.id)?;
-    let quick = tx.quick_picture_for_photo(photo.id)?;
-    let quick_path = quick.as_ref().map(|q| q.file.as_str());
+/// there (PH6a, PH6c) and when it changed (PH6a's token). SA4: called after the store's lock is
+/// released.
+fn image(row: &ImageRow, default_shape: Shape) -> PhoneImage {
+    let (photo, c) = (&row.photo, &row.composition);
+    let quick_path = row.quick_file.as_deref();
     let mut served = preview_file(photo, quick_path);
     let mut metadata = served.and_then(|path| Path::new(path).metadata().ok());
     if metadata.is_none() && quick_path.is_some() && served == quick_path {
@@ -168,7 +176,7 @@ fn image(tx: &dyn StoreTx, photo: &Photo, default_shape: Shape) -> Result<PhoneI
     // PH6c: the served file is Capture One's adjusted preview, or (QP4) the quick picture, and it
     // is on disk.
     let full_frame = (photo.adjusted_preview_path.is_some() || is_quick) && on_disk;
-    Ok(PhoneImage {
+    PhoneImage {
         photo_id: photo.id,
         revision: c.revision,
         preview: served
@@ -198,18 +206,24 @@ fn image(tx: &dyn StoreTx, photo: &Photo, default_shape: Shape) -> Result<PhoneI
             _ => None,
         },
         quick: is_quick,
-    })
+    }
 }
 
-/// QP3 (CR14): the quick picture of an exposure on the way, while its file exists.
-fn quick_ref(tx: &dyn StoreTx, exposure_id: i64) -> Result<Option<QuickRef>> {
-    Ok(tx.quick_picture(exposure_id)?.and_then(|q| {
-        let metadata = Path::new(&q.file).metadata().ok()?;
-        Some(QuickRef {
-            exposure_id,
-            v: preview_token(&q.file, &metadata)?,
-        })
-    }))
+/// QP3 (CR14): the quick picture file of an exposure on the way (read in the view's transaction).
+fn quick_row(tx: &dyn StoreTx, exposure_id: i64) -> Result<Option<(i64, String)>> {
+    Ok(tx
+        .quick_picture(exposure_id)?
+        .map(|q| (exposure_id, q.file)))
+}
+
+/// QP3 (CR14): its reference, while its file exists (SA4: after the store's lock is released).
+fn quick_ref(row: Option<&(i64, String)>) -> Option<QuickRef> {
+    let (exposure_id, file) = row?;
+    let metadata = Path::new(file).metadata().ok()?;
+    Some(QuickRef {
+        exposure_id: *exposure_id,
+        v: preview_token(file, &metadata)?,
+    })
 }
 
 /// PH6a: the token of a served file: a hash of its path and modification time (never a path).
@@ -236,6 +250,21 @@ pub fn example_version(template_id: i64, file: &str) -> String {
     format!("{:016x}", hash.finish())
 }
 
+/// SA4 (CR15): what one build of the view cost, in milliseconds (wall time), and how many Main and
+/// Condition photos it showed. The phone server logs it as `phone.view`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ViewCost {
+    pub ms: f64,
+    pub current_ms: f64,
+    pub build_ms: f64,
+    pub files_ms: f64,
+    pub photos: usize,
+}
+
+fn ms_since(at: std::time::Instant) -> f64 {
+    at.elapsed().as_secs_f64() * 1000.0
+}
+
 /// PH6 for `session_id` (the active session; `None` → `{session: null}`). `now` is the time the
 /// current shot is read at (reported shutters hold their containers for the FIFO window).
 pub fn phone_view(
@@ -245,8 +274,34 @@ pub fn phone_view(
     session_id: Option<i64>,
     now: i64,
 ) -> Result<PhoneSessionView> {
+    phone_view_build(store, shots, default_shape, session_id, now).map(|built| built.view)
+}
+
+/// One build of the view (SA2–SA4): the view, what it cost, and the first moment a shutter it shows
+/// on its way stops being on its way by CS4a's rule (its exposure's window end), if any.
+#[derive(Debug, Clone)]
+pub struct ViewBuild {
+    pub view: PhoneSessionView,
+    pub cost: ViewCost,
+    pub holds_until: Option<i64>,
+}
+
+/// [`phone_view`] with what it cost and how long what it shows on the way stays so (SA3, SA4).
+pub fn phone_view_build(
+    store: &dyn Store,
+    shots: &CurrentShots,
+    default_shape: Shape,
+    session_id: Option<i64>,
+    now: i64,
+) -> Result<ViewBuild> {
+    let started = std::time::Instant::now();
+    let mut cost = ViewCost::default();
     let Some(session_id) = session_id else {
-        return Ok(PhoneSessionView { session: None });
+        return Ok(ViewBuild {
+            view: PhoneSessionView { session: None },
+            cost,
+            holds_until: None,
+        });
     };
     let session = store.session(session_id)?;
     let item = match session.session.item_id {
@@ -267,40 +322,66 @@ pub fn phone_view(
             item_type: String::new(),
         },
     };
-    let current = shots.current(store, session_id, now)?;
-    let mut view = None;
+    let active = store.active_session_id()? == Some(session_id);
+    let mut rows = None;
+    let mut current_ms = 0.0;
+    let mut holds_until = None;
+    let at = std::time::Instant::now();
+    // SA4: one transaction, one settle of the effective template (the current shot is resolved
+    // with it), every row the view needs; no file-system call while the store's lock is held.
     store.transaction(&mut |tx| {
         let template = template_of(tx, session_id)?;
+        let current_at = std::time::Instant::now();
+        let current = template
+            .as_ref()
+            .map(|t| shots.current_in(tx, session_id, now, t, active))
+            .transpose()?;
+        current_ms = ms_since(current_at);
         let mut photos = tx.photos(session_id)?;
         photos.sort_by_key(|p| (p.position.unwrap_or(i64::MAX), p.id));
+        let places = tx.session_place_rows(session_id)?;
+        let mut compositions = tx.session_compositions(session_id)?;
+        let mut quick = tx.session_quick_pictures(session_id)?;
+        let mut row_of = |p: Photo| -> Result<ImageRow> {
+            let composition = compositions
+                .remove(&p.id)
+                .ok_or_else(|| crate::Error::NotFound(format!("composition {}", p.id)))?;
+            let quick_file = quick.remove(&p.id).map(|q| q.file);
+            Ok(ImageRow {
+                photo: p,
+                composition,
+                quick_file,
+            })
+        };
         let mut main = Vec::new();
         let mut condition = Vec::new();
         for p in photos {
             match p.classification {
                 Classification::Main => {
-                    let slot = tx.photo_place_row(p.id)?.and_then(|r| r.slot);
-                    main.push((p, slot));
+                    let slot = places.get(&p.id).and_then(|r| r.slot);
+                    main.push((row_of(p)?, slot));
                 }
-                Classification::Condition => condition.push(p),
+                Classification::Condition => condition.push(row_of(p)?),
                 _ => {}
             }
         }
-        let counts = PhoneCounts {
-            main: main.len() as i64,
-            condition: condition.len() as i64,
-        };
-        let mut shot_list = Vec::new();
-        let mut in_container = std::collections::HashSet::new();
+        // SA3 (b): a shutter on its way stops being so when its window ends (`hold_times` keeps
+        // it while `now − exposed_at ≤ FIFO_WINDOW_MS`).
+        holds_until = tx
+            .hold_times(session_id, now)?
+            .iter()
+            .map(|(exposed_at, _)| exposed_at + crate::domain::camera::FIFO_WINDOW_MS + 1)
+            .min();
         // PH6b: CS4a's "on the way" set, read once at `now`.
         let mut incoming = PhoneIncoming::default();
-        let mut incoming_quick = IncomingQuick::default();
+        let mut incoming_quick = (Vec::new(), Vec::new());
         let (held, holds) = match &template {
             Some(template) => {
                 let plan = current_shot::shot_plan(tx, session_id, now, template)?;
                 incoming.condition = plan.held_free;
                 for (exposure, container) in &plan.holds {
                     if container.is_none() {
-                        incoming_quick.condition.push(quick_ref(tx, *exposure)?);
+                        incoming_quick.1.push(quick_row(tx, *exposure)?);
                     }
                 }
                 (plan.held, plan.holds)
@@ -309,86 +390,171 @@ pub fn phone_view(
                 let times = tx.hold_times(session_id, now)?;
                 incoming.extras = times.len() as u32;
                 for (_, exposure) in &times {
-                    incoming_quick.extras.push(quick_ref(tx, *exposure)?);
+                    incoming_quick.0.push(quick_row(tx, *exposure)?);
                 }
                 (Default::default(), Vec::new())
             }
         };
+        let mut shot_quick = std::collections::HashMap::new();
         if let Some(template) = &template {
-            for id in current_shot::order(template) {
-                let c = template
-                    .containers
-                    .iter()
-                    .find(|c| c.id == id)
-                    .expect("ordered container");
-                let photo = main
-                    .iter()
-                    .find(|(_, slot)| *slot == Some(c.final_no))
-                    .map(|(p, _)| p);
-                if let Some(p) = photo {
-                    in_container.insert(p.id);
+            for c in &template.containers {
+                let filled = main.iter().any(|(_, slot)| *slot == Some(c.final_no));
+                if !filled
+                    && held.contains(&c.id)
+                    && let Some((exposure, _)) = holds.iter().find(|(_, h)| *h == Some(c.id))
+                {
+                    shot_quick.insert(c.id, quick_row(tx, *exposure)?);
                 }
-                let incoming = photo.is_none() && held.contains(&c.id);
-                let quick = match holds.iter().find(|(_, held)| *held == Some(c.id)) {
-                    Some((exposure, _)) if incoming => quick_ref(tx, *exposure)?,
-                    _ => None,
-                };
-                shot_list.push(PhoneShot {
-                    container_id: c.id,
-                    final_no: c.final_no,
-                    shoot_no: c.shoot_no,
-                    name: c
-                        .name
-                        .clone()
-                        .filter(|n| !n.trim().is_empty())
-                        .unwrap_or_else(|| format!("Container {}", c.final_no)),
-                    ratio: shot_ratio(&c.presets, default_shape),
-                    split: c.presets.split,
-                    zoom: c.presets.zoom,
-                    frame_position: c.presets.frame_position,
-                    example: c.example_file.is_some(),
-                    example_version: c
-                        .example_file
-                        .as_deref()
-                        .map(|file| example_version(template.id, file)),
-                    photo: photo.map(|p| image(tx, p, default_shape)).transpose()?,
-                    incoming,
-                    quick,
-                });
             }
         }
-        let extras = main
-            .iter()
-            .filter(|(p, _)| !in_container.contains(&p.id))
-            .map(|(p, _)| image(tx, p, default_shape))
-            .collect::<Result<Vec<_>>>()?;
-        let condition = condition
-            .iter()
-            .map(|p| image(tx, p, default_shape))
-            .collect::<Result<Vec<_>>>()?;
-        view = Some(PhoneSession {
-            id: session_id,
-            item: item.clone(),
-            templated: template.is_some(),
-            current: current.map(|c| match c {
-                Current::Shot(container_id) => PhoneCurrent::Shot { container_id },
-                Current::Free => PhoneCurrent::Free,
-            }),
-            shots: shot_list,
-            extras,
+        rows = Some(ViewRows {
+            template,
+            current,
+            main,
             condition,
-            counts,
             incoming,
-            incoming_quick: incoming_quick.clone(),
-            default_shape,
-            rule: template
-                .as_ref()
-                .and_then(|t| t.rule.as_ref())
-                .map(|r| r.name.clone()),
+            incoming_quick,
+            held,
+            shot_quick,
         });
         Ok(())
     })?;
-    Ok(PhoneSessionView { session: view })
+    cost.build_ms = ms_since(at);
+    cost.current_ms = current_ms;
+    let files_at = std::time::Instant::now();
+    let view = rows.map(|rows| assemble(rows, session_id, item, default_shape));
+    cost.files_ms = ms_since(files_at);
+    cost.photos = view
+        .as_ref()
+        .map_or(0, |v| (v.counts.main + v.counts.condition) as usize);
+    cost.ms = ms_since(started);
+    Ok(ViewBuild {
+        view: PhoneSessionView { session: view },
+        cost,
+        holds_until,
+    })
+}
+
+/// QP3: a waiting tile's quick picture: its exposure and file, if one was kept.
+type QuickFile = Option<(i64, String)>;
+
+/// What the view's transaction read (SA4).
+struct ViewRows {
+    template: Option<crate::domain::template::Template>,
+    current: Option<Current>,
+    main: Vec<(ImageRow, Option<i64>)>,
+    condition: Vec<ImageRow>,
+    incoming: PhoneIncoming,
+    /// QP3: (extras, condition) quick picture files of the waiting tiles, in exposure order.
+    incoming_quick: (Vec<QuickFile>, Vec<QuickFile>),
+    held: std::collections::HashSet<i64>,
+    /// QP3: per waiting shot, its quick picture file.
+    shot_quick: std::collections::HashMap<i64, Option<(i64, String)>>,
+}
+
+/// The view from its rows; the file-system calls (one per shown picture) happen here, after the
+/// store's lock is released (SA4).
+fn assemble(
+    rows: ViewRows,
+    session_id: i64,
+    item: PhoneItem,
+    default_shape: Shape,
+) -> PhoneSession {
+    let counts = PhoneCounts {
+        main: rows.main.len() as i64,
+        condition: rows.condition.len() as i64,
+    };
+    let mut shot_list = Vec::new();
+    let mut in_container = std::collections::HashSet::new();
+    if let Some(template) = &rows.template {
+        for id in current_shot::order(template) {
+            let c = template
+                .containers
+                .iter()
+                .find(|c| c.id == id)
+                .expect("ordered container");
+            let photo = rows
+                .main
+                .iter()
+                .find(|(_, slot)| *slot == Some(c.final_no))
+                .map(|(p, _)| p);
+            if let Some(p) = photo {
+                in_container.insert(p.photo.id);
+            }
+            let incoming = photo.is_none() && rows.held.contains(&c.id);
+            let quick = match rows.shot_quick.get(&c.id) {
+                Some(row) if incoming => quick_ref(row.as_ref()),
+                _ => None,
+            };
+            shot_list.push(PhoneShot {
+                container_id: c.id,
+                final_no: c.final_no,
+                shoot_no: c.shoot_no,
+                name: c
+                    .name
+                    .clone()
+                    .filter(|n| !n.trim().is_empty())
+                    .unwrap_or_else(|| format!("Container {}", c.final_no)),
+                ratio: shot_ratio(&c.presets, default_shape),
+                split: c.presets.split,
+                zoom: c.presets.zoom,
+                frame_position: c.presets.frame_position,
+                example: c.example_file.is_some(),
+                example_version: c
+                    .example_file
+                    .as_deref()
+                    .map(|file| example_version(template.id, file)),
+                photo: photo.map(|p| image(p, default_shape)),
+                incoming,
+                quick,
+            });
+        }
+    }
+    let extras = rows
+        .main
+        .iter()
+        .filter(|(p, _)| !in_container.contains(&p.photo.id))
+        .map(|(p, _)| image(p, default_shape))
+        .collect();
+    let condition = rows
+        .condition
+        .iter()
+        .map(|p| image(p, default_shape))
+        .collect();
+    PhoneSession {
+        id: session_id,
+        item,
+        templated: rows.template.is_some(),
+        current: rows.current.map(|c| match c {
+            Current::Shot(container_id) => PhoneCurrent::Shot { container_id },
+            Current::Free => PhoneCurrent::Free,
+        }),
+        shots: shot_list,
+        extras,
+        condition,
+        counts,
+        incoming: rows.incoming,
+        incoming_quick: IncomingQuick {
+            extras: rows
+                .incoming_quick
+                .0
+                .iter()
+                .map(|q| quick_ref(q.as_ref()))
+                .collect(),
+            condition: rows
+                .incoming_quick
+                .1
+                .iter()
+                .map(|q| quick_ref(q.as_ref()))
+                .collect(),
+        },
+        default_shape,
+        rule: rows
+            .template
+            .as_ref()
+            .and_then(|t| t.rule.as_ref())
+            .map(|r| r.name.clone()),
+    }
 }
 
 /// PH4 `GET /photos/<id>/preview`: the preview the Mac's session view shows for the photo — the

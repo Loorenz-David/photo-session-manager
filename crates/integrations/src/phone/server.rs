@@ -177,6 +177,8 @@ pub(crate) struct Shared {
     pub boot: String,
     /// RQ2–RQ3: each pairing's turn and remembered request ids.
     pub requests: RecentRequests,
+    /// SA2 (CR15): the last session view built, reused per revision.
+    pub view_cache: crate::phone::view_cache::ViewCache,
 }
 
 /// RQ4: 8 random bytes as 16 lowercase hex characters (`getrandom`; the clock if it fails, so a
@@ -247,6 +249,7 @@ impl PhoneServer {
                 feed: Feed::new(seed),
                 boot: draw_boot(now_ms),
                 requests: RecentRequests::default(),
+                view_cache: Default::default(),
             }),
             state: Mutex::new(State {
                 enabled: config.enabled,

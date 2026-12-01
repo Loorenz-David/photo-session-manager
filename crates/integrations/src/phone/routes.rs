@@ -31,7 +31,7 @@ use psm_core::{
         camera::CameraService,
         current_shot::Current,
         live_view,
-        phone_view::{self, phone_view},
+        phone_view::{self, phone_view_build},
         review::ReviewService,
         template_placement::{self, ClassifyTo, HandAction, MoveTarget},
     },
@@ -126,11 +126,15 @@ fn status_of(error: &Error) -> StatusCode {
     StatusCode::from_u16(wire::error_code(error).0).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR)
 }
 
-/// `phone.request route= status= pairing= ms= request= repeat=` (SY6: `ms` from the handler's
-/// start to its response; RQ5: the request id or `-`, and whether it was a remembered repeat).
+/// `phone.request route= status= pairing= ms= request= repeat= view=` (SY6: `ms` from the
+/// handler's start to its response; RQ5: the request id or `-`, and whether it was a remembered
+/// repeat; SA2: whether the answer's session view was `built`, `cached`, or `-` (none)).
 fn log(route: &str, status: StatusCode, pairing: Option<i64>, started: Instant) {
-    log_request(route, status, pairing, started, None, false);
+    log_request(route, status, pairing, started, None, false, NO_VIEW);
 }
+
+/// SA2: the `view=` of an answer without a session view.
+const NO_VIEW: &str = "-";
 
 fn log_request(
     route: &str,
@@ -139,10 +143,11 @@ fn log_request(
     started: Instant,
     request: Option<&str>,
     repeat: bool,
+    view: &str,
 ) {
     tracing::info!(
         target: "psm::phone",
-        "phone.request route={route} status={} pairing={} ms={} request={} repeat={repeat}",
+        "phone.request route={route} status={} pairing={} ms={} request={} repeat={repeat} view={view}",
         status.as_u16(),
         pairing.map_or("none".into(), |id| id.to_string()),
         started.elapsed().as_millis(),
@@ -173,34 +178,66 @@ fn not_found() -> Response {
 
 /// SY2: an action's answer: its own `fields`, the session revision and the active session as the
 /// phone shows it. The revision is read **before** the view is built (SY1's reading rule: the view
-/// holds every change announced up to it). A view that fails to build leaves `session` out.
+/// holds every change announced up to it). A view that fails to build leaves `session` out. The
+/// second value is the answer's `view=` (SA2).
 fn with_session(
     shared: &Shared,
     h: &AppHandles,
     mut fields: serde_json::Value,
-) -> serde_json::Value {
+) -> (serde_json::Value, &'static str) {
     let rev = shared.feed.rev();
-    let view = build_view(h);
+    let view = session_at(shared, h, rev);
+    let mut key = NO_VIEW;
     if let Some(object) = fields.as_object_mut() {
         object.insert("rev".into(), rev.into());
-        if let Ok(view) = view.and_then(|v| {
-            serde_json::to_value(v.session).map_err(|e| Error::InvalidData(e.to_string()))
-        }) {
-            object.insert("session".into(), view);
+        if let Ok((session, k)) = view {
+            object.insert("session".into(), session);
+            key = k;
         }
     }
-    fields
+    (fields, key)
 }
 
-/// The active session's phone view now.
-fn build_view(h: &AppHandles) -> Result<phone_view::PhoneSessionView> {
-    phone_view(
+/// SA2–SA4: the active session's view (serialized `PhoneSession`, or `null` without an active
+/// session) for an answer that read revision `rev`: the view kept for that session and revision
+/// while it is valid (`cached`), else a new build (`built`: logged `phone.view` and kept). A build
+/// that fails keeps nothing.
+fn session_at(
+    shared: &Shared,
+    h: &AppHandles,
+    rev: u64,
+) -> Result<(serde_json::Value, &'static str)> {
+    let now = h.clock.now_ms();
+    let active = h.store.active_session_id()?;
+    if let Some(session) = active.and_then(|s| shared.view_cache.get(s, rev, now)) {
+        return Ok((session, "cached"));
+    }
+    let built = phone_view_build(
         h.store.as_ref(),
         h.camera_runtime.current_shots().as_ref(),
         default_shape(h),
-        h.store.active_session_id()?,
-        h.clock.now_ms(),
-    )
+        active,
+        now,
+    )?;
+    let session =
+        serde_json::to_value(&built.view.session).map_err(|e| Error::InvalidData(e.to_string()))?;
+    let c = built.cost;
+    tracing::info!(
+        target: "psm::phone",
+        "phone.view session={} rev={rev} ms={:.1} current_ms={:.1} build_ms={:.1} files_ms={:.1} photos={}",
+        active.map_or("-".into(), |s| s.to_string()),
+        c.ms,
+        c.current_ms,
+        c.build_ms,
+        c.files_ms,
+        c.photos,
+    );
+    if let Some(s) = active {
+        shared
+            .view_cache
+            .put(s, rev, session.clone(), now, built.holds_until);
+    }
+    Ok((session, "built"))
 }
 
 /// Runs `f` with the current handles and the request's pairing on a blocking thread; its value
@@ -215,28 +252,47 @@ where
     T: serde::Serialize + Send + 'static,
     F: FnOnce(&AppHandles, &PhonePairing) -> Result<T> + Send + 'static,
 {
+    api_viewed(shared, route, token, move |h, p| {
+        f(h, p).map(|v| (v, NO_VIEW))
+    })
+    .await
+}
+
+/// [`api`] for a body that carries the session view: `f` also gives its `view=` (SA2).
+async fn api_viewed<T, F>(
+    shared: Arc<Shared>,
+    route: &'static str,
+    token: Option<String>,
+    f: F,
+) -> Response
+where
+    T: serde::Serialize + Send + 'static,
+    F: FnOnce(&AppHandles, &PhonePairing) -> Result<(T, &'static str)> + Send + 'static,
+{
     let started = Instant::now();
-    let joined =
-        tokio::task::spawn_blocking(move || -> (Option<i64>, Result<serde_json::Value>) {
-            let handles = match (shared.handles)() {
-                Ok(handles) => handles,
-                Err(e) => return (None, Err(e)),
-            };
-            let pairing = match verify(&handles, token.as_deref()) {
-                Ok(pairing) => pairing,
-                Err(e) => return (None, Err(e)),
-            };
-            crate::phone::ws::ensure_fed(&shared, &handles);
-            let value = f(&handles, &pairing).and_then(|v| {
-                serde_json::to_value(v).map_err(|e| Error::InvalidData(e.to_string()))
-            });
-            (Some(pairing.id), value)
-        })
-        .await
-        .unwrap_or_else(|e| (None, Err(Error::InvalidData(e.to_string()))));
+    type Viewed = (Option<i64>, Result<(serde_json::Value, &'static str)>);
+    let joined = tokio::task::spawn_blocking(move || -> Viewed {
+        let handles = match (shared.handles)() {
+            Ok(handles) => handles,
+            Err(e) => return (None, Err(e)),
+        };
+        let pairing = match verify(&handles, token.as_deref()) {
+            Ok(pairing) => pairing,
+            Err(e) => return (None, Err(e)),
+        };
+        crate::phone::ws::ensure_fed(&shared, &handles);
+        let value = f(&handles, &pairing).and_then(|(v, view)| {
+            serde_json::to_value(v)
+                .map(|v| (v, view))
+                .map_err(|e| Error::InvalidData(e.to_string()))
+        });
+        (Some(pairing.id), value)
+    })
+    .await
+    .unwrap_or_else(|e| (None, Err(Error::InvalidData(e.to_string()))));
     match joined {
-        (pairing, Ok(value)) => {
-            log(route, StatusCode::OK, pairing, started);
+        (pairing, Ok((value, view))) => {
+            log_request(route, StatusCode::OK, pairing, started, None, false, view);
             (StatusCode::OK, Json(value)).into_response()
         }
         (pairing, Err(error)) => {
@@ -260,11 +316,12 @@ fn request_of(headers: &HeaderMap) -> Result<Option<String>> {
         .transpose()
 }
 
-/// An action POST (RQ1–RQ3, SY2; not `/capture`, which has its own lane, SF1). The phone's turn is taken before anything else, so its actions
-/// run one at a time in the order they reached the server; inside it, a remembered request id
-/// answers its first outcome (with `rev` and `session` read now) and nothing is done again;
-/// otherwise `f` runs and, with an id, its outcome is stored before the turn is released. `f`'s
-/// value is the answer's own fields; the session is added here.
+/// An action POST (RQ1–RQ3, SY2; not `/capture`, which has its own lane, SF1). The phone's turn
+/// is taken before anything else, so its actions run one at a time in the order they reached the
+/// server; inside it, a remembered request id answers its first outcome (with `rev` and `session`
+/// read now) and nothing is done again; otherwise `f` runs and, with an id, its outcome is stored.
+/// SA1 (CR15): the turn is released once the outcome is stored, before the answer's view is built.
+/// `f`'s value is the answer's own fields; the session is added here.
 async fn action<F>(
     shared: Arc<Shared>,
     route: &'static str,
@@ -283,7 +340,7 @@ where
         None => None,
     };
     let id = request.as_ref().ok().cloned().flatten();
-    type Handled = (Option<i64>, bool, Outcome);
+    type Handled = (Option<i64>, bool, Outcome, &'static str);
     let joined = tokio::task::spawn_blocking(move || -> Handled {
         let refused = |e: &Error| Outcome::Refused {
             status: status_of(e).as_u16(),
@@ -291,16 +348,16 @@ where
         };
         let handles = match (shared.handles)() {
             Ok(handles) => handles,
-            Err(e) => return (None, false, refused(&e)),
+            Err(e) => return (None, false, refused(&e), NO_VIEW),
         };
         let pairing = match verify(&handles, token.as_deref()) {
             Ok(pairing) => pairing,
-            Err(e) => return (None, false, refused(&e)),
+            Err(e) => return (None, false, refused(&e), NO_VIEW),
         };
         crate::phone::ws::ensure_fed(&shared, &handles);
         let id = match request {
             Ok(id) => id,
-            Err(e) => return (Some(pairing.id), false, refused(&e)),
+            Err(e) => return (Some(pairing.id), false, refused(&e), NO_VIEW),
         };
         let now = handles.clock.now_ms();
         let remembered = id
@@ -319,11 +376,15 @@ where
             }
             outcome
         });
-        let answered = match outcome {
-            Outcome::Done(fields) => Outcome::Done(with_session(&shared, &handles, fields)),
-            refusal => refusal,
-        };
-        (Some(pairing.id), repeat, answered)
+        // SA1: the turn ends at the stored outcome; the next action need not wait for this view.
+        drop(turn);
+        match outcome {
+            Outcome::Done(fields) => {
+                let (fields, view) = with_session(&shared, &handles, fields);
+                (Some(pairing.id), repeat, Outcome::Done(fields), view)
+            }
+            refusal => (Some(pairing.id), repeat, refusal, NO_VIEW),
+        }
     })
     .await
     .unwrap_or_else(|e| {
@@ -335,10 +396,11 @@ where
                 status: status_of(&e).as_u16(),
                 body: wire::error_body(&e),
             },
+            NO_VIEW,
         )
     });
-    let (pairing, repeat, outcome) = joined;
-    let response = match outcome {
+    let (pairing, repeat, outcome, view) = joined;
+    match outcome {
         Outcome::Done(value) => {
             log_request(
                 route,
@@ -347,17 +409,16 @@ where
                 started,
                 id.as_deref(),
                 repeat,
+                view,
             );
             (StatusCode::OK, Json(value)).into_response()
         }
         Outcome::Refused { status, body } => {
             let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-            log_request(route, status, pairing, started, id.as_deref(), repeat);
+            log_request(route, status, pairing, started, id.as_deref(), repeat, view);
             cached((status, Json(body)).into_response(), CacheRule::NoStore)
         }
-    };
-    drop(turn);
-    response
+    }
 }
 
 /// The `v` of a picture's URL (SY4), if any.
@@ -568,14 +629,14 @@ fn default_shape(handles: &AppHandles) -> Shape {
 /// SY2: `{session, rev}` (the revision read before the view, SY1).
 async fn session(State(shared): Shared_, headers: HeaderMap, RawQuery(q): RawQuery) -> Response {
     let feed = shared.clone();
-    api(
+    api_viewed(
         shared,
         "/api/phone/v1/session",
         token_of(&headers, q.as_deref()),
         move |h, _| {
             let rev = feed.feed.rev();
-            let view = build_view(h)?;
-            Ok(serde_json::json!({"session": view.session, "rev": rev}))
+            let (session, view) = session_at(&feed, h, rev)?;
+            Ok((serde_json::json!({"session": session, "rev": rev}), view))
         },
     )
     .await
@@ -682,12 +743,21 @@ async fn capture(
                 started,
                 id.as_deref(),
                 repeat,
+                NO_VIEW,
             );
             (StatusCode::OK, Json(value)).into_response()
         }
         Outcome::Refused { status, body } => {
             let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-            log_request(route, status, pairing, started, id.as_deref(), repeat);
+            log_request(
+                route,
+                status,
+                pairing,
+                started,
+                id.as_deref(),
+                repeat,
+                NO_VIEW,
+            );
             cached((status, Json(body)).into_response(), CacheRule::NoStore)
         }
     }

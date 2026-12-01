@@ -387,7 +387,9 @@ fn cr13_c3a_the_log_names_the_request_and_the_repeat() {
             assert_eq!(lines.len(), 3, "{lines:?}");
             let tail = |line: &str| {
                 let i = line.find(" request=").unwrap_or_else(|| panic!("{line}"));
-                line[i + 1..].to_owned()
+                // CR15 SA2 adds ` view=` after `repeat=`.
+                let end = line.find(" view=").unwrap_or(line.len());
+                line[i + 1..end].to_owned()
             };
             assert!(lines[0].contains("status=200"), "{}", lines[0]);
             assert_eq!(tail(lines[0]), "request=r3 repeat=false");

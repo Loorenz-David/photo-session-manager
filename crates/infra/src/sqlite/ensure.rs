@@ -211,3 +211,12 @@ pub fn ensure_quick_pictures(conn: &Connection) -> rusqlite::Result<()> {
     )",
     )
 }
+
+/// SA4 (CR15): indexes for the phone view's reads that grow with every session ever shot: the
+/// session's exposures (CS4a's "on the way", `hold_times`) and a delivery by its exposure.
+pub fn ensure_view_indexes(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS camera_exposures_session ON camera_exposures(session_id, exposed_at);
+         CREATE INDEX IF NOT EXISTS camera_deliveries_exposure ON camera_deliveries(exposure_id);",
+    )
+}

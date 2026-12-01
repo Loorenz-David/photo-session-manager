@@ -97,6 +97,21 @@ pub trait StoreTx {
     /// QP4 (CR14): the quick picture of the photo's exposure (through the delivery whose
     /// `final_path` is the photo's RAW).
     fn quick_picture_for_photo(&self, photo_id: i64) -> Result<Option<QuickPicture>>;
+    /// SA4 (CR15): `quick_picture_for_photo` of every photo of the session, by photo id, in one read.
+    fn session_quick_pictures(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, QuickPicture>>;
+    /// SA4 (CR15): the place rows of the session's photos, by photo id, in one read.
+    fn session_place_rows(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, PlaceRow>>;
+    /// SA4 (CR15): the compositions of the session's photos, by photo id, in one read.
+    fn session_compositions(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, Composition>>;
     /// The ledger's exposure insert, inside the caller's transaction (CS5).
     fn insert_exposure(&mut self, exposure: &NewExposure) -> Result<i64>;
     /// R-I25's late match inside the caller's transaction (LR1): the oldest completed delivery

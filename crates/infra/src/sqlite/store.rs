@@ -68,6 +68,7 @@ impl SqliteStore {
         super::ensure::ensure_template_rule_tables(&conn)?;
         super::ensure::ensure_retention_columns(&conn)?;
         super::ensure::ensure_quick_pictures(&conn)?;
+        super::ensure::ensure_view_indexes(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
             default_shape: shape.to_string(),
@@ -500,18 +501,41 @@ fn session_rule_read(conn: &Connection, session_id: i64) -> Result<Option<Sessio
     .transpose()
 }
 
-fn photo_place_read(conn: &Connection, photo_id: i64) -> Result<Option<PlaceRow>> {
-    conn.query_row("SELECT photo_id,slot,place_by_hand,frame_by_hand,released,key_at,key_name,pending_zoom,shot_bound,shot_container_id,pending_frame_x,pending_frame_y FROM photo_places WHERE photo_id=?1", [photo_id], |r| Ok(PlaceRow {
-        photo_id: r.get(0)?, slot: r.get(1)?, place_by_hand: r.get::<_,i64>(2)? != 0,
-        frame_by_hand: r.get::<_,i64>(3)? != 0, released: r.get::<_,i64>(4)? != 0,
-        key_at: r.get(5)?, key_name: r.get(6)?, pending_zoom: r.get(7)?,
+const PLACE_COLUMNS: &str = "pp.photo_id,pp.slot,pp.place_by_hand,pp.frame_by_hand,pp.released,pp.key_at,pp.key_name,pp.pending_zoom,pp.shot_bound,pp.shot_container_id,pp.pending_frame_x,pp.pending_frame_y";
+
+fn place_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PlaceRow> {
+    Ok(PlaceRow {
+        photo_id: r.get(0)?,
+        slot: r.get(1)?,
+        place_by_hand: r.get::<_, i64>(2)? != 0,
+        frame_by_hand: r.get::<_, i64>(3)? != 0,
+        released: r.get::<_, i64>(4)? != 0,
+        key_at: r.get(5)?,
+        key_name: r.get(6)?,
+        pending_zoom: r.get(7)?,
         // CR7 FP3: only beside a pending zoom (an older build clears that, not these columns).
-        pending_frame_position: match (r.get::<_, Option<u8>>(7)?, r.get::<_, Option<u8>>(10)?, r.get::<_, Option<u8>>(11)?) {
+        pending_frame_position: match (
+            r.get::<_, Option<u8>>(7)?,
+            r.get::<_, Option<u8>>(10)?,
+            r.get::<_, Option<u8>>(11)?,
+        ) {
             (Some(_), Some(x), Some(y)) => Some(FramePosition { x, y }),
             _ => None,
         },
-        shot: (r.get::<_, i64>(8)? != 0).then_some(ShotBinding { container_id: r.get(9)? }),
-    })).optional().map_err(db)
+        shot: (r.get::<_, i64>(8)? != 0).then_some(ShotBinding {
+            container_id: r.get(9)?,
+        }),
+    })
+}
+
+fn photo_place_read(conn: &Connection, photo_id: i64) -> Result<Option<PlaceRow>> {
+    conn.query_row(
+        &format!("SELECT {PLACE_COLUMNS} FROM photo_places pp WHERE pp.photo_id=?1"),
+        [photo_id],
+        place_row,
+    )
+    .optional()
+    .map_err(db)
 }
 
 fn template_owner(conn: &Connection, container_id: i64) -> Result<i64> {
@@ -1508,6 +1532,59 @@ impl StoreTx for SqliteTx<'_> {
     }
     fn quick_picture_for_photo(&self, photo_id: i64) -> Result<Option<QuickPicture>> {
         quick_of_photo(&self.tx, photo_id)
+    }
+    fn session_quick_pictures(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, QuickPicture>> {
+        // `quick_of_photo` for every photo of the session in one query (SA4).
+        let mut stmt = self
+            .tx
+            .prepare(&format!(
+                "SELECT {QUICK_COLUMNS},p.id FROM photos p JOIN camera_deliveries d ON \
+                 d.final_path=p.raw_path AND d.state='done' AND d.outcome!='duplicate' JOIN \
+                 quick_pictures q ON q.exposure_id=d.exposure_id WHERE p.session_id=?1 \
+                 ORDER BY p.id,d.id DESC"
+            ))
+            .map_err(db)?;
+        let rows = stmt
+            .query_map([session_id], |r| Ok((r.get::<_, i64>(7)?, quick_row(r)?)))
+            .map_err(db)?;
+        let mut out = std::collections::HashMap::new();
+        for row in rows {
+            let (photo_id, quick) = row.map_err(db)?;
+            out.entry(photo_id).or_insert(quick);
+        }
+        Ok(out)
+    }
+    fn session_place_rows(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, PlaceRow>> {
+        let mut stmt = self
+            .tx
+            .prepare(&format!(
+                "SELECT {PLACE_COLUMNS} FROM photo_places pp JOIN photos p ON p.id=pp.photo_id \
+                 WHERE p.session_id=?1"
+            ))
+            .map_err(db)?;
+        let rows = stmt.query_map([session_id], place_row).map_err(db)?;
+        rows.map(|r| r.map(|row| (row.photo_id, row)).map_err(db))
+            .collect()
+    }
+    fn session_compositions(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, Composition>> {
+        let mut stmt = self
+            .tx
+            .prepare(&format!(
+                "{COMPOSITION_SELECT} JOIN photos p ON p.id=c.photo_id WHERE p.session_id=?1"
+            ))
+            .map_err(db)?;
+        let rows = stmt.query_map([session_id], composition_row).map_err(db)?;
+        rows.map(|r| r.map(|c| (c.photo_id, c)).map_err(db))
+            .collect()
     }
     fn insert_exposure(&mut self, e: &NewExposure) -> Result<i64> {
         insert_exposure_row(&self.tx, e)

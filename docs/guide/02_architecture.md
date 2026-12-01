@@ -1339,9 +1339,22 @@ success is remembered and at most `FOCUS_FRESH_MS` (10 s, `domain/camera.rs`) ol
   409 `composition_changed`, 409 `frame_unknown`) (each with the session guard: a non-active
   `session_id` is 409 `session_changed`), GET `photos/<id>/preview`, `containers/<id>/example`. Handlers only parse,
   check auth and the guard, call core services on a blocking thread and serialize (H8). Log
-  `phone.request route= status= pairing= ms= request= repeat=` (never the token; `ms` = the handler's start to its
+  `phone.request route= status= pairing= ms= request= repeat= view=` (never the token; `ms` = the handler's start to its
   response, CR12 SY6; `request` = the action's request id or `-`, `repeat=true` when a remembered id was answered, CR13
-  RQ5).
+  RQ5; `view=built|cached|-`, CR15 SA2).
+- **One view per revision (CR15 SA1–SA4; `routes.rs::session_at`, `phone/view_cache.rs::ViewCache`).** An action's turn
+  ends once its outcome is stored, before its answer's view is built (SA1). Every answer and `GET /session` that read
+  revision `r` while session `s` is active reuse the one kept view iff it is of `s` at `r` and still valid, else build it
+  and keep it (a failed build keeps nothing). Valid until the earliest of: a shutter the view shows on its way reaching the
+  end of its window (`ViewBuild.holds_until` = min over `hold_times` of `exposed_at + FIFO_WINDOW_MS + 1`) and
+  `VIEW_CACHE_MS` (2 s) after the build, which bounds changes that announce no `session` message (a template or settings
+  edit). Every announced change raises `rev`, so the entry no longer matches. A quick picture's 24 h is never earlier than
+  the 2 s and is not computed. `phone_view_build` (core) reads everything in **one** store transaction with **one**
+  `settle` of the effective template (the current shot is resolved inside it, `CurrentShots::current_in`; the session's
+  compositions, place rows and quick pictures in one query each, `StoreTx::session_*`), and makes the file-system calls
+  (`metadata` per shown picture) after the store's lock is released; each build logs `phone.view` (SA4). `ensure` adds the
+  indexes `camera_exposures(session_id, exposed_at)` and `camera_deliveries(exposure_id)` (`ensure_view_indexes`): CS4a's
+  "on the way" read no longer scans every exposure ever recorded.
 - **Request ids and one action at a time (CR13 RQ1–RQ4; `routes.rs::action`, `phone/requests.rs::RecentRequests`).** Every
   action POST (`capture`, `current`, `retake`, `move`, `classify`, `delete`, the two composition routes) may carry
   `X-PSM-Request: <id>` (`wire::REQUEST_HEADER`; 1–64 of `[A-Za-z0-9_-]`, `wire::request_id`, else 400 `invalid_value`,
