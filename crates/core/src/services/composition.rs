@@ -1,8 +1,8 @@
 use crate::{
     Error, Result,
     domain::composition::{
-        Composition, CompositionKind, CompositionState, CompositionValues, Flip, Orientation,
-        Origin, Shape,
+        Composition, CompositionKind, CompositionState, CompositionValues, Flip, Frame,
+        Orientation, Origin, Shape,
     },
     events::AppEvent,
     mechanisms::composition::{default_rect, turned_frame, validate},
@@ -128,20 +128,7 @@ impl CompositionService {
         crate::services::retention::ensure_photo_not_cleared(self.store.as_ref(), photo_id)?;
         let current = self.store.composition(photo_id)?;
         let frame = current.frame().ok_or(Error::FrameUnknown)?;
-        let values = CompositionValues {
-            kind: CompositionKind::Normal,
-            shape: self.default_shape,
-            orientation: Orientation::Named,
-            quarter_turns: 0,
-            flip: Flip::None,
-            straighten: 0.0,
-            rect: default_rect(
-                CompositionKind::Normal,
-                self.default_shape,
-                Orientation::Named,
-                turned_frame(frame, 0),
-            ),
-        };
+        let values = reset_values(self.default_shape, frame);
         let before = (current.values().ok_or(Error::FrameUnknown)?, current.origin);
         let (result, changed) = self.save(photo_id, &values, Origin::Default)?;
         if changed {
@@ -202,6 +189,25 @@ impl CompositionService {
             self.events.emit(AppEvent::SessionChanged { session_id });
         }
         Ok((result, changed))
+    }
+}
+
+/// A reset's framing on `frame` (the phone's `resetValues(frame, default_shape)`, PH12): the default
+/// shape, named, unturned, its default rect.
+pub fn reset_values(default_shape: Shape, frame: Frame) -> CompositionValues {
+    CompositionValues {
+        kind: CompositionKind::Normal,
+        shape: default_shape,
+        orientation: Orientation::Named,
+        quarter_turns: 0,
+        flip: Flip::None,
+        straighten: 0.0,
+        rect: default_rect(
+            CompositionKind::Normal,
+            default_shape,
+            Orientation::Named,
+            turned_frame(frame, 0),
+        ),
     }
 }
 

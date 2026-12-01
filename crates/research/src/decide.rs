@@ -7,7 +7,9 @@ use std::collections::BTreeMap;
 
 use psm_core::{
     Result,
-    domain::attribute::{AiConfidence, AiStatus, AttributeGroup, CoreType, Definition, Provenance},
+    domain::attribute::{
+        AiConfidence, AiEvidence, AiStatus, AttributeGroup, CoreType, Definition, Provenance,
+    },
     ports::store::StoreTx,
 };
 use serde_json::{Map, Value as Json, json};
@@ -22,11 +24,13 @@ use crate::{
         },
         derived_condition::{LevelValue, derive},
         fingerprint::fingerprint,
+        mentions::map_mentions,
         sites::Site,
         value_map::Stated,
     },
     stages::{
         Asked, Committed, Ctx, DECIDE, ExecuteOutcome, Work, class_of, display, stated_from, step,
+        with_mention_rule,
     },
     store::{self, NewStep, OutputRow},
     writes::{self, WriteOutcome},
@@ -69,6 +73,17 @@ struct Decided {
     confidence: AiConfidence,
     sources: Vec<String>,
     named: Vec<Stated>,
+    evidence: Option<AiEvidence>,
+}
+
+/// The ids of a stored read's photos (EK1; none on an output committed before them).
+fn read_photo_ids(read: &Json) -> Vec<i64> {
+    read["photo_ids"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Json::as_i64)
+        .collect()
 }
 
 fn named_text(named: &[Stated]) -> String {
@@ -161,11 +176,19 @@ impl<'a> Evidence<'a> {
                 Some(PhotoRead {
                     value: read.get("value")?.clone(),
                     sure: read["sure"].as_bool().unwrap_or(false),
+                    photo_ids: read_photo_ids(read),
+                    from_label: false,
                 })
             })
             .or_else(|| {
+                // EK1: a read taken from a label statement keeps that label's photo.
                 self.labels(key).into_iter().find_map(|l| match l.stated {
-                    Stated::Mapped(value) => Some(PhotoRead { value, sure: true }),
+                    Stated::Mapped(value) => Some(PhotoRead {
+                        value,
+                        sure: true,
+                        photo_ids: vec![l.photo_id],
+                        from_label: true,
+                    }),
                     Stated::Unmapped(_) => None,
                 })
             })
@@ -176,7 +199,25 @@ impl<'a> Evidence<'a> {
         Some(PhotoRead {
             value: read.get("value")?.clone(),
             sure: read["sure"].as_bool().unwrap_or(false),
+            photo_ids: read_photo_ids(read),
+            from_label: false,
         })
+    }
+}
+
+/// EK3: a decided field's `evidence` as the Decide call is given it: `{"kind", "photos": [labels]}`
+/// (PN1 labels of its photo ids at the run's start; a photo without one is left out), or null.
+fn evidence_input(ctx: &Ctx<'_>, evidence: Option<&AiEvidence>) -> Json {
+    match evidence {
+        Some(evidence) => json!({
+            "kind": evidence.kind,
+            "photos": evidence
+                .photo_ids
+                .iter()
+                .filter_map(|id| ctx.label_of(*id))
+                .collect::<Vec<_>>(),
+        }),
+        None => Json::Null,
     }
 }
 
@@ -222,6 +263,7 @@ pub(crate) fn decide(ctx: &Ctx<'_>, used: &[Committed], stopped: bool) -> Result
                 confidence,
                 sources: decision.sources,
                 named: decision.named,
+                evidence: decision.evidence,
             }),
             None => {
                 let reason = if !decision.named.is_empty() {
@@ -251,14 +293,34 @@ pub(crate) fn decide(ctx: &Ctx<'_>, used: &[Committed], stopped: bool) -> Result
                 "confidence": d.confidence.as_str(),
                 "sources": d.sources,
                 "others": named_text(&d.named),
+                // EK3: where the value comes from, its photos by their PN1 labels.
+                "evidence": evidence_input(ctx, d.evidence.as_ref()),
             })).collect::<Vec<_>>(),
         });
-        let request = ctx.model_request(Stage::Decide, UNIT, DECIDE, input, Vec::new(), Vec::new());
+        let request = ctx.model_request(
+            Stage::Decide,
+            UNIT,
+            &with_mention_rule(DECIDE),
+            input,
+            Vec::new(),
+            Vec::new(),
+        );
         let (asked, _) = ctx.ask(Stage::Decide, UNIT, request)?;
         match asked {
             Asked::Answer(Answer::Model(reply)) => {
+                // PM3: a reason may name any photo of the session.
+                let table = ctx.session_table();
                 if let Some(map) = reply.output["reasons"].as_object() {
-                    reasons = map.clone();
+                    reasons = map
+                        .iter()
+                        .map(|(key, reason)| {
+                            let reason = match reason.as_str() {
+                                Some(text) => json!(map_mentions(text, &table)),
+                                None => reason.clone(),
+                            };
+                            (key.clone(), reason)
+                        })
+                        .collect();
                 }
             }
             Asked::Answer(_) | Asked::NotDetermined(_) => {}
@@ -323,7 +385,7 @@ pub(crate) fn decide(ctx: &Ctx<'_>, used: &[Committed], stopped: bool) -> Result
             if !d.named.is_empty() {
                 reason = format!("{reason} Other values seen: {}.", named_text(&d.named));
             }
-            let outcome = writes::suggest_in(
+            let outcome = writes::suggest_with_evidence_in(
                 tx,
                 now,
                 integration.as_deref(),
@@ -333,6 +395,7 @@ pub(crate) fn decide(ctx: &Ctx<'_>, used: &[Committed], stopped: bool) -> Result
                 d.confidence,
                 Some(&reason),
                 &d.sources,
+                d.evidence.as_ref(),
             )?;
             writes_out.insert(
                 d.definition.key.clone(),

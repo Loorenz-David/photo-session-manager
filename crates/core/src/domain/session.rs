@@ -49,6 +49,10 @@ pub struct SessionView {
     pub compositions: Vec<crate::domain::composition::Composition>,
     pub publish: Option<LatestPublish>,
     pub upload_states: Vec<Option<String>>,
+    /// QP4 (CR14): per photo, its quick picture's file while it exists.
+    pub quick_previews: Vec<Option<String>>,
+    /// QF3 (CR16): per photo, the exposure of its delivery.
+    pub exposures: Vec<Option<i64>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

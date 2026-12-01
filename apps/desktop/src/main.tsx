@@ -13,6 +13,6 @@ const inSearchWindow = label?.startsWith('search-ui-') ?? false;
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {search ? <SearchWindow sessionId={search.sessionId} initialPhotoId={search.photoId} /> : inSearchWindow ? <p className="p-4 text-sm">This search window could not open. Close it and tap the photo again.</p> : <App />}
+    {search ? <SearchWindow sessionId={search.sessionId} initialPhotoId={search.photoId} initialUrl={search.url} /> : inSearchWindow ? <p className="p-4 text-sm">This search window could not open. Close it and tap the photo again.</p> : <App />}
   </React.StrictMode>,
 );

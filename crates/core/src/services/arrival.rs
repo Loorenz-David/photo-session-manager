@@ -212,6 +212,20 @@ impl ArrivalService {
             None,
         )?;
         let metadata = fs::metadata(&canonical)?;
+        // DF5 (CR12): a file the capture ledger filed (a `done` delivery with this final path and
+        // this size) is complete by construction (received, size-checked and renamed into place
+        // without replacing, 10E R-I27): taken at once, without the stability look.
+        if self
+            .store
+            .filed_delivery_size(&canonical.to_string_lossy())?
+            == Some(metadata.len())
+        {
+            self.pending
+                .lock()
+                .map_err(|e| crate::Error::InvalidData(e.to_string()))?
+                .remove(&canonical);
+            return self.accept(&canonical, PhotoSource::Capture);
+        }
         let now = self.clock.mono();
         let mut pending = self
             .pending
@@ -376,6 +390,34 @@ impl ArrivalService {
                 photo.id,
             ) {
                 tracing::warn!(photo_id = photo.id, %error, "template placement failed; photo kept");
+            }
+            // QP4 (CR14): a photo whose exposure has a quick picture takes its frame (P58's
+            // provisional camera frame) before the embedded-JPEG job runs.
+            match self.store.quick_picture_of_photo(photo.id) {
+                Ok(Some(quick)) => {
+                    match crate::services::quick_pictures::adopt_quick_frame(
+                        self.store.as_ref(),
+                        &photo.raw_path,
+                        &quick,
+                    ) {
+                        // QF5 (CR16): then a framing held on the quick picture becomes the photo's.
+                        Ok(()) => {
+                            if let Err(error) = crate::services::quick_framing::carry(
+                                self.store.as_ref(),
+                                self.clock.now_ms(),
+                                quick.exposure_id,
+                                photo.id,
+                            ) {
+                                tracing::warn!(photo_id = photo.id, %error, "quick.carry_failed");
+                            }
+                        }
+                        Err(error) => {
+                            tracing::warn!(photo_id = photo.id, %error, "quick.frame_failed");
+                        }
+                    }
+                }
+                Ok(None) => {}
+                Err(error) => tracing::warn!(photo_id = photo.id, %error, "quick.read_failed"),
             }
             if let Some(follow) = &self.follow
                 && (source == PhotoSource::Import || self.follow_capture)

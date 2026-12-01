@@ -263,7 +263,7 @@ fn a12_c1c_stage_outputs_one_per_unit_with_fingerprints() {
                 "long_edge": 1024,
                 "model": observe.model,
                 "effort": observe.effort,
-                "instructions_version": 3,
+                "instructions_version": 5,
                 "language": "English",
             })
         )
@@ -515,7 +515,7 @@ fn a12_c3a_units_and_image_sizes() {
     let unreviewed = h.add_photo_with_preview(h.session_id, Classification::Unreviewed);
     let c1 = h.add_photo_with_preview(h.session_id, Classification::Condition);
     let c2 = h.add_photo_with_preview(h.session_id, Classification::Condition);
-    observe(&h, json!({"reads": {}, "marking_photos": [2]}));
+    observe(&h, json!({"reads": {}, "marking_photos": ["2"]}));
     results(&h, &[P_E1]);
     page(&h, P_E1, 7);
     let run = h.start_run(&h.stage_config());
@@ -563,7 +563,7 @@ fn a12_c3a_units_and_image_sizes() {
 fn a12_c3b_label_gives_high_without_sources() {
     let h = Harness::chair();
     let photo = h.add_main_photo_with_preview(h.session_id);
-    observe(&h, json!({"reads": {}, "marking_photos": [1]}));
+    observe(&h, json!({"reads": {}, "marking_photos": ["1"]}));
     h.model.reply(
         Stage::Labels,
         &format!("photo:{photo}"),
@@ -630,6 +630,7 @@ fn a12_c4b_protected_values_are_untouched() {
         ai_reason: None,
         ai_sources: None,
         ai_prior: None,
+        ai_evidence: None,
         updated_at: 5,
     };
     let accepted = Value {
@@ -643,6 +644,7 @@ fn a12_c4b_protected_values_are_untouched() {
         ai_reason: Some("earlier".into()),
         ai_sources: Some(vec![]),
         ai_prior: None,
+        ai_evidence: None,
         updated_at: 6,
     };
     h.put(&human);

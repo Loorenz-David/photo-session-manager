@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { listSessions } from '@/services/sessions';
+import { listSessions, sessionRow } from '@/services/sessions';
 import { onSessionsChanged } from '@/services/events';
 import { notificationsList, onPublishProgress, type NotificationDto } from '@/services/publish';
 import type { RowLabelResponse } from '@/services/bindings';
@@ -10,8 +10,12 @@ export function usePublish(sessionId?: number) {
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const [failedCount, setFailedCount] = useState(0);
   const refresh = useCallback(async () => {
+    if (sessionId && sessionId !== 1) {
+      void sessionRow(sessionId).then(row => setLabel(row?.label ?? null)).catch(() => setLabel(null));
+    } else {
+      setLabel(null);
+    }
     const [list, history] = await Promise.all([listSessions({ filter: 'all', query: null }), notificationsList()]);
-    setLabel(list.groups.flatMap(group => group.rows).find(row => row.id === sessionId)?.label ?? null);
     setFailedCount(list.groups.flatMap(group => group.rows).filter(row => row.publish?.step === 'failed').length);
     setNotifications(history);
   }, [sessionId]);

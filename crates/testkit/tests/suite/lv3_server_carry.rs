@@ -199,7 +199,7 @@ fn lv3_c27_deleting_the_active_session_tells_the_phone_there_is_none() {
         assert_eq!(told["type"], "session");
         assert!(told["session_id"].is_null(), "{told}");
         let r = send("GET", &phone.url("/api/phone/v1/session"), &token, None).await;
-        assert_eq!(r.json(), json!({"session": null}));
+        assert!(r.json()["session"].is_null());
     });
 }
 

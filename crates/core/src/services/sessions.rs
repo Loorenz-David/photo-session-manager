@@ -434,6 +434,27 @@ impl<'a> SessionsService<'a> {
                     .map(|link| link.upload_state))
             })
             .collect::<Result<Vec<_>>>()?;
+        // QP4 (CR14): the quick picture each photo shows until Capture One's preview exists.
+        let quick_previews = photos
+            .iter()
+            .map(|photo| {
+                Ok(self
+                    .store
+                    .quick_picture_of_photo(photo.id)?
+                    .map(|q| q.file)
+                    .filter(|file| std::path::Path::new(file).is_file()))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        // QF3 (CR16): the exposure of each photo (the Mac's editor follows it onto the photo).
+        let mut by_photo = std::collections::HashMap::new();
+        self.store.transaction(&mut |tx| {
+            by_photo = tx.session_photo_exposures(id)?;
+            Ok(())
+        })?;
+        let exposures = photos
+            .iter()
+            .map(|p| by_photo.get(&p.id).copied())
+            .collect();
         Ok(crate::domain::session::SessionView {
             session,
             item,
@@ -446,6 +467,8 @@ impl<'a> SessionsService<'a> {
             photos,
             publish,
             upload_states,
+            quick_previews,
+            exposures,
         })
     }
     pub fn unassigned(&self) -> Result<SessionDto> {
@@ -454,15 +477,118 @@ impl<'a> SessionsService<'a> {
 }
 
 impl SessionsService<'_> {
+    pub fn row(&self, session_id: i64) -> Result<Option<crate::domain::session::SessionRow>> {
+        let Some(record) = self.store.session_list_record(session_id)? else {
+            return Ok(None);
+        };
+        let pictures = self
+            .remote
+            .map(|remote| remote.row_pictures_for(session_id))
+            .transpose()?;
+        let cleared = crate::services::retention::session_cleared(self.store, session_id)?;
+        Ok(Some(self.row_from_record(
+            record,
+            pictures.as_ref(),
+            cleared,
+        )))
+    }
+
+    fn row_from_record(
+        &self,
+        record: crate::domain::session::SessionListRecord,
+        pictures: Option<&crate::services::remote::RowPictures>,
+        cleared: bool,
+    ) -> crate::domain::session::SessionRow {
+        use crate::domain::session::{SessionRow, SessionStatus};
+        use crate::mechanisms::status::row_label;
+        let dto = &record.session;
+        // MC-H3.7: a remote item's row counts its record (the list and pages only;
+        // `ready_session_ids` keeps the raw input, H4 projection r0, L8).
+        let remote_row = pictures
+            .as_ref()
+            .and_then(|pictures| pictures.remote_row(dto.session.id));
+        let mut input = status_input(&record);
+        let (main_count, condition_count, unreviewed_count) = match remote_row {
+            Some(row) => {
+                input.main_count = row.gallery as i64;
+                input.unreviewed_count = 0;
+                input.non_deleted_missing_preview_count = 0;
+                (row.gallery as i64, row.condition as i64, 0)
+            }
+            None => (dto.main_count, dto.condition_count, dto.unreviewed_count),
+        };
+        let cleared_or_remote = cleared || remote_row.is_some();
+        let label = if cleared_or_remote {
+            // MC-H3.7: "Archived in Shopify" for both kinds, unless a publish of theirs is
+            // running, held, failed or cancelled.
+            use crate::domain::session::RowLabel;
+            match row_label(input) {
+                label @ (RowLabel::WaitingForYou(_)
+                | RowLabel::Publishing(_)
+                | RowLabel::PublishFailed
+                | RowLabel::PublishCancelled
+                | RowLabel::DescriptionFailed) => label,
+                _ => RowLabel::Archived,
+            }
+        } else {
+            row_label(input)
+        };
+        // MC-H3.7A (09C §14.3): a shop-only row whose label is "Archived in Shopify" is
+        // Published; while a publish of it shows through, `derive_status` as for any row.
+        let status = row_status(remote_row.as_ref(), label, input);
+        let label = if !cleared_or_remote
+            && status == SessionStatus::Publishing
+            && record.waiting_for_editor
+        {
+            // Changelog 45 (P65): the publish waits for Capture One to load its photos.
+            crate::domain::session::RowLabel::WaitingForEditor
+        } else {
+            label
+        };
+        let progress = if let crate::domain::session::RowLabel::Publishing(pct) = label {
+            Some(pct)
+        } else {
+            None
+        };
+        let adjusted = record.cover_adjusted_preview_path.as_deref();
+        let original = record.cover_original_preview_path.as_deref();
+        let (cover, cover_pending) = match pictures {
+            Some(pictures) => pictures.row_picture(dto.session.id, adjusted, original),
+            None => (
+                crate::services::remote::local_picture(adjusted, original),
+                false,
+            ),
+        };
+        SessionRow {
+            id: dto.session.id,
+            sku: record.sku,
+            item_type: record.item_type,
+            title: record.title,
+            main_count,
+            condition_count,
+            unreviewed_count,
+            status,
+            label,
+            progress,
+            last_activity_at: dto.session.last_activity_at,
+            created_at: dto.session.created_at,
+            arranged: dto.session.arranged_at.is_some(),
+            cover_preview_path: cover.map(|path| path.to_string_lossy().into_owned()),
+            cover_pending,
+            publish: record.publish,
+            changes: dto.changes,
+        }
+    }
+
     pub fn list(
         &self,
         filter: crate::domain::session::ListFilter,
         query: Option<String>,
     ) -> Result<crate::domain::session::SessionList> {
         use crate::domain::session::{
-            ListCounts, ListFilter, ListGroup, SessionList, SessionRow, SessionStatus,
+            ListCounts, ListFilter, ListGroup, SessionList, SessionStatus,
         };
-        use crate::mechanisms::{status::row_label, time::group_by_activity};
+        use crate::mechanisms::time::group_by_activity;
         let records = self.store.session_list_records()?;
         // MC-H1.1: one read of the remote inputs for every row (none without remote items).
         let pictures = self
@@ -479,97 +605,23 @@ impl SessionsService<'_> {
         };
         let mut rows = Vec::new();
         for record in records {
-            let dto = &record.session;
-            // MC-H3.7: a remote item's row counts its record (the list and pages only;
-            // `ready_session_ids` keeps the raw input, H4 projection r0, L8).
-            let remote_row = pictures
-                .as_ref()
-                .and_then(|pictures| pictures.remote_row(dto.session.id));
-            let mut input = status_input(&record);
-            let (main_count, condition_count, unreviewed_count) = match remote_row {
-                Some(row) => {
-                    input.main_count = row.gallery as i64;
-                    input.unreviewed_count = 0;
-                    input.non_deleted_missing_preview_count = 0;
-                    (row.gallery as i64, row.condition as i64, 0)
-                }
-                None => (dto.main_count, dto.condition_count, dto.unreviewed_count),
-            };
-            let cleared_or_remote = cleared.contains(&dto.session.id) || remote_row.is_some();
-            let label = if cleared_or_remote {
-                // MC-H3.7: "Archived in Shopify" for both kinds, unless a publish of theirs is
-                // running, held, failed or cancelled.
-                use crate::domain::session::RowLabel;
-                match row_label(input) {
-                    label @ (RowLabel::WaitingForYou(_)
-                    | RowLabel::Publishing(_)
-                    | RowLabel::PublishFailed
-                    | RowLabel::PublishCancelled
-                    | RowLabel::DescriptionFailed) => label,
-                    _ => RowLabel::Archived,
-                }
-            } else {
-                row_label(input)
-            };
-            // MC-H3.7A (09C §14.3): a shop-only row whose label is "Archived in Shopify" is
-            // Published; while a publish of it shows through, `derive_status` as for any row.
-            let status = row_status(remote_row.as_ref(), label, input);
+            let record_id = record.session.session.id;
+            let row = self.row_from_record(record, pictures.as_ref(), cleared.contains(&record_id));
             counts.all += 1;
-            if status == SessionStatus::Published {
+            if row.status == SessionStatus::Published {
                 counts.published += 1;
             } else {
                 counts.open += 1;
             }
-            if (filter == ListFilter::Open && status == SessionStatus::Published)
-                || (filter == ListFilter::Published && status != SessionStatus::Published)
+            if (filter == ListFilter::Open && row.status == SessionStatus::Published)
+                || (filter == ListFilter::Published && row.status != SessionStatus::Published)
                 || (!query.is_empty()
-                    && !record.title.to_lowercase().contains(&query)
-                    && !record.sku.to_lowercase().contains(&query))
+                    && !row.title.to_lowercase().contains(&query)
+                    && !row.sku.to_lowercase().contains(&query))
             {
                 continue;
             }
-            let label = if !cleared_or_remote
-                && status == SessionStatus::Publishing
-                && record.waiting_for_editor
-            {
-                // Changelog 45 (P65): the publish waits for Capture One to load its photos.
-                crate::domain::session::RowLabel::WaitingForEditor
-            } else {
-                label
-            };
-            let progress = if let crate::domain::session::RowLabel::Publishing(pct) = label {
-                Some(pct)
-            } else {
-                None
-            };
-            let adjusted = record.cover_adjusted_preview_path.as_deref();
-            let original = record.cover_original_preview_path.as_deref();
-            let (cover, cover_pending) = match &pictures {
-                Some(pictures) => pictures.row_picture(dto.session.id, adjusted, original),
-                None => (
-                    crate::services::remote::local_picture(adjusted, original),
-                    false,
-                ),
-            };
-            rows.push(SessionRow {
-                id: dto.session.id,
-                sku: record.sku,
-                item_type: record.item_type,
-                title: record.title,
-                main_count,
-                condition_count,
-                unreviewed_count,
-                status,
-                label,
-                progress,
-                last_activity_at: dto.session.last_activity_at,
-                created_at: dto.session.created_at,
-                arranged: dto.session.arranged_at.is_some(),
-                cover_preview_path: cover.map(|path| path.to_string_lossy().into_owned()),
-                cover_pending,
-                publish: record.publish,
-                changes: dto.changes,
-            });
+            rows.push(row);
         }
         // Changelog 46 (1): creation order, newest created on top, grouped by creation time;
         // opening, editing, capturing into or publishing a session never moves it.

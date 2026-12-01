@@ -21,6 +21,10 @@ export function TemplateInfoDialog({ view, open, onOpenChange }: { view: Templat
     <DialogContent className="template-info-dialog sm:max-w-3xl">
       <DialogTitle>Shooting template</DialogTitle>
       <DialogDescription>{shooting ? 'Containers in the order you shoot them.' : 'Containers in final image order.'}</DialogDescription>
+      {/* CR8 RU7, CR10 RU7 amended (10G §11 rule 5, §12 rule 1): the set this session follows. */}
+      <p className="template-info-rule" data-testid="template-rule">
+        {`Set in use: ${view.rule_name ?? 'Original'}`}
+      </p>
       <div className="template-order-switch" role="group" aria-label="Order">
         <button type="button" aria-pressed={!shooting} onClick={() => setOrder('final')}>Final order</button>
         <button type="button" aria-pressed={shooting} onClick={() => setOrder('shooting')}>Shooting order</button>

@@ -38,7 +38,7 @@ vi.mock('@/services/writer', () => ({
 }));
 vi.mock('@/services/sessions', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/sessions')>()),
-  listSessions: vi.fn(), sessionsPage: vi.fn(),
+  listSessions: vi.fn(), sessionRow: vi.fn(), sessionsPage: vi.fn(),
   arrangeNext: vi.fn(),
   previewUrl: (path: string) => `asset://${path}`,
 }));
@@ -61,7 +61,7 @@ import { FormDialog } from '@/features/form/FormDialog';
 import { Header } from '@/features/shell/Header';
 import { getForm } from '@/services/attributes';
 import { researchOverview, researchStatus } from '@/services/research';
-import { listSessions, sessionsPage } from '@/services/sessions';
+import { listSessions, sessionRow, sessionsPage } from '@/services/sessions';
 import { answerFromList } from '@/features/sessions/__tests__/pageFromList';
 import { writerRequest, writerStatus } from '@/services/writer';
 
@@ -92,7 +92,7 @@ function form(details: FormField[], product: FormField[] = []): Form {
   return { item_id: ITEM.id, item_type_from_integration: false, groups: [g('details', details), g('condition', []), g('product', product)] };
 }
 function research(): ResearchStatus {
-  return { reason: null, run: { id: 1, state: 'finished', trigger: 'arranged', stage_reached: null, error: null }, steps: [], fields_filled: 0, to_review: 0, can_run: true, wait_ends_at: null, queue: null };
+  return { reason: null, run: { id: 1, cost_micro_usd: 0, state: 'finished', trigger: 'arranged', stage_reached: null, error: null }, steps: [], fields_filled: 0, to_review: 0, can_run: true, wait_ends_at: null, queue: null };
 }
 function writer(): WriterStatus {
   return {
@@ -176,6 +176,7 @@ it('w3_c7d_the_headers_next_to_review_asks_the_writer_before_the_queue_moves_on'
     arranged: true, publish: null, changes: null,
   } as SessionRowResponse_Serialize;
   vi.mocked(listSessions).mockResolvedValue({ groups: [{ label: 'Today', rows: [row] }], counts: { open: 1, published: 0, all: 1 }, unassigned_count: 0 });
+  vi.mocked(sessionRow).mockResolvedValue(row);
   vi.mocked(researchOverview).mockResolvedValue([{ session_id: 3, state: 'done', position: null, to_review: 0, reason: null } as SessionResearch]);
   const onNext = vi.fn();
   render(<Header sessionId={3} theme="light" onThemeChange={() => undefined} onNewSession={() => undefined} reviewQueue={{ left: 2, onNext }} />);

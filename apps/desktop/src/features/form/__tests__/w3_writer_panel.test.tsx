@@ -21,7 +21,7 @@ it('w3_c10a_a_finished_write_run_shows_what_it_used_why_what_the_check_found_and
   render(
     <WriterPanel
       status={status({
-        run: { id: 9, state: 'finished', trigger: 'write', stage_reached: 'write', error: null },
+        run: { id: 9, cost_micro_usd: 0, state: 'finished', trigger: 'write', stage_reached: 'write', error: null },
         inputs: { fields: 12, note: 5, listings: ['Mogensen J39 chair', 'Beech dining chair', 'FDB J39'] },
         texts: [
           { key: 'product.title', label: 'Title', flagged: false, hits: [], reason: 'Maker and model from the fields.', facts: ['Designer', 'Model'], outcome: 'written' },

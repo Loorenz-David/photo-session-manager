@@ -40,10 +40,12 @@ function photo(id: number, classification: Photo['classification'], position: nu
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
+    exposure_id: null,
   };
 }
 
-const container = (final_no: number, shoot_no: number, presets = { split: false, shape: null as string | null, zoom: 0 },
+const container = (final_no: number, shoot_no: number, presets = { split: false, shape: null as string | null, zoom: 0, frame_position: { x: 50, y: 50 } },
   name: string | null = null, description: string | null = null) => ({
   id: 100 + final_no, final_no, shoot_no, example_file: `${final_no}.jpg`, example_path: `/templates/8/${final_no}.jpg`, presets, name, description,
 });
@@ -53,15 +55,18 @@ function chairView(slots: Array<[number, number | null]>, next_shot: number | nu
   return {
     templated: true,
     template_id: 8,
-    containers: [container(1, 2), container(2, 1), container(3, 3, { split: true, shape: null, zoom: 20 })],
+    containers: [container(1, 2), container(2, 1), container(3, 3, { split: true, shape: null, zoom: 20, frame_position: { x: 50, y: 50 } })],
     photos: slots.map(([photo_id, slot]) => ({ photo_id, slot, by_hand: false, differs: false })),
     differs: 0,
     can_shift_back: false,
+    rule_name: null,
+    item_type: 'Chair',
+    incoming: [],
     next_shot,
   };
 }
 
-const untemplated: TemplateView = { templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null };
+const untemplated: TemplateView = { templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null, rule_name: null, item_type: '', incoming: [] };
 
 function panel(photos: Photo[], templateView: TemplateView) {
   render(

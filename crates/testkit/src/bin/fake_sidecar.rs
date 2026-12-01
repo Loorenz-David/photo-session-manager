@@ -256,6 +256,15 @@ fn main() {
         );
         return;
     }
+    // CR18 (LO's fixture): `ignore_term` ignores SIGTERM, so only SIGKILL ends it.
+    if behaviour
+        .get("ignore_term")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        // SAFETY: setting a signal's disposition to "ignore" runs no code in the handler.
+        unsafe { libc::signal(libc::SIGTERM, libc::SIG_IGN) };
+    }
     let pid = std::process::id();
     append(&rec.join("pids"), &pid.to_string());
     fs::write(

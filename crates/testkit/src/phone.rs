@@ -12,6 +12,7 @@ use psm_integrations::{
     AppHandles,
     phone::{
         host::HostInfo,
+        link::{Interface, LinkProbe, LinkSample},
         pairing::PhonePairings,
         server::{HandlesFn, PhoneConfig, PhoneServer, PhoneTimings},
     },
@@ -34,6 +35,54 @@ impl HostInfo for TestHost {
     }
 }
 
+/// CR5: the Mac's link as the test sets it (no CoreWLAN, no real interfaces). By default one
+/// interface, `lo0` 127.0.0.1/8 (so a test client's `via` is `lo0`), and an empty sample.
+pub struct FakeLink {
+    sample: Mutex<LinkSample>,
+    interfaces: Mutex<Vec<Interface>>,
+}
+
+impl FakeLink {
+    pub fn new(sample: LinkSample, interfaces: Vec<Interface>) -> Arc<Self> {
+        Arc::new(Self {
+            sample: Mutex::new(sample),
+            interfaces: Mutex::new(interfaces),
+        })
+    }
+    /// `lo0` 127.0.0.1/255.0.0.0, loopback, running.
+    pub fn loopback() -> Interface {
+        Interface {
+            name: "lo0".into(),
+            ipv4: Ipv4Addr::LOCALHOST,
+            netmask: Ipv4Addr::new(255, 0, 0, 0),
+            loopback: true,
+            ethernet: false,
+            running: true,
+        }
+    }
+    pub fn set_sample(&self, sample: LinkSample) {
+        *self.sample.lock().unwrap() = sample;
+    }
+}
+
+impl Default for FakeLink {
+    fn default() -> Self {
+        Self {
+            sample: Mutex::new(LinkSample::default()),
+            interfaces: Mutex::new(vec![Self::loopback()]),
+        }
+    }
+}
+
+impl LinkProbe for FakeLink {
+    fn sample(&self) -> LinkSample {
+        self.sample.lock().unwrap().clone()
+    }
+    fn interfaces(&self) -> Vec<Interface> {
+        self.interfaces.lock().unwrap().clone()
+    }
+}
+
 pub struct TestPhone {
     pub server: PhoneServer,
     /// Holds `web/` (the web root) and `secret` beside it.
@@ -41,7 +90,7 @@ pub struct TestPhone {
 }
 
 impl TestPhone {
-    /// Short timings: ping 200 ms, idle close 600 ms, stalled write close 500 ms.
+    /// Short timings: ping 200 ms, idle close 600 ms, stalled write close 500 ms (report 10 s).
     pub fn start(a: &TestApp) -> Self {
         Self::start_with(
             a,
@@ -49,13 +98,19 @@ impl TestPhone {
                 ping: Duration::from_millis(200),
                 idle_close: Duration::from_millis(600),
                 stall_close: Duration::from_millis(500),
+                report: Duration::from_secs(10),
             },
         )
     }
 
     pub fn start_with(a: &TestApp, timings: PhoneTimings) -> Self {
+        Self::start_with_link(a, timings, Arc::new(FakeLink::default()))
+    }
+
+    /// CR5: the server with the test's link (`live.link`, `via=`).
+    pub fn start_with_link(a: &TestApp, timings: PhoneTimings, link: Arc<dyn LinkProbe>) -> Self {
         let handles = a.app.handles();
-        Self::start_resolving(a, timings, Arc::new(move || Ok(handles.clone())))
+        Self::start_resolving(a, timings, Arc::new(move || Ok(handles.clone())), link)
     }
 
     /// The server resolves its handles from `current` on every request, as the desktop does from
@@ -66,10 +121,16 @@ impl TestPhone {
             a,
             PhoneTimings::default(),
             Arc::new(move || Ok(current.lock().unwrap().clone())),
+            Arc::new(FakeLink::default()),
         )
     }
 
-    fn start_resolving(a: &TestApp, timings: PhoneTimings, handles: HandlesFn) -> Self {
+    fn start_resolving(
+        a: &TestApp,
+        timings: PhoneTimings,
+        handles: HandlesFn,
+        link: Arc<dyn LinkProbe>,
+    ) -> Self {
         let dir = tempfile::tempdir().expect("temp web root");
         let web = dir.path().join("web");
         std::fs::create_dir_all(web.join("assets")).unwrap();
@@ -84,6 +145,7 @@ impl TestPhone {
                 web_root: Some(web),
                 timings,
                 host: Arc::new(TestHost),
+                link,
             },
             handles,
             a.live_hub(),

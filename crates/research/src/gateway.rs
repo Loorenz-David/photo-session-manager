@@ -350,7 +350,8 @@ impl CallGateway {
                                 redaction_hit: hit,
                             },
                         )?;
-                        store::add_run_cost(tx.conn(), run_id, plan.cost)
+                        store::add_run_cost(tx.conn(), run_id, plan.cost)?;
+                        store::record_call_cost(tx.conn(), plan.call_id)
                     })?;
                     return Ok(Called {
                         outcome: GatewayOutcome::Answered(answer),
@@ -412,6 +413,7 @@ impl CallGateway {
                             store::delete_outbound(conn, plan.call_id)?;
                         }
                         store::add_run_cost(conn, run_id, plan.cost)?;
+                        store::record_call_cost(conn, plan.call_id)?;
                         if fail_run {
                             store::set_stage_reached(conn, run_id, stage.as_str())?;
                             store::set_run_state(
@@ -545,6 +547,7 @@ impl CallGateway {
                     },
                 )?;
                 store::add_run_cost(conn, run_id, cost)?;
+                store::record_call_cost(conn, call.id)?;
             }
             Ok(open.len())
         })

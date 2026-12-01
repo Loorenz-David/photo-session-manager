@@ -432,6 +432,7 @@ fn w2_c18e_an_earlier_writer_text_is_replaced_and_its_prior_kept() {
         ai_reason: Some("Earlier.".into()),
         ai_sources: Some(Vec::new()),
         ai_prior: Some(prior.clone()),
+        ai_evidence: None,
         updated_at: h.now(),
     };
     h.put(&row);

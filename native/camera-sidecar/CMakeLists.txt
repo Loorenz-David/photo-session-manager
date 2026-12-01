@@ -5,7 +5,8 @@ project(camera_sidecar LANGUAGES CXX)
 # Session Manager camera sidecar (imported from the Sony camera lab's `crlab`).
 #
 #   Always built (no SDK needed):
-#     crlab_core            logging, transport manager, sha256, diagnostics, percent-decoding
+#     crlab_core            logging, transport manager, sha256, diagnostics, percent-decoding,
+#                           the shutter control (CR19; no SDK type)
 #     crlab-usb-watch       IOKit Sony USB hot-plug monitor (diagnostics)
 #     camera_sidecar_tests  transport manager tests (mock camera), registered with ctest
 #   camera-sidecar          the sidecar executable:
@@ -36,6 +37,9 @@ option(CAMERA_SIDECAR_WITH_SDK "Build camera-sidecar against the Sony SDK found 
 set(CRSDK_ROOT "" CACHE PATH "Extracted Sony Camera Remote SDK (CrSDK_vX_Mac); required with CAMERA_SIDECAR_WITH_SDK=ON")
 
 add_compile_options(-Wall -Wextra -Wno-unused-parameter)
+# HC2 (CR6): the helper's build identity in `sdk.init build=`; tools/sidecar/build.sh passes the git revision.
+set(CRLAB_BUILD_ID "unknown" CACHE STRING "Build identity reported in sdk.init (git short revision, -dirty)")
+add_compile_definitions(CRLAB_BUILD_ID="${CRLAB_BUILD_ID}")
 
 # ----------------------------------------------------------------- core
 add_library(crlab_core STATIC
@@ -44,6 +48,7 @@ add_library(crlab_core STATIC
   src/transport_manager.cpp
   src/sha256_macos.cpp
   src/diagnostics.cpp
+  src/shutter_control.cpp
 )
 target_include_directories(crlab_core PUBLIC include)
 
@@ -55,12 +60,25 @@ add_executable(crlab-usb-watch src/usb_watch_main.cpp)
 target_link_libraries(crlab-usb-watch PRIVATE crlab_core crlab_usb)
 
 enable_testing()
-add_executable(camera_sidecar_tests tests/test_transport_manager.cpp tests/test_fingerprint_policy.cpp src/sdk_adapter.cpp src/sdk_stub.cpp)
+add_executable(camera_sidecar_tests tests/test_transport_manager.cpp tests/test_fingerprint_policy.cpp tests/test_reach.cpp src/sdk_adapter.cpp src/reach.cpp src/sdk_stub.cpp)
 target_link_libraries(camera_sidecar_tests PRIVATE crlab_core crlab_usb)
 add_test(NAME transport_manager COMMAND camera_sidecar_tests)
 add_executable(camera_liveview_tests tests/test_liveview.cpp)
 target_link_libraries(camera_liveview_tests PRIVATE crlab_core)
 add_test(NAME liveview COMMAND camera_liveview_tests)
+# FH1–FH3, NR1–NR4 (CR19): the focus hold, the shutter, the retry and the association on a fake camera.
+add_executable(camera_shutter_control_tests tests/test_shutter_control.cpp)
+target_link_libraries(camera_shutter_control_tests PRIVATE crlab_core)
+add_test(NAME shutter_control COMMAND camera_shutter_control_tests)
+# HE1 (CR18): the helper's stdin guard on a real pipe.
+add_executable(camera_eof_guard_tests tests/test_eof_guard.cpp src/eof_guard.cpp)
+target_include_directories(camera_eof_guard_tests PRIVATE include)
+add_test(NAME eof_guard COMMAND camera_eof_guard_tests)
+# HE2 (CR18): `camera-sidecar version` names the build it was configured with.
+function(crlab_version_build_test)
+  add_test(NAME version_build COMMAND camera-sidecar version)
+  set_tests_properties(version_build PROPERTIES PASS_REGULAR_EXPRESSION "\"build\":\"${CRLAB_BUILD_ID}\"")
+endfunction()
 
 set(CRLAB_SDK_SOURCES
   src/camera_discovery.cpp
@@ -69,12 +87,13 @@ set(CRLAB_SDK_SOURCES
   src/camera_capture.cpp
   src/live_view.cpp
 )
-set(CRLAB_CLI_SOURCES src/main.cpp src/sdk_adapter.cpp src/live_runner.cpp)
+set(CRLAB_CLI_SOURCES src/main.cpp src/sdk_adapter.cpp src/reach.cpp src/live_runner.cpp src/eof_guard.cpp)
 
 if(NOT CAMERA_SIDECAR_WITH_SDK)
   message(STATUS "camera-sidecar: stub backend (no camera access). Pass -DCAMERA_SIDECAR_WITH_SDK=ON -DCRSDK_ROOT=<dir> for the SDK build.")
   add_executable(camera-sidecar ${CRLAB_CLI_SOURCES} src/sdk_stub.cpp)
   target_link_libraries(camera-sidecar PRIVATE crlab_core crlab_usb)
+  crlab_version_build_test()
   return()
 endif()
 
@@ -172,6 +191,7 @@ target_include_directories(camera-sidecar SYSTEM PRIVATE "${CRLAB_SDK_INCLUDE_DI
 target_include_directories(camera-sidecar PRIVATE "${_gen}")
 target_link_libraries(camera-sidecar PRIVATE crlab_core crlab_usb "${CRLAB_SDK_CORE_LIB}")
 set_target_properties(camera-sidecar PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE BUILD_RPATH "@executable_path" INSTALL_RPATH "@executable_path")
+crlab_version_build_test()
 
 # Runtime layout for running the build-directory binary on the build machine only: the SDK loads
 # libCr_Core and the CrAdapter plug-ins relative to the executable. These copies stay in the build

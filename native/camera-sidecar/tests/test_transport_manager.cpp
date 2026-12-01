@@ -767,6 +767,8 @@ TEST_CASE("P57 C7(a) cached Wi-Fi endpoint connects before discovery and failure
   ConnectOptions options;
   options.ip = "192.0.2.5";
   SdkCameraAdapter adapter(log, options);
+  // CR12 DF1: the camera answers the reach check (no packet leaves the Mac in this test).
+  adapter.set_reach([](const std::string&, uint16_t, int) { return Reach::Reachable; });
   auto direct = adapter.discover(Transport::Wifi);
   CHECK_EQ(direct.size(), static_cast<size_t>(1));
   CHECK_EQ(direct[0].address, "direct-ip:192.0.2.5");

@@ -3,11 +3,14 @@ pub mod camera;
 pub mod commerce;
 pub mod conversations;
 pub mod editing;
+pub mod item_pick;
 pub mod labels;
 pub mod phone;
 pub mod photo_files;
+pub mod quit;
 pub mod render_output;
 pub mod session_delete;
+pub mod session_switch;
 
 use psm_research::{api::ResearchApi, writer::api::WriterApi};
 
@@ -758,6 +761,9 @@ impl App {
         previews.imaging = imaging.clone();
         previews.export_staging = Some(export.clone());
         previews.health = Some(health.clone());
+        previews.quick = Some(Arc::new(
+            psm_core::services::quick_pictures::QuickPictures::new(store.clone(), paths.quick()),
+        ));
         let copied_exports = Arc::new(CopiedExports::default());
         previews.copied_exports = Some(copied_exports.clone());
         let previews = Arc::new(previews);

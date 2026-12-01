@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { ExternalLink } from '@/components/ExternalLink';
-import { ActionButton } from '@/components/ui/action-button';
+import { ResearchLink } from '@/components/ResearchLink';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { AttributeValue } from '@/services/attributes';
+import { MentionText } from '@/components/photo/PhotoMention';
 import { AiPill } from './AiPill';
+import { EvidenceLine, readFromPhotos } from './EvidenceLine';
 
 /** Shown text of a value held as JSON text: a string without quotes, a list joined, a measurement with its unit. */
 export function jsonText(text: string): string {
@@ -50,6 +51,7 @@ type SuggestionBodyProps = {
   onAct?: () => void;
   /** A11: the AI review tab says what the field held before, also when it was empty. */
   showPrior?: boolean;
+  sessionId?: number;
 };
 
 /**
@@ -58,7 +60,7 @@ type SuggestionBodyProps = {
  * conflict shows the previous value and where it came from, and Keep previous / Use suggestion / Edit instead (MC-A10).
  * Shared by the AI pill's popover and the AI review tab (A11): both offer the same actions under the same rules.
  */
-export function SuggestionBody({ value, onLooksRight, onClear, onSeeResearch, conflict, onAct = () => undefined, showPrior = false }: SuggestionBodyProps) {
+export function SuggestionBody({ value, onLooksRight, onClear, onSeeResearch, conflict, onAct = () => undefined, showPrior = false, sessionId }: SuggestionBodyProps) {
   const act = (action: () => void) => () => {
     onAct();
     action();
@@ -66,6 +68,7 @@ export function SuggestionBody({ value, onLooksRight, onClear, onSeeResearch, co
   const prior = conflict || showPrior ? value.ai_prior : null;
   return (
     <>
+      <EvidenceLine value={value} sessionId={sessionId} />
       <p className="text-xs font-semibold text-(--ai-foreground)" data-confidence-label>
         {CONFIDENCE_LABEL[value.ai_confidence ?? ''] ?? 'AI suggestion'}
       </p>
@@ -83,12 +86,13 @@ export function SuggestionBody({ value, onLooksRight, onClear, onSeeResearch, co
           </p>
         )
       )}
-      {value.ai_reason && <p className="text-xs text-muted-foreground">{value.ai_reason}</p>}
-      {(value.ai_sources ?? []).length > 0 && (
+      {value.ai_reason && <p className="text-xs text-muted-foreground" data-reason><MentionText text={value.ai_reason} /></p>}
+      {/* EK4: a value read from photos lists its agreeing listings only from the evidence line. */}
+      {!readFromPhotos(value) && (value.ai_sources ?? []).length > 0 && (
         <ul className="flex flex-col gap-0.5 text-xs" aria-label="Sources">
           {(value.ai_sources ?? []).map(source => (
             <li key={source} className="truncate">
-              <ExternalLink href={source} />
+              <ResearchLink href={source} sessionId={sessionId} />
             </li>
           ))}
         </ul>
@@ -96,12 +100,13 @@ export function SuggestionBody({ value, onLooksRight, onClear, onSeeResearch, co
       {conflict ? (
         <>
           <div className="flex flex-wrap gap-1.5">
-            <ActionButton size="sm" variant="outline" action={async () => { onAct(); await conflict.onKeepPrevious(); }}>
+            {/* CR17 IR1: the decision shows at the tap; nothing waits for its call. */}
+            <Button size="sm" variant="outline" onClick={act(() => void conflict.onKeepPrevious())}>
               Keep previous
-            </ActionButton>
-            <ActionButton size="sm" action={async () => { onAct(); await conflict.onUseSuggestion(); }}>
+            </Button>
+            <Button size="sm" onClick={act(() => void conflict.onUseSuggestion())}>
               Use suggestion
-            </ActionButton>
+            </Button>
             <Button size="sm" variant="outline" onClick={act(conflict.onEdit)}>
               Edit
             </Button>
@@ -116,13 +121,13 @@ export function SuggestionBody({ value, onLooksRight, onClear, onSeeResearch, co
       ) : (
         <div className="flex gap-1.5">
           {value.ai_status === 'suggested' && (
-            <ActionButton size="sm" action={async () => { onAct(); await onLooksRight(); }}>
+            <Button size="sm" onClick={act(() => void onLooksRight())}>
               Looks right
-            </ActionButton>
+            </Button>
           )}
-          <ActionButton size="sm" variant="outline" action={async () => { onAct(); await onClear(); }}>
+          <Button size="sm" variant="outline" onClick={act(() => void onClear())}>
             Clear
-          </ActionButton>
+          </Button>
           <Button size="sm" variant="ghost" onClick={act(onSeeResearch)}>
             See research
           </Button>
@@ -145,7 +150,7 @@ type AiPopoverProps = {
 };
 
 /** The AI pill's popover (ch08): the suggestion's body under the pill. */
-export function AiPopover({ value, label, onLooksRight, onClear, onSeeResearch, conflict, openSignal }: AiPopoverProps) {
+export function AiPopover({ value, label, onLooksRight, onClear, onSeeResearch, conflict, openSignal, sessionId }: AiPopoverProps & { sessionId?: number }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (openSignal) setOpen(true);
@@ -156,7 +161,7 @@ export function AiPopover({ value, label, onLooksRight, onClear, onSeeResearch, 
         <AiPill confidence={value.ai_confidence} />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80" aria-label={`AI suggestion for ${label}`}>
-        <SuggestionBody value={value} onLooksRight={onLooksRight} onClear={onClear} onSeeResearch={onSeeResearch} conflict={conflict} onAct={() => setOpen(false)} />
+        <SuggestionBody value={value} onLooksRight={onLooksRight} onClear={onClear} onSeeResearch={onSeeResearch} conflict={conflict} sessionId={sessionId} onAct={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
   );

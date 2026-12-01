@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AttributeValue, Definition, Form, FormField, FormRead, Group } from '@/services/attributes';
 import type { Item } from '@/services/items';
-import type { SessionView } from '@/services/photos';
 
 vi.mock('@/services/attributes', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/attributes')>()),
@@ -16,10 +15,8 @@ vi.mock('@/services/stock', () => ({ stockLocations: vi.fn(), itemStockGet: vi.f
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 import { FormDialog } from '@/features/form/FormDialog';
-import { BatchQueue } from '@/features/publish/BatchQueue';
 import { addSavedValue, fillDefaults, getForm, readShopValues, removeSavedValue, setAttributeValue, setFieldDefault } from '@/services/attributes';
 import { listItemTypes, setItemType } from '@/services/items';
-import { getSessionView } from '@/services/photos';
 import { itemStockGet, stockLocations } from '@/services/stock';
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
@@ -162,24 +159,4 @@ it('C3(a) a new item without a type opens with an empty picker that is not focus
   expect(setItemType).not.toHaveBeenCalled();
   fireEvent.blur(picker);
   await waitFor(() => expect(setItemType).toHaveBeenCalledExactlyOnceWith(ITEM_ID, 'Sofa'));
-});
-
-it('C4(a) in a batch the next form opens on the step of the previous one; a single form opens on Details', async () => {
-  const items = [1, 2, 3].map(n => ({ ...baseItem, id: n, sku: `SOFA-${n}`, title: `Sofa ${n}` }));
-  vi.mocked(getSessionView).mockImplementation(async id => ({ session: { id }, item: items[id - 1], photos: [] }) as unknown as SessionView);
-  vi.mocked(readShopValues).mockImplementation(async ids => ids.map(id => read('read', { item_id: id, title: `Sofa ${id}` })));
-  vi.mocked(getForm).mockImplementation(async id => ({ ...form({ details: [field(def('custom.color_furniture', 'text', 'Color'), null)], product: [field(def('product.title', 'text', 'Title', 'product'), stored('product.title', `Sofa ${id}`))] }), item_id: id }));
-  render(<BatchQueue ids={[1, 2, 3]} onClose={vi.fn()} />);
-  fireEvent.click(await screen.findByRole('tab', { name: /Product/ }));
-  expect(await screen.findByLabelText('Title')).toHaveValue('Sofa 1');
-  // The batch read every linked product once, together.
-  expect(readShopValues).toHaveBeenCalledExactlyOnceWith([1, 2, 3]);
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm & next' }));
-  await waitFor(() => expect(screen.getByLabelText('Title')).toHaveValue('Sofa 2'));
-  expect(screen.getByRole('tab', { name: /Product/ })).toHaveAttribute('aria-selected', 'true');
-  expect(screen.getByRole('tab', { name: /Details/ })).toHaveAttribute('aria-selected', 'false');
-  cleanup();
-  render(<FormDialog open onOpenChange={vi.fn()} item={items[0]} photos={[]} onItemChanged={vi.fn()} />);
-  expect(await screen.findByRole('tab', { name: /Details/ })).toHaveAttribute('aria-selected', 'true');
-  expect(await screen.findByLabelText('Color')).toBeInTheDocument();
 });

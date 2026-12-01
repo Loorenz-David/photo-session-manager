@@ -1,13 +1,15 @@
 /**
  * The phone app's state (design README §State Management, adapted to the Mac's `PhoneSessionView`,
- * PH6). The Mac owns the session: shots, photos and the current shot are only ever what
- * `GET /session` last answered (MC-LV3: one current shot, server-side).
+ * PH6). The Mac owns the session (MC-LV3: one current shot, server-side): `mac` is the last view it
+ * sent. CR13 PL1: `view`, what every reader shows, is `mac` with the person's actions the Mac has not
+ * yet included (`pending`) applied by the Mac's rules (`predict.ts`).
  */
 import { composedLayout } from '@/features/compose/composed';
 import { OVERLAY_ORDER, type OverlayKind } from '@/features/compose/useComposePrefs';
 import type { CompositionValues, Frame } from '@/services/compositions';
-import type { Hello, PhoneImage, PhoneSession, PhoneShot } from './api';
+import type { Hello, PhoneComposition, PhoneImage, PhoneSession, PhoneShot, QuickRef, WaitingPicture } from './api';
 import { ratioLabel } from './geometry';
+import { type PendingAction, predict, shownOf, taken } from './predict';
 import type { CameraMessage } from './socket';
 
 /** master_plan_live §6: the phone's texts. */
@@ -20,11 +22,19 @@ export const TEXT = {
   cameraBusy: 'Camera busy',
   couldNotFocus: 'Could not focus there',
   focusAreaNotMovable: "Set the camera's Focus Area to a movable spot (e.g. Flexible Spot) to focus from the phone",
-  notTaken: 'Not taken. Try again.',
+  /** CR19 AX3 (§6 v11): a capture with no exposure (`failed`, or no report within the 8 s bound). */
+  notTaken: 'The camera did not take the picture',
   sessionChanged: 'Session changed on the Mac',
   conditionAdded: 'Condition image added',
   noSession: 'Open a session in Session Manager to start shooting.',
   failed: 'That did not work. Try again.',
+  /** CR13 §6 v8: the notices of a refused action, by the answer's code (PL5 (b)). */
+  shotFilled: 'That shot already has a photo',
+  shotChanged: 'That shot changed on the Mac',
+  noTemplate: 'This session has no template',
+  photoGone: 'That photo is no longer in the session',
+  moveNotPossible: 'That move is not possible',
+  pictureNotReady: "The photo's picture is not ready yet",
   /** LV-D20 (1): asked before a template shot's photo leaves its shot for the extra Main photos. */
   confirmMain: 'Move this photo to Main, outside its template order?',
   imageDeleted: 'Image deleted',
@@ -36,6 +46,23 @@ export const TEXT = {
   framingChanged: 'Framing changed on the Mac. Open Reframe again.',
   framingInvalid: 'That framing could not be saved.',
 } as const;
+
+/** CR13 §6 v8: what the person is told when the Mac (or the phone's own prediction, PL4) refuses an action with `code`. */
+export function refusalNotice(code: string): string {
+  switch (code) {
+    case 'session_changed': return TEXT.sessionChanged;
+    case 'shot_filled': return TEXT.shotFilled;
+    case 'not_in_template': return TEXT.shotChanged;
+    case 'no_template': return TEXT.noTemplate;
+    case 'not_found': return TEXT.photoGone;
+    case 'invalid_value': return TEXT.moveNotPossible;
+    case 'frame_unknown': return TEXT.pictureNotReady;
+    case 'composition_changed': return TEXT.framingChanged;
+    case 'composition_invalid': return TEXT.framingInvalid;
+    case 'camera_not_connected': return TEXT.cameraNotConnected;
+    default: return TEXT.failed;
+  }
+}
 
 /** master_plan_live §6 (v1.3): the composition guides' names (10D Overlay), in the Mac's order. */
 export const GUIDE_LABELS: Record<OverlayKind, string> = { off: 'Off', thirds: 'Thirds', grid: 'Grid', golden: 'Golden ratio', diagonals: 'Diagonals' };
@@ -62,8 +89,28 @@ export function writeGuides(key: string, kind: OverlayKind): void {
   }
 }
 
+/** LV-D22 (1), SV1: the simplified live view, kept on this phone ("on" / "off"; anything else is off). */
+export const SIMPLE_VIEW_KEY = 'psm.phone.simpleView';
+export function readSimpleView(): boolean {
+  try {
+    return window.localStorage.getItem(SIMPLE_VIEW_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
+export function writeSimpleView(on: boolean): void {
+  try {
+    window.localStorage.setItem(SIMPLE_VIEW_KEY, on ? 'on' : 'off');
+  } catch {
+    // A phone that keeps nothing still shows the choice until the app closes.
+  }
+}
+
 /** The design's default template overlay (0–100 %, shared by live view and preview). */
 export const DEFAULT_OVERLAY = 35;
+/** CR14 QP7: the shutter shows the phone's own last frame only if it was drawn at most this long before the press. */
+export const QUICK_LOCAL_MS = 1000;
+
 /** A shot that keeps the camera's own shape uses the live frame's; before any frame, the sensor's 3:2. */
 const SENSOR_ASPECT = 1.5;
 /** The Free shot's viewport (the design's session ratio). */
@@ -74,7 +121,16 @@ export type FocusMark = { x: number; y: number; id: string | null; confirmed: bo
 
 export type PhoneState = {
   hello: Hello | null;
-  /** `undefined` until `GET /session` first answered; `null` when no session is open on the Mac. */
+  /** The Mac's last view applied (SY3): `undefined` until `GET /session` first answered; `null` when no session is open on the Mac. */
+  mac: PhoneSession | null | undefined;
+  /** Its revision (`null` from an older Mac, or before the first view). */
+  macRev: number | null;
+  /** PL1: the person's actions the Mac has not included yet, in the order they were made. */
+  pending: PendingAction[];
+  /**
+   * PL1: what every reader shows: `shownOf(mac, pending)`. Recomputed only when `mac` or `pending`
+   * changes (never per live frame).
+   */
   view: PhoneSession | null | undefined;
   camera: CameraMessage | null;
   /** Hold for live (released on pointer up, cancel, blur). */
@@ -103,6 +159,9 @@ export type PhoneState = {
 
 export const initialState: PhoneState = {
   hello: null,
+  mac: undefined,
+  macRev: null,
+  pending: [],
   view: undefined,
   camera: null,
   holding: false,
@@ -122,7 +181,29 @@ export const initialState: PhoneState = {
 
 export type Action =
   | { type: 'hello'; hello: Hello }
-  | { type: 'view'; view: PhoneSession | null }
+  /** A view of the Mac's applied (SY3) with its revision. */
+  | { type: 'view'; view: PhoneSession | null; rev?: number }
+  /** PL4: an action made: shown at once, sent in its turn. */
+  | { type: 'pending-add'; entry: PendingAction }
+  /**
+   * CR15 SF6: a capture made: the unsent shot choices before it (of its session) leave without being sent (the capture
+   * carries the choice in its `shot`), then it is shown like any pending action.
+   */
+  | { type: 'capture-add'; entry: PendingAction }
+  /** PL4: it went out (`at`: the time of its first send is kept). */
+  | { type: 'pending-sent'; request_id: string; at: number }
+  /** PL5 (c): no HTTP answer: it stays shown, unsent, to be sent again with the same id. */
+  | { type: 'pending-unsent'; request_id: string }
+  /** PL5 (a): the Mac answered it (`rev` null: an answer without one, from an older Mac). */
+  | { type: 'pending-answered'; request_id: string; rev: number | null }
+  /** CR14 QP7: the Mac accepted the capture (`capture_id`); it stays until the camera's report. */
+  | { type: 'pending-accepted'; request_id: string; capture_id: string }
+  /** PL5 (b), (d): it leaves, and with it every later action the prediction now refuses. */
+  | { type: 'pending-drop'; request_id: string }
+  /** PL5 (b): a refused `session_changed` drops every action of that session. */
+  | { type: 'pending-drop-session'; session_id: number }
+  /** PL5 (e): the Mac relaunched: every action not yet answered leaves. */
+  | { type: 'pending-drop-unanswered' }
   | { type: 'camera'; camera: CameraMessage }
   | { type: 'hold'; holding: boolean }
   | { type: 'lock'; locked: boolean }
@@ -140,12 +221,67 @@ export type Action =
   | { type: 'details'; open: boolean }
   | { type: 'props'; open: boolean };
 
+/** `answered_rev` of an answer without `rev` (an older Mac): it leaves at the next view applied (PL5 (a)). */
+const ANSWERED_WITHOUT_REV = -1;
+
+/** PL1: `mac` and `pending` changed: `view` follows (the only place it is computed). */
+function withPending(state: PhoneState, mac: PhoneSession | null | undefined, macRev: number | null, pending: PendingAction[]): PhoneState {
+  return { ...state, mac, macRev, pending, view: shownOf(mac, pending) };
+}
+
+/** PL5 (b): without `request_id`, and without every later action the prediction now refuses on what remains. */
+export function dropWithDependants(mac: PhoneSession | null | undefined, pending: readonly PendingAction[], request_id: string): PendingAction[] {
+  const at = pending.findIndex(entry => entry.request_id === request_id);
+  if (at < 0) return [...pending];
+  const kept = pending.slice(0, at);
+  let shown = shownOf(mac, kept);
+  for (const entry of pending.slice(at + 1)) {
+    const result = shown ? predict(shown, entry.action) : { refused: 'session_changed' };
+    if ('refused' in result) continue;
+    kept.push(entry);
+    shown = result.view;
+  }
+  return kept;
+}
+
 export function reduce(state: PhoneState, action: Action): PhoneState {
   switch (action.type) {
     case 'hello':
       return { ...state, hello: action.hello };
-    case 'view':
-      return { ...state, view: action.view };
+    case 'view': {
+      // PL5 (a): an answered action leaves once the Mac's view includes it (`rev` ≥ its answer's); one
+      // answered without a revision leaves at this view.
+      const rev = action.rev ?? null;
+      const pending = state.pending.filter(entry => entry.answered_rev === null || (rev !== null && entry.answered_rev !== ANSWERED_WITHOUT_REV && rev < entry.answered_rev));
+      return withPending(state, action.view, rev, pending);
+    }
+    case 'pending-add':
+      return withPending(state, state.mac, state.macRev, [...state.pending, action.entry]);
+    case 'capture-add': {
+      const session = action.entry.action.session_id;
+      const kept = state.pending.filter(entry => entry.sent || entry.action.kind !== 'current' || entry.action.session_id !== session);
+      return withPending(state, state.mac, state.macRev, [...kept, action.entry]);
+    }
+    case 'pending-sent':
+      return withPending(state, state.mac, state.macRev, state.pending.map(entry => (entry.request_id === action.request_id ? { ...entry, sent: true, first_sent_at: entry.first_sent_at ?? action.at } : entry)));
+    case 'pending-unsent':
+      return withPending(state, state.mac, state.macRev, state.pending.map(entry => (entry.request_id === action.request_id ? { ...entry, sent: false } : entry)));
+    case 'pending-answered': {
+      const rev = action.rev ?? ANSWERED_WITHOUT_REV;
+      // The answer's own session was applied just before (SY3 (4)): if it already holds the action, it leaves now.
+      const included = action.rev !== null && state.macRev !== null && state.macRev >= action.rev;
+      const pending = included ? state.pending.filter(entry => entry.request_id !== action.request_id)
+        : state.pending.map(entry => (entry.request_id === action.request_id ? { ...entry, answered_rev: rev } : entry));
+      return withPending(state, state.mac, state.macRev, pending);
+    }
+    case 'pending-accepted':
+      return withPending(state, state.mac, state.macRev, state.pending.map(entry => (entry.request_id === action.request_id ? { ...entry, awaiting: action.capture_id } : entry)));
+    case 'pending-drop':
+      return withPending(state, state.mac, state.macRev, dropWithDependants(state.mac, state.pending, action.request_id));
+    case 'pending-drop-session':
+      return withPending(state, state.mac, state.macRev, state.pending.filter(entry => entry.action.session_id !== action.session_id));
+    case 'pending-drop-unanswered':
+      return withPending(state, state.mac, state.macRev, state.pending.filter(entry => entry.answered_rev !== null));
     case 'camera':
       return { ...state, camera: action.camera };
     case 'hold':
@@ -217,7 +353,7 @@ export function stageRatio(s: PhoneState): number {
   return shot.ratio ?? frameAspect(s);
 }
 
-/** 10J §Status: what stands in the hint's place while the person asks for Live and the camera cannot give it. */
+/** 10J §Status: what the camera notice says while the person asks for Live and the camera cannot give it (CR5 NH1). */
 export function cameraNotice(s: PhoneState): string | null {
   if (!wantsLive(s) || !s.camera) return null;
   if (s.camera.status === 'busy') return TEXT.cameraBusy;
@@ -232,12 +368,6 @@ export function modeLabel(s: PhoneState): string {
   return s.locked ? 'LIVE · LOCKED' : s.holding ? 'LIVE' : 'TEMPLATE';
 }
 
-/** Design §2 hint chip. In a templated session the Free shot adds Condition images (card LV7). */
-export function hintText(s: PhoneState): string {
-  if (inFreeShot(s.view)) return s.view?.templated ? 'No template · each capture adds a condition image' : 'No template · each capture adds an extra image';
-  return s.locked ? 'Tap to focus · double-tap to unlock' : 'Hold for live · slide up to lock · slide sideways for overlay';
-}
-
 /** The exposure readout on live (read-only from the camera). */
 export function exposureText(camera: CameraMessage | null): string | null {
   const e = camera?.exposure;
@@ -245,13 +375,15 @@ export function exposureText(camera: CameraMessage | null): string | null {
 }
 
 /**
- * The control bar's Next: the next empty template shot after the current one in shooting order,
+ * The control bar's Next: the next template shot after the current one in shooting order that is
+ * not taken (PL2's `taken`: no photo and none on its way, so the Mac never refuses it as filled),
  * and Free shot after the last (then the label says so). Off in Free shot.
  */
 export function nextStep(view: PhoneSession | null | undefined): { enabled: boolean; label: 'Next shot' | 'Free shot'; container_id: number | null } {
   const shot = currentShot(view);
   if (!view || !shot) return { enabled: false, label: 'Next shot', container_id: null };
-  const after = view.shots.slice(view.shots.indexOf(shot) + 1).find(candidate => candidate.photo === null);
+  const takenSet = taken(view);
+  const after = view.shots.slice(view.shots.indexOf(shot) + 1).find(candidate => !takenSet.has(candidate.container_id));
   return after ? { enabled: true, label: 'Next shot', container_id: after.container_id } : { enabled: true, label: 'Free shot', container_id: null };
 }
 
@@ -278,8 +410,8 @@ export type DockTile =
   | { key: string; kind: 'extra'; image: PhoneImage; tag: string; label: string; current: false }
   | { key: 'free'; kind: 'free'; tag: ''; label: string; current: boolean }
   | { key: string; kind: 'condition'; image: PhoneImage; tag: string; label: string; current: false }
-  /** LV-D21 (1): a photo on its way to the end of a group (PH6b); it has no number yet. */
-  | { key: string; kind: 'incoming'; group: 'extra' | 'condition'; tag: ''; label: string; current: false };
+  /** LV-D21 (1): a photo on its way to the end of a group (PH6b); it has no number yet. CR14 QP3, QP7: its picture. */
+  | { key: string; kind: 'incoming'; group: 'extra' | 'condition'; tag: ''; label: string; current: false; quick: WaitingPicture | null };
 
 /** master_plan_live §6 (v1.3): what a group's waiting tile is called. */
 export const INCOMING_LABEL = 'Photo on its way';
@@ -297,6 +429,7 @@ export function dockTiles(view: PhoneSession): DockTile[] {
   const now = currentShot(view);
   const incoming = (group: 'extra' | 'condition', count: number) => Array.from({ length: count }, (_, index): DockTile => ({
     key: `w${group}${index + 1}`, kind: 'incoming', group, tag: '', label: INCOMING_LABEL, current: false,
+    quick: view.incoming_quick?.[group === 'extra' ? 'extras' : 'condition'][index] ?? null,
   }));
   return [
     ...view.shots.map((shot): DockTile => ({
@@ -321,7 +454,28 @@ export const tileImage = (tile: DockTile): PhoneImage | null => (tile.kind === '
  * LV-D21 (1): the tile stands for a photo on its way (a template shot the camera has fired for, or
  * a group's waiting tile). It shows the loading cue and takes no tap, lift or drop (plan point P2).
  */
-export const isWaiting = (tile: DockTile): boolean => tile.kind === 'incoming' || (tile.kind === 'shot' && tile.shot.photo === null && tile.shot.incoming);
+/** CR19 AX2: a shot waits while a reported shutter is on its way (`incoming`) or the phone's capture is `taking` it. */
+export const isWaiting = (tile: DockTile): boolean =>
+  tile.kind === 'incoming' || (tile.kind === 'shot' && tile.shot.photo === null && (tile.shot.incoming || tile.shot.taking === true));
+
+/** CR14 QP3, QP7: the picture a waiting tile shows under the sweep (`null`: the sweep alone). */
+export function waitingPicture(tile: DockTile): WaitingPicture | null {
+  if (tile.kind === 'incoming') return tile.quick;
+  return tile.kind === 'shot' && isWaiting(tile) ? tile.shot.quick ?? null : null;
+}
+
+/** CR16 QF3: a quick picture of the Mac's with the framing held on it. */
+export type FramedQuick = QuickRef & { composition: PhoneComposition };
+
+/**
+ * CR16 QF7: the quick picture a waiting tile can be reframed on: the Mac's (not the phone's own frame) and with its
+ * framing (`null`: none, the tile takes no tap, PH6b).
+ */
+export function framedQuick(tile: DockTile): FramedQuick | null {
+  const picture = waitingPicture(tile);
+  if (!picture || 'local' in picture || !picture.composition) return null;
+  return { ...picture, composition: picture.composition };
+}
 
 /** What an open preview shows: a template shot's photo, an extra Main image, or a Condition image. */
 export type PreviewSubject =
@@ -385,6 +539,8 @@ export function itemRows(s: PhoneState, view: PhoneSession): { label: string; va
     ...(view.item.article_number !== null ? [{ label: 'Article number', value: view.item.article_number }] : []),
     { label: 'Current shot', value: shot ? `${pad(shot.final_no)}/${pad(view.shots.length)} · ${ratio}` : `FREE SHOT · ${ratio}` },
     { label: 'Angle', value: shot?.name ?? '' },
+    // CR8 RU7, CR10 RU7 amended (10G §12 rule 1): the set in use, or the Original.
+    ...(view.templated ? [{ label: 'Set', value: view.rule ?? 'Original' }] : []),
     { label: 'Images', value: `${view.counts.main} main · ${view.counts.condition} condition` },
   ];
 }

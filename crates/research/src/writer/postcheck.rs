@@ -172,25 +172,79 @@ const STABILITY_EN: [&str; 7] = [
     "stable", "sturdy", "firm", "sound", "wobble", "wobbles", "loose",
 ];
 const STABILITY_SV: [&str; 3] = ["stadig", "stabil", "glapp"];
-/// English damage words → Swedish terms (WC5.7; `|` separates alternatives).
-const DAMAGE_SV: [(&str, &str); 17] = [
-    ("scratch", "rep"),
-    ("stain", "fläck"),
-    ("discoloration", "missfärg"),
-    ("veneer", "fanér"),
-    ("dent", "buckl"),
-    ("chip", "nagg"),
-    ("crack", "spricka"),
-    ("water", "vatten"),
-    ("damage", "skad"),
-    ("stability", "stadig|glapp"),
-    ("missing", "saknas"),
-    ("part", "del"),
-    ("upholstery", "klädsel|stoppning"),
-    ("odor", "lukt"),
-    ("mold", "mögel"),
-    ("function", "funktion|fungerar"),
-    ("wear", "slit"),
+/// WR1 (CR17, 08C §6 (2)): a damage label word's usual words, near words and British spellings, as stems, in English
+/// and Swedish (`master_plan_corrections.md` §5 WR1). Every Swedish word of the earlier 17-entry table is in its group.
+type DamageGroup = (
+    &'static [&'static str],
+    &'static [&'static str],
+    &'static [&'static str],
+);
+const DAMAGE_WORDS: [DamageGroup; 17] = [
+    (
+        &["dent"],
+        &["dent", "ding", "nick", "knock", "bump"],
+        &["buckl", "intryck", "slag", "hack"],
+    ),
+    (
+        &["chip"],
+        &["chip", "nick", "flake", "notch"],
+        &["nagg", "flis", "hack", "kantskad"],
+    ),
+    (
+        &["stain"],
+        &["stain", "spot", "mark", "blot"],
+        &["fläck", "märk"],
+    ),
+    (
+        &["discoloration", "discolouration"],
+        &[
+            "discolor",
+            "discolour",
+            "colour change",
+            "color change",
+            "fading",
+            "faded",
+            "bleach",
+        ],
+        &["missfärg", "blekt", "blekn", "färgförändr"],
+    ),
+    (
+        &["scratch"],
+        &["scratch", "scuff", "scrape", "mark"],
+        &["rep", "skrap", "märk"],
+    ),
+    (
+        &["crack"],
+        &["crack", "split", "fissure"],
+        &["spric", "spräck"],
+    ),
+    (
+        &["water"],
+        &["water", "moisture", "ring"],
+        &["vatten", "fukt", "ring"],
+    ),
+    (&["veneer"], &["veneer"], &["fanér", "faner"]),
+    (&["damage"], &["damage"], &["skad"]),
+    (
+        &["stability", "wobble"],
+        &["stabil", "wobbl", "loose", "unstable"],
+        &["stadig", "glapp", "vingl", "lös"],
+    ),
+    (&["missing"], &["missing"], &["saknas", "fattas"]),
+    (&["part"], &["part"], &["del"]),
+    (
+        &["upholstery"],
+        &["upholster", "fabric", "leather", "cushion"],
+        &["klädsel", "stoppning", "tyg", "läder", "dyna"],
+    ),
+    (&["odor", "odour"], &["odor", "odour", "smell"], &["lukt"]),
+    (&["mold", "mould"], &["mold", "mould"], &["mögel"]),
+    (
+        &["function"],
+        &["function", "working"],
+        &["funktion", "fungerar"],
+    ),
+    (&["wear"], &["wear", "worn"], &["slit"]),
 ];
 /// The grade words of the detailed condition in Swedish (WC5.8).
 const GRADES_SV: [(&str, &str); 4] = [
@@ -448,7 +502,7 @@ fn damage_terms(field: &SeverityField, ctx: &CheckContext) -> Vec<String> {
     } else {
         label
     };
-    let english: Vec<String> = label
+    let words: Vec<String> = label
         .split(|c: char| !c.is_alphabetic())
         .filter(|w| w.chars().count() >= 4)
         .map(|w| {
@@ -462,14 +516,27 @@ fn damage_terms(field: &SeverityField, ctx: &CheckContext) -> Vec<String> {
             }
         })
         .collect();
-    if !swedish(&ctx.language) {
-        return english;
+    let in_swedish = swedish(&ctx.language);
+    let mut terms: Vec<String> = Vec::new();
+    for word in &words {
+        // WR1: the group's words in the report's language; a word with no group is itself a term in English
+        // and none in Swedish.
+        let group = DAMAGE_WORDS
+            .iter()
+            .find(|(labels, _, _)| labels.contains(&word.as_str()));
+        let found: Vec<String> = match (group, in_swedish) {
+            (Some((_, _, sv)), true) => sv.iter().map(|t| (*t).to_owned()).collect(),
+            (Some((_, en, _)), false) => en.iter().map(|t| (*t).to_owned()).collect(),
+            (None, true) => Vec::new(),
+            (None, false) => vec![word.clone()],
+        };
+        for term in found {
+            if !terms.contains(&term) {
+                terms.push(term);
+            }
+        }
     }
-    english
-        .iter()
-        .filter_map(|w| DAMAGE_SV.iter().find(|(en, _)| en == w))
-        .flat_map(|(_, sv)| sv.split('|').map(str::to_owned))
-        .collect()
+    terms
 }
 
 /// The grade word a report must open with (WC5.8).
@@ -1052,6 +1119,74 @@ mod tests {
             ..ctx()
         };
         assert_eq!(codes(&report("Good. Light wear. Stable."), &c), []);
+    }
+
+    // CR17·C11 (WR1): the report check knows near words and British spellings, in both languages.
+    fn damage_hits(label: &str, text: &str, c: CheckContext) -> Vec<Hit> {
+        let c = CheckContext {
+            severity: vec![severity(label, "Minor", true)],
+            ..c
+        };
+        check(&report(text), &c)
+            .into_iter()
+            .filter(|h| h.code == Damage)
+            .collect()
+    }
+
+    #[test]
+    fn cr17_c11a_a_near_word_covers_the_field() {
+        let hits = damage_hits(
+            "Condition.Dents/Chips",
+            "Good. There is a small nick on the front leg. Stable.",
+            ctx(),
+        );
+        assert_eq!(hits, vec![]);
+    }
+
+    #[test]
+    fn cr17_c11b_a_british_spelling_covers_the_field() {
+        let hits = damage_hits(
+            "Condition.Stains/Discoloration",
+            "Good. There is light discolouration on the top. Stable.",
+            ctx(),
+        );
+        assert_eq!(hits, vec![]);
+    }
+
+    #[test]
+    fn cr17_c11c_a_real_miss_still_hits() {
+        let hits = damage_hits("Condition.Scratches", "Restored and ready to use.", ctx());
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert_eq!(hits[0].key.as_deref(), Some("custom.condition_scratches"));
+    }
+
+    #[test]
+    fn cr17_c11d_swedish_near_words() {
+        let hits = damage_hits(
+            "Condition.Dents/Chips",
+            "Gott skick. Det finns ett litet hack i framkanten. Stadig.",
+            swedish_ctx(),
+        );
+        assert_eq!(hits, vec![]);
+    }
+
+    #[test]
+    fn cr17_c11e_the_owners_terms_replace_the_table() {
+        let mut terms = BTreeMap::new();
+        terms.insert(
+            "custom.condition_dents_chips".to_owned(),
+            BTreeMap::from([("Swedish".to_owned(), vec!["märke".to_owned()])]),
+        );
+        let hits = damage_hits(
+            "Condition.Dents/Chips",
+            "Gott skick. Det finns ett litet hack i framkanten. Stadig.",
+            CheckContext {
+                damage_terms: terms,
+                ..swedish_ctx()
+            },
+        );
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert_eq!(hits[0].key.as_deref(), Some("custom.condition_dents_chips"));
     }
 
     const VERY_GOOD: &str =

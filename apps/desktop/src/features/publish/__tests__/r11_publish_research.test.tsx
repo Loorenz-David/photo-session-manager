@@ -16,7 +16,7 @@ import { onResearchChanged } from '@/services/events';
 
 const line = 'Research is still running for this item. Its suggestions are not in this publish unless you wait.';
 function preview(researching: boolean, n_withheld = 0): PreviewDto {
-  return { summary: 'Publish one image', items: [{ session_id: 5, main: [1], condition: [], main_thumbnails: ['/1.jpg'],
+  return { summary: 'Publish one image', items: [{ session_id: 5, name: 'Chair', sku: 'S5', main: [1], condition: [], main_thumbnails: ['/1.jpg'],
     condition_thumbnails: [], details_filled: 0, details_total: 1, unreviewed: 0, announced_removals: [],
     create_item: true, n_withheld, conflicts: [], researching }] };
 }

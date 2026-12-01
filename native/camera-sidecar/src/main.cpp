@@ -23,6 +23,7 @@
 #include <unistd.h>
 
 #include "crlab/camera.hpp"
+#include "crlab/eof_guard.hpp"
 #include "crlab/json_log.hpp"
 #include "crlab/liveview.hpp"
 #include "crlab/transport.hpp"
@@ -75,11 +76,13 @@ output options:
   --experiment ID            experiment id stamped on events (default "adhoc")
   --log FILE                 also append events to FILE
 
-stdin commands (session/auto):  capture [id=..] [count=N] [interval_ms=M] [af=1] | props [all=1] | ftp-status
+stdin commands (session/auto):  capture [id=..] [count=N] [interval_ms=M] [af=0|1] | props [all=1] | ftp-status
                                 | store-dest value=camera|pc+camera
                                 | save dir=.. dest=camera|pc+camera | status | busy reason=..|none
                                 | usb-retry (auto) | accept-fingerprint fp=<percent-encoded> [replace=1] | sleep ms=N | quit
                                 | focus x=0..639 y=0..479 af=0|1 cmd_id=<id>
+  capture af=0 uses a held focus (a focus with af=1 that found focus keeps it up to 10 s), else focuses;
+  a capture ends with capture.exposed or capture.not_exposed before the next command is read.
 )";
 
 struct Args {
@@ -151,33 +154,6 @@ ConnectOptions options_from(const Args& a) {
   if (o.transport == Transport::Usb) o.ip.clear();
   return o;
 }
-
-// Line reader for stdin commands (session/auto).
-class StdinQueue {
- public:
-  void start() {
-    std::thread([this] {
-      std::string line;
-      while (std::getline(std::cin, line)) push(line);
-      push("quit");  // EOF
-    }).detach();
-  }
-  bool pop(std::string& out) {
-    std::lock_guard<std::mutex> lk(mu_);
-    if (q_.empty()) return false;
-    out = q_.front();
-    q_.pop_front();
-    return true;
-  }
-  void push(const std::string& s) {
-    std::lock_guard<std::mutex> lk(mu_);
-    q_.push_back(s);
-  }
-
- private:
-  std::mutex mu_;
-  std::deque<std::string> q_;
-};
 
 struct Cmd {
   std::string name;
@@ -265,7 +241,8 @@ void wait_ms(int64_t ms) { std::this_thread::sleep_for(std::chrono::milliseconds
 
 int cmd_version(JsonLog& log) {
   log.emit("crlab.version", Fields().str("crlab", "0.1.0").boolean("sdk_compiled_in", CameraSession::sdk_available())
-                                .str("sdk_version", CameraSession::sdk_available() ? CameraSession::sdk_version() : "unavailable"));
+                                .str("sdk_version", CameraSession::sdk_available() ? CameraSession::sdk_version() : "unavailable")
+                                .str("build", CRLAB_BUILD_ID));  // HE2 (CR18): which helper binary this is
   return 0;
 }
 
@@ -391,7 +368,7 @@ int cmd_session(JsonLog& log, const Args& a) {
   if (!open_session(log, s, a, o)) return 1;
   if (a.has("save-dir") || a.has("dest")) s.configure_save(a.get("save-dir"), a.get("dest"));
   log.emit("session.ready", Fields().str("transport", to_string(s.transport())).str("camera_model", s.camera_model()));
-  StdinQueue in;
+  StdinGuard in(STDIN_FILENO);  // HE1: the one reader of stdin; the end of input ends the helper
   in.start();
   std::string line;
   while (true) {
@@ -483,20 +460,22 @@ int cmd_auto(JsonLog& log, const Args& a) {
     std::fprintf(stderr, "[crlab] note: with SDK reconnect ON, disconnects may surface only after the SDK gives up "
                          "(minutes, per Sony docs). USB removal is still detected via IOKit.\n");
 
-  // R-I21: the first stdin line, read synchronously before the adapter copies `base`.
+  // R-I21: the first stdin line, read before the adapter copies `base`. HE1 (CR18): read through the
+  // one stdin reader (the guard), which also ends the helper 2 s after the end of its input.
   // `credentials user=<pct> password=<pct>` sets the Access Authentication credentials; its
   // cmd.received carries no field but `cmd`. EOF first = quit (no connect). Any other first line
   // is the first ordinary command.
+  StdinGuard in(STDIN_FILENO);
+  in.start();
   std::string first;
-  bool first_is_command = false;
-  if (!std::getline(std::cin, first)) return 0;
+  if (!in.wait_next(first)) return 0;
   if (first.rfind("credentials ", 0) == 0) {
     Cmd c = parse_cmd(first);
     base.ssh_user = percent_decode(c.get("user"));
     base.ssh_password = percent_decode(c.get("password"));
     log.emit("cmd.received", Fields().str("cmd", "credentials"));
   } else {
-    first_is_command = true;
+    in.unshift(first);
   }
 
   SdkCameraAdapter adapter(log, base, a.geti("discover-timeout", 3));
@@ -545,9 +524,6 @@ int cmd_auto(JsonLog& log, const Args& a) {
   else log.emit("usb.monitor.error", Fields().str("message", "IOKit monitor failed; USB arrival will not be detected"));
   print_competitors(log);
 
-  StdinQueue in;
-  if (first_is_command) in.push(first);
-  in.start();
   std::string line;
   bool running = true;
   // P56 ruling 2: while the camera is plugged in and not on a USB session, the interface's holder

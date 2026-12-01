@@ -91,6 +91,7 @@ impl From<Error> for CommandError {
             Error::UploadIncomplete => "upload_incomplete",
             Error::RelativePath => "relative_path",
             Error::InvalidValue(_) => "invalid_value",
+            Error::SourceLinkUnavailable => "source_link_unavailable",
             Error::NotFound(_) => "not_found",
             Error::Timeout => "timeout",
             Error::Io(_) => "io",
@@ -263,9 +264,8 @@ pub async fn item_refresh(
 ) -> Result<ItemDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        ItemsService::new(app.store.as_ref(), &SystemClock)
-            .with_commerce(app.commerce.as_deref())
-            .refresh(item_id.0)
+        // SH1 (CR17): the item's shop values are read (best effort) before the step shows.
+        psm_integrations::item_pick::refresh(&app, item_id.0)
             .map(Into::into)
             .map_err(Into::into)
     })
@@ -394,9 +394,8 @@ pub async fn item_adopt(
 ) -> Result<ItemDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<ItemDto, CommandError> {
-        ItemsService::new(app.store.as_ref(), &SystemClock)
-            .with_commerce(app.commerce.as_deref())
-            .adopt(&external_id)
+        // SH1 (CR17): adopt, then read all the product's values (a failed read keeps the pick).
+        psm_integrations::item_pick::adopt(&app, &external_id)
             .map(Into::into)
             .map_err(Into::into)
     })

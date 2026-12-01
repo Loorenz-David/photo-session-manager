@@ -1,9 +1,9 @@
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { exampleUrl, type PhoneSession, type PhoneShot } from '../api';
+import { exampleUrl, type PhoneSession, type PhoneShot, waitingUrl } from '../api';
 import { arrangementKey, type Drop, dropTarget, type Home } from '../arrange';
 import { buzz, DOCK, DRAG, HAPTIC } from '../gestures';
-import { type DockTile, dockTiles, isWaiting, pad, tileImage } from '../state';
-import { PhotoImage } from './PhotoImage';
+import { type DockTile, dockTiles, type FramedQuick, framedQuick, isWaiting, pad, tileImage, waitingPicture } from '../state';
+import { PhotoImage, WaitingImage } from './PhotoImage';
 
 type Pointer = ReactPointerEvent<HTMLDivElement>;
 type Props = {
@@ -23,6 +23,8 @@ type Props = {
   testId?: string;
   /** The Preview's strip outlines the photo shown (plan point P11) instead of the current shot. */
   marked?: number;
+  /** CR16 QF7: a tap on a waiting tile whose quick picture has a framing (it opens Reframe on that picture). */
+  onReframeQuick?: (quick: FramedQuick) => void;
 };
 
 /** The marked tile is kept this far inside the strip's visible edges. */
@@ -84,7 +86,7 @@ const same = (a: Drop | null, b: Drop | null) => JSON.stringify(a) === JSON.stri
  * Condition images, to the other group's end). Targets are computed from the tiles' homes measured
  * at lift, never from where they are drawn while they slide. No HTML5 drag and drop.
  */
-export function Dock({ token, view, rotated, enabled, onSelect, onDrop, pending, testId = 'dock', marked }: Props) {
+export function Dock({ token, view, rotated, enabled, onSelect, onDrop, pending, testId = 'dock', marked, onReframeQuick }: Props) {
   const tiles = dockTiles(view);
   const arrangement = arrangementKey(view);
   // A timer started at the press reads the strip as it is when it fires.
@@ -315,8 +317,12 @@ export function Dock({ token, view, rotated, enabled, onSelect, onDrop, pending,
     const tap = now.phase === 'pressing';
     finish(false);
     const tile = tap ? nearest(event.clientX) : undefined;
-    // A photo on its way takes no tap: there is nothing to open yet, and its shot is taken (CS4).
-    if (tile && !isWaiting(tile)) onSelect(tile);
+    // A photo on its way is not selected: there is no photo to open yet, and its shot is taken (CS4). CR16 QF7: a tap
+    // on one whose quick picture has a framing opens Reframe on that picture.
+    if (!tile) return;
+    if (!isWaiting(tile)) return onSelect(tile);
+    const quick = framedQuick(tile);
+    if (quick) onReframeQuick?.(quick);
   };
 
   /** PH9.4: the phone took the touch away (a call, a system gesture). */
@@ -355,6 +361,8 @@ export function Dock({ token, view, rotated, enabled, onSelect, onDrop, pending,
         {tiles.flatMap((tile, index) => {
           const image = tileImage(tile);
           const waiting = isWaiting(tile);
+          // CR14 QP3, QP7: a shot on its way shows its quick picture (or the phone's own frame) under the sweep.
+          const picture = waitingPicture(tile);
           const lifted = drag?.key === tile.key;
           const slid = aside(tile);
           const transform = lifted ? `translate(${drag.dx}px, ${drag.dy}px) ${turn} scale(${DRAG.liftScale})` : slid !== 0 ? `translateX(${slid}px) ${turn}` : turn;
@@ -365,9 +373,10 @@ export function Dock({ token, view, rotated, enabled, onSelect, onDrop, pending,
               className={`ph-dock-tile${tile.kind === 'free' ? ' ph-dock-free' : ''}`}
               style={{ transform, outline: `2px solid ${outlined(tile) ? '#111' : 'transparent'}`, outlineOffset: '2px' }}>
               {image && <PhotoImage token={token} image={image} className="ph-dock-image" />}
-              {waiting && <div className="ph-photo-wait" data-testid="photo-wait" />}
+              {waiting && picture && <WaitingImage className="ph-dock-image" src={waitingUrl(token, picture)} />}
+              {waiting && <div className="ph-photo-wait" data-testid="photo-wait" data-over={picture ? '' : undefined} />}
               {!image && !waiting && tile.kind === 'shot' && tile.shot.example
-                && <img className="ph-dock-image ph-grey" alt="" draggable={false} src={exampleUrl(token, tile.shot.container_id)} />}
+                && <img className="ph-dock-image ph-grey" alt="" draggable={false} src={exampleUrl(token, tile.shot.container_id, tile.shot.example_version)} />}
               {tile.kind === 'free' && <svg className="ph-dock-plus" width="50%" height="50%" viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>}
               {tile.kind === 'shot' && tile.shot.split && <div className="ph-dock-split" data-testid="dock-split" style={{ left: '50%' }} />}
               {tile.tag && <span className={`ph-tag${tile.kind === 'shot' ? '' : ' ph-tag-inverted'}`}>{tile.tag}</span>}
@@ -379,7 +388,7 @@ export function Dock({ token, view, rotated, enabled, onSelect, onDrop, pending,
         })}
         {/* LV-D21 (3): under a lifted template-shot photo its shot looks empty (the grey template picture, the number), not a gap. */}
         {drag?.home && <div key="lift-home" className="ph-dock-tile ph-lift-home" data-testid="lift-home" aria-hidden style={{ left: drag.home.left, top: drag.home.top, transform: turn }}>
-          {drag.home.shot.example && <img className="ph-dock-image ph-grey" alt="" draggable={false} src={exampleUrl(token, drag.home.shot.container_id)} />}
+          {drag.home.shot.example && <img className="ph-dock-image ph-grey" alt="" draggable={false} src={exampleUrl(token, drag.home.shot.container_id, drag.home.shot.example_version)} />}
           {drag.home.shot.split && <div className="ph-dock-split" style={{ left: '50%' }} />}
           <span className="ph-tag">{pad(drag.home.shot.final_no)}</span>
         </div>}

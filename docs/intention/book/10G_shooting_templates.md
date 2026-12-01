@@ -44,6 +44,9 @@ mistakenly puts the split third photo in second place, sees the warning, taps Ba
 - **Placed by template / placed by hand** — whether a photo's current place (classification, position) and
   composition are the template's; any person action on it makes it "by hand" (§6).
 
+> **Amended 2026-11-29 (owner, changelog D25):** a container's zoom-in crop can also be **moved** (frame position,
+> §3), and a template can carry **property rules** (§11) that change its shots for items with given properties.
+
 ## 3. Settings
 
 - **Settings becomes sectioned**: a side drawer (list of sections) with one page per section; the existing settings
@@ -60,6 +63,15 @@ mistakenly puts the split third photo in second place, sees the warning, taps Ba
   the description; the card shows the example with the **crop the presets give it** (zoom shown as % and as
   magnification) and the **result** as the session shows it (a Split as its two square halves); no move buttons. **Every change is saved immediately** (no Save button; a failure is shown and nothing
   already saved is lost). A template can be deleted. Templates are local settings of this Mac (not in Shopify).
+
+**Frame position (owner 2026-11-29, changelog D25):** "not only i need the capability of setting the zoom
+reframing … but also the capability of moving the frame around". A container's zoom-in crop is no longer always
+centred: on the card the person **drags the crop** over the example to where the shot is framed (the crop stays
+inside the picture; a zoom of 0 has nothing to move). The position is part of the container's presets: the photo that
+fills the container gets the moved crop (§4 rule 3, as a composition the person could have set in Compose mode; 10D
+MC-27), and the phone shows the shot the same way — the template picture and the live picture are cut to the moved
+crop, and a tap to focus lands where the person tapped in that crop. A template saved before has every crop centred
+(unchanged).
 
 ## 4. Placement on arrival (the rule)
 
@@ -162,3 +174,159 @@ GitHub** for the work Mac, as with research.
 No inventory gate and no projection; the planner writes the plans straight from this chapter; Codex implements,
 Opus reviews, one fix round; the orchestrator chains the phases overnight and joins into `main` when all are
 approved and the full checks pass.
+
+## 11. Property rules (owner 2026-11-29, changelog D25)
+
+**Outcome (owner's words, condensed).** The template of an item type stays the **wide set-up**; some items need
+a different shot set: "tables where it has 2 extensions have a different framing zoom for some shot templates than
+tables with 1 or none extension boards; chairs that have quantity of 12 have a different shot framing than 6". The
+photographer finds the right distance to the wall and focal length once; the templates then adjust to the furniture
+type (as today) **and its properties**. "This system should not become tedious to set up: the per item property rule
+is a narrow one, but if the item doesn't match that narrow one it falls into the wide set-up of the item type
+template." The same way of choosing by item properties will be reused later (the wireless measurement recording,
+10I), so it is a **shared mechanism**, not a template-only feature.
+
+**Owner answers (2026-11-29):** a rule may change framing **and which shots** there are; when two rules match, the
+**narrowest wins**; a rule stores **only its differences**; conditions are **equals and number ranges**; the
+properties may already be filled on the Mac or from Shopify, or entered when the session is created ("it can be a
+mix").
+
+1. **A rule** belongs to one template (one item type). It has a **name** (shown wherever the rule is in use, e.g.
+   "2 extensions") and one or more **conditions** on the item's properties (the attributes of the item type, 05/08):
+   a choice, yes/no or text property **equals one of** the values given; a number property **equals**, is **at
+   least**, **at most**, or **between** two values (inclusive). All conditions of a rule must hold. A property that
+   is empty matches no condition. Several values in one condition give "or" ("extensions is 1 or 2"); other "or"s are
+   two rules.
+2. **What a rule changes, stored as differences only.** Opening a rule shows the type's shots. Per shot the rule can
+   **change its framing** (split, shape, zoom, frame position — the §3 presets) or **leave it out**; it can **add
+   shots** (example, name, description, presets) and place them in the final order and the shooting order among the
+   type's shots. Only these changes are stored: a type shot the rule does not change follows the type's template,
+   including later edits to it; a type shot deleted from the template is gone from its rules too.
+3. **Which rule applies.** Among the rules whose conditions all hold, the one with the **most conditions** wins; on a
+   tie, the one **higher in the template's rule list** (the person orders rules by dragging). No rule matches → the
+   type's template exactly as today. Only one rule applies at a time; rules never stack.
+4. **When it is chosen.** From the item's current properties when the session is shown and at each placement (§4).
+   The properties come from wherever they were filled: the Mac's item form, Shopify, or the session-creation step,
+   which shows the properties the type's rules use so the person can fill them there. If a property changes while
+   the session is open, the rule is chosen again: **shots not yet taken follow the new rule**; a photo already placed
+   keeps its place and framing (§7 "editing a template moves no placed photo" applies to rules too), and a shot the
+   new rule leaves out keeps its photo until the person moves it.
+5. **Where it shows.** The session's template info (§5) and the phone's Item drawer name the rule in use, or say the
+   type's template is in use. The phone and the Mac show the shots of the rule in use (dock, Next, live view crop).
+6. **Editing (Settings → Shooting templates).** Under the type's cards a **Rules** list: add a rule, name it, set its
+   conditions from the type's properties, then edit its shots on the same cards as the template (a changed or added
+   card is marked; a left-out card shows as left out and can be brought back). Rules are ordered by dragging, can be
+   deleted (with a confirmation), and every change saves at once (as §3).
+   **Built from the description, no design prototype** (owner 2026-11-29: "you can build it yourself, follow the
+   simplify style i'm after, simple, easy to use and understand, no pain to make up templates and narrow them with
+   the product properties"). **A condition is three pickers in a row: property → condition → value.** The property
+   picker lists only the fields of that item type's form (its attribute preset, i.e. the shop metafields the person
+   already uses for that type) whose kind can be compared; the condition and value pickers follow the property's
+   kind: a choice (or list of choices) → "is any of" with the shop's own options to tick; yes/no → "is yes"/"is no";
+   a number, dimension, weight or rating → "is", "at least", "at most", "between" with number fields (the unit shown);
+   text → "is any of" with typed values. Other kinds (long text, links, media, dates, colours) are not offered. "+
+   condition" adds another row (all must hold). The rule's name is written from its conditions ("Extensions is 2")
+   until the person renames it, and the rule reads back as one sentence ("Tables where Extensions is 2").
+7. **The shared mechanism.** "Conditions on item properties, narrowest wins, empty matches nothing" is one mechanism
+   that knows nothing about templates; templates are its first user and the wireless measurement recording (10I)
+   will be the next.
+
+**Non-goals (for now):** rules shared between item types; conditions on anything other than the item's properties
+(session, date, camera); several rules applying at once.
+
+**Acceptance.** A10 frame position: a container zoomed 30 % with its crop dragged to the left: the filling photo gets
+that crop and the phone's live view shows the same crop; a template from before shows centred crops. A11 a table
+template with rule "2 extensions" (extensions equals 2) zooming shot 2 out and adding a top view: a table with 2
+extensions gets the rule's shots; a table with 1 or an empty value gets the type's template. A12 two matching rules
+("2 extensions"; "2 extensions + round") → the narrower one; equal narrowness → the higher one. A13 a chair rule
+"quantity 7–12" applies at 12, not at 6. A14 the type's shot 1 edited after the rule was made: the rule shows the new
+shot 1 (it did not change it). A15 extensions set from empty to 2 mid-session: the next shots follow the rule; photos
+already placed do not move. A16 the session-creation step shows the extensions field for a table and the rule follows
+what is entered.
+
+## 12. Rule sets, all fields, order per set, side-by-side comparison (owner 2026-11-30, changelog D26)
+
+> **Amends §11** rules 1, 2 and 6 (the editor) after the owner's first use of the CR9 editor. §11 rules 3, 4, 5 and 7
+> (narrowest wins, when a rule is chosen, where it shows, the shared mechanism) are unchanged.
+
+**What happened (owner's words).** The owner made a rule ("Sets": Armchairs where Quantity is 1–5) and could not find
+how to change the template again: the cards look the same whether the template or a rule is being edited, and the
+rule list sits far below them. A switch between "template" and each rule "will turn up to be a mess to find that
+combination"; "we should treat rules as sets, so i can move through the rule set and that shows what that rule set
+modifies from the original shot template; the original shot template ever created is the first rule set, created
+empty". "Right now the condition property i can only select very few fields from the product, i need all options we
+can see for now; the 'is any of' makes it easy to experiment with the predefined values and made-up values also; we
+should always load the option values coming from the field." "The shooting order and the publishing order might also
+change given the properties rule set." And: "for some shot templates i want to compare the framing to other shot
+templates (coming from other item types) … select any shot template of another item type, then select one of those
+shots and place it side by side the shot i want of the shooting template i'm currently editing."
+
+1. **Rule sets.** What §11 calls a rule is shown and named a **set**. Every template has its **Original** set first:
+   the type's own shots, with no conditions, always present, never deleted (it is the template of §2–§10). Every
+   other set has conditions (§11 rule 1) and stores only what it changes from the Original (§11 rule 2).
+2. **Moving through the sets.** At the top of the template, above the cards, a **set bar**: the Original, then every
+   set in priority order (the order that decides a tie, §11 rule 3), each showing its name, its condition sentence
+   ("Armchairs where Quantity is 1–5") and how many shots it changes; arrows step to the previous/next set and a list
+   jumps to any set (so a template with many combinations stays easy to search). The set being edited is always
+   visible and highlighted; **+ Set** adds one. The cards below show **that set**: in a set other than the Original
+   the cards are framed in a set colour and a line says "Editing set *Sets*: changes apply only to Armchairs where
+   Quantity is 1–5 · Original", and each changed, added or left-out shot is marked (Changed / Added / Left out with
+   Bring back). The set's conditions, name, priority (drag in the list) and delete are edited in the set bar's open
+   set, next to the cards, not far below them.
+3. **× says what it does.** On the Original a card's × is **Delete shot** (with a confirmation, as §3); in a set it is
+   **Leave out in this set** (no confirmation, Bring back undoes it).
+4. **Order per set.** In a set, the person can drag the cards into another **final (publishing) order** and another
+   **shooting order** (the same Final order / Shooting order switch as §3). Until dragged, a set follows the
+   Original's orders (with its added shots where the person placed them, §11 rule 2); once dragged in a set, that
+   set keeps **its own order**, marked "Own order" with **Use the Original's order** to go back. A shot added to the
+   Original later goes at the end of a set's own orders. Placement, Next, the Main/publish order and the phone follow
+   the order of the set in use (§11 rule 5).
+5. **All fields, "is any of" for everything.** The property picker offers **every field of the item type's form**
+   (built-in and shop fields), not only some kinds; only photo lists are not offered. Every field offers **is any
+   of**: the field's own predefined values (its choices, yes/no) are always loaded as ticks, and the person can also
+   **type made-up values** (for experimenting). Numbers, measurements and weights keep is / at least / at most /
+   between in addition. A typed number accepts a comma or a dot as the decimal sign ("1,5" = 1.5). If the fields
+   cannot be read, the picker says so ("Fields could not be read") instead of being empty.
+6. **Side-by-side comparison (editor aid).** On any card, **Compare** opens a picker: choose **any other item type**
+   that has a template, then one of its sets (the Original first), then one of its shots (thumbnails). That shot
+   appears **beside** the card's own shot, the same size, each with its own crop and presets, so the framing can be
+   matched while the zoom and crop of the own shot are adjusted. The comparison is remembered on that card (in that
+   set) until removed with ×, and it is only a view: it changes nothing in either template and is not shown in
+   sessions or on the phone.
+   *Amended 2026-11-30 (owner, after first use; changelog D27):* the two **crop previews** (the small pictures of
+   what each shot's crop gives) sit **together, side by side and touching, at the same size**, in one place under the
+   two shots, not each under its own shot: "it is hard for me to align things correctly when they are that separate".
+
+**Non-goals (for now):** comparing with a photo from a real session; comparisons on the phone; editing the compared
+template from the comparison.
+
+**Acceptance.** A17 a template with sets: the Original is first in the set bar; stepping to "Sets" frames the cards
+and names the set; stepping back shows the Original with no marks. A18 with five sets the list jumps to the fourth.
+A19 × on the Original asks and deletes the shot; × in a set leaves it out, Bring back returns it. A20 in a set, drag
+shot 4 before shot 2 in the final order and the last shot first in the shooting order: a session matching the set
+asks for and publishes in those orders; the Original and other sets are unchanged; "Use the Original's order"
+returns. A21 the property picker lists a text field and a built-in field of the type's form; a choice field shows its
+options as ticks and accepts a typed value; "1,5" is saved as 1.5. A22 Compare on the Armchairs shot 2 → Dining chair
+→ Original → shot 3: both show side by side; quit and reopen: still there; × removes it; the dining-chair template is
+unchanged.
+
+
+## 13. Moving a zoomed crop with the arrow keys (owner 2026-12-01, changelog D28)
+
+Owner: "in the shoot template setting where I edit the shoot templates sometimes I move the frame that I have zoomed in
+and I require precision also, so I need the capability of moving the frame with the arrows like I can do on an open
+session re-framing something." Decided: on a template card (Original or a set), the zoomed crop moves with the arrow
+keys exactly as re-framing a photo in an open session does (the same keys, the same steps, the same limits), on the
+card being edited; each move is saved like a drag. Nothing else in the editor changes.
+
+## 14. Greater than, less than, equal to (owner 2026-12-01, changelog D30)
+
+Owner: "on the shooting template I can choose 'is any of' condition which is great, but I also need greater than, less
+than, equal to condition when doing that." The owner's Quantity (choices 1–10) and Extension Quantity (choices 1–8)
+are shop choice fields whose options are numbers, so the set editor offered only "is any of". Decided: (1) a choice or
+text field whose choices (or values) are all numbers is compared **as a number**: it offers **is** (equal to),
+**greater than**, **less than**, **at least**, **at most** and **between**, and still **is any of**; (2) number fields
+gain **greater than** and **less than** beside the conditions they have; (3) the read-back sentence says it in words
+("Tables where Extension Quantity is greater than 2"); (4) a stored condition keeps working unchanged; an item whose
+value is not a number (empty, or a made-up text) does not match a number condition. §11 rules (narrowest wins: a
+number condition counts as one condition) are unchanged.

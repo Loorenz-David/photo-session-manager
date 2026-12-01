@@ -9,7 +9,7 @@ use psm_core::{
             Rect, Shape,
         },
         photo::{Classification as C, Photo},
-        template::{Presets, Template, TemplateView},
+        template::{FramePosition, Presets, Template, TemplateView},
     },
     ports::clock::Clock,
     services::{
@@ -58,6 +58,7 @@ fn chair(a: &TestApp) -> Template {
                 split: true,
                 shape: None,
                 zoom: 20,
+                frame_position: FramePosition::CENTRE,
             },
         )
         .unwrap();

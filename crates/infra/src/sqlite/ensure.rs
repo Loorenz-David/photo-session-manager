@@ -16,6 +16,8 @@ fn has_column(conn: &Connection, table: &str, column: &str) -> rusqlite::Result<
 pub fn ensure_research_columns(conn: &Connection) -> rusqlite::Result<()> {
     for (table, column, definition) in [
         ("attribute_values", "ai_prior", "TEXT"),
+        // CR3 (EK2): `{"kind", "photo_ids"}` beside `ai_reason`.
+        ("attribute_values", "ai_evidence", "TEXT"),
         ("publish_items", "frozen_attribute_origin", "TEXT"),
         ("publish_items", "pending_conflicts", "TEXT"),
         ("publish_items", "resolved_attributes", "TEXT"),
@@ -46,6 +48,25 @@ pub fn ensure_research_columns(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// CR7 FP1, FP3, FP6: a template shot's frame position and the pending one beside `pending_zoom`.
+/// NULL reads as centred, so an older database opens with every crop centred.
+pub fn ensure_template_columns(conn: &Connection) -> rusqlite::Result<()> {
+    for (table, column) in [
+        ("template_containers", "frame_x"),
+        ("template_containers", "frame_y"),
+        ("photo_places", "pending_frame_x"),
+        ("photo_places", "pending_frame_y"),
+    ] {
+        if !has_column(conn, table, column)? {
+            conn.execute(
+                &format!("ALTER TABLE {table} ADD COLUMN {column} INTEGER"),
+                [],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 pub fn ensure_live_columns(conn: &Connection) -> rusqlite::Result<()> {
     for table in ["camera_exposures", "photo_places"] {
         if !has_column(conn, table, "shot_bound")? {
@@ -68,4 +89,157 @@ pub fn ensure_live_columns(conn: &Connection) -> rusqlite::Result<()> {
     )",
     )?;
     Ok(())
+}
+
+/// DF3 (CR12): why an item's clearing waits for a new publish (`product_gone` | `images_missing`),
+/// the session's `published_seq` then, and the missing count the health text names.
+pub fn ensure_retention_columns(conn: &Connection) -> rusqlite::Result<()> {
+    for (column, definition) in [
+        ("blocked_reason", "TEXT"),
+        ("blocked_seq", "INTEGER"),
+        ("blocked_missing", "INTEGER"),
+    ] {
+        if !has_column(conn, "item_retention", column)? {
+            conn.execute(
+                &format!("ALTER TABLE item_retention ADD COLUMN {column} {definition}"),
+                [],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// CR8 ET1, ET3: the property rules of shooting templates (five tables, `IF NOT EXISTS`, on every
+/// open; no numbered migration). An older build never reads them. `template_rule_shots` ids start
+/// at `RULE_SHOT_ID_BASE` (2^40): `sqlite_sequence` is seeded once, so an added shot's id is never
+/// reused and never equals a type container's rowid.
+pub fn ensure_template_rule_tables(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS template_rules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        template_id INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        name TEXT,
+        auto_name TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS template_rule_conditions (
+        id INTEGER PRIMARY KEY,
+        rule_id INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        integration TEXT NOT NULL,
+        key TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        test TEXT NOT NULL,
+        rule_values TEXT NOT NULL DEFAULT '[]',
+        unit TEXT
+    );
+    CREATE TABLE IF NOT EXISTS template_rule_changes (
+        rule_id INTEGER NOT NULL,
+        container_id INTEGER NOT NULL,
+        left_out INTEGER NOT NULL DEFAULT 0,
+        split INTEGER,
+        shape TEXT,
+        zoom INTEGER,
+        frame_x INTEGER,
+        frame_y INTEGER,
+        PRIMARY KEY (rule_id, container_id)
+    );
+    CREATE TABLE IF NOT EXISTS template_rule_shots (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        rule_id INTEGER NOT NULL,
+        example_file TEXT,
+        name TEXT,
+        description TEXT,
+        split INTEGER NOT NULL DEFAULT 0,
+        shape TEXT,
+        zoom INTEGER NOT NULL DEFAULT 0,
+        frame_x INTEGER,
+        frame_y INTEGER,
+        final_after INTEGER,
+        final_rank INTEGER NOT NULL DEFAULT 0,
+        shoot_after INTEGER,
+        shoot_rank INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS session_template_rules (
+        session_id INTEGER PRIMARY KEY,
+        rule_id INTEGER,
+        slots TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS template_comparisons (
+        template_id INTEGER NOT NULL,
+        rule_id INTEGER NOT NULL DEFAULT 0,
+        container_id INTEGER NOT NULL,
+        other_template_id INTEGER NOT NULL,
+        other_rule_id INTEGER NOT NULL DEFAULT 0,
+        other_container_id INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (template_id, rule_id, container_id)
+    );",
+    )?;
+    conn.execute(
+        "INSERT INTO sqlite_sequence(name, seq) SELECT 'template_rule_shots', ?1 \
+         WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='template_rule_shots')",
+        [psm_core::mechanisms::template::RULE_SHOT_ID_BASE - 1],
+    )?;
+    // CR10 ET6: a set's own final and shooting order (JSON arrays of shot ids; NULL = follows
+    // the Original), added to an older database's table.
+    for column in ["final_order", "shoot_order"] {
+        if !has_column(conn, "template_rules", column)? {
+            conn.execute(
+                &format!("ALTER TABLE template_rules ADD COLUMN {column} TEXT"),
+                [],
+            )?;
+        }
+    }
+    // NC8 (CR19): the exact test when `test` holds an older build's readable stand-in (NULL = `test`
+    // is exact), added to an older database's table.
+    if !has_column(conn, "template_rule_conditions", "test_exact")? {
+        conn.execute(
+            "ALTER TABLE template_rule_conditions ADD COLUMN test_exact TEXT",
+            [],
+        )?;
+    }
+    Ok(())
+}
+
+/// QP2 (CR14): the quick pictures kept at exposures (additive, `IF NOT EXISTS` on every open; no
+/// numbered migration). Each row's file is `<data root>/quick/<exposure_id>.jpg`.
+pub fn ensure_quick_pictures(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS quick_pictures (
+        exposure_id INTEGER PRIMARY KEY,
+        file TEXT NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        seq INTEGER NOT NULL,
+        age_ms INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+    )",
+    )
+}
+
+/// QF1 (CR16): the framings held on exposures' quick pictures (additive, `IF NOT EXISTS` on every
+/// open; no numbered migration). `values_json` is the serde form of `CompositionValues`.
+pub fn ensure_held_framings(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS held_framings (
+        exposure_id INTEGER PRIMARY KEY,
+        values_json TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        photo_id INTEGER,
+        photo_revision INTEGER,
+        updated_at INTEGER NOT NULL
+    )",
+    )
+}
+
+/// SA4 (CR15): indexes for the phone view's reads that grow with every session ever shot: the
+/// session's exposures (CS4a's "on the way", `hold_times`) and a delivery by its exposure.
+pub fn ensure_view_indexes(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS camera_exposures_session ON camera_exposures(session_id, exposed_at);
+         CREATE INDEX IF NOT EXISTS camera_deliveries_exposure ON camera_deliveries(exposure_id);",
+    )
 }

@@ -64,6 +64,8 @@ function photo(id: number, classification: Photo['classification'], position: nu
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
+    exposure_id: null,
   };
 }
 
@@ -229,9 +231,10 @@ it('a12_put_fields_orders_and_filters', () => {
   expect(fields.map(f => f.definition.label)).toEqual(['Designer', 'Manufacturer', 'Wood']);
 });
 
-it('a12_a_photo_of_the_media_preview_opens_the_search_window', () => {
-  render(<MediaColumn photos={VIEW.photos} step="details" />);
-  fireEvent.click(screen.getAllByRole('button', { name: /Search this photo/ })[1]);
+it('a12_a_photo_of_the_media_preview_opens_the_search_window', async () => {
+  render(<MediaColumn photos={VIEW.photos} step="details" onView={vi.fn()} />);
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'Photo 2' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Search this photo' }));
   expect(search.openSearchWindow).toHaveBeenCalledWith(SESSION, 12);
 });
 

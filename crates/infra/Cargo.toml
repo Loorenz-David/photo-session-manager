@@ -28,6 +28,8 @@ libc = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # A17: "Delete session" moves files to the Trash (NSFileManager); already in the lock file.
+# CR5 LM3: the Mac's Wi-Fi values from CoreWLAN (`psm_infra::wifi`); already in the lock file.
+objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
 
 [dev-dependencies]

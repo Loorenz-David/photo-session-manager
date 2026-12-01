@@ -127,6 +127,7 @@ mod tests {
             ai_reason: None,
             ai_sources: None,
             ai_prior: None,
+            ai_evidence: None,
             updated_at: 0,
         }
     }

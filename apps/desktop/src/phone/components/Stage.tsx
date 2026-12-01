@@ -1,9 +1,9 @@
 import { type Dispatch, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { overlayLines } from '@/features/compose/overlays';
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
-import { isRotated, type LocalPoint, localPoint, type Point, type Size, tapToFrame, viewportBox, zoomScale } from '../geometry';
+import { CENTRE, cropOrigin, isRotated, type LocalPoint, localPoint, type Point, type Size, tapToFrame, viewportBox, zoomScale } from '../geometry';
 import { buzz, HAPTIC, isDoubleTap, lockProgress, overlayValue, type Tap, TAP_FOCUS_MS, touchMode, type TouchMode } from '../gestures';
-import { type Action, cameraNotice, currentShot, exposureText, hintText, inFreeShot, liveShown, modeLabel, type PhoneState, stageRatio, wantsLive } from '../state';
+import { type Action, cameraNotice, currentShot, DEFAULT_OVERLAY, exposureText, inFreeShot, liveShown, modeLabel, type PhoneState, stageRatio, wantsLive } from '../state';
 import { LiveCanvas, type LiveCanvasHandle } from './LiveCanvas';
 import { LockControl, type LockState } from './LockControl';
 import { OverlayBar } from './OverlayBar';
@@ -93,10 +93,14 @@ type Props = {
   dispatch: Dispatch<Action>;
   /** The composition guides chosen for the live view (the Item drawer's Guides row). */
   guides: OverlayKind;
+  /** LV-D22 (1), SV2/SV3: the simplified view (no text on the picture but a camera problem and the sliding percentage). */
+  simple: boolean;
   /** Gestures are taken: connected, and no preview or drawer is open above the stage. */
   enabled: boolean;
   canvas: RefObject<LiveCanvasHandle | null>;
   isCurrentGen: (gen: number) => boolean;
+  /** CR5 LM7: each live frame drawn (its decode + draw ms). */
+  onFrameDrawn?: (drawMs: number, capturedAtMs: number) => void;
   /** A tap while locked: the marker (0…1 of the image) and the point of the full live frame. */
   onFocus: (mark: Point, framePoint: Point) => void;
   onClearFocus: () => void;
@@ -105,9 +109,9 @@ type Props = {
 /**
  * Design §2 and §Main viewport gestures: the image viewport with its layers, and the one-finger
  * gestures on it (hold for live, slide up to lock, slide sideways for the overlay, tap to focus
- * and double-tap to unlock while locked). All in image-local coordinates.
+ * while locked, double-tap back to basic: opacity 35 %, unlocked). All in image-local coordinates.
  */
-export function Stage({ token, state, dispatch, guides, enabled, canvas, isCurrentGen, onFocus, onClearFocus }: Props) {
+export function Stage({ token, state, dispatch, guides, simple, enabled, canvas, isCurrentGen, onFrameDrawn, onFocus, onClearFocus }: Props) {
   const shot = currentShot(state.view);
   const free = inFreeShot(state.view);
   const ratio = stageRatio(state);
@@ -115,6 +119,9 @@ export function Stage({ token, state, dispatch, guides, enabled, canvas, isCurre
   const showing = liveShown(state);
   const live = wantsLive(state);
   const scale = zoomScale(shot?.zoom ?? 0);
+  // CR7 FP4: the template and live pictures are cut to the shot's crop, and a tap is undone about the same point.
+  const position = shot?.frame_position ?? CENTRE;
+  const origin = cropOrigin(position);
   const notice = cameraNotice(state);
   const exposure = exposureText(state.camera);
 
@@ -185,25 +192,33 @@ export function Stage({ token, state, dispatch, guides, enabled, canvas, isCurre
     if (!now) return;
     dispatch({ type: 'hold', holding: false });
     setAdjust(null);
-    if (now.mode === 'lock') return fadeLock(state.locked ? 450 : 0);
-    if (now.mode || !state.locked) return;
-    // A tap while locked: the second of two close taps unlocks, a single one focuses.
+    // DT1: a touch with a slide mode is never a tap and forgets an earlier tap.
+    if (now.mode) {
+      lastTap.current = null;
+      if (now.mode === 'lock') fadeLock(state.locked ? 450 : 0);
+      return;
+    }
+    // A tap, locked or not (LV-D22 (2)): the second of two close taps is "basic" — the template
+    // opacity back to the default and, while locked, unlocked. A single locked tap focuses.
     const at = pointerLocal(event, now.rect, now.rotated);
     const tap = { t: Date.now(), x: at.x, y: at.y };
     clearTimeout(timers.current.focus);
     if (lastTap.current && isDoubleTap(lastTap.current, tap)) {
       lastTap.current = null;
       buzz(HAPTIC.unlock);
+      dispatch({ type: 'overlay', overlay: DEFAULT_OVERLAY });
+      if (!state.locked) return;
       dispatch({ type: 'lock', locked: false });
       keepLock();
       setLock({ x: at.x, y: at.y + 30, p: 0, closed: false, track: false, out: false, pulse: 1 });
       return fadeLock(450);
     }
     lastTap.current = tap;
+    if (!state.locked) return;
     const frame = state.frame ?? { width: 3, height: 2 };
     const zoom = shot?.zoom ?? 0;
     timers.current.focus = setTimeout(
-      () => onFocus({ x: at.x / at.w, y: at.y / at.h }, tapToFrame(at, { width: at.w, height: at.h }, frame, zoom)),
+      () => onFocus({ x: at.x / at.w, y: at.y / at.h }, tapToFrame(at, { width: at.w, height: at.h }, frame, zoom, position)),
       TAP_FOCUS_MS,
     );
   };
@@ -219,19 +234,21 @@ export function Stage({ token, state, dispatch, guides, enabled, canvas, isCurre
   const focus = state.focus;
   return <ImageFrame ratio={ratio} testId="viewport" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>{viewport => <>
     <div className="ph-layer">
-      <LiveCanvas ref={canvas} isCurrent={isCurrentGen} shown={showing} scale={scale}
+      <LiveCanvas ref={canvas} isCurrent={isCurrentGen} shown={showing} scale={scale} origin={origin} onFrameDrawn={onFrameDrawn}
         onDrawn={(gen, width, height) => dispatch({ type: 'drawn', gen, width, height })} />
-      {showing && exposure && <span className="ph-image-label ph-image-label-right">{exposure}</span>}
+      {!simple && showing && exposure && <span className="ph-image-label ph-image-label-right">{exposure}</span>}
     </div>
-    <TemplateLayer token={token} shot={shot} opacity={free ? 0 : showing ? state.overlay / 100 : 1} scale={scale} />
+    <TemplateLayer token={token} shot={shot} opacity={free ? 0 : showing ? state.overlay / 100 : 1} scale={scale} origin={origin} labelled={!simple} />
     {shot?.split && <>
       <div className="ph-split-line" data-testid="split-line" style={{ left: '50%' }} />
-      <span className="ph-split-pill" style={{ left: '25%' }}>Left · 1:1</span>
-      <span className="ph-split-pill" style={{ left: '75%' }}>Right · 1:1</span>
+      {!simple && <>
+        <span className="ph-split-pill" style={{ left: '25%' }}>Left · 1:1</span>
+        <span className="ph-split-pill" style={{ left: '75%' }}>Right · 1:1</span>
+      </>}
     </>}
     <LiveGuides kind={guides} split={shot?.split ?? false} viewport={viewport} />
-    {focus && live && <div className="ph-reticle" data-testid="reticle" style={{ left: `${focus.x * 100}%`, top: `${focus.y * 100}%` }}><div className="ph-reticle-dot" /></div>}
-    <div className="ph-top-row">
+    {focus && live && !(simple && focus.confirmed) && <div className="ph-reticle" data-testid="reticle" style={{ left: `${focus.x * 100}%`, top: `${focus.y * 100}%` }}><div className="ph-reticle-dot" /></div>}
+    {!simple && <div className="ph-top-row">
       <div className={`ph-pill${dark ? ' ph-pill-dark' : ''}`} data-testid="mode-pill">
         {state.locked && <LockIcon />}
         {modeLabel(state)}
@@ -243,12 +260,13 @@ export function Stage({ token, state, dispatch, guides, enabled, canvas, isCurre
           onClearFocus();
         }}>×</button>
       </div>}
-    </div>
-    {adjust && <OverlayBar at={adjust} percent={state.overlay} label="TEMPLATE" />}
+    </div>}
+    {adjust && <OverlayBar at={adjust} percent={state.overlay} label={simple ? null : 'TEMPLATE'} />}
     {lock && <LockControl lock={lock} />}
-    <div className="ph-hint-row">
-      <div className="ph-hint" data-testid="hint" style={{ opacity: notice ? 1 : state.holding || adjust || lock || !enabled ? 0 : 1 }}>{notice ?? hintText(state)}</div>
-    </div>
+    {/* CR5 NH1: no standing hint line; a camera problem is said only while it lasts, over the picture. */}
+    {notice && <div className="ph-camera-notice-row">
+      <div className="ph-camera-notice" data-testid="camera-notice">{notice}</div>
+    </div>}
     <Flash count={state.flash} />
   </>}</ImageFrame>;
 }

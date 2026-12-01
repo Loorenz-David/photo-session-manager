@@ -431,7 +431,7 @@ it('H4·C14(b) Publish of an archived product confirms its details only', async 
   const preview = {
     summary: 'Publish details of BEYO-7',
     items: [{
-      session_id: 7, main: [], condition: [], main_thumbnails: [], condition_thumbnails: [], details_filled: 3, details_total: 5,
+      session_id: 7, name: 'BEYO product', sku: 'BEYO-7', main: [], condition: [], main_thumbnails: [], condition_thumbnails: [], details_filled: 3, details_total: 5,
       unreviewed: 0, announced_removals: [], create_item: false, n_withheld: 0, conflicts: [], researching: false, details_only: true,
     }],
   } as PreviewDto;

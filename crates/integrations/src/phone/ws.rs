@@ -7,6 +7,7 @@
 //! mutex).
 use std::{
     collections::VecDeque,
+    net::SocketAddr,
     sync::{
         Arc, Mutex, Weak,
         atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
@@ -17,7 +18,7 @@ use std::{
 use axum::{
     Json,
     extract::{
-        RawQuery, State,
+        ConnectInfo, RawQuery, State,
         ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
     },
     http::{HeaderMap, StatusCode},
@@ -35,13 +36,20 @@ use psm_core::{
     },
     events::AppEvent,
     ports::{events::EventSink, store::Store},
-    services::live_view::{LatestSlot, LiveOutlet},
+    services::live_view::{FrameGaps, LatestSlot, LiveOutlet},
 };
 use serde_json::json;
 
 use crate::{
     AppHandles,
-    phone::{auth::token_of, routes::verify, server::Shared, wire},
+    phone::{
+        auth::token_of,
+        client_stats::{self, dec1},
+        clock, link,
+        routes::verify,
+        server::Shared,
+        wire,
+    },
 };
 
 /// PH5: at most this many event messages wait for a socket (then it is closed, 4409).
@@ -93,8 +101,8 @@ fn live_of(state: &LiveState) -> (String, Option<String>) {
 }
 
 /// The server's state for the sockets: the camera view, the active session and the `rev` counter
-/// of `session` messages, fed by the App's events (one observer, carried across App rebuilds).
-#[derive(Default)]
+/// of `session` messages (SY1: the session revision), fed by the App's events (one observer,
+/// carried across App rebuilds).
 pub(crate) struct Feed {
     camera: Mutex<CameraView>,
     active: Mutex<Option<i64>>,
@@ -104,6 +112,23 @@ pub(crate) struct Feed {
 }
 
 impl Feed {
+    /// SY1: the revision starts at `seed` (`max(1, now_ms) × 1000` at the server's creation), so a
+    /// relaunched Mac counts above its previous run.
+    pub(crate) fn new(seed: u64) -> Self {
+        Self {
+            camera: Mutex::default(),
+            active: Mutex::default(),
+            rev: AtomicU64::new(seed),
+            bridge: std::sync::OnceLock::new(),
+        }
+    }
+
+    /// SY1: the session revision now (the `rev` of the last `session` message, or the seed). An
+    /// answer that carries a session reads it before it builds the view.
+    pub(crate) fn rev(&self) -> u64 {
+        self.rev.load(Ordering::SeqCst)
+    }
+
     fn camera(&self) -> std::sync::MutexGuard<'_, CameraView> {
         self.camera.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -146,7 +171,7 @@ impl EventSink for AppEventsBridge {
 }
 
 fn session_message(feed: &Feed, session_id: Option<i64>) -> String {
-    let rev = feed.rev.fetch_add(1, Ordering::Relaxed) + 1;
+    let rev = feed.rev.fetch_add(1, Ordering::SeqCst) + 1;
     json!({"type": "session", "session_id": session_id, "rev": rev}).to_string()
 }
 
@@ -171,6 +196,37 @@ pub(crate) fn ensure_fed(shared: &Arc<Shared>, handles: &AppHandles) {
     shared.feed.camera().live = Some(live);
 }
 
+/// CR5 LM4: one socket's window since its previous `live.viewer` line, and its pings in flight.
+#[derive(Default)]
+struct ViewerWindow {
+    bytes: u64,
+    sends: u32,
+    send_sum: Duration,
+    send_max: Duration,
+    pings: u32,
+    pongs: u32,
+    ping_sum: Duration,
+    ping_max: Duration,
+    rejected: u32,
+    /// DF4 (CR12): the gaps between completed binary writes (Mac → phone).
+    gaps: FrameGaps,
+    /// The last ping number written on this socket (numbers start at 1).
+    last_ping: u64,
+    /// Pings waiting for their pong (at most 8; older ones are dropped).
+    outstanding: VecDeque<(u64, Instant)>,
+}
+
+/// At most this many pings wait for a pong on one socket.
+const OUTSTANDING_PINGS_MAX: usize = 8;
+
+fn avg_max(n: u32, sum: Duration, max: Duration) -> (String, String) {
+    if n == 0 {
+        return ("-".into(), "-".into());
+    }
+    let ms = |d: Duration| d.as_secs_f64() * 1000.0;
+    (dec1(ms(sum) / f64::from(n)), dec1(ms(max)))
+}
+
 /// One socket's mailboxes (the hub's outlet).
 pub(crate) struct PhoneOutlet {
     frames: LatestSlot<(Arc<LiveFrame>, u32)>,
@@ -180,6 +236,7 @@ pub(crate) struct PhoneOutlet {
     feed: Weak<Shared>,
     offered: AtomicU32,
     sent: AtomicU32,
+    window: Mutex<ViewerWindow>,
 }
 
 impl PhoneOutlet {
@@ -192,6 +249,42 @@ impl PhoneOutlet {
             feed,
             offered: AtomicU32::new(0),
             sent: AtomicU32::new(0),
+            window: Mutex::new(ViewerWindow::default()),
+        }
+    }
+
+    fn window(&self) -> std::sync::MutexGuard<'_, ViewerWindow> {
+        self.window.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The next ping's payload (its number, 8 bytes little-endian); counted as written, its send
+    /// time kept for the pong.
+    fn ping_payload(&self) -> Vec<u8> {
+        let mut window = self.window();
+        window.last_ping += 1;
+        window.pings += 1;
+        let number = window.last_ping;
+        window.outstanding.push_back((number, Instant::now()));
+        if window.outstanding.len() > OUTSTANDING_PINGS_MAX {
+            window.outstanding.pop_front();
+        }
+        number.to_le_bytes().to_vec()
+    }
+
+    /// A pong that answers an outstanding ping of this socket is counted with its round trip.
+    fn pong(&self, payload: &[u8]) {
+        let Ok(bytes) = <[u8; 8]>::try_from(payload) else {
+            return;
+        };
+        let number = u64::from_le_bytes(bytes);
+        let mut window = self.window();
+        if let Some(i) = window.outstanding.iter().position(|(n, _)| *n == number)
+            && let Some((_, sent_at)) = window.outstanding.remove(i)
+        {
+            let rtt = sent_at.elapsed();
+            window.pongs += 1;
+            window.ping_sum += rtt;
+            window.ping_max = window.ping_max.max(rtt);
         }
     }
 
@@ -256,6 +349,8 @@ impl LiveOutlet for PhoneOutlet {
                     },
                 })).collect::<Vec<_>>(),
             }),
+            // SY2: the Feed's `rev` when the message is written (the ledger's binding has already
+            // announced its `SessionChanged` when the hub reports `Exposed`).
             LiveEvent::Capture { capture_id, state } => json!({
                 "type": "capture",
                 "capture_id": capture_id,
@@ -264,6 +359,7 @@ impl LiveOutlet for PhoneOutlet {
                     CaptureReportState::Exposed => "exposed",
                     CaptureReportState::Failed => "failed",
                 },
+                "rev": self.feed.upgrade().map(|shared| shared.feed.rev()),
             }),
             LiveEvent::State(state) => {
                 let Some(shared) = self.feed.upgrade() else {
@@ -291,10 +387,12 @@ impl LiveOutlet for PhoneOutlet {
 /// The upgrade: the token is checked first (401, no upgrade).
 pub(crate) async fn upgrade(
     State(shared): State<Arc<Shared>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     RawQuery(query): RawQuery,
     ws: WebSocketUpgrade,
 ) -> Response {
+    let started = Instant::now();
     let token = token_of(&headers, query.as_deref());
     let checked = tokio::task::spawn_blocking({
         let shared = shared.clone();
@@ -308,14 +406,15 @@ pub(crate) async fn upgrade(
     .await
     .unwrap_or_else(|e| Err(Error::InvalidData(e.to_string())));
     match checked {
-        Ok(pairing) => ws.on_upgrade(move |socket| serve(shared, pairing, socket)),
+        Ok(pairing) => ws.on_upgrade(move |socket| serve(shared, pairing, peer, socket)),
         Err(error) => {
             let status = StatusCode::from_u16(wire::error_code(&error).0)
                 .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
             tracing::info!(
                 target: "psm::phone",
-                "phone.request route=/api/phone/v1/ws status={} pairing=none",
-                status.as_u16()
+                "phone.request route=/api/phone/v1/ws status={} pairing=none ms={}",
+                status.as_u16(),
+                started.elapsed().as_millis()
             );
             (status, Json(wire::error_body(&error))).into_response()
         }
@@ -365,16 +464,26 @@ async fn write_wait(
     }
 }
 
+/// CK1: the Mac's time for a `clock` answer: `SystemClock`, the clock that stamps `captured_at_ms`.
+fn mac_now_ms() -> i64 {
+    use psm_core::ports::clock::{Clock, SystemClock};
+    SystemClock.now_ms()
+}
+
 /// One socket: a hub viewer until it closes.
-async fn serve(shared: Arc<Shared>, pairing: i64, socket: WebSocket) {
+async fn serve(shared: Arc<Shared>, pairing: i64, peer: SocketAddr, socket: WebSocket) {
+    let opened = Instant::now();
     let outlet = Arc::new(PhoneOutlet::new(Arc::downgrade(&shared)));
     let viewer = shared.hub.subscribe(outlet.clone());
     let (socket_id, revoked) = shared.sockets.add(pairing, outlet.clone());
+    let via = link::via(peer.ip(), &shared.link.interfaces());
     tracing::info!(
         target: "psm::phone",
-        "phone.viewer opened viewer={} pairing={pairing} reason=open",
+        "phone.viewer opened viewer={} pairing={pairing} reason=open via={via}",
         viewer.0
     );
+    // LM5: the socket's life totals (binary frames written and their bytes).
+    let (mut life_frames, mut life_bytes) = (0u64, 0u64);
     let (mut sink, mut stream) = socket.split();
     let timings = shared.timings;
     let generation = Arc::new(AtomicU32::new(0));
@@ -400,8 +509,22 @@ async fn serve(shared: Arc<Shared>, pairing: i64, socket: WebSocket) {
                             outlet.push(
                                 json!({"type": "demand_ack", "gen": demand.r#gen}).to_string(),
                             );
+                        } else if let Some(t) = clock::parse(text.as_str()) {
+                            // CK1: answered at once with the clock that stamps `captured_at_ms`.
+                            outlet.push(clock::reply(t, mac_now_ms()));
+                        } else {
+                            // LM6: the phone's own report; anything else is counted, never logged.
+                            match client_stats::parse(text.as_str()) {
+                                Ok(stats) => tracing::info!(
+                                    target: "psm::phone",
+                                    "{}",
+                                    client_stats::line(viewer, pairing, &stats)
+                                ),
+                                Err(_) => outlet.window().rejected += 1,
+                            }
                         }
                     }
+                    Message::Pong(payload) => outlet.pong(&payload),
                     Message::Close(_) => break,
                     _ => {}
                 }
@@ -421,7 +544,7 @@ async fn serve(shared: Arc<Shared>, pairing: i64, socket: WebSocket) {
     outlet.push(camera);
     let mut ping = tokio::time::interval(timings.ping);
     ping.tick().await;
-    let mut report = tokio::time::interval(Duration::from_secs(10));
+    let mut report = tokio::time::interval(timings.report);
     report.tick().await;
     let reason = 'socket: loop {
         // Events retain FIFO order; a frame is taken only when no send is in progress.
@@ -431,7 +554,8 @@ async fn serve(shared: Arc<Shared>, pairing: i64, socket: WebSocket) {
                 if last_heard.lock().unwrap_or_else(|e| e.into_inner()).elapsed() >= timings.idle_close {
                     break 'socket "idle";
                 }
-                if let Err(reason) = write_wait(&mut sink, Message::Ping(Vec::new().into()), timings,
+                let payload = outlet.ping_payload();
+                if let Err(reason) = write_wait(&mut sink, Message::Ping(payload.into()), timings,
                     &last_heard, &revoked, &reader_done, &mut ping, &mut report, viewer, pairing, &outlet).await {
                     break 'socket reason;
                 }
@@ -479,6 +603,8 @@ async fn serve(shared: Arc<Shared>, pairing: i64, socket: WebSocket) {
                 frame.captured_at_ms,
             ));
             bytes.extend_from_slice(&frame.jpeg);
+            let length = bytes.len() as u64;
+            let started = Instant::now();
             if let Err(reason) = write_wait(
                 &mut sink,
                 Message::Binary(bytes.into()),
@@ -496,9 +622,25 @@ async fn serve(shared: Arc<Shared>, pairing: i64, socket: WebSocket) {
             {
                 break 'socket reason;
             }
+            let took = started.elapsed();
+            {
+                let mut window = outlet.window();
+                window.gaps.frame(Instant::now());
+                window.bytes += length;
+                window.sends += 1;
+                window.send_sum += took;
+                window.send_max = window.send_max.max(took);
+            }
             outlet.sent.fetch_add(1, Ordering::Relaxed);
+            life_frames += 1;
+            life_bytes += length;
         }
     };
+    let heard_ms_ago = last_heard
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .elapsed()
+        .as_millis();
     let closing = match reason {
         "revoked" => Some(close(4401, "pairing removed")),
         "stalled" => Some(close(4408, "stalled")),
@@ -514,8 +656,10 @@ async fn serve(shared: Arc<Shared>, pairing: i64, socket: WebSocket) {
     reader.abort();
     tracing::info!(
         target: "psm::phone",
-        "phone.viewer closed viewer={} pairing={pairing} reason={reason}",
-        viewer.0
+        "phone.viewer closed viewer={} pairing={pairing} reason={reason} heard_ms_ago={heard_ms_ago} \
+         life_ms={} frames={life_frames} bytes={life_bytes}",
+        viewer.0,
+        opened.elapsed().as_millis(),
     );
 }
 
@@ -559,11 +703,34 @@ fn log_demand(viewer: ViewerId, pairing: i64, demand: ViewerDemand, outlet: &Pho
     );
 }
 
+/// The periodic `live.viewer` line: HB4's counts and the LM4 window, which restarts.
 fn log_demand_counts(viewer: ViewerId, pairing: i64, outlet: &PhoneOutlet) {
     let (sent, skipped) = counts(outlet, true);
+    let (window, gap_max, gaps_400) = {
+        let mut window = outlet.window();
+        let outstanding = std::mem::take(&mut window.outstanding);
+        let last_ping = window.last_ping;
+        // DF4: the window's gaps; the last write is kept (the next gap may span the windows).
+        let mut gaps = std::mem::take(&mut window.gaps);
+        let (gap_max, gaps_400) = gaps.take();
+        let taken = std::mem::take(&mut *window);
+        window.outstanding = outstanding;
+        window.last_ping = last_ping;
+        window.gaps = gaps;
+        (taken, gap_max, gaps_400)
+    };
+    let (send_avg, send_max) = avg_max(window.sends, window.send_sum, window.send_max);
+    let (ping_avg, ping_max) = avg_max(window.pongs, window.ping_sum, window.ping_max);
     tracing::info!(
         target: "psm::live",
-        "live.viewer viewer={} pairing={pairing} sent_10s={sent} skipped_10s={skipped}",
+        "live.viewer viewer={} pairing={pairing} sent_10s={sent} skipped_10s={skipped} bytes_10s={} \
+         send_ms_avg={send_avg} send_ms_max={send_max} pings_10s={} pongs_10s={} ping_ms_avg={ping_avg} \
+         ping_ms_max={ping_max} client_rejected_10s={} gap_ms_max={} gaps_400={gaps_400}",
         viewer.0,
+        window.bytes,
+        window.pings,
+        window.pongs,
+        window.rejected,
+        gap_max.map_or_else(|| "-".to_owned(), dec1),
     );
 }

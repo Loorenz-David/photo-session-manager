@@ -37,6 +37,8 @@ attribute values. The export is also step one of every publish.
 ## Publish (integration configured)
 - Entry points: the session header Publish popover, "Ready · Publish" on a row, or batch
   "Review & publish N" → form queue → "Publish N confirmed".
+  **Amended (owner 2026-11-28, changelog A35 (8)):** batch "Review & publish N" opens the confirmation popover for
+  all N directly; there is no form queue.
 - The popover is the **confirmation surface** (H1): main thumbnails in order, condition
   thumbnails, product-details fill count, the note "n unreviewed photos will not be published"
   (N2: unreviewed photos are excluded from every publish and export), the gallery-removal count

@@ -12,6 +12,7 @@ use serde_json::{Map, Value as Json, json};
 
 use crate::{
     domain::Verdict,
+    rules::mentions::for_model,
     service::{FormSnapshot, ResearchService, form_snapshot},
     stages::display,
     store,
@@ -268,9 +269,11 @@ impl ResearchService {
                     item_of(tx.conn(), item_id)?,
                 ))
             })?;
+        // PM2: the writer reads the note's photo mentions as `[photo <label>]`.
+        let labels = crate::stages::session_labels(self, session_id)?;
         let mut research_saw: Vec<Json> = Vec::new();
         for saw in &note.research_saw {
-            research_saw.push(json!({ "key": saw.key, "text": saw.text }));
+            research_saw.push(json!({ "key": saw.key, "text": for_model(&saw.text, &labels) }));
         }
         let observations: Vec<Json> = note
             .observations
@@ -279,7 +282,7 @@ impl ResearchService {
             .map(|o| {
                 json!({
                     "ref": o.reference,
-                    "text": o.text,
+                    "text": for_model(&o.text, &labels),
                     "keys": o.keys,
                     "photo": o.photo,
                     "owner": o.owner,

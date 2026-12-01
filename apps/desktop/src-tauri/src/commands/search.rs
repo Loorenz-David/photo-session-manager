@@ -8,6 +8,7 @@ use psm_core::{
     Error,
     domain::attribute::{CoreType, Provenance},
     events::AppEvent,
+    mechanisms::source_link::{self, Outcome},
     ports::{clock::Clock, events::EventSink, store::Store},
 };
 use psm_research::{
@@ -78,6 +79,24 @@ fn web_url(url: &str) -> Result<tauri::Url, CommandError> {
     Ok(parsed)
 }
 
+#[cfg(test)]
+mod cr2_tests {
+    use super::*;
+    #[test]
+    fn cr2_c4e_only_public_web_addresses_pass() {
+        for url in [
+            "file:///etc/hosts",
+            "http://localhost:1420/",
+            "http://192.168.1.2/",
+            "tauri://localhost",
+            "javascript:alert(1)",
+        ] {
+            assert_eq!(web_url(url).unwrap_err().code, "not_a_web_page", "{url}");
+        }
+        assert!(web_url("https://www.pamono.se/x").is_ok());
+    }
+}
+
 /// Opens the session's search window pinned on `photo_id` (or brings it forward on that photo).
 #[tauri::command]
 #[specta::specta]
@@ -106,6 +125,135 @@ pub async fn search_window_open(
         &format!("Search this photo — {name}"),
     )
     .map_err(tauri_error)
+}
+
+/// Opens a research source beside the session's reference photo.
+#[tauri::command]
+#[specta::specta]
+pub async fn search_window_open_url(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    session_id: CommandId,
+    url: String,
+) -> Result<(), CommandError> {
+    let url = web_url(&url)?;
+    let handles = state.handles().map_err(CommandError::from)?;
+    let session =
+        Store::session(handles.store.as_ref(), session_id.0).map_err(CommandError::from)?;
+    let photo_id = crate::search_window::pin_for_url(
+        &Store::photos_in_session(handles.store.as_ref(), session_id.0)
+            .map_err(CommandError::from)?,
+    )
+    .ok_or_else(|| refused("no_photo", "This session has no photo"))?;
+    let item_id = session
+        .session
+        .item_id
+        .ok_or_else(|| refused("no_item", "This session has no item"))?;
+    let item = Store::item(handles.store.as_ref(), item_id).map_err(CommandError::from)?;
+    let name = if item.item_type.is_empty() {
+        &item.title
+    } else {
+        &item.item_type
+    };
+    crate::search_window::window::open_with_url(
+        &app,
+        session_id.0,
+        photo_id,
+        &format!("Search this photo — {name} · {}", item.sku),
+        Some(url.as_str()),
+    )
+    .map_err(tauri_error)
+}
+
+#[derive(Serialize, Type)]
+pub struct SourceFieldDto {
+    pub key: String,
+    pub label: String,
+    pub kind: String,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn search_source_field(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+) -> Result<Option<SourceFieldDto>, CommandError> {
+    let handles = state.handles().map_err(CommandError::from)?;
+    let sid = session_id.0;
+    tauri::async_runtime::spawn_blocking(move || {
+        let item_id = session_item(&handles, sid)?;
+        let key =
+            psm_research::config::ResearchSettings::from_slot(handles.settings.research.as_ref())
+                .source_link_key;
+        if key.is_empty() {
+            return Ok(None);
+        }
+        with_service(&handles, |service| {
+            // Require a definition for this item, not merely a key that once existed.
+            let item = Store::item(handles.store.as_ref(), item_id)?;
+            let definitions = service.definitions(integration(&handles).as_deref())?;
+            Ok(definitions
+                .into_iter()
+                .find(|d| {
+                    d.key == key
+                        && source_link::eligible(d)
+                        && (d.group != psm_core::domain::attribute::AttributeGroup::Product
+                            || !item.item_type.is_empty())
+                })
+                .map(|d| SourceFieldDto {
+                    key: d.key,
+                    label: d.label,
+                    kind: if d.core_type == CoreType::Tags {
+                        "list"
+                    } else {
+                        "single"
+                    }
+                    .into(),
+                }))
+        })
+    })
+    .await
+    .map_err(joined)?
+}
+
+#[derive(Serialize, Type)]
+pub struct KeepLinkDto {
+    pub outcome: String,
+    pub stored: Option<AttributeValueDto>,
+    pub previous: Option<String>,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn search_keep_link(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+    url: String,
+) -> Result<KeepLinkDto, CommandError> {
+    web_url(&url)?;
+    let handles = state.handles().map_err(CommandError::from)?;
+    let sid = session_id.0;
+    tauri::async_runtime::spawn_blocking(move || {
+        let item_id = session_item(&handles, sid)?;
+        let key =
+            psm_research::config::ResearchSettings::from_slot(handles.settings.research.as_ref())
+                .source_link_key;
+        with_service(&handles, |service| {
+            let kept = service.keep_link(item_id, &key, &url)?;
+            Ok(KeepLinkDto {
+                outcome: match kept.outcome {
+                    None => "already",
+                    Some(Outcome::Added) => "added",
+                    Some(Outcome::Replaced) => "replaced",
+                }
+                .into(),
+                stored: kept.stored.map(Into::into),
+                previous: kept.previous,
+            })
+        })
+    })
+    .await
+    .map_err(joined)?
 }
 
 /// Where the browser area is in the app's page (CSS pixels of the app's page, i.e. logical

@@ -56,12 +56,25 @@ Each rule names its source. When a rule here and the source disagree, the source
 - Secrets never appear in logs, fixtures, handoffs or narratives either (master plan §3; `12`
   rule 8). Register every new secret with `psm_infra::logging::add_secret` so the log redacts it.
   Use placeholders such as `<shop>.myshopify.com` in docs.
+- **Live measurement lines (CR5 LM0):** each hop of the live picture logs a **summary every 10 s** (`liveview.stats`,
+  `live.source`, `live.link`, `live.viewer`, `phone.client_stats`) plus one line per viewer open/close, frame-size
+  change and live-view stop; **never a line per frame**. No such line holds an IP address, SSID, BSSID, MAC address,
+  token or path (interfaces by name, `en0`); CoreWLAN's `ssid`, `bssid`, `hardwareAddress` are never called. A phone
+  text that breaks LM6 is counted (`client_rejected_10s`) and dropped, never logged verbatim. Measuring never changes
+  the live picture (pacing, hub, phone timings and reconnects are untouched).
 
 ## Camera hard rules (owner 2026-11-06; master plan §3; book `10E`; narratives P52–P57)
 - Never change the camera's network or FTP settings; the app only reads/verifies the store
   destination the sidecar sets for a session (`10E` MC-31).
 - Never delete a file on the camera.
 - Never kill `ptpcamerad` or any other process. `infra/processes.rs` is read-only by design (M39).
+  **M39 read with D29 (CR18 LO, IN4):** the one exception is **our own camera helper of an earlier run**: before a camera
+  runtime starts its first helper, every process whose argument line begins with `<data root>/camera/sony/<one
+  segment>/camera-sidecar` (then the end or a space) and is not this process is ended (SIGTERM, 1 s, SIGKILL;
+  `camera/leftovers.rs` + `infra/process_end.rs`). Never by a name alone, never a helper under another data folder (a
+  sibling whose name begins with ours included), never the copy inside an app bundle, never Capture One or any other
+  app. The installer (`tools/release/install_session_manager.command`) ends only Session Manager (the process started
+  from `<Applications>/Session Manager.app/Contents/MacOS/`, or the bundle id's pid) and our helper by the same rule.
 - Capture One is quit only by the take-back sequence (`direct/take_back.rs`: ask it to quit through
   the dictionary, wait, never kill), and only when the preconditions hold. Nothing else quits it.
 - Live view is in scope (book `10J`, ratified 2026-11-26). The app may write only the settings live view needs
@@ -92,13 +105,26 @@ Each rule names its source. When a rule here and the source disagree, the source
 | Research writes are not undo steps; the person's actions on them are, and each writes a feedback row | MC-A12 (05A MC-30) | `services/attributes.rs`, `services/history.rs`, `research_feedback` |
 | Runs are created only by "Arranged — next" (and the publish preview's marking) and by Research / Run again; never by a photo change, a settings save or entering keys. A19: arranging starts research at most once per session (only while no run is queued, running, finished or stopped at the cap; a failed or cancelled one may be retried) | 08B changelog 7, 13; R11 plan "supersedes"; changelog A19 | `runs.rs` (`arranged`, `run_again`; `session_changed` creates nothing) |
 | App keys live only in the Keychain (through `ports::secrets`); the tool's keys only in the owner's env file outside the repo, read from the environment. No key, and no URL carrying one, in a log, fixture, evidence doc, handoff, recording, export or commit; recordings and exports are scanned before they are written (fail closed) | research master plan §3 "Keys"; MC-A9, MC-A11 | `rules/calls.rs::redact`, `gateway.rs`, `export.rs`; tool `recording.rs` |
-| The search window's page webview (A12) is untrusted: it may load only public http/https pages in any frame (never the app's origins, localhost, the local network, `file:`/`asset:`/`ipc:`), no capability names a remote URL, so a page can call no command; the app's page only *asks* it what is selected and checks the answer. A field write or an AI call happens only from a click in the app's own page; Ask AI only suggests (A12) or answers in words (A18, nothing written: a value it found is written only when the owner taps it, as a person's edit). Menu zoom keys reach the page only through the app (A18 `search_zoom`). The script every page frame runs (A14 `page_popups.js`) may only turn "open in a new window" into a navigation of the page itself: it reads nothing and calls nothing in the app | owner corrections A12, A14 (changelog A12, A14) | `src-tauri/src/search_window.rs` (`allowed_navigation`, `parse_selection_report`, `new_window`, `popup_script`), `src-tauri/src/page_popups.js`, `capabilities/search.json`, `commands/search.rs` |
+| The search window's page webview (A12) is untrusted: it may load only public http/https pages in any frame (never the app's origins, localhost, the local network, `file:`/`asset:`/`ipc:`), no capability names a remote URL, so a page can call no command; the app's page only *asks* it what is selected and checks the answer. A field write or an AI call happens only from a click in the app's own page; Ask AI only suggests (A12) or answers in words (A18, nothing written: a value it found is written only when the owner taps it, as a person's edit). Menu zoom keys reach the page only through the app (A18 `search_zoom`). Native WebKit magnification adds no script or capability (CR2). The script every page frame runs (A14 `page_popups.js`) may only turn "open in a new window" into a navigation of the page itself: it reads nothing and calls nothing in the app | owner corrections A12, A14, A35 (changelog A12, A14, A35) | `src-tauri/src/search_window.rs` (`allowed_navigation`, `parse_selection_report`, `new_window`, `popup_script`, `allow_magnification`), `src-tauri/src/page_popups.js`, `capabilities/search.json`, `commands/search.rs` |
+
+The source-link write is triggered only by a click in the app's own search page. A remote page cannot call `search_keep_link`.
+| No stored text names a photo by its id, a position or a call index: a mention is the token `[[photo:<id>]]` (every model text we store passes `map_mentions`; our own step texts write `mentions::token`), shown in the UI as a chip with the photo's current number | changelog A35 (5); corrections master plan §5 PM1–PM5 | `crates/research/src/rules/mentions.rs`, `stages.rs`, `decide.rs`, `writer/run.rs`, `writer/note.rs` |
+| Paid AI cost is never lowered (CR4, A35 (11)): the cost ledger `research_call_costs` is never deleted from; retention and "Delete session" only detach its rows (NULL `call_id`/`run_id`/`session_id`, a `deleted_session` number). Settings → AI spending and today's spend for the day limit read the same ledger rows and nothing else | changelog A35 follow-up (11); corrections master plan §5 SP v2 | `crates/research/src/{store.rs, schema.rs, spending.rs, runs.rs}`, `crates/infra/src/sqlite/session_delete.rs` |
+| One numbering (CR4, A35 (10)): a request lists photos by their PN1 label only (no `index` or position), and every photo the model names in its answer (a read's `photos`, `marking_photos`, a Condition note's `photo`) is a label mapped through the call's table of the photos **sent**; a number or a label not in that table names no photo. A photo look (Observe, Condition) is reused only from a run of the same `INSTRUCTIONS_VERSION` | changelog A35 follow-up (10); corrections master plan §5 EK1 (amended), EK1A | `crates/research/src/stages.rs` (`photo_of_label`, `reads`, `parse_note`, `Ctx::reuse`), `adapters/openai/schema.rs` |
+| The evidence kind of a research value (`ai_evidence`: photos, label in a photo, listings, selected page) only says where the value came from: it never changes a written value or its confidence (MC-A4's tables are unchanged), and it is written and cleared exactly where `ai_reason` is | changelog A35 (6); corrections master plan §5 EK2; 08B MC-A4 amendment | `crates/research/src/rules/evidence.rs`, `rules/confidence.rs`, `writes.rs` |
 | No suite calls OpenAI, a search vendor, a listing site or the shop. Real calls happen only from the tool, run by the orchestrator or owner, under a `--ceiling-usd` the plan names | research master plan §3 "Rule 9", "Spending ceilings" | adapters are tested over `fakes::FakeResearchHttp`; the tool tests over their `Stub` |
 | A fixture whose shape a provider owns is a sanitised capture written by the tool (`crates/research/fixtures/<provider>/`), never typed by hand | research master plan §3 "Rule 17" | `crates/research/fixtures/README.md` |
 | Isolation: the research crate never depends on `psm-integrations` or the desktop crate; app code uses it through `ResearchApi` and the wiring in `crates/integrations/src/lib.rs` | flow §10; research master plan §3 "Isolation" | `crates/research/Cargo.toml` |
 | The research schema is never a numbered migration: `SqliteStore::migrations()` is not edited for research. A later numbered migration that recreates `attribute_values`, `publish_items` or `sessions` must carry the research columns | research master plan §0, §6.4 | `crates/infra/src/sqlite/ensure.rs`, `crates/research/src/schema.rs` |
 | Research tests: rules as inline unit tests in `crates/research/src/rules/`; engine behaviour in `crates/research/tests/engine/<stem>.rs` and tool behaviour in `crates/research-tool/tests/tool/<stem>.rs` (**both `autotests = false`: a file needs its `mod` line in that folder's `main.rs`**); app-seam behaviour in `crates/testkit/tests/suite/research/<stem>.rs` (listed in `research/mod.rs`). Tests are named after their criterion row (`a07_c1a_<slug>`) | research master plan §0, §6.1; flow §10 | — |
 | Research track documents stay apart: `STATUS_research.md`, `backlog_research/<milestone>.md`, `phases_research.txt`, the Tracker line in each `plans/R*.md`. No `implementer: fable`; projection only where a plan says so | research master plan §0, §3; flow §10 | — |
+
+## The shop's values (CR17 SH2; book `09` amendment 2026-12-01, `08A` §7 (b))
+- A person's value (typed in the form or the New session step) and a review decision (accepted, cleared) are never
+  replaced by a shop read. A shop value fills every other field of a linked item, and an open AI proposal keeps the
+  person's review and shows the shop's value as its "before". The only code where this happens is
+  `AttributesService::apply_remote`; the pick, the form and research's run start all reach it through
+  `read_integration_values`. Nothing is written to the shop by a read.
 
 ## Writer hard rules (book `08C` §2 HW1–HW7, same standing as H1–H8; `docs/implementation/master_plan_writer.md` §5 WC1–WC8)
 | Rule | Source | Where it bites in code |
@@ -128,6 +154,22 @@ Each rule names its source. When a rule here and the source disagree, the source
   `session_changed`, nothing happens); handlers decide nothing (H8). The token is never logged and never stored
   (only its SHA-256). The phone app uses relative URLs only and no secure-context API (no service worker, no wake
   lock): it runs over plain HTTP on the LAN (card LV3).
+- The Mac decides, the phone predicts (CR13 PL2, PL3; book 10J LV-D23). The phone shows its own actions at once,
+  worked out by `apps/desktop/src/phone/predict.ts`, which follows the Mac's rules (CS1 `resolve`, CS4 `taken` with
+  shots on their way, CS7 `set` and Retake, `move_photo`, `classify_to`, `ReviewService::delete`, the composition
+  saves) branch by branch, each citing its rule. It never decides a placement or a refusal for the Mac: the Mac's answer
+  and its next views replace the prediction. The committed case file
+  `apps/desktop/src/phone/__tests__/fixtures/prediction_cases.json` is recorded from the Mac's routes by the suite
+  (`cr13_prediction_cases.rs`, the only writer) and checked against `predict` by Vitest (`cr13_predict.test.ts`): never
+  edit it by hand; a rule changed on the Mac is rewritten there with `PSM_WRITE_CASES=1`, then the phone follows.
+- A phone action carries a request id (`X-PSM-Request`) and is acted on at most once per pairing while the Mac
+  remembers the id (CR13 RQ); a phone's actions are handled one at a time in arrival order.
+- Property rules (CR8 PR4, PR5): a condition that cannot be evaluated (empty, not in the form, kind changed,
+  incomplete) holds for no item; a rule never applies by default (a rule without a condition matches nothing). Only
+  one rule applies at a time, chosen from the item's current properties at every read (`template_of`), and a change of
+  rule never moves a placed photo out of its shot nor rewrites its framing.
+- Live logs and the phone's picture (CR6 PB): the phone's picture is paced, never delayed more than 150 ms after a
+  frame arrives (`PLAYOUT_DELAY_MS`, a constant); after a stall the newest frame shows. No frame is re-encoded (H3).
 
 ## Stack and boundaries (`CLAUDE.md`; book `11`; master plan §6.1)
 - Rust is the backend. **No Python in the product** (`11` §Processes: a Python sidecar only for a

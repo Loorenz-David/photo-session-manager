@@ -8,11 +8,13 @@ import {
   type SessionDeletePreviewResponse,
   type SessionFilter,
   type SessionListResponse_Serialize,
+  type SessionRowResponse_Serialize,
   type SessionPageResponse_Serialize,
   type SessionResponse_Serialize,
 } from './bindings';
 
 export type SessionList = SessionListResponse_Serialize;
+export type SessionRow = SessionRowResponse_Serialize;
 /** H2 (MC-H2.1): one page of the Sessions page's list. */
 export type SessionPage = SessionPageResponse_Serialize;
 export type Session = SessionResponse_Serialize;
@@ -33,6 +35,10 @@ export class ServiceError extends Error {
 export function unwrap<T>(result: { status: 'ok'; data: T } | { status: 'error'; error: CommandError }): T {
   if (result.status === 'error') throw new ServiceError(result.error);
   return result.data;
+}
+
+export async function sessionRow(sessionId: number): Promise<SessionRow | null> {
+  return unwrap(await commands.sessionRow(sessionId));
 }
 
 export async function listSessions(args: { filter: SessionFilter; query: string | null }): Promise<SessionList> {

@@ -55,6 +55,11 @@ pub struct ListingItem {
 pub struct PhotoRead {
     pub value: serde_json::Value,
     pub sure: bool,
+    /// EK1: the photos that show it (ids, in the order the model named them); for a read taken
+    /// from a label statement, that label's photo.
+    pub photo_ids: Vec<i64>,
+    /// EK1: the read is a stage 5 label statement (a visible field's fallback), not a stage 1 read.
+    pub from_label: bool,
 }
 
 /// The seven stages of a run, numbered 1–7 (MC-A7), and (W2) the writer's one stage, number 8,

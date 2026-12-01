@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ClipboardList, PenLine, SlidersHorizontal, Sparkles, Wand2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -6,7 +6,6 @@ import { ActionButton } from '@/components/ui/action-button';
 import { SkeletonFields } from '@/components/pending/SkeletonFields';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
-import { cn } from '@/lib/utils';
 import {
   PRODUCT_TITLE,
   acceptAllSuggestions,
@@ -35,6 +34,8 @@ import { CustomizeMode } from './CustomizeMode';
 import { IdentityEditor } from './IdentityEditor';
 import { ItemTypePicker, useItemTypes } from './ItemTypePicker';
 import { MediaColumn } from './MediaColumn';
+import { LargePhoto } from './LargePhoto';
+import { FormPhotosProvider } from './FormPhotos';
 import { MetafieldInput, type FieldPresets } from './MetafieldInput';
 import type { ConflictActions } from './AiPopover';
 import { AiReviewTab, type ReviewEntry } from './AiReviewTab';
@@ -44,6 +45,7 @@ import { REVIEW_LABEL, REVIEW_STEP, STEP_LABEL, StepTabs, type Step } from './St
 import { StockFields } from './StockFields';
 import { useWriterStatus } from './WriterBlock';
 import { isEmptyValue, storedValue, useFormState, type SaveState } from './useFormState';
+import { useReviewDecisions } from './useReviewDecisions';
 
 const STEPS: Group[] = ['details', 'condition', 'product'];
 
@@ -74,10 +76,6 @@ type FormDialogProps = {
   photos: Photo[];
   /** SKU or barcode changed: the workspace reloads its view. */
   onItemChanged: () => void;
-  /** Filled by the publish phase (P15). */
-  publishSlot?: ReactNode;
-  queueStrip?: ReactNode;
-  queueConfirm?: () => void;
   /** P67: the batch's read of this item's linked product (read once for the batch); absent → the form reads it itself. */
   remoteRead?: Promise<FormRead | undefined>;
   /** P67: open on this step and scroll (a batch's previous form); absent → Details, top. */
@@ -140,6 +138,8 @@ function useResearchStatus(sessionId: number | undefined, onChanged: () => void)
 /** The product details form (NOTES §Screens 6–7): a dialog over the workspace. */
 export function FormDialog({ open, onOpenChange, ...rest }: FormDialogProps) {
   const closeBody = useRef<(() => void) | null>(null);
+  const dialogContent = useRef<HTMLDivElement | null>(null);
+  const [largePhotoId, setLargePhotoId] = useState<number | null>(null);
   const changeOpen = (next: boolean) => {
     if (next) onOpenChange(true);
     else if (closeBody.current) closeBody.current();
@@ -148,18 +148,33 @@ export function FormDialog({ open, onOpenChange, ...rest }: FormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       {/* P67 (changelog 46 (5)): focus is not put in the Item type picker on open (see FormBody). */}
-      <DialogContent showCloseButton={false} onOpenAutoFocus={event => event.preventDefault()} className="flex h-[min(820px,92vh)] w-[min(1120px,96vw)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
-        {open && <FormBody close={() => onOpenChange(false)} registerClose={close => { closeBody.current = close; }} {...rest} />}
+      <DialogContent ref={dialogContent} showCloseButton={false} onOpenAutoFocus={event => event.preventDefault()}
+        onEscapeKeyDown={event => { if (largePhotoId !== null) { event.preventDefault(); setLargePhotoId(null); } }}
+        onPointerDownOutside={event => { if ((event.target as Element)?.closest?.('[data-large-photo]')) event.preventDefault(); }}
+        onInteractOutside={event => { if ((event.target as Element)?.closest?.('[data-large-photo]')) event.preventDefault(); }}
+        className="flex h-[min(820px,92vh)] w-[min(1120px,96vw)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
+        {open && <FormBody close={() => { setLargePhotoId(null); onOpenChange(false); }} registerClose={close => { closeBody.current = close; }}
+          largePhotoId={largePhotoId} onLargePhoto={setLargePhotoId} dialogContent={dialogContent} {...rest} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-type FormBodyProps = Omit<FormDialogProps, 'open' | 'onOpenChange'> & { close: () => void; registerClose: (close: () => void) => void };
+type FormBodyProps = Omit<FormDialogProps, 'open' | 'onOpenChange'> & {
+  close: () => void;
+  registerClose: (close: () => void) => void;
+  largePhotoId: number | null;
+  onLargePhoto: (id: number | null) => void;
+  dialogContent: React.RefObject<HTMLDivElement | null>;
+};
 
-function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueConfirm, close, registerClose, remoteRead, position, onPosition, sessionId, reviewFirst = false, review, field = null }: FormBodyProps) {
+function FormBody({ item, photos, onItemChanged, close, registerClose, largePhotoId, onLargePhoto, dialogContent, remoteRead, position, onPosition, sessionId, reviewFirst = false, review, field = null }: FormBodyProps) {
   const state = useFormState(item.id);
-  const { form } = state;
+  const actionQueue = useRef<Promise<unknown>>(Promise.resolve());
+  // CR17 IR: the form shown is the stored form with the pending AI review decisions applied; everything reads it.
+  const decisions = useReviewDecisions(state.form, state.reload, actionQueue);
+  const form = decisions.shown;
+  const fields = useMemo(() => form?.groups.flatMap(g => g.fields) ?? [], [form]);
   const [step, setStep] = useState<Step>(position?.step ?? 'details');
   const linked = item.origin === 'linked';
   const [reading, setReading] = useState(linked);
@@ -177,7 +192,6 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
   const writer = useWriterStatus(sessionId, researchState.status);
   /** A6: the field chosen in the "to review" list; `n` changes on every choice so the same field opens again. */
   const [reveal, setReveal] = useState<{ key: string | null; n: number }>({ key: null, n: 0 });
-  const actionQueue = useRef<Promise<unknown>>(Promise.resolve());
   /**
    * Edits of fields in conflict (08B MC-A10, R5 projection N1). On a held publish item the first save of a pending key
    * resolves it, so these are never written on the typing debounce: only once, on Enter, leaving the field, or Save &
@@ -248,7 +262,7 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
   }, [customizing]);
 
   const conditionPhotos = useMemo(() => displayOrder(photos).condition, [photos]);
-  const aiFields = state.fields.filter(field => field.value?.provenance === 'ai');
+  const aiFields = fields.filter(field => field.value?.provenance === 'ai');
   // A6: the "to review" list, in step and form order; Accept all's count as in the research panel (MC-A12).
   const reviewEntries: ReviewEntry[] = (form?.groups ?? []).flatMap(g =>
     g.fields.filter(field => field.value?.provenance === 'ai' && field.value.ai_status === 'suggested').map(field => ({ field, group: g.group })));
@@ -349,7 +363,7 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
     closing.current = true;
     askWhenAllChecked.current();
     const titleEdited = state.isEdited(PRODUCT_TITLE);
-    await Promise.all(state.fields.filter(field => field.definition.key in conflictDraftsRef.current).map(commitConflict));
+    await Promise.all(fields.filter(field => field.definition.key in conflictDraftsRef.current).map(commitConflict));
     await state.flush();
     if (itemType !== savedType && (!types?.length || types.includes(itemType))) await commitType(itemType);
     if (titleEdited) onItemChanged();
@@ -382,8 +396,8 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
     if (!field.value?.conflict) return undefined;
     const key = field.definition.key;
     return {
-      onKeepPrevious: () => act(() => resolveConflict(item.id, key, 'keep_previous'), 'Could not keep the previous value'),
-      onUseSuggestion: () => act(() => resolveConflict(item.id, key, 'use_suggestion'), 'Could not use the suggestion'),
+      onKeepPrevious: () => decisions.decide('keep_previous', key, () => resolveConflict(item.id, key, 'keep_previous'), 'Could not keep the previous value'),
+      onUseSuggestion: () => decisions.decide('accept', key, () => resolveConflict(item.id, key, 'use_suggestion'), 'Could not use the suggestion'),
       onEdit: () => {
         setConflictDrafts(current => ({ ...current, [key]: state.valueOf(field) }));
         window.setTimeout(() => document.getElementById(`field-${key}`)?.focus(), 0);
@@ -397,7 +411,7 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
   }
 
   return (
-    <>
+    <FormPhotosProvider photos={photos}>
       <header className="flex items-center gap-3 border-b px-5 py-3">
         <span className="grid size-8 place-content-center rounded-lg border" aria-hidden>
           <ClipboardList className="size-4" />
@@ -445,7 +459,6 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
         </div>
       </header>
 
-      {queueStrip}
       {form && <StepTabs groups={form.groups} step={step} onStep={next => { if (next === REVIEW_STEP) setCustomizing(false); setStep(next); }} toReview={reviewEntries.length} />}
 
       {customizing && step !== REVIEW_STEP ? (
@@ -453,7 +466,7 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
       ) : (
         <>
           <div className="flex min-h-0 flex-1">
-            <MediaColumn photos={photos} step={step === REVIEW_STEP ? 'details' : step} />
+            <MediaColumn photos={photos} step={step === REVIEW_STEP ? 'details' : step} onView={onLargePhoto} />
             <section ref={fieldsSection} onScroll={event => onPosition?.({ step, scroll: event.currentTarget.scrollTop })} className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5" aria-label={step === REVIEW_STEP ? REVIEW_LABEL : `${STEP_LABEL[step]} fields`}>
               {readFailed && (
                 <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -467,9 +480,9 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
                   acceptable={acceptable}
                   status={researchState.status}
                   anyAi={aiFields.length > 0}
-                  onLooksRight={f => act(() => acceptSuggestion(item.id, f.definition.key), 'Could not accept')}
-                  onClear={f => act(() => clearAttribute(item.id, f.definition.key), 'Could not clear')}
-                  onKeepPrevious={f => act(() => resolveConflict(item.id, f.definition.key, 'keep_previous'), 'Could not keep the previous value')}
+                  onLooksRight={f => decisions.decide('accept', f.definition.key, () => acceptSuggestion(item.id, f.definition.key), 'Could not accept')}
+                  onClear={f => decisions.decide('clear', f.definition.key, () => clearAttribute(item.id, f.definition.key), 'Could not clear')}
+                  onKeepPrevious={f => decisions.decide('keep_previous', f.definition.key, () => resolveConflict(item.id, f.definition.key, 'keep_previous'), 'Could not keep the previous value')}
                   conflictActions={entry => {
                     const actions = conflictActions(entry.field);
                     // Edit types the value in the field itself, on its own step.
@@ -477,7 +490,7 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
                   }}
                   onSeeResearch={key => openResearch(key)}
                   onShowField={showField}
-                  onAcceptAll={() => act(() => acceptAllSuggestions(item.id), 'Could not accept')}
+                  onAcceptAll={() => decisions.decide('accept_all', null, () => acceptAllSuggestions(item.id), 'Could not accept')}
                   nextToReview={review && { left: review.left, onNext: () => { writerAsked.current = true; close(); review.onNext(); } }}
                   sessionId={sessionId}
                   writer={sessionId !== undefined ? writer : undefined}
@@ -517,6 +530,7 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
                   }
                 } : undefined}>
                 <MetafieldInput
+                  sessionId={sessionId}
                   field={field}
                   value={editingConflict ? conflictDrafts[key] : state.valueOf(field)}
                   edited={editingConflict || state.isEdited(key)}
@@ -524,8 +538,8 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
                   onBlur={routed ? () => void commitConflict(field) : () => void blurField(key)}
                   conflict={conflict}
                   conditionPhotos={conditionPhotos}
-                  onLooksRight={f => act(() => acceptSuggestion(item.id, f.definition.key), 'Could not accept')}
-                  onClearAi={f => act(() => clearAttribute(item.id, f.definition.key), 'Could not clear')}
+                  onLooksRight={f => decisions.decide('accept', f.definition.key, () => acceptSuggestion(item.id, f.definition.key), 'Could not accept')}
+                  onClearAi={f => decisions.decide('clear', f.definition.key, () => clearAttribute(item.id, f.definition.key), 'Could not clear')}
                   onSeeResearch={key => openResearch(key)}
                   presets={presetsOf(field)}
                   reveal={reveal.key === key ? reveal.n : undefined}
@@ -539,7 +553,7 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
               <ResearchPanel
                 sessionId={sessionId}
                 status={researchState.status}
-                fields={state.fields}
+                fields={fields}
                 onRun={async () => {
                   if (sessionId === undefined) return;
                   try {
@@ -551,7 +565,7 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
                 }}
                 focusKey={research.focus}
                 onFocus={focus => setResearch(current => ({ ...current, focus }))}
-                onAcceptAll={() => act(() => acceptAllSuggestions(item.id), 'Could not accept')}
+                onAcceptAll={() => decisions.decide('accept_all', null, () => acceptAllSuggestions(item.id), 'Could not accept')}
                 onClose={() => setResearch({ open: false, focus: null })}
                 writer={writer.status}
               />
@@ -585,14 +599,12 @@ function FormBody({ item, photos, onItemChanged, publishSlot, queueStrip, queueC
                   {STEP_LABEL[STEPS[stepIndex + 1]]} <ArrowRight />
                 </Button>
               )}
-              <div data-slot="publish" className={cn(!publishSlot && 'hidden')}>
-                {publishSlot}
-              </div>
-              {queueConfirm && <ActionButton variant="outline" action={async () => { await state.flush(); queueConfirm(); }}>Confirm &amp; next</ActionButton>}
             </div>
           </footer>
         </>
       )}
-    </>
+      {largePhotoId !== null && <LargePhoto photoId={largePhotoId} photos={photos} fields={fieldsSection} dialog={dialogContent}
+        onPhoto={onLargePhoto} onClose={() => onLargePhoto(null)} />}
+    </FormPhotosProvider>
   );
 }

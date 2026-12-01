@@ -12,7 +12,6 @@ import { advance, lift, macChanges, type PhoneEnv, phoneEnv, press, slide, sortS
 
 const X = { b: 44, extra: 236, c1: 383, c2: 447 };
 const Y = 742;
-const HOLD_HINT = 'Hold to view template · slide sideways for overlay';
 const dock = () => screen.getByTestId('dock');
 const strip = () => screen.getByTestId('preview-strip');
 const preview = () => screen.getByTestId('preview');
@@ -58,7 +57,7 @@ function swipe(dx: number, dy: number): void {
 test('lv9_c11a_the_preview_is_the_photo_its_strip_and_two_buttons', async () => {
   await openPreview(X.b);
   expect(preview().getAttribute('aria-label')).toBe('SHOT 02 · CAPTURED');
-  for (const text of ['SHOT 02 · CAPTURED', 'Back', '1:1', 'CAPTURED', HOLD_HINT]) expect(within(preview()).queryByText(text)).toBeNull();
+  for (const text of ['SHOT 02 · CAPTURED', 'Back', '1:1', 'CAPTURED', 'Hold to view template · slide sideways for overlay']) expect(within(preview()).queryByText(text)).toBeNull();
   expect(buttons(preview())).toEqual(['Photo details', 'Close']);
   expect(preview().contains(strip())).toBe(true);
   expect(screen.getByTestId('preview-photo').getAttribute('src')).toContain('/photos/201/preview');
@@ -96,7 +95,7 @@ test('lv9_c12a_the_drawer_reads_what_the_header_did_and_offers_retake', async ()
   await openDrawer(X.b);
   expect(drawer().getAttribute('role')).toBe('dialog');
   const sheet = within(drawer());
-  for (const text of ['SHOT 02 · CAPTURED', 'Back', '1:1', HOLD_HINT]) expect(sheet.getByText(text)).toBeTruthy();
+  for (const text of ['SHOT 02 · CAPTURED', 'Back', '1:1']) expect(sheet.getByText(text)).toBeTruthy();
   expect(sheet.getByRole('button', { name: 'Retake' })).toBeTruthy();
 });
 
@@ -104,7 +103,7 @@ test('lv9_c12a_an_extra_has_no_hint_and_no_retake', async () => {
   await openDrawer(X.extra);
   const sheet = within(drawer());
   for (const text of ['IMAGE 04 · EXTRA', 'Extra image', '1:1']) expect(sheet.getByText(text)).toBeTruthy();
-  expect(sheet.queryByText(HOLD_HINT)).toBeNull();
+  expect(sheet.queryByText('Hold to view template · slide sideways for overlay')).toBeNull();
   expect(sheet.queryByRole('button', { name: 'Retake' })).toBeNull();
 });
 

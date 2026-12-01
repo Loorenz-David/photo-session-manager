@@ -20,6 +20,19 @@ export async function resetComposition(photoId: number): Promise<Composition> {
   return unwrap(await commands.compositionReset(photoId));
 }
 
+/**
+ * CR16 QF4, QF8: a framing saved on the quick picture of a shot on its way (exposure `exposureId`) at the revision the
+ * editor holds; answers the new revision (the held one, or the photo's once it has arrived).
+ */
+export async function setExposureComposition(exposureId: number, revision: number, values: CompositionValues): Promise<number> {
+  return unwrap(await commands.exposureCompositionSet(exposureId, revision, values)).revision;
+}
+
+/** CR16 QF4: Reset on the quick picture of a shot on its way; answers the new revision. */
+export async function resetExposureComposition(exposureId: number, revision: number): Promise<number> {
+  return unwrap(await commands.exposureCompositionReset(exposureId, revision)).revision;
+}
+
 export type CompositionApplyItem = { photo_id: number; values: CompositionValues };
 export async function applyComposition(items: CompositionApplyItem[]) {
   return unwrap(await commands.compositionApply(items));
@@ -42,20 +55,26 @@ export function valuesOf(composition: Composition): CompositionValues | null {
 
 /**
  * The editor opens on a photo with a materialised frame and a picture to show (plan P31 Goal). Capture One's adjusted
- * preview always qualifies. The camera's own preview qualifies only while the composition's frame came from it
- * (`frame_source === 'camera'`, P58, book changelog 39): a frame from an export's master with no adjusted preview yet
- * says nothing about the camera preview matching, so Compose waits.
+ * preview always qualifies. The camera's own pictures — the quick picture (CR16 QF8, QP4 v9) and the embedded preview —
+ * qualify only while the composition's frame came from the camera (`frame_source === 'camera'`, P58, book changelog
+ * 39): a frame from an export's master with no adjusted preview yet says nothing about them matching, so Compose waits.
  */
 export function canCompose(photo: Photo): boolean {
   if (photo.composition.rect === null || photo.composition.frame === null) return false;
   return photo.adjusted_preview_path !== null
-    || (photo.original_preview_path !== null && photo.composition.frame_source === 'camera');
+    || ((photo.quick_preview_path !== null || photo.original_preview_path !== null) && photo.composition.frame_source === 'camera');
 }
 
-/** The preview the editor composes on: Capture One's adjusted one, else the camera's (P58). */
-export function composePreview(photo: Photo): { path: string; camera: boolean } | null {
-  if (photo.adjusted_preview_path) return { path: photo.adjusted_preview_path, camera: false };
-  if (canCompose(photo) && photo.original_preview_path) return { path: photo.original_preview_path, camera: true };
+/**
+ * The preview the editor composes on (QP4 v9's order): Capture One's adjusted one, else the quick picture (the live frame
+ * at the shutter, CR16), else the camera's embedded preview (P58). `camera`: not Capture One's (the editor says so);
+ * `quick`: the quick picture, shown as the sensor gave it (no EXIF orientation).
+ */
+export function composePreview(photo: Photo): { path: string; camera: boolean; quick: boolean } | null {
+  if (photo.adjusted_preview_path) return { path: photo.adjusted_preview_path, camera: false, quick: false };
+  if (!canCompose(photo)) return null;
+  if (photo.quick_preview_path) return { path: photo.quick_preview_path, camera: true, quick: true };
+  if (photo.original_preview_path) return { path: photo.original_preview_path, camera: true, quick: false };
   return null;
 }
 

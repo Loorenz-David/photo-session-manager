@@ -1,9 +1,9 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { SessionList } from '@/services/sessions';
+import type { SessionRow } from '@/services/sessions';
 
-vi.mock('@/services/sessions', () => ({ listSessions: vi.fn(), arrangeNext: vi.fn() }));
+vi.mock('@/services/sessions', () => ({ sessionRow: vi.fn(), arrangeNext: vi.fn() }));
 vi.mock('@/services/export', () => ({ integrationKind: vi.fn(async () => null), onExportProgress: vi.fn(async () => () => undefined), openExportFolder: vi.fn(), runExport: vi.fn() }));
 vi.mock('@/features/publish/usePublish', () => ({ usePublish: () => ({ failedCount: 0, label: null, notifications: [], refresh: async () => undefined }) }));
 vi.mock('@/features/publish/NotificationsDrawer', () => ({ NotificationsDrawer: () => null }));
@@ -15,13 +15,13 @@ vi.mock('@/features/shell/ThemeToggle', () => ({ ThemeToggle: () => null }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), loading: vi.fn() } }));
 
 import { Header } from '../Header';
-import { arrangeNext, listSessions } from '@/services/sessions';
+import { arrangeNext, sessionRow } from '@/services/sessions';
 import { toast } from 'sonner';
 
 const onNewSession = vi.fn();
 
 function show(id = 5, arranged = false, archived = false) {
-  vi.mocked(listSessions).mockResolvedValue({ groups: [{ label: 'Today', rows: [{ id, sku: 'SKU', item_type: 'Chair', title: 'Chair', arranged, label: { kind: archived ? 'archived' : 'ready' } }] }], counts: { open: 1, published: 0, all: 1 }, unassigned_count: 0 } as SessionList);
+  vi.mocked(sessionRow).mockResolvedValue({ id, sku: 'SKU', item_type: 'Chair', title: 'Chair', arranged, label: { kind: archived ? 'archived' : 'ready' } } as SessionRow);
   return render(<Header sessionId={id} theme="light" onThemeChange={() => undefined} onNewSession={onNewSession} />);
 }
 
@@ -56,7 +56,7 @@ it('a25_c24c_marked_session_button_says_arranged', async () => {
 it('a25_c24d_unassigned_and_archived_have_no_button', async () => {
   show(1); expect(screen.queryByRole('button', { name: /Arranged/ })).not.toBeInTheDocument();
   cleanup(); show(5, false, true);
-  await waitFor(() => expect(listSessions).toHaveBeenCalled());
+  await waitFor(() => expect(sessionRow).toHaveBeenCalled());
   expect(screen.queryByRole('button', { name: /Arranged/ })).not.toBeInTheDocument();
 });
 

@@ -94,6 +94,7 @@ pub fn to_core(platform_type: &str, validations: &Json, access: &Json) -> (CoreT
         "single_line_text_field" => CoreType::Text,
         "list.single_line_text_field" if has_choices => CoreType::MultiChoice,
         "list.single_line_text_field" => CoreType::Tags,
+        "list.url" => CoreType::Tags,
         "multi_line_text_field" => CoreType::Textarea,
         "rich_text_field" => CoreType::RichText,
         "number_integer" => CoreType::Integer,
@@ -310,6 +311,7 @@ mod tests {
                 true,
             ),
             ("list.single_line_text_field", &none, CoreType::Tags, true),
+            ("list.url", &none, CoreType::Tags, true),
             ("multi_line_text_field", &none, CoreType::Textarea, true),
             ("rich_text_field", &none, CoreType::RichText, true),
             ("number_integer", &none, CoreType::Integer, true),
@@ -341,6 +343,31 @@ mod tests {
         assert_eq!(
             to_core("url", &none, &access(r#"{"admin":"PUBLIC_READ"}"#)),
             (CoreType::Url, false)
+        );
+    }
+
+    #[test]
+    fn cr2_c9b_list_url_round_trips_as_json_strings() {
+        let value = json!(["https://a.se/p"]);
+        assert_eq!(
+            from_platform_string(CoreType::Tags, "list.url", r#"["https://a.se/p"]"#),
+            value
+        );
+        assert_eq!(
+            to_platform_string(CoreType::Tags, &value),
+            r#"["https://a.se/p"]"#
+        );
+    }
+
+    #[test]
+    fn cr2_c9a_list_url_is_writable_tags() {
+        assert_eq!(
+            to_core(
+                "list.url",
+                &json!([]),
+                &json!({"admin":"PUBLIC_READ_WRITE"})
+            ),
+            (CoreType::Tags, true)
         );
     }
 

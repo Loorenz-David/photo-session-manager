@@ -18,14 +18,16 @@ Rules that follow: `psm-core` has no Tauri, SQL, HTTP or osascript types; nothin
 platform-specific in core (H7; known debts are listed in `backlog.md` as "H7 family"); Tauri commands
 are thin and run off the app lock (`spawn_blocking`); business logic never depends on Tauri (H8).
 
+The session header reads `session_row(id)` through `SessionsService::row`; it shares the list row builder and SQLite record reader with `sessions_list`. Its right action group reserves Details, arrange, output and menu slots from the first frame.
+
 ## Crates and their key modules
 ### `crates/core` (psm-core)
 | Module | Holds |
 |---|---|
 | `domain/` | `item.rs`, `session.rs` (SessionStatus, PublishStep, RowLabel), `photo.rs` (Classification, Integrity), `attribute.rs`, `composition.rs` (10D values, Frame, Rect, EditorGeometry), `template.rs` (shooting templates, containers, presets), `output.rs` (OutputFormat), `publish.rs`, `camera.rs` (CameraStatus, Link, reasons, CameraSettings, Keychain account names, ledger constants), `editing.rs` (Job, ProvisionInputs, RecipeProps…), `storage.rs` (StorageSettings, ExportSettings) |
-| `mechanisms/` (pure, unit-testable; the only place plans allow unit tests) | `arrival.rs` (candidate filter, path_key), `canon.rs` (NFC canonical path), `hash.rs` (SHA-256), `position.rs`, `status.rs` (status derivation, progress %), `time.rs`, `naming.rs` (folder key, export names), `template.rs` (item type key, `expected` place, `zoomed`, `preset_values`), `shot_order.rs` (P4 shot order: slots, counter runs, holds), `values.rs` (MC-9 canonical attribute values, MC-14 selection), `attribute_write.rs` (MC-13 diff), `reconcile.rs` (MC-12 gallery diff), `publish.rs` (frozen_main, upload waves), `upload_name.rs`, `staleness.rs`, `backoff.rs` (render backoff; `editor_wait` = "Waiting for Capture One…", 10 min max), `missing.rs` (files deleted outside the app), `composition.rs` + `composition_cases.json` (shared with the TS editor), `capture_ledger.rs` (MC-33 rules), `camera_status.rs` (precedence, sentences), `secrets.rs` (FTP password), `cleanup.rs` + `retention.rs` (10F decisions), `hook_payload.rs` |
+| `mechanisms/` (pure, unit-testable; the only place plans allow unit tests) | `arrival.rs` (candidate filter, path_key), `canon.rs` (NFC canonical path), `hash.rs` (SHA-256), `position.rs`, `status.rs` (status derivation, progress %), `time.rs`, `naming.rs` (folder key, export names), `template.rs` (item type key, `expected` place, `zoomed(rect, zoom, at)` with the CR7 frame position, `preset_values`, CR8 `effective(base, rule)` and `RULE_SHOT_ID_BASE`), `property_rules.rs` (CR8 PR: `holds`, `matches`, `choose`, `condition_text`, `rule_text` — the shared "narrowest matching rule" mechanism 10I will reuse; knows nothing of templates), `shot_order.rs` (P4 shot order: slots, counter runs, holds), `values.rs` (MC-9 canonical attribute values, MC-14 selection), `attribute_write.rs` (MC-13 diff), `reconcile.rs` (MC-12 gallery diff), `publish.rs` (frozen_main, upload waves), `upload_name.rs`, `staleness.rs`, `backoff.rs` (render backoff; `editor_wait` = "Waiting for Capture One…", 10 min max), `missing.rs` (files deleted outside the app), `composition.rs` + `composition_cases.json` (shared with the TS editor), `capture_ledger.rs` (MC-33 rules), `camera_status.rs` (precedence, sentences), `secrets.rs` (FTP password), `cleanup.rs` + `retention.rs` (10F decisions), `hook_payload.rs` |
 | `ports/` | `store.rs` (Store/StoreTx; one impl: SQLite), `clock.rs`, `editing.rs`, `camera.rs` (CameraProvider, CaptureSink, ArrivalSource, ArrivalFollow, CompletedNames, DeliveryFs), `commerce.rs`, `images.rs`, `raw_previews.rs`, `secrets.rs`, `system.rs`, `storage.rs`, `trash.rs` (A17: the macOS Trash), `events.rs` |
-| `services/` | `arrival`, `review`, `photos`, `sessions`, `items`, `attributes`, `composition`, `templates` (local editor, each action saved immediately), `template_placement` (placement on arrival, the session's `TemplateView`, drop onto a container / retake, Back to template, Shift the rest back), `previews`, `export`, `prepare_masters`, `publish`, `history` (25 steps per session, in memory), `health`, `settings`, `integrity`, `editing_startup`, `editing_events` (hook dispatcher), `camera` (FTP address, "address changed"), `camera_ledger` (MC-33 worker), `storage` (10F clean-up/budget, denied files), `retention` (10F clearing and its guards; the archived view is `RemoteItems::view`, H4) |
+| `services/` | `arrival`, `review`, `photos`, `sessions`, `items`, `attributes`, `composition`, `templates` (local editor, each action saved immediately), `property_rules` (CR8 PR2: an item's `properties`, the `rule_fields` a rule may test), `template_rules` (CR8 `TemplateRulesService`, the rules editor's backend), `template_placement` (placement on arrival, the session's `TemplateView`, drop onto a container / retake, Back to template, Shift the rest back), `previews`, `export`, `prepare_masters`, `publish`, `history` (25 steps per session, in memory), `health`, `settings`, `integrity`, `editing_startup`, `editing_events` (hook dispatcher), `camera` (FTP address, "address changed"), `camera_ledger` (MC-33 worker), `storage` (10F clean-up/budget, denied files), `retention` (10F clearing and its guards; the archived view is `RemoteItems::view`, H4) |
 | `events.rs` | `AppEvent` (below); `error.rs`: `Error` with snake_case codes carried to the UI as `{code, message, data}` |
 
 ### `crates/infra` (psm-infra)
@@ -45,7 +47,7 @@ replaces), `keychain.rs`, `processes.rs` (`ps`, read-only), `sleep.rs` (IOKit id
 | `lib.rs` | **App** (every service, three job runners `jobs`/`publish_jobs`/`render_jobs`, background threads, `EventHub`, `Lanes`; plus the research runner `ResearchWiring`, §Research), **AppHandles** (clones for commands), `App::open` → `open_with_adapter_bind` → `build`; `apply_settings` (simple update vs full rebuild); `shutdown` |
 | `editing/capture_one/` | `adapter.rs` (**CaptureOneAdapter** = EditingProvider), `scripting.rs` (**CaptureOneScripting** trait + DTOs), `jxa.rs` (**JxaScripting**: the `SCRIPTS` table, 24 entries, written to `<data>/hooks/jxa/*.js` at start, each prefixed with `jxa/lib.js`), `jxa/*.js`, `hooks.rs` + `hooks/*.applescript.tmpl` (compiled hook scripts), `gate.rs` (**GatedScripting**: user and background lanes, the one gate every script passes), `launch_gate.rs` (**LaunchGate**, held by the take-back), `follow.rs` (current collection + `sync_folder` on arrival), `mirror.rs` (colour tags), `renders.rs` (render bookkeeping), `provision.rs` (ensure sequence, error classification), `recipes.rs` (**RecipeSpec**: `PSM Preview` JPEG, `PSM Master` 8-bit TIFF uncompressed) |
 | `camera/` | `runtime.rs` (**CameraRuntime**: one per process, owns supervisor, client, receiver, ledger, take-back, `tick`), `sidecar/{supervisor.rs, protocol.rs, client.rs, mod.rs (SidecarTimings, restart backoff)}`, `direct/{adapter.rs (DirectCameraAdapter), take_back.rs, ownership.rs, start_order.rs, filenames.rs}`, `support/{mod.rs, sony.rs, manifest.rs}` (support packages), `via_capture_one.rs` (fallback CameraProvider through Capture One) |
-| `commerce/shopify/` | `adapter.rs` (**ShopifyAdapter** = CommerceAdapter; `ShopifyConfig`, `PollConfig`), `graphql.rs` (hand-written documents, one `pub const` per operation), `auth.rs` (client-credentials token, memory only), `transport.rs` (**HttpTransport**: reqwest / fake), `type_map.rs` (MC-13), `types.rs`, `errors.rs`, `fixtures/*.json` (sanitised captures replayed in tests) |
+| `commerce/shopify/` | `adapter.rs` (**ShopifyAdapter** = CommerceAdapter; `ShopifyConfig`, `PollConfig`; `item_find` = exact SKU hits ∪ exact barcode hits (CR17 SH5: a second `VariantSearch` with `barcode_query`, sent after the SKU request, a variant kept when one of its barcodes equals the query after NFC; an error of that request only loses the barcode hits) ∪ title hits), `graphql.rs` (hand-written documents, one `pub const` per operation), `auth.rs` (client-credentials token, memory only), `transport.rs` (**HttpTransport**: reqwest / fake), `type_map.rs` (MC-13), `types.rs`, `errors.rs`, `fixtures/*.json` (sanitised captures replayed in tests) |
 | `render_output.rs` | the `render_output` job handler (one output from a master) |
 
 ### `crates/testkit` (psm-testkit) — see `05_working.md` §Tests
@@ -143,7 +145,9 @@ wrapper `services/search.ts`. Saved pages:
   (⌘+ as `CmdOrCtrl+NumpadAdd`, also ⌘=), Zoom Out (⌘−) and Actual Size (⌘0); `on_menu_event` sends `search_zoom`
   to the focused search window's app page only (`session_of_window`), which applies it to its current tab: menu key
   equivalents reach the app also while the page has the keyboard, and the page itself still talks to nothing. The
-  pinned photo zooms in the app's page (`features/search/ZoomablePhoto.tsx`: wheel/pinch, click, drag, double-click).
+  pinned photo zooms in the app's page (`components/zoom/ZoomablePhoto.tsx`: trackpad pinch and two-finger pan, click, drag, double-click). `components/zoom/zoom.ts` holds shared photo geometry and the wheel rule. Each page webview enables native WebKit trackpad magnification immediately after creation; this grants no app command access.
+  Research source links call `search_window_open_url`: an open window receives `search_open_url` and adds a page tab; a closed window starts on a reference photo with that URL as its first tab.
+  The app page calls `search_source_field` and `search_keep_link` for the configured source field. Its page-address set asks once after successful field writes; only the app page can issue the write.
 - **Ask AI answers in words** (`AnswerCard.tsx`). `search_ask` takes `mode`: `suggest` (A12) or `answer`
   (`browse::AskMode::Answer`: instructions `ASK_ANSWER`, input `answer: true`, the Read schema then requires
   `answer` next to `keys`; nothing is written; `AskAnswer.answer` + `found` with each value's stored JSON). A found
@@ -160,6 +164,173 @@ wrapper `services/search.ts`. Saved pages:
   (`services/templates.rs`) over the `Store` port; every change is its own write (no Save). Example images
   are JPEG copies under `<data>/templates/<template id>/<uuid>.jpg` (`ImageOpsImpl::thumbnail`; the webview
   reads that folder through the asset protocol), shown black and white.
+- **Frame position (CR7, book 10G §3; `master_plan_corrections.md` §5 FP).** `Presets.frame_position: FramePosition
+  {x, y}` (0–100 % of the room the zoom leaves in the default rect; `CENTRE` = 50/50 = the default; `> 100` is
+  `InvalidValue("preset is out of range")`). Stored in `template_containers.frame_x/frame_y`, the pending one beside
+  `pending_zoom` in `photo_places.pending_frame_x/pending_frame_y`; the four columns come from
+  `sqlite/ensure.rs::ensure_template_columns` on every open (no numbered migration; NULL reads centred). `zoomed(rect,
+  zoom, at)` places the crop; `preset_values`, `adopt_frame_tx` (pending), `history.rs::restore_composition` (redo)
+  and `template_frame_unknown` all carry it. The card (`PresetPreview.tsx`: `zoomedRect`, `presetRect`) lets the
+  crop be dragged while `zoom > 0`: the preview follows the pointer, the release sends one `setPresets` with the
+  card's zoom draft (`TemplatesSection.tsx` `onPosition`), and a drag (≥ 3 px) never opens Replace photo. The phone
+  gets it in `PhoneShot.frame_position`.
+- **Property rules (CR8, book 10G §11; `master_plan_corrections.md` §5 PR, ET, RE1).** A rule belongs to one template:
+  conditions on the item's properties (`domain/property_rule.rs` `Condition`, tested by `mechanisms/property_rules.rs`:
+  all must hold, an empty/unknown/other-kind/incomplete one holds nothing, the most conditions wins, a tie goes to the
+  higher rule) and its **differences only**. Five tables from `sqlite/ensure.rs::ensure_template_rule_tables` (every
+  open, no numbered migration): `template_rules` (position, name or `NULL`, `auto_name` = `rule_text` at every
+  conditions write), `template_rule_conditions`, `template_rule_changes` (one row per rule and type shot: `left_out` and
+  each framing field or `NULL` = follows the type; a row with nothing different is deleted), `template_rule_shots`
+  (added shots with full presets, anchored after a type shot per order + rank; ids `AUTOINCREMENT` seeded at
+  `RULE_SHOT_ID_BASE` = 2^40, never a type container's id, never reused; example files in the template's folder) and
+  `session_template_rules` (U3). An older build never reads them. `mechanisms/template.rs::effective(base, rule)` is the
+  type template with the rule applied (added shots placed, left-out shots removed, changed fields replaced, numbers 1…n,
+  `Template.rule = Some(RuleInUse)`). Removing a type container deletes its change rows and re-anchors added shots
+  after its predecessor (`store.rs::template_rules_forget_container`); deleting a template deletes its rules.
+  `services/template_rules.rs::TemplateRulesService` (create, name, conditions, shot changes, added shots, orders,
+  delete; one transaction per call) returns `RuleView`s: marks Template/Changed/Added/LeftOut, indexes in sequences
+  that keep left-out shots, condition states and stale options, the sentence "<type> where …". `TemplatesService::get`
+  stays the type's template (the editor's base).
+- **All fields in conditions (CR11 PR v7, RE1 v7; book 10G §12 rule 5).** `property_rules::comparable` is every kind but
+  `media_list`; `fits`: `any_of` for every comparable kind, numbers (integer, decimal, rating, dimension, weight) also
+  `is` / `at_least` / `at_most` / `between`, booleans also the stored CR9 `yes` / `no`. `holds` for `any_of` has one rule
+  per kind: string kinds (choice, text, textarea, rich text, url, colour, date) by `name_key`; multi-choice and tags one
+  element by `name_key`; reference its JSON string or canonical JSON text by `name_key`; boolean `"yes"`/`"no"`; numbers
+  each value as `is` (with the unit rule for measurements); money the amount only. Built-in fields are properties too:
+  `services/property_rules.rs::properties` reads `product.title` from `items.title` (trimmed, non-empty; never a row) and
+  every other built-in key (description, tags, search texts, "Restoration done") from its row; `rule_fields` = every
+  form field but photo lists. `condition_of` stores made-up choice values (they hold only for an item whose stored value
+  is valid), trims and de-duplicates texts by `name_key`, reads numbers through `number_text` (one `,` = the decimal
+  sign) and refuses a boolean `any_of` value other than yes/no ("not yes or no").
+  The picker (`RuleConditions.tsx`, CR11 RE3 v7): `testsOf` = numbers → is / at least / at most / between / is any of,
+  every other kind → is any of; a stored `yes`/`no` shows as "is any of" with that tick (`shown`); "is any of" values are
+  ticks (choice options, boolean Yes/No) plus a typed box "Value of condition <k>" adding chips "Remove <value>" (none for
+  booleans); number chips and number fields go through `numberText` (dot or one comma, sent with a dot; a typed chip that
+  does not parse shows "Not a number"). `SetBar.tsx` passes `fieldsFailed` when `templateRuleFields` rejects: "Fields could
+  not be read", "+ condition" disabled, stored rows show their own property.
+- **Number conditions (CR19 NC1–NC8; book 10G §14).** `TestKind` gains `greater_than` and `less_than` (9 in `ALL`).
+  `fits`: number kinds take `any_of` and the six number tests (is, greater than, less than, at least, at most, between);
+  `choice` and `text` take `any_of` and the same six, compared as numbers (a JSON string `number_text` reads; anything
+  else holds nothing; `any_of` unchanged). `condition_of` passes every number test's values through `number_text` on every
+  kind ("not a number"). `TemplateRulesService::numeric_keys(item_type)` (`services/property_rules.rs`) = the `rule_fields`
+  keys of number kinds, of choices whose options all parse, and of text fields / option-less choices whose P67 saved
+  values are all numbers; `RuleFieldDto.numeric` = membership, and `testsOf(kind, numeric)` offers the number tests to a
+  numeric choice/text (after "is any of"); a condition's own stored test is always offered. Storage (NC8):
+  `template_rule_conditions.test` only ever holds CR17's seven names — `greater_than` is written `test = 'at_least'`,
+  `less_than` `'at_most'`, with the exact name in `test_exact` (added by `ensure_template_rule_tables`); the read takes
+  `test_exact` when present and known, else `test`. So the CR17 build reads every row (greater acts as at least there).
+- **The side-by-side comparison (CR11 CP1–CP4; book 10G §12 rule 6).** An editor aid: table `template_comparisons`
+  (`ensure_template_rule_tables`, no numbered migration; key `(template_id, rule_id, container_id)`, `rule_id` /
+  `other_rule_id` `0` = the Original), one comparison per card per set. `services/template_comparisons.rs`
+  (`TemplateComparisonsService`: `comparisons`, `comparison_set`, `comparison_remove`, one transaction each, each returning
+  the template's `ComparisonView`s in `(rule_id, container_id)` order) resolves both sides live: the Original's
+  container, or the set's shot from `sequences` with its effective presets (a left-out one numbered 0), `example_path`
+  as `TemplatesService` presents it, `other_set_name` "Original" or the set's name; a row whose card or compared shot no
+  longer resolves is skipped. Same item type → "compare with a shot of another item type"; a shot not in its set →
+  `NotFound("container")`. The store deletes comparison rows in the deleting transaction (CP3): `template_delete`
+  (either side's template), `template_rule_rows_delete` (either side's set), `template_rules_forget_container` (a removed
+  type container on either side; rowids are reused) and `template_rule_save` (added shots it drops). Commands
+  `template_comparisons_list`, `template_comparison_set`, `template_comparison_remove` (`ComparisonDto`), TS wrappers in
+  `src/services/templateComparisons.ts`. Nothing else reads the table (CP4). The editor (CP5): `TemplatesSection.tsx` reads
+  `templateComparisonsList(template.id)` with the template (a rejection = none, no alert) and passes each card its
+  comparison in the open set (`rule_id ?? null === selectedRule`), `onCompare`, `onUncompare`; `TemplateCard` shows
+  "Compare <title>" (not on a left-out card), `data-comparing`, `compare-own` (its own preview, crop drag unchanged) and
+  `ComparedShot` (`compare-other`: a `PresetPreview` without `onPosition`, the caption `compare-caption`, × "Remove
+  comparison"). `features/settings/ComparePicker.tsx` (`ComparePicker`) is the dialog "Compare with another shot": Item
+  type (`listTemplates()` minus the open type) → Set (`getTemplate` + `templateRulesList`: Original, then the sets) → Shot
+  (`TemplateExample` thumbnails "<final_no> · <title>", a set's left-out shots omitted), "Back" between steps. CSS
+  `.template-card[data-comparing]` spans two grid columns, `.template-compare` puts the two previews side by side.
+  **The crop previews together (CR12 CP5a; 10G §12 rule 6 amended).** `PresetPreview` takes `result` (default true) and
+  `onShown` (`PresetShown`: the example's frame and the crop's position, a drag's draft included); the "Result" block is
+  `PresetResult` (exported, drawn from a `PresetShown`). With a comparison `TemplateCardBody` renders both previews with
+  `result={false}`, keeps each one's `PresetShown` in state and draws the two `PresetResult`s in `compare-results`
+  (`.template-compare-results`: two `1fr` columns, `gap: 0`, `align-items: stretch`, both 76 px high, the own one pushed
+  right and the compared one left so they touch) after the two pictures; without a comparison the result stays inside the
+  preview as before. `.template-compare-other` has no padding or border, so both columns are the same width.
+- **Order per set (CR10 ET6, RE1 amended; book 10G §12 rule 4).** A rule ("set" on screen) may keep its own final and
+  shooting order: `template_rules.final_order` / `shoot_order` (JSON arrays of shot ids, `NULL` = follows the Original;
+  added by `ensure_template_rule_tables` with `ALTER TABLE … ADD COLUMN` when missing), `Rule.final_order` /
+  `shoot_order`. `mechanisms/template.rs::sequences` is the only order code: with an own list, the listed ids that are
+  still shots of the set in its order (unknown ids and repeats dropped), then every other shot in the anchored order (a
+  shot added later goes last); without one, ET2's anchors. `effective`, the editor's `RuleShotView` indexes and so every
+  session reader (placement, Next, Main/publish order, the phone) follow it. `rule_shots_order_set` takes every shot of
+  the set once (else "the order must list every shot of the set once"): while the set has no own list for that order
+  and the type shots keep the Original's relative order only the added shots' anchors are written, otherwise the list
+  becomes the set's own; `rule_order_reset(rule, order)` (command `template_rule_order_reset(rule_id, shooting)`,
+  wrapper `templateRuleOrderReset`) clears it. `RuleView`/`RuleDto` carry `own_final` / `own_shooting`; a set with no
+  ready condition reads "New set" (new rows store `auto_name` 'New set'). Removing a type container also takes its id out
+  of every own list (`template_rules_forget_container`; container rowids are reused).
+- **After-commit work (CR10 RU5 amended).** `StoreTx::after_commit(Box<dyn FnOnce() + Send>)`: `SqliteTx` queues the
+  closures and `SqliteStore::transaction` (and `research_transaction`) runs them in order after `commit()` succeeded,
+  once the connection lock is released; a failed operation or commit drops them. `settle` queues its `template.rule`
+  line there, so a rolled-back caller logs nothing.
+- **Rule editor (CR9, book 10G §11 rule 6; `master_plan_corrections.md` §4.10, §5 RE2–RE4).** Fifteen thin commands in
+  `commands/templates.rs` (`template_rules_list`, `template_rule_add`, `…_delete`, `template_rules_reorder`,
+  `template_rule_name_set`, `template_rule_conditions_set`, the rule-shot commands, `template_rule_fields`,
+  `template_rule_keys`) build `TemplateRulesService` with the configured integration (`rules_run`) and return the
+  template's whole `Vec<RuleDto>` (no client-side merge); `rule_keys(item_type)` = the condition keys of the type's
+  rules, distinct, in rule then condition order. TS wrappers in `src/services/templateRules.ts` (a module of its own so
+  the tests that mock `@/services/templates` stay unchanged). `TemplatesSection.tsx` holds the rules (re-read whenever
+  the type's template changes, since a rule's shots follow it) and `selectedRule`; `RulesList.tsx` (CR9; replaced by `SetBar.tsx` in CR10) under the cards
+  (select button = the sentence, `aria-pressed`; name input with the written name as placeholder; its own dnd-kit
+  `DndContext id="template-rules"`; delete with a Keep/Delete popover; "+ Rule" adds and selects); `RuleConditions.tsx`
+  shows the selected rule's conditions as three pickers (property from `templateRuleFields`, the kind's tests, the value
+  by kind: option checkboxes with stale options ticked, typed chips, none for yes/no, number fields with the unit's
+  short name, From/To for between). Every tick, chip and yes/no pick saves the whole condition list (unticking the
+  last option saves `any_of` with no values, stored incomplete); a number condition saves only once its numbers parse (both bounds for between) (a property pick
+  saves at once with the kind's first test); a failed rules read shows quietly in the Rules area; a
+  failed write shows the section's alert and re-reads the rules. **The rule's shots (RE4):** with a rule selected the
+  same cards show `RuleDto.shots` ordered by `final_index`/`shoot_index` (the order switch is shared; left-out shots at
+  their type position), `TemplateCard` gets `mark` (`data-mark` changed/added/left_out, the word beside the name) and
+  `typeInRule`: a type shot keeps split/shape/zoom/the crop drag (→ `templateRuleShotSet(rule, id, {left_out: false,
+  …presets})`), has no name input, description or Replace, its × leaves it out (no confirmation), a left-out card shows
+  only "Bring back"; an added shot is the full card over the rule-shot commands and (CR9) the only draggable card (a drop →
+  `templateRuleShotsOrderSet(rule, shooting, every shown id)`; a drop moving a type card is ignored). The add tile reads
+  "Add shot" / "Add without a photo"; "Back to the template" (or pressing the selected rule again) shows the type's cards.
+  No rule selected = CR7's editor unchanged.
+- **The set bar (CR10 RE5, RE4 amended; book 10G §12 rules 1–3).** `features/settings/SetBar.tsx` (`SetBar`) replaces
+  `RulesList.tsx` and sits above the cards: the open set (`TemplatesSection`'s `selectedRule`, `null` = the Original) with
+  its name, sentence and count (`changeCount`: shots whose mark is not `template`), "Previous set"/"Next set" over
+  [Original, …sets] (disabled at the ends), "Choose set" (a Popover with the list `aria-label="Sets"`: the Original row,
+  then each set with a handle "Drag set <name>" in its own `DndContext id="template-sets"`; a drop calls
+  `templateRulesReorder` and shows the order at once), "+ Set"; the open set's panel ("Name of set", `RuleConditions`
+  unchanged, "Delete set <name>" with Keep/Delete) or, on the Original, the hint; a failed read shows "Sets could not be
+  read." with no alert and no "+ Set". The bar keeps no state but the list's open/closed; every write's returned list
+  replaces the sets. With a set open `.template-cards` carries `data-set-frame` and the line `data-testid="set-line"`
+  ("Editing set …: changes apply only to … · " + the button "Original", `aria-label="Show the Original"`) sits above the
+  cards. × on the Original and on an added card is "Delete shot <title>" (confirmation "Delete <title> and its example
+  photo?", Keep / Delete shot); on a type card in a set "Leave out <title> in this set" (no confirmation). "Back to the
+  template" is gone. CSS `.set-bar`, `.set-line`, `.template-cards[data-set-frame]` (the accent token).
+- **Order in a set (CR10 RE6, ZD).** With a set open every card but a left-out one has the handle "Drag <title>" in either
+  order; a drop calls `templateRuleShotsOrderSet(set, order === 'shooting', moved(shownIds, active, over))` with every
+  shown id (left-out ones where they are) and the service decides whether the order becomes own (RE1 amended). When the
+  shown order is the set's own (`own_final` / `own_shooting`) the toolbar shows "Own order" and "Use the Original's order"
+  (`templateRuleOrderReset`). `useZoomDraft` keeps the latest stored presets in a ref (the timer sends `{...latest,
+  zoom}`) and returns `cancel`, which a crop drag's save calls (it already carries the draft), so a crop released right
+  after the slider is kept. Wording: `TemplateInfoDialog` "Set in use: <name>" / "Set in use: Original", the phone's
+  Item drawer row "Set", `SessionProperties` "These decide which set of the <type> template you shoot."
+- **Properties at session creation (CR9 NS).** `features/sessions/NewSessionDialog.tsx`, after `createSession` resolves
+  (existing or new item), reads `templateRuleKeys(item.item_type)`; `[]`, an empty type or a failed read →
+  `onOpened` at once. Otherwise `getForm(item.id)` and `SessionProperties.tsx` shows, in rule-key order, each form field
+  whose key is a rule key with the form's own input (`INPUTS[kindOf(definition)]`, prefilled with `storedValue`): typed
+  kinds save on blur (and on Open session), the others on change, with `setAttributeValue` (`clearAttribute` when
+  emptied); the session exists already, so the write is an undo step of it and announces it (CR8 RU6). "Open session"
+  (or Enter) → `onOpened`; closing the dialog at the step just closes it (the session is in the list).
+- **The rule in use for a session (CR8 RU; `master_plan_corrections.md` §5 RU).** Every core reader of a session's
+  template goes through `current_shot::template_of(&mut tx, session)` → `template_rules::settle`: the type template
+  (`template_for_session`, read elsewhere only by the store's `photo_place_mark`), its rules, the item's properties
+  (`services/property_rules.rs::properties`: valid, live, accepted values of the type's form fields), `choose`,
+  `effective`. Against the stored `session_template_rules` row (`rule_id` or `NULL`, `slots` = the `(final_no,
+  container_id)` pairs the session's slots were written with; no row = no rule, slots read by the type's numbering): a
+  **change of rule** remaps every place row with a slot (Main, Condition, Deleted) to its container's new number, a
+  Main photo whose container left becomes placed by hand with slot `NULL` (it shows after the shots and differs),
+  Main positions are re-derived (`renumber_main_with`), the row is written and `template.rule session= rule=<id>|none
+  reason=first|changed` is logged (`psm::templates`, after the commit: `StoreTx::after_commit`); the same rule with other slots (a template or rule edit) only
+  rewrites the stored slots (10G §7: no photo moves). No composition, classification or binding is written.
+  `TemplateView.rule_name` / `item_type` (DTO `TemplateViewDto`) feed `TemplateInfoDialog.tsx`'s
+  `data-testid="template-rule"` line. An attribute action that records an undo step announces its session
+  (`AttributesService::act` → `History::announce`, `SessionChanged`; undo/redo already did), so the Mac and the phone
+  re-read and the read settles the rule.
 - **The current shot (LV2, book 10J MC-LV3; contract `master_plan_live.md` §5 CS1–CS8; replaces T2's shot
   index, T4's refill and the retake aim).** `services/current_shot.rs::CurrentShots` (one per process, held by
   `CameraRuntime::current_shots()`, memory only) holds `{session, Current::Shot(container) | Free}` for the active
@@ -172,7 +343,13 @@ wrapper `services/search.ts`. Saved pages:
   only when a non-duplicate delivery's final path appears as a photo in that session. **Binding:** `LedgerService::exposure_observed` →
   `CurrentShots::bind_exposure` inserts the `camera_exposures` row with `shot_bound = 1, shot_container_id` in the
   same store transaction, under the ledger worker lock, then advances; a file that arrived before its shutter
-  (`match_late_exposure`) gives the exposure its own binding and nothing advances. A file with no slot owner and an
+  (`match_late_exposure`) gives the exposure its own binding and nothing advances. **The late match (CR6 LR1)** takes
+  only a done, non-duplicate, unassociated delivery of the exposure's **own session** (NULL-safe), filed at most
+  `LATE_REPORT_MS` (15 s, `domain/camera.rs`) before the report and, for an app capture, not before its request
+  (`ExposureObserved.requested_at` = the helper's `capture.exposed` stamp − `ms_since_capture_request`, set by
+  `direct/adapter.rs`); it never writes the exposure's `session_id`, and logs `ledger.late_match exposure= delivery=
+  age_ms=` (target `psm::camera`). A stray file filed earlier (no session, another session, longer ago) stays
+  unmatched, so a shutter's own file finds it through the FIFO rule. A file with no slot owner and an
   unbound place row (Capture One tether, a file no shutter matched) is bound at arrival on its `photo_places` row
   (`bind_arrival`, inside `place_arrival`'s transaction). Lock order everywhere: store transaction, then the held
   value. Logs `current_shot.bound session= exposure= container=` and `current_shot.set … by=phone|retake|advance|default|classify`.
@@ -262,6 +439,31 @@ wrapper `services/search.ts`. Saved pages:
    `PreparedSettings::Runtime`), transfers the event target, and shuts the old one down
    (`AppState::settings_set` in `src-tauri/src/state.rs`); the camera runtime, gate and lanes survive.
 
+### Quit and process lifetime (CR18 QT1–QT5; book `11` "Updating to a new version" decision 1; `crates/integrations/src/quit.rs`)
+1. ⌘Q, the window's close and a **terminate signal** (`quit::on_terminate`, installed in the desktop's `setup`: the
+   handler only writes one byte to a pipe; a thread then calls `app_handle.exit(0)`, the same path as ⌘Q) all reach the
+   exit hook (`RunEvent::Exit` in `psm_desktop_lib::run`).
+2. The exit hook runs nothing before `quit::run` has started its **hard deadline** (a detached thread: at `QUIT_HARD_MS`
+   = 6 s it logs `app.quit forced after_ms=<n>` and calls `quit::end_process` = `logging::flush()` then `libc::_exit(0)`).
+3. `quit::app_steps` = `"phone"` (`PhoneServer::stop`) and `"camera"` (the App's handles are resolved **inside** the
+   step, because a settings save can hold the App's lock, then `camera_runtime.shutdown()`: the helper gets `quit`, and
+   is killed after `quit_grace`). They run side by side; `run` waits at most `QUIT_CLEAN_MS` = 4 s, logs
+   `app.quit clean=<bool> ms=<n> left=<names|->` and returns; the hook flushes the log and returns to Tauri.
+4. A step still running at the clean bound keeps running until the process ends (nothing waits for it); the helper then
+   sees the end of its stdin. An end at any point is safe by H4.
+5. The log's writer guard lives in a process-wide slot (`psm_infra::logging::init` puts it there; `logging::flush()`
+   drops it, writing the buffered lines). Lines logged after a flush are lost.
+
+### Release artefacts (CR18; book 11 "Updating to a new version" decisions 3–4; `tools/release/`)
+- `release.sh --sdk <root>`: the SDK helper, the app (signed with the local identity "Session Manager Local Signing"
+  when the build Mac has it, else ad hoc), the signature and helper-build checks, then the zip `Session Manager.app` +
+  `Install Session Manager.command` (`--dry-run`, `--package`).
+- `install_session_manager.command` (zsh; packed as `Install Session Manager.command`): checks the bundle id, copies the
+  new app into Applications under a hidden name, asks the running app to quit (SIGTERM → QT4) and ends it after 10 s,
+  ends our camera helper of an earlier run (LO1's rule on the data folder), swaps, opens. Overrides for tests:
+  `PSM_INSTALL_APPS_DIR`, `PSM_INSTALL_DATA_DIR`, `PSM_INSTALL_BUNDLE_ID`, `PSM_INSTALL_QUIT_WAIT_S`, `PSM_INSTALL_OPEN_CMD`.
+- `make_signing_identity.sh [--run]`: the one-time self-signed code-signing identity in the build Mac's login keychain.
+
 ### Capture target switches (A10)
 `session_activate` / `session_deactivate` take a ticket from `CAPTURE_TARGET_ORDER`
 (`services/sessions.rs`, `SwitchOrder`) when called and run one at a time; a request a newer one
@@ -272,7 +474,11 @@ a stale session. Each Capture One step logs `capture_one.switch_step`, each swit
 **claims the filing target** (`SwitchOrder::claim` + `SessionsService::claim_target`, a short lock of
 its own, never behind a running Capture One switch; `arrival.target` logs every change), then waits for
 its turn for the Capture One steps (`with_target_claimed` keeps an older switch finishing late from
-taking the target back). The switch's last step, `collection_switched`, only notes the switch: the
+taking the target back). **DF2 (CR12):** both commands call `psm_integrations::session_switch::{open, leave}`;
+with the target claimed, the call **returns at the claim** and the Capture One steps run on their own thread
+(`capture-one-switch`) through `CAPTURE_TARGET_ORDER.run` (same tickets, same skip); with a tethered camera (no
+claim) it still waits. A Capture One failure shows through `editor_not_following` as before; a failed thread logs
+`capture_one.switch_failed`. The switch's last step, `collection_switched`, only notes the switch: the
 follow-up runs on the background loop (`CaptureOneFollow::tick` → `switch_follow_up` →
 `PreviewService::session_opened`) and looks only at **the opened session's photos**
 (`Store::preview_states_in_session`), logged as `capture_one.switch_follow_up`. Per-switch cost:
@@ -309,6 +515,10 @@ query per RAW).
      loop (`flush` before `CaptureOneFollow::tick`); without it (tests) it stays inline. A16: the
      cheap part (`ArrivalFollow::arrival_noted`: style eligibility, wait for the variant) runs at once
      on the arrival thread, so the photo's `render_preview` job cannot render it before its Style.
+   - **Filed files at once (DF5, CR12):** `ArrivalService::observe` takes a file the capture ledger filed — a
+     `done` `camera_deliveries` row whose `final_path` is the file and whose `size` is its length
+     (`Store::filed_delivery_size`) — at once, with no pending entry and no 1 s look (complete by construction,
+     10E R-I27); every other file keeps the stability look. `filed_to_row_ms` then measures the watcher.
 2. `ArrivalService` (`services/arrival.rs`): `is_candidate` (RAW extension, no dot-prefixed folder),
    `path_key`, attribute to the active session else Unassigned; inserts the photo **approved** (P66),
    a `capture_events` row, queues `original_preview` + `hash` jobs; emits `photo_added`.
@@ -322,6 +532,26 @@ query per RAW).
    candidate rule is unchanged: **a `.jpg` written into a capture folder is never an arrival** (RAWs only).
 4. `CaptureOneFollow` (`follow.rs`): sets Capture One's current collection to the folder and calls
    `sync_folder` so the variant appears in seconds (P65); applies the Style once (`raw_state.style_applied_at`).
+4a. **The quick picture (CR14 QP1–QP4, QP6; `services/quick_pictures.rs`).** At every exposure the ledger
+   (`LedgerService::exposure_observed`, under the worker lock, after `bind_exposure`) keeps the live hub's newest
+   frame (`LiveViewHub::newest`, no pull) as `<data>/quick/<exposure id>.jpg` + a `quick_pictures` row, unless there is
+   none (`quick.none reason=no_live`) or it is older than `QUICK_MAX_AGE_MS` (2 s) at the exposure (`reason=stale`).
+   The binding's events are held until the row is written, so the first read after `SessionChanged` already shows it.
+   A photo meets its quick picture through its delivery (`camera_deliveries.final_path = photos.raw_path`, the
+   delivery's `exposure_id`); at arrival (`ArrivalService::accept`, after `place_arrival`) and at a late match (the
+   ledger, after `keep`) the photo takes the quick picture's size as P58's provisional camera frame
+   (`adopt_frame`, `FrameSource::Camera`), so the embedded-JPEG job's frame is skipped. What a photo shows, first
+   that exists: adjusted preview → quick picture → embedded JPEG → thumbnail (`phone_view::preview_file`, Mac
+   `PhotoResponse.quick_preview_path`). Removed (row first, then file; `quick.dropped reason=`): when Capture One's
+   preview of the RAW is committed (`PreviewService`, `preview`), and by `QuickPictures::sweep` at each exposure and
+   at each ledger bind (start) when the exposure is past CS4a's window with no photo (`never_came`) or the row is
+   older than `QUICK_KEEP_MS` (24 h, `expired`). The exposure's binding, placement and files are untouched.
+4b. **The held framing carried (CR16 QF5; `services/quick_framing.rs::carry`).** Right after the quick frame is adopted
+   (arrival) and for each photo already filed at a late match (the ledger), a framing saved on the exposure's quick
+   picture before the photo (a `held_framings` row with revision ≥ 1 and no `photo_id`) becomes the photo's composition
+   (origin `user`, the place row's `frame_by_hand`, so CS3 never re-frames it; `quick.framing_carried exposure= photo=`).
+   In every case the row then records `photo_id` and the photo's composition revision (`photo_revision`), which QF4 (d)
+   compares a later exposure save against. Nothing else of the arrival changes.
 5. `PreviewService` (`services/previews.rs`): asks Capture One to `process` the variant with `PSM Preview`;
    the `processing_done` hook returns → `adjusted-<g>.jpg` + `thumb-<g>.jpg`; stale after an edit
    (`variant_adjusted` hook or settings-sidecar fingerprint), re-render after `preview_delay_s`
@@ -345,6 +575,24 @@ session is Ready and Capture One is idle, P69) → `render_output` job (`integra
 → `infra/imaging/render.rs`: turn, flip, straighten, crop, resize, JPEG 4:4:4 sRGB with `output_format`
 `{long_edge, quality}`) → `outputs/<pk>/<uid12>-<slot>-g<gen>-r<rev>-<format_key>.jpg`. Recipes are
 checked and repaired before each render batch (10F §5).
+**The provisional frame (P58, CR14 QP4).** A composition is fractions of a frame. Until Capture One's preview measures
+it, the frame is a camera one (`frame_source` `camera`): the quick picture's size (1024 × 680, the live frame) when the
+photo has one, else the embedded JPEG's. Capture One's frame replaces it keeping the fractions; `refit_rect` restores a
+shape-constrained rect that no longer validates; the other orientation remakes a default framing and turns a framing
+made by hand into `needs_review` ("Re-frame"). So a crop made on the quick picture is the real photo's crop.
+**Framing before the photo row (CR16 QF1–QF6, `services/quick_framing.rs`).** A shutter on its way with a quick picture
+offers a framing on the quick frame: its `held_framings` row's values, else **the start** —
+`template_placement::arrival_framing` (CS3's frame plan for the binding's container presets, completed by
+`mechanisms::template::first_rect`, the same function `adopt_frame` completes a frameless composition with), so the start
+is exactly what the photo would get at arrival. It is shown as the phone's `QuickRef.composition`/`revision` and the
+Mac's `IncomingShot.framing`. Saves (`QuickFraming::save`/`reset`; the phone's `POST /exposures/<id>/composition[/reset]`,
+the Mac's `exposure_composition_set`/`_reset`): 404 unless the exposure is the active session's with a quick picture or a
+held row; values validated on the quick frame (400); revision = the held one (409); no photo yet → stored on the row
+(revision + 1, `SessionChanged`, `quick.framing_saved`); the photo exists (QF5 recorded it) → saved to the photo through
+`CompositionService::set_at_revision`/`reset_at_revision` at the recorded `photo_revision` (409 when the photo's framing
+changed after arrival), the answer's revision is the photo's. A reset stores `composition::reset_values` (the photo
+reset's framing). Rows go only with QP6's sweep (never came, 24 h) and 24 h after `updated_at`, never at Capture One's
+preview.
 
 ### Export (book `07` §Completion, `05A` MC-8)
 `export_run` → `ExportService::run` (`services/export.rs`): refuses with `needs_review{photos}` if a
@@ -425,6 +673,37 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
   owns; `camera_files_not_received` belongs to the ledger watchdog. Fingerprints: the sidecar reports
   an unpinned Wi-Fi host key → `camera_fingerprint_pending` event → Settings/header card → confirm
   pins it under `<data>/camera/fingerprints/`.
+- **The reach check (DF1, CR12; `native/camera-sidecar/{include/crlab/reach.hpp, src/reach.cpp}`).** Before a cached
+  (`direct-ip:`, P63) Wi-Fi connect, `SdkCameraAdapter::connect` makes one non-blocking TCP connect bounded by
+  `kReachTimeoutMs` (3 s) to port 22 (SSH: `ssh_user` set, the fingerprint is fetched first) else 15740 (PTP/IP):
+  no answer, `EHOSTUNREACH`, `ENETUNREACH`, `EHOSTDOWN` → `ConnectResult {ok: false, fatal: false, message: "camera
+  not reachable"}` and the event `connect.unreachable {transport, port, duration_ms}` (logged by the Mac as
+  `camera.event connect.unreachable …`), with no SDK call; P63's recovery then tries again. Refused or connected →
+  the connect runs as before. Enumerated endpoints are not probed. Tests inject the probe (`set_reach`).
+- **The helper's end (CR18 HE1).** The helper reads its stdin through one reader (`StdinGuard`,
+  `native/camera-sidecar/{include/crlab/eof_guard.hpp, src/eof_guard.cpp}`), the credentials line included; at the end of
+  its input it queues `quit` and ends itself `kHelperEofExitMs` (2 s) later if the orderly quit (stop live view, release
+  the SDK) has not finished. So a helper outlives a quit, crashed or force-quit app by at most 2 s.
+  `camera-sidecar version` names its build (`"build":"<git short 12>[-dirty]"`, HE2; the release checks it).
+- **Leftovers at start (CR18 LO1–LO3, `camera/leftovers.rs`).** Once per `CameraRuntime`, just before its first helper
+  spawn (`spawn_helper`, `std::sync::Once`): one `ps -axww -o pid=,ppid=,args=` listing
+  (`psm_infra::process_end::listing`); every process whose argument line begins with `<data root>/camera/sony/<one
+  segment>/camera-sidecar` (then the end or a space), other than this process, is ended by `process_end::end` (SIGTERM,
+  1 s, SIGKILL, 1 s, else `stuck`) and logged `camera.leftover …`. In the suite a second runtime on the same data folder
+  (`TestApp::kill_and_restart`) therefore ends the first runtime's helper if it is still running.
+- **The held focus, the retry and the bound (CR19 FH1–FH3, NR1–NR4; `native/camera-sidecar/{include/crlab/
+  shutter_control.hpp, src/shutter_control.cpp}`).** `ShutterControl` decides every half-press (S1), press, wait and
+  report through `ShutterOps` (SDK build: `CameraSession`'s ops in `camera_capture.cpp`; ctest `shutter_control`: a
+  scripted fake on a manual clock). A focus job with `af=1` whose verdict is `focused` keeps S1 locked (the **hold**,
+  `focus.hold started`); it ends (S1 Unlocked once, `focus.hold ended reason=`) at the shutter, a new focus job, 10 s
+  (`kFocusHoldMs`, the focus thread's tick ≤ 25 ms), the live view stopping (`LiveRunner::stop`), the camera's AF status
+  `unlocked`, or an exposure with no capture pending. SDK callbacks (`OnWarning`, `OnWarningExt`) only mark state; every
+  S1 write and press is made under `ActionLock`. A capture on a live hold presses without focusing; no exposure within
+  `kRetryAfAfterMs` (1.5 s) → the hold ends and the capture is pressed again once with focusing (`capture.retry_af`,
+  `skipped:true` if the first exposure came during that AF wait). A focusing press with no exposure within
+  `kExposeWaitMs` (1.5 s) → `capture.not_exposed` and the pending entry is forgotten. The command loop finishes a
+  capture before reading the next command. The association list lives in the control (latest release, as before); a
+  retried capture's second exposure within `kRetryTailMs` (3 s) is `association: "retry_second"` with its capture id.
 - FTP receiver (`infra/ftp/`): started by the runtime with the Keychain password; a port change in
   settings reopens the listener in place. The "last upload address" (P68) drives the
   `camera_address_changed` health item (`services/camera.rs`).
@@ -449,6 +728,14 @@ take-back, export or publish runs; deletes at most a batch per tick; rules in `m
 H1 (10H): retention never clears a shop-only item, nor an item brought back after its last completed publish
 (`RetentionInput.shop_only`, `restored_at`); the verification records each picture's size (`archived_images.bytes`)
 and is not started for further items of a scan while the call budget is low (`must_wait`, scan requested again).
+**DF3 (CR12): blocked items.** `retention::verify` answers `ProductGone` (the shop's `media_readback` → `NotFound`)
+or `Missing(MissingImages {not_uploaded, no_media_id, not_on_shop})` (per expected image of the latest Done publish:
+its link not `ready`; ready without a media id; a media the shop does not list). Neither can change without a new
+publish, so the item is **blocked** (`item_retention.blocked_reason` `product_gone` | `images_missing`,
+`blocked_seq` = the session's `published_seq`, `blocked_missing` = the count the text names; `ensure_retention_columns`):
+one `storage.not_cleared item=… reason=…` line at blocking, the health text (`storage::blocked_text`) on every scan
+while it is blocked, no shop read until `published_seq` changes (then the block is lifted and the item verified
+again). Persisted, so a relaunch does not ask again. Any other failed read keeps `VERIFY_RETRY` (900 s).
 
 ### Remote items (book `10H`; master plan `master_plan_archive.md` §4, §5 MC-H3, MC-H5; H1)
 An item is **remote** when its pictures are only in the shop: **archived** (`item_retention.cleared_at` set) or
@@ -781,6 +1068,23 @@ of that folder (`variant_background` → `resync_folder`).
   (wrappers `labelsCheck`, `labelsPreview`, `labelsGenerate`, `labelsPartial`, `labelsDownload`; error codes
   `labels_busy`, `labels_nothing`, `labels_preview_failed`, `labels_save_failed`, `not_found` added to L1's).
 
+Batch publish opens `PublishPopover modal` directly from `SessionsPage` with all selected ids. The preview carries each product name and SKU; `PublishService::confirm` still makes one confirmed transaction.
+
+### Attributes and the form: the shop's values (book `09` amendment 2026-12-01; CR17 SH1–SH4, PR2 v9)
+- **One place a shop value meets a stored row:** `AttributesService::apply_remote` (`crates/core/src/services/attributes.rs`),
+  called only by `read_integration_values` (one `product_values` request; the type and title rules of P67). SH2's
+  table, per active definition with a non-empty shop value: no row, a `Default` or an earlier `Integration` row → the
+  shop's value (`Integration`); a live `Human` row, a cleared row and an `Ai` `Accepted` row stay; an `Ai` `Suggested`
+  row whose prior is none, `Default` or `Integration` stays open and its `ai_prior` becomes the shop's value (the
+  proposal's "before"; Keep previous restores it); one whose prior is `Human` or `Ai` stays. An empty shop value: the
+  type's default, or the `Integration` row deleted (as before). Nothing is written to the shop.
+- **Three readers go through it:** the form (`form_read_integration`), the pick (`crates/integrations/src/item_pick.rs`
+  `adopt` = `ItemsService::adopt` then the read; `refresh` = the read only; the commands `item_adopt` / `item_refresh`
+  call them, so New session's step shows the shop's values; a failed read never fails the pick; line
+  `item.shop_read`) and research's run start (`runs.rs::shop_read`, SH4).
+- **Set conditions** (`property_rules::properties`, PR2 v9): an unaccepted suggestion is not a property; its valid
+  `ai_prior` is, so a set reads the shop's value under an open proposal.
+
 ## Research (book `08A`, `08B` + changelog 12–18; `docs/implementation/master_plan_research.md` §5, §6)
 Names below are real after R13. The engine is one isolated crate; app code changes only at the seams
 listed in the research master plan §5 "Seams".
@@ -803,7 +1107,7 @@ listed in the research master plan §5 "Seams".
 | `store.rs`, `schema.rs` | the engine's SQL and `schema::ensure` (§Storage below) |
 | `service.rs`, `job.rs` | **ResearchService** (gateway, renderer, snapshots; the Keychain account names) and **ResearchJob**, the `jobs` handler of kind `research` (target = run id; an offline call holds the job, back-off at most 60 s) |
 | `shop.rs`, `export.rs`, `retention.rs` | shop facts through `CommerceAdapter::public_listing`; the export of the research record (folder, then zip; scanned for secrets, fail closed; an image only where text can live, by its leading bytes: JPEG header, PNG text chunks, WebP EXIF/XMP, GIF extensions, AVIF/HEIF boxes but `mdat`, `rules::image_text::scanned_parts`, A7/A8; no matching run → `Error::NothingToExport`, nothing written); deletion of call records and their images after `record_days` |
-| `writer/` (book 08C; W1) | `note.rs`: the product note research's stages 1 and 6 now store (`note` in their unit outputs, WC1), `decision` / `reviewed` (the owner's standing on a key, WC2), `assemble` (`NoteView`: observations with the owner's decisions replacing what research saw, `research_saw`, `stale_main` / `stale_condition` / `missing_main`, computed at read time), `look_again` (queues a `look` run); `api.rs`: **WriterApi** (`note`, `look_again`; W2 `request`, `answer`, `dismiss`), implemented for `ResearchService` in `api_impl.rs` and handed by the wiring as `AppHandles::writer`. W2 (engine only, behind the fakes; nothing in the app runs it before W3): `config.rs` (`WriterSettings`, the `writer` slot, `ResearchDeps.writer_settings`), `defaults.rs` (the shipped guide and examples), `input.rs` (what the writer sees), `postcheck.rs` (the deterministic check of every text), `run.rs` (a `write` run: request, start order, `Stage::Write` call, one rewrite, writes, findings), `writes.rs` (the writer's write path over MC-A1's table), `safeguard.rs` (the never-re-raise filter), `schema.rs`. W3 (in the app): `api.rs` adds `status` (`WriterStatus`: the latest `write` run, its texts with hits, attempts, rewrites, the item's open findings, steps, cost, inputs, staleness, why Write texts would refuse); `ResearchDeps.writer_settings` reads the live `writer` slot of `settings.json` (`build_research`) |
+| `writer/` (book 08C; W1) | `note.rs`: the product note research's stages 1 and 6 now store (`note` in their unit outputs, WC1), `decision` / `reviewed` (the owner's standing on a key, WC2), `assemble` (`NoteView`: observations with the owner's decisions replacing what research saw, `research_saw`, `stale_main` / `stale_condition` / `missing_main`, computed at read time), `look_again` (queues a `look` run); `api.rs`: **WriterApi** (`note`, `look_again`; W2 `request`, `answer`, `dismiss`), implemented for `ResearchService` in `api_impl.rs` and handed by the wiring as `AppHandles::writer`. W2 (engine only, behind the fakes; nothing in the app runs it before W3): `config.rs` (`WriterSettings`, the `writer` slot, `ResearchDeps.writer_settings`), `defaults.rs` (the shipped guide and examples), `input.rs` (what the writer sees), `postcheck.rs` (the deterministic check of every text), `run.rs` (a `write` run: request, start order, `Stage::Write` call, one rewrite, writes, findings), `writes.rs` (the writer's write path over MC-A1's table), `safeguard.rs` (the never-re-raise filter; CR17 WR4 rule 5a: no ask about a key or text field of the item's answered findings and questions, `FilterInput.answered_keys`, read in `run.rs` beside `resolved`), `schema.rs`. **CR17 (08C §6, §7 amendments):** the report check's damage terms are `postcheck.rs` `DAMAGE_WORDS` (per label word, the usual words, near words and British spellings in English and Swedish, stems matched as substrings; the owner's `damage_terms` still replace them); a damage the report omits costs one rewrite (any hit already does) and what is still missing is a `missing_in_text` finding, a **note** by default (`SafeguardModes::default`); `WriterSettings.defaults_version` (`WRITER_DEFAULTS_VERSION` = 1) makes a slot saved before v9 follow the new defaults once on read (`from_slot`: "ask" → "note", an instruction equal to `INSTRUCTION_EN_V0` / `INSTRUCTION_SV_V0` → the shipped one); the shipped instructions hold the company's four rules and "one question per thing". W3 (in the app): `api.rs` adds `status` (`WriterStatus`: the latest `write` run, its texts with hits, attempts, rewrites, the item's open findings, steps, cost, inputs, staleness, why Write texts would refuse); `ResearchDeps.writer_settings` reads the live `writer` slot of `settings.json` (`build_research`) |
 | `fakes.rs`, `fixtures/` | scripted stand-in providers for tests; sanitised provider captures written by R1 (`fixtures/<provider>/`), never by hand |
 
 ### A run, step by step
@@ -817,6 +1121,10 @@ listed in the research master plan §5 "Seams".
    `next_session_id` is no longer followed). `publish_preview` marks unmarked sessions the same way
    (`arranged::preview_for_publish`) and reports `researching` per item. `research_run` (the panel's
    Research / Run again) queues a `manual` run. A photo change creates no run.
+   **CR17 SH4:** at a run's start (every trigger), before the form and input snapshots, `runs.rs::shop_read` reads
+   the item's shop values again through `read_integration_values` (the adapter from `CommerceShopFacts::adapter`); a
+   failure starts on the local values; line `research.shop_read`. MC-A1's write then takes the shop's value as
+   `ai_prior`.
 2. **Prerequisites** (`rules::run_rules::first_failing`, first failing wins; the panel shows its
    sentence): no integration · no model key · no visual-search key · a price missing · nothing to
    research · no field chosen · day limit · offline; plus `WaitingForEditor` while a run waits for
@@ -856,6 +1164,33 @@ listed in the research master plan §5 "Seams".
    `mechanisms/publish_partition.rs` (frozen / withheld / pending) and holds an item with pending
    conflicts at `PublishStep::Held` (MC-A10).
 
+**Photo labels and mention tokens (CR3, A35 (5); corrections master plan §5 PN, PM).** At the start of
+`stages::execute` the run reads the session's PN1 labels (`psm_core::mechanisms::photo_numbers::form_labels`: Main
+and unreviewed `1…n`, Condition `C1…Cn`, the numbers the form shows) into `Ctx.labels`. Observe and Condition list
+each photo by its `label` only (CR4, EK1A: Observe `{label, role}`, Condition and Labels `{label}`; no `index` or other
+position in any request), Labels its one photo's label, and every one of them (plus Decide and the
+writer, `writer::run::instructions_text`) adds `rules::mentions::MENTION_RULE`. Model text that is stored (Observe and
+Condition note texts, the Labels transcription, Decide reasons, writer findings and questions) goes through
+`map_mentions` with the call's `label → id` table (for Observe and Condition the photos **sent**, after the gateway's
+eligibility drop: `Ctx::table_of(&sent_ids)`; the whole session for Decide and the writer), so
+`[photo 2]` is stored as `[[photo:<id>]]`; our own step texts write the token (`mentions::token`). Old step texts
+(`photo <id>`) are converted at read by `legacy_step_text` (`runs.rs` status). The writer reads the note's tokens back
+as `[photo <label>]` (`mentions::for_model`, `writer/input.rs`); a condition observation keeps its `photo_id`
+(`writer/note.rs` `Observation`). **One numbering (CR4, A35 (10)):** every photo number the model returns is a label
+mapped through that same table (`stages::photo_of_label`): a read's `photos`, Observe's `marking_photos` (the Labels
+units; anything else is ignored with the Observe detail line `marking label <items> ignored: not among the photos
+sent`) and a Condition note's `photo` (its `photo_id`); a number, `""` or a label not in the table names no photo. The
+schema (`adapters/openai/schema.rs`) makes them strings with EK1A's descriptions. `config::INSTRUCTIONS_VERSION` is 5,
+and `Ctx::reuse` copies an Observe or Condition unit only from a run whose settings snapshot has the same
+`instructions_version` (the Condition identity holds none; an unreadable snapshot counts as another version).
+
+**The evidence kind (CR3, A35 (6); corrections master plan §5 EK).** Observe (with photos) and Condition reads
+answer `photos` (the PN1 labels of the photos that show it, CR4), stored as `photo_ids` on each read; a visible field's read taken from
+a label statement keeps that label's photo (`PhotoRead.from_label`). Each `decide_*` sets `Decision.evidence` through
+`rules::evidence::evidence_of` (EK2: `photos`, `label_photo`, `listings`; Ask AI "Fill fields" writes
+`selected_page`); the value and confidence are MC-A4's and never depend on it. The Decide input gives each field
+`evidence: {kind, photos: [PN1 labels]}` and `DECIDE` says a photo value must be explained as read from the photos.
+
 ### Field classes (`rules::confidence::field_class`; first match wins)
 never-written (MC-A1, `rules::write_table::never_written`: the Product step or group; media-list,
 reference, rich-text, money and rating types; a non-writable field; the product title) · **not
@@ -864,15 +1199,26 @@ chosen** (key not in `fill_keys`; treated exactly as never-written) · **derived
 (`attribution_keys`; HA2: never above `low` on looks alone) · **measured** (dimension, weight) ·
 **visible** (everything else).
 
+**The cost ledger (CR1; v2 CR4, corrections master plan §5 SP v2).** `research_call_costs (id, call_id UNIQUE, run_id,
+session_id, deleted_session, source, stage, started_at, cost_micro_usd)`: one row per paid call, written by the gateway
+with each cost update (`store::record_call_cost`: the call's run, the run's session, `source` = `spending::Source::of`
+the run's trigger). `call_id`, `run_id`, `session_id` name a row only while it exists: retention (`store::delete_call`)
+sets `call_id` NULL, and "Delete session" (`crates/infra/src/sqlite/session_delete.rs`) sets all three NULL and gives
+the rows a `deleted_session` number; no row is ever deleted. `schema::ensure` backfills once when it creates this shape
+(from CR1's five-column table: copied rows, orphans with source research, run remainders as stage-less rows).
+`spending::report` and today's spend for the day limit (`store::ledger_costs` → `rules::cost::day_spend`) read the
+ledger alone; `ResearchApi::spending` supplies Settings (a deleted session's entry has `session_id: None`).
+
 ### Storage
 - Every research table is in the app database and written inside the app store's transactions
   (`SqliteStore::research_transaction` hands the closure the `StoreTx` and the raw connection).
   **Nothing is in the numbered migration list.** Two idempotent steps create the schema:
   `crates/infra/src/sqlite/ensure.rs` `ensure_research_columns` (run by the store at every open):
-  `attribute_values.ai_prior`, `publish_items.{frozen_attribute_origin, pending_conflicts,
+  `attribute_values.ai_prior`, `attribute_values.ai_evidence` (CR3: EK2 JSON `{kind, photo_ids}`, beside
+  `ai_reason`; `None` on older rows), `publish_items.{frozen_attribute_origin, pending_conflicts,
   resolved_attributes, released_at}`, `sessions.arranged_at`, table `research_feedback`; and
   `psm_research::schema::ensure` (called by `build_research` in integrations `lib.rs`): tables
-  `research_runs`, `research_steps`, `research_calls`, `research_outbound`,
+  `research_runs`, `research_steps`, `research_calls`, `research_call_costs`, `research_outbound`,
   `research_stage_outputs`, and (W2) `writer_findings` (the writer's findings and questions per
   item; `delete_session` removes a session's rows). Columns: research master plan §6.4, writer
   master plan §4.
@@ -937,11 +1283,15 @@ recorded stage of one run, optionally with another model, effort or instructions
 ## Persistence
 | Where | What |
 |---|---|
-| `~/Library/Application Support/com.loorenz.sessionmanager/` (`PSM_DATA_DIR` overrides; `AppPaths`, master plan §6.3) | `session_manager.db` (SQLite, WAL) · `settings.json` (0600) · `previews/<pk[0..2]>/<pk>/{original.jpg, adjusted-<g>.jpg, thumb-<g>.jpg}` · `masters/…/master-<g>.tif` · `outputs/…` · `hooks/*.scpt` + `hooks/jxa/*.js` · `spool/`, `spool/bad/` · `logs/psm.<yyyy-mm-dd>.log` · `backup/session_manager-<stamp>.db` (last 30) · `camera/sony/<ver>/` (support package + sidecar copy) · `camera/fingerprints/` · `camera/staging/` · `research/images/<sha[0..2]>/<sha>.jpg` (research copies of photos, listing images) · `templates/<template id>/<uuid>.jpg` (shooting-template examples) · `previews/remote/<item id>/cover-<12 hex of sha256(media id)>.jpg` (H2: a remote item's row picture, 320 px, one per item) · `previews/remote/search/<16 hex of sha256(url without query)>.jpg` (H2: shop search pictures, 160 px, at most 200 MB, oldest first) · `previews/archived/<item id>/<role>-<NN>-<12 hex>.jpg` (P62: 1600 px remote pictures) |
+| `~/Library/Application Support/com.loorenz.sessionmanager/` (`PSM_DATA_DIR` overrides; `AppPaths`, master plan §6.3) | `session_manager.db` (SQLite, WAL) · `settings.json` (0600) · `previews/<pk[0..2]>/<pk>/{original.jpg, adjusted-<g>.jpg, thumb-<g>.jpg}` · `masters/…/master-<g>.tif` · `outputs/…` · `hooks/*.scpt` + `hooks/jxa/*.js` · `spool/`, `spool/bad/` · `logs/psm.<yyyy-mm-dd>.log` · `backup/session_manager-<stamp>.db` (last 30) · `camera/sony/<ver>/` (support package + sidecar copy) · `camera/fingerprints/` · `camera/staging/` · `research/images/<sha[0..2]>/<sha>.jpg` (research copies of photos, listing images) · `templates/<template id>/<uuid>.jpg` (shooting-template examples) · `quick/<exposure id>.jpg` (CR14: the live frame
+kept at an exposure, at most 24 h) · `previews/remote/<item id>/cover-<12 hex of sha256(media id)>.jpg` (H2: a remote item's row picture, 320 px, one per item) · `previews/remote/search/<16 hex of sha256(url without query)>.jpg` (H2: shop search pictures, 160 px, at most 200 MB, oldest first) · `previews/archived/<item id>/<role>-<NN>-<12 hex>.jpg` (P62: 1600 px remote pictures) |
 | Under the capture root (`<document folder>/Capture`) | item folders by `folder_key`; `.incoming/` (FTP parts, `sdk-<run>/`); `.duplicates/`; Capture One's own `CaptureOne/` and `Output/_session_manager/` |
 | SQLite schema | `crates/infra/src/sqlite/migrations/001_init.sql … 020_remote_items.sql`, applied by `rusqlite_migration` at `App::open`, then the idempotent `ensure` steps
 (`sqlite/ensure.rs`: `ensure_research_columns`; LV2 `ensure_live_columns` — `camera_exposures` and
-`photo_places` gain `shot_bound`, `shot_container_id`; table `phone_pairings`) (`SqliteStore::migrations()`); numbering is sequential, files are append-only (a new change = `014_*.sql` + a new `M::up(include_str!)` line in `sqlite/store.rs`). Tables: master plan §6.5 (+ 008 `raw_state.settings_fingerprint`, 009 `publish_items.frozen_item_type`/`item_links.item_type_base`, 010 `item_retention`/`archived_images`, 011 `item_stock`/`publish_item_stock`, 012 `photo_denials`, 013 `attribute_saved_values`/`item_remote_titles`, 014 `shooting_templates`/`template_containers`, 015 `photo_places`, 016 container labels, 017 `session_changes` (A10: one row per counted change with its `kind` arrival/editor/app/auto and the `seq` it produced; read by `published_changes` for "Changed after publishing", pruned when a publish completes), 018 `saved_pages`, 019 `conversation_sync`/`conversations`/`conversation_messages`/`conversation_outbox` (C1; no session, item or photo column, so Delete session never touches them), 020 `item_retention.restored_at`/`remote_checked_at` and `archived_images.bytes` (H1: the record of remote pictures; `ALTER TABLE … ADD COLUMN`, so the `p27` rewind test drops them); 014, 015, 017 and 019 use `CREATE TABLE IF NOT EXISTS`, names in `master_plan_templates.md` §4) |
+`photo_places` gain `shot_bound`, `shot_container_id`; table `phone_pairings`; CR14 `ensure_quick_pictures` — table
+`quick_pictures (exposure_id PK, file, width, height, seq, age_ms, created_at)`, its files in `<data>/quick/`; CR16
+`ensure_held_framings` — table `held_framings (exposure_id PK, values_json, revision, photo_id, photo_revision,
+updated_at)`, QF1) (`SqliteStore::migrations()`); numbering is sequential, files are append-only (a new change = `014_*.sql` + a new `M::up(include_str!)` line in `sqlite/store.rs`). Tables: master plan §6.5 (+ 008 `raw_state.settings_fingerprint`, 009 `publish_items.frozen_item_type`/`item_links.item_type_base`, 010 `item_retention`/`archived_images`, 011 `item_stock`/`publish_item_stock`, 012 `photo_denials`, 013 `attribute_saved_values`/`item_remote_titles`, 014 `shooting_templates`/`template_containers`, 015 `photo_places`, 016 container labels, 017 `session_changes` (A10: one row per counted change with its `kind` arrival/editor/app/auto and the `seq` it produced; read by `published_changes` for "Changed after publishing", pruned when a publish completes), 018 `saved_pages`, 019 `conversation_sync`/`conversations`/`conversation_messages`/`conversation_outbox` (C1; no session, item or photo column, so Delete session never touches them), 020 `item_retention.restored_at`/`remote_checked_at` and `archived_images.bytes` (H1: the record of remote pictures; `ALTER TABLE … ADD COLUMN`, so the `p27` rewind test drops them); 014, 015, 017 and 019 use `CREATE TABLE IF NOT EXISTS`, names in `master_plan_templates.md` §4) |
 | `settings.json` (`psm_infra::settings_file::Settings`; keys master plan §6.8) | `camera {receiver_port, passive_port_start, passive_port_end, auto_take_back}`, `document_id`, `preview_recipe`, `master_recipe`, `output_format {long_edge, quality}`, `style_name`, `default_shape`, `export_folder`, `preview_delay_s`, `theme`, `sku_prefix`, `integration {kind, shop_domain, api_version, client_id, client_secret, condition_photos_key}`, `storage {min_free_gb, retention_days_after_publish}`, `export {prepare_masters}`, `commerce {inventory_default}`, `research` (an opaque slot; shape in §Research), `conversations {server, sound, banner}` (C1; read live through `ConversationSettingsSlot`, the default server stored as none, never rebuilds the App), `phone {enabled, port}` (LV2; never rebuilds the App). A file that does not parse never stops the app (health `settings_invalid`) |
 | Keychain (`infra/keychain.rs`; names in `domain/camera.rs::secrets`) | service `com.loorenz.sessionmanager.camera`, accounts `access-auth-user`, `access-auth-password`, `ftp-password`, the three `research-*-key` accounts (§Research), and `conversations-api-key` (C1: the Pricing key, registered for log redaction on `set` and on the first read). What research redacts and the export looks for (`integrations::research_secret_values`): the three `research-*-key` accounts plus the client secret, nothing of the camera's (A9: the short FTP code turned up by chance in records and image headers). Shopify client id/secret: `settings.json` only; access token: memory only |
 | `settings` table | app state, not user config (`mechanisms_version`, `active_session_id`, spool dedupe keys) |
@@ -972,15 +1322,43 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   SessionsPanel, review buttons/keys/swipe, ArchivedView, `useWorkspaceState.ts`, `order.ts`,
   `outputs.ts`; shooting templates: ContainerGrid, TemplateInfoDialog, TemplateWarning, `templateDrop.ts`,
   `useTemplateView.ts`), `compose` (editor; see above), `form` (FormDialog, StepTabs, MetafieldInput, kinds,
-  ItemTypePicker, StockFields, AI pills, AiReviewTab, ResearchPanel), `publish` (PublishPopover, PublishProgress, BatchQueue,
+  ItemTypePicker, StockFields, AI pills, AiReviewTab, ResearchPanel; CR17 IR: `useReviewDecisions.ts` holds the AI
+  review's pending decisions: `FormBody` shows `predictForm(stored form, pending)` everywhere (list, counts, fields,
+  "checked" state), the calls run one at a time on `FormDialog`'s action queue, one `getForm` when the last finishes,
+  a refused decision dropped with its toast; review buttons are plain buttons, never busy), `publish` (PublishPopover, PublishProgress,
   FailurePopover, NotificationsDrawer, `usePublish.ts`), `settings` (SettingsPage, CameraSection,
   FingerprintBox, StorageSection, StockSection, ResearchSection, ShopFieldPicker, `cameraSteps.ts`; a drawer of sections: SettingsNav, TemplatesSection, TemplateExample), `health`, `history`, `pending`.
+- **What a photo shows on the Mac (CR14 QP4, QP8):** `Thumb` (`PhotoTile.tsx`) and `StageImage` take Capture One's
+  thumbnail/adjusted preview, else `quick_preview_path` (the live frame, no EXIF orientation), else the embedded JPEG;
+  while the quick picture shows, `PhotoWait` (`.photo-wait[data-over]`, `workspace.css`) runs the sweep over it with no
+  base; the stage keeps the quick picture it showed under the adjusted layer until that one has loaded. Shutters on
+  their way come in `TemplateView.incoming`: `ContainerGrid`'s placeholder shows the quick picture (or `.photo-wait`
+  alone) instead of the example; `PhotoGrid`'s `WaitingTile`s sit at the end of Main (untemplated) or Condition
+  (templated, Free); they take no click unless they have a framing (CR16, below). The Mac has no white token: the sweep's base is `--color-accent-600`, its
+  band `--color-bg`.
+- **Compose on the quick picture (CR16 QF8, QP4 v9).** `services/compositions.ts`: `canCompose` admits the quick
+  picture like the embedded JPEG (a camera frame); `composePreview` is adjusted → quick (`camera`, `quick`: shown
+  unturned, `editorPicture` applies `orientationTransform` to the embedded JPEG only) → embedded. A click on a waiting
+  container (`ContainerGrid` placeholder) or `WaitingTile` whose `IncomingShot.framing` is given (`TileHandlers.
+  onOpenIncoming`) opens Compose with a **stand-in** subject (`WorkspacePage.tsx::standInOf`: `id` −exposure, its quick
+  picture, the held framing's frame, values and revision, `frame_source` camera), held in the workspace's own state and
+  in no photo list, count or number. `ComposeMode` saves a stand-in through `useCompositionSaves`' `save` option to
+  `setExposureComposition(exposure, revision, values)` (latest-wins; the next revision from each answer) and resets it
+  with `resetExposureComposition` (then reads the template view's framing back). When `state.photos` holds the photo whose
+  `exposure_id` is the stand-in's, the workspace makes it the active photo and drops the stand-in: the editor switches
+  to it (`SwitchPhoto`, its stored values) and saves go to `setComposition`.
 - `components/ui/` shadcn primitives; `components/pending/` skeletons; `styles/tokens.css` from the
   design handoff. **Drop-downs** are `components/ui/select.tsx` (Radix Select; `ChoiceSelect` for plain
   value/label lists, "" = none), never a native `<select>` (owner 2026-11-16). A typed field with
   suggestions (the item type, `features/form/ItemTypePicker.tsx`) is a combobox: an input plus the app's
   own list in a Popover (chevron, arrows, Return, `hints` per option), never a `<datalist>`. Tests pick options with
   `src/test/select.ts` (`choose`, `chooseValue`, `optionsOf`); `src/test/setup.ts` adds the jsdom no-ops Radix needs.
+- `components/photo/` (CR3, A35 (5)): `PhotoMention.tsx` (`MentionText` turns each stored `[[photo:<id>]]` into a
+  `PhotoChip` with the photo's current form number, or "a removed photo"), `PhotoPeek.tsx` (radix HoverCard, 350/80 ms,
+  with a `ZoomablePhoto`; `PhotoPreviewImage` is also the form's large view image). The form's photos reach them through
+  `features/form/FormPhotos.tsx` (`FormPhotosProvider` in `FormBody`, `useFormPhotos()`). `features/form/EvidenceLine.tsx`
+  leads the AI popover (`SuggestionBody`) and the AI review tab's entry with EK4's line ("From photos 2, C1", "also on n
+  listings").
 - State: React hooks per feature; no global store. Preview files are loaded through the Tauri asset
   protocol (`convertFileSrc`), scoped to the `previews/` folder in `lib.rs`.
 - Tests: vitest + jsdom + Testing Library, `features/<f>/__tests__/<phase>_<slug>.test.tsx`,
@@ -994,6 +1372,8 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
 name and `duration_ms` (`osascript.rs`); camera lines use target `psm::camera` (`ftp.upload …`,
 `camera.event …`); storage lines `storage.cleared` / `storage.item_cleared` / `storage.not_cleared`;
 publish `publish.timing`; Capture One sync `capture_one.sync` / `capture_one.variant_seen after_ms=`.
+The quit (CR18) logs `app.quit …` (target `psm::app`) and flushes the file (`logging::flush`, the guard is held
+process-wide because `tauri::App::run` never returns on macOS).
 The camera helper's own stderr is kept in memory for the Health page (`camera_helper_log`).
 
 ## Live camera frames (LV1; book 10J, master_plan_live §5 FC/HB)
@@ -1004,19 +1384,58 @@ frames and exposure properties and accepts point + half-press jobs. The command 
 the action lock gives a waiting capture priority over a new focus. The transport adapter stops and
 joins the runner before disconnecting the SDK session.
 
+**Live measurements (CR5 LM1, LM2).** The pull loop feeds `LiveStats` (`liveview.hpp`, beside `LivePacer`; the pacer
+is not touched) once per pull with the pacer's decision and the pull's time (`LiveViewFrame.pull_us`: a steady clock
+around `GetLiveViewImageInfo` + `GetLiveViewImage`; no SDK call was added). Every 10 s `liveview.stats` carries,
+besides the cumulative `frames`/`repeats`/`errors`/`fps`, the window since the last line: pulls by result,
+`error_codes` (`0x%08X:n`), `pull_ms_avg/max` (one decimal, `Fields::dec1`), JPEG sizes, `frame_gaps`, `final`.
+`LiveRunner::stop` of a streaming epoch writes one more `final: true` line (the partial window) after joining the pull
+thread and before `liveview.stopped`; `liveview.frame_size` is written when a forwarded frame's size changes. The Mac's
+parser reads none of these fields (they reach the log through the generic `camera.event` line), so an older helper
+still parses. The direct adapter keeps the camera's last Wi-Fi `camera.discovered` address and the live link and adds
+`via=` to `live.source` (`usb`, else `phone::link::via` over `psm_infra::net::interfaces()`).
+**CR6 LM1a, HC.** `LiveRunner::emit_stats` builds the event through `stats_event_fields(epoch, pacer, fps, window)`
+(`liveview.hpp`) with the window bound to a named local (`Fields window = stats.window(now, final)`): before CR6 a
+range-for over the temporary's `items()` lost every window field (C++17); the `final` line goes through the same
+function. The SDK helper's `sdk.init` carries `build=<CRLAB_BUILD_ID>` (CMake cache string, default `unknown`;
+`tools/sidecar/build.sh` passes `git rev-parse --short=12 HEAD`, `-dirty` when `native/camera-sidecar` has uncommitted
+changes). Before each helper start `CameraRuntime` logs `camera.helper_copy state=<refreshed|current|not_installed|
+test|no_bundle|failed> bundle=<first 12 hex of the bundled helper's SHA-256|->` from `support::sony::refresh_sidecar_copy`
+(now returns `HelperCopy {state: CopyState, bundle}`).
+
 `camera/sidecar/frames.rs::FrameListener` reads that socket into `CameraFrame`s. The direct adapter
 maps sidecar events into neutral focus, exposure, capture and state events. `CameraRuntime` owns one
 `LiveViewHub` and the `CurrentShots` holder (LV2) across app rebuilds. Core `services/live_view.rs`
 keeps one newest frame, increments a process-wide sequence and offers frames only to outlets whose
-Live demand is visible; each outlet owns a one-frame slot. The phone's WebSocket viewer is the first
+Live demand is visible; each outlet owns a one-frame slot. The newest frame is stored whatever the demand, and the
+ledger reads it at each exposure as that shot's quick picture (CR14 QP1, §Arrival 4a). The phone's WebSocket viewer is the first
 outlet (LV2, below); the Mac outlet waits for its own design. The `CameraProvider` port declares `live_view` and
 `focus_point` capabilities, and focus accepts normalized 0..1 points; Sony's 640×480 grid lives in
 the direct adapter only.
+**The held focus decides `af` (CR19 FH4, replaces CR15 SF4; `direct/adapter.rs::FocusMemory`).** The direct adapter
+remembers the newest focus request (a tap, or the clear) and the helper's **held focus**: set at `focus.hold started`
+whose `cmd_id` is the newest request (the App's clock), forgotten at `focus.hold ended` for it, a new focus request,
+`liveview.stopped`, `session.closed`/`session.lost`, and when a capture uses it (once). Every `capture` through the
+adapter (the phone's, the Mac's "Take photo", any `CameraService::capture`) sends `af=0` iff a hold is remembered and at
+most `FOCUS_FRESH_MS` (10 s) old, else `af=1`; `focus.result focused` alone no longer gives `af=0`. Lines:
+`capture.request capture= af=<0|1> focus_age_ms=<n|->`, `focus.hold state= focus= [reason=]`.
+**Not taken, and a second exposure (CR19 NR5, NR6, AX1).** The helper's `capture.retry_af` is logged
+(`capture.retry_af capture= skipped=`). `capture.not_exposed` → the hub's `LiveEvent::Capture {Failed}` (the phone's
+`capture` message `failed`), `CaptureSink::capture_not_taken` (every delegating sink forwards it: `RoutingSink` in
+`camera/runtime.rs`; `LedgerService` emits `AppEvent::CaptureNotTaken` → window event `capture_not_taken {capture_id}`
+→ `features/shell/CaptureToasts.tsx` shows "The camera did not take the picture") and `capture.not_taken capture=
+retried=`; no exposure row, no binding, no advance. `CurrentShots` remembers every app exposure it binds (capture id →
+session, binding; `NAMED_SHOT_MS`, `NAMED_SHOT_COUNT`, cleared by `clear`): a second exposure of that capture (the
+helper's `retry_second`, or any repeat) takes the same binding and does not advance (`current_shot.repeat capture=
+exposure= container=`); its photo goes where CS3 puts a later photo of one binding (Condition). The Mac's current shot
+moves only at an exposure's binding (CS5) or the person's choice (CS7).
 
 ## The phone server (LV2; book 11 §Phone remote, 10J; `master_plan_live.md` §5 PH)
 - **Pairing (PH1).** `crates/integrations/src/phone/pairing.rs::PhonePairings` over the `Store` port: a token of 32
   random bytes (unpadded base64url, 43 characters) is returned once; only its lowercase hex SHA-256 is stored in
-  `phone_pairings` (created by `ensure_live_columns`). `verify` updates `last_seen_at`; `revoke` sets `revoked_at`
+  `phone_pairings` (created by `ensure_live_columns`). `verify` updates `last_seen_at` only when it is unset or older
+  than a minute (CR12 SY5, `wire::SEEN_WRITE_MS`; the store's conditional `UPDATE`): a picture request no longer writes
+  the database and Settings' "last seen" is at most a minute old; `revoke` sets `revoked_at`
   and the server closes that phone's sockets (4401). `phone/host.rs` gives the Mac's Bonjour name
   (`scutil --get LocalHostName`), the first private IPv4 and the QR codes (`qrcode` SVG).
 - **Settings → Phone.** `features/settings/PhoneSection.tsx` → `services/phone.ts` → `commands/phone.rs`
@@ -1032,22 +1451,92 @@ the direct adapter only.
   one frame in the network stack). Web root (`phone/web_root.rs`): `PSM_PHONE_WEB`, else
   `<Resources>/phone-web` (packaged: `tauri.conf.json` `bundle.resources` maps `../dist/`), else `apps/desktop/dist`
   in debug builds.
+- **The Mac's link (CR5 LM3; `phone/link.rs`).** `PhoneConfig.link: Arc<dyn LinkProbe>` (`SystemLink` in the desktop
+  setup: CoreWLAN through `psm_infra::wifi::wifi_reading` — interface name, RSSI, noise, transmit rate, channel; never
+  SSID, BSSID or hardware address, so no Location prompt — and `psm_infra::net::interfaces()`; tests use
+  `psm_testkit::phone::FakeLink`). One task per server (`server.rs::link_reports`) writes `live.link …` every
+  `PhoneTimings.report` (10 s) while the hub is Live or a socket is open, reading the probe off the runtime threads.
+  `link::via(peer, interfaces)` names the interface whose network holds an address (only names are logged).
 - **Routes (PH3, PH4; `phone/routes.rs`, wire in `phone/wire.rs`).** Static `/phone/`, `/assets/*`, `/phone/icon.png`
   (no token); token (`Authorization: Bearer` or `?pair=`) for `/phone/manifest.webmanifest` and `/api/phone/v1/*`:
   `hello`, `session` (`core/services/phone_view.rs::phone_view`), POST `capture`, `focus`, `focus/clear`,
   `current`, `retake`, `photos/<id>/move` (LV8: also the kinds `extra_insert {index}`, `condition_insert {index}`),
   `photos/<id>/classify {to: "main" | "condition"}` (LV8), `photos/<id>/delete`, `photos/<id>/composition {revision,
   values}` and `photos/<id>/composition/reset {revision}` (LV10, PH4b: both answer `{revision}`; 400 `composition_invalid`,
-  409 `composition_changed`, 409 `frame_unknown`) (each with the session guard: a non-active
+  409 `composition_changed`, 409 `frame_unknown`), CR16 QF4 `exposures/<id>/composition {revision, values}` and
+  `exposures/<id>/composition/reset {revision}` (a framing on a shot's quick picture, `QuickFraming`: `{revision}` the
+  held one or, once the photo arrived, the photo's; 404 `not_found` without a quick picture or held row, 400, 409 as the
+  photo routes) (each with the session guard: a non-active
   `session_id` is 409 `session_changed`), GET `photos/<id>/preview`, `containers/<id>/example`. Handlers only parse,
   check auth and the guard, call core services on a blocking thread and serialize (H8). Log
-  `phone.request route= status= pairing=` (never the token).
+  `phone.request route= status= pairing= ms= request= repeat= view=` (never the token; `ms` = the handler's start to its
+  response, CR12 SY6; `request` = the action's request id or `-`, `repeat=true` when a remembered id was answered, CR13
+  RQ5; `view=built|cached|-`, CR15 SA2).
+- **One view per revision (CR15 SA1–SA4; `routes.rs::session_at`, `phone/view_cache.rs::ViewCache`).** An action's turn
+  ends once its outcome is stored, before its answer's view is built (SA1). Every answer and `GET /session` that read
+  revision `r` while session `s` is active reuse the one kept view iff it is of `s` at `r` and still valid, else build it
+  and keep it (a failed build keeps nothing). Valid until the earliest of: a shutter the view shows on its way reaching the
+  end of its window (`ViewBuild.holds_until` = min over `hold_times` of `exposed_at + FIFO_WINDOW_MS + 1`) and
+  `VIEW_CACHE_MS` (2 s) after the build, which bounds changes that announce no `session` message (a template or settings
+  edit). Every announced change raises `rev`, so the entry no longer matches. A quick picture's 24 h is never earlier than
+  the 2 s and is not computed. `phone_view_build` (core) reads everything in **one** store transaction with **one**
+  `settle` of the effective template (the current shot is resolved inside it, `CurrentShots::current_in`; the session's
+  compositions, place rows and quick pictures in one query each, `StoreTx::session_*`), and makes the file-system calls
+  (`metadata` per shown picture) after the store's lock is released; each build logs `phone.view` (SA4). `ensure` adds the
+  indexes `camera_exposures(session_id, exposed_at)` and `camera_deliveries(exposure_id)` (`ensure_view_indexes`): CS4a's
+  "on the way" read no longer scans every exposure ever recorded.
+- **Request ids and one action at a time (CR13 RQ1–RQ4; `routes.rs::action`, `phone/requests.rs::RecentRequests`).** Every
+  action POST (`capture`, `current`, `retake`, `move`, `classify`, `delete`, the two composition routes) may carry
+  `X-PSM-Request: <id>` (`wire::REQUEST_HEADER`; 1–64 of `[A-Za-z0-9_-]`, `wire::request_id`, else 400 `invalid_value`,
+  nothing done; the bodies are unchanged; `focus` takes none). A phone's action POSTs take its **turn** first (a fair
+  `tokio::sync::Mutex` per token, so they run one at a time in arrival order) and release it after the outcome is stored.
+  Inside the turn a remembered id answers its first outcome — the result fields (`ok`, `capture_id`, `revision`) with
+  `rev` and `session` read now, or the same refusal — and nothing is done again. Per pairing, in memory: the last
+  `REQUEST_MEMORY_COUNT` (64) ids for `REQUEST_MEMORY_MS` (10 min, the App's clock); two pairings never share one.
+  `GET /hello` carries `boot` (16 lowercase hex characters drawn with `getrandom` when the `PhoneServer` is created):
+  a different `boot` tells the phone the Mac relaunched and forgot its ids.
+- **The shutter lane (CR15 SF1–SF5; `routes.rs::capture`, `fire`).** `POST /capture` takes **no turn**: it never waits
+  behind another phone action and never holds one (`PhoneServer::hold_turn(token)` holds a turn for tests and diagnostics
+  only). Before the camera command it does only the pairing check, the session guard, the request-id lookup and the named
+  shot's record; with `X-PSM-Request` a per-pairing **capture lock** (`RecentRequests::capture_lock`, not the turn) covers
+  recall → command → store, so one id fires the camera once while remembered (RQ2's memory). The answer is
+  `{capture_id, rev}` with no session view (SF2); the capture ends on the phone with the socket's `capture` message. The
+  body (`wire::CaptureBody`) may carry `shot: {container_id: <id> | null}` (SF3: the shot the person saw as current),
+  `tapped_at` (the press in the Mac's clock, `null` without the phone's clock offset) and `wait_ms`. **The named shot:**
+  `CurrentShots::capture_named` sends the command while holding the named-shot lock and records `(capture id → session,
+  shot)` before releasing it; `bind_exposure` takes that lock first, so the record exists before the exposure can be bound
+  (by construction). The exposure binds to the named shot (a container outside the effective template → none; `null` →
+  none, Free), then CS5's advance runs from it; without `shot` (an older phone, the Mac, the camera body) it binds to the
+  current shot as before. A record is used once and forgotten at use, at a session switch (`CurrentShots::clear`) or
+  after `NAMED_SHOT_MS` (60 s); at most `NAMED_SHOT_COUNT` (32). Log `capture.tap capture= request= tap_to_mac_ms=
+  phone_wait_ms=` once per capture handled (not for a repeat): `tap_to_mac_ms` = the handler's start on the App's clock −
+  `tapped_at`.
+- **Revision and answers (CR12 SY1, SY2).** `ws.rs::Feed.rev` is the session revision: seeded at
+  `max(1, clock.now_ms()) × 1000` when the `PhoneServer` is created (the App's clock through the handles, so a relaunched
+  Mac counts higher), +1 per `session` message. `GET /session` → `{session, rev}`; `current`, `retake`, `move`,
+  `classify`, `delete` → `{ok, rev, session}`; `capture` → `{capture_id, rev}` (CR15 SF2: no view); the two composition routes →
+  `{revision, rev, session}` (`routes.rs::with_session`; `focus` unchanged). **Reading rule:** `rev` is read before the
+  view is built; the App's events reach the socket bridge synchronously, so a view tagged `r` holds every change announced
+  up to `r`. A view that fails after the action committed → the answer without `session`. Refusals keep
+  `{error: {code, message}}`. The socket's `capture` message carries `rev` too (the direct adapter hands an exposure to
+  the ledger, whose binding announces `SessionChanged`, before the hub reports `Exposed`).
+- **Cache headers (CR12 SY4; `wire::CacheRule`, `cache_control`, `etag`).** `/assets/*` `public, max-age=31536000,
+  immutable` (Vite hashes the names); `/phone/` `no-cache` with `ETag: "<len>-<modified ms>"` and `304` on a matching
+  `If-None-Match`; `/phone/icon.png` `public, max-age=86400`; the manifest `no-store` (it carries the token); a preview
+  or an example `private, max-age=31536000, immutable` when the URL's `v` is the served file's current token
+  (`phone_view::preview_version`; `PhoneShot.example_version` = `phone_view::example_version(template id, file)`: an
+  example file is written once under a new name), else `no-store`; every error `no-store`. `phone_view::image` makes
+  one `metadata` call per shown photo (it gives the token and PH6c's "adjusted preview on disk").
 - **The composition on the wire (PH6c, LV10·U1).** `phone_view.rs::image` gives `PhoneImage.composition` (`{kind, shape,
   orientation, quarter_turns, flip, straighten, rect, frame: {w, h}, state}`, core's serde spellings, so the phone hands
   them to the Mac's TypeScript geometry unchanged) only when the stored composition has a rect and a frame **and** the
   photo's `adjusted_preview_path` is set and on disk: the picture the preview route serves is then the full frame MC-27
   measures in. Otherwise `null` (the camera's own preview: shown as it is, not reframable). `PhoneSession.default_shape`
-  is the setting (what the phone's Reset frames with).
+  is the setting (what the phone's Reset frames with). CR8 RU7: `PhoneSession.rule` (the rule in use's display name,
+  `null` for the type's template or untemplated) and `PhoneItem.item_type` (`""` for Unassigned); the shots are the
+  effective template's (added shots carry ids ≥ 2^40; their examples are served from the template's folder). The
+  phone's Item drawer (`state.ts::itemRows`) shows the row "Set" (the set's name or "Original"; CR10) for a templated
+  session.
 - **What is on its way (PH6b, LV9·U1).** `phone_view` reads CS4a's "on the way" set once, at `now`, inside its
   transaction (`current_shot::shot_plan`: the reported shutters of the session within `FIFO_WINDOW_MS` whose photo
   does not exist yet, `StoreTx::hold_times`): a shot's `incoming` is true iff it has no photo and such a shutter is
@@ -1062,9 +1551,22 @@ the direct adapter only.
   stalled for 15 s), 4409 (event queue full), 4401 (pairing removed). A write in flight is polled alongside revoke,
   reader close and the stall timer; newer live frames replace the waiting frame in the one-slot mailbox. Text: `hello`, `demand_ack`, `focus`,
   `focus_frames`, `capture` (hub events), `camera` (hub state/exposure and `CameraStatusChanged`; one snapshot after
-  `hello`), `session {session_id, rev}` (App events of the active session; the server's one observer is registered
+  `hello`), `session {session_id, rev}` (App events of the active session; `rev` = CR12's session revision; the server's one observer is registered
   with `EventHub::observe_carried`, so `apply_settings` hands it to a rebuilt App's hub with the target and open
   sockets stay fed, LV3·C28). Logs `phone.viewer opened|closed`, `live.viewer`.
+  **Measurements (CR5 LM4–LM6).** Each ping carries its number on the socket (8 bytes little-endian; at most 8 wait in
+  `ViewerWindow.outstanding`) and the reader times the pong that answers it. `PhoneOutlet.window` (one small mutex)
+  holds the window the periodic `live.viewer` line reports and restarts every `PhoneTimings.report`: bytes and send
+  time of each completed binary write, pings, pongs and their round trip, rejected texts. The open line adds `via=`
+  (the upgrade's `ConnectInfo` peer through `link.interfaces()`); the close line adds `heard_ms_ago` (since the last
+  message of any kind), `life_ms`, `frames`, `bytes`. A text that is not a demand goes to `phone/client_stats.rs::parse`
+  (LM6 rules R1–R11, ≤ 2 048 bytes, known keys, numbers in range): accepted → one `phone.client_stats` line; anything
+  else is counted in `client_rejected_10s`, never logged and never closes the socket. Close rules and timings are
+  unchanged (a `client_stats` counts as heard like any message). **CR6 CK1, LM6a:** the reader's order is demand →
+  `clock` → `client_stats` → rejected; a `clock` text (`phone/clock.rs::parse`: ≤ 128 bytes, exactly `type` = `"clock"`
+  and an integer `t` in 0…2^53 − 1) is answered at once through `outlet.push` with `{"type":"clock","t":<t>,
+  "mac_ms":<SystemClock ms>}` (the clock that stamps `captured_at_ms`); `client_stats` accepts two optional keys
+  `age_ms_avg`, `age_ms_max` (R8 range; `v` stays 1), logged at the end of the line (`-` when absent or `null`).
 - **Events the phones depend on (LV3·U0).** A phone Delete goes through `ReviewService::delete_announced` (Deny, then
   `PhotoChanged` + `SessionChanged`, so the Mac and other phones reload). Mac review actions now announce from
   `ReviewService` through `History` after commit; undo and redo announce every touched session. A photo's phone
@@ -1083,15 +1585,105 @@ the direct adapter only.
     Live or of visibility (`gen` in memory, +1 each time, re-sent under a new `gen` on reconnect); a binary frame is
     accepted only if its `gen` is the current one and its `seq` is above the last accepted (`decodeFrame`); reconnect
     after 500, 1000, 2000, 4000, 4000… ms while visible (`reconnectDelay`), at once when the screen comes back; close
-    4401 = removed.
+    4401 = removed. CR5: it owns a `ClientStatsCollector` (`stats.ts`) and feeds it (frames that decode, opens, closes
+    other than `stop()` and 4401, visibility); on each open a `REPORT_MS` (10 s) timer sends one `client_stats` text per
+    tick while that socket is open (nothing while closed; the counts carry to the next report). `LiveCanvas` reports
+    every drawn frame with its decode + draw ms (`onFrameDrawn`, through `Stage` and `PhoneApp` to
+    `PhoneSocket.frameDrawn`). **CR6:** an accepted frame goes through a `Playout` (`playout.ts`, PB) before
+    `onFrame` (one timer for the next due frame; `reset` on every new demand generation and every open); the socket
+    sends `{"type":"clock","t":Date.now()}` on each open and at each report tick and hands the replies to a `ClockSync`
+    (`clock.ts`, CK2: last 4 samples, offset of the smallest round trip; replies not asked for or slower than 5 s are
+    ignored), so `frameDrawn(drawMs, capturedAtMs)` records each frame's age (`Date.now() + offset − capturedAtMs`,
+    0…600 000) for `age_ms_avg/max`. **RV1:** shown again over an `OPEN` socket it sends a `clock` probe; no message
+    of any kind within `PROBE_MS` (3 s) → it abandons that socket (`close(4000, "stale")`, the close recorded by the
+    phone itself) and connects at once (attempt 0); a `CONNECTING` socket is left alone.
+  - `playout.ts` (CR6 PB) — `Playout`: `transit = now − capturedAtMs`; `base` = the smallest transit of the arrivals in
+    the last `PLAYOUT_WINDOW_MS` (2 s); a frame is due at `capturedAtMs + base + PLAYOUT_DELAY_MS` (150), or at once
+    when the window was empty (the first frame of a generation, or after 2 s without frames); `take(now)` returns the
+    newest due frame and drops every older one (after a stall the burst is not replayed). No frame waits more than
+    150 ms after its arrival; the delay is a constant.
+  - `stats.ts` (CR5 LM7) — `ClientStatsCollector`: frames received and drawn, gaps between draws, decode + draw ms (one
+    decimal), time hidden, the last 8 reconnects (`code`, the reason with characters outside `[A-Za-z0-9_.-]` as `_`,
+    ms down), `navigator.connection` type and downlink where offered; values past the Mac's LM6 limits are sent at the
+    limit.
   - `state.ts` — one reducer and the pure selectors every component reads (`dockTiles`, `nextStep`,
-    `previewSubject`, `previewHeader`, `itemRows`, the texts in `TEXT`; LV9 removed `moveTiles` and `backLabel`). The session is only ever what `GET /session` last answered
-    (re-read on every `session` message, on socket open and after each of the phone's own actions); the phone never
-    advances the current shot itself (MC-LV3). The preview is held by photo id, so it follows a moved image.
+    `previewSubject`, `previewHeader`, `itemRows`, the texts in `TEXT`; LV9 removed `moveTiles` and `backLabel`). The Mac's
+    session is only ever a view no older than the one shown; the phone never decides for the Mac (MC-LV3).
+    **The pending layer (CR13 PL1):** the reducer keeps `mac` (the Mac's last view applied by SY3, with `macRev`) and
+    `pending: PendingAction[]` (`{request_id, action, sent, first_sent_at, answered_rev}`, in the order made), and
+    `view = shownOf(mac, pending)` (`predict.ts`: the actions folded over `mac`, one the prediction refuses skipped),
+    recomputed only by `view` and the `pending-*` actions (`pending-add`, `-sent`, `-unsent`, `-answered`, `-drop` with
+    what was stacked on it, `-drop-session`, `-drop-unanswered`), never per live frame. Every reader reads `state.view`:
+    `Stage`/`TemplateLayer`, `ControlBar` (`nextStep`), both `Dock`s, `previewSubject` (Preview, `PhotoDrawer`,
+    `ReframeEditor`, the Move confirmation), `itemRows`, `landedToast` and the capture `reconcile` (its known photos
+    only grow within a session, so a photo a refusal puts back is not taken for a new one). An answered action leaves
+    once `mac.rev ≥` its answer's `rev` (an answer without `rev`: at the next view applied). `refusalNotice(code)` gives
+    §6 v8's notice.
+  - `predict.ts` (CR13 PL2, a core mechanism) — `predict(view, action)` with the Mac's rules (CS7 `set`, Retake,
+    `move_photo` via `arrange.ts::applyDrop`, `classify_to`, delete, the composition saves; `settleCurrent` = CS1
+    `resolve` + the counts; `taken` = a photo or `incoming`; `nextUntaken` = CS4 `next_untaken`), each branch citing its
+    rule; checked against the Mac by `__tests__/fixtures/prediction_cases.json` (PL3, written by the suite).
+  - **The send queue (CR13 PL4, PL5; `PhoneApp.tsx`).** `act(action)` refuses at once what the prediction refuses on
+    the view shown (notice), else `pending-add`. An effect sends the first unanswered action when nothing is in flight:
+    predicted again on the view without it (refused → dropped unsent, notice), then `post` with the request id
+    `<page>-<n>` (`page` 8 base-36 characters from `Math.random()` at load) through `SessionSync.act`. Ends: answered →
+    `pending-answered`; refused (`ApiError`) → `pending-drop` (or `-drop-session` for `session_changed`), notice, one
+    read; no HTTP answer (a rejected fetch) → `pending-unsent`, sent again with the same id 1 s later while
+    `PhoneSocket.open`, or at the next socket open once `hello.boot` is the same; 8 s (`DRAG.pendingMs`) after the
+    first send without an answer → dropped, one read, no notice; another `boot` at a socket open →
+    `pending-drop-unanswered`. While anything is pending nothing lifts (`Dock` `pending`); swipes and taps stay.
+  - **The shutter lane (CR15 SF5, SF6, PL2/PL4/PL5 (b)/SY3 (4) v9; `PhoneApp.tsx` `onCapture`, `sendCapture`).** A
+    capture is **sent at once when made**, outside the one-at-a-time queue (the queue skips `capture` actions; the
+    others keep their order among themselves): `onCapture` names `shot` = the current shot of the view shown (the
+    pending actions applied; `{container_id: null}` for Free), `tapped_at` = the press + `PhoneSocket.clockOffset()`
+    (CK2; `null` before the first `clock` answer) and `pressed_at`; `capture-add` (reducer) drops the **unsent** shot
+    choices (`current` actions) before it (the capture carries the choice), then `sendCapture` posts it at once with
+    `wait_ms` = the request's start − the press. Its answer `{capture_id, rev}` starts no read (`SessionSync.act` with
+    `sessionless`: only `wanted > shown` reads); it ends on the `capture` message as before. No HTTP answer → it waits
+    beside the queue (`captureWaiting`) and goes again with its id 1 s later while the socket is open, or at the next
+    open. A `shot_filled` refusal of a shot choice whose shot a pending capture names is dropped without its notice.
+    `predict` binds a capture to `action.shot` when given (a container not among the shots → none), else the current
+    shot (case 28 `capture_named_shot` of the case file).
+  - **Reframe on a quick picture (CR16 QF7; `Dock.tsx` `onReframeQuick`, `state.ts::framedQuick`, `PhoneApp.tsx`
+    `reframeQuick`).** A tap on a waiting tile whose `QuickRef` (the Mac's, not the phone's `{local}`) has a
+    `composition` opens `ReframeEditor` on a stand-in image (`photo_id` −exposure, the `QuickRef`'s composition and
+    revision) with `src` = the quick route's URL; the editor keeps it while open, also when the photo arrives. Done makes
+    the pending action `compose_quick {exposure_id, revision, values}` (Reset then Done: `compose_quick_reset`), posted
+    to the exposure routes whatever the prediction aimed at. `predict`: the image whose `exposure_id` is that exposure
+    takes the values as a photo save (same values → nothing; revision + 1); else the `QuickRef` with that exposure takes
+    them (revision + 1); else `not_found` (cases 29 `compose_quick`, 30 `compose_quick_reset`).
+  - **The shutter (CR14 QP7).** `onCapture` makes a `capture` pending action: `predict` binds the current shot (it
+    becomes `incoming`, CS5) and moves the current shot as `advance_after_binding` does; in Free one more waiting tile
+    (Condition, or the end of Main untemplated) and the first shot not taken. Its `local` is an object URL of
+    `LiveCanvasHandle.lastFrame()` (the JPEG of the last frame drawn, kept until the next) when `liveShown` and that
+    frame is at most `QUICK_LOCAL_MS` (1 000 ms, `state.ts`) old. Its HTTP answer `{capture_id}` does not end it
+    (`pending-accepted` sets `awaiting`; the queue skips it); the socket's `capture` message does: `exposed` → answered
+    at its `rev`, `failed` → dropped with "The camera did not take the picture" and one read; else the 8 s bound (the
+    same notice, one read). **CR19 AX2:** before its `exposed` report (`answered_rev === null`) `shownOf` folds a
+    capture with `taking(view, action)`, not `predict`: the named shot (among the shots, no photo) gets the phone-only
+    `taking: true` with the local picture and stays current; in Free (or a named shot not among the shots or holding a
+    photo) one more waiting tile; the current shot moves on only once `exposed` came. `taken` ignores `taking`;
+    `isWaiting` = no photo and (`incoming` or `taking`). `predict` and the case file are unchanged. The dock's waiting
+    tiles show `shot.quick` / `incoming_quick` (the Mac's `QuickRef` via `quickUrl`, or the phone's `{local}`) in a
+    `WaitingImage` (`PhotoImage.tsx`) under `.ph-photo-wait[data-over]`; the same `<img>` keeps the phone's frame until
+    the Mac's picture has loaded, then revokes the object URL. `PhotoImage` keeps the sweep over a photo whose
+    `PhoneImage.quick` is true, and after it until the next picture has loaded (QP8).
+  - `sync.ts` (CR12 SY3) — `SessionSync`, the phone's reading rules on the Mac's revision (`rev`): a view is applied
+    iff it has no `rev` or `rev ≥ shown` (`shown` = the `rev` on screen, forgotten at every socket open, so a relaunched
+    Mac is never ignored); a `session` message with `rev ≤ shown` starts nothing, others raise `wanted` and start a read
+    only when no read or action is in flight; after a read, one more iff `wanted > shown`; an action's answer
+    (`sync.act`: `choose`, `retakeShot`, `saveFraming`, `drop`, `swipe`) offers its own `session` and reads only when the
+    answer had none (an older Mac) or a message announced something newer (CR13: every action goes through it from the
+    send queue). A refusal reads once (`sync.refresh`). So a
+    burst of messages costs at most one more read and the phone's own actions cost none. The example picture's URL
+    carries `&v=<example_version>` (`api.ts::exampleUrl`). The preview is held by photo id, so it follows a moved image.
   - `geometry.ts` — `viewportBox`, `isRotated` (> 1.2), `localPoint` (image-local coordinates in a rotated viewport),
-    `tapToFrame` (undo the zoom about the centre, then the cover crop → 0…1 of the full live frame for `POST
+    `tapToFrame` (undo the zoom about the crop's origin — CR7 FP4: the point at `frame_position` % of the viewport,
+    `CENTRE` by default — then the cover crop → 0…1 of the full live frame for `POST
     /focus`), `ratioLabel`. `gestures.ts` — the design's thresholds as pure rules (`touchMode`, `lockProgress`,
-    `overlayValue`, `isDoubleTap`), the dock's tap rule (`DOCK`: a touch within 8 px is a tap, the nearest tile within
+    `overlayValue`, `isDoubleTap`; CR7 DT: `Stage`'s `up` treats every release without a slide mode as a tap, locked
+    or not, and two taps with `isDoubleTap` are "basic" — overlay `DEFAULT_OVERLAY`, `HAPTIC.unlock`, and while locked
+    the unlock; a slide forgets the last tap; only a single locked tap focuses after `TAP_FOCUS_MS`), the dock's tap rule (`DOCK`: a touch within 8 px is a tap, the nearest tile within
     32 px; LV6 removed `tileScale` and the hold gestures) and the haptic patterns (`HAPTIC`, `buzz`).
   - `arrange.ts` (LV8; §5 PH9) — the pure rules of sort and arrange: `swipeAction` (what a Preview swipe does, by
     subject and direction), `nextPhoto` (the photo shown after a swipe), `dropTarget` (the target under a lifted
@@ -1102,7 +1694,8 @@ the direct adapter only.
     drag as one state machine (pressing → tap | scrolling | moved | lifted → dragging → drop or cancel) on pointer
     events with pointer capture; **no HTML5 drag and drop**. Every cancel cause reaches one function. The phone
     never decides a placement.
-  - **One visual step per move (LV9; §5 PH9.5a, book 10J LV-D21 (2)).** *Tiles follow their photos:*
+  - **One visual step per move (LV9; §5 PH9.5a, book 10J LV-D21 (2); CR13 replaced the pending chain by the pending
+    layer above).** *Tiles follow their photos:*
     `state.ts::dockTiles` keys a tile `p<photo_id>` wherever its photo stands (a template shot included), an empty
     shot `s<container_id>`, the Free shot `free`, a waiting tile `w<group><n>`, and `Dock` renders one **flat** keyed
     list, so React moves a moved photo's element and its `<img>`; nothing is drawn anew or fetched again. *The
@@ -1110,7 +1703,8 @@ the direct adapter only.
     drop **or a swipe** is shown in both strips at once as `applyDrop` of what the strips show (a swipe's Deny is the
     kind `remove`, Main / Condition are `to_main` / `to_condition`), several stack, and the Preview's next photo is
     `nextPhoto` of that arrangement. The chain ends exactly four ways, each back to the Mac's last view: every
-    request answered and a session read started after the **last** answer returned; a refusal (toast by code,
+    request answered and a view with `rev` ≥ the last answer's `rev` applied (that answer's own session counts; CR12;
+    from an older Mac without `rev`, a session read started after the **last** answer returned); a refusal (toast by code,
     re-read); a request without an answer 8 s after it was sent (re-read, no toast; a successful answer stops its
     own bound); the read after the last answer not back in 8 s. While anything is pending nothing lifts; swipes stay
     allowed. The Preview's subject is still resolved from the Mac's view. *The lift home:* while a template shot's
@@ -1118,10 +1712,18 @@ the direct adapter only.
     place (`data-testid="lift-home"`, last child of the row, no `data-dock-k`); extras and Condition images leave
     the gap. Tests read the strip's frames with `helpers.ts::stripFrames` (a blink is an extra frame).
   - `components/` — `Stage` (the image viewport, its layers and one-finger gestures; `ImageFrame` sizes it from the
-    stage and the shot's ratio and is reused by `Preview`), `LiveCanvas` (the JPEG drawn as it arrived with
+    stage and the shot's ratio and is reused by `Preview`; CR5 NH1: no hint row — `state.ts::hintText` is gone — and
+    the camera notice `data-testid="camera-notice"`, absolutely placed over the picture, is rendered only while
+    `cameraNotice(state)` is non-null; **CR7 SV:** with `simple` (the phone setting `simpleView`, `state.ts`
+    `SIMPLE_VIEW_KEY` = `psm.phone.simpleView`, `"on"`/`"off"`, read by `readSimpleView`, chosen in `ItemDrawer`'s
+    `simple-view-row`) it leaves out the exposure label, the split pills, the top row (mode pill, AF chip), the
+    template layer's name label (`TemplateLayer` `labelled`), shows the reticle only while `!focus.confirmed`, and
+    gives `OverlayBar` `label={null}` (text `"<n>%"`); `Preview`'s `simple` drops the hold's `preview-pill` and the
+    bar's word), `LiveCanvas` (the JPEG drawn as it arrived with
     `createImageBitmap`; always mounted, shown by opacity only once a frame of the current `gen` is drawn),
-    `TemplateLayer` (the example `<img>`, `filter: grayscale(1)`: display only, H3), `LockControl`, `OverlayBar`,
-    `ControlBar`, `Dock`, `Preview` (LV8: the swipe's state machine; LV9, §5 PH10: only the photo, the strip, ⋯ and ×, its root named by the kicker, no gesture while the photo drawer is open), `PhotoDrawer` (LV9: the photo's kicker, title, ratio chip, hold hint and the actions column — Retake now, LV10 adds Reframe), `ConfirmSheet` (LV8), `ItemDrawer`, `PropertiesPage`, `Toast`, `ConnectingOverlay` (LV9 removed `MoveDrawer`),
+    `TemplateLayer` (the example `<img>`, `filter: grayscale(1)`: display only, H3; CR7 FP4: it and `LiveCanvas` take
+    `origin` = `geometry.ts::cropOrigin(shot.frame_position)` as `transform-origin` beside `scale(zoomScale(zoom))`), `LockControl`, `OverlayBar`,
+    `ControlBar`, `Dock`, `Preview` (LV8: the swipe's state machine; LV9, §5 PH10: only the photo, the strip, ⋯ and ×, its root named by the kicker, no gesture while the photo drawer is open), `PhotoDrawer` (LV9: the photo's kicker, title, ratio chip (CR5 removed the hold hint) and the actions column — Retake now, LV10 adds Reframe), `ConfirmSheet` (LV8), `ItemDrawer`, `PropertiesPage`, `Toast`, `ConnectingOverlay` (LV9 removed `MoveDrawer`),
     `FullscreenButton`. `phone.css` holds the design tokens as CSS variables; values that change with state are
     inline styles. IBM Plex Mono is bundled (`@fontsource/ibm-plex-mono`, latin 400/500), never fetched at runtime.
   - **The image rule (LV6; §5 PH6a, finding F7).** Every photo preview on the phone is drawn by
@@ -1130,8 +1732,13 @@ the direct adapter only.
     **not** in the URL and not in `PhotoImage`'s key, so a revision raised by a container's presets never refetches
     an unchanged picture) only while the session view's
     `preview` token is a string; while it is null, or after a load error, it shows a grey placeholder (`.ph-photo-wait`;
-    "Preparing preview…" in the Preview) with a faint light sweep (LV7: `ph-photo-sweep` in `phone.css`, 1.8 s, off
-    under `prefers-reduced-motion: reduce`; it takes no pointer events). A failed load is asked again three times, 2 s apart (`&try=<n>`, which the
+    "Preparing preview…" in the Preview) with a light sweep (`ph-photo-sweep` in `phone.css`, off under
+    `prefers-reduced-motion: reduce`; it takes no pointer events). **CR6 SW2:** the placeholder (without text) also
+    covers the picture while it downloads, until the `<img>`'s `load` for the current preview and attempt (plain and
+    composed path alike); a later preview of a photo that already loaded in that `PhotoImage` instance shows none (the
+    old picture stays until the new one loads). **SW3 look:** base `var(--ph-divider)` (#cfcfcc, luminance ≈ 0.62), a
+    full-white `linear-gradient` band, 1.4 s ease-in-out, `infinite`; only the two rules `.ph-photo-wait` and
+    `::before`. A failed load is asked again three times, 2 s apart (`&try=<n>`, which the
     Mac ignores), then the placeholder is `data-gave-up` (plain grey, no sweep; LV9); a new `preview` starts over.
     The same placeholder is the waiting look of a photo on its way (LV9·U2: `state.ts::isWaiting`, the shot's
     `incoming` and the group tiles of `incoming {extras, condition}`): such a tile is outside taps, lifts, homes,

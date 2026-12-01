@@ -5,14 +5,14 @@
 //!
 //! Lock order: the store's transaction first, then the held value (never the other way round).
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     sync::Mutex,
 };
 
 use crate::{
     Error, Result,
     domain::{
-        camera::NewExposure,
+        camera::{CaptureId, LATE_REPORT_MS, NewExposure},
         photo::Classification,
         template::{PlaceRow, ShotBinding, Template},
     },
@@ -51,6 +51,33 @@ impl Current {
 #[derive(Default)]
 pub struct CurrentShots {
     held: Mutex<Option<(i64, Current)>>,
+    /// SF3 (CR15): the shots phone captures named, oldest first.
+    named: Mutex<VecDeque<NamedShot>>,
+    /// NR6 (CR19): the app exposures bound, by capture id, oldest first (a second exposure of one
+    /// capture takes the same binding and does not advance).
+    bound: Mutex<VecDeque<BoundCapture>>,
+}
+
+/// NR6 (CR19): the binding an app capture's exposure received.
+struct BoundCapture {
+    capture_id: String,
+    session_id: i64,
+    binding: ShotBinding,
+    at: i64,
+}
+
+/// SF3 (CR15): how long a capture's named shot is kept (the App's clock).
+pub const NAMED_SHOT_MS: i64 = 60_000;
+/// SF3 (CR15): how many named shots are kept (the oldest goes).
+pub const NAMED_SHOT_COUNT: usize = 32;
+
+/// SF3 (CR15): the shot a phone capture named, by its capture id.
+struct NamedShot {
+    capture_id: String,
+    session_id: i64,
+    /// `None` = Free (bound to no container).
+    container_id: Option<i64>,
+    at: i64,
 }
 
 /// One photo's place in the session's shot order (CS2, CS3).
@@ -71,6 +98,9 @@ pub(crate) struct ShotPlan {
     pub held: HashSet<i64>,
     /// PH6b: the reported shutters on the way that are bound to no container (→ Condition).
     pub held_free: u32,
+    /// QP3 (CR14): each reported shutter on the way, in shot order: its exposure and the container
+    /// its slot is bound to (`None` → Condition).
+    pub holds: Vec<(i64, Option<i64>)>,
 }
 
 /// The containers of the template in shooting order (`shoot_no` ascending).
@@ -81,9 +111,10 @@ pub fn order(template: &Template) -> Vec<i64> {
 }
 
 /// The template of a templated session (10G P1): one exists for the item's type and has containers.
-pub(crate) fn template_of(tx: &dyn StoreTx, session_id: i64) -> Result<Option<Template>> {
-    Ok(tx
-        .template_for_session(session_id)?
+/// CR8 RU1: the **effective** template (the type's with the rule in use, chosen from the item's
+/// current properties at this read; `template_rules::settle`). Every reader goes through here.
+pub(crate) fn template_of(tx: &mut dyn StoreTx, session_id: i64) -> Result<Option<Template>> {
+    Ok(crate::services::template_rules::settle(tx, session_id)?
         .filter(|t| !t.containers.is_empty()))
 }
 
@@ -119,6 +150,7 @@ pub(crate) fn shot_plan(
         photos: HashMap::new(),
         held: HashSet::new(),
         held_free: 0,
+        holds: Vec::new(),
     };
     for (i, slot) in shot_order::slot_owners(shots, tx.hold_times(session_id, now)?)
         .into_iter()
@@ -142,13 +174,17 @@ pub(crate) fn shot_plan(
                     },
                 );
             }
-            Occupant::Hold(_) => match owner_binding.map(|b| in_template(b, template)) {
+            Occupant::Hold(exposure) => match owner_binding.map(|b| in_template(b, template)) {
                 Some(ShotBinding {
                     container_id: Some(c),
                 }) => {
                     plan.held.insert(c);
+                    plan.holds.push((exposure, Some(c)));
                 }
-                Some(ShotBinding { container_id: None }) => plan.held_free += 1,
+                Some(ShotBinding { container_id: None }) => {
+                    plan.held_free += 1;
+                    plan.holds.push((exposure, None));
+                }
                 None => {}
             },
         }
@@ -272,9 +308,95 @@ impl CurrentShots {
         self.held.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// CS7: a session switch (`ActiveSessionChanged`) forgets the held value.
+    /// CS7: a session switch (`ActiveSessionChanged`) forgets the held value (and, SF3, the named
+    /// shots of captures not yet bound).
     pub fn clear(&self) {
         *self.lock() = None;
+        self.named().clear();
+        self.bound().clear();
+    }
+
+    fn bound(&self) -> std::sync::MutexGuard<'_, VecDeque<BoundCapture>> {
+        self.bound.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// NR6: the binding an earlier exposure of `capture_id` received in `session_id`, while
+    /// remembered (`NAMED_SHOT_MS`; not forgotten at use).
+    fn bound_before(
+        &self,
+        capture_id: Option<&str>,
+        session_id: Option<i64>,
+        now: i64,
+    ) -> Option<ShotBinding> {
+        let capture_id = capture_id?;
+        let mut bound = self.bound();
+        bound.retain(|b| now - b.at < NAMED_SHOT_MS);
+        bound
+            .iter()
+            .find(|b| b.capture_id == capture_id && Some(b.session_id) == session_id)
+            .map(|b| b.binding)
+    }
+
+    /// NR6: remembers the binding of an app exposure (at most `NAMED_SHOT_COUNT`, the oldest goes).
+    fn remember_bound(&self, capture_id: &str, session_id: i64, binding: ShotBinding, now: i64) {
+        let mut bound = self.bound();
+        bound.retain(|b| now - b.at < NAMED_SHOT_MS);
+        bound.push_back(BoundCapture {
+            capture_id: capture_id.to_owned(),
+            session_id,
+            binding,
+            at: now,
+        });
+        while bound.len() > NAMED_SHOT_COUNT {
+            bound.pop_front();
+        }
+    }
+
+    fn named(&self) -> std::sync::MutexGuard<'_, VecDeque<NamedShot>> {
+        self.named.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// SF3: sends a phone capture that named its shot (`container_id`, `None` = Free) through
+    /// `capture` and records `(capture id → session, shot)` before the named-shot lock is released.
+    /// The binding of that capture's exposure (`bind_exposure`) takes the same lock first, so the
+    /// record exists before the exposure can be bound, by construction. At most
+    /// `NAMED_SHOT_COUNT` records are kept (the oldest goes).
+    pub fn capture_named(
+        &self,
+        session_id: i64,
+        container_id: Option<i64>,
+        now: i64,
+        capture: impl FnOnce() -> Result<CaptureId>,
+    ) -> Result<CaptureId> {
+        let mut named = self.named();
+        let id = capture()?;
+        named.retain(|n| now - n.at < NAMED_SHOT_MS);
+        named.push_back(NamedShot {
+            capture_id: id.0.clone(),
+            session_id,
+            container_id,
+            at: now,
+        });
+        while named.len() > NAMED_SHOT_COUNT {
+            named.pop_front();
+        }
+        Ok(id)
+    }
+
+    /// SF3: the named shot of `capture_id` for `session_id` at `now`, forgotten at use (a record
+    /// older than `NAMED_SHOT_MS`, or of another session, is not used). `Some(None)` = Free.
+    fn take_named(
+        &self,
+        capture_id: Option<&str>,
+        session_id: Option<i64>,
+        now: i64,
+    ) -> Option<Option<i64>> {
+        let capture_id = capture_id?;
+        let mut named = self.named();
+        named.retain(|n| now - n.at < NAMED_SHOT_MS);
+        let at = named.iter().position(|n| n.capture_id == capture_id)?;
+        let record = named.remove(at)?;
+        (Some(record.session_id) == session_id).then_some(record.container_id)
     }
 
     /// CS1 `current(s)`: `None` for an untemplated session (nothing held changes). For the active
@@ -288,14 +410,28 @@ impl CurrentShots {
             let Some(template) = template_of(tx, session_id)? else {
                 return Ok(());
             };
-            value = Some(if active {
-                Self::resolve(&mut self.lock(), tx, session_id, now, &template)?
-            } else {
-                default_shot(tx, session_id, now, &template)?
-            });
+            value = Some(self.current_in(tx, session_id, now, &template, active)?);
             Ok(())
         })?;
         Ok(value)
+    }
+
+    /// CS1 `current(s)` inside the caller's transaction, with the session's effective template
+    /// the caller already settled (SA4, CR15: the phone view settles it once per build). `active`:
+    /// whether `session_id` is the active session.
+    pub(crate) fn current_in(
+        &self,
+        tx: &dyn StoreTx,
+        session_id: i64,
+        now: i64,
+        template: &Template,
+        active: bool,
+    ) -> Result<Current> {
+        if active {
+            Self::resolve(&mut self.lock(), tx, session_id, now, template)
+        } else {
+            default_shot(tx, session_id, now, template)
+        }
     }
 
     /// CS7 `set(s, Shot(c) | Free)`: the person (the phone) chooses the current shot.
@@ -354,17 +490,42 @@ impl CurrentShots {
     /// CS5: inserts the exposure row bound to the current shot of its (active, templated) session
     /// in one transaction, then moves the current shot on with the new exposure counted as a hold.
     /// A late match to a file that was bound at arrival (CS6) gives the exposure that binding and
-    /// does not advance again. Called under the ledger worker lock. Returns the exposure id.
+    /// does not advance again. The late match (LR1) takes only a file of the exposure's own
+    /// session filed at most `LATE_REPORT_MS` before it and, when `requested_at` is known, not
+    /// before the capture's request. Called under the ledger worker lock. Returns the exposure id.
+    /// SF3 (CR15): a phone capture that named its shot is bound to that shot (a container no longer
+    /// in the effective template counts as none), and the current shot moves on from it.
     pub fn bind_exposure(
         &self,
         store: &dyn Store,
         events: &dyn EventSink,
         exposure: &NewExposure,
+        requested_at: Option<i64>,
     ) -> Result<i64> {
+        // NR6 (CR19): a second exposure of a capture already bound takes that binding (its photo
+        // goes where CS3 puts a later photo of one binding) and does not move the current shot.
+        let repeat = self.bound_before(
+            exposure.capture_id.as_deref(),
+            exposure.session_id,
+            exposure.created_at,
+        );
+        let named = if repeat.is_some() {
+            None
+        } else {
+            self.take_named(
+                exposure.capture_id.as_deref(),
+                exposure.session_id,
+                exposure.created_at,
+            )
+        };
+        let from = (exposure.exposed_at - LATE_REPORT_MS).max(requested_at.unwrap_or(i64::MIN));
+        let to = exposure.exposed_at;
         let mut id = 0;
         let mut bound = None;
+        let mut late = None;
         store.transaction(&mut |tx| {
             bound = None;
+            late = None;
             let template = match exposure.session_id {
                 Some(s) => template_of(tx, s)?.map(|t| (s, t)),
                 None => None,
@@ -374,19 +535,33 @@ impl CurrentShots {
                     shot: None,
                     ..exposure.clone()
                 })?;
-                tx.match_late_exposure(id, exposure.exposed_at)?;
+                late = tx.match_late_exposure(id, exposure.session_id, from, to)?;
                 return Ok(());
             };
             let mut held = self.lock();
+            if let Some(earlier) = repeat {
+                let binding = in_template(earlier, &template);
+                id = tx.insert_exposure(&NewExposure {
+                    shot: Some(binding),
+                    ..exposure.clone()
+                })?;
+                late = tx.match_late_exposure(id, exposure.session_id, from, to)?;
+                bound = Some((s, binding, false));
+                return Ok(());
+            }
             let current = Self::resolve(&mut held, tx, s, exposure.created_at, &template)?;
-            let binding = ShotBinding {
-                container_id: current.container(),
+            let binding = match named {
+                Some(container_id) => in_template(ShotBinding { container_id }, &template),
+                None => ShotBinding {
+                    container_id: current.container(),
+                },
             };
             id = tx.insert_exposure(&NewExposure {
                 shot: Some(binding),
                 ..exposure.clone()
             })?;
-            match tx.match_late_exposure(id, exposure.exposed_at)? {
+            late = tx.match_late_exposure(id, exposure.session_id, from, to)?;
+            match late.and_then(|m| m.binding) {
                 Some(earlier) => bound = Some((s, earlier, false)),
                 None => {
                     let next = advance_after_binding(
@@ -402,12 +577,32 @@ impl CurrentShots {
             }
             Ok(())
         })?;
-        if let Some((s, binding, advanced)) = bound {
+        if let Some(m) = late {
             tracing::info!(
-                target: "psm::current_shot",
-                "current_shot.bound session={s} exposure={id} container={}",
-                container_text(binding.container_id)
+                target: "psm::camera",
+                "ledger.late_match exposure={id} delivery={} age_ms={}",
+                m.delivery_id,
+                exposure.exposed_at - m.completed_at
             );
+        }
+        if let Some((s, binding, advanced)) = bound {
+            match (&exposure.capture_id, repeat) {
+                (Some(capture), Some(_)) => tracing::info!(
+                    target: "psm::current_shot",
+                    "current_shot.repeat capture={capture} exposure={id} container={}",
+                    container_text(binding.container_id)
+                ),
+                (capture, _) => {
+                    tracing::info!(
+                        target: "psm::current_shot",
+                        "current_shot.bound session={s} exposure={id} container={}",
+                        container_text(binding.container_id)
+                    );
+                    if let Some(capture) = capture {
+                        self.remember_bound(capture, s, binding, exposure.created_at);
+                    }
+                }
+            }
             if advanced {
                 let next = self.lock().and_then(|(held, c)| (held == s).then_some(c));
                 if let Some(next) = next {

@@ -9,6 +9,9 @@ type Props = {
   /** LV-D21 (7): the composition guides drawn over the live view. */
   guides: OverlayKind;
   onGuides: (kind: OverlayKind) => void;
+  /** LV-D22 (1): the simplified live view (SV1). */
+  simpleView: boolean;
+  onSimpleView: (on: boolean) => void;
   onClose: () => void;
   onProperties: () => void;
 };
@@ -17,7 +20,7 @@ type Props = {
  * Design §6 and LV-D17: the item's information and its actions, in a bottom sheet behind the menu
  * button. LV-D21 (7): its Guides row chooses the composition guides shown over the live view.
  */
-export function ItemDrawer({ open, itemName, macName, rows, guides, onGuides, onClose, onProperties }: Props) {
+export function ItemDrawer({ open, itemName, macName, rows, guides, onGuides, simpleView, onSimpleView, onClose, onProperties }: Props) {
   return <>
     <div className="ph-backdrop ph-backdrop-menu" style={{ opacity: open ? 1 : 0, pointerEvents: open ? 'auto' : 'none' }} onClick={onClose} />
     <div className="ph-sheet ph-sheet-menu" role="dialog" aria-label="Item" aria-hidden={!open} data-testid="item-drawer" style={{ transform: `translateY(${open ? 0 : 105}%)` }}>
@@ -39,6 +42,13 @@ export function ItemDrawer({ open, itemName, macName, rows, guides, onGuides, on
         <span className="ph-mono ph-section ph-section-caps" id="ph-live-guides">Guides</span>
         <div className="ph-guides-row" role="group" aria-labelledby="ph-live-guides" data-testid="guides-row">
           {GUIDE_KINDS.map(kind => <button key={kind} type="button" aria-pressed={guides === kind} onClick={() => onGuides(kind)}>{GUIDE_LABELS[kind]}</button>)}
+        </div>
+      </div>
+      <div className="ph-item-actions">
+        <span className="ph-mono ph-section ph-section-caps" id="ph-simple-view">Simplified view</span>
+        <div className="ph-guides-row" role="group" aria-labelledby="ph-simple-view" data-testid="simple-view-row">
+          <button type="button" aria-pressed={!simpleView} onClick={() => onSimpleView(false)}>Off</button>
+          <button type="button" aria-pressed={simpleView} onClick={() => onSimpleView(true)}>On</button>
         </div>
       </div>
       <div className="ph-item-actions">

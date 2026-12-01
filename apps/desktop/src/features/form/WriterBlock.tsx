@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import { ActionButton } from '@/components/ui/action-button';
 import { Input } from '@/components/ui/input';
 import { writerFindingAnswer, writerFindingDismiss, writerRequest, writerStatus, type WriterFinding, type WriterStatus } from '@/services/writer';
+import { MentionText, mentionPlainText } from '@/components/photo/PhotoMention';
+import { useFormPhotos } from './FormPhotos';
 
 /**
  * W3: the session's writer status (`writer_status`), re-read whenever `refresh` changes (the form passes its research
@@ -38,6 +40,7 @@ export function writing(status: WriterStatus | null): boolean {
 /** One open ask (a question or a finding in `ask` mode): its text, a one-line answer and Answer. */
 function Ask({ finding, onChanged }: { finding: WriterFinding; onChanged: () => Promise<unknown> }) {
   const [answer, setAnswer] = useState('');
+  const photos = useFormPhotos();
   const send = async () => {
     const requested = await writerFindingAnswer(finding.id, answer.trim());
     // W5·U4: the answer is kept but no writing was queued; say why (as Write texts does).
@@ -49,7 +52,7 @@ function Ask({ finding, onChanged }: { finding: WriterFinding; onChanged: () => 
     <li data-writer-ask={finding.id} className="flex flex-col gap-2 rounded-lg border bg-card px-3 py-2.5">
       <p className="flex items-start gap-2 text-sm">
         <MessageCircleQuestion className="mt-0.5 size-4 shrink-0 text-(--ai-foreground)" aria-hidden />
-        <span>{finding.text}</span>
+        <span><MentionText text={finding.text} /></span>
       </p>
       <form
         className="flex items-center gap-2"
@@ -58,7 +61,7 @@ function Ask({ finding, onChanged }: { finding: WriterFinding; onChanged: () => 
           if (answer.trim()) void send();
         }}
       >
-        <Input aria-label={`Answer: ${finding.text}`} value={answer} onChange={event => setAnswer(event.target.value)} className="h-8" />
+        <Input aria-label={`Answer: ${mentionPlainText(finding.text, photos)}`} value={answer} onChange={event => setAnswer(event.target.value)} className="h-8" />
         <ActionButton type="button" size="sm" disabled={!answer.trim()} action={send}>
           Answer
         </ActionButton>
@@ -71,7 +74,7 @@ function Ask({ finding, onChanged }: { finding: WriterFinding; onChanged: () => 
 function Note({ finding, onChanged }: { finding: WriterFinding; onChanged: () => Promise<unknown> }) {
   return (
     <li data-writer-note={finding.id} className="flex items-start gap-2 rounded-lg border bg-card px-3 py-2.5 text-sm">
-      <span className="flex-1 text-muted-foreground">{finding.text}</span>
+      <span className="flex-1 text-muted-foreground"><MentionText text={finding.text} /></span>
       <ActionButton
         size="sm"
         variant="ghost"

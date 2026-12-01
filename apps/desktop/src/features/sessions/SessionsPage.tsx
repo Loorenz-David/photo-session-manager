@@ -9,7 +9,6 @@ import { usePageData } from '@/lib/pending';
 import type { SessionFilter } from '@/services/bindings';
 import { onLabelsChanged, onSessionsChanged } from '@/services/events';
 import { labelsSummary } from '@/services/labels';
-import { BatchQueue } from '@/features/publish/BatchQueue';
 import { PublishPopover } from '@/features/publish/PublishPopover';
 import { publishRetry } from '@/services/publish';
 import { sessionsPage } from '@/services/sessions';
@@ -50,7 +49,7 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
   const [labelsNumber, setLabelsNumber] = useState<number | null>(null);
   const [range, setRange] = useState<TimeRange>('any');
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [queueIds, setQueueIds] = useState<number[]>([]);
+  const [batchIds, setBatchIds] = useState<number[]>([]);
   const [publishId, setPublishId] = useState<number | null>(null);
   // A19: only the sessions whose research finished with AI suggestions waiting (the review queue).
   const [reviewOnly, setReviewOnly] = useState(false);
@@ -155,7 +154,7 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
     });
   }, [selectable]);
 
-  useKeyboard({ escape: () => setSelected(new Set()) }, selected.size > 0 && !inLabels);
+  useKeyboard({ escape: () => setSelected(new Set()) }, selected.size > 0 && !inLabels && batchIds.length === 0);
 
   function toggle(id: number) {
     setSelected(previous => {
@@ -299,11 +298,11 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
             selectableCount={selectable.length}
             onSelectAll={() => setSelected(new Set(selectable))}
             onClear={() => setSelected(new Set())}
-            onReview={() => setQueueIds([...selected])}
+            onReview={() => setBatchIds([...selected])}
           />
         </>
       )}
-      {queueIds.length > 0 && <BatchQueue ids={queueIds} onClose={() => { setQueueIds([]); setSelected(new Set()); void load(); }} />}
+      {batchIds.length > 0 && <PublishPopover modal sessionIds={batchIds} onClose={() => setBatchIds([])} onConfirmed={() => { setBatchIds([]); setSelected(new Set()); void load(); }} />}
       {publishId !== null && <PublishPopover sessionIds={[publishId]} onClose={() => { setPublishId(null); void load(); }} />}
     </main>
   );

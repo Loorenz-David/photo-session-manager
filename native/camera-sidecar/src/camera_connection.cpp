@@ -119,42 +119,9 @@ void CameraSession::Impl::OnWarning(CrInt32u warning) {
 #if CRLAB_HAS_NotifyCapturedEvent
   if (warning == static_cast<CrInt32u>(SDK::CrNotify_Captured_Event)) {
     // Camera-side notification that an exposure was captured. Observed with
-    // SDK 2.02 + ILCE-7RM5. Associated FIFO with pending capture requests
-    // (provisional: bracketing/Pixel Shift may emit several per command).
-    int64_t now = monotonic_ms();
-    std::string cid;
-    int64_t since_request = -1, since_release = -1;
-    std::vector<std::string> missing;
-    {
-      std::lock_guard<std::mutex> lk(mu);
-      // Most recent release at or before now; earlier unmatched releases were
-      // overtaken by a later exposure, so they did not expose (provisional).
-      int pick = -1;
-      for (int i = static_cast<int>(awaiting_exposure.size()) - 1; i >= 0; --i)
-        if (awaiting_exposure[i].released_ms <= now) {
-          pick = i;
-          break;
-        }
-      if (pick >= 0) {
-        cid = awaiting_exposure[pick].capture_id;
-        since_request = now - awaiting_exposure[pick].requested_ms;
-        since_release = now - awaiting_exposure[pick].released_ms;
-        for (int i = 0; i < pick; ++i) missing.push_back(awaiting_exposure[i].capture_id);
-        awaiting_exposure.erase(awaiting_exposure.begin(), awaiting_exposure.begin() + pick + 1);
-      }
-    }
-    for (const auto& m : missing)
-      log.emit("capture.exposure_missing", Fields().str("capture_id", m).boolean("success", false)
-                                               .str("reason", "a later capture was exposed first; this release produced no capture notification")
-                                               .str("association", "latest_release_provisional"));
-    Fields f;
-    f.boolean("success", true).str("transport", to_string(transport)).str("source_notification", "CrNotify_Captured_Event");
-    if (!cid.empty())
-      f.str("capture_id", cid).num("ms_since_capture_request", since_request).num("ms_since_release", since_release)
-          .str("association", "latest_release_provisional");
-    else
-      f.str("association", "none: no SDK capture pending (camera-initiated?)");
-    log.emit("capture.exposed", f);
+    // SDK 2.02 + ILCE-7RM5. CR19: the shutter control associates it (latest release, NR4) and
+    // emits capture.exposed; it only records state here (no SDK call in a callback).
+    shutter->notify_exposure(to_string(transport));
     std::function<void(Transport)> cb;
     Transport t;
     {
@@ -194,6 +161,7 @@ void CameraSession::Impl::OnWarningExt(CrInt32u warning, CrInt32 p1, CrInt32 p2,
     cv.notify_all();
     const char* name = p1 == 1 ? "unlocked" : p1 == 2 ? "focused" : p1 == 3 ? "not_focused" : "other";
     log.emit("camera.af_status", Fields().str("status", name).num("param", p1));
+    shutter->notify_af_status(p1);  // FH2: `unlocked` while held marks the hold's end (state only)
     return;
   }
 #endif
@@ -353,7 +321,11 @@ bool parse_mac(const std::string& s, CrInt8u out[6]) {
 
 // ----------------------------------------------------------- CameraSession
 
-CameraSession::CameraSession(EventSink& log) : impl_(std::make_unique<Impl>(log)) {}
+CameraSession::CameraSession(EventSink& log) : impl_(std::make_unique<Impl>(log)) {
+  impl_->shutter_ops = make_shutter_ops(*this, *impl_);
+  impl_->shutter = std::make_unique<ShutterControl>(*impl_->shutter_ops, impl_->log);
+}
+ShutterControl& CameraSession::shutter() { return *impl_->shutter; }
 CameraSession::~CameraSession() { disconnect(); }
 
 bool CameraSession::connected() const {
@@ -607,7 +579,7 @@ void CameraSession::disconnect() {
   im.info = nullptr;
   im.conn = Impl::Conn::Idle;
   im.awaiting_download.clear();
-  im.awaiting_exposure.clear();
+  im.shutter->clear();
 }
 
 }  // namespace crlab

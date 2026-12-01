@@ -171,6 +171,7 @@ fn a18_keep_previous_works_on_any_suggestion_with_a_prior_and_never_without_one(
                     provenance: Provenance::Integration,
                     review: None,
                 }),
+                ai_evidence: None,
                 updated_at: 1,
             })
         })
@@ -214,6 +215,7 @@ fn a08_c1c_keep_previous_restores_prior_and_joins_cleared_set() {
             ai_reason: None,
             ai_sources: None,
             ai_prior: None,
+            ai_evidence: None,
             updated_at: 0,
         }
     );
@@ -252,6 +254,7 @@ fn a08_c1d_clear_suggested_and_accepted_rows() {
                     provenance: Provenance::Default,
                     review: None,
                 }),
+                ai_evidence: None,
                 updated_at: 1,
             })
         })
@@ -315,6 +318,7 @@ fn a08_c1f_actions_on_non_suggestion_rows_write_no_feedback() {
                 ai_reason: None,
                 ai_sources: None,
                 ai_prior: None,
+                ai_evidence: None,
                 updated_at: 1,
             })
         })

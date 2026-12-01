@@ -1,0 +1,48 @@
+{
+  "source": "synthetic: sv6_search_immediate's captured reply with the variant's barcode set to 7350000000017 and its SKU to T-100 (CR17 SH5; the barcode filter itself is unconfirmed, the try-out checks it)",
+  "request": {
+    "query": "query VariantSearch($query: String!) { productVariants(first: 10, query: $query) { nodes { id sku barcodes(first: 5) { nodes { value } } product { id title productType status featuredMedia { preview { image { url } } } } } } }",
+    "variables": {
+      "query": "barcode:\"7350000000017\""
+    }
+  },
+  "response": {
+    "body": {
+      "data": {
+        "productVariants": {
+          "nodes": [
+            {
+              "barcodes": {
+                "nodes": [
+                  {
+                    "value": "7350000000017"
+                  }
+                ]
+              },
+              "id": "gid://shopify/ProductVariant/67785913991321",
+              "product": {
+                "featuredMedia": null,
+                "id": "gid://shopify/Product/15444448280729",
+                "status": "DRAFT",
+                "title": "PSM-PROBE product (Session Manager grounding probe)"
+              },
+              "sku": "T-100"
+            }
+          ]
+        }
+      },
+      "extensions": {
+        "cost": {
+          "actualQueryCost": 5,
+          "requestedQueryCost": 42,
+          "throttleStatus": {
+            "currentlyAvailable": 1995,
+            "maximumAvailable": 2000.0,
+            "restoreRate": 100.0
+          }
+        }
+      }
+    },
+    "status": 200
+  }
+}

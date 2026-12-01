@@ -8,7 +8,10 @@ import { useAction } from '@/lib/pending';
 import { adoptItem, createItem, refreshItem, nextSku, searchItems, searchItemsShop, type Item } from '@/services/items';
 import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
 import { createSession, ServiceError } from '@/services/sessions';
+import { getForm, type FormField } from '@/services/attributes';
+import { templateRuleKeys } from '@/services/templateRules';
 import { ResultThumb } from './ResultThumb';
+import { SessionProperties } from './SessionProperties';
 import { usePictures } from './usePictures';
 
 export const ITEM_SEARCH_DEBOUNCE_MS = 75;
@@ -23,10 +26,17 @@ type NewSessionDialogProps = {
 };
 
 type SkuCheck = { sku: string; conflict: Item | null };
+/** CR9 NS: the session exists; the properties its type's rules use are shown before it opens. */
+type PropertiesStep = { item: Item; sessionId: number; fields: FormField[] };
 
 /** A search hit whose origin is not `local` comes from (or is linked to) the shop. */
 function inShop(item: Item): boolean {
   return item.origin !== 'local';
+}
+
+/** SH5 (CR17, §6 v9): a hit whose barcode equals the typed text (trimmed) says so. */
+function foundByBarcode(item: Item, typed: string): boolean {
+  return !!item.barcode && typed.trim() !== '' && item.barcode === typed.trim();
 }
 
 function conflictText(check: SkuCheck): string | null {
@@ -58,6 +68,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
   const { types, failed: typesFailed } = useItemTypes(open);
   const [skuCheck, setSkuCheck] = useState<SkuCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState<PropertiesStep | null>(null);
   const skuInput = useRef<HTMLInputElement>(null);
   const currentTitle = useRef('');
 
@@ -82,6 +93,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
     setItemType('');
     setSkuCheck(null);
     setError(null);
+    setStep(null);
     let alive = true;
     nextSku()
       .then(proposal => alive && setSku(current => current || (proposal ?? '')))
@@ -156,6 +168,23 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
   const conflict = checked ? conflictText(skuCheck) : null;
   const canCreate = creating && typedSku !== '' && checked && !skuCheck.conflict && (!types?.length || types.includes(itemType));
 
+  /**
+   * CR9 NS: once the session exists, the fields its type's rules use (only those, in rule order) are shown first.
+   * No rule keys, or a failed read, opens the session at once (never blocks a session).
+   */
+  async function proceed(item: Item, sessionId: number) {
+    let keys: string[] = [];
+    try { keys = item.item_type.trim() ? await templateRuleKeys(item.item_type) : []; } catch { keys = []; }
+    if (keys.length === 0) { onOpened(sessionId); return; }
+    let fields: FormField[] = [];
+    try {
+      const all = (await getForm(item.id)).groups.flatMap(group => group.fields);
+      fields = keys.flatMap(key => all.filter(field => field.definition.key === key).slice(0, 1));
+    } catch { fields = []; }
+    if (fields.length === 0) { onOpened(sessionId); return; }
+    setStep({ item, sessionId, fields });
+  }
+
   const openAction = useAction(async (item: Item) => {
     let local = item;
     if (item.id === 0 && item.external_id) {
@@ -167,7 +196,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
         // A shop refresh is best effort; a saved local item can still start a session.
       }
     }
-    onOpened((await createSession(local.id)).id);
+    await proceed(local, (await createSession(local.id)).id);
   }, failure => setError(errorText(failure)));
 
   function openExisting(item: Item) {
@@ -176,7 +205,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
 
   const createAction = useAction(async () => {
     const item = await createItem({ sku: typedSku, title, itemType });
-    onOpened((await createSession(item.id)).id);
+    await proceed(item, (await createSession(item.id)).id);
   }, failure => setError(errorText(failure)));
 
   const shopCount = results.filter(inShop).length;
@@ -186,7 +215,9 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="new-session-dialog" showCloseButton={false}>
         <DialogTitle className="dialog-eyebrow">New session</DialogTitle>
-        <DialogDescription className="sr-only">Search items by title or SKU, or create a new item.</DialogDescription>
+        <DialogDescription className="sr-only">Search items by title, SKU or barcode, or create a new item.</DialogDescription>
+        {step ? <SessionProperties itemId={step.item.id} title={step.item.title} itemType={step.item.item_type} fields={step.fields}
+          onOpen={() => onOpened(step.sessionId)} /> : <>
         <Command shouldFilter={false} className="new-session-command">
           <CommandInput
             value={query}
@@ -195,8 +226,8 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
               setCreating(false);
               setError(null);
             }}
-            placeholder="Title or SKU"
-            aria-label="Search items by title or SKU"
+            placeholder="Title, SKU or barcode"
+            aria-label="Search items by title, SKU or barcode"
             autoFocus
           />
           {title !== '' && (
@@ -210,6 +241,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
                       <small>
                         {item.sku}
                         {item.item_type ? ` · ${item.item_type}` : ''} · {inShop(item) ? 'in the shop' : 'local item'}
+                        {foundByBarcode(item, title) ? ` · barcode ${item.barcode}` : ''}
                       </small>
                     </span>
                   </CommandItem>
@@ -264,6 +296,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
             {error}
           </p>
         )}
+        </>}
       </DialogContent>
     </Dialog>
   );

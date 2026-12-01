@@ -121,6 +121,7 @@ export type FieldPresets = {
 };
 
 type MetafieldInputProps = {
+  sessionId?: number;
   field: FormField;
   value: unknown;
   /** The photographer edited the field in this form (the edit is human-owned; markers of the stored row go). */
@@ -143,7 +144,7 @@ type MetafieldInputProps = {
  * One generated field (ch08 §Field kinds): label, the AI pill for a value with provenance `ai`, the Default
  * marker, the invalid marker with the verbatim value (MC-9), and the input of the definition's kind.
  */
-export function MetafieldInput({ field, value, edited, onChange, onBlur, placeholder, conditionPhotos, onLooksRight, onClearAi, onSeeResearch, presets, conflict, reveal }: MetafieldInputProps) {
+export function MetafieldInput({ field, value, edited, onChange, onBlur, placeholder, conditionPhotos, onLooksRight, onClearAi, onSeeResearch, presets, conflict, reveal, sessionId }: MetafieldInputProps) {
   const { definition } = field;
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -163,7 +164,7 @@ export function MetafieldInput({ field, value, edited, onChange, onBlur, placeho
           {definition.label}
         </label>
         {showAi && stored && (
-          <AiPopover value={stored} label={definition.label} onLooksRight={() => onLooksRight(field)} onClear={() => onClearAi(field)} onSeeResearch={() => onSeeResearch(definition.key)} conflict={conflict} openSignal={reveal} />
+          <AiPopover value={stored} label={definition.label} onLooksRight={() => onLooksRight(field)} onClear={() => onClearAi(field)} onSeeResearch={() => onSeeResearch(definition.key)} conflict={conflict} openSignal={reveal} sessionId={sessionId} />
         )}
         {showAi && conflict && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900" data-conflict-mark>Conflict</span>}
         {!edited && field.is_default && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">Default</span>}
