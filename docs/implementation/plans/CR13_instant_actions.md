@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR13 — Instant actions (book 10J LV-D23 (1)(2), changelog D27)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-01, codex (implementer Claude Opus 5.5, PSM_IMPLEMENTER=claude)) — U1 `8de3cfee`, U2 `75744e51`, U3 `000a1fa4`; 37 rows: suite cr13_requests 8/8 + cr13_prediction_cases 1/1, Vitest cr13_predict 27 + cr13_instant 19; closing gate green (suite 1834, clippy, fmt, sidecar 2/2, typecheck, npm test 1493).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -361,3 +361,57 @@ The orchestrator builds the app from this branch for the work Mac (camera helper
    `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<date>.log`.
 
 ## Review log
+
+### 2026-12-01 — implement r1 (Claude Opus 5.5 as `pipeline-implementer`)
+**Built.** U1: `phone/requests.rs` (`RecentRequests`: a fair `tokio::sync::Mutex` turn per phone and, per pairing,
+the last 64 outcomes for 10 min on the App's clock), `routes.rs::action` (every action POST: the turn, `X-PSM-Request`
+parsed by `wire::request_id`, a remembered id answers its stored result fields with `rev`/`session` read now or its
+stored refusal; `phone.request … request= repeat=`), `Hello.boot` (8 `getrandom` bytes as hex, drawn at
+`PhoneServer::start`). U2: `phone/predict.ts` (`predict`, `taken`, `nextUntaken`, `settleCurrent`, `shownOf`,
+`PhoneAction`, `PendingAction`; every branch cites its Mac rule), `nextStep` uses `taken`, the case file recorded by
+`cr13_prediction_cases.rs` (25 cases, `PSM_WRITE_CASES=1`; stable across runs). U3: the reducer's `mac`/`macRev`/`pending`
+and derived `view`, `refusalNotice` (§6 v8), the send queue in `PhoneApp.tsx` (PL4, PL5 (a)–(e)), PH9.5a's chain removed,
+`api.ts` action wrappers take the request id, `PhoneSocket.open`.
+
+**Assumptions (smallest options).**
+- RQ3's turn is keyed by the token the request carries (one token per pairing), so it is taken before the store is
+  touched and in arrival order; the memory is keyed by the verified pairing id. Every action POST takes the turn, with or
+  without an id. An outcome is stored for any answer after the pairing verified (refusals and 500s too); a bad header
+  (400) is not stored and logs `request=-`.
+- RQ5's `request= repeat=` is on every `phone.request` line (`request=- repeat=false` for non-action routes).
+- C1(b): Retake makes A current, so the test moves to Free before the repeat; C1(f): the fixture's current is B, so the
+  test moves to Free first; otherwise "unchanged" could not be told from "acted on".
+- C4: the lv10 cases use `TestApp::with_fake_document()` as that fixture does; case 3 advances the clock 310 s before the
+  shutter (inside the FIFO window a shutter is ordered among the fixture's files and owns one of their slots; within
+  15 s it would be a late report, CR6 LR).
+- PL2: classify of a photo not in the view → `not_found`, retake in an untemplated session → `no_template`, a move with a
+  target the phone never sends predicts no change (all as the routes do); compose's revision +1 is predicted (not an
+  owned field; the Mac's reset of an already-default framing keeps its revision).
+- PL1: the capture `reconcile` reads `state.view` (an effect); its known photos only grow within a session so a refusal
+  putting a photo back is not a new capture.
+- PL4: an action the prediction refuses at the tap is not added (its notice shows at once) rather than added and dropped
+  at its turn; PL4's re-prediction before sending stays. A refusal at send shows no extra read (PL4 names only the notice).
+- PL5 (c): any rejected request (not `ApiError`, not `Unpaired`) is "no HTTP answer"; resent 1 s later only if the socket
+  is open then, else at the next open after `hello` names the same `boot`. PL5 (e): the open's read is the one read.
+- C7(a)–C14 use the chair fixture, where the plan's "B" (the last empty shot) is C; C9 uses the chair session with a
+  photo in A (Shot 01); C10(a) uses A (empty, current) of `sortSession`; C7(b) gives C a 0.8 ratio so the viewport's
+  change shows.
+- C13(b): under SY3 (2) a `session` message during an action in flight starts no read, so the test starts the read
+  (message rev 9) before the tap; the outcome (B shown throughout, nothing pending after the answer) is the row's.
+- C12(b): while anything is pending nothing lifts (PL1), so the action stacked on the swipe cannot be a drag; the test
+  stacks taps (Free, then the emptied shot) and the tap that the refusal makes impossible leaves unsent. **Plan note for
+  the coordinator:** C12(b)'s input as written cannot be made through the UI.
+
+**Deviations (Perimeter rule).**
+- `crates/testkit/tests/suite/lv2_phone_http.rs` `lv2_c17b`: `hello` gained `boot` (exact-object assertion; value is C2's).
+- `apps/desktop/src/phone/socket.ts`: `get open()` (PL5 (c) "while the socket is open"; no other change).
+- `apps/desktop/src/phone/__tests__/cr12_sync.test.tsx`: a `SentRequest` literal gains `request: null` (type only).
+- Earlier tests changed beyond the plan's list, each for the clause named: `lv8_swipe` `lv8_c6a` and
+  `lv8_drag_reliability` `lv8_c15e` (PL1: the Preview reads the view shown, so its name numbers by it: "CONDITION 01",
+  "IMAGE 04 · EXTRA"); `lv9_one_step` `lv9_c8e`, `lv9_c9c` (PL4: the second request goes after the first answer). The
+  listed ones changed as listed (`lv10_c14d`, `lv10_c15b` — its unused `showsPanned`/`PANNED` removed — and `lv8_c15c`).
+- `helpers.ts` `FakeMac` also gained `releaseOne(key)` (C12(a), C13(b) need one held request answered before another).
+
+**Observations.** The full suite ran once (1834 behaviour tests, 308 s); no pre-existing failures. `predict` matched all
+25 recorded cases on the first run, including the reset rect to the last float digit.
+
