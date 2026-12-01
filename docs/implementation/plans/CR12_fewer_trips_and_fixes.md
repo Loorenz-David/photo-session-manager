@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR12 — Fewer trips and the day's fixes (book 10J LV-D23 (4) and its three fixes, 10G §12 rule 6 amended, changelog D27)
 
-**Tracker:** IMPLEMENTED (2026-12-01, codex) — implement r1 (Claude Opus 5.5, resumed after a usage-limit stop): U1–U5 checkpointed (`698d96df`, `3f641853`, `01c6ee90`, `7d9763c0`, `c999d6e6`); 18 criteria / 51 rows with boundary tests; three unlisted earlier tests re-anchored for DF2/DF5 (`h4_c2c`, `p49 c3c`, `p65 c1a`, declared); closing gate green.
+**Tracker:** APPROVED (2026-12-01, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the declared files of U1–U5 + close (`698d96df^..0e653f6a`); review-mode checks green (suite cr12 32/32, sidecar ctest 2/2 with C11 and C15, Vitest phone + settings 69 files / 544, typecheck); all 51 rows have a boundary test that fails on a wrong outcome; SY1 reading rule, SY6 one `metadata`, DF2 "no other wait" hold by reading; H1–H8 hold; 5 notes in `backlog_corrections/CR12_fewer_trips_and_fixes.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -516,3 +516,41 @@ The orchestrator builds the app from this branch for the work Mac (camera helper
   `p49 c3c` and `p65 c1a` (a ledger-filed photo is taken at the watcher event, 1 s before the helper's tick, DF5);
   `bindings.ts` regenerated (doc comments). Gate: build, `cargo test --workspace` (3081 + fixes green), clippy, fmt,
   sidecar 2/2, typecheck, `npm test` 199/1447 — all green.
+- **2026-12-01 review r1 (Opus 5.5, pipeline-reviewer): APPROVED_WITH_NOTES.**
+  - **Perimeter.** `git show --stat` of `698d96df`, `3f641853`, `01c6ee90`, `7d9763c0`, `c999d6e6`, `0e653f6a` = the
+    handoff's "Files changed" exactly (`74e44934` between U4 and U5 is the orchestrator's STATUS line only).
+    `crates/testkit/src/test_app.rs` was not needed (`handles()` exists).
+  - **Checks (Review mode, once each).** `cargo test -p psm-testkit --test suite -- cr12_sync:: cr12_fixes::
+    cr12_freezes::` 32 passed; `tools/sidecar/build.sh --stub --test` 2/2 (`cr12_c11a/b/c`, `cr12_c15a` ok);
+    `npx vitest run src/phone src/features/settings` 69 files / 544 passed; `npm run typecheck` clean. The
+    implementer's full-gate stamp (workspace, clippy, fmt, `npm test`) stands; nothing contradicts it.
+  - **Verified correct by reading.** SY1: `Feed::new(max(1, now_ms) × 1000)` from the App's clock; `rev` read
+    `SeqCst` before every view (`routes.rs` `with_session` for all seven action routes, `session` for `GET`); a
+    failed view leaves `session` out with 200; refusals keep `{error}` and `no-store`. The `capture` message's `rev`
+    counts the binding because `adapter.rs` now records the exposure before `apply_live` (every exposure still reaches
+    the hub). SY4: the five `CacheRule`s match §5's table row for row; `Versioned` only when `v` equals the served
+    file's current token; ETag `"<len>-<ms>"`, 304 on a match. SY5: the conditional `UPDATE` (strict `<`, so T+60 s
+    does not write, T+61 s does). SY6: one `metadata` per shown photo in `phone_view::image` (PH6c's `is_file` folded
+    into it); `ms=` on both `phone.request` emitters. SY3: `SessionSync` implements rules 1–5; `covered` (an older
+    Mac's view without `rev`) stops a read loop and is the only addition. DF1: `reach` is a non-blocking connect
+    bounded by `poll`; errno table as DF1; only `direct-ip:` endpoints probed, no SDK call when unreachable. DF2:
+    `session_switch` keeps A10's ticket, claims first, and moves only the Capture One part to a thread when claimed;
+    in that branch `activate`/`deactivate` already turn Capture One failures into `editor_not_following` and return
+    `Ok`, so nothing the person saw before is lost; tethered and remote paths stay inline. DF3: `NotFound` from
+    `media_readback` only → `ProductGone`; the three missing reasons counted per slot; block stored with the
+    session's `published_seq`, skipped while equal, lifted (and `verify_after` cleared) when it changes; other read
+    errors keep `VERIFY_RETRY`. DF5: `filed_delivery_size == len` → accepted at once, pending entry removed. DF4:
+    gaps at every hop count in the window of the frame that ends them (consistent in C++, hub, viewer and phone; the
+    guide says so). CP5a: one `compare-results` row, own then compared, `result={false}` inside both columns; the
+    own result follows a drag through `onShown`.
+  - **Tests.** Every row's test observes its outcome at the row's boundary and would fail on a wrong one (C3(c)
+    fails if the hub reports `Exposed` before the binding; C5(a) if each picture writes; C8(b) counts exactly two
+    reads; C12(a)/(d) time against a 1 500 ms Capture One delay; C14(a) ticks at the same monotonic time). Earlier
+    tests changed: those the plan lists, plus six declared ones (`lv2_phone_ws`, `cr5_live_measurements`,
+    `test_transport_manager`, `h4_c2c`, `p49 c3c`, `p65 c1a`), each re-anchored with its asserted outcome unchanged.
+  - **Assumptions.** None contradicts the book. `example_version` hashes the template id and file name, not the
+    file's time; safe because every example is written once under a new uuid name (`copy_example`, both writers).
+  - **H1–H8.** Hold: DF3 only reads the shop, less often; no RAW touched (DF5 only accepts earlier); Capture One only
+    through the existing provider; DF2 moves logic out of the Tauri command into `psm_integrations` (H8 improved);
+    C11 never leaves loopback.
+  - **Notes** (none blocks): `backlog_corrections/CR12_fewer_trips_and_fixes.md`.
