@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR18 — Installing a new version just works (changelog D29; book 11 "Updating to a new version", decisions 1–4)
 
-**Tracker:** IMPLEMENTED (2026-12-01, codex) — U1 `a4b5d4b0`, U2 `513aedaf`, U3 `96c85283`: bounded quit (4 s clean / 6 s hard, flushed log, SIGTERM = ⌘Q), the helper ends 2 s after its input closes, earlier-run helpers ended at start, installer + `release.sh` + `make_signing_identity.sh`; 21/21 rows tested; gate green (3202 Rust tests; `npm test` 1546/1547, the known intermittent p33 C4(d) passed alone); 5 declared deviations (incl. p42 c1c's changed behaviour).
+**Tracker:** CHANGES_REQUESTED (2026-12-01, opus) — review r1: one B1 (`R1-B1`, route production): `release.sh` step 3 checks the local signature with `codesign -dv`, which never prints `Authority=` (only `--verbose=2` does), so every release signed with the local identity stops at step 3 and no zip is written; fix = `codesign -dv --verbose=2` in `tools/release/release.sh` only. Everything else verified: perimeter = declared paths of U1–U3 + close; Review mode green (suite cr18 + p42 31/31, stub ctest 4/4, `camera::leftovers::` 2/2); 21/21 rows tested at their boundary; H1–H8 hold; 6 notes in `backlog_corrections/CR18_smooth_updates.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -413,3 +413,27 @@ as the rows say. (4) `p45` c2a's ctest count 2 → 4 (the two new CMake tests). 
 **Lesson for plans.** The suite has two runtimes on one data folder wherever a camera test restarts the app; a rule that
 acts on "a helper of an earlier run" meets them. All other restarting camera stems passed unchanged.
 **Stamp.** closing gate once on the U3 tree: npm build ok; `cargo test --workspace` 3202 passed / 0 failed; clippy and fmt clean; stub ctest 4/4; typecheck ok; `npm test` 1546/1547 (the known intermittent `p33_split_grid` C4(d), passed alone 7/7).
+
+### 2026-12-01 — review r1 (opus): CHANGES_REQUESTED
+**Verified correct.** Perimeter: `git show --stat` of `a4b5d4b0`, `513aedaf`, `96c85283` and the close commit equals the
+handoff's declared files, deviations included; nothing extra or missing. Review mode, once each: suite
+`cr18_smooth_updates:: p42_camera_runtime::` 31/31; `tools/sidecar/build.sh --stub --test` 4/4 (`eof_guard`,
+`version_build` with `"build":"<id>"`); `camera::leftovers::` 2/2. The implementer's closing-gate stamp stands. QT: nothing
+in the exit hook runs before `quit::run` starts its deadline (`handle.clone()` and the phone server's `OnceLock` read take
+no lock; the App's handles resolve inside "camera"); the TERM handler only `write`s one byte; `end_process` flushes before
+`_exit`. LO/IN4/M39: every signal goes to a pid picked by the start of its argument line under `<data>/camera/sony/<one
+segment>/camera-sidecar` or `<Applications>/Session Manager.app/Contents/MacOS/` (or the bundle id's pid); the camera
+runtime survives `App::reopen`, so production never meets two runtimes on one data folder (p42 c1c's change is a test of
+"the next run", correct by D29 decision 2). IN: the old app moves only after the copy is complete; the data folder is
+only listed. RS/SG: no personal name, path or secret. Every one of the 21 rows has a test at its boundary that fails on a
+wrong outcome. H1–H8 hold. No assumption contradicts the book.
+**Finding R1-B1 (B1, route production).** `tools/release/release.sh:144` reads `codesign -dv "$app"` and greps
+`Authority=<identity>`; `codesign -dv` prints no `Authority=` line (checked on this Mac: `-dv` on a Developer ID app → 0
+`Authority` lines; `-d --verbose=2` → 3). With the identity made (try-out step 1), every real release stops at step 3 with
+"The app is not signed by …" and writes no zip: book 11 decision 4 / RS2–RS4 cannot be reached. Correction: read the
+details with `codesign -dv --verbose=2 "$app"` (the guide `04` already names that command); the ad hoc branch
+(`Signature=adhoc`, present at `-dv`) is unchanged. Fix may touch: `tools/release/release.sh` only.
+**Notes** (6, `backlog_corrections/CR18_smooth_updates.md`): RS3's contract text names `codesign -dv` (the root of R1-B1);
+the deadline's `app.quit forced` line is lost after a clean quit's flush; the dry-run tests call `security find-identity`;
+three plan facts the implementer corrected (helper started at App open, p42 c1c, `in_own_process` with `_exit`); the
+installer's "could not be ended" stop says "Nothing was changed." after signalling; tracker actor `codex`.
