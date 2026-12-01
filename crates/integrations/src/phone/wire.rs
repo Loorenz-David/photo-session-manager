@@ -159,6 +159,27 @@ pub struct Hello {
     pub pairing: PairingRef,
     pub mac_name: String,
     pub features: Vec<&'static str>,
+    /// RQ4: which start of the server answered (16 lowercase hex characters, drawn at the
+    /// `PhoneServer`'s creation). Another value means the Mac forgot its request ids.
+    pub boot: String,
+}
+
+/// RQ1: the header that carries an action's request id.
+pub const REQUEST_HEADER: &str = "x-psm-request";
+
+/// RQ1: a request id is 1–64 characters of `[A-Za-z0-9_-]`; any other value is `invalid_value`.
+pub fn request_id(value: &str) -> Result<String, Error> {
+    let ok = (1..=64).contains(&value.len())
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    if ok {
+        Ok(value.to_owned())
+    } else {
+        Err(Error::InvalidValue(format!(
+            "{REQUEST_HEADER} must be 1–64 characters of A–Z, a–z, 0–9, _ or -"
+        )))
+    }
 }
 
 #[derive(Debug, Serialize)]

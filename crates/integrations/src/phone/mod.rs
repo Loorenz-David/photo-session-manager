@@ -7,6 +7,7 @@ pub mod clock;
 pub mod host;
 pub mod link;
 pub mod pairing;
+pub mod requests;
 pub(crate) mod routes;
 pub mod server;
 pub mod web_root;

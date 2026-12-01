@@ -1,7 +1,9 @@
 //! PH3–PH4: the phone's HTTP routes. Handlers parse, check the token and the session guard, call
 //! the core services on a blocking thread and serialize (H8: no rule lives here). Every API
-//! request logs `phone.request route= status= pairing= ms=` (never the token). CR12: answers carry
-//! the session revision and the new session (SY2); files carry SY4's cache headers.
+//! request logs `phone.request route= status= pairing= ms= request= repeat=` (never the token).
+//! CR12: answers carry the session revision and the new session (SY2); files carry SY4's cache
+//! headers. CR13: an action's `X-PSM-Request` id is acted on once while remembered, and a phone's
+//! actions are handled one at a time in arrival order (RQ1–RQ3, [`action`]).
 use std::{
     net::{IpAddr, SocketAddr},
     path::{Component, Path, PathBuf},
@@ -41,11 +43,12 @@ use crate::{
         auth::token_of,
         host::mac_name,
         pairing::PhonePairings,
+        requests::Outcome,
         server::Shared,
         wire::{
             self, CacheRule, ClassifyBody, ClassifyToDto, CompositionBody, CurrentBody, FEATURES,
-            FocusBody, Hello, MoveBody, MoveTargetDto, PairingRef, ResetBody, RetakeBody,
-            SessionBody,
+            FocusBody, Hello, MoveBody, MoveTargetDto, PairingRef, REQUEST_HEADER, ResetBody,
+            RetakeBody, SessionBody,
         },
     },
 };
@@ -122,15 +125,27 @@ fn status_of(error: &Error) -> StatusCode {
     StatusCode::from_u16(wire::error_code(error).0).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR)
 }
 
-/// `phone.request route= status= pairing= ms=` (SY6: `ms` from the handler's start to its
-/// response).
+/// `phone.request route= status= pairing= ms= request= repeat=` (SY6: `ms` from the handler's
+/// start to its response; RQ5: the request id or `-`, and whether it was a remembered repeat).
 fn log(route: &str, status: StatusCode, pairing: Option<i64>, started: Instant) {
+    log_request(route, status, pairing, started, None, false);
+}
+
+fn log_request(
+    route: &str,
+    status: StatusCode,
+    pairing: Option<i64>,
+    started: Instant,
+    request: Option<&str>,
+    repeat: bool,
+) {
     tracing::info!(
         target: "psm::phone",
-        "phone.request route={route} status={} pairing={} ms={}",
+        "phone.request route={route} status={} pairing={} ms={} request={} repeat={repeat}",
         status.as_u16(),
         pairing.map_or("none".into(), |id| id.to_string()),
-        started.elapsed().as_millis()
+        started.elapsed().as_millis(),
+        request.unwrap_or("-"),
     );
 }
 
@@ -228,6 +243,120 @@ where
             error_response(&error)
         }
     }
+}
+
+/// RQ1: the request id an action carries: none without the header, else the parsed value (a value
+/// that is not 1–64 of `[A-Za-z0-9_-]`, or not text, is `invalid_value`).
+fn request_of(headers: &HeaderMap) -> Result<Option<String>> {
+    headers
+        .get(REQUEST_HEADER)
+        .map(|value| {
+            value
+                .to_str()
+                .map_err(|_| Error::InvalidValue(format!("{REQUEST_HEADER} is not text")))
+                .and_then(wire::request_id)
+        })
+        .transpose()
+}
+
+/// An action POST (RQ1–RQ3, SY2). The phone's turn is taken before anything else, so its actions
+/// run one at a time in the order they reached the server; inside it, a remembered request id
+/// answers its first outcome (with `rev` and `session` read now) and nothing is done again;
+/// otherwise `f` runs and, with an id, its outcome is stored before the turn is released. `f`'s
+/// value is the answer's own fields; the session is added here.
+async fn action<F>(
+    shared: Arc<Shared>,
+    route: &'static str,
+    headers: &HeaderMap,
+    query: Option<&str>,
+    f: F,
+) -> Response
+where
+    F: FnOnce(&AppHandles) -> Result<serde_json::Value> + Send + 'static,
+{
+    let started = Instant::now();
+    let token = token_of(headers, query);
+    let request = request_of(headers);
+    let turn = match &token {
+        Some(token) => Some(shared.requests.turn(token).await),
+        None => None,
+    };
+    let id = request.as_ref().ok().cloned().flatten();
+    type Handled = (Option<i64>, bool, Outcome);
+    let joined = tokio::task::spawn_blocking(move || -> Handled {
+        let refused = |e: &Error| Outcome::Refused {
+            status: status_of(e).as_u16(),
+            body: wire::error_body(e),
+        };
+        let handles = match (shared.handles)() {
+            Ok(handles) => handles,
+            Err(e) => return (None, false, refused(&e)),
+        };
+        let pairing = match verify(&handles, token.as_deref()) {
+            Ok(pairing) => pairing,
+            Err(e) => return (None, false, refused(&e)),
+        };
+        crate::phone::ws::ensure_fed(&shared, &handles);
+        let id = match request {
+            Ok(id) => id,
+            Err(e) => return (Some(pairing.id), false, refused(&e)),
+        };
+        let now = handles.clock.now_ms();
+        let remembered = id
+            .as_deref()
+            .and_then(|id| shared.requests.recall(pairing.id, id, now));
+        let repeat = remembered.is_some();
+        let outcome = remembered.unwrap_or_else(|| {
+            let outcome = match f(&handles) {
+                Ok(fields) => Outcome::Done(fields),
+                Err(e) => refused(&e),
+            };
+            if let Some(id) = id.as_deref() {
+                shared
+                    .requests
+                    .store(pairing.id, id, outcome.clone(), handles.clock.now_ms());
+            }
+            outcome
+        });
+        let answered = match outcome {
+            Outcome::Done(fields) => Outcome::Done(with_session(&shared, &handles, fields)),
+            refusal => refusal,
+        };
+        (Some(pairing.id), repeat, answered)
+    })
+    .await
+    .unwrap_or_else(|e| {
+        let e = Error::InvalidData(e.to_string());
+        (
+            None,
+            false,
+            Outcome::Refused {
+                status: status_of(&e).as_u16(),
+                body: wire::error_body(&e),
+            },
+        )
+    });
+    let (pairing, repeat, outcome) = joined;
+    let response = match outcome {
+        Outcome::Done(value) => {
+            log_request(
+                route,
+                StatusCode::OK,
+                pairing,
+                started,
+                id.as_deref(),
+                repeat,
+            );
+            (StatusCode::OK, Json(value)).into_response()
+        }
+        Outcome::Refused { status, body } => {
+            let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+            log_request(route, status, pairing, started, id.as_deref(), repeat);
+            cached((status, Json(body)).into_response(), CacheRule::NoStore)
+        }
+    };
+    drop(turn);
+    response
 }
 
 /// The `v` of a picture's URL (SY4), if any.
@@ -410,6 +539,7 @@ async fn manifest(State(shared): Shared_, headers: HeaderMap, RawQuery(q): RawQu
 
 async fn hello(State(shared): Shared_, headers: HeaderMap, RawQuery(q): RawQuery) -> Response {
     let host = shared.host.clone();
+    let boot = shared.boot.clone();
     api(
         shared,
         "/api/phone/v1/hello",
@@ -423,6 +553,7 @@ async fn hello(State(shared): Shared_, headers: HeaderMap, RawQuery(q): RawQuery
                 },
                 mac_name: mac_name(host.as_ref()),
                 features: FEATURES.to_vec(),
+                boot: boot.clone(),
             })
         },
     )
@@ -460,20 +591,16 @@ async fn capture(
     RawQuery(q): RawQuery,
     bytes: axum::body::Bytes,
 ) -> Response {
-    let feed = shared.clone();
-    api(
+    action(
         shared,
         "/api/phone/v1/capture",
-        token_of(&headers, q.as_deref()),
-        move |h, _| {
+        &headers,
+        q.as_deref(),
+        move |h| {
             let b: SessionBody = body(&bytes)?;
             guard(h, b.session_id)?;
             let id = CameraService::new(h.camera.as_ref(), h.health.as_ref()).capture()?;
-            Ok(with_session(
-                &feed,
-                h,
-                serde_json::json!({"capture_id": id.0}),
-            ))
+            Ok(serde_json::json!({"capture_id": id.0}))
         },
     )
     .await
@@ -537,12 +664,12 @@ async fn current(
     RawQuery(q): RawQuery,
     bytes: axum::body::Bytes,
 ) -> Response {
-    let feed = shared.clone();
-    api(
+    action(
         shared,
         "/api/phone/v1/current",
-        token_of(&headers, q.as_deref()),
-        move |h, _| {
+        &headers,
+        q.as_deref(),
+        move |h| {
             let b: CurrentBody = body(&bytes)?;
             guard(h, b.session_id)?;
             h.camera_runtime.current_shots().set(
@@ -552,7 +679,7 @@ async fn current(
                 b.container_id.map_or(Current::Free, Current::Shot),
                 h.clock.now_ms(),
             )?;
-            Ok(with_session(&feed, h, OK()))
+            Ok(OK())
         },
     )
     .await
@@ -564,16 +691,16 @@ async fn retake(
     RawQuery(q): RawQuery,
     bytes: axum::body::Bytes,
 ) -> Response {
-    let feed = shared.clone();
-    api(
+    action(
         shared,
         "/api/phone/v1/retake",
-        token_of(&headers, q.as_deref()),
-        move |h, _| {
+        &headers,
+        q.as_deref(),
+        move |h| {
             let b: RetakeBody = body(&bytes)?;
             guard(h, b.session_id)?;
             template_placement::retake(&hand(h), b.session_id, b.container_id)?;
-            Ok(with_session(&feed, h, OK()))
+            Ok(OK())
         },
     )
     .await
@@ -587,34 +714,28 @@ async fn move_photo(
     bytes: axum::body::Bytes,
 ) -> Response {
     let route = "/api/phone/v1/photos/{id}/move";
-    let feed = shared.clone();
-    api(
-        shared,
-        route,
-        token_of(&headers, q.as_deref()),
-        move |h, _| {
-            let b: MoveBody = body(&bytes)?;
-            guard(h, b.session_id)?;
-            phone_view::session_photo(h.store.as_ref(), Some(b.session_id), photo_id)?;
-            let target = match b.target {
-                MoveTargetDto::Container { container_id } => {
-                    MoveTarget::Container(template_placement::container_final_no(
-                        h.store.as_ref(),
-                        b.session_id,
-                        container_id,
-                    )?)
-                }
-                MoveTargetDto::MainPosition { position } => MoveTarget::MainPosition(position),
-                MoveTargetDto::ExtraEnd => MoveTarget::ExtraEnd,
-                MoveTargetDto::Condition { position } => MoveTarget::Condition(position),
-                MoveTargetDto::ConditionEnd => MoveTarget::ConditionEnd,
-                MoveTargetDto::ExtraInsert { index } => MoveTarget::ExtraInsert(index),
-                MoveTargetDto::ConditionInsert { index } => MoveTarget::ConditionInsert(index),
-            };
-            template_placement::move_to(&hand(h), photo_id, target)?;
-            Ok(with_session(&feed, h, OK()))
-        },
-    )
+    action(shared, route, &headers, q.as_deref(), move |h| {
+        let b: MoveBody = body(&bytes)?;
+        guard(h, b.session_id)?;
+        phone_view::session_photo(h.store.as_ref(), Some(b.session_id), photo_id)?;
+        let target = match b.target {
+            MoveTargetDto::Container { container_id } => {
+                MoveTarget::Container(template_placement::container_final_no(
+                    h.store.as_ref(),
+                    b.session_id,
+                    container_id,
+                )?)
+            }
+            MoveTargetDto::MainPosition { position } => MoveTarget::MainPosition(position),
+            MoveTargetDto::ExtraEnd => MoveTarget::ExtraEnd,
+            MoveTargetDto::Condition { position } => MoveTarget::Condition(position),
+            MoveTargetDto::ConditionEnd => MoveTarget::ConditionEnd,
+            MoveTargetDto::ExtraInsert { index } => MoveTarget::ExtraInsert(index),
+            MoveTargetDto::ConditionInsert { index } => MoveTarget::ConditionInsert(index),
+        };
+        template_placement::move_to(&hand(h), photo_id, target)?;
+        Ok(OK())
+    })
     .await
 }
 
@@ -627,23 +748,17 @@ async fn classify_photo(
     bytes: axum::body::Bytes,
 ) -> Response {
     let route = "/api/phone/v1/photos/{id}/classify";
-    let feed = shared.clone();
-    api(
-        shared,
-        route,
-        token_of(&headers, q.as_deref()),
-        move |h, _| {
-            let b: ClassifyBody = body(&bytes)?;
-            guard(h, b.session_id)?;
-            phone_view::session_photo(h.store.as_ref(), Some(b.session_id), photo_id)?;
-            let to = match b.to {
-                ClassifyToDto::Main => ClassifyTo::Main,
-                ClassifyToDto::Condition => ClassifyTo::Condition,
-            };
-            template_placement::classify_to(&hand(h), photo_id, to)?;
-            Ok(with_session(&feed, h, OK()))
-        },
-    )
+    action(shared, route, &headers, q.as_deref(), move |h| {
+        let b: ClassifyBody = body(&bytes)?;
+        guard(h, b.session_id)?;
+        phone_view::session_photo(h.store.as_ref(), Some(b.session_id), photo_id)?;
+        let to = match b.to {
+            ClassifyToDto::Main => ClassifyTo::Main,
+            ClassifyToDto::Condition => ClassifyTo::Condition,
+        };
+        template_placement::classify_to(&hand(h), photo_id, to)?;
+        Ok(OK())
+    })
     .await
 }
 
@@ -655,20 +770,14 @@ async fn delete_photo(
     bytes: axum::body::Bytes,
 ) -> Response {
     let route = "/api/phone/v1/photos/{id}/delete";
-    let feed = shared.clone();
-    api(
-        shared,
-        route,
-        token_of(&headers, q.as_deref()),
-        move |h, _| {
-            let b: SessionBody = body(&bytes)?;
-            guard(h, b.session_id)?;
-            phone_view::session_photo(h.store.as_ref(), Some(b.session_id), photo_id)?;
-            ReviewService::new(h.store.as_ref(), h.clock.as_ref(), h.history.as_ref())
-                .delete_announced(h.events.as_ref(), photo_id)?;
-            Ok(with_session(&feed, h, OK()))
-        },
-    )
+    action(shared, route, &headers, q.as_deref(), move |h| {
+        let b: SessionBody = body(&bytes)?;
+        guard(h, b.session_id)?;
+        phone_view::session_photo(h.store.as_ref(), Some(b.session_id), photo_id)?;
+        ReviewService::new(h.store.as_ref(), h.clock.as_ref(), h.history.as_ref())
+            .delete_announced(h.events.as_ref(), photo_id)?;
+        Ok(OK())
+    })
     .await
 }
 
@@ -681,25 +790,15 @@ async fn save_composition(
     bytes: axum::body::Bytes,
 ) -> Response {
     let route = "/api/phone/v1/photos/{id}/composition";
-    let feed = shared.clone();
-    api(
-        shared,
-        route,
-        token_of(&headers, q.as_deref()),
-        move |h, _| {
-            let b: CompositionBody = body(&bytes)?;
-            guard(h, b.session_id)?;
-            phone_view::session_photo(h.store.as_ref(), Some(b.session_id), photo_id)?;
-            let saved = h
-                .compositions
-                .set_at_revision(photo_id, b.revision, b.values)?;
-            Ok(with_session(
-                &feed,
-                h,
-                serde_json::json!({"revision": saved.revision}),
-            ))
-        },
-    )
+    action(shared, route, &headers, q.as_deref(), move |h| {
+        let b: CompositionBody = body(&bytes)?;
+        guard(h, b.session_id)?;
+        phone_view::session_photo(h.store.as_ref(), Some(b.session_id), photo_id)?;
+        let saved = h
+            .compositions
+            .set_at_revision(photo_id, b.revision, b.values)?;
+        Ok(serde_json::json!({"revision": saved.revision}))
+    })
     .await
 }
 
@@ -712,23 +811,13 @@ async fn reset_composition(
     bytes: axum::body::Bytes,
 ) -> Response {
     let route = "/api/phone/v1/photos/{id}/composition/reset";
-    let feed = shared.clone();
-    api(
-        shared,
-        route,
-        token_of(&headers, q.as_deref()),
-        move |h, _| {
-            let b: ResetBody = body(&bytes)?;
-            guard(h, b.session_id)?;
-            phone_view::session_photo(h.store.as_ref(), Some(b.session_id), photo_id)?;
-            let saved = h.compositions.reset_at_revision(photo_id, b.revision)?;
-            Ok(with_session(
-                &feed,
-                h,
-                serde_json::json!({"revision": saved.revision}),
-            ))
-        },
-    )
+    action(shared, route, &headers, q.as_deref(), move |h| {
+        let b: ResetBody = body(&bytes)?;
+        guard(h, b.session_id)?;
+        phone_view::session_photo(h.store.as_ref(), Some(b.session_id), photo_id)?;
+        let saved = h.compositions.reset_at_revision(photo_id, b.revision)?;
+        Ok(serde_json::json!({"revision": saved.revision}))
+    })
     .await
 }
 

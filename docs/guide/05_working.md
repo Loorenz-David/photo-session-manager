@@ -35,7 +35,7 @@ removed. To look at the phone page without a phone, `npm run dev` and open `http
 phone-sized browser window (it shows the pairing text: the dev server is not the Mac's phone server; for the full app
 open `http://localhost:8686/phone/?pair=<token>` from a pairing link while the app runs). Phone tests:
 `npx vitest run src/phone` (from `apps/desktop`); server rows `cargo test -p psm-testkit --test suite -- lv2_phone_http::
-lv2_phone_ws:: lv3_server_carry::`. Log lines: `phone.server listening port=… addresses=…`, `phone.request route=… status=… pairing=… ms=…` (CR12: `ms` the handler's time; a slow `GET /session` shows here),
+lv2_phone_ws:: lv3_server_carry::`. Log lines: `phone.server listening port=… addresses=…`, `phone.request route=… status=… pairing=… ms=… request=… repeat=…` (CR12: `ms` the handler's time; a slow `GET /session` shows here; CR13: `request` the action's `X-PSM-Request` id or `-`, `repeat=true` = a resend the Mac answered from memory without acting again),
 `phone.viewer opened … via=` / `phone.viewer closed … reason= heard_ms_ago= life_ms= frames= bytes=`, `live.viewer …`
 (every 10 s per phone), `live.link …`, `phone.client_stats …` (CR5, the table below), `current_shot.bound …`. `psm-desktop` builds only when `apps/desktop/dist/` exists
 (`tauri.conf.json` bundles it as `phone-web/`).

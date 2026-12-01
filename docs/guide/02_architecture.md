@@ -1303,7 +1303,19 @@ the direct adapter only.
   409 `composition_changed`, 409 `frame_unknown`) (each with the session guard: a non-active
   `session_id` is 409 `session_changed`), GET `photos/<id>/preview`, `containers/<id>/example`. Handlers only parse,
   check auth and the guard, call core services on a blocking thread and serialize (H8). Log
-  `phone.request route= status= pairing= ms=` (never the token; `ms` = the handler's start to its response, CR12 SY6).
+  `phone.request route= status= pairing= ms= request= repeat=` (never the token; `ms` = the handler's start to its
+  response, CR12 SY6; `request` = the action's request id or `-`, `repeat=true` when a remembered id was answered, CR13
+  RQ5).
+- **Request ids and one action at a time (CR13 RQ1–RQ4; `routes.rs::action`, `phone/requests.rs::RecentRequests`).** Every
+  action POST (`capture`, `current`, `retake`, `move`, `classify`, `delete`, the two composition routes) may carry
+  `X-PSM-Request: <id>` (`wire::REQUEST_HEADER`; 1–64 of `[A-Za-z0-9_-]`, `wire::request_id`, else 400 `invalid_value`,
+  nothing done; the bodies are unchanged; `focus` takes none). A phone's action POSTs take its **turn** first (a fair
+  `tokio::sync::Mutex` per token, so they run one at a time in arrival order) and release it after the outcome is stored.
+  Inside the turn a remembered id answers its first outcome — the result fields (`ok`, `capture_id`, `revision`) with
+  `rev` and `session` read now, or the same refusal — and nothing is done again. Per pairing, in memory: the last
+  `REQUEST_MEMORY_COUNT` (64) ids for `REQUEST_MEMORY_MS` (10 min, the App's clock); two pairings never share one.
+  `GET /hello` carries `boot` (16 lowercase hex characters drawn with `getrandom` when the `PhoneServer` is created):
+  a different `boot` tells the phone the Mac relaunched and forgot its ids.
 - **Revision and answers (CR12 SY1, SY2).** `ws.rs::Feed.rev` is the session revision: seeded at
   `max(1, clock.now_ms()) × 1000` when the `PhoneServer` is created (the App's clock through the handles, so a relaunched
   Mac counts higher), +1 per `session` message. `GET /session` → `{session, rev}`; `current`, `retake`, `move`,

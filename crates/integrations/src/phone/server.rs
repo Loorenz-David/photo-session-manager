@@ -29,6 +29,7 @@ use crate::{
     phone::{
         host::HostInfo,
         link::{LinkProbe, link_line},
+        requests::RecentRequests,
         ws::{Feed, PhoneOutlet},
     },
 };
@@ -172,6 +173,20 @@ pub(crate) struct Shared {
     pub link: Arc<dyn LinkProbe>,
     pub sockets: Sockets,
     pub feed: Feed,
+    /// RQ4: this start of the server (16 lowercase hex characters).
+    pub boot: String,
+    /// RQ2–RQ3: each pairing's turn and remembered request ids.
+    pub requests: RecentRequests,
+}
+
+/// RQ4: 8 random bytes as 16 lowercase hex characters (`getrandom`; the clock if it fails, so a
+/// server always has a start that differs from the last one).
+fn draw_boot(now_ms: i64) -> String {
+    let mut bytes = [0u8; 8];
+    if getrandom::fill(&mut bytes).is_err() {
+        bytes = now_ms.to_le_bytes();
+    }
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 struct Listening {
@@ -227,6 +242,8 @@ impl PhoneServer {
                 link: config.link,
                 sockets: Sockets::default(),
                 feed: Feed::new(seed),
+                boot: draw_boot(now_ms),
+                requests: RecentRequests::default(),
             }),
             state: Mutex::new(State {
                 enabled: config.enabled,
