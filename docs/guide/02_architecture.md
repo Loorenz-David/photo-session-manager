@@ -1357,7 +1357,10 @@ success is remembered and at most `FOCUS_FRESH_MS` (10 s, `domain/camera.rs`) ol
   `current`, `retake`, `photos/<id>/move` (LV8: also the kinds `extra_insert {index}`, `condition_insert {index}`),
   `photos/<id>/classify {to: "main" | "condition"}` (LV8), `photos/<id>/delete`, `photos/<id>/composition {revision,
   values}` and `photos/<id>/composition/reset {revision}` (LV10, PH4b: both answer `{revision}`; 400 `composition_invalid`,
-  409 `composition_changed`, 409 `frame_unknown`) (each with the session guard: a non-active
+  409 `composition_changed`, 409 `frame_unknown`), CR16 QF4 `exposures/<id>/composition {revision, values}` and
+  `exposures/<id>/composition/reset {revision}` (a framing on a shot's quick picture, `QuickFraming`: `{revision}` the
+  held one or, once the photo arrived, the photo's; 404 `not_found` without a quick picture or held row, 400, 409 as the
+  photo routes) (each with the session guard: a non-active
   `session_id` is 409 `session_changed`), GET `photos/<id>/preview`, `containers/<id>/example`. Handlers only parse,
   check auth and the guard, call core services on a blocking thread and serialize (H8). Log
   `phone.request route= status= pairing= ms= request= repeat= view=` (never the token; `ms` = the handler's start to its
@@ -1535,6 +1538,14 @@ success is remembered and at most `FOCUS_FRESH_MS` (10 s, `domain/camera.rs`) ol
     open. A `shot_filled` refusal of a shot choice whose shot a pending capture names is dropped without its notice.
     `predict` binds a capture to `action.shot` when given (a container not among the shots → none), else the current
     shot (case 28 `capture_named_shot` of the case file).
+  - **Reframe on a quick picture (CR16 QF7; `Dock.tsx` `onReframeQuick`, `state.ts::framedQuick`, `PhoneApp.tsx`
+    `reframeQuick`).** A tap on a waiting tile whose `QuickRef` (the Mac's, not the phone's `{local}`) has a
+    `composition` opens `ReframeEditor` on a stand-in image (`photo_id` −exposure, the `QuickRef`'s composition and
+    revision) with `src` = the quick route's URL; the editor keeps it while open, also when the photo arrives. Done makes
+    the pending action `compose_quick {exposure_id, revision, values}` (Reset then Done: `compose_quick_reset`), posted
+    to the exposure routes whatever the prediction aimed at. `predict`: the image whose `exposure_id` is that exposure
+    takes the values as a photo save (same values → nothing; revision + 1); else the `QuickRef` with that exposure takes
+    them (revision + 1); else `not_found` (cases 29 `compose_quick`, 30 `compose_quick_reset`).
   - **The shutter (CR14 QP7).** `onCapture` makes a `capture` pending action: `predict` binds the current shot (it
     becomes `incoming`, CS5) and moves the current shot as `advance_after_binding` does; in Free one more waiting tile
     (Condition, or the end of Main untemplated) and the first shot not taken. Its `local` is an object URL of

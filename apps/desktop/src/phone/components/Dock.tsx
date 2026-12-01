@@ -2,7 +2,7 @@ import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayo
 import { exampleUrl, type PhoneSession, type PhoneShot, waitingUrl } from '../api';
 import { arrangementKey, type Drop, dropTarget, type Home } from '../arrange';
 import { buzz, DOCK, DRAG, HAPTIC } from '../gestures';
-import { type DockTile, dockTiles, isWaiting, pad, tileImage, waitingPicture } from '../state';
+import { type DockTile, dockTiles, type FramedQuick, framedQuick, isWaiting, pad, tileImage, waitingPicture } from '../state';
 import { PhotoImage, WaitingImage } from './PhotoImage';
 
 type Pointer = ReactPointerEvent<HTMLDivElement>;
@@ -23,6 +23,8 @@ type Props = {
   testId?: string;
   /** The Preview's strip outlines the photo shown (plan point P11) instead of the current shot. */
   marked?: number;
+  /** CR16 QF7: a tap on a waiting tile whose quick picture has a framing (it opens Reframe on that picture). */
+  onReframeQuick?: (quick: FramedQuick) => void;
 };
 
 /** The marked tile is kept this far inside the strip's visible edges. */
@@ -84,7 +86,7 @@ const same = (a: Drop | null, b: Drop | null) => JSON.stringify(a) === JSON.stri
  * Condition images, to the other group's end). Targets are computed from the tiles' homes measured
  * at lift, never from where they are drawn while they slide. No HTML5 drag and drop.
  */
-export function Dock({ token, view, rotated, enabled, onSelect, onDrop, pending, testId = 'dock', marked }: Props) {
+export function Dock({ token, view, rotated, enabled, onSelect, onDrop, pending, testId = 'dock', marked, onReframeQuick }: Props) {
   const tiles = dockTiles(view);
   const arrangement = arrangementKey(view);
   // A timer started at the press reads the strip as it is when it fires.
@@ -315,8 +317,12 @@ export function Dock({ token, view, rotated, enabled, onSelect, onDrop, pending,
     const tap = now.phase === 'pressing';
     finish(false);
     const tile = tap ? nearest(event.clientX) : undefined;
-    // A photo on its way takes no tap: there is nothing to open yet, and its shot is taken (CS4).
-    if (tile && !isWaiting(tile)) onSelect(tile);
+    // A photo on its way is not selected: there is no photo to open yet, and its shot is taken (CS4). CR16 QF7: a tap
+    // on one whose quick picture has a framing opens Reframe on that picture.
+    if (!tile) return;
+    if (!isWaiting(tile)) return onSelect(tile);
+    const quick = framedQuick(tile);
+    if (quick) onReframeQuick?.(quick);
   };
 
   /** PH9.4: the phone took the touch away (a call, a system gesture). */

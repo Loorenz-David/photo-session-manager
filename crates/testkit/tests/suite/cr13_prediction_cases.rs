@@ -272,6 +272,20 @@ fn request_of(action: &Value) -> (String, Value) {
             format!("/api/phone/v1/photos/{photo}/composition/reset"),
             json!({"session_id": s, "revision": action["revision"]}),
         ),
+        "compose_quick" => (
+            format!(
+                "/api/phone/v1/exposures/{}/composition",
+                action["exposure_id"]
+            ),
+            json!({"session_id": s, "revision": action["revision"], "values": action["values"]}),
+        ),
+        "compose_quick_reset" => (
+            format!(
+                "/api/phone/v1/exposures/{}/composition/reset",
+                action["exposure_id"]
+            ),
+            json!({"session_id": s, "revision": action["revision"]}),
+        ),
         other => panic!("unknown action {other}"),
     }
 }
@@ -413,7 +427,56 @@ fn capture_case_with(
     json!({"name": name, "before": masked(before), "action": action, "after": masked(view["session"].clone())})
 }
 
-/// The 25 cases of the plan, in its order, then CR14's two shutter cases (26, 27), then CR15's named shot (28).
+/// CR16 `FRAMING`: a 1:1 framing on the 1024 × 680 live frame.
+fn quick_framing_json() -> Value {
+    json!({
+        "kind": "normal", "shape": "1:1", "orientation": "named", "quarter_turns": 0,
+        "flip": "none", "straighten": 0.0,
+        "rect": {"x": 0.3, "y": 0.1, "w": 0.4 * 680.0 / 1024.0, "h": 0.4},
+    })
+}
+
+/// CR16 C11(a) (QF4, QF7): fixture U1, past the files' windows, B current, one 1024 × 680 live frame, a shutter bound
+/// to B (its quick picture kept). With `saved`, `FRAMING` is saved on the exposure first (revision 1) and the action
+/// is the reset; else the action saves `FRAMING`.
+fn quick_case(name: &str, saved: bool) -> Value {
+    let a = TestApp::with_camera().unwrap();
+    let (s, ids) = build_u1(&a);
+    // As `capture_case`: past FIFO_WINDOW_MS and LATE_REPORT_MS from the fixture's files.
+    a.clock.advance(310_000);
+    set(&a, s, Current::Shot(ids.containers[1]));
+    a.live_hub()
+        .source_started(psm_core::domain::camera::Link::Wireless, 1);
+    a.live_hub().publish(psm_core::domain::live::CameraFrame {
+        source: 1,
+        frame_no: 1,
+        width: 1024,
+        height: 680,
+        jpeg: SyntheticJpeg::rgb(1024, 680, [30, 120, 200]),
+        link: psm_core::domain::camera::Link::Wireless,
+    });
+    let e = expose(&a, 300);
+    if saved {
+        psm_core::services::quick_framing::QuickFraming::new(&a.app.compositions)
+            .save(e, 0, serde_json::from_value(quick_framing_json()).unwrap())
+            .unwrap();
+        case(
+            name,
+            &a,
+            json!({"kind": "compose_quick_reset", "session_id": s, "exposure_id": e, "revision": 1}),
+        )
+    } else {
+        case(
+            name,
+            &a,
+            json!({"kind": "compose_quick", "session_id": s, "exposure_id": e, "revision": 0,
+                "values": quick_framing_json()}),
+        )
+    }
+}
+
+/// The 25 cases of the plan, in its order, then CR14's two shutter cases (26, 27), then CR15's named shot (28), then
+/// CR16's framing on a quick picture (29, 30; 30 starts from 29's saved framing).
 fn cases() -> Vec<Value> {
     let mut v = vec![
         u1_case(
@@ -570,6 +633,8 @@ fn cases() -> Vec<Value> {
         |ids| Current::Shot(ids.containers[1]),
         |ids| Some(json!({"container_id": ids.containers[2]})),
     ));
+    v.push(quick_case("compose_quick", false));
+    v.push(quick_case("compose_quick_reset", true));
     v
 }
 
@@ -589,7 +654,7 @@ fn cr13_c4a_the_case_file_is_what_the_mac_answers() {
         .iter()
         .map(|c| c["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names.len(), 28);
+    assert_eq!(names.len(), 30);
     let path = case_file();
     if std::env::var("PSM_WRITE_CASES").as_deref() == Ok("1") {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();

@@ -7,7 +7,7 @@
 import { composedLayout } from '@/features/compose/composed';
 import { OVERLAY_ORDER, type OverlayKind } from '@/features/compose/useComposePrefs';
 import type { CompositionValues, Frame } from '@/services/compositions';
-import type { Hello, PhoneImage, PhoneSession, PhoneShot, WaitingPicture } from './api';
+import type { Hello, PhoneComposition, PhoneImage, PhoneSession, PhoneShot, QuickRef, WaitingPicture } from './api';
 import { ratioLabel } from './geometry';
 import { type PendingAction, predict, shownOf, taken } from './predict';
 import type { CameraMessage } from './socket';
@@ -459,6 +459,19 @@ export const isWaiting = (tile: DockTile): boolean => tile.kind === 'incoming' |
 export function waitingPicture(tile: DockTile): WaitingPicture | null {
   if (tile.kind === 'incoming') return tile.quick;
   return tile.kind === 'shot' && isWaiting(tile) ? tile.shot.quick ?? null : null;
+}
+
+/** CR16 QF3: a quick picture of the Mac's with the framing held on it. */
+export type FramedQuick = QuickRef & { composition: PhoneComposition };
+
+/**
+ * CR16 QF7: the quick picture a waiting tile can be reframed on: the Mac's (not the phone's own frame) and with its
+ * framing (`null`: none, the tile takes no tap, PH6b).
+ */
+export function framedQuick(tile: DockTile): FramedQuick | null {
+  const picture = waitingPicture(tile);
+  if (!picture || 'local' in picture || !picture.composition) return null;
+  return { ...picture, composition: picture.composition };
 }
 
 /** What an open preview shows: a template shot's photo, an extra Main image, or a Condition image. */

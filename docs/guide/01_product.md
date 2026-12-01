@@ -295,7 +295,17 @@ label printed itself. Same key and store as conversations; labels need the scope
     second) on that shot at once and moves to the next shot straight away, as the Mac will; the Mac's quick picture
     replaces it once loaded; if the camera does not fire, the shot comes back with "Not taken. Try again." **Reframe**
     works on a photo showing its quick picture, from the moment its file has reached the Mac (a few seconds after the
-    shutter); a waiting tile takes no tap. **CR15:** the Mac's window may now read the quick-picture folder, so the Mac
+    shutter); a waiting tile takes no tap. **CR16 (framing on the quick picture, book 10J LV-D24 (4)):** framing opens
+    on the quick picture at once, before the photo exists. **On the phone** a tap on a waiting tile that shows the Mac's
+    quick picture (the dock, the Preview's strip; a shot, or a group's waiting tile) opens Reframe on it, starting from
+    the framing the photo would get (the shot's shape, zoom and position); Done shows the crop at once. **On the Mac** a
+    click on a waiting container (or the waiting tile of a session without a template) opens Compose on the quick
+    picture; the editor goes on with the photo once it has arrived, and Compose on a photo still showing its quick
+    picture shows that picture. The crop becomes the photo's crop when the photo arrives (marked as framed by hand, so
+    the shot's own framing is not applied over it); a crop saved just after the photo arrived still counts, unless
+    someone changed the photo's framing in between ("Framing changed on the Mac. Open Reframe again."). A retake starts
+    from the shot's framing again; a shot without a quick picture (live was off) still has nothing to frame until its
+    photo arrives. A waiting tile without a quick picture still takes no tap. **CR15:** the Mac's window may now read the quick-picture folder, so the Mac
     really shows it (containers, tiles, the large view), and the hover peek and the search window's pinned photo show it
     too.
   - **The shutter first (CR15, book 10J LV-D24 (1), (2), (5), (6)).** The phone sends the shutter the moment it is
@@ -457,6 +467,7 @@ label printed itself. Same key and store as conversations; labels need the scope
 | 10J the phone's playout ≤ 150 ms and the `clock` text; reconnect when shown again (CR6·U3, PB, CK, RV) | `apps/desktop/src/phone/{playout.ts, clock.ts, socket.ts}`, `crates/integrations/src/phone/{clock.rs, ws.rs, client_stats.rs}` | `10J` §Architecture (Delivery): frames drawn as they arrive; PH5 lists no `clock` text | orchestrator (`master_plan_corrections.md` §5 PB, CK, RV) |
 | 10G §11 rule 4 'a photo already placed keeps its place' = it keeps its **shot** (its slot is remapped to the same container's number when a change of rule renumbers; CR8 RU3) | `services/template_rules.rs::settle` (`remap`), `session_template_rules` | `10G` §11 rule 4 "keeps its place and framing" | orchestrator (`master_plan_corrections.md` §5 RU3, §8 v6) |
 | 10G §12 rule 4 'once dragged in a set' = once the **Original's shots are reordered** in that set; a drag that only moves an added shot among the Original's shots keeps the set following the Original (CR10 RE1 amended) | `services/template_rules.rs::rule_shots_order_set`, `mechanisms/template.rs::sequences` | `10G` §12 rule 4 "once dragged in a set, that set keeps its own order" | orchestrator (`master_plan_corrections.md` §5 RE1 v7, §8 v7) |
+| 10J LV-D24 (4) "framing opens on the quick picture at once": a framing saved **after** the photo arrived (an editor opened on the quick picture before) goes to the photo unless the photo's framing changed since the arrival (then refused "Framing changed on the Mac. Open Reframe again."); a reset there stores the photo reset's default framing (CR16 QF4 (d), QF5) | `crates/core/src/services/quick_framing.rs`, `held_framings` table | `10J` LV-D24 (4) names only "the framing set there is the photo's framing when the real picture arrives" | orchestrator (CR16) |
 | 10J LV-D23 (3) "crop and frame on the quick picture" = once the photo's file has reached the Mac (≈ 1–5 s after the shutter on Wi-Fi); before that the waiting tile shows the quick picture and takes no tap (CR14 QP5) | `crates/core/src/services/arrival.rs` (the quick frame at arrival), `apps/desktop/src/phone/components/PhotoDrawer.tsx` (`canReframe`) | `10J` LV-D23 (3) "the person can crop and frame on the quick picture" | orchestrator (`master_plan_corrections.md` §8 v8) |
 | 10J LV-D24 (2) "no second focusing" also holds for the Mac's own shutter (every app capture through the direct camera; the camera body's own button is the camera's) (CR15 SF4) | `crates/integrations/src/camera/direct/adapter.rs` (`FocusMemory`, `capture`) | `10J` LV-D24 (2) speaks of the person tapping to focus on the phone and the shutter | orchestrator (`master_plan_corrections.md` §8 v9) |
 | 10J LV-D22 'holding live in the Preview' = the Preview's hold over the template (it shows no live): simplified view removes its TEMPLATE pill and the overlay bar's word (CR7·U1, SV4) | `apps/desktop/src/phone/components/Preview.tsx` (`simple`) | `10J` LV-D22 (1) "while holding live in the Preview" | orchestrator |

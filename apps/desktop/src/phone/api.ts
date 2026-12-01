@@ -69,9 +69,15 @@ export type PhoneImage = {
    * loading sweep until Capture One's preview replaces it. Absent from an older Mac.
    */
   quick?: boolean;
+  /** CR16 QF3: the exposure of the photo's delivery (`null`: none, e.g. an import; absent from an older Mac). */
+  exposure_id?: number | null;
 };
-/** CR14 QP3: a shot's quick picture on the Mac (`/exposures/<exposure_id>/quick?v=<v>`). */
-export type QuickRef = { exposure_id: number; v: string };
+/**
+ * CR14 QP3: a shot's quick picture on the Mac (`/exposures/<exposure_id>/quick?v=<v>`). CR16 QF3: the framing on it
+ * (its saved values, else the framing its photo would get at arrival) on the quick frame, and its revision (0 before
+ * any save); absent from an older Mac.
+ */
+export type QuickRef = { exposure_id: number; v: string; revision?: number; composition?: PhoneComposition | null };
 /** CR14 QP7: the phone's own last drawn frame (an object URL), shown on the shot its shutter fired until the Mac's picture has loaded. */
 export type LocalPicture = { local: string };
 /** What a shot on its way shows: the Mac's quick picture or the phone's own frame. */
@@ -213,6 +219,16 @@ export const saveComposition = (token: string, photo_id: number, session_id: num
 /** PH4b: Done after Reset: the Mac's own default framing, behind the same revision check. */
 export const resetComposition = (token: string, photo_id: number, session_id: number, revision: number, requestId: string) =>
   request<{ revision: number } & ActionAnswer>('POST', `/photos/${photo_id}/composition/reset`, token, { session_id, revision }, requestId);
+/**
+ * CR16 QF4: Done in the reframe editor opened on a quick picture: saved on the exposure (before its photo), or on its
+ * photo once it arrived unless the photo's framing changed since (409 `composition_changed`); the answer's `revision`
+ * is the held one, or the photo's.
+ */
+export const exposureCompositionSave = (token: string, exposure_id: number, session_id: number, revision: number, values: CompositionValuesBody, requestId: string) =>
+  request<{ revision: number } & ActionAnswer>('POST', `/exposures/${exposure_id}/composition`, token, { session_id, revision, values }, requestId);
+/** CR16 QF4: Done after Reset on a quick picture: the Mac's default framing, behind the same revision check. */
+export const exposureCompositionReset = (token: string, exposure_id: number, session_id: number, revision: number, requestId: string) =>
+  request<{ revision: number } & ActionAnswer>('POST', `/exposures/${exposure_id}/composition/reset`, token, { session_id, revision }, requestId);
 
 /**
  * The photo's preview as the Mac shows it, or `null` while the Mac has none to serve (PH6a: never

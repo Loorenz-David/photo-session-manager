@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
 import {
-  ApiError, capture, classifyPhoto, deletePhoto, focus, focusClear, forgetToken, hello, movePhoto, type PhoneSession, resetComposition, retake, saveComposition, session,
-  setCurrent, takeToken, Unpaired,
+  ApiError, capture, classifyPhoto, deletePhoto, exposureCompositionReset, exposureCompositionSave, focus, focusClear, forgetToken, hello, movePhoto, type PhoneComposition,
+  type PhoneImage, type PhoneSession, quickUrl, resetComposition, retake, saveComposition, session, setCurrent, takeToken, Unpaired,
 } from './api';
 import { type Drop, nextPhoto, type SwipeAction } from './arrange';
 import { ConfirmSheet } from './components/ConfirmSheet';
@@ -24,7 +24,7 @@ import { type CaptureMessage, type FocusMessage, PhoneSocket, type ServerMessage
 import { type PendingAction, type PhoneAction, predict, shownOf } from './predict';
 import { SessionSync, type SyncView } from './sync';
 import {
-  connected, type DockTile, initialState, itemRows, landedToast, LIVE_GUIDES_KEY, liveShown, nextStep, pad, photoIds, previewHeader, previewRatio, previewSubject, QUICK_LOCAL_MS, readGuides,
+  connected, type DockTile, type FramedQuick, initialState, itemRows, landedToast, LIVE_GUIDES_KEY, liveShown, nextStep, pad, photoIds, previewHeader, previewRatio, previewSubject, QUICK_LOCAL_MS, readGuides,
   readSimpleView, reduce, refusalNotice, stageRatio, TEXT, tileImage, wantsLive, writeGuides, writeSimpleView,
 } from './state';
 
@@ -51,6 +51,8 @@ function post(token: string, action: PhoneAction, id: string, at: number) {
     case 'delete': return deletePhoto(token, action.photo_id, action.session_id, id);
     case 'composition': return saveComposition(token, action.photo_id, action.session_id, action.revision, action.values, id);
     case 'composition_reset': return resetComposition(token, action.photo_id, action.session_id, action.revision, id);
+    case 'compose_quick': return exposureCompositionSave(token, action.exposure_id, action.session_id, action.revision, action.values, id);
+    case 'compose_quick_reset': return exposureCompositionReset(token, action.exposure_id, action.session_id, action.revision, id);
     case 'capture': {
       // CR15 SF5, SF6: the shot it names, the press in the Mac's clock, and the wait from the press to this request.
       const shot = action.shot ?? { container_id: null };
@@ -562,11 +564,28 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   // LV-D21 (6): the reframe editor, over the Preview of the photo it was opened for. It closes with
   // nothing sent when that photo leaves the session or the Mac no longer has its full-frame preview.
   // `revision` is the photo's when the editor opened: what Done's request is checked against (PH4b).
-  const [reframing, setReframing] = useState<{ photo_id: number; revision: number } | null>(null);
-  const reframed = reframing !== null && subject?.image.photo_id === reframing.photo_id && subject.image.composition ? { ...subject.image, composition: subject.image.composition } : null;
+  // CR16 QF7: or on the quick picture of a shot on its way (a tap on its waiting tile): the editor keeps that picture and
+  // framing while it is open, also when the photo arrives meanwhile (Done then predicts on the photo, QF4 (d)).
+  const [reframing, setReframing] = useState<
+    | { kind: 'photo'; photo_id: number; revision: number }
+    | { kind: 'quick'; exposure_id: number; revision: number; image: PhoneImage & { composition: PhoneComposition }; src: string }
+    | null
+  >(null);
+  const reframed = reframing?.kind === 'quick' ? reframing.image
+    : reframing !== null && subject?.image.photo_id === reframing.photo_id && subject.image.composition ? { ...subject.image, composition: subject.image.composition } : null;
   useEffect(() => {
     if (reframing !== null && !reframed) setReframing(null);
   }, [reframing, reframed]);
+  /** CR16 QF7: Reframe on a quick picture, from the editor's stand-in for a photo that does not exist yet. */
+  const reframeQuick = (quick: FramedQuick) => {
+    if (!view) return;
+    buzz(HAPTIC.select);
+    const revision = quick.revision ?? 0;
+    setReframing({
+      kind: 'quick', exposure_id: quick.exposure_id, revision, src: quickUrl(token, quick),
+      image: { photo_id: -quick.exposure_id, revision, ratio: null, preview: null, composition: quick.composition, quick: true, exposure_id: quick.exposure_id },
+    });
+  };
 
   /**
    * PH12, PL6: Done in the reframe editor sends one request and closes the editor at once; the
@@ -575,11 +594,13 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
    */
   const saveFraming = (result: ReframeResult) => {
     if (!view || !reframing) return;
-    const { photo_id, revision } = reframing;
     setReframing(null);
-    const made = result.kind === 'reset'
-      ? act({ kind: 'composition_reset', session_id: view.id, photo_id, revision })
-      : act({ kind: 'composition', session_id: view.id, photo_id, revision, values: { ...result.values, straighten: result.values.straighten ?? 0 } });
+    const values = result.kind === 'save' ? { ...result.values, straighten: result.values.straighten ?? 0 } : null;
+    const made = reframing.kind === 'quick'
+      ? act(values ? { kind: 'compose_quick', session_id: view.id, exposure_id: reframing.exposure_id, revision: reframing.revision, values }
+        : { kind: 'compose_quick_reset', session_id: view.id, exposure_id: reframing.exposure_id, revision: reframing.revision })
+      : act(values ? { kind: 'composition', session_id: view.id, photo_id: reframing.photo_id, revision: reframing.revision, values }
+        : { kind: 'composition_reset', session_id: view.id, photo_id: reframing.photo_id, revision: reframing.revision });
     if (!made) return;
     buzz(HAPTIC.select);
     toast(TEXT.framingSaved);
@@ -667,7 +688,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         buzz(HAPTIC.clearFocus);
         clearFocus();
       }} />
-    {view && <Dock token={token} view={view} rotated={rotated} enabled={free} onSelect={select} onDrop={drop} pending={busy} />}
+    {view && <Dock token={token} view={view} rotated={rotated} enabled={free} onSelect={select} onDrop={drop} pending={busy} onReframeQuick={reframeQuick} />}
     <ControlBar rotated={rotated} next={next} onCapture={onCapture} onNext={() => choose(next.container_id)} onMenu={() => {
       buzz(HAPTIC.menu);
       dispatch({ type: 'menu', open: true });
@@ -680,14 +701,15 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       }} onSwipe={action => (action === 'main_confirm' ? setConfirming({ photo_id: subject.image.photo_id, dropped: false }) : swipe(action))}
       strip={<Dock token={token} view={view} rotated={isRotated(previewRatio(state, subject))} enabled={!state.detailsOpen && confirming === null && reframed === null}
         onSelect={selectInPreview} onDrop={drop} pending={busy} testId="preview-strip"
-        marked={subject.image.photo_id} />} />}
+        marked={subject.image.photo_id} onReframeQuick={reframeQuick} />} />}
     {view && subject && <PhotoDrawer open={state.detailsOpen} {...previewHeader(subject, previewRatio(state, subject))} hasTemplate={subject.kind === 'shot'}
       canReframe={!!subject.image.composition} onClose={() => dispatch({ type: 'details', open: false })} onRetake={() => void retakeShot()} onReframe={() => {
         buzz(HAPTIC.select);
         dispatch({ type: 'details', open: false });
-        setReframing({ photo_id: subject.image.photo_id, revision: subject.image.revision });
+        setReframing({ kind: 'photo', photo_id: subject.image.photo_id, revision: subject.image.revision });
       }} />}
-    {view && reframed && <ReframeEditor key={reframed.photo_id} token={token} image={reframed} defaultShape={view.default_shape ?? '1:1'} 
+    {view && reframed && <ReframeEditor key={reframed.photo_id} token={token} image={reframed} defaultShape={view.default_shape ?? '1:1'}
+      src={reframing?.kind === 'quick' ? reframing.src : undefined}
       onCancel={() => setReframing(null)} onDone={saveFraming} />}
     {view && <ItemDrawer open={state.menuOpen} itemName={view.item.name} macName={state.hello?.mac_name ?? ''} rows={itemRows(state, view)} guides={liveGuides} onGuides={chooseGuides}
       simpleView={simpleView} onSimpleView={chooseSimpleView}

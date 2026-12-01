@@ -30,8 +30,18 @@ function compositions(view: PhoneSession) {
   });
 }
 
+/** CR16 QF7: each shot's quick picture as the prediction owns it: its exposure, revision and composition values. */
+function quicks(view: PhoneSession) {
+  return view.shots.map(shot => {
+    const q = shot.quick;
+    if (!q || 'local' in q) return [shot.container_id, null];
+    const c = q.composition;
+    return [shot.container_id, q.exposure_id, q.revision, c ? { kind: c.kind, shape: c.shape, orientation: c.orientation, quarter_turns: c.quarter_turns, flip: c.flip, straighten: c.straighten, rect: c.rect } : null];
+  });
+}
+
 /** `predict(before, action)` equals the Mac's `after` on the owned fields, or refuses with the same code. */
-function expectTheMacs(entry: Case, withCompositions = false, withIncoming = false) {
+function expectTheMacs(entry: Case, withCompositions = false, withIncoming = false, withQuick = false) {
   const result = predict(entry.before, entry.action);
   if ('refused' in entry.after) {
     expect(result, entry.name).toEqual({ refused: entry.after.refused });
@@ -43,6 +53,8 @@ function expectTheMacs(entry: Case, withCompositions = false, withIncoming = fal
   if (withCompositions) expect(compositions(result.view), entry.name).toEqual(compositions(entry.after));
   // CR14 C14(b): a shutter also owns the waiting tiles of the groups (PH6b's counts).
   if (withIncoming) expect(result.view.incoming, entry.name).toEqual(entry.after.incoming);
+  // CR16 C11(b): a framing on a quick picture owns that picture's composition values and revision.
+  if (withQuick) expect(quicks(result.view), entry.name).toEqual(quicks(entry.after));
 }
 
 const named = (names: string[]) => names.map(name => {
@@ -68,6 +80,8 @@ describe('CR13·C5 predict equals the Mac', () => {
   // CR15·C14(b) (PL2 v9, SF3): a shutter that names its shot binds there (C on its way), and the current shot is the
   // next not taken after C.
   test.each(named(['capture_named_shot']))('cr15_c14b_capture_$name', entry => expectTheMacs(entry, false, true));
+  // CR16·C11(b) (QF7, PL2 v9): Done on B's quick picture before its photo (29), and Reset then Done after it (30).
+  test.each(named(['compose_quick', 'compose_quick_reset']))('cr16_c11b_reframe_$name', entry => expectTheMacs(entry, true, false, true));
   test('cr13_c5g_another_sessions_action_is_refused_session_changed', () => {
     const [entry] = named(['other_session']);
     expect(predict(entry.before, entry.action)).toEqual({ refused: 'session_changed' });

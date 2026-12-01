@@ -9,7 +9,7 @@
  * their tokens.
  */
 import { applyDrop } from './arrange';
-import type { CompositionValuesBody, MoveTarget, PhoneComposition, PhoneCurrent, PhoneImage, PhoneSession, PhoneShot, WaitingPicture } from './api';
+import type { CompositionValuesBody, MoveTarget, PhoneComposition, PhoneCurrent, PhoneImage, PhoneSession, PhoneShot, QuickRef, WaitingPicture } from './api';
 import { resetValues } from './reframe';
 
 /** A phone action as its route takes it (`{kind, session_id, …}`, one kind per action POST). */
@@ -28,7 +28,13 @@ export type PhoneAction =
    * the press in the Mac's clock (`null` without a clock offset) and `pressed_at` the press on the phone's clock (for
    * `wait_ms`); only `session_id`, `shot` and SF5's fields go to the Mac.
    */
-  | { kind: 'capture'; session_id: number; local?: string | null; shot?: { container_id: number | null }; tapped_at?: number | null; pressed_at?: number };
+  | { kind: 'capture'; session_id: number; local?: string | null; shot?: { container_id: number | null }; tapped_at?: number | null; pressed_at?: number }
+  /**
+   * CR16 QF7: Reframe's Done (and Reset then Done) on a quick picture, with the revision the editor opened with; sent to
+   * the exposure's route whatever the prediction aimed at.
+   */
+  | { kind: 'compose_quick'; session_id: number; exposure_id: number; revision: number; values: CompositionValuesBody }
+  | { kind: 'compose_quick_reset'; session_id: number; exposure_id: number; revision: number };
 
 /**
  * PL1: an action made on the phone and not yet in the Mac's view: its request id (PL4), whether it
@@ -123,6 +129,31 @@ function sameValues(composition: PhoneComposition, values: CompositionValuesBody
   return composition.kind === values.kind && composition.shape === values.shape && composition.orientation === values.orientation
     && composition.quarter_turns === values.quarter_turns && composition.flip === values.flip && composition.straighten === values.straighten
     && composition.rect.x === values.rect.x && composition.rect.y === values.rect.y && composition.rect.w === values.rect.w && composition.rect.h === values.rect.h;
+}
+
+/** CR16 QF7: the image of the photo whose delivery's exposure is `exposure_id`, if the view shows it. */
+function imageOfExposure(view: PhoneSession, exposure_id: number): PhoneImage | null {
+  const images = [...view.shots.flatMap(shot => (shot.photo ? [shot.photo] : [])), ...view.extras, ...view.condition];
+  return images.find(image => image.exposure_id === exposure_id) ?? null;
+}
+
+/** CR14 QP3: a waiting picture that is the Mac's quick picture (not the phone's own frame). */
+const isQuickRef = (picture: WaitingPicture | null | undefined): picture is QuickRef => !!picture && !('local' in picture);
+
+/** CR16 QF7: every quick picture of the view with `change` applied to the one of `exposure_id`. */
+function withQuick(view: PhoneSession, exposure_id: number, change: (ref: QuickRef) => QuickRef): PhoneSession {
+  const one = (picture: WaitingPicture | null) => (isQuickRef(picture) && picture.exposure_id === exposure_id ? change(picture) : picture);
+  return {
+    ...view,
+    shots: view.shots.map(shot => (isQuickRef(shot.quick) && shot.quick.exposure_id === exposure_id ? { ...shot, quick: change(shot.quick) } : shot)),
+    incoming_quick: view.incoming_quick && { extras: view.incoming_quick.extras.map(one), condition: view.incoming_quick.condition.map(one) },
+  };
+}
+
+/** CR16 QF7: the quick picture of `exposure_id` the view shows, if any. */
+function quickOf(view: PhoneSession, exposure_id: number): QuickRef | null {
+  const all = [...view.shots.map(shot => shot.quick), ...(view.incoming_quick?.extras ?? []), ...(view.incoming_quick?.condition ?? [])];
+  return all.find((picture): picture is QuickRef => isQuickRef(picture) && picture.exposure_id === exposure_id) ?? null;
 }
 
 /** The view the action leaves before `settleCurrent`, or the Mac's refusal. */
@@ -236,6 +267,32 @@ function apply(view: PhoneSession, action: PhoneAction): Prediction {
       // (CR13 review note (2), applied in CR14).
       if (composition.state === 'ok' && sameValues(composition, values)) return { view };
       return { view: withImage(view, action.photo_id, current => ({ ...current, revision: current.revision + 1, composition: composed(composition, values) })) };
+    }
+    case 'compose_quick':
+    case 'compose_quick_reset': {
+      // CR16 QF4, QF7 (PL2 v9): the photo of that exposure, once the view shows it, takes the framing as a photo save
+      // does (QF4 (d): `set_at_revision`/`reset_at_revision` on it); before that the quick picture's held framing takes
+      // the values (QF4 (c): always one revision higher). Reset: the default framing on its frame (PH12's `resetValues`).
+      const valuesOn = (frame: PhoneComposition['frame']): CompositionValuesBody => {
+        if (action.kind === 'compose_quick') return action.values;
+        const reset = resetValues(frame, view.default_shape ?? '1:1');
+        return { ...reset, straighten: reset.straighten ?? 0 };
+      };
+      const image = imageOfExposure(view, action.exposure_id);
+      if (image) {
+        const composition = image.composition;
+        // The Mac saves on the photo's own frame; without it on the wire the phone cannot show the result.
+        if (!composition) return { view };
+        const values = valuesOn(composition.frame);
+        if (composition.state === 'ok' && sameValues(composition, values)) return { view };
+        return { view: withImage(view, image.photo_id, current => ({ ...current, revision: current.revision + 1, composition: composed(composition, values) })) };
+      }
+      const ref = quickOf(view, action.exposure_id);
+      if (!ref) return { refused: 'not_found' };
+      const composition = ref.composition;
+      if (!composition) return { view };
+      const values = valuesOn(composition.frame);
+      return { view: withQuick(view, action.exposure_id, current => ({ ...current, revision: (current.revision ?? 0) + 1, composition: composed(composition, values) })) };
     }
   }
 }

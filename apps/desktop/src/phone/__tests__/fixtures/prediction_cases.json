@@ -7347,5 +7347,757 @@
       "templated": true
     },
     "name": "capture_named_shot"
+  },
+  {
+    "action": {
+      "exposure_id": 1,
+      "kind": "compose_quick",
+      "revision": 0,
+      "session_id": 2,
+      "values": {
+        "flip": "none",
+        "kind": "normal",
+        "orientation": "named",
+        "quarter_turns": 0,
+        "rect": {
+          "h": 0.4,
+          "w": 0.265625,
+          "x": 0.3,
+          "y": 0.1
+        },
+        "shape": "1:1",
+        "straighten": 0.0
+      }
+    },
+    "after": {
+      "condition": [
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 3,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 4,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 5,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        }
+      ],
+      "counts": {
+        "condition": 3,
+        "main": 5
+      },
+      "current": {
+        "kind": "free"
+      },
+      "default_shape": "1:1",
+      "extras": [
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 6,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 7,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 8,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        }
+      ],
+      "id": 2,
+      "incoming": {
+        "condition": 0,
+        "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
+      },
+      "item": {
+        "article_number": null,
+        "item_type": "Chair",
+        "name": "LV8-S",
+        "sku": "LV8-S"
+      },
+      "rule": null,
+      "shots": [
+        {
+          "container_id": 2,
+          "example": false,
+          "example_version": null,
+          "final_no": 2,
+          "frame_position": {
+            "x": 50,
+            "y": 50
+          },
+          "incoming": true,
+          "name": "Container 2",
+          "photo": null,
+          "quick": {
+            "composition": {
+              "flip": "none",
+              "frame": {
+                "h": 680,
+                "w": 1024
+              },
+              "kind": "normal",
+              "orientation": "named",
+              "quarter_turns": 0,
+              "rect": {
+                "h": 0.4,
+                "w": 0.265625,
+                "x": 0.3,
+                "y": 0.1
+              },
+              "shape": "1:1",
+              "state": "ok",
+              "straighten": 0.0
+            },
+            "exposure_id": 1,
+            "revision": 1,
+            "v": "<token>"
+          },
+          "ratio": 1.0,
+          "shoot_no": 1,
+          "split": false,
+          "zoom": 0
+        },
+        {
+          "container_id": 1,
+          "example": false,
+          "example_version": null,
+          "final_no": 1,
+          "frame_position": {
+            "x": 50,
+            "y": 50
+          },
+          "incoming": false,
+          "name": "Container 1",
+          "photo": {
+            "composition": null,
+            "exposure_id": null,
+            "photo_id": 1,
+            "preview": null,
+            "quick": false,
+            "ratio": 1.0,
+            "revision": 0
+          },
+          "quick": null,
+          "ratio": 1.0,
+          "shoot_no": 2,
+          "split": false,
+          "zoom": 0
+        },
+        {
+          "container_id": 3,
+          "example": false,
+          "example_version": null,
+          "final_no": 3,
+          "frame_position": {
+            "x": 50,
+            "y": 50
+          },
+          "incoming": false,
+          "name": "Container 3",
+          "photo": {
+            "composition": null,
+            "exposure_id": null,
+            "photo_id": 2,
+            "preview": null,
+            "quick": false,
+            "ratio": 1.0,
+            "revision": 0
+          },
+          "quick": null,
+          "ratio": 1.0,
+          "shoot_no": 3,
+          "split": false,
+          "zoom": 0
+        }
+      ],
+      "templated": true
+    },
+    "before": {
+      "condition": [
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 3,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 4,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 5,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        }
+      ],
+      "counts": {
+        "condition": 3,
+        "main": 5
+      },
+      "current": {
+        "kind": "free"
+      },
+      "default_shape": "1:1",
+      "extras": [
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 6,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 7,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 8,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        }
+      ],
+      "id": 2,
+      "incoming": {
+        "condition": 0,
+        "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
+      },
+      "item": {
+        "article_number": null,
+        "item_type": "Chair",
+        "name": "LV8-S",
+        "sku": "LV8-S"
+      },
+      "rule": null,
+      "shots": [
+        {
+          "container_id": 2,
+          "example": false,
+          "example_version": null,
+          "final_no": 2,
+          "frame_position": {
+            "x": 50,
+            "y": 50
+          },
+          "incoming": true,
+          "name": "Container 2",
+          "photo": null,
+          "quick": {
+            "composition": {
+              "flip": "none",
+              "frame": {
+                "h": 680,
+                "w": 1024
+              },
+              "kind": "normal",
+              "orientation": "named",
+              "quarter_turns": 0,
+              "rect": {
+                "h": 1.0,
+                "w": 0.6640625,
+                "x": 0.16796875,
+                "y": 0.0
+              },
+              "shape": "1:1",
+              "state": "ok",
+              "straighten": 0.0
+            },
+            "exposure_id": 1,
+            "revision": 0,
+            "v": "<token>"
+          },
+          "ratio": 1.0,
+          "shoot_no": 1,
+          "split": false,
+          "zoom": 0
+        },
+        {
+          "container_id": 1,
+          "example": false,
+          "example_version": null,
+          "final_no": 1,
+          "frame_position": {
+            "x": 50,
+            "y": 50
+          },
+          "incoming": false,
+          "name": "Container 1",
+          "photo": {
+            "composition": null,
+            "exposure_id": null,
+            "photo_id": 1,
+            "preview": null,
+            "quick": false,
+            "ratio": 1.0,
+            "revision": 0
+          },
+          "quick": null,
+          "ratio": 1.0,
+          "shoot_no": 2,
+          "split": false,
+          "zoom": 0
+        },
+        {
+          "container_id": 3,
+          "example": false,
+          "example_version": null,
+          "final_no": 3,
+          "frame_position": {
+            "x": 50,
+            "y": 50
+          },
+          "incoming": false,
+          "name": "Container 3",
+          "photo": {
+            "composition": null,
+            "exposure_id": null,
+            "photo_id": 2,
+            "preview": null,
+            "quick": false,
+            "ratio": 1.0,
+            "revision": 0
+          },
+          "quick": null,
+          "ratio": 1.0,
+          "shoot_no": 3,
+          "split": false,
+          "zoom": 0
+        }
+      ],
+      "templated": true
+    },
+    "name": "compose_quick"
+  },
+  {
+    "action": {
+      "exposure_id": 1,
+      "kind": "compose_quick_reset",
+      "revision": 1,
+      "session_id": 2
+    },
+    "after": {
+      "condition": [
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 3,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 4,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 5,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        }
+      ],
+      "counts": {
+        "condition": 3,
+        "main": 5
+      },
+      "current": {
+        "kind": "free"
+      },
+      "default_shape": "1:1",
+      "extras": [
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 6,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 7,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 8,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        }
+      ],
+      "id": 2,
+      "incoming": {
+        "condition": 0,
+        "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
+      },
+      "item": {
+        "article_number": null,
+        "item_type": "Chair",
+        "name": "LV8-S",
+        "sku": "LV8-S"
+      },
+      "rule": null,
+      "shots": [
+        {
+          "container_id": 2,
+          "example": false,
+          "example_version": null,
+          "final_no": 2,
+          "frame_position": {
+            "x": 50,
+            "y": 50
+          },
+          "incoming": true,
+          "name": "Container 2",
+          "photo": null,
+          "quick": {
+            "composition": {
+              "flip": "none",
+              "frame": {
+                "h": 680,
+                "w": 1024
+              },
+              "kind": "normal",
+              "orientation": "named",
+              "quarter_turns": 0,
+              "rect": {
+                "h": 1.0,
+                "w": 0.6640625,
+                "x": 0.16796875,
+                "y": 0.0
+              },
+              "shape": "1:1",
+              "state": "ok",
+              "straighten": 0.0
+            },
+            "exposure_id": 1,
+            "revision": 2,
+            "v": "<token>"
+          },
+          "ratio": 1.0,
+          "shoot_no": 1,
+          "split": false,
+          "zoom": 0
+        },
+        {
+          "container_id": 1,
+          "example": false,
+          "example_version": null,
+          "final_no": 1,
+          "frame_position": {
+            "x": 50,
+            "y": 50
+          },
+          "incoming": false,
+          "name": "Container 1",
+          "photo": {
+            "composition": null,
+            "exposure_id": null,
+            "photo_id": 1,
+            "preview": null,
+            "quick": false,
+            "ratio": 1.0,
+            "revision": 0
+          },
+          "quick": null,
+          "ratio": 1.0,
+          "shoot_no": 2,
+          "split": false,
+          "zoom": 0
+        },
+        {
+          "container_id": 3,
+          "example": false,
+          "example_version": null,
+          "final_no": 3,
+          "frame_position": {
+            "x": 50,
+            "y": 50
+          },
+          "incoming": false,
+          "name": "Container 3",
+          "photo": {
+            "composition": null,
+            "exposure_id": null,
+            "photo_id": 2,
+            "preview": null,
+            "quick": false,
+            "ratio": 1.0,
+            "revision": 0
+          },
+          "quick": null,
+          "ratio": 1.0,
+          "shoot_no": 3,
+          "split": false,
+          "zoom": 0
+        }
+      ],
+      "templated": true
+    },
+    "before": {
+      "condition": [
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 3,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 4,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 5,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        }
+      ],
+      "counts": {
+        "condition": 3,
+        "main": 5
+      },
+      "current": {
+        "kind": "free"
+      },
+      "default_shape": "1:1",
+      "extras": [
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 6,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 7,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        },
+        {
+          "composition": null,
+          "exposure_id": null,
+          "photo_id": 8,
+          "preview": null,
+          "quick": false,
+          "ratio": 1.0,
+          "revision": 0
+        }
+      ],
+      "id": 2,
+      "incoming": {
+        "condition": 0,
+        "extras": 0
+      },
+      "incoming_quick": {
+        "condition": [],
+        "extras": []
+      },
+      "item": {
+        "article_number": null,
+        "item_type": "Chair",
+        "name": "LV8-S",
+        "sku": "LV8-S"
+      },
+      "rule": null,
+      "shots": [
+        {
+          "container_id": 2,
+          "example": false,
+          "example_version": null,
+          "final_no": 2,
+          "frame_position": {
+            "x": 50,
+            "y": 50
+          },
+          "incoming": true,
+          "name": "Container 2",
+          "photo": null,
+          "quick": {
+            "composition": {
+              "flip": "none",
+              "frame": {
+                "h": 680,
+                "w": 1024
+              },
+              "kind": "normal",
+              "orientation": "named",
+              "quarter_turns": 0,
+              "rect": {
+                "h": 0.4,
+                "w": 0.265625,
+                "x": 0.3,
+                "y": 0.1
+              },
+              "shape": "1:1",
+              "state": "ok",
+              "straighten": 0.0
+            },
+            "exposure_id": 1,
+            "revision": 1,
+            "v": "<token>"
+          },
+          "ratio": 1.0,
+          "shoot_no": 1,
+          "split": false,
+          "zoom": 0
+        },
+        {
+          "container_id": 1,
+          "example": false,
+          "example_version": null,
+          "final_no": 1,
+          "frame_position": {
+            "x": 50,
+            "y": 50
+          },
+          "incoming": false,
+          "name": "Container 1",
+          "photo": {
+            "composition": null,
+            "exposure_id": null,
+            "photo_id": 1,
+            "preview": null,
+            "quick": false,
+            "ratio": 1.0,
+            "revision": 0
+          },
+          "quick": null,
+          "ratio": 1.0,
+          "shoot_no": 2,
+          "split": false,
+          "zoom": 0
+        },
+        {
+          "container_id": 3,
+          "example": false,
+          "example_version": null,
+          "final_no": 3,
+          "frame_position": {
+            "x": 50,
+            "y": 50
+          },
+          "incoming": false,
+          "name": "Container 3",
+          "photo": {
+            "composition": null,
+            "exposure_id": null,
+            "photo_id": 2,
+            "preview": null,
+            "quick": false,
+            "ratio": 1.0,
+            "revision": 0
+          },
+          "quick": null,
+          "ratio": 1.0,
+          "shoot_no": 3,
+          "split": false,
+          "zoom": 0
+        }
+      ],
+      "templated": true
+    },
+    "name": "compose_quick_reset"
   }
 ]
