@@ -194,6 +194,10 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   yet through `SessionSync.act` → CR14 carry-over; C12(c) test reads the last op early (re-check when
   `CAPTURE_TARGET_ORDER` changes); planner lesson: list earlier tests that time arrivals or compare whole messages.
 
+- **CR13 APPROVED_WITH_NOTES (2026-12-01 07:31).** Implement 06:45–07:25, review r1, no fix. Notes: capture holds the
+  pairing's turn, composition revision +1 on re-apply, parity case 23 starts from the default → CR14 carry-over; plan
+  lessons (list earlier tests reading a changed shared reader/sending order; check each row's input against PL1/SY3).
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -209,11 +213,11 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR10_rule_sets_and_order_per_set | rules are sets (Original first) with a set bar; own order per set | APPROVED |
 | CR11_all_fields_and_comparison | every field with "is any of"; Compare side by side | APPROVED |
 | CR12_fewer_trips_and_fixes | session revision, answers with state, one read per burst, cache headers; reconnect check, session open, storage told once, freeze measure; compare previews together | APPROVED |
-| CR13_instant_actions | every phone action shows at once, settles in the background, refusal undoes quietly | implementing |
-| CR14_quick_picture | the live frame at the exposure is the photo's quick picture on phone and Mac, croppable | planned |
+| CR13_instant_actions | every phone action shows at once, settles in the background, refusal undoes quietly | APPROVED |
+| CR14_quick_picture | the live frame at the exposure is the photo's quick picture on phone and Mac, croppable | implementing |
 
 ## Run in flight
-CR13_instant_actions (implementing). Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`), installed on this Mac; older zips removed by the owner.
+CR14_quick_picture (implementing). Zip `~/Desktop/Session Manager.zip` = CR11 (build `c763c9b7`), installed on this Mac; older zips removed by the owner.
 
 ## Next
 1. Owner tries CR10/CR11 from the real "Sets" set on Armchairs (A17–A22; set-priority drag in Choose set; Compare width),

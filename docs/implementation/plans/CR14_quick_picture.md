@@ -32,6 +32,12 @@ and stays behind the quick picture); keeping more than one live frame; framing b
 (SY2 answers `{capture_id, rev, session}`, but the capture call is outside `SessionSync.act`), so each shutter press
 still costs one read. When this milestone reworks the capture path, route the capture through `SessionSync.act` so its
 answer is applied like the other actions.
+**Carry-over (CR13 review, 2026-12-01):** (1) `/capture` is an action POST (RQ1/RQ3) and holds the pairing's turn for the
+provider's capture call; when reworking the capture path, check the capture's time inside the turn so an action queued
+behind a long shutter cannot reach PL5 (d)'s 8 s (keep the turn short, e.g. answer at acceptance). (2) If this milestone
+touches `predict.ts`: a composition save re-applied over a view that already holds it adds 1 to `revision` again —
+predict the revision only when the view's values differ from the saved ones, or take it from the Mac's view. (3) Give
+PL3's case 23 `compose_reset` a non-default framing before the reset if the parity cases are touched.
 
 ## How to work this plan (flow.md §10, master_plan_corrections.md §3)
 One runner phase of 3 units, **in order**. After each unit, run its **Unit test commands**, then make a
