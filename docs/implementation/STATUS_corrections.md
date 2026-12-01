@@ -218,6 +218,13 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   transaction; Reset on a quick picture = default framing; short damage stems ("ring", "mark", "slag", "lös") match
   inside words (follow-up: word-start for ≤4 letters); barcode search unconfirmed + one extra Shopify request per search.
 
+- **CR18 APPROVED_WITH_NOTES (2026-12-01 15:48, fix r2).** Quit bounded (4 s clean, 6 s forced), helper ends with the
+  app, leftovers ended, installer, `tools/release/release.sh`, signing identity script (owner runs it once).
+- **D30 (2026-12-01 ~16:00).** Owner: shutter after tap-to-focus did not fire, yet the shot moved on (CR15 af=false =
+  35 ms full press with the tap's focus already released). Also: greater/less/equal for set conditions (Quantity and
+  Extension Quantity are choice fields with numeric options). Book 10J LV-D25, 10G §14; prompt r11 → CR19 (planner +
+  run chained).
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -237,10 +244,11 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR14_quick_picture | the live frame at the exposure is the photo's quick picture on phone and Mac, croppable | APPROVED |
 | CR15_shutter_first | Mac shows the quick picture; shutter sent at once naming its shot; no re-focus after a tap-to-focus within 10 s; session view reused; tap time logged | APPROVED |
 | CR16_framing_on_the_quick_picture | crop on the quick picture on phone and Mac, carried to the photo on arrival | APPROVED |
+| CR18_smooth_updates | bounded quit, helper ends with the app, installer, release script, one signature | APPROVED |
 | CR17_shop_values_review_and_writer | picked product brings shop values; research re-reads them; barcode search; instant AI review; publisher rules; template arrow keys | APPROVED |
 
 ## Run in flight
-None. Zip `~/Desktop/Session Manager.zip` = CR17 (build `22448ce5`, 2026-12-01 14:44, not installed); CR14 kept as `Session Manager (CR14).zip`, CR11 as `Session Manager (CR11).zip`.
+CR19 planner + phase chained (started 2026-12-01 ~16:05). Desktop zip still = CR17 (build `22448ce5`). Next release with `tools/release/release.sh` once the owner ran `make_signing_identity.sh --run`.
 
 ## Next
 00. Owner tries CR15–CR17 (narratives' try-outs) and brings the log from the work Mac's logs folder (not a 3 MB copy). Small follow-up candidates: short damage stems at word start; Compose 409 on arrival; barcode request only for no-space queries.
