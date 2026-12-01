@@ -242,6 +242,8 @@ pub struct CameraRuntime {
     network: RwLock<NetworkAddresses>,
     /// When the address was last compared with the camera's upload address (real time).
     address_checked: Mutex<Option<std::time::Instant>>,
+    /// LO1 (CR18): helpers of an earlier run are ended once, before this runtime's first spawn.
+    leftovers_ended: std::sync::Once,
 }
 
 /// How often the tick compares this Mac's address with the camera's upload address (P68).
@@ -303,6 +305,7 @@ impl CameraRuntime {
             direct: OnceLock::new(),
             tick_serial: Mutex::new(()),
             helper_running: AtomicBool::new(false),
+            leftovers_ended: std::sync::Once::new(),
             watchdog_at: Mutex::new(None),
             watchdog_pending: AtomicUsize::new(0),
             start_order,
@@ -874,6 +877,10 @@ impl CameraRuntime {
         if let Some(adapter) = self.direct.get() {
             adapter.set_staging_dir(&staging);
         }
+        // LO1–LO3 (CR18): before this runtime's first helper, a helper of an earlier run on this data
+        // folder (and nothing else) is ended.
+        self.leftovers_ended
+            .call_once(|| super::leftovers::end_leftovers(&self.paths));
         let mut supervisor = Supervisor::new(spec);
         match supervisor.spawn(self.clock.mono()) {
             Ok(_) => {

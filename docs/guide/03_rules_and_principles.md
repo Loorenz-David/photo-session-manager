@@ -68,6 +68,13 @@ Each rule names its source. When a rule here and the source disagree, the source
   destination the sidecar sets for a session (`10E` MC-31).
 - Never delete a file on the camera.
 - Never kill `ptpcamerad` or any other process. `infra/processes.rs` is read-only by design (M39).
+  **M39 read with D29 (CR18 LO, IN4):** the one exception is **our own camera helper of an earlier run**: before a camera
+  runtime starts its first helper, every process whose argument line begins with `<data root>/camera/sony/<one
+  segment>/camera-sidecar` (then the end or a space) and is not this process is ended (SIGTERM, 1 s, SIGKILL;
+  `camera/leftovers.rs` + `infra/process_end.rs`). Never by a name alone, never a helper under another data folder (a
+  sibling whose name begins with ours included), never the copy inside an app bundle, never Capture One or any other
+  app. The installer (`tools/release/install_session_manager.command`) ends only Session Manager (the process started
+  from `<Applications>/Session Manager.app/Contents/MacOS/`, or the bundle id's pid) and our helper by the same rule.
 - Capture One is quit only by the take-back sequence (`direct/take_back.rs`: ask it to quit through
   the dictionary, wait, never kill), and only when the preconditions hold. Nothing else quits it.
 - Live view is in scope (book `10J`, ratified 2026-11-26). The app may write only the settings live view needs

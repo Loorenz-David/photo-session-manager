@@ -328,3 +328,198 @@ fn cr18_c4a_a_terminate_signal_quits_through_the_given_path() {
     assert_eq!(status.code(), Some(0), "{status:?}");
     assert!(tmp.path().join("quit.marker").exists());
 }
+
+// ---- U2: leftovers ended at start (LO1–LO3) ----
+
+/// A process the test starts, by `program` with its first argument `arg0` (the path `ps` shows), its
+/// stdin held open; a thread reaps it, so an ended one does not stay a zombie (production's leftovers
+/// are never the app's children).
+struct Started {
+    pid: u32,
+    _stdin: std::process::ChildStdin,
+}
+fn start_reaped(program: &Path, arg0: &Path, args: &[&str]) -> Started {
+    use std::os::unix::process::CommandExt;
+    let mut child = Command::new(program)
+        .arg0(arg0)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("start a test process");
+    let stdin = child.stdin.take().expect("stdin");
+    let pid = child.id();
+    thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Started { pid, _stdin: stdin }
+}
+/// The fake helper started by the path `at` (a link to the shared fake), once it has started.
+fn start_fake_at(fake: &Path, at: &Path) -> Started {
+    if let Some(folder) = at.parent() {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    if !at.exists() {
+        std::os::unix::fs::symlink(fake, at).unwrap();
+    }
+    let started = start_reaped(at, at, &[]);
+    let pids = at.parent().unwrap().join("rec/pids");
+    assert!(
+        wait_until(Duration::from_secs(10), || {
+            std::fs::read_to_string(&pids)
+                .unwrap_or_default()
+                .lines()
+                .any(|line| line.trim() == started.pid.to_string())
+        }),
+        "the fake at {} did not start",
+        at.display()
+    );
+    started
+}
+fn end_test_process(pid: u32) {
+    unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+}
+fn capture_log() -> Arc<Mutex<Vec<u8>>> {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let target = log.clone();
+    tracing_subscriber::fmt()
+        .with_writer(move || LogWriter(target.clone()))
+        .with_max_level(tracing::Level::INFO)
+        .try_init()
+        .unwrap();
+    log
+}
+fn log_lines(log: &Arc<Mutex<Vec<u8>>>) -> Vec<String> {
+    String::from_utf8_lossy(&log.lock().unwrap())
+        .lines()
+        .filter(|line| line.contains("camera.leftover"))
+        .map(str::to_owned)
+        .collect()
+}
+/// A camera app with no helper running: its first runtime's helper (started when the App opens) is
+/// shut down, so the next run's start is the step under test.
+fn app_with_no_helper(behaviour: serde_json::Value) -> (TestApp, u32) {
+    let a = TestApp::with_camera_behaviour(behaviour).unwrap();
+    assert!(wait_until(Duration::from_secs(10), || {
+        !a.fake_sidecar_recording().pids.is_empty()
+    }));
+    let first = a.fake_sidecar_recording().pids[0];
+    a.camera_runtime().shutdown();
+    assert!(wait_until(Duration::from_secs(3), || !alive(first)));
+    (a, first)
+}
+/// The step that starts the app's helper: the next run of the app on the same data folder (a new
+/// camera runtime, whose first spawn happens as the App opens). Returns the new helper's pid.
+fn start_apps_helper(a: &mut TestApp, not: &[u32]) -> u32 {
+    a.kill_and_restart().unwrap();
+    let other = || {
+        a.fake_sidecar_recording()
+            .pids
+            .into_iter()
+            .find(|pid| !not.contains(pid))
+    };
+    assert!(wait_until(Duration::from_secs(10), || other().is_some()));
+    other().expect("the app's helper")
+}
+fn helper_link(a: &TestApp) -> (PathBuf, PathBuf) {
+    let link = a.app.paths.root.join("camera/sony/test/camera-sidecar");
+    let fake = std::fs::read_link(&link).expect("the per-test link");
+    (link, fake)
+}
+
+#[test]
+fn cr18_c6a_helpers_of_an_earlier_run_are_ended_before_the_first_start() {
+    psm_testkit::isolation::in_own_process(
+        module_path!(),
+        "cr18_c6a_helpers_of_an_earlier_run_are_ended_before_the_first_start",
+        || {
+            let log = capture_log();
+            let (mut a, first) = app_with_no_helper(json!({}));
+            let (link, fake) = helper_link(&a);
+            let current = start_fake_at(&fake, &link);
+            let old = start_fake_at(
+                &fake,
+                &a.app.paths.root.join("camera/sony/.old-1/camera-sidecar"),
+            );
+            let helper = start_apps_helper(&mut a, &[first, current.pid, old.pid]);
+            assert!(wait_until(Duration::from_secs(1), || !alive(current.pid)
+                && !alive(old.pid)));
+            assert!(alive(helper));
+            let mut lines = log_lines(&log);
+            lines.sort();
+            let mut expected = vec![
+                format!("camera.leftover ended pid={} signal=term", current.pid),
+                format!("camera.leftover ended pid={} signal=term", old.pid),
+            ];
+            expected.sort();
+            assert_eq!(lines.len(), 2, "{lines:?}");
+            for (line, want) in lines.iter().zip(&expected) {
+                assert!(line.ends_with(want.as_str()), "{line} / {want}");
+            }
+        },
+    );
+}
+
+#[test]
+fn cr18_c6b_a_leftover_that_ignores_the_ask_is_killed() {
+    psm_testkit::isolation::in_own_process(
+        module_path!(),
+        "cr18_c6b_a_leftover_that_ignores_the_ask_is_killed",
+        || {
+            let log = capture_log();
+            let (mut a, first) = app_with_no_helper(json!({"ignore_term": true}));
+            let (link, fake) = helper_link(&a);
+            let leftover = start_fake_at(&fake, &link);
+            let started = Instant::now();
+            start_apps_helper(&mut a, &[first, leftover.pid]);
+            assert!(wait_until(Duration::from_secs(3), || !alive(leftover.pid)));
+            assert!(started.elapsed() < Duration::from_secs(3) + Duration::from_millis(100));
+            let lines = log_lines(&log);
+            assert_eq!(lines.len(), 1, "{lines:?}");
+            assert!(
+                lines[0].ends_with(&format!(
+                    "camera.leftover ended pid={} signal=kill",
+                    leftover.pid
+                )),
+                "{lines:?}"
+            );
+        },
+    );
+}
+
+#[test]
+fn cr18_c6c_no_other_process_is_ever_ended() {
+    psm_testkit::isolation::in_own_process(
+        module_path!(),
+        "cr18_c6c_no_other_process_is_ever_ended",
+        || {
+            let log = capture_log();
+            let (mut a, first) = app_with_no_helper(json!({}));
+            let (_link, fake) = helper_link(&a);
+            let root = a.app.paths.root.clone();
+            let sibling = PathBuf::from(format!("{}-other", root.display()));
+            let other = start_fake_at(&fake, &sibling.join("camera/sony/test/camera-sidecar"));
+            let tool = start_reaped(
+                Path::new("/bin/sleep"),
+                &root.join("camera/sony/test/camera-sidecar-tool"),
+                &["30"],
+            );
+            let helper = start_apps_helper(&mut a, &[first, other.pid, tool.pid]);
+            assert!(alive(helper));
+            thread::sleep(Duration::from_millis(200));
+            assert!(alive(other.pid) && alive(tool.pid));
+            let lines = log_lines(&log);
+            assert!(
+                !lines
+                    .iter()
+                    .any(|line| line.contains(&format!("pid={}", other.pid))
+                        || line.contains(&format!("pid={}", tool.pid))),
+                "{lines:?}"
+            );
+            end_test_process(other.pid);
+            end_test_process(tool.pid);
+            let _ = std::fs::remove_dir_all(&sibling);
+        },
+    );
+}

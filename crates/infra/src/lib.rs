@@ -15,6 +15,7 @@ pub mod nudge;
 pub mod osascript;
 pub mod paths;
 pub mod previews_store;
+pub mod process_end;
 pub mod processes;
 pub mod rawpreview;
 pub mod settings_file;

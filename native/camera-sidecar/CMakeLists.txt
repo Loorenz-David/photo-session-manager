@@ -64,6 +64,15 @@ add_test(NAME transport_manager COMMAND camera_sidecar_tests)
 add_executable(camera_liveview_tests tests/test_liveview.cpp)
 target_link_libraries(camera_liveview_tests PRIVATE crlab_core)
 add_test(NAME liveview COMMAND camera_liveview_tests)
+# HE1 (CR18): the helper's stdin guard on a real pipe.
+add_executable(camera_eof_guard_tests tests/test_eof_guard.cpp src/eof_guard.cpp)
+target_include_directories(camera_eof_guard_tests PRIVATE include)
+add_test(NAME eof_guard COMMAND camera_eof_guard_tests)
+# HE2 (CR18): `camera-sidecar version` names the build it was configured with.
+function(crlab_version_build_test)
+  add_test(NAME version_build COMMAND camera-sidecar version)
+  set_tests_properties(version_build PROPERTIES PASS_REGULAR_EXPRESSION "\"build\":\"${CRLAB_BUILD_ID}\"")
+endfunction()
 
 set(CRLAB_SDK_SOURCES
   src/camera_discovery.cpp
@@ -72,12 +81,13 @@ set(CRLAB_SDK_SOURCES
   src/camera_capture.cpp
   src/live_view.cpp
 )
-set(CRLAB_CLI_SOURCES src/main.cpp src/sdk_adapter.cpp src/reach.cpp src/live_runner.cpp)
+set(CRLAB_CLI_SOURCES src/main.cpp src/sdk_adapter.cpp src/reach.cpp src/live_runner.cpp src/eof_guard.cpp)
 
 if(NOT CAMERA_SIDECAR_WITH_SDK)
   message(STATUS "camera-sidecar: stub backend (no camera access). Pass -DCAMERA_SIDECAR_WITH_SDK=ON -DCRSDK_ROOT=<dir> for the SDK build.")
   add_executable(camera-sidecar ${CRLAB_CLI_SOURCES} src/sdk_stub.cpp)
   target_link_libraries(camera-sidecar PRIVATE crlab_core crlab_usb)
+  crlab_version_build_test()
   return()
 endif()
 
@@ -175,6 +185,7 @@ target_include_directories(camera-sidecar SYSTEM PRIVATE "${CRLAB_SDK_INCLUDE_DI
 target_include_directories(camera-sidecar PRIVATE "${_gen}")
 target_link_libraries(camera-sidecar PRIVATE crlab_core crlab_usb "${CRLAB_SDK_CORE_LIB}")
 set_target_properties(camera-sidecar PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE BUILD_RPATH "@executable_path" INSTALL_RPATH "@executable_path")
+crlab_version_build_test()
 
 # Runtime layout for running the build-directory binary on the build machine only: the SDK loads
 # libCr_Core and the CrAdapter plug-ins relative to the executable. These copies stay in the build

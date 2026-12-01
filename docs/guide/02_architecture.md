@@ -659,6 +659,17 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
   not reachable"}` and the event `connect.unreachable {transport, port, duration_ms}` (logged by the Mac as
   `camera.event connect.unreachable …`), with no SDK call; P63's recovery then tries again. Refused or connected →
   the connect runs as before. Enumerated endpoints are not probed. Tests inject the probe (`set_reach`).
+- **The helper's end (CR18 HE1).** The helper reads its stdin through one reader (`StdinGuard`,
+  `native/camera-sidecar/{include/crlab/eof_guard.hpp, src/eof_guard.cpp}`), the credentials line included; at the end of
+  its input it queues `quit` and ends itself `kHelperEofExitMs` (2 s) later if the orderly quit (stop live view, release
+  the SDK) has not finished. So a helper outlives a quit, crashed or force-quit app by at most 2 s.
+  `camera-sidecar version` names its build (`"build":"<git short 12>[-dirty]"`, HE2; the release checks it).
+- **Leftovers at start (CR18 LO1–LO3, `camera/leftovers.rs`).** Once per `CameraRuntime`, just before its first helper
+  spawn (`spawn_helper`, `std::sync::Once`): one `ps -axww -o pid=,ppid=,args=` listing
+  (`psm_infra::process_end::listing`); every process whose argument line begins with `<data root>/camera/sony/<one
+  segment>/camera-sidecar` (then the end or a space), other than this process, is ended by `process_end::end` (SIGTERM,
+  1 s, SIGKILL, 1 s, else `stuck`) and logged `camera.leftover …`. In the suite a second runtime on the same data folder
+  (`TestApp::kill_and_restart`) therefore ends the first runtime's helper if it is still running.
 - FTP receiver (`infra/ftp/`): started by the runtime with the Keychain password; a port change in
   settings reopens the listener in place. The "last upload address" (P68) drives the
   `camera_address_changed` health item (`services/camera.rs`).
