@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR16 — Framing on the quick picture (book 10J LV-D24 (4); changelog D28)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-01, codex) — implement r1 (run on Claude Opus, `PSM_IMPLEMENTER=claude`): U1 `b2ca9d21`, U2 `34a39c00`, U3 `1cfe3621` (+ close, docs only); 29/29 rows with boundary tests (suite cr16_quick_framing 14, desktop cr16_c2d 1, phone Vitest 6 + cr13_predict 2, Mac Vitest 6, case file 30 cases); closing gate green once (suite 1883 passed, workspace green, clippy, fmt, sidecar stub, typecheck, Vitest 207 files / 1534 tests).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -326,3 +326,49 @@ The orchestrator builds the app from this branch for the work Mac (camera helper
    "Re-frame" (live view is the camera's sideways picture), as before.
 
 ## Review log
+
+### 2026-12-01 — implement r1 (claude-opus; launched with `PSM_IMPLEMENTER=claude`)
+**Built.** U1 (`b2ca9d21`): table `held_framings` (`ensure.rs::ensure_held_framings`, QF1) with `StoreTx::held_framing`,
+`put_held_framing`, `exposure_in_session`, `session_photo_exposures` and `Store::delete_held_framing(s_before)`; QF2's one
+function `template_placement::arrival_framing` = CS3's `frame_plan` (now also what `apply_frame` uses) completed by
+`mechanisms::template::first_rect` (now also what `adopt_frame_tx` completes a frameless composition with); the views
+(`QuickRef.revision/composition`, `PhoneImage.exposure_id`, `IncomingShot.framing: HeldFraming`, `PhotoResponse.exposure_id`
+through `SessionView.exposures`); `services/quick_framing.rs` (`held_in`, `carry`, `QuickFraming::save/reset`, QF4 (a)–(d));
+the phone routes `POST /exposures/{id}/composition[/reset]` (action POSTs) and the commands
+`exposure_composition_set/_reset` → `{revision}`; the carry-over after the quick frame at arrival (`arrival.rs`) and at a
+late match (`camera_ledger.rs`); QF6 in `QuickPictures::remove` (never_came, expired; not preview) and `sweep` (24 h after
+`updated_at`). U2 (`34a39c00`): a tap on a waiting tile whose `QuickRef` has a composition opens `ReframeEditor` on a
+stand-in (`photo_id` −exposure, `src` = the quick route); Done → `compose_quick` / `compose_quick_reset` (predict: the image
+of that exposure as a photo save, else the `QuickRef`, else `not_found`; posted to the exposure routes); cases 29–30.
+U3 (`1cfe3621`): `canCompose` / `composePreview` adjusted → quick → embedded (`quick` shown unturned); a click on a
+waiting container or waiting tile with `framing` opens Compose on a stand-in `Photo` kept in `WorkspacePage` state;
+`useCompositionSaves` gained a `save` option, `ComposeMode` sends a stand-in's saves to `setExposureComposition` (revision
+from each answer) and its reset to `resetExposureComposition`; when `state.photos` holds the photo of that exposure the
+editor switches to it.
+**Assumptions** (smallest option consistent with 10J LV-D24 (4) and §5 QF): (1) QF4's reset stores
+`composition::reset_values(default_shape, quick frame)` — the photo reset's framing — because QF7 and C10(a) define the
+shown reset as `resetValues(frame, default_shape)` and parity (PL3) needs the Mac equal to the phone; "(a reset uses the
+start)" is read as "a reset's values need no validation". (2) The carry-over records no undo step (arrival has no history
+service; the framing predates the photo); an after-arrival save (QF4 (d)) records one as a photo save does. (3) A row
+written at arrival with no save holds the photo's composition values after the step. (4) The start uses the binding's
+container presets even if that container already holds a hand-placed photo (arrival would then file it in Condition).
+(5) The Mac's `IncomingShot.framing` is given whenever the quick file exists (also in a non-active session's view; a save
+there answers 404). (6) Under QF4 (d) with the quick picture already removed, validation is the photo's own (400 alike);
+under (c) with neither a quick picture nor a photo, 404. (7) `quick.framing_saved` is logged under (c) only. (8) Phone: the
+editor keeps the picture and framing it opened with while open, also when the photo arrives meanwhile (Done then predicts
+on the photo). (9) Phone predict: an image of that exposure without `composition` on the wire, or a `QuickRef` without one,
+leaves the view as it is. (10) Mac: every waiting tile with a framing opens Compose (also a templated session's Condition
+waiting tile, as on the phone). (11) Mac: the stage bar for a stand-in reads "Main 0 of N" (the stand-in is not counted;
+`Stage.tsx` untouched).
+**Deviations** (§3 Perimeter rule). Construction / compiler-required: `domain/camera.rs` (`HeldFramingRow`),
+`domain/session.rs` + `services/sessions.rs` (`SessionView.exposures`), `services/mod.rs`, `services/composition.rs`
+(`reset_values`, shared by the photo reset), `mechanisms/template.rs` (`first_rect`), `domain/template.rs` (`TemplateView`
+loses `Eq`: `HeldFraming` holds floats), `src-tauri/src/lib.rs` (command registration, the C2(d) inline test), phone
+`state.ts` (`framedQuick`), `cr13_predict.test.ts` (C11(b)'s named boundary). Earlier tests changed without changing what
+they assert: `cr14_quick_picture.rs` c2a (its "exactly the two fields" now excludes QF3's two new fields) and c2b (compares
+`IncomingShot` without `framing`), `p01_storage_identity.rs` (the table), 19 TS fixtures gain `exposure_id: null`, the CR14
+workspace test gains `framing: null`, and `remotePhotos.ts` (a remote item's photos) gains `exposure_id: null`. Test shapes:
+C9(b)'s action in flight is a shot choice (Free), not a move, and the Mac's view arrives with that action's answer (the
+phone starts no read while an action is out, SY3); C9(a)/C9(c)/C10(a) observe the shown framing and revision through a
+second Done from a reopened editor; C12(a)'s `src` is `asset:///q/51.jpg` (the compose harness's `previewUrl`); C11(a) is
+`cr13_c4a` with 30 cases (as CR15's case 28).
