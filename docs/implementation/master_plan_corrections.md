@@ -66,6 +66,21 @@ CR10/CR11 rows of §1, §2, §3, §4.4, §6, §7, §8, §10.
 
 Adds §4.13–§4.15, §5 **CP5a, SY, RQ, PL, QP, DF** and the v8 notes on CS, PB, LM, SW, PH, and the CR12–CR14 rows of §1,
 §2, §3, §4.4, §6, §7, §8, §10.
+**v9 (2026-12-01, planner Opus 5.5, plan round 9):** the fifteenth to seventeenth milestones, from changelog **D28** (book
+10J **LV-D24**, 10G §13, 08A §7 amendment, 08C §6 and §7 amendments, 09 Shopify adapter amendment; the owner tried the
+CR14 build in real work):
+- `CR15_shutter_first`: the Mac shows the quick picture (its window may read the quick folder); the phone's shutter is
+  sent at once and names its shot; on the Mac it never waits for the pairing's turn or a session view; no capture
+  autofocus after a tap-to-focus that succeeded in the last 10 s; one session view per revision and its cost logged; the
+  tap time logged;
+- `CR16_framing_on_the_quick_picture`: framing on the quick picture at once on the phone and the Mac, held on the exposure
+  and carried to the photo at arrival;
+- `CR17_shop_values_review_and_writer`: a picked product brings its shop values (and their precedence over stored rows,
+  set conditions, research's re-read), barcode search, the instant AI review page, the publisher's rules, arrow keys on
+  a template card.
+
+Adds §4.16–§4.18, §5 **SF, SA, QF, SH, IR, WR, TK**, the dated v9 amendments of **SY2, SY3, RQ3, PL2, PL4, PL5, QP4, QP5,
+QP6, PR2**, and the CR15–CR17 rows of §1, §2, §3, §6, §7, §8, §10.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -85,7 +100,12 @@ order per set, the word "set", and two carry-overs (§5 ET6, RE5, RE6, RU5, RU7,
 together (§5 SY, DF, CP5a; milestone CR12); instant actions on the phone (§5 RQ, PL; milestone CR13); the quick picture on
 both apps (§5 QP; milestone CR14). LV-D23 opens the phone's sync, its pending chain (PH9.5a), the live hub's newest frame
 (read, never changed) and the preview order to this track; the hub's delivery, `LatestSlot`s, `PhoneTimings`, the
-playout (PB), the sidecar's pacing and the camera-side items stay unchanged.
+playout (PB), the sidecar's pacing and the camera-side items stay unchanged. **v9:** also D28 (10J LV-D24 (1)–(6), 10G
+§13, 08A §7 (a)(b), 08C §6 and §7 amendments, 09 amendment): the shutter first, faster answers and the Mac's quick picture
+(§5 SF, SA; milestone CR15); framing on the quick picture (§5 QF; milestone CR16); the shop's values at pick and their
+precedence, barcode, the instant review page, the publisher's rules, arrow keys on a template card (§5 SH, IR, WR, TK;
+milestone CR17). LV-D24 opens to this track the capture's autofocus flag (the adapter's `af`; the helper unchanged) and
+the phone server's turn and answers; the live picture's delivery stays unchanged.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -105,7 +125,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments) |
+| What D28 decides (CR15, CR16, CR17) | changelog D28; book `10J` LV-D24, `10G` §13, `08A` §7 amendment, `08C` §6 and §7 amendments, `09_integrations.md` Shopify adapter amendment; §5 SF, SA, QF, SH, IR, WR, TK and the v9 amendments of this file; `master_plan_writer.md` §5 WC5.7, WC6; `master_plan_research.md` MC-A1's write table |
 | What D27 decides (CR12, CR13, CR14) | changelog D27; book `10J` LV-D23 (it touches LV-D21 (1), D23 (2)'s sweep and PH9.5a), MC-LV1–LV3, `10G` §12 rule 6 (amended); `master_plan_live.md` §5 CS1, CS4, CS4a, CS5, CS7, PH4–PH7, PH9, PH12, HB; `master_plan_corrections.md` §5 SW, PB, LM, LR; §5 SY, RQ, PL, QP, DF, CP5a of this file |
 | What D26 decides (CR10, CR11) | changelog D26; book `10G` §12 (rules 1–6, non-goals, A17–A22; it amends §11 rules 1, 2, 6, and leaves rules 3, 4, 5, 7 unchanged); §5 PR (v7), ET4, ET6, RU5, RU7, RE1, RE3–RE6, ZD, CP of this file |
 | What D25's property rules decide (CR8, CR9) | changelog D25; book `10G` §11 (rules 1–7, non-goals, A11–A16), §3 amendment note, §4 as amended by `10J` MC-LV3, §5–§7; `master_plan_live.md` §5 CS1–CS8, PH6 (the current shot and the phone view now read the effective template); `master_plan_templates.md` §5 P1–P10 (placement unchanged, on the effective template); §5 PR, ET, RU, RE, NS of this file |
@@ -113,7 +134,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -273,6 +294,40 @@ orchestrator folds them).
     `LedgerService` literals in `camera/runtime.rs` gain the hub and folder (CR14); `p01_storage_identity.rs` gains the
     `item_retention` columns (CR12) and the `quick_pictures` table (CR14). The earlier tests whose asserted answer gains
     fields are listed per unit (CR12·U1).
+- **CR15, CR16, CR17 (v9, 2026-12-01).** Three milestones in the owner's order of priority ("it is priority": the shutter),
+  each closing green on its own:
+  - `CR15_shutter_first`, four units: U1 the Mac shows the quick picture (the asset scope; QP4 v9's two other readers) →
+    U2 the shutter lane on the Mac (SF1–SF5) → U3 faster answers (SA1–SA4) → U4 the shutter lane on the phone (SF6).
+  - `CR16_framing_on_the_quick_picture`, three units: U1 held on the exposure (QF1–QF6) → U2 the phone frames on it (QF7)
+    → U3 the Mac frames on it (QF8). Split from CR15 where the contract is stable: CR15 changes no framing; QF stands on
+    CR15's answers and its named shot only through PL.
+  - `CR17_shop_values_review_and_writer`, five units: U1 the shop's values at pick, their precedence, research's re-read
+    (SH1–SH4, PR2 v9) → U2 barcode (SH5) → U3 the instant review page (IR) → U4 the publisher's rules (WR; crate
+    `psm-research` only) → U5 arrow keys on a template card (TK).
+  - Recorded reason for more than 8 criteria per milestone (charter): the owner's planning prompt asks for two or three
+    milestones; every unit stays ≤ 8 criteria (counts in §10).
+  - **Gates and settings.** CR15 `depends_on: [CR14_quick_picture]` (it reworks CR14's capture path and the Mac's quick
+    readers), CR16 `depends_on: [CR15_shutter_first]` (QF7's pending action stands on SF6's lane and SA1's turn), CR17
+    `depends_on: [CR16_framing_on_the_quick_picture]` (same worktree and guide files; no code overlap). All three
+    `difficulty: high` (CR15: a shutter that overtakes a shot choice must still land in the right shot; CR16: geometry
+    carried across the arrival and a save racing it; CR17: a value precedence that must never overwrite a person's
+    decision). **Implementer: Claude** for all three (`PSM_IMPLEMENTER=claude`, no `implementer:` key). **Projection off.**
+  - **Why projection is off.** Every row's fixture is this repo's own shape: our phone wire, `TestPhone`, `FakeMac`,
+    `FakeSocket` with `clock` replies, our store, ledger, hub, the fake helper's recorded stdin (`capture id=<id> af=<0|1>`,
+    our own serialization, `camera/sidecar/protocol.rs:625–627`) and its injected `focus.result` (our protocol), our fake
+    commerce, our research harness and fake model. Externally owned facts and how each is held:
+    - the camera honouring `af=0` (the helper's `capture(…, af=false, …)` skips the half-press,
+      `native/camera-sidecar/src/camera_capture.cpp:114–161`): our helper's code, unchanged; no row asserts the camera;
+    - Shopify's `productVariants(query: "barcode:…")` filter: **not in the pinned evidence** (SV-6 captured `sku:` only;
+      no network in planning). CR17·C6 replays a synthetic reply in SV-6's **captured** shape (`barcodes.nodes[].value`,
+      evidence `shopify_admin.md:9–12`) and asserts only our filtering and merging; the request's text is ours and no
+      row asserts it; the request is best effort (an error loses only barcode hits); the try-out confirms the filter;
+    - jsdom: `getBoundingClientRect` stubbed (CR7 precedent), fake timers (CR10 ZD precedent).
+  - **Perimeter.** §3's Perimeter rule names the construction-only edits expected: `p01_storage_identity.rs` gains the
+    `held_framings` table (CR16); `TemplateView`/`IncomingShot` and `PhotoResponse` TS fixtures gain `framing: null` and
+    `exposure_id: null` where the generated types require them (CR16); `prediction_cases.json` is rewritten by the suite
+    in each milestone that adds cases (CR15 case 28, CR16 cases 29–30). The earlier tests whose behaviour changes are listed
+    per unit (`cr12_c3c`, `lv3_c14a` in CR15; the writer default and instruction tests in CR17).
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -854,6 +909,51 @@ orchestrator folds them).
   + `quick?: QuickRef | null`, `PhoneSession` + `incoming_quick?`; `.ph-photo-wait[data-over]` (`phone.css`).
 - **Log lines:** `quick.kept exposure= seq= age_ms= bytes=`, `quick.none exposure= reason=no_live|stale`, `quick.dropped
   exposure= reason=preview|never_came|expired`.
+
+### 4.16 CR15 — the shutter first (v9, 2026-12-01)
+- **Desktop:** `apps/desktop/src-tauri/src/lib.rs` `fn asset_scope_dirs(paths: &AppPaths) -> Vec<PathBuf>` (previews,
+  templates, quick); the setup allows each.
+- **Core:** `domain/camera.rs` `pub const FOCUS_FRESH_MS: i64 = 10_000`; `CurrentShots` named shots (SF3; the method
+  names delegated).
+- **Phone server:** the capture body `CaptureBody {session_id, shot: Option<NamedShot {container_id: Option<i64>}>,
+  tapped_at: Option<i64>, wait_ms: Option<i64>}`; `PhoneServer::hold_turn(&self, token) -> guard` (tests, diagnostics);
+  new `phone/view_cache.rs` `ViewCache`, `pub const VIEW_CACHE_MS: i64 = 2_000`.
+- **Phone:** `api.ts` `capture(token, session_id, shot, tapped_at, wait_ms, requestId)`; the capture lane in
+  `PhoneApp.tsx` (SF6).
+- **Log lines:** `capture.request capture= af=<0|1> focus_age_ms=<n|->`; `capture.tap capture= request= tap_to_mac_ms=
+  phone_wait_ms=`; `phone.view session= rev= ms= current_ms= build_ms= files_ms= photos=`; `phone.request … view=built|
+  cached|-`.
+- **Test stems:** `cr15_shutter_first` (suite), `cr15_shutter_first.test.tsx` (phone), `cr15_quick_readers.test.tsx` (Mac).
+
+### 4.17 CR16 — framing on the quick picture (v9)
+- **Storage:** table `held_framings` (QF1), `ensure.rs::ensure_held_framings`.
+- **Core:** new `services/quick_framing.rs` (`QuickFraming`: `start(exposure)`, `save(exposure, revision, values)`,
+  `reset(exposure, revision)`, `carry(exposure, photo)`; exact names delegated); `phone_view.rs` `QuickRef` + `revision:
+  i64`, `composition: Option<PhoneComposition>`; `PhoneImage` + `exposure_id: Option<i64>`; `domain/template.rs`
+  `IncomingShot` + `framing: Option<HeldFraming {frame: Frame, values: CompositionValues, revision: i64}>`.
+- **Phone server:** `POST /api/phone/v1/exposures/{id}/composition`, `POST /api/phone/v1/exposures/{id}/composition/reset`.
+- **Desktop:** commands `exposure_composition_set(exposure_id, revision, values)`, `exposure_composition_reset(exposure_id,
+  revision)` → `{revision}`; `PhotoResponse` + `exposure_id: Option<i64>`; `TemplateViewDto.incoming[].framing`; bindings.
+- **Phone:** `PhoneAction` + `compose_quick {exposure_id, revision, values}`, `compose_quick_reset {exposure_id,
+  revision}`; `api.ts` `exposureCompositionSave`, `exposureCompositionReset`.
+- **Mac:** `services/compositions.ts` `setExposureComposition(exposureId, revision, values)`; `canCompose`,
+  `composePreview` (QP4 v9 order).
+- **Log lines:** `quick.framing_saved exposure= revision=`, `quick.framing_carried exposure= photo=`.
+- **Test stems:** `cr16_quick_framing` (suite, phone, Mac compose).
+
+### 4.18 CR17 — the shop's values, review, writer, template keys (v9)
+- **Integrations:** new `crates/integrations/src/item_pick.rs` `pub fn adopt(h: &AppHandles, external_id: &str) ->
+  Result<Item>`, `pub fn refresh(h: &AppHandles, item_id: i64) -> Result<Item>`; Shopify adapter `barcode_query(value)`
+  beside `search_query`.
+- **Research:** `writer::config` `pub const WRITER_DEFAULTS_VERSION: u32 = 1`, `WriterSettings.defaults_version: u32`
+  (serde default 0); `writer::defaults` `INSTRUCTION_EN_V0`, `INSTRUCTION_SV_V0` (the texts shipped before v9);
+  `writer::safeguard::FilterInput` + `answered_keys: &[String]`.
+- **Mac:** `features/form/useReviewDecisions.ts`; `NewSessionDialog` texts (§6 v9).
+- **Fixture:** `crates/integrations/src/commerce/shopify/fixtures/cr17_search_barcode.json` (synthetic, SV-6's shape).
+- **Log lines:** `item.shop_read item=<sku> outcome=read|failed|not_linked ms=<n> [reason=<code>]`, `research.shop_read
+  run=<id> outcome=read|failed|not_linked`.
+- **Test stems:** `cr17_shop_values` (suite), `cr17_shop_read`, `cr17_writer_rules` (research engine),
+  `cr17_barcode.test.tsx`, `cr17_instant_review.test.tsx`, `cr17_template_keys.test.tsx`.
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -2258,6 +2358,244 @@ latency, not the 1 s look.
   (SY4), `quick` / `incoming_quick` (QP3), `PhoneImage.quick` (QP4); PH6c's `composition` also on a quick picture (QP4);
   PH7's "read after every action" → SY3; PH9.5 / PH9.5a → PL.
 
+### SF — The shutter first (v9, 2026-12-01; book 10J LV-D24 (1), (2), (6), changelog D28; CR15·U2, U4)
+**SF1 The capture lane (Mac).** `POST /capture` is not one of RQ3's turn-taking actions: it never waits for the pairing's
+turn and never holds it. Before the camera command it does only: the pairing check (`verify`), the session guard, the
+request-id lookup, and SF3's record. Repeats: with `X-PSM-Request`, a per-pairing **capture lock** (not the turn) covers
+recall → command → store, so one id fires the camera at most once while remembered (RQ2's memory and limits); a repeat
+answers the first `capture_id` with the current `rev`. `PhoneServer::hold_turn(token)` holds a pairing's action turn
+(tests and diagnostics only; nothing in the app calls it).
+**SF2 The answer.** `{capture_id, rev}` (`rev` = the Feed's revision at the answer). No session view is built (amends SY2).
+The capture still ends on the phone by PH5's `capture` message (`exposed` with its `rev`, PL5 (a); `failed`; QP7).
+**SF3 The named shot.** The capture body: `{session_id, shot?: {container_id: <int> | null}, tapped_at?: <int> | null,
+wait_ms?: <int>}`. With `shot`, the exposure of that capture is bound to the named shot instead of the shot current at the
+camera's report: `container_id` → that container when it is a container of the session's effective template (RU1), else
+none; `null` → none (Free). Then CS5's `advance_after_binding` runs from the named binding. Without `shot` (an older
+phone, the Mac's shutter, the camera body) the binding is as today (CS5). The record (capture id → session, shot) exists
+before that capture's exposure can be bound — **by construction, not by timing** (e.g. written under `CurrentShots`' lock
+around the command, or with an id chosen before the command; delegated). A record is used once, and forgotten at use, at
+a change of active session, or 60 000 ms (the App's clock) after it was made; at most 32 are kept (the oldest goes). A
+late match (LR1) keeps the earlier binding, as today.
+**SF4 No second focus.** `DirectCameraAdapter` remembers `focused_at`: set to the App's clock (the runtime's) when a
+`focus.result` maps to `FocusOutcome::Focused`; forgotten by any new focus request (a tap, and the clear, which is a focus
+request with `af = false`, `live_view::focus_clear`), and by any other outcome (`NotFocused`, `Failed`, `Refused`,
+`Superseded`, `NoReport`). Every `capture` through the adapter (the phone's, the Mac's command, any `CameraService::capture`)
+sends `af = 0` iff `focused_at` is remembered and `now − focused_at ≤ FOCUS_FRESH_MS` (10 000), else `af = 1`; one line
+`capture.request capture=<id> af=<0|1> focus_age_ms=<now − focused_at, or - when none is remembered>`. The camera body's own
+shutter is the camera's (not ours). The helper's `capture(id, af, …)` is unchanged.
+**SF5 The tap time.** The phone sends `tapped_at` = `round(Date.now() + offset)` at the press, CK2's offset (the Mac's clock),
+`null` while no offset is known; `wait_ms` = the phone's time from the press to the request's start. The Mac writes once per
+capture handled (not for a repeat) `capture.tap capture=<id> request=<id|-> tap_to_mac_ms=<handler start on the App's
+clock − tapped_at, or -> phone_wait_ms=<wait_ms, or ->`. Clock rule: `tap_to_mac_ms` covers the phone's wait, the network
+and the Mac's queue; its error is CK2's offset error (at most half the best round trip of the last four samples).
+**SF6 The phone.** A `capture` pending action (PL1, QP7) is **sent at once when made**, outside PL4's one-at-a-time order
+(the other actions keep that order among themselves), with `shot` = the current shot of `shownOf(mac, pending before
+it)` (`{container_id: <id>}`, or `{container_id: null}` for Free) and SF5's fields. Pending actions made before it that are
+**unsent** and only choose the current shot (choose a shot, Free, Next) leave `pending` without being sent (the capture
+carries the choice); every other pending action is sent as PL4 says. A refusal `shot_filled` of a shot choice whose shot is
+the named shot of a capture still pending is dropped **without** its notice (PL5 (b) otherwise unchanged). The capture's
+answer starts no read (SY3 (4) v9).
+**Invariant SF.** A shutter's camera command never waits for another phone action or for a session view; its photo lands
+in the shot the person saw as current when pressing; the camera does not focus again within 10 s of a tap-to-focus that
+succeeded with no focus request since.
+
+### SA — Session answers (v9; book 10J LV-D24 (5); CR15·U3; amends SY2, RQ3 in effect)
+**SA1 The turn ends at the outcome.** In an action POST the pairing's turn is released once the outcome is stored (RQ2),
+before the answer's view is built; the answer reads `rev` before it builds (SY1). RQ3's "one at a time" is the decision.
+**SA2 One view per revision.** `ViewCache` (one entry: `session_id`, `rev`, the built `PhoneSession`, `built_at`,
+`valid_until`). An action's answer or `GET /session` that reads revision `r` while session `s` is active uses the entry iff
+`entry.session_id = s`, `entry.rev = r` and `now < valid_until`; otherwise it builds the view and stores it (a build that
+fails stores nothing). `phone.request` gains `view=built|cached|-` (`-`: no view, e.g. a capture, a refusal, a picture).
+**SA3 Validity.** `valid_until` = the earliest of: (b) the first moment a shutter held in the view stops being on its way
+by CS4a's own rule (its exposure's window end), or a quick picture in the view reaches QP6's 24 h; (c) `built_at +
+VIEW_CACHE_MS` (2 000), which bounds changes that announce no `session` message (a template or settings edit). (a) Every
+announced change raises `rev` (SY1), so the entry no longer matches.
+**SA4 The cost.** Every build logs `phone.view session=<id> rev=<r> ms=<total> current_ms=<CurrentShots::current>
+build_ms=<the view's transaction> files_ms=<file-system calls> photos=<Main + Condition photos>`. CR15·U3 measures on a
+scaled fixture before changing anything, records the numbers in its Review log and removes the largest cost found; after
+it, whatever the cause: one effective-template `settle` per build, and no file-system call while the store's lock is held.
+**Invariant SA.** An answer at revision `r` shows every change announced up to `r`; a pairing's next action never waits for
+the previous action's view.
+
+### QF — Framing on the quick picture before the photo (v9; book 10J LV-D24 (4), changelog D28; CR16; replaces QP5's "Before the photo row exists … the waiting tile takes no tap")
+**QF1 Storage** (additive, `ensure.rs::ensure_held_framings`, no numbered migration). `held_framings (exposure_id INTEGER
+PRIMARY KEY, values_json TEXT NOT NULL, revision INTEGER NOT NULL, photo_id INTEGER, photo_revision INTEGER, updated_at
+INTEGER NOT NULL)`; `values_json` = the serde form of `CompositionValues`. Rows are written by QF4 (c) and QF5.
+**QF2 The start.** An exposure of the active session with a quick picture (QP1, its file present) and no photo has a framing
+on the frame `quick width × height`: its stored values if a row exists, else **the start** = the composition its photo would
+have right after arrival with no save: CS3's `apply_frame` for its binding's container presets (no container, or no active
+preset → the default framing: kind normal, the default shape, named, `default_rect`), completed on the quick frame as P58's
+`adopt_frame` completes it (`default_rect`, then `zoomed` with the shot's zoom and frame position). **One function gives the
+start and arrival's result**, so they are equal by construction (CR16·C1(b)). Revision 0 while no row exists.
+**QF3 Views.** Phone: `QuickRef` + `revision: i64`, `composition: PhoneComposition | null` (non-null while QF2 applies; the
+same shape and frame as `PhoneImage.composition`); `PhoneImage` + `exposure_id: i64 | null` (its delivery's exposure). Mac:
+`IncomingShot` + `framing: Option<{frame, values, revision}>` (same rule); `PhotoResponse` + `exposure_id: Option<i64>`.
+**QF4 Saving.** Phone: `POST /exposures/<id>/composition {session_id, revision, values}`, `POST
+/exposures/<id>/composition/reset {session_id, revision}` (action POSTs: RQ1–RQ3, SA1; SY2's answer `{revision, rev,
+session}`). Mac: `exposure_composition_set(exposure_id, revision, values)`, `exposure_composition_reset(exposure_id,
+revision)` → `{revision}`. Rules, in order:
+- (a) the exposure belongs to the active session and has a quick picture **or** a held row, else `404 not_found`;
+- (b) the values validate on the quick frame (`validate`), else `400 composition_invalid` (a reset uses the start);
+- (c) **no photo yet:** `revision` = the held revision (0 without a row), else `409 composition_changed`; the values are
+  stored with revision + 1; `SessionChanged`; `quick.framing_saved exposure=<id> revision=<n>`;
+- (d) **the photo exists** (QF5 recorded `photo_id`): allowed iff `revision` = the held revision **and** the photo's
+  composition revision = the row's `photo_revision`, else `409 composition_changed`; then the photo's framing is set by
+  `CompositionService::set` (or `reset`) as a photo save is (origin user, history step, events); the row's revision + 1 and
+  `photo_revision` = the photo's new revision; the answer's `revision` is the photo's.
+**QF5 Carry-over.** At arrival, right after QP4's quick frame is adopted (and at a late match, LR1, for the photos already
+filed): when a held row has revision ≥ 1 and no `photo_id`, the photo's composition := its values (origin user,
+`frame_by_hand`, as a save), one line `quick.framing_carried exposure=<id> photo=<id>`; in every case (the exposure has a
+quick picture) the row is written or updated with `photo_id` and `photo_revision` = the photo's composition revision after
+this step. Nothing else of the arrival changes.
+**QF6 Retention.** A held row is deleted by QP6's sweep with its exposure's quick picture (never came, 24 h), and in any case
+24 h after `updated_at`; **not** when Capture One's preview drops the quick picture (QP6's first rule), so an editor still
+open can save (QF4 (a), (d)). A retake makes a new exposure with its own start (QF2); the old row stays with the old
+exposure until the sweep.
+**QF7 The phone.** A waiting tile (dock, Preview strip; a shot, or an `incoming_quick` entry) whose `QuickRef` has a
+`composition` opens the Reframe editor on the quick picture (the quick route's URL) at a tap; Done makes a pending action
+`compose_quick {exposure_id, revision, values}` (Reset then Done: `compose_quick_reset {exposure_id, revision}`) with the
+revision the editor opened with. Prediction (PL2 v9): an image with `exposure_id` = e in the view → that image's
+composition := values (reset: `resetValues(frame, default_shape)`), its revision + 1; else the `QuickRef` with that
+`exposure_id` → `composition` values := values, `revision` + 1; else refused `not_found`. Sent to QF4's exposure route
+whatever the prediction aimed at; ends by PL5.
+**QF8 The Mac.** A click on a waiting container (or the untemplated waiting tile) whose `IncomingShot.framing` is given
+opens Compose with the exposure as its subject: the picture `quick_preview_path`, the frame and values of `framing`; each
+save → `exposure_composition_set(e, revision, values)` (latest-wins per subject, as `useCompositionSaves`). When the
+workspace's photos hold a photo with `exposure_id` = e, the editor's subject becomes that photo (the values kept) and saves
+go to `composition_set`. The stand-in is never a photo of any list, count or number.
+**Invariant QF.** A framing made on a quick picture, before or after its photo arrives, becomes that photo's framing unless
+the photo's framing was changed after the arrival; the binding, placement and files are exactly as without it.
+
+### SH — The shop's values at pick and their precedence (v9; book 09 amendment, 08A §7 (b), changelog D28; CR17·U1–U2)
+**SH1 The pick.** `psm_integrations::item_pick::adopt(h, external_id)` = `ItemsService::adopt`, then
+`AttributesService::read_integration_values(commerce, item)`; `item_pick::refresh(h, item_id)` = `read_integration_values`
+(its type rule is `refresh`'s). The commands `item_adopt`, `item_refresh` call them and answer the item as today. A read
+that fails (`RemoteRead::Failed` or an error) does not fail the pick. One line `item.shop_read item=<sku>
+outcome=read|failed|not_linked ms=<n>` (+ ` reason=<error code>` when failed). Nothing is written to the shop.
+**SH2 Precedence** (`apply_remote`, the only place a shop value meets a stored row; per active definition that takes a
+value, `takes_no_default` excluded as today). With a **non-empty** shop value:
+
+| Row | Stored row | Outcome |
+|---|---|---|
+| 1 | none | an `Integration` row with the shop's value |
+| 2 | `Default` | replaced by the shop's value (`Integration`) |
+| 3 | `Integration` | replaced when the content differs |
+| 4 | `Human`, live | unchanged (a person's value wins) |
+| 5 | not live (cleared) | unchanged |
+| 6 | `Ai` `Accepted` | unchanged (a review decision is final, HW3) |
+| 7 | `Ai` `Suggested`, prior none, `Default` or `Integration` | the row unchanged except `ai_prior` := `{value: <shop's, stored form>, valid, provenance: integration, review: none}` (the proposal's "before") |
+| 8 | `Ai` `Suggested`, prior `Human` or `Ai` | unchanged |
+
+With an **empty** shop value: rows 1–3 as today (the type's default, or the `Integration` row deleted when there is none);
+rows 4–8 unchanged. (Before v9 rows 6–8 were all skipped, so row 7 never got the shop's value.)
+**SH3** = PR2 v9 (below).
+**SH4 Research's re-read.** At a run's start (every trigger), before its form and input snapshots, for an item with a shop
+link and a configured shop: `read_integration_values` once; a failure starts the run on the local values. One line
+`research.shop_read run=<id> outcome=read|failed|not_linked`. MC-A1's write then takes the shop's value as `ai_prior`.
+**SH5 Barcode.** `search_local(q)` also matches an item whose barcode contains `q` (trimmed, case-insensitive). The Shopify
+adapter's `item_find(q)` = exact SKU hits (today) ∪ **exact barcode hits** ∪ title hits, one entry per product: a
+`VariantSearch` with `barcode:"<q escaped as search_query>"` sent after the SKU request; a variant is kept when one of its
+`barcodes.nodes[].value` equals `q` after NFC (MC-11's rule); an error of that request → no barcode hits, the rest as
+today. The dialog: §6 v9.
+**Invariant SH.** A person's value and a review decision are never replaced by the shop; after a pick, a form read or a
+research start whose read succeeded, every other field of a linked item holds the shop's value, and an open proposal shows
+the shop's value as its "before".
+
+### IR — The review page answers at the tap (v9; book 08A §7 (a); CR17·U3)
+**IR1 Decisions.** Looks right / Use the suggestion (accept), Keep previous, Dismiss (an AI suggestion without a prior), a
+conflict's Use suggestion and Keep previous, Accept all, and the AI popover's accept and clear in the steps. At the tap
+each becomes a pending decision applied to the shown form: accept → the row's `ai_status` accepted; keep previous → the row
+is its `ai_prior` (value, validity, provenance), no longer `Suggested`; dismiss / clear → `ai_status` cleared; Accept all →
+accept on every `Suggested` row whose confidence is not low and that has no conflict, at the tap. Everything that reads the
+form (the review list, the step tabs' counts, the fields, "Every AI suggestion on this item has been checked.", Next to
+review) reads the shown form. The handlers return at once (no busy button).
+**IR2 Work.** The decisions go to the backend in the order made, one at a time (`FormDialog`'s queue); the form is read
+again **once, when the queue is empty**; a decision leaves `pending` when that read is applied.
+**IR3 Refusal.** A rejected call drops that decision only (later decisions still go); the toast "<failure>: <message>" with
+today's failure texts; the read as IR2.
+**IR4 Moving on.** Next to review and closing never wait for the queue; queued calls still run.
+**Invariant IR.** The review page shows the stored form with the person's unconfirmed decisions applied; a decision leaves
+the screen only when stored or refused.
+
+### WR — The writer's safeguard and instruction (v9; book 08C §6 and §7 amendments, changelog D28; CR17·U4)
+**WR1 Words.** When the owner set no terms for the field and language (`damage_terms`, unchanged), the report check's terms
+are: for each word of the field's label (as today: after "Condition.", alphabetic words of ≥ 4 letters, plural stripped)
+the words of its group below in the report's language; a label word with no group is itself a term in English and none in
+Swedish. Terms are stems, lowercase, matched as substrings of the lowercased report (as today).
+
+| Label word | English | Swedish |
+|---|---|---|
+| dent | dent, ding, nick, knock, bump | buckl, intryck, slag, hack |
+| chip | chip, nick, flake, notch | nagg, flis, hack, kantskad |
+| stain | stain, spot, mark, blot | fläck, märk |
+| discoloration, discolouration | discolor, discolour, colour change, color change, fading, faded, bleach | missfärg, blekt, blekn, färgförändr |
+| scratch | scratch, scuff, scrape, mark | rep, skrap, märk |
+| crack | crack, split, fissure | spric, spräck |
+| water | water, moisture, ring | vatten, fukt, ring |
+| veneer | veneer | fanér, faner |
+| damage | damage | skad |
+| stability, wobble | stabil, wobbl, loose, unstable | stadig, glapp, vingl, lös |
+| missing | missing | saknas, fattas |
+| part | part | del |
+| upholstery | upholster, fabric, leather, cushion | klädsel, stoppning, tyg, läder, dyna |
+| odor, odour | odor, odour, smell | lukt |
+| mold, mould | mold, mould | mögel |
+| function | function, working | funktion, fungerar |
+| wear | wear, worn | slit |
+
+(Every Swedish word of the earlier 17-entry table is in its group; "spricka" is covered by "spric".)
+**WR2 Back to the writer, then a note.** A `Damage` hit sends the report back to the writer once with the other hits (WC5
+"Regenerate once", unchanged: `run.rs` already rewrites on any hit); a hit left after the rewrite is a `missing_in_text`
+candidate whose mode is the setting (WR3: `note` by default), never a question while the mode is `note`.
+**WR3 Defaults that follow.** `SafeguardModes::default().missing_in_text` = `"note"`. `WriterSettings.defaults_version: u32`
+(serde default 0; the current `WRITER_DEFAULTS_VERSION` = 1). `from_slot`: a slot whose `defaults_version` < 1 is upgraded
+once, in memory, before use: `safeguard.missing_in_text` `"ask"` → `"note"`; an instruction whose `text` equals the
+pre-v9 shipped text of its language (`INSTRUCTION_EN_V0` / `INSTRUCTION_SV_V0`, after trimming trailing whitespace) →
+`text: None` (the shipped default, WR5); `defaults_version` = 1. The next save of the writer settings stores it. A slot
+already at 1 is read as stored (an owner's later "ask" is kept). Reason: the owner never changed these settings, but any
+save of the writer section stored the whole slot, including the old default.
+**WR4 One question per thing.** `FilterInput` + `answered_keys` = the union of the `keys` (and `text_field`) of the item's
+findings and questions in state `answered`. Rule 5a, after rule 5: a candidate whose mode is `ask` (every question, and a
+finding of an `ask` type) whose keys or `text_field` meet `answered_keys` is not kept.
+**WR5 The instruction.** The shipped English and Swedish instructions gain the paragraph of §6 v9 "Writer rules" (before the
+paragraph "Follow the style of the examples…" / its Swedish counterpart), and that paragraph's example list loses "an
+upholstery whose type is not given" (and its Swedish counterpart). An owner whose instruction is `None` gets them (§9,
+unchanged); WR3 covers a stored copy of the old default.
+**Invariant WR.** A condition the report states in usual, near or British words is never a finding; a missing one costs one
+rewrite and at most a note; a field the owner answered about is never asked about again; the four company rules are in the
+shipped instruction.
+
+### TK — Arrow keys on a template card (v9; book 10G §13, changelog D28; CR17·U5; amends FP5 in effect)
+**TK1.** On a template card (the Original or a set) whose crop is zoomed (zoom > 0, FP5's drag condition), with the card's
+crop focused (a press or click on it focuses it; only that card reacts): ArrowLeft / Right / Up / Down move the crop in the
+arrow's direction, as the session's re-framing (`useComposeKeys`: one screen pixel, Shift ten). In FP1's unit: `step% =
+max(1, round(px × 100 / room_px))` on the axis's room in screen pixels (FP5's `room`; an axis with no room does not move),
+`px` = 1 or 10; the position is clamped to 0–100 (whole %). The shown position follows each press at once; the save is made
+when no arrow was pressed for `ZOOM_SAVE_MS` (300), through the same call as a drag's end (CR10 ZD: it carries the zoom
+draft and cancels the slider's pending save); no save when the position equals the stored one. A key that moves nothing
+(zoom 0, no focus) is not swallowed.
+
+### v9 amendments of other contracts (2026-12-01, D28)
+- **QP4 v9 (readers).** "What a photo shows" (adjusted → quick → embedded JPEG → thumbnail) also holds for the Mac's hover
+  peek (`PhotoPeek`) and the search window's pinned photo (CR15·U1), and for Compose's picture (`composePreview`, CR16·U3).
+  The Mac's window may read `<data>/quick`: the asset scope is one list, `asset_scope_dirs` (CR15·U1).
+- **QP5 v9.** Its last two sentences are replaced by QF (framing before the photo row).
+- **QP6 v9.** QF6 adds the held framings to the sweep.
+- **SY2 v9.** `/capture` → `{capture_id, rev}` (SF2); the exposure routes of QF4 answer `{revision, rev, session}`.
+- **SY3 (4) v9.** "…or the answer had no `session`" excludes the capture's answer: its state arrives with its `capture`
+  message (SF6).
+- **RQ3 v9.** `/capture` takes no turn (SF1, its own lock for repeats); every other action's turn ends at its stored
+  outcome (SA1).
+- **PL2 v9.** `capture` predicts with `action.shot` when given (SF3), else `view.current` (QP7 unchanged otherwise);
+  `compose_quick`, `compose_quick_reset` (QF7). Cases appended to `prediction_cases.json`: 28 `capture_named_shot`
+  (CR15), 29 `compose_quick`, 30 `compose_quick_reset` (CR16; 30 starts from 29's saved framing).
+- **PL4 v9.** A capture is sent at once, outside the one-at-a-time order (SF6).
+- **PL5 (b) v9.** A `shot_filled` refusal of a shot choice carried by a later pending capture shows no notice (SF6).
+- **PR2 v9** (`property_rules::properties`, CR8). A `Suggested` row's property value is its `ai_prior`'s value when that
+  prior is valid, else none; a cleared row none (unchanged). An unaccepted suggestion is still not a property; what it
+  would replace is (book 09 amendment: "a set's conditions … see the shop's values").
+- **CS5 v9.** The binding of a phone capture that named its shot is that shot (SF3); everything else of CS5 unchanged.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -2355,6 +2693,36 @@ latency, not the 1 s look.
   images", "Sent to condition images", "Image deleted", "Framing saved") now show at the action, not after the answer.
 - Quick picture (v8, CR14): no new text. The waiting tile keeps "Photo on its way"; the Mac's tile "Processing" badge
   stays while the picture is not Capture One's.
+- **v9 (D28).**
+  - Shutter (CR15): no new text. Framing (CR16): no new text (the phone's Reframe and the Mac's Compose keep theirs; a
+    refused exposure save shows §6 v8's "Framing changed on the Mac. Open Reframe again." on the phone and "Not saved:
+    <message>" on the Mac, as a photo save).
+  - New session (CR17·U2): the search box's placeholder "Title, SKU or barcode", its `aria-label` "Search items by title,
+    SKU or barcode"; a hit whose barcode equals the typed text (trimmed) ends its line with " · barcode <barcode>"
+    (e.g. "T-100 · Tables · in the shop · barcode 7350000000017").
+  - AI review (CR17·U3): no new text; refusals keep today's failure texts ("Could not accept", "Could not clear", "Could
+    not keep the previous value", "Could not use the suggestion") as "<failure>: <message>".
+  - **Writer rules** (CR17·U4, WR5), English, the paragraph added to the shipped instruction:
+    "The photos are always taken after the restoration, so damage you see in them is still there unless a field says it
+    was repaired: write it as remaining and never ask whether it was repaired. When Damage details says Reupholstered and
+    Condition.Upholstery is None, the fabric is new: shading, texture, specks or fibres in the photos are the fabric's
+    look, never a mark, and never something to ask about. \"Completely restored\" means the usual work was done: small marks
+    in the condition fields or in the photos may remain, which is never a contradiction and never a question. Decide the
+    upholstery material yourself from the photos and the photo note (a smooth leather-like surface is leather, a woven one
+    is fabric, bouclé when it looks like bouclé) unless a field gives it, and do not ask about it. Ask at most one question
+    per field, and never again about a field the owner has already answered: use the answer as given, in its most
+    cautious reading."
+    Swedish:
+    "Bilderna tas alltid efter renoveringen, så skador som syns på dem finns kvar om inget fält säger att de har lagats:
+    skriv dem som kvarvarande och fråga aldrig om de har lagats. När Damage details säger Reupholstered och
+    Condition.Upholstery är None är tyget nytt: skuggningar, struktur, prickar eller fibrer på bilderna är tygets utseende,
+    aldrig ett märke, och aldrig något att fråga om. \"Completely restored\" betyder att det vanliga arbetet är gjort: små
+    märken i skickfälten eller på bilderna kan finnas kvar, och det är aldrig en motsägelse eller en fråga. Avgör själv
+    klädselns material utifrån bilderna och bildanteckningen (en slät läderliknande yta är läder, en vävd yta är tyg,
+    bouclé när den ser ut som bouclé) om inget fält anger det, och fråga inte om det. Ställ högst en fråga per fält och
+    aldrig igen om ett fält som ägaren redan har svarat på: använd svaret som det står, i dess försiktigaste läsning."
+    (Field names and stored values stay as the fields store them, in both languages, as the instruction already does.)
+  - Template card (CR17·U5): no new text.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -2365,7 +2733,9 @@ three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines
 (2026-11-30, v6: CR1–CR7 APPROVED per their Tracker lines; `CR8_property_rules` and `CR9_rule_editor_and_session_fields`
 `NOT_STARTED`.) (2026-11-30, v7: CR1–CR9 APPROVED per their Tracker lines; `CR10_rule_sets_and_order_per_set` and
 `CR11_all_fields_and_comparison` `NOT_STARTED`.) (2026-11-30, v8: CR1–CR11 APPROVED per their Tracker lines;
-`CR12_fewer_trips_and_fixes`, `CR13_instant_actions` and `CR14_quick_picture` `NOT_STARTED`.)
+`CR12_fewer_trips_and_fixes`, `CR13_instant_actions` and `CR14_quick_picture` `NOT_STARTED`.) (2026-12-01, v9: CR1–CR14
+APPROVED per their Tracker lines; `CR15_shutter_first`, `CR16_framing_on_the_quick_picture` and
+`CR17_shop_values_review_and_writer` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -2546,6 +2916,47 @@ three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines
   `master_plan_live.md` §5 PH4 (answers, `boot`, `X-PSM-Request`), PH5 (`capture` + `rev`), PH6 (`example_version`, quick
   fields), PH6c (composition on a quick picture), PH7 (reads, SY3), PH9.5 / PH9.5a (replaced by PL), §4.6 (log lines);
   CS (the phone predicts CS1/CS4/CS7, PL3); SW (QP8). Book 10J PH-level wording of "the phone re-reads".
+- **(v9, CR15) A shutter names its shot** (SF3, SF6). Sent at once, it may reach the Mac before the shot choice made just
+  before it; so it carries the shot the person saw as current, and the photo lands there. A shot choice not yet sent is
+  not sent at all (the shutter carries it). Found by planning: without it, "the shutter goes first" would misplace the
+  photo of "tap a shot, then shoot at once".
+- **(v9, CR15) "No second focus" also holds for the Mac's own shutter** (SF4: it lives where every app capture passes).
+  The camera body's own button is the camera's. A new tap (or "clear focus") forgets the earlier success; a focus that
+  failed or was not reported never skips the camera's focusing. Book row the code will lead (CR15 adds it to
+  `01_product.md` §Book pending updates).
+- **(v9, CR15) A session read is reused for up to 2 s** while nothing announced a change (SA3): a template or settings
+  edit that announces nothing shows on the phone within 2 s of the next read, as before at the next read.
+- **(v9, CR15) The cause of the 0.6 s answers is measured by the implementer on a scaled copy-like fixture** (SA4);
+  planning could not read the owner's data. The `phone.view` line then shows the real cost in the owner's next log; the
+  cache and the shutter lane do not depend on what the cause was.
+- **(v9, CR16) A framing made after the photo arrived still counts** (QF4 (d)): the editor may have opened on the quick
+  picture before the arrival; its save goes to the photo unless someone changed the photo's framing after the arrival
+  (then "Framing changed on the Mac. Open Reframe again."). Book row the code will lead (CR16 adds it to `01_product.md`).
+- **(v9, CR16) On the phone a tap on the waiting tile opens Reframe directly** (QF7); there is no Preview for a photo that
+  does not exist yet. On the Mac a click on the waiting container opens Compose (QF8).
+- **(v9, CR16) A shot with no quick picture still has nothing to frame until its photo arrives** (QF2 needs the quick
+  frame; the sweep alone, as today).
+- **(v9, CR17) The shop's value fills every field the person has not decided** (SH2). A value the person typed (the form,
+  the New session step) and a review decision (accepted, cleared) stay; an open AI proposal stays open and shows the
+  shop's value as its "before" ("Keep previous" restores it). Set conditions read that "before" (PR2 v9).
+- **(v9, CR17) Research reads the shop again before every run** (SH4; one extra shop request per run; a failure never
+  stops the run).
+- **(v9, CR17) The shop's barcode search is new and unconfirmed** (SH5): the filter is Shopify's documented
+  `productVariants` search field, but no capture of it exists here; a failure costs only the barcode hits. The try-out
+  confirms it; if it finds nothing, the SKU and title search are unchanged.
+- **(v9, CR17) Missing in text is a note by default** (WR3); the setting still offers Ask (08C §6's modes are the owner's
+  experiments), and an owner who picks Ask after this change keeps it. Book row the code will lead (CR17 adds it).
+- **(v9, CR17) The writer has no instruction version to bump** (`INSTRUCTIONS_VERSION` is research's, EK1A); WR3's
+  `defaults_version` makes an unchanged stored copy follow the new defaults.
+- **(v9, CR17) Arrow keys save once they rest 0.3 s** (TK1), one save per burst of presses, like the zoom slider; a single
+  press saves 0.3 s later.
+- **(v9) Not folded from the CR14 backlog** (they stay notes): a quick file left by a crash between file and row; the
+  phone's own frame leaving early when the Mac kept none; the Mac's sweep in the dark theme; `previews.rs`'s `?`.
+- **(v9) Other tracks' documents CR15–CR17 make stale** (the orchestrator folds them; these milestones do not edit them):
+  `master_plan_live.md` §5 PH4 (the capture body and answer), PH5, CS5 (the named shot), PH6 (`QuickRef`, `PhoneImage`
+  fields), §4.6 (log lines); `master_plan_writer.md` §5 WC5.7 (WR1's words), WC6 (rule 5a), §4 Settings (the
+  `missing_in_text` default, `defaults_version`); `master_plan_research.md` MC-A1 (the shop's value as `ai_prior` at a
+  run's start); `master_plan_templates.md` FP5 (TK1).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -2585,10 +2996,13 @@ this table, the session updates it.
 | `CR12_fewer_trips_and_fixes` (v8) | D27 / 10J LV-D23 (4) and the day's fixes, 10G §12 rule 6 amended: the session revision and answers with the session, one read for several changes, cache headers, no write per picture; the reach check before a cached reconnect, opening a session without waiting for Capture One, a storage warning that cannot change told once, filed files at once; the freeze measurement; the crop previews together | 5 | 18 | 51 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR11 | a phone action shows as soon as the Mac answers with no second step; the camera is back seconds after it is switched on; a session opens at once; the storage warning is quiet; a freeze in the log says where it happened; the two crop previews sit together |
 | `CR13_instant_actions` (v8) | D27 / 10J LV-D23 (1)(2): request ids, the prediction rules and their case file, one pending layer on the phone for every action | 3 | 14 | 37 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR12 | every phone action shows at the tap and settles in the background; a refusal goes back quietly with a reason |
 | `CR14_quick_picture` (v8) | D27 / 10J LV-D23 (3): the live frame at the exposure as the photo's picture on the Mac and the phone, under the sweep, croppable, until Capture One's preview; the phone's shutter shows its own frame and moves on | 3 | 14 | 30 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR13 | a shot shows its picture at the shutter on both apps; the crop made on it is the real photo's |
+| `CR15_shutter_first` (v9) | D28 / 10J LV-D24 (1), (2), (3), (5), (6): the Mac shows the quick picture; the shutter lane on the Mac (no turn, no session, the named shot, no second focus, the tap time); one view per revision and its cost; the shutter lane on the phone | 4 | 14 | 35 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR14 | the camera fires at the tap, in the shot chosen, without a second focus after tap-to-focus; the Mac shows the quick picture; the log says where a late shutter's time went |
+| `CR16_framing_on_the_quick_picture` (v9) | D28 / 10J LV-D24 (4): framing on the quick picture before the photo, held on the exposure and carried at arrival, on the phone and the Mac | 3 | 14 | 29 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR15 | a crop made seconds after the shutter, on either app, is the real photo's crop |
+| `CR17_shop_values_review_and_writer` (v9) | D28 / 09 amendment, 08A §7 (a)(b), 08C §6 and §7 amendments, 10G §13: the shop's values at pick and their precedence, research's re-read, barcode, the instant review page, the publisher's rules, arrow keys on a template card | 5 | 16 | 46 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR16 | a picked table brings its extension quantity (and its set); research starts from the shop's values; a barcode finds the product; review buttons answer at once; the writer stops repeating questions; template crops move with the arrows |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`): 14 milestones, 45 units, 193 criteria, 580 rows; every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3
-4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13
-3/3/8, CR14 6/3/5).
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 17 milestones, 57 units, 237 criteria, 690 rows; every unit ≤ 8
+criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8 7/8/8, CR9 7/4/2, CR10 7/6/3,
+CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17 4/3/3/5/1).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -2608,8 +3022,13 @@ replaces CR9's Rules list and changes the order code CR8 wrote (`sequences`), in
 needs CR11 APPROVED: U5 changes CR11's comparison, and U2 moves PH9.5a's end onto revisions in the phone CR6–CR10
 changed. **CR13 (v8)** needs CR12 APPROVED: the pending layer stands on CR12's revision, answers and reading rules.
 **CR14 (v8)** needs CR13 APPROVED: the phone's shutter advance is a pending action and its prediction joins CR13's case
-file. Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
-CR9, CR10, CR11, CR12, CR13 and CR14 (CR4–CR14 launched with `PSM_IMPLEMENTER=claude`). CR12–CR14's try-outs are real
+file. **CR15 (v9)** needs CR14 APPROVED: it reworks CR14's capture path (QP7's lane) and the Mac's quick readers.
+**CR16 (v9)** needs CR15 APPROVED: QF7's pending save stands on SF6's lane and SA1's turn, and both rewrite the case
+file. **CR17 (v9)** needs CR16 APPROVED: no code overlap, but the same worktree and guide files (`02`, `03`, `04`, `05`).
+Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
+CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16 and CR17 (CR4–CR17 launched with `PSM_IMPLEMENTER=claude`). CR15's and
+CR16's try-outs are real wireless sessions on the work Mac and the phone (helper built with `--sdk`); CR17's is on the
+work Mac with Shopify connected. CR12–CR14's try-outs are real
 wireless sessions on the work Mac and the phone, on a build whose camera helper is built with `--sdk`. CR10's try-out is A17–A20 on the work Mac and the phone,
 starting from the owner's real "Sets" set on Armchairs; CR11's is A21–A22 in Settings. CR8's try-out is short (nothing changes without rules); CR9's
 try-out is the owner's A11–A16 on the work Mac and the phone. CR7's try-out is on the phone and the work Mac (Settings → Shooting templates,
