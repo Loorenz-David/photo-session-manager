@@ -310,3 +310,11 @@ options as ticks and accepts a typed value; "1,5" is saved as 1.5. A22 Compare o
 → Original → shot 3: both show side by side; quit and reopen: still there; × removes it; the dining-chair template is
 unchanged.
 
+
+## 13. Moving a zoomed crop with the arrow keys (owner 2026-12-01, changelog D28)
+
+Owner: "in the shoot template setting where I edit the shoot templates sometimes I move the frame that I have zoomed in
+and I require precision also, so I need the capability of moving the frame with the arrows like I can do on an open
+session re-framing something." Decided: on a template card (Original or a set), the zoomed crop moves with the arrow
+keys exactly as re-framing a photo in an open session does (the same keys, the same steps, the same limits), on the
+card being edited; each move is saved like a drag. Nothing else in the editor changes.

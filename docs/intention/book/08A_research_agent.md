@@ -177,6 +177,15 @@ Condition photo shows (owner card 4, 2026-11-12: every flaw is photographed).
 
 ## 7. Publishing and the form
 
+> **Amended 2026-12-01 (owner, changelog D28):** (a) **the review page answers at the tap.** Owner: "this place has to
+> feel faster for the UI, I understand there is some logic that happens when I tap the action buttons … but I need the
+> UI to respond optimistically so that the flow is smooth and fast." Every action button of AI review (accept, change,
+> keep, dismiss, move on, and the like) shows its result at once and the work finishes in the background, in order;
+> a refusal undoes it quietly with a short reason, as on the phone (10J LV-D23 (1), (2)). (b) **Research starts from
+> the shop's values.** Before a run reads an item linked to the shop, the item's shop values are read again, so a
+> value already filled in Shopify is the value research sees and the "before" its proposal shows (owner: "in Shopify I
+> had already filled it up"); a shop value that arrives while a proposal is open becomes that proposal's "before".
+
 - Chapter 08 stands: values save as typed, a human edit makes the field human-owned, "Accept all"
   skips `low`.
 - **Unchecked suggestions and publish (owner 2026-11-12, option B).** A publish sends `human`,

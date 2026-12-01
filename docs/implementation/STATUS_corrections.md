@@ -203,6 +203,15 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   behind an action already on its way** (owner try-out: if felt, let `capture` skip the queue); the Mac's sweep inverts in
   the dark theme; `previews.rs` `?` after commit can skip events.
 
+- **D28 (2026-12-01 midday).** Owner tried CR14 in real work (log `psm.2026-12-01.log`, cut at 3 MB at 10:31 local, and
+  research export of 19 runs, both read on the Mac, not copied). Causes: Mac asset scope lacks the quick folder; framing
+  opened only on arrival (≈10 s); shutter queued behind pending actions + pairing turn + full-session answers (0.6 s avg,
+  >1 s 134×, max 3.1 s) + capture autofocus ≈0.33 s; picked product keeps only sku/barcode/type/title (shop values read
+  only by FormDialog; AI rows skip the shop's value); writer check missed "nick"/"discolouration". Owner answers: no
+  second focus after tap-to-focus ("yes"); photos show the piece as sold; new upholstery has no marks; "Completely
+  restored" = usual work; writer decides upholstery material from photos until a shop field exists. Book: 10J LV-D24,
+  10G §13, 08A §7, 08C §6/§7, 09 amendment, changelog D28. Planning prompt r9 → CR15–CR17; planner started.
+
 ## Milestones
 | Id | What it changes | State |
 |---|---|---|
@@ -222,9 +231,10 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR14_quick_picture | the live frame at the exposure is the photo's quick picture on phone and Mac, croppable | APPROVED |
 
 ## Run in flight
-None. Zip `~/Desktop/Session Manager.zip` = CR14 (build `09eda0d8`, 2026-12-01 08:19, not installed yet); CR11 kept as `Session Manager (CR11).zip` (installed on this Mac).
+Planner r9 (CR15–CR17, D28) started 2026-12-01. Zip `~/Desktop/Session Manager.zip` = CR14 (build `09eda0d8`, 2026-12-01 08:19, not installed yet); CR11 kept as `Session Manager (CR11).zip` (installed on this Mac).
 
 ## Next
+00. After the planner: run CR15, CR16(, CR17) with Claude; build the zip; owner tries them.
 0. Owner tries CR12–CR14 together (narratives' try-outs; shutter from phone and camera body, crop on the quick picture,
    change shots fast, camera off/on, open a session, storage text, Compare previews) and brings the log.
 1. Owner tries CR10/CR11 from the real "Sets" set on Armchairs (A17–A22; set-priority drag in Choose set; Compare width),

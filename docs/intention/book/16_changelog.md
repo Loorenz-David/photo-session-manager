@@ -581,3 +581,22 @@ reconnect after a drop; opening a session without waiting for Capture One; an un
 one measurement to find the remaining live freezes. In the editor, the comparison's two crop previews sit together.
 Owner, not changed: the Shopify key may stay without store locations; the owner checks the deferred Shopify picture
 of the left session.
+
+D28. **2026-12-01 — Owner, after trying the CR14 build in real work (10J LV-D24, 10G §13, 08A §7, 08C §6 and §7,
+09 Shopify adapter).** The owner reported: the quick picture shows fast on the phone but not on the Mac; neither
+allows re-framing until the real picture arrives; a shutter tapped on the phone sometimes fires a couple of seconds
+later ("it is priority"); the template editor needs the arrow keys to move a zoomed crop precisely; a picked shop
+product's filled fields (e.g. a table's extension quantity, which a set's condition uses) are asked again and
+research says they were empty; the barcode should be searchable in the same box; the AI review page must answer at
+the tap; the publisher repeats questions. The day's log and research export (read on the Mac, not copied) gave the
+causes: the Mac's window was not allowed to show the quick-picture folder; framing was planned to open on the file's
+arrival (≈10 s); the shutter waited behind any phone action awaiting its answer, and each answer rebuilt the whole
+session (0.6 s on average, up to 3 s), plus the camera focusing again (≈0.33 s); a picked product kept only its SKU,
+barcode, type and title (its other shop values were read only when the item form opened, and a field with an AI
+proposal skipped the shop's value); the publisher's "not in the condition report" check missed "nick" and
+"discolouration". Decided: the shutter first and no second focusing after a tap-to-focus within 10 s (owner: "yes");
+the Mac shows the quick picture; framing on the quick picture on both; faster answers; the shutter tap time logged;
+arrow keys on template cards; a picked product brings all its shop values and research reads them again first;
+barcode search; an instant review page; and the publisher rules in 08C (photos show the piece as sold; new upholstery
+has no marks; "Completely restored" means the usual work; the writer decides the upholstery material from the photos
+until a shop field exists; Missing in text goes back to the writer and is a note at most; one question per thing).
