@@ -600,3 +600,11 @@ arrow keys on template cards; a picked product brings all its shop values and re
 barcode search; an instant review page; and the publisher rules in 08C (photos show the piece as sold; new upholstery
 has no marks; "Completely restored" means the usual work; the writer decides the upholstery material from the photos
 until a shop field exists; Missing in text goes back to the writer and is a note at most; one question per thing).
+
+D29. **2026-12-01 — Owner: installing a new version must just work (11 "Updating to a new version").** Replacing the
+app in Applications left it bouncing (force quit and a restart needed), then the keychain asked again for every
+saved key. The work Mac's log: the old version stopped without a clean exit and the new one started only after the
+restart; every build carried a one-off signature. Decided: quitting always finishes within a few seconds, the camera
+helper ends with the app; leftovers of an earlier run are ended at start; the zip holds an install step that quits the
+running app, replaces it and opens the new one; every build is signed with one local signature so the keychain stops
+asking (one last time with the first such build).

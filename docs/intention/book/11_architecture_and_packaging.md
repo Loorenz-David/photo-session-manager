@@ -61,5 +61,28 @@ LV3). It follows the Mac's active session (LV-D18). Live frames: WebSocket to ph
 desktop live view. New services for live view, focus and the current shot sit behind the same application
 services; the server and Tauri stay thin (H8).
 
+## Updating to a new version (owner 2026-12-01, changelog D29)
+
+Owner: "the new app version is packed in a zip that I take to the work pc … I unpack it and then move it to the
+applications replacing the old one, but then after I do that and I try to open that new app it doesn't open, it stays
+opening (the icon on the bottom bar jumping); I have to command + option + esc to force quit, then I have to restart
+the pc to be able to open it, and then after that when I open the app it asks me about the keychain permissions. I
+should be able to open the new app without having to go through all that." The work Mac's log of that morning: the old
+version stopped writing at 07:24 without a clean exit and the new one started only at 07:32, after the restart; macOS
+kept the stuck old copy and the new one could not start beside it. Every build was signed with a one-off signature, so
+macOS treated each version as a new app and asked again for every saved key.
+
+Decided:
+1. **Quitting always finishes:** the app quits within a few seconds whatever the camera, the phone server or Capture
+   One are doing; anything still running is left behind cleanly, and the camera helper ends with the app.
+2. **A new version starts even after an untidy end:** at start, a camera helper or other leftover of an earlier run is
+   ended before anything waits on it.
+3. **One installer step:** the zip holds the app and an "Install Session Manager" step. Opening it quits a running
+   Session Manager (it asks first, and ends it if it does not quit), puts the new app in Applications in place of the
+   old one, and opens it. Moving the app by hand keeps working.
+4. **One signature for every version:** builds are signed with the same local signature (made once on the build Mac),
+   so macOS knows each new version as the same app and does not ask again for the saved keys. The first version with
+   that signature asks one last time ("Always Allow").
+
 ## Not in the MVP
 Signed or notarised installer, auto-update, licensing, multi-window, Python component.
