@@ -17,6 +17,7 @@
 # CR16 (changelog D28, 10J LV-D24 (4), added 2026-12-01): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (held on the exposure) → U2 (the phone frames on it) → U3 (the Mac frames on it). Needs CR15 approved; the work-Mac build after it needs the sidecar built with --sdk.
 # CR17 (changelog D28, 09 amendment, 08A §7, 08C §6/§7, 10G §13, added 2026-12-01): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (shop values at pick, precedence, research re-read) → U2 (barcode) → U3 (instant review page) → U4 (publisher rules, psm-research only) → U5 (template arrow keys). Needs CR16 approved.
 # CR18 (changelog D29, book 11 "Updating to a new version", added 2026-12-01): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (quitting always finishes) → U2 (the helper's end, leftovers at start; changes the helper) → U3 (installer, release command, local signature; scripts only). Needs CR17 approved; the work-Mac build after it is made with tools/release/release.sh --sdk <root>.
+# CR19 (changelog D30, 10J LV-D25, 10G §14, added 2026-12-01): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (the helper holds the focus and never loses a press; changes the helper) → U2 (the app follows the hold, not taken, a second exposure, the Mac toast) → U3 (the phone moves on at the exposure) → U4 (number conditions). Needs CR18 approved; the work-Mac build after it is made with tools/release/release.sh --sdk <root>.
 CR1_quick_fixes
 CR2_search_window
 CR3_photos_while_checking
@@ -35,3 +36,4 @@ CR15_shutter_first
 CR16_framing_on_the_quick_picture
 CR17_shop_values_review_and_writer
 CR18_smooth_updates
+CR19_shutter_always_fires_and_number_conditions

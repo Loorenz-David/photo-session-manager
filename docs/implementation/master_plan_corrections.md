@@ -92,6 +92,20 @@ bouncing until a restart, then the keychain asked again for every saved key):
   asking.
 
 Adds §4.19, §5 **QT, HE, LO, IN, RS, SG** and the M39 reading, and the CR18 rows of §1, §2, §3, §6, §7, §8, §9, §10.
+**v11 (2026-12-01, planner Opus 5.5, plan round 11):** the nineteenth milestone
+`CR19_shutter_always_fires_and_number_conditions` from changelog **D30** (book 10J **LV-D25**, amending LV-D24 (2); 10G
+**§14**; the owner tried the CR17 build: a shutter right after a tap-to-focus did not fire, yet the phone moved to the
+next shot):
+- the helper holds the tap's focus (the half-press) until the shutter, a new tap or clear, 10 s, the live view stopping
+  or the camera letting go; a press made without focusing that brings no exposure within 1.5 s is pressed again once with
+  focusing; a press with no exposure in its bound is reported; the app sends a capture without focusing only on a held
+  focus;
+- the shot moves on only when the camera fired: the phone keeps the shot current until the camera's report, and a capture
+  the camera did not take says "The camera did not take the picture" on the phone and the Mac;
+- set conditions on fields whose choices are numbers compare as numbers; number fields gain greater than and less than.
+
+Adds §4.20, §5 **FH, NR, AX, NC**, the dated v11 amendments of **SF4, SF6, QP7, PL5 (d), PR1, PR3, PR4, PR6, RE1, RE3**,
+the carry-over fix of **RS3** (CR18 backlog note 1), and the CR19 rows of §1, §2, §3, §6, §7, §8, §10.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -121,6 +135,12 @@ to a new version", decisions 1–4): the quit's bound, the helper's end, leftove
 command and the local signature (§5 QT, HE, LO, IN, RS, SG; milestone CR18). D29 opens to this track the app's exit hook,
 the helper's stdin reader and `version` line, the camera runtime's first spawn, and new release tooling under
 `tools/release/`; the helper's camera work, the phone server and the camera runtime's other paths stay unchanged.
+**v11:** also D30 (10J LV-D25 (1)–(3), 10G §14): the focus held until the shutter, the retry with focusing and the
+capture's bound, the shot moving on at the exposure on the phone, the "did not take the picture" notice (§5 FH, NR, AX;
+milestone CR19, U1–U3), and number conditions on numeric choice and text fields (§5 NC; CR19·U4). D30 opens to this
+track the helper's capture, focus job and exposure association (the SDK-facing camera work: S1, the press, the waits),
+the phone's `shownOf`, and the rule tests' storage; the live picture's delivery, `predict`, the prediction case file and
+the Mac's binding rule (CS5) stay unchanged.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -140,7 +160,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments) |
+| What D30 decides (CR19) | changelog D30; book `10J` LV-D25 (amends LV-D24 (2)), `10G` §14 (§11 rules unchanged); `master_plan_live.md` §5 CS2–CS5 (unchanged: the Mac binds at the exposure; a second photo of one binding goes to Condition), PH5; §5 FH, NR, AX, NC and the v11 amendments of this file |
 | What D29 decides (CR18) | changelog D29; book `11_architecture_and_packaging.md` "Updating to a new version" (decisions 1–4) and "Not in the MVP"; `14_measurement_ledger.md` M39; `10E` MC-31; `01` H4; §5 QT, HE, LO, IN, RS, SG of this file |
 | What D28 decides (CR15, CR16, CR17) | changelog D28; book `10J` LV-D24, `10G` §13, `08A` §7 amendment, `08C` §6 and §7 amendments, `09_integrations.md` Shopify adapter amendment; §5 SF, SA, QF, SH, IR, WR, TK and the v9 amendments of this file; `master_plan_writer.md` §5 WC5.7, WC6; `master_plan_research.md` MC-A1's write table |
 | What D27 decides (CR12, CR13, CR14) | changelog D27; book `10J` LV-D23 (it touches LV-D21 (1), D23 (2)'s sweep and PH9.5a), MC-LV1–LV3, `10G` §12 rule 6 (amended); `master_plan_live.md` §5 CS1, CS4, CS4a, CS5, CS7, PH4–PH7, PH9, PH12, HB; `master_plan_corrections.md` §5 SW, PB, LM, LR; §5 SY, RQ, PL, QP, DF, CP5a of this file |
@@ -150,7 +171,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -367,6 +388,28 @@ orchestrator folds them).
       5–6 only.
   - **Perimeter.** §3's Perimeter rule names the construction-only edits expected: callers of `open_logged` (if its
     return changes), `testkit/src/bin/fake_sidecar.rs` (`ignore_term`), the helper's CMake lists.
+- **CR19 (v11, 2026-12-01).** One milestone, `CR19_shutter_always_fires_and_number_conditions`, four units: U1 the
+  helper holds the focus and never loses a press (FH1–FH3, NR1–NR4; C++, stub ctest) → U2 the app follows the hold and
+  says when no photo came (FH4, NR5–NR6, AX1) → U3 the phone moves on at the exposure (AX2–AX4) → U4 number conditions
+  (NC1–NC8). 12 criteria, 49 rows; every unit ≤ 8 criteria (3/4/1/4).
+  - **Gate and settings.** `depends_on: [CR18_smooth_updates]` (CR18 changed the helper's `main.cpp` and CMake lists U1
+    edits; the same guide files), `difficulty: high` (camera timing that cannot run in the suite; a binding rule).
+    **Implementer: Claude** (`PSM_IMPLEMENTER=claude`, no `implementer:` key). **Projection off.**
+  - **Why projection is off.** Every row's observable is our own: `ShutterControl`'s calls on a fake `ShutterOps` and its
+    events; our helper's event lines injected into our runtime; our phone and Mac components; our mechanism and store.
+    The shapes owned outside our code, and how each is held:
+    - the Sony SDK's S1 (`CrDeviceProperty_S1`, Locked/Unlocked), the Release command, `CrNotify_Captured_Event` and
+      `CrWarningExt_AFStatus` (1 unlocked, 2 focused, 3 not focused): used exactly as the existing code uses them
+      (`camera_capture.cpp`, `live_view.cpp`, `camera_connection.cpp`); no row asserts the SDK, and the ctest drives the
+      decisions through an interface the SDK build implements. Whether the a7R V keeps a remote S1 lock for 10 s, and
+      whether it drops it when the connection ends, is the try-out's (FH2's last line);
+    - SQLite `ALTER TABLE … ADD COLUMN` (NC8): the existing `has_column` + `ALTER` pattern of `ensure.rs`;
+    - sonner's toast in jsdom: as `ArrivalToasts` and the existing toast tests use it.
+  - **Perimeter.** §3's Perimeter rule names the construction-only edits expected: `p45_sidecar_and_protocol.rs:202`
+    (`out of 4` → `out of 5`); `cr15_shutter_first.rs`'s `F::focus("focused")` also injects `focus.hold started`;
+    exhaustive `match`es on `AppEvent`; `RuleFieldDto` fixtures (`FIELDS`) of `cr9_rules_editor`, `cr10_set_bar`,
+    `cr11_picker` gain `numeric`; the `TestKind::ALL` walk; generated `bindings.ts`. Earlier tests whose behaviour changes
+    are listed per unit (`cr14_c11a`, `cr14_c11b`, `cr14_c11c`, `lv3_c14e`, `cr15_c11b` in U3).
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -1020,6 +1063,40 @@ orchestrator folds them).
 - **Log lines:** `app.quit clean=<true|false> ms=<n> left=<names comma-separated|->`; `app.quit forced after_ms=<n>`;
   `camera.leftover ended pid=<pid> signal=<term|kill>`; `camera.leftover stuck pid=<pid>`.
 - **Test stems:** `cr18_smooth_updates` (suite); `test_eof_guard.cpp` (helper).
+
+### 4.20 CR19 — the shutter always fires, number conditions (v11, 2026-12-01)
+- **Helper:** new `native/camera-sidecar/include/crlab/shutter_control.hpp` + `src/shutter_control.cpp`: `struct
+  ShutterOps` (an abstract interface: the S1 write `s1(bool lock) -> uint32_t` (SDK error, 0 = ok), the press `press() ->
+  uint32_t` (Release down, 35 ms, up), the AF verdict wait, the exposure wait, the clock; exact signatures delegated, no
+  SDK type), `class ShutterControl` (the hold, the focus job's S1 part, the capture, the exposure association and its
+  tail, the tick). Constants (in the header): `kFocusHoldMs = 10000`, `kRetryAfAfterMs = 1500`, `kExposeWaitMs = 1500`,
+  `kRetryTailMs = 3000`; existing `af_timeout_ms` 3000 and the S1 release 1 000 ms after an AF press's release. Test
+  `tests/test_shutter_control.cpp`, CMake test `shutter_control`.
+- **Helper events (new):** `focus.hold {"state":"started"|"ended","cmd_id","reason"?: "shutter"|"new_focus"|"timeout"|
+  "live_stopped"|"camera_unlocked"|"exposure","held_ms"?}`; `capture.retry_af {"capture_id","skipped":bool,"waited_ms"}`;
+  `capture.not_exposed {"capture_id","retried":bool,"waited_ms"}`; `capture.exposed` association value `"retry_second"`;
+  `capture.af` field `"reason":"no_hold"`; `capture.requested` field `"held":bool`.
+- **Integrations:** `protocol.rs` `SidecarEvent::FocusHold {state, cmd_id, reason: Option<String>}`,
+  `CaptureRetryAf {capture_id, skipped}`, `CaptureNotExposed {capture_id, retried}`; `adapter.rs` `FocusMemory` held focus
+  (FH4).
+- **Core:** `ports/camera.rs` `CaptureSink::capture_not_taken(&self, capture_id: &CaptureId)` (default no-op);
+  `events.rs` `AppEvent::CaptureNotTaken { capture_id: String }` (serde kind `capture_not_taken`); `CurrentShots` bound
+  captures (NR6; limits `NAMED_SHOT_MS`, `NAMED_SHOT_COUNT`); `domain/property_rule.rs` `TestKind::GreaterThan`
+  (`"greater_than"`), `TestKind::LessThan` (`"less_than"`), `ALL` of 9; `mechanisms/property_rules.rs` a public
+  all-numbers check over texts (name delegated); `TemplateRulesService::numeric_keys(&self, item_type: &str) ->
+  Result<Vec<String>>`.
+- **Storage:** column `template_rule_conditions.test_exact TEXT` (NULL = `test` is exact), added by
+  `ensure_template_rule_tables` (NC8).
+- **Desktop:** Tauri event `capture_not_taken` `{capture_id}`; `RuleFieldDto.numeric: bool`.
+- **Mac:** `services/events.ts` `onCaptureNotTaken(handler: (event: {capture_id: string}) => void)`;
+  `features/shell/CaptureToasts.tsx`; `services/templateRules.ts` `RuleTest` + `'greater_than' | 'less_than'`.
+- **Phone:** `PhoneShot` phone-only `taking?: true`; `predict.ts` `taking(view, action)`; `TEXT.notTaken` (§6 v11).
+- **Log lines:** `focus.hold state=<started|ended> focus=<id>[ reason=<r>]`; `capture.retry_af capture=<id>
+  skipped=<0|1>`; `capture.not_taken capture=<id> retried=<0|1>`; `current_shot.repeat capture=<id> exposure=<id>
+  container=<c|none>`; `capture.request` keeps its form (`focus_age_ms` = the held focus's age).
+- **Test stems:** `cr19_shutter_always_fires`, `cr19_number_conditions` (suite); `test_shutter_control.cpp` (helper);
+  `cr19_capture_not_taken.test.tsx` (Mac shell), `cr19_advance_at_exposure.test.tsx` (phone),
+  `cr19_number_conditions.test.tsx` (Settings).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -2737,9 +2814,11 @@ the script with no zip written.
 **RS2 (signing).** The identity = `PSM_SIGNING_IDENTITY` or `Session Manager Local Signing`. Present in `security
 find-identity -v -p codesigning` → the app build gets `--config '{"bundle":{"macOS":{"signingIdentity":"<name>"}}}'`
 (`tauri.conf.json` keeps `"-"`); absent → the build stays ad hoc and the script prints §6 v10's warning first.
-**RS3 (checks).** Step 3: `codesign --verify --deep --strict` on the built app, and `codesign -dv` shows `Authority=<name>`
-when RS2 chose the identity (`Signature=adhoc` otherwise), else stop. Step 4: the bundled helper's `version` `build`
-equals `git rev-parse --short=12 HEAD` (no `-dirty`), else stop.
+**RS3 (checks).** Step 3: `codesign --verify --deep --strict` on the built app, and `codesign -dv --verbose=2` shows
+`Authority=<name>` when RS2 chose the identity (`Signature=adhoc` otherwise), else stop. Step 4: the bundled helper's
+`version` `build` equals `git rev-parse --short=12 HEAD` (no `-dirty`), else stop.
+*Corrected 2026-12-01 (v11, planner; CR18 backlog note 1, review r1 R1-B1): the text said `codesign -dv`, which prints
+no `Authority=` line; `tools/release/release.sh` already reads `-dv --verbose=2` (CR18 fix r2).*
 **RS4 (pack).** Step 5: a zip whose top level holds exactly `Session Manager.app/` and `Install Session Manager.command`
 (mode 755, from `tools/release/install_session_manager.command`); an existing zip at `--out` is first renamed
 `<stem> (previous).zip` (replacing an older one of that name). `--dry-run` prints "Dry run: nothing is built, signed or
@@ -2767,6 +2846,139 @@ is expected to keep macOS's Local Network permission and the Capture One Automat
 try-out confirms).
 **SG3 (fallback).** Without the identity a release is still made, ad hoc, with the warning (RS2): nothing breaks, the
 keychain asks as before.
+
+### FH — The tap's focus is held until the shutter (v11, 2026-12-01; book 10J LV-D25 (2), changelog D30; CR19·U1–U2; amends SF4)
+**FH1 Start (helper).** A focus job with `af=1` whose AF verdict is `focused` leaves S1 **locked** (today's `autofocus`
+unlocks it in every case) and starts the hold `{cmd_id, since = now}`; the helper emits `focus.result` (unchanged) and
+then `focus.hold {"state":"started","cmd_id"}`. Any other verdict (`not_focused`, no report within the 3 000 ms wait, a
+cancelled wait) → S1 unlocked at once, as today, and no hold. An S1 lock the SDK refuses (an error) → no hold. There is
+at most one hold.
+**FH2 Ends.** Each end writes S1 Unlocked **exactly once** and emits `focus.hold {"state":"ended","cmd_id","reason",
+"held_ms"}`:
+
+| What happens | `reason` |
+|---|---|
+| the shutter (FH3) | `shutter` |
+| a new focus job (a tap, or the clear: a focus job with `af=0`), before its point is set | `new_focus` |
+| `now − since ≥ kFocusHoldMs` (10 000), checked at every tick of the focus thread (≤ 25 ms) | `timeout` |
+| the live runner stops (every path: session closed, transport switch, quit, the end of stdin through `quit`) | `live_stopped` |
+| an AF-status notification `unlocked` (1) while held: the camera let go | `camera_unlocked` |
+| an exposure notification matched to no pending capture while held: the camera's own shutter | `exposure` |
+
+No SDK call is made inside an SDK callback: a callback only marks the end; the unlock is written at the next tick (or by
+the capture that holds `ActionLock`). Every S1 write of the hold happens under `ActionLock`; a capture that took the lock
+while the hold was live owns it until FH3 ends it. A helper ended by CR18's forced end (HE1) ends its SDK connection with
+the process; the camera drops a remote half-press with the connection (expected; the try-out confirms, nothing else can
+run then).
+**FH3 The shutter on a held focus.** A capture (whatever its `af`) while held: no S1 lock and no AF wait; the press
+(Release down, 35 ms, up) under the held S1; then the exposure is awaited until `kRetryAfAfterMs` (1 500) after the
+release (ending early at the exposure); then S1 Unlocked, the hold ended `reason=shutter`; then NR2 when no exposure came.
+**FH4 The app (amends SF4).** `DirectCameraAdapter`'s focus memory holds `held: Option<{focus id, since}>` (`since` = the
+App's clock): set at `focus.hold started` whose `cmd_id` is the newest focus request; forgotten at `focus.hold ended` for
+it, at any new focus request (a tap, the clear), at `liveview.stopped`, `session.closed` or `session.lost`, and when a
+capture is sent with `af=0` (a hold is used once). A capture sends `af=0` iff `held` is set and `now − since ≤
+FOCUS_FRESH_MS` (10 000: a guard against a lost end line), else `af=1`. `focus.result focused` alone no longer gives
+`af=0`. The line keeps its form: `capture.request capture=<id> af=<0|1> focus_age_ms=<now − since, or ->`. One line per
+hold event: `focus.hold state=<started|ended> focus=<id>[ reason=<r>]`. Every capture through the adapter follows it: the
+phone's, the Mac's "Take photo", any `CameraService::capture`. The camera body's own shutter is the camera's; it ends the
+hold in the helper (FH2 `exposure`).
+**Invariant FH.** After a tap-to-focus that found focus, the camera keeps that focus until one of FH2's ends; a shutter
+in that time fires without focusing again; the app never sends a capture without focusing unless the helper reported a
+hold that has not ended or been used.
+
+### NR — No photo lost (v11; book 10J LV-D25 (1), changelog D30; CR19·U1–U2)
+**NR1 Which path (helper, stdin `capture`).** (i) a hold is live → FH3; (ii) `af=0` and no hold (the hold ended while the
+command was on its way) → the focusing path, `capture.af` with `"reason":"no_hold"`; (iii) `af=1` → the focusing path
+(today's: S1 lock, the AF verdict wait ≤ 3 000 ms, the press, S1 unlock 1 000 ms after the release).
+**NR2 Pressed again once.** A capture pressed without focusing (FH3) whose exposure is not reported within
+`kRetryAfAfterMs` of its release → `capture.retry_af {"capture_id","skipped","waited_ms"}` and the focusing path once,
+with the **same** capture id: S1 lock, the AF wait; then, if the first press's exposure was reported meanwhile → no press,
+S1 unlock, `"skipped":true`; else the press and S1 unlock 1 000 ms after its release (`"skipped":false`). Never more than
+two presses per capture.
+**NR3 The bound.** A focusing press (NR1 (ii), (iii), or NR2's) whose exposure is not reported within `kExposeWaitMs`
+(1 500) of its release → `capture.not_exposed {"capture_id","retried","waited_ms"}`, and the capture's pending entry is
+dropped (no later notification is ever associated with it). The command loop finishes a capture (its exposure or
+`not_exposed`) before the next command: a second shutter waits for the first's exposure (≈ 0.2–0.5 s; ≤ ≈ 6 s with a
+retry and a failed focus).
+**NR4 Association.** The latest-release rule is unchanged (`camera_connection.cpp` `OnWarning`). A retried capture keeps
+its one pending entry (its release time moved to the second press), so the first notification after either press names
+the capture (`latest_release_provisional`, as today). Then, within `kRetryTailMs` (3 000) of a **retried** capture's
+exposure, one further notification with no pending capture → `capture.exposed {"capture_id": <that id>, "association":
+"retry_second"}` (both presses fired); after that, or later, the camera-initiated `none` as today.
+**NR5 The app.** `capture.retry_af` → log `capture.retry_af capture=<id> skipped=<0|1>`; nothing is sent. `capture.not_exposed`
+→ the hub's `LiveEvent::Capture { state: Failed }` (the phone's `capture` message `failed`, PH5), `CaptureSink::
+capture_not_taken(&CaptureId)` (`LedgerService` emits `AppEvent::CaptureNotTaken {capture_id}`; **every delegating
+`CaptureSink` forwards it**, `camera/runtime.rs`), log `capture.not_taken capture=<id> retried=<0|1>`. No exposure row, no
+binding, no advance.
+**NR6 A second exposure of one capture (Mac).** `CurrentShots` remembers every app exposure it binds (named or not):
+capture id → (session, binding), for `NAMED_SHOT_MS`, at most `NAMED_SHOT_COUNT` (the oldest goes), forgotten by `clear`.
+An exposure whose capture id and session match a remembered one gets **the same binding** and does **not** advance; log
+`current_shot.repeat capture=<id> exposure=<id> container=<c|none>`; its photo goes where CS3 puts a later photo of one
+binding (Condition). SF3's named-shot record is still used once; this memory is separate.
+**Invariant NR.** A press that did not fire is pressed again with focusing at most once; every capture ends with an
+exposure or a `not_exposed` report within its bound; one capture never takes two shots.
+
+### AX — The shot moves on when the camera fired (v11; book 10J LV-D25 (3), changelog D30; CR19·U2–U3; amends QP7, PL5 (d) in effect)
+**AX1 The Mac.** Unchanged rule, stated: the Mac's current shot moves only at an exposure's binding (CS5) or at the
+person's choice (CS7); a capture accepted (`POST /capture`, `camera_capture`) and a `not_exposed` report move nothing. At
+`capture_not_taken` (any capture: the phone's or the Mac's) the Mac shows the toast "The camera did not take the picture"
+(§6 v11). A not-taken capture never had an exposure, so the Mac has no waiting tile or quick picture for it (QP3).
+**AX2 The phone before the report.** `shownOf` folds a pending `capture` with `predict` (QP7, unchanged) only once its
+`exposed` report came (`answered_rev !== null`); before that with `taking(view, action)`: the named shot `c` (SF6), when
+it is among the shots and has no photo, gets `taking: true` and `quick` = QP7's local picture (the phone's own frame when
+live is shown and drawn within `QUICK_LOCAL_MS`, else none); in Free, or for a named shot not among the shots or holding a
+photo, one more waiting tile as QP7 (Condition's end templated, Main's end untemplated); `current` is unchanged. `taken`
+ignores `taking`; `isWaiting` = no photo and (`incoming` or `taking`). `predict`, `prediction_cases.json` and PL3 are
+unchanged (the Mac's rule is unchanged).
+**AX3 The ends.** (a) `exposed` with `rev` → as QP7 (a): `predict` now applies, the shot moves on at once; (b) `failed` →
+it leaves (with what was stacked on it, PL5 (b)), the notice "The camera did not take the picture" (§6 v11), one read;
+(c) PL5 (d)'s bound (8 000 ms from the first send) with no report → it leaves, the same notice, one read.
+**AX4 A press while one is taking** names the shot shown as current (the same shot) and is sent at once (SF6); if both
+fire, the second photo of that shot goes to Condition (CS3).
+**Invariant AX.** On the phone and the Mac, a shot is shown as taken, and the current shot moves on, only after the
+camera reported the exposure; a capture with no exposure in its bound leaves the shot current, says so, and leaves no
+waiting tile.
+
+### NC — Number conditions (v11; book 10G §14, changelog D30; CR19·U4; amends PR1, PR3, PR4, PR6, RE1, RE3)
+**NC1 Tests.** `TestKind` gains `GreaterThan` (`"greater_than"`) and `LessThan` (`"less_than"`); `ALL` has 9.
+**NC2 `fits`.** `integer`, `decimal`, `rating`, `dimension`, `weight`: `is`, `greater_than`, `less_than`, `at_least`,
+`at_most`, `between`, `any_of`. `choice`, `text`: `any_of` and the six number tests. Every other kind unchanged (PR1 v7).
+**NC3 Complete (PR4).** The number tests need canonical decimals (`between` 2, the others 1); measurements need a unit as
+today; on `choice`/`text` there is no unit. The service (`condition_of`, RE1) passes a number test's values through
+`number_text` on every kind (one `,` = the decimal sign); a value that does not parse → "not a number".
+**NC4 Holding (PR3).** `greater_than` v > n, `less_than` v < n (exact rationals, as PR3). On `choice`/`text` the value must
+be a JSON string whose `number_text` parses; its number is compared; anything else (no value, empty, not a number, not a
+string) holds nothing. `any_of` on `choice`/`text` is unchanged (`name_key`).
+**NC5 Numeric fields (what the editor offers; never what holds).** `numeric_keys(item_type)` = the `rule_fields` keys, in
+their order, whose field is: a number kind; or a `choice` with non-empty `choices`, every one parsing with `number_text`;
+or a `text` field, or a `choice` without choices, whose `saved_attribute_values(item_type, key)` is non-empty and every
+value is a JSON string parsing with `number_text`. `RuleFieldDto.numeric` = membership.
+**NC6 The editor (RE3).** `testsOf(kind, numeric)`: number kinds → `is, greater_than, less_than, at_least, at_most,
+between, any_of` (a new condition starts with `is`, as today); `choice`/`text` with `numeric` → `any_of, is,
+greater_than, less_than, at_least, at_most, between` (starts with `any_of`, as today); otherwise `any_of`. The
+condition's own stored test is always in the list (a field that stopped being numeric still shows it). Labels §6 v11.
+A number test's value on a `choice`/`text` field is a typed number (the number input of number kinds).
+**NC7 Text (PR6).** `greater_than` "L is greater than n", `less_than` "L is less than n" (measurements: the unit after n,
+as PR6); `is`/`at_least`/`at_most`/`between` on `choice`/`text` read as on number kinds ("Quantity is 2").
+**NC8 Storage and older builds.** `template_rule_conditions` gains `test_exact TEXT` (NULL = `test` is exact), added by
+`ensure_template_rule_tables` (`has_column` + `ALTER TABLE … ADD COLUMN`, idempotent). Write: `greater_than` → `test =
+'at_least'`, `test_exact = 'greater_than'`; `less_than` → `'at_most'` / `'less_than'`; every other test → `test` = its
+name, `test_exact` NULL. Read: `test_exact` when present and known, else `test`. So `test` only ever holds CR17's seven
+names, and an older build (the CR17 zip) reads every row without an error: there `greater_than` acts as at least and
+`less_than` as at most (the bound itself also matches), and a number test on a `choice`/`text` field is incomplete (its
+set matches no item); the set, its shots and orders are kept. Editing that set's conditions in an older build rewrites
+them without `test_exact`.
+**Invariant NC.** A condition compares numbers only as numbers; a value that is not a number never matches a number
+test; narrowest-wins counting (PR5) is unchanged; every stored condition is readable by this build and by the CR17
+build.
+
+### v11 amendments of other contracts (2026-12-01, D30)
+- **SF4** is replaced by FH4 (the hold, not a remembered success, decides `af`); its log line keeps its form.
+- **SF6** gains AX2: the capture still names the shot shown as current, which now stays current until the report.
+- **QP7**: its prediction applies from the `exposed` report (AX2); before it the shot is `taking`; its (b) notice is
+  §6 v11's; its (c) (PL5 (d)) now shows the same notice for a capture.
+- **PL5 (d)** for a `capture`: the notice of §6 v11 (other actions: none, as before).
+- **PR1, PR3, PR4, PR6, RE1, RE3**: NC2, NC4, NC3, NC7, NC3, NC6 respectively; PR5 and Invariant PR unchanged.
 
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
@@ -2915,6 +3127,12 @@ keychain asks as before.
     by <name>|ad hoc, <size>)".
   - Signing identity (SG1): "Signing identity ready: <name>"; "Signing identity \"<name>\" already exists; nothing to do.";
     without `--run` its first line is "This is what --run will do (nothing has been changed):".
+- **v11 (2026-12-01, CR19).**
+  - Phone notice (AX3; replaces "Not taken. Try again."): "The camera did not take the picture"
+  - Mac toast (AX1, `toast.error`): "The camera did not take the picture"
+  - Set editor test labels (NC6): `greater_than` "greater than", `less_than` "less than" (the others unchanged: "is any
+    of", "is", "at least", "at most", "between").
+  - Read-back (NC7): "<label> is greater than <n>[ <unit>]", "<label> is less than <n>[ <unit>]".
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -2928,7 +3146,8 @@ three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines
 `CR12_fewer_trips_and_fixes`, `CR13_instant_actions` and `CR14_quick_picture` `NOT_STARTED`.) (2026-12-01, v9: CR1–CR14
 APPROVED per their Tracker lines; `CR15_shutter_first`, `CR16_framing_on_the_quick_picture` and
 `CR17_shop_values_review_and_writer` `NOT_STARTED`.) (2026-12-01, v10: CR1–CR17 APPROVED per their Tracker lines;
-`CR18_smooth_updates` `NOT_STARTED`.)
+`CR18_smooth_updates` `NOT_STARTED`.) (2026-12-01, v11: CR1–CR18 APPROVED per their Tracker lines;
+`CR19_shutter_always_fires_and_number_conditions` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -3172,6 +3391,32 @@ APPROVED per their Tracker lines; `CR15_shutter_first`, `CR16_framing_on_the_qui
 - **(v10) The orchestrator's release recipe changes**: after CR18 it is `tools/release/release.sh --sdk <root>` (guide
   `05_working.md`, updated by CR18). The orchestrator's own files (`STATUS_corrections.md`, `docs/process/orchestrator.md`)
   are not edited by this milestone.
+- **(v11, CR19) Where the shot moved on, found in code.** The Mac already moved its current shot only at the exposure
+  (CS5); the phone moved it at the press (QP7's prediction) and kept it moved until the camera's report or 8 s, and a
+  second press in that time named the shot after the missing one. AX changes the phone; the Mac's rule is stated, not
+  changed.
+- **(v11, CR19) The shutter waits for the camera's answer to the previous one** (NR3): the helper finishes a capture
+  (its exposure, or 1.5 s without) before taking the next, so two presses in quick succession are ≈ 0.2–0.5 s apart on
+  a held focus, and up to ≈ 6 s apart when the first needed its retry and the camera could not focus.
+- **(v11, CR19) Two quick presses before the first report name the same shot** (AX4): if both fire, the second photo goes
+  to Condition (CS3), never to the next shot; the person deletes or moves it.
+- **(v11, CR19) If both presses of a retry fire** (the first was only late), the second photo also goes to that shot's
+  Condition (NR4, NR6); nothing moves on twice. A camera-body press within 3 s of such a capture's exposure is taken as
+  that second photo (NR4's tail), the same outcome.
+- **(v11, CR19) Long exposures** (a shutter speed over about 1 s) can reach the 1.5 s bound before the camera reports:
+  on a held focus that means a second press (its photo to Condition) and, with focusing, a "did not take the picture"
+  notice while the photo still arrives. The owner's product shots use short exposures; the try-out says if this shows.
+- **(v11, CR19) `af=0` without a hold focuses anyway** (NR1 (ii)): the hold can end (10 s) while the command is on its
+  way; the helper then focuses rather than pressing blind. The `capture.af` line says `reason=no_hold`.
+- **(v11, CR19) Text fields count as numbers by their saved values** (NC5): the values the person saved for that field
+  and type (P67), since a text field has no choices. A field with no saved value offers only "is any of".
+- **(v11, CR19) Older builds and the new tests** (NC8): installing an older zip after this one keeps every set; there a
+  "greater than 2" acts as "at least 2" and a number test on a choice field matches nothing until the newer build is back.
+- **(v11) Carry-over:** RS3's text now names `codesign -dv --verbose=2` (CR18 backlog note 1). The CR18 backlog's other
+  five notes stay notes.
+- **(v11) Other tracks' documents CR19 makes stale** (the orchestrator folds them; this milestone does not edit them):
+  `master_plan_live.md` §5 PH5 (the `capture` message's `failed` now also at `not_exposed`), PH9/QP7's advance on the
+  phone, §4.6 (log lines).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -3217,10 +3462,12 @@ this table, the session updates it.
 | `CR16_framing_on_the_quick_picture` (v9) | D28 / 10J LV-D24 (4): framing on the quick picture before the photo, held on the exposure and carried at arrival, on the phone and the Mac | 3 | 14 | 29 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR15 | a crop made seconds after the shutter, on either app, is the real photo's crop |
 | `CR17_shop_values_review_and_writer` (v9) | D28 / 09 amendment, 08A §7 (a)(b), 08C §6 and §7 amendments, 10G §13: the shop's values at pick and their precedence, research's re-read, barcode, the instant review page, the publisher's rules, arrow keys on a template card | 5 | 16 | 46 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR16 | a picked table brings its extension quantity (and its set); research starts from the shop's values; a barcode finds the product; review buttons answer at once; the writer stops repeating questions; template crops move with the arrows |
 | `CR18_smooth_updates` (v10) | D29 / book 11 "Updating to a new version" decisions 1–4: the quit's bound and forced end, a terminate signal as ⌘Q, the helper's end with its input, leftovers ended at start; the installer step, the release command, the local signing identity | 3 | 8 | 21 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR17 | quitting closes the app within seconds whatever the camera does; a new version installs from the zip with one step and opens; after the first signed version the keychain stops asking |
+| `CR19_shutter_always_fires_and_number_conditions` (v11) | D30 / 10J LV-D25 (1)–(3), 10G §14: the tap's focus held until the shutter, a missed press pressed again once with focusing, the capture's bound and its report, the shot moving on at the exposure on the phone with the notice, a second exposure of one capture kept on its shot; number conditions on numeric choice and text fields, greater/less than for number fields, stored and readable by older builds | 4 | 12 | 49 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR18 | a shutter right after a tap fires at once; no shot is skipped; a shutter that did not fire says so and stays on its shot; "Extension Quantity is greater than 2" chooses a table set |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 18 milestones, 60 units, 245 criteria, 711 rows; every unit ≤ 8
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 19 milestones, 64 units, 257 criteria, 760 rows; every unit ≤ 8
 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8 7/8/8, CR9 7/4/2, CR10 7/6/3,
-CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17 4/3/3/5/1, CR18 4/2/2).
+CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17 4/3/3/5/1, CR18 4/2/2, CR19
+3/4/1/4).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -3245,8 +3492,13 @@ file. **CR15 (v9)** needs CR14 APPROVED: it reworks CR14's capture path (QP7's l
 file. **CR17 (v9)** needs CR16 APPROVED: no code overlap, but the same worktree and guide files (`02`, `03`, `04`, `05`).
 **CR18 (v10)** needs CR17 APPROVED: no code overlap, but the same worktree and guide files (`02`, `03`, `04`, `05`); its
 U2 changes the helper, so the work-Mac build after it needs the helper built with `--sdk` (`release.sh` does that).
+**CR19 (v11)** needs CR18 APPROVED: U1 edits the helper's `main.cpp`, CMake lists and stdin path CR18 changed, and the
+same guide files; its try-out needs a release made with `tools/release/release.sh --sdk` (U1 changes the helper's camera
+work, which only the SDK build runs).
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
-CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17 and CR18 (CR4–CR18 launched with `PSM_IMPLEMENTER=claude`). CR18's
+CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`).
+CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
+table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over
 the running old version; quit while the camera searches; the next version opens without keychain questions). CR15's and
 CR16's try-outs are real wireless sessions on the work Mac and the phone (helper built with `--sdk`); CR17's is on the
