@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR14 — The quick picture (book 10J LV-D23 (3), changelog D27)
 
-**Tracker:** IMPLEMENTED (2026-12-01, codex (implementer Claude Opus 5.5, PSM_IMPLEMENTER=claude)) — U1 `cb357e23`, U2 `e2d0d641`, U3 `4da326a7`; 30 rows: suite cr14_quick_picture 13/13 + cr13_prediction_cases 1/1 (27 cases), Vitest workspace cr14 6/6, phone cr14 9/9 + cr13_predict 29/29; closing gate green (suite 1847, clippy, fmt, sidecar 2/2, typecheck, npm test 1510).
+**Tracker:** APPROVED (2026-12-01, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the declared paths of U1 `cb357e23`, U2 `e2d0d641`, U3 `4da326a7` (+ close `42086a1c`, docs only); reviewer run green (suite cr14_quick_picture 13/13, Vitest src/features/workspace + src/phone 55 files 509/509, typecheck); implementer's closing-gate stamp stands; all 30 rows have a boundary test that fails on a wrong outcome; picture order adjusted → quick → embedded → thumbnail in `preview_file`, `Thumb`, `StageImage`; removal only by QP6's three rules; binding/placement/hub/sidecar untouched; H1–H8 hold; no assumption contradicts 10J LV-D23; 5 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -436,3 +436,45 @@ fixture's clock starts at 0). C3(a) stores the embedded-JPEG job's outcome with 
 is not a real ARW). Not edited though listed: `Preview.tsx`, `PhotoDrawer.tsx`, `helpers.ts` (`PhotoImage` and
 `canReframe` already cover them).
 
+
+### 2026-12-01 — review r1 (Opus 5.5 as `pipeline-reviewer`): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `cb357e23`, `e2d0d641`, `4da326a7` (+ close `42086a1c`) in `git log`; each
+commit's paths equal the handoff's declared list for its unit (71 paths over the range; the out-of-list paths are the
+disclosed deviations: `domain/session.rs`, `services/sessions.rs`, `integrations/src/lib.rs`, `current_shot.rs`,
+`PhotoPanel.tsx`, the construction-only TS fixtures, `remotePhotos.ts`, `p01_storage_identity.rs`, `lv3_main.test.tsx`).
+**Checks (Review mode, once each).** `cargo test -p psm-testkit --test suite -- cr14_quick_picture::` 13/13;
+`npx vitest run src/features/workspace src/phone` 55 files, 509/509; `npm run typecheck` clean. The implementer's
+closing-gate stamp (tree `4da326a7`: suite 1847, clippy, fmt, sidecar 2/2, typecheck, npm test 1510) stands: the tree
+since differs only in docs.
+**Verified correct.**
+- QP1/QP2 (`camera_ledger.rs::exposure_observed`, `quick_pictures.rs::keep`): under the worker lock, after
+  `bind_exposure`; `hub.newest()` only (no change to `live_view.rs` or the sidecar); none → `no_live`; `created_at −
+  captured_at_ms > 2 000` → `stale`; file before row, a failed row insert removes the file; `quick.kept` line shape. The
+  binding's events are held and emitted unchanged after the row (same `SessionChanged`, plus `PhotoChanged` on a late
+  match).
+- QP3: `TemplateView.incoming` from `ShotPlan.holds` (templated) / `hold_times` (untemplated); `PhoneShot.quick` only
+  while `incoming`; `incoming_quick` lengths equal PH6b's counts by construction; route `/exposures/{id}/quick` joins
+  `camera_exposures.session_id` = the active session (else 404) through the shared `file` helper (SY4's cache rule).
+- QP4: order adjusted → quick → original → thumbnail in `preview_file`; `Thumb` = thumbnail ?? adjusted ?? quick ??
+  original (thumbnail is only written beside the adjusted preview, `store.rs:2819`); `StageImage` keeps the quick base
+  under the adjusted layer until it loads; `PhoneImage.quick` / PH6c composition on the quick file; arrival adopts the
+  quick frame synchronously before the embedded-JPEG job (`adopt_frame_tx` only sets a frame when none exists).
+- QP6: drop after `complete_preview` commits (adjusted already stored); sweep at each exposure and at runtime start
+  (`expired` > 24 h, `never_came` past `FIFO_WINDOW_MS` with no photo); nothing else deletes.
+- QP7: capture through the pending queue and `SessionSync.act` (CR12 carry-over done); HTTP answer = acceptance
+  (`awaiting`), `exposed` → answered at `rev`, `failed` → drop + "Not taken. Try again." + one read; `predict` mirrors
+  CS5 (bound shot `incoming`, `nextUntaken` from it; Free → one more Condition/extras tile); C14 parity cases 26–27
+  suite-recorded. CR13 carry-overs (2) and (3) applied as described.
+- Tests: every row's test observes the row's outcome at its boundary and would fail on a wrong one (C3(a) bytes = J
+  and ≠ the embedded JPEG; C4(b) cannot pass without the quick frame — the composition POST would be refused; C5(a/b)
+  assert the exact reason line; C11(d) asserts nothing revoked before `load`). `lv3_c14f`'s change carries QP7 as its
+  clause, as the plan allowed.
+- H1–H8: no external write, RAW untouched, the frame stored as received (no pixel work), idempotent insert/delete,
+  core vocabulary only (`quick_pictures` keyed by exposure), logic in core with thin routes/commands.
+- Assumptions 1–13: within the Delegated choices or the QP text; none contradicts 10J LV-D23.
+**Notes (→ `backlog_corrections/CR14_quick_picture.md`).** (1) A crash between the quick file write and its row
+leaves a file no rule removes. (2) If the Mac kept no quick picture but the phone showed its own frame, the phone's frame
+leaves when the Mac's view lands (sweep alone) rather than staying until a Mac picture loads. (3) The shutter now waits
+its turn behind an action still in flight (PL4 order). (4) Mac sweep in the dark theme is a light tile with a dark band
+(assumption 7). (5) `previews.rs`'s drop loop uses `?` on `photos_for_raw`, so a store read error there would skip the
+preview's `PhotoChanged` events.
