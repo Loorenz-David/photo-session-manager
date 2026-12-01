@@ -659,6 +659,12 @@ impl CaptureSink for LedgerService {
     }
     /// A no-op in P44: P46 computes `transfer_active` itself.
     fn transfer_in_progress(&self, _source: Link, _active: bool) {}
+    /// CR19 NR5: no row, no binding, no advance; the Mac is told (AX1's toast).
+    fn capture_not_taken(&self, capture_id: &crate::domain::camera::CaptureId) {
+        self.events.emit(crate::events::AppEvent::CaptureNotTaken {
+            capture_id: capture_id.0.clone(),
+        });
+    }
 }
 
 impl CompletedNames for LedgerService {

@@ -1401,12 +1401,23 @@ ledger reads it at each exposure as that shot's quick picture (CR14 QP1, §Arriv
 outlet (LV2, below); the Mac outlet waits for its own design. The `CameraProvider` port declares `live_view` and
 `focus_point` capabilities, and focus accepts normalized 0..1 points; Sony's 640×480 grid lives in
 the direct adapter only.
-**No second focus (CR15 SF4; `direct/adapter.rs::FocusMemory`).** The direct adapter remembers the newest focus request
-(a tap, or the clear: a focus request with `af = false`) and, when its `focus.result` maps to `Focused`, when (the App's
-clock through `CameraRuntime::now_ms`); a new request, any other outcome, or a result of an older request forgets it.
-Every `capture` through the adapter (the phone's, the Mac's command, any `CameraService::capture`) sends `af=0` iff a
-success is remembered and at most `FOCUS_FRESH_MS` (10 s, `domain/camera.rs`) old, else `af=1`, and logs
-`capture.request capture= af=<0|1> focus_age_ms=<n|->`. The helper's `capture(id, af, …)` is unchanged.
+**The held focus decides `af` (CR19 FH4, replaces CR15 SF4; `direct/adapter.rs::FocusMemory`).** The direct adapter
+remembers the newest focus request (a tap, or the clear) and the helper's **held focus**: set at `focus.hold started`
+whose `cmd_id` is the newest request (the App's clock), forgotten at `focus.hold ended` for it, a new focus request,
+`liveview.stopped`, `session.closed`/`session.lost`, and when a capture uses it (once). Every `capture` through the
+adapter (the phone's, the Mac's "Take photo", any `CameraService::capture`) sends `af=0` iff a hold is remembered and at
+most `FOCUS_FRESH_MS` (10 s) old, else `af=1`; `focus.result focused` alone no longer gives `af=0`. Lines:
+`capture.request capture= af=<0|1> focus_age_ms=<n|->`, `focus.hold state= focus= [reason=]`.
+**Not taken, and a second exposure (CR19 NR5, NR6, AX1).** The helper's `capture.retry_af` is logged
+(`capture.retry_af capture= skipped=`). `capture.not_exposed` → the hub's `LiveEvent::Capture {Failed}` (the phone's
+`capture` message `failed`), `CaptureSink::capture_not_taken` (every delegating sink forwards it: `RoutingSink` in
+`camera/runtime.rs`; `LedgerService` emits `AppEvent::CaptureNotTaken` → window event `capture_not_taken {capture_id}`
+→ `features/shell/CaptureToasts.tsx` shows "The camera did not take the picture") and `capture.not_taken capture=
+retried=`; no exposure row, no binding, no advance. `CurrentShots` remembers every app exposure it binds (capture id →
+session, binding; `NAMED_SHOT_MS`, `NAMED_SHOT_COUNT`, cleared by `clear`): a second exposure of that capture (the
+helper's `retry_second`, or any repeat) takes the same binding and does not advance (`current_shot.repeat capture=
+exposure= container=`); its photo goes where CS3 puts a later photo of one binding (Condition). The Mac's current shot
+moves only at an exposure's binding (CS5) or the person's choice (CS7).
 
 ## The phone server (LV2; book 11 §Phone remote, 10J; `master_plan_live.md` §5 PH)
 - **Pairing (PH1).** `crates/integrations/src/phone/pairing.rs::PhonePairings` over the `Store` port: a token of 32

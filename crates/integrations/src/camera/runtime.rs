@@ -147,6 +147,10 @@ impl CaptureSink for RoutingSink {
     fn transfer_in_progress(&self, source: Link, active: bool) {
         self.0.read().unwrap().transfer_in_progress(source, active);
     }
+    /// CR19 NR5: forwarded like every other report (the trait's default would swallow it).
+    fn capture_not_taken(&self, capture_id: &psm_core::domain::camera::CaptureId) {
+        self.0.read().unwrap().capture_not_taken(capture_id);
+    }
 }
 /// Before the first bind there is no ledger: a delivery is refused (the receiver answers 426 and
 /// the camera re-sends) and nothing is listed.

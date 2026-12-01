@@ -53,6 +53,17 @@ pub struct CurrentShots {
     held: Mutex<Option<(i64, Current)>>,
     /// SF3 (CR15): the shots phone captures named, oldest first.
     named: Mutex<VecDeque<NamedShot>>,
+    /// NR6 (CR19): the app exposures bound, by capture id, oldest first (a second exposure of one
+    /// capture takes the same binding and does not advance).
+    bound: Mutex<VecDeque<BoundCapture>>,
+}
+
+/// NR6 (CR19): the binding an app capture's exposure received.
+struct BoundCapture {
+    capture_id: String,
+    session_id: i64,
+    binding: ShotBinding,
+    at: i64,
 }
 
 /// SF3 (CR15): how long a capture's named shot is kept (the App's clock).
@@ -302,6 +313,43 @@ impl CurrentShots {
     pub fn clear(&self) {
         *self.lock() = None;
         self.named().clear();
+        self.bound().clear();
+    }
+
+    fn bound(&self) -> std::sync::MutexGuard<'_, VecDeque<BoundCapture>> {
+        self.bound.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// NR6: the binding an earlier exposure of `capture_id` received in `session_id`, while
+    /// remembered (`NAMED_SHOT_MS`; not forgotten at use).
+    fn bound_before(
+        &self,
+        capture_id: Option<&str>,
+        session_id: Option<i64>,
+        now: i64,
+    ) -> Option<ShotBinding> {
+        let capture_id = capture_id?;
+        let mut bound = self.bound();
+        bound.retain(|b| now - b.at < NAMED_SHOT_MS);
+        bound
+            .iter()
+            .find(|b| b.capture_id == capture_id && Some(b.session_id) == session_id)
+            .map(|b| b.binding)
+    }
+
+    /// NR6: remembers the binding of an app exposure (at most `NAMED_SHOT_COUNT`, the oldest goes).
+    fn remember_bound(&self, capture_id: &str, session_id: i64, binding: ShotBinding, now: i64) {
+        let mut bound = self.bound();
+        bound.retain(|b| now - b.at < NAMED_SHOT_MS);
+        bound.push_back(BoundCapture {
+            capture_id: capture_id.to_owned(),
+            session_id,
+            binding,
+            at: now,
+        });
+        while bound.len() > NAMED_SHOT_COUNT {
+            bound.pop_front();
+        }
     }
 
     fn named(&self) -> std::sync::MutexGuard<'_, VecDeque<NamedShot>> {
@@ -454,11 +502,22 @@ impl CurrentShots {
         exposure: &NewExposure,
         requested_at: Option<i64>,
     ) -> Result<i64> {
-        let named = self.take_named(
+        // NR6 (CR19): a second exposure of a capture already bound takes that binding (its photo
+        // goes where CS3 puts a later photo of one binding) and does not move the current shot.
+        let repeat = self.bound_before(
             exposure.capture_id.as_deref(),
             exposure.session_id,
             exposure.created_at,
         );
+        let named = if repeat.is_some() {
+            None
+        } else {
+            self.take_named(
+                exposure.capture_id.as_deref(),
+                exposure.session_id,
+                exposure.created_at,
+            )
+        };
         let from = (exposure.exposed_at - LATE_REPORT_MS).max(requested_at.unwrap_or(i64::MIN));
         let to = exposure.exposed_at;
         let mut id = 0;
@@ -480,6 +539,16 @@ impl CurrentShots {
                 return Ok(());
             };
             let mut held = self.lock();
+            if let Some(earlier) = repeat {
+                let binding = in_template(earlier, &template);
+                id = tx.insert_exposure(&NewExposure {
+                    shot: Some(binding),
+                    ..exposure.clone()
+                })?;
+                late = tx.match_late_exposure(id, exposure.session_id, from, to)?;
+                bound = Some((s, binding, false));
+                return Ok(());
+            }
             let current = Self::resolve(&mut held, tx, s, exposure.created_at, &template)?;
             let binding = match named {
                 Some(container_id) => in_template(ShotBinding { container_id }, &template),
@@ -517,11 +586,23 @@ impl CurrentShots {
             );
         }
         if let Some((s, binding, advanced)) = bound {
-            tracing::info!(
-                target: "psm::current_shot",
-                "current_shot.bound session={s} exposure={id} container={}",
-                container_text(binding.container_id)
-            );
+            match (&exposure.capture_id, repeat) {
+                (Some(capture), Some(_)) => tracing::info!(
+                    target: "psm::current_shot",
+                    "current_shot.repeat capture={capture} exposure={id} container={}",
+                    container_text(binding.container_id)
+                ),
+                (capture, _) => {
+                    tracing::info!(
+                        target: "psm::current_shot",
+                        "current_shot.bound session={s} exposure={id} container={}",
+                        container_text(binding.container_id)
+                    );
+                    if let Some(capture) = capture {
+                        self.remember_bound(capture, s, binding, exposure.created_at);
+                    }
+                }
+            }
             if advanced {
                 let next = self.lock().and_then(|(held, c)| (held == s).then_some(c));
                 if let Some(next) = next {

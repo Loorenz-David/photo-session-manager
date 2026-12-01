@@ -25,6 +25,8 @@ mod cr15_shutter_first;
 mod cr16_quick_framing;
 mod cr17_shop_values;
 mod cr18_smooth_updates;
+mod cr19_number_conditions;
+mod cr19_shutter_always_fires;
 mod cr1_batch_preview;
 mod cr1_session_row;
 mod cr2_source_link;

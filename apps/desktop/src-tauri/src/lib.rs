@@ -3059,6 +3059,11 @@ struct PictureReadyPayload {
     target: psm_core::domain::remote::PictureTarget,
     path: String,
 }
+/// CR19 AX1: `capture_not_taken {capture_id}`.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+struct CaptureNotTakenPayload {
+    capture_id: String,
+}
 /// L1 (`master_plan_labels.md` §4 Event): `labels_changed {product_ids, access}`.
 #[derive(serde::Serialize, Clone, Debug, PartialEq)]
 struct LabelsChangedPayload {
@@ -3241,6 +3246,12 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                         access,
                     },
                 );
+            }
+            // CR19 AX1: the camera did not take the picture; the Mac shows a toast.
+            AppEvent::CaptureNotTaken { capture_id } => {
+                let _ = self
+                    .app
+                    .emit("capture_not_taken", CaptureNotTakenPayload { capture_id });
             }
         }
     }

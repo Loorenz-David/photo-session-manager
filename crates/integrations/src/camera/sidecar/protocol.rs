@@ -89,6 +89,24 @@ pub enum SidecarEvent {
     CaptureExposureMissing {
         capture_id: String,
     },
+    /// CR19 NR2: a press without focusing brought no exposure within 1.5 s; the helper focused
+    /// and pressed again (`skipped`: the first exposure came meanwhile, no second press).
+    CaptureRetryAf {
+        capture_id: String,
+        skipped: bool,
+    },
+    /// CR19 NR3: no exposure within the capture's bound: the camera did not take the picture.
+    CaptureNotExposed {
+        capture_id: String,
+        retried: bool,
+    },
+    /// CR19 FH1–FH2: the helper keeps (`started`) or let go of (`ended`, with the reason) a
+    /// tap-to-focus's half-press.
+    FocusHold {
+        state: String,
+        cmd_id: String,
+        reason: Option<String>,
+    },
     CaptureUncertain {
         operation: String,
     },
@@ -299,6 +317,19 @@ pub fn parse_line(line: &str) -> Result<Stamped, ProtocolError> {
         },
         "capture.exposure_missing" => SidecarEvent::CaptureExposureMissing {
             capture_id: f.req_str("capture_id")?,
+        },
+        "capture.retry_af" => SidecarEvent::CaptureRetryAf {
+            capture_id: f.req_str("capture_id")?,
+            skipped: f.req_bool("skipped")?,
+        },
+        "capture.not_exposed" => SidecarEvent::CaptureNotExposed {
+            capture_id: f.req_str("capture_id")?,
+            retried: f.req_bool("retried")?,
+        },
+        "focus.hold" => SidecarEvent::FocusHold {
+            state: f.req_str("state")?,
+            cmd_id: f.req_str("cmd_id")?,
+            reason: f.opt_str("reason"),
         },
         "capture.uncertain" => SidecarEvent::CaptureUncertain {
             operation: f.req_str("operation")?,

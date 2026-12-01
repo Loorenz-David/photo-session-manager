@@ -253,7 +253,8 @@ impl F {
         r.json()["focus_id"].as_str().expect("focus_id").to_owned()
     }
     /// A focus requested through `POST /focus`, then the helper's `focus.result` for it with `af`
-    /// (`focused` | `not_focused`), applied by the runtime before this returns.
+    /// (`focused` | `not_focused`), applied by the runtime before this returns. CR19: after a
+    /// `focused` result the helper also reports `focus.hold started` (its real order, FH1).
     fn focus(&self, af: &str) {
         let id = self.focus_request();
         self.a
@@ -262,14 +263,20 @@ impl F {
                 json!({"cmd_id": id, "x": 320, "y": 240, "af": af, "point_set": true, "total_ms": 5}),
             )
             .unwrap();
+        let held = af == "focused";
+        if held {
+            self.a
+                .inject("focus.hold", json!({"state": "started", "cmd_id": id}))
+                .unwrap();
+        }
         let end = Instant::now() + Duration::from_secs(5);
-        while !self
-            .a
-            .camera_runtime()
-            .sidecar_events()
-            .iter()
-            .any(|e| matches!(&e.event, SidecarEvent::FocusResult { cmd_id, .. } if *cmd_id == id))
-        {
+        while !self.a.camera_runtime().sidecar_events().iter().any(|e| {
+            if held {
+                matches!(&e.event, SidecarEvent::FocusHold { cmd_id, .. } if *cmd_id == id)
+            } else {
+                matches!(&e.event, SidecarEvent::FocusResult { cmd_id, .. } if *cmd_id == id)
+            }
+        }) {
             assert!(Instant::now() < end, "the focus result did not arrive");
             self.a.tick(0).unwrap();
             thread::sleep(Duration::from_millis(10));

@@ -121,33 +121,45 @@ struct AdapterState {
 pub struct DirectCameraAdapter {
     runtime: Weak<CameraRuntime>,
     state: Mutex<AdapterState>,
-    /// SF4 (CR15): the last focus request and when it succeeded.
+    /// FH4 (CR19): the last focus request and the helper's held focus.
     focus: Mutex<FocusMemory>,
 }
 
-/// SF4 (CR15): the newest focus request (a tap, or the clear) and, once its `focus.result` maps to
-/// `Focused`, when (the App's clock). A new request or any other outcome forgets the success.
+/// FH4 (CR19; replaces SF4): the newest focus request (a tap, or the clear) and the helper's held
+/// focus `(focus id, since)` (the App's clock), set at `focus.hold started` of the newest request.
+/// It is forgotten at the hold's end, a new request, the live view stopping, the session closing or
+/// lost, and when a capture uses it (a hold is used once).
 #[derive(Default)]
 struct FocusMemory {
     latest: Option<String>,
-    focused_at: Option<i64>,
+    held: Option<(String, i64)>,
 }
 
 impl FocusMemory {
-    /// A focus request is about to be sent: it replaces the remembered one and its success.
+    /// A focus request is about to be sent: it replaces the remembered one, and any hold ends.
     fn requested(&mut self, id: &str) {
         self.latest = Some(id.to_owned());
-        self.focused_at = None;
+        self.held = None;
     }
-    /// A `focus.result` arrived: a success of the newest request is remembered at `now`; anything
-    /// else (another outcome, or a result of an older request) forgets the success.
-    fn result(&mut self, cmd_id: &str, focused: bool, now: i64) {
-        self.focused_at = (focused && self.latest.as_deref() == Some(cmd_id)).then_some(now);
+    /// `focus.hold started` for `cmd_id` at `now`: held only when it is the newest request.
+    fn hold_started(&mut self, cmd_id: &str, now: i64) {
+        if self.latest.as_deref() == Some(cmd_id) {
+            self.held = Some((cmd_id.to_owned(), now));
+        }
     }
-    /// SF4: `(af, focus_age_ms)` for a capture at `now`: no autofocus iff a success is remembered
-    /// and at most `FOCUS_FRESH_MS` old.
-    fn capture_af(&self, now: i64) -> (bool, Option<i64>) {
-        let age = self.focused_at.map(|at| now - at);
+    /// `focus.hold ended` for `cmd_id`.
+    fn hold_ended(&mut self, cmd_id: &str) {
+        if self.held.as_ref().is_some_and(|(id, _)| id == cmd_id) {
+            self.held = None;
+        }
+    }
+    fn forget(&mut self) {
+        self.held = None;
+    }
+    /// FH4: `(af, focus_age_ms)` for a capture at `now`: no autofocus iff a hold is remembered and
+    /// at most `FOCUS_FRESH_MS` old (a guard against a lost end line). The hold is used once.
+    fn capture_af(&mut self, now: i64) -> (bool, Option<i64>) {
+        let age = self.held.take().map(|(_, since)| now - since);
         (!age.is_some_and(|age| age <= FOCUS_FRESH_MS), age)
     }
 }
@@ -598,6 +610,18 @@ impl DirectCameraAdapter {
                     sink.transfer_in_progress(Link::Cable, true);
                 }
             }
+            // NR5 (CR19): the phone's `failed` went out in `apply_live`; the Mac is told and the log
+            // says so. No exposure row, no binding, no advance.
+            SidecarEvent::CaptureNotExposed {
+                capture_id,
+                retried,
+            } => {
+                tracing::info!(
+                    "capture.not_taken capture={capture_id} retried={}",
+                    u8::from(*retried)
+                );
+                sink.capture_not_taken(&CaptureId(capture_id.clone()));
+            }
             SidecarEvent::CaptureUncertain { .. } => {
                 if let Err(error) = sink.session_uncertain() {
                     tracing::warn!(%error, "camera uncertain exposures not marked");
@@ -719,7 +743,36 @@ impl DirectCameraAdapter {
             }
             SidecarEvent::LiveviewStopped { .. }
             | SidecarEvent::SessionClosed { .. }
-            | SidecarEvent::SessionLost { .. } => runtime.live_stop(SourceStop::SessionClosed),
+            | SidecarEvent::SessionLost { .. } => {
+                // FH4: a hold whose end line was lost with the live view is not used.
+                locked(&self.focus).forget();
+                runtime.live_stop(SourceStop::SessionClosed)
+            }
+            SidecarEvent::FocusHold {
+                state,
+                cmd_id,
+                reason,
+            } => {
+                tracing::info!(
+                    "focus.hold state={state} focus={cmd_id}{}",
+                    reason
+                        .as_deref()
+                        .map_or(String::new(), |r| format!(" reason={r}"))
+                );
+                let mut focus = locked(&self.focus);
+                match state.as_str() {
+                    "started" => focus.hold_started(cmd_id, runtime.now_ms()),
+                    "ended" => focus.hold_ended(cmd_id),
+                    _ => {}
+                }
+            }
+            SidecarEvent::CaptureRetryAf {
+                capture_id,
+                skipped,
+            } => tracing::info!(
+                "capture.retry_af capture={capture_id} skipped={}",
+                u8::from(*skipped)
+            ),
             SidecarEvent::LiveviewUnavailable { reason } => {
                 runtime.live_stop(SourceStop::Unavailable {
                     reason: reason.clone(),
@@ -807,12 +860,6 @@ impl DirectCameraAdapter {
                     outcome,
                     total_ms
                 );
-                // SF4: remember when the newest tap-to-focus succeeded (anything else forgets it).
-                locked(&self.focus).result(
-                    cmd_id,
-                    outcome == FocusOutcome::Focused,
-                    runtime.now_ms(),
-                );
                 hub.report(LiveEvent::Focus {
                     focus_id: FocusId(cmd_id.clone()),
                     outcome,
@@ -837,10 +884,13 @@ impl DirectCameraAdapter {
                 capture_id: id.clone(),
                 state: CaptureReportState::Exposed,
             }),
-            SidecarEvent::CaptureExposureMissing { capture_id } => hub.report(LiveEvent::Capture {
-                capture_id: capture_id.clone(),
-                state: CaptureReportState::Failed,
-            }),
+            SidecarEvent::CaptureExposureMissing { capture_id }
+            | SidecarEvent::CaptureNotExposed { capture_id, .. } => {
+                hub.report(LiveEvent::Capture {
+                    capture_id: capture_id.clone(),
+                    state: CaptureReportState::Failed,
+                })
+            }
             _ => {}
         }
     }
@@ -1052,7 +1102,7 @@ impl CameraProvider for DirectCameraAdapter {
         }
         let runtime = self.runtime()?;
         let id = uuid::Uuid::new_v4().to_string();
-        // SF4: no second focusing within FOCUS_FRESH_MS of a tap-to-focus that succeeded.
+        // FH4: no focusing only while the helper holds a tap's focus (used once).
         let (af, age) = locked(&self.focus).capture_af(runtime.now_ms());
         tracing::info!(
             "capture.request capture={id} af={} focus_age_ms={}",
@@ -1088,7 +1138,7 @@ impl CameraProvider for DirectCameraAdapter {
         }
         let (x, y) = to_grid(point);
         let id = uuid::Uuid::new_v4().simple().to_string();
-        // SF4: a new focus request (a tap, or the clear) forgets the remembered success.
+        // FH4: a new focus request (a tap, or the clear) forgets the held focus.
         locked(&self.focus).requested(&id);
         tracing::info!(
             "focus.request focus={} x={} y={} af={}",

@@ -18,6 +18,11 @@ export async function onCameraStatus(handler: (status: CameraStatus) => void): P
   return listen<CameraStatus>('camera_status_changed', event => handler(event.payload));
 }
 
+/** CR19 AX1: `capture_not_taken {capture_id}`: the camera did not take the picture of that capture. */
+export async function onCaptureNotTaken(handler: (event: { capture_id: string }) => void): Promise<UnlistenFn> {
+  return listen<{ capture_id: string }>('capture_not_taken', event => handler(event.payload));
+}
+
 export async function onFingerprintPending(handler: (event: {fingerprint: string; replace: boolean}) => void): Promise<UnlistenFn> {
   return listen<{fingerprint: string; replace: boolean}>('camera_fingerprint_pending', event => handler(event.payload));
 }
