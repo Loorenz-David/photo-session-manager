@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR15 — The shutter first (book 10J LV-D24 (1), (2), (3), (5), (6); changelog D28)
 
-**Tracker:** IMPLEMENTED (2026-12-01, claude-opus) — U1 `27de1881`, U2 `d51a152a`, U3 `48717682`, U4 `8ffb269c`; 35 rows: suite `cr15_shutter_first` 22/22, case 28 in `cr13_prediction_cases`, Vitest `cr15_quick_readers` 2/2 + `cr15_shutter_first` 7/7 + `cr13_predict` case 28, desktop inline 2/2; closing gate green (suite 1869/1869, npm test 1520/1520).
+**Tracker:** APPROVED (2026-12-01, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the declared paths of U1 `27de1881`, U2 `d51a152a`, U3 `48717682`, U4 `8ffb269c` (+ close `01c2fe00`, docs only); reviewer run green (suite cr15_shutter_first + cr13_prediction_cases 23/23, desktop asset_scope 2/2, Vitest src/phone + src/components/photo + src/features/search 46 files 459/459, typecheck); implementer's closing-gate stamp stands; all 35 rows have a boundary test that fails on a wrong outcome (C13(a)'s `wait_ms` only at 0, note); capture lane takes no turn and builds nothing before the command, SA1 turn drop before the view, cache keyed (session, rev, valid_until) with every phone action announcing; H1–H8 hold; no assumption contradicts 10J LV-D24; 5 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -460,3 +460,66 @@ Earlier tests changed beyond the plan's list: `cr12_c4d` (SA3 (c): the re-read a
 `VIEW_CACHE_MS + 1`), `cr13_c3a` (the tail check stops before the new ` view=`), `cr14_c11a` and `lv7_c3a` (the capture
 body, SF6). Files outside the lists: `camera/runtime.rs` (`now_ms`), `phone/mod.rs`, `ports/store.rs`,
 `sqlite/{store,ensure}.rs`, `phone/socket.ts` (`clockOffset`).
+
+### 2026-12-01 — review r1 (Opus 5.5 as `pipeline-reviewer`): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints U1 `27de1881`, U2 `d51a152a`, U3 `48717682`, U4 `8ffb269c` (+ close
+`01c2fe00`) in `git log`. Each commit's paths equal the handoff's declared list for its unit; the out-of-list paths are
+the disclosed ones (`camera/runtime.rs`, `phone/mod.rs`, `ports/store.rs`, `sqlite/{store,ensure}.rs`, `phone/socket.ts`,
+`lib.rs` fmt in U2, the four earlier tests). No scratch file is tracked; tree clean.
+**Checks (Review mode, once each, one at a time).** `cargo test -p psm-testkit --test suite -- cr15_shutter_first::
+cr13_prediction_cases::` 23/23; `npm run build` then `cargo test -p psm-desktop --lib asset_scope` 2/2; `npx vitest run
+src/phone src/components/photo src/features/search` 46 files 459/459; `npm run typecheck` clean. The implementer's
+closing-gate stamp on tree `8ffb269c` (suite 1869, clippy, fmt, sidecar 2/2, typecheck, npm test 1520) stands: the tree
+has changed only in docs since.
+**Verified correct (by reading the code each row makes true, then its test).**
+- U1: `asset_scope_dirs` = previews, templates, `paths.quick()`; the setup's only `allow_directory` call sits in the
+  loop over it. `PhotoPreviewImage` and `PinnedPhoto` choose adjusted → quick → embedded. C2's tests put a quick path
+  beside an embedded one, so they fail on the old order.
+- SF1/SF2 (`routes.rs::capture`, `fire`): no `requests.turn`. Before the command: handles, `verify`, the request id, the
+  per-pairing capture lock (only with an id), `recall`, the body, `guard`, the `CameraService` health checks, and
+  `capture_named`'s record. `ensure_fed` and `rev` come after the command. A repeat answers the stored `capture_id` with
+  the current `rev`, and no `capture.tap`. The answer is `{capture_id, rev}`. C3(a) fails on the old lane (the capture
+  would block on the held turn and time out).
+- SF3 (`CurrentShots::capture_named` / `take_named` / `bind_exposure`): the record is written under the `named` mutex
+  around the camera command, and `bind_exposure` takes that mutex before its transaction, so the record exists by
+  construction. `in_template` turns a foreign container into none. `advance_after_binding` runs from
+  `binding.container_id`. A late match keeps the earlier binding. Forgotten at use, at `clear`, after 60 000 ms, beyond
+  32. Lock order checked: the HTTP thread holds `named` → adapter `state`/`focus`/`supervisor` (each brief). The tick
+  thread releases `supervisor` before `step`, and `step` calls `exposure_observed` without `state` held. No cycle.
+- SF4 (`adapter.rs::FocusMemory`): `requested` on every `focus` (the tap, and the clear, which is `focus` with
+  `af=false`). The helper answers a clear with `af:"skipped"` → `NoReport` → the success is forgotten. `result` keeps a
+  success only for the newest request. `capture_af` gives `af=0` iff age ≤ 10 000. The memory is in the adapter's
+  `capture`, so the Mac's `CameraService` path is covered (C6(a)). C5's ±1 ms edges, not-found, newer request and clear
+  each assert the exact `af` and the `capture.request` line.
+- SF5: `tap_to_mac_ms = started_ms − tapped_at`, where `started_ms` is the App's clock right after the handles; `-` for
+  null. C7(a)/(b) assert the exact line.
+- SA1 (`routes.rs::action`): `drop(turn)` after the outcome is stored (and after `recall` on a repeat), before
+  `with_session`. Every action route goes through `action`.
+- SA2/SA3 (`view_cache.rs`, `session_at`): `get` matches session, rev and `now < valid_until`. `put` stores the rev that
+  was read before the build. A build that fails stores nothing, and an older rev never replaces a newer one.
+  `valid_until` = min(oldest hold `exposed_at + FIFO_WINDOW_MS + 1`, `built_at + 2 000`). Every phone action announces
+  synchronously (`current_shots().set`, HandAction moves/retake/classify, `delete_announced`, the composition service
+  emits `PhotoChanged`). `AppEventsBridge` raises `rev` inside `emit`, so an action's answer never meets a view older
+  than the action. C8(d) builds 0.5 s before the window end and moves 501 ms, so it fails without (b).
+- SA4 (`phone_view_build`): one `template_of` (one settle), `current_in` inside the same transaction, batched
+  `session_place_rows` / `session_compositions` / `session_quick_pictures` (the same rows and NotFound semantics as the
+  per-photo reads), and every `metadata` call in `assemble` after the transaction. Indexes are added by
+  `ensure_view_indexes` (additive). The measurement is recorded above with before/after numbers and the causes removed.
+- SF6 / PL v9 (phone): `onCapture` names `latest.view`'s current (the shown view), adds via `capture-add` (drops unsent
+  same-session `current` entries only), and sends at once through `sendCapture`. The queue effect skips captures.
+  `sync.act(…, {sessionless})` reads only if `wanted > shown`. A carried `shot_filled` shows no notice. `predict` binds to
+  `action.shot` (`in shots` check, no waiting tile on a filled shot) and moves on with the named shot counted as taken.
+  C11(a) fails on the old queue (capture held behind the move).
+- Assumptions 1–19: none contradicts 10J LV-D24 or §5 SF/SA. 3, 4, 14 and 17 are the ones that shape behaviour; they go
+  to the narrative in plain words.
+- H1–H8: no external write (H1); no RAW touched (H2); no pixels (H3); a capture with an id fires once while remembered
+  (H4); no UI automation (H5); no commerce (H6); `FOCUS_FRESH_MS` and named shots are generic (H7); the named shot,
+  focus memory and view build live in core and the adapter, and the routes stay thin (H8).
+**Findings.** None blocking (B1–B4).
+**Notes** (`backlog_corrections/CR15_shutter_first.md`): C13(a) tests `wait_ms` only where it is 0; C4(a)'s fixture
+cannot tell "move on from C" from "do not move on"; C1(b) is a source-text check; four earlier tests changed beyond the
+plan's list (all declared); a view still takes the store lock about five times.
+**Lessons for the plans.** (1) A timing row ("request made at 5 012") needs an input the boundary can produce without
+counting clock calls; for the phone's capture, the resend path is that input. (2) A named-shot row needs a fixture where
+the next untaken after the named shot differs from the current shot. (3) When a request body or log line gains a field,
+grep every test that asserts it exactly and list them under "Earlier tests expected to change".
