@@ -18,6 +18,7 @@ mod cr11_comparisons;
 mod cr12_fixes;
 mod cr12_freezes;
 mod cr12_sync;
+mod cr13_prediction_cases;
 mod cr13_requests;
 mod cr1_batch_preview;
 mod cr1_session_row;

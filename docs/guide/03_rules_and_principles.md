@@ -140,6 +140,16 @@ The source-link write is triggered only by a click in the app's own search page.
   `session_changed`, nothing happens); handlers decide nothing (H8). The token is never logged and never stored
   (only its SHA-256). The phone app uses relative URLs only and no secure-context API (no service worker, no wake
   lock): it runs over plain HTTP on the LAN (card LV3).
+- The Mac decides, the phone predicts (CR13 PL2, PL3; book 10J LV-D23). The phone shows its own actions at once,
+  worked out by `apps/desktop/src/phone/predict.ts`, which follows the Mac's rules (CS1 `resolve`, CS4 `taken` with
+  shots on their way, CS7 `set` and Retake, `move_photo`, `classify_to`, `ReviewService::delete`, the composition
+  saves) branch by branch, each citing its rule. It never decides a placement or a refusal for the Mac: the Mac's answer
+  and its next views replace the prediction. The committed case file
+  `apps/desktop/src/phone/__tests__/fixtures/prediction_cases.json` is recorded from the Mac's routes by the suite
+  (`cr13_prediction_cases.rs`, the only writer) and checked against `predict` by Vitest (`cr13_predict.test.ts`): never
+  edit it by hand; a rule changed on the Mac is rewritten there with `PSM_WRITE_CASES=1`, then the phone follows.
+- A phone action carries a request id (`X-PSM-Request`) and is acted on at most once per pairing while the Mac
+  remembers the id (CR13 RQ); a phone's actions are handled one at a time in arrival order.
 - Property rules (CR8 PR4, PR5): a condition that cannot be evaluated (empty, not in the form, kind changed,
   incomplete) holds for no item; a rule never applies by default (a rule without a condition matches nothing). Only
   one rule applies at a time, chosen from the item's current properties at every read (`template_of`), and a change of

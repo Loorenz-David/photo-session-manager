@@ -159,6 +159,13 @@ the first failing one. `camera_helper_log` shows the sidecar's recent stderr.
    playout + decode; CR6); it does not include camera → Mac (that is `pull_ms_*` and `frame_gaps` in step 2).
 6. **Compare the stretches** (one phone vs two; Ethernet vs Wi-Fi).
 
+### The phone's prediction case file (CR13 PL3)
+`apps/desktop/src/phone/__tests__/fixtures/prediction_cases.json` holds 25 phone actions with the Mac's view before and
+its answer after, recorded from the Mac's routes. After changing a Mac rule the phone predicts (`04_change_impact.md`),
+rewrite it with `PSM_WRITE_CASES=1 cargo test -p psm-testkit --test suite -- cr13_prediction_cases::`, check the diff,
+run the same command without the variable (it must pass), then make the phone pass `cd apps/desktop && npx vitest run
+src/phone/__tests__/cr13_predict.test.ts`. Picture tokens are written as `"<token>"`.
+
 ### How to read a freeze (CR12 DF4)
 Every hop reports, per 10-s window, its longest gap between two frames and how many gaps were ≥ 400 ms. A gap counts in
 the window of the frame that ends it (the frame before may be in the previous window), so a freeze across two windows

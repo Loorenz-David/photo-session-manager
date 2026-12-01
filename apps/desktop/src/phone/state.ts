@@ -8,6 +8,7 @@ import { OVERLAY_ORDER, type OverlayKind } from '@/features/compose/useComposePr
 import type { CompositionValues, Frame } from '@/services/compositions';
 import type { Hello, PhoneImage, PhoneSession, PhoneShot } from './api';
 import { ratioLabel } from './geometry';
+import { taken } from './predict';
 import type { CameraMessage } from './socket';
 
 /** master_plan_live §6: the phone's texts. */
@@ -256,13 +257,15 @@ export function exposureText(camera: CameraMessage | null): string | null {
 }
 
 /**
- * The control bar's Next: the next empty template shot after the current one in shooting order,
+ * The control bar's Next: the next template shot after the current one in shooting order that is
+ * not taken (PL2's `taken`: no photo and none on its way, so the Mac never refuses it as filled),
  * and Free shot after the last (then the label says so). Off in Free shot.
  */
 export function nextStep(view: PhoneSession | null | undefined): { enabled: boolean; label: 'Next shot' | 'Free shot'; container_id: number | null } {
   const shot = currentShot(view);
   if (!view || !shot) return { enabled: false, label: 'Next shot', container_id: null };
-  const after = view.shots.slice(view.shots.indexOf(shot) + 1).find(candidate => candidate.photo === null);
+  const takenSet = taken(view);
+  const after = view.shots.slice(view.shots.indexOf(shot) + 1).find(candidate => !takenSet.has(candidate.container_id));
   return after ? { enabled: true, label: 'Next shot', container_id: after.container_id } : { enabled: true, label: 'Free shot', container_id: null };
 }
 
