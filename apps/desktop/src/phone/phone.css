@@ -1362,6 +1362,7 @@ body,
 }
 .ph-sessions-box {
   flex: none;
+  position: relative;
   padding: 16px 16px 8px;
 }
 .ph-sessions-box input {
@@ -1455,4 +1456,191 @@ body,
 .ph-sessions-more {
   width: 100%;
   margin-top: 8px;
+}
+
+/* CR24 PS11: the scan button at the search box's right end; its file input is never seen. */
+.ph-sessions-box input[type='text'] {
+  padding-right: 52px;
+}
+.ph-sessions-scan {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--ph-ink);
+}
+.ph-sessions-box .ph-sessions-scan-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+/* CR24 PS9: "New item · <SKU>", a heading that opens the New item sheet. */
+.ph-sessions-new {
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ph-ink);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* CR24 PS10: the set-fields step and (PS9) the New item sheet, in the Sessions screen's look. */
+.ph-step-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px 8px;
+}
+.ph-step-back {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ph-ink);
+  font-size: 28px;
+  line-height: 1;
+}
+.ph-step-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ph-hairline);
+}
+.ph-step-label {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--ph-secondary);
+  font-family: var(--ph-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ph-step-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 1.5px solid var(--ph-ink);
+  border-radius: 12px;
+  background: var(--ph-white);
+  color: var(--ph-ink);
+  font-family: var(--ph-ui);
+  font-size: 17px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.ph-step-unit {
+  color: var(--ph-secondary);
+  font-size: 15px;
+}
+.ph-step-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ph-step-toggle {
+  height: 36px;
+  padding: 0 14px;
+  border: 1.5px solid var(--ph-chip-border);
+  border-radius: 18px;
+  background: var(--ph-white);
+  color: var(--ph-ink);
+  font-family: var(--ph-ui);
+  font-size: 15px;
+}
+.ph-step-toggle[aria-pressed='true'],
+.ph-step-toggle[aria-checked='true'] {
+  border-color: var(--ph-ink);
+  background: var(--ph-ink);
+  color: var(--ph-white);
+}
+.ph-step-switch {
+  position: relative;
+  width: 52px;
+  height: 32px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--ph-track);
+}
+.ph-step-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ph-white);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease;
+}
+.ph-step-switch[aria-checked='true'] {
+  background: var(--ph-ink);
+}
+.ph-step-switch[aria-checked='true']::after {
+  transform: translateX(20px);
+}
+.ph-step-readonly {
+  margin: 0;
+  font-size: 15px;
+}
+.ph-step-mac {
+  display: block;
+  color: var(--ph-secondary);
+  font-size: 12px;
+}
+.ph-step-set {
+  margin: 16px 0;
+  color: var(--ph-secondary);
+  font-size: 15px;
+}
+.ph-step-start {
+  width: 100%;
+  margin-top: 8px;
+}
+.ph-step-start:disabled {
+  opacity: 0.4;
+}
+.ph-new-item {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--ph-white);
+  color: var(--ph-ink);
+  font-family: var(--ph-ui);
+}
+.ph-new-item .ph-step-head {
+  padding-left: 0;
+  padding-right: 0;
+}
+.ph-new-item-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 500;
+}
+.ph-new-item-sku {
+  margin: 0 0 8px;
+  font-size: 17px;
 }

@@ -1619,6 +1619,19 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
   button; its tap sends `finish` and shows the Sessions screen with the box focused in the same tap (`flushSync`, so
   the phone's keyboard opens). **The Menu (PS8)**: `ItemDrawer`'s first two buttons, "Arranged — next" (`finish`) and
   "Sessions" (`leave`).
+- **Starting on the phone (CR24 PS9–PS11; only with `start_session` too).** With text in the box `SessionsScreen` also
+  reads `GET /items/search` (75 ms) and `GET /items/search/shop` (300 ms), each aborted when the text changes, and
+  `GET /items/new` once per showing: groups "Sessions", "Start a new session" (Mac items, then shop products "in the
+  shop"; "Searching the shop…", "Shop unavailable") and "New item · <SKU>" (opens `NewItemSheet`: the SKU, the shop's
+  types or a text box, Start shooting). A tap is a `start` session action on the one lane (`predict.ts::SessionAction`
+  `start`, `session_id` `STARTING` until answered): `targetOf` gives `STARTING` (the skeleton with "‹ <SKU>"; ‹ does
+  nothing until the answer), then the answer's session when the Mac opened it, or none and `StartStep` (the set
+  fields by kind, "Set in use: …", Start shooting = `open` on the lane after the `field` actions; a `field` answer
+  replaces the set in use). A refused start drops with the later session actions (`sku_collision` → "That SKU is taken.
+  Try again."). **The scan (PS11):** the box's right-end button opens `<input type="file" accept="image/*"
+  capture="environment">` (the page is plain HTTP, no live camera stream); `phone/barcode.ts::loadDecoder` imports
+  `zxing-wasm/reader` and its `.wasm` (`?url`) at the first scan only, points `locateFile` at the bundled file (never
+  jsDelivr) and reads EAN-13, EAN-8, UPC-A, UPC-E, Code 128; the text goes into the box as if typed.
 - **Memory and revision in core (CR21 IA3, IA4).** The phone's memory of request outcomes is the App's
   `RequestMemory` (origin `Phone(pairing)`; `phone/requests.rs` keeps only the turns and the capture locks) and its
   `rev` is the App's `Revisions` (`Feed` reads `of(active)`; set from the handles at each request by `ensure_fed`).

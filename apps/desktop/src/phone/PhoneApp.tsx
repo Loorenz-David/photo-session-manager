@@ -2,8 +2,9 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
 import {
-  ApiError, capture, classifyPhoto, deletePhoto, exposureCompositionReset, exposureCompositionSave, finishSession, focus, focusClear, forgetToken, hello, leaveSession, movePhoto,
-  openSession, type PhoneComposition, type PhoneImage, type PhoneSession, quickUrl, resetComposition, retake, saveComposition, session, type SessionRow, setCurrent, takeToken, Unpaired,
+  ApiError, capture, classifyPhoto, deletePhoto, exposureCompositionReset, exposureCompositionSave, type FieldView, finishSession, focus, focusClear, forgetToken, hello, leaveSession, movePhoto,
+  openSession, type PhoneComposition, type PhoneImage, type PhoneSession, quickUrl, resetComposition, retake, saveComposition, session, type SessionRow, setCurrent, setField, type StartFrom,
+  type Started, startSession, takeToken, Unpaired,
 } from './api';
 import { type Drop, nextPhoto, type SwipeAction } from './arrange';
 import { ConfirmSheet } from './components/ConfirmSheet';
@@ -19,11 +20,12 @@ import { PropertiesPage } from './components/PropertiesPage';
 import { ReframeEditor, type ReframeResult } from './components/ReframeEditor';
 import { SessionsScreen } from './components/SessionsScreen';
 import { Stage } from './components/Stage';
+import { StartStep } from './components/StartStep';
 import { Toast } from './components/Toast';
 import { isRotated, type Point } from './geometry';
 import { buzz, DRAG, HAPTIC } from './gestures';
 import { type CaptureMessage, type FocusMessage, PhoneSocket, type ServerMessage } from './socket';
-import { isSessionAction, type PendingAction, type PhoneAction, predict, type SessionAction, shownOf } from './predict';
+import { isSessionAction, type PendingAction, type PhoneAction, predict, type SessionAction, shownOf, STARTING } from './predict';
 import { targetOf, targetSku, ViewCache } from './sessions';
 import { SessionSync, type SyncView } from './sync';
 import { nextToSend, requestIds } from '@/lib/instant/lane';
@@ -76,8 +78,14 @@ function post(token: string, action: PhoneAction, id: string, at: number) {
     case 'open': return openSession(token, action.session_id, id);
     case 'leave': return leaveSession(token, action.session_id, id);
     case 'finish': return finishSession(token, action.session_id, id);
+    // CR24 SX9, SX10: starting a session and the set fields (on the one lane, PS3).
+    case 'start': return startSession(token, action.from, id);
+    case 'field': return setField(token, action.session_id, action.key, action.value, id);
   }
 }
+
+/** CR24 PS10: the set-fields step of a session started and not opened (the item's SKU and title, its set fields). */
+type StepState = { session_id: number; sku: string; title: string; fields: FieldView[]; set_in_use: string | null };
 
 /**
  * The Shoot Companion (book 10J §The phone design): the phone follows the Mac's active session
@@ -220,6 +228,8 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         const captureId = lane ? (answer as { capture_id?: string }).capture_id : undefined;
         if (captureId !== undefined) return accepted.current(id, captureId);
         clearBound(id);
+        // CR24 PS9, PS10: a start's answer moves the target (or shows the step); a field's replaces the set in use.
+        sessionAnswer.current(entry, answer);
         if (isPending(id)) dispatch({ type: 'pending-answered', request_id: id, rev: answer.rev ?? null });
       }, { sessionless: lane });
       if (inFlight.current === id) inFlight.current = null;
@@ -328,6 +338,28 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     }
     dispatch({ type: 'pending-add', entry: { request_id: nextRequestId(), action, sent: false, first_sent_at: null, answered_rev: null } });
     return true;
+  };
+
+  /**
+   * CR24 PS9, PS10: what a `start` or a `field` answer changes: a start is marked with its session (the target follows,
+   * PS2) and, when the Mac did not open it, the set-fields step shows; a field's answer is the field and the set in use.
+   */
+  const [step, setStep] = useState<StepState | null>(null);
+  const sessionAnswer = useRef<(entry: PendingAction, answer: unknown) => void>(() => undefined);
+  sessionAnswer.current = (entry, answer) => {
+    const action = entry.action;
+    if (action.kind === 'start') {
+      const started = answer as Started;
+      dispatch({ type: 'pending-started', request_id: entry.request_id, session_id: started.session_id, opened: started.opened });
+      if (!started.opened) setStep({ session_id: started.session_id, sku: action.sku, title: action.title, fields: started.fields ?? [], set_in_use: started.set_in_use ?? null });
+    } else if (action.kind === 'field') {
+      const set = answer as { field?: FieldView; set_in_use?: string | null };
+      setStep(now => (now === null || now.session_id !== action.session_id ? now : {
+        ...now,
+        fields: set.field ? now.fields.map(field => (field.key === set.field!.key ? set.field! : field)) : now.fields,
+        set_in_use: set.set_in_use ?? null,
+      }));
+    }
   };
 
   /** CR23 PS3: a session action: shown at once (the target, PS2) and queued on the one lane, after what was made before. */
@@ -741,8 +773,35 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     buzz(HAPTIC.select);
     actSession({ kind: 'open', session_id: row.id, sku: row.sku });
   };
+  // ---- CR24 PS9, PS10: starting a session ----
+  const startingOn = sessionsOn && (state.hello?.features.includes('start_session') ?? false);
+  /** PS9: a tap on an item (or New item's Start shooting): `start` on the lane; at once the skeleton with "‹ <SKU>". */
+  const start = (from: StartFrom, sku: string, title: string) => {
+    buzz(HAPTIC.select);
+    setStep(null);
+    actSession({ kind: 'start', session_id: STARTING, from, sku, title });
+  };
+  /** PS10: a set field changed: shown at once, sent as a `field` action (the set in use is the Mac's answer). */
+  const changeField = (key: string, value: unknown) => {
+    if (!step) return;
+    setStep({ ...step, fields: step.fields.map(field => (field.key === key ? { ...field, value } : field)) });
+    actSession({ kind: 'field', session_id: step.session_id, key, value });
+  };
+  /** PS10: Start shooting: `open` after the field actions before it. */
+  const startShooting = () => {
+    if (!step) return;
+    buzz(HAPTIC.select);
+    const { session_id, sku } = step;
+    setStep(null);
+    actSession({ kind: 'open', session_id, sku });
+  };
+  // The step belongs to the Sessions screen: any session to go to ends it.
+  useEffect(() => {
+    if (target !== null && step !== null) setStep(null);
+  }, [target, step]);
   const backSku = away && target !== null ? awayView?.item.sku ?? targetSku(target, state.pending) ?? '' : view?.item.sku ?? '';
-  const back = sessionsOn && target !== null ? { sku: backSku, onBack: () => leave(target) } : null;
+  // CR24: while a start has no answer there is no session to leave (‹ does nothing until it has).
+  const back = sessionsOn && target !== null ? { sku: backSku, onBack: () => (target === STARTING ? undefined : leave(target)) } : null;
 
   const next: NextStep = away ? { enabled: false, label: 'Next shot', container_id: null } : nextStep(view, sessionsOn);
   /**
@@ -768,9 +827,12 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     // PS2, PS5: no session to go to: the Sessions screen replaces the stage, the dock and the control bar.
     return <div className="ph-app">
       <div className="ph-safe-top" />
-      <SessionsScreen token={token} stamp={sessionsStamp} box={searchBox} onOpen={open} onError={error => {
-        if (error instanceof Unpaired) onRemoved();
-      }} />
+      {step !== null
+        ? <StartStep key={step.session_id} sku={step.sku} title={step.title} fields={step.fields} setInUse={step.set_in_use}
+          onField={changeField} onStart={startShooting} onBack={() => setStep(null)} />
+        : <SessionsScreen token={token} stamp={sessionsStamp} box={searchBox} onOpen={open} starting={startingOn} onStart={start} onNotice={toast} onError={error => {
+          if (error instanceof Unpaired) onRemoved();
+        }} />}
       <Toast toast={state.toast} />
     </div>;
   }

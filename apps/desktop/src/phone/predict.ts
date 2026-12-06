@@ -10,7 +10,7 @@
  */
 import { arrange, nextUntaken, settleCurrent, shotCurrent, taken } from '@/lib/instant/arrangement';
 import { fold } from '@/lib/instant/pending';
-import type { CompositionValuesBody, MoveTarget, PhoneComposition, PhoneImage, PhoneSession, QuickRef, WaitingPicture } from './api';
+import type { CompositionValuesBody, MoveTarget, PhoneComposition, PhoneImage, PhoneSession, QuickRef, StartFrom, WaitingPicture } from './api';
 import { resetValues } from './reframe';
 
 /** A phone action as its route takes it (`{kind, session_id, …}`, one kind per action POST). */
@@ -46,11 +46,21 @@ export type PhoneAction =
 export type SessionAction =
   | { kind: 'open'; session_id: number; sku: string }
   | { kind: 'leave'; session_id: number }
-  | { kind: 'finish'; session_id: number };
+  | { kind: 'finish'; session_id: number }
+  /**
+   * CR24 PS9: a session started for `from` (`sku` for "‹ <SKU>" at the tap, `title` for the set-fields step). `session_id` is `STARTING` (no session
+   * yet); `started` is the answer's (its session, and whether the Mac opened it) once answered (PS2).
+   */
+  | { kind: 'start'; session_id: number; from: StartFrom; sku: string; title: string; started?: { session_id: number; opened: boolean } }
+  /** CR24 PS10: a set field of the step's session written (`value` `null` clears it). */
+  | { kind: 'field'; session_id: number; key: string; value: unknown };
+
+/** CR24 PS2: the `session_id` of a `start` before its answer (no session id is negative). */
+export const STARTING = -1;
 
 /** CR23 PS3: `action` is a session action. */
 export const isSessionAction = (action: PhoneAction): action is SessionAction =>
-  action.kind === 'open' || action.kind === 'leave' || action.kind === 'finish';
+  action.kind === 'open' || action.kind === 'leave' || action.kind === 'finish' || action.kind === 'start' || action.kind === 'field';
 
 /**
  * PL1: an action made on the phone and not yet in the Mac's view: its request id (PL4), whether it
@@ -212,6 +222,8 @@ function apply(view: PhoneSession, action: PhoneAction): Prediction {
     case 'open':
     case 'leave':
     case 'finish':
+    case 'start':
+    case 'field':
       // CR23 PS3: a session action changes the target, not the view (never refused here).
       return { view };
   }

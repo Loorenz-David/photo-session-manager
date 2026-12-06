@@ -259,6 +259,39 @@ export const leaveSession = (token: string, session_id: number, requestId: strin
 /** CR23 SX6: the active session `session_id` marked arranged (research queued), then left. */
 export const finishSession = (token: string, session_id: number, requestId: string) =>
   request<{ research_queued: boolean } & ActionAnswer>('POST', '/session/finish', token, { session_id }, requestId);
+/**
+ * CR24 SX8 (§4.22): an item a session can be started for: a Mac item without a session (`kind: "item"`, `item_id`) or a
+ * shop product not yet on the Mac (`kind: "shop"`, `external_id`).
+ */
+export type ItemHit = { kind: 'item' | 'shop'; item_id?: number; external_id?: string; sku: string; title: string; item_type: string; barcode: string | null };
+/** CR24 SX9: where a started session's item comes from. */
+export type StartFrom =
+  | { kind: 'shop'; external_id: string }
+  | { kind: 'item'; item_id: number }
+  | { kind: 'new'; sku: string; title: string; item_type: string };
+/** CR24 SX10: one set field (`kind`: choice, choices, boolean, integer, decimal, text, other); `value` the item's (`null`: none). */
+export type FieldView = { key: string; label: string; kind: string; choices: string[]; unit: string | null; value: unknown };
+/** CR24 SX9: what a start did (`opened: false`: the set-fields step shows `fields` and `set_in_use`). */
+export type Started = { session_id: number; opened: boolean; fields: FieldView[]; set_in_use: string | null };
+/** CR24 SX8: the New item sheet's facts (`types_failed`: the shop's types could not be read). */
+export type NewItem = { sku: string | null; types: string[]; types_failed: boolean };
+/** CR24 SX8: the Mac's items without a session whose SKU, title or barcode holds `q`. */
+export const searchItems = (token: string, q: string, signal?: AbortSignal) =>
+  request<{ items: ItemHit[] }>('GET', `/items/search?q=${encodeURIComponent(q)}`, token, undefined, undefined, signal);
+/** CR24 SX8, SH5: the shop's products (by SKU, title or barcode) not yet on the Mac. */
+export const searchShop = (token: string, q: string, signal?: AbortSignal) =>
+  request<{ items: ItemHit[] }>('GET', `/items/search/shop?q=${encodeURIComponent(q)}`, token, undefined, undefined, signal);
+/** CR24 SX8: the next free SKU and the shop's types. */
+export const newItem = (token: string, signal?: AbortSignal) => request<NewItem>('GET', '/items/new', token, undefined, undefined, signal);
+/** CR24 SX9: a session started for `from` (opened at once when no set field is needed). */
+export const startSession = (token: string, from: StartFrom, requestId: string) =>
+  request<Started & ActionAnswer>('POST', '/sessions/start', token, { from, open_when_no_fields: true }, requestId);
+/** CR24 SX10: a session's set fields and the set in use. */
+export const sessionFields = (token: string, session_id: number) =>
+  request<{ fields: FieldView[]; set_in_use: string | null }>('GET', `/sessions/${session_id}/fields`, token);
+/** CR24 SX10: one set field written (`null` clears it); the answer is the field and the set in use after it. */
+export const setField = (token: string, session_id: number, key: string, value: unknown, requestId: string) =>
+  request<{ field: FieldView; set_in_use: string | null } & ActionAnswer>('POST', `/sessions/${session_id}/fields/${encodeURIComponent(key)}`, token, { value }, requestId);
 /** CR23 SX4: a session's cover thumbnail; `v` names the file, so the phone may keep it (SY4). */
 export const coverUrl = (token: string, session_id: number, v: string) =>
   `${API}/sessions/${session_id}/cover?v=${encodeURIComponent(v)}&pair=${encodeURIComponent(token)}`;
