@@ -628,3 +628,10 @@ starting sessions, the template editor and the AI review page. Shooting-template
 framed by a template or on the quick picture refused reframing ("invalid split framing") until made Normal and Split
 again; such a framing is now fitted to the photo, never refused. Owner (card 1, 2026-12-06): starting a new session from a shop product whose type has set conditions
 still waits for the shop's values (about a second) before the properties step shows (09 amendment unchanged).
+
+D32. **2026-12-06 — Owner: sessions from the phone (10J LV-D26).** After finishing a session the owner is already
+walking with the phone to the next item. Decided: a Sessions screen on the phone (one search for SKU, title or barcode;
+open sessions; items to start; New item), Done in place of Next after the last shot (same size: the lower bar never
+resizes) and Arranged — next / Sessions in the Menu, starting a session from the phone with only the set fields
+(filled from the shop), a photo barcode scan, and the Mac window following the session the phone opens. The phone and
+the Mac use the same actions on the instant standard; nothing may slow either side. The item form stays on the Mac.
