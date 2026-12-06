@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR22 — Instant everywhere in the first wave (changelog D31; book 11 "Instant actions, one standard" decision 3)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-06, codex) — U1–U6 built, 39 rows C1–C16 each with a boundary test; checkpoints `203bb732` `1e0bf413` `d6924f4d` `15a63d98` `6e901ae5` `1f259a74` + closing `27d4642c` (guide 03/04; p28/p40 read the new answer shapes; p31/p32 reopenings forget the view cache); closing gate green; card 1 built as the owner decided (r12); handoff `handoff_CR22_instant_everywhere_implement_r1.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -344,3 +344,39 @@ On the work Mac and the phone.
 6. **The phone** works as before (shoot, classify, move, reframe).
 
 ## Review log
+
+### 2026-12-06 — implement r1 (Claude Opus 5.5; tracker actor `codex` as the prompt asks)
+**Built.** U1 (IA3, IA4, IA9): `photos_reorder`, `photos_move`, `photos_copy`, `template_drop`, `composition_set`,
+`composition_reset`, `composition_apply`, `exposure_composition_set` / `_reset` go through `instant::act` (request id,
+the source session's `rev`, `action.done`); the template editor's predicted commands answer their template / rules and
+the AI decisions their row (IA5 (a) by answer), each under its subject (`template:<id>`, `form:<item>`); six Mac parity
+cases (18 in all). U2 (IA1, IA2, IA5, IA12): reorder, move, copy, template drop, the Compose saves (photo and quick
+picture), Split / Normal, Reset and Apply framing on the session lane with `predictWorkspace` and the composition values;
+IA12 = withdraw the unsent save of the same photo, then add. U3 (IA8, SH1): the window's view cache (`changes.ts`, eight
+sessions, session + template view with `rev`, list rows for the header); opening/switching shows the remembered view and
+reads only if a higher revision is known; New session awaits `refreshItem` only when the type has rule keys (card 1 as
+the owner decided, r12). U4: the editor's `change` / `ruleChange` on the lane `template:<id>` with predictions; a refusal
+drops that write, alerts and re-reads the part. U5: `useReviewDecisions` on the lane `form:<item>` (module-held, outlives
+the dialog); each answer row overlays the form; `FormDialog`'s queue retired. U6: the phone keeps its reducer as its one
+pending list and uses the shared `requestIds`, `nextToSend`, `settled`, `ANSWERED_WITHOUT_REV`; no file under
+`src/phone/__tests__/` changed; `prediction_cases.json` unchanged; guide 05 "How to make an action instant".
+
+**Assumptions** (full list in the handoff): framings settle by answer, reorder / move / copy / drop by revision; the
+stand-in reset and Template Back / Shift back stay off the lane; a move's next active photo follows the existing
+`defaultActive` rule; the view cache seeds through each `RevisionedRead`'s first read; C10(d) switches by app navigation
+(the side panel's rows have no open control); a template refusal drops only that write; the review page overlays answer
+rows until the next form read (Clear / Accept all use the predicted field); U6 does not adopt the `Lane` class on the
+phone (two copies of the truth otherwise).
+
+**Deviations.** Construction edits outside the Files lists: `SessionsPage.tsx`, `SessionsPanel.tsx` (hand their rows to
+the cache), `src/test/setup.ts` (clears the view cache and the lanes between tests), `lane.ts` in U5 (`forgetLanes`), the
+request-id / `rev` assertions of about 40 earlier tests, p28 / p40 desktop tests (new answer shapes), p31 C6(b) / p32
+C3(c) (a reopening in the same test forgets the view cache). **Behaviour changes in earlier tests:** p31 C7(a) and p26
+C2(a) (one lane: the second save / reorder goes after the first's answer), cr17_c9a (no form read after decisions),
+cr17_c10a (the first decision answered before reopening), r6_research_panel a18_c5a, a11 conflict and a18 rows (render
+between actions).
+
+**Stamp.** Closing gate once: build ✓ · `cargo test --workspace` failed in `psm-desktop` (p28 c7b, p40 c2c: the new
+answer shapes) → fixed, re-run with `--no-fail-fast` ✓ (3,277) · clippy ✓ · fmt ✗ (the fix's formatting) → `cargo fmt
+--all`, ✓ · sidecar 5/5 ✓ · typecheck ✓ · `npm test` 2 failed (p31 C6(b), p32 C3(c): the view cache across a reopening
+in one test) → fixed, the two files re-run 25/25 ✓ (whole run 222 files / 1612 tests, 1610 passed before the fix).
