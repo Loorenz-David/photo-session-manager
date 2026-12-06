@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import { setComposition, type Composition, type CompositionValues } from '@/services/compositions';
 import { getSessionView } from '@/services/photos';
 import { ServiceError } from '@/services/sessions';
+import { forgetViews } from '@/lib/instant/changes';
 
 const PANNED_X = 0.11546683; // x − 50 / 977.81
 const ZOOMED = { x: 0.297783626, y: 0.19673467, w: 0.404432748, h: 0.60653066 }; // exp(0.5) about the frame centre
@@ -236,6 +237,9 @@ describe('C6 interrupted gestures and Esc', () => {
       placedAt(61.09);
       expect(setComposition, name).toHaveBeenCalledTimes(1);
       cleanup();
+      // CR22 (IA8 view cache): each interruption opens a fresh window; the fake Mac answers the first view again at the
+      // same revision, which the window's memory of the panned view would otherwise win over.
+      forgetViews();
       vi.mocked(setComposition).mockClear();
     }
   });

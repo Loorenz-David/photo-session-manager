@@ -178,6 +178,14 @@ The source-link write is triggered only by a click in the app's own search page.
   command goes through `psm_integrations::instant::act` (one `action.done` line each). Not made instant (IA10):
   publishing, export, research runs, the camera's capture, Capture One's own work, the shop's reads and writes, AI
   calls, deleting a session, Settings saves other than the template editor.
+- **One lane per subject (CR22).** `session:<id>` (review actions, reorder, move, copy, template drop, framings),
+  `template:<id>` (the template editor and its sets), `form:<item>` (the AI review decisions and the form dialog's other
+  writes): one action at a time per subject, in the order made, each with its request id; never awaited by the UI. A
+  newer action replacing an unsent older one on the same thing (a photo's framing, a card's presets, a label, an
+  order) withdraws it (IA12). A new photographer action follows `05_working.md` "How to make an action instant".
+- **Opening a session reads only what changed (CR22 IA8).** A session read before in this run shows its remembered
+  views at once and is read only when a higher revision was signalled for it; starting a session awaits only local
+  steps (a linked item's shop read only where the properties step needs it, SH1).
 
 ## Stack and boundaries (`CLAUDE.md`; book `11`; master plan §6.1)
 - Rust is the backend. **No Python in the product** (`11` §Processes: a Python sidecar only for a

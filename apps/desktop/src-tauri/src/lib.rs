@@ -2949,13 +2949,16 @@ mod p40_tests {
         let v1 = json!({"kind":"normal","shape":"1:1","orientation":"named","quarter_turns":0,"flip":"none","straighten":0.0,"rect":{"x":0.25,"y":(1.0-1280.0/1707.0)/2.0,"w":0.5,"h":1280.0/1707.0}});
         let mut v2 = v1.clone();
         v2["rect"]["x"] = json!(0.3);
+        // CR22: the answer carries the session's revision too.
+        let applied = call(
+            &w,
+            "composition_apply",
+            json!({"items":[{"photo_id":ids[0],"values":v1},{"photo_id":ids[1],"values":v2}]}),
+        );
+        assert!(applied["rev"].as_i64().is_some());
         assert_eq!(
-            call(
-                &w,
-                "composition_apply",
-                json!({"items":[{"photo_id":ids[0],"values":v1},{"photo_id":ids[1],"values":v2}]})
-            ),
-            json!({"applied":ids,"refused":[]})
+            (&applied["applied"], &applied["refused"]),
+            (&json!(ids), &json!([]))
         );
         assert_eq!(
             call(&w, "history_get", json!({"sessionId":s})),
@@ -5331,12 +5334,14 @@ mod p28_tests {
             .build()
             .unwrap();
         let values = json!({"kind":"normal","shape":"1:1","orientation":"turned","quarter_turns":1,"flip":"horizontal","straighten":2.5,"rect":{"x":0.1,"y":0.3,"w":0.8,"h":0.5334375}});
+        // CR22: `composition_set` / `composition_reset` answer the stored row with the session's revision.
         let good = result(
             &webview,
             "composition_set",
             json!({"photoId":p.id,"values":values}),
         )
-        .unwrap();
+        .unwrap()["composition"]
+            .clone();
         assert_eq!(
             (
                 good["revision"].as_i64(),
@@ -5361,7 +5366,9 @@ mod p28_tests {
         )
         .unwrap_err();
         assert_eq!(unknown["code"], "frame_unknown");
-        let reset = result(&webview, "composition_reset", json!({"photoId":p.id})).unwrap();
+        let reset =
+            result(&webview, "composition_reset", json!({"photoId":p.id})).unwrap()["composition"]
+                .clone();
         assert_eq!(reset["origin"], "default");
         let view = result(&webview, "session_get", json!({"sessionId":sid})).unwrap();
         let photo = view["photos"]
