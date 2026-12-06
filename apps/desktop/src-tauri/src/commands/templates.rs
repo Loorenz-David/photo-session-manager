@@ -262,18 +262,24 @@ async fn hand_action(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
-/// T3: drop a photo onto container `container_no` (its final number); the touched session.
+/// T3: drop a photo onto container `container_no` (its final number); the touched session (CR22:
+/// through `instant`, with a request id and the session's revision).
 #[tauri::command]
 #[specta::specta]
 pub async fn template_drop(
     state: State<'_, AppState>,
     photo_id: CommandId,
     container_no: CommandId,
+    request_id: Option<String>,
 ) -> std::result::Result<ReviewResponse, CommandError> {
-    hand_action(state, move |h| {
-        psm_core::services::template_placement::drop_on_container(h, photo_id.0, container_no.0)
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        psm_integrations::instant::template_drop(&app, request_id, photo_id.0, container_no.0)
+            .map(ReviewResponse::from)
+            .map_err(CommandError::from)
     })
     .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
 /// T3: Back to template for the session's differing photos; the touched session.
@@ -316,6 +322,33 @@ async fn run<T: Send + 'static>(
             app.paths.root.join("templates"),
         );
         op(&service).map_err(CommandError::from)
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
+}
+
+/// IA1, IA3, IA9 (CR22): a predicted command of the template editor on its template's lane
+/// (`psm_integrations::instant::editor`): a request id and one `action.done` line; it answers the
+/// template (IA5 (a) by answer).
+async fn editor_run(
+    state: State<'_, AppState>,
+    kind: &'static str,
+    target: psm_integrations::instant::EditorTarget,
+    request_id: Option<String>,
+    op: impl FnOnce(&TemplatesService<'_>) -> Result<Template> + Send + 'static,
+) -> std::result::Result<TemplateDto, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let imaging = ImageOpsImpl;
+        let service = TemplatesService::new(
+            app.store.as_ref(),
+            app.clock.as_ref(),
+            &imaging,
+            app.paths.root.join("templates"),
+        );
+        psm_integrations::instant::editor(&app, kind, target, request_id, || op(&service))
+            .map(|answered| answered.value.into())
+            .map_err(CommandError::from)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
@@ -398,14 +431,20 @@ pub async fn template_containers_reorder(
     state: State<'_, AppState>,
     template_id: CommandId,
     container_ids: Vec<CommandId>,
+    request_id: Option<String>,
 ) -> std::result::Result<TemplateDto, CommandError> {
-    run(state, move |s| {
-        s.containers_reorder(
-            template_id.0,
-            &container_ids.iter().map(|id| id.0).collect::<Vec<_>>(),
-        )
-        .map(Into::into)
-    })
+    editor_run(
+        state,
+        "template_containers_reorder",
+        psm_integrations::instant::EditorTarget::Template(template_id.0),
+        request_id,
+        move |s| {
+            s.containers_reorder(
+                template_id.0,
+                &container_ids.iter().map(|id| id.0).collect::<Vec<_>>(),
+            )
+        },
+    )
     .await
 }
 #[tauri::command]
@@ -414,14 +453,20 @@ pub async fn template_shooting_order_set(
     state: State<'_, AppState>,
     template_id: CommandId,
     container_ids: Vec<CommandId>,
+    request_id: Option<String>,
 ) -> std::result::Result<TemplateDto, CommandError> {
-    run(state, move |s| {
-        s.shooting_order_set(
-            template_id.0,
-            &container_ids.iter().map(|id| id.0).collect::<Vec<_>>(),
-        )
-        .map(Into::into)
-    })
+    editor_run(
+        state,
+        "template_shooting_order_set",
+        psm_integrations::instant::EditorTarget::Template(template_id.0),
+        request_id,
+        move |s| {
+            s.shooting_order_set(
+                template_id.0,
+                &container_ids.iter().map(|id| id.0).collect::<Vec<_>>(),
+            )
+        },
+    )
     .await
 }
 #[tauri::command]
@@ -431,11 +476,15 @@ pub async fn template_container_label_set(
     container_id: CommandId,
     name: String,
     description: String,
+    request_id: Option<String>,
 ) -> std::result::Result<TemplateDto, CommandError> {
-    run(state, move |s| {
-        s.container_label_set(container_id.0, &name, &description)
-            .map(Into::into)
-    })
+    editor_run(
+        state,
+        "template_container_label_set",
+        psm_integrations::instant::EditorTarget::Container(container_id.0),
+        request_id,
+        move |s| s.container_label_set(container_id.0, &name, &description),
+    )
     .await
 }
 #[tauri::command]
@@ -444,11 +493,15 @@ pub async fn template_container_presets_set(
     state: State<'_, AppState>,
     container_id: CommandId,
     presets: PresetsInput,
+    request_id: Option<String>,
 ) -> std::result::Result<TemplateDto, CommandError> {
-    run(state, move |s| {
-        s.container_presets_set(container_id.0, presets.into_presets()?)
-            .map(Into::into)
-    })
+    editor_run(
+        state,
+        "template_container_presets_set",
+        psm_integrations::instant::EditorTarget::Container(container_id.0),
+        request_id,
+        move |s| s.container_presets_set(container_id.0, presets.into_presets()?),
+    )
     .await
 }
 impl PresetsInput {
@@ -672,6 +725,34 @@ async fn rules_run<T: Send + 'static>(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
+/// IA1, IA3, IA9 (CR22): a predicted command of a set (rule) on its template's lane
+/// (`psm_integrations::instant::editor`); it answers the template's rules (IA5 (a) by answer).
+async fn rules_editor_run(
+    state: State<'_, AppState>,
+    kind: &'static str,
+    target: psm_integrations::instant::EditorTarget,
+    request_id: Option<String>,
+    op: impl FnOnce(&TemplateRulesService<'_>) -> Result<Vec<RuleView>> + Send + 'static,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let imaging = ImageOpsImpl;
+        let integration = integration(&app);
+        let service = TemplateRulesService::new(
+            app.store.as_ref(),
+            app.clock.as_ref(),
+            &imaging,
+            app.paths.root.join("templates"),
+            integration.as_deref(),
+        );
+        psm_integrations::instant::editor(&app, kind, target, request_id, || op(&service))
+            .map(|answered| rule_dtos(answered.value))
+            .map_err(CommandError::from)
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
+}
+
 fn ids_of(ids: &[CommandId]) -> Vec<i64> {
     ids.iter().map(|id| id.0).collect()
 }
@@ -758,24 +839,30 @@ pub async fn template_rule_shot_set(
     rule_id: CommandId,
     container_id: CommandId,
     change: ShotChangeInputDto,
+    request_id: Option<String>,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
-        let presets = presets_of(
-            change.split,
-            change.shape,
-            change.zoom,
-            change.frame_position,
-        )?;
-        s.rule_shot_set(
-            rule_id.0,
-            container_id.0,
-            ShotChangeInput {
-                left_out: change.left_out,
-                presets,
-            },
-        )
-        .map(rule_dtos)
-    })
+    rules_editor_run(
+        state,
+        "template_rule_shot_set",
+        psm_integrations::instant::EditorTarget::Rule(rule_id.0),
+        request_id,
+        move |s| {
+            let presets = presets_of(
+                change.split,
+                change.shape,
+                change.zoom,
+                change.frame_position,
+            )?;
+            s.rule_shot_set(
+                rule_id.0,
+                container_id.0,
+                ShotChangeInput {
+                    left_out: change.left_out,
+                    presets,
+                },
+            )
+        },
+    )
     .await
 }
 #[tauri::command]
@@ -834,11 +921,15 @@ pub async fn template_rule_type_example_reset(
     state: State<'_, AppState>,
     rule_id: CommandId,
     container_id: CommandId,
+    request_id: Option<String>,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
-        s.rule_type_example_reset(rule_id.0, container_id.0)
-            .map(rule_dtos)
-    })
+    rules_editor_run(
+        state,
+        "template_rule_type_example_reset",
+        psm_integrations::instant::EditorTarget::Rule(rule_id.0),
+        request_id,
+        move |s| s.rule_type_example_reset(rule_id.0, container_id.0),
+    )
     .await
 }
 /// OP3 (CR20): a set's own name and description of a type shot (blank → the Original's).
@@ -850,11 +941,15 @@ pub async fn template_rule_type_label_set(
     container_id: CommandId,
     name: String,
     description: String,
+    request_id: Option<String>,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
-        s.rule_type_label_set(rule_id.0, container_id.0, &name, &description)
-            .map(rule_dtos)
-    })
+    rules_editor_run(
+        state,
+        "template_rule_type_label_set",
+        psm_integrations::instant::EditorTarget::Rule(rule_id.0),
+        request_id,
+        move |s| s.rule_type_label_set(rule_id.0, container_id.0, &name, &description),
+    )
     .await
 }
 #[tauri::command]
@@ -863,11 +958,15 @@ pub async fn template_rule_shot_presets_set(
     state: State<'_, AppState>,
     shot_id: CommandId,
     presets: PresetsInput,
+    request_id: Option<String>,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
-        s.rule_shot_presets_set(shot_id.0, presets.into_presets()?)
-            .map(rule_dtos)
-    })
+    rules_editor_run(
+        state,
+        "template_rule_shot_presets_set",
+        psm_integrations::instant::EditorTarget::Shot(shot_id.0),
+        request_id,
+        move |s| s.rule_shot_presets_set(shot_id.0, presets.into_presets()?),
+    )
     .await
 }
 #[tauri::command]
@@ -877,11 +976,15 @@ pub async fn template_rule_shot_label_set(
     shot_id: CommandId,
     name: String,
     description: String,
+    request_id: Option<String>,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
-        s.rule_shot_label_set(shot_id.0, &name, &description)
-            .map(rule_dtos)
-    })
+    rules_editor_run(
+        state,
+        "template_rule_shot_label_set",
+        psm_integrations::instant::EditorTarget::Shot(shot_id.0),
+        request_id,
+        move |s| s.rule_shot_label_set(shot_id.0, &name, &description),
+    )
     .await
 }
 #[tauri::command]
@@ -891,16 +994,22 @@ pub async fn template_rule_shots_order_set(
     rule_id: CommandId,
     shooting: bool,
     ids: Vec<CommandId>,
+    request_id: Option<String>,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
-        let order = if shooting {
-            OrderKind::Shooting
-        } else {
-            OrderKind::Final
-        };
-        s.rule_shots_order_set(rule_id.0, order, &ids_of(&ids))
-            .map(rule_dtos)
-    })
+    rules_editor_run(
+        state,
+        "template_rule_shots_order_set",
+        psm_integrations::instant::EditorTarget::Rule(rule_id.0),
+        request_id,
+        move |s| {
+            let order = if shooting {
+                OrderKind::Shooting
+            } else {
+                OrderKind::Final
+            };
+            s.rule_shots_order_set(rule_id.0, order, &ids_of(&ids))
+        },
+    )
     .await
 }
 /// CR10 RE1: the set follows the Original's order again in that order.
@@ -910,15 +1019,22 @@ pub async fn template_rule_order_reset(
     state: State<'_, AppState>,
     rule_id: CommandId,
     shooting: bool,
+    request_id: Option<String>,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
-        let order = if shooting {
-            OrderKind::Shooting
-        } else {
-            OrderKind::Final
-        };
-        s.rule_order_reset(rule_id.0, order).map(rule_dtos)
-    })
+    rules_editor_run(
+        state,
+        "template_rule_order_reset",
+        psm_integrations::instant::EditorTarget::Rule(rule_id.0),
+        request_id,
+        move |s| {
+            let order = if shooting {
+                OrderKind::Shooting
+            } else {
+                OrderKind::Final
+            };
+            s.rule_order_reset(rule_id.0, order)
+        },
+    )
     .await
 }
 #[tauri::command]

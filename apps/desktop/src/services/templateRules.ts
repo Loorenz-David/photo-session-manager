@@ -23,35 +23,35 @@ export async function templateRuleConditionsSet(ruleId: number, conditions: Cond
   return unwrap(await commands.templateRuleConditionsSet(ruleId, conditions));
 }
 /** A type shot as the rule should have it; only the fields that differ from the type's are stored. */
-export async function templateRuleShotSet(ruleId: number, containerId: number, change: { left_out: boolean } & Presets): Promise<Rule[]> {
-  return unwrap(await commands.templateRuleShotSet(ruleId, containerId, change));
+export async function templateRuleShotSet(ruleId: number, containerId: number, change: { left_out: boolean } & Presets, requestId?: string): Promise<Rule[]> {
+  return unwrap(await commands.templateRuleShotSet(ruleId, containerId, change, requestId ?? null));
 }
 export async function templateRuleShotAdd(ruleId: number, source: string | null): Promise<Rule[]> { return unwrap(await commands.templateRuleShotAdd(ruleId, source)); }
 export async function templateRuleShotRemove(shotId: number): Promise<Rule[]> { return unwrap(await commands.templateRuleShotRemove(shotId)); }
 export async function templateRuleShotExampleSet(shotId: number, source: string): Promise<Rule[]> { return unwrap(await commands.templateRuleShotExampleSet(shotId, source)); }
-export async function templateRuleShotPresetsSet(shotId: number, presets: Presets): Promise<Rule[]> { return unwrap(await commands.templateRuleShotPresetsSet(shotId, presets)); }
-export async function templateRuleShotLabelSet(shotId: number, name: string, description: string): Promise<Rule[]> {
-  return unwrap(await commands.templateRuleShotLabelSet(shotId, name, description));
+export async function templateRuleShotPresetsSet(shotId: number, presets: Presets, requestId?: string): Promise<Rule[]> { return unwrap(await commands.templateRuleShotPresetsSet(shotId, presets, requestId ?? null)); }
+export async function templateRuleShotLabelSet(shotId: number, name: string, description: string, requestId?: string): Promise<Rule[]> {
+  return unwrap(await commands.templateRuleShotLabelSet(shotId, name, description, requestId ?? null));
 }
 /** CR20 OP3 "Replace photo" on a type shot in a set: a copy of `path` is the set's own example. */
 export async function templateRuleTypeExampleSet(ruleId: number, containerId: number, path: string): Promise<Rule[]> {
   return unwrap(await commands.templateRuleTypeExampleSet(ruleId, containerId, path));
 }
 /** CR20 OP3 "Use the Original's photo": the set's own example of a type shot goes. */
-export async function templateRuleTypeExampleReset(ruleId: number, containerId: number): Promise<Rule[]> {
-  return unwrap(await commands.templateRuleTypeExampleReset(ruleId, containerId));
+export async function templateRuleTypeExampleReset(ruleId: number, containerId: number, requestId?: string): Promise<Rule[]> {
+  return unwrap(await commands.templateRuleTypeExampleReset(ruleId, containerId, requestId ?? null));
 }
 /** CR20 OP3: a set's own name and description of a type shot (blank → the Original's). */
-export async function templateRuleTypeLabelSet(ruleId: number, containerId: number, name: string, description: string): Promise<Rule[]> {
-  return unwrap(await commands.templateRuleTypeLabelSet(ruleId, containerId, name, description));
+export async function templateRuleTypeLabelSet(ruleId: number, containerId: number, name: string, description: string, requestId?: string): Promise<Rule[]> {
+  return unwrap(await commands.templateRuleTypeLabelSet(ruleId, containerId, name, description, requestId ?? null));
 }
 /** `ids`: every shown shot id (left-out ones included) in the new order. */
-export async function templateRuleShotsOrderSet(ruleId: number, shooting: boolean, ids: number[]): Promise<Rule[]> {
-  return unwrap(await commands.templateRuleShotsOrderSet(ruleId, shooting, ids));
+export async function templateRuleShotsOrderSet(ruleId: number, shooting: boolean, ids: number[], requestId?: string): Promise<Rule[]> {
+  return unwrap(await commands.templateRuleShotsOrderSet(ruleId, shooting, ids, requestId ?? null));
 }
 /** CR10: the set follows the Original's order again in that order ("Use the Original's order"). */
-export async function templateRuleOrderReset(ruleId: number, shooting: boolean): Promise<Rule[]> {
-  return unwrap(await commands.templateRuleOrderReset(ruleId, shooting));
+export async function templateRuleOrderReset(ruleId: number, shooting: boolean, requestId?: string): Promise<Rule[]> {
+  return unwrap(await commands.templateRuleOrderReset(ruleId, shooting, requestId ?? null));
 }
 /** The properties a rule of this item type may test (the editor's property picker). */
 export async function templateRuleFields(itemType: string): Promise<RuleField[]> { return unwrap(await commands.templateRuleFields(itemType)); }

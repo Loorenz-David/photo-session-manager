@@ -40,7 +40,7 @@ beforeEach(() => {
   vi.mocked(historyGet).mockResolvedValue({ undo: 'Approve 03', redo: null });
   vi.mocked(historyUndo).mockResolvedValue(undone);
   vi.mocked(historyRedo).mockResolvedValue(redone);
-  vi.mocked(applyComposition).mockResolvedValue({ applied: [], refused: [] });
+  vi.mocked(applyComposition).mockResolvedValue({ applied: [], refused: [], rev: 0 });
   const title: Form = { item_id: 50, item_type_from_integration: false, groups: [
     { group: 'details', fields: [], filled: 0, total: 0 },
     { group: 'condition', fields: [], filled: 0, total: 0 },
@@ -157,7 +157,7 @@ describe('C3 header', () => {
 describe('C6 grid Split', () => {
   const three = () => view([photo(1, 'main', { position: 1 }), photo(2, 'main', { position: 2 }), photo(3, 'main', { position: 3 })]);
   it('C6(a) two selected photos go through one Apply and both tiles split', async () => {
-    vi.mocked(applyComposition).mockResolvedValue({ applied: [2, 3], refused: [] });
+    vi.mocked(applyComposition).mockResolvedValue({ applied: [2, 3], refused: [], rev: 0 });
     await openWorkspace([three()]);
     fireEvent.click(panelTile(2), { metaKey: true });
     fireEvent.click(panelTile(3), { metaKey: true });

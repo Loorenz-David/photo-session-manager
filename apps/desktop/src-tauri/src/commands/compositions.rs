@@ -7,7 +7,6 @@ use psm_core::{
     domain::composition::{
         Composition, CompositionKind, CompositionValues, Flip, Orientation, Rect, Shape,
     },
-    services::{composition::ApplyResult, quick_framing::QuickFraming},
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -53,12 +52,20 @@ pub struct ApplyResultDto {
     #[specta(type = Vec<specta_typescript::Number>)]
     pub applied: Vec<i64>,
     pub refused: Vec<ApplyRefusalDto>,
+    /// IA4 (CR22): the session's revision read after the action.
+    #[specta(type = specta_typescript::Number)]
+    pub rev: u64,
 }
-impl From<ApplyResult> for ApplyResultDto {
-    fn from(result: ApplyResult) -> Self {
+impl From<psm_integrations::instant::Answered<psm_integrations::instant::Applied>>
+    for ApplyResultDto
+{
+    fn from(
+        answered: psm_integrations::instant::Answered<psm_integrations::instant::Applied>,
+    ) -> Self {
         Self {
-            applied: result.applied,
-            refused: result
+            applied: answered.value.applied,
+            refused: answered
+                .value
                 .refused
                 .into_iter()
                 .map(|r| ApplyRefusalDto {
@@ -66,6 +73,22 @@ impl From<ApplyResult> for ApplyResultDto {
                     reason: r.reason,
                 })
                 .collect(),
+            rev: answered.rev.unwrap_or_default(),
+        }
+    }
+}
+/// IA4 (CR22): a saved composition and the session's revision read after the save.
+#[derive(Serialize, Type)]
+pub struct CompositionAnswerDto {
+    pub composition: CompositionDto,
+    #[specta(type = specta_typescript::Number)]
+    pub rev: u64,
+}
+impl From<psm_integrations::instant::Answered<Composition>> for CompositionAnswerDto {
+    fn from(answered: psm_integrations::instant::Answered<Composition>) -> Self {
+        Self {
+            composition: answered.value.into(),
+            rev: answered.rev.unwrap_or_default(),
         }
     }
 }
@@ -182,11 +205,11 @@ pub async fn composition_set(
     state: State<'_, AppState>,
     photo_id: CommandId,
     values: CompositionValuesDto,
-) -> Result<CompositionDto, CommandError> {
+    request_id: Option<String>,
+) -> Result<CompositionAnswerDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        app.compositions
-            .set(photo_id.0, values.try_into()?)
+        psm_integrations::instant::composition_set(&app, request_id, photo_id.0, values.try_into()?)
             .map(Into::into)
             .map_err(CommandError::from)
     })
@@ -198,11 +221,11 @@ pub async fn composition_set(
 pub async fn composition_reset(
     state: State<'_, AppState>,
     photo_id: CommandId,
-) -> Result<CompositionDto, CommandError> {
+    request_id: Option<String>,
+) -> Result<CompositionAnswerDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        app.compositions
-            .reset(photo_id.0)
+        psm_integrations::instant::composition_reset(&app, request_id, photo_id.0)
             .map(Into::into)
             .map_err(CommandError::from)
     })
@@ -214,26 +237,24 @@ pub async fn composition_reset(
 pub async fn composition_apply(
     state: State<'_, AppState>,
     items: Vec<CompositionApplyItemDto>,
+    request_id: Option<String>,
 ) -> Result<ApplyResultDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let mut result = ApplyResult::default();
+        let mut refused = Vec::new();
         let mut valid: Vec<(i64, CompositionValues)> = Vec::new();
         for item in items {
             match item.values.try_into() {
                 Ok(values) => valid.push((item.photo_id.0, values)),
-                Err(error) => result
-                    .refused
-                    .push(psm_core::services::composition::ApplyRefusal {
-                        photo_id: item.photo_id.0,
-                        reason: error.to_string(),
-                    }),
+                Err(error) => refused.push(psm_integrations::instant::ApplyRefused {
+                    photo_id: item.photo_id.0,
+                    reason: psm_core::Error::to_string(&error),
+                }),
             }
         }
-        let applied = app.compositions.apply(valid);
-        result.applied.extend(applied.applied);
-        result.refused.extend(applied.refused);
-        Ok(ApplyResultDto::from(result))
+        psm_integrations::instant::composition_apply(&app, request_id, valid, refused)
+            .map(ApplyResultDto::from)
+            .map_err(CommandError::from)
     })
     .await
     .map_err(|e| CommandError::from(Error::InvalidData(e.to_string())))?
@@ -245,6 +266,9 @@ pub async fn composition_apply(
 pub struct ExposureCompositionDto {
     #[specta(type = specta_typescript::Number)]
     pub revision: i64,
+    /// IA4 (CR22): the active session's revision read after the save.
+    #[specta(type = specta_typescript::Number)]
+    pub rev: u64,
 }
 /// QF4, QF8 (CR16): the Mac's Compose on a waiting container saves to its exposure.
 #[tauri::command]
@@ -254,13 +278,22 @@ pub async fn exposure_composition_set(
     exposure_id: CommandId,
     revision: CommandId,
     values: CompositionValuesDto,
+    request_id: Option<String>,
 ) -> Result<ExposureCompositionDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        QuickFraming::new(&app.compositions)
-            .save(exposure_id.0, revision.0, values.try_into()?)
-            .map(|revision| ExposureCompositionDto { revision })
-            .map_err(CommandError::from)
+        psm_integrations::instant::exposure_composition_set(
+            &app,
+            request_id,
+            exposure_id.0,
+            revision.0,
+            values.try_into()?,
+        )
+        .map(|answered| ExposureCompositionDto {
+            revision: answered.value,
+            rev: answered.rev.unwrap_or_default(),
+        })
+        .map_err(CommandError::from)
     })
     .await
     .map_err(|e| CommandError::from(Error::InvalidData(e.to_string())))?
@@ -272,13 +305,21 @@ pub async fn exposure_composition_reset(
     state: State<'_, AppState>,
     exposure_id: CommandId,
     revision: CommandId,
+    request_id: Option<String>,
 ) -> Result<ExposureCompositionDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        QuickFraming::new(&app.compositions)
-            .reset(exposure_id.0, revision.0)
-            .map(|revision| ExposureCompositionDto { revision })
-            .map_err(CommandError::from)
+        psm_integrations::instant::exposure_composition_reset(
+            &app,
+            request_id,
+            exposure_id.0,
+            revision.0,
+        )
+        .map(|answered| ExposureCompositionDto {
+            revision: answered.value,
+            rev: answered.rev.unwrap_or_default(),
+        })
+        .map_err(CommandError::from)
     })
     .await
     .map_err(|e| CommandError::from(Error::InvalidData(e.to_string())))?

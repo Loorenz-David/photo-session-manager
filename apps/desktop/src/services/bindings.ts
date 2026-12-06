@@ -77,7 +77,7 @@ export const commands = {
 	cameraFtpPasswordGet: () => typedError<FtpPasswordDto | null, CommandError>(__TAURI_INVOKE("camera_ftp_password_get")),
 	cameraFtpAddress: () => typedError<FtpAddressDto_Serialize, CommandError>(__TAURI_INVOKE("camera_ftp_address")),
 	photosClassify: (photoId: CommandId, classification: PhotoClassification, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_classify", { photoId, classification, requestId })),
-	photosReorder: (photoId: CommandId, position: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_reorder", { photoId, position })),
+	photosReorder: (photoId: CommandId, position: CommandId, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_reorder", { photoId, position, requestId })),
 	photosDelete: (photoId: CommandId, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_delete", { photoId, requestId })),
 	/**
 	 *  "Keep as published" (A10): a published session that changed since is marked published again
@@ -89,21 +89,21 @@ export const commands = {
 	 *  editing provider renders (P58, book changelog 39).
 	 */
 	photosPreviewFocus: (photoId: CommandId | null) => typedError<null, CommandError>(__TAURI_INVOKE("photos_preview_focus", { photoId })),
-	photosMove: (photoIds: CommandId[], targetSessionId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_move", { photoIds, targetSessionId })),
-	photosCopy: (photoIds: CommandId[], targetSessionId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_copy", { photoIds, targetSessionId })),
+	photosMove: (photoIds: CommandId[], targetSessionId: CommandId, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_move", { photoIds, targetSessionId, requestId })),
+	photosCopy: (photoIds: CommandId[], targetSessionId: CommandId, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_copy", { photoIds, targetSessionId, requestId })),
 	photosImport: (paths: string[]) => typedError<null, CommandError>(__TAURI_INVOKE("photos_import", { paths })),
 	photosAssignUnassigned: (itemId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_assign_unassigned", { itemId })),
 	historyGet: (sessionId: CommandId) => typedError<HistoryStateDto_Serialize, CommandError>(__TAURI_INVOKE("history_get", { sessionId })),
 	historyUndo: (sessionId: CommandId, requestId: string | null) => typedError<HistoryOutcomeDto_Serialize, CommandError>(__TAURI_INVOKE("history_undo", { sessionId, requestId })),
 	historyRedo: (sessionId: CommandId, requestId: string | null) => typedError<HistoryOutcomeDto_Serialize, CommandError>(__TAURI_INVOKE("history_redo", { sessionId, requestId })),
 	editMenuSet: (undo: string | null, redo: string | null) => typedError<null, CommandError>(__TAURI_INVOKE("edit_menu_set", { undo, redo })),
-	compositionSet: (photoId: CommandId, values: CompositionValuesDto) => typedError<CompositionDto_Serialize, CommandError>(__TAURI_INVOKE("composition_set", { photoId, values })),
-	compositionApply: (items: CompositionApplyItemDto[]) => typedError<ApplyResultDto, CommandError>(__TAURI_INVOKE("composition_apply", { items })),
-	compositionReset: (photoId: CommandId) => typedError<CompositionDto_Serialize, CommandError>(__TAURI_INVOKE("composition_reset", { photoId })),
+	compositionSet: (photoId: CommandId, values: CompositionValuesDto, requestId: string | null) => typedError<CompositionAnswerDto_Serialize, CommandError>(__TAURI_INVOKE("composition_set", { photoId, values, requestId })),
+	compositionApply: (items: CompositionApplyItemDto[], requestId: string | null) => typedError<ApplyResultDto, CommandError>(__TAURI_INVOKE("composition_apply", { items, requestId })),
+	compositionReset: (photoId: CommandId, requestId: string | null) => typedError<CompositionAnswerDto_Serialize, CommandError>(__TAURI_INVOKE("composition_reset", { photoId, requestId })),
 	/**  QF4, QF8 (CR16): the Mac's Compose on a waiting container saves to its exposure. */
-	exposureCompositionSet: (exposureId: CommandId, revision: CommandId, values: CompositionValuesDto) => typedError<ExposureCompositionDto, CommandError>(__TAURI_INVOKE("exposure_composition_set", { exposureId, revision, values })),
+	exposureCompositionSet: (exposureId: CommandId, revision: CommandId, values: CompositionValuesDto, requestId: string | null) => typedError<ExposureCompositionDto, CommandError>(__TAURI_INVOKE("exposure_composition_set", { exposureId, revision, values, requestId })),
 	/**  QF4 (CR16): Reset on an exposure's quick picture. */
-	exposureCompositionReset: (exposureId: CommandId, revision: CommandId) => typedError<ExposureCompositionDto, CommandError>(__TAURI_INVOKE("exposure_composition_reset", { exposureId, revision })),
+	exposureCompositionReset: (exposureId: CommandId, revision: CommandId, requestId: string | null) => typedError<ExposureCompositionDto, CommandError>(__TAURI_INVOKE("exposure_composition_reset", { exposureId, revision, requestId })),
 	/**
 	 *  Starts the local export of the session (ch07 §Completion without an integration). Progress and
 	 *  the outcome arrive as `export_progress` events; a changed or missing RAW fails here, before any render.
@@ -125,15 +125,15 @@ export const commands = {
 	 */
 	attributeValuesSet: (itemId: CommandId, key: string, value: string) => typedError<AttributeValueDto_Serialize, CommandError>(__TAURI_INVOKE("attribute_values_set", { itemId, key, value })),
 	/**  "Accept all": suggested AI values except low-confidence ones become accepted. Returns the count. */
-	attributeAiAcceptAll: (itemId: CommandId) => typedError<number, CommandError>(__TAURI_INVOKE("attribute_ai_accept_all", { itemId })),
-	attributeAiClear: (itemId: CommandId, key: string) => typedError<null, CommandError>(__TAURI_INVOKE("attribute_ai_clear", { itemId, key })),
+	attributeAiAcceptAll: (itemId: CommandId, requestId: string | null) => typedError<number, CommandError>(__TAURI_INVOKE("attribute_ai_accept_all", { itemId, requestId })),
+	attributeAiClear: (itemId: CommandId, key: string, requestId: string | null) => typedError<null, CommandError>(__TAURI_INVOKE("attribute_ai_clear", { itemId, key, requestId })),
 	/**  "Looks right" on a suggestion (MC-A12): `ai` + `suggested` becomes `ai` + `accepted`. */
-	attributeAiAccept: (itemId: CommandId, key: string) => typedError<AttributeValueDto_Serialize, CommandError>(__TAURI_INVOKE("attribute_ai_accept", { itemId, key })),
+	attributeAiAccept: (itemId: CommandId, key: string, requestId: string | null) => typedError<AttributeValueDto_Serialize, CommandError>(__TAURI_INVOKE("attribute_ai_accept", { itemId, key, requestId })),
 	/**
 	 *  Resolves a conflict: Keep previous, Use suggestion, or Edit with `value` (JSON text, as in
 	 *  `attribute_values_set`). `value` is required for Edit and refused with any other action.
 	 */
-	attributeConflictResolve: (itemId: CommandId, key: string, action: ConflictActionDto, value: string | null) => typedError<AttributeValueDto_Serialize, CommandError>(__TAURI_INVOKE("attribute_conflict_resolve", { itemId, key, action, value })),
+	attributeConflictResolve: (itemId: CommandId, key: string, action: ConflictActionDto, value: string | null, requestId: string | null) => typedError<AttributeValueDto_Serialize, CommandError>(__TAURI_INVOKE("attribute_conflict_resolve", { itemId, key, action, value, requestId })),
 	presetsGet: (itemType: string, group: AttributeGroupDto) => typedError<PresetDto_Serialize, CommandError>(__TAURI_INVOKE("presets_get", { itemType, group })),
 	/**
 	 *  Customize fields: stores the layout of one step for one item type (refused with
@@ -405,13 +405,16 @@ export const commands = {
 	templateContainerAdd: (templateId: CommandId, source: string | null) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_add", { templateId, source })),
 	templateContainerRemove: (containerId: CommandId) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_remove", { containerId })),
 	templateContainerExampleSet: (containerId: CommandId, source: string) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_example_set", { containerId, source })),
-	templateContainersReorder: (templateId: CommandId, containerIds: CommandId[]) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_containers_reorder", { templateId, containerIds })),
-	templateShootingOrderSet: (templateId: CommandId, containerIds: CommandId[]) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_shooting_order_set", { templateId, containerIds })),
-	templateContainerPresetsSet: (containerId: CommandId, presets: PresetsInput_Deserialize) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_presets_set", { containerId, presets })),
-	templateContainerLabelSet: (containerId: CommandId, name: string, description: string) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_label_set", { containerId, name, description })),
+	templateContainersReorder: (templateId: CommandId, containerIds: CommandId[], requestId: string | null) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_containers_reorder", { templateId, containerIds, requestId })),
+	templateShootingOrderSet: (templateId: CommandId, containerIds: CommandId[], requestId: string | null) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_shooting_order_set", { templateId, containerIds, requestId })),
+	templateContainerPresetsSet: (containerId: CommandId, presets: PresetsInput_Deserialize, requestId: string | null) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_presets_set", { containerId, presets, requestId })),
+	templateContainerLabelSet: (containerId: CommandId, name: string, description: string, requestId: string | null) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_label_set", { containerId, name, description, requestId })),
 	templateSessionView: (sessionId: CommandId) => typedError<TemplateViewDto_Serialize, CommandError>(__TAURI_INVOKE("template_session_view", { sessionId })),
-	/**  T3: drop a photo onto container `container_no` (its final number); the touched session. */
-	templateDrop: (photoId: CommandId, containerNo: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("template_drop", { photoId, containerNo })),
+	/**
+	 *  T3: drop a photo onto container `container_no` (its final number); the touched session (CR22:
+	 *  through `instant`, with a request id and the session's revision).
+	 */
+	templateDrop: (photoId: CommandId, containerNo: CommandId, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("template_drop", { photoId, containerNo, requestId })),
 	/**  T3: Back to template for the session's differing photos; the touched session. */
 	templateBack: (sessionId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("template_back", { sessionId })),
 	/**  T4: Shift the rest back for the session; the touched session. */
@@ -422,21 +425,21 @@ export const commands = {
 	templateRulesReorder: (templateId: CommandId, ids: CommandId[]) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rules_reorder", { templateId, ids })),
 	templateRuleNameSet: (ruleId: CommandId, name: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_name_set", { ruleId, name })),
 	templateRuleConditionsSet: (ruleId: CommandId, conditions: ConditionInputDto_Deserialize[]) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_conditions_set", { ruleId, conditions })),
-	templateRuleShotSet: (ruleId: CommandId, containerId: CommandId, change: ShotChangeInputDto_Deserialize) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_set", { ruleId, containerId, change })),
+	templateRuleShotSet: (ruleId: CommandId, containerId: CommandId, change: ShotChangeInputDto_Deserialize, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_set", { ruleId, containerId, change, requestId })),
 	templateRuleShotAdd: (ruleId: CommandId, source: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_add", { ruleId, source })),
 	templateRuleShotRemove: (shotId: CommandId) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_remove", { shotId })),
 	templateRuleShotExampleSet: (shotId: CommandId, source: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_example_set", { shotId, source })),
 	/**  OP3 (CR20) "Replace photo" on a type shot in a set. */
 	templateRuleTypeExampleSet: (ruleId: CommandId, containerId: CommandId, path: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_type_example_set", { ruleId, containerId, path })),
 	/**  OP3 (CR20) "Use the Original's photo". */
-	templateRuleTypeExampleReset: (ruleId: CommandId, containerId: CommandId) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_type_example_reset", { ruleId, containerId })),
+	templateRuleTypeExampleReset: (ruleId: CommandId, containerId: CommandId, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_type_example_reset", { ruleId, containerId, requestId })),
 	/**  OP3 (CR20): a set's own name and description of a type shot (blank → the Original's). */
-	templateRuleTypeLabelSet: (ruleId: CommandId, containerId: CommandId, name: string, description: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_type_label_set", { ruleId, containerId, name, description })),
-	templateRuleShotPresetsSet: (shotId: CommandId, presets: PresetsInput_Deserialize) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_presets_set", { shotId, presets })),
-	templateRuleShotLabelSet: (shotId: CommandId, name: string, description: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_label_set", { shotId, name, description })),
-	templateRuleShotsOrderSet: (ruleId: CommandId, shooting: boolean, ids: CommandId[]) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shots_order_set", { ruleId, shooting, ids })),
+	templateRuleTypeLabelSet: (ruleId: CommandId, containerId: CommandId, name: string, description: string, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_type_label_set", { ruleId, containerId, name, description, requestId })),
+	templateRuleShotPresetsSet: (shotId: CommandId, presets: PresetsInput_Deserialize, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_presets_set", { shotId, presets, requestId })),
+	templateRuleShotLabelSet: (shotId: CommandId, name: string, description: string, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_label_set", { shotId, name, description, requestId })),
+	templateRuleShotsOrderSet: (ruleId: CommandId, shooting: boolean, ids: CommandId[], requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shots_order_set", { ruleId, shooting, ids, requestId })),
 	/**  CR10 RE1: the set follows the Original's order again in that order. */
-	templateRuleOrderReset: (ruleId: CommandId, shooting: boolean) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_order_reset", { ruleId, shooting })),
+	templateRuleOrderReset: (ruleId: CommandId, shooting: boolean, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_order_reset", { ruleId, shooting, requestId })),
 	templateRuleFields: (itemType: string) => typedError<RuleFieldDto[], CommandError>(__TAURI_INVOKE("template_rule_fields", { itemType })),
 	templateRuleKeys: (itemType: string) => typedError<string[], CommandError>(__TAURI_INVOKE("template_rule_keys", { itemType })),
 	templateComparisonsList: (templateId: CommandId) => typedError<ComparisonDto_Serialize[], CommandError>(__TAURI_INVOKE("template_comparisons_list", { templateId })),
@@ -480,6 +483,8 @@ export type ApplyRefusalDto = {
 export type ApplyResultDto = {
 	applied: number[],
 	refused: ApplyRefusalDto[],
+	/**  IA4 (CR22): the session's revision read after the action. */
+	rev: number,
 };
 
 export type ArrangeNextResponse = {
@@ -808,6 +813,21 @@ export type ComparisonDto_Serialize = {
 	other_rule_id: number | null,
 	other_set_name: string,
 	other_shot: ContainerDto_Serialize,
+};
+
+/**  IA4 (CR22): a saved composition and the session's revision read after the save. */
+export type CompositionAnswerDto = CompositionAnswerDto_Serialize | CompositionAnswerDto_Deserialize;
+
+/**  IA4 (CR22): a saved composition and the session's revision read after the save. */
+export type CompositionAnswerDto_Deserialize = {
+	composition: CompositionDto_Deserialize,
+	rev: number,
+};
+
+/**  IA4 (CR22): a saved composition and the session's revision read after the save. */
+export type CompositionAnswerDto_Serialize = {
+	composition: CompositionDto_Serialize,
+	rev: number,
 };
 
 export type CompositionApplyItemDto = {
@@ -1257,6 +1277,8 @@ export type ExportSettingsDto = {
  */
 export type ExposureCompositionDto = {
 	revision: number,
+	/**  IA4 (CR22): the active session's revision read after the save. */
+	rev: number,
 };
 
 /**  A21: what "Fix photo files location" did. */

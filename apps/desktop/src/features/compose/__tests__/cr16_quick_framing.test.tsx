@@ -36,7 +36,7 @@ const framed = () => ({ frame: QUICK_FRAME, values: V, revision: 0 });
 async function workspace(framing: TemplateViewDto_Serialize['incoming'][number]['framing'] = framed(), later: Photo[][] = []) {
   layoutStage();
   vi.spyOn(commands, 'templateSessionView').mockResolvedValue({ status: 'ok', data: templateView(framing) });
-  vi.spyOn(commands, 'exposureCompositionSet').mockResolvedValue({ status: 'ok', data: { revision: 1 } });
+  vi.spyOn(commands, 'exposureCompositionSet').mockResolvedValue({ status: 'ok', data: { revision: 1, rev: 0 } });
   await openWorkspace([view([photo(1, 'main', { position: 1 })]), ...later.map(photos => view(photos))]);
   await waitFor(() => expect(document.querySelector('[data-container="2"][data-incoming="true"]')).not.toBeNull());
 }

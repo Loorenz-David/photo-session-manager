@@ -12,11 +12,18 @@
 //! `template` = `{templated, containers: [{id, final_no, shoot_no}], photos: [{photo_id, slot}],
 //! next_shot}`.
 //!
+//! CR22·U1 (row CR22·C2(a)) appends six cases (18 in all): reorder 2, move 1, template drop 1,
+//! composition 2. The composition cases add each photo's `composition` (`{kind, shape, orientation,
+//! quarter_turns, flip, straighten, rect, frame, revision, state}`) on a session of framed photos.
+//!
 //! Templated fixture: shots Front, Back, Side (Front and Back filled, Side empty); one extra, one
 //! Condition photo, one unreviewed photo; the session active, Side the current shot. Untemplated:
 //! Main M1, M2; Condition V1; active.
 use psm_core::{
-    domain::photo::Classification as C,
+    domain::{
+        composition::{CompositionKind, CompositionValues, Flip, Orientation, Rect, Shape},
+        photo::Classification as C,
+    },
     ports::clock::Clock,
     services::{
         current_shot::Current,
@@ -26,7 +33,7 @@ use psm_core::{
 };
 use psm_infra::imaging::ImageOpsImpl;
 use psm_integrations::instant;
-use psm_testkit::TestApp;
+use psm_testkit::{TestApp, fixtures::synthetic_jpeg::SyntheticJpeg};
 use serde_json::{Value, json};
 
 fn templates(a: &TestApp) -> TemplatesService<'_> {
@@ -127,6 +134,116 @@ fn untemplated() -> (TestApp, i64, i64) {
     (a, s, m1)
 }
 
+/// The untemplated fixture with every id: (app, session, [M1, M2], V1).
+fn untemplated_ids() -> (TestApp, i64, [i64; 2], i64) {
+    let (a, s, m1) = untemplated();
+    let photos = a.store().photos_in_session(s).unwrap();
+    let id = |c: C, not: i64| {
+        photos
+            .iter()
+            .find(|p| p.classification == c && p.id != not)
+            .unwrap()
+            .id
+    };
+    let m2 = id(C::Main, m1);
+    let v1 = id(C::Condition, 0);
+    (a, s, [m1, m2], v1)
+}
+
+/// A session of two framed Main photos (a rendered preview of 2560×1707 each): (app, session,
+/// [P1, P2]).
+fn framed() -> (TestApp, i64, [i64; 2]) {
+    let a = TestApp::with_fake_document().unwrap();
+    let s = activate(&a, "CR22-F", "Table");
+    let photo = |name: &str| {
+        let p = a.add_photo(s, name).unwrap();
+        a.store().upsert_raw_state(&p.raw_path, None).unwrap();
+        a.fake
+            .add_image(&p.raw_path, &[&format!("v{}", p.id)], false);
+        a.app.previews.request_initial(&p.raw_path).unwrap();
+        let job = a
+            .fake
+            .state
+            .lock()
+            .unwrap()
+            .issued
+            .last()
+            .unwrap()
+            .0
+            .clone();
+        a.complete_render_with(&job, &SyntheticJpeg::rgb(2560, 1707, [80, 80, 80]))
+            .unwrap();
+        a.review().classify(p.id, C::Main).unwrap();
+        p.id
+    };
+    let ids = [photo("CR22-P1.ARW"), photo("CR22-P2.ARW")];
+    (a, s, ids)
+}
+/// A split framing on the 2560×1707 frame.
+fn split_values() -> CompositionValues {
+    CompositionValues {
+        kind: CompositionKind::Split,
+        shape: Shape::Square,
+        orientation: Orientation::Named,
+        quarter_turns: 0,
+        flip: Flip::None,
+        straighten: 0.0,
+        rect: Rect {
+            x: 0.2,
+            y: 0.25,
+            w: 0.6,
+            h: 0.6 * 2560.0 / (2.0 * 1707.0),
+        },
+    }
+}
+/// A square framing in the middle of the 2560×1707 frame.
+fn square_values() -> CompositionValues {
+    CompositionValues {
+        kind: CompositionKind::Normal,
+        shape: Shape::Square,
+        orientation: Orientation::Named,
+        quarter_turns: 0,
+        flip: Flip::None,
+        straighten: 0.0,
+        rect: Rect {
+            x: 0.25,
+            y: (1.0 - 1280.0 / 1707.0) / 2.0,
+            w: 0.5,
+            h: 1280.0 / 1707.0,
+        },
+    }
+}
+/// Values as the Mac's DTO spells them (`CompositionValuesDto`; serde's names are its strings).
+fn values_json(v: &CompositionValues) -> Value {
+    serde_json::to_value(v).unwrap()
+}
+fn values_of(v: &Value) -> CompositionValues {
+    serde_json::from_value(v.clone()).unwrap()
+}
+
+/// The session's `{view, template}` with each photo's composition (the composition cases).
+fn shown_framed(a: &TestApp, s: i64) -> Value {
+    let mut out = shown(a, s);
+    for photo in out["view"]["photos"].as_array_mut().unwrap() {
+        let c = a
+            .store()
+            .composition(photo["id"].as_i64().unwrap())
+            .unwrap();
+        let mut composition = c.values().map_or(Value::Null, |v| values_json(&v));
+        if let Value::Object(map) = &mut composition {
+            map.insert(
+                "frame".into(),
+                c.frame()
+                    .map_or(Value::Null, |f| json!({"w": f.w, "h": f.h})),
+            );
+            map.insert("revision".into(), json!(c.revision));
+            map.insert("state".into(), json!(c.state.as_str()));
+        }
+        photo["composition"] = composition;
+    }
+    out
+}
+
 /// The session's `{view, template}` as the case file holds them.
 fn shown(a: &TestApp, s: i64) -> Value {
     let h = a.app.handles();
@@ -195,16 +312,51 @@ fn run(a: &TestApp, s: i64, action: &Value) -> Value {
         "delete" => instant::delete(&h, None, photo).map(|_| ()),
         "undo" => instant::undo(&h, None, s).map(|_| ()),
         "redo" => instant::redo(&h, None, s).map(|_| ()),
+        // CR22·U1.
+        "reorder" => {
+            instant::reorder(&h, None, photo, action["position"].as_i64().unwrap()).map(|_| ())
+        }
+        "move" => instant::move_photos(
+            &h,
+            None,
+            &action["photo_ids"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|id| id.as_i64().unwrap())
+                .collect::<Vec<_>>(),
+            action["target_session_id"].as_i64().unwrap(),
+        )
+        .map(|_| ()),
+        "template_drop" => {
+            instant::template_drop(&h, None, photo, action["container_no"].as_i64().unwrap())
+                .map(|_| ())
+        }
+        "composition" => {
+            instant::composition_set(&h, None, photo, values_of(&action["values"])).map(|_| ())
+        }
+        "composition_reset" => instant::composition_reset(&h, None, photo).map(|_| ()),
         other => panic!("unknown action {other}"),
     };
+    let framed = action["kind"]
+        .as_str()
+        .is_some_and(|k| k.starts_with("composition"));
     match result {
+        Ok(()) if framed => shown_framed(a, s),
         Ok(()) => shown(a, s),
         Err(refusal) => json!({"refused": refusal.code}),
     }
 }
 
 fn case(name: &str, a: &TestApp, s: i64, action: Value) -> Value {
-    let before = shown(a, s);
+    let framed = action["kind"]
+        .as_str()
+        .is_some_and(|k| k.starts_with("composition"));
+    let before = if framed {
+        shown_framed(a, s)
+    } else {
+        shown(a, s)
+    };
     let after = run(a, s, &action);
     json!({"name": name, "before": before, "action": action, "after": after})
 }
@@ -278,6 +430,90 @@ fn cases() -> Vec<Value> {
             "place": place(&first["after"], ids.back_photo)});
         v.push(case("redo_after_undo", &a, s, redo));
     }
+    // ---- CR22·U1: six more (18 in all) ----
+    {
+        // Untemplated Main: M2 first.
+        let (a, s, [_, m2], _) = untemplated_ids();
+        v.push(case(
+            "reorder_main",
+            &a,
+            s,
+            json!({"kind": "reorder", "session_id": s, "photo_id": m2, "position": 1}),
+        ));
+    }
+    {
+        // Condition V1, then M2 classified Condition: M2 first.
+        let (a, s, [_, m2], _) = untemplated_ids();
+        a.review().classify(m2, C::Condition).unwrap();
+        v.push(case(
+            "reorder_condition",
+            &a,
+            s,
+            json!({"kind": "reorder", "session_id": s, "photo_id": m2, "position": 1}),
+        ));
+    }
+    {
+        // Back's photo to an unpublished session.
+        let (a, s, ids) = templated();
+        let b = a
+            .items()
+            .create_local("CR22-B", "CR22-B", "Chair", None)
+            .unwrap()
+            .1
+            .session
+            .id;
+        v.push(case(
+            "move_to_session",
+            &a,
+            s,
+            json!({"kind": "move", "session_id": s, "photo_ids": [ids.back_photo],
+                "target_session_id": b}),
+        ));
+    }
+    {
+        // The extra onto Back (filled): the two swap.
+        let (a, s, ids) = templated();
+        let back = shown(&a, s)["template"]["photos"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["photo_id"] == ids.back_photo)
+            .unwrap()["slot"]
+            .as_i64()
+            .unwrap();
+        v.push(case(
+            "template_drop_swap",
+            &a,
+            s,
+            json!({"kind": "template_drop", "session_id": s, "photo_id": ids.extra,
+                "container_no": back}),
+        ));
+    }
+    {
+        // P1 framed split, then Normal.
+        let (a, s, [p1, _]) = framed();
+        a.app.compositions.set(p1, split_values()).unwrap();
+        v.push(case(
+            "composition_split_to_normal",
+            &a,
+            s,
+            json!({"kind": "composition", "session_id": s, "photo_id": p1,
+                "values": values_json(&square_values())}),
+        ));
+    }
+    {
+        // P2 framed by hand, then Reset (the default shape of the Mac's settings).
+        let (a, s, [_, p2]) = framed();
+        a.app.compositions.set(p2, square_values()).unwrap();
+        let default_shape = a.app.compositions.default_shape.as_str();
+        v.push(case(
+            "composition_reset",
+            &a,
+            s,
+            json!({"kind": "composition_reset", "session_id": s, "photo_id": p2,
+                "default_shape": default_shape}),
+        ));
+    }
     v
 }
 
@@ -292,7 +528,7 @@ fn case_file() -> std::path::PathBuf {
 #[test]
 fn cr21_c4a_the_mac_case_file_is_what_the_mac_answers() {
     let recorded = Value::Array(cases());
-    assert_eq!(recorded.as_array().unwrap().len(), 12);
+    assert_eq!(recorded.as_array().unwrap().len(), 18);
     let path = case_file();
     if std::env::var("PSM_WRITE_CASES").as_deref() == Ok("1") {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -304,6 +540,9 @@ fn cr21_c4a_the_mac_case_file_is_what_the_mac_answers() {
         .unwrap_or_else(|e| panic!("{}: {e} (write it with PSM_WRITE_CASES=1)", path.display()));
     let committed: Value = serde_json::from_str(&text).unwrap();
     let committed = committed.as_array().unwrap();
+    // Read back as the committed file is (serde_json's float parsing is not exact: the framing
+    // cases' rects compare as written, CR22).
+    let recorded: Value = serde_json::from_str(&serde_json::to_string(&recorded).unwrap()).unwrap();
     for (got, want) in recorded.as_array().unwrap().iter().zip(committed) {
         assert_eq!(
             got, want,

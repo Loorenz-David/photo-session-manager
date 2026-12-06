@@ -31,8 +31,8 @@ export async function classifyPhoto(
 }
 
 /** Reorder within the photo's group to the 1-based `position` (clamped by the backend). */
-export async function reorderPhoto(photoId: number, position: number): Promise<ReviewResult> {
-  return unwrap(await commands.photosReorder(photoId, position));
+export async function reorderPhoto(photoId: number, position: number, requestId?: string): Promise<ReviewResult> {
+  return unwrap(await commands.photosReorder(photoId, position, requestId ?? null));
 }
 
 /**
@@ -43,12 +43,13 @@ export async function deletePhoto(photoId: number, requestId?: string): Promise<
   return unwrap(await commands.photosDelete(photoId, requestId ?? null));
 }
 
-export async function movePhotos(photoIds: number[], targetSessionId: number): Promise<ReviewResult> {
-  return unwrap(await commands.photosMove(photoIds, targetSessionId));
+/** Moves photos to another session; `requestId` (IA3): a repeat is done once; the answer's `rev` is the source session's. */
+export async function movePhotos(photoIds: number[], targetSessionId: number, requestId?: string): Promise<ReviewResult> {
+  return unwrap(await commands.photosMove(photoIds, targetSessionId, requestId ?? null));
 }
 
-export async function copyPhotos(photoIds: number[], targetSessionId: number): Promise<ReviewResult> {
-  return unwrap(await commands.photosCopy(photoIds, targetSessionId));
+export async function copyPhotos(photoIds: number[], targetSessionId: number, requestId?: string): Promise<ReviewResult> {
+  return unwrap(await commands.photosCopy(photoIds, targetSessionId, requestId ?? null));
 }
 
 /** Imports files the same way captures arrive (`source = import`). */

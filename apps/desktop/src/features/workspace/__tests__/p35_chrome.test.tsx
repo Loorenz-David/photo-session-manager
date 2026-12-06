@@ -167,7 +167,7 @@ it('C7(a) Apply clears Re-frame immediately without reloading', async () => {
   const target = tile(2, document.querySelector('.photo-panel')!);
   expect(target.querySelector('.tile-review')).not.toBeNull();
   fireEvent.click(target, { metaKey: true });
-  vi.mocked(applyComposition).mockResolvedValue({ applied: [2], refused: [] });
+  vi.mocked(applyComposition).mockResolvedValue({ applied: [2], refused: [], rev: 0 });
   const loads = vi.mocked(getSessionView).mock.calls.length;
   fireEvent.contextMenu(target);
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Apply composition to selected' }));

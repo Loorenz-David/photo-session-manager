@@ -1738,5 +1738,744 @@
       }
     },
     "name": "redo_after_undo"
+  },
+  {
+    "action": {
+      "kind": "reorder",
+      "photo_id": 2,
+      "position": 1,
+      "session_id": 2
+    },
+    "after": {
+      "template": {
+        "containers": [],
+        "next_shot": null,
+        "photos": [],
+        "templated": false
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 2
+          },
+          {
+            "classification": "condition",
+            "id": 3,
+            "position": 1
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [],
+        "next_shot": null,
+        "photos": [],
+        "templated": false
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "condition",
+            "id": 3,
+            "position": 1
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "reorder_main"
+  },
+  {
+    "action": {
+      "kind": "reorder",
+      "photo_id": 2,
+      "position": 1,
+      "session_id": 2
+    },
+    "after": {
+      "template": {
+        "containers": [],
+        "next_shot": null,
+        "photos": [],
+        "templated": false
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "condition",
+            "id": 2,
+            "position": 1
+          },
+          {
+            "classification": "condition",
+            "id": 3,
+            "position": 2
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [],
+        "next_shot": null,
+        "photos": [],
+        "templated": false
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "condition",
+            "id": 3,
+            "position": 1
+          },
+          {
+            "classification": "condition",
+            "id": 2,
+            "position": 2
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "reorder_condition"
+  },
+  {
+    "action": {
+      "kind": "move",
+      "photo_ids": [
+        2
+      ],
+      "session_id": 2,
+      "target_session_id": 3
+    },
+    "after": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 2
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "move_to_session"
+  },
+  {
+    "action": {
+      "container_no": 2,
+      "kind": "template_drop",
+      "photo_id": 3,
+      "session_id": 2
+    },
+    "after": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 3,
+            "slot": 2
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 2
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "template_drop_swap"
+  },
+  {
+    "action": {
+      "kind": "composition",
+      "photo_id": 1,
+      "session_id": 2,
+      "values": {
+        "flip": "none",
+        "kind": "normal",
+        "orientation": "named",
+        "quarter_turns": 0,
+        "rect": {
+          "h": 0.7498535442296427,
+          "w": 0.5,
+          "x": 0.25,
+          "y": 0.12507322788517866
+        },
+        "shape": "1:1",
+        "straighten": 0.0
+      }
+    },
+    "after": {
+      "template": {
+        "containers": [],
+        "next_shot": null,
+        "photos": [],
+        "templated": false
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "composition": {
+              "flip": "none",
+              "frame": {
+                "h": 1707,
+                "w": 2560
+              },
+              "kind": "normal",
+              "orientation": "named",
+              "quarter_turns": 0,
+              "rect": {
+                "h": 0.7498535442296427,
+                "w": 0.5,
+                "x": 0.25,
+                "y": 0.12507322788517866
+              },
+              "revision": 2,
+              "shape": "1:1",
+              "state": "ok",
+              "straighten": 0.0
+            },
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "composition": {
+              "flip": "none",
+              "frame": {
+                "h": 1707,
+                "w": 2560
+              },
+              "kind": "normal",
+              "orientation": "named",
+              "quarter_turns": 0,
+              "rect": {
+                "h": 1.0,
+                "w": 0.666796875,
+                "x": 0.16660156250000002,
+                "y": 0.0
+              },
+              "revision": 0,
+              "shape": "1:1",
+              "state": "ok",
+              "straighten": 0.0
+            },
+            "id": 2,
+            "position": 2
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [],
+        "next_shot": null,
+        "photos": [],
+        "templated": false
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "composition": {
+              "flip": "none",
+              "frame": {
+                "h": 1707,
+                "w": 2560
+              },
+              "kind": "split",
+              "orientation": "named",
+              "quarter_turns": 0,
+              "rect": {
+                "h": 0.44991212653778556,
+                "w": 0.6,
+                "x": 0.2,
+                "y": 0.25
+              },
+              "revision": 1,
+              "shape": "1:1",
+              "state": "ok",
+              "straighten": 0.0
+            },
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "composition": {
+              "flip": "none",
+              "frame": {
+                "h": 1707,
+                "w": 2560
+              },
+              "kind": "normal",
+              "orientation": "named",
+              "quarter_turns": 0,
+              "rect": {
+                "h": 1.0,
+                "w": 0.666796875,
+                "x": 0.16660156250000002,
+                "y": 0.0
+              },
+              "revision": 0,
+              "shape": "1:1",
+              "state": "ok",
+              "straighten": 0.0
+            },
+            "id": 2,
+            "position": 2
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "composition_split_to_normal"
+  },
+  {
+    "action": {
+      "default_shape": "1:1",
+      "kind": "composition_reset",
+      "photo_id": 2,
+      "session_id": 2
+    },
+    "after": {
+      "template": {
+        "containers": [],
+        "next_shot": null,
+        "photos": [],
+        "templated": false
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "composition": {
+              "flip": "none",
+              "frame": {
+                "h": 1707,
+                "w": 2560
+              },
+              "kind": "normal",
+              "orientation": "named",
+              "quarter_turns": 0,
+              "rect": {
+                "h": 1.0,
+                "w": 0.666796875,
+                "x": 0.16660156250000002,
+                "y": 0.0
+              },
+              "revision": 0,
+              "shape": "1:1",
+              "state": "ok",
+              "straighten": 0.0
+            },
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "composition": {
+              "flip": "none",
+              "frame": {
+                "h": 1707,
+                "w": 2560
+              },
+              "kind": "normal",
+              "orientation": "named",
+              "quarter_turns": 0,
+              "rect": {
+                "h": 1.0,
+                "w": 0.666796875,
+                "x": 0.16660156250000002,
+                "y": 0.0
+              },
+              "revision": 2,
+              "shape": "1:1",
+              "state": "ok",
+              "straighten": 0.0
+            },
+            "id": 2,
+            "position": 2
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [],
+        "next_shot": null,
+        "photos": [],
+        "templated": false
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "composition": {
+              "flip": "none",
+              "frame": {
+                "h": 1707,
+                "w": 2560
+              },
+              "kind": "normal",
+              "orientation": "named",
+              "quarter_turns": 0,
+              "rect": {
+                "h": 1.0,
+                "w": 0.666796875,
+                "x": 0.16660156250000002,
+                "y": 0.0
+              },
+              "revision": 0,
+              "shape": "1:1",
+              "state": "ok",
+              "straighten": 0.0
+            },
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "composition": {
+              "flip": "none",
+              "frame": {
+                "h": 1707,
+                "w": 2560
+              },
+              "kind": "normal",
+              "orientation": "named",
+              "quarter_turns": 0,
+              "rect": {
+                "h": 0.7498535442296427,
+                "w": 0.5,
+                "x": 0.25,
+                "y": 0.12507322788517866
+              },
+              "revision": 1,
+              "shape": "1:1",
+              "state": "ok",
+              "straighten": 0.0
+            },
+            "id": 2,
+            "position": 2
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "composition_reset"
   }
 ]

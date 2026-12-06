@@ -7,9 +7,15 @@ use std::{collections::BTreeMap, time::Instant};
 
 use psm_core::{
     Error,
-    domain::{photo::Classification, session::SessionView, template::TemplateView},
+    domain::{
+        composition::{Composition, CompositionValues},
+        photo::Classification,
+        session::SessionView,
+        template::TemplateView,
+    },
     services::{
         history::{HistoryOutcome, HistoryService},
+        quick_framing::QuickFraming,
         requests::{Outcome, RequestOrigin, check_request_id},
         review::{ReviewResult, ReviewService},
         sessions::SessionsService,
@@ -74,11 +80,40 @@ fn log_done(
     );
 }
 
+/// IA1: the subject an instant command acts on (its lane's key and the log's `subject=`), and the
+/// session whose revision its answer carries (`template:` and `form:` have none, IA4).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Subject {
+    pub name: String,
+    pub session: Option<i64>,
+}
+
+impl Subject {
+    /// `session:<id>` (`None`: the session could not be told, logged `session:-`).
+    pub fn session(session: Option<i64>) -> Self {
+        Self {
+            name: session.map_or_else(|| "session:-".to_owned(), |id| format!("session:{id}")),
+            session,
+        }
+    }
+    /// `template:<id>` (the template editor, the Original and its sets; no revision).
+    pub fn template(template: Option<i64>) -> Self {
+        Self {
+            name: template.map_or_else(|| "template:-".to_owned(), |id| format!("template:{id}")),
+            session: None,
+        }
+    }
+    /// `form:<item id>` (the AI review page; no revision).
+    pub fn form(item_id: i64) -> Self {
+        Self {
+            name: format!("form:{item_id}"),
+            session: None,
+        }
+    }
+}
+
 /// IA3, IA4, IA9: runs one Mac instant command of the subject `session:<session>` (`None`: the
-/// session could not be told, logged `session:-`). With a `request_id`: an id of the wrong form is
-/// `invalid_value` (nothing done); a remembered id answers its first outcome (a refusal too) with
-/// the revision read now and does nothing again; otherwise `f` runs and its outcome is
-/// remembered. The answer's `rev` is `of(session)` read after the action.
+/// session could not be told, logged `session:-`). See [`act_on`].
 pub fn act<T, F>(
     h: &AppHandles,
     kind: &str,
@@ -90,15 +125,35 @@ where
     T: Serialize + DeserializeOwned,
     F: FnOnce() -> psm_core::Result<T>,
 {
+    act_on(h, kind, &Subject::session(session), request_id, f)
+}
+
+/// IA3, IA4, IA9: runs one Mac instant command of `subject`. With a `request_id`: an id of the
+/// wrong form is `invalid_value` (nothing done); a remembered id answers its first outcome (a
+/// refusal too) with the revision read now and does nothing again; otherwise `f` runs and its
+/// outcome is remembered. The answer's `rev` is `of(session)` read after the action (none for a
+/// subject without revisions).
+pub fn act_on<T, F>(
+    h: &AppHandles,
+    kind: &str,
+    subject: &Subject,
+    request_id: Option<String>,
+    f: F,
+) -> Result<Answered<T>, Refusal>
+where
+    T: Serialize + DeserializeOwned,
+    F: FnOnce() -> psm_core::Result<T>,
+{
     let started = Instant::now();
-    let subject = session.map_or_else(|| "session:-".to_owned(), |id| format!("session:{id}"));
+    let session = subject.session;
+    let subject = subject.name.as_str();
     if let Some(id) = request_id.as_deref()
         && let Err(error) = check_request_id(id)
     {
         let refusal = Refusal::from(error);
         log_done(
             kind,
-            &subject,
+            subject,
             None,
             started,
             &format!("refused:{}", refusal.code),
@@ -148,7 +203,7 @@ where
     };
     log_done(
         kind,
-        &subject,
+        subject,
         request_id.as_deref(),
         started,
         &ended,
@@ -294,4 +349,288 @@ pub fn template_view(h: &AppHandles, session_id: i64) -> psm_core::Result<(Templ
         }
     }
     Ok((view, rev))
+}
+
+// ---- CR22·U1: the remaining commands of the photographer's flow ----
+
+/// The session a photo list acts on (the first photo's; a move or copy goes on its source's
+/// subject, IA1).
+fn session_of_photos(h: &AppHandles, photo_ids: &[i64]) -> Option<i64> {
+    photo_ids.first().and_then(|id| session_of_photo(h, *id))
+}
+
+/// `photos_reorder` (IA3, IA4): `ReviewService::reorder`, answered with the session's revision.
+pub fn reorder(
+    h: &AppHandles,
+    request_id: Option<String>,
+    photo_id: i64,
+    position: i64,
+) -> Result<Answered<ReviewResult>, Refusal> {
+    act(
+        h,
+        "photos_reorder",
+        session_of_photo(h, photo_id),
+        request_id,
+        || {
+            ReviewService::new(h.store.as_ref(), h.clock.as_ref(), h.history.as_ref())
+                .reorder(photo_id, position)
+        },
+    )
+}
+
+/// `photos_move` (A21: the files follow, `photo_files::move_photos`); the subject and the answer's
+/// `rev` are the source session's (IA1).
+pub fn move_photos(
+    h: &AppHandles,
+    request_id: Option<String>,
+    photo_ids: &[i64],
+    target_session_id: i64,
+) -> Result<Answered<ReviewResult>, Refusal> {
+    act(
+        h,
+        "photos_move",
+        session_of_photos(h, photo_ids),
+        request_id,
+        || crate::photo_files::move_photos(h, photo_ids, target_session_id),
+    )
+}
+
+/// `photos_copy` (`ReviewService::copy_photos`); the source session's subject and revision.
+pub fn copy_photos(
+    h: &AppHandles,
+    request_id: Option<String>,
+    photo_ids: &[i64],
+    target_session_id: i64,
+) -> Result<Answered<ReviewResult>, Refusal> {
+    act(
+        h,
+        "photos_copy",
+        session_of_photos(h, photo_ids),
+        request_id,
+        || {
+            ReviewService::new(h.store.as_ref(), h.clock.as_ref(), h.history.as_ref())
+                .copy_photos(photo_ids, target_session_id)
+        },
+    )
+}
+
+/// `template_drop` (T3: a photo onto the container of final number `container_no`).
+pub fn template_drop(
+    h: &AppHandles,
+    request_id: Option<String>,
+    photo_id: i64,
+    container_no: i64,
+) -> Result<Answered<ReviewResult>, Refusal> {
+    act(
+        h,
+        "template_drop",
+        session_of_photo(h, photo_id),
+        request_id,
+        || template_placement::drop_on_container(&hand(h), photo_id, container_no),
+    )
+}
+
+/// `composition_set` (10D MC-27): the stored row (`revision + 1` when it changed).
+pub fn composition_set(
+    h: &AppHandles,
+    request_id: Option<String>,
+    photo_id: i64,
+    values: CompositionValues,
+) -> Result<Answered<Composition>, Refusal> {
+    act(
+        h,
+        "composition_set",
+        session_of_photo(h, photo_id),
+        request_id,
+        || h.compositions.set(photo_id, values),
+    )
+}
+
+/// `composition_reset`: the default framing of the photo's frame.
+pub fn composition_reset(
+    h: &AppHandles,
+    request_id: Option<String>,
+    photo_id: i64,
+) -> Result<Answered<Composition>, Refusal> {
+    act(
+        h,
+        "composition_reset",
+        session_of_photo(h, photo_id),
+        request_id,
+        || h.compositions.reset(photo_id),
+    )
+}
+
+/// One photo `composition_apply` refused, with the reason.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ApplyRefused {
+    pub photo_id: i64,
+    pub reason: String,
+}
+
+/// `composition_apply`'s answer: the photos framed and the ones refused (one history step).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Applied {
+    pub applied: Vec<i64>,
+    pub refused: Vec<ApplyRefused>,
+}
+
+/// `composition_apply` ("Apply framing" to the selected photos): `items` whose values did not
+/// parse are `refused` before (they count as refused, nothing done for them).
+pub fn composition_apply(
+    h: &AppHandles,
+    request_id: Option<String>,
+    items: Vec<(i64, CompositionValues)>,
+    refused: Vec<ApplyRefused>,
+) -> Result<Answered<Applied>, Refusal> {
+    let ids: Vec<i64> = items
+        .iter()
+        .map(|(id, _)| *id)
+        .chain(refused.iter().map(|r| r.photo_id))
+        .collect();
+    act(
+        h,
+        "composition_apply",
+        session_of_photos(h, &ids),
+        request_id,
+        || {
+            let result = h.compositions.apply(items);
+            Ok(Applied {
+                applied: result.applied,
+                refused: refused
+                    .into_iter()
+                    .chain(result.refused.into_iter().map(|r| ApplyRefused {
+                        photo_id: r.photo_id,
+                        reason: r.reason,
+                    }))
+                    .collect(),
+            })
+        },
+    )
+}
+
+/// The active session (a quick picture's framing is always on it, QF4 (a)).
+fn active_session(h: &AppHandles) -> Option<i64> {
+    psm_core::ports::store::Store::active_session_id(h.store.as_ref())
+        .ok()
+        .flatten()
+}
+
+/// `exposure_composition_set` (QF4, QF8): the new revision of the quick picture's framing.
+pub fn exposure_composition_set(
+    h: &AppHandles,
+    request_id: Option<String>,
+    exposure_id: i64,
+    revision: i64,
+    values: CompositionValues,
+) -> Result<Answered<i64>, Refusal> {
+    act(
+        h,
+        "exposure_composition_set",
+        active_session(h),
+        request_id,
+        || QuickFraming::new(&h.compositions).save(exposure_id, revision, values),
+    )
+}
+
+/// `exposure_composition_reset` (QF4).
+pub fn exposure_composition_reset(
+    h: &AppHandles,
+    request_id: Option<String>,
+    exposure_id: i64,
+    revision: i64,
+) -> Result<Answered<i64>, Refusal> {
+    act(
+        h,
+        "exposure_composition_reset",
+        active_session(h),
+        request_id,
+        || QuickFraming::new(&h.compositions).reset(exposure_id, revision),
+    )
+}
+
+/// What a template editor command names: the template, one of its containers (the Original's
+/// shots), one of its sets (rules) or a shot a set added.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditorTarget {
+    Template(i64),
+    Container(i64),
+    Rule(i64),
+    Shot(i64),
+}
+
+/// The template `target` belongs to (`None` when there is no such row: the command refuses).
+pub fn template_of(h: &AppHandles, target: EditorTarget) -> Option<i64> {
+    use psm_core::ports::store::Store;
+    let store = h.store.as_ref();
+    let mut rule = None;
+    match target {
+        EditorTarget::Template(id) => return Some(id),
+        EditorTarget::Container(id) => {
+            return store.template_list().ok()?.into_iter().find_map(|t| {
+                store
+                    .template_get_by_id(t.id)
+                    .ok()
+                    .filter(|template| template.containers.iter().any(|c| c.id == id))
+                    .map(|template| template.id)
+            });
+        }
+        EditorTarget::Rule(id) => rule = Some(id),
+        EditorTarget::Shot(_) => {}
+    }
+    let mut owner = None;
+    store
+        .transaction(&mut |tx| {
+            let rule_id = match (rule, target) {
+                (Some(id), _) => Some(id),
+                (None, EditorTarget::Shot(shot)) => tx.template_rule_shot_owner(shot)?,
+                _ => None,
+            };
+            owner = match rule_id {
+                Some(id) => tx.template_rule_owner(id)?,
+                None => None,
+            };
+            Ok(())
+        })
+        .ok()?;
+    owner
+}
+
+/// IA1, IA3, IA9 (CR22): a predicted command of the template editor (§4.21's list) on the
+/// subject `template:<id>`: its request id and `action.done`; it answers its view (the template or
+/// the rules, IA5 (a) by answer), no revision.
+pub fn editor<T, F>(
+    h: &AppHandles,
+    kind: &str,
+    target: EditorTarget,
+    request_id: Option<String>,
+    f: F,
+) -> Result<Answered<T>, Refusal>
+where
+    T: Serialize + DeserializeOwned,
+    F: FnOnce() -> psm_core::Result<T>,
+{
+    act_on(
+        h,
+        kind,
+        &Subject::template(template_of(h, target)),
+        request_id,
+        f,
+    )
+}
+
+/// IA1, IA3, IA9 (CR22): an AI review decision on the subject `form:<item id>`; it answers the
+/// decided row (IA5 (a) by answer), no revision.
+pub fn decision<T, F>(
+    h: &AppHandles,
+    kind: &str,
+    item_id: i64,
+    request_id: Option<String>,
+    f: F,
+) -> Result<Answered<T>, Refusal>
+where
+    T: Serialize + DeserializeOwned,
+    F: FnOnce() -> psm_core::Result<T>,
+{
+    act_on(h, kind, &Subject::form(item_id), request_id, f)
 }

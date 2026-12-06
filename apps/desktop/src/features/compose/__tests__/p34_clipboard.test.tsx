@@ -35,7 +35,7 @@ it('C3(b) applies the clipboard to selected photos in one call and names refusal
   fireEvent.keyDown(window, { key: 'c', metaKey: true, altKey: true });
   fireEvent.keyDown(window, { key: 'Enter' });
   const success = vi.spyOn(toast, 'success');
-  vi.mocked(applyComposition).mockResolvedValue({ applied: [2], refused: [{ photo_id: 3, reason: 'off_shape' }] });
+  vi.mocked(applyComposition).mockResolvedValue({ applied: [2], refused: [{ photo_id: 3, reason: 'off_shape' }], rev: 0 });
   const tiles = [...document.querySelectorAll<HTMLElement>('.photo-panel [data-photo-id]')];
   fireEvent.click(tiles[1], { metaKey: true });
   fireEvent.click(tiles[2], { metaKey: true });

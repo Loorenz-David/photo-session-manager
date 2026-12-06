@@ -102,10 +102,13 @@ pub async fn photos_reorder(
     state: State<'_, AppState>,
     photo_id: CommandId,
     position: CommandId,
+    request_id: Option<String>,
 ) -> Result<ReviewResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<ReviewResponse, CommandError> {
-        with_review(&app, |service| service.reorder(photo_id.0, position.0))
+        psm_integrations::instant::reorder(&app, request_id, photo_id.0, position.0)
+            .map(Into::into)
+            .map_err(Into::into)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
@@ -150,12 +153,14 @@ pub async fn photos_move(
     state: State<'_, AppState>,
     photo_ids: Vec<CommandId>,
     target_session_id: CommandId,
+    request_id: Option<String>,
 ) -> Result<ReviewResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<ReviewResponse, CommandError> {
         // A21: the RAWs and Capture One's files of them move into the target's folder.
-        psm_integrations::photo_files::move_photos(
+        psm_integrations::instant::move_photos(
             &app,
+            request_id,
             &photo_ids.into_iter().map(|id| id.0).collect::<Vec<_>>(),
             target_session_id.0,
         )
@@ -172,15 +177,18 @@ pub async fn photos_copy(
     state: State<'_, AppState>,
     photo_ids: Vec<CommandId>,
     target_session_id: CommandId,
+    request_id: Option<String>,
 ) -> Result<ReviewResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<ReviewResponse, CommandError> {
-        with_review(&app, |service| {
-            service.copy_photos(
-                &photo_ids.into_iter().map(|id| id.0).collect::<Vec<_>>(),
-                target_session_id.0,
-            )
-        })
+        psm_integrations::instant::copy_photos(
+            &app,
+            request_id,
+            &photo_ids.into_iter().map(|id| id.0).collect::<Vec<_>>(),
+            target_session_id.0,
+        )
+        .map(Into::into)
+        .map_err(Into::into)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?

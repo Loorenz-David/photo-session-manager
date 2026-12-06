@@ -10,32 +10,40 @@ export type Rect = { x: number; y: number; w: number; h: number };
 /** What a save sends: the DTO with a materialised rect. */
 export type CompositionValues = Omit<CompositionValuesDto, 'rect'> & { rect: Rect };
 
+/** A save's answer: the stored row and (IA4, CR22) the session's revision read after it. */
+export type StoredComposition = { composition: Composition; rev: number };
+
 /** Saves the composition; the backend validates (MC-27 §Validation) and answers with the stored row (`revision + 1`). */
 export async function setComposition(photoId: number, values: CompositionValues): Promise<Composition> {
-  return unwrap(await commands.compositionSet(photoId, values));
+  return (await saveComposition(photoId, values)).composition;
+}
+
+/** `setComposition` with its request id (IA3) and the session's revision (IA4). */
+export async function saveComposition(photoId: number, values: CompositionValues, requestId?: string): Promise<StoredComposition> {
+  return unwrap(await commands.compositionSet(photoId, values, requestId ?? null));
 }
 
 /** Back to the default composition of the current `default_shape`. */
-export async function resetComposition(photoId: number): Promise<Composition> {
-  return unwrap(await commands.compositionReset(photoId));
+export async function resetComposition(photoId: number, requestId?: string): Promise<Composition> {
+  return unwrap(await commands.compositionReset(photoId, requestId ?? null)).composition;
 }
 
 /**
  * CR16 QF4, QF8: a framing saved on the quick picture of a shot on its way (exposure `exposureId`) at the revision the
  * editor holds; answers the new revision (the held one, or the photo's once it has arrived).
  */
-export async function setExposureComposition(exposureId: number, revision: number, values: CompositionValues): Promise<number> {
-  return unwrap(await commands.exposureCompositionSet(exposureId, revision, values)).revision;
+export async function setExposureComposition(exposureId: number, revision: number, values: CompositionValues, requestId?: string): Promise<number> {
+  return unwrap(await commands.exposureCompositionSet(exposureId, revision, values, requestId ?? null)).revision;
 }
 
 /** CR16 QF4: Reset on the quick picture of a shot on its way; answers the new revision. */
-export async function resetExposureComposition(exposureId: number, revision: number): Promise<number> {
-  return unwrap(await commands.exposureCompositionReset(exposureId, revision)).revision;
+export async function resetExposureComposition(exposureId: number, revision: number, requestId?: string): Promise<number> {
+  return unwrap(await commands.exposureCompositionReset(exposureId, revision, requestId ?? null)).revision;
 }
 
 export type CompositionApplyItem = { photo_id: number; values: CompositionValues };
-export async function applyComposition(items: CompositionApplyItem[]) {
-  return unwrap(await commands.compositionApply(items));
+export async function applyComposition(items: CompositionApplyItem[], requestId?: string) {
+  return unwrap(await commands.compositionApply(items, requestId ?? null));
 }
 
 /** The composition's values when the backend has materialised its rect, else null. */
