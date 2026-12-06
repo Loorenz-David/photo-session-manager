@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR20 — Split reframe, and a set's own photos (changelog D31; book 10G §15)
 
-**Tracker:** IMPLEMENTED (2026-12-06, codex) — U1 `2b7439ef`, U2 `dab30954`; suite `cr20_split_reframe::` 12/12, `cr20_set_photos::` 12/12, vitest `cr20_set_photos` 4/4; closing gate green (workspace 1959 behaviour + crate tests, clippy, fmt, sidecar 5/5, typecheck, npm test 214 files / 1561).
+**Tracker:** APPROVED (2026-12-06, opus) — review r1 APPROVED_WITH_NOTES: perimeter `2b7439ef^..dab30954` = the 30 declared paths; reviewer ran `cr20_split_reframe:: cr20_set_photos::` 24/24 and vitest `src/features/settings` 39 files / 218 on clean `2a673a64`; all 28 rows have a boundary test that fails on the wrong outcome; implementer's closing stamp stands; H1–H8 hold; 6 notes to `backlog_corrections/CR20_split_reframe_and_set_photos.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -395,3 +395,48 @@ stem `cr16_framing_on_the_quick_picture::`; the stem is `cr16_quick_framing::` (
 **Observations.** The suite's build lives in `apps/desktop/src-tauri/target` (CARGO_TARGET_DIR), so the first U1 run was
 warm (15 s), not cold.
 
+### 2026-12-06 — review r1 (Opus 5.5) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `2b7439ef` (U1), `dab30954` (U2), closing `d49bbf95` in `git log`; tree clean at
+`2a673a64`. **Perimeter.** `git diff --stat 2b7439ef^ dab30954` = 30 paths, equal to the handoff's Files changed (U1 + U2,
+incl. the seven construction-only TS fixtures and `p01_storage_identity.rs`). **Checks (Review mode, once each).**
+`cargo test -p psm-testkit --test suite -- cr20_split_reframe:: cr20_set_photos::` 24 passed; `npx vitest run
+src/features/settings` 39 files / 218 passed. The implementer's closing stamp (workspace, clippy, fmt, sidecar, typecheck,
+npm test on `dab30954`) stands: no production file changed after it.
+
+**Verified correct (by reading).**
+- FR2: every `adopt_frame_tx` write of `frame_w/frame_h` in an `ok` branch writes a fitted rect — first frame
+  (`fitted` after `first_rect`/pending zoom), P58 provisional (`fitted` replaces bare `refit_rect`), P58 turned default
+  (`default_rect` on the new frame, valid by construction) and the compatible master (new `UPDATE x,y,w,h`). `fitted`
+  returns `values.clone()` when `validate` is Ok, so a valid rect is bit-identical (C1(c)). The `needs_review` branch keeps
+  its rect (Assumption 1): consistent with 10D MC-27 ("the editor shows the old rect mapped proportionally for
+  confirmation … nothing is cropped silently"); the Mac editor enters a `needs_review` photo re-fitted (`machine.test.ts`).
+- FR3: `carry` fits held values to `tx.composition(photo).frame()` inside the same transaction, carries unfitted only when
+  there is no frame yet (FR2 then fits); QF4 (d) fits to the photo's stored frame before `set_at_revision`; reset unchanged.
+- FR4: `repair_compositions` selects `state='ok'` with known frame and rect, skips valid ones, writes `x,y,w,h` only in one
+  transaction; App build calls it after `backfill_compositions` and logs `composition.repaired count=<n>` only when n ≥ 1.
+- OP2: `entry_container` is the only place `ShotChange.example_file/name/description` enter a container; the rules view
+  reads `own_*` from the change row for flags only. Every reader re-presents `example_path` from `example_file`
+  (commands/templates.rs:231, template_rules.rs:279, template_comparisons.rs:73, templates.rs:38), so Assumption 4 holds.
+- OP3/OP4: `rule_shot_set` passes the stored row to `change_of`, which keeps the three; `kept` counts them; `edit_type_shot`
+  drops an empty row. Copies removed on reset, second replace (old removed after commit; new copy removed on failure),
+  `rule_delete` (chained with added shots' files) and container removal (`template_rules_forget_container` returns the
+  sets' files; the port now returns `Vec<String>`). No other code path rewrites `rule.changes`.
+- OP5: the type card in a set writes the set's name/description through `templateRuleTypeLabelSet` with the other field's
+  own value (never the Original's); placeholders are the Original's; "Use the Original's photo" only while `own_example`
+  and not left out; add tile "Add shot to {display_name}".
+- Rows: each of the 28 rows has one test at its boundary asserting the exact outcome; each would fail on the wrong
+  outcome (U1: recorded red baseline 10/12, the two green ones are the "valid stays untouched" rows; U2 by reading: e.g.
+  C6(a) compares served bytes of differently coloured sources, C8 asserts file absence, C9(a) drops the columns first).
+  C2(a) calls `carry` directly (Assumption 2, verified: `exposure_observed` creates the exposure in the same call, so no
+  held row can precede a late match). C6(b) asserts `example_file` (the command presents the path from it).
+- Assumptions 1–7: none contradicts the intention. H1–H8: no external write, no RAW touched, no pixel work beyond the
+  existing `copy_example`, repair idempotent (C5(c) second start logs nothing), no platform names in core, commands thin.
+- Guide: `02_architecture.md`, `04_change_impact.md`, `05_working.md` updated for both units.
+
+**Notes** (backlog_corrections/CR20_split_reframe_and_set_photos.md; none blocks): N1 C2(a)'s late-match scenario is not
+producible through a public path (plan); N2 §6 v12 vs C10(d) on the Original's add-tile wording (plan); N3 the description
+button reads "filled" whenever the Original has a description; N4 typing the Original's exact name stores it as the set's
+own; N5 U2 has no red baseline; N6 plan's U1 stem `cr16_framing_on_the_quick_picture::` does not exist, and its "earlier
+tests changed: none" missed `cr9_c9c` (plan lessons).
+
+**Probe declaration.** No production or test file edited; no database or file outside the test temp dirs touched.
