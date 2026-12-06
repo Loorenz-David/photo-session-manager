@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR24 — Sessions from the phone, second part (changelog D32; book 10J LV-D26 (1), (4), (5), (7))
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-06, codex) — U1 `b4e3cadf` (SX8–SX10: the Mac's item commands on `session_actions`, start, set fields, six phone routes, `start_session`, `.wasm`) · U2 `89d252e5` (PS9–PS11: groups, start at the tap, the set-fields step, New item, the scan; `zxing-wasm` 3.1.8) · closing gate green once (suite 3,315 ✓, clippy, fmt, sidecar 5/5, typecheck, `npm test` 1,655 ✓); handoff `handoff_CR24_phone_start_session_implement_r1.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -255,3 +255,27 @@ On the work Mac (Shopify connected) and the phone.
 4. **The Mac's New session still works** as before (search, shop products, a new item, the properties step).
 
 ## Review log
+
+### 2026-12-06 — implement r1 (Claude Opus 5.5; tracker actor `codex` as the prompt asks)
+**Built.** U1 (SX8–SX10): `session_actions` gains the Mac's moved item bodies (`search_items`, `search_shop` → `ItemHit`,
+`next_sku`, `item_types`, `adopt`, `refresh`, `create_item`, `create_session`, `rule_keys`), `start` (SH1's read rule,
+CR23's open checks and switch, one `session_start` line) and `fields` / `set_field`; the nine Mac commands call them
+with unchanged answers; six phone routes, `FEATURES` + `"start_session"`, `sku_collision`, `.wasm` as
+`application/wasm`. U2 (PS9–PS11): `start` and `field` session actions on the phone's one lane (`STARTING` until
+answered), the Sessions screen's three groups (75 / 300 ms, aborted on change), `StartStep`, `NewItemSheet`, the scan
+(`barcode.ts::loadDecoder`, dynamic import at the first scan, `locateFile` on the bundled wasm; the build keeps the
+reader and the wasm out of the phone's entry and preloads).
+
+**Assumptions** (full list in the handoff): set fields = rule keys the item's form has (the Mac's step's pick), opening
+when none; `FieldView.kind` folds `kindOf` (else `other`), `unit` from a measured value; `set_field` checks against the
+set fields, `null` clears; a linked item without fields reads the shop on a named thread after the answer; one log line
+per start; ‹ does nothing while a start is unanswered; the step is page state; number boxes parse comma decimals,
+decimals sent as strings; New item only with a proposed SKU, a listed type required; a decoder load error = nothing read.
+
+**Deviations.** `rule_keys(h, item_type)` (the Mac command's argument) for §4.22's `rule_keys(h, session_id)`; `ItemHit`
+carries the whole `Item` (serde-skipped) for the Mac's DTO; the fake shop's `item_find` also matches an exact barcode
+(as the adapter, SH5; needed for C1(c)); `cr23_c7a`'s features list; `phone/predict.ts` and `state.ts` changed with the
+declared phone files; `template_rule_keys` no longer goes through `rules_run`.
+
+**Stamp.** Closing gate once, on `89d252e5`: build ✓ · `cargo test --workspace` 3,315 ✓ (0 failed) · clippy ✓ · fmt ✓ ·
+sidecar stub 5/5 ✓ · typecheck ✓ · `npm test` 227 files / 1,655 ✓.
