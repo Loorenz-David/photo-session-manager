@@ -257,7 +257,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR17_shop_values_review_and_writer | picked product brings shop values; research re-reads them; barcode search; instant AI review; publisher rules; template arrow keys | APPROVED |
 
 ## Run in flight
-None. CR23 and CR24 APPROVED_WITH_NOTES (chain on Claude, no fix rounds). Zip `~/Desktop/Session Manager.zip` = CR24 (build `86900668`, signed Session Manager Local Signing); CR22, CR19, CR17, CR14, CR11 zips kept.
+CR25_split_frame_and_rule_units (D33), launched 2026-12-06 with PSM_IMPLEMENTER=claude. Zip `~/Desktop/Session Manager.zip` = CR24 (build `86900668`); CR22, CR19, CR17, CR14, CR11 zips kept.
 
 ## Next
 000. Owner tries CR20–CR24 (narratives' try-outs) on the work Mac and the phone; first real scan of a barcode label with the phone; brings the zipped log (split warning day too). Owner will check whether Add shot / Leave out in sets were missed. Follow-up candidates: release.sh step 4 (read build id without running the helper); CR22 notes N1 (adopt the session lane on remount), N2 (review overlay vs earlier read); CR21 N1 (Mac undo vs phone step); CR20 N3/N4 cosmetics; CR23 N1 (cover read per row), N2 (guarded leave inside the claim), N3 (Mac log of archived open), N4 (Menu while opening); CR24 N1 (shop link by integration kind), N2 (phone item search requests covers), N3 (‹ during a start). After each release, clear `apps/desktop/src-tauri/target/debug` (reached 82 GB).

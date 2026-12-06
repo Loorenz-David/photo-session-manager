@@ -23,6 +23,7 @@
 # CR22 (changelog D31, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (ids and log for the remaining commands) → U2 (the open session's other actions) → U3 (opening, switching, starting sessions) → U4 (template editor) → U5 (AI review page) → U6 (the phone on the shared lane; the guide's recipe). Needs CR21 approved.
 # CR23 (changelog D32, 10J LV-D26, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (one set of session actions for the Mac and the phone; the phone's session routes) → U2 (the Mac follows the phone) → U3 (the phone's Sessions screen and ‹ SKU) → U4 (Done and the Menu). Needs CR22 approved.
 # CR24 (changelog D32, 10J LV-D26, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (starting on the shared actions: items, start, the set fields; the Mac's item commands moved) → U2 (starting on the phone: groups, the set-fields step, New item, the barcode scan). Needs CR23 approved.
+# CR25 (changelog D33, 10G §16, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (the core fits a framing made on another frame; the refusal line; the master sites announce a frame change) → U2 (the Mac's editor follows the frame; every Mac and phone framing save carries the frame it was made on) → U3 (units in set conditions: the picker, the default unit, the conversion in core, the Sideboards case). Needs CR24 approved.
 CR1_quick_fixes
 CR2_search_window
 CR3_photos_while_checking
@@ -47,3 +48,4 @@ CR21_instant_standard
 CR22_instant_everywhere
 CR23_phone_sessions
 CR24_phone_start_session
+CR25_split_frame_and_rule_units

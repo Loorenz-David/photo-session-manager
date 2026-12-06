@@ -134,6 +134,20 @@ Adds §4.22, §5 **SX, MF, PS**, the dated v13 notes on **IA1, IA9, PH4, SY, SH1
 §2, §3, §6, §7, §8, §10. **Contract first:** the rules the phone predicts for a session action (PS2–PS4) and the Mac's
 following rule (MF2) are written here before any row uses them. **IA amendment:** the phone's session actions are on its
 one lane under the subject `sessions` (v13 note on IA1).
+**v14 (2026-12-06, planner Opus 5.5, plan round 14):** the twenty-fifth milestone `CR25_split_frame_and_rule_units` from
+changelog **D33** (book 10G **§16**: the owner, trying the CR24 build, still saw a split photo refuse reframing seconds
+after Capture One's full photo replaced the preview; and a set condition could only be typed in mm):
+- the cause, verified in code: the master's frame is stored without a revision or an event (so neither app learns it),
+  and the Mac's editor never changes the frame it opened with; every save then sends a rect made on the preview's frame
+  and the core validates it on the master's;
+- a framing save carries the frame it was made on (`made_on`, additive) and the core fits it before validating; the
+  master sites announce the photos whose frame changed; the Mac's editor follows the frame; a refusal logs its photo,
+  reason and both frames (§5 **FM**);
+- a unit picker on measured set conditions, a default unit from the type's own values, the conversion in core (§5 **CU**).
+
+Adds §4.23, §5 **FM, CU**, the dated v14 notes on **QF4, QF8, IA12, FR1, FR3, PH4b, RE1, RE3, PR6, NC3, NC7**, and the CR25 rows of
+§1, §2, §3, §6, §7, §8, §10. **Contract first:** the fit rule (FM2) and the unit rule (CU2–CU3) are written here before
+any row uses them.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -185,6 +199,12 @@ SX8–SX10, PS9–PS11; milestone CR24). D32 opens to this track the phone's scr
 session switch's callers (`session_switch` itself unchanged), the Mac's session and item commands' Rust bodies (moved
 into `session_actions`, their answers unchanged) and the Mac's route following a phone switch. The live picture, the
 capture path, Capture One's switch and the Mac's New session dialog's TypeScript stay as they are.
+**v14:** also D33 (10G §16 decisions 1–2): a framing made on the frame the person saw is fitted to the photo as stored,
+never refused because the frame changed, the change of frame announced and the refusal logged (§5 FM), and a unit picker
+with a default unit and conversion in set conditions (§5 CU; milestone CR25). D33 opens to this track the composition
+save path (`CompositionService::set_unrecorded` and its callers), the master sites of `ExportService`, the Mac's editor
+machine and framing saves, the phone's Reframe save, and the set editor's conditions. The 1 px tolerance, the quick
+picture's routes, resets and the phone's set-fields step stay as they are.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -204,7 +224,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes) |
+| What D33 decides (CR25) | changelog D33; book `10G` §16 (decisions 1–2; read with §11 rule 6, the editor's unit, and §15's last paragraph, a framing fitted, never refused), `10D` MC-27 (geometry and the 1 px rule, unchanged), `08B` MC-A1 (the unit factors, unchanged); §5 FM, CU and the v14 notes of this file (QF4, QF8, IA12, FR1, FR3, PH4b, RE1, RE3, PR6, NC3, NC7) |
 | What D32 decides (CR23, CR24) | changelog D32; book `10J` LV-D26 (1)–(8) (amends LV-D18's phone screens; append-only wire), `11` "Instant actions, one standard" (the phone's one lane), `04` S-B / S-E (where captures go with no session), `10H` §6 (a remote item is never the capture folder), `09` amendment (the shop's values at pick); §5 SX, MF, PS and the v13 notes of this file (IA1, IA9, PH4, SY, SH1, LV-D18) |
 | What D31 decides (CR20, CR21, CR22) | changelog D31; book `11_architecture_and_packaging.md` "Instant actions, one standard" (decisions 1–6), `06_photo_review_and_ordering.md` Classification amendment 2026-12-06, `10G` §15 (amends §11 rule 2, §12 rules 2–3); `10D` MC-27 (geometry, unchanged); §5 FR, OP, IA and the v12 amendments of this file (PL, RQ, SY1, IR, QF4 (d), QF5, ET1, ET2, RE1, RE4, SH1) |
 | What D30 decides (CR19) | changelog D30; book `10J` LV-D25 (amends LV-D24 (2)), `10G` §14 (§11 rules unchanged); `master_plan_live.md` §5 CS2–CS5 (unchanged: the Mac binds at the exposure; a second photo of one binding goes to Condition), PH5; §5 FH, NR, AX, NC and the v11 amendments of this file |
@@ -217,7 +238,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -526,6 +547,34 @@ orchestrator folds them).
     subscription, the `CaptureToasts.tsx` precedent). **No file under `apps/desktop/src/phone/__tests__/` changes except
     the new CR23 / CR24 files**; no file under `apps/desktop/src/features/sessions/` changes in CR24; `prediction_cases.json`
     and `mac_prediction_cases.json` stay as they are.
+- **CR25 (v14, 2026-12-06).** One milestone, as the owner's prompt asks:
+  - `CR25_split_frame_and_rule_units`, three units: U1 the core fits a framing made on another frame, the refusal line,
+    the master sites announce (FM1–FM5) → U2 the Mac's editor follows the frame and every Mac and phone save carries
+    `made_on` (FM6–FM7) → U3 units in set conditions (CU1–CU5). 13 criteria, 35 rows (5/3/5). U2 needs U1's command
+    argument; U3 is independent of both and comes last so the framing fix lands first. Recorded reason for more than 8
+    criteria per milestone (charter): the owner's prompt asks for one milestone; every unit stays ≤ 8 criteria.
+  - **Gates and settings.** `depends_on: [CR24_phone_start_session]` (the same worktree and guide files; C12 drives
+    CR24's `session_actions::start` and `fields`). `difficulty: high` (a framing carried across frames on two apps; a
+    conversion that must keep a condition's meaning). **Implementer: Claude** (`PSM_IMPLEMENTER=claude`, no
+    `implementer:` key). **Projection off.**
+  - **Why projection is off.** Every row's observable is this repo's own shape: our compositions, frames, `refit_rect`
+    and log lines; our phone wire (`TestPhone`, `FakeMac`); our Tauri commands mocked at `@/services/*` as the existing
+    suites mock them; our rule service and `session_actions`. The two externally owned shapes the rows use are grounded
+    in this repo, not invented: the Shopify adapter's dimension definition (`validations.units` =
+    `type_map::DIMENSION_UNITS` with `unit_names`, `adapter.rs` :641–646) and its dimension value
+    (`type_map::from_platform_string`, `type_map.rs` :195–203, the string form from SV-1, `shopify_admin.md` :100); the
+    rows build them with those very functions. The frame sizes are inputs we choose.
+  - **Schema.** **None.** `made_on` is a request field only; the default unit is read from existing tables
+    (`attribute_presets`, `attribute_values` joined to `items`); a condition's unit is the existing column.
+  - **Wire.** Additive only (LV-D18): `POST /photos/{id}/composition` accepts an optional `made_on {w, h}`; without it the
+    route behaves as before (an older phone page), and an older Mac ignores it (serde skips unknown fields). No new route,
+    message or `FEATURES` entry.
+  - **Perimeter.** §3's Perimeter rule names the construction-only edits expected: the three `instant::composition_set(`
+    calls in the suite (`cr21_mac_prediction_cases.rs`, `cr22_instant_commands.rs`) gain `None`; vitest assertions of
+    every argument of `setComposition` / `applyComposition` gain the frame; the `FIELDS` fixtures of `cr9_rules_editor`,
+    `cr10_set_bar`, `cr11_picker`, `cr19_number_conditions` gain `default_unit: null`; generated `bindings.ts`. **No file
+    under `apps/desktop/src/phone/__tests__/` changes except the new CR25 file and `lv10_save_and_guides.test.tsx`
+    (`lv10_c14a`'s body gains `made_on`)**; `prediction_cases.json` and `mac_prediction_cases.json` stay as they are.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -1307,6 +1356,37 @@ orchestrator folds them).
 - **Test stems:** `cr23_session_actions`, `cr24_phone_start` (suite); `cr23_mac_follows.test.tsx` (shell),
   `cr23_sessions_screen.test.tsx`, `cr23_done_and_menu.test.tsx`, `cr24_start_session.test.tsx`, `cr24_scan.test.tsx`
   (phone).
+
+### 4.23 CR25 — the frame a framing was made on, units in set conditions (v14, 2026-12-06)
+- **Core (CR25·U1):** `CompositionService::set_made_on(photo_id, values, made_on: Option<Frame>)`,
+  `set_at_revision_made_on(photo_id, revision, values, made_on: Option<Frame>)`, `apply_made_on(items: Vec<(i64,
+  CompositionValues, Option<Frame>)>)`; `set`, `set_at_revision`, `apply` keep their signatures (= `made_on` `None`).
+  `FrameCommit.changed: Vec<(i64, i64)>` (`(photo_id, session_id)`, `ports/store.rs`).
+- **Integrations (CR25·U1):** `instant::composition_set(h, request_id, photo_id, values, made_on: Option<Frame>)`;
+  `instant::composition_apply(h, request_id, items: Vec<(i64, CompositionValues, Option<Frame>)>, refused)`; phone
+  `wire::CompositionBody.made_on: Option<Frame>` (`#[serde(default)]`, core `Frame {w, h}`).
+- **Tauri (CR25·U1):** `composition_set(photo_id, values, request_id, made_on: Option<FrameDto>)`;
+  `CompositionApplyItemDto.made_on: Option<FrameDto>`. TS `setComposition(photoId, values, requestId?, madeOn?)`,
+  `CompositionApplyItem.made_on?: Frame` (`services/compositions.ts`).
+- **TypeScript, Mac (CR25·U2):** `useComposeGesture`'s `onSave(photoId, values, frame)`; `FramingLane.frame(photoId, values,
+  ends, madeOn)`; the lane's `composition` action and `composition_apply` items carry `made_on`. **Phone:**
+  `ReframeResult` `{kind: 'save', values, frame}`; `PhoneAction` `composition` + `made_on?`; `saveComposition(…,
+  madeOn?)`.
+- **Core (CR25·U3):** `mechanisms::property_rules::convert_measure(kind: CoreType, definition: &Definition, text: &str,
+  from: &str, to: &str) -> Option<String>`; `services::property_rules::default_unit(tx, item_type, definition) ->
+  Result<Option<String>>`; `TemplateRulesService::default_units(item_type) -> Result<BTreeMap<String, String>>` (key →
+  unit, measured fields only), `TemplateRulesService::rule_condition_unit_set(rule_id, index: usize, input:
+  ConditionInput, from_unit: &str) -> Result<Vec<RuleView>>`; `StoreTx::measured_units(item_type, key) ->
+  Result<Vec<String>>` (the `unit` of each valid, not-cleared stored value of `key` of the items whose `item_type` is
+  `item_type`).
+- **Tauri (CR25·U3):** command `template_rule_condition_unit_set(rule_id: CommandId, index: u32, condition:
+  ConditionInputDto, from_unit: String) -> Vec<RuleDto>`; `RuleFieldDto.default_unit: Option<String>`. TS
+  `templateRuleConditionUnitSet(ruleId, index, condition, fromUnit)` (`services/templateRules.ts`); `RuleConditions`
+  prop `onUnit(index, condition, fromUnit)`.
+- **Log line:** `composition.refused photo=<id> reason=<reason> frame=<w>x<h> made_on=<w>x<h>|-` (target
+  `psm::composition`).
+- **Test stems:** `cr25_frame_change`, `cr25_rule_units` (suite); `cr25_frame_follow.test.tsx` (compose),
+  `cr25_made_on.test.tsx` (workspace), `cr25_reframe_made_on.test.tsx` (phone), `cr25_unit_picker.test.tsx` (settings).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -3501,6 +3581,94 @@ has not opened, and no photo taken before a session action is filed after it.
 - **LV-D18.** The wire stays append-only: new routes and two `FEATURES` entries; nothing existing changes. A new phone
   page and an older Mac, or the reverse, work together (PS1).
 
+### FM — A framing made on one frame, saved on another (v14, 2026-12-06; book 10G §16 decision 2, changelog D33; CR25·U1–U2; amends QF8, IA12, FR3, PH4b in effect)
+The rules below come before every row that relies on them. Frames are the unturned full frame `{w, h}` in px, as
+`CompositionDto.frame` / `PhoneComposition.frame` give them; a rect is fractions of that frame turned (MC-27).
+**FM1 The frame a framing was made on.** A photo framing save may carry `made_on` = the frame its values were made on:
+the Mac's `composition_set(…, made_on)`, each `composition_apply` item's `made_on`, the phone's `POST
+/photos/{id}/composition {…, made_on}`. **Absent = today's behaviour** (older callers, an older phone page). Resets
+(`composition_reset`, the phone's reset) carry none: they are made on the stored frame. The exposure routes (QF4) carry
+none: a quick picture's frame never changes, and QF4 (d) already fits to the photo (FR3).
+**FM2 Fit, then validate** (in `CompositionService::set_unrecorded`, the one place the Mac's set, apply and the phone's
+set reach). When `made_on` is given and differs from the stored frame (`w` or `h`): `values := fitted(photo_id, values,
+Some(made_on), stored)` (FR1's `refit_rect`: a valid rect stays bit-identical; otherwise the locked ratio re-applied about
+the centre, shrunk until valid; `composition.refit … from=<made_on> to=<stored>` when the rect changed). Then `validate`
+on the stored frame, as today. When `made_on` is absent or equals the stored frame, nothing is fitted. Only the rect
+changes (kind, shape, orientation, turns, flip, straighten as sent). `set_at_revision`'s "same values save nothing"
+compares the fitted values; the history step, origin `user` and events are a save's.
+**FM3 The tolerance stays.** `validate`'s 1 px rule (MC-27; `composition.rs` :122–160, `geometry.ts` :101–117) is what
+keeps a split's halves square and a locked ratio exact in the render. FM2 makes every carried rect pass it; nothing
+widens it.
+**FM4 The refusal line.** Every `Err(reason)` of `validate` in `set_unrecorded` logs once, before the refusal:
+`composition.refused photo=<id> reason=<reason> frame=<w>x<h> made_on=<w>x<h>|-` (target `psm::composition`; `-` = no
+`made_on`). Apply: one line per refused photo. The command's own line stays as it is (IA9's `action.done … outcome=
+refused:composition_invalid` on the Mac; RQ5's `phone.request` on the phone): the two lines sit together in time.
+**FM5 A frame change is announced.** `adopt_frame_tx` returns, beside `needs_review`, `changed`: the `(photo_id,
+session_id)` of each photo whose stored frame size or rect this observation changed and that did not become
+`needs_review`. `ExportService`'s two master sites (`commit_prepared`, `master_ready`) emit `PhotoChanged {photo_id,
+session_id}` once for each photo of `needs_review ∪ changed`. The other `adopt_frame` callers already announce (arrival:
+`PhotoAdded`; the late match: `camera_ledger.rs` :634; previews: `integrations/src/lib.rs` :1783, every photo of the RAW).
+**Which signal carries it:** `PhotoChanged` bumps the session's revision (IA4, the hub, `integrations/src/lib.rs`
+:1681–1693) → the Mac's `session_rev` (IA8) → each view of that session reads once → the photo's `composition.frame` is
+the new one; the phone's `session` message (SY, PH6c) carries the same. A master of the same size changes nothing and
+announces nothing (FR2).
+**FM6 The Mac's editor follows the frame.** `ComposeMode` hands the machine a `Saved` when the active photo's composition
+revision **or** frame changes (no framing of that photo on the lane, as today). The machine's `Saved`, when idle and the
+composition's frame differs from `state.frame`, takes that frame and the stored values (view recomputed); during a
+gesture it keeps its frame (the gesture's save carries it, FM7).
+**FM7 Every photo framing save says its frame.** Mac: the editor's saves (gestures, keys, Split / Normal, shape, turn,
+flip, straighten, paste, a confirmed re-frame) → the frame of the machine state the `Save` came from; QF8's stand-in
+switched to the arrived photo → the editor's frame (the quick frame); the grid's and menu's Split / Normal → the photo's
+view frame `refit` used; Apply framing → each photo's view frame `refitClipboard` used. Phone: Reframe's Done → the
+editor's frame at Done.
+**Invariant FM.** A framing made on any frame the photo had is saved fitted to the stored frame and is never refused
+because the frame changed; a framing made on the stored frame (or saved without `made_on`) is saved or refused exactly
+as before; every refusal names the photo, the reason and both frames.
+
+### CU — Units in set conditions (v14; book 10G §16 decision 1, changelog D33; CR25·U3; amends RE1, RE3, PR6 in effect)
+**CU1 The picker.** In the set editor, a condition on a measured field (`dimension`, `weight`) whose field has units
+shows its unit as a picker (`ChoiceSelect`, `aria-label` "Unit of condition <k>") of the field's units in
+`RuleFieldDto.units` order, labelled by `short`, its value the condition's stored unit. It replaces the unit text after
+the numbers (RE3). A condition whose field is unavailable, or a field without units, keeps the text.
+**CU2 The default unit.** `RuleFieldDto.default_unit` for a measured field `d` of item type `t`, the first that applies:
+(1) the unit of `d`'s default in `t`'s attribute preset (P67), when it is one of `d`'s units — what the item form
+preselects for a new item of `t`; (2) the unit most used among the stored, valid, not-cleared values of `d.key` of the
+items whose `item_type` is `t`, counting only `d`'s units, a tie going to the one earlier in `d`'s units — what the item
+form shows for `t`'s items (`DimensionInput.tsx` :11 shows a value's own unit); (3) `d`'s first unit. `None` for other
+fields. A new condition ("+ condition", or a property changed in the picker) starts with `default_unit`, else the first
+unit (as today).
+**CU3 Conversion, in core.** `rule_condition_unit_set(rule, index, input, from_unit)` replaces the rule's condition at
+`index` (`InvalidValue` when there is none) with `input` whose values were typed in `from_unit` and are converted to
+`input.unit`, in one transaction (auto name and views as `rule_conditions_set`). For a measured kind: `from_unit` must be
+one of the field's units (else `InvalidValue("not one of the property's units")`, nothing written); each value that
+parses (`number_text`) becomes `convert_measure(kind, d, v, from_unit, unit)`: v × factor(from) ÷ factor(to), with
+MC-A1's factors (`sameness::factor`) found through `validations.unit_names`' neutral names, as an exact rational,
+written as a canonical decimal — exact when it ends within 4 fraction digits, else rounded half away from zero at 4,
+trailing zeros dropped. When either unit has no factor (no neutral name: `FEET`, `YARDS`, `OUNCES` …) the values are kept
+as typed. `from_unit` equal to `unit`, or a kind that is not measured: no conversion. Then `condition_of` as today. The
+editor's picker sends the condition's values (those that parse) with the chosen `unit` and the previous one as
+`from_unit`. **No unit factor exists in TypeScript.**
+**CU4 Text.** The set's auto name and sentence, `set_in_use`, the session's template info, the phone's Item drawer and
+every other reader of a condition's words read PR6's `condition_text`, which writes the stored unit's neutral name: no
+code change, the chosen unit shows everywhere.
+**CU5 Existing conditions.** Unchanged: no migration, no schema; a stored condition keeps its unit and numbers.
+**Invariant CU.** A unit change keeps the condition's meaning (exactly for factors with a terminating decimal ratio,
+within 0.00005 of the new unit otherwise; kept as typed where MC-A1 has no factor); the conversion lives only in core.
+
+### v14 notes on other contracts (2026-12-06, D33)
+- **QF4.** Unchanged: the exposure routes carry no `made_on` (FM1); QF4 (d) still fits to the photo's frame (FR3).
+- **QF8.** When the stand-in's editor switches to the arrived photo, its saves to `composition_set` carry `made_on` = the
+  editor's frame (the quick frame) (FM7); the core fits them (FM2).
+- **IA12.** Unchanged: the newest framing save of a photo replaces an unsent older one; the lane's `composition` action
+  and `composition_apply` items now carry `made_on` (FM7). The prediction ignores it (the answer's row is the stored
+  part, IA5 (a)).
+- **FR1, FR3.** FM2 is FR1 applied at a save whose frame differs; FR's invariant extends to every photo framing save that
+  names its frame.
+- **PH4b** (`master_plan_live.md`). The photo composition route accepts an optional `made_on` (FM1); its revision check
+  is unchanged.
+- **RE1, RE3.** CU1 (the picker replaces the unit text), CU2 (a new condition's unit), CU3 (the unit change command).
+- **PR6, NC3, NC7.** Unchanged: the text and completeness rules read the stored unit; CU4.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -3675,6 +3843,11 @@ has not opened, and no photo taken before a session action is filed after it.
     Mac".
   - Phone, New item sheet (PS9): "New item"; "SKU"; "Type"; "Start shooting".
   - Mac toast (MF2 (d)): "Opened on the phone".
+- **v14 (2026-12-06, CR25).**
+  - Set editor (CU1): the unit picker's `aria-label` "Unit of condition <k>"; its options are the units' short names
+    ("mm", "cm", "m", "in", "kg", "lb", "g"; a unit without a short name shows its code). No other new text: the set's
+    title and sentence keep PR6 / NC7's words with the chosen unit.
+  - Framing (FM): no new text; a refusal still reads "Not saved: <message>" (Mac) and the PL5 notice (phone).
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -3693,6 +3866,7 @@ APPROVED per their Tracker lines; `CR15_shutter_first`, `CR16_framing_on_the_qui
 lines; `CR20_split_reframe_and_set_photos`, `CR21_instant_standard` and `CR22_instant_everywhere` `NOT_STARTED`.)
 (2026-12-06, v13: CR1–CR22 APPROVED per their Tracker lines; `CR23_phone_sessions` and `CR24_phone_start_session`
 `NOT_STARTED`.)
+(2026-12-06, v14: CR1–CR24 APPROVED per their Tracker lines; `CR25_split_frame_and_rule_units` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -4019,6 +4193,36 @@ lines; `CR20_split_reframe_and_set_photos`, `CR21_instant_standard` and `CR22_in
 - **(v13) Other tracks' documents CR23–CR24 make stale** (the orchestrator folds them; these milestones do not edit
   them): `master_plan_live.md` PH4 (the guard's scope, v13 note), LV-D18's screen list (the Sessions screen, ‹ SKU, Done,
   the set-fields step), §4.6 (the `by=` field of the session actions' lines).
+- **(v14) Why the owner's split still refused after CR20** (CR25 "What planning found"): CR20 fitted the stored rect when
+  the master's frame was adopted, but nothing told either app the frame had changed (no revision, no event), and the
+  Mac's editor keeps the frame it opened with; so the next save was a rect made on the preview's frame, validated on the
+  master's. FM fixes both ends: the save names its frame and the core fits it (FM2), the change is announced (FM5) and the
+  editor follows it (FM6). Either alone would leave a window (a save in flight at the change; an older phone page).
+- **(v14) The 1 px tolerance stays** (FM3): it keeps a split's two halves square and a locked ratio exact in the output.
+- **(v14) The refusal is a line of its own**, `composition.refused` (FM4), not more fields on `action.done`: the core's
+  save is the one place the Mac's set, Apply framing and the phone's save all reach, and IA9's `action.done` shape (read
+  by the guide's recipes) stays as it is. The two lines are logged within the same millisecond range.
+- **(v14) The master sites announce the photos they changed** (FM5): one `PhotoChanged` per photo whose frame or rect
+  changed, as previews already do. Research's observer notes it as "a change" (MC-A6), as it already does for each
+  preview; its own inputs (previews, values) did not change, so it re-runs nothing because of it.
+- **(v14) A new condition's unit** (CU2): the book's "the unit the field's values use by default (the item form's
+  preselected unit)" read against the code: the item form shows a value's own unit and, for an empty field, the field's
+  first unit — which for Shopify is MILLIMETERS (`type_map.rs` :13). So the default is the type's preset default's unit,
+  else the unit most of the type's items use (cm for the owner's Sideboards, whose values come from the shop in cm), else
+  the first. Each condition's picker changes it in one click. To change: "start every new condition in cm".
+- **(v14) Unit changes round at 4 decimals** where the ratio does not end (mm → in: 1800 → 70.8661); units the shop offers
+  without a factor in MC-A1 (feet, yards, ounces) keep the typed numbers when chosen. Holding is unchanged (it already
+  converts by the same factors, and a value in a unit without a factor matches no number condition, CR8 C4(b)).
+- **(v14) The phone's set-fields step shows a measured value with the shop's code** ("190 CENTIMETERS", CR24 PS10's
+  read-only line). Not changed here (no new visible UI beyond the picker, owner's prompt); a backlog candidate for a
+  small polish round (show the short name, as the set's text does).
+- **(v14) The owner's Sideboards set did not apply because its height condition was false** (76 cm is not under 700 mm;
+  D33). CR25·C12 proves it, and the converse, with the shop's own value and definition shapes.
+- **(v14) Schema:** none. **Wire:** one optional request field. **Book rows the code leads:** 10G §16 decision 1's
+  default unit as CU2 states it (the type's preset default, else the unit most of the type's items use, else the first);
+  the orchestrator folds it if the owner agrees.
+- **(v14) Other tracks' documents CR25 makes stale** (the orchestrator folds them; this milestone does not edit them):
+  `master_plan_live.md` PH4b (the optional `made_on`), §4.6 (the `composition.refused` line).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -4070,11 +4274,12 @@ this table, the session updates it.
 | `CR22_instant_everywhere` (v12) | D31: move, reorder, copy, Split / Normal and framing on the lane; opening, switching and starting sessions with the view cache; the template editor; the AI review page; the phone on the shared lane; the guide's recipe | 6 | 16 | 39 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR21 | nothing in the session, the template editor or the review page waits for the Mac; a session seen before opens at once |
 | `CR23_phone_sessions` (v13) | D32 / 10J LV-D26: one set of session actions for both apps; the Mac follows the phone; the phone's Sessions screen (search by SKU, title or barcode, open sessions with covers), ‹ SKU, Done after the last shot, the Menu's Arranged — next and Sessions | 4 | 16 | 51 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR22 | the owner finishes a session and opens the next one from the phone; the Mac window follows |
 | `CR24_phone_start_session` (v13) | D32 / 10J LV-D26: starting a session from the phone (a Mac item, a shop product, a New item), the set-fields step with "Set in use", the photo barcode scan; the Mac's item commands on the same actions | 2 | 11 | 27 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR23 | a new item's session is started at the item, from the phone, with its set chosen |
+| `CR25_split_frame_and_rule_units` (v14) | D33 / 10G §16: a framing made on the frame the person saw is fitted to the photo as stored, never refused for a frame change; the change announced and followed by the Mac's editor; the refusal logged with photo, reason and both frames; a unit picker, a default unit and the conversion in set conditions | 3 | 13 | 35 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR24 | a split photo reframes on both apps right after the full photo arrives; set conditions in cm; the Sideboards set applies to a 190 cm sideboard |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 24 milestones, 81 units, 326 criteria, 946 rows (v13; v12 was 22,
-75, 299, 868); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 25 milestones, 84 units, 339 criteria, 981 rows (v14; v13 was 24,
+81, 326, 946); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8
 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
-4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4).
+4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -4111,6 +4316,8 @@ send loop onto the module CR21 made.
 **CR23 (v13)** needs CR22 APPROVED: its phone session actions go on the lane CR22·U6 moved to `lib/instant/`, and its
 module sits beside `instant`'s seam and memory. **CR24 (v13)** needs CR23 APPROVED: it extends CR23's `session_actions`,
 routes and Sessions screen.
+**CR25 (v14)** needs CR24 APPROVED: the same worktree and guide files (`02`, `04`, `05`); C12 drives CR24's
+`session_actions::start` and `fields`; U1 edits the composition paths CR20 and CR22 changed.
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -4121,6 +4328,9 @@ Then CR23 and CR24 (v13), also with `PSM_IMPLEMENTER=claude`. Their try-outs are
 finishing with Done, opening sessions from the phone (the Mac follows), ‹ SKU and the Menu, and the Mac as before;
 CR24 (Shopify connected) starting a shop product's session with the set-fields step, a New item, a barcode label
 scanned, and the Mac's New session as before.
+Then CR25 (v14), also with `PSM_IMPLEMENTER=claude`. Its try-out is on the work Mac and the phone (Shopify connected):
+reframing a split shot on both apps right after the full photo arrives, a Sideboards set condition in cm, a unit switched
+from mm to cm, and the Sideboards set applying to a 190 cm sideboard.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over
