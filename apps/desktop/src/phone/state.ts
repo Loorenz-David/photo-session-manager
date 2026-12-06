@@ -398,12 +398,22 @@ export function exposureText(camera: CameraMessage | null): string | null {
   return e ? `${e.shutter} · ${e.aperture} · ${e.iso}` : null;
 }
 
+/** The control bar's next step: `done` = Done (CR23 PS7: the `finish` action instead of a shot choice). */
+export type NextStep = { enabled: boolean; label: 'Next shot' | 'Free shot' | 'Done'; container_id: number | null; done?: true };
+
 /**
  * The control bar's Next: the next template shot after the current one in shooting order that is
  * not taken (PL2's `taken`: no photo and none on its way, so the Mac never refuses it as filled),
  * and Free shot after the last (then the label says so). Off in Free shot.
+ * CR23 PS7: with the `sessions` feature (`sessions`), Done when the session has a template with at least one shot and
+ * every shot is taken in what is shown (a shot a pending capture is taking counts only after its `exposed` report:
+ * `taking` is never in `taken`).
  */
-export function nextStep(view: PhoneSession | null | undefined): { enabled: boolean; label: 'Next shot' | 'Free shot'; container_id: number | null } {
+export function nextStep(view: PhoneSession | null | undefined, sessions = false): NextStep {
+  if (sessions && view && view.templated && view.shots.length > 0) {
+    const takenSet = taken(view);
+    if (view.shots.every(candidate => takenSet.has(candidate.container_id))) return { enabled: true, label: 'Done', container_id: null, done: true };
+  }
   const shot = currentShot(view);
   if (!view || !shot) return { enabled: false, label: 'Next shot', container_id: null };
   const takenSet = taken(view);

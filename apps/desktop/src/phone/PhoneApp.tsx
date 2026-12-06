@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
 import {
   ApiError, capture, classifyPhoto, deletePhoto, exposureCompositionReset, exposureCompositionSave, finishSession, focus, focusClear, forgetToken, hello, leaveSession, movePhoto,
@@ -27,7 +28,7 @@ import { targetOf, targetSku, ViewCache } from './sessions';
 import { SessionSync, type SyncView } from './sync';
 import { nextToSend, requestIds } from '@/lib/instant/lane';
 import {
-  connected, type DockTile, type FramedQuick, initialState, itemRows, landedToast, LIVE_GUIDES_KEY, liveShown, nextStep, pad, photoIds, previewHeader, previewRatio, previewSubject, QUICK_LOCAL_MS, readGuides,
+  connected, type DockTile, type FramedQuick, initialState, itemRows, landedToast, LIVE_GUIDES_KEY, liveShown, nextStep, type NextStep, pad, photoIds, previewHeader, previewRatio, previewSubject, QUICK_LOCAL_MS, readGuides,
   readSimpleView, reduce, refusalNotice, sessionRefusalNotice, stageRatio, TEXT, tileImage, wantsLive, writeGuides, writeSimpleView,
 } from './state';
 
@@ -743,7 +744,21 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   const backSku = away && target !== null ? awayView?.item.sku ?? targetSku(target, state.pending) ?? '' : view?.item.sku ?? '';
   const back = sessionsOn && target !== null ? { sku: backSku, onBack: () => leave(target) } : null;
 
-  const next = away ? { enabled: false, label: 'Next shot' as const, container_id: null } : nextStep(view);
+  const next: NextStep = away ? { enabled: false, label: 'Next shot', container_id: null } : nextStep(view, sessionsOn);
+  /**
+   * CR23 PS7, PS8: Done and Menu → Arranged — next: `finish` on the lane (after the captures of this session report,
+   * PS3) and at once the Sessions screen, its box focused in this tap (so the phone's keyboard opens).
+   */
+  const finish = () => {
+    if (!view) return;
+    buzz(HAPTIC.select);
+    const session_id = view.id;
+    flushSync(() => {
+      dispatch({ type: 'menu', open: false });
+      actSession({ kind: 'finish', session_id });
+    });
+    searchBox.current?.focus();
+  };
   /** PL1: while anything is pending nothing lifts (swipes stay allowed). */
   const busy = state.pending.length > 0;
   const shownState = away ? { ...state, view: awayView, focus: null } : state;
@@ -775,7 +790,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     {away ? awayView ? <Dock token={token} view={awayView} rotated={rotated} enabled={false} onSelect={() => undefined} onDrop={() => undefined} pending={false} />
       : <DockSkeleton />
       : view && <Dock token={token} view={view} rotated={rotated} enabled={free} onSelect={select} onDrop={drop} pending={busy} onReframeQuick={reframeQuick} />}
-    <ControlBar rotated={rotated} next={next} capture={!away} onCapture={onCapture} onNext={() => choose(next.container_id)} onMenu={() => {
+    <ControlBar rotated={rotated} next={next} capture={!away} onCapture={onCapture} onNext={() => (next.done ? finish() : choose(next.container_id))} onMenu={() => {
       if (away) return;
       buzz(HAPTIC.menu);
       dispatch({ type: 'menu', open: true });
@@ -800,6 +815,10 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
       onCancel={() => setReframing(null)} onDone={saveFraming} />}
     {!away && view && <ItemDrawer open={state.menuOpen} itemName={view.item.name} macName={state.hello?.mac_name ?? ''} rows={itemRows(state, view)} guides={liveGuides} onGuides={chooseGuides}
       simpleView={simpleView} onSimpleView={chooseSimpleView}
+      sessions={sessionsOn ? { onArranged: finish, onSessions: () => {
+        dispatch({ type: 'menu', open: false });
+        leave(view.id);
+      } } : null}
       onClose={() => dispatch({ type: 'menu', open: false })} onProperties={() => {
         buzz(HAPTIC.menu);
         dispatch({ type: 'props', open: true });

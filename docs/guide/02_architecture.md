@@ -1589,6 +1589,11 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
   lane after what was made before them, are never predicted on `shownOf`, wait for a pending capture of the session they
   leave, and on a refusal leave with every later session action (one `GET /session`, the §6 v13 notice). "‹ <SKU>"
   (`aria-label` "Sessions") sits left in `Stage`'s `.ph-top-row` (not in simplified view) and sends `leave`.
+  **Done (PS7)** is `state.ts::nextStep(view, sessions)`: with the feature, a templated session whose every shot is
+  taken in what is shown (a capture still being taken does not count) reads "Done" on the control bar's same next
+  button; its tap sends `finish` and shows the Sessions screen with the box focused in the same tap (`flushSync`, so
+  the phone's keyboard opens). **The Menu (PS8)**: `ItemDrawer`'s first two buttons, "Arranged — next" (`finish`) and
+  "Sessions" (`leave`).
 - **Memory and revision in core (CR21 IA3, IA4).** The phone's memory of request outcomes is the App's
   `RequestMemory` (origin `Phone(pairing)`; `phone/requests.rs` keeps only the turns and the capture locks) and its
   `rev` is the App's `Revisions` (`Feed` reads `of(active)`; set from the handles at each request by `ensure_fed`).

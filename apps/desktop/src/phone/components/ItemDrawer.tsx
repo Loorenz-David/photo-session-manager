@@ -1,5 +1,5 @@
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
-import { GUIDE_KINDS, GUIDE_LABELS } from '../state';
+import { GUIDE_KINDS, GUIDE_LABELS, TEXT } from '../state';
 
 type Props = {
   open: boolean;
@@ -14,13 +14,15 @@ type Props = {
   onSimpleView: (on: boolean) => void;
   onClose: () => void;
   onProperties: () => void;
+  /** CR23 PS8: with the `sessions` feature, "Arranged — next" (`finish`) and "Sessions" (`leave`) before Guides. */
+  sessions?: { onArranged: () => void; onSessions: () => void } | null;
 };
 
 /**
  * Design §6 and LV-D17: the item's information and its actions, in a bottom sheet behind the menu
  * button. LV-D21 (7): its Guides row chooses the composition guides shown over the live view.
  */
-export function ItemDrawer({ open, itemName, macName, rows, guides, onGuides, simpleView, onSimpleView, onClose, onProperties }: Props) {
+export function ItemDrawer({ open, itemName, macName, rows, guides, onGuides, simpleView, onSimpleView, onClose, onProperties, sessions = null }: Props) {
   return <>
     <div className="ph-backdrop ph-backdrop-menu" style={{ opacity: open ? 1 : 0, pointerEvents: open ? 'auto' : 'none' }} onClick={onClose} />
     <div className="ph-sheet ph-sheet-menu" role="dialog" aria-label="Item" aria-hidden={!open} data-testid="item-drawer" style={{ transform: `translateY(${open ? 0 : 105}%)` }}>
@@ -38,6 +40,10 @@ export function ItemDrawer({ open, itemName, macName, rows, guides, onGuides, si
           <dd className="ph-mono">{row.value}</dd>
         </div>)}
       </dl>
+      {sessions && <div className="ph-item-actions ph-session-actions">
+        <button type="button" className="ph-button ph-button-solid ph-button-wide" onClick={sessions.onArranged}>{TEXT.arrangedNext}</button>
+        <button type="button" className="ph-button ph-button-wide" onClick={sessions.onSessions}>{TEXT.sessionsRow}</button>
+      </div>}
       <div className="ph-item-actions">
         <span className="ph-mono ph-section ph-section-caps" id="ph-live-guides">Guides</span>
         <div className="ph-guides-row" role="group" aria-labelledby="ph-live-guides" data-testid="guides-row">
