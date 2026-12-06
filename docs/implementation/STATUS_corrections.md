@@ -257,7 +257,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR17_shop_values_review_and_writer | picked product brings shop values; research re-reads them; barcode search; instant AI review; publisher rules; template arrow keys | APPROVED |
 
 ## Run in flight
-CR20 → CR21 → CR22 chain (D31), launched 2026-12-06 with PSM_IMPLEMENTER=claude. Card 1 (r12: new session from a shop product — step at once vs wait for the shop) asked to the owner; CR22 U3 C11(c) built as the book reads until answered. Zip `~/Desktop/Session Manager.zip` = CR19 (build `2fc6b109`, signed Session Manager Local Signing, with Install Session Manager.command, 2026-12-01 17:00); CR17, CR14, CR11 zips kept.
+CR20 → CR21 → CR22 chain (D31), launched 2026-12-06 with PSM_IMPLEMENTER=claude. Card 1 (r12) answered by the owner 2026-12-06: "Wait for the shop" (book as written, SH1; CR22 U3 C11(c) as planned). Zip `~/Desktop/Session Manager.zip` = CR19 (build `2fc6b109`, signed Session Manager Local Signing, with Install Session Manager.command, 2026-12-01 17:00); CR17, CR14, CR11 zips kept.
 
 ## Next
 00. Owner tries CR15–CR17 (narratives' try-outs) and brings the log from the work Mac's logs folder (not a 3 MB copy). Small follow-up candidates: short damage stems at word start; Compose 409 on arrival; barcode request only for no-space queries.

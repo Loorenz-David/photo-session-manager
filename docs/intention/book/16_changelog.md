@@ -626,4 +626,5 @@ read once, background time logged), applied first to the open session's actions,
 starting sessions, the template editor and the AI review page. Shooting-template sets can give a shot its own photo
 (and name, description); adding and leaving out shots in a set stay and are easier to find. Defect: a split photo
 framed by a template or on the quick picture refused reframing ("invalid split framing") until made Normal and Split
-again; such a framing is now fitted to the photo, never refused.
+again; such a framing is now fitted to the photo, never refused. Owner (card 1, 2026-12-06): starting a new session from a shop product whose type has set conditions
+still waits for the shop's values (about a second) before the properties step shows (09 amendment unchanged).
