@@ -3,7 +3,10 @@ pub mod clear;
 pub mod code_drawing;
 pub mod cutout;
 pub mod error;
+pub mod label;
+pub mod lines;
 pub mod mask;
 pub mod refine;
+pub mod spots;
 #[cfg(target_os = "macos")]
 pub mod vision;
