@@ -349,3 +349,26 @@ does the split correctly, but then if I want to correct something on the image, 
 me; it shows some warning of invalid split framing; I have to change the style to not split to then split again."
 **A photo framed by a template or on the quick picture can always be reframed** like any other photo; a framing whose
 shape no longer fits the photo's real size is fitted to it, never refused.
+
+## 16. Units in set conditions; reframing a split photo after the full photo arrives (owner 2026-12-06, changelog D33)
+
+Owner, trying the CR24 build: "the reframing of the split view [is] still there"; "I have created a template for
+sideboards where width is bigger than 180 cm it should display other shot template rule but it doesn't (first the rule
+should register values in cm also not mm)". Screenshots: the Sideboards set "Height Dimension is less than 700 mm and
+Width Dimension is greater than 1800 mm"; the item's values from Shopify are Height 76, Width 190, Depth 42 in
+CENTIMETERS. The work Mac's log (orchestrator's reading): two framing saves refused as invalid at 15:15:57–58, seconds
+after Capture One's full photo (9504×6336) replaced the camera's preview (2560×1707) of the session's photos; later
+saves went through.
+
+Orchestrator's reading of the set: both conditions must hold; the height (76 cm = 760 mm) is not less than 700 mm, so
+the Original is correctly in use. Units already convert (190 cm is read as 1900 mm). Told to the owner.
+
+Decided:
+1. **A condition's unit is chosen.** A measured field's condition shows its unit as a small picker of the field's
+   units (as the item form does); a new condition starts in the unit the field's values use by default (the item
+   form's preselected unit), else the field's first unit; changing the unit converts the numbers already typed, so
+   the condition keeps its meaning. Existing conditions keep their unit and numbers.
+2. **A split (or a fixed shape) is never refused because the photo's frame changed.** A framing made on the photo as
+   the person saw it is fitted to the photo as stored (the preview, the full photo, or a full photo of another size);
+   the person never has to make the photo Normal and Split again. The refusal reason, the photo and both frames are
+   logged when a framing is still refused.

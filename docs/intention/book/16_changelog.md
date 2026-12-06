@@ -635,3 +635,9 @@ open sessions; items to start; New item), Done in place of Next after the last s
 resizes) and Arranged — next / Sessions in the Menu, starting a session from the phone with only the set fields
 (filled from the shop), a photo barcode scan, and the Mac window following the session the phone opens. The phone and
 the Mac use the same actions on the instant standard; nothing may slow either side. The item form stays on the Mac.
+
+D33. **2026-12-06 — Owner, trying the CR24 build (10G §16).** A split photo still refused reframing: the refusals came
+seconds after Capture One's full photo replaced the preview, so a framing made on what the person saw is now fitted to
+the photo as stored, never refused for that. A set condition on a measured field gets a unit picker (cm, not only mm),
+converting the typed numbers when the unit changes. The Sideboards set did not apply because its second condition
+(height under 70 cm) was false for a 76 cm sideboard: correct behaviour, explained to the owner.
