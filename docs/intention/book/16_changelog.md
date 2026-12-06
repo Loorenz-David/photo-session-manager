@@ -492,3 +492,24 @@ strip; no flicker when tiles move; a lifted template-shot photo leaves its templ
 header or button row (⋯ drawer with info and Retake, close icon); pinch to zoom in the Preview; reframe on the phone
 (10D MC-27 composition, two-finger gestures, straightening grid, composition guides); composition guides on the live
 view from the ⋯ menu. Built from the description.
+
+E1. **2026-12-06 — Shaper: chapter 08D Dimension illustrator drafted (COLLABORATING).** From the owner's description
+and the proposal the owner accepted. One Dimension guide per item type becomes the single home of "which dimensions,
+where" for the illustrator and the tape (10I's measuring order = the guide's order); code draws every line and
+number (HD1); illustrations are not photos; publish to a second file-list metafield (09A M30 to be amended at
+ratification). Branch `feature/illustrator`.
+
+E2. **2026-12-06 — Owner answers for 08D.** A style step is required (outline alone is not minimal) and will be
+retouched in use; a missing dimension does not block publishing; approval before publish with a setting to turn it
+off; centimetres, plain number; Keep as guide warns and asks before replacing; the shaper designs the screens in the
+app's current style; the owner provides photos and creates the metafield. Cards 1–2 of 08D open.
+
+E3. **2026-12-06 — Shaper: 08D spike folded in** (`evidence/dimension_illustrator_spike.md`). The cutout becomes a
+check and a crop (Vision fills the space between legs; the colour clean-up fails on light upholstery); lines are
+placed on the styled drawing's own outline; a row-profile check joins the overlap check (overlap alone missed an
+erased leg) and a failed check gives "needs check", never published without approval. Dependencies fixed. Live
+style test with the owner before ratification.
+
+E4. **2026-12-06 — Owner answers 08D cards 1–2.** An unapproved drawing is left out of a publish (the confirmation says
+so); a dimension may point only to a Shopify Dimension-type field. Owner photos given for the live style test and
+fixtures. Test metafields created in the store by the shaper with the owner's permission (`custom.test_illustration_*`).

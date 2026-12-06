@@ -1,0 +1,365 @@
+# 08D — Dimension illustrator and the Dimension guide
+
+**Status: COLLABORATING** (shaper draft 2026-12-06; owner answers and the spike of 2026-12-06 folded in; changelog E1–E4).
+Shaper Claude. Branch `feature/illustrator` (from `origin/main` at `3428c78`). Owner: David Loorenz.
+Evidence: `evidence/dimension_illustrator_spike.md` (spike 2026-12-06). The fourth assistant beside research (08A),
+the writer (08C) and the mechanical shooting templates (10G). Amends 09A MC-24 (one more file-list field), 10G
+(a container can be a view's source) and 10I (its measuring order is the Dimension guide's order).
+
+## 1. Outcome (the owner's words, condensed)
+
+The shop now shows, beside the photos, a **simple illustration of the piece with lines on its sides and the
+dimensions**. Session Manager makes those illustrations. For each item type the owner records, once, **which
+dimensions matter** (not only height, width, depth: a dining table's clearance between the legs, a chair's seat
+height) and **on which shot and which side each line goes**. When the photographer takes that shot and its preview
+is ready, the illustrator draws the piece from the photo in one minimalist house style, places the lines where
+the guide says, writes the field values on them in centimetres, and delivers a **transparent WebP**. It appears in
+the open session in its own strip, **Dimensions** (not Main, not Condition). The photographer can **remove** it,
+**point** at the right spots on the picture when a line is in the wrong place, or **send it back** with a note
+("the left armrest is missing"). One item can have several (front, side). The owner approves an illustration
+before it is published (a setting turns that off). Settings choose the shop field the illustrations go to, as for
+condition photos. An illustration can be **kept as the guide's reference drawing** for its item type, so the
+measuring tape's help page (10I, parked) can later show which dimension is being measured.
+
+Goals the owner set: cheap, reliable, industrialised (every product drawn the same way), trust at purchase, and a
+package reusable in other apps.
+
+## 2. Hard constraints (same standing as H1–H8, HA1–HA6, HW1–HW7)
+
+| # | Constraint | Why |
+|---|---|---|
+| HD1 | **No number and no dimension line is ever drawn by a model.** Lines, ticks and numbers are drawn by code from the item's field values at render time. | A wrong number on a dimension drawing is a false claim to a buyer; image models invent text. |
+| HD2 | **The drawing is checked against the photo.** Every styled drawing is compared with the photo's cutout (MC-DI3: overlap and a row-by-row shape check). A drawing that fails either check is marked **needs check** with the reason and is never published until the photographer approves it, **even when approval is turned off**. | Hallucinated parts (an extra leg, a missing armrest) destroy the trust the drawing is for. The spike showed overlap alone misses a missing leg (0.986). |
+| HD3 | **Points the photographer set are never moved by an automatic run.** Only the photographer (Reset points) removes them. | A checked placement must stay checked (HA1's spirit). |
+| HD4 | Images leave the Mac only through the research call gateway: recorded, counted toward the same day cap, exported, never a RAW or a `deleted` photo (HA3, HA6, MC-A5, MC-A9). | One budget, one record. |
+| HD5 | With no key, no network or no integration, everything else works; the illustrator says why it does not run. A code-drawn illustration needs no key and no network. | H6, HA4. |
+| HD6 | Provider, model and style words never enter core modules or core tables (HA5, H7). | Swappable providers. |
+| HD7 | The reusable engine (`crates/illustrate`) depends on no Session Manager crate. | The owner may take the package to other apps. |
+
+## 3. Grounding (on `origin/main` at `3428c78`)
+
+- **Templates:** `crates/core/src/domain/template.rs` (`Template`, `Container {id, final_no, shoot_no, example_*,
+  presets, name, description}`), placement in `services/template_placement.rs`, editor
+  `features/settings/TemplatesSection.tsx`. A photo is bound to the container it filled (`PlaceRow.shot`).
+- **Photo classes:** `Classification {Unreviewed, Main, Condition, Deleted}` (`domain/photo.rs`). Illustrations are
+  **not** photos and get no class (§6).
+- **Dimension values:** core type `Dimension` stores `{"value": decimal string, "unit": unit code}` (05A MC-9);
+  unit codes are the adapter's, listed in `Definition.validations.units` (`domain/attribute.rs`). Core cannot know
+  what a unit code means (H7). Research never suggests a measured value from our photos (08A §5).
+- **Research engine:** `crates/research`: `CallGateway::call` (record, cost, day cap, redaction, before-send
+  commit), `ModelProvider` port with the OpenAI adapter (Responses API), `ResearchImages::render` (adjusted
+  preview → research copy), the `jobs` runner, the export, `writer/` as the precedent for a second assistant
+  living in the same crate.
+- **Condition photos field:** 09A MC-24, `integration.condition_photos_key`, publish role
+  `attribute:<key>` through `file_create_many` (07A MC-14). Invariant M30 allows one `media_list` definition.
+- **Tape (10I, parked, COLLABORATING):** proposes per-item-type **measuring orders** (steps → attribute) and
+  MC-MT3 (unit lengths declared by the adapter). Not built.
+- **Image code in the repo:** `image` 0.25 (`crates/infra`), `objc2` 0.6 / `objc2-foundation` 0.3.
+- **Not existing:** any dimension guide, illustration table, image-edit provider call, vector rendering.
+
+## 4. Vocabulary
+
+| Term | Meaning |
+|---|---|
+| **Dimension guide** | Per item type (`items.item_type`, the key templates and presets use): the ordered **dimensions**, the **views**, and the **reference drawings**. Local data of this Mac, like templates. The single home of "which dimensions this kind of piece has and where they are". |
+| **Dimension** | One guide entry: the attribute it shows (a field key), its label (defaults to the field's label), a short measuring hint, required/optional. The guide's order is the measuring order (10I). |
+| **View** | One way the piece is drawn: a name ("Front", "Side"), its **source container** in the item type's shooting template, and its **lines**. A view without a template container has no source and is never drawn. |
+| **Line** | In a view: which dimension, **how** it is placed (rule, §5.3), on which **side** (top, bottom, left, right), and its **row** (0 next to the piece, 1 further out…). |
+| **Illustration** | One drawing of one item from one view: the **drawing layer** (the styled piece) and the **line layer** (lines, ticks, numbers), composed into the delivered WebP. |
+| **Points** | The two ends of a line on a given illustration. Placed by rule, by the model (named spots), or by the photographer (§7.2). |
+| **Reference drawing** | An illustration kept for the guide of its item type, one per view (§8). |
+| **Illustrator run** | One bounded pass that produces or corrects one illustration. Not a free-running agent (08A §5). |
+
+## 5. Settings
+
+### 5.1 Dimensions section (new section of the Settings drawer)
+Per item type (same list as Shooting templates):
+- **Dimensions list:** add a dimension by picking a field — only fields of the shop's **Dimension** type (Shopify `dimension`, core type `Dimension`; owner card 2 = a, 2026-12-06), edit label and hint,
+  required/optional, drag to order. Removing one that a view's line uses asks first and removes those lines.
+- **Views:** add a view, name it, pick its source container from the item type's template (shows the container's
+  black-and-white example). A container may be the source of at most one view.
+- **Line editor** on the view's example picture (the template's example photo, black and white): choose a
+  dimension, a rule (§5.3) and a side; the line appears on the example; drag to change the side or row. A
+  dimension appears at most once per view and may appear in several views.
+- **Reference drawings:** per view, the kept drawing (or "none yet"), with Remove.
+- Every change saves immediately (10G §3 pattern).
+
+### 5.2 Illustrator settings (`illustrator` slot of `settings.json`, read live like `research` and `writer`)
+- `auto` (default on): draw when the source shot arrives (§6). Off: only the card's **Draw** starts a run.
+- `needs_approval` (default **on**, owner 2026-12-06): an illustration is published only after **Approve**. Off:
+  every delivered illustration is published as it is.
+- `style.instruction` (text) and `style.examples` (up to 3 example drawings the owner uploads, stored in the data
+  folder): the house style. Shipped default: a minimalist line drawing, uniform dark stroke, no shading, no
+  texture, no background. **The style will be retouched by the owner in use** (owner 2026-12-06); changing it
+  never redraws existing illustrations by itself.
+- Model, quality and price for the style call, model and effort for the points call (08A §9 pattern; shipped
+  default for style: the provider's image-edit model at medium quality, about $0.06 per drawing, evidence S4),
+  `min_overlap` (default 0.90) and the row-check tolerance (calibrated on the fixtures), `max_corrections` per
+  illustration per day (default 5).
+- Number format (owner 2026-12-06): **centimetres, plain number** (§5.4).
+- Shop field: `integration.dimension_illustrations_key` (`namespace.key`; no default; set in Settings → Shop
+  beside the condition-photos key). §10.
+
+### 5.3 Line rules (resolved on each illustration's own outline)
+| Rule | Ends of the line |
+|---|---|
+| `extent` | the outline's outermost points along the line's axis (bottom/top side → left-most and right-most; left/right side → top-most and bottom-most). Overall width, height, depth. |
+| `gap` (`at` = height above the floor as a share of the piece's height, default 0.10; `pick` = **outermost** (default: the span between the first and last solid part's inner edges), widest, or nth) | the inner edges of the two solid parts around the chosen empty span on that row. Clearance between legs. |
+
+**Dimension views are shot straight on** (front or side, camera at mid-height). A 3/4 view makes gaps ambiguous
+(spike: a span between a front and a back leg). The view's source container shows "Dimension view — shoot straight
+on" in its template description and in the session's shooting guidance.
+| `points` (with a **name**, e.g. "seat top") | spots that cannot be found from the outline alone. The points call (MC-DI4) proposes them; when it cannot, the illustration waits for the photographer's points. |
+
+A line on the top or bottom side is horizontal; on the left or right side, vertical. `points` lines measure
+along the side's axis (a seat height is vertical: floor to the named spot).
+
+### 5.4 Numbers on the drawing
+The number is the dimension field's value converted to centimetres and written as a plain number followed by
+`cm` (`120 cm`, `45.5 cm`): no thousands separator, at most one decimal, trailing `.0` dropped. Conversion uses
+the unit lengths the commerce adapter declares for its unit codes (MC-DI1). A field with **no value** draws no
+line (the other lines are drawn); publishing is not blocked (owner 2026-12-06: "we will not guard yet").
+
+## 6. Workflow
+
+1. **Trigger (auto).** A photo fills a container that is a view's source (10G placement, 10J current shot, or a
+   drop/retake), and its **adjusted preview** is ready (the research wait for Capture One, `WaitingForEditor`).
+   After `research.quiet_seconds` with no change to that photo, an illustrator run for (item, view) is queued.
+   Sessions whose item type has no guide view never queue anything.
+2. **Input.** The adjusted preview of the whole frame (no composition crop, no split), longest side 2048,
+   metadata removed, made by `ResearchImages::render` (MC-A5: never a RAW, never a master, never `deleted`).
+   Recomposing the photo therefore does not redraw.
+3. **Stages of a run** (each bounded, its own trace step):
+   1. **Cut out** — foreground mask of the piece: Apple Vision, then a colour clean-up that removes regions
+      matching the wall/floor and touching the frame edge (Vision counts the space between legs as the piece;
+      evidence S1–S2). No network, no cost. The cutout is used **only to check** the drawing and to crop the
+      photo; a poor cutout (light upholstery on a light wall) can at worst cause a false "needs check", never a
+      wrong line.
+   2. **Style** — one image-edit call with the **photo** (cropped to the cutout's box plus a margin, not masked)
+      and the house style → a drawing. The drawing's own background is removed by code (transparent output when
+      the provider supports it, else a plain white background cleared from the frame edges inwards; adapter
+      detail). **Check** it against the cutout (MC-DI3). Fails → one retry; still fails → delivered as **needs
+      check** with the reason ("one leg may be missing", "shape differs from the photo"), both drawings kept for
+      the photographer to choose. No key, offline, day cap reached or the call failed → the **code drawing**
+      (smoothed cutout, flat fill, uniform outline, long straight interior edges) with that reason.
+   3. **Place lines** — rule lines on the **drawing's own outline** (§5.3): the drawing is what the buyer sees, and
+      its background is clean, so gaps between legs are found there reliably. `points` lines: the photographer's
+      points if any, else one points call (MC-DI4).
+   4. **Draw** — line layer (SVG, from the field values, §5.4) composed with the drawing → transparent lossless
+      WebP (spike: 15–59 KB at 1600 px).
+4. **Delivered.** The card appears in the **Dimensions** strip with its state (§7.1). If `needs_approval` is on,
+   it waits for Approve.
+5. **Values change.** Any change of a dimension field shown on an illustration (typed, accepted suggestion, tape,
+   undo) redraws **only the line layer**, with no model call, within a second. An approved illustration stays
+   approved (its drawing did not change).
+6. **Source changes.** The source photo is replaced, retaken, denied or moved out of its container → the
+   illustration is marked **out of date** and (with `auto`) redrawn. The photographer's points are kept only
+   while the source photo is the same photo; a new photo starts without them. A redrawn illustration needs
+   approval again.
+7. **Several views** produce several illustrations, ordered by the guide's view order.
+
+## 7. In the session
+
+### 7.1 The Dimensions strip
+Below Condition, only in sessions whose item type has a view (or an existing illustration). One card per view:
+
+| State | Shown | Actions |
+|---|---|---|
+| waiting | the view name, "waiting for shot n" | — |
+| drawing | progress dots | Cancel |
+| needs points | the drawing, the unplaced line highlighted, "Show where …" | Place points, Remove |
+| needs check | the drawing with the check's reason; the earlier attempt one click away | Approve, Use other attempt, Send back, Redraw, Remove |
+| to check | the drawing | Approve, Place points, Send back, Redraw, Remove, Keep as guide |
+| approved | the drawing, a check mark | Unapprove, Place points, Send back, Redraw, Remove, Keep as guide |
+| out of date | the old drawing faded | Redraw, Remove |
+| failed | the reason in one sentence | Redraw, Remove |
+
+Clicking a card opens it large (the photo beside it, switchable). **Remove** deletes it (asks first); with `auto`
+on it is not redrawn until **Draw** is pressed on the empty card. **Redraw** runs the whole pass again (keeps
+points while the photo is the same).
+
+### 7.2 Place points (the photographer points at the picture)
+Opens the large view **on the photo** (the photo is easier to read than the drawing), the line's two ends as
+handles, the line drawn live. The photographer drags or clicks the ends; **Done** stores them as the
+photographer's points (HD3) and redraws the line layer only. **Reset points** returns the line to its rule. The
+points are mapped from photo to drawing by the drawing's alignment (MC-DI3).
+
+### 7.3 Send back
+A note field ("the left armrest is missing", "remove the shadow under the seat"). Starts a **correction run**:
+the style stage again with the note added to the instruction, the same overlap check and fallback, then place and
+draw. At most `max_corrections` per illustration per day; the record keeps every note. The note never changes a
+number (HD1).
+
+## 8. Keep as guide (the tape's help page, 10I)
+**Keep as guide** copies the illustration's drawing layer and its resolved line geometry (no numbers) into the
+guide of its item type as that view's **reference drawing**, in the guide's own folder outside the session, so
+session retention (10F) and session deletion never remove it. When the view already has one, the app warns and
+asks "Replace the reference drawing for Front?" (owner 2026-12-06). The illustrator offers one render for any
+reader: *drawing + lines, with dimension X highlighted, numbers on or off*. The tape's measuring panel (10I, when
+it resumes) shows the item's own illustration of the view that holds the current dimension if it exists, else the
+guide's reference drawing, with that dimension's line highlighted. 08D builds the guide, the reference drawings
+and the render; it builds no tape UI.
+
+## 9. Domain model and ownership
+
+| Data | Where | Written by | Never overwritten by |
+|---|---|---|---|
+| Dimension guide (dimensions, views, lines, reference drawings) | app database, new tables, local to this Mac | the owner in Settings; **Keep as guide** | any run |
+| Illustration (item, view, source photo id, state, approved, drawing file, line geometry, values snapshot used for the last line layer, style source `styled`/`code`, overlap, run ids) | app database; files under `<data>/illustrations/<sha[0..2]>/<sha>.webp` | the illustrator; the photographer's actions | — |
+| Points | on the illustration, per line, with origin `rule` / `model` / `human` | rule and model: runs; human: Place points | `human` points: by any run (HD3) |
+| Dimension values | `attribute_values` as today | form, research, tape | the illustrator never writes a value |
+| Illustrator calls | research call record (`research_calls`, outbound rows) through the gateway | the gateway | — |
+
+**Facts vs derived:** the line layer and the delivered WebP are derived (from drawing + geometry + values) and are
+rebuilt on demand; the drawing layer and human points are facts of the illustration. Retention: an illustration
+lives and dies with its session (10F); reference drawings belong to the guide.
+
+## 10. Publishing (amends 09A MC-24 and 07A MC-14)
+- New setting `integration.dimension_illustrations_key`; the definition must be `list.file_reference` accepting
+  images. The schema refresh maps it to core type `media_list`, group `dimensions`. **M30 is amended:** at most one
+  `media_list` definition per role (condition, dimensions), each equal to its key.
+- The publish confirmation lists the illustrations that will be sent. Sent: approved ones (or all delivered ones
+  when `needs_approval` is off), in view order, as WebP files via `file_create_many`, written to that metafield in
+  the `update` step like the damage report (role `attribute:<dimension_illustrations_key>`), idempotent and
+  resumable (H4). An illustration still waiting for approval (or `needs check`) is **left out**: the publish goes on and the confirmation says "n drawings not checked, not sent"; it follows on a later publish once approved (owner card 1 = a, 2026-12-06).
+- Key missing or wrong type: health says so, illustrations are not published, everything else publishes, the run's
+  notification says so (MC-24 pattern).
+- Details-only publish of a remote item (10H): illustrations of the session are published like any attribute; an
+  item without illustrations leaves the metafield untouched (never cleared by an empty list).
+- A later redraw or a value change after publish marks the item changed after publish (A10 pattern); the next
+  publish replaces the files.
+
+## 11. Architecture
+
+| Part | Where | Knows |
+|---|---|---|
+| **Engine** `crates/illustrate` (new, no PSM dependency, HD7) | cut-out port + Apple Vision adapter (macOS) + fake; outline and simplification; line rules and points mapping; line layer and composition (SVG → pixels, embedded open-licence font); overlap check; WebP encode; style **port** (input: images + instruction → drawing) with no provider in it | geometry, drawing, files. Not items, sessions, Shopify, OpenAI |
+| **Assistant** `crates/research/src/illustrator/` (beside `writer/`) | runs, triggers, stage order, style and points calls through `CallGateway` with the OpenAI adapter, record, cost, export, retention | the guide, illustrations, research images |
+| **Core** `psm-core` | `domain/dimension_guide.rs`, illustration domain types, the store traits, `AppEvent::IllustrationsChanged` | no provider, no style |
+| **Commands / UI** | thin commands (`illustrations_*`, `dimension_guide_*`), the Dimensions strip, Place points, Settings section | no rule |
+
+**Dependencies (spike-verified, evidence S1–S3):** `objc2-vision` 0.3 and `objc2-core-video` 0.3 (fit the repo's
+`objc2` 0.6 / `objc2-foundation` 0.3; no Swift), `imageproc` 0.27, `resvg` 0.50, one embedded OFL font (Inter), and
+`image` 0.25 (already in the repo; lossless WebP). The style call uses the existing OpenAI adapter, extended with the
+image-edit endpoint. Nothing else.
+
+The engine also builds a small CLI (`psm-illustrate`: image + view spec + values → WebP + report) used by the tests
+and the benchmark; an MCP server over the same functions is deferred (§13).
+
+## 12. Mechanism contracts (to be deepened by the mechanism inventory)
+
+### MC-DI1 — Length in centimetres
+The commerce adapter declares in each length definition's `validations` the length of each unit code in tenths of
+a millimetre (Shopify: `mm` 10, `cm` 100, `m` 10000, `in` 254, `ft` 3048, `yd` 9144; 10I MC-MT3 uses the same
+declaration). `cm(value, unit) = decimal(value) × unit_dmm ÷ 100`, exact decimal arithmetic, rounded half away
+from zero to one decimal, written per §5.4. A unit code without a declaration → the line is drawn without a number
+and the card says "unknown unit". Text fields are never read (owner card 2 = a).
+
+### MC-DI2 — Line placement
+Input: the drawing's alpha outline (binary, threshold 50 %), the line spec, the points. Output per line: two end
+points in drawing pixels, the side, the row, or `unplaced`. `extent` and `gap` are pure functions of the outline
+(§5.3), deterministic, unit-tested on fixtures with expected ends (tolerance: 1 % of the outline's size along the
+axis). A `gap` row with no empty span → `unplaced` (the card asks for points). Precedence of points: human >
+model > rule.
+
+### MC-DI3 — Drawing check and alignment
+The drawing's alpha mask is aligned to the cutout by bounding box (scale + translation, no rotation); the transform
+is stored and maps photo points to drawing points (§7.2). Two checks, both on the aligned masks:
+1. **Overlap:** IoU ≥ `min_overlap` (default 0.90).
+2. **Row profile:** on 19 rows from 5 % to 95 % of the height, the number of solid runs in the drawing equals the
+   cutout's, within the tolerance; a differing row names its height band (a missing leg shows in the bottom rows).
+Pass both → `to check` (or approved-ready). Fail either after the one retry → `needs check` with the failing check's
+reason (HD2). Thresholds are calibrated on the fixture set before the night build (§15) and stored as settings.
+The code drawing is made from the cutout and is not checked.
+
+### MC-DI4 — Points call
+One model call per illustration with unplaced `points` lines: the photo (research copy) and the names; answer per
+name `{x, y}` in normalised photo coordinates or `not_found`, strict schema. A point outside the cutout's outline by
+more than 2 % of the frame is treated as `not_found`. Not found → state **needs points**.
+
+### MC-DI5 — Run life
+At most one illustrator run per (item, view) queued or running; runs use the research runner's queue after any
+running research unit (one call at a time app-wide); a run's stages commit like research units (resume after crash
+without repeating a committed call, MA14's spirit); the cost stop rule and day cap of 08A §9 apply; a line-layer
+redraw is not a run and makes no call.
+
+## 13. Scope ladder
+
+**Ships (08D):** Dimension guide (dimensions, views, lines, reference drawings) and its Settings section; the
+illustrator (cut-out, style with check and code fallback, rule and points lines, line layer, WebP); the Dimensions
+strip with every action of §7; Place points; Send back; Keep as guide with replace warning; the illustrator
+settings; publish to the configured metafield; MC-DI1–5; the engine crate with its CLI; the 10I amendment (measuring
+order = guide order).
+
+**Only if cheap:** the "highlight one dimension" render exposed to the UI (needed by 10I later; cheap since the line
+layer is code).
+
+**Deferred / non-goals:** the tape's measuring panel (10I); an MCP server over the engine; a non-Mac cut-out
+adapter (BiRefNet/ONNX) — the port allows it; illustrations from more than one photo per view; perspective
+correction; inches on the drawing; text inside the drawing other than the numbers; illustrations of items with no
+shooting template; editing the drawing's strokes by hand.
+
+## 14. Measurement ledger entries (proposed; enter chapter 14 on ratification)
+
+| ID | Contract | Observable outcome | Defect family guarded |
+|---|---|---|---|
+| **M-DI1** | HD1, MC-DI1 | Every number on every delivered illustration equals its field's value at render time converted to cm per §5.4; a field change produces a new line layer with **zero** provider calls; a field without a value draws no line. | false or stale numbers in front of a buyer |
+| **M-DI2** | HD2, MC-DI3 | Every styled drawing that fails the overlap or the row check is `needs check` and is never published without an approval, whatever the approval setting; on the fixture set the drawing with one leg erased fails the row check; when the style call cannot run, a code drawing is delivered with the reason. | hallucinated parts reaching the shop; nothing delivered when the model fails |
+| **M-DI3** | HD3, MC-DI2 | On the fixture set, `extent` and `gap` ends are within tolerance of the expected ends; no automatic run, redraw or correction ever changes a `human` point. | lines on the wrong spot; the photographer's fix undone |
+| **M-DI4** | §6, MC-DI5 | A source shot whose preview is ready gets exactly one run; a retake or replacement marks the illustration out of date and redraws it, resetting approval; recomposing does not; sessions without a view queue nothing. | missing or duplicate drawings, stale drawings published |
+| **M-DI5** | §10, M30 amended | A publish sends exactly the illustrations the approval rule allows, in view order, to the configured key only; condition photos and the damage report are unchanged; a missing key leaves everything else published and says so. | wrong field, unchecked drawings in the shop, condition photos broken |
+| **M-DI6** | HD4, HD5 | Every illustrator call is in the research call record and export, counts toward the day cap, and never carries a RAW or a `deleted` photo; with no key everything else works and code drawings are still delivered. | silent spend, privacy leaks, a broken app without a key |
+| **M-DI7** | §8 | A kept reference drawing survives the deletion and retention of its session; replacing one asks first. | losing the tape's help drawings |
+
+## 15. Pre-implementation protocol (the build runs unattended overnight)
+
+Before the owner ratifies, all of these are true (owner 2026-12-06 agreed to each):
+1. Spike done and written (`evidence/dimension_illustrator_spike.md`): Apple Vision cut-out from Rust, line rules on
+   the mask, resvg drawing with text, transparent WebP, the image-edit request ready. — *done 2026-12-06, no key*
+1a. **Live style test** with the owner present: the prepared request on 5–10 straight-on photos (≈ $0.50), the owner
+   judges the look and tunes the house-style text; the answers become the recorded fixtures of item 3 and calibrate
+   MC-DI3's thresholds. — *needs the owner's OK to use the key*
+2. **Fixtures:** 10–20 real photos (front and side views, legs, cabinet, upholstered) from the owner, checked into
+   `crates/illustrate/fixtures/` with a JSON of expected line ends per photo. — *owner photos; shaper writes the
+   expected ends, owner glances at them*
+3. **Recorded provider answers** for the style and points calls (captured by a live run with the key, sanitised,
+   as R1 did). — *needs the owner's OK to use the key (the spike ran without it)*
+4. **Shop fields (test):** created 2026-12-06 by the shaper with the owner's permission in the connected store (`68c5b4-6a.myshopify.com`), to be removed once the feature is proven: `custom.test_illustration_drawings` (list.file_reference, images; "TEST illustration · Dimension drawings"), and Dimension-type `custom.test_illustration_leg_clearance`, `custom.test_illustration_seat_height`, `custom.test_illustration_seat_depth`. The store already has Dimension-type `custom.width_dimension`, `custom.height_dimension`, `custom.depth_dimension`, `custom.extension_dimension`. — *done*
+5. **Design:** the Dimensions strip and card states, Place points, Send back, the Settings section and line editor,
+   in the app's current minimalist style, made by the shaper (owner 2026-12-06), committed beside this chapter so
+   unattended sessions can read it. — *shaper*
+6. Every owner card below answered; **delegated choices** (stroke width, colours, font, offsets, arrow style,
+   strip layout details, thresholds within the spike's evidence) are the implementer's, recorded, never asked.
+
+Milestones (flow §10; ordered so a night that stops part-way still leaves something usable):
+**ID1** engine crate (no app files; fastest tests) · **ID2** guide + illustrations in core, trigger, runs through
+the gateway, line-layer redraw, simple strip · **ID3** Settings section and line editor, Place points, Send back,
+Keep as guide · **ID4** publish role, M30 amendment, metafield setting. ID1 and ID2 may run in parallel worktrees.
+
+## Changelog (this chapter; mirrored in chapter 16)
+- **E1 (2026-12-06, shaper).** First draft from the owner's description and the shaper's proposal the owner accepted
+  ("I like the approach … specially on the correction where the photographer points on the image"). Shaper
+  decisions: code draws every line and number (HD1); one Dimension guide per item type is the single home for
+  dimensions, shared with the tape (§4, §8); illustrations are not photos (no new class); lines meet the drawing's
+  own outline, not the photo's (§6.3); whole-frame input so recomposing does not redraw (§6.2); a value change keeps
+  approval, a redraw resets it (§6.5–6).
+- **E2 (2026-12-06, owner answers).** Outline from the photo alone will not look minimal: a style step is required
+  and the style will be retouched in use (§5.2, §6.3). A missing dimension does not block publishing. Approval
+  before publish, with a setting to turn it off. Centimetres, plain number. Keep as guide warns and asks before
+  replacing. The shaper designs the screens in the app's current style. Prerequisites 2–4 and 6 accepted.
+- **E4 (2026-12-06, owner).** Card 1 = (a): an unapproved or needs-check drawing is left out of a publish and the
+  confirmation says so. Card 2 = (a): only Shopify Dimension-type fields. Owner photos given (16: sideboard, chest,
+  cabinet closed/open/side, easy chair, two dining chairs, extending table closed and extended as a split photo).
+  Test metafields created in the store (§15 item 4).
+- **E3 (2026-12-06, shaper, from the spike).** Vision counts the space between legs as the piece and the colour
+  clean-up fails on light upholstery against a light wall, so the cutout is demoted to a **check** and a crop: the
+  style call gets the photo, and lines are placed on the drawing's own clean outline (§6.3). Overlap alone missed an
+  erased leg (0.986), so a row-profile check is added and a failed check gives **needs check**, never published
+  without approval, instead of falling back to the code drawing (HD2, MC-DI3, M-DI2; the code drawing loses doors
+  and handles, so it is kept only for when the style call cannot run). Gap default "outermost"; dimension views
+  shot straight on (§5.3). Dependencies fixed (§11). Live style test added before ratification (§15 item 1a).
+
+## ⚠ OWNER DECISIONS REQUIRED (0)
+
+None open. Card 1 (an unapproved drawing at publish) → (a) left out, confirmation says so. Card 2 (field kinds) → (a)
+Shopify Dimension fields only. Both owner 2026-12-06, changelog E4.
