@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
 import {
-  ApiError, capture, classifyPhoto, deletePhoto, exposureCompositionReset, exposureCompositionSave, focus, focusClear, forgetToken, hello, movePhoto, type PhoneComposition,
-  type PhoneImage, type PhoneSession, quickUrl, resetComposition, retake, saveComposition, session, setCurrent, takeToken, Unpaired,
+  ApiError, capture, classifyPhoto, deletePhoto, exposureCompositionReset, exposureCompositionSave, finishSession, focus, focusClear, forgetToken, hello, leaveSession, movePhoto,
+  openSession, type PhoneComposition, type PhoneImage, type PhoneSession, quickUrl, resetComposition, retake, saveComposition, session, type SessionRow, setCurrent, takeToken, Unpaired,
 } from './api';
 import { type Drop, nextPhoto, type SwipeAction } from './arrange';
 import { ConfirmSheet } from './components/ConfirmSheet';
@@ -16,18 +16,31 @@ import { PhotoDrawer } from './components/PhotoDrawer';
 import { Preview } from './components/Preview';
 import { PropertiesPage } from './components/PropertiesPage';
 import { ReframeEditor, type ReframeResult } from './components/ReframeEditor';
+import { SessionsScreen } from './components/SessionsScreen';
 import { Stage } from './components/Stage';
 import { Toast } from './components/Toast';
 import { isRotated, type Point } from './geometry';
 import { buzz, DRAG, HAPTIC } from './gestures';
 import { type CaptureMessage, type FocusMessage, PhoneSocket, type ServerMessage } from './socket';
-import { type PendingAction, type PhoneAction, predict, shownOf } from './predict';
+import { isSessionAction, type PendingAction, type PhoneAction, predict, type SessionAction, shownOf } from './predict';
+import { targetOf, targetSku, ViewCache } from './sessions';
 import { SessionSync, type SyncView } from './sync';
 import { nextToSend, requestIds } from '@/lib/instant/lane';
 import {
   connected, type DockTile, type FramedQuick, initialState, itemRows, landedToast, LIVE_GUIDES_KEY, liveShown, nextStep, pad, photoIds, previewHeader, previewRatio, previewSubject, QUICK_LOCAL_MS, readGuides,
-  readSimpleView, reduce, refusalNotice, stageRatio, TEXT, tileImage, wantsLive, writeGuides, writeSimpleView,
+  readSimpleView, reduce, refusalNotice, sessionRefusalNotice, stageRatio, TEXT, tileImage, wantsLive, writeGuides, writeSimpleView,
 } from './state';
+
+/** CR23 PS2: the dock of a session the phone is going to before any view of it: empty, with the loading sweep (SW). */
+function DockSkeleton() {
+  return <div className="ph-dock-strip" data-testid="dock-skeleton">
+    <div className="ph-dock-scroller">
+      <div className="ph-dock-row">
+        {[0, 1, 2].map(index => <div key={index} className="ph-dock-tile"><div className="ph-photo-wait" /></div>)}
+      </div>
+    </div>
+  </div>;
+}
 
 /** While the Mac does not answer the first two requests they are asked again this often. */
 const RETRY_MS = 2000;
@@ -58,6 +71,10 @@ function post(token: string, action: PhoneAction, id: string, at: number) {
       const wait = Math.max(0, at - (action.pressed_at ?? at));
       return capture(token, action.session_id, shot, action.tapped_at ?? null, wait, id);
     }
+    // CR23 SX5, SX6: the session actions (on the one lane, PS3).
+    case 'open': return openSession(token, action.session_id, id);
+    case 'leave': return leaveSession(token, action.session_id, id);
+    case 'finish': return finishSession(token, action.session_id, id);
   }
 }
 
@@ -237,7 +254,12 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
         return nextTurn();
       }
       clearBound(id);
-      if (isPending(id)) {
+      if (isPending(id) && isSessionAction(entry.action)) {
+        // CR23 PS4: a refused session action leaves with every later session action; one read; the notice for its code.
+        dispatch({ type: 'pending-drop-session-actions', request_id: id });
+        toast(sessionRefusalNotice(error.code));
+        sync.refresh();
+      } else if (isPending(id)) {
         // (b) Refused: it leaves, and so does what was stacked on it; the person is told why. CR15 PL5 (b) v9: a shot
         // choice refused `shot_filled` whose shot a later pending capture names says nothing (the capture carries it).
         const carried = error.code === 'shot_filled' && entry.action.kind === 'current' && carriedByCapture(entry.action.container_id);
@@ -274,6 +296,14 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     const index = nextToSend(pending, entry => entry.awaiting !== undefined || entry.action.kind === 'capture');
     if (index < 0) return;
     const entry = pending[index];
+    if (isSessionAction(entry.action)) {
+      // CR23 PS3: not predicted on what is shown (only on the target), and not sent while a capture of the session it
+      // leaves is pending (accepted, its `exposed` report not in), so that photo is filed to its session.
+      const leaving = targetOf(mac?.id ?? null, pending.slice(0, index));
+      if (pending.some(other => other.action.kind === 'capture' && other.answered_rev === null && other.action.session_id === leaving)) return;
+      void send.current(entry);
+      return;
+    }
     const before = shownOf(mac, pending.slice(0, index));
     const check = before ? predict(before, entry.action) : { refused: 'session_changed' };
     if ('refused' in check) {
@@ -297,6 +327,11 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     }
     dispatch({ type: 'pending-add', entry: { request_id: nextRequestId(), action, sent: false, first_sent_at: null, answered_rev: null } });
     return true;
+  };
+
+  /** CR23 PS3: a session action: shown at once (the target, PS2) and queued on the one lane, after what was made before. */
+  const actSession = (action: SessionAction) => {
+    dispatch({ type: 'pending-add', entry: { request_id: nextRequestId(), action, sent: false, first_sent_at: null, answered_rev: null } });
   };
 
   /** RQ4, PL5 (c), (e): at each socket open the Mac's start is asked again. */
@@ -379,9 +414,19 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     else toast(message.reason === 'focus_area_not_movable' ? TEXT.focusAreaNotMovable : message.reason === 'not_connected' ? TEXT.cameraNotConnected : TEXT.couldNotFocus);
   }, [toast]);
 
+  /** CR23 PS5: the highest `rev` a `session` message told, and the count of new ones (the Sessions screen reads per one). */
+  const seenRev = useRef(-Infinity);
+  const [sessionsStamp, setSessionsStamp] = useState(0);
+
   const onMessage = useRef<(message: ServerMessage) => void>(() => undefined);
   onMessage.current = message => {
-    if (message.type === 'session') sync.message(message.rev);
+    if (message.type === 'session') {
+      // CR23 PS5: a `rev` not seen before reads the Sessions screen's list once more (while it shows).
+      const known = Math.max(seenRev.current, latest.current.macRev ?? -Infinity);
+      if (message.rev === undefined || message.rev > known) setSessionsStamp(n => n + 1);
+      if (message.rev !== undefined) seenRev.current = Math.max(seenRev.current, message.rev);
+      sync.message(message.rev);
+    }
     else if (message.type === 'camera') dispatch({ type: 'camera', camera: message });
     else if (message.type === 'capture') {
       // The report can overtake the answer to the capture request itself.
@@ -618,6 +663,13 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   };
   // LV-D22 (1), SV1: the simplified live view, chosen in the Item drawer and kept on this phone.
   const [simpleView, setSimpleView] = useState<boolean>(readSimpleView);
+  // CR23 PS2: the last stored view of each session (8, memory only), shown at the tap on a session seen before.
+  const viewCache = useRef(new ViewCache());
+  useEffect(() => {
+    if (state.mac) viewCache.current.put(state.mac);
+  }, [state.mac]);
+  /** CR23 PS5, PS7: the Sessions screen's search box (focused in Done's and Arranged — next's tap). */
+  const searchBox = useRef<HTMLInputElement | null>(null);
   const chooseSimpleView = (on: boolean) => {
     buzz(HAPTIC.select);
     setSimpleView(on);
@@ -673,12 +725,41 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     choose(tile.kind === 'shot' ? tile.shot.container_id : null);
   };
 
-  const next = nextStep(view);
+  // ---- CR23 PS1, PS2: the target and what shows for it ----
+  const sessionsOn = state.hello?.features.includes('sessions') ?? false;
+  const macId = state.mac?.id ?? null;
+  const target = sessionsOn ? targetOf(macId, state.pending) : macId;
+  /** PS2: the phone is going to a session the Mac has not opened: its cached view or a skeleton; nothing acts. */
+  const away = sessionsOn && isConnected && target !== null && target !== macId;
+  const awayView = away && target !== null ? viewCache.current.get(target) : null;
+  const leave = (session_id: number) => {
+    buzz(HAPTIC.menu);
+    actSession({ kind: 'leave', session_id });
+  };
+  const open = (row: SessionRow) => {
+    buzz(HAPTIC.select);
+    actSession({ kind: 'open', session_id: row.id, sku: row.sku });
+  };
+  const backSku = away && target !== null ? awayView?.item.sku ?? targetSku(target, state.pending) ?? '' : view?.item.sku ?? '';
+  const back = sessionsOn && target !== null ? { sku: backSku, onBack: () => leave(target) } : null;
+
+  const next = away ? { enabled: false, label: 'Next shot' as const, container_id: null } : nextStep(view);
   /** PL1: while anything is pending nothing lifts (swipes stay allowed). */
   const busy = state.pending.length > 0;
-  const rotated = isRotated(stageRatio(state));
-  const free = isConnected && !subject && !state.menuOpen && confirming === null;
-  if (isConnected && !view) {
+  const shownState = away ? { ...state, view: awayView, focus: null } : state;
+  const rotated = isRotated(stageRatio(shownState));
+  const free = isConnected && !away && !subject && !state.menuOpen && confirming === null;
+  if (isConnected && sessionsOn && target === null) {
+    // PS2, PS5: no session to go to: the Sessions screen replaces the stage, the dock and the control bar.
+    return <div className="ph-app">
+      <div className="ph-safe-top" />
+      <SessionsScreen token={token} stamp={sessionsStamp} box={searchBox} onOpen={open} onError={error => {
+        if (error instanceof Unpaired) onRemoved();
+      }} />
+      <Toast toast={state.toast} />
+    </div>;
+  }
+  if (isConnected && !sessionsOn && !view) {
     return <div className="ph-app">
       <p className="ph-pairing">{TEXT.noSession}</p>
     </div>;
@@ -686,18 +767,21 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   return <div className="ph-app">
     <div className="ph-safe-top" />
     <FullscreenButton />
-    <Stage token={token} state={state} dispatch={dispatch} guides={liveGuides} simple={simpleView} enabled={free} canvas={canvas}
+    <Stage token={token} state={shownState} dispatch={dispatch} guides={liveGuides} simple={simpleView} enabled={free} back={back} canvas={canvas}
       isCurrentGen={gen => socket.current?.gen === gen} onFrameDrawn={(ms, capturedAtMs) => socket.current?.frameDrawn(ms, capturedAtMs)} onFocus={(mark, point) => void onFocus(mark, point)} onClearFocus={() => {
         buzz(HAPTIC.clearFocus);
         clearFocus();
       }} />
-    {view && <Dock token={token} view={view} rotated={rotated} enabled={free} onSelect={select} onDrop={drop} pending={busy} onReframeQuick={reframeQuick} />}
-    <ControlBar rotated={rotated} next={next} onCapture={onCapture} onNext={() => choose(next.container_id)} onMenu={() => {
+    {away ? awayView ? <Dock token={token} view={awayView} rotated={rotated} enabled={false} onSelect={() => undefined} onDrop={() => undefined} pending={false} />
+      : <DockSkeleton />
+      : view && <Dock token={token} view={view} rotated={rotated} enabled={free} onSelect={select} onDrop={drop} pending={busy} onReframeQuick={reframeQuick} />}
+    <ControlBar rotated={rotated} next={next} capture={!away} onCapture={onCapture} onNext={() => choose(next.container_id)} onMenu={() => {
+      if (away) return;
       buzz(HAPTIC.menu);
       dispatch({ type: 'menu', open: true });
     }} />
     <Toast toast={state.toast} />
-    {view && subject && <Preview token={token} subject={subject} ratio={previewRatio(state, subject)} overlay={state.overlay} simple={simpleView} dispatch={dispatch}
+    {!away && view && subject && <Preview token={token} subject={subject} ratio={previewRatio(state, subject)} overlay={state.overlay} simple={simpleView} dispatch={dispatch}
       enabled={!state.detailsOpen && confirming === null && reframed === null} onClose={() => dispatch({ type: 'preview', photo_id: null })} onDetails={() => {
         buzz(HAPTIC.menu);
         dispatch({ type: 'details', open: true });
@@ -714,7 +798,7 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     {view && reframed && <ReframeEditor key={reframed.photo_id} token={token} image={reframed} defaultShape={view.default_shape ?? '1:1'}
       src={reframing?.kind === 'quick' ? reframing.src : undefined}
       onCancel={() => setReframing(null)} onDone={saveFraming} />}
-    {view && <ItemDrawer open={state.menuOpen} itemName={view.item.name} macName={state.hello?.mac_name ?? ''} rows={itemRows(state, view)} guides={liveGuides} onGuides={chooseGuides}
+    {!away && view && <ItemDrawer open={state.menuOpen} itemName={view.item.name} macName={state.hello?.mac_name ?? ''} rows={itemRows(state, view)} guides={liveGuides} onGuides={chooseGuides}
       simpleView={simpleView} onSimpleView={chooseSimpleView}
       onClose={() => dispatch({ type: 'menu', open: false })} onProperties={() => {
         buzz(HAPTIC.menu);

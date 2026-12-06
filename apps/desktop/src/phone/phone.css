@@ -394,6 +394,19 @@ body,
   gap: 8px;
   pointer-events: none;
 }
+/* CR23 PS6: "‹ <SKU>" left of the mode pill; the row takes no pointer, the button does. */
+.ph-top-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ph-back {
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  font-size: 11px;
+}
 .ph-pill {
   display: flex;
   align-items: center;
@@ -1335,4 +1348,111 @@ body,
 .ph-page-body {
   flex: 1;
   min-height: 0;
+}
+
+/* CR23 PS5: the Sessions screen (the phone's tokens; Helvetica, the SKU in mono). */
+.ph-sessions {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ph-white);
+  color: var(--ph-ink);
+  font-family: var(--ph-ui);
+}
+.ph-sessions-box {
+  flex: none;
+  padding: 16px 16px 8px;
+}
+.ph-sessions-box input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--ph-ink);
+  border-radius: 12px;
+  background: var(--ph-white);
+  color: var(--ph-ink);
+  font-family: var(--ph-ui);
+  font-size: 17px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.ph-sessions-box input::placeholder {
+  color: var(--ph-secondary);
+}
+.ph-sessions-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+.ph-sessions-heading {
+  margin: 12px 0 6px;
+  color: var(--ph-secondary);
+  font-family: var(--ph-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ph-sessions-empty {
+  margin: 16px 0;
+  color: var(--ph-secondary);
+  font-size: 15px;
+}
+.ph-sessions-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ph-session-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border: 0;
+  background: var(--ph-white);
+  color: var(--ph-ink);
+  font-family: var(--ph-ui);
+  text-align: left;
+}
+.ph-session-cover {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--ph-fill);
+}
+.ph-session-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ph-session-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ph-session-sku {
+  font-size: 13px;
+  font-weight: 500;
+}
+.ph-session-title {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ph-session-meta {
+  color: var(--ph-secondary);
+  font-size: 12px;
+}
+.ph-sessions-more {
+  width: 100%;
+  margin-top: 8px;
 }

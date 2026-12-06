@@ -5,26 +5,29 @@ type Props = {
   /** Long shots turn the viewport; the menu and next buttons turn with it. */
   rotated: boolean;
   next: { enabled: boolean; label: string };
+  /** CR23 PS2: the shutter takes presses (off while the phone goes to a session the Mac has not opened). */
+  capture?: boolean;
   onMenu: () => void;
   onCapture: () => void;
   onNext: () => void;
 };
 
 /** Design §2 control bar: menu · shutter · next. It never moves, whatever the image's shape. */
-export function ControlBar({ rotated, next, onMenu, onCapture, onNext }: Props) {
+export function ControlBar({ rotated, next, capture = true, onMenu, onCapture, onNext }: Props) {
   const [pressing, setPressing] = useState(false);
   const turn = { transform: `rotate(${rotated ? 90 : 0}deg)` };
   return <div className="ph-controls">
     <button type="button" className="ph-round ph-menu" aria-label="Item" style={turn} onClick={onMenu}>
       <span /><span /><span />
     </button>
-    <div className="ph-shutter" role="button" aria-label="Capture"
+    <div className="ph-shutter" role="button" aria-label="Capture" aria-disabled={capture ? undefined : true} style={capture ? undefined : { opacity: 0.3 }}
       onPointerDown={() => {
+        if (!capture) return;
         buzz(HAPTIC.shutterPress);
         setPressing(true);
       }}
       onPointerUp={() => {
-        if (!pressing) return;
+        if (!pressing || !capture) return;
         setPressing(false);
         onCapture();
       }}

@@ -1579,6 +1579,16 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
   `/session/leave {session_id}`, `/session/finish {session_id}` (+ `research_queued`). A row: `{id, sku, title,
   item_type, photos, published, arranged, cover}` (`cover` = `phone_view::preview_token` of the thumbnail, `null` for a
   remote item). No new socket message: the phone reads the list when it shows it.
+- **The phone's sessions (CR23 PS1–PS6; only with `sessions` in `hello.features`).** `phone/sessions.ts::targetOf(macId,
+  pending)` is where the phone is going: the last session action in `pending` decides (`open(id)` → id, `leave` /
+  `finish` → none), else the Mac's active session. None → `SessionsScreen` replaces the stage, dock and control bar (the
+  box; empty: `GET /sessions?page=1` once per showing plus once per `session` message with a new `rev`, "Show more";
+  text: `GET /sessions/search` 75 ms after the last keystroke, the one before aborted, a stale answer dropped). A target
+  the Mac has not opened shows its last view (`ViewCache`, 8, memory only) or a skeleton dock, with the shutter and the
+  dock's actions off. The session actions (`open`, `leave`, `finish`, `predict.ts::SessionAction`) go on the phone's one
+  lane after what was made before them, are never predicted on `shownOf`, wait for a pending capture of the session they
+  leave, and on a refusal leave with every later session action (one `GET /session`, the §6 v13 notice). "‹ <SKU>"
+  (`aria-label` "Sessions") sits left in `Stage`'s `.ph-top-row` (not in simplified view) and sends `leave`.
 - **Memory and revision in core (CR21 IA3, IA4).** The phone's memory of request outcomes is the App's
   `RequestMemory` (origin `Phone(pairing)`; `phone/requests.rs` keeps only the turns and the capture locks) and its
   `rev` is the App's `Revisions` (`Feed` reads `of(active)`; set from the handles at each request by `ensure_fed`).

@@ -168,11 +168,13 @@ export type MoveTarget =
 /** RQ1: the header an action's request id travels in (the bodies are unchanged). */
 export const REQUEST_HEADER = 'X-PSM-Request';
 
-async function request<T>(method: 'GET' | 'POST', path: string, token: string, body?: unknown, requestId?: string): Promise<T> {
+async function request<T>(method: 'GET' | 'POST', path: string, token: string, body?: unknown, requestId?: string, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (requestId !== undefined) headers[REQUEST_HEADER] = requestId;
-  const response = await fetch(`${API}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const init: RequestInit = { method, headers, body: body === undefined ? undefined : JSON.stringify(body) };
+  if (signal !== undefined) init.signal = signal;
+  const response = await fetch(`${API}${path}`, init);
   if (response.status === 401) throw new Unpaired('pairing_unknown');
   if (!response.ok) {
     let code = 'internal';
@@ -234,6 +236,32 @@ export const exposureCompositionSave = (token: string, exposure_id: number, sess
 /** CR16 QF4: Done after Reset on a quick picture: the Mac's default framing, behind the same revision check. */
 export const exposureCompositionReset = (token: string, exposure_id: number, session_id: number, revision: number, requestId: string) =>
   request<{ revision: number } & ActionAnswer>('POST', `/exposures/${exposure_id}/composition/reset`, token, { session_id, revision }, requestId);
+
+/**
+ * CR23 SX2–SX4 (§4.22): one session as the Sessions screen lists it. `cover` is the cover thumbnail's version (`null`:
+ * none to show); `photos` counts the session's photos that are not denied.
+ */
+export type SessionRow = { id: number; sku: string; title: string; item_type: string; photos: number; published: boolean; arranged: boolean; cover: string | null };
+/** CR23 SX3: one page of the open sessions. */
+export type SessionsPage = { rows: SessionRow[]; page: number; pages: number };
+/** CR23 SX3: the open sessions, page `page` (from 1). */
+export const sessionsPage = (token: string, page: number, signal?: AbortSignal) =>
+  request<SessionsPage>('GET', `/sessions?page=${page}`, token, undefined, undefined, signal);
+/** CR23 SX2: the sessions whose item's SKU, title or barcode holds `q`. */
+export const searchSessions = (token: string, q: string, signal?: AbortSignal) =>
+  request<{ rows: SessionRow[] }>('GET', `/sessions/search?q=${encodeURIComponent(q)}`, token, undefined, undefined, signal);
+/** CR23 SX5: opens session `session_id` (not guarded by the active session: it chooses it). */
+export const openSession = (token: string, session_id: number, requestId: string) =>
+  request<{ ok: true } & ActionAnswer>('POST', `/sessions/${session_id}/open`, token, undefined, requestId);
+/** CR23 SX6: back to no session, while `session_id` is the active one. */
+export const leaveSession = (token: string, session_id: number, requestId: string) =>
+  request<{ ok: true } & ActionAnswer>('POST', '/session/leave', token, { session_id }, requestId);
+/** CR23 SX6: the active session `session_id` marked arranged (research queued), then left. */
+export const finishSession = (token: string, session_id: number, requestId: string) =>
+  request<{ research_queued: boolean } & ActionAnswer>('POST', '/session/finish', token, { session_id }, requestId);
+/** CR23 SX4: a session's cover thumbnail; `v` names the file, so the phone may keep it (SY4). */
+export const coverUrl = (token: string, session_id: number, v: string) =>
+  `${API}/sessions/${session_id}/cover?v=${encodeURIComponent(v)}&pair=${encodeURIComponent(token)}`;
 
 /**
  * The photo's preview as the Mac shows it, or `null` while the Mac has none to serve (PH6a: never

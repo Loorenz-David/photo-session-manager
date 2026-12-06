@@ -97,6 +97,8 @@ type Props = {
   simple: boolean;
   /** Gestures are taken: connected, and no preview or drawer is open above the stage. */
   enabled: boolean;
+  /** CR23 PS6: "‹ <SKU>" at the top left (with the `sessions` feature; `null` without it). */
+  back?: { sku: string; onBack: () => void } | null;
   canvas: RefObject<LiveCanvasHandle | null>;
   isCurrentGen: (gen: number) => boolean;
   /** CR5 LM7: each live frame drawn (its decode + draw ms). */
@@ -111,7 +113,7 @@ type Props = {
  * gestures on it (hold for live, slide up to lock, slide sideways for the overlay, tap to focus
  * while locked, double-tap back to basic: opacity 35 %, unlocked). All in image-local coordinates.
  */
-export function Stage({ token, state, dispatch, guides, simple, enabled, canvas, isCurrentGen, onFrameDrawn, onFocus, onClearFocus }: Props) {
+export function Stage({ token, state, dispatch, guides, simple, enabled, back = null, canvas, isCurrentGen, onFrameDrawn, onFocus, onClearFocus }: Props) {
   const shot = currentShot(state.view);
   const free = inFreeShot(state.view);
   const ratio = stageRatio(state);
@@ -249,9 +251,17 @@ export function Stage({ token, state, dispatch, guides, simple, enabled, canvas,
     <LiveGuides kind={guides} split={shot?.split ?? false} viewport={viewport} />
     {focus && live && !(simple && focus.confirmed) && <div className="ph-reticle" data-testid="reticle" style={{ left: `${focus.x * 100}%`, top: `${focus.y * 100}%` }}><div className="ph-reticle-dot" /></div>}
     {!simple && <div className="ph-top-row">
-      <div className={`ph-pill${dark ? ' ph-pill-dark' : ''}`} data-testid="mode-pill">
-        {state.locked && <LockIcon />}
-        {modeLabel(state)}
+      <div className="ph-top-left">
+        {/* CR23 PS6: its own pointer events; the press never reaches the stage (no tap-to-focus). */}
+        {back && <button type="button" className="ph-pill ph-back" aria-label="Sessions" data-testid="back"
+          onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()} onClick={event => {
+            event.stopPropagation();
+            back.onBack();
+          }}>‹ {back.sku}</button>}
+        <div className={`ph-pill${dark ? ' ph-pill-dark' : ''}`} data-testid="mode-pill">
+          {state.locked && <LockIcon />}
+          {modeLabel(state)}
+        </div>
       </div>
       {focus?.confirmed && <div className="ph-pill ph-af-chip" data-testid="af-chip">
         AF LOCKED

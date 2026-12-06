@@ -35,7 +35,22 @@ export type PhoneAction =
    * the exposure's route whatever the prediction aimed at.
    */
   | { kind: 'compose_quick'; session_id: number; exposure_id: number; revision: number; values: CompositionValuesBody }
-  | { kind: 'compose_quick_reset'; session_id: number; exposure_id: number; revision: number };
+  | { kind: 'compose_quick_reset'; session_id: number; exposure_id: number; revision: number }
+  | SessionAction;
+
+/**
+ * CR23 PS3: the session actions (`open`: `session_id` is the session it opens, `sku` its SKU for "‹ <SKU>" at the tap;
+ * `leave`, `finish`: the session they leave). They go on the one lane but are never predicted on the view (`shownOf`
+ * passes over them): they change the target (`sessions.ts::targetOf`, PS2), not the session shown.
+ */
+export type SessionAction =
+  | { kind: 'open'; session_id: number; sku: string }
+  | { kind: 'leave'; session_id: number }
+  | { kind: 'finish'; session_id: number };
+
+/** CR23 PS3: `action` is a session action. */
+export const isSessionAction = (action: PhoneAction): action is SessionAction =>
+  action.kind === 'open' || action.kind === 'leave' || action.kind === 'finish';
 
 /**
  * PL1: an action made on the phone and not yet in the Mac's view: its request id (PL4), whether it
@@ -194,6 +209,11 @@ function apply(view: PhoneSession, action: PhoneAction): Prediction {
       const values = valuesOn(composition.frame);
       return { view: withQuick(view, action.exposure_id, current => ({ ...current, revision: (current.revision ?? 0) + 1, composition: composed(composition, values) })) };
     }
+    case 'open':
+    case 'leave':
+    case 'finish':
+      // CR23 PS3: a session action changes the target, not the view (never refused here).
+      return { view };
   }
 }
 
@@ -202,6 +222,8 @@ function apply(view: PhoneSession, action: PhoneAction): Prediction {
  * another session → session_changed (the routes' session guard).
  */
 export function predict(view: PhoneSession, action: PhoneAction): Prediction {
+  // CR23 PS3: a session action is predicted on the target only (PS2): the view passes it unchanged.
+  if (isSessionAction(action)) return { view };
   if (action.session_id !== view.id) return { refused: 'session_changed' };
   const result = apply(view, action);
   return 'view' in result ? { view: settleCurrent(result.view) } : result;

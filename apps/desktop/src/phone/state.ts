@@ -11,7 +11,7 @@ import type { Hello, PhoneComposition, PhoneImage, PhoneSession, PhoneShot, Quic
 import { ratioLabel } from './geometry';
 import { ANSWERED_WITHOUT_REV } from '@/lib/instant/lane';
 import { dropWithDependants as dropPending, settled } from '@/lib/instant/pending';
-import { type PendingAction, predict, shownOf, taken } from './predict';
+import { isSessionAction, type PendingAction, predict, shownOf, taken } from './predict';
 import type { CameraMessage } from './socket';
 
 /** master_plan_live §6: the phone's texts. */
@@ -47,6 +47,24 @@ export const TEXT = {
   framingSaved: 'Framing saved',
   framingChanged: 'Framing changed on the Mac. Open Reframe again.',
   framingInvalid: 'That framing could not be saved.',
+  /** CR23 §6 v13: the Sessions screen (PS5). */
+  searchPlaceholder: 'SKU, title or barcode',
+  openSessions: 'Open sessions',
+  noOpenSessions: 'No open sessions',
+  showMore: 'Show more',
+  sessionsHeading: 'Sessions',
+  searching: 'Searching…',
+  nothingFound: 'Nothing found',
+  published: 'Published',
+  arranged: 'Arranged',
+  /** CR23 §6 v13: shooting (PS6–PS8). */
+  backLabel: 'Sessions',
+  done: 'Done',
+  arrangedNext: 'Arranged — next',
+  sessionsRow: 'Sessions',
+  /** CR23 §6 v13: a refused session action (PS4). */
+  remoteItem: 'Bring this item back on the Mac to shoot it',
+  sessionGone: 'That session is no longer on the Mac',
 } as const;
 
 /** CR13 §6 v8: what the person is told when the Mac (or the phone's own prediction, PL4) refuses an action with `code`. */
@@ -64,6 +82,13 @@ export function refusalNotice(code: string): string {
     case 'camera_not_connected': return TEXT.cameraNotConnected;
     default: return TEXT.failed;
   }
+}
+
+/** CR23 PS4 (§6 v13): the notice of a refused session action (`open`, `leave`, `finish`). */
+export function sessionRefusalNotice(code: string): string {
+  if (code === 'remote_item') return TEXT.remoteItem;
+  if (code === 'not_found') return TEXT.sessionGone;
+  return refusalNotice(code);
 }
 
 /** master_plan_live §6 (v1.3): the composition guides' names (10D Overlay), in the Mac's order. */
@@ -206,6 +231,8 @@ export type Action =
   | { type: 'pending-drop-session'; session_id: number }
   /** PL5 (e): the Mac relaunched: every action not yet answered leaves. */
   | { type: 'pending-drop-unanswered' }
+  /** CR23 PS4: a refused session action leaves with every later session action. */
+  | { type: 'pending-drop-session-actions'; request_id: string }
   | { type: 'camera'; camera: CameraMessage }
   | { type: 'hold'; holding: boolean }
   | { type: 'lock'; locked: boolean }
@@ -273,6 +300,12 @@ export function reduce(state: PhoneState, action: Action): PhoneState {
       return withPending(state, state.mac, state.macRev, state.pending.filter(entry => entry.action.session_id !== action.session_id));
     case 'pending-drop-unanswered':
       return withPending(state, state.mac, state.macRev, state.pending.filter(entry => entry.answered_rev !== null));
+    case 'pending-drop-session-actions': {
+      const at = state.pending.findIndex(entry => entry.request_id === action.request_id);
+      if (at < 0) return state;
+      const kept = [...state.pending.slice(0, at), ...state.pending.slice(at + 1).filter(entry => !isSessionAction(entry.action))];
+      return withPending(state, state.mac, state.macRev, kept);
+    }
     case 'camera':
       return { ...state, camera: action.camera };
     case 'hold':
