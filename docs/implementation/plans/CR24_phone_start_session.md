@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR24 — Sessions from the phone, second part (changelog D32; book 10J LV-D26 (1), (4), (5), (7))
 
-**Tracker:** IMPLEMENTED (2026-12-06, codex) — U1 `b4e3cadf` (SX8–SX10: the Mac's item commands on `session_actions`, start, set fields, six phone routes, `start_session`, `.wasm`) · U2 `89d252e5` (PS9–PS11: groups, start at the tap, the set-fields step, New item, the scan; `zxing-wasm` 3.1.8) · closing gate green once (suite 3,315 ✓, clippy, fmt, sidecar 5/5, typecheck, `npm test` 1,655 ✓); handoff `handoff_CR24_phone_start_session_implement_r1.md`.
+**Tracker:** APPROVED (2026-12-06, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the 28 declared paths (`b4e3cadf^..89d252e5`) + closing `371228e0` (tracker, Review log, handoff); Review-mode Rust 65/65 and vitest 537 ✓ on clean `fb7e3653`; all 27 rows have a boundary test that fails on a wrong outcome; SX8 holds (the nine Mac commands call `session_actions` with unchanged answers); no file under `src/features/sessions/` changed; the decoder loads only at a scan, its wasm from `/assets/` (`prepareZXingModule` overrides kept by `readBarcodes`, read in the installed 3.1.8); start and field writes ride the phone's one lane; no assumption contradicts LV-D26 / §5 SX, PS; H1–H8 hold; 5 backlog notes (`backlog_corrections/CR24_phone_start_session.md`); handoff `handoff_CR24_phone_start_session_review_r1.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -279,3 +279,30 @@ declared phone files; `template_rule_keys` no longer goes through `rules_run`.
 
 **Stamp.** Closing gate once, on `89d252e5`: build ✓ · `cargo test --workspace` 3,315 ✓ (0 failed) · clippy ✓ · fmt ✓ ·
 sidecar stub 5/5 ✓ · typecheck ✓ · `npm test` 227 files / 1,655 ✓.
+
+### 2026-12-06 — review r1 (opus): APPROVED_WITH_NOTES
+**Gate.** Tracker `IMPLEMENTED`; checkpoints `b4e3cadf` (U1), `89d252e5` (U2), closing `371228e0` in `git log`; intention
+`RATIFIED`. Tree at review `fb7e3653`, `git status --porcelain` empty.
+**Perimeter.** `git diff --stat b4e3cadf^ 89d252e5` = 28 paths = the handoff's declared list (the plan's Files + the
+disclosed `fake_commerce.rs`, `cr23_session_actions.rs`, `predict.ts`, `state.ts`, guide 02/04/05); the closing commit holds
+only the plan and the handoff. No file under `src/features/sessions/` and none under `src/phone/__tests__/` but the two
+new CR24 files.
+**Checks (Review mode, once each).** `cargo test -p psm-testkit --test suite -- cr24_phone_start:: cr23_session_actions::
+lv2_phone_http::` 65 ✓; `npx vitest run src/phone src/features/sessions` 537 ✓. The implementer's closing stamp
+(`89d252e5`, no production change since) stands for the full suite, clippy, fmt, sidecar, typecheck, `npm test`.
+**Verified correct.** SX8: the nine Mac commands call `session_actions`; `hit_dto` rebuilds `ItemDto` exactly as the
+removed `search_local` / `search_shop` did; `rule_keys` builds the same `TemplateRulesService` as `rules_run`. SX9: shop →
+`item_pick::adopt` (read before the answer); Mac item → `not_found` / `remote_item`, linked + keyed → `refresh` awaited,
+else a named thread after the answer; New → title trimmed or SKU, `SkuCollision` / `SkuInShop` → 409 `sku_collision`;
+`create_session` reuses; open only with no set field and `open_when_no_fields`, through CR23's checks and switch, one
+`PhoneOpenedSession` for the phone. SX10: set fields = rule keys the form has, `kind_of` = `kindOf`'s fold, `set_in_use`
+= the effective template's `rule_name`; `set_field` refuses non-fields, writes Human / clears as the Mac's step, reads
+after. Routes: GETs through `api`, start and field through `action_by` (memory, turn, `rev` + `session`). Phone: `start` /
+`field` are session actions on the one lane; `targetOf` STARTING → session / none; step on `opened: false`; Start
+shooting = `open` after the field actions; the decoder is a dynamic import at the first scan, its wasm located on
+`/assets/` (`prepareZXingModule` stores the overrides, `readBarcodes` instantiates with them; installed 3.1.8 read).
+Every row C1(a)–C11(b) has a boundary test that fails on a wrong outcome. H1–H8 hold. No assumption contradicts LV-D26
+or §5 SX / PS.
+**Notes (backlog_corrections/CR24_phone_start_session.md).** N1 `start` checks the link with a literal `"shopify"`; N2 the
+phone's item search queues covers for hits it drops; N3 ‹ inert while a start is unanswered; N4 (plan) §4.22's
+`rule_keys` signature; N5 (plan) C1(c)'s fixture needed the fake shop's barcode match.
