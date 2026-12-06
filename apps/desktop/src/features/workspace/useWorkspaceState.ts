@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { onWorkspaceEvents } from '@/services/events';
 import { historyRedo, historyUndo as historyUndoCommand } from '@/services/history';
 import { announce, historyRefusalText, registerActivePhoto, registerUndo, undo as historyUndo } from '@/features/history/useHistory';
-import { onSessionRevision } from '@/lib/instant/changes';
+import { onSessionRevision, rememberedView, rememberView, revisionOf } from '@/lib/instant/changes';
 import { Lane, registerLane } from '@/lib/instant/lane';
 import { dropWithDependants, fold, type Pending } from '@/lib/instant/pending';
 import { RevisionedRead } from '@/lib/instant/revisioned';
@@ -166,20 +166,28 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     setActiveIdState(id);
   }, []);
 
-  // The stored parts, each read by revision (IA8's reading rule; SY3).
+  // The stored parts, each read by revision (IA8's reading rule; SY3). CR22 (IA8 view cache): a session this window
+  // read before shows its remembered parts at once; each part's first "read" is the remembered one (so the reader
+  // holds its `rev`), and the Mac is read only when a higher revision was signalled for the session meanwhile.
   useEffect(() => {
     let alive = true;
-    setView(null);
-    setStoredTemplate(null);
-    storedRef.current = { view: null, template: null };
+    let rememberedSession = rememberedView<SessionView>(sessionId, 'session');
+    let rememberedTemplate = rememberedView<TemplateView | null>(sessionId, 'template');
+    setView(rememberedSession?.view ?? null);
+    setStoredTemplate(rememberedTemplate?.view ?? null);
+    storedRef.current = { view: rememberedSession?.view ?? null, template: rememberedTemplate?.view ?? null };
     const sessionRead = new RevisionedRead<SessionView>({
       read: async () => {
+        const remembered = rememberedSession;
+        rememberedSession = undefined;
+        if (remembered) return { session: remembered.view, rev: remembered.rev };
         const next = await getSessionView(sessionId);
         return { session: next, rev: next?.rev };
       },
       apply: answer => {
         const next = answer.session;
         if (!alive || !next) return;
+        rememberView(sessionId, 'session', next, answer.rev);
         storedRef.current = { ...storedRef.current, view: next };
         setView(next);
         setLoadError(null);
@@ -200,11 +208,15 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     });
     const templateRead = new RevisionedRead<TemplateView>({
       read: async () => {
+        const remembered = rememberedTemplate;
+        rememberedTemplate = undefined;
+        if (remembered) return { session: remembered.view, rev: remembered.rev };
         const next = await getTemplateView(sessionId);
         return { session: next ?? null, rev: next?.rev };
       },
       apply: answer => {
         if (!alive) return;
+        rememberView(sessionId, 'template', answer.session, answer.rev);
         storedRef.current = { ...storedRef.current, template: answer.session };
         setStoredTemplate(answer.session);
       },
@@ -218,6 +230,12 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     templateReadRef.current = templateRead;
     void sessionRead.read();
     void templateRead.read();
+    // A revision signalled while the session was not open: read after the remembered parts (nothing when they hold it).
+    const known = revisionOf(sessionId);
+    if (known !== undefined) {
+      sessionRead.message(known);
+      templateRead.message(known);
+    }
     return () => {
       alive = false;
       if (sessionReadRef.current === sessionRead) sessionReadRef.current = null;
@@ -249,7 +267,9 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     } : current);
     storedRef.current = { ...storedRef.current, view: patch(storedRef.current.view) };
     setView(patch);
-  }, []);
+    const stored = storedRef.current.view;
+    if (stored) rememberView(sessionId, 'session', stored, rememberedView<SessionView>(sessionId, 'session')?.rev ?? stored.rev);
+  }, [sessionId]);
   /** Apply framing's answer (P34): how many took it, and the refused ones by their place in the sequence. */
   const appliedToast = useCallback((skipped: readonly number[], result: { applied: number[]; refused: { photo_id: number }[] }) => {
     const sequence = displaySequence(photosRef.current);

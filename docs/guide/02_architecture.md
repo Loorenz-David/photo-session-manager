@@ -1394,6 +1394,19 @@ history labels, publish state). "Arranged — next" (`Header.tsx::arrangeAtTap`)
 the tap and sends `session_arrange_next` on the session's lane (`laneOf`, after what was made before it), toasting
 its end.
 
+**The view cache (CR22·U3, IA8; book 11 decision 3 "opening and switching sessions").** `changes.ts` also remembers,
+for this run only, the last stored session view and template view (each with its `rev`) of up to eight sessions
+(`rememberView` / `rememberedView`; the least recently stored is forgotten), and the rows the Sessions page and the
+side panel last showed (`rememberRows` / `rememberedRow`). `useWorkspaceState` shows a remembered session's parts at
+once; each part's reader takes the remembered view as its first "read" (so it holds that `rev`), then
+`message(revisionOf(session))` reads the Mac only when a higher revision was signalled while the session was closed.
+The header shows a never-opened session's name and SKU from its remembered row while `session_row` is on its way.
+`forgetViews()` clears views, rows and the signalled revisions; `src/test/setup.ts` calls it after every test (each
+test is a fresh app run with its own fake Mac). Starting a session (`NewSessionDialog`) awaits only local steps: the
+rule keys are asked alongside `createSession`; a linked item's `refresh_item` runs alongside and is awaited only when
+the properties step shows (SH1, card 1 of CR22), otherwise its values land in the background (SH2); a shop hit is
+adopted first (its local id is needed).
+
 `psm_core::events::AppEvent` → `EventHub` (integrations `lib.rs`) → `TauriEvents::emit` (desktop
 `lib.rs`) → Tauri event names: `session_changed`, `photo_added`, `photo_changed`, `publish_progress`,
 `export_progress`, `health_changed`, `camera_status_changed` (payload `CameraStatusResponse`),

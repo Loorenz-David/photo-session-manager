@@ -170,33 +170,38 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
 
   /**
    * CR9 NS: once the session exists, the fields its type's rules use (only those, in rule order) are shown first.
-   * No rule keys, or a failed read, opens the session at once (never blocks a session).
+   * No rule keys, or a failed read, opens the session at once (never blocks a session). CR22 (book 11 decision 3,
+   * "starting a new session"; SH1): `keys` was asked alongside `createSession`; a linked item's shop read (`refreshed`)
+   * is awaited only when the properties step shows (SH1: the shop's values before the step), otherwise its values
+   * land in the background (SH2).
    */
-  async function proceed(item: Item, sessionId: number) {
-    let keys: string[] = [];
-    try { keys = item.item_type.trim() ? await templateRuleKeys(item.item_type) : []; } catch { keys = []; }
-    if (keys.length === 0) { onOpened(sessionId); return; }
+  async function proceed(item: Item, sessionId: number, keys: Promise<string[]>, refreshed: Promise<Item> | null = null) {
+    if ((await keys).length === 0) { onOpened(sessionId); return; }
+    const current = refreshed ? await refreshed : item;
     let fields: FormField[] = [];
     try {
-      const all = (await getForm(item.id)).groups.flatMap(group => group.fields);
-      fields = keys.flatMap(key => all.filter(field => field.definition.key === key).slice(0, 1));
+      const all = (await getForm(current.id)).groups.flatMap(group => group.fields);
+      fields = (await keys).flatMap(key => all.filter(field => field.definition.key === key).slice(0, 1));
     } catch { fields = []; }
     if (fields.length === 0) { onOpened(sessionId); return; }
-    setStep({ item, sessionId, fields });
+    setStep({ item: current, sessionId, fields });
   }
 
+  /** The keys the item type's rules use (none on a failed read). */
+  const ruleKeysOf = (item: Item): Promise<string[]> => (item.item_type.trim() ? templateRuleKeys(item.item_type).catch(() => []) : Promise.resolve([]));
+
   const openAction = useAction(async (item: Item) => {
-    let local = item;
     if (item.id === 0 && item.external_id) {
-      local = await adoptItem(item.external_id);
-    } else if (item.origin === 'linked') {
-      try {
-        local = await refreshItem(item.id);
-      } catch {
-        // A shop refresh is best effort; a saved local item can still start a session.
-      }
+      // A shop hit becomes a local item first (its id is what the session needs).
+      const local = await adoptItem(item.external_id);
+      const keys = ruleKeysOf(local);
+      await proceed(local, (await createSession(local.id)).id, keys);
+      return;
     }
-    await proceed(local, (await createSession(local.id)).id);
+    // A shop refresh is best effort; a saved local item can still start a session.
+    const refreshed = item.origin === 'linked' ? refreshItem(item.id).catch(() => item) : null;
+    const keys = ruleKeysOf(item);
+    await proceed(item, (await createSession(item.id)).id, keys, refreshed);
   }, failure => setError(errorText(failure)));
 
   function openExisting(item: Item) {
@@ -205,7 +210,8 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
 
   const createAction = useAction(async () => {
     const item = await createItem({ sku: typedSku, title, itemType });
-    await proceed(item, (await createSession(item.id)).id);
+    const keys = ruleKeysOf(item);
+    await proceed(item, (await createSession(item.id)).id, keys);
   }, failure => setError(errorText(failure)));
 
   const shopCount = results.filter(inShop).length;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { Search, X } from 'lucide-react';
 import { useDebounced } from '@/lib/keyboard';
-import { revisionedLoad } from '@/lib/instant/changes';
+import { rememberRows, revisionedLoad } from '@/lib/instant/changes';
 import { onSessionsChanged } from '@/services/events';
 import { listSessions } from '@/services/sessions';
 import { Thumb } from '@/features/sessions/HoverPreview';
@@ -56,6 +56,7 @@ export function SessionsPanel({ currentSessionId, onClose }: { currentSessionId:
     load.current = () => listSessions({ filter: 'all', query: debounced || null })
       .then(list => {
         if (!alive) return;
+        rememberRows(list.groups.flatMap(group => group.rows));
         setRows(list.groups.flatMap(group => group.rows).filter(row => row.id !== currentSessionId));
       })
       .catch(() => undefined);

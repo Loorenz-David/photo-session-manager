@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/tooltip';
 import { ActionButton } from '@/components/ui/action-button';
 import { integrationKind, onExportProgress, openExportFolder, runExport } from '@/services/export';
-import { arrangeNext, sessionRow } from '@/services/sessions';
+import { arrangeNext, sessionRow, type SessionRow } from '@/services/sessions';
 import { CameraDot } from './CameraDot';
 import { ThemeToggle, type Theme } from './ThemeToggle';
 import { PublishPopover } from '@/features/publish/PublishPopover';
@@ -19,7 +19,7 @@ import { ResearchPill, WriterPill, useResearchOverview } from '@/features/sessio
 import { ChangedPill } from '@/features/sessions/ChangedPill';
 import { SessionActionsMenu } from '@/features/sessions/DeleteSession';
 import { requestTexts, showsNextToReview } from '@/features/sessions/reviewQueue';
-import { onSessionRevision, revisionedLoad } from '@/lib/instant/changes';
+import { onSessionRevision, rememberedRow, revisionedLoad } from '@/lib/instant/changes';
 import { laneOf, Lane } from '@/lib/instant/lane';
 import type { ArrangeOnLane, LaneAction } from '@/features/workspace/useWorkspaceState';
 import { ConversationsButton } from '@/features/conversations/ConversationsButton';
@@ -76,19 +76,25 @@ function arrangeAtTap(sessionId: number, onNewSession: () => void): void {
   lane.add(action);
 }
 
-/** Item type (or title until a type is set) and SKU of the open session, read from the sessions list. */
+const identityOf = (row: SessionRow): SessionIdentity => ({ name: row.item_type || row.title, sku: row.sku, arranged: row.arranged, archived: row.label.kind === 'archived', changes: row.changes ?? null });
+
+/**
+ * Item type (or title until a type is set) and SKU of the open session, read from the sessions list. CR22 (IA8): the
+ * row a list last showed for it is shown at once, while the session's own row is on its way.
+ */
 function useSessionIdentity(sessionId?: number): [SessionIdentity | null, () => void] {
   const [identity, setIdentity] = useState<SessionIdentity | null>(null);
   const [version, setVersion] = useState(0);
   useEffect(() => {
-    setIdentity(null);
+    const listed = sessionId ? rememberedRow(sessionId) : undefined;
+    setIdentity(listed ? identityOf(listed) : null);
   }, [sessionId]);
   useEffect(() => {
     if (!sessionId || sessionId === 1) return;
     let alive = true;
     const load = () => sessionRow(sessionId)
       .then(row => {
-        if (alive && row) setIdentity({ name: row.item_type || row.title, sku: row.sku, arranged: row.arranged, archived: row.label.kind === 'archived', changes: row.changes ?? null });
+        if (alive && row) setIdentity(identityOf(row));
       })
       .catch(() => undefined);
     void load();
