@@ -13,7 +13,11 @@ import type { WorkspaceEvent } from '@/services/events';
 import type { Photo, SessionView } from '@/services/photos';
 import type { TemplateView } from '@/services/templates';
 
-const delivered = vi.hoisted(() => ({ workspace: [] as ((event: WorkspaceEvent) => void)[] }));
+const delivered = vi.hoisted(() => ({
+  workspace: [] as ((event: WorkspaceEvent) => void)[],
+  /** The window's one `session_rev` listener (`lib/instant/changes.ts`, made once per file). */
+  revisions: [] as ((event: { session_id: number; rev: number }) => void)[],
+}));
 
 vi.mock('@/services/photos', () => ({
   getSessionView: vi.fn(),
@@ -39,6 +43,7 @@ vi.mock('@/services/sessions', async importOriginal => ({
   previewUrl: (path: string) => `asset://${path}`,
 }));
 vi.mock('@/services/events', () => ({
+  onSessionRev: vi.fn(async (handler: (event: { session_id: number; rev: number }) => void) => { delivered.revisions.push(handler); return () => undefined; }),
   onWorkspaceEvents: vi.fn(async (handler: (event: WorkspaceEvent) => void) => { delivered.workspace.push(handler); return () => undefined; }),
   onPictureReady: vi.fn(async () => () => undefined),
   onBringBack: vi.fn(async () => () => undefined),
@@ -339,7 +344,7 @@ describe('CR21·C12 an answered action leaves by revision', () => {
     expect(conditionOrder()).toEqual([CONDITION_1, CONDITION_2, BACK_PHOTO]);
     // Nothing is pending any more: a later stored view (the change undone elsewhere, rev 13) shows as it is.
     Object.assign(mac, { spec: START, rev: 13 });
-    await act(async () => { delivered.workspace.forEach(handler => handler({ kind: 'session_changed', session_id: SESSION } as WorkspaceEvent)); });
+    await act(async () => { delivered.revisions.forEach(handler => handler({ session_id: SESSION, rev: 13 })); });
     await waitFor(() => expect(mainOrder()).toEqual([FRONT_PHOTO, BACK_PHOTO, EXTRA]));
     expect(conditionOrder()).toEqual([CONDITION_1, CONDITION_2]);
   });

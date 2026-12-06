@@ -7,6 +7,7 @@ import { rangeStart, type TimeRange } from '@/lib/format';
 import { useDebounced, useKeyboard } from '@/lib/keyboard';
 import { usePageData } from '@/lib/pending';
 import type { SessionFilter } from '@/services/bindings';
+import { revisionedLoad } from '@/lib/instant/changes';
 import { onLabelsChanged, onSessionsChanged } from '@/services/events';
 import { labelsSummary } from '@/services/labels';
 import { PublishPopover } from '@/features/publish/PublishPopover';
@@ -85,11 +86,14 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
   useEffect(() => {
     let alive = true;
     let unlisten: (() => void) | undefined;
-    onSessionsChanged(() => void latestLoad.current())
+    // IA8: at most one read in flight and one more after it, however many sessions changed meanwhile.
+    const follower = revisionedLoad(() => latestLoad.current());
+    onSessionsChanged(rev => follower.offer(rev))
       .then(off => (alive ? (unlisten = off) : off()))
       .catch(() => undefined);
     return () => {
       alive = false;
+      follower.stop();
       unlisten?.();
     };
   }, []);

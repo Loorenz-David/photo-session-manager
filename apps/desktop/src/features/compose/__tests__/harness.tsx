@@ -16,6 +16,9 @@ const delivered = vi.hoisted(() => ({
   workspace: [] as ((event: WorkspaceEvent) => void)[],
   photoAdded: [] as ((event: PhotoEvent) => void)[],
   fileDrop: [] as ((event: FileDropEvent) => void)[],
+  /** CR21 IA8: the window's one `session_rev` listener (made once per file, so never cleared). */
+  revisions: [] as ((event: { session_id: number; rev: number }) => void)[],
+  rev: 100,
 }));
 
 vi.mock('@/services/photos', () => ({
@@ -47,6 +50,10 @@ vi.mock('@/services/sessions', async importOriginal => ({
 vi.mock('@/services/items', () => ({ searchItems: vi.fn(), searchItemsShop: vi.fn(async () => []), nextSku: vi.fn(), createItem: vi.fn(), adoptItem: vi.fn(), listItemTypes: vi.fn(async () => { throw { code: 'no_integration' }; }), refreshItem: vi.fn() }));
 vi.mock('@/services/camera', () => ({ cameraStatus: vi.fn(), cameraRetry: vi.fn() }));
 vi.mock('@/services/events', () => ({
+  onSessionRev: vi.fn(async (handler: (event: { session_id: number; rev: number }) => void) => {
+    delivered.revisions.push(handler);
+    return () => undefined;
+  }),
   onSessionsChanged: vi.fn(async () => () => undefined),
   onResearchChanged: vi.fn(async () => () => undefined),
   onCameraStatus: vi.fn(async () => () => undefined),
@@ -271,4 +278,13 @@ afterEach(() => {
   vi.mocked(setComposition).mockReset();
 });
 
-export { delivered };
+/**
+ * A change on the Mac as the window hears it (CR21 IA4, IA8): the event, and the session's signal with the next
+ * revision (the hub takes one before it calls the bridge).
+ */
+function announce(event: WorkspaceEvent) {
+  delivered.workspace.forEach(send => send(event));
+  delivered.revisions.forEach(send => send({ session_id: event.session_id, rev: ++delivered.rev }));
+}
+
+export { announce, delivered };

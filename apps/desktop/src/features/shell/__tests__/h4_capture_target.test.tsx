@@ -40,7 +40,10 @@ vi.mock('@/services/conversations', () => ({
   conversationDiscard: vi.fn(),
   conversationMarkAnswered: vi.fn(),
 }));
+/** CR21 IA8: the window's one `session_rev` listener (`lib/instant/changes.ts`, made once per file); a change of a session is a signal. */
+const revisions = vi.hoisted(() => ({ handlers: [] as ((event: { session_id: number; rev: number }) => void)[], next: 100 }));
 vi.mock('@/services/events', () => ({
+  onSessionRev: vi.fn(async (handler: (event: { session_id: number; rev: number }) => void) => { revisions.handlers.push(handler); return () => undefined; }),
   onSessionsChanged: vi.fn(async () => () => undefined),
   onCameraStatus: vi.fn(async () => () => undefined),
   onWorkspaceEvents: vi.fn(async (handler: (event: WorkspaceEvent) => void) => { delivered.workspace.push(handler); return () => undefined; }),
@@ -282,7 +285,7 @@ async function go(hash: string) {
 }
 
 function sessionChanged(sessionId: number) {
-  act(() => delivered.workspace.forEach(handler => handler({ kind: 'session_changed', session_id: sessionId })));
+  act(() => revisions.handlers.forEach(handler => handler({ session_id: sessionId, rev: ++revisions.next })));
 }
 
 /** Session 3 open with its activation made, then archived session 7 opened by an ordinary navigation. */

@@ -4,7 +4,8 @@
  * `<page>-<n>` (PL4's form: `page` 8 base-36 characters drawn when the lane is made, `n` from 1). The lane keeps the
  * pending list (`Pending<A>`); the subject's owner folds it over its stored view (`pending.ts`) and decides, at a
  * refusal, which later actions leave with it. The Mac has no resend and no bound (IA5 (c)): a local command always
- * answers or rejects.
+ * answers or rejects. A lane outlives the view that made it (what was made is still sent after the view closes);
+ * `registerLane` makes it the subject's lane for other parts of the window (the header's "Arranged — next").
  */
 import type { Pending } from './pending';
 
@@ -35,7 +36,6 @@ export class Lane<A> {
   private count = 0;
   private list: Pending<A>[] = [];
   private inFlight: string | null = null;
-  private closed = false;
 
   constructor(readonly subject: string, private readonly transport: LaneTransport<A>) {}
 
@@ -80,14 +80,9 @@ export class Lane<A> {
     if (next.length !== this.list.length || next.some((entry, index) => entry !== this.list[index])) this.set(next);
   }
 
-  /** The lane's subject closed (the session left): nothing more is sent. */
-  close(): void {
-    this.closed = true;
-  }
-
   /** IA1: sends the first unsent action when none is in flight. */
   private pump(): void {
-    if (this.closed || this.inFlight !== null) return;
+    if (this.inFlight !== null) return;
     const next = this.list.find(entry => !entry.sent);
     if (!next) return;
     const id = next.request_id;
@@ -119,4 +114,20 @@ export class Lane<A> {
       },
     );
   }
+}
+
+/** IA1: the lane of each subject in use in this window (one per subject). */
+const lanes = new Map<string, Lane<unknown>>();
+
+/** `lane` is its subject's lane until the returned function is called (by the view that made it, when it closes). */
+export function registerLane<A>(lane: Lane<A>): () => void {
+  lanes.set(lane.subject, lane as Lane<unknown>);
+  return () => {
+    if (lanes.get(lane.subject) === lane) lanes.delete(lane.subject);
+  };
+}
+
+/** The lane of `subject`, when a view in use keeps one. */
+export function laneOf<A>(subject: string): Lane<A> | undefined {
+  return lanes.get(subject) as Lane<A> | undefined;
 }

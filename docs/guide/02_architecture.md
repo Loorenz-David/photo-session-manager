@@ -429,8 +429,8 @@ wrapper `services/search.ts`. Saved pages:
   assign, template actions) behind `BringBackDialog` (question, progress, failure with Try again). `PublishPopover`
   shows the details-only line and **Publish details** when every item is `details_only`. `ArchivedView` and
   `item_archive_get` are gone.
-- **Frontend** (`features/workspace/`): `useTemplateView.ts` (re-reads `template_session_view` on
-  `photo_added`, `photo_changed`, `session_changed`), `ContainerGrid.tsx` (faded numbered containers with
+- **Frontend** (`features/workspace/`): `useWorkspaceState.ts` reads `template_session_view` with the session view
+  (CR21: at the session's `session_rev`; shown with the lane's pending actions predicted on it), `ContainerGrid.tsx` (faded numbered containers with
   their black-and-white example and "Shot n"; the container of `TemplateView.next_shot` is outlined "Next"),
   `TemplateInfoDialog.tsx` (the info button; Final order / Shooting order switch, next shot marked), `TemplateWarning.tsx` (the warning, Back to template,
   Shift the rest back), `templateDrop.ts` (`dropAction`: which drops are template drops), wired in
@@ -1365,6 +1365,20 @@ session's last change. Events are synchronous, so a command's answer that reads 
 what it announced; `session_get` and `template_session_view` read it **before** they build (SY1's reading rule). The
 phone's `rev` is the same counter (`Feed::rev` = `of(active)`).
 
+**Told once, read once (CR21·U3, IA8).** `apps/desktop/src/lib/instant/changes.ts` is the window's one `session_rev`
+listener (`services/events.ts::onSessionRev`): it keeps each session's highest `rev` and tells the views that follow one
+session (`onSessionRevision`: the workspace's session view and template view in `useWorkspaceState`, the remote item
+`useRemoteItem`, the header's session row) or any session (`onAnyRevision`, through `onSessionsChanged`, which also
+passes `publish_progress` and `research_changed` without a revision: the Sessions page, `SessionsPanel`, the review
+queue, `usePublish`, `useResearchOverview`, the visit bar). Each reads through `RevisionedRead` (the phone's SY3 rules):
+a signal it already holds starts nothing; one read in flight at most and one more after it; a read that brings nothing
+newer ends the chase. A view without its own revision (the lists, a session's row) uses `revisionedLoad`: its revision
+is the highest it was offered when its read started. No view re-reads on `session_changed`, `photo_added`,
+`photo_changed` or `history_changed` any more (they stay emitted: arrival toasts, the new capture becoming active, the
+history labels, publish state). "Arranged — next" (`Header.tsx::arrangeAtTap`) opens `#/` and the New session dialog at
+the tap and sends `session_arrange_next` on the session's lane (`laneOf`, after what was made before it), toasting
+its end.
+
 `psm_core::events::AppEvent` → `EventHub` (integrations `lib.rs`) → `TauriEvents::emit` (desktop
 `lib.rs`) → Tauri event names: `session_changed`, `photo_added`, `photo_changed`, `publish_progress`,
 `export_progress`, `health_changed`, `camera_status_changed` (payload `CameraStatusResponse`),
@@ -1388,8 +1402,7 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
 - `features/`: `shell` (Header, CameraDot/CameraCard, NotificationsBell, ArrivalToasts, ThemeToggle),
   `sessions` (list, filters, batch bar, NewSessionDialog), `workspace` (Stage, PhotoGrid, PhotoPanel,
   SessionsPanel, review buttons/keys/swipe, ArchivedView, `useWorkspaceState.ts`, `order.ts`,
-  `outputs.ts`; shooting templates: ContainerGrid, TemplateInfoDialog, TemplateWarning, `templateDrop.ts`,
-  `useTemplateView.ts`), `compose` (editor; see above), `form` (FormDialog, StepTabs, MetafieldInput, kinds,
+  `outputs.ts`; shooting templates: ContainerGrid, TemplateInfoDialog, TemplateWarning, `templateDrop.ts`), `compose` (editor; see above), `form` (FormDialog, StepTabs, MetafieldInput, kinds,
   ItemTypePicker, StockFields, AI pills, AiReviewTab, ResearchPanel; CR17 IR: `useReviewDecisions.ts` holds the AI
   review's pending decisions: `FormBody` shows `predictForm(stored form, pending)` everywhere (list, counts, fields,
   "checked" state), the calls run one at a time on `FormDialog`'s action queue, one `getForm` when the last finishes,

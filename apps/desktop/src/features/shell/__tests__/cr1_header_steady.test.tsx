@@ -10,7 +10,9 @@ const mock = vi.hoisted(() => ({
   publishLabel: null as null | { kind: 'publishing'; value: number },
 }));
 vi.mock('@/services/sessions', () => ({ sessionRow: mock.sessionRow, arrangeNext: mock.arrangeNext }));
-vi.mock('@/services/events', () => ({ onSessionsChanged: mock.onSessionsChanged }));
+/** CR21 IA8: the window's one `session_rev` listener (`lib/instant/changes.ts`, made once per file); a change of a session is a signal. */
+const revisions = vi.hoisted(() => ({ handlers: [] as ((event: { session_id: number; rev: number }) => void)[], next: 100 }));
+vi.mock('@/services/events', () => ({ onSessionsChanged: mock.onSessionsChanged, onSessionRev: vi.fn(async (handler: (event: { session_id: number; rev: number }) => void) => { revisions.handlers.push(handler); return () => undefined; }) }));
 vi.mock('@/services/research', () => ({ researchOverview: mock.researchOverview }));
 vi.mock('@/services/export', () => ({ integrationKind: mock.integrationKind, onExportProgress: vi.fn(async () => () => undefined), openExportFolder: vi.fn(), runExport: vi.fn() }));
 vi.mock('@/features/publish/usePublish', () => ({ usePublish: () => ({ failedCount: 0, label: mock.publishLabel, notifications: [], refresh: async () => undefined }) }));
@@ -90,8 +92,8 @@ it('cr1_c3b_session_change_reloads_one_row', async () => {
   mock.sessionRow.mockResolvedValueOnce(row(false)).mockResolvedValueOnce(row(true));
   mock.integrationKind.mockResolvedValue(null); mock.researchOverview.mockResolvedValue([]);
   show(); await screen.findByText('Arranged — next');
-  await waitFor(() => expect(mock.handlers.length).toBeGreaterThan(0));
-  mock.handlers.forEach(handler => handler());
+  await waitFor(() => expect(revisions.handlers.length).toBeGreaterThan(0));
+  revisions.handlers.forEach(handler => handler({ session_id: 5, rev: ++revisions.next }));
   await waitFor(() => expect(screen.getByText('Arranged ✓ — next')).toBeInTheDocument());
   expect(mock.sessionRow).toHaveBeenCalledTimes(2);
 });

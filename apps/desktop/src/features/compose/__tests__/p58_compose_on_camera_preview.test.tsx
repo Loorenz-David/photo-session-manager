@@ -1,5 +1,5 @@
 // The harness registers the service mocks; it must be evaluated before this file's own service imports.
-import { composition, compose, delivered, layoutStage, openWorkspace, photo, SESSION, stage, tile, view } from './harness';
+import { composition, compose, layoutStage, openWorkspace, photo, SESSION, stage, tile, view, announce } from './harness';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { commands } from '@/services/bindings';
@@ -56,7 +56,7 @@ describe('P58 compose on the camera preview', () => {
     await openWorkspace([view([camera]), view([adjusted])]);
     await compose();
     expect(screen.getByText(NOTE)).toBeVisible();
-    await act(async () => delivered.workspace.forEach(send => send({ kind: 'photo_changed', photo_id: 1, session_id: SESSION })));
+    await act(async () => announce({ kind: 'photo_changed', photo_id: 1, session_id: SESSION }));
     await waitFor(() => expect(editorImage()).toHaveAttribute('src', 'asset:///previews/1/adjusted-1.jpg'));
     expect(stage()).not.toBeNull();
     expect(editorImage()).not.toHaveAttribute('data-swapped');

@@ -10,6 +10,9 @@ const delivered = vi.hoisted(() => ({
   workspace: [] as ((event: WorkspaceEvent) => void)[],
   photoAdded: [] as ((event: PhotoEvent) => void)[],
   fileDrop: [] as ((event: FileDropEvent) => void)[],
+  /** CR21 IA8: the window's one `session_rev` listener (made once per file, so never cleared). */
+  revisions: [] as ((event: { session_id: number; rev: number }) => void)[],
+  rev: 100,
 }));
 
 vi.mock('@/services/photos', () => ({
@@ -35,6 +38,10 @@ vi.mock('@/services/sessions', async importOriginal => ({
 vi.mock('@/services/items', () => ({ searchItems: vi.fn(), searchItemsShop: vi.fn(async () => []), nextSku: vi.fn(), createItem: vi.fn(), adoptItem: vi.fn(), listItemTypes: vi.fn(async () => { throw { code: 'no_integration' }; }), refreshItem: vi.fn() }));
 vi.mock('@/services/camera', () => ({ cameraStatus: vi.fn(), cameraRetry: vi.fn() }));
 vi.mock('@/services/events', () => ({
+  onSessionRev: vi.fn(async (handler: (event: { session_id: number; rev: number }) => void) => {
+    delivered.revisions.push(handler);
+    return () => undefined;
+  }),
   onSessionsChanged: vi.fn(async () => () => undefined),
   onCameraStatus: vi.fn(async () => () => undefined),
   onWorkspaceEvents: vi.fn(async (handler: (event: WorkspaceEvent) => void) => {
@@ -105,6 +112,12 @@ if (!('PointerEvent' in window)) {
 }
 
 const SESSION = 5;
+
+/** A change on the Mac as the window hears it (CR21 IA4, IA8): the event, and the session's signal with the next revision. */
+function announce(event: WorkspaceEvent) {
+  delivered.workspace.forEach(handler => handler(event));
+  delivered.revisions.forEach(handler => handler({ session_id: event.session_id, rev: ++delivered.rev }));
+}
 const ITEM: ItemDto_Serialize = { id: 50, sku: 'OAK-1', folder_key: 'OAK-1', barcode: null, item_type: 'Chair', title: 'Oak chair', origin: 'local', external_id: null, created_at: 0, updated_at: 0 };
 
 function photo(id: number, classification: Photo['classification'], extra: Partial<Photo> = {}): Photo {
@@ -307,7 +320,7 @@ describe('Candidate C9 a capture arriving in the open session (ch04 S-C)', () =>
     await openWorkspace([view([first]), view([first, arrived])]);
     expect(activeTile()).toBe(1);
 
-    await act(async () => delivered.workspace.forEach(handler => handler({ kind: 'photo_added', photo_id: 2, session_id: SESSION })));
+    await act(async () => announce({ kind: 'photo_added', photo_id: 2, session_id: SESSION }));
     await waitFor(() => expect(activeTile()).toBe(2));
 
     press('c');
@@ -401,7 +414,7 @@ describe('C3 stage: Original / Adjusted', () => {
     await openWorkspace([view([pending]), view([{ ...pending, adjusted_preview_path: '/previews/1/adjusted-2.jpg' }])]);
     expect(screen.queryByAltText('Adjusted')).toBeNull();
 
-    await act(async () => delivered.workspace.forEach(handler => handler({ kind: 'photo_changed', photo_id: 1, session_id: SESSION })));
+    await act(async () => announce({ kind: 'photo_changed', photo_id: 1, session_id: SESSION }));
 
     const adjusted = await screen.findByAltText('Adjusted');
     expect(adjusted).toHaveAttribute('src', 'asset:///previews/1/adjusted-2.jpg');

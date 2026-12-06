@@ -19,7 +19,9 @@ import { ResearchPill, WriterPill, useResearchOverview } from '@/features/sessio
 import { ChangedPill } from '@/features/sessions/ChangedPill';
 import { SessionActionsMenu } from '@/features/sessions/DeleteSession';
 import { requestTexts, showsNextToReview } from '@/features/sessions/reviewQueue';
-import { onSessionsChanged } from '@/services/events';
+import { onSessionRevision, revisionedLoad } from '@/lib/instant/changes';
+import { laneOf, Lane } from '@/lib/instant/lane';
+import type { ArrangeOnLane, LaneAction } from '@/features/workspace/useWorkspaceState';
 import { ConversationsButton } from '@/features/conversations/ConversationsButton';
 import { LabelPill } from '@/features/labels/LabelPill';
 import { useSessionLabels } from '@/features/labels/useSessionLabels';
@@ -41,6 +43,39 @@ type HeaderProps = {
 
 type SessionIdentity = { name: string; sku: string; arranged: boolean; archived: boolean; changes: PublishedChanges | null };
 
+/**
+ * Book 11 decision 3 (CR21): "Arranged — next" opens the Sessions page and the New session dialog at the tap; the
+ * session is marked arranged in the background, on its lane (after what was made before it), with a request id. Its
+ * end is a toast: "Arranged · AI research queued" / "Arranged", or "Could not mark the session arranged: <message>"
+ * without taking the person back.
+ */
+function arrangeAtTap(sessionId: number, onNewSession: () => void): void {
+  window.location.hash = '#/';
+  onNewSession();
+  const action: ArrangeOnLane = {
+    kind: 'arrange',
+    session_id: sessionId,
+    photo_id: null,
+    answered: done => { toast.success(done.research_queued ? 'Arranged · AI research queued' : 'Arranged'); },
+    refused: error => { toast.error(`Could not mark the session arranged: ${(error as Error)?.message ?? String(error)}`); },
+  };
+  const subject = `session:${sessionId}`;
+  // No workspace keeps the session's lane (the header alone): a lane for this action.
+  const lane = laneOf<LaneAction>(subject) ?? new Lane<LaneAction>(subject, {
+    send: async (_action, id) => {
+      const done = await arrangeNext(sessionId, id);
+      action.answered(done);
+      return done?.rev;
+    },
+    changed: () => undefined,
+    refused: (entry, error, pending) => {
+      action.refused(error);
+      return pending.filter(candidate => candidate !== entry);
+    },
+  });
+  lane.add(action);
+}
+
 /** Item type (or title until a type is set) and SKU of the open session, read from the sessions list. */
 function useSessionIdentity(sessionId?: number): [SessionIdentity | null, () => void] {
   const [identity, setIdentity] = useState<SessionIdentity | null>(null);
@@ -51,31 +86,22 @@ function useSessionIdentity(sessionId?: number): [SessionIdentity | null, () => 
   useEffect(() => {
     if (!sessionId || sessionId === 1) return;
     let alive = true;
-    sessionRow(sessionId)
+    const load = () => sessionRow(sessionId)
       .then(row => {
         if (alive && row) setIdentity({ name: row.item_type || row.title, sku: row.sku, arranged: row.arranged, archived: row.label.kind === 'archived', changes: row.changes ?? null });
       })
       .catch(() => undefined);
+    void load();
+    // A10: "Changed after publishing" follows the session live (a late photo, an undo); IA8: at its session's signals,
+    // at most one read per change.
+    const follower = revisionedLoad(load);
+    const stop = onSessionRevision(sessionId, rev => follower.offer(rev));
     return () => {
       alive = false;
+      follower.stop();
+      stop();
     };
   }, [sessionId, version]);
-  // A10: "Changed after publishing" follows the session live (a late photo, an undo).
-  useEffect(() => {
-    if (!sessionId || sessionId === 1) return;
-    let unlisten: (() => void) | undefined;
-    let alive = true;
-    onSessionsChanged(() => setVersion(v => v + 1))
-      .then(stop => {
-        if (alive) unlisten = stop;
-        else stop();
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-      unlisten?.();
-    };
-  }, [sessionId]);
   return [identity, () => setVersion(v => v + 1)];
 }
 
@@ -231,16 +257,7 @@ export function Header({ sessionId, theme, onThemeChange, onNewSession, onAssign
                   Next to review ({reviewQueue.left} left) <ArrowRight />
                 </Button>
               ) : (
-                <ActionButton action={async () => {
-                  try {
-                    const done = await arrangeNext(sessionId);
-                    window.location.hash = '#/';
-                    onNewSession();
-                    toast.success(done.research_queued ? 'Arranged · AI research queued' : 'Arranged');
-                  } catch (error) {
-                    toast.error((error as Error).message);
-                  }
-                }}>{identity.arranged ? 'Arranged ✓ — next' : 'Arranged — next'}</ActionButton>
+                <Button onClick={() => arrangeAtTap(sessionId, onNewSession)}>{identity.arranged ? 'Arranged ✓ — next' : 'Arranged — next'}</Button>
               ))}
             </span>
             <span data-header-slot="output" className="header-slot-output">

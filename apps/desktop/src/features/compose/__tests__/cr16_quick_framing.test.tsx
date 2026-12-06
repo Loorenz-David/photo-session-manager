@@ -4,7 +4,7 @@
 // containers A (final 1, shoot 2) and B (final 2, shoot 1); B's shot is on its way (exposure 51) with its quick picture
 // `/q/51.jpg` and the framing V on the 1024 × 680 live frame at revision 0.
 // The harness registers the service mocks; it must be evaluated before this file's own service imports.
-import { compose, composition, delivered, layoutStage, openWorkspace, photo, SESSION, stage, view } from './harness';
+import { compose, composition, layoutStage, openWorkspace, photo, SESSION, stage, view, announce } from './harness';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { commands, type TemplateViewDto_Serialize } from '@/services/bindings';
@@ -103,7 +103,7 @@ describe('CR16·C13 the saves follow the subject', () => {
     await key('ArrowRight');
     expect(commands.exposureCompositionSet).toHaveBeenCalledTimes(1);
     vi.mocked(getSessionView).mockResolvedValue(view([photo(1, 'main', { position: 1 }), nine(px)]));
-    await act(async () => delivered.workspace.forEach(send => send({ kind: 'photo_added', photo_id: 9, session_id: SESSION })));
+    await act(async () => announce({ kind: 'photo_added', photo_id: 9, session_id: SESSION }));
     await waitFor(() => expect(document.querySelector('[data-photo-id="9"]')).not.toBeNull());
     expect(editorImage()).toHaveAttribute('src', 'asset:///q/51.jpg');
     await key('ArrowRight');

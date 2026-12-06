@@ -2,11 +2,19 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Photo } from '@/services/photos';
-import type { WorkspaceEvent } from '@/services/events';
 import type { TemplateView } from '@/services/templates';
 
 vi.mock('@/services/templates', () => ({ getTemplateView: vi.fn() }));
-vi.mock('@/services/events', () => ({ onWorkspaceEvents: vi.fn() }));
+const signals = vi.hoisted(() => ({ rev: [] as ((event: { session_id: number; rev: number }) => void)[] }));
+vi.mock('@/services/events', () => ({
+  onWorkspaceEvents: vi.fn(),
+  onSessionRev: vi.fn(async (handler: (event: { session_id: number; rev: number }) => void) => { signals.rev.push(handler); return () => undefined; }),
+}));
+vi.mock('@/services/photos', () => ({ getSessionView: vi.fn(async () => ({ rev: 10, session: { id: 7 }, item: null, photos: [] })) }));
+vi.mock('@/services/history', () => ({
+  historyGet: vi.fn(async () => ({ undo: null, redo: null })), historyUndo: vi.fn(), historyRedo: vi.fn(),
+  editMenuSet: vi.fn(async () => undefined), onHistoryChanged: vi.fn(async () => () => undefined), onEditMenu: vi.fn(async () => () => undefined),
+}));
 vi.mock('@/services/sessions', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/sessions')>()),
   previewUrl: (path: string) => `asset://${path}`,
@@ -15,7 +23,7 @@ vi.mock('@/services/sessions', async importOriginal => ({
 import { onWorkspaceEvents } from '@/services/events';
 import { getTemplateView } from '@/services/templates';
 import { PhotoPanel } from '../PhotoPanel';
-import { useTemplateView } from '../useTemplateView';
+import { useWorkspaceState } from '../useWorkspaceState';
 
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -195,14 +203,15 @@ it('label_a_empty_containers_show_their_name_and_the_description_behind_an_info_
 });
 
 it('t2_c8e_view_reloads_on_events_of_its_session_only', async () => {
-  let emit: (event: WorkspaceEvent) => void = () => undefined;
-  vi.mocked(onWorkspaceEvents).mockImplementation(async handler => { emit = handler; return () => undefined; });
-  vi.mocked(getTemplateView).mockResolvedValue(untemplated);
-  renderHook(() => useTemplateView(7));
-  await waitFor(() => expect(onWorkspaceEvents).toHaveBeenCalledTimes(1));
+  // CR21 IA8: the workspace reads its template view at its session's signals (`session_rev`), not at photo events.
+  vi.mocked(onWorkspaceEvents).mockImplementation(async () => () => undefined);
+  vi.mocked(getTemplateView).mockResolvedValue({ ...untemplated, rev: 10 });
+  renderHook(() => useWorkspaceState(7));
   await waitFor(() => expect(getTemplateView).toHaveBeenCalledTimes(1));
-  await act(async () => { emit({ kind: 'photo_changed', photo_id: 1, session_id: 7 }); });
-  await act(async () => { emit({ kind: 'photo_changed', photo_id: 2, session_id: 8 }); });
+  await waitFor(() => expect(signals.rev.length).toBeGreaterThan(0));
+  vi.mocked(getTemplateView).mockResolvedValue({ ...untemplated, rev: 11 });
+  await act(async () => { signals.rev.forEach(handler => handler({ session_id: 7, rev: 11 })); });
+  await act(async () => { signals.rev.forEach(handler => handler({ session_id: 8, rev: 12 })); });
   expect(getTemplateView).toHaveBeenCalledTimes(2);
   expect(vi.mocked(getTemplateView).mock.calls).toEqual([[7], [7]]);
 });

@@ -34,7 +34,8 @@ it('a19_c24a_arrange_goes_home_with_the_new_session_field_ready', async () => {
   vi.mocked(arrangeNext).mockResolvedValue({ research_queued: true, rev: 1 });
   show();
   fireEvent.click(await screen.findByRole('button', { name: 'Arranged — next' }));
-  await waitFor(() => expect(arrangeNext).toHaveBeenCalledExactlyOnceWith(5));
+  // CR21 IA3: the arrange goes with its request id `<page>-<n>`.
+  await waitFor(() => expect(arrangeNext).toHaveBeenCalledExactlyOnceWith(5, expect.stringMatching(/^[a-z0-9]{8}-\d+$/)));
   await waitFor(() => expect(window.location.hash).toBe('#/'));
   expect(onNewSession).toHaveBeenCalledTimes(1);
   expect(toast.success).toHaveBeenCalledWith('Arranged · AI research queued');
@@ -60,9 +61,10 @@ it('a25_c24d_unassigned_and_archived_have_no_button', async () => {
   expect(screen.queryByRole('button', { name: /Arranged/ })).not.toBeInTheDocument();
 });
 
+// CR21 (book 11 decision 3): the Sessions page opens at the tap, so a failure says so without taking the person back.
 it('a25_c24e_failure_shows_message_and_keeps_route', async () => {
   vi.mocked(arrangeNext).mockRejectedValue(new Error('Could not mark session'));
   show(); fireEvent.click(await screen.findByRole('button', { name: 'Arranged — next' }));
-  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not mark session'));
-  expect(window.location.hash).toBe('#/session/5');
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not mark the session arranged: Could not mark session'));
+  expect(window.location.hash).toBe('#/');
 });
