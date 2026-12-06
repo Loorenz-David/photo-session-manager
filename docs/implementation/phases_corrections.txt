@@ -21,6 +21,8 @@
 # CR20 (changelog D31, 10G §15, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (every framing fits its photo's frame; the repair at start) → U2 (a set's own photo, name and description for a type shot). Needs CR19 approved; the work-Mac build after it is made with tools/release/release.sh --sdk <root>.
 # CR21 (changelog D31, book 11 "Instant actions, one standard", 06 amendment, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (the Mac's commands on the standard: ids, revisions, one classify rule, the log) → U2 (the shared rules and the Mac's session lane; undo/redo) → U3 (told once, read once; Arranged — next). Needs CR20 approved.
 # CR22 (changelog D31, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (ids and log for the remaining commands) → U2 (the open session's other actions) → U3 (opening, switching, starting sessions) → U4 (template editor) → U5 (AI review page) → U6 (the phone on the shared lane; the guide's recipe). Needs CR21 approved.
+# CR23 (changelog D32, 10J LV-D26, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (one set of session actions for the Mac and the phone; the phone's session routes) → U2 (the Mac follows the phone) → U3 (the phone's Sessions screen and ‹ SKU) → U4 (Done and the Menu). Needs CR22 approved.
+# CR24 (changelog D32, 10J LV-D26, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (starting on the shared actions: items, start, the set fields; the Mac's item commands moved) → U2 (starting on the phone: groups, the set-fields step, New item, the barcode scan). Needs CR23 approved.
 CR1_quick_fixes
 CR2_search_window
 CR3_photos_while_checking
@@ -43,3 +45,5 @@ CR19_shutter_always_fires_and_number_conditions
 CR20_split_reframe_and_set_photos
 CR21_instant_standard
 CR22_instant_everywhere
+CR23_phone_sessions
+CR24_phone_start_session

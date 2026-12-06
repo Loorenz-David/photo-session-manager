@@ -121,6 +121,19 @@ set could not change a shot's photo):
 
 Adds §4.21, §5 **FR, OP, IA**, the dated v12 amendments of **QF4 (d), QF5, ET1, ET2, RE1, RE4, PL, RQ, SY1, IR, SH1**,
 and the CR20–CR22 rows of §1, §2, §3, §6, §7, §8, §10.
+**v13 (2026-12-06, planner Opus 5.5, plan round 13):** the twenty-third and twenty-fourth milestones from changelog
+**D32** (book 10J **LV-D26** "Sessions from the phone", (1)–(8): the owner wants to move from item to item on the phone
+without walking back to the Mac):
+- `CR23_phone_sessions`: one set of session actions the Mac and the phone both call (§5 **SX1–SX7**: search, the open
+  sessions, covers, open, leave, finish); the Mac window following the phone (§5 **MF**); the phone's Sessions screen,
+  ‹ SKU, Done and the Menu's rows (§5 **PS1–PS8**);
+- `CR24_phone_start_session`: starting a session from the phone (a Mac item, a shop product, a New item), the set-fields
+  step and the barcode scan (§5 **SX8–SX10, PS9–PS11**), with the Mac's item commands moved onto the same actions.
+
+Adds §4.22, §5 **SX, MF, PS**, the dated v13 notes on **IA1, IA9, PH4, SY, SH1, LV-D18**, and the CR23–CR24 rows of §1,
+§2, §3, §6, §7, §8, §10. **Contract first:** the rules the phone predicts for a session action (PS2–PS4) and the Mac's
+following rule (MF2) are written here before any row uses them. **IA amendment:** the phone's session actions are on its
+one lane under the subject `sessions` (v13 note on IA1).
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -165,6 +178,13 @@ core, the phone's wire unchanged), the phone's prediction rules and pending fold
 with no change in what the phone does), the Mac's review, history, arranged, composition, template-editor and AI-decision
 commands (request ids, revisions), and every Mac view that listens to the change events. Publishing, export, research
 runs, the camera's capture, Capture One's own work and the shop's reads and writes stay as they are (IA10).
+**v13:** also D32 (10J LV-D26 (1)–(8)): sessions from the phone — search and open any session, the open sessions with
+small covers, ‹ SKU, Done after the last shot, the Menu's Arranged — next and Sessions, the Mac following (§5 SX1–SX7,
+MF, PS1–PS8; milestone CR23); starting a session from the phone with the set-fields step and the barcode scan (§5
+SX8–SX10, PS9–PS11; milestone CR24). D32 opens to this track the phone's screens and wire (append only, LV-D18), the
+session switch's callers (`session_switch` itself unchanged), the Mac's session and item commands' Rust bodies (moved
+into `session_actions`, their answers unchanged) and the Mac's route following a phone switch. The live picture, the
+capture path, Capture One's switch and the Mac's New session dialog's TypeScript stay as they are.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -184,7 +204,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes) |
+| What D32 decides (CR23, CR24) | changelog D32; book `10J` LV-D26 (1)–(8) (amends LV-D18's phone screens; append-only wire), `11` "Instant actions, one standard" (the phone's one lane), `04` S-B / S-E (where captures go with no session), `10H` §6 (a remote item is never the capture folder), `09` amendment (the shop's values at pick); §5 SX, MF, PS and the v13 notes of this file (IA1, IA9, PH4, SY, SH1, LV-D18) |
 | What D31 decides (CR20, CR21, CR22) | changelog D31; book `11_architecture_and_packaging.md` "Instant actions, one standard" (decisions 1–6), `06_photo_review_and_ordering.md` Classification amendment 2026-12-06, `10G` §15 (amends §11 rule 2, §12 rules 2–3); `10D` MC-27 (geometry, unchanged); §5 FR, OP, IA and the v12 amendments of this file (PL, RQ, SY1, IR, QF4 (d), QF5, ET1, ET2, RE1, RE4, SH1) |
 | What D30 decides (CR19) | changelog D30; book `10J` LV-D25 (amends LV-D24 (2)), `10G` §14 (§11 rules unchanged); `master_plan_live.md` §5 CS2–CS5 (unchanged: the Mac binds at the exposure; a second photo of one binding goes to Condition), PH5; §5 FH, NR, AX, NC and the v11 amendments of this file |
 | What D29 decides (CR18) | changelog D29; book `11_architecture_and_packaging.md` "Updating to a new version" (decisions 1–4) and "Not in the MVP"; `14_measurement_ledger.md` M39; `10E` MC-31; `01` H4; §5 QT, HE, LO, IN, RS, SG of this file |
@@ -196,7 +217,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -472,6 +493,39 @@ orchestrator folds them).
     suite in CR21 (12 cases) and rewritten in CR22 (18). **No file under `apps/desktop/src/phone/__tests__/` changes in
     either milestone**, and `prediction_cases.json` stays as it is. The earlier tests whose behaviour changes are listed per
     unit.
+- **CR23, CR24 (v13, 2026-12-06).** Two milestones, in the order the owner's prompt gives, each closing green on its own:
+  - `CR23_phone_sessions`, four units: U1 the shared session actions and the phone's session routes (SX1–SX7) → U2 the Mac
+    follows (MF1–MF4) → U3 the phone's Sessions screen and ‹ SKU (PS1–PS6) → U4 Done and the Menu (PS7–PS8). 16
+    criteria, 51 rows (7/2/5/2).
+  - `CR24_phone_start_session`, two units: U1 starting on the shared actions, the Mac's item commands moved (SX8–SX10) →
+    U2 starting on the phone, the set-fields step, New item, the scan (PS9–PS11). 11 criteria, 27 rows (7/4).
+  - Split where the contract is stable: CR23 is useful alone (move between existing sessions from the phone, finish
+    with Done) and leaves the Mac's item search and New session commands as they are; CR24 adds starting, which needs
+    the shop's read (SH1), the item commands and the decoder. Recorded reason for more than 8 criteria per milestone
+    (charter): the owner's prompt asks for these two milestones; every unit stays ≤ 8 criteria.
+  - **Gates and settings.** CR23 `depends_on: [CR22_instant_everywhere]` (it puts the phone's session actions on the lane
+    CR22·U6 moved to `lib/instant/`, and calls `instant`'s seam and memory); CR24 `depends_on: [CR23_phone_sessions]`
+    (it extends `session_actions`, the routes and the Sessions screen CR23 makes). Both `difficulty: high` (a switch that
+    must happen once while two windows ask for it; a phone that shows the target before the Mac answers). **Implementer:
+    Claude** for both (`PSM_IMPLEMENTER=claude`, no `implementer:` key). **Projection off.**
+  - **Why projection is off.** Every row's observable is this repo's own shape: our phone wire (`TestPhone`, `FakeMac`),
+    our `session_actions` and `AppEvent`, the `FakeCommerce` shop, our Tauri events mocked in vitest as the App tests
+    mock them, our log lines, and a fake `loadDecoder` module. The one externally owned API, `zxing-wasm` 3.1.8's
+    `prepareZXingModule` / `readBarcodes`, is grounded in its installed type declarations (read 2026-12-06, CR24 "What
+    planning found") and **no row asserts it**: the decoder never runs in the suite, and the build check (CR24·U2 task 5)
+    is recorded in the handoff, not a row.
+  - **Schema.** **None needed.** `SessionListRecord.barcode` is read from the existing `items.barcode` column through the
+    existing join (no column, table or `ensure` step).
+  - **Wire.** Additive only (LV-D18): new routes (§4.22), `FEATURES` gains `"sessions"` (CR23) and `"start_session"`
+    (CR24) at its end, existing routes and messages unchanged. A new phone page on an older Mac sees neither feature and
+    behaves as today (PS1); an older phone page on a newer Mac never calls the new routes.
+  - **Perimeter.** §3's Perimeter rule names the construction-only edits expected: `lv2_phone_http.rs:260` (the features
+    list, in each milestone); the one `SessionListRecord { … }` construction (`infra/sqlite/store.rs:2679`) and any test
+    literal of it (counted with `grep -rn "SessionListRecord {"`); the Tauri bridge's exhaustive `match` on `AppEvent`
+    (`src-tauri/src/lib.rs`, one arm); `@/services/events` mocks are **not** edited (MF1's promise-with-catch
+    subscription, the `CaptureToasts.tsx` precedent). **No file under `apps/desktop/src/phone/__tests__/` changes except
+    the new CR23 / CR24 files**; no file under `apps/desktop/src/features/sessions/` changes in CR24; `prediction_cases.json`
+    and `mac_prediction_cases.json` stay as they are.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -1207,6 +1261,52 @@ orchestrator folds them).
 - **Test stems:** `cr21_instant_commands`, `cr21_mac_prediction_cases`, `cr22_instant_commands` (suite);
   `cr21_instant_review.test.tsx`, `cr21_mac_prediction.test.ts`, `cr21_read_once.test.tsx`, `cr22_session_actions.test.tsx`,
   `cr22_open_and_start.test.tsx`, `cr22_editor_instant.test.tsx`, `cr22_review_lane.test.tsx` (vitest).
+
+### 4.22 CR23–CR24 — sessions from the phone (v13, 2026-12-06)
+- **The module (CR23·U1, CR24·U1):** `crates/integrations/src/session_actions.rs` (Tauri-free; `pub mod session_actions;`).
+  CR23: `search_sessions(h, query) -> Vec<SessionRow>`, `session_page(h, filter, query, page)` (moved unchanged from
+  `commands/sessions.rs`), `open_sessions(h, page) -> SessionsPage`, `cover(h, session_id) -> Option<(PathBuf, String)>`
+  (file, version token), `open(h, origin, request_id, session_id)`, `leave(h, origin, request_id, session_id:
+  Option<i64>)`, `finish(h, origin, request_id, session_id)`. CR24: `search_items(h, query) -> Vec<ItemHit>`,
+  `search_shop(h, query) -> Vec<ItemHit>`, `next_sku(h)`, `item_types(h)`, `adopt`, `refresh`, `create_item`,
+  `create_session`, `rule_keys(h, session_id)` (the Mac's command bodies, moved), `start(h, origin, request_id, from:
+  StartFrom, open_when_no_fields: bool) -> Started`, `fields(h, session_id) -> Fields`, `set_field(h, origin, request_id,
+  session_id, key, value: Option<serde_json::Value>) -> FieldSet`. `origin` is `RequestOrigin` (core, IA3): `Mac` with
+  `request_id: None` for the Mac's commands; the phone's routes call inside `action()` (its pairing's memory and turn).
+- **Types:** `SessionRow {id, sku, title, item_type, photos: u32, published: bool, arranged: bool, cover: Option<String>}`
+  (`cover` = the version token, `None` when there is no thumbnail and no remote picture); `SessionsPage {rows, page,
+  pages}`; `StartFrom::{Shop {external_id}, Item {item_id}, New {sku, title, item_type}}` (serde tag `kind`: `"shop"`,
+  `"item"`, `"new"`); `ItemHit {kind: "item"|"shop", item_id: Option<i64>, external_id: Option<String>, sku, title,
+  item_type, barcode: Option<String>, picture: Option<String>, session_id: Option<i64>}` (the phone's wire omits
+  `picture` and `session_id`); `FieldView {key, label, kind: "choice"|"choices"|
+  "boolean"|"integer"|"decimal"|"text"|"other", choices: Vec<String>, unit: Option<String>, value: Option<Value>}`;
+  `Started {session_id, opened: bool, fields: Vec<FieldView>, set_in_use: Option<String>}`; `Fields {fields,
+  set_in_use}`; `FieldSet {field: FieldView, set_in_use}`.
+- **Core:** `SessionListRecord.barcode: Option<String>` (`domain/session.rs`; filled from `items.barcode`, no schema
+  change); `Error::RemoteItem` (code `remote_item`); `AppEvent::PhoneOpenedSession {session_id: Option<i64>}`.
+- **Tauri:** event `phone_opened_session` `{session_id: number | null}`. No command, answer or `bindings.ts` change.
+- **TypeScript, Mac (CR23·U2):** `services/events.ts` `onPhoneOpenedSession(cb)`; `features/shell/usePhoneFollow.ts`
+  `usePhoneFollow(…)`; `useCaptureTarget` gains `follow(target)` and its in-flight count (`App.tsx`).
+- **TypeScript, phone:** `phone/sessions.ts` (`targetOf(macId, pending)`, the view cache), `phone/components/
+  SessionsScreen.tsx` (CR23); `phone/barcode.ts` (`loadDecoder()`), `phone/components/{StartStep.tsx, NewItemSheet.tsx}`
+  (CR24); `api.ts`: `sessionsPage`, `searchSessions`, `coverUrl`, `openSession`, `leaveSession`, `finishSession` (CR23),
+  `searchItems`, `searchShop`, `newItem`, `startSession`, `sessionFields`, `setField` (CR24). Package `zxing-wasm`
+  pinned `3.1.8` (MIT; CR24).
+- **Routes** (under `/api/phone/v1`, paired as every route): CR23 `GET /sessions?page=<n>`, `GET /sessions/search?q=`,
+  `GET /sessions/{id}/cover?v=` (the thumbnail, SY4's cache rules), `POST /sessions/{id}/open`, `POST /session/leave
+  {session_id}`, `POST /session/finish {session_id}`; CR24 `GET /items/search?q=`, `GET /items/search/shop?q=`, `GET
+  /items/new` → `{sku, types, types_failed}`, `POST /sessions/start {from, open_when_no_fields}` → `Started` + `rev`,
+  `session`, `GET /sessions/{id}/fields`, `POST /sessions/{id}/fields/{key} {value}`. GETs answer `{rows}` / `{items}`
+  / `{rows, page, pages}`; POSTs answer as SY2 (`rev`, `session`) with their own fields beside (`research_queued` for
+  finish).
+- **`FEATURES`:** `[…, "sessions"]` (CR23), `[…, "sessions", "start_session"]` (CR24); always appended.
+- **Static files:** `wire::content_type` `wasm` → `application/wasm` (CR24).
+- **Log line:** `action.done kind=<session_open|session_leave|session_finish|session_start|session_field_set>
+  subject=sessions request=<id>|- ms=<integer> outcome=ok|refused:<code>[ repeat=true] by=<mac|phone>` (target
+  `psm::instant`).
+- **Test stems:** `cr23_session_actions`, `cr24_phone_start` (suite); `cr23_mac_follows.test.tsx` (shell),
+  `cr23_sessions_screen.test.tsx`, `cr23_done_and_menu.test.tsx`, `cr24_start_session.test.tsx`, `cr24_scan.test.tsx`
+  (phone).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -3249,6 +3349,158 @@ each view reads at most once more per burst of changes.
   rule keys), the read runs after the session opened (CR22·U3), which SH1 allows ("before the session-creation step
   shows": there is none).
 
+### SX — One set of session actions (v13, 2026-12-06; book 10J LV-D26 (1)–(8), changelog D32; CR23·U1 SX1–SX7, CR24·U1 SX8–SX10)
+**SX1 One set.** `psm_integrations::session_actions` (Tauri-free) holds every session action the phone can make and
+the Mac's matching commands call it: CR23 `sessions_page`, `session_activate`, `session_deactivate`; CR24 the item
+search, shop search, next SKU, types, adopt, refresh, create item, create session and rule keys commands (their Tauri
+signatures and answers unchanged, no `bindings.ts` change). Neither side keeps a copy of a rule. `origin` is
+`RequestOrigin::Mac` (request id `None`: done each time, as today) or the phone's (inside the route's `action()`:
+the pairing's turn, its request memory, RQ1–RQ3).
+**SX2 Search sessions.** The query is trimmed; empty → `[]`. A session matches when its item's SKU, title or **barcode**
+contains the query (case-insensitive, as `SessionsService::list` matches today). Any status (open, arranged,
+published), never a deleted one; newest created first; at most `PAGE_SIZE` (25). The barcode match is in core's `list`
+(`SessionListRecord.barcode`), so the Mac's Sessions page finds by barcode too (§8 v13).
+**SX3 The open sessions.** `open_sessions(page)` = the Mac's Sessions page with its **Open** filter and no query
+(`session_page`, the same rows, the same order: newest created first), `PAGE_SIZE` rows per page, pages from 1, `pages`
+≥ 1.
+**SX4 Covers.** A row's `cover` is a version token iff its cover photo (Main, position 1, as `cover_*_preview_path`)
+has a `thumbnail_path` file on disk: the token is `phone_view::preview_token` of that file; else `null` (also for a
+remote item's session: the Mac does not fetch the shop's picture for the phone). The route serves that thumbnail only,
+never a full preview: with `v` → `CacheRule::Versioned`, without → `NoStore` (SY4); no thumbnail → 404 `not_found`.
+**SX5 Open.** `open(origin, id, session_id)`: unknown session → `not_found` (404); a session whose item is remote
+(`Remote(_)`) → `Error::RemoteItem` (409 `remote_item`), nothing changes (10H §6); else `session_switch::open` (A16's
+claim, CAPTURE_TARGET_ORDER, Capture One as today). Not guarded by the active session (it chooses it; v13 note on PH4).
+**SX6 Leave and finish.** `leave(origin, id, session_id)`: from the phone `session_id` is required and must be the
+active session, else `session_changed` (409) and nothing done; from the Mac `None` (no guard, as `session_deactivate`
+today). Then `session_switch::leave`. `finish(origin, id, session_id)`: the same guard, then `arranged::arrange(session)`
+(mark arranged, queue research; the answer's `research_queued`), then `session_switch::leave`; if the arrange fails
+nothing is left. `finish` does **not** go through `instant::arrange` (its memory is the Mac's, IA3).
+**SX7 Told once, logged once.** Each executed action logs one line (§4.22) with `ms` from the handler's start and
+`by=mac|phone`; a remembered id answers its first outcome, logs `repeat=true` and does nothing again (no event).
+`AppEvent::PhoneOpenedSession {session_id}` is emitted **only** for a phone-origin action, **after** its switch returned
+`Ok`: open → `Some(id)`; leave and finish → `None`; start that opened → `Some(id)`. **No new broadcast**: the phone
+socket's `session` message is sent only when the active session changes (as today); a change in a session that is not
+active sends nothing; the phone reads the Sessions list when it shows it (PS5).
+**SX8 Items (CR24).** `search_items(q)` = the Mac's `search_local` moved (SKU, title or barcode; each hit with its
+session if any); the phone's `/items/search` answers only hits **without** a session (an item with one is found as a
+session, SX2). `search_shop(q)` = the Mac's `search_shop` moved (SH5). `next_sku` = `ItemsService::next_sku(settings
+.sku_prefix)`; `item_types` = the shop's types; `/items/new` answers `types: []`, `types_failed: true` when they cannot
+be read (no integration, or the shop's error). `adopt`, `refresh`, `create_item`, `create_session`, `rule_keys` are the
+Mac's command bodies, moved unchanged.
+**SX9 Start (CR24).** `start(origin, id, from, open_when_no_fields)`:
+1. The item: `Shop {external_id}` → `adopt` (SH1's read before it returns; IA10, not instant); `Item {item_id}` → that
+   item (unknown → `not_found`; remote → `remote_item`); if it is linked to a shop product, `refresh` is awaited when the
+   type has rule keys, else run after step 3 (CR22·U3's rule, SH1 v12 note); `New {sku, title, item_type}` →
+   `create_item` with title = the trimmed `title`, or the SKU when empty, and no barcode; a taken SKU (local or shop,
+   as `create_local` checks: `Error::SkuCollision` or `Error::SkuInShop`) → `sku_collision` (409; `wire::error_code`
+   maps both), nothing created.
+2. The session: `create_session` (one per item: an existing one is reused).
+3. If the session's rule keys are empty and `open_when_no_fields` → `open` (SX5) → `opened: true`; else `opened:
+   false` with `fields` and `set_in_use` (SX10) and nothing switched.
+**SX10 The set fields (CR24).** `fields(session_id)` = the session's rule keys (`rule_keys`, the Mac's properties step's
+keys and order), each as `FieldView` with the item's current value (`form_get`), its label, choices and unit; `kind`
+from the definition (`kindOf`'s mapping: choice, choices, boolean, integer, decimal, text; anything else `other`).
+`set_in_use` = the display name of the set the session's effective template uses (RU1), `null` for the Original.
+`set_field(…, key, value)`: `key` not among the rule keys → `invalid_value` (400), nothing written; a value → the Mac's
+`attribute_values_set` path (validated as there, provenance Human); `null` → cleared as the Mac's properties step clears;
+the answer's `field` and `set_in_use` are read after the write (RU6 chose the set again). Not guarded by the active
+session (the step's session is not active yet); the session must exist.
+**Invariant SX.** One action, one switch: a session is switched once per executed action, by whichever side asked, and
+the other side follows from the event or the answer, never by switching again.
+
+### MF — The Mac follows the phone (v13; book 10J LV-D26 (6); CR23·U2)
+**MF1 The signal.** The Tauri bridge forwards `PhoneOpenedSession` as `phone_opened_session {session_id}`. `App`
+subscribes once (`usePhoneFollow`) through a promise with a `catch` (`CaptureToasts.tsx`'s pattern).
+**MF2 Following** an event with target T (a session id or `null`):
+- (a) the window's capture target already is T → nothing (no navigation, no toast);
+- (b) one of the window's own switches (`activateSession` / `deactivateSession`) is unanswered → wait until none is,
+  then read `activeSession()` once and follow **that** (the last switch the Mac made wins);
+- (c) else `follow(T)`: T counts as already switched for `useCaptureTarget` (no second activate or deactivate), then
+  navigate through `leaveThen` (P63): T a session → `#/session/T` (an ordinary navigation: a visit ends); T `null` → `#/`
+  only if the window's target is a session (else nothing);
+- (d) "Opened on the phone" (one toast id) for a session T only.
+**MF3 The Mac's own switches are unchanged**: its navigation calls `activateSession` / `deactivateSession` as today; a
+Mac-origin action emits no `PhoneOpenedSession`.
+**MF4 What the window had open.** Following closes the New session dialog and the assign dialog (they act on the target
+being left). Saved work stays saved; a page with unsaved work (Compose, a draft) keeps its leave guard (P63): the
+navigation waits for its `proceed`; if the person stays, the window stays, T stays marked as switched, and the next
+navigation switches as usual.
+
+### PS — The phone's sessions (v13; book 10J LV-D26 (1)–(8); CR23·U3–U4 PS1–PS8, CR24·U2 PS9–PS11)
+**PS1 Features.** The phone's session screens exist only when `hello.features` holds `"sessions"`; starting (PS9–PS11)
+only with `"start_session"`. Without them the phone is as today (`TEXT.noSession`, Next / Free shot, the Menu, no ‹).
+**PS2 The target** (predicted, `targetOf(macId, pending)`): the last session action in `pending` decides — `open(id)` →
+`id`; `leave`, `finish` → none; `start` before its answer → *starting* (its SKU); `start` answered `opened: false` →
+none (the step shows); else `macId` (the Mac's active session in the last stored view). What shows: target none → the
+Sessions screen (or the set-fields step); target = `macId` → the Mac's view as today (IA2's `shown`); else the target's
+cached view (the last stored view per session, up to 8, memory only) or a skeleton ("‹ <SKU>", the dock empty with the
+loading sweep). **While target ≠ `macId` the shutter and the dock's actions are disabled** (nothing is predicted on a
+session the Mac has not opened).
+**PS3 One lane.** Session actions (`open`, `leave`, `finish`, `start`, `field`) go on the phone's one lane (IA1) in the
+order made, after the actions made before them. They are **not** predicted on `shownOf` (the send loop's and `act`'s
+view checks do not apply to them), only on the target (PS2). **A session action is not sent while a capture of the
+session it leaves is pending** (accepted, its `exposed` report not in, AX): it waits, then is sent, so that photo is
+filed to its session. Ends: answered (IA5 (a) by answer: the answer's `session` and `rev` are offered to SY3 and the
+action leaves at once); refused (IA5 (b), PS4); PL5 (c)–(e) unchanged.
+**PS4 Refusals.** The action leaves with every later session action of the lane; one read (`GET /session`); the phone
+shows what the Mac says (its active session, or the Sessions screen); the notice for the code (§6 v13): `remote_item`,
+`not_found`, `sku_collision`, `session_changed` (the existing text), others the existing PL5 notice.
+**PS5 The Sessions screen.** The search box at the top (focused after Done or Arranged — next), a scan button at its
+right end (CR24). Box empty → "Open sessions": `GET /sessions?page=1` **once per showing**, and once more for a
+`session` message with a higher `rev` that arrives while it shows (SY3's rules: one read in flight, at most one more;
+a message with a `rev` already seen reads nothing); "Show more" while `page < pages`, "No open sessions" when there
+are none. Box with text → after **75 ms** without typing `GET /sessions/search`
+(and, with `start_session`, `GET /items/search` at 75 ms and `GET /items/search/shop` at **300 ms**), each aborted when
+the text changes; an answer for a text that is no longer the box's is dropped. Groups in order: "Sessions" (rows),
+"Start a new session" (Mac items, then shop products marked "in the shop"; "Searching the shop…" while pending, "Shop
+unavailable" on an error), "New item · <SKU>". "Searching…" before the first answer, "Nothing found" when every answer
+is in and empty. A row: the cover (≤ 56 px; none without a token), the SKU in mono, the title, "<n> photos" / "1 photo",
+"Published" or "Arranged" when so. Nothing reads on a timer. The Mac sends no message for sessions that are not
+active (SX7), so a session made on the Mac without opening it shows at the next showing or search.
+**PS6 ‹ SKU.** On the live screen, the left of `.ph-top-row`: "‹ <SKU>" (`aria-label` "Sessions"), its own
+`pointer-events: auto`, the pointer stopped before the stage (no tap-to-focus). Tap → `leave` (PS3). Not in simplified
+view (SV2).
+**PS7 Done.** `nextStep` answers Done iff the feature is present, the session has a template with at least one shot, and
+every shot is taken in `shown` (a shot filled by a pending capture counts only after its `exposed` report, AX). The same
+element, class, style and place as Next; label and `aria-label` "Done"; a check icon in the arrow's 20 px box. Tap →
+`finish` (PS3) and at once the Sessions screen with the box focused. Done replaces the "Free shot" step in that state;
+the dock's Free tile stays.
+**PS8 The Menu.** With the feature, the Menu's first two buttons, before Guides: "Arranged — next" (= Done's `finish`)
+and "Sessions" (= ‹'s `leave`).
+**PS9 Starting (CR24).** A tap on a Mac item or a shop product sends `start {from, open_when_no_fields: true}` on the
+lane; at once the skeleton with "‹ <SKU>". "New item · <SKU>" (the SKU from `GET /items/new`, read once per showing
+when the box first has text) opens the New item sheet: the SKU, the types (a text input when `types_failed`), Start
+shooting → `start {from: {kind: "new", sku, title: <the box's text, trimmed>, item_type}}`. The answer `opened: true` →
+target = its session; `opened: false` → the set-fields step.
+**PS10 The set-fields step (CR24).** The item's SKU and title; each field by kind (choice → a picker, choices → toggles,
+boolean → a switch, integer / decimal → a number box (comma decimals as CR11), text → a text box, other → its value
+read-only and "Change this on the Mac"); "Set in use: <name>" or "Set in use: Original". A change is sent as a `field`
+action when the box is left or a choice is made; its answer's `set_in_use` replaces the line. "Start shooting" → `open`
+(after the field actions before it, PS3). ‹ on the step → the Sessions screen (the session stays made, not active).
+**PS11 The scan (CR24).** The scan button (`aria-label` "Scan a barcode") opens `<input type="file" accept="image/*"
+capture="environment">` (a photo, not a live stream: the page is plain HTTP, not a secure context). On a file:
+`loadDecoder()` (a dynamic import at the first scan only, never at load; the wasm served by the Mac from `/assets/` as
+`application/wasm`, never a CDN), decode EAN-13, EAN-8, UPC-A, UPC-E, Code 128; the first valid text goes into the box
+as if typed (PS5's searches run); none → "No barcode found", the box unchanged.
+**Invariant PS.** The phone shows the session it is going to at the tap; it never files a photo to a session the Mac
+has not opened, and no photo taken before a session action is filed after it.
+
+### v13 notes on other contracts (2026-12-06, D32)
+- **IA1.** The phone's one lane also carries its session actions; their log subject is `sessions`; a session action
+  waits for the pending captures of the session it leaves (PS3). The Mac's session switches stay route-driven, outside
+  the lanes (MF3).
+- **IA9.** The session actions' `action.done` lines end with ` by=mac|phone` (SX7); the other commands' lines are
+  unchanged.
+- **PH4** (`master_plan_live.md`). The session guard applies to `leave` and `finish` (SX6); `open`, `start` and the field
+  writes are not guarded by the active session (they choose it, or act on a session not yet active).
+- **SY.** No new message and no polling (SX7, PS5): the socket's `session` message is unchanged; the new POSTs answer as
+  SY2 (`rev`, `session`).
+- **SH1.** The phone's `start` follows SH1 and card 1 of handoff r12 as the owner answered it (the step waits for the
+  shop's values; CR22·U3): from a shop product the answer comes after `adopt`'s read; from a linked item the read is
+  awaited only when the type has rule keys.
+- **LV-D18.** The wire stays append-only: new routes and two `FEATURES` entries; nothing existing changes. A new phone
+  page and an older Mac, or the reverse, work together (PS1).
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -3410,6 +3662,19 @@ each view reads at most once more per burst of changes.
     `toast.error` "Could not mark the session arranged: <message>".
   - The delete toast "Photo denied · Undo ⌘Z" (kept; now shown at the tap).
   - Refusals (IA5 (b)): the Mac's `refusalText(code)`, the phone's PL5 notices and IR3's toast (all kept as they are).
+- **v13 (2026-12-06, CR23–CR24).**
+  - Phone, Sessions screen (PS5): the box's placeholder "SKU, title or barcode"; "Open sessions"; "No open sessions";
+    "Show more"; group headings "Sessions", "Start a new session", "New item · <SKU>"; "in the shop" (a shop product's
+    mark); "Searching…"; "Nothing found"; "Searching the shop…"; "Shop unavailable"; "<n> photos" / "1 photo";
+    "Published"; "Arranged".
+  - Phone, shooting (PS6–PS8): "‹ <SKU>" (`aria-label` "Sessions"); "Done"; the Menu's "Arranged — next" and "Sessions".
+  - Phone notices (PS4, PS11): `remote_item` "Bring this item back on the Mac to shoot it"; `not_found` (a session
+    action) "That session is no longer on the Mac"; `sku_collision` "That SKU is taken. Try again."; `session_changed`
+    "Session changed on the Mac" (kept); "No barcode found". The scan button's `aria-label` "Scan a barcode".
+  - Phone, set-fields step (PS10): "Set in use: <name>" / "Set in use: Original"; "Start shooting"; "Change this on the
+    Mac".
+  - Phone, New item sheet (PS9): "New item"; "SKU"; "Type"; "Start shooting".
+  - Mac toast (MF2 (d)): "Opened on the phone".
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -3426,6 +3691,8 @@ APPROVED per their Tracker lines; `CR15_shutter_first`, `CR16_framing_on_the_qui
 `CR18_smooth_updates` `NOT_STARTED`.) (2026-12-01, v11: CR1–CR18 APPROVED per their Tracker lines;
 `CR19_shutter_always_fires_and_number_conditions` `NOT_STARTED`.) (2026-12-06, v12: CR1–CR19 APPROVED per their Tracker
 lines; `CR20_split_reframe_and_set_photos`, `CR21_instant_standard` and `CR22_instant_everywhere` `NOT_STARTED`.)
+(2026-12-06, v13: CR1–CR22 APPROVED per their Tracker lines; `CR23_phone_sessions` and `CR24_phone_start_session`
+`NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -3721,6 +3988,37 @@ lines; `CR20_split_reframe_and_set_photos`, `CR21_instant_standard` and `CR22_in
 - **(v12) Other tracks' documents CR21–CR22 make stale** (the orchestrator folds them; these milestones do not edit
   them): `master_plan_live.md` PH9 / PL / SY1 / RQ notes (the counter and the memory now live in core; the rules in
   `lib/instant/`), §4.6 (the `action.done` log).
+- **(v13) ‹ SKU, Menu → Sessions, Done and Arranged — next all leave the active session** (SX6). The book (LV-D26 (8))
+  says camera photos on the Sessions screen go to Unassigned, so the Sessions screen means no session; "back" is a tap
+  on the session in the list (it opens again at once from the view cache).
+- **(v13) The Mac's Sessions page now finds a session by its item's barcode** (SX2: one search for both apps).
+- **(v13) Done replaces the "Free shot" step after the last shot** (PS7); the dock's Free tile still takes a free shot.
+- **(v13) ‹ SKU is hidden in simplified view** (SV2 keeps the live screen to the picture and the guides); the Menu's
+  "Sessions" is the way out there.
+- **(v13) A remote item's session cannot be opened from the phone** (10H §6): the notice says to bring it back on the
+  Mac. Its row shows no cover (the Mac does not fetch the shop's picture for the phone).
+- **(v13, CR24) New item:** the title is the typed text, or the SKU when nothing is typed; no barcode (the scan fills the
+  search box, not the item).
+- **(v13) The search box after Done may need a tap on iOS** to bring up the keyboard: Safari shows it only for a focus
+  made inside a tap. The focus is set in Done's tap handler; if iOS still holds it back, the box is focused and one tap
+  opens the keyboard.
+- **(v13, CR24) The barcode decoder** (`zxing-wasm` 3.1.8, MIT): about 45 kB of script and 950 kB of wasm, loaded once at
+  the first scan and then cached by the phone (versioned asset). No CDN; the Mac serves it.
+- **(v13) The Mac's New session dialog's TypeScript is unchanged** (CR24 moves only its commands' Rust bodies); its look
+  and behaviour stay as they are.
+- **(v13) The Mac's Header "Arranged — next" stays as CR21 made it** (`instant::arrange` on the session's lane with the
+  Mac's ids, then the route's leave). The phone's `finish` composes the same two functions (`arranged::arrange`,
+  `session_switch::leave`), so the rule is shared without moving the Mac's lane action off the session's subject.
+- **(v13) A Mac click and a phone tap at the same moment:** each side switches once for its own action (SX invariant);
+  the Mac follows the phone's last event unless one of its own switches is still answering, in which case it reads the
+  active session once afterwards and shows that (MF2 (b)). The phone shows what the Mac's next `session` message says.
+- **(v13) A session action on a tethered camera** waits for Capture One's switch (SX5, `session_switch` as today); past
+  PL5 (d)'s 8 s the phone drops the pending action and shows what the Mac has (one read). The owner's wireless camera
+  returns as soon as the filing target is stored (A16).
+- **(v13) Schema:** none. **Book rows the code leads:** none.
+- **(v13) Other tracks' documents CR23–CR24 make stale** (the orchestrator folds them; these milestones do not edit
+  them): `master_plan_live.md` PH4 (the guard's scope, v13 note), LV-D18's screen list (the Sessions screen, ‹ SKU, Done,
+  the set-fields step), §4.6 (the `by=` field of the session actions' lines).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -3770,11 +4068,13 @@ this table, the session updates it.
 | `CR20_split_reframe_and_set_photos` (v12) | D31 / 10G §15: every framing fits its photo's frame (frame changes, the carry, the quick picture's save) and a repair of the stored ones at start; a type shot in a set gets its own photo, name and description, read everywhere the set is | 2 | 10 | 28 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR19 | a split shot reframes on both apps without "make it Normal and Split again"; a set shows its own photo for a shot |
 | `CR21_instant_standard` (v12) | D31 / book 11 "Instant actions, one standard", 06 amendment: request ids, one revision and one memory in core, one classify rule, the shared rules and the Mac's case file; Main / Condition / Delete, undo and redo shown at the tap; told once, read once; "Arranged — next" at the tap; the `action.done` log | 3 | 16 | 41 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR20 | twenty photos classified as fast as the keys are pressed; ⌘Z at once; the next session opens at "Arranged — next" |
 | `CR22_instant_everywhere` (v12) | D31: move, reorder, copy, Split / Normal and framing on the lane; opening, switching and starting sessions with the view cache; the template editor; the AI review page; the phone on the shared lane; the guide's recipe | 6 | 16 | 39 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR21 | nothing in the session, the template editor or the review page waits for the Mac; a session seen before opens at once |
+| `CR23_phone_sessions` (v13) | D32 / 10J LV-D26: one set of session actions for both apps; the Mac follows the phone; the phone's Sessions screen (search by SKU, title or barcode, open sessions with covers), ‹ SKU, Done after the last shot, the Menu's Arranged — next and Sessions | 4 | 16 | 51 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR22 | the owner finishes a session and opens the next one from the phone; the Mac window follows |
+| `CR24_phone_start_session` (v13) | D32 / 10J LV-D26: starting a session from the phone (a Mac item, a shop product, a New item), the set-fields step with "Set in use", the photo barcode scan; the Mac's item commands on the same actions | 2 | 11 | 27 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR23 | a new item's session is started at the item, from the phone, with its set chosen |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 22 milestones, 75 units, 299 criteria, 868 rows (v12; v11 was 19,
-64, 257, 760); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 24 milestones, 81 units, 326 criteria, 946 rows (v13; v12 was 22,
+75, 299, 868); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8
 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
-4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1).
+4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -3808,12 +4108,19 @@ APPROVED: its parity file records the classify path CR20 leaves (the frame fits)
 template views carry OP's fields, and both edit `WorkspacePage.tsx`'s and the template view's readers. **CR22 (v12)**
 needs CR21 APPROVED: every unit puts more actions on CR21's lane, ids, revisions and `changes.ts`; U6 moves the phone's
 send loop onto the module CR21 made.
+**CR23 (v13)** needs CR22 APPROVED: its phone session actions go on the lane CR22·U6 moved to `lib/instant/`, and its
+module sits beside `instant`'s seam and memory. **CR24 (v13)** needs CR23 APPROVED: it extends CR23's `session_actions`,
+routes and Sessions screen.
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
 in Settings; CR21's is twenty photos classified fast on the work Mac, ⌘Z, "Arranged — next", and the phone unchanged;
 CR22's is moving, reordering, switching sessions, starting one, the template editor and the review page at speed, and
 the phone unchanged.
+Then CR23 and CR24 (v13), also with `PSM_IMPLEMENTER=claude`. Their try-outs are on the work Mac and the phone: CR23
+finishing with Done, opening sessions from the phone (the Mac follows), ‹ SKU and the Menu, and the Mac as before;
+CR24 (Shopify connected) starting a shop product's session with the set-fields step, a New item, a barcode label
+scanned, and the Mac's New session as before.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over

@@ -257,7 +257,7 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR17_shop_values_review_and_writer | picked product brings shop values; research re-reads them; barcode search; instant AI review; publisher rules; template arrow keys | APPROVED |
 
 ## Run in flight
-None. Zip `~/Desktop/Session Manager.zip` = CR22 (build `fe76ebfa`, signed Session Manager Local Signing, with Install Session Manager.command, 2026-12-06 11:25; step 4 of release.sh still fails on libCr_Core → checked by hand, packed with --package); CR19, CR17, CR14, CR11 zips kept.
+CR23 → CR24 chain (D32, sessions from the phone), launched 2026-12-06 with PSM_IMPLEMENTER=claude. Zip `~/Desktop/Session Manager.zip` = CR22 (build `fe76ebfa`); CR19, CR17, CR14, CR11 zips kept.
 
 ## Next
 000. Owner tries CR20–CR22 (narratives' try-outs) on the work Mac; brings the zipped log (split warning day too). Owner will check whether Add shot / Leave out in sets were missed. Follow-up candidates: release.sh step 4 (read build id without running the helper); CR22 notes N1 (adopt the session lane on remount), N2 (review overlay vs earlier read); CR21 N1 (Mac undo vs phone step); CR20 N3/N4 cosmetics.
