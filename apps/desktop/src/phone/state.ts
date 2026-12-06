@@ -9,7 +9,8 @@ import { OVERLAY_ORDER, type OverlayKind } from '@/features/compose/useComposePr
 import type { CompositionValues, Frame } from '@/services/compositions';
 import type { Hello, PhoneComposition, PhoneImage, PhoneSession, PhoneShot, QuickRef, WaitingPicture } from './api';
 import { ratioLabel } from './geometry';
-import { dropWithDependants as dropPending } from '@/lib/instant/pending';
+import { ANSWERED_WITHOUT_REV } from '@/lib/instant/lane';
+import { dropWithDependants as dropPending, settled } from '@/lib/instant/pending';
 import { type PendingAction, predict, shownOf, taken } from './predict';
 import type { CameraMessage } from './socket';
 
@@ -222,8 +223,6 @@ export type Action =
   | { type: 'details'; open: boolean }
   | { type: 'props'; open: boolean };
 
-/** `answered_rev` of an answer without `rev` (an older Mac): it leaves at the next view applied (PL5 (a)). */
-const ANSWERED_WITHOUT_REV = -1;
 
 /** PL1: `mac` and `pending` changed: `view` follows (the only place it is computed). */
 function withPending(state: PhoneState, mac: PhoneSession | null | undefined, macRev: number | null, pending: PendingAction[]): PhoneState {
@@ -240,10 +239,11 @@ export function reduce(state: PhoneState, action: Action): PhoneState {
     case 'hello':
       return { ...state, hello: action.hello };
     case 'view': {
-      // PL5 (a): an answered action leaves once the Mac's view includes it (`rev` ≥ its answer's); one
-      // answered without a revision leaves at this view.
+      // PL5 (a): an answered action leaves once the Mac's view includes it (`rev` ≥ its answer's); one answered without
+      // a revision (`ANSWERED_WITHOUT_REV`, the shared lane's) leaves at this view, and every answered one at a view
+      // without `rev` (an older Mac). CR22: the shared rule (`lib/instant/pending.ts::settled`).
       const rev = action.rev ?? null;
-      const pending = state.pending.filter(entry => entry.answered_rev === null || (rev !== null && entry.answered_rev !== ANSWERED_WITHOUT_REV && rev < entry.answered_rev));
+      const pending = settled(state.pending, rev ?? Infinity);
       return withPending(state, action.view, rev, pending);
     }
     case 'pending-add':

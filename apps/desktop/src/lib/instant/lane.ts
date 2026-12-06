@@ -17,6 +17,24 @@ export function drawPage(): string {
 /** An answer without a revision leaves at the next stored view applied (PL5 (a)). */
 export const ANSWERED_WITHOUT_REV = 0;
 
+/**
+ * IA3, PL4: a page's request ids, `<page>-<n>` (`n` from 1). The Mac's lanes each draw a page; the phone draws one per
+ * page load and gives all its actions (its queue and its captures) ids from it.
+ */
+export function requestIds(page: string = drawPage()): () => string {
+  let count = 0;
+  return () => `${page}-${++count}`;
+}
+
+/**
+ * IA1: the next action to send, one at a time in the order made: the first not answered that `skip` does not pass over
+ * (`-1`: none). The Mac's `Lane` skips what was sent; the phone's transport (CR22) skips what it sends outside the
+ * order (its captures) and a capture the Mac accepted, and keeps an action it must send again unsent.
+ */
+export function nextToSend<E extends { answered_rev: number | null }>(pending: readonly E[], skip: (entry: E) => boolean): number {
+  return pending.findIndex(entry => entry.answered_rev === null && !skip(entry));
+}
+
 export type LaneTransport<A> = {
   /** Sends one action with its id: resolves with the answer's revision (none: an answer without `rev`), rejects with the refusal. */
   send: (action: A, request_id: string) => Promise<number | null | undefined> | number | null | undefined;
@@ -32,8 +50,7 @@ export type LaneTransport<A> = {
 };
 
 export class Lane<A> {
-  private readonly page = drawPage();
-  private count = 0;
+  private readonly nextId = requestIds();
   private list: Pending<A>[] = [];
   private inFlight: string | null = null;
 
@@ -41,7 +58,7 @@ export class Lane<A> {
 
   /** IA3: the next request id of this lane, `<page>-<n>`. */
   requestId(): string {
-    return `${this.page}-${++this.count}`;
+    return this.nextId();
   }
 
   get pending(): readonly Pending<A>[] {
@@ -83,7 +100,7 @@ export class Lane<A> {
   /** IA1: sends the first unsent action when none is in flight. */
   private pump(): void {
     if (this.inFlight !== null) return;
-    const next = this.list.find(entry => !entry.sent);
+    const next = this.list[nextToSend(this.list, entry => entry.sent)];
     if (!next) return;
     const id = next.request_id;
     this.inFlight = id;

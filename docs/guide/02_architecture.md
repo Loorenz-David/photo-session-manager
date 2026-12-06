@@ -1559,6 +1559,13 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
   `RequestMemory` (origin `Phone(pairing)`; `phone/requests.rs` keeps only the turns and the capture locks) and its
   `rev` is the App's `Revisions` (`Feed` reads `of(active)`; set from the handles at each request by `ensure_fed`).
   The wire is unchanged; the counter now also moves on changes of sessions that are not active (no message is sent).
+- **The phone's send loop on the shared lane (CR22·U6).** `PhoneApp.tsx` keeps its reducer (`state.ts`) as the one
+  pending list and takes from `lib/instant/lane.ts` its request ids (`requestIds()`, one page per page load) and the
+  one-at-a-time rule (`nextToSend`, which `Lane.pump` uses too, skipping its captures and an accepted capture), and from
+  `lib/instant/pending.ts` the settle rule (`settled`, the view case) and `dropWithDependants`; the answered-without-`rev`
+  marker is the lane's `ANSWERED_WITHOUT_REV`. The phone's transport stays in `PhoneApp.tsx`: HTTP with
+  `X-PSM-Request`, the capture lane beside the queue, resend after 1 s without an HTTP answer, the 8 s bound, `boot`.
+  Nothing it shows or sends changed (`src/phone/__tests__/` and `prediction_cases.json` are as they were).
 - **Pairing (PH1).** `crates/integrations/src/phone/pairing.rs::PhonePairings` over the `Store` port: a token of 32
   random bytes (unpadded base64url, 43 characters) is returned once; only its lowercase hex SHA-256 is stored in
   `phone_pairings` (created by `ensure_live_columns`). `verify` updates `last_seen_at` only when it is unset or older

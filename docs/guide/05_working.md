@@ -192,12 +192,37 @@ run the same command without the variable (it must pass), then make the phone pa
 src/phone/__tests__/cr13_predict.test.ts`. Picture tokens (`preview`, `example_version`, a quick picture's `v`) are
 written as `"<token>"`.
 
-### The Mac's prediction case file (CR21 IA6)
-`apps/desktop/src/features/workspace/__tests__/fixtures/mac_prediction_cases.json` holds 12 Mac actions (classify,
-delete, undo, redo) with the session view and template view before and after, recorded through
+### The Mac's prediction case file (CR21 IA6; CR22)
+`apps/desktop/src/features/workspace/__tests__/fixtures/mac_prediction_cases.json` holds 18 Mac actions (classify,
+delete, undo, redo; CR22: reorder in Main and in Condition, move to another session, a template drop onto a filled
+container, Split → Normal, a framing Reset) with the session view and template view before and after, recorded through
 `psm_integrations::instant`. After changing a Mac rule the workspace predicts, rewrite it with `PSM_WRITE_CASES=1 cargo
 test -p psm-testkit --test suite -- cr21_mac_prediction_cases::`, check the diff, then make `predictWorkspace` pass (`cd
 apps/desktop && npx vitest run src/lib/instant`).
+
+### How to make an action instant (CR22; book 11 "Instant actions, one standard"; `master_plan_corrections.md` §5 IA)
+A new action the photographer makes follows the standard by default:
+1. **The Rust command goes through `psm_integrations::instant`** (`act`, or `act_on` with its `Subject`): it takes
+   `request_id: Option<String>`, answers its `rev` (or its own row / view, as `composition_set` does), a repeated id
+   answers the first outcome and does nothing again, and one `action.done kind=… subject=… request=… ms=… outcome=…`
+   line is logged. The Tauri command stays thin.
+2. **If it changes a session's arrangement, add a parity case** in `crates/testkit/tests/suite/cr21_mac_prediction_cases.rs`
+   and re-record `mac_prediction_cases.json` (above).
+3. **A prediction**: in `features/workspace/instantWorkspace.ts::predictWorkspace` for a session action, or the
+   subject's own fold (the template editor's `predict`, the review page's `predictForm`), using the shared rules of
+   `lib/instant/arrangement.ts` where the arrangement moves.
+4. **The UI adds it to the subject's lane and never awaits it** (`session:<id>` in `useWorkspaceState`,
+   `template:<id>` in `TemplatesSection`, `form:<item>` in `useReviewDecisions`; another part of the window finds a lane
+   with `laneOf`). A newer action that replaces an unsent older one (one card's presets, one photo's framing) withdraws
+   it (IA12).
+5. **A refusal text**: `refusalText` (workspace) or the subject's own (the alert, `<failure>: <message>`); the action
+   leaves with what the prediction now refuses, and the subject is read again where the stored view may have moved.
+6. **A vitest with a never-resolving command**: the result shows at once, the call is made once with a request id,
+   and a refusal puts the stored state back.
+**Never instant (IA10):** publishing and its steps; export; research runs and their progress; the camera's capture
+(the phone keeps `taking` until the exposure; the Mac's "Take photo"); Capture One's own work (session switch, tags,
+renders, masters); the shop's reads and writes (SH1's read before the properties step); AI calls; deleting a session;
+Settings saves other than the template editor. They keep showing their real progress.
 
 ### How to read a freeze (CR12 DF4)
 Every hop reports, per 10-s window, its longest gap between two frames and how many gaps were ≥ 400 ms. A gap counts in

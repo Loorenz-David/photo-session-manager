@@ -23,6 +23,7 @@ import { buzz, DRAG, HAPTIC } from './gestures';
 import { type CaptureMessage, type FocusMessage, PhoneSocket, type ServerMessage } from './socket';
 import { type PendingAction, type PhoneAction, predict, shownOf } from './predict';
 import { SessionSync, type SyncView } from './sync';
+import { nextToSend, requestIds } from '@/lib/instant/lane';
 import {
   connected, type DockTile, type FramedQuick, initialState, itemRows, landedToast, LIVE_GUIDES_KEY, liveShown, nextStep, pad, photoIds, previewHeader, previewRatio, previewSubject, QUICK_LOCAL_MS, readGuides,
   readSimpleView, reduce, refusalNotice, stageRatio, TEXT, tileImage, wantsLive, writeGuides, writeSimpleView,
@@ -37,9 +38,7 @@ const RESEND_MS = 1000;
  * PL4: this page's request ids, `<page>-<n>`: 8 base-36 characters drawn at page load (no
  * secure-context API, card LV3), then a count from 1.
  */
-const PAGE = `${Math.random().toString(36).slice(2)}00000000`.slice(0, 8);
-let requestCount = 0;
-const nextRequestId = () => `${PAGE}-${++requestCount}`;
+const nextRequestId = requestIds();
 
 /** The action's request, with its request id (RQ1); `at` is when it starts (the phone's clock). */
 function post(token: string, action: PhoneAction, id: string, at: number) {
@@ -271,7 +270,8 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     }
     if (inFlight.current !== null || waiting.current) return;
     // A capture is not in this order; one the Mac accepted is not sent again: it waits for the camera's report (QP7).
-    const index = pending.findIndex(entry => entry.answered_rev === null && entry.awaiting === undefined && entry.action.kind !== 'capture');
+    // CR22: the shared lane's rule picks the next one (`lib/instant/lane.ts::nextToSend`).
+    const index = nextToSend(pending, entry => entry.awaiting !== undefined || entry.action.kind === 'capture');
     if (index < 0) return;
     const entry = pending[index];
     const before = shownOf(mac, pending.slice(0, index));
