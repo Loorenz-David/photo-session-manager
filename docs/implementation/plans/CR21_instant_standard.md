@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR21 — The instant standard (changelog D31; book 11 "Instant actions, one standard", 06 amendment 2026-12-06)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-06, codex) — U1–U3 built, 41 rows C1–C16 each with a boundary test; checkpoints `3e6c5452` `f63521e8` `6e8fe905` + closing `3281c48a` (LV8·C1(a) now expects IA7's label); closing gate green; handoff `handoff_CR21_instant_standard_implement_r1.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -429,3 +429,35 @@ On the work Mac (and the phone for step 4).
 5. **Log check.** In the day's log: one `action.done` line per action with its time in ms.
 
 ## Review log
+
+### 2026-12-06 — implement r1 (Claude Opus 5.5; tracker actor `codex` as the prompt asks)
+**Built.** U1 (IA3, IA4, IA7, IA9): `services::revisions` (one counter, every announced change takes one; carried by the
+event hub, the phone reads it, wire unchanged) and `services::requests` (one memory of outcomes keyed by origin: phone
+pairing or the Mac) in core; `psm_integrations::instant::act` (request id `<page>-<n>`, repeat → remembered outcome, the
+revision answered, one `action.done` line) behind `photos_classify`, `photos_delete`, `history_undo`, `history_redo`,
+`session_arrange_next`; `session_get` / `template_session_view` answer `rev`; the `session_rev` event;
+`template_placement::classify` is the one classify rule for the phone route and the Mac; Arranged without the
+next-session scan; the Mac's parity file `mac_prediction_cases.json` (12 cases). U2 (IA1, IA2, IA5, IA6, IA11):
+`lib/instant/` (`arrangement.ts` the shared rules the phone now imports, `pending.ts` fold / drop with dependants,
+`lane.ts` one-at-a-time lane with request ids, `revisioned.ts` = the phone's `SessionSync` moved and generic);
+`features/workspace/instantWorkspace.ts` (the Mac's prediction); `useWorkspaceState` keeps the stored session and template
+views and shows them with the lane folded; undo/redo in the lane with place records. U3 (IA8): `lib/instant/changes.ts`
+(one `session_rev` listener, per-session and any-session followers, `revisionedLoad`); the workspace, header, remote item,
+sessions panel/page, review queue, research pill, visit bar and publish state read through `RevisionedRead` on the signal;
+"Arranged — next" opens the Sessions page and the New session dialog at the tap and sends `arrange` on the session's lane.
+
+**Assumptions** (full list in the handoff): the C11(b) "stacked" rule (a ⌫ on the photo of a refused classify is dropped
+with it, Mac only, from the 06 amendment); C13(b) read with the five classifies answered before the two undos; a
+no-progress guard in `RevisionedRead.read` (a read that brings no newer `rev` ends the chase: an announced revision the
+owner never reaches costs one read, not a loop); lists follow their own highest offered revision; the lane outlives its
+view (registered per subject) so "Arranged" goes on the session's lane.
+
+**Deviations.** `useTemplateView.ts` deleted (its read moved into `useWorkspaceState`); construction edits to existing
+tests for the request id, `rev` on mocks and `session_rev` in place of the old events (listed in the handoff);
+**behaviour changes in earlier tests:** `r11_arranged_button` (the tap navigates first; a failure leaves the person on
+the Sessions page with "Could not mark the session arranged: …"), `lv8_c1a` (the phone's classify step is labelled by
+`label_classify`, "Approve 06", per IA7 / C3(b)). No file under `src/phone/__tests__/` changed; `prediction_cases.json`
+unchanged.
+
+**Stamp.** Closing gate once: build ✓ · `cargo test --workspace` 1 failure (`lv8_c1a`, the label above) → fixed, file
+re-run 14/14 ✓ · clippy ✓ · fmt ✓ · sidecar 5/5 ✓ · typecheck ✓ · `npm test` 217 files / 1583 tests ✓.
