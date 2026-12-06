@@ -1,6 +1,6 @@
 # 08D — Dimension illustrator and the Dimension guide
 
-**Status: READY_FOR_RATIFICATION** (shaper 2026-12-06; owner answers, spike and live style test folded in; changelog E1–E7).
+**Status: RATIFIED** (owner David Loorenz, 2026-12-06: "the intention is ratified"; changelog E8). Shaped 2026-12-06 with owner answers, spike, live style test, detail views and aligned lines (E1–E7).
 Shaper Claude. Branch `feature/illustrator` (from `origin/main` at `3428c78`). Owner: David Loorenz.
 Evidence: `evidence/dimension_illustrator_spike.md` (spike 2026-12-06). The fourth assistant beside research (08A),
 the writer (08C) and the mechanical shooting templates (10G). Amends 09A MC-24 (one more file-list field), 10G
@@ -372,6 +372,11 @@ Keep as guide · **ID4** publish role, M30 amendment, metafield setting. ID1 and
   and the style will be retouched in use (§5.2, §6.3). A missing dimension does not block publishing. Approval
   before publish, with a setting to turn it off. Centimetres, plain number. Keep as guide warns and asks before
   replacing. The shaper designs the screens in the app's current style. Prerequisites 2–4 and 6 accepted.
+- **E8 (2026-12-06, owner).** RATIFIED ("the intention is ratified"), on the surface: outcome, ledger M-DI1…M-DI7,
+  scope, no open cards, plus the detail views (E6) and aligned lines (E7). Owner for the build: the shaper acts as
+  orchestrator overnight; Codex implements; if Codex runs out, continue on Claude Opus; the UI milestone is implemented
+  by Fable. Amended with it: 09A M30 (one file-list field per role), 10G (a container may be a view's source), 10I
+  (measuring order = the guide's order, note already in place), chapter 14 (M-DI1…M-DI7).
 - **E7 (2026-12-06, owner question + shaper test).** Aligned dimension lines: a `spots` line may run parallel to its
   two ends (perspective edges on 3/4 views), offset to the outer side, label rotated and upright, flip per line;
   heights default straight, widths/depths/lengths between spots default aligned. Tested on three chairs and the table

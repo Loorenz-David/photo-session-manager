@@ -523,3 +523,9 @@ on six chair views (21/21 spots).
 
 E7. **2026-12-06 — Owner: 08D aligned dimension lines.** A line between two named spots may follow their angle (3/4
 views), offset to the outer side with an upright rotated label; heights stay vertical by default.
+
+E8. **2026-12-06 — Owner: chapter 08D RATIFIED** ("the intention is ratified"), surface: outcome, ledger M-DI1…M-DI7,
+scope, no open cards, detail views and aligned lines. Amended with it: 09A (M30 per role), 10G (a container may be a
+dimension view's source), 14 (M-DI1…M-DI7); 10I's note stands. Owner for the build: the shaper orchestrates overnight;
+Codex implements, Claude Opus if Codex runs out; Fable implements the UI milestone. Next: planning on
+`feature/illustrator`.
