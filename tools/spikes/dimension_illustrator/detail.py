@@ -52,7 +52,7 @@ def arrow(x, y, dx, dy):
     return (f'<path d="M{x-dx*ah+px_*ah*.35} {y-dy*ah+py_*ah*.35} L{x} {y} L{x-dx*ah-px_*ah*.35} {y-dy*ah-py_*ah*.35}" '
             f'fill="none" stroke="{INK}" stroke-width="{sw}" stroke-linejoin="round" stroke-linecap="round"/>')
 def ln(a, b, w): return f'<line x1="{a[0]}" y1="{a[1]}" x2="{b[0]}" y2="{b[1]}" stroke="{INK}" stroke-width="{w}" stroke-linecap="round"/>'
-def tx(x, y, rot, t): return f'<text x="{x}" y="{y}" transform="rotate({rot} {x} {y})" font-family="Inter" font-size="{fs}" fill="{INK}" text-anchor="middle">{t}</text>'
+def tx(x, y, rot, t): return f'<text x="{x}" y="{y}" transform="rotate({rot} {x} {y})" font-family="Inter" font-size="{fs}" fill="{INK}" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="{fs*0.35}" stroke-linejoin="round">{t}</text>'
 svg = []; missing = []
 floor_y = bb[3]
 for l in view:
@@ -63,6 +63,25 @@ for l in view:
     a, b = pt(l["a"], l["b"]), pt(l["b"], l["a"])
     if not a or not b: missing.append(l["label"]); continue
     a = (a[0]+m, a[1]+m); b = (b[0]+m, b[1]+m); off = fs*(1.6 + 2.2*l.get("row", 0)); g = fs*0.4
+    if l["axis"] == "aligned":
+        import math
+        dx, dy = b[0]-a[0], b[1]-a[1]; Ln = math.hypot(dx, dy); ux, uy = dx/Ln, dy/Ln
+        nx, ny = -uy, ux
+        # push away from the piece: compare with the opaque box centre (in canvas coordinates)
+        cx, cy = (bb[0]+bb[2])/2+m, (bb[1]+bb[3])/2+m; mx_, my_ = (a[0]+b[0])/2, (a[1]+b[1])/2
+        if (mx_-cx)*nx + (my_-cy)*ny < 0: nx, ny = -nx, -ny
+        if l.get("place") == "inside": nx, ny = -nx, -ny
+        A = (a[0]+nx*off, a[1]+ny*off); Bp = (b[0]+nx*off, b[1]+ny*off)
+        for p0, p1 in ((a, A), (b, Bp)): svg.append(ln((p0[0]+nx*g, p0[1]+ny*g), (p1[0]+nx*fs*0.4, p1[1]+ny*fs*0.4), sw*0.7))
+        svg += [ln(A, Bp, sw), arrow(A[0], A[1], -ux, -uy), arrow(Bp[0], Bp[1], ux, uy)]
+        ang = math.degrees(math.atan2(dy, dx))
+        if ang > 90: ang -= 180
+        if ang <= -90: ang += 180
+        # label on the outer side of the line
+        lx, ly = (A[0]+Bp[0])/2 + nx*fs*0.45, (A[1]+Bp[1])/2 + ny*fs*0.45
+        base_shift = fs*0.35 if ny > 0 else 0
+        svg.append(f'<text x="{lx}" y="{ly}" transform="rotate({ang} {lx} {ly})" font-family="Inter" font-size="{fs}" fill="{INK}" text-anchor="middle" dominant-baseline="{"hanging" if (ny > 0) else "auto"}" paint-order="stroke" stroke="#ffffff" stroke-width="{fs*0.35}" stroke-linejoin="round">{l["value"]} cm</text>')
+        continue
     if l["axis"] == "h":
         y = (min(a[1], b[1]) - off) if l["place"] == "above" else (max(a[1], b[1]) + off)
         sgn = -1 if l["place"] == "above" else 1

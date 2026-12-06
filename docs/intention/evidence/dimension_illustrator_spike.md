@@ -156,3 +156,12 @@ second row). **21 of 21 spots found**, on target by eye (`design/08D_detail_shee
 ≈ 1 400 input / 115–260 output tokens per view ≈ $0.003. Weak spots: a seat-width line on a 3/4 view runs across the
 drawing and a stretcher crossed its label (fix: label halo); two front lines on the easy chair's side sit close
 (rows). Recorded answers: `crates/illustrate/fixtures/responses/spots/`.
+
+## Aligned lines (2026-12-06, owner question)
+
+`detail.py` axis `aligned`: the line runs parallel to its two spots, offset along the normal away from the drawing's
+centre, label rotated upright with a white halo. On the three 3/4 chairs and the 3/4 table (`design/08D_aligned_sheet.jpg`,
+placeholder numbers): backrest widths and the table's length (140) and width (90) follow their edges cleanly. A
+backrest *height* between two spots that are not one above the other comes out slanted (dining chair B), so heights
+default to straight. One seat width's outer side is the seat itself, so its line crosses the seat: the per-line flip
+and the halo handle it. 16 of 16 spots found; ≈ $0.003 per view.

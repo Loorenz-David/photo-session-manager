@@ -520,3 +520,6 @@ check by a model comparison replaces the cutout checks as the gate; 3/4 views al
 E6. **2026-12-06 — Owner: 08D detail views.** Backrest width/height and seat lines for chairs in separate detail
 views that share the main drawing (no extra style call); `spots` rule; spots and Place points on the drawing. Tested
 on six chair views (21/21 spots).
+
+E7. **2026-12-06 — Owner: 08D aligned dimension lines.** A line between two named spots may follow their angle (3/4
+views), offset to the outer side with an upright rotated label; heights stay vertical by default.

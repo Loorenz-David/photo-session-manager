@@ -1,6 +1,6 @@
 # 08D — Dimension illustrator and the Dimension guide
 
-**Status: READY_FOR_RATIFICATION** (shaper 2026-12-06; owner answers, spike and live style test folded in; changelog E1–E6).
+**Status: READY_FOR_RATIFICATION** (shaper 2026-12-06; owner answers, spike and live style test folded in; changelog E1–E7).
 Shaper Claude. Branch `feature/illustrator` (from `origin/main` at `3428c78`). Owner: David Loorenz.
 Evidence: `evidence/dimension_illustrator_spike.md` (spike 2026-12-06). The fourth assistant beside research (08A),
 the writer (08C) and the mechanical shooting templates (10G). Amends 09A MC-24 (one more file-list field), 10G
@@ -109,20 +109,29 @@ Per item type (same list as Shooting templates):
 
 | `spots` (two ends, each a **named spot** such as "top left corner of the backrest", or **floor** = the outline's bottom below the other end) | spots that cannot be found from the outline alone: backrest width and height, seat width, seat height, seat depth, armrest height. The spots call (MC-DI4) proposes them on the drawing; when it cannot, the illustration waits for the photographer's points. Live test 2026-12-06: 21 of 21 spots found on six chair drawings, by eye on target. |
 
-**Placement.** A line sits outside the outline on its side when the side allows (extent lines always); a `spots`
-line on a 3/4 view may cross the drawing (seat width), so every label gets a thin background-coloured halo to stay
-readable over strokes (live test: a stretcher crossed "45 cm"). Two lines on the same side take rows 0, 1… outward.
+**Direction (owner 2026-12-06: "why can't that line be rotated to match that angle?").** Each line has a direction:
+- **straight** — horizontal on the top or bottom side, vertical on the left or right side (extent and gap lines; heights);
+- **aligned** — parallel to the segment between its two ends, offset perpendicular to it on the **outer side** (away
+  from the drawing's centre; a per-line **flip** puts it on the inner side), extension lines perpendicular, the label
+  rotated to the line and kept upright (never upside down). Only `spots` lines can be aligned, since only they have two
+  free ends. It follows a perspective edge on a 3/4 view: backrest width, seat width, a table's length and width
+  along the tabletop's edges (live test `08D_aligned_sheet.jpg`).
+Defaults in the line editor: heights (an end on the floor, or two spots one above the other) **straight**; widths,
+depths and lengths between two spots **aligned**. The owner changes it per line.
+
+**Placement.** A line sits outside the outline on its side when the side allows (extent lines always). An aligned
+line's outer side can still cross part of the drawing (a seat width whose outer side is the seat), so every label gets
+a thin background-coloured halo to stay readable over strokes, and the flip exists for that case. Two lines on the
+same side take rows 0, 1… outward.
 
 **Views and angles.** A view may use any template shot, straight on or 3/4 (owner photos 2026-12-06: the chairs'
-and the table's main shots are 3/4). The style keeps the photo's angle. Lines stay horizontal and vertical (§5.3), so
-on a 3/4 view a width line spans the drawing's projected width while its number is the field's true value; the owner
-judges this look in the live test sheet. `gap` is meaningful only on a straight front view: on side and 3/4 views it
+and the table's main shots are 3/4). The style keeps the photo's angle. On a 3/4 view, extent lines span the projected width;
+lines that follow an edge use `spots` with **aligned** direction. `gap` is meaningful only on a straight front view: on side and 3/4 views it
 measures from a front to a back leg, so a new view starts with **width (bottom) and height (right) only**, and the
 owner adds a `gap` line where it makes sense. The template description of a view's source shot carries the hint
 "Dimension view — straight on gives the clearest lines".
 
-A line on the top or bottom side is horizontal; on the left or right side, vertical. `points` lines measure
-along the side's axis (a seat height is vertical: floor to the named spot).
+A straight `spots` line measures along its side's axis (a seat height is vertical: floor to the named spot).
 
 ### 5.4 Numbers on the drawing
 The number is the dimension field's value converted to centimetres and written as a plain number followed by
@@ -363,6 +372,10 @@ Keep as guide · **ID4** publish role, M30 amendment, metafield setting. ID1 and
   and the style will be retouched in use (§5.2, §6.3). A missing dimension does not block publishing. Approval
   before publish, with a setting to turn it off. Centimetres, plain number. Keep as guide warns and asks before
   replacing. The shaper designs the screens in the app's current style. Prerequisites 2–4 and 6 accepted.
+- **E7 (2026-12-06, owner question + shaper test).** Aligned dimension lines: a `spots` line may run parallel to its
+  two ends (perspective edges on 3/4 views), offset to the outer side, label rotated and upright, flip per line;
+  heights default straight, widths/depths/lengths between spots default aligned. Tested on three chairs and the table
+  (`08D_aligned_sheet.jpg`): backrest widths, seat widths and the table's length and width follow their edges.
 - **E6 (2026-12-06, owner request + shaper test).** Detail views: several views per source shot sharing one drawing
   (owner: backrest width and height and seat for dining chairs and easy chairs, "separate detail illustration to not
   clutter the main"). Rule `points` becomes `spots` (two named spots, or a spot and the floor). Spots are located and
