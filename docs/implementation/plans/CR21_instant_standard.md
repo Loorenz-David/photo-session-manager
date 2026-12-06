@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR21 — The instant standard (changelog D31; book 11 "Instant actions, one standard", 06 amendment 2026-12-06)
 
-**Tracker:** IMPLEMENTED (2026-12-06, codex) — U1–U3 built, 41 rows C1–C16 each with a boundary test; checkpoints `3e6c5452` `f63521e8` `6e8fe905` + closing `3281c48a` (LV8·C1(a) now expects IA7's label); closing gate green; handoff `handoff_CR21_instant_standard_implement_r1.md`.
+**Tracker:** CHANGES_REQUESTED (2026-12-06, opus) — review r1: perimeter `3e6c5452^..3281c48a` = the 86 declared paths; reviewer ran `cr21_instant_commands:: cr21_mac_prediction_cases:: cr13_prediction_cases:: cr13_requests::` 28/28 and vitest `src/lib/instant src/features/workspace src/features/shell src/phone` 72 files / 610 green; 41 rows each with a boundary test that fails on the wrong outcome; H1–H8 hold; **1 blocking (B1, F1):** `RevisionedRead.read`'s no-progress guard (Assumption 17) drops a change signalled during a read that brought nothing newer (IA8 / SY3 (3)), so lists, the workspace and the phone can stay stale; 2 notes to `backlog_corrections/CR21_instant_standard.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -461,3 +461,60 @@ unchanged.
 
 **Stamp.** Closing gate once: build ✓ · `cargo test --workspace` 1 failure (`lv8_c1a`, the label above) → fixed, file
 re-run 14/14 ✓ · clippy ✓ · fmt ✓ · sidecar 5/5 ✓ · typecheck ✓ · `npm test` 217 files / 1583 tests ✓.
+
+### 2026-12-06 — review r1 (Opus 5.5) — CHANGES_REQUESTED
+**Gate.** Tracker IMPLEMENTED; checkpoints `3e6c5452` (U1), `f63521e8` (U2), `6e8fe905` (U3), closing `3281c48a` in
+`git log`; tree clean. **Perimeter.** `git diff --stat 3e6c5452^ 3281c48a` = 86 paths, equal to the handoff's Files
+changed (plan Files lists + the declared construction edits; `useTemplateView.ts` deleted, Deviation 1). No file under
+`src/phone/__tests__/` changed; `prediction_cases.json` unchanged. **Checks (Review mode, once each).**
+`cargo test -p psm-testkit --test suite -- cr21_instant_commands:: cr21_mac_prediction_cases:: cr13_prediction_cases::
+cr13_requests::` 28 passed; `npx vitest run src/lib/instant src/features/workspace src/features/shell src/phone` 72 files /
+610 passed. The implementer's closing stamp stands.
+
+**Verified correct (by reading).**
+- IA3: every Mac instant command (`photos_classify`, `photos_delete`, `history_undo`, `history_redo`,
+  `session_arrange_next`) goes through `instant::act`: id form checked first (`invalid_value`, nothing done, logged),
+  recall → act → store under the Mac's turn, a repeat answers the stored outcome (refusals too) with the revision read
+  now, one `action.done` line each. `RequestMemory` keyed `Phone(pairing)` / `Mac`; the phone's routes and capture keep
+  their turns and locks and use the shared memory; RQ2 limits unchanged (`cr13_requests` green).
+- IA4: `EventHub::emit` bumps `Revisions` before observers for `SessionChanged`, `PhotoAdded`, `PhotoChanged`,
+  `ActiveSessionChanged(Some)`; `advance()` for `None`; carried across rebuilds with the memory. `Feed.rev()` =
+  `of(active)` (or `latest()`), so `session` messages stay monotonic and wire-identical. `session_get` /
+  `template_session_view` read `rev` before building; actions read it after. `session_rev` emitted by the bridge (thin).
+- IA7: the phone route and `instant::classify` both reach `template_placement::classify`; unreviewed/denied → the group's
+  end through `ReviewService::classify` (P66 refusal kept); ordered photos through `move_photo` with `label_classify` and
+  the classified photo named first; current shot set for the active session; one mirror-tag job (C3(d)).
+- Arranged: `arrange` no longer scans for a next session; the Header navigates and opens the dialog first, then sends
+  `arrange` on the session's lane (or a fresh lane), toasting the answer or "Could not mark the session arranged: …".
+- IA1/IA2/IA5/IA11 on the Mac: one `Lane` per subject, ids `<page>-<n>`, one in flight; `shown = fold(stored, pending)`;
+  settle at `min(view.rev, template.rev) ≥ answered_rev`; refusal drops dependants + same-photo actions (Assumption 9,
+  required by row C11(b)); undo withdraws an unsent action or queues `history_undo` after a sent one; `useHistory` routes
+  ⌘Z/⇧⌘Z/toasts to the registered lane.
+- IA6: `predictWorkspace` reuses the moved shared rules; parity file recorded through the seam; vitest compares owned
+  fields for all 12 cases.
+- IA8 listener check: none of the ten views re-reads on `session_changed`, `photo_changed`, `photo_added` or
+  `history_changed`; the workspace keeps `photo_added` only to make the new capture active.
+- Rows: each of the 41 rows has one test at its boundary asserting the exact outcome, and each would fail on a wrong
+  outcome (e.g. C12(a) proves the pending entry left by a later rev-13 view that shows the photo back in Main).
+- H1–H8: delete still hides (H2); repeats are acted on once (H4); commands and the bridge are thin over
+  `psm_integrations::instant` (H8); nothing platform-specific in core (H7).
+
+**Findings.**
+- **CR21·R1·F1 (blocking, B1, route: production).** `RevisionedRead.read` (`apps/desktop/src/lib/instant/revisioned.ts`
+  ~:101–106, Assumption 17, Deviation 4) lowers `wanted` to the shown revision whenever a read brings no newer `rev` —
+  including when a signal with a newer `rev` arrived *during* that read. That signal is then never read. Contradicts IA8
+  ("when a read returns, one more iff `wanted > shown`") and SY3 (3) (the phone's rule, "no change in what the phone
+  does", v12 PL note). Reproduced by a scratch probe (deleted): `revisionedLoad` — `offer(10)` read; `offer(undefined)`
+  (a `research_changed` / `publish_progress`) read in flight; `offer(11)` during it → 2 loads, not 3, the list stays at
+  10. `RevisionedRead` — shown 10; `message(undefined)` read in flight answering rev 10; `message(11)` during it →
+  `shownRev` stays 10, no further read. In production a signal can never exceed what the next read of that view answers
+  (both sides read `of(session)`, lists read `seen`), so the loop the guard prevents only exists with fakes that answer a
+  fixed `rev` below their signals. **Correction:** restore rule 3 exactly (or end the chase only for what was wanted when
+  the read started, so a signal that arrived during it is still read); any test whose fake answers a `rev` below its own
+  signals is fixed as construction. **Files:** `apps/desktop/src/lib/instant/revisioned.ts`; test files under
+  `apps/desktop/src/**/__tests__/` (not `src/phone/__tests__/`) whose fakes relied on the guard; one case may be added to
+  a `lib/instant/__tests__/` test (core mechanism `RevisionedRead`); `docs/guide/02_architecture.md` (~:1374, the line
+  that documents the guard).
+
+**Notes** (to `backlog_corrections/CR21_instant_standard.md`): N1 the lane's undo record does not notice a history step
+made elsewhere (IA11); N2 `rev: 0` on non-instant answers.
