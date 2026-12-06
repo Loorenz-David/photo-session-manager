@@ -1,0 +1,8 @@
+# Dimension illustrator (book 08D, branch feature/illustrator), single-track order. One runner phase each (flow.md §10; master_plan_illustrator.md §2–§3).
+# Not read by `run_phase.sh all` (that reads phases.txt). Start each with `tools/pipeline/run_phase.sh phase <id>`.
+# Each needs the one before it approved (the Tracker line of its plan file). No projection, no inventory session (master_plan_illustrator.md §3).
+# Strictly sequential (owner 2026-12-06). ID3 carries `implementer: fable` (owner 2026-12-06); ID1, ID2 and ID4 never do.
+ID1_engine
+ID2_guide_runs_strip
+ID3_screens
+ID4_publish

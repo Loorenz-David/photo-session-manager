@@ -17,8 +17,16 @@ edited by this track. Wake prompt: `docs/process/prompts/wake_orchestrator_illus
     the master plan; four sequential milestones ID1 engine, ID2 guide + runs + simple strip, ID3 screens (Fable),
     ID4 publish).
 
+  - **Plan written** (planner handoff `handoffs/reviewer/handoff_illustrator_plan_r1.md`, DONE, 0 cards): ID1 engine,
+    ID2 guide/runs/strip, ID3 screens (Fable), ID4 publish; 15 units, 87 criteria; estimate 11–13 h. Planner choices:
+    lines on the drawing's edge-connected outline (all-white clearing opened the legs: 14/15 gap misses), delivered file
+    transparent wherever pure white; cost ≈ $0.08 per drawing (style + check). ID4 starts with a live WebP probe (SV-8)
+    on test fields only.
+  - **Orchestrator amendment (2026-12-07):** ID4 SV-8 reads the existing `custom.test_illustration_drawings` definition and
+    never creates or deletes a definition (the planner's cleanup would have deleted the owner's test field).
+
 ## Run in flight
-- planner: `illustrator_plan_r1` started 2026-12-06 23:57 (background)
+- `tools/pipeline/run_phase.sh phase ID1_engine` started 2026-12-07 00:35 (background)
 
 ## Needs the owner
 - nothing
