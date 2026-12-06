@@ -1,6 +1,6 @@
 # 08D — Dimension illustrator and the Dimension guide
 
-**Status: COLLABORATING** (shaper draft 2026-12-06; owner answers and the spike of 2026-12-06 folded in; changelog E1–E5).
+**Status: READY_FOR_RATIFICATION** (shaper 2026-12-06; owner answers, spike and live style test folded in; changelog E1–E5).
 Shaper Claude. Branch `feature/illustrator` (from `origin/main` at `3428c78`). Owner: David Loorenz.
 Evidence: `evidence/dimension_illustrator_spike.md` (spike 2026-12-06). The fourth assistant beside research (08A),
 the writer (08C) and the mechanical shooting templates (10G). Amends 09A MC-24 (one more file-list field), 10G
