@@ -201,6 +201,16 @@ pub fn ensure_template_rule_tables(conn: &Connection) -> rusqlite::Result<()> {
             [],
         )?;
     }
+    // OP1 (CR20): a set's own example file, name and description of a type shot (NULL = the
+    // Original's), added to an older database's table.
+    for column in ["example_file", "name", "description"] {
+        if !has_column(conn, "template_rule_changes", column)? {
+            conn.execute(
+                &format!("ALTER TABLE template_rule_changes ADD COLUMN {column} TEXT"),
+                [],
+            )?;
+        }
+    }
     Ok(())
 }
 

@@ -54,9 +54,9 @@ const FIELDS: RuleField[] = [
   { key: 'custom.notes', label: 'Notes', kind: 'textarea', choices: [], units: [], numeric: false },
 ];
 const plain = (): RuleShot[] => [
-  { container: c(1, 'Front'), mark: 'template', final_index: 1, shoot_index: 1 },
-  { container: c(2, 'Side'), mark: 'template', final_index: 2, shoot_index: 2 },
-  { container: c(3, 'Detail'), mark: 'template', final_index: 3, shoot_index: 3 },
+  { container: c(1, 'Front'), mark: 'template', final_index: 1, shoot_index: 1, own_example: false, own_name: null, own_description: null },
+  { container: c(2, 'Side'), mark: 'template', final_index: 2, shoot_index: 2, own_example: false, own_name: null, own_description: null },
+  { container: c(3, 'Detail'), mark: 'template', final_index: 3, shoot_index: 3, own_example: false, own_name: null, own_description: null },
 ];
 const quantity: RuleCondition = {
   key: 'custom.quantity', label: 'Quantity', kind: 'choice', test: 'any_of', values: ['1', '2', '3', '4', '5'], unit: null,

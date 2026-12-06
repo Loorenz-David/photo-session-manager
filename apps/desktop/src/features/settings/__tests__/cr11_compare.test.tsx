@@ -57,13 +57,13 @@ const rule = (id: number, name: string, shots: RuleShot[], position = 1): Rule =
 });
 /** "Quantity 7–12": D1, D2 as the Original (or D2 left out), D3 changed to zoom 20. */
 const rq = (leftOutD2 = false): Rule => rule(51, 'Quantity 7–12', [
-  { container: D1, mark: 'template', final_index: 1, shoot_index: 1 },
-  { container: leftOutD2 ? { ...D2, final_no: 0, shoot_no: 0 } : D2, mark: leftOutD2 ? 'left_out' : 'template', final_index: 2, shoot_index: 2 },
-  { container: { ...D3, final_no: leftOutD2 ? 2 : 3, presets: presets(20, { x: 0, y: 50 }) }, mark: 'changed', final_index: 3, shoot_index: 3 },
+  { container: D1, mark: 'template', final_index: 1, shoot_index: 1, own_example: false, own_name: null, own_description: null },
+  { container: leftOutD2 ? { ...D2, final_no: 0, shoot_no: 0 } : D2, mark: leftOutD2 ? 'left_out' : 'template', final_index: 2, shoot_index: 2, own_example: false, own_name: null, own_description: null },
+  { container: { ...D3, final_no: leftOutD2 ? 2 : 3, presets: presets(20, { x: 0, y: 50 }) }, mark: 'changed', final_index: 3, shoot_index: 3, own_example: false, own_name: null, own_description: null },
 ]);
 /** CR10's "Sets" on Armchairs (id 41), its shots as the Original's. */
 const sets = (): Rule => rule(41, 'Sets', armchairs().containers.map((container, i) => ({
-  container, mark: 'template' as const, final_index: i + 1, shoot_index: i + 1,
+  container, mark: 'template' as const, final_index: i + 1, shoot_index: i + 1, own_example: false, own_name: null, own_description: null,
 })));
 const compared = (rule_id: number | null, container_id: number, other_shot = { ...D3, example_path: '/tmp/203.jpg' }): Comparison => ({
   rule_id, container_id, other_template_id: 9, other_item_type: 'Dining chair', other_rule_id: null, other_set_name: 'Original', other_shot,

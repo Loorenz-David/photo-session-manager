@@ -567,6 +567,9 @@ fn c1a_open_creates_all_domain_columns() {
                 "zoom",
                 "frame_x",
                 "frame_y",
+                "example_file",
+                "name",
+                "description",
             ],
         ),
         (

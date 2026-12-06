@@ -52,10 +52,10 @@ const rule2: Rule = {
   id: 41, position: 1, name: null, display_name: 'Extensions is 2', sentence: 'Table where Extensions is 2', usable: true, own_final: false, own_shooting: false,
   conditions: [{ key: 'custom.extensions', label: 'Extensions', kind: 'integer', test: 'is', values: ['2'], unit: null, state: 'ready', stale_values: [] }],
   shots: [
-    { container: c(1, 'Front', 1, 1), mark: 'template', final_index: 1, shoot_index: 1 },
-    { container: { ...c(T, 'Top view', 2, 4), example_file: null, example_path: null }, mark: 'added', final_index: 2, shoot_index: 4 },
-    { container: { ...c(2, 'Side', 3, 2), presets: presets(10) }, mark: 'changed', final_index: 3, shoot_index: 2 },
-    { container: c(3, 'Detail', 4, 3), mark: 'template', final_index: 4, shoot_index: 3 },
+    { container: c(1, 'Front', 1, 1), mark: 'template', final_index: 1, shoot_index: 1, own_example: false, own_name: null, own_description: null },
+    { container: { ...c(T, 'Top view', 2, 4), example_file: null, example_path: null }, mark: 'added', final_index: 2, shoot_index: 4, own_example: false, own_name: null, own_description: null },
+    { container: { ...c(2, 'Side', 3, 2), presets: presets(10) }, mark: 'changed', final_index: 3, shoot_index: 2, own_example: false, own_name: null, own_description: null },
+    { container: c(3, 'Detail', 4, 3), mark: 'template', final_index: 4, shoot_index: 3, own_example: false, own_name: null, own_description: null },
   ],
 };
 /** rule2 with Detail left out (numbered 0, at its type position). */
@@ -132,10 +132,10 @@ it('cr9_c9b_leaving_out_a_type_card_and_bringing_it_back', async () => {
     { left_out: false, split: false, shape: null, zoom: 0, frame_position: { x: 50, y: 50 } }));
 });
 
-it('cr9_c9c_a_type_card_in_a_rule_cannot_rename_replace_or_remove_the_types_shot', async () => {
+// CR20 OP5 (RE4 v12): a type card in a set now names and replaces the set's own photo (cr20_set_photos.test.tsx); it
+// still cannot delete the type's shot.
+it('cr9_c9c_a_type_card_in_a_rule_cannot_remove_the_types_shot', async () => {
   await selectRule2();
-  expect(within(card(1)).queryByRole('textbox')).not.toBeInTheDocument();
-  expect(within(card(1)).queryByRole('button', { name: /Replace photo|Add photo/ })).not.toBeInTheDocument();
   expect(within(card(1)).queryByRole('button', { name: 'Delete shot Front' })).not.toBeInTheDocument();
   fireEvent.click(within(card(1)).getByRole('button', { name: 'Leave out Front in this set' }));
   expect(removeContainer).not.toHaveBeenCalled();

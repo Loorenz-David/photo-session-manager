@@ -519,6 +519,11 @@ pub struct RuleShotDto {
     pub final_index: i64,
     #[specta(type = specta_typescript::Number)]
     pub shoot_index: i64,
+    /// OP3 (CR20): the set gives this type shot its own example photo.
+    pub own_example: bool,
+    /// OP3 (CR20): the set's own name / description of this type shot (`null` = the Original's).
+    pub own_name: Option<String>,
+    pub own_description: Option<String>,
 }
 /// RE1: one rule of a template as the editor shows it.
 #[derive(Serialize, Type)]
@@ -610,6 +615,9 @@ impl From<RuleView> for RuleDto {
                     mark: serde_name(&s.mark),
                     final_index: s.final_index,
                     shoot_index: s.shoot_index,
+                    own_example: s.own_example,
+                    own_name: s.own_name,
+                    own_description: s.own_description,
                 })
                 .collect(),
         }
@@ -807,6 +815,51 @@ pub async fn template_rule_shot_example_set(
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
     rules_run(state, move |s| {
         s.rule_shot_example_set(shot_id.0, std::path::Path::new(&source))
+            .map(rule_dtos)
+    })
+    .await
+}
+/// OP3 (CR20) "Replace photo" on a type shot in a set.
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_type_example_set(
+    state: State<'_, AppState>,
+    rule_id: CommandId,
+    container_id: CommandId,
+    path: String,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        s.rule_type_example_set(rule_id.0, container_id.0, std::path::Path::new(&path))
+            .map(rule_dtos)
+    })
+    .await
+}
+/// OP3 (CR20) "Use the Original's photo".
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_type_example_reset(
+    state: State<'_, AppState>,
+    rule_id: CommandId,
+    container_id: CommandId,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        s.rule_type_example_reset(rule_id.0, container_id.0)
+            .map(rule_dtos)
+    })
+    .await
+}
+/// OP3 (CR20): a set's own name and description of a type shot (blank → the Original's).
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_type_label_set(
+    state: State<'_, AppState>,
+    rule_id: CommandId,
+    container_id: CommandId,
+    name: String,
+    description: String,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        s.rule_type_label_set(rule_id.0, container_id.0, &name, &description)
             .map(rule_dtos)
     })
     .await

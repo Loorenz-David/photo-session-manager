@@ -177,7 +177,12 @@ fn condition_of(input: ConditionInput, definition: &Definition) -> Result<Condit
 
 /// ET1: the stored difference of `wanted` from the type shot `base` (`None` = nothing differs
 /// and the shot is not left out: no row).
-fn change_of(container: &Container, input: &ShotChangeInput) -> Option<ShotChange> {
+/// OP3 (CR20): the set's own example, name and description of `stored` are kept.
+fn change_of(
+    container: &Container,
+    input: &ShotChangeInput,
+    stored: Option<&ShotChange>,
+) -> Option<ShotChange> {
     let base = &container.presets;
     let wanted = &input.presets;
     let change = ShotChange {
@@ -188,7 +193,15 @@ fn change_of(container: &Container, input: &ShotChangeInput) -> Option<ShotChang
         zoom: (wanted.zoom != base.zoom).then_some(wanted.zoom),
         frame_position: (wanted.frame_position != base.frame_position)
             .then_some(wanted.frame_position),
+        example_file: stored.and_then(|s| s.example_file.clone()),
+        name: stored.and_then(|s| s.name.clone()),
+        description: stored.and_then(|s| s.description.clone()),
     };
+    kept(change)
+}
+
+/// ET1 / OP1: a change row stays while it leaves the shot out or stores any field.
+fn kept(change: ShotChange) -> Option<ShotChange> {
     (change.left_out || stores_field(&change)).then_some(change)
 }
 
@@ -197,6 +210,9 @@ fn stores_field(change: &ShotChange) -> bool {
         || change.shape.is_some()
         || change.zoom.is_some()
         || change.frame_position.is_some()
+        || change.example_file.is_some()
+        || change.name.is_some()
+        || change.description.is_some()
 }
 
 /// The next rank among the rule's added shots anchored at `after` in one order.
@@ -351,9 +367,16 @@ impl<'a> TemplateRulesService<'a> {
                     }
                     Entry::Type(_) => ShotMark::Template,
                 };
+                let own = match entry {
+                    Entry::Type(_) => rule.changes.iter().find(|ch| ch.container_id == id),
+                    Entry::Added(_) => None,
+                };
                 RuleShotView {
                     container: self.present(base.id, container),
                     mark,
+                    own_example: own.is_some_and(|ch| ch.example_file.is_some()),
+                    own_name: own.and_then(|ch| ch.name.clone()),
+                    own_description: own.and_then(|ch| ch.description.clone()),
                     final_index: i as i64 + 1,
                     shoot_index: shoots
                         .iter()
@@ -445,10 +468,12 @@ impl<'a> TemplateRulesService<'a> {
         let views = self.run(|tx| {
             let (template, rule) = Self::rule_of(tx, rule_id)?;
             owner = template.id;
+            // OP4 (CR20): the set's own copies of type shots go with its added shots' files.
             files = rule
                 .added
                 .iter()
                 .filter_map(|a| a.example_file.clone())
+                .chain(rule.changes.iter().filter_map(|ch| ch.example_file.clone()))
                 .collect();
             tx.template_rule_delete(rule_id)?;
             for (n, mut other) in tx.template_rules(template.id)?.into_iter().enumerate() {
@@ -542,13 +567,121 @@ impl<'a> TemplateRulesService<'a> {
                 .iter()
                 .find(|c| c.id == container_id)
                 .ok_or_else(|| Error::NotFound("container".into()))?;
+            let stored = rule
+                .changes
+                .iter()
+                .find(|ch| ch.container_id == container_id)
+                .cloned();
             rule.changes.retain(|ch| ch.container_id != container_id);
-            if let Some(stored) = change_of(container, &change) {
+            if let Some(stored) = change_of(container, &change, stored.as_ref()) {
                 rule.changes.push(stored);
             }
             tx.template_rule_save(&rule, now)?;
             self.view(tx, template.id)
         })
+    }
+
+    /// OP3 (CR20): changes the set's change row of the type shot `container_id` (created when
+    /// absent; dropped when it no longer stores anything) and saves the rule; the template's id
+    /// and rules.
+    fn edit_type_shot(
+        &self,
+        rule_id: i64,
+        container_id: i64,
+        mut op: impl FnMut(&mut ShotChange) -> Result<()>,
+    ) -> Result<(i64, Vec<RuleView>)> {
+        let now = self.clock.now_ms();
+        self.run(|tx| {
+            let (template, mut rule) = Self::rule_of(tx, rule_id)?;
+            if !template.containers.iter().any(|c| c.id == container_id) {
+                return Err(Error::NotFound("container".into()));
+            }
+            let mut change = rule
+                .changes
+                .iter()
+                .find(|ch| ch.container_id == container_id)
+                .cloned()
+                .unwrap_or(ShotChange {
+                    container_id,
+                    ..ShotChange::default()
+                });
+            op(&mut change)?;
+            rule.changes.retain(|ch| ch.container_id != container_id);
+            if let Some(change) = kept(change) {
+                rule.changes.push(change);
+                rule.changes.sort_by_key(|ch| ch.container_id);
+            }
+            tx.template_rule_save(&rule, now)?;
+            Ok((template.id, self.view(tx, template.id)?))
+        })
+    }
+
+    /// OP3 (CR20) "Replace photo" on a type shot in a set: a copy of `source` becomes the set's
+    /// own example of the shot; the set's previous copy is removed (OP4).
+    pub fn rule_type_example_set(
+        &self,
+        rule_id: i64,
+        container_id: i64,
+        source: &Path,
+    ) -> Result<Vec<RuleView>> {
+        let template_id = self.run(|tx| Ok(Self::rule_of(tx, rule_id)?.0.id))?;
+        let file = self.copy_example(template_id, source)?;
+        let mut old: Option<String> = None;
+        match self.edit_type_shot(rule_id, container_id, |change| {
+            old = change.example_file.replace(file.clone());
+            Ok(())
+        }) {
+            Ok((template_id, views)) => {
+                self.remove_file(template_id, old.as_deref())?;
+                Ok(views)
+            }
+            Err(error) => {
+                let _ = self.remove_file(template_id, Some(&file));
+                Err(error)
+            }
+        }
+    }
+
+    /// OP3 (CR20) "Use the Original's photo": the set's own example of the shot is cleared and its
+    /// copy removed (OP4).
+    pub fn rule_type_example_reset(
+        &self,
+        rule_id: i64,
+        container_id: i64,
+    ) -> Result<Vec<RuleView>> {
+        let mut old: Option<String> = None;
+        let (template_id, views) = self.edit_type_shot(rule_id, container_id, |change| {
+            old = change.example_file.take();
+            Ok(())
+        })?;
+        self.remove_file(template_id, old.as_deref())?;
+        Ok(views)
+    }
+
+    /// OP3 (CR20): the set's own name and description of a type shot, trimmed (blank → the
+    /// Original's); RE1's limits (60 and 1000 characters).
+    pub fn rule_type_label_set(
+        &self,
+        rule_id: i64,
+        container_id: i64,
+        name: &str,
+        description: &str,
+    ) -> Result<Vec<RuleView>> {
+        let (name, description) = (clean(name), clean(description));
+        if name.as_ref().is_some_and(|n| n.chars().count() > 60)
+            || description
+                .as_ref()
+                .is_some_and(|d| d.chars().count() > 1000)
+        {
+            return Err(invalid("name or description is too long"));
+        }
+        Ok(self
+            .edit_type_shot(rule_id, container_id, |change| {
+                change.name = name.clone();
+                change.description = description.clone();
+                Ok(())
+            })?
+            .1)
     }
 
     pub fn rule_shot_add(&self, rule_id: i64, source: Option<&Path>) -> Result<Vec<RuleView>> {

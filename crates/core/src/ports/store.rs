@@ -321,7 +321,9 @@ pub trait Store: Send + Sync {
         example_file: &str,
         at: i64,
     ) -> Result<(Template, Option<String>)>;
-    fn template_container_remove(&self, id: i64, at: i64) -> Result<(Template, Option<String>)>;
+    /// Removes a type container; the example files it leaves unused (its own, and the sets' own
+    /// copies of it, OP4) for the caller to remove after the commit.
+    fn template_container_remove(&self, id: i64, at: i64) -> Result<(Template, Vec<String>)>;
     fn template_order_set(&self, id: i64, ids: &[i64], shooting: bool, at: i64)
     -> Result<Template>;
     fn template_container_presets_set(

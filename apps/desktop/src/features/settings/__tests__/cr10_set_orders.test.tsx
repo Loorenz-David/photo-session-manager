@@ -48,10 +48,10 @@ const base = { id: 41, position: 1, name: 'Sets', display_name: 'Sets', sentence
 const ordered: Rule = {
   ...base, own_final: false, own_shooting: false,
   shots: [
-    { container: c(1, 'Front', 1, 1), mark: 'template', final_index: 1, shoot_index: 1 },
-    { container: { ...c(T, 'Top view', 2, 4), example_file: null, example_path: null }, mark: 'added', final_index: 2, shoot_index: 4 },
-    { container: c(2, 'Side', 3, 2), mark: 'template', final_index: 3, shoot_index: 2 },
-    { container: c(3, 'Detail', 4, 3), mark: 'template', final_index: 4, shoot_index: 3 },
+    { container: c(1, 'Front', 1, 1), mark: 'template', final_index: 1, shoot_index: 1, own_example: false, own_name: null, own_description: null },
+    { container: { ...c(T, 'Top view', 2, 4), example_file: null, example_path: null }, mark: 'added', final_index: 2, shoot_index: 4, own_example: false, own_name: null, own_description: null },
+    { container: c(2, 'Side', 3, 2), mark: 'template', final_index: 3, shoot_index: 2, own_example: false, own_name: null, own_description: null },
+    { container: c(3, 'Detail', 4, 3), mark: 'template', final_index: 4, shoot_index: 3, own_example: false, own_name: null, own_description: null },
   ],
 };
 /** As `ordered`, with C left out (unnumbered, at its type position). */

@@ -64,10 +64,10 @@ const rule2: Rule = {
   id: 41, position: 1, name: null, display_name: 'Extensions is 2', sentence: 'Table where Extensions is 2', usable: true, own_final: false, own_shooting: false,
   conditions: [ext2],
   shots: [
-    { container: c(1, 'Front', 1, 1), mark: 'template', final_index: 1, shoot_index: 1 },
-    { container: { ...c(1099511627777, 'Top view', 2, 4), example_file: null, example_path: null }, mark: 'added', final_index: 2, shoot_index: 4 },
-    { container: { ...c(2, 'Side', 3, 2), presets: presets(10) }, mark: 'changed', final_index: 3, shoot_index: 2 },
-    { container: c(3, 'Detail', 4, 3), mark: 'template', final_index: 4, shoot_index: 3 },
+    { container: c(1, 'Front', 1, 1), mark: 'template', final_index: 1, shoot_index: 1, own_example: false, own_name: null, own_description: null },
+    { container: { ...c(1099511627777, 'Top view', 2, 4), example_file: null, example_path: null }, mark: 'added', final_index: 2, shoot_index: 4, own_example: false, own_name: null, own_description: null },
+    { container: { ...c(2, 'Side', 3, 2), presets: presets(10) }, mark: 'changed', final_index: 3, shoot_index: 2, own_example: false, own_name: null, own_description: null },
+    { container: c(3, 'Detail', 4, 3), mark: 'template', final_index: 4, shoot_index: 3, own_example: false, own_name: null, own_description: null },
   ],
 };
 const ruleRound: Rule = { ...rule2, id: 43, position: 2, display_name: 'Shape is Round', sentence: 'Table where Shape is Round', conditions: [shape(['Round'])] };

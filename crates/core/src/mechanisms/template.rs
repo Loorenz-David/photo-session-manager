@@ -223,18 +223,33 @@ pub fn changed_presets(base: &Presets, change: Option<&ShotChange>) -> Presets {
     }
 }
 
-/// An entry as a container of the rule (numbers left at 0).
+/// An entry as a container of the rule (numbers left at 0). OP2 (CR20): the one place a set's own
+/// example, name and description of a type shot enter the effective template (`example_path` is
+/// left for the reader to present in the template's folder, as it does for every container).
 pub(crate) fn entry_container(entry: Entry<'_>, rule: &Rule) -> Container {
     match entry {
-        Entry::Type(c) => Container {
-            presets: changed_presets(
-                &c.presets,
-                rule.changes.iter().find(|ch| ch.container_id == c.id),
-            ),
-            final_no: 0,
-            shoot_no: 0,
-            ..c.clone()
-        },
+        Entry::Type(c) => {
+            let change = rule.changes.iter().find(|ch| ch.container_id == c.id);
+            let own_example = change.and_then(|ch| ch.example_file.clone());
+            Container {
+                presets: changed_presets(&c.presets, change),
+                final_no: 0,
+                shoot_no: 0,
+                example_path: if own_example.is_some() {
+                    None
+                } else {
+                    c.example_path.clone()
+                },
+                example_file: own_example.or_else(|| c.example_file.clone()),
+                name: change
+                    .and_then(|ch| ch.name.clone())
+                    .or_else(|| c.name.clone()),
+                description: change
+                    .and_then(|ch| ch.description.clone())
+                    .or_else(|| c.description.clone()),
+                ..c.clone()
+            }
+        }
         Entry::Added(a) => Container {
             id: a.id,
             final_no: 0,

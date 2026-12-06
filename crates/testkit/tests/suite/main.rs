@@ -29,6 +29,7 @@ mod cr19_number_conditions;
 mod cr19_shutter_always_fires;
 mod cr1_batch_preview;
 mod cr1_session_row;
+mod cr20_set_photos;
 mod cr20_split_reframe;
 mod cr2_source_link;
 mod cr5_live_measurements;

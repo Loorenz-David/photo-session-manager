@@ -91,6 +91,12 @@ pub struct ShotChange {
     pub shape: Option<Option<Shape>>,
     pub zoom: Option<u8>,
     pub frame_position: Option<FramePosition>,
+    /// OP1 (CR20): the set's own example file of this type shot (in the template's folder).
+    pub example_file: Option<String>,
+    /// OP1 (CR20): the set's own name of this type shot.
+    pub name: Option<String>,
+    /// OP1 (CR20): the set's own description of this type shot.
+    pub description: Option<String>,
 }
 
 /// CR8 ET1: a shot a rule adds, placed after a type container in each order (`None` = before
@@ -155,6 +161,12 @@ pub struct RuleShotView {
     pub mark: ShotMark,
     pub final_index: i64,
     pub shoot_index: i64,
+    /// OP3 (CR20): the set gives this type shot its own example photo.
+    pub own_example: bool,
+    /// OP3 (CR20): the set's own name of this type shot (`None` = the Original's).
+    pub own_name: Option<String>,
+    /// OP3 (CR20): the set's own description of this type shot (`None` = the Original's).
+    pub own_description: Option<String>,
 }
 
 /// CR8 RE1: one condition as the rule editor shows it.

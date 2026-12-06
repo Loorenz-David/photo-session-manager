@@ -327,7 +327,7 @@ fn rule_conditions_read(conn: &Connection, rule_id: i64) -> Result<Vec<Condition
 
 fn rule_changes_read(conn: &Connection, rule_id: i64) -> Result<Vec<ShotChange>> {
     let mut stmt = conn
-        .prepare("SELECT container_id, left_out, split, shape, zoom, frame_x, frame_y FROM template_rule_changes WHERE rule_id=?1 ORDER BY container_id")
+        .prepare("SELECT container_id, left_out, split, shape, zoom, frame_x, frame_y, example_file, name, description FROM template_rule_changes WHERE rule_id=?1 ORDER BY container_id")
         .map_err(db)?;
     stmt.query_map([rule_id], |r| {
         let shape: Option<String> = r.get(3)?;
@@ -343,6 +343,9 @@ fn rule_changes_read(conn: &Connection, rule_id: i64) -> Result<Vec<ShotChange>>
             shape,
             zoom: r.get(4)?,
             frame_position: frame_of(r.get(5)?, r.get(6)?),
+            example_file: r.get(7)?,
+            name: r.get(8)?,
+            description: r.get(9)?,
         })
     })
     .map_err(db)?
@@ -403,7 +406,17 @@ fn template_rules_forget_container(
     conn: &Connection,
     old: &Template,
     container_id: i64,
-) -> Result<()> {
+) -> Result<Vec<String>> {
+    // OP4 (CR20): the sets' own example files of the removed shot (removed after commit).
+    let files: Vec<String> = {
+        let mut stmt = conn
+            .prepare("SELECT example_file FROM template_rule_changes WHERE container_id=?1 AND example_file IS NOT NULL AND rule_id IN (SELECT id FROM template_rules WHERE template_id=?2)")
+            .map_err(db)?;
+        stmt.query_map(params![container_id, old.id], |r| r.get(0))
+            .map_err(db)?
+            .collect::<rusqlite::Result<_>>()
+            .map_err(db)?
+    };
     conn.execute(
         "DELETE FROM template_rule_changes WHERE container_id=?1 AND rule_id IN (SELECT id FROM template_rules WHERE template_id=?2)",
         params![container_id, old.id],
@@ -486,7 +499,7 @@ fn template_rules_forget_container(
             .map_err(db)?;
         }
     }
-    Ok(())
+    Ok(files)
 }
 
 fn session_rule_read(conn: &Connection, session_id: i64) -> Result<Option<SessionRule>> {
@@ -1412,7 +1425,7 @@ impl StoreTx for SqliteTx<'_> {
                 .shape
                 .map(|shape| shape.map_or("none", |s| s.as_str()).to_owned());
             tx.execute(
-                "INSERT INTO template_rule_changes(rule_id, container_id, left_out, split, shape, zoom, frame_x, frame_y) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+                "INSERT INTO template_rule_changes(rule_id, container_id, left_out, split, shape, zoom, frame_x, frame_y, example_file, name, description) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
                 params![
                     rule.id,
                     ch.container_id,
@@ -1421,7 +1434,10 @@ impl StoreTx for SqliteTx<'_> {
                     shape,
                     ch.zoom,
                     ch.frame_position.map(|p| p.x),
-                    ch.frame_position.map(|p| p.y)
+                    ch.frame_position.map(|p| p.y),
+                    ch.example_file,
+                    ch.name,
+                    ch.description
                 ],
             )
             .map_err(db)?;
@@ -2793,18 +2809,20 @@ impl Store for SqliteStore {
             Ok((template_read(tx, owner)?, old))
         })
     }
-    fn template_container_remove(&self, id: i64, at: i64) -> Result<(Template, Option<String>)> {
+    fn template_container_remove(&self, id: i64, at: i64) -> Result<(Template, Vec<String>)> {
         template_tx(self, |tx| {
             let owner = template_owner(tx, id)?;
             let old = template_read(tx, owner)?;
-            let removed = old
+            let mut removed: Vec<String> = old
                 .containers
                 .iter()
                 .find(|c| c.id == id)
-                .and_then(|c| c.example_file.clone());
+                .and_then(|c| c.example_file.clone())
+                .into_iter()
+                .collect();
             tx.execute("DELETE FROM template_containers WHERE id=?1", [id])
                 .map_err(db)?;
-            template_rules_forget_container(tx, &old, id)?;
+            removed.extend(template_rules_forget_container(tx, &old, id)?);
             let mut final_order: Vec<_> = old.containers.iter().filter(|c| c.id != id).collect();
             final_order.sort_by_key(|c| c.final_no);
             for (n, c) in final_order.iter().enumerate() {

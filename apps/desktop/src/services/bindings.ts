@@ -426,6 +426,12 @@ export const commands = {
 	templateRuleShotAdd: (ruleId: CommandId, source: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_add", { ruleId, source })),
 	templateRuleShotRemove: (shotId: CommandId) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_remove", { shotId })),
 	templateRuleShotExampleSet: (shotId: CommandId, source: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_example_set", { shotId, source })),
+	/**  OP3 (CR20) "Replace photo" on a type shot in a set. */
+	templateRuleTypeExampleSet: (ruleId: CommandId, containerId: CommandId, path: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_type_example_set", { ruleId, containerId, path })),
+	/**  OP3 (CR20) "Use the Original's photo". */
+	templateRuleTypeExampleReset: (ruleId: CommandId, containerId: CommandId) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_type_example_reset", { ruleId, containerId })),
+	/**  OP3 (CR20): a set's own name and description of a type shot (blank → the Original's). */
+	templateRuleTypeLabelSet: (ruleId: CommandId, containerId: CommandId, name: string, description: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_type_label_set", { ruleId, containerId, name, description })),
 	templateRuleShotPresetsSet: (shotId: CommandId, presets: PresetsInput_Deserialize) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_presets_set", { shotId, presets })),
 	templateRuleShotLabelSet: (shotId: CommandId, name: string, description: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_label_set", { shotId, name, description })),
 	templateRuleShotsOrderSet: (ruleId: CommandId, shooting: boolean, ids: CommandId[]) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shots_order_set", { ruleId, shooting, ids })),
@@ -2799,6 +2805,11 @@ export type RuleShotDto_Deserialize = {
 	mark: string,
 	final_index: number,
 	shoot_index: number,
+	/**  OP3 (CR20): the set gives this type shot its own example photo. */
+	own_example: boolean,
+	/**  OP3 (CR20): the set's own name / description of this type shot (`null` = the Original's). */
+	own_name?: string | null,
+	own_description?: string | null,
 };
 
 /**  RE1: one shot of a rule (left-out shots included, numbered 0). */
@@ -2808,6 +2819,11 @@ export type RuleShotDto_Serialize = {
 	mark: string,
 	final_index: number,
 	shoot_index: number,
+	/**  OP3 (CR20): the set gives this type shot its own example photo. */
+	own_example: boolean,
+	/**  OP3 (CR20): the set's own name / description of this type shot (`null` = the Original's). */
+	own_name: string | null,
+	own_description: string | null,
 };
 
 /**  A unit of a dimension/weight property: its code and its neutral short name. */

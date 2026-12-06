@@ -124,8 +124,12 @@ impl<'a> TemplatesService<'a> {
         let (t, old) = self
             .store
             .template_container_remove(container_id, self.clock.now_ms())?;
-        if let Some(old) = old {
-            fs::remove_file(self.folder.join(template_id.to_string()).join(old))?;
+        // OP4 (CR20): the sets' own copies of the shot go with it.
+        for old in old {
+            let path = self.folder.join(template_id.to_string()).join(old);
+            if path.exists() {
+                fs::remove_file(path)?;
+            }
         }
         Ok(self.present(t))
     }

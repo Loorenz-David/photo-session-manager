@@ -51,19 +51,19 @@ const FIELDS: RuleField[] = [
   { key: 'custom.shape', label: 'Shape', kind: 'choice', choices: ['Round', 'Square'], units: [], numeric: false },
 ];
 const plain = (): RuleShot[] => [
-  { container: c(1, 'Front'), mark: 'template', final_index: 1, shoot_index: 1 },
-  { container: c(2, 'Side'), mark: 'template', final_index: 2, shoot_index: 2 },
-  { container: c(3, 'Detail'), mark: 'template', final_index: 3, shoot_index: 3 },
+  { container: c(1, 'Front'), mark: 'template', final_index: 1, shoot_index: 1, own_example: false, own_name: null, own_description: null },
+  { container: c(2, 'Side'), mark: 'template', final_index: 2, shoot_index: 2, own_example: false, own_name: null, own_description: null },
+  { container: c(3, 'Detail'), mark: 'template', final_index: 3, shoot_index: 3, own_example: false, own_name: null, own_description: null },
 ];
 const set = (id: number, position: number, name: string | null, display_name: string, sentence: string, shots = plain()): Rule => ({
   id, position, name, display_name, sentence, usable: true, own_final: false, own_shooting: false, conditions: [], shots,
 });
 const sets: Rule = {
   ...set(41, 1, 'Sets', 'Sets', 'Armchairs where Quantity is 1–5', [
-    { container: c(1, 'Front', 1, 1), mark: 'template', final_index: 1, shoot_index: 1 },
-    { container: { ...c(T, 'Top view', 2, 3), example_file: null, example_path: null }, mark: 'added', final_index: 2, shoot_index: 4 },
-    { container: { ...c(2, 'Side', 3, 2), presets: presets(10) }, mark: 'changed', final_index: 3, shoot_index: 2 },
-    { container: c(3, 'Detail', 0, 0), mark: 'left_out', final_index: 4, shoot_index: 3 },
+    { container: c(1, 'Front', 1, 1), mark: 'template', final_index: 1, shoot_index: 1, own_example: false, own_name: null, own_description: null },
+    { container: { ...c(T, 'Top view', 2, 3), example_file: null, example_path: null }, mark: 'added', final_index: 2, shoot_index: 4, own_example: false, own_name: null, own_description: null },
+    { container: { ...c(2, 'Side', 3, 2), presets: presets(10) }, mark: 'changed', final_index: 3, shoot_index: 2, own_example: false, own_name: null, own_description: null },
+    { container: c(3, 'Detail', 0, 0), mark: 'left_out', final_index: 4, shoot_index: 3, own_example: false, own_name: null, own_description: null },
   ]),
   conditions: [{
     key: 'custom.quantity', label: 'Quantity', kind: 'choice', test: 'any_of', values: ['1', '2', '3', '4', '5'], unit: null,

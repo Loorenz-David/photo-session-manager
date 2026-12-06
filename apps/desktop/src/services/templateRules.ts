@@ -33,6 +33,18 @@ export async function templateRuleShotPresetsSet(shotId: number, presets: Preset
 export async function templateRuleShotLabelSet(shotId: number, name: string, description: string): Promise<Rule[]> {
   return unwrap(await commands.templateRuleShotLabelSet(shotId, name, description));
 }
+/** CR20 OP3 "Replace photo" on a type shot in a set: a copy of `path` is the set's own example. */
+export async function templateRuleTypeExampleSet(ruleId: number, containerId: number, path: string): Promise<Rule[]> {
+  return unwrap(await commands.templateRuleTypeExampleSet(ruleId, containerId, path));
+}
+/** CR20 OP3 "Use the Original's photo": the set's own example of a type shot goes. */
+export async function templateRuleTypeExampleReset(ruleId: number, containerId: number): Promise<Rule[]> {
+  return unwrap(await commands.templateRuleTypeExampleReset(ruleId, containerId));
+}
+/** CR20 OP3: a set's own name and description of a type shot (blank → the Original's). */
+export async function templateRuleTypeLabelSet(ruleId: number, containerId: number, name: string, description: string): Promise<Rule[]> {
+  return unwrap(await commands.templateRuleTypeLabelSet(ruleId, containerId, name, description));
+}
 /** `ids`: every shown shot id (left-out ones included) in the new order. */
 export async function templateRuleShotsOrderSet(ruleId: number, shooting: boolean, ids: number[]): Promise<Rule[]> {
   return unwrap(await commands.templateRuleShotsOrderSet(ruleId, shooting, ids));

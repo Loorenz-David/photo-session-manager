@@ -191,6 +191,22 @@ wrapper `services/search.ts`. Saved pages:
   delete; one transaction per call) returns `RuleView`s: marks Template/Changed/Added/LeftOut, indexes in sequences
   that keep left-out shots, condition states and stale options, the sentence "<type> where …". `TemplatesService::get`
   stays the type's template (the editor's base).
+- **A set's own photo, name and description of a type shot (CR20 OP1–OP5; book 10G §15).** `template_rule_changes`
+  also holds `example_file`, `name`, `description` (TEXT, `NULL` = the Original's; `ShotChange` carries them; a row with
+  any of them stays, a left-out row keeps them). `mechanisms/template.rs::entry_container` is **the one place** they enter
+  the effective template (a type container takes them when set), so every reader — the phone's view (`example`,
+  `example_version`) and its example route, the Mac's template view / Template window / grid, the comparison, the rules
+  view — shows the set's without code of its own (`example_path` is presented by each reader from `example_file` in the
+  template's folder). Writes: `TemplateRulesService::rule_type_example_set` (a `copy_example`, the set's previous copy
+  removed), `rule_type_example_reset` ("Use the Original's photo": cleared, copy removed), `rule_type_label_set` (trimmed,
+  blank → `NULL`, RE1's limits); `rule_shot_set` keeps them. Files (OP4): the copy goes on reset, a second replace,
+  `rule_delete` and the type container's removal (`template_container_remove` returns every file it orphans); deleting
+  the template removes its folder. Commands `template_rule_type_example_set` / `_reset` / `template_rule_type_label_set`;
+  `RuleShotView.own_example`, `own_name`, `own_description`. The editor (`TemplatesSection.tsx`, OP5): on a type card in
+  an open set the picture is "Replace photo, <title>", the name input's placeholder is the Original's name and its value
+  the set's own, the description button writes the set's own, "Use the Original's photo" shows while it has one; the add
+  tile reads "Add shot to <set>". An older build ignores the three columns (shows the Original's) and drops them when it
+  rewrites that set's rows.
 - **All fields in conditions (CR11 PR v7, RE1 v7; book 10G §12 rule 5).** `property_rules::comparable` is every kind but
   `media_list`; `fits`: `any_of` for every comparable kind, numbers (integer, decimal, rating, dimension, weight) also
   `is` / `at_least` / `at_most` / `between`, booleans also the stored CR9 `yes` / `no`. `holds` for `any_of` has one rule
