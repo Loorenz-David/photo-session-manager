@@ -65,6 +65,9 @@ import {
 } from '@/services/photos';
 import { activateSession, activeSession, deactivateSession, listSessions } from '@/services/sessions';
 
+/** CR21 IA3: the session lane sends each review action and undo/redo with its request id `<page>-<n>`. */
+const REQUEST = expect.stringMatching(/^[a-z0-9]{8}-\d+$/);
+
 // jsdom lacks these browser APIs, which cmdk, Radix and dnd-kit use.
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -243,7 +246,7 @@ it('C3(c) crossing into Main occupies the end of Main before classification sett
   await releaseAt(tile(4), [50, 37]);
   expect(mainOrder()).toEqual([1, 2, 4]);
   expect(conditionOrder()).toEqual([]);
-  expect(classifyPhoto).toHaveBeenCalledExactlyOnceWith(4, 'main');
+  expect(classifyPhoto).toHaveBeenCalledExactlyOnceWith(4, 'main', REQUEST);
   expect(reorderPhoto).not.toHaveBeenCalled();
   await act(async () => { resolve(reviewed); });
 });

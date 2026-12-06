@@ -77,6 +77,9 @@ import {
 } from '@/services/photos';
 import { activateSession, activeSession, deactivateSession, listSessions } from '@/services/sessions';
 
+/** CR21 IA3: the session lane sends each review action and undo/redo with its request id `<page>-<n>`. */
+const REQUEST = expect.stringMatching(/^[a-z0-9]{8}-\d+$/);
+
 // jsdom lacks these browser APIs, which cmdk, Radix and dnd-kit use.
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -260,21 +263,21 @@ describe('C1 review keys and the next unreviewed photo', () => {
     await openWorkspace([view([photo(1, 'unreviewed')])]);
     press('a');
     await waitFor(() => expect(classifyPhoto).toHaveBeenCalledTimes(1));
-    expect(classifyPhoto).toHaveBeenCalledWith(1, 'main');
+    expect(classifyPhoto).toHaveBeenCalledWith(1, 'main', REQUEST);
   });
 
   it('C1(b) C classifies it into Condition', async () => {
     await openWorkspace([view([photo(1, 'unreviewed')])]);
     press('c');
     await waitFor(() => expect(classifyPhoto).toHaveBeenCalledTimes(1));
-    expect(classifyPhoto).toHaveBeenCalledWith(1, 'condition');
+    expect(classifyPhoto).toHaveBeenCalledWith(1, 'condition', REQUEST);
   });
 
   it('C1(c) ⌫ deletes it', async () => {
     await openWorkspace([view([photo(1, 'unreviewed')])]);
     press('Backspace');
     await waitFor(() => expect(deletePhoto).toHaveBeenCalledTimes(1));
-    expect(deletePhoto).toHaveBeenCalledWith(1);
+    expect(deletePhoto).toHaveBeenCalledWith(1, REQUEST);
   });
 
   it('C1(d) after each action the earliest-captured remaining unreviewed photo opens', async () => {
@@ -292,7 +295,7 @@ describe('C1 review keys and the next unreviewed photo', () => {
     await waitFor(() => expect(activeTile()).toBe(12));
 
     press('a');
-    await waitFor(() => expect(classifyPhoto).toHaveBeenLastCalledWith(12, 'main'));
+    await waitFor(() => expect(classifyPhoto).toHaveBeenLastCalledWith(12, 'main', REQUEST));
     await waitFor(() => expect(activeTile()).toBe(9));
   });
 });
@@ -309,7 +312,7 @@ describe('Candidate C9 a capture arriving in the open session (ch04 S-C)', () =>
 
     press('c');
     await waitFor(() => expect(classifyPhoto).toHaveBeenCalledTimes(1));
-    expect(classifyPhoto).toHaveBeenCalledWith(2, 'condition');
+    expect(classifyPhoto).toHaveBeenCalledWith(2, 'condition', REQUEST);
   });
 });
 
@@ -368,7 +371,7 @@ describe('C2 undo', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(historyUndo).toHaveBeenCalledTimes(1);
-    expect(historyUndo).toHaveBeenCalledWith(SESSION);
+    expect(historyUndo).toHaveBeenCalledWith(SESSION, REQUEST);
     expect(activeTile()).toBe(1);
   });
 
@@ -379,7 +382,7 @@ describe('C2 undo', () => {
     const deleted = await screen.findByText('Photo denied · Undo ⌘Z');
     fireEvent.click(within(deleted.closest('[data-sonner-toast]')!).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(historyUndo).toHaveBeenCalledTimes(1));
-    expect(historyUndo).toHaveBeenCalledWith(SESSION);
+    expect(historyUndo).toHaveBeenCalledWith(SESSION, REQUEST);
   });
 });
 
@@ -457,7 +460,7 @@ describe('C4 order, reorder and groups', () => {
     await openWorkspace([view([a, b, d])]);
     layout({ '[data-photo-id="1"]': [0, 0], '[data-photo-id="2"]': [110, 0], '[data-photo-id="4"]': [0, 300] });
     await drag(tile(4), [50, 37]);
-    await waitFor(() => expect(classifyPhoto).toHaveBeenCalledWith(4, 'main'));
+    await waitFor(() => expect(classifyPhoto).toHaveBeenCalledWith(4, 'main', REQUEST));
     expect(reorderPhoto).not.toHaveBeenCalled();
   });
 

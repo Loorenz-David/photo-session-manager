@@ -8,8 +8,9 @@
  * Not predicted (the Mac's alone): presets, the set in use, other shutters' `incoming`, previews and
  * their tokens.
  */
-import { applyDrop } from './arrange';
-import type { CompositionValuesBody, MoveTarget, PhoneComposition, PhoneCurrent, PhoneImage, PhoneSession, PhoneShot, QuickRef, WaitingPicture } from './api';
+import { arrange, nextUntaken, settleCurrent, shotCurrent, taken } from '@/lib/instant/arrangement';
+import { fold } from '@/lib/instant/pending';
+import type { CompositionValuesBody, MoveTarget, PhoneComposition, PhoneImage, PhoneSession, QuickRef, WaitingPicture } from './api';
 import { resetValues } from './reframe';
 
 /** A phone action as its route takes it (`{kind, session_id, …}`, one kind per action POST). */
@@ -53,56 +54,11 @@ export type PendingAction = {
   awaiting?: string;
 };
 
+/** IA6: the arrangement rules moved to `lib/instant/arrangement.ts`; the phone's callers keep their names. */
+export { nextUntaken, settleCurrent, taken };
+
 /** The predicted view, or the code the Mac would refuse with. */
 export type Prediction = { view: PhoneSession } | { refused: string };
-
-/**
- * CS4 `taken`: the shots with a photo, or with a shutter on its way (`incoming`): the Mac counts the
- * containers held by shutters on the way (`current_shot.rs::taken`, CS4a).
- */
-export function taken(view: PhoneSession): Set<number> {
-  return new Set(view.shots.filter(shot => shot.photo !== null || shot.incoming).map(shot => shot.container_id));
-}
-
-/**
- * CS4 `next_untaken` (`mechanisms/current_shot.rs`): the first container after `from` in `order`
- * that is not taken, wrapping to the start; `null` when every one is taken. `from` null (or not in
- * `order`) starts at the beginning.
- */
-export function nextUntaken(order: readonly number[], takenSet: ReadonlySet<number>, from: number | null): number | null {
-  const at = from === null ? -1 : order.indexOf(from);
-  const start = at < 0 ? 0 : at + 1;
-  const found = [...order.slice(start), ...order.slice(0, start)].find(id => !takenSet.has(id));
-  return found ?? null;
-}
-
-const shotCurrent = (container_id: number | null): PhoneCurrent => (container_id === null ? { kind: 'free' } : { kind: 'shot', container_id });
-
-/**
- * After every predicted action. CS1 `resolve` (`current_shot.rs`): a current shot that is taken, or
- * left the template, moves on to the next not taken after it (none → Free). The counts as the Mac
- * gives them: Main = the shots with a photo and the extras; Condition = the Condition images.
- */
-export function settleCurrent(view: PhoneSession): PhoneSession {
-  const counts = { main: view.shots.filter(shot => shot.photo !== null).length + view.extras.length, condition: view.condition.length };
-  let current = view.current;
-  if (current?.kind === 'shot') {
-    const id = current.container_id;
-    const order = view.shots.map(shot => shot.container_id);
-    const takenSet = taken(view);
-    if (!order.includes(id) || takenSet.has(id)) current = shotCurrent(nextUntaken(order, takenSet, id));
-  }
-  return { ...view, current, counts };
-}
-
-/** Where a photo is in the view. */
-function whereIs(view: PhoneSession, photo_id: number): { kind: 'shot'; shot: PhoneShot } | { kind: 'extra' } | { kind: 'condition' } | null {
-  const shot = view.shots.find(candidate => candidate.photo?.photo_id === photo_id);
-  if (shot) return { kind: 'shot', shot };
-  if (view.extras.some(image => image.photo_id === photo_id)) return { kind: 'extra' };
-  if (view.condition.some(image => image.photo_id === photo_id)) return { kind: 'condition' };
-  return null;
-}
 
 /** `photo_id`'s image with `change` applied, wherever it is. */
 function withImage(view: PhoneSession, photo_id: number, change: (image: PhoneImage) => PhoneImage): PhoneSession {
@@ -159,69 +115,13 @@ function quickOf(view: PhoneSession, exposure_id: number): QuickRef | null {
 /** The view the action leaves before `settleCurrent`, or the Mac's refusal. */
 function apply(view: PhoneSession, action: PhoneAction): Prediction {
   switch (action.kind) {
-    case 'current': {
-      // CS7 `set` (`current_shot.rs`): untemplated → no_template; a shot not in the template →
-      // not_in_template; a taken shot → shot_filled; else it is current.
-      if (!view.templated) return { refused: 'no_template' };
-      const c = action.container_id;
-      if (c === null) return { view: { ...view, current: { kind: 'free' } } };
-      if (!view.shots.some(shot => shot.container_id === c)) return { refused: 'not_in_template' };
-      if (taken(view).has(c)) return { refused: 'shot_filled' };
-      return { view: { ...view, current: { kind: 'shot', container_id: c } } };
-    }
-    case 'retake': {
-      // CS7 Retake (`template_placement.rs::retake`): untemplated → no_template; a shot without a
-      // photo (or not in the template) → not_in_template; else the photo is denied, the shot is
-      // empty and current.
-      if (!view.templated) return { refused: 'no_template' };
-      const shot = view.shots.find(candidate => candidate.container_id === action.container_id);
-      if (!shot?.photo) return { refused: 'not_in_template' };
-      return {
-        view: {
-          ...view,
-          shots: view.shots.map(candidate => (candidate === shot ? { ...candidate, photo: null, incoming: false } : candidate)),
-          current: { kind: 'shot', container_id: shot.container_id },
-        },
-      };
-    }
-    case 'move': {
-      // `move_to` (`template_placement.rs::move_photo`); the route first asks the photo of the
-      // session (not_found). Onto a shot: the swap arms; among its own group: the insert arms
-      // (a photo outside that group, or a place outside 1…length → invalid_value). `applyDrop` is
-      // the arrangement rule.
-      const where = whereIs(view, action.photo_id);
-      if (!where) return { refused: 'not_found' };
-      const target = action.target;
-      if (target.kind === 'container') {
-        if (!view.templated) return { refused: 'no_template' };
-        return { view: applyDrop(view, action.photo_id, { kind: 'swap', container_id: target.container_id }) };
-      }
-      if (target.kind === 'extra_insert' || target.kind === 'condition_insert') {
-        const group = target.kind === 'extra_insert' ? 'extra' : 'condition';
-        const length = group === 'extra' ? view.extras.length : view.condition.length;
-        if (where.kind !== group || target.index < 1 || target.index > length) return { refused: 'invalid_value' };
-        return { view: applyDrop(view, action.photo_id, { kind: 'insert', group, index: target.index }) };
-      }
-      // The phone sends no other target; the Mac's answer will say.
-      return { view };
-    }
-    case 'classify': {
-      // `classify_to` (`template_placement.rs`): to Main — a Condition photo goes to the extras'
-      // end, a shot's photo too and its shot is current (`set_after_take_out`), an extra is
-      // unchanged; to Condition — a Main photo goes to Condition's end (a shot's: its shot is
-      // current), a Condition photo is unchanged.
-      const where = whereIs(view, action.photo_id);
-      if (!where) return { refused: 'not_found' };
-      if ((action.to === 'main' && where.kind === 'extra') || (action.to === 'condition' && where.kind === 'condition')) return { view };
-      const moved = applyDrop(view, action.photo_id, { kind: action.to === 'main' ? 'to_main' : 'to_condition' });
-      return { view: where.kind === 'shot' ? { ...moved, current: { kind: 'shot', container_id: where.shot.container_id } } : moved };
-    }
-    case 'delete': {
-      // `ReviewService::delete`: the photo is denied and leaves its group (a shot's photo leaves its
-      // shot empty).
-      if (!whereIs(view, action.photo_id)) return { refused: 'not_found' };
-      return { view: applyDrop(view, action.photo_id, { kind: 'remove' }) };
-    }
+    case 'current':
+    case 'retake':
+    case 'move':
+    case 'classify':
+    case 'delete':
+      // IA6: the arrangement branches are the shared rules (`lib/instant/arrangement.ts`, PL2's table).
+      return arrange(view, action);
     case 'capture': {
       // CS5 (`current_shot.rs::bind_exposure`): the exposure is bound to the current shot `c`, which
       // counts as taken at once (CS4a: `incoming`) and shows the phone's own frame when it has one
@@ -341,9 +241,5 @@ export function taking(view: PhoneSession, action: Extract<PhoneAction, { kind: 
  */
 export function shownOf(mac: PhoneSession | null | undefined, pending: readonly PendingAction[]): PhoneSession | null | undefined {
   if (!mac || pending.length === 0) return mac;
-  return pending.reduce((view, entry) => {
-    if (entry.action.kind === 'capture' && entry.answered_rev === null) return taking(view, entry.action);
-    const result = predict(view, entry.action);
-    return 'view' in result ? result.view : view;
-  }, mac);
+  return fold<PhoneSession, PendingAction>(mac, pending, (view, entry) => (entry.action.kind === 'capture' && entry.answered_rev === null ? { view: taking(view, entry.action) } : predict(view, entry.action)));
 }

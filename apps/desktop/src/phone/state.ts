@@ -9,6 +9,7 @@ import { OVERLAY_ORDER, type OverlayKind } from '@/features/compose/useComposePr
 import type { CompositionValues, Frame } from '@/services/compositions';
 import type { Hello, PhoneComposition, PhoneImage, PhoneSession, PhoneShot, QuickRef, WaitingPicture } from './api';
 import { ratioLabel } from './geometry';
+import { dropWithDependants as dropPending } from '@/lib/instant/pending';
 import { type PendingAction, predict, shownOf, taken } from './predict';
 import type { CameraMessage } from './socket';
 
@@ -229,19 +230,9 @@ function withPending(state: PhoneState, mac: PhoneSession | null | undefined, ma
   return { ...state, mac, macRev, pending, view: shownOf(mac, pending) };
 }
 
-/** PL5 (b): without `request_id`, and without every later action the prediction now refuses on what remains. */
+/** PL5 (b): without `request_id`, and without every later action the prediction now refuses on what remains (IA5 (b), `lib/instant/pending.ts`). */
 export function dropWithDependants(mac: PhoneSession | null | undefined, pending: readonly PendingAction[], request_id: string): PendingAction[] {
-  const at = pending.findIndex(entry => entry.request_id === request_id);
-  if (at < 0) return [...pending];
-  const kept = pending.slice(0, at);
-  let shown = shownOf(mac, kept);
-  for (const entry of pending.slice(at + 1)) {
-    const result = shown ? predict(shown, entry.action) : { refused: 'session_changed' };
-    if ('refused' in result) continue;
-    kept.push(entry);
-    shown = result.view;
-  }
-  return kept;
+  return dropPending(mac, pending, request_id, { shownOf, predict: (view, entry) => predict(view, entry.action) });
 }
 
 export function reduce(state: PhoneState, action: Action): PhoneState {

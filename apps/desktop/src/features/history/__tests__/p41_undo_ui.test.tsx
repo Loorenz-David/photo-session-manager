@@ -23,6 +23,9 @@ import { historyGet, historyRedo, historyUndo, editMenuSet } from '@/services/hi
 import { ServiceError } from '@/services/sessions';
 import { getForm } from '@/services/attributes';
 
+/** CR21 IA3: the session lane sends each review action and undo/redo with its request id `<page>-<n>`. */
+const REQUEST = expect.stringMatching(/^[a-z0-9]{8}-\d+$/);
+
 const p = () => view([photo(1, 'main', { position: 1 })]);
 const undone = { label: 'Approve 03', direction: 'undone' as const, sessions: [], active_photo_id: null, rev: 0 };
 const redone = { ...undone, direction: 'redone' as const };
@@ -52,8 +55,8 @@ describe('C1 history keys', () => {
     press('z', { metaKey: true });
     press('z', { metaKey: true, shiftKey: true });
     await waitFor(() => expect(historyRedo).toHaveBeenCalledOnce());
-    expect(historyUndo).toHaveBeenCalledExactlyOnceWith(SESSION);
-    expect(historyRedo).toHaveBeenCalledExactlyOnceWith(SESSION);
+    expect(historyUndo).toHaveBeenCalledExactlyOnceWith(SESSION, REQUEST);
+    expect(historyRedo).toHaveBeenCalledExactlyOnceWith(SESSION, REQUEST);
     const actualPhotos = await vi.importActual<typeof import('@/services/photos')>('@/services/photos');
     expect('undoDelete' in actualPhotos).toBe(false);
   });
@@ -75,7 +78,7 @@ describe('C1 history keys', () => {
     await compose();
     press('z', { metaKey: true });
     press('z');
-    await waitFor(() => expect(historyUndo).toHaveBeenCalledExactlyOnceWith(SESSION));
+    await waitFor(() => expect(historyUndo).toHaveBeenCalledExactlyOnceWith(SESSION, REQUEST));
   });
 });
 
@@ -146,7 +149,7 @@ describe('C3 header', () => {
     await waitFor(() => expect(button('Undo')).not.toHaveAttribute('aria-disabled'));
     fireEvent.click(button('Undo'));
     fireEvent.click(button('Redo'));
-    await waitFor(() => expect(historyUndo).toHaveBeenCalledExactlyOnceWith(SESSION));
+    await waitFor(() => expect(historyUndo).toHaveBeenCalledExactlyOnceWith(SESSION, REQUEST));
     expect(historyRedo).not.toHaveBeenCalled();
   });
 });
@@ -200,8 +203,8 @@ describe('C7 Edit menu bridge', () => {
     await act(() => delivered.menu.forEach(send => send({ action: 'undo' })));
     await act(() => delivered.menu.forEach(send => send({ action: 'redo' })));
     await waitFor(() => expect(historyRedo).toHaveBeenCalledOnce());
-    expect(historyUndo).toHaveBeenCalledExactlyOnceWith(SESSION);
-    expect(historyRedo).toHaveBeenCalledExactlyOnceWith(SESSION);
+    expect(historyUndo).toHaveBeenCalledExactlyOnceWith(SESSION, REQUEST);
+    expect(historyRedo).toHaveBeenCalledExactlyOnceWith(SESSION, REQUEST);
     expect(vi.mocked(historyUndo).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(historyRedo).mock.invocationCallOrder[0]);
   });
 });

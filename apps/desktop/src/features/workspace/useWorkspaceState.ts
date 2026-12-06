@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { onWorkspaceEvents } from '@/services/events';
-import { onHistoryChanged } from '@/services/history';
-import { registerActivePhoto, undo as historyUndo } from '@/features/history/useHistory';
+import { historyRedo, historyUndo as historyUndoCommand, onHistoryChanged } from '@/services/history';
+import { announce, historyRefusalText, registerActivePhoto, registerUndo, undo as historyUndo } from '@/features/history/useHistory';
+import { Lane } from '@/lib/instant/lane';
+import { dropWithDependants, fold, type Pending } from '@/lib/instant/pending';
+import { RevisionedRead } from '@/lib/instant/revisioned';
 import {
   classifyPhoto,
   copyPhotos,
@@ -16,7 +19,8 @@ import {
   type SessionView,
 } from '@/services/photos';
 import { ServiceError } from '@/services/sessions';
-import { templateBack as templateBackCommand, templateDrop as templateDropCommand, templateShiftBack as templateShiftBackCommand } from '@/services/templates';
+import { getTemplateView, templateBack as templateBackCommand, templateDrop as templateDropCommand, templateShiftBack as templateShiftBackCommand, type TemplateView } from '@/services/templates';
+import { placeOf, predictWorkspace, type PhotoPlace, type WorkspaceAction, type WorkspaceShown } from './instantWorkspace';
 import { displayOrder, displaySequence } from './order';
 
 export type ViewMode = 'adjusted' | 'original';
@@ -29,6 +33,7 @@ function refusalText(error: unknown): string {
   if (error instanceof ServiceError) {
     if (error.code === 'target_published') return 'Published sessions cannot receive photos.';
     if (error.code === 'target_has_raw') return 'That session already has this photo.';
+    if (error.code === 'nothing_to_undo' || error.code === 'nothing_to_redo') return historyRefusalText(error);
   }
   return (error as Error).message || 'Something went wrong.';
 }
@@ -53,54 +58,129 @@ function nextAfterAction(photos: readonly Photo[], actedId: number, actedLeaves:
   return (index > 0 ? sequence[index - 1]?.id : undefined) ?? null;
 }
 
+/** IA2: the Mac's session as its readers see it: the session view and the template view. */
+type Shown = WorkspaceShown<SessionView, TemplateView>;
+type TemplatePhoto = TemplateView['photos'][number];
+/** IA1: the session lane's actions (Main / Condition / Delete, undo, redo). */
+type LaneAction = WorkspaceAction<Photo, TemplatePhoto>;
+type Entry = Pending<LaneAction>;
+/**
+ * IA11: one of the lane's own actions, with the photo's place before and after it (from the shown view at the tap) and
+ * the rows as shown then (a denied photo comes back from them). `undo_id`: the undo sent for it.
+ */
+type OwnAction = { request_id: string; action: LaneAction; photo_id: number; before: PhotoPlace; after: PhotoPlace; photo: Photo; template_photo?: TemplatePhoto; undo_id?: string; unsent?: boolean };
+
+const predictEntry = (shown: Shown, entry: Entry) => predictWorkspace(shown, entry.action);
+/** IA2: `shown = fold(stored, pending, predict)`. */
+const foldShown = (stored: Shown, pending: readonly Entry[]): Shown => fold(stored, pending, predictEntry);
+const photoOf = (action: LaneAction): number | null => action.photo_id;
+
+/** A command's answer as the lane takes it: its revision (a mock without one answers nothing). */
+const revOf = (answer: { rev?: number } | null | undefined) => answer?.rev;
+
 export type WorkspaceState = ReturnType<typeof useWorkspaceState>;
 
 /**
  * Session workspace state: the loaded session view, the active photo, the Original/Adjusted mode, review actions.
  * H4: `shown` replaces the session view's photos on screen (a remote product's Shopify pictures); the active photo,
  * stepping and the selection follow it, while `view` stays the session view.
+ *
+ * CR21 IA1–IA2, IA5, IA11: Main / Condition / Delete, undo and redo of the open session go through its lane: each shows
+ * at once (`view` and `template` are the stored views with the pending actions predicted on them), is sent in order one
+ * at a time, leaves when both stored views are at its answer's revision, and on a refusal goes with what was stacked on
+ * it and a short reason. Nothing awaits a review action.
  */
 export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | null = null) {
   const [view, setView] = useState<SessionView | null>(null);
+  const [storedTemplate, setStoredTemplate] = useState<TemplateView | null>(null);
+  const [pending, setPending] = useState<readonly Entry[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeId, setActiveIdState] = useState<number | null>(null);
   const [mode, setMode] = useState<ViewMode>('adjusted');
   const [selection, setSelection] = useState<ReadonlySet<number>>(new Set());
   const activeRef = useRef<number | null>(null);
-  const request = useRef(0);
   const commandsInFlight = useRef(0);
   const reloadWanted = useRef(false);
   const reloadScheduled = useRef(false);
   const shownRef = useRef(shown);
   shownRef.current = shown;
+  const storedRef = useRef<{ view: SessionView | null; template: TemplateView | null }>({ view: null, template: null });
+  const pendingRef = useRef<readonly Entry[]>([]);
+  const laneRef = useRef<Lane<LaneAction> | null>(null);
+  const sessionReadRef = useRef<RevisionedRead<SessionView> | null>(null);
+  const templateReadRef = useRef<RevisionedRead<TemplateView> | null>(null);
+  const ownRef = useRef<OwnAction[]>([]);
+  const undoneRef = useRef<OwnAction[]>([]);
 
   const setActiveId = useCallback((id: number | null) => {
     activeRef.current = id;
     setActiveIdState(id);
   }, []);
 
-  const reload = useCallback(async () => {
-    const ticket = ++request.current;
-    try {
-      const next = await getSessionView(sessionId);
-      if (ticket !== request.current) return;
-      setView(next);
-      setLoadError(null);
-      const visiblePhotos = shownRef.current ?? next.photos;
-      // The active photo stays while it is visible; otherwise the default rule picks one.
-      if (activeRef.current === null || !visiblePhotos.some(photo => photo.id === activeRef.current)) {
-        setActiveId(defaultActive(visiblePhotos));
-      }
-      setSelection(current => {
-        const visible = new Set(visiblePhotos.map(photo => photo.id));
-        const kept = [...current].filter(id => visible.has(id));
-        return kept.length === current.size ? current : new Set(kept);
-      });
-    } catch (error) {
-      if (ticket === request.current) setLoadError((error as Error).message || 'Could not load the session.');
-    }
+  // The stored parts, each read by revision (IA8's reading rule; SY3).
+  useEffect(() => {
+    let alive = true;
+    setView(null);
+    setStoredTemplate(null);
+    storedRef.current = { view: null, template: null };
+    const sessionRead = new RevisionedRead<SessionView>({
+      read: async () => {
+        const next = await getSessionView(sessionId);
+        return { session: next, rev: next?.rev };
+      },
+      apply: answer => {
+        const next = answer.session;
+        if (!alive || !next) return;
+        storedRef.current = { ...storedRef.current, view: next };
+        setView(next);
+        setLoadError(null);
+        const visiblePhotos = shownRef.current ?? foldShown({ view: next, template: storedRef.current.template }, pendingRef.current).view.photos;
+        // The active photo stays while it is visible; otherwise the default rule picks one.
+        if (activeRef.current === null || !visiblePhotos.some(photo => photo.id === activeRef.current)) {
+          setActiveId(defaultActive(visiblePhotos));
+        }
+        setSelection(current => {
+          const visible = new Set(visiblePhotos.map(photo => photo.id));
+          const kept = [...current].filter(id => visible.has(id));
+          return kept.length === current.size ? current : new Set(kept);
+        });
+      },
+      failed: error => {
+        if (alive) setLoadError((error as Error)?.message || 'Could not load the session.');
+      },
+    });
+    const templateRead = new RevisionedRead<TemplateView>({
+      read: async () => {
+        const next = await getTemplateView(sessionId);
+        return { session: next ?? null, rev: next?.rev };
+      },
+      apply: answer => {
+        if (!alive) return;
+        storedRef.current = { ...storedRef.current, template: answer.session };
+        setStoredTemplate(answer.session);
+      },
+      failed: () => {
+        if (!alive) return;
+        storedRef.current = { ...storedRef.current, template: null };
+        setStoredTemplate(null);
+      },
+    });
+    sessionReadRef.current = sessionRead;
+    templateReadRef.current = templateRead;
+    void sessionRead.read();
+    void templateRead.read();
+    return () => {
+      alive = false;
+      if (sessionReadRef.current === sessionRead) sessionReadRef.current = null;
+      if (templateReadRef.current === templateRead) templateReadRef.current = null;
+    };
   }, [sessionId, setActiveId]);
 
+  const reload = useCallback(async () => {
+    await sessionReadRef.current?.read();
+  }, []);
+
+  /** A change was announced: the session view is read once (none while a command is in flight: it is read after). */
   const scheduleReload = useCallback(() => {
     if (commandsInFlight.current > 0) { reloadWanted.current = true; return; }
     if (reloadScheduled.current) return;
@@ -108,13 +188,77 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     queueMicrotask(() => {
       reloadScheduled.current = false;
       if (commandsInFlight.current > 0) reloadWanted.current = true;
-      else void reload();
+      else sessionReadRef.current?.message(undefined);
     });
-  }, [reload]);
+  }, []);
 
+  const reloadTemplate = useCallback(() => templateReadRef.current?.message(undefined), []);
+
+  // IA1: the session's lane.
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    ownRef.current = [];
+    undoneRef.current = [];
+    pendingRef.current = [];
+    setPending([]);
+    /** The command of an action, through both stored parts' reads (IA8 rule 4: its answer's revision is wanted). */
+    const command = (action: LaneAction, id: string): Promise<number | null | undefined> => {
+      const send = async (): Promise<number | null | undefined> => {
+        switch (action.kind) {
+          case 'classify': return revOf(await classifyPhoto(action.photo_id, action.to, id));
+          case 'delete': return revOf(await deletePhoto(action.photo_id, id));
+          default: {
+            const outcome = await (action.kind === 'undo' ? historyUndoCommand : historyRedo)(action.session_id, id);
+            if (outcome) {
+              announce(outcome);
+              // An undo with nothing of the lane's own to undo shows at its answer (IA11).
+              if (action.photo_id === null && outcome.active_photo_id !== null) setActiveId(outcome.active_photo_id);
+            }
+            return revOf(outcome);
+          }
+        }
+      };
+      const template = templateReadRef.current;
+      const both = template ? () => template.actRevision(send) : send;
+      return sessionReadRef.current ? sessionReadRef.current.actRevision(both) : both();
+    };
+    const lane = new Lane<LaneAction>(`session:${sessionId}`, {
+      send: command,
+      changed: list => {
+        pendingRef.current = list;
+        setPending(list);
+      },
+      refused: (entry, error, list) => {
+        toast.error(refusalText(error));
+        if (entry.action.kind === 'delete') toast.dismiss(UNDO_TOAST_ID);
+        const stored = storedRef.current;
+        const base: Shown | null = stored.view ? { view: stored.view, template: stored.template } : null;
+        const kept = dropWithDependants<Shown, Entry>(base, list, entry.request_id, {
+          shownOf: (from, entries) => (from ? foldShown(from, entries) : from),
+          predict: predictEntry,
+          stacked: (refused, later) => photoOf(refused.action) !== null && photoOf(refused.action) === photoOf(later.action),
+        });
+        // IA11: the records of what left go; an undo that left gives its action back to undo.
+        const left = new Set(list.filter(candidate => !kept.includes(candidate)).map(candidate => candidate.request_id));
+        ownRef.current = ownRef.current.filter(record => !left.has(record.request_id));
+        const back = undoneRef.current.filter(record => record.undo_id !== undefined && left.has(record.undo_id) && !left.has(record.request_id));
+        undoneRef.current = undoneRef.current.filter(record => !left.has(record.request_id) && !back.includes(record));
+        ownRef.current = [...ownRef.current, ...back.map(record => ({ ...record, undo_id: undefined }))];
+        return kept;
+      },
+    });
+    laneRef.current = lane;
+    return () => {
+      lane.close();
+      if (laneRef.current === lane) laneRef.current = null;
+    };
+  }, [sessionId, setActiveId]);
+
+  // IA5 (a): an answered action leaves once both stored views are at its answer's revision.
+  useEffect(() => {
+    if (!view) return;
+    const rev = Math.min(view.rev ?? 0, storedTemplate?.rev ?? view.rev ?? 0);
+    laneRef.current?.settle(list => list.filter(entry => entry.answered_rev === null || rev < entry.answered_rev));
+  }, [view, storedTemplate]);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
@@ -124,6 +268,7 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
       // A new capture appears on the stage (ch04 S-C).
       if (event.kind === 'photo_added') setActiveId(event.photo_id);
       scheduleReload();
+      if (event.kind === 'photo_added' || event.kind === 'photo_changed' || event.kind === 'session_changed') reloadTemplate();
     })
       .then(stop => {
         if (alive) unlisten = stop;
@@ -134,11 +279,17 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
       alive = false;
       unlisten?.();
     };
-  }, [sessionId, scheduleReload, setActiveId]);
+  }, [sessionId, scheduleReload, reloadTemplate, setActiveId]);
 
-  const photos = useMemo(() => (shown ? [...shown] : view?.photos ?? []), [shown, view]);
+  const stored: Shown | null = useMemo(() => (view ? { view, template: storedTemplate } : null), [view, storedTemplate]);
+  const shownSession = useMemo(() => (stored ? foldShown(stored, pending) : null), [stored, pending]);
+  const shownView = shownSession?.view ?? null;
+  const template = shownSession ? shownSession.template : storedTemplate;
+  const photos = useMemo(() => (shown ? [...shown] : shownView?.photos ?? []), [shown, shownView]);
   const photosRef = useRef(photos);
   photosRef.current = photos;
+  const shownSessionRef = useRef(shownSession);
+  shownSessionRef.current = shownSession;
   // H4: when the shown photos change (a remote product's pictures, or back to the session's own), the active photo
   // follows the default rule unless it is still visible.
   useEffect(() => {
@@ -147,10 +298,13 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
   }, [shown, setActiveId]);
   const active = photos.find(photo => photo.id === activeId) ?? null;
 
-  /** Runs a review command, then opens `next` and reloads; failures are told, never silent. */
+  /** Runs a command not (yet) on the lane, then opens `next` and reloads; failures are told, never silent. */
   const run = useCallback(
     async (command: () => Promise<ReviewResult>, next?: number | null, optimistic?: (photos: Photo[]) => Photo[]): Promise<ReviewResult | null> => {
       commandsInFlight.current += 1;
+      // IA11: the history's newest step is no longer one of the lane's own actions.
+      ownRef.current = [];
+      undoneRef.current = [];
       if (optimistic) setView(current => current ? { ...current, photos: optimistic(current.photos) } : current);
       try {
         const result = await command();
@@ -170,24 +324,77 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     [reload, setActiveId],
   );
 
+  /**
+   * IA2, IA11: a review action on the lane, shown at once; its record keeps the photo's place before and after (the
+   * redo stack empties, as the history's does).
+   */
+  const act = useCallback((action: Extract<LaneAction, { kind: 'classify' | 'delete' }>) => {
+    const lane = laneRef.current;
+    const before = shownSessionRef.current;
+    if (!lane || !before) return null;
+    const photo = before.view.photos.find(candidate => candidate.id === action.photo_id);
+    const predicted = predictWorkspace(before, action);
+    const entry = lane.add(action);
+    if (photo && 'view' in predicted) {
+      const template_photo = before.template?.photos.find(candidate => candidate.photo_id === action.photo_id);
+      ownRef.current = [...ownRef.current, { request_id: entry.request_id, action, photo_id: action.photo_id, before: placeOf(before, action.photo_id), after: placeOf(predicted.view, action.photo_id), photo, template_photo }];
+      undoneRef.current = [];
+    }
+    return entry;
+  }, []);
+
   /** Classify into a group; a review action (`advance`) then opens the next photo in order, a drag does not. */
   const classify = useCallback(
-    (photoId: number, classification: Exclude<Classification, 'deleted' | 'unreviewed'>, advance = true) => {
+    async (photoId: number, classification: Exclude<Classification, 'deleted' | 'unreviewed'>, advance = true): Promise<ReviewResult | null> => {
       const next = advance ? nextAfterAction(photosRef.current, photoId, false) : undefined;
-      const optimistic = !advance ? (photos: Photo[]) => {
-        const photo = photos.find(candidate => candidate.id === photoId);
-        if (!photo || photo.classification === classification) return photos;
-        const source = photo.classification;
-        const targetPosition = photos.filter(candidate => candidate.classification === classification).length + 1;
-        const updated = photos.map(candidate => candidate.id === photoId ? { ...candidate, classification, position: targetPosition } : candidate);
-        const remaining = displayOrder(updated)[source === 'condition' ? 'condition' : source === 'main' ? 'main' : 'unreviewed'];
-        const positions = new Map(remaining.map((candidate, index) => [candidate.id, index + 1]));
-        return updated.map(candidate => positions.has(candidate.id) ? { ...candidate, position: positions.get(candidate.id)! } : candidate);
-      } : undefined;
-      return run(() => classifyPhoto(photoId, classification), next, optimistic);
+      act({ kind: 'classify', session_id: sessionId, photo_id: photoId, to: classification });
+      if (next !== undefined) setActiveId(next);
+      return null;
     },
-    [run],
+    [act, sessionId, setActiveId],
   );
+
+  /** IA11: undo on the lane: the newest own action not undone is put back at once (its photo active). */
+  const laneUndo = useCallback(() => {
+    const lane = laneRef.current;
+    if (!lane) return;
+    toast.dismiss(UNDO_TOAST_ID);
+    const record = ownRef.current[ownRef.current.length - 1];
+    if (!record) {
+      lane.add({ kind: 'undo', session_id: sessionId, photo_id: null, place: null });
+      return;
+    }
+    ownRef.current = ownRef.current.slice(0, -1);
+    if (lane.withdraw(record.request_id)) {
+      undoneRef.current = [...undoneRef.current, { ...record, unsent: true }];
+    } else {
+      const entry = lane.add({ kind: 'undo', session_id: sessionId, photo_id: record.photo_id, place: record.before, photo: record.photo, template_photo: record.template_photo });
+      undoneRef.current = [...undoneRef.current, { ...record, undo_id: entry.request_id }];
+    }
+    setActiveId(record.photo_id);
+  }, [sessionId, setActiveId]);
+
+  /** IA11: redo on the lane: the newest undone action is applied again at once. */
+  const laneRedo = useCallback(() => {
+    const lane = laneRef.current;
+    if (!lane) return;
+    const record = undoneRef.current[undoneRef.current.length - 1];
+    if (!record) {
+      lane.add({ kind: 'redo', session_id: sessionId, photo_id: null, place: null });
+      return;
+    }
+    undoneRef.current = undoneRef.current.slice(0, -1);
+    if (record.unsent) {
+      const entry = lane.add(record.action);
+      ownRef.current = [...ownRef.current, { ...record, request_id: entry.request_id, unsent: undefined, undo_id: undefined }];
+    } else {
+      lane.add({ kind: 'redo', session_id: sessionId, photo_id: record.photo_id, place: record.after, photo: record.photo, template_photo: record.template_photo });
+      ownRef.current = [...ownRef.current, { ...record, undo_id: undefined }];
+    }
+    if (record.after.classification !== 'deleted') setActiveId(record.photo_id);
+  }, [sessionId, setActiveId]);
+
+  useEffect(() => registerUndo(sessionId, { undo: laneUndo, redo: laneRedo }), [sessionId, laneUndo, laneRedo]);
 
   /** Opens the next photo in order without changing anything (A on a photo already in Main). */
   const advanceFrom = useCallback(
@@ -203,25 +410,27 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     void onHistoryChanged(event => {
       if (!alive || event.session_id !== sessionId) return;
       scheduleReload();
+      // A person's action (classify, reorder, compose, drop, undo…) records or replays a step: "differs" may change.
+      reloadTemplate();
     }).then(unlisten => { if (alive) stop = unlisten; else unlisten(); }).catch(() => undefined);
     return () => { alive = false; stop?.(); };
-  }, [sessionId, scheduleReload]);
+  }, [sessionId, scheduleReload, reloadTemplate]);
 
   const undo = useCallback(() => historyUndo(sessionId), [sessionId]);
 
+  /** Delete (deny) on the lane: the photo leaves, the next one opens and the undo toast shows at once (06 amendment). */
   const remove = useCallback(
     async (photoId: number) => {
       const next = nextAfterAction(photosRef.current, photoId, true);
-      const result = await run(() => deletePhoto(photoId), next);
-      if (result) {
-        toast('Photo denied · Undo ⌘Z', {
-          id: UNDO_TOAST_ID,
-          duration: UNDO_TOAST_MS,
-          action: { label: 'Undo', onClick: () => void undo() },
-        });
-      }
+      act({ kind: 'delete', session_id: sessionId, photo_id: photoId });
+      setActiveId(next);
+      toast('Photo denied · Undo ⌘Z', {
+        id: UNDO_TOAST_ID,
+        duration: UNDO_TOAST_MS,
+        action: { label: 'Undo', onClick: () => void undo() },
+      });
     },
-    [run, undo],
+    [act, sessionId, setActiveId, undo],
   );
 
   const reorder = useCallback((photoId: number, position: number) => run(() => reorderPhoto(photoId, position), undefined, photos => {
@@ -306,7 +515,10 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
   return {
     patchPhoto,
     sessionId,
-    view,
+    /** IA2: the session view shown (the stored one with the lane's pending actions predicted on it). */
+    view: shownView,
+    /** IA2: the template view shown (`null` before it is read). */
+    template,
     loadError,
     photos,
     active,

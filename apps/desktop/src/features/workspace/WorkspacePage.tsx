@@ -48,7 +48,6 @@ import { Stage } from './Stage';
 import type { SwipeAction } from './SwipeLayer';
 import { useWorkspaceKeyboard } from './useKeyboard';
 import { useWorkspaceState, type WorkspaceState } from './useWorkspaceState';
-import { useTemplateView } from './useTemplateView';
 import { dropAction } from './templateDrop';
 import type { TemplateView } from '@/services/templates';
 import type { IncomingShot } from './PhotoGrid';
@@ -187,7 +186,8 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
     if (wasRemote.current && !remote) void reloadWorkspace();
     wasRemote.current = remote;
   }, [remote, reloadWorkspace]);
-  const templateView = useTemplateView(sessionId);
+  // IA2 (CR21): the template view as shown (the stored one with the lane's pending actions predicted on it).
+  const templateView = workspace.template;
   const [folded, setFolded] = useState(false);
   const [sessionsOpen, setSessionsOpen] = useState(unassigned);
   const [itemCardOpen, setItemCardOpen] = useState(false);

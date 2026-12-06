@@ -587,6 +587,25 @@ and makes it the current shot of the active session; an unreviewed photo goes to
 `label_classify`, the photo named first so undo makes it active). "Arranged" (`arranged::arrange`) no longer looks for
 a next session.
 
+**The session lane and the shown view (CR21·U2; IA1, IA2, IA5, IA6, IA11).** `apps/desktop/src/lib/instant/` holds what
+both apps share: `arrangement.ts` (the arrangement rules moved from the phone: `taken`, `nextUntaken`, `settleCurrent`,
+`applyDrop`, the choose / retake / move / classify / delete branches, over `Arrangement`, which the phone's
+`PhoneSession` is as it is), `pending.ts` (`fold`, `dropWithDependants`, `settled`), `lane.ts` (`Lane`: one action at a
+time per subject, ids `<page>-<n>`, `withdraw` for an unsent one) and `revisioned.ts` (`RevisionedRead`, the phone's
+`SessionSync` moved; `phone/sync.ts` re-exports it). The phone's `predict.ts`, `arrange.ts`, `state.ts` import them
+(no rule changed). On the Mac, `useWorkspaceState` keeps the open session's lane: A / C / ⌫ (keys, Stage buttons,
+swipe, menu, drag) add an action and return at once (the next photo opens, the delete toast shows); `view` and
+`template` are the stored session view and template view (each read through a `RevisionedRead`, answers offering their
+`rev` with `actRevision`) with the pending actions folded by `features/workspace/instantWorkspace.ts::predictWorkspace`
+(builds the arrangement from the session view's classification and position and the template view's slots and
+`next_shot`, applies the shared rule, writes back P7's positions, the slots and `next_shot`). An answered action leaves
+when both stored views are at its `rev`; a refused one leaves with what the prediction now refuses and with later
+actions on the same photo (it goes back where it was), `toast.error(refusalText)`. Undo / redo (IA11) go through the
+lane while the workspace is open (`useHistory.ts::registerUndo`): the lane records each own action's place before and
+after (`placeOf`); undo puts the photo back and makes it active at once (an unsent action is withdrawn, a sent one is
+followed by `history_undo` with an id); with no own action the undo is sent unpredicted. Reorder, move, copy and the
+template drop still run outside the lane (CR22) and clear the lane's undo record.
+
 `commands/photos.rs` → `ReviewService`/`PhotosService` (`services/review.rs`, `photos.rs`) →
 `mechanisms/position.rs` → `History` (`services/history.rs`, in memory, 25 steps, labels "Approve 02"…)
 → events `photo_changed`/`session_changed`/`history_changed` → UI `useWorkspaceState.ts`, `useHistory.ts`;
@@ -1365,7 +1384,7 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
 - `App.tsx`: hash routes `#/` (sessions), `#/session/:id` (workspace), `#/health`, `#/settings`;
   opening a session activates it (`session_activate` switches Capture One's capture folder); back on
   the list deactivates (captures → Unassigned). `lib/routes.ts`: `goTo` + leave guard (Settings
-  unsaved-changes prompt). `lib/keyboard.ts`, `lib/pending.ts` (`useAction` lock), `lib/format.ts`.
+  unsaved-changes prompt). `lib/keyboard.ts`, `lib/pending.ts` (`useAction` lock), `lib/format.ts`, `lib/instant/` (the instant standard shared by the Mac and the phone, §Review and history).
 - `features/`: `shell` (Header, CameraDot/CameraCard, NotificationsBell, ArrivalToasts, ThemeToggle),
   `sessions` (list, filters, batch bar, NewSessionDialog), `workspace` (Stage, PhotoGrid, PhotoPanel,
   SessionsPanel, review buttons/keys/swipe, ArchivedView, `useWorkspaceState.ts`, `order.ts`,
