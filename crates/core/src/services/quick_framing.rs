@@ -15,7 +15,10 @@ use crate::{
     events::AppEvent,
     mechanisms::composition::validate,
     ports::store::{Store, StoreTx},
-    services::{composition::CompositionService, template_placement::arrival_framing},
+    services::{
+        composition::{CompositionService, fitted},
+        template_placement::arrival_framing,
+    },
 };
 
 /// QF2, QF3: the framing on the quick picture of exposure `exposure_id` (bound to a container with
@@ -60,7 +63,19 @@ pub fn carry(store: &dyn Store, now: i64, exposure_id: i64, photo_id: i64) -> Re
             .as_ref()
             .filter(|r| r.revision >= 1 && r.photo_id.is_none())
         {
-            tx.save_composition(photo_id, &held.values, Origin::User, now)?;
+            // FR3 (CR20): values made on the quick frame are fitted to the photo's frame (none yet:
+            // carried as they are; FR2 fits them at the first frame).
+            let values = match tx.composition(photo_id)?.frame() {
+                Some(frame) => {
+                    let quick = tx.quick_picture(exposure_id)?.map(|q| Frame {
+                        w: q.width,
+                        h: q.height,
+                    });
+                    fitted(photo_id, &held.values, quick, frame)
+                }
+                None => held.values.clone(),
+            };
+            tx.save_composition(photo_id, &values, Origin::User, now)?;
             tx.photo_place_mark(photo_id, false, true, None)?;
             carried = true;
         }
@@ -94,8 +109,13 @@ pub fn carry(store: &dyn Store, now: i64, exposure_id: i64, photo_id: i64) -> Re
 enum Target {
     /// Stored on the exposure: the new held revision, in that session.
     Held { revision: i64, session_id: i64 },
-    /// The photo exists (QF5 recorded it): saved to it at its recorded revision.
-    Photo { photo_id: i64, photo_revision: i64 },
+    /// The photo exists (QF5 recorded it): saved to it at its recorded revision. `quick` is the
+    /// quick frame the values were made on.
+    Photo {
+        photo_id: i64,
+        photo_revision: i64,
+        quick: Option<Frame>,
+    },
 }
 
 /// QF4: saving and resetting a framing on an exposure (the phone's exposure routes, the Mac's
@@ -163,6 +183,7 @@ impl QuickFraming<'_> {
                 target = Some(Target::Photo {
                     photo_id,
                     photo_revision: photo_revision.unwrap_or(-1),
+                    quick: frame,
                 });
                 return Ok(());
             }
@@ -200,9 +221,18 @@ impl QuickFraming<'_> {
             Target::Photo {
                 photo_id,
                 photo_revision,
+                quick,
             } => {
                 let saved = match values {
-                    Some(values) => c.set_at_revision(photo_id, photo_revision, values)?,
+                    Some(values) => {
+                        // FR3 (CR20): fitted to the photo's frame (QF4 (b) validated them on the
+                        // quick frame).
+                        let values = match c.store.composition(photo_id)?.frame() {
+                            Some(frame) => fitted(photo_id, &values, quick, frame),
+                            None => values,
+                        };
+                        c.set_at_revision(photo_id, photo_revision, values)?
+                    }
                     None => c.reset_at_revision(photo_id, photo_revision)?,
                 };
                 c.store.transaction(&mut |tx| {

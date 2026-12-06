@@ -593,6 +593,17 @@ held row; values validated on the quick frame (400); revision = the held one (40
 changed after arrival), the answer's revision is the photo's. A reset stores `composition::reset_values` (the photo
 reset's framing). Rows go only with QP6's sweep (never came, 24 h) and 24 h after `updated_at`, never at Capture One's
 preview.
+**A framing always fits its frame (CR20 FR1–FR4; 10G §15).** A stored composition with a known frame always passes
+`validate(values, frame)` (the Mac's `geometry.ts` and the phone's `ReframeEditor` stop every move `validate` refuses,
+so a stored rect failing it could be neither zoomed nor moved). The fit is `services::composition::fitted` →
+`refit_rect` (a valid rect is returned bit-identical; else the locked ratio about the centre, shrunk until valid). It runs
+where a frame changes or values cross frames: `adopt_frame_tx` (the first frame of a carried rect, Capture One's frame
+replacing a camera one, **a compatible master replacing the size** — fractions of a 3:2 preview are ~1.9 px off a split
+on the 9504×6336 master); QF5's `carry` (held values fitted to the photo's stored frame); QF4 (d) (a quick-picture save
+after the arrival fitted to the photo's frame before `set_at_revision`). The `needs_review` branch keeps its rect for the
+person to re-frame (P28). **At every App build** after `backfill_compositions`, `Store::repair_compositions` fits the
+`ok` compositions stored failing `validate` (rect columns only: no revision, origin, history step or session change).
+Logs: `composition.refit`, `composition.repaired` (`05_working.md`).
 
 ### Export (book `07` §Completion, `05A` MC-8)
 `export_run` → `ExportService::run` (`services/export.rs`): refuses with `needs_review{photos}` if a

@@ -1,4 +1,5 @@
 use crate::paths::AppPaths;
+use psm_core::services::composition::fitted;
 use psm_core::{
     Error, Result,
     domain::{
@@ -35,8 +36,7 @@ use psm_core::{
     mechanisms::{
         canon::canon,
         composition::{
-            default_rect, fingerprint_compatible, orientation_of, refit_rect, review_reason,
-            turned_frame,
+            default_rect, fingerprint_compatible, orientation_of, review_reason, turned_frame,
         },
         remote::RemoteInput,
     },
@@ -680,6 +680,18 @@ fn save_composition_in(
     conn.execute("INSERT INTO session_changes(session_id,seq,kind,raw_path,at) SELECT s.id,s.change_seq,?1,NULL,?2 FROM sessions s WHERE s.id=(SELECT session_id FROM photos WHERE id=?3 AND classification!='deleted')", params![kind,now_ms,photo_id]).map_err(db)?;
     Ok((composition(conn, photo_id)?, true))
 }
+/// The composition's values with `rect`.
+fn with_rect(c: &Composition, rect: Rect) -> CompositionValues {
+    CompositionValues {
+        kind: c.kind,
+        shape: c.shape,
+        orientation: c.orientation,
+        quarter_turns: c.quarter_turns,
+        flip: c.flip,
+        straighten: c.straighten,
+        rect,
+    }
+}
 fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Result<Vec<(i64, i64)>> {
     let mut stmt = conn
         .prepare("SELECT id,session_id FROM photos WHERE raw_path=?1 ORDER BY id")
@@ -716,6 +728,8 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
                     psm_core::mechanisms::template::zoomed(rect, zoom, pending_position)
                 }),
             };
+            // FR2 (CR20): a rect made before this frame (a carried framing) is fitted to it.
+            let rect = fitted(id, &with_rect(&current, rect), None, observed.frame).rect;
             conn.execute("UPDATE compositions SET x=?1,y=?2,w=?3,h=?4,frame_w=?5,frame_h=?6,frame_source=?7,geometry=?8 WHERE photo_id=?9", params![rect.x,rect.y,rect.w,rect.h,observed.frame.w,observed.frame.h,observed.source.as_str(),geometry,id]).map_err(db)?;
             if pending_zoom.is_some() {
                 conn.execute(
@@ -736,7 +750,7 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
                 // image. Later Capture One geometry changes are compared against this render.
                 let rect = current
                     .values()
-                    .map(|values| refit_rect(&values, observed.frame))
+                    .map(|values| fitted(id, &values, Some(stored.frame), observed.frame).rect)
                     .or(current.rect)
                     .unwrap_or_else(|| {
                         default_rect(
@@ -762,8 +776,20 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
                 conn.execute("UPDATE compositions SET frame_w=?1,frame_h=?2,frame_source=?3,geometry=?4,state='needs_review',review_reason=?5 WHERE photo_id=?6", params![observed.frame.w,observed.frame.h,observed.source.as_str(),geometry,reason.as_str(),id]).map_err(db)?;
                 needs_review.push((id, session_id));
             } else if observed.source == FrameSource::Master {
-                // A compatible master replaces the fingerprint: its size becomes the frame.
+                // A compatible master replaces the fingerprint: its size becomes the frame. FR2
+                // (CR20): the rect is fitted to it (fractions of a 3:2 preview are off a locked
+                // ratio on the master by more than a pixel); a rect valid there is kept as is.
+                let rect = current
+                    .values()
+                    .map(|values| fitted(id, &values, Some(stored.frame), observed.frame).rect);
                 conn.execute("UPDATE compositions SET frame_w=?1,frame_h=?2,frame_source='master',geometry=?3 WHERE photo_id=?4", params![observed.frame.w,observed.frame.h,geometry,id]).map_err(db)?;
+                if let Some(rect) = rect {
+                    conn.execute(
+                        "UPDATE compositions SET x=?1,y=?2,w=?3,h=?4 WHERE photo_id=?5",
+                        params![rect.x, rect.y, rect.w, rect.h, id],
+                    )
+                    .map_err(db)?;
+                }
             }
         }
     }
@@ -3064,6 +3090,42 @@ impl Store for SqliteStore {
             .lock()
             .map_err(|e| Error::InvalidData(e.to_string()))?;
         conn.execute("INSERT INTO compositions(photo_id,kind,shape,updated_at) SELECT p.id,'normal',?1,?2 FROM photos p WHERE NOT EXISTS(SELECT 1 FROM compositions c WHERE c.photo_id=p.id)", params![default_shape,now_ms]).map_err(db)
+    }
+    fn repair_compositions(&self) -> Result<usize> {
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let tx = conn.transaction().map_err(db)?;
+        let stored: Vec<Composition> = {
+            let mut stmt = tx
+                .prepare(&format!(
+                    "{COMPOSITION_SELECT} WHERE c.state='ok' AND c.frame_w IS NOT NULL AND c.frame_h IS NOT NULL AND c.x IS NOT NULL"
+                ))
+                .map_err(db)?;
+            stmt.query_map([], composition_row)
+                .map_err(db)?
+                .collect::<rusqlite::Result<_>>()
+                .map_err(db)?
+        };
+        let mut repaired = 0;
+        for c in stored {
+            let (Some(values), Some(frame)) = (c.values(), c.frame()) else {
+                continue;
+            };
+            if psm_core::mechanisms::composition::validate(&values, frame).is_ok() {
+                continue;
+            }
+            let rect = psm_core::mechanisms::composition::refit_rect(&values, frame);
+            tx.execute(
+                "UPDATE compositions SET x=?1,y=?2,w=?3,h=?4 WHERE photo_id=?5",
+                params![rect.x, rect.y, rect.w, rect.h, c.photo_id],
+            )
+            .map_err(db)?;
+            repaired += 1;
+        }
+        tx.commit().map_err(db)?;
+        Ok(repaired)
     }
     fn mark_previews_stale_once(&self, flag_key: &str, _now_ms: i64) -> Result<usize> {
         let mut conn = self

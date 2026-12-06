@@ -5,7 +5,7 @@ use crate::{
         Orientation, Origin, Shape,
     },
     events::AppEvent,
-    mechanisms::composition::{default_rect, turned_frame, validate},
+    mechanisms::composition::{default_rect, refit_rect, turned_frame, validate},
     ports::{clock::Clock, events::EventSink, store::Store},
     services::history::{CompositionChange, History, Step, StepKind},
 };
@@ -189,6 +189,34 @@ impl CompositionService {
             self.events.emit(AppEvent::SessionChanged { session_id });
         }
         Ok((result, changed))
+    }
+}
+
+/// FR1 (CR20): `values` with the rect fitted to `to` (`refit_rect`: unchanged when it validates
+/// there). Logs `composition.refit` when the rect changed; `from` is the frame the values were made
+/// on, when known.
+pub fn fitted(
+    photo_id: i64,
+    values: &CompositionValues,
+    from: Option<Frame>,
+    to: Frame,
+) -> CompositionValues {
+    let Err(reason) = validate(values, to) else {
+        return values.clone();
+    };
+    let rect = refit_rect(values, to);
+    if rect != values.rect {
+        let from = from.map_or_else(|| "-".to_owned(), |f| format!("{}x{}", f.w, f.h));
+        tracing::info!(
+            target: "psm::composition",
+            "composition.refit photo={photo_id} reason={reason} from={from} to={}x{}",
+            to.w,
+            to.h
+        );
+    }
+    CompositionValues {
+        rect,
+        ..values.clone()
     }
 }
 

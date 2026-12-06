@@ -641,6 +641,11 @@ impl App {
                 .map_err(|e| psm_core::Error::InvalidData(e.to_string()))?,
         );
         store.backfill_compositions(&settings.default_shape, clock.now_ms())?;
+        // FR4 (CR20): framings stored failing `validate` on their frame are fitted (rect only).
+        let repaired = store.repair_compositions()?;
+        if repaired > 0 {
+            tracing::info!(target: "psm::composition", "composition.repaired count={repaired}");
+        }
         // ch12 §Backup: a copy at every start (a settings reopen is not a start).
         let backup_problem = if start_backup {
             backup::create(&paths).err().map(|e| e.to_string())

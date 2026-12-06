@@ -370,6 +370,9 @@ pub trait Store: Send + Sync {
         now_ms: i64,
     ) -> Result<(Composition, bool)>;
     fn backfill_compositions(&self, default_shape: &str, now_ms: i64) -> Result<usize>;
+    /// FR4 (CR20): each composition with state `ok`, a known frame and values failing `validate`
+    /// on it gets `rect := refit_rect(values, frame)` (the rect columns only). Returns how many.
+    fn repair_compositions(&self) -> Result<usize>;
     fn mark_previews_stale_once(&self, flag_key: &str, now_ms: i64) -> Result<usize>;
     /// The materialise/fingerprint rule of P28 for any render: a frameless composition gets its
     /// rect and fingerprint, an incompatible observation sets `needs_review` and replaces the
