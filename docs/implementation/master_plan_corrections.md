@@ -106,6 +106,21 @@ next shot):
 
 Adds §4.20, §5 **FH, NR, AX, NC**, the dated v11 amendments of **SF4, SF6, QP7, PL5 (d), PR1, PR3, PR4, PR6, RE1, RE3**,
 the carry-over fix of **RS3** (CR18 backlog note 1), and the CR19 rows of §1, §2, §3, §6, §7, §8, §10.
+**v12 (2026-12-06, planner Opus 5.5, plan round 12):** the twentieth to twenty-second milestones from changelog **D31**
+(book 11 **"Instant actions, one standard"** decisions 1–6; 06 Classification amendment 2026-12-06; 10G **§15**; the owner
+tried the CR19 build: the Mac's Main / Condition / Delete and "Arranged — next" wait; a split photo refused reframing; a
+set could not change a shot's photo):
+- `CR20_split_reframe_and_set_photos`: every framing is fitted to the photo's frame when that frame changes or a framing
+  made on another frame is carried to it, and photos stored unfitted are repaired at start (§5 **FR**); a set's own
+  example photo, name and description for a type shot (§5 **OP**);
+- `CR21_instant_standard`: one instant mechanism for the Mac and the phone (§5 **IA**, written before the rows that use it:
+  subjects and lanes, the pending list, request ids end to end, revisions in core, one shared set of rules, one classify
+  rule, told once / read once, the timing log, what is never instant) and its first users: Main / Condition / Delete,
+  undo / redo, "Arranged — next", the views that listen;
+- `CR22_instant_everywhere`: the rest of decision 3's first wave on IA, the AI review page and the phone moved onto it.
+
+Adds §4.21, §5 **FR, OP, IA**, the dated v12 amendments of **QF4 (d), QF5, ET1, ET2, RE1, RE4, PL, RQ, SY1, IR, SH1**,
+and the CR20–CR22 rows of §1, §2, §3, §6, §7, §8, §10.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -141,6 +156,15 @@ milestone CR19, U1–U3), and number conditions on numeric choice and text field
 track the helper's capture, focus job and exposure association (the SDK-facing camera work: S1, the press, the waits),
 the phone's `shownOf`, and the rule tests' storage; the live picture's delivery, `predict`, the prediction case file and
 the Mac's binding rule (CS5) stay unchanged.
+**v12:** also D31 (book 11 "Instant actions, one standard" decisions 1–6, 06 amendment 2026-12-06, 10G §15): framings
+fitted to the photo's frame and the repair at start (§5 FR), a set's own photo for a type shot (§5 OP; milestone CR20);
+the instant standard and its first users on the Mac (§5 IA; milestone CR21); the rest of the first wave, the AI review
+page and the phone on the standard (§5 IA; milestone CR22). D31 opens to this track the composition frame adoption
+(`adopt_frame_tx`) and QF's carry, the rule-change storage, the phone's revision counter and request memory (moved to
+core, the phone's wire unchanged), the phone's prediction rules and pending fold (moved to `apps/desktop/src/lib/instant/`
+with no change in what the phone does), the Mac's review, history, arranged, composition, template-editor and AI-decision
+commands (request ids, revisions), and every Mac view that listens to the change events. Publishing, export, research
+runs, the camera's capture, Capture One's own work and the shop's reads and writes stay as they are (IA10).
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -160,7 +184,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments) |
+| What D31 decides (CR20, CR21, CR22) | changelog D31; book `11_architecture_and_packaging.md` "Instant actions, one standard" (decisions 1–6), `06_photo_review_and_ordering.md` Classification amendment 2026-12-06, `10G` §15 (amends §11 rule 2, §12 rules 2–3); `10D` MC-27 (geometry, unchanged); §5 FR, OP, IA and the v12 amendments of this file (PL, RQ, SY1, IR, QF4 (d), QF5, ET1, ET2, RE1, RE4, SH1) |
 | What D30 decides (CR19) | changelog D30; book `10J` LV-D25 (amends LV-D24 (2)), `10G` §14 (§11 rules unchanged); `master_plan_live.md` §5 CS2–CS5 (unchanged: the Mac binds at the exposure; a second photo of one binding goes to Condition), PH5; §5 FH, NR, AX, NC and the v11 amendments of this file |
 | What D29 decides (CR18) | changelog D29; book `11_architecture_and_packaging.md` "Updating to a new version" (decisions 1–4) and "Not in the MVP"; `14_measurement_ledger.md` M39; `10E` MC-31; `01` H4; §5 QT, HE, LO, IN, RS, SG of this file |
 | What D28 decides (CR15, CR16, CR17) | changelog D28; book `10J` LV-D24, `10G` §13, `08A` §7 amendment, `08C` §6 and §7 amendments, `09_integrations.md` Shopify adapter amendment; §5 SF, SA, QF, SH, IR, WR, TK and the v9 amendments of this file; `master_plan_writer.md` §5 WC5.7, WC6; `master_plan_research.md` MC-A1's write table |
@@ -171,7 +196,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -410,6 +435,43 @@ orchestrator folds them).
     exhaustive `match`es on `AppEvent`; `RuleFieldDto` fixtures (`FIELDS`) of `cr9_rules_editor`, `cr10_set_bar`,
     `cr11_picker` gain `numeric`; the `TestKind::ALL` walk; generated `bindings.ts`. Earlier tests whose behaviour changes
     are listed per unit (`cr14_c11a`, `cr14_c11b`, `cr14_c11c`, `lv3_c14e`, `cr15_c11b` in U3).
+- **CR20, CR21, CR22 (v12, 2026-12-06).** Three milestones in the order the owner's prompt gives, each closing green on its
+  own:
+  - `CR20_split_reframe_and_set_photos`, two units: U1 framings fit the photo's frame (FR1–FR4) → U2 a set's own photo,
+    name and description for a type shot (OP1–OP5). 10 criteria, 28 rows (5/5).
+  - `CR21_instant_standard`, three units: U1 the Mac's commands on the standard (IA3, IA4, IA7, IA9; the Mac's parity
+    file) → U2 the shared rules and the Mac's session lane (IA1, IA2, IA5, IA6, IA11) → U3 told once, read once and
+    Arranged — next (IA8). 16 criteria, 41 rows (7/6/3).
+  - `CR22_instant_everywhere`, six units: U1 ids, revisions and the log for the remaining commands → U2 the open session's
+    other actions → U3 opening, switching and starting sessions → U4 the template editor → U5 the AI review page → U6 the
+    phone on the shared lane and the guide's recipe. 16 criteria, 39 rows (3/6/2/2/2/1).
+  - Split where the contract is stable: CR20 touches no instant code; CR21 closes green with the mechanism, its Rust
+    seam and its first Mac users while the phone only imports the moved rules; CR22 adds callers and moves the phone's
+    own send loop last. Recorded reason for more than 8 criteria per milestone (charter): the owner's prompt asks for these
+    three milestones; every unit stays ≤ 8 criteria.
+  - **Gates and settings.** CR20 `depends_on: [CR19_shutter_always_fires_and_number_conditions]` (same worktree and guide
+    files; U1 edits QF's carry from CR16), CR21 `depends_on: [CR20_split_reframe_and_set_photos]` (U1 edits the phone
+    server CR20's rows drive; same guide files), CR22 `depends_on: [CR21_instant_standard]` (it builds on CR21's seam,
+    lanes and signal). All three `difficulty: high` (CR20: geometry carried across frames and file cleanup; CR21: a
+    prediction that must equal the Mac's stored result and an id that must act once; CR22: the phone's lane replaced under
+    an unchanged wire). **Implementer: Claude** for all three (`PSM_IMPLEMENTER=claude`, no `implementer:` key).
+    **Projection off.**
+  - **Why projection is off.** Every row's observable is this repo's own shape: our compositions, frames and
+    `refit_rect`; our store, ensure steps and template files; our phone wire (`TestPhone`, `FakeMac`), our seam
+    functions, our Tauri command answers mocked in vitest, our log lines. The externally owned facts a row depends on are
+    public contracts already used here and no row asserts them: SQLite `ALTER TABLE … ADD COLUMN` / `DROP COLUMN` (the
+    `ensure.rs` pattern, CR7 `c8a` precedent); Tauri's `listen`/`invoke` mocked as the existing vitest suites mock them;
+    a never-resolving `Promise` in jsdom; dnd-kit's `onDragEnd` as CR10 plays it. The frame sizes of the U1 rows
+    (1024×683, 1616×1080, 2560×1707, 9504×6336) are inputs we choose; no row asserts what a camera or Capture One
+    produces.
+  - **Perimeter.** §3's Perimeter rule names the construction-only edits expected: `ShotChange { … }` literals gain three
+    fields (CR20; counted by the implementer with `grep -c "ShotChange {"`); `p01_storage_identity.rs`'s column list of
+    `template_rule_changes` gains three columns (CR20); TS `RuleShot` fixtures gain `own_*` (CR20); command call sites and
+    mocks gain `request_id` / `rev` where the generated types require them (CR21, CR22); tests that fired
+    `session_changed` to make a view re-read fire `session_rev` (CR21·U3); `mac_prediction_cases.json` is written by the
+    suite in CR21 (12 cases) and rewritten in CR22 (18). **No file under `apps/desktop/src/phone/__tests__/` changes in
+    either milestone**, and `prediction_cases.json` stays as it is. The earlier tests whose behaviour changes are listed per
+    unit.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -1097,6 +1159,54 @@ orchestrator folds them).
 - **Test stems:** `cr19_shutter_always_fires`, `cr19_number_conditions` (suite); `test_shutter_control.cpp` (helper);
   `cr19_capture_not_taken.test.tsx` (Mac shell), `cr19_advance_at_exposure.test.tsx` (phone),
   `cr19_number_conditions.test.tsx` (Settings).
+
+### 4.21 CR20–CR22 — frames fit, a set's own photos, the instant standard (v12, 2026-12-06)
+- **FR (CR20·U1):** `Store::repair_compositions(&self) -> Result<usize>` (store; called by the App build after
+  `backfill_compositions`, `crates/integrations/src/lib.rs`); no new mechanism (`refit_rect` as is). Log lines
+  `composition.refit photo=<id> reason=<validate's reason> from=<w>x<h> to=<w>x<h>` (only when a rect changed) and
+  `composition.repaired count=<n>` (at open, only when n ≥ 1). Stem `cr20_split_reframe`.
+- **OP (CR20·U2):** columns `template_rule_changes.example_file TEXT`, `.name TEXT`, `.description TEXT` (NULL = follows
+  the Original), added by `ensure_template_rule_tables`; `ShotChange` + `example_file: Option<String>`, `name:
+  Option<String>`, `description: Option<String>`; `RuleShotView` + `own_example: bool`, `own_name: Option<String>`,
+  `own_description: Option<String>`; `TemplateRulesService::{rule_type_example_set(rule_id, container_id, source: &Path),
+  rule_type_example_reset(rule_id, container_id), rule_type_label_set(rule_id, container_id, name: &str, description:
+  &str)}` (each returns the template's `RuleView`s); Tauri commands `template_rule_type_example_set`,
+  `template_rule_type_example_reset`, `template_rule_type_label_set`; TS `templateRuleTypeExampleSet`,
+  `templateRuleTypeExampleReset`, `templateRuleTypeLabelSet` (`services/templateRules.ts`). Stems `cr20_set_photos`
+  (suite), `cr20_set_photos.test.tsx` (Settings).
+- **IA, core (CR21·U1):** `crates/core/src/services/revisions.rs` `Revisions` (`new(seed: u64)`, `bump(session_id: i64)
+  -> u64`, `of(session_id: i64) -> u64`); `crates/core/src/services/requests.rs` `RequestMemory`, `RequestOrigin::{Phone(i64),
+  Mac}`, `Outcome`, `REQUEST_MEMORY_COUNT` (64), `REQUEST_MEMORY_MS` (600 000) (moved from `phone/requests.rs`, which keeps
+  `RecentRequests`' turns and capture locks).
+- **IA, integrations (CR21·U1, CR22·U1):** `crates/integrations/src/instant.rs`: `Answered<T> {value: T, rev: Option<u64>,
+  repeat: bool}`; `act(…)` (request id, the action, the revision, `action.done`); CR21: `classify(h, request_id, photo_id,
+  to)`, `delete(h, request_id, photo_id)`, `undo(h, request_id, session_id)`, `redo(h, request_id, session_id)`,
+  `arrange(h, request_id, session_id)`, `session_view(h, session_id) -> (SessionView, u64)`, `template_view(h,
+  session_id)`; CR22: `reorder`, `move_photos`, `copy_photos`, `template_drop`, `composition_set`, `composition_reset`,
+  `composition_apply`, `exposure_composition_set`, `exposure_composition_reset`, and `editor(…)` / `decision(…)` wrappers
+  for the template editor's predicted commands (`template_container_presets_set`, `template_container_label_set`,
+  `template_containers_reorder`, `template_shooting_order_set`, `template_rule_shot_set`, `template_rule_shot_presets_set`,
+  `template_rule_shot_label_set`, `template_rule_shots_order_set`, `template_rule_order_reset`,
+  `template_rule_type_label_set`, `template_rule_type_example_reset`; the existing names where they differ, recorded by
+  the implementer) and the AI decision commands (`attribute_ai_accept`, `attribute_ai_keep_previous`, `attribute_ai_clear`,
+  `attribute_ai_accept_all`, existing names).
+- **IA, Tauri (CR21, CR22):** the commands above take `request_id: Option<String>`; `ReviewResponse`,
+  `HistoryOutcomeDto`, `SessionViewResponse`, `TemplateViewDto`, the composition answers and the move/copy answers gain
+  `rev: number`; `ArrangeNextResponse` = `{research_queued, rev}` (`next_session_id` removed). Event `session_rev`
+  `{session_id, rev}`.
+- **IA, TypeScript (CR21·U2–U3, CR22):** `apps/desktop/src/lib/instant/arrangement.ts` (`Arrangement`, `taken`,
+  `nextUntaken`, `settleCurrent`, `applyDrop` and the arrangement branches), `pending.ts` (`Pending<A>`, `fold`,
+  `dropWithDependants`, `settled`), `lane.ts` (`createLane(subject, transport)`, `requestId()` = `<page>-<n>`), `revisioned.ts`
+  (`RevisionedRead`, the phone's `SessionSync` moved), `changes.ts` (`onSessionRev`, `useSessionRevision`, the view cache),
+  `index.ts`; `features/workspace/instantWorkspace.ts` (`predictWorkspace`, `WorkspaceShown`, `WorkspaceAction`);
+  `features/history/useHistory.ts` `registerUndo(sessionId, handlers)`; `services/events.ts` `onSessionRev`. Parity file
+  `apps/desktop/src/features/workspace/__tests__/fixtures/mac_prediction_cases.json`.
+- **Subjects:** `session:<id>`, `template:<id>`, `form:<item id>` (the lanes' keys and the log's `subject=`).
+- **Log line:** `action.done kind=<command name> subject=<subject> request=<id>|- ms=<integer> outcome=ok|refused:<code>[
+  repeat=true]` (target `psm::instant`).
+- **Test stems:** `cr21_instant_commands`, `cr21_mac_prediction_cases`, `cr22_instant_commands` (suite);
+  `cr21_instant_review.test.tsx`, `cr21_mac_prediction.test.ts`, `cr21_read_once.test.tsx`, `cr22_session_actions.test.tsx`,
+  `cr22_open_and_start.test.tsx`, `cr22_editor_instant.test.tsx`, `cr22_review_lane.test.tsx` (vitest).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -2980,6 +3090,165 @@ build.
 - **PL5 (d)** for a `capture`: the notice of §6 v11 (other actions: none, as before).
 - **PR1, PR3, PR4, PR6, RE1, RE3**: NC2, NC4, NC3, NC7, NC3, NC6 respectively; PR5 and Invariant PR unchanged.
 
+### FR — A framing always fits its photo's frame (v12, 2026-12-06; book 10G §15 last paragraph, changelog D31; CR20·U1; amends QF4 (d), QF5)
+**FR1 The rule.** A stored composition with a known frame always passes `validate(values, its frame)`. Where a write would
+leave it failing, the rect is replaced by `refit_rect(values, frame)` (`mechanisms/composition.rs`: unchanged when valid;
+else the locked ratio re-applied about the centre, shrunk until valid, the default rect as the last resort). Kind, shape,
+orientation, turns, flip, straighten and origin are kept; only the rect changes.
+**FR2 Frame changes** (`adopt_frame_tx`): every branch that writes `frame_w`/`frame_h` writes a rect valid on that frame —
+the first frame (`first_rect`, then the pending zoom), a camera frame replaced by Capture One's (P58, as today), and **a
+compatible master replacing the frame's size** (new: today it keeps the fractions). A frame that only confirms the size
+changes nothing.
+**FR3 Values carried across frames.** QF5's carry fits the held values to the photo's stored frame before it saves them
+(when the photo has no frame yet it carries as today and FR2 fits at the first frame); QF4 (d) fits the values (validated on
+the quick frame by QF4 (b)) to the photo's frame before `set_at_revision` (a reset uses the photo's own frame, as today).
+`composition.refit` is logged when a rect changed.
+**FR4 Repair at start.** At every App build, after `backfill_compositions`: each composition with state `ok`, a known frame
+and values failing `validate` on it gets `rect := refit_rect(values, frame)` — the rect columns only (no revision, origin,
+history step or session change, so nothing becomes "changed" or renders again because of it). `composition.repaired
+count=<n>` when n ≥ 1.
+**Invariant FR.** No stored composition with a known frame fails `validate` on it after a frame adoption, a carry, a
+quick-picture save or the start; a rect that was valid is never moved by FR.
+
+### OP — A set's own photo, name and description for a type shot (v12; book 10G §15 (1), (2), changelog D31; CR20·U2; amends ET1, ET2 step 4, RE1, RE4)
+**OP1 Storage** (additive, `ensure_template_rule_tables`, `has_column` + `ALTER`): `template_rule_changes.example_file`,
+`.name`, `.description` (TEXT, NULL = follows the Original). `ShotChange` carries them. ET1's "only differences": a row
+stays while `left_out` or any framing field **or any of the three** is set; a left-out row keeps them (Bring back
+restores them).
+**OP2 The effective template** (`entry_container`, the one place): a type container takes the change's `example_file`
+(and `example_path` as presented in the template's folder), `name` and `description` when set, else the Original's. Every
+reader of a session's template (phone view `example` / `example_version` and the example route; the Mac's template view,
+Template window and grid; the comparison) therefore shows the set's.
+**OP3 Writes** (`TemplateRulesService`, one transaction, each returns the template's `RuleView`s): `rule_type_example_set
+(rule, container, source)` copies the file (`copy_example`, a new name per copy) and stores it, removing the set's previous
+copy; `rule_type_example_reset` clears it and removes the copy ("Use the Original's photo"); `rule_type_label_set` stores
+trimmed name and description (blank → NULL; RE1's length limits). `rule_shot_set` keeps the three stored values. The view:
+`RuleShotView.own_example`, `own_name`, `own_description`; `mark` = `changed` when the row stores any field (the three
+included).
+**OP4 Files.** A set's copy is removed when it is reset or replaced, when the set is deleted (with its added shots' files,
+as today), and when the type container is removed from the Original (ET4's transaction; the file after commit). Deleting
+the template removes its folder (as today).
+**OP5 The editor** (RE4 v12, §6 v12): on a type card in an open set the picture is the Replace button ("Replace photo,
+<title>"); the name input (placeholder = the Original's name, value = `own_name ?? ""`, blur / Enter saves, Escape
+restores) and the description button (placeholder = the Original's) write OP3; "Use the Original's photo" shows when
+`own_example`; the mark "Changed" as RE4. The add tile in a set reads "Add shot to <set display name>".
+**Invariant OP.** A set's own photo, name or description shows exactly where that set's effective template is read and
+nowhere else; no path that drops a set's own photo leaves its copy on disk.
+
+### IA — Instant actions, one standard (v12; book 11 "Instant actions, one standard" decisions 1–6, 06 amendment 2026-12-06, changelog D31; CR21–CR22; folds in PL and IR)
+The rules below come before every row that relies on them; a predictor depends on IA6–IA7 and IA11.
+**IA1 Subjects and lanes.** Every instant action belongs to one subject: `session:<id>` (an open session's photos, their
+framing, its arranged mark, its undo/redo; a move or copy goes on the source session's subject), `template:<id>` (the
+template editor, the Original and its sets), `form:<item id>` (the AI review page). Each subject has **one lane**: its
+actions are sent in the order made, **one at a time** (the next when the one before is answered or has left pending).
+Lanes of different subjects do not wait for each other. The phone keeps one lane (its active session) and its separate
+capture lane (SF6); the Mac has a lane per subject in use and no capture lane (its "Take photo" is not an instant action,
+IA10).
+**IA2 What is shown.** Per subject: `stored` (the last stored view applied, with its `rev` where the subject has
+revisions), `pending` (`{request_id, action, sent, answered_rev | null}` in the order made) and `shown = fold(stored,
+pending, predict)` — each pending action predicted on the result of the ones before it, an action the prediction refuses
+skipped. **Every reader of the subject reads `shown`.** The person never waits: an action returns at once.
+**IA3 Request ids, end to end.** An action's id is `<page>-<n>` (PL4's form: `page` drawn at load, `n` from 1). The Mac's
+instant commands take `request_id: Option<String>` (1–64 of `[A-Za-z0-9_-]`, else `invalid_value`, nothing done; none →
+done each time). **One memory of outcomes in core** (`RequestMemory`, moved from the phone's `requests.rs`; RQ2's limits),
+keyed by origin: `Phone(pairing)` and `Mac` never share an entry. A remembered id answers its first outcome (a refusal
+too) with the revision read now, and does nothing again. The phone's wire (RQ1–RQ5: header, answers, log) is unchanged;
+its turns and capture locks stay in `requests.rs`. Every Mac instant command goes through `psm_integrations::instant`.
+**IA4 Revisions.** **One counter in core** (`Revisions`, moved from the phone's `Feed.rev`; SY1's seed `max(1, now_ms) ×
+1000`). The event hub bumps it before calling its observers, for `SessionChanged`, `PhotoAdded`, `PhotoChanged` (their
+session) and `ActiveSessionChanged` (the new active session); `of(session)` = the value of that session's last change (the
+seed for none). The phone's `rev` is this counter (its `session` messages carry `of(active)`); it stays monotonic, so SY3
+holds unchanged. A Mac instant command on a session answers `rev = of(session)` read after the action (events are
+synchronous, so it counts what the action announced); `session_get` and the template view answer `rev` read **before**
+they build (SY1's reading rule). Subjects `template:` and `form:` have no revision: their answers carry their stored part
+(IA5 (a)).
+**IA5 Ends** (per action):
+- (a) **answered** — *by revision* (`session:`): `answered_rev = rev`; the action stays shown until every stored part it
+  folds over (the session view and the template view) is at `rev ≥ answered_rev`, then leaves. *By answer* (`template:`,
+  `form:`): the answer's view (template / rules) or row (the decided field) becomes the stored part and the action leaves
+  at once; later pending actions stay applied on top;
+- (b) **refused** — it leaves, with every later action of its lane that the prediction now refuses on what remains
+  (unsent ones are never sent); actions that still predict stay. A short reason: the Mac's `refusalText` (`toast.error`),
+  the editor's alert, the review page's IR3 toast, the phone's notice (PL5 (b)). One read of the subject (session: one
+  `RevisionedRead` want; template/form: one read of the view, as today);
+- (c) **phone only** — PL5 (c) resend, (d) the 8 s bound, (e) a new `boot`: unchanged. The Mac has no network between
+  its window and its commands: no resend and no bound.
+**IA6 One set of rules for the shown result** (decision 2). The arrangement rules live once, in `apps/desktop/src/lib/
+instant/arrangement.ts`, moved from the phone (`taken`, `nextUntaken`, `settleCurrent`, `applyDrop`, the choose / retake /
+move / classify / delete branches; PL2's table is their contract). The phone's `predict` and the Mac's `predictWorkspace`
+both call them; the Mac's adapter builds the arrangement from the session view (classification, position) and the
+template view (slots), and writes back photo classification and positions (P7: slotted Main photos by final number, then
+the extras; Condition 1…n), the template view's slots and `next_shot`. Each app's prediction is kept equal to the Mac's
+services by a case file recorded from Rust: the phone's `prediction_cases.json` (PL3, unchanged) and the Mac's
+`mac_prediction_cases.json` (`cr21_mac_prediction_cases.rs`, `PSM_WRITE_CASES=1` writes; 12 cases in CR21, 18 after
+CR22; vitest compares the fields the prediction owns). A rule changed on the Mac changes a file, so the suite fails until
+it is rewritten, and the rewritten file fails the prediction until it follows.
+**IA7 One classify rule** (decision 2; the phone's route and the Mac's `photos_classify` reach the same core function;
+`delete` is `ReviewService::delete` on both, as today):
+
+| The photo is | → Main | → Condition |
+|---|---|---|
+| unreviewed | Main's end, no slot | Condition's end |
+| in a shot (Main with a slot) | the extras' end; the shot empties and becomes the current shot (active session) | Condition's end; the shot empties and becomes the current shot (active session) |
+| an extra | unchanged | Condition's end |
+| in Condition | the extras' end | unchanged |
+
+One history step labelled by `label_classify`; one mirror-tag job. Before v12 the Mac's path left the current shot and
+did nothing for "a shot's photo → Main"; the phone's refused unreviewed photos and labelled the step "Move image". The
+Mac never sends "→ Main" for a photo in Main (A on a Main photo only opens the next one), so no Mac screen changes by it.
+**IA8 Told once, read once** (decision 4). The Tauri bridge emits `session_rev {session_id, rev}` at each bump.
+`lib/instant/changes.ts` listens once and keeps each session's highest `rev`. A view reads through `RevisionedRead` (the
+phone's SY3 rules, moved from `sync.ts`): a signal with `rev ≤ shown` starts nothing; else `wanted = max(wanted, rev)`
+and a read starts iff none is in flight; when a read returns, one more iff `wanted > shown`; an action's answer offers
+its `rev`. Per-session views (the workspace, its template view, the remote item, the header's session row) take their
+session's signals only; lists (Sessions page, side panel, review queue, publish state, research pill, visit bar) use the
+highest `rev` of any session, and count a `research_changed` or `publish_progress` event as wanted (their own progress,
+IA10). No view re-reads on `session_changed`, `photo_added`, `photo_changed` or `history_changed` any more (those events
+stay emitted for their other listeners: arrival toasts, the new capture becoming active). **View cache** (CR22): the last
+stored views of up to eight sessions (session view and template view with their `rev`) stay in memory; opening or
+switching to one shows it at once and reads only if `changes.ts` holds a higher `rev` for it.
+**IA9 Measured** (decision 5). Every Mac instant command logs one line when it ends: `action.done kind=<command>
+subject=<subject> request=<id>|- ms=<integer> outcome=ok|refused:<code>[ repeat=true]` (`ms` from the handler's start).
+The phone's actions keep `phone.request … ms=` (RQ5, SY6).
+**IA10 Not made instant** (decision 6): publishing and its steps; export; research runs and their progress; the camera's
+capture (the phone keeps AX's `taking` until the exposure; the Mac's "Take photo"); Capture One's own work (session
+switch, tags, renders, masters); the shop's reads and writes (SH1's read at pick, card 1 of handoff r12); AI calls;
+deleting a session (A17's confirmation); Settings saves other than the template editor. They keep showing their real
+progress.
+**IA11 Undo and redo in a lane.** Undo and redo are actions of the session's lane (`history_undo` / `history_redo` with an
+id, answered by revision). The lane keeps, per subject, the record of its own actions with what each changed (the photo's
+place before and after, from the shown view at the tap). Shown result: undo restores the newest own action not yet undone
+(its photo back to its place before, and active, 06); redo re-applies the newest undone. An undo of an action still unsent
+removes it unsent (nothing is sent for either); of a sent one, the undo is sent after it. With no own action to undo (the
+history's top came from elsewhere) the undo is sent unpredicted and shows at its answer's revision. The Mac's prediction of
+undo/redo is held to the Mac's history by the parity cases `undo_classify_condition_from_shot` and `redo_after_undo`.
+**IA12 The newest save wins.** For framing saves of one photo (or quick picture) and preset saves of one template card: a
+newer save replaces an **unsent** older one in the lane (the one in flight stays); the shown value is the newest.
+(`useCompositionSaves` and `useZoomDraft` already behave so; IA12 keeps it on the lane.)
+**Invariant IA.** What each app shows is the Mac's last stored view with the person's unconfirmed actions applied by the
+Mac's rules; an action leaves the screen only when the stored view includes it, the Mac refuses it (with a reason), or (the
+phone only) its bound passes; while remembered, a request id is acted on at most once; a change is announced once and
+each view reads at most once more per burst of changes.
+
+### v12 notes on other contracts (2026-12-06, D31)
+- **PL (folded into IA).** What stays: PL1's state as IA2 for the phone's one subject (`mac`, `pending`, `view`), PL2's
+  table as the contract of IA6's moved rules, PL3's parity file unchanged, PL4's id form and one-at-a-time sending (IA1,
+  IA3), PL5 (a)–(b) as IA5 (a)–(b), PL5 (c)–(e) phone-only (IA5 (c)), PL6 unchanged. What changes: the code of PL1/PL2/PL4/
+  PL5 lives in `lib/instant/` (CR21 the rules and fold, CR22 the send loop), with no change in what the phone does.
+- **RQ.** RQ2's memory moves to core (IA3), keyed by origin; RQ1, RQ3–RQ5 unchanged.
+- **SY1.** The counter moves to core (IA4) and also moves on changes of sessions that are not active (no message is sent
+  for them); its seed, monotony and reading rule are unchanged.
+- **IR (folded into IA).** What stays: IR1 (decisions and `predictForm`), IR3's text, IR4. What changes (CR22·U5): IR2's
+  queue and "read once when the queue is empty" are retired; decisions go on the lane `form:<item>` and settle by their
+  answers (IA5 (a)); a refusal drops that decision with the decisions the prediction now refuses (IA5 (b)).
+- **QF4 (d), QF5.** FR3 (the values fitted to the photo's frame).
+- **ET1, ET2 step 4, RE1, RE4.** OP1–OP5: a type shot in a set may carry its own example, name and description; RE4's "its
+  name, description and photo are the type's (no name input, no Replace)" is replaced by OP5; RE1's limits apply to OP3.
+- **SH1.** Unchanged by default: a picked shop product's values are read before the properties step shows (card 1 of
+  handoff r12 asks the owner whether to show the step at once instead). Where no properties step follows (the type has no
+  rule keys), the read runs after the session opened (CR22·U3), which SH1 allows ("before the session-creation step
+  shows": there is none).
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -3133,6 +3402,14 @@ build.
   - Set editor test labels (NC6): `greater_than` "greater than", `less_than` "less than" (the others unchanged: "is any
     of", "is", "at least", "at most", "between").
   - Read-back (NC7): "<label> is greater than <n>[ <unit>]", "<label> is less than <n>[ <unit>]".
+- **v12 (2026-12-06, CR20–CR22).**
+  - Set editor (OP5, on a type card in an open set): the picture's button `aria-label` "Replace photo, <title>"; the link
+    "Use the Original's photo"; the name input's placeholder = the Original's name; the add tile "Add shot to <set
+    display name>" (the Original keeps "Add shot").
+  - Arranged — next (CR21·U3): "Arranged · AI research queued" / "Arranged" (kept, now after the navigation);
+    `toast.error` "Could not mark the session arranged: <message>".
+  - The delete toast "Photo denied · Undo ⌘Z" (kept; now shown at the tap).
+  - Refusals (IA5 (b)): the Mac's `refusalText(code)`, the phone's PL5 notices and IR3's toast (all kept as they are).
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -3147,7 +3424,8 @@ three `NOT_STARTED`. (2026-11-29, v2: CR1–CR3 APPROVED per their Tracker lines
 APPROVED per their Tracker lines; `CR15_shutter_first`, `CR16_framing_on_the_quick_picture` and
 `CR17_shop_values_review_and_writer` `NOT_STARTED`.) (2026-12-01, v10: CR1–CR17 APPROVED per their Tracker lines;
 `CR18_smooth_updates` `NOT_STARTED`.) (2026-12-01, v11: CR1–CR18 APPROVED per their Tracker lines;
-`CR19_shutter_always_fires_and_number_conditions` `NOT_STARTED`.)
+`CR19_shutter_always_fires_and_number_conditions` `NOT_STARTED`.) (2026-12-06, v12: CR1–CR19 APPROVED per their Tracker
+lines; `CR20_split_reframe_and_set_photos`, `CR21_instant_standard` and `CR22_instant_everywhere` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -3417,6 +3695,32 @@ APPROVED per their Tracker lines; `CR15_shutter_first`, `CR16_framing_on_the_qui
 - **(v11) Other tracks' documents CR19 makes stale** (the orchestrator folds them; this milestone does not edit them):
   `master_plan_live.md` §5 PH5 (the `capture` message's `failed` now also at `not_exposed`), PH9/QP7's advance on the
   phone, §4.6 (log lines).
+- **(v12) D31's book text was not yet committed at planning** (book 11 "Instant actions, one standard", 06 amendment
+  2026-12-06, 10G §15, changelog D31 in the working tree of `feature/corrections`). The plans cite it as read on
+  2026-12-06; the orchestrator commits the book.
+- **(v12, CR20) The split cause, measured in code and arithmetic, confirmed by CR20·U1 task 1.** `adopt_frame_tx`'s
+  compatible-master branch replaces the frame's size and keeps the rect's fractions; the fractions of a 3:2 preview are
+  ≈ 1.85 px off a split ratio on the 9504×6336 master (≈ 1.6 px for a square), past `validate`'s 1 px. QF5's carry at a
+  late match writes values validated on the quick frame onto the preview's frame. `zoomed` keeps the ratio and is not a
+  cause alone. If task 1's test finds another path, the unit fixes that path too under FR1 and says so.
+- **(v12, CR20) The repair changes the rect only** (FR4): no revision, history step, origin or session change, so an
+  exported photo is not marked changed and Capture One is not asked to render again. The next reframe saves as usual.
+- **(v12, CR20) Older builds and a set's own photo** (OP1): an older build ignores the three columns and shows the
+  Original's photo, name and description for that shot; editing that set's rules in an older build drops the own values
+  (its `rule_shot_set` rewrites the row) and leaves the copied file unused in the template's folder until the template
+  is deleted.
+- **(v12, CR21) Two changes the person may notice from the one classify rule** (IA7): on the Mac, a photo taken off a
+  shot to Condition now makes that shot the current shot (as on the phone); on the phone, an unreviewed photo can now be
+  classified (as on the Mac). Both follow the book's 06 amendment; the history label is `label_classify`'s on both.
+- **(v12, CR21) Which photo opens next is unchanged** (`nextAfterAction`, P7): it is now computed on the shown result
+  instead of after the answer.
+- **(v12, CR21) The Mac's lane has no time bound** (IA5 (c)): a command always answers (ok or an error); a command that
+  never returned would leave its action shown as pending, which the bound exists to catch only on the phone's network.
+- **(v12, CR22) The view cache keeps eight sessions** (IA8): enough for a day's switching; older ones read again on open.
+- **(v12) Book rows the code leads:** none.
+- **(v12) Other tracks' documents CR21–CR22 make stale** (the orchestrator folds them; these milestones do not edit
+  them): `master_plan_live.md` PH9 / PL / SY1 / RQ notes (the counter and the memory now live in core; the rules in
+  `lib/instant/`), §4.6 (the `action.done` log).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -3463,11 +3767,14 @@ this table, the session updates it.
 | `CR17_shop_values_review_and_writer` (v9) | D28 / 09 amendment, 08A §7 (a)(b), 08C §6 and §7 amendments, 10G §13: the shop's values at pick and their precedence, research's re-read, barcode, the instant review page, the publisher's rules, arrow keys on a template card | 5 | 16 | 46 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR16 | a picked table brings its extension quantity (and its set); research starts from the shop's values; a barcode finds the product; review buttons answer at once; the writer stops repeating questions; template crops move with the arrows |
 | `CR18_smooth_updates` (v10) | D29 / book 11 "Updating to a new version" decisions 1–4: the quit's bound and forced end, a terminate signal as ⌘Q, the helper's end with its input, leftovers ended at start; the installer step, the release command, the local signing identity | 3 | 8 | 21 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR17 | quitting closes the app within seconds whatever the camera does; a new version installs from the zip with one step and opens; after the first signed version the keychain stops asking |
 | `CR19_shutter_always_fires_and_number_conditions` (v11) | D30 / 10J LV-D25 (1)–(3), 10G §14: the tap's focus held until the shutter, a missed press pressed again once with focusing, the capture's bound and its report, the shot moving on at the exposure on the phone with the notice, a second exposure of one capture kept on its shot; number conditions on numeric choice and text fields, greater/less than for number fields, stored and readable by older builds | 4 | 12 | 49 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR18 | a shutter right after a tap fires at once; no shot is skipped; a shutter that did not fire says so and stays on its shot; "Extension Quantity is greater than 2" chooses a table set |
+| `CR20_split_reframe_and_set_photos` (v12) | D31 / 10G §15: every framing fits its photo's frame (frame changes, the carry, the quick picture's save) and a repair of the stored ones at start; a type shot in a set gets its own photo, name and description, read everywhere the set is | 2 | 10 | 28 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR19 | a split shot reframes on both apps without "make it Normal and Split again"; a set shows its own photo for a shot |
+| `CR21_instant_standard` (v12) | D31 / book 11 "Instant actions, one standard", 06 amendment: request ids, one revision and one memory in core, one classify rule, the shared rules and the Mac's case file; Main / Condition / Delete, undo and redo shown at the tap; told once, read once; "Arranged — next" at the tap; the `action.done` log | 3 | 16 | 41 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR20 | twenty photos classified as fast as the keys are pressed; ⌘Z at once; the next session opens at "Arranged — next" |
+| `CR22_instant_everywhere` (v12) | D31: move, reorder, copy, Split / Normal and framing on the lane; opening, switching and starting sessions with the view cache; the template editor; the AI review page; the phone on the shared lane; the guide's recipe | 6 | 16 | 39 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR21 | nothing in the session, the template editor or the review page waits for the Mac; a session seen before opens at once |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 19 milestones, 64 units, 257 criteria, 760 rows; every unit ≤ 8
-criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8 7/8/8, CR9 7/4/2, CR10 7/6/3,
-CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17 4/3/3/5/1, CR18 4/2/2, CR19
-3/4/1/4).
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 22 milestones, 75 units, 299 criteria, 868 rows (v12; v11 was 19,
+64, 257, 760); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8
+7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
+4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -3495,8 +3802,18 @@ U2 changes the helper, so the work-Mac build after it needs the helper built wit
 **CR19 (v11)** needs CR18 APPROVED: U1 edits the helper's `main.cpp`, CMake lists and stdin path CR18 changed, and the
 same guide files; its try-out needs a release made with `tools/release/release.sh --sdk` (U1 changes the helper's camera
 work, which only the SDK build runs).
+**CR20 (v12)** needs CR19 APPROVED: the same worktree and guide files; U1 changes the framing paths CR14–CR16 built
+(`adopt_frame_tx`, QF5's carry, QF4 (d)) and U2 the rules storage and editor CR8–CR11 built. **CR21 (v12)** needs CR20
+APPROVED: its parity file records the classify path CR20 leaves (the frame fits), its `instant.rs` wraps commands whose
+template views carry OP's fields, and both edit `WorkspacePage.tsx`'s and the template view's readers. **CR22 (v12)**
+needs CR21 APPROVED: every unit puts more actions on CR21's lane, ids, revisions and `changes.ts`; U6 moves the phone's
+send loop onto the module CR21 made.
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
-CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`).
+CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
+template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
+in Settings; CR21's is twenty photos classified fast on the work Mac, ⌘Z, "Arranged — next", and the phone unchanged;
+CR22's is moving, reordering, switching sessions, starting one, the template editor and the review page at speed, and
+the phone unchanged.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over

@@ -617,3 +617,13 @@ focus is held until the shutter (≤ 10 s); the shot moves on only when the came
 camera did not take the picture". Also: set conditions on fields whose choices are numbers (Quantity, Extension
 Quantity) compare as numbers, with is, greater than, less than, at least, at most, between and is any of; number
 fields gain greater than and less than.
+
+D31. **2026-12-06 — Owner, trying the CR19 build (11 "Instant actions, one standard", 06, 10G §15).** The Mac reacts
+slowly: Main / Condition / Delete and "Arranged — next" wait for the Mac's work and a full re-read before anything
+moves. Decided: one instant standard for the photographer's flow on the Mac and the phone (shown at the tap, work in
+order in the background, a refusal undone with a reason, one shared set of rules for the shown result, each change
+read once, background time logged), applied first to the open session's actions, "Arranged — next", opening and
+starting sessions, the template editor and the AI review page. Shooting-template sets can give a shot its own photo
+(and name, description); adding and leaving out shots in a set stay and are easier to find. Defect: a split photo
+framed by a template or on the quick picture refused reframing ("invalid split framing") until made Normal and Split
+again; such a framing is now fitted to the photo, never refused.

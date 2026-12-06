@@ -330,3 +330,22 @@ gain **greater than** and **less than** beside the conditions they have; (3) the
 ("Tables where Extension Quantity is greater than 2"); (4) a stored condition keeps working unchanged; an item whose
 value is not a number (empty, or a made-up text) does not match a number condition. §11 rules (narrowest wins: a
 number condition counts as one condition) are unchanged.
+
+## 15. A set's own photos, added and left-out shots; reframing a split photo (owner 2026-12-06, changelog D31)
+
+Owner: "in those rules I can change the framing for the shot, but I can't change the image; I need to be able to
+change the image; I should be able to also remove or add extra shots on rules." Decided (amends §11 rule 2, §12 rules
+2–3):
+1. **A set can change a shot's photo.** On a type shot's card in a set, **Replace photo** gives that shot another
+   example photo in that set only; its name and description can be changed there too. The card is marked Changed;
+   **Use the Original's photo** brings the Original's back. The Original and other sets keep theirs. Wherever the
+   shot's example photo shows for a session using that set (the phone's shot list and guide, the Mac's template
+   view), the set's photo shows.
+2. **Adding and leaving out shots in a set** (built in CR9/CR10: the Add shot tile after the cards, × "Leave out in
+   this set" with Bring back) stay, and are easy to find: the add tile names the set ("Add shot to *Sets*").
+
+Also from the same try-out (a defect, not a new decision): "when I take a picture which shoot template is split it
+does the split correctly, but then if I want to correct something on the image, framing or zooming, it doesn't let
+me; it shows some warning of invalid split framing; I have to change the style to not split to then split again."
+**A photo framed by a template or on the quick picture can always be reframed** like any other photo; a framing whose
+shape no longer fits the photo's real size is fitted to it, never refused.
