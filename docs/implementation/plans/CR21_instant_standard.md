@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR21 — The instant standard (changelog D31; book 11 "Instant actions, one standard", 06 amendment 2026-12-06)
 
-**Tracker:** IMPLEMENTED (2026-12-06, opus) — fix 1: F1 resolved — `RevisionedRead.read` follows IA8 rule 3 exactly again (one more read iff `wanted > shown`; the no-progress guard is gone), so a signal that arrives during a read that brings nothing newer is read; four test fakes that answered below their own signals now answer at the current revision (construction); new core-mechanism case `cr21_revisioned_read.test.ts`; guide line updated; checkpoint `8ce7c331`; `npm test` 218 files / 1584 ✓, typecheck ✓ (no Rust changed).
+**Tracker:** APPROVED (2026-12-06, opus) — re-review r2 APPROVED_WITH_NOTES: F1 resolved (IA8 rule 3 restored exactly; the phone's reader is again the pre-CR21 `SessionSync`), perimeter exact (7 files of `8ce7c331`), vitest `src/lib/instant src/features src/phone` 215 / 1569 ✓, typecheck, fmt, clippy ✓; notes N1, N2 open for CR22.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -536,3 +536,20 @@ signal 11 during it → exactly one more read, which shows 11; 2 reads under the
 **Checkpoint** `8ce7c331`. **Stamp:** `npm test` 218 files / 1584 tests ✓ (whole UI suite, since `revisioned.ts` is read
 by every list and the phone; it includes the review's `src/lib/instant src/features src/phone`); `npm run typecheck` ✓.
 No Rust file changed, so no cargo, clippy or fmt run.
+
+### 2026-12-06 — re-review r2 (Opus 5.5) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED with the fix note; checkpoint `8ce7c331` in `git log`; tree clean. **Perimeter.**
+`git show --stat 8ce7c331` = 7 files, all inside F1's allowed list (`lib/instant/revisioned.ts`; the new core-mechanism
+case `lib/instant/__tests__/cr21_revisioned_read.test.ts`, a declared and sound divergence: new file instead of a case
+in the parity test; the construction fakes `t2_template_containers`, `p08_workspace_ui`, compose `harness`,
+`cr16_quick_framing`; `docs/guide/02_architecture.md`). No Rust, nothing under `src/phone/__tests__/`,
+`prediction_cases.json` unchanged. **Checks (once each).** `npx vitest run src/lib/instant src/features src/phone` 215
+files / 1569 ✓; `npm run typecheck` ✓; `cargo fmt --all -- --check` ✓; `cargo clippy --workspace --all-targets -- -D
+warnings` ✓. **F1 resolved.** The no-progress guard is gone; `offer`/`follow`/`read`/`refresh`/`message`/`opened`/`act`
+are line-for-line the pre-CR21 `phone/sync.ts` (only the Mac-only `actRevision` added), so SY3 (3) / IA8 rule 3 hold
+and the phone is unchanged. No production loop: the workspace's readers answer `of(session)` read before building (≥
+every `session_rev` for that session), `revisionedLoad` answers `seen` at read start, `actRevision` wants `of(session)`
+after the act, a view without `rev` ends via `covered`. The new test fails under the old guard (2 reads, shown 10) and
+passes on rule 3 (3 reads, shows 11). Construction fakes now answer at the current signalled revision; no assertion
+changed. Guide ~:1371–1376 states rule 3 and the fixture rule. **Triage:** no blocking item remains. **Notes:** N1, N2
+(r1) stay open for CR22; nothing new.
