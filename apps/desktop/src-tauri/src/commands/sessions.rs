@@ -132,8 +132,8 @@ pub async fn session_create(
 ) -> Result<SessionResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<SessionResponse, CommandError> {
-        SessionsService::new(app.store.as_ref(), &SystemClock)
-            .create(item_id.0)
+        // SX8 (CR24): the body the phone's start shares (one session per item).
+        psm_integrations::session_actions::create_session(&app, item_id.0)
             .map(Into::into)
             .map_err(Into::into)
     })

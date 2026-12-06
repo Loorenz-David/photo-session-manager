@@ -606,7 +606,8 @@ fn cr23_c7a_hello_offers_sessions() {
             "focus",
             "current_shot",
             "move",
-            "sessions"
+            "sessions",
+            "start_session"
         ])
     );
 }

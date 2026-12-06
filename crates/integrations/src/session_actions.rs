@@ -8,6 +8,10 @@
 //! request id is passed here for the log line only). Each executed action logs one
 //! `action.done … subject=sessions … by=mac|phone` line (SX7); a phone action emits
 //! [`AppEvent::PhoneOpenedSession`] after its switch returned (the Mac window follows, MF1).
+//!
+//! CR24 (SX8–SX10): the item actions the Mac's New session dialog and the phone's start share
+//! (item search, shop search, next SKU, types, adopt, refresh, create item, create session, rule
+//! keys), `start` and the set fields (`fields`, `set_field`).
 use std::{
     path::{Path, PathBuf},
     time::Instant,
@@ -16,15 +20,22 @@ use std::{
 use psm_core::{
     Error, Result,
     domain::{
+        attribute::{CoreType, Definition, FormField, Provenance},
+        item::Item,
         photo::Classification,
         remote::RemoteState,
-        session::{ListFilter, SessionPage, SessionStatus},
+        session::{ListFilter, SessionDto, SessionPage, SessionStatus},
     },
     events::AppEvent,
     mechanisms::remote::PAGE_SIZE,
     ports::{events::EventSink, store::Store},
-    services::{phone_view, requests::RequestOrigin, sessions::SessionsService},
+    services::{
+        attributes::AttributesService, items::ItemsService, phone_view, remote::CoverSource,
+        requests::RequestOrigin, sessions::SessionsService, template_placement,
+        template_rules::TemplateRulesService,
+    },
 };
+use psm_infra::imaging::ImageOpsImpl;
 use serde::{Deserialize, Serialize};
 
 use crate::AppHandles;
@@ -63,6 +74,10 @@ pub struct Finished {
 pub const KIND_OPEN: &str = "session_open";
 pub const KIND_LEAVE: &str = "session_leave";
 pub const KIND_FINISH: &str = "session_finish";
+/// SX9 (CR24).
+pub const KIND_START: &str = "session_start";
+/// SX10 (CR24).
+pub const KIND_FIELD_SET: &str = "session_field_set";
 
 fn by(origin: RequestOrigin) -> &'static str {
     match origin {
@@ -237,16 +252,21 @@ pub fn open(
     session_id: i64,
 ) -> Result<()> {
     logged(KIND_OPEN, origin, request_id, || {
-        if h.store.session_list_record(session_id)?.is_none() {
-            return Err(Error::NotFound(format!("session {session_id}")));
-        }
-        if is_remote(h, session_id)? {
-            return Err(Error::RemoteItem);
-        }
-        crate::session_switch::open(h, session_id)?;
+        switch_to(h, session_id)?;
         tell_the_mac(h, origin, Some(session_id));
         Ok(())
     })
+}
+
+/// SX5's checks and switch (shared by `open` and `start`, which log their own line).
+fn switch_to(h: &AppHandles, session_id: i64) -> Result<()> {
+    if h.store.session_list_record(session_id)?.is_none() {
+        return Err(Error::NotFound(format!("session {session_id}")));
+    }
+    if is_remote(h, session_id)? {
+        return Err(Error::RemoteItem);
+    }
+    crate::session_switch::open(h, session_id)
 }
 
 /// SX6: back to no session. With a `session_id` (always from the phone) it must be the active
@@ -285,5 +305,412 @@ pub fn finish(
         crate::session_switch::leave(h)?;
         tell_the_mac(h, origin, None);
         Ok(Finished { research_queued })
+    })
+}
+
+// ---- CR24 (SX8–SX10): items, start, the set fields ----
+
+/// SX8 (§4.22): one item search hit. `kind` is `"item"` (a local item: `item_id`) or `"shop"` (a
+/// shop product not yet linked: `external_id`). `picture` and `session_id` are the Mac's (the
+/// phone's wire leaves them out); `item` is the whole record the Mac's `ItemDto` is built from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ItemHit {
+    pub kind: &'static str,
+    pub item_id: Option<i64>,
+    pub external_id: Option<String>,
+    pub sku: String,
+    pub title: String,
+    pub item_type: String,
+    pub barcode: Option<String>,
+    pub picture: Option<String>,
+    pub session_id: Option<i64>,
+    #[serde(skip)]
+    pub item: Item,
+}
+
+impl ItemHit {
+    fn of(
+        kind: &'static str,
+        item: Item,
+        picture: Option<PathBuf>,
+        session_id: Option<i64>,
+    ) -> Self {
+        Self {
+            kind,
+            item_id: (kind == "item").then_some(item.id),
+            external_id: if kind == "shop" {
+                item.external_id.clone()
+            } else {
+                None
+            },
+            sku: item.sku.clone(),
+            title: item.title.clone(),
+            item_type: item.item_type.clone(),
+            barcode: item.barcode.clone(),
+            picture: picture.map(|p| p.to_string_lossy().into_owned()),
+            session_id,
+            item,
+        }
+    }
+}
+
+/// SX9: where a started session's item comes from (serde tag `kind`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum StartFrom {
+    Shop {
+        external_id: String,
+    },
+    Item {
+        item_id: i64,
+    },
+    New {
+        sku: String,
+        #[serde(default)]
+        title: String,
+        #[serde(default)]
+        item_type: String,
+    },
+}
+
+/// SX10: one set field as the phone's set-fields step shows it. `kind` is `choice`, `choices`,
+/// `boolean`, `integer`, `decimal`, `text` or `other`; `value` the item's current value (its
+/// stored JSON), `null` when there is none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldView {
+    pub key: String,
+    pub label: String,
+    pub kind: String,
+    pub choices: Vec<String>,
+    pub unit: Option<String>,
+    pub value: Option<serde_json::Value>,
+}
+
+/// SX9: what `start` did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Started {
+    pub session_id: i64,
+    pub opened: bool,
+    pub fields: Vec<FieldView>,
+    pub set_in_use: Option<String>,
+}
+
+/// SX10: the set fields of a session and the set in use.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Fields {
+    pub fields: Vec<FieldView>,
+    pub set_in_use: Option<String>,
+}
+
+/// SX10: one field after its write and the set in use then.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldSet {
+    pub field: FieldView,
+    pub set_in_use: Option<String>,
+}
+
+fn items(h: &AppHandles) -> ItemsService<'_> {
+    ItemsService::new(h.store.as_ref(), h.clock.as_ref()).with_commerce(h.commerce.as_deref())
+}
+
+/// The configured integration's kind, whose definitions are the active set (none without one).
+fn integration(h: &AppHandles) -> Option<String> {
+    h.settings
+        .integration
+        .as_ref()
+        .and_then(|value| value.get("kind"))
+        .and_then(|kind| kind.as_str())
+        .map(str::to_owned)
+}
+
+/// SX8 (`items_search`'s body, MC-H2.4): the local items whose SKU, title or barcode contains the
+/// query, each with its session's row picture and its session; their pending covers are
+/// requested (source `Search`) and arrive as `picture_ready`. Never downloads here.
+pub fn search_items(h: &AppHandles, query: &str) -> Result<Vec<ItemHit>> {
+    let found = ItemsService::new(h.store.as_ref(), h.clock.as_ref()).search_local(query)?;
+    let ids: Vec<i64> = found.iter().map(|item| item.id).collect();
+    let pictures = h.remote.item_pictures(&ids)?;
+    let pending: Vec<i64> = pictures
+        .iter()
+        .filter(|(_, _, pending)| *pending)
+        .filter_map(|(_, session, _)| *session)
+        .collect();
+    h.remote.request_covers(CoverSource::Search, &pending)?;
+    Ok(found
+        .into_iter()
+        .zip(pictures)
+        .map(|(item, (path, session_id, _))| ItemHit::of("item", item, path, session_id))
+        .collect())
+}
+
+/// SX8 (`items_search_shop`'s body, MC-H2.5, SH5): the shop's products not yet linked, with
+/// their picture when it is on this Mac; the others' pictures are queued for the background.
+pub fn search_shop(h: &AppHandles, query: &str) -> Result<Vec<ItemHit>> {
+    let results = items(h).search_shop_pictures(query)?;
+    let mut out = Vec::with_capacity(results.len());
+    for result in results {
+        let picture = match (&result.item.external_id, &result.thumbnail_url) {
+            (Some(external_id), Some(url)) => h.remote.search_picture(external_id, url)?,
+            _ => None,
+        };
+        out.push(ItemHit::of("shop", result.item, picture, None));
+    }
+    Ok(out)
+}
+
+/// SX8 (`items_next_sku`'s body, MC-22): the next free SKU with the settings' prefix.
+pub fn next_sku(h: &AppHandles) -> Result<Option<String>> {
+    items(h).next_sku(h.settings.sku_prefix.as_deref())
+}
+
+/// SX8 (`item_types_list`'s body): the shop's product types (`NoIntegration` without a shop).
+pub fn item_types(h: &AppHandles) -> Result<Vec<String>> {
+    items(h).item_types()
+}
+
+/// SX8 (`item_adopt`'s body, SH1): the shop product becomes a linked item, its values read.
+pub fn adopt(h: &AppHandles, external_id: &str) -> Result<Item> {
+    crate::item_pick::adopt(h, external_id)
+}
+
+/// SX8 (`item_refresh`'s body, SH1): a linked item reads its product's values again.
+pub fn refresh(h: &AppHandles, item_id: i64) -> Result<Item> {
+    crate::item_pick::refresh(h, item_id)
+}
+
+/// SX8 (`item_create`'s body): a local item (and its session); a SKU taken here or in the shop
+/// is `SkuCollision` / `SkuInShop`.
+pub fn create_item(
+    h: &AppHandles,
+    sku: &str,
+    title: &str,
+    item_type: &str,
+    barcode: Option<&str>,
+) -> Result<Item> {
+    items(h)
+        .create_local(sku, title, item_type, barcode)
+        .map(|(item, _)| item)
+}
+
+/// SX8 (`session_create`'s body): the item's session (one per item: an existing one is reused).
+pub fn create_session(h: &AppHandles, item_id: i64) -> Result<SessionDto> {
+    SessionsService::new(h.store.as_ref(), h.clock.as_ref()).create(item_id)
+}
+
+/// SX8 (`template_rule_keys`'s body, CR9 RE2): the condition keys of the type's rules, distinct,
+/// in rule order then condition order (`[]` without a template or rules).
+pub fn rule_keys(h: &AppHandles, item_type: &str) -> Result<Vec<String>> {
+    let integration = integration(h);
+    TemplateRulesService::new(
+        h.store.as_ref(),
+        h.clock.as_ref(),
+        &ImageOpsImpl,
+        h.paths.root.join("templates"),
+        integration.as_deref(),
+    )
+    .rule_keys(item_type)
+}
+
+fn attributes<'a>(h: &'a AppHandles, integration: Option<&'a str>) -> AttributesService<'a> {
+    AttributesService::new(h.store.as_ref(), h.clock.as_ref(), integration)
+        .with_history(h.history.as_ref())
+}
+
+/// SX10: the phone's kind of a definition (`kindOf`'s mapping folded to the phone's kinds).
+fn kind_of(definition: &Definition) -> &'static str {
+    let choices = !definition.choices.is_empty();
+    match definition.core_type {
+        CoreType::Choice if choices => "choice",
+        CoreType::Choice | CoreType::Text | CoreType::Textarea | CoreType::RichText => "text",
+        CoreType::MultiChoice if choices => "choices",
+        CoreType::Boolean => "boolean",
+        CoreType::Integer => "integer",
+        CoreType::Decimal => "decimal",
+        _ => "other",
+    }
+}
+
+fn field_view(field: &FormField) -> FieldView {
+    let value = field
+        .value
+        .as_ref()
+        .filter(|v| v.valid)
+        .and_then(|v| v.json());
+    let unit = value
+        .as_ref()
+        .and_then(|v| v.get("unit"))
+        .and_then(|u| u.as_str())
+        .map(str::to_owned);
+    FieldView {
+        key: field.definition.key.clone(),
+        label: field.definition.label.clone(),
+        kind: kind_of(&field.definition).to_owned(),
+        choices: field.definition.choices.clone(),
+        unit,
+        value,
+    }
+}
+
+/// The item of a session (`None` for the Unassigned session); unknown → `not_found`.
+fn item_of(h: &AppHandles, session_id: i64) -> Result<Option<i64>> {
+    if h.store.session_list_record(session_id)?.is_none() {
+        return Err(Error::NotFound(format!("session {session_id}")));
+    }
+    Ok(h.store.session(session_id)?.session.item_id)
+}
+
+/// SX10: the session's set fields — its type's rule keys, in their order, that the item's form
+/// has (as the Mac's properties step picks them) — with the item's current values, and the
+/// display name of the set the session's effective template uses (`None` for the Original).
+pub fn fields(h: &AppHandles, session_id: i64) -> Result<Fields> {
+    let Some(item_id) = item_of(h, session_id)? else {
+        return Ok(Fields {
+            fields: Vec::new(),
+            set_in_use: None,
+        });
+    };
+    let item = h.store.item(item_id)?;
+    let keys = if item.item_type.trim().is_empty() {
+        Vec::new()
+    } else {
+        rule_keys(h, &item.item_type)?
+    };
+    let mut views = Vec::new();
+    if !keys.is_empty() {
+        let integration = integration(h);
+        let form = attributes(h, integration.as_deref()).form_get(item_id)?;
+        let all: Vec<&FormField> = form.groups.iter().flat_map(|g| g.fields.iter()).collect();
+        for key in &keys {
+            if let Some(field) = all.iter().find(|f| &f.definition.key == key) {
+                views.push(field_view(field));
+            }
+        }
+    }
+    let set_in_use =
+        template_placement::session_view_at(h.store.as_ref(), h.clock.now_ms(), session_id)?
+            .rule_name;
+    Ok(Fields {
+        fields: views,
+        set_in_use,
+    })
+}
+
+/// SX10: one set field written as the Mac's properties step writes it — a value through
+/// `attribute_values_set`'s path (validated there, provenance Human), `None` cleared as the step
+/// clears — then the field and the set in use read again (RU6 chose the set anew). A key that is
+/// not one of the session's set fields is `invalid_value` and nothing is written. Not guarded by
+/// the active session.
+pub fn set_field(
+    h: &AppHandles,
+    origin: RequestOrigin,
+    request_id: Option<&str>,
+    session_id: i64,
+    key: &str,
+    value: Option<serde_json::Value>,
+) -> Result<FieldSet> {
+    logged(KIND_FIELD_SET, origin, request_id, || {
+        let before = fields(h, session_id)?;
+        if !before.fields.iter().any(|f| f.key == key) {
+            return Err(Error::InvalidValue(format!(
+                "{key} is not a field of this session's sets"
+            )));
+        }
+        let item_id = item_of(h, session_id)?
+            .ok_or_else(|| Error::NotFound(format!("item of session {session_id}")))?;
+        let integration = integration(h);
+        let service = attributes(h, integration.as_deref());
+        match value {
+            Some(value) if !value.is_null() => {
+                service.set_value(item_id, key, value, Provenance::Human)?;
+            }
+            _ => service.clear(item_id, key)?,
+        }
+        let after = fields(h, session_id)?;
+        let field = after
+            .fields
+            .into_iter()
+            .find(|f| f.key == key)
+            .ok_or_else(|| Error::NotFound(format!("field {key}")))?;
+        Ok(FieldSet {
+            field,
+            set_in_use: after.set_in_use,
+        })
+    })
+}
+
+/// SX9: a session started for an item from the shop, from this Mac or new. The item: a shop
+/// product is adopted (SH1's read before the answer); a Mac item is that item (unknown →
+/// `not_found`, remote → `remote_item`), its shop values read first when the type has rule keys,
+/// else in the background after the answer; a new item is created with the trimmed title or the
+/// SKU, no barcode (a taken SKU → `SkuCollision` / `SkuInShop`, nothing created). Then its
+/// session (reused when it has one). With no set field and `open_when_no_fields` the session is
+/// opened (SX5) and the Mac follows; else nothing is switched and the answer carries the fields.
+pub fn start(
+    h: &AppHandles,
+    origin: RequestOrigin,
+    request_id: Option<&str>,
+    from: StartFrom,
+    open_when_no_fields: bool,
+) -> Result<Started> {
+    logged(KIND_START, origin, request_id, || {
+        let mut later_read = None;
+        let item = match from {
+            StartFrom::Shop { external_id } => adopt(h, &external_id)?,
+            StartFrom::Item { item_id } => {
+                let item = h.store.item(item_id)?;
+                if let Some(session) = h.store.session_for_item(item_id)?
+                    && is_remote(h, session)?
+                {
+                    return Err(Error::RemoteItem);
+                }
+                if h.store.item_link(item_id, "shopify")?.is_some() {
+                    let keyed = !item.item_type.trim().is_empty()
+                        && !rule_keys(h, &item.item_type)?.is_empty();
+                    if keyed {
+                        refresh(h, item_id)?
+                    } else {
+                        later_read = Some(item_id);
+                        item
+                    }
+                } else {
+                    item
+                }
+            }
+            StartFrom::New {
+                sku,
+                title,
+                item_type,
+            } => {
+                let title = title.trim();
+                let title = if title.is_empty() {
+                    sku.as_str()
+                } else {
+                    title
+                };
+                create_item(h, &sku, title, &item_type, None)?
+            }
+        };
+        let session_id = create_session(h, item.id)?.session.id;
+        let Fields { fields, set_in_use } = fields(h, session_id)?;
+        let opened = fields.is_empty() && open_when_no_fields;
+        if opened {
+            switch_to(h, session_id)?;
+            tell_the_mac(h, origin, Some(session_id));
+        }
+        if let Some(item_id) = later_read {
+            // SH1 v12 note (CR22·U3): with no set field the shop's values land after the answer.
+            let handles = h.clone();
+            let _ = std::thread::Builder::new()
+                .name("psm-start-shop-read".into())
+                .spawn(move || {
+                    let _ = crate::item_pick::refresh(&handles, item_id);
+                });
+        }
+        Ok(Started {
+            session_id,
+            opened,
+            fields,
+            set_in_use,
+        })
     })
 }

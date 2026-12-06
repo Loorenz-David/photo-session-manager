@@ -257,7 +257,7 @@ fn lv2_c17b_hello_with_the_bearer_token() {
             "api": 1,
             "pairing": {"id": id, "name": "Phone 1"},
             "mac_name": TEST_MAC_NAME,
-            "features": ["live", "capture", "focus", "current_shot", "move", "sessions"],
+            "features": ["live", "capture", "focus", "current_shot", "move", "sessions", "start_session"],
             // CR13 RQ4: the server's start (its value is CR13·C2's).
             "boot": body["boot"].as_str().unwrap(),
         })

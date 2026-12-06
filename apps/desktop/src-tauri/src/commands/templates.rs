@@ -1064,7 +1064,13 @@ pub async fn template_rule_keys(
     state: State<'_, AppState>,
     item_type: String,
 ) -> std::result::Result<Vec<String>, CommandError> {
-    rules_run(state, move |s| s.rule_keys(&item_type)).await
+    // SX8 (CR24): the body the phone's start and set fields share.
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        psm_integrations::session_actions::rule_keys(&app, &item_type).map_err(CommandError::from)
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
 /// CR11 CP2: a card's comparison as the editor reads it (`rule_id` `null` = the Original).

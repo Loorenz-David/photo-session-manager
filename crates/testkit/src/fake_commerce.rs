@@ -471,6 +471,8 @@ impl CommerceAdapter for FakeCommerce {
                     .as_ref()
                     .is_some_and(|s| s.to_lowercase().contains(&q))
                     || p.title.to_lowercase().contains(&q)
+                    // SH5 (CR17), as the Shopify adapter: exact barcode hits too.
+                    || p.barcode.as_deref() == Some(query)
             })
             .cloned()
             .collect())

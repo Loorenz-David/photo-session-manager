@@ -25,6 +25,8 @@ pub fn error_code(error: &Error) -> (u16, &'static str) {
         Error::CompositionChanged => (409, "composition_changed"),
         // SX5 (CR23): a remote item's session is never opened from the phone (10H §6).
         Error::RemoteItem => (409, "remote_item"),
+        // SX9 (CR24): a new item's SKU taken on this Mac or in the shop.
+        Error::SkuCollision { .. } | Error::SkuInShop { .. } => (409, "sku_collision"),
         _ => (500, "internal"),
     }
 }
@@ -70,6 +72,21 @@ pub fn frame_header(
 #[derive(Debug, Deserialize)]
 pub struct SessionBody {
     pub session_id: i64,
+}
+
+/// SX9 (CR24): `POST /sessions/start {from, open_when_no_fields}`.
+#[derive(Debug, Deserialize)]
+pub struct StartBody {
+    pub from: crate::session_actions::StartFrom,
+    #[serde(default)]
+    pub open_when_no_fields: bool,
+}
+
+/// SX10 (CR24): `POST /sessions/<id>/fields/<key> {value}` (`null` or absent clears).
+#[derive(Debug, Deserialize)]
+pub struct FieldBody {
+    #[serde(default)]
+    pub value: Option<serde_json::Value>,
 }
 
 /// SF3, SF5 (CR15): `POST /capture`: the session, and from a newer phone the shot the person saw as
@@ -211,14 +228,16 @@ pub struct PairingRef {
 }
 
 /// LV-D18: what this server offers (later additions append). CR23 PS1: `sessions` (the phone's
-/// Sessions screen, its session routes, Done and the Menu's rows).
-pub const FEATURES: [&str; 6] = [
+/// Sessions screen, its session routes, Done and the Menu's rows). CR24 PS1: `start_session`
+/// (starting a session from the phone: the item routes, start, the set fields, the scan).
+pub const FEATURES: [&str; 7] = [
     "live",
     "capture",
     "focus",
     "current_shot",
     "move",
     "sessions",
+    "start_session",
 ];
 
 /// PH4: the web app manifest; the installed app starts with its token.
@@ -290,6 +309,8 @@ pub fn content_type(path: &std::path::Path) -> &'static str {
         Some("woff2") => "font/woff2",
         Some("woff") => "font/woff",
         Some("ico") => "image/x-icon",
+        // PS11 (CR24): WebAssembly's streaming compile wants its own type (the barcode decoder).
+        Some("wasm") => "application/wasm",
         _ => "application/octet-stream",
     }
 }

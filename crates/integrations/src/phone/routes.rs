@@ -49,11 +49,13 @@ use crate::{
         server::Shared,
         wire::{
             self, CacheRule, CaptureBody, ClassifyBody, ClassifyToDto, CompositionBody,
-            CurrentBody, FEATURES, FocusBody, Hello, MoveBody, MoveTargetDto, PairingRef,
-            REQUEST_HEADER, ResetBody, RetakeBody, SessionBody,
+            CurrentBody, FEATURES, FieldBody, FocusBody, Hello, MoveBody, MoveTargetDto,
+            PairingRef, REQUEST_HEADER, ResetBody, RetakeBody, SessionBody, StartBody,
         },
     },
-    session_actions::{self, KIND_FINISH, KIND_LEAVE, KIND_OPEN},
+    session_actions::{
+        self, ItemHit, KIND_FIELD_SET, KIND_FINISH, KIND_LEAVE, KIND_OPEN, KIND_START,
+    },
 };
 
 type Shared_ = State<Arc<Shared>>;
@@ -101,6 +103,15 @@ pub(crate) fn router(shared: Arc<Shared>) -> Router {
         .route("/api/phone/v1/sessions/{id}/open", post(session_open))
         .route("/api/phone/v1/session/leave", post(session_leave))
         .route("/api/phone/v1/session/finish", post(session_finish))
+        .route("/api/phone/v1/items/search", get(items_search))
+        .route("/api/phone/v1/items/search/shop", get(items_search_shop))
+        .route("/api/phone/v1/items/new", get(items_new))
+        .route("/api/phone/v1/sessions/start", post(session_start))
+        .route("/api/phone/v1/sessions/{id}/fields", get(session_fields))
+        .route(
+            "/api/phone/v1/sessions/{id}/fields/{key}",
+            post(session_field_set),
+        )
         .route("/api/phone/v1/ws", get(crate::phone::ws::upgrade))
         .layer(middleware::from_fn(peers))
         .with_state(shared)
@@ -1285,6 +1296,157 @@ async fn session_finish(
             let b: SessionBody = body(&bytes)?;
             let finished = session_actions::finish(h, origin, request, b.session_id)?;
             serde_json::to_value(finished).map_err(|e| Error::InvalidData(e.to_string()))
+        },
+    )
+    .await
+}
+
+// ---- CR24 (§4.22, SX8–SX10): the item routes, start and the set fields ----
+
+/// SX8: a hit as the phone's wire carries it (no picture, no session): a Mac item with its
+/// `item_id`, a shop product with its `external_id`.
+fn phone_hit(hit: &ItemHit) -> serde_json::Value {
+    let mut out = serde_json::json!({
+        "kind": hit.kind,
+        "sku": hit.sku,
+        "title": hit.title,
+        "item_type": hit.item_type,
+        "barcode": hit.barcode,
+    });
+    match (hit.item_id, &hit.external_id) {
+        (Some(id), _) => out["item_id"] = id.into(),
+        (None, Some(external_id)) => out["external_id"] = external_id.clone().into(),
+        (None, None) => {}
+    }
+    out
+}
+
+/// SX8 `GET /items/search?q=`: `{items}` — the Mac's items **without** a session (an item with
+/// one is found as a session, SX2).
+async fn items_search(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    Query(params): Params,
+) -> Response {
+    let query = params.get("q").cloned().unwrap_or_default();
+    api(
+        shared,
+        "/api/phone/v1/items/search",
+        token_of(&headers, q.as_deref()),
+        move |h, _| {
+            let items: Vec<serde_json::Value> = session_actions::search_items(h, &query)?
+                .iter()
+                .filter(|hit| hit.session_id.is_none())
+                .map(phone_hit)
+                .collect();
+            Ok(serde_json::json!({ "items": items }))
+        },
+    )
+    .await
+}
+
+/// SX8, SH5 `GET /items/search/shop?q=`: `{items}` — the shop's products not yet linked.
+async fn items_search_shop(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    Query(params): Params,
+) -> Response {
+    let query = params.get("q").cloned().unwrap_or_default();
+    api(
+        shared,
+        "/api/phone/v1/items/search/shop",
+        token_of(&headers, q.as_deref()),
+        move |h, _| {
+            let items: Vec<serde_json::Value> = session_actions::search_shop(h, &query)?
+                .iter()
+                .map(phone_hit)
+                .collect();
+            Ok(serde_json::json!({ "items": items }))
+        },
+    )
+    .await
+}
+
+/// SX8, MC-22 `GET /items/new`: `{sku, types, types_failed}` — the next free SKU and the shop's
+/// types (`[]` and `types_failed: true` when they cannot be read).
+async fn items_new(State(shared): Shared_, headers: HeaderMap, RawQuery(q): RawQuery) -> Response {
+    api(
+        shared,
+        "/api/phone/v1/items/new",
+        token_of(&headers, q.as_deref()),
+        move |h, _| {
+            let sku = session_actions::next_sku(h)?;
+            let (types, types_failed) = match session_actions::item_types(h) {
+                Ok(types) => (types, false),
+                Err(_) => (Vec::new(), true),
+            };
+            Ok(serde_json::json!({"sku": sku, "types": types, "types_failed": types_failed}))
+        },
+    )
+    .await
+}
+
+/// SX9 `POST /sessions/start {from, open_when_no_fields}` (an action: RQ1–RQ3, SY2): `Started`
+/// with `rev` and `session` beside.
+async fn session_start(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    bytes: axum::body::Bytes,
+) -> Response {
+    action_by(
+        shared,
+        "/api/phone/v1/sessions/start",
+        &headers,
+        q.as_deref(),
+        Some(KIND_START),
+        move |h, origin, request| {
+            let b: StartBody = body(&bytes)?;
+            let started =
+                session_actions::start(h, origin, request, b.from, b.open_when_no_fields)?;
+            serde_json::to_value(started).map_err(|e| Error::InvalidData(e.to_string()))
+        },
+    )
+    .await
+}
+
+/// SX10 `GET /sessions/<id>/fields`: `{fields, set_in_use}`.
+async fn session_fields(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    UrlPath(session_id): UrlPath<i64>,
+) -> Response {
+    api(
+        shared,
+        "/api/phone/v1/sessions/{id}/fields",
+        token_of(&headers, q.as_deref()),
+        move |h, _| session_actions::fields(h, session_id),
+    )
+    .await
+}
+
+/// SX10 `POST /sessions/<id>/fields/<key> {value}` (an action): `{field, set_in_use}` with `rev`
+/// and `session` beside.
+async fn session_field_set(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    UrlPath((session_id, key)): UrlPath<(i64, String)>,
+    bytes: axum::body::Bytes,
+) -> Response {
+    action_by(
+        shared,
+        "/api/phone/v1/sessions/{id}/fields/{key}",
+        &headers,
+        q.as_deref(),
+        Some(KIND_FIELD_SET),
+        move |h, origin, request| {
+            let b: FieldBody = body(&bytes)?;
+            let set = session_actions::set_field(h, origin, request, session_id, &key, b.value)?;
+            serde_json::to_value(set).map_err(|e| Error::InvalidData(e.to_string()))
         },
     )
     .await

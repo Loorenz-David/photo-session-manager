@@ -504,6 +504,20 @@ actions both sides call: the Mac's `sessions_page`, `session_activate` (`open(h,
 then `session_switch::leave` (not `instant::arrange`, whose memory is the Mac's). A **phone-origin** action that switched
 emits `AppEvent::PhoneOpenedSession {session_id}` (open → `Some`, leave/finish → `None`); a Mac-origin one never does.
 One action, one switch: the other side follows from the event or the answer, never by switching again.
+**Starting from the phone (CR24 SX8–SX10).** The same module holds the item actions the Mac's New session dialog calls
+(`items_search` → `search_items`, `items_search_shop` → `search_shop`, `items_next_sku` → `next_sku`, `item_types_list`
+→ `item_types`, `item_adopt` / `item_refresh` → `adopt` / `refresh` (SH1's `item_pick`), `item_create` → `create_item`,
+`session_create` → `create_session`, `template_rule_keys` → `rule_keys`; the commands map `ItemHit` back to `ItemDto`,
+their answers unchanged) and the phone's `start`, `fields`, `set_field`. `start(from)`: a shop product → `adopt` (its
+values read before the answer); a Mac item (remote → `remote_item`; a linked one reads the shop first when its type has
+rule keys, else in a background thread after the answer); a new item → `create_item` (title = the trimmed text or the
+SKU, no barcode; a taken SKU → 409 `sku_collision`). Then the item's session (reused). No set field and
+`open_when_no_fields` → `open`'s checks and switch, `PhoneOpenedSession` → `opened: true`; else `opened: false` with the
+fields and `set_in_use` and nothing switched. **Set fields** = the type's rule keys, in order, that the item's form has
+(as the Mac's properties step picks them), each a `FieldView` (`kind` folded from `kindOf`: choice, choices, boolean,
+integer, decimal, text, else other); `set_in_use` = the effective template's `rule_name` (RU1). `set_field` writes as
+the Mac's step (`set_value` Human, or `clear` for `null`), refuses a key that is not a set field (`invalid_value`), and
+answers the field and the set read again.
 **The Mac follows the phone (CR23 MF1–MF4).** `App` subscribes once to `phone_opened_session` (`usePhoneFollow`,
 `features/shell/usePhoneFollow.ts`, through a promise with a `catch`, `CaptureToasts`' pattern). `useCaptureTarget`
 returns `{follow, whenIdle, busy}`: `follow(T)` marks T as already switched, so the next target change to T makes no
@@ -1180,7 +1194,9 @@ Batch publish opens `PublishPopover modal` directly from `SessionsPage` with all
 - **Three readers go through it:** the form (`form_read_integration`), the pick (`crates/integrations/src/item_pick.rs`
   `adopt` = `ItemsService::adopt` then the read; `refresh` = the read only; the commands `item_adopt` / `item_refresh`
   call them, so New session's step shows the shop's values; a failed read never fails the pick; line
-  `item.shop_read`) and research's run start (`runs.rs::shop_read`, SH4).
+  `item.shop_read`) and research's run start (`runs.rs::shop_read`, SH4). The phone's start (CR24 SX9) follows the same
+  rule through `session_actions::adopt` / `refresh`: from a shop product the answer comes after the read; from a linked
+  Mac item the read is awaited only when the type has rule keys.
 - **Set conditions** (`property_rules::properties`, PR2 v9): an unaccepted suggestion is not a property; its valid
   `ai_prior` is, so a set reads the shop's value under an open proposal.
 
@@ -1579,6 +1595,15 @@ moves only at an exposure's binding (CS5) or the person's choice (CS7).
   `/session/leave {session_id}`, `/session/finish {session_id}` (+ `research_queued`). A row: `{id, sku, title,
   item_type, photos, published, arranged, cover}` (`cover` = `phone_view::preview_token` of the thumbnail, `null` for a
   remote item). No new socket message: the phone reads the list when it shows it.
+- **Item routes and start (CR24 §4.22, SX8–SX10; feature `start_session`).** `GET /items/search?q=` → `{items}` (the
+  Mac's items **without** a session: `{kind: "item", item_id, sku, title, item_type, barcode}`), `GET
+  /items/search/shop?q=` → `{items}` (shop products not yet linked: `{kind: "shop", external_id, …}`; by SKU, title or
+  exact barcode, SH5), `GET /items/new` → `{sku, types, types_failed}` (the next SKU; `types: []`, `types_failed: true`
+  without a shop or on its error), `GET /sessions/{id}/fields` → `{fields, set_in_use}`, and two action POSTs through
+  `action_by`: `/sessions/start {from, open_when_no_fields}` → `{session_id, opened, fields, set_in_use}` + `rev`,
+  `session`, and `/sessions/{id}/fields/{key} {value}` → `{field, set_in_use}` + `rev`, `session`. `wire::error_code`
+  maps `SkuCollision` / `SkuInShop` → 409 `sku_collision`; `wire::content_type` serves `.wasm` as `application/wasm`
+  (the barcode decoder's file under `/assets/`).
 - **The phone's sessions (CR23 PS1–PS6; only with `sessions` in `hello.features`).** `phone/sessions.ts::targetOf(macId,
   pending)` is where the phone is going: the last session action in `pending` decides (`open(id)` → id, `leave` /
   `finish` → none), else the Mac's active session. None → `SessionsScreen` replaces the stage, dock and control bar (the
