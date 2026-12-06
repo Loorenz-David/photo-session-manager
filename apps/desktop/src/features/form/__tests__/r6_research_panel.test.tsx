@@ -201,7 +201,10 @@ it('a18_c5a_header_to_review_lists_the_fields_opens_the_panel_and_hides_at_zero'
     field(def('maker', 'Maker'), ai('maker', 'Carl Hansen', { ai_status: 'accepted' })),
     field(def('model', 'Model'), ai('model', 'CH24', { ai_status: 'accepted' })),
   ]));
-  vi.mocked(acceptSuggestion).mockResolvedValue(ai('designer', 'Hans J. Wegner', { ai_status: 'accepted' }));
+  vi.mocked(acceptSuggestion).mockImplementation(async (_item, key) => ai(key, key === 'designer' ? 'Hans J. Wegner' : 'Carl Hansen', { ai_status: 'accepted' }));
+  // CR22 (IA5 (a) by answer): no form read follows a decision, so each suggestion is accepted here.
+  fireEvent.click(within(list).getAllByRole('button', { name: 'Accept' })[0]);
+  await waitFor(() => expect(screen.getByRole('button', { name: '1 to review' })).toBeInTheDocument());
   fireEvent.click(within(list).getAllByRole('button', { name: 'Accept' })[0]);
   await waitFor(() => expect(screen.queryByRole('button', { name: /to review$/ })).not.toBeInTheDocument());
 });

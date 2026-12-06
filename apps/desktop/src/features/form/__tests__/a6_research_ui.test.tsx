@@ -111,7 +111,7 @@ it('a6_2_the_review_list_shows_each_field_with_value_confidence_and_conflict', a
   // Accept all from the tab takes only the high, non-conflict suggestion's count.
   const acceptAll = screen.getByRole('button', { name: 'Accept all (1)' });
   fireEvent.click(acceptAll);
-  await waitFor(() => expect(acceptAllSuggestions).toHaveBeenCalledWith(ITEM.id));
+  await waitFor(() => expect(acceptAllSuggestions).toHaveBeenCalledWith(ITEM.id, expect.any(String)));
 });
 
 it('a6_2_choosing_a_field_goes_to_its_step_and_opens_its_ai_popover', async () => {

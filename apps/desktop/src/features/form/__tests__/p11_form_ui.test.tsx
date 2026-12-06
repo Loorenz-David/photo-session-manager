@@ -316,7 +316,7 @@ describe('P11 product details form', () => {
     const scratchField = await fieldElement('custom.condition_scratch');
     fireEvent.click(within(scratchField).getByRole('button', { name: /AI suggestion/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Looks right' }));
-    await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledWith(ITEM_ID, 'custom.condition_scratch'));
+    await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledWith(ITEM_ID, 'custom.condition_scratch', expect.any(String)));
     expect(acceptSuggestion).toHaveBeenCalledTimes(1);
     expect(setAttributeValue).not.toHaveBeenCalled();
     expect(clearAttribute).not.toHaveBeenCalled();
@@ -326,7 +326,7 @@ describe('P11 product details form', () => {
     const clear = await screen.findByRole('button', { name: 'Clear' });
     expect(screen.queryByRole('button', { name: 'Looks right' })).not.toBeInTheDocument();
     fireEvent.click(clear);
-    await waitFor(() => expect(clearAttribute).toHaveBeenCalledWith(ITEM_ID, 'custom.era'));
+    await waitFor(() => expect(clearAttribute).toHaveBeenCalledWith(ITEM_ID, 'custom.era', expect.any(String)));
     expect(setAttributeValue).not.toHaveBeenCalled();
   });
 

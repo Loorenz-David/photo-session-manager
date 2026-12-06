@@ -170,9 +170,9 @@ type FormBodyProps = Omit<FormDialogProps, 'open' | 'onOpenChange'> & {
 
 function FormBody({ item, photos, onItemChanged, close, registerClose, largePhotoId, onLargePhoto, dialogContent, remoteRead, position, onPosition, sessionId, reviewFirst = false, review, field = null }: FormBodyProps) {
   const state = useFormState(item.id);
-  const actionQueue = useRef<Promise<unknown>>(Promise.resolve());
   // CR17 IR: the form shown is the stored form with the pending AI review decisions applied; everything reads it.
-  const decisions = useReviewDecisions(state.form, state.reload, actionQueue);
+  // CR22: the decisions and the dialog's other writes go on the item's lane (`form:<item>`), which outlives the dialog.
+  const decisions = useReviewDecisions(item.id, state.form, state.reload);
   const form = decisions.shown;
   const fields = useMemo(() => form?.groups.flatMap(g => g.fields) ?? [], [form]);
   const [step, setStep] = useState<Step>(position?.step ?? 'details');
@@ -323,19 +323,8 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
     setReveal(current => ({ key: entry.field.definition.key, n: current.n + 1 }));
   };
 
-  const act = (action: () => Promise<unknown>, failure: string): Promise<unknown> => {
-    const next = actionQueue.current.then(async () => {
-      try {
-        await action();
-      } catch (error) {
-        toast.error(`${failure}: ${(error as Error).message}`);
-      } finally {
-        await state.reload();
-      }
-    });
-    actionQueue.current = next;
-    return next;
-  };
+  /** A write on the item's lane, after what was decided before it; the form is read after it (answered or refused). */
+  const act = (action: () => Promise<unknown>, failure: string): Promise<unknown> => decisions.act(() => action(), failure);
 
   /** P67 (changelog 46 (4)): Save as default, Save value and the saved values of one field, per item type. */
   function presetsOf(field: FormField): FieldPresets {
@@ -388,7 +377,7 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
     conflictDraftsRef.current = rest;
     setConflictDrafts(rest);
     if (JSON.stringify(value) === JSON.stringify(storedValue(field))) return Promise.resolve();
-    return act(() => (isEmptyValue(value) ? clearAttribute(item.id, key) : resolveConflict(item.id, key, 'edit', value)), 'Could not save');
+    return decisions.act(id => (isEmptyValue(value) ? clearAttribute(item.id, key, id) : resolveConflict(item.id, key, 'edit', value, id)), 'Could not save');
   }
 
   function conflictActions(field: FormField): ConflictActions | undefined {
@@ -396,8 +385,8 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
     if (!field.value?.conflict) return undefined;
     const key = field.definition.key;
     return {
-      onKeepPrevious: () => decisions.decide('keep_previous', key, () => resolveConflict(item.id, key, 'keep_previous'), 'Could not keep the previous value'),
-      onUseSuggestion: () => decisions.decide('accept', key, () => resolveConflict(item.id, key, 'use_suggestion'), 'Could not use the suggestion'),
+      onKeepPrevious: () => decisions.decide('keep_previous', key, id => resolveConflict(item.id, key, 'keep_previous', undefined, id), 'Could not keep the previous value'),
+      onUseSuggestion: () => decisions.decide('accept', key, id => resolveConflict(item.id, key, 'use_suggestion', undefined, id), 'Could not use the suggestion'),
       onEdit: () => {
         setConflictDrafts(current => ({ ...current, [key]: state.valueOf(field) }));
         window.setTimeout(() => document.getElementById(`field-${key}`)?.focus(), 0);
@@ -480,9 +469,9 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
                   acceptable={acceptable}
                   status={researchState.status}
                   anyAi={aiFields.length > 0}
-                  onLooksRight={f => decisions.decide('accept', f.definition.key, () => acceptSuggestion(item.id, f.definition.key), 'Could not accept')}
-                  onClear={f => decisions.decide('clear', f.definition.key, () => clearAttribute(item.id, f.definition.key), 'Could not clear')}
-                  onKeepPrevious={f => decisions.decide('keep_previous', f.definition.key, () => resolveConflict(item.id, f.definition.key, 'keep_previous'), 'Could not keep the previous value')}
+                  onLooksRight={f => decisions.decide('accept', f.definition.key, id => acceptSuggestion(item.id, f.definition.key, id), 'Could not accept')}
+                  onClear={f => decisions.decide('clear', f.definition.key, id => clearAttribute(item.id, f.definition.key, id), 'Could not clear')}
+                  onKeepPrevious={f => decisions.decide('keep_previous', f.definition.key, id => resolveConflict(item.id, f.definition.key, 'keep_previous', undefined, id), 'Could not keep the previous value')}
                   conflictActions={entry => {
                     const actions = conflictActions(entry.field);
                     // Edit types the value in the field itself, on its own step.
@@ -490,7 +479,7 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
                   }}
                   onSeeResearch={key => openResearch(key)}
                   onShowField={showField}
-                  onAcceptAll={() => decisions.decide('accept_all', null, () => acceptAllSuggestions(item.id), 'Could not accept')}
+                  onAcceptAll={() => decisions.decide('accept_all', null, id => acceptAllSuggestions(item.id, id), 'Could not accept')}
                   nextToReview={review && { left: review.left, onNext: () => { writerAsked.current = true; close(); review.onNext(); } }}
                   sessionId={sessionId}
                   writer={sessionId !== undefined ? writer : undefined}
@@ -538,8 +527,8 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
                   onBlur={routed ? () => void commitConflict(field) : () => void blurField(key)}
                   conflict={conflict}
                   conditionPhotos={conditionPhotos}
-                  onLooksRight={f => decisions.decide('accept', f.definition.key, () => acceptSuggestion(item.id, f.definition.key), 'Could not accept')}
-                  onClearAi={f => decisions.decide('clear', f.definition.key, () => clearAttribute(item.id, f.definition.key), 'Could not clear')}
+                  onLooksRight={f => decisions.decide('accept', f.definition.key, id => acceptSuggestion(item.id, f.definition.key, id), 'Could not accept')}
+                  onClearAi={f => decisions.decide('clear', f.definition.key, id => clearAttribute(item.id, f.definition.key, id), 'Could not clear')}
                   onSeeResearch={key => openResearch(key)}
                   presets={presetsOf(field)}
                   reveal={reveal.key === key ? reveal.n : undefined}
@@ -565,7 +554,7 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
                 }}
                 focusKey={research.focus}
                 onFocus={focus => setResearch(current => ({ ...current, focus }))}
-                onAcceptAll={() => decisions.decide('accept_all', null, () => acceptAllSuggestions(item.id), 'Could not accept')}
+                onAcceptAll={() => decisions.decide('accept_all', null, id => acceptAllSuggestions(item.id, id), 'Could not accept')}
                 onClose={() => setResearch({ open: false, focus: null })}
                 writer={writer.status}
               />

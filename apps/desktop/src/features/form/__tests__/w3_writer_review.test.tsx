@@ -152,7 +152,7 @@ it('w3_c9a_a_description_shows_its_previous_text_and_every_suggested_paragraph_a
   expect(within(row).getByText('A dining chair in solid beech.')).toBeInTheDocument();
   expect(within(row).getByText('We cleaned and oiled the frame.')).toBeInTheDocument();
   fireEvent.click(within(row).getByRole('button', { name: 'Accept' }));
-  await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledWith(ITEM.id, 'product.description'));
+  await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledWith(ITEM.id, 'product.description', expect.any(String)));
   expect(acceptSuggestion).toHaveBeenCalledTimes(1);
 });
 

@@ -100,7 +100,7 @@ it('cr17_c8a_looks_right_leaves_the_list_at_once', async () => {
   expect(count()).toBe('2');
   expect(accept).not.toHaveAttribute('aria-busy');
   expect(acceptSuggestion).toHaveBeenCalledTimes(1);
-  expect(acceptSuggestion).toHaveBeenCalledWith(7, 'a');
+  expect(acceptSuggestion).toHaveBeenCalledWith(7, 'a', expect.any(String));
 });
 
 it('cr17_c8b_keep_previous_shows_the_previous_value_at_once', async () => {
@@ -112,7 +112,7 @@ it('cr17_c8b_keep_previous_shows_the_previous_value_at_once', async () => {
   fireEvent.click(screen.getByRole('tab', { name: /Details/ }));
   const details = await screen.findByRole('region', { name: 'Details fields' });
   expect(within(details).getByDisplayValue('Oak')).toBeInTheDocument();
-  expect(resolveConflict).toHaveBeenCalledWith(7, 'b', 'keep_previous');
+  expect(resolveConflict).toHaveBeenCalledWith(7, 'b', 'keep_previous', undefined, expect.any(String));
 });
 
 it('cr17_c8c_accept_all_takes_all_but_the_low_one_at_once', async () => {
@@ -138,14 +138,15 @@ it('cr17_c9a_the_work_goes_in_order_and_the_form_is_read_once_after', async () =
   expect(clearAttribute).not.toHaveBeenCalled();
   await act(async () => { accepted.resolve({} as AttributeValue); });
   await flush();
-  expect(clearAttribute).toHaveBeenCalledWith(7, 'c');
+  expect(clearAttribute).toHaveBeenCalledWith(7, 'c', expect.any(String));
   expect(getForm).not.toHaveBeenCalled();
   vi.mocked(getForm).mockResolvedValue(form([
     field(def('a', 'Designer'), ai('a', 'Wegner', { ai_status: 'accepted' })), B(), field(def('c', 'Era')),
   ]));
   await act(async () => { cleared.resolve(); });
   await flush();
-  expect(getForm).toHaveBeenCalledTimes(1);
+  // CR22 (IA5 (a) by answer, IR v12): each answer is the stored field; no form read follows the decisions.
+  expect(getForm).not.toHaveBeenCalled();
   expect(rowKeys()).toEqual(['b']);
 });
 
@@ -165,11 +166,15 @@ it('cr17_c9b_a_refusal_brings_the_suggestion_back_with_its_reason', async () => 
 
 it('cr17_c10a_the_last_decision_shows_the_checked_state_at_once', async () => {
   await openOnReview(form([A()]), { review: { left: 1, onNext: () => undefined } });
-  vi.mocked(acceptSuggestion).mockReturnValue(held<AttributeValue>().promise);
+  const first = held<AttributeValue>();
+  vi.mocked(acceptSuggestion).mockReturnValue(first.promise);
   fireEvent.click(within(row('Designer')).getByRole('button', { name: 'Accept' }));
   await flush();
   expect(screen.getByText('All checked ✓')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Next to review/ })).toBeInTheDocument();
+  // CR22: the item's lane outlives the dialog (an unanswered decision would still show when it opens again), so the
+  // decision is answered before the item opens again.
+  await act(async () => { first.resolve({} as AttributeValue); });
   // Without a review queue the checked state is said in the tab's sentence.
   cleanup();
   await openOnReview(form([A()]));
@@ -193,5 +198,5 @@ it('cr17_c10b_moving_on_never_waits_and_the_call_still_goes', async () => {
   await act(async () => { accepted.resolve({} as AttributeValue); });
   await flush();
   expect(acceptSuggestion).toHaveBeenCalledTimes(1);
-  expect(acceptSuggestion).toHaveBeenCalledWith(7, 'a');
+  expect(acceptSuggestion).toHaveBeenCalledWith(7, 'a', expect.any(String));
 });

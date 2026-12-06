@@ -11,4 +11,7 @@ import { afterEach } from 'vitest';
 afterEach(async () => {
   const { forgetViews } = await import('@/lib/instant/changes');
   forgetViews();
+  // CR22: the lanes a view keeps beyond its life (the item's form lane) belong to that run too.
+  const { forgetLanes } = await import('@/lib/instant/lane');
+  forgetLanes();
 });

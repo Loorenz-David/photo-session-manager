@@ -144,7 +144,7 @@ it('a11_2_looks_right_and_clear_use_the_pill_commands_and_the_row_leaves_with_th
   after.groups[0].fields[0] = field(def('designer', 'Designer'), ai('designer', 'Hans J. Wegner', { ai_status: 'accepted' }));
   vi.mocked(getForm).mockResolvedValue(after);
   fireEvent.click(within(screen.getByRole('listitem', { name: 'Designer' })).getByRole('button', { name: 'Accept' }));
-  await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'designer'));
+  await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'designer', expect.any(String)));
   await waitFor(() => expect(rowKeys()).toEqual(['maker', 'wear', 'model']));
   expect(count()).toBe('3');
 
@@ -153,7 +153,7 @@ it('a11_2_looks_right_and_clear_use_the_pill_commands_and_the_row_leaves_with_th
   cleared.groups[1].fields[0] = field(def('wear', 'Wear', 'condition'));
   vi.mocked(getForm).mockResolvedValue(cleared);
   fireEvent.click(within(screen.getByRole('listitem', { name: 'Wear' })).getByRole('button', { name: 'Dismiss' }));
-  await waitFor(() => expect(clearAttribute).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'wear'));
+  await waitFor(() => expect(clearAttribute).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'wear', expect.any(String)));
   await waitFor(() => expect(rowKeys()).toEqual(['maker', 'model']));
   expect(count()).toBe('2');
   // The tab stays open on its own list.
@@ -167,8 +167,13 @@ it('a11_2_a_conflict_offers_the_conflict_actions_and_edit_goes_to_the_field_in_e
   const maker = await screen.findByRole('listitem', { name: 'Maker' });
   expect(within(maker).queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument();
   fireEvent.click(within(maker).getByRole('button', { name: 'Keep previous' }));
-  await waitFor(() => expect(resolveConflict).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'maker', 'keep_previous'));
-  fireEvent.click(within(screen.getByRole('listitem', { name: 'Maker' })).getByRole('button', { name: 'Edit' }));
+  await waitFor(() => expect(resolveConflict).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'maker', 'keep_previous', undefined, expect.any(String)));
+  // CR22 (IA5 (a) by answer): no form read follows the decision, so Maker stays decided; Edit is tried on the form
+  // opened again (the decision answered, the stored form as the mock reads it).
+  cleanup();
+  renderForm();
+  await openReviewTab();
+  fireEvent.click(within(await screen.findByRole('listitem', { name: 'Maker' })).getByRole('button', { name: 'Edit' }));
   expect(await screen.findByRole('region', { name: 'Details fields' })).toBeInTheDocument();
   await waitFor(() => expect(document.activeElement?.id).toBe('field-maker'));
 });
@@ -219,12 +224,17 @@ it('a18_keep_previous_and_accept_on_a_suggestion_with_a_prior_that_is_not_a_conf
   await openReviewTab();
   const model = await screen.findByRole('listitem', { name: 'Model' });
   fireEvent.click(within(model).getByRole('button', { name: 'Keep previous' }));
-  await waitFor(() => expect(resolveConflict).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'model', 'keep_previous'));
-  fireEvent.click(within(screen.getByRole('listitem', { name: 'Model' })).getByRole('button', { name: 'Accept' }));
-  await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledWith(ITEM.id, 'model'));
+  await waitFor(() => expect(resolveConflict).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'model', 'keep_previous', undefined, expect.any(String)));
+  // CR22 (IA5 (a) by answer): no form read follows the decision, so Model stays decided; Accept is tried on the form
+  // opened again.
+  cleanup();
+  renderForm();
+  await openReviewTab();
+  fireEvent.click(within(await screen.findByRole('listitem', { name: 'Model' })).getByRole('button', { name: 'Accept' }));
+  await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledWith(ITEM.id, 'model', expect.any(String)));
   // A conflict's Accept is its Use suggestion.
   fireEvent.click(within(screen.getByRole('listitem', { name: 'Maker' })).getByRole('button', { name: 'Accept' }));
-  await waitFor(() => expect(resolveConflict).toHaveBeenCalledWith(ITEM.id, 'maker', 'use_suggestion'));
+  await waitFor(() => expect(resolveConflict).toHaveBeenCalledWith(ITEM.id, 'maker', 'use_suggestion', undefined, expect.any(String)));
 });
 
 it('a18_a_row_reads_as_before_arrow_after_with_confidence_in_words_and_sources_as_site_chips', async () => {

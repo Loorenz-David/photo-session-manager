@@ -131,3 +131,8 @@ export function registerLane<A>(lane: Lane<A>): () => void {
 export function laneOf<A>(subject: string): Lane<A> | undefined {
   return lanes.get(subject) as Lane<A> | undefined;
 }
+
+/** Forgets every registered lane (as a reload of the app does; the tests call it between tests). */
+export function forgetLanes(): void {
+  lanes.clear();
+}

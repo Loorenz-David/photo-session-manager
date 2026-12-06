@@ -1443,8 +1443,13 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   `outputs.ts`; shooting templates: ContainerGrid, TemplateInfoDialog, TemplateWarning, `templateDrop.ts`), `compose` (editor; see above), `form` (FormDialog, StepTabs, MetafieldInput, kinds,
   ItemTypePicker, StockFields, AI pills, AiReviewTab, ResearchPanel; CR17 IR: `useReviewDecisions.ts` holds the AI
   review's pending decisions: `FormBody` shows `predictForm(stored form, pending)` everywhere (list, counts, fields,
-  "checked" state), the calls run one at a time on `FormDialog`'s action queue, one `getForm` when the last finishes,
-  a refused decision dropped with its toast; review buttons are plain buttons, never busy), `publish` (PublishPopover, PublishProgress,
+  "checked" state); review buttons are plain buttons, never busy. CR22·U5: the calls go on the item's lane
+  `form:<item>` (one module-level `Lane` per item that outlives the dialog, IR4; the mounted dialog is its owner), one
+  at a time with request ids, together with the dialog's other writes (`act`: Save as default, saved values, a
+  conflict's Edit; the form is read after each, as before). A decision's answer row is laid over the stored form as
+  the field (Clear and Accept all answer no row: the field as the decision leaves it) until the next read of the
+  form; no `getForm` follows a decision. A refusal drops that decision only, toasts `<failure>: <message>` (IR3) and
+  reads the form once. The page-local action queue is gone), `publish` (PublishPopover, PublishProgress,
   FailurePopover, NotificationsDrawer, `usePublish.ts`), `settings` (SettingsPage, CameraSection,
   FingerprintBox, StorageSection, StockSection, ResearchSection, ShopFieldPicker, `cameraSteps.ts`; a drawer of sections: SettingsNav, TemplatesSection, TemplateExample), `health`, `history`, `pending`.
 - **What a photo shows on the Mac (CR14 QP4, QP8):** `Thumb` (`PhotoTile.tsx`) and `StageImage` take Capture One's
