@@ -146,3 +146,13 @@ answers: `crates/illustrate/fixtures/`. Sheets: `design/08D_live_sheet_1.jpg`, `
 - **3/4 views:** the style keeps the angle; horizontal/vertical lines read acceptably on case goods, the owner judges
   them on the chairs and the table. The `gap` rule on side and 3/4 views measures from a front to a back leg.
 - Total spend of the live test ≈ **$1.05**.
+
+## Detail views (2026-12-06, owner request)
+
+Same six chair drawings (no new style call); spots located **on the drawing** by `gpt-6.1-terra` (low, strict schema;
+`detail.py`), lines drawn by code. Main 3/4 views: backrest width (above), backrest height (right), seat width (at the
+front edge). Side views: seat height (front, to the floor), seat depth (above the seat), armrest height (easy chair,
+second row). **21 of 21 spots found**, on target by eye (`design/08D_detail_sheet.jpg`; numbers are placeholders).
+≈ 1 400 input / 115–260 output tokens per view ≈ $0.003. Weak spots: a seat-width line on a 3/4 view runs across the
+drawing and a stretcher crossed its label (fix: label halo); two front lines on the easy chair's side sit close
+(rows). Recorded answers: `crates/illustrate/fixtures/responses/spots/`.

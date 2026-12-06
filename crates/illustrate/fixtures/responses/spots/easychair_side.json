@@ -1,0 +1,43 @@
+{
+ "spots": [
+  "back of the seat top where it meets the backrest",
+  "top of the armrest at its front end",
+  "top of the seat at its front edge"
+ ],
+ "answer": [
+  {
+   "name": "back of the seat top where it meets the backrest",
+   "found": true,
+   "x": 0.656,
+   "y": 0.548
+  },
+  {
+   "name": "top of the armrest at its front end",
+   "found": true,
+   "x": 0.203,
+   "y": 0.261
+  },
+  {
+   "name": "top of the seat at its front edge",
+   "found": true,
+   "x": 0.139,
+   "y": 0.487
+  }
+ ],
+ "usage": {
+  "input_tokens": 1401,
+  "input_tokens_details": {
+   "cache_write_tokens": 1398,
+   "cache_write_tokens_details": {
+    "ttl_12h_tokens": 0,
+    "ttl_30m_tokens": 1398
+   },
+   "cached_tokens": 0
+  },
+  "output_tokens": 133,
+  "output_tokens_details": {
+   "reasoning_tokens": 34
+  },
+  "total_tokens": 1534
+ }
+}

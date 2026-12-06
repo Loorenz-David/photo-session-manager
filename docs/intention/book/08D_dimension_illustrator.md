@@ -1,6 +1,6 @@
 # 08D — Dimension illustrator and the Dimension guide
 
-**Status: READY_FOR_RATIFICATION** (shaper 2026-12-06; owner answers, spike and live style test folded in; changelog E1–E5).
+**Status: READY_FOR_RATIFICATION** (shaper 2026-12-06; owner answers, spike and live style test folded in; changelog E1–E6).
 Shaper Claude. Branch `feature/illustrator` (from `origin/main` at `3428c78`). Owner: David Loorenz.
 Evidence: `evidence/dimension_illustrator_spike.md` (spike 2026-12-06). The fourth assistant beside research (08A),
 the writer (08C) and the mechanical shooting templates (10G). Amends 09A MC-24 (one more file-list field), 10G
@@ -63,7 +63,7 @@ package reusable in other apps.
 |---|---|
 | **Dimension guide** | Per item type (`items.item_type`, the key templates and presets use): the ordered **dimensions**, the **views**, and the **reference drawings**. Local data of this Mac, like templates. The single home of "which dimensions this kind of piece has and where they are". |
 | **Dimension** | One guide entry: the attribute it shows (a field key), its label (defaults to the field's label), a short measuring hint, required/optional. The guide's order is the measuring order (10I). |
-| **View** | One way the piece is drawn: a name ("Front", "Side"), its **source container** in the item type's shooting template, and its **lines**. A view without a template container has no source and is never drawn. |
+| **View** | One way the piece is drawn: a name ("Front", "Side", "Front · details"), its **source container** in the item type's shooting template, and its **lines**. A view without a template container has no source and is never drawn. Several views may share a source: a **detail view** (e.g. backrest and seat lines of a chair) keeps the main view uncluttered and reuses the same drawing, so it costs no style call (owner 2026-12-06). Each view is its own illustration (own lines, own approval, own WebP). |
 | **Line** | In a view: which dimension, **how** it is placed (rule, §5.3), on which **side** (top, bottom, left, right), and its **row** (0 next to the piece, 1 further out…). |
 | **Illustration** | One drawing of one item from one view: the **drawing layer** (the styled piece) and the **line layer** (lines, ticks, numbers), composed into the delivered WebP. |
 | **Points** | The two ends of a line on a given illustration. Placed by rule, by the model (named spots), or by the photographer (§7.2). |
@@ -77,7 +77,7 @@ Per item type (same list as Shooting templates):
 - **Dimensions list:** add a dimension by picking a field — only fields of the shop's **Dimension** type (Shopify `dimension`, core type `Dimension`; owner card 2 = a, 2026-12-06), edit label and hint,
   required/optional, drag to order. Removing one that a view's line uses asks first and removes those lines.
 - **Views:** add a view, name it, pick its source container from the item type's template (shows the container's
-  black-and-white example). A container may be the source of at most one view.
+  black-and-white example). A container may be the source of several views (a main view and its detail views); the drawing is made once per source photo and shared.
 - **Line editor** on the view's example picture (the template's example photo, black and white): choose a
   dimension, a rule (§5.3) and a side; the line appears on the example; drag to change the side or row. A
   dimension appears at most once per view and may appear in several views.
@@ -107,7 +107,11 @@ Per item type (same list as Shooting templates):
 | `extent` | the outline's outermost points along the line's axis (bottom/top side → left-most and right-most; left/right side → top-most and bottom-most). Overall width, height, depth. |
 | `gap` (`at` = height above the floor as a share of the piece's height, default 0.10; `pick` = **outermost** (default: the span between the first and last solid part's inner edges), widest, or nth) | the inner edges of the two solid parts around the chosen empty span on that row. Clearance between legs. |
 
-| `points` (with a **name**, e.g. "seat top") | spots that cannot be found from the outline alone. The points call (MC-DI4) proposes them; when it cannot, the illustration waits for the photographer's points. |
+| `spots` (two ends, each a **named spot** such as "top left corner of the backrest", or **floor** = the outline's bottom below the other end) | spots that cannot be found from the outline alone: backrest width and height, seat width, seat height, seat depth, armrest height. The spots call (MC-DI4) proposes them on the drawing; when it cannot, the illustration waits for the photographer's points. Live test 2026-12-06: 21 of 21 spots found on six chair drawings, by eye on target. |
+
+**Placement.** A line sits outside the outline on its side when the side allows (extent lines always); a `spots`
+line on a 3/4 view may cross the drawing (seat width), so every label gets a thin background-coloured halo to stay
+readable over strokes (live test: a stretcher crossed "45 cm"). Two lines on the same side take rows 0, 1… outward.
 
 **Views and angles.** A view may use any template shot, straight on or 3/4 (owner photos 2026-12-06: the chairs'
 and the table's main shots are 3/4). The style keeps the photo's angle. Lines stay horizontal and vertical (§5.3), so
@@ -188,10 +192,11 @@ on it is not redrawn until **Draw** is pressed on the empty card. **Redraw** run
 points while the photo is the same).
 
 ### 7.2 Place points (the photographer points at the picture)
-Opens the large view **on the photo** (the photo is easier to read than the drawing), the line's two ends as
-handles, the line drawn live. The photographer drags or clicks the ends; **Done** stores them as the
-photographer's points (HD3) and redraws the line layer only. **Reset points** returns the line to its rule. The
-points are mapped from photo to drawing by the drawing's alignment (MC-DI3).
+Opens the large view **on the drawing**, with the photo beside it (or one tap away) for reference, the line's two
+ends as handles, the line drawn live. Points live on the drawing because the line is drawn there, so no photo →
+drawing mapping can shift them (shaper, E6; the live test located spots on the drawing directly). The photographer
+drags or clicks the ends; **Done** stores them as the photographer's points (HD3) and redraws the line layer only.
+**Reset points** returns the line to its rule.
 
 ### 7.3 Send back
 A note field ("the left armrest is missing", "remove the shadow under the seat"). Starts a **correction run**:
@@ -281,16 +286,16 @@ shown as the reason. The check cannot run (offline, cap, call failed) → `needs
 **Backstop (no call).** The drawing's mask is aligned to the photo's cutout by bounding box (scale + translation);
 IoU < 0.5 means a grossly different shape → `needs check` without a retry. The cutout-based overlap and row checks
 are not gates: in the live test they flagged 12 of 15 drawings the owner's eye and the drawing check found faithful.
-**Alignment.** The same bounding-box transform is stored and maps photo points to drawing points (§7.2).
 The code drawing is made from the cutout and is not checked.
 
-### MC-DI4 — Points call
-One model call per illustration with unplaced `points` lines: the photo (research copy) and the names; answer per
-name `{x, y}` in normalised photo coordinates or `not_found`, strict schema. A point outside the cutout's outline by
-more than 2 % of the frame is treated as `not_found`. Not found → state **needs points**.
+### MC-DI4 — Spots call
+One model call per drawing for all unplaced named spots of all its views: the drawing on white (1024 px) and the
+names; answer per name `{found, x, y}` in normalised drawing coordinates, strict schema (live test: ≈ 1 400 input /
+120–260 output tokens ≈ $0.003). A spot farther than 2 % of the drawing's size from the drawing's opaque pixels is
+treated as not found. **floor** is computed, never asked. Not found → state **needs points** for the lines that use it.
 
 ### MC-DI5 — Run life
-At most one illustrator run per (item, view) queued or running; runs use the research runner's queue after any
+At most one illustrator run per (item, source photo) queued or running; one run styles and checks the drawing once and then places the lines of every view of that source; runs use the research runner's queue after any
 running research unit (one call at a time app-wide); a run's stages commit like research units (resume after crash
 without repeating a committed call, MA14's spirit); the cost stop rule and day cap of 08A §9 apply; a line-layer
 redraw is not a run and makes no call.
@@ -299,7 +304,7 @@ redraw is not a run and makes no call.
 
 **Ships (08D):** Dimension guide (dimensions, views, lines, reference drawings) and its Settings section; the
 illustrator (cut-out, style with check and code fallback, rule and points lines, line layer, WebP); the Dimensions
-strip with every action of §7; Place points; Send back; Keep as guide with replace warning; the illustrator
+strip with every action of §7; detail views sharing a drawing; Place points; Send back; Keep as guide with replace warning; the illustrator
 settings; publish to the configured metafield; MC-DI1–5; the engine crate with its CLI; the 10I amendment (measuring
 order = guide order).
 
@@ -318,7 +323,7 @@ shooting template; editing the drawing's strokes by hand.
 | **M-DI1** | HD1, MC-DI1 | Every number on every delivered illustration equals its field's value at render time converted to cm per §5.4; a field change produces a new line layer with **zero** provider calls; a field without a value draws no line. | false or stale numbers in front of a buyer |
 | **M-DI2** | HD2, MC-DI3 | Every styled drawing with a drawing-check finding, or whose check could not run, is `needs check` and is never published without an approval, whatever the approval setting; replaying the recorded check answers, the drawing with one leg erased and the drawing with an invented handle are `needs check` and the faithful ones are not; when the style call cannot run, a code drawing is delivered with the reason. | hallucinated parts reaching the shop; nothing delivered when the model fails |
 | **M-DI3** | HD3, MC-DI2 | On the fixture set, `extent` and `gap` ends are within tolerance of the expected ends; no automatic run, redraw or correction ever changes a `human` point. | lines on the wrong spot; the photographer's fix undone |
-| **M-DI4** | §6, MC-DI5 | A source shot whose preview is ready gets exactly one run; a retake or replacement marks the illustration out of date and redraws it, resetting approval; recomposing does not; sessions without a view queue nothing. | missing or duplicate drawings, stale drawings published |
+| **M-DI4** | §6, MC-DI5 | A source shot whose preview is ready gets exactly one run, with one style call shared by all views of that source (a detail view adds no style call); a retake or replacement marks the illustration out of date and redraws it, resetting approval; recomposing does not; sessions without a view queue nothing. | missing or duplicate drawings, stale drawings published |
 | **M-DI5** | §10, M30 amended | A publish sends exactly the illustrations the approval rule allows, in view order, to the configured key only; condition photos and the damage report are unchanged; a missing key leaves everything else published and says so. | wrong field, unchecked drawings in the shop, condition photos broken |
 | **M-DI6** | HD4, HD5 | Every illustrator call is in the research call record and export, counts toward the day cap, and never carries a RAW or a `deleted` photo; with no key everything else works and code drawings are still delivered. | silent spend, privacy leaks, a broken app without a key |
 | **M-DI7** | §8 | A kept reference drawing survives the deletion and retention of its session; replacing one asks first. | losing the tape's help drawings |
@@ -358,6 +363,11 @@ Keep as guide · **ID4** publish role, M30 amendment, metafield setting. ID1 and
   and the style will be retouched in use (§5.2, §6.3). A missing dimension does not block publishing. Approval
   before publish, with a setting to turn it off. Centimetres, plain number. Keep as guide warns and asks before
   replacing. The shaper designs the screens in the app's current style. Prerequisites 2–4 and 6 accepted.
+- **E6 (2026-12-06, owner request + shaper test).** Detail views: several views per source shot sharing one drawing
+  (owner: backrest width and height and seat for dining chairs and easy chairs, "separate detail illustration to not
+  clutter the main"). Rule `points` becomes `spots` (two named spots, or a spot and the floor). Spots are located and
+  placed **on the drawing** (Place points too, photo beside it), removing the photo→drawing mapping. Labels get a
+  halo. Live test: six chair views, 21/21 spots found, ≈ $0.003 per detail view (`08D_detail_sheet.jpg`).
 - **E5 (2026-12-06, shaper, live style test).** The image-edit model refuses transparent output: white background,
   cleared by code including enclosed regions (§6.3). The drawing check becomes a model comparison of photo and
   drawing (MC-DI3, HD2, M-DI2): it caught an erased leg and an invented handle, while the cutout-based checks flagged

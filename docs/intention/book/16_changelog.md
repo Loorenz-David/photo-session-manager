@@ -513,3 +513,10 @@ style test with the owner before ratification.
 E4. **2026-12-06 — Owner answers 08D cards 1–2.** An unapproved drawing is left out of a publish (the confirmation says
 so); a dimension may point only to a Shopify Dimension-type field. Owner photos given for the live style test and
 fixtures. Test metafields created in the store by the shaper with the owner's permission (`custom.test_illustration_*`).
+
+E5. **2026-12-06 — Shaper: 08D live style test** (15 owner photos, ≈ $1.05): white background cleared by code; drawing
+check by a model comparison replaces the cutout checks as the gate; 3/4 views allowed; colour reduction before WebP.
+
+E6. **2026-12-06 — Owner: 08D detail views.** Backrest width/height and seat lines for chairs in separate detail
+views that share the main drawing (no extra style call); `spots` rule; spots and Place points on the drawing. Tested
+on six chair views (21/21 spots).
