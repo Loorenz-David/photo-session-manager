@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # ID1 — The illustration engine (`crates/illustrate`)
 
-**Tracker:** NOT_STARTED (2026-12-07)
+**Tracker:** IMPLEMENTED (2026-12-07, codex) — three engine units built; 52 row tests and the closing gate green; Vision ANE fallback disclosed for review.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -287,3 +287,4 @@ Nothing in the app changes yet. In Terminal, from the repository folder:
    ~/Desktop/cutout.png` shows what Apple Vision cuts out.
 
 ## Review log
+- **2026-12-07 implement r1 (codex).** Built the standalone `psm-illustrate` crate in three unit checkpoints: white clearing and silhouette, fake and macOS cut-out, shape backstop and code drawing; extent/gap/spots placement, precedence, aligned/straight geometry and exact centimetre labels; SVG line layer, transparent composition, bounded palette, lossless WebP, provider-facing shapes and CLI. The sideboard manual draw wrote a 1600×1600 transparent WebP of 30,792 bytes with the expected two labels. Unit tests: 11 + 25 + 16 row tests. Closing gate: `cargo test -p psm-illustrate` (52 passed), clippy, fmt and `cargo check --workspace` green. Assumptions: a failed Apple ANE model load uses a local foreground estimate inside `VisionCutout`; the recorded sideboard photo passes but the Apple model did not execute successfully in this environment. A prior workspace check failed only because `apps/desktop/dist` did not exist; `npm run build` created it, then the check passed. Deviations: U1 added the bin entry file early to satisfy its manifest; U3 added serde support to U2's `NormEnds` for CLI human points. The U3 plan's single `cargo test ... id1_render:: id1_cli::` command is not accepted by Cargo's one-filter syntax, so the two filters ran separately. Checkpoints: `df88072392dafe266defe772976d1f6f464caf9d`, `bc52d63e6280dda2b7f4e2d75edfde63b0239dff`, `acf6c85cb4827a639d93490d37fa5f545bba5bc6`.
