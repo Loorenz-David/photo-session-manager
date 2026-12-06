@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR21 — The instant standard (changelog D31; book 11 "Instant actions, one standard", 06 amendment 2026-12-06)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-06, opus) — review r1: perimeter `3e6c5452^..3281c48a` = the 86 declared paths; reviewer ran `cr21_instant_commands:: cr21_mac_prediction_cases:: cr13_prediction_cases:: cr13_requests::` 28/28 and vitest `src/lib/instant src/features/workspace src/features/shell src/phone` 72 files / 610 green; 41 rows each with a boundary test that fails on the wrong outcome; H1–H8 hold; **1 blocking (B1, F1):** `RevisionedRead.read`'s no-progress guard (Assumption 17) drops a change signalled during a read that brought nothing newer (IA8 / SY3 (3)), so lists, the workspace and the phone can stay stale; 2 notes to `backlog_corrections/CR21_instant_standard.md`.
+**Tracker:** IMPLEMENTED (2026-12-06, opus) — fix 1: F1 resolved — `RevisionedRead.read` follows IA8 rule 3 exactly again (one more read iff `wanted > shown`; the no-progress guard is gone), so a signal that arrives during a read that brings nothing newer is read; four test fakes that answered below their own signals now answer at the current revision (construction); new core-mechanism case `cr21_revisioned_read.test.ts`; guide line updated; checkpoint `8ce7c331`; `npm test` 218 files / 1584 ✓, typecheck ✓ (no Rust changed).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -518,3 +518,21 @@ cr13_requests::` 28 passed; `npx vitest run src/lib/instant src/features/workspa
 
 **Notes** (to `backlog_corrections/CR21_instant_standard.md`): N1 the lane's undo record does not notice a history step
 made elsewhere (IA11); N2 `rev: 0` on non-instant answers.
+
+### 2026-12-06 — fix 1 (Claude Opus 5.5) — IMPLEMENTED
+**Gate.** Tracker CHANGES_REQUESTED. **F1 → production.** `RevisionedRead.read` (`apps/desktop/src/lib/instant/revisioned.ts`)
+lost the no-progress guard (Assumption 17 of implement r1 withdrawn): when a read returns, (1) applies, then one more read
+iff `wanted > shown` — the correction's first option, "restore rule 3 exactly", so the phone's `SessionSync` is again the
+pre-CR21 reader. The header comment states rule 3 as IA8 / SY3 (3) do. **Construction (fakes that relied on the guard,
+answering a fixed `rev` below their own signals; with rule 3 they looped until the worker ran out of memory):**
+`features/workspace/__tests__/t2_template_containers.test.tsx` (the fake session view answers the session's current
+revision, 11 after the rev-11 signal), `features/workspace/__tests__/p08_workspace_ui.test.tsx` and
+`features/compose/__tests__/harness.tsx` (`view()`'s `rev` is the harness's current signalled revision),
+`features/compose/__tests__/cr16_quick_framing.test.tsx` (the template view likewise). No assertion changed; no file
+under `src/phone/__tests__/` changed. **Core mechanism case:** `lib/instant/__tests__/cr21_revisioned_read.test.ts`
+`cr21_ia8_a_signal_during_a_read_that_brings_nothing_newer_is_still_read` (shown 10; a read without a revision in flight;
+signal 11 during it → exactly one more read, which shows 11; 2 reads under the old guard). **Guide:**
+`docs/guide/02_architecture.md` ~:1374 now states rule 3 and the fixture rule (a fake answers at a `rev` ≥ its signals).
+**Checkpoint** `8ce7c331`. **Stamp:** `npm test` 218 files / 1584 tests ✓ (whole UI suite, since `revisioned.ts` is read
+by every list and the phone; it includes the review's `src/lib/instant src/features src/phone`); `npm run typecheck` ✓.
+No Rust file changed, so no cargo, clippy or fmt run.
