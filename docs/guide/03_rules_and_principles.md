@@ -186,6 +186,17 @@ The source-link write is triggered only by a click in the app's own search page.
 - **Opening a session reads only what changed (CR22 IA8).** A session read before in this run shows its remembered
   views at once and is read only when a higher revision was signalled for it; starting a session awaits only local
   steps (a linked item's shop read only where the properties step needs it, SH1).
+- **One set of actions for the Mac and the phone (book 10J LV-D26 (7), changelog D32; CR23–CR24).** An action both
+  screens offer lives once, Tauri-free, in `psm_integrations` (sessions: `session_actions` — search, open, leave,
+  finish, start); the Mac's Tauri command and the phone's route are thin callers of the same function, with the same
+  `action.done` line and the same refusals. Never write a second copy of an action for one screen. An action one side
+  takes moves the other side by an event or an answer, never by switching again; a new phone capability is a new
+  route plus a `FEATURES` entry (older phones and Macs keep working).
+- **A framing is made on a frame and fitted to the stored one (changelog D33, 10G §16; CR25).** The photo's frame
+  changes under the person (preview → Capture One's full photo, of varying size): a framing save carries the frame it
+  was made on (`made_on`) and the server refits it to the stored frame before validating; a frame change is announced
+  so open editors follow it. A shape or split is never refused because the frame changed; a refusal logs
+  `composition.refused` with the photo and both frames.
 
 ## Stack and boundaries (`CLAUDE.md`; book `11`; master plan §6.1)
 - Rust is the backend. **No Python in the product** (`11` §Processes: a Python sidecar only for a
