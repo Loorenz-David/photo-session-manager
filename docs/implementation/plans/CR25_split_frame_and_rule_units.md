@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR25 — Split reframe after the full photo; units in set conditions (changelog D33; book 10G §16)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-06, codex) — U1 `b9707849` (FM1–FM5: `made_on` on `composition_set` / `composition_apply` / the phone's route, the fit in `set_unrecorded`, `composition.refused`, `FrameCommit.changed` → `PhotoChanged` at both master sites) · U2 `5d46ced0` (FM6–FM7: the editor follows the frame, every Mac and phone framing save says its frame) · U3 `15976b6c` (CU1–CU5: unit picker, `default_unit`, `convert_measure` in core) · closing gate green once (suite 3,341 ✓, clippy, fmt, sidecar 5/5, typecheck, `npm test` 1,664 ✓); handoff `handoff_CR25_split_frame_and_rule_units_implement_r1.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -369,3 +369,39 @@ On the work Mac and the phone.
    190 cm sideboard: "Set in use" names the set. Add "Height less than 70 cm": a 76 cm sideboard gets the Original.
 
 ## Review log
+
+### 2026-12-06 — implement r1 (Claude Opus 5.5; tracker actor `codex` as the prompt asks)
+**Built.** U1 (FM1–FM5): `CompositionService::{set_made_on, set_at_revision_made_on, apply_made_on}` (the old three
+delegate with `None`); `set_unrecorded` fits a framing whose `made_on` differs from the stored frame (`fitted`, FR1,
+`composition.refit … from=<made_on>`), then validates, and logs `composition.refused photo reason frame made_on` before
+a refusal; `set_at_revision`'s "same values" compares the fitted values. `instant::composition_set(…, made_on)`,
+`composition_apply` items `(id, values, made_on)`; Tauri `composition_set(…, made_on)`, `CompositionApplyItemDto.made_on`;
+the phone's `CompositionBody.made_on` (absent = today). `adopt_frame_tx` returns `FrameCommit {needs_review, changed}`
+(a photo whose stored frame size or rect the observation changed, not `needs_review`); `commit_prepared` and
+`master_ready` emit `PhotoChanged` for `needs_review ∪ changed`. U2 (FM6–FM7): `useComposeGesture`'s `onSave(photoId,
+values, frame)` (the frame of the state the event was applied to); `useCompositionSaves` → `lane.frame(…, madeOn)`; the
+lane's `composition` action and `composition_apply` items carry `made_on`; `ComposeMode` hands the machine a `Saved` when
+the active photo's revision **or** frame changes; the machine's `Saved`, idle, with a frame ≠ its own, re-adopts the
+photo (frame, values, entry, view); the grid's Split / Normal and Apply framing send each photo's view frame; the
+phone's `ReframeResult.save.frame` → `made_on` in the body (`predict.ts` ignores it). U3 (CU1–CU5):
+`property_rules::convert_measure` (exact rational, 4 places half away from zero, `None` without a factor),
+`TemplateRulesService::{rule_condition_unit_set, default_units}`, `services::property_rules::default_unit`,
+`StoreTx::measured_units`; command `template_rule_condition_unit_set`, `RuleFieldDto.default_unit`; the editor's
+"Unit of condition <k>" picker and the default unit of a new condition.
+
+**Assumptions** (full list in the handoff): a `Save` effect carries the frame of the machine state before the event (a
+`SwitchPhoto`'s commit save is made on the old photo's frame); after a frame change the editor's entry (Esc) becomes the
+stored framing on the new frame; `FrameCommit.changed` is computed for every branch of `adopt_frame_tx` by comparing the
+row before and after (only the two master sites read it); `default_unit` (1) looks at the type's presets of every group
+for the field's default; `measured_units` matches `items.item_type` exactly; a `from_unit` check applies only to
+measured kinds and only when the field lists units (as `condition_of`); the picker sends only the values that parse;
+C7(a) opens the right-click menu of tile 2 (the same `PhotoMenu` as ⋯) while photo 1 is on the stage; C12 sets R's
+conditions before the start.
+
+**Deviations.** None from the plan's names. `RuleField` is now `RuleFieldDto_Serialize` (specta split `RuleFieldDto`
+into Serialize/Deserialize variants once it had an `Option` field; the plan's predicted `default_unit: null` fixture
+edits follow from it). `applyComposition` maps each item to `{photo_id, values, made_on ?? null}` for the binding.
+`cr9_rules_editor.test.tsx` :186 needed no change (the picker shows "cm").
+
+**Stamp.** Closing gate once, on `15976b6c`: build ✓ · `cargo test --workspace` 3,341 ✓ (0 failed) · clippy ✓ · fmt ✓ ·
+sidecar stub 5/5 ✓ · typecheck ✓ · `npm test` 231 files / 1,664 ✓.
