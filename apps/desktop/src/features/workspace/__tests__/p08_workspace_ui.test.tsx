@@ -466,7 +466,7 @@ describe('C4 order, reorder and groups', () => {
     await openWorkspace([view([a, b, c])]);
     layout({ '[data-photo-id="1"]': [0, 0], '[data-photo-id="2"]': [110, 0], '[data-photo-id="5"]': [0, 85] });
     await drag(tile(1), [50, 122]);
-    await waitFor(() => expect(reorderPhoto).toHaveBeenCalledWith(1, 3));
+    await waitFor(() => expect(reorderPhoto).toHaveBeenCalledWith(1, 3, REQUEST));
     expect(classifyPhoto).not.toHaveBeenCalled();
   });
 
@@ -513,7 +513,7 @@ describe('C5 Unassigned workspace', () => {
     fireEvent.click(tile(2), { metaKey: true });
     layout({ '[data-photo-id="1"]': [0, 0], '[data-photo-id="2"]': [110, 0], '[data-session-id="7"]': [400, 0] }, [100, 40]);
     await drag(tile(1), [450, 20]);
-    await waitFor(() => expect(movePhotos).toHaveBeenCalledWith([1, 2], 7));
+    await waitFor(() => expect(movePhotos).toHaveBeenCalledWith([1, 2], 7, REQUEST));
   });
 
   it('C5(c) a published session row is not a drop target', async () => {
@@ -567,7 +567,7 @@ describe('C8 photo menu', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy to session…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Copy to session' });
     fireEvent.click(await within(dialog).findByText('Oak chair'));
-    await waitFor(() => expect(copyPhotos).toHaveBeenCalledWith([1], 7));
+    await waitFor(() => expect(copyPhotos).toHaveBeenCalledWith([1], 7, REQUEST));
   });
 });
 

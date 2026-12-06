@@ -10,17 +10,42 @@
  * Kept equal to the Mac's services by `__tests__/fixtures/mac_prediction_cases.json` (recorded from Rust by
  * `crates/testkit/tests/suite/cr21_mac_prediction_cases.rs`).
  *
- * Not predicted (the Mac's alone): "differs", the session's counts, previews, compositions.
+ * CR22·U2 adds the open session's other actions (book 11 decision 3): reorder, move and copy (on the source session's
+ * lane), a template drop, and the framings (a save, Reset, Apply framing): a framing writes the photo's composition
+ * values with its revision one higher (as the phone's `composition` branch, `phone/predict.ts`).
+ *
+ * Not predicted (the Mac's alone): "differs", the session's counts, previews, a container's presets on a dropped photo.
  */
+import { defaultRect, turnedFrame } from '@/features/compose/geometry';
 import { applyDrop, type Arrangement, type ArrangedShot, predictArrangement, settleCurrent } from '@/lib/instant/arrangement';
 import type { Predicted } from '@/lib/instant/pending';
 
+/** A framing's values (`CompositionValuesDto`'s spelling). */
+export type FramingValues = {
+  kind: string;
+  shape: string;
+  orientation: string;
+  quarter_turns: number;
+  flip: string;
+  straighten: number | null;
+  rect: { x: number; y: number; w: number; h: number };
+};
+/** The fields of a photo's composition the prediction reads and writes (CR22). */
+export type WorkspaceComposition = Omit<FramingValues, 'rect'> & {
+  rect: { x: number | null; y: number | null; w: number | null; h: number | null } | null;
+  frame: { w: number; h: number } | null;
+  revision: number;
+  state: string;
+  origin?: string;
+  review_reason?: string | null;
+};
 /** The fields of a session-view photo the prediction reads and writes. */
 export type WorkspacePhoto = {
   id: number;
   classification: 'unreviewed' | 'main' | 'condition' | 'deleted';
   position: number | null;
   captured_at?: number | null;
+  composition?: WorkspaceComposition;
 };
 /** The fields of a template-view photo the prediction reads and writes. */
 export type WorkspaceTemplatePhoto = { photo_id: number; slot: number | null };
@@ -52,7 +77,19 @@ export type PhotoPlace = { classification: WorkspacePhoto['classification']; pos
 export type WorkspaceAction<P extends WorkspacePhoto = WorkspacePhoto, TP extends WorkspaceTemplatePhoto = WorkspaceTemplatePhoto> =
   | { kind: 'classify'; session_id: number; photo_id: number; to: 'main' | 'condition' }
   | { kind: 'delete'; session_id: number; photo_id: number }
-  | { kind: 'undo' | 'redo'; session_id: number; photo_id: number | null; place: PhotoPlace | null; photo?: P; template_photo?: TP };
+  | { kind: 'undo' | 'redo'; session_id: number; photo_id: number | null; place: PhotoPlace | null; photo?: P; template_photo?: TP }
+  /** CR22: the photo to the 1-based `position` of its group (`photos_reorder`). */
+  | { kind: 'reorder'; session_id: number; photo_id: number; position: number }
+  /** CR22: photos to another session (`photos_move`; on the source session's lane) or copied there (`photos_copy`). */
+  | { kind: 'move' | 'copy'; session_id: number; photo_id: null; photo_ids: number[]; target_session_id: number }
+  /** CR22: the photo onto the shot of final number `container_no` (`template_drop`). */
+  | { kind: 'template_drop'; session_id: number; photo_id: number; container_no: number }
+  /** CR22: a framing saved (`composition_set`). */
+  | { kind: 'composition'; session_id: number; photo_id: number; values: FramingValues }
+  /** CR22: Reset (`composition_reset`): the default framing of `default_shape` (`null`: unknown, shown at its answer). */
+  | { kind: 'composition_reset'; session_id: number; photo_id: number; default_shape: string | null }
+  /** CR22: Apply framing to several photos (`composition_apply`). */
+  | { kind: 'composition_apply'; session_id: number; photo_id: null; items: { photo_id: number; values: FramingValues }[]; announce?: boolean; skipped?: number[] };
 
 type Image<P> = { photo_id: number; photo: P };
 type Shot<P> = ArrangedShot<Image<P>> & { final_no: number; shoot_no: number };
@@ -160,9 +197,25 @@ export function predictWorkspace<
 >(shown: WorkspaceShown<V, T>, action: WorkspaceAction<P, TP>): Predicted<WorkspaceShown<V, T>> {
   if (action.session_id !== shown.view.session.id) return { refused: 'session_changed' };
   const arranged = arrangementOf<P, TP>(shown);
-  if (action.kind === 'classify' || action.kind === 'delete') {
-    const result = predictArrangement(arranged, action);
-    return 'view' in result ? { view: shownOf(shown, result.view, {}) } : result;
+  switch (action.kind) {
+    case 'classify':
+    case 'delete': {
+      const result = predictArrangement(arranged, action);
+      return 'view' in result ? { view: shownOf(shown, result.view, {}) } : result;
+    }
+    case 'reorder': return reorder(shown, arranged, action.photo_id, action.position);
+    case 'move': {
+      // `photo_files::move_photos`: the photos leave the source session; its current shot settles (CS1).
+      const moved = action.photo_ids.reduce((view, id) => applyDrop(view, id, { kind: 'remove' }), arranged);
+      return { view: shownOf(shown, settleCurrent(moved), {}) };
+    }
+    // `photos_copy`: the copies are the target's; the source session does not change.
+    case 'copy': return { view: shown };
+    case 'template_drop': return templateDrop(shown, arranged, action.photo_id, action.container_no);
+    case 'composition':
+    case 'composition_reset':
+    case 'composition_apply': return framed(shown, action);
+    default: break;
   }
   const { photo_id, place } = action;
   if (photo_id === null || place === null) return { view: shown };
@@ -170,6 +223,93 @@ export function predictWorkspace<
   if (!photo) return { view: shown };
   const moved = settleCurrent(placeAt(arranged, { photo_id: photo.id, photo }, place));
   return { view: shownOf(shown, moved, { photo: action.photo, template_photo: action.template_photo }) };
+}
+
+/**
+ * `ReviewService::reorder`: a photo outside Main and Condition → `invalid_value`; a Condition photo, or an extra (all of
+ * Main untemplated), to its place in its group (`position` clamped); a shot's photo keeps its shot (the Mac's
+ * `renumber_main` puts Main back in shot order).
+ */
+function reorder<P extends WorkspacePhoto, TP extends WorkspaceTemplatePhoto, V extends WorkspaceView<P>, T extends WorkspaceTemplate<TP>>(
+  shown: WorkspaceShown<V, T>,
+  arranged: Arranged<P>,
+  photoId: number,
+  position: number,
+): Predicted<WorkspaceShown<V, T>> {
+  const photo = shown.view.photos.find(candidate => candidate.id === photoId);
+  if (!photo || (photo.classification !== 'main' && photo.classification !== 'condition')) return { refused: 'invalid_value' };
+  const clamp = (index: number, length: number) => Math.max(1, Math.min(length, index));
+  if (photo.classification === 'condition') {
+    return { view: shownOf(shown, applyDrop(arranged, photoId, { kind: 'insert', group: 'condition', index: clamp(position, arranged.condition.length) }), {}) };
+  }
+  if (!arranged.extras.some(image => image.photo_id === photoId)) return { view: shown };
+  const slotted = arranged.shots.filter(shot => shot.photo !== null).length;
+  return { view: shownOf(shown, applyDrop(arranged, photoId, { kind: 'insert', group: 'extra', index: clamp(position - slotted, arranged.extras.length) }), {}) };
+}
+
+/**
+ * `template_placement::drop_on_container` (T3): untemplated → `no_template`; no shot of that final number →
+ * `invalid_value`; onto its own shot: nothing; onto an empty shot: filled; a shot's photo onto a filled shot: the two
+ * swap; any other photo onto a filled shot: it takes the shot and the photo there is denied ("Retake container n").
+ */
+function templateDrop<P extends WorkspacePhoto, TP extends WorkspaceTemplatePhoto, V extends WorkspaceView<P>, T extends WorkspaceTemplate<TP>>(
+  shown: WorkspaceShown<V, T>,
+  arranged: Arranged<P>,
+  photoId: number,
+  containerNo: number,
+): Predicted<WorkspaceShown<V, T>> {
+  if (!arranged.templated) return { refused: 'no_template' };
+  const target = arranged.shots.find(shot => shot.final_no === containerNo);
+  if (!target) return { refused: 'invalid_value' };
+  const own = arranged.shots.find(shot => shot.photo?.photo_id === photoId);
+  if (own === target) return { view: shown };
+  const occupant = target.photo;
+  const cleared = occupant && !own ? applyDrop(arranged, occupant.photo_id, { kind: 'remove' }) : arranged;
+  const dropped = applyDrop(cleared, photoId, { kind: 'swap', container_id: target.container_id });
+  if (dropped === cleared) return { refused: 'not_found' };
+  return { view: shownOf(shown, settleCurrent(dropped), {}) };
+}
+
+/** The values a framing action leaves on `composition` (`null`: the Mac's answer will say). */
+function framingOf(action: WorkspaceAction, photoId: number, composition: WorkspaceComposition): FramingValues | null {
+  if (action.kind === 'composition') return action.values;
+  if (action.kind === 'composition_apply') return action.items.find(item => item.photo_id === photoId)?.values ?? null;
+  if (action.kind !== 'composition_reset' || action.default_shape === null || !composition.frame) return null;
+  // `reset_values` (the phone's `resetValues`): the default shape, Normal, centred as large as fits.
+  const shape = action.default_shape;
+  return { kind: 'normal', shape, orientation: 'named', quarter_turns: 0, flip: 'none', straighten: 0, rect: defaultRect('normal', shape, 'named', turnedFrame(composition.frame, 0)) };
+}
+
+const sameValues = (c: WorkspaceComposition, v: FramingValues) => c.kind === v.kind && c.shape === v.shape && c.orientation === v.orientation
+  && c.quarter_turns === v.quarter_turns && c.flip === v.flip && c.straighten === v.straighten
+  && c.rect?.x === v.rect.x && c.rect?.y === v.rect.y && c.rect?.w === v.rect.w && c.rect?.h === v.rect.h;
+
+/**
+ * `CompositionService::{set, reset, apply}`: a photo without its frame → `frame_unknown` (Apply skips it); values equal to
+ * the stored ones (state `ok`) save nothing; otherwise the values, origin `user` (`default` for Reset), state `ok`, the
+ * revision one higher.
+ */
+function framed<P extends WorkspacePhoto, V extends WorkspaceView<P>, T extends WorkspaceTemplate>(
+  shown: WorkspaceShown<V, T>,
+  action: Extract<WorkspaceAction, { kind: 'composition' | 'composition_reset' | 'composition_apply' }>,
+): Predicted<WorkspaceShown<V, T>> {
+  const ids = action.kind === 'composition_apply' ? action.items.map(item => item.photo_id) : [action.photo_id];
+  if (action.kind !== 'composition_apply') {
+    const photo = shown.view.photos.find(candidate => candidate.id === action.photo_id);
+    if (!photo) return { refused: 'not_found' };
+    if (!photo.composition?.frame) return { refused: 'frame_unknown' };
+  }
+  let changed = false;
+  const photos = shown.view.photos.map(photo => {
+    const composition = photo.composition;
+    if (!ids.includes(photo.id) || !composition?.frame) return photo;
+    const values = framingOf(action, photo.id, composition);
+    if (!values || (composition.state === 'ok' && sameValues(composition, values))) return photo;
+    changed = true;
+    const origin = action.kind === 'composition_reset' ? 'default' : 'user';
+    return { ...photo, composition: { ...composition, ...values, revision: composition.revision + 1, state: 'ok', origin, review_reason: null } };
+  });
+  return { view: changed ? { ...shown, view: { ...shown.view, photos } } : shown };
 }
 
 /** IA11: where `photoId` is in the shown session (`deleted` when the view does not hold it). */

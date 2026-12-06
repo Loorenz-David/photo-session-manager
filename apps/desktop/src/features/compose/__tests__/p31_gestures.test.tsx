@@ -306,16 +306,19 @@ describe('C7 saves', () => {
     frames.flush();
     placedAt(11.09);
     await drag(500, 550, 350, frames.flush);
-    expect(setComposition).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(setComposition).mock.calls[0][0]).toBe(1);
-    near(savedValues(0).rect.x, PANNED_X);
-    expect(vi.mocked(setComposition).mock.calls[1][0]).toBe(2);
-    near(savedValues(1).rect.x, PANNED_X);
+    // CR22 IA1: the session has one lane: photo 2's save is shown at once and sent after photo 1's answer.
+    expect(setComposition).toHaveBeenCalledTimes(1);
+    expect(tile(2, browser).querySelector<HTMLElement>('.composed-frame')!.style.left).toBe('-17.3166%');
     frames.flush();
     placedAt(61.09);
     await act(async () => {
       resolveP1(saved(1, savedValues(0), 1));
     });
+    expect(setComposition).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(setComposition).mock.calls[0][0]).toBe(1);
+    near(savedValues(0).rect.x, PANNED_X);
+    expect(vi.mocked(setComposition).mock.calls[1][0]).toBe(2);
+    near(savedValues(1).rect.x, PANNED_X);
     expect(tile(1, browser).querySelector<HTMLElement>('.composed-frame')!.style.left).toBe('-17.3166%');
     expect(tile(2, browser).querySelector<HTMLElement>('.composed-frame')!.style.left).toBe('-17.3166%');
     frames.flush();

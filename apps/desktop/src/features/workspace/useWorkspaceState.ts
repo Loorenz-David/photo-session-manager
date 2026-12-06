@@ -19,8 +19,10 @@ import {
   type ReviewResult,
   type SessionView,
 } from '@/services/photos';
+import { applyComposition, resetComposition, setComposition, type Composition, type CompositionValues } from '@/services/compositions';
 import { arrangeNext, ServiceError } from '@/services/sessions';
 import { getTemplateView, templateBack as templateBackCommand, templateDrop as templateDropCommand, templateShiftBack as templateShiftBackCommand, type TemplateView } from '@/services/templates';
+import { setPendingCompositions } from '@/features/compose/useCompositionSaves';
 import { placeOf, predictWorkspace, type PhotoPlace, type WorkspaceAction, type WorkspaceShown } from './instantWorkspace';
 import { displayOrder, displaySequence } from './order';
 
@@ -73,8 +75,24 @@ export type ArrangeOnLane = {
   answered: (done: { research_queued: boolean; rev: number }) => void;
   refused: (error: unknown) => void;
 };
-/** IA1: the session lane's actions (Main / Condition / Delete, undo, redo, Arranged). */
-export type LaneAction = WorkspaceAction<Photo, TemplatePhoto> | ArrangeOnLane;
+/** CR22: the ends of a framing on the lane (the editor's: its stored row, or the refusal; none → a toast). */
+export type FramingEnds = { answered?: (composition: Composition) => void; refused?: (error: unknown) => void };
+type Framing = Extract<WorkspaceAction<Photo, TemplatePhoto>, { kind: 'composition' | 'composition_reset' }> & FramingEnds;
+/**
+ * CR22 QF8: a framing saved on the quick picture of a shot on its way (the editor's stand-in, a negative id). Its
+ * prediction is QF7's: the waiting shot's held framing takes the values, one revision higher. `send` answers the stored
+ * row as the stand-in takes it.
+ */
+export type QuickFraming = {
+  kind: 'quick_framing';
+  session_id: number;
+  photo_id: number;
+  exposure_id: number;
+  values: CompositionValues | null;
+  send: () => Promise<Composition>;
+} & FramingEnds;
+/** IA1: the session lane's actions (Main / Condition / Delete, undo, redo, Arranged; CR22: reorder, move, copy, a template drop, the framings). */
+export type LaneAction = Exclude<WorkspaceAction<Photo, TemplatePhoto>, { kind: 'composition' | 'composition_reset' }> | Framing | QuickFraming | ArrangeOnLane;
 type Entry = Pending<LaneAction>;
 /**
  * IA11: one of the lane's own actions, with the photo's place before and after it (from the shown view at the tap) and
@@ -82,10 +100,29 @@ type Entry = Pending<LaneAction>;
  */
 type OwnAction = { request_id: string; action: LaneAction; photo_id: number; before: PhotoPlace; after: PhotoPlace; photo: Photo; template_photo?: TemplatePhoto; undo_id?: string; unsent?: boolean };
 
-const predictEntry = (shown: Shown, entry: Entry) => (entry.action.kind === 'arrange' ? { view: shown } : predictWorkspace(shown, entry.action));
+/** QF7 on the Mac: the waiting shot's held framing takes the values, one revision higher. */
+function predictQuick(shown: Shown, action: QuickFraming): { view: Shown } {
+  const template = shown.template;
+  const values = action.values;
+  if (!template || !values) return { view: shown };
+  const incoming = template.incoming.map(entry => (entry.exposure_id === action.exposure_id && entry.framing
+    ? { ...entry, framing: { ...entry.framing, values: { ...entry.framing.values, ...values }, revision: entry.framing.revision + 1 } }
+    : entry));
+  return { view: { ...shown, template: { ...template, incoming } } };
+}
+const predictEntry = (shown: Shown, entry: Entry) => {
+  const action = entry.action;
+  if (action.kind === 'arrange') return { view: shown };
+  if (action.kind === 'quick_framing') return predictQuick(shown, action);
+  return predictWorkspace(shown, action);
+};
 /** IA2: `shown = fold(stored, pending, predict)`. */
 const foldShown = (stored: Shown, pending: readonly Entry[]): Shown => fold(stored, pending, predictEntry);
 const photoOf = (action: LaneAction): number | null => action.photo_id;
+/** The actions that place a photo (a later one on the same photo leaves with a refused one, 06). */
+const PLACING = new Set<LaneAction['kind']>(['classify', 'delete', 'undo', 'redo', 'reorder', 'template_drop']);
+const FRAMING = new Set<LaneAction['kind']>(['composition', 'composition_reset', 'composition_apply', 'quick_framing']);
+const errorText = (error: unknown) => (error as Error)?.message || 'Something went wrong.';
 
 /** A command's answer as the lane takes it: its revision (a mock without one answers nothing). */
 const revOf = (answer: { rev?: number } | null | undefined) => answer?.rev;
@@ -204,6 +241,23 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     });
   }, []);
 
+  /** CR22 IA5 (a): a framing's stored row becomes the stored view's (unless the view already holds a newer one). */
+  const storeComposition = useCallback((photoId: number, composition: Composition) => {
+    const patch = (current: SessionView | null) => (current ? {
+      ...current,
+      photos: current.photos.map(photo => (photo.id === photoId && composition.revision >= photo.composition.revision ? { ...photo, composition } : photo)),
+    } : current);
+    storedRef.current = { ...storedRef.current, view: patch(storedRef.current.view) };
+    setView(patch);
+  }, []);
+  /** Apply framing's answer (P34): how many took it, and the refused ones by their place in the sequence. */
+  const appliedToast = useCallback((skipped: readonly number[], result: { applied: number[]; refused: { photo_id: number }[] }) => {
+    const sequence = displaySequence(photosRef.current);
+    const labels = [...skipped, ...result.refused.map(refused => refused.photo_id)].map(id => String(sequence.findIndex(photo => photo.id === id) + 1).padStart(2, '0'));
+    const n = result.applied.length;
+    toast.success(`Applied to ${n} ${n === 1 ? 'photo' : 'photos'}${labels.length ? `; ${labels.length} refused: ${labels.join(', ')}` : ''}`);
+  }, []);
+
   // IA1: the session's lane.
   useEffect(() => {
     ownRef.current = [];
@@ -216,6 +270,36 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
         switch (action.kind) {
           case 'classify': return revOf(await classifyPhoto(action.photo_id, action.to, id));
           case 'delete': return revOf(await deletePhoto(action.photo_id, id));
+          case 'reorder': return revOf(await reorderPhoto(action.photo_id, action.position, id));
+          case 'move': return revOf(await movePhotos(action.photo_ids, action.target_session_id, id));
+          case 'copy': return revOf(await copyPhotos(action.photo_ids, action.target_session_id, id));
+          case 'template_drop': return revOf(await templateDropCommand(action.photo_id, action.container_no, id));
+          // IA5 (a) by answer: the stored row becomes the stored view's (and the editor's).
+          case 'composition':
+          case 'composition_reset': {
+            const composition = action.kind === 'composition'
+              ? await setComposition(action.photo_id, action.values as CompositionValues, id)
+              : await resetComposition(action.photo_id, id);
+            storeComposition(action.photo_id, composition);
+            action.answered?.(composition);
+            return undefined;
+          }
+          case 'quick_framing': {
+            const composition = await action.send();
+            action.answered?.(composition);
+            return undefined;
+          }
+          case 'composition_apply': {
+            const result = await applyComposition(action.items as { photo_id: number; values: CompositionValues }[], id);
+            const stored = storedRef.current.view;
+            for (const item of action.items) {
+              if (!result.applied.includes(item.photo_id)) continue;
+              const photo = stored?.photos.find(candidate => candidate.id === item.photo_id);
+              if (photo) storeComposition(item.photo_id, { ...photo.composition, ...item.values, revision: photo.composition.revision + 1, origin: 'user', state: 'ok', review_reason: null });
+            }
+            if (action.announce !== false) appliedToast(action.skipped ?? [], result);
+            return undefined;
+          }
           case 'arrange': {
             const done = await arrangeNext(action.session_id, id);
             action.answered(done);
@@ -232,6 +316,8 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
           }
         }
       };
+      // IA5 (a): a framing settles by its answer (its row is stored at once); the session's signal reads the rest.
+      if (FRAMING.has(action.kind)) return send();
       const template = templateReadRef.current;
       const both = template ? () => template.actRevision(send) : send;
       return sessionReadRef.current ? sessionReadRef.current.actRevision(both) : both();
@@ -241,9 +327,16 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
       changed: list => {
         pendingRef.current = list;
         setPending(list);
+        // The tiles' "saving" mark: the photos with a framing on its way.
+        setPendingCompositions(sessionId, list.flatMap(entry => (FRAMING.has(entry.action.kind) && entry.action.photo_id !== null ? [entry.action.photo_id] : [])));
       },
       refused: (entry, error, list) => {
-        if (entry.action.kind === 'arrange') entry.action.refused(error);
+        const action = entry.action;
+        if (action.kind === 'arrange') action.refused(error);
+        else if ('refused' in action && action.refused) action.refused(error);
+        else if (action.kind === 'composition_apply') toast.error(`Not applied: ${errorText(error)}`);
+        else if (action.kind === 'composition_reset') toast.error(`Not reset: ${errorText(error)}`);
+        else if (FRAMING.has(action.kind)) toast.error(`Not saved: ${errorText(error)}`);
         else toast.error(refusalText(error));
         if (entry.action.kind === 'delete') toast.dismiss(UNDO_TOAST_ID);
         const stored = storedRef.current;
@@ -251,7 +344,8 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
         const kept = dropWithDependants<Shown, Entry>(base, list, entry.request_id, {
           shownOf: (from, entries) => (from ? foldShown(from, entries) : from),
           predict: predictEntry,
-          stacked: (refused, later) => photoOf(refused.action) !== null && photoOf(refused.action) === photoOf(later.action),
+          stacked: (refused, later) => PLACING.has(refused.action.kind) && PLACING.has(later.action.kind)
+            && photoOf(refused.action) !== null && photoOf(refused.action) === photoOf(later.action),
         });
         // IA11: the records of what left go; an undo that left gives its action back to undo.
         const left = new Set(list.filter(candidate => !kept.includes(candidate)).map(candidate => candidate.request_id));
@@ -269,14 +363,14 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
       unregister();
       if (laneRef.current === lane) laneRef.current = null;
     };
-  }, [sessionId, setActiveId]);
+  }, [sessionId, setActiveId, storeComposition, appliedToast]);
 
   // IA5 (a): an answered action leaves once both stored views are at its answer's revision.
   useEffect(() => {
     if (!view) return;
     const rev = Math.min(view.rev ?? 0, storedTemplate?.rev ?? view.rev ?? 0);
     laneRef.current?.settle(list => list.filter(entry => entry.answered_rev === null || rev < entry.answered_rev));
-  }, [view, storedTemplate]);
+  }, [view, storedTemplate, pending]);
 
   // IA8: both stored views are read at the session's signals (at most one read in flight and one more after it).
   useEffect(() => onSessionRevision(sessionId, rev => {
@@ -445,32 +539,89 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     [act, sessionId, setActiveId, undo],
   );
 
-  const reorder = useCallback((photoId: number, position: number) => run(() => reorderPhoto(photoId, position), undefined, photos => {
-    const photo = photos.find(candidate => candidate.id === photoId);
-    if (!photo || (photo.classification !== 'main' && photo.classification !== 'condition')) return photos;
-    const group = [...displayOrder(photos)[photo.classification]];
-    const from = group.findIndex(candidate => candidate.id === photoId);
-    if (from < 0) return photos;
-    group.splice(from, 1);
-    group.splice(Math.max(0, Math.min(group.length, position - 1)), 0, photo);
-    const positions = new Map(group.map((candidate, index) => [candidate.id, index + 1]));
-    return photos.map(candidate => positions.has(candidate.id) ? { ...candidate, position: positions.get(candidate.id)! } : candidate);
-  }), [run]);
+  /** CR22: a reorder on the lane, shown at once (IA2); a refusal puts the order back with its reason. */
+  const reorder = useCallback(async (photoId: number, position: number): Promise<ReviewResult | null> => {
+    const entry = laneRef.current?.add({ kind: 'reorder', session_id: sessionId, photo_id: photoId, position });
+    if (entry) {
+      // IA11: the history's newest step is a lane action the lane does not record (its undo shows at its answer).
+      ownRef.current = [];
+      undoneRef.current = [];
+    }
+    return null;
+  }, [sessionId]);
 
+  /** CR22: a move on the source session's lane: the photos leave at once and the next one opens. */
   const move = useCallback(
-    (photoIds: number[], target: number) => {
+    async (photoIds: number[], target: number): Promise<ReviewResult | null> => {
       const leaving = new Set(photoIds);
       const rest = photosRef.current.filter(photo => !leaving.has(photo.id));
       const next = activeRef.current !== null && leaving.has(activeRef.current) ? defaultActive(rest) : undefined;
-      return run(() => movePhotos(photoIds, target), next);
+      laneRef.current?.add({ kind: 'move', session_id: sessionId, photo_id: null, photo_ids: photoIds, target_session_id: target });
+      ownRef.current = [];
+      undoneRef.current = [];
+      if (next !== undefined) setActiveId(next);
+      return null;
     },
-    [run],
+    [sessionId, setActiveId],
   );
 
-  const copy = useCallback((photoIds: number[], target: number) => run(() => copyPhotos(photoIds, target)), [run]);
+  /** CR22: a copy on the source session's lane (nothing of this session changes). */
+  const copy = useCallback(async (photoIds: number[], target: number): Promise<ReviewResult | null> => {
+    laneRef.current?.add({ kind: 'copy', session_id: sessionId, photo_id: null, photo_ids: photoIds, target_session_id: target });
+    return null;
+  }, [sessionId]);
 
-  /** T3: put a photo into a container (one undo step; a refusal is a toast like any review action). */
-  const templateDrop = useCallback((photoId: number, containerNo: number) => run(() => templateDropCommand(photoId, containerNo)), [run]);
+  /** T3: put a photo into a container, on the lane (CR22: shown at once; a refusal is a toast like any review action). */
+  const templateDrop = useCallback(async (photoId: number, containerNo: number): Promise<ReviewResult | null> => {
+    laneRef.current?.add({ kind: 'template_drop', session_id: sessionId, photo_id: photoId, container_no: containerNo });
+    ownRef.current = [];
+    undoneRef.current = [];
+    return null;
+  }, [sessionId]);
+
+  /**
+   * CR22 IA12: a framing of one photo on the lane, shown at once. A newer save replaces an older one not yet sent (the
+   * one in flight stays).
+   */
+  const frame = useCallback((photoId: number, values: CompositionValues, ends: FramingEnds = {}) => {
+    const lane = laneRef.current;
+    if (!lane) return;
+    for (const entry of lane.pending) {
+      if (!entry.sent && entry.action.kind === 'composition' && entry.action.photo_id === photoId) lane.withdraw(entry.request_id);
+    }
+    lane.add({ kind: 'composition', session_id: sessionId, photo_id: photoId, values, ...ends });
+    // IA11: a framing is a history step the lane does not record.
+    ownRef.current = [];
+    undoneRef.current = [];
+  }, [sessionId]);
+
+  /** CR22: a photo's stored composition (without the lane's pending framings: what a refusal goes back to). */
+  const storedComposition = useCallback((photoId: number): Composition | null => storedRef.current.view?.photos.find(photo => photo.id === photoId)?.composition ?? null, []);
+
+  /** CR22: Reset on the lane (`defaultShape` known: shown at once; else at its answer). */
+  const resetFrame = useCallback((photoId: number, defaultShape: string | null, ends: FramingEnds = {}) => {
+    laneRef.current?.add({ kind: 'composition_reset', session_id: sessionId, photo_id: photoId, default_shape: defaultShape, ...ends });
+    ownRef.current = [];
+    undoneRef.current = [];
+  }, [sessionId]);
+
+  /** CR22 QF8: a stand-in's framing on the lane (the newest replaces an unsent older one of the same exposure, IA12). */
+  const frameQuick = useCallback((action: Omit<QuickFraming, 'kind' | 'session_id'>) => {
+    const lane = laneRef.current;
+    if (!lane) return;
+    for (const entry of lane.pending) {
+      if (!entry.sent && entry.action.kind === 'quick_framing' && entry.action.exposure_id === action.exposure_id) lane.withdraw(entry.request_id);
+    }
+    lane.add({ kind: 'quick_framing', session_id: sessionId, ...action });
+  }, [sessionId]);
+
+  /** CR22: Apply framing to several photos (one action; the answer tells how many took it). */
+  const applyFrames = useCallback((items: { photo_id: number; values: CompositionValues }[], options: { announce?: boolean; skipped?: number[] } = {}) => {
+    if (items.length === 0) return;
+    laneRef.current?.add({ kind: 'composition_apply', session_id: sessionId, photo_id: null, items, ...options });
+    ownRef.current = [];
+    undoneRef.current = [];
+  }, [sessionId]);
 
   /** T3: Back to template, one undo step with the usual undo toast. */
   const templateBack = useCallback(async () => {
@@ -550,6 +701,11 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     move,
     copy,
     templateDrop,
+    frame,
+    resetFrame,
+    frameQuick,
+    applyFrames,
+    storedComposition,
     templateBack,
     templateShiftBack,
     step,

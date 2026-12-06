@@ -603,8 +603,22 @@ when both stored views are at its `rev`; a refused one leaves with what the pred
 actions on the same photo (it goes back where it was), `toast.error(refusalText)`. Undo / redo (IA11) go through the
 lane while the workspace is open (`useHistory.ts::registerUndo`): the lane records each own action's place before and
 after (`placeOf`); undo puts the photo back and makes it active at once (an unsent action is withdrawn, a sent one is
-followed by `history_undo` with an id); with no own action the undo is sent unpredicted. Reorder, move, copy and the
-template drop still run outside the lane (CR22) and clear the lane's undo record.
+followed by `history_undo` with an id); with no own action the undo is sent unpredicted.
+
+**Every session action on the lane (CR22·U1, U2; book 11 decision 3; IA2, IA5, IA12).** `photos_reorder`,
+`photos_move`, `photos_copy`, `template_drop`, `composition_set`, `composition_reset`, `composition_apply` and the
+exposure framings take `request_id` too and run through `instant::act_on` (a `Subject`: `session:<id>`; a move or
+copy is on the source photo's session, an exposure framing on the active session); `composition_set` / `reset` answer
+`CompositionAnswerDto {composition, rev}` (the TS service unwraps `.composition`). `predictWorkspace` predicts each:
+reorder (Condition, or the extras after the slotted Main photos), move (`applyDrop` removes the photos, `settleCurrent`),
+copy (nothing changes here), template drop (a free photo onto a filled container is a retake: the occupant leaves;
+else a swap), and the framings (the values over the stored row, `revision + 1`; Reset to the default shape read once
+from Settings, `defaultRect`). Reorder / move / copy / drop settle by `rev` like the review actions; framings settle by
+their answer (the answered row becomes the stored composition, no read). A newer framing of a photo withdraws its unsent
+older one (IA12); the one in flight stays. `features/compose/useCompositionSaves.ts` puts the editor's saves on the lane
+(`FramingLane`); only the photo's newest end reaches the editor; a refusal toasts `Not saved: …` (Apply: `Not applied:
+…`, Reset: `Not reset: …`) and the editor snaps to the stored row. Framings, reorder, move and drop clear the lane's
+undo record (an undo after them is sent unpredicted). Template Back / Shift back still run outside the lane.
 
 `commands/photos.rs` → `ReviewService`/`PhotosService` (`services/review.rs`, `photos.rs`) →
 `mechanisms/position.rs` → `History` (`services/history.rs`, in memory, 25 steps, labels "Approve 02"…)

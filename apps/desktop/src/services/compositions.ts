@@ -13,14 +13,12 @@ export type CompositionValues = Omit<CompositionValuesDto, 'rect'> & { rect: Rec
 /** A save's answer: the stored row and (IA4, CR22) the session's revision read after it. */
 export type StoredComposition = { composition: Composition; rev: number };
 
-/** Saves the composition; the backend validates (MC-27 §Validation) and answers with the stored row (`revision + 1`). */
-export async function setComposition(photoId: number, values: CompositionValues): Promise<Composition> {
-  return (await saveComposition(photoId, values)).composition;
-}
-
-/** `setComposition` with its request id (IA3) and the session's revision (IA4). */
-export async function saveComposition(photoId: number, values: CompositionValues, requestId?: string): Promise<StoredComposition> {
-  return unwrap(await commands.compositionSet(photoId, values, requestId ?? null));
+/**
+ * Saves the composition; the backend validates (MC-27 §Validation) and answers with the stored row (`revision + 1`).
+ * `requestId` (IA3, CR22): a repeat of the same id is saved once.
+ */
+export async function setComposition(photoId: number, values: CompositionValues, requestId?: string): Promise<Composition> {
+  return unwrap(await commands.compositionSet(photoId, values, requestId ?? null)).composition;
 }
 
 /** Back to the default composition of the current `default_shape`. */

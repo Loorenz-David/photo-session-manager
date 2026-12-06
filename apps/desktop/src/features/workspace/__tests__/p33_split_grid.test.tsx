@@ -5,6 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { setComposition, type Rect } from '@/services/compositions';
 import { reorderPhoto, classifyPhoto } from '@/services/photos';
 
+/** CR22 IA3: the lane's request id `<page>-<n>`. */
+const REQUEST = expect.stringMatching(/^[a-z0-9]{8}-\d+$/);
+
 const near = (actual: number, expected: number, tolerance = 1e-6) => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance);
 
 /** The split default of the 2560×1707 frame (P33 C1(a)(1)): w_px = sqrt(1707²·2) centred. */
@@ -104,7 +107,7 @@ describe('C4 the grid, the strip, the drag overlay and the stage bar count outpu
     expect(overlay().querySelector('.composed-split')).not.toBeNull();
     expect(overlay().querySelector('.tile-cover')).toBeNull();
     await first.release();
-    await waitFor(() => expect(reorderPhoto).toHaveBeenCalledWith(3, 2));
+    await waitFor(() => expect(reorderPhoto).toHaveBeenCalledWith(3, 2, REQUEST));
     expect(classifyPhoto).not.toHaveBeenCalled();
     // The command reloads the (unchanged) view: back to the stored order before the second drag.
     await waitFor(() => expect(order(main())).toEqual([1, 2, 3, 4]));
@@ -113,7 +116,7 @@ describe('C4 the grid, the strip, the drag overlay and the stage bar count outpu
     expect(overlay().querySelector('.tile-number')).toHaveTextContent('05');
     expect(overlay().querySelector('.composed-split')).toBeNull();
     await second.release();
-    await waitFor(() => expect(reorderPhoto).toHaveBeenCalledWith(2, 3));
+    await waitFor(() => expect(reorderPhoto).toHaveBeenCalledWith(2, 3, REQUEST));
     expect(reorderPhoto).toHaveBeenCalledTimes(2);
   });
 

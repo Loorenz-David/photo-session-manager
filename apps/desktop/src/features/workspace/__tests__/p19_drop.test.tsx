@@ -221,7 +221,7 @@ it('C3(a) reorder occupies its destination before the command settles and remain
   layout({ '[data-photo-id="1"]': [0, 0], '[data-photo-id="2"]': [110, 0], '[data-photo-id="5"]': [0, 85] });
   await releaseAt(tile(1), [50, 122]);
   expect(mainOrder()).toEqual([2, 5, 1]);
-  expect(reorderPhoto).toHaveBeenCalledExactlyOnceWith(1, 3);
+  expect(reorderPhoto).toHaveBeenCalledExactlyOnceWith(1, 3, REQUEST);
   await act(async () => { resolve(reviewed); });
   expect(mainOrder()).toEqual([2, 5, 1]);
 });

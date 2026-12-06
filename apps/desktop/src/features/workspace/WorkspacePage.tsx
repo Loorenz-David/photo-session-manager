@@ -21,7 +21,7 @@ import { setPreviewFocus } from '@/services/previews';
 import { createSession } from '@/services/sessions';
 import { adoptItem, type Item } from '@/services/items';
 import { useKeyboard } from '@/lib/keyboard';
-import { applyComposition, canCompose, COMPOSE_WAITING, setComposition, valuesOf } from '@/services/compositions';
+import { canCompose, COMPOSE_WAITING, valuesOf, type Composition, type CompositionValues } from '@/services/compositions';
 import { clipboardComposition, refitClipboard } from '@/features/compose/useClipboardComposition';
 import { ComposeMode } from '@/features/compose/ComposeMode';
 import { refit } from '@/features/compose/refit';
@@ -47,7 +47,7 @@ import { SessionsPanel } from './SessionsPanel';
 import { Stage } from './Stage';
 import type { SwipeAction } from './SwipeLayer';
 import { useWorkspaceKeyboard } from './useKeyboard';
-import { useWorkspaceState, type WorkspaceState } from './useWorkspaceState';
+import { useWorkspaceState, type FramingEnds, type WorkspaceState } from './useWorkspaceState';
 import { dropAction } from './templateDrop';
 import type { TemplateView } from '@/services/templates';
 import type { IncomingShot } from './PhotoGrid';
@@ -312,8 +312,18 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
    * kind differs is re-fitted at the same centre and area; the answer updates its
    * tile in place. While composing, the stage photo belongs to the editor's machine (`ComposeMode` handles it).
    */
+  /** CR22: the editor's framings on the session's lane. */
+  const { frame, frameQuick, resetFrame, storedComposition } = workspace;
+  const framing = useMemo(() => ({
+    frame,
+    reset: resetFrame,
+    stored: storedComposition,
+    frameQuick: (photoId: number, exposureId: number, values: CompositionValues, save: () => Promise<Composition>, ends: FramingEnds) =>
+      frameQuick({ photo_id: photoId, exposure_id: exposureId, values, send: save, ...ends }),
+  }), [frame, frameQuick, resetFrame, storedComposition]);
+
   const setKind = useCallback(
-    async (photoIds: number[], to: 'split' | 'normal') => {
+    (photoIds: number[], to: 'split' | 'normal') => {
       const items = [] as { photo_id: number; values: NonNullable<ReturnType<typeof valuesOf>> }[];
       for (const photoId of photoIds) {
         const photo = state.photos.find(candidate => candidate.id === photoId);
@@ -324,22 +334,9 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
         if (!values || !frame) continue;
         items.push({ photo_id: photoId, values: refit(values, { kind: 'kind', to }, frame) });
       }
-      if (items.length === 0) return;
-      try {
-        if (items.length === 1) {
-          const item = items[0];
-          state.patchPhoto(item.photo_id, { composition: await setComposition(item.photo_id, item.values) });
-          return;
-        }
-        const result = await applyComposition(items);
-        for (const item of items) {
-          if (!result.applied.includes(item.photo_id)) continue;
-          const photo = state.photos.find(candidate => candidate.id === item.photo_id)!;
-          state.patchPhoto(item.photo_id, { composition: { ...photo.composition, ...item.values, revision: photo.composition.revision + 1, origin: 'user', state: 'ok', review_reason: null } });
-        }
-      } catch (error) {
-        toast.error(`Not saved: ${(error as Error).message}`);
-      }
+      // CR22 (book 11 decision 3, "Split / Normal"): on the session's lane, shown at once.
+      if (items.length === 1) state.frame(items[0].photo_id, items[0].values);
+      else state.applyFrames(items, { announce: false });
     },
     [state, composing],
   );
@@ -358,21 +355,12 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
         const clip = clipboardComposition();
         if (!clip || state.selection.size === 0) return;
         const selected = displaySequence(state.photos).filter(p => state.selection.has(p.id));
-        const frameless = selected.filter(p => !p.composition.frame);
+        const frameless = selected.filter(p => !p.composition.frame).map(p => p.id);
         const items = selected.filter(p => p.composition.frame).map(p => ({ photo_id: p.id, values: refitClipboard(clip, p.composition.frame!) }));
-        void applyComposition(items).then(result => {
-          for (const item of items) {
-            if (!result.applied.includes(item.photo_id)) continue;
-            const target = selected.find(p => p.id === item.photo_id)!;
-            state.patchPhoto(item.photo_id, { composition: { ...target.composition, ...item.values, revision: target.composition.revision + 1, origin: 'user', state: 'ok', review_reason: null } });
-          }
-          const refused = [...frameless, ...result.refused.map(r => selected.find(p => p.id === r.photo_id)).filter((p): p is Photo => !!p)];
-          const labels = refused.map(p => String(displaySequence(state.photos).indexOf(p) + 1).padStart(2, '0'));
-          const n = result.applied.length;
-          toast.success(`Applied to ${n} ${n === 1 ? 'photo' : 'photos'}${refused.length ? `; ${refused.length} refused: ${labels.join(', ')}` : ''}`);
-        }).catch(error => toast.error(`Not applied: ${(error as Error).message}`));
+        // CR22 (book 11 decision 3, "applying a framing"): on the session's lane, shown at once.
+        state.applyFrames(items, { skipped: frameless });
       }
-      else if (action === 'split' || action === 'normal') void setKind(photoIds, action);
+      else if (action === 'split' || action === 'normal') setKind(photoIds, action);
       else if (action === 'toggle') void state.classify(photo.id, photo.classification === 'condition' ? 'main' : 'condition', false);
       else if (action === 'delete') void state.remove(photo.id);
       else setPicker({ kind: action, photoIds });
@@ -497,6 +485,7 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
             onExit={() => { setComposing(false); setStandIn(null); }}
             onSwitch={photoId => { if (photoId >= 0) setStandIn(null); state.setActiveId(photoId); }}
             patchPhoto={(photoId, patch) => (standIn?.id === photoId ? setStandIn(current => current && { ...current, ...patch }) : state.patchPhoto(photoId, patch))}
+            framing={framing}
             sessionsOpen={sessionsOpen}
             onToggleSessions={() => setSessionsOpen(open => !open)}
           >
