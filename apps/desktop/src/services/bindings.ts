@@ -33,7 +33,7 @@ export const commands = {
 	/**  DF2 (CR12): as `session_activate`, back to the list. */
 	sessionDeactivate: () => typedError<null, CommandError>(__TAURI_INVOKE("session_deactivate")),
 	sessionActive: () => typedError<SessionResponse_Serialize | null, CommandError>(__TAURI_INVOKE("session_active")),
-	sessionArrangeNext: (sessionId: CommandId) => typedError<ArrangeNextResponse_Serialize, CommandError>(__TAURI_INVOKE("session_arrange_next", { sessionId })),
+	sessionArrangeNext: (sessionId: CommandId, requestId: string | null) => typedError<ArrangeNextResponse, CommandError>(__TAURI_INVOKE("session_arrange_next", { sessionId, requestId })),
 	sessionDeletePreview: (sessionId: CommandId) => typedError<SessionDeletePreviewResponse, CommandError>(__TAURI_INVOKE("session_delete_preview", { sessionId })),
 	/**
 	 *  A17 (owner 2026-11-18): deletes the session in Session Manager only (files to the Trash,
@@ -76,9 +76,9 @@ export const commands = {
 	 */
 	cameraFtpPasswordGet: () => typedError<FtpPasswordDto | null, CommandError>(__TAURI_INVOKE("camera_ftp_password_get")),
 	cameraFtpAddress: () => typedError<FtpAddressDto_Serialize, CommandError>(__TAURI_INVOKE("camera_ftp_address")),
-	photosClassify: (photoId: CommandId, classification: PhotoClassification) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_classify", { photoId, classification })),
+	photosClassify: (photoId: CommandId, classification: PhotoClassification, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_classify", { photoId, classification, requestId })),
 	photosReorder: (photoId: CommandId, position: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_reorder", { photoId, position })),
-	photosDelete: (photoId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_delete", { photoId })),
+	photosDelete: (photoId: CommandId, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_delete", { photoId, requestId })),
 	/**
 	 *  "Keep as published" (A10): a published session that changed since is marked published again
 	 *  as it is; photos that arrived after the publish are denied. One undo step.
@@ -94,8 +94,8 @@ export const commands = {
 	photosImport: (paths: string[]) => typedError<null, CommandError>(__TAURI_INVOKE("photos_import", { paths })),
 	photosAssignUnassigned: (itemId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_assign_unassigned", { itemId })),
 	historyGet: (sessionId: CommandId) => typedError<HistoryStateDto_Serialize, CommandError>(__TAURI_INVOKE("history_get", { sessionId })),
-	historyUndo: (sessionId: CommandId) => typedError<HistoryOutcomeDto_Serialize, CommandError>(__TAURI_INVOKE("history_undo", { sessionId })),
-	historyRedo: (sessionId: CommandId) => typedError<HistoryOutcomeDto_Serialize, CommandError>(__TAURI_INVOKE("history_redo", { sessionId })),
+	historyUndo: (sessionId: CommandId, requestId: string | null) => typedError<HistoryOutcomeDto_Serialize, CommandError>(__TAURI_INVOKE("history_undo", { sessionId, requestId })),
+	historyRedo: (sessionId: CommandId, requestId: string | null) => typedError<HistoryOutcomeDto_Serialize, CommandError>(__TAURI_INVOKE("history_redo", { sessionId, requestId })),
 	editMenuSet: (undo: string | null, redo: string | null) => typedError<null, CommandError>(__TAURI_INVOKE("edit_menu_set", { undo, redo })),
 	compositionSet: (photoId: CommandId, values: CompositionValuesDto) => typedError<CompositionDto_Serialize, CommandError>(__TAURI_INVOKE("composition_set", { photoId, values })),
 	compositionApply: (items: CompositionApplyItemDto[]) => typedError<ApplyResultDto, CommandError>(__TAURI_INVOKE("composition_apply", { items })),
@@ -482,16 +482,10 @@ export type ApplyResultDto = {
 	refused: ApplyRefusalDto[],
 };
 
-export type ArrangeNextResponse = ArrangeNextResponse_Serialize | ArrangeNextResponse_Deserialize;
-
-export type ArrangeNextResponse_Deserialize = {
-	next_session_id?: number | null,
+export type ArrangeNextResponse = {
 	research_queued: boolean,
-};
-
-export type ArrangeNextResponse_Serialize = {
-	next_session_id: number | null,
-	research_queued: boolean,
+	/**  IA4 (CR21): the session's revision read after the arranging. */
+	rev: number,
 };
 
 export type AskAnswerDto = AskAnswerDto_Serialize | AskAnswerDto_Deserialize;
@@ -1439,6 +1433,8 @@ export type HistoryOutcomeDto_Deserialize = {
 	direction: HistoryDirectionDto,
 	sessions: SessionResponse_Deserialize[],
 	active_photo_id?: number | null,
+	/**  IA4, IA11 (CR21): the session's revision read after the undo or redo. */
+	rev: number,
 };
 
 export type HistoryOutcomeDto_Serialize = {
@@ -1446,6 +1442,8 @@ export type HistoryOutcomeDto_Serialize = {
 	direction: HistoryDirectionDto,
 	sessions: SessionResponse_Serialize[],
 	active_photo_id: number | null,
+	/**  IA4, IA11 (CR21): the session's revision read after the undo or redo. */
+	rev: number,
 };
 
 export type HistoryStateDto = HistoryStateDto_Serialize | HistoryStateDto_Deserialize;
@@ -2703,11 +2701,21 @@ export type ReviewResponse = ReviewResponse_Serialize | ReviewResponse_Deseriali
 export type ReviewResponse_Deserialize = {
 	sessions: SessionResponse_Deserialize[],
 	active_photo_id?: number | null,
+	/**
+	 *  IA4 (CR21): the session's revision read after an instant command (`0` for the commands
+	 *  not yet on the standard).
+	 */
+	rev: number,
 };
 
 export type ReviewResponse_Serialize = {
 	sessions: SessionResponse_Serialize[],
 	active_photo_id: number | null,
+	/**
+	 *  IA4 (CR21): the session's revision read after an instant command (`0` for the commands
+	 *  not yet on the standard).
+	 */
+	rev: number,
 };
 
 export type RowLabelResponse = { kind: "waiting_for_you"; value: number } | { kind: "publishing"; value: number } | { kind: "publish_failed" } | 
@@ -3185,6 +3193,11 @@ export type SessionViewResponse_Deserialize = {
 	session: SessionResponse_Deserialize,
 	item?: ItemDto_Deserialize | null,
 	photos: PhotoResponse_Deserialize[],
+	/**
+	 *  IA4 (CR21): the session's revision, read before the view was built (`0` where a view is
+	 *  built outside `session_get`).
+	 */
+	rev: number,
 };
 
 /**  `session_get`: the session, its item (null for Unassigned) and its visible photos. */
@@ -3192,6 +3205,11 @@ export type SessionViewResponse_Serialize = {
 	session: SessionResponse_Serialize,
 	item: ItemDto_Serialize | null,
 	photos: PhotoResponse_Serialize[],
+	/**
+	 *  IA4 (CR21): the session's revision, read before the view was built (`0` where a view is
+	 *  built outside `session_get`).
+	 */
+	rev: number,
 };
 
 /**
@@ -3521,6 +3539,11 @@ export type TemplateViewDto_Deserialize = {
 	item_type: string,
 	/**  QP3 (CR14): the shutters on the way (container, or `null`: Condition / end of Main). */
 	incoming: IncomingShotDto_Deserialize[],
+	/**
+	 *  IA4 (CR21): the session's revision, read before the view was built (`0` outside
+	 *  `template_session_view`).
+	 */
+	rev: number,
 };
 
 export type TemplateViewDto_Serialize = {
@@ -3537,6 +3560,11 @@ export type TemplateViewDto_Serialize = {
 	item_type: string,
 	/**  QP3 (CR14): the shutters on the way (container, or `null`: Condition / end of Main). */
 	incoming: IncomingShotDto_Serialize[],
+	/**
+	 *  IA4 (CR21): the session's revision, read before the view was built (`0` outside
+	 *  `template_session_view`).
+	 */
+	rev: number,
 };
 
 /**

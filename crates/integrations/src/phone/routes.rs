@@ -25,6 +25,7 @@ use psm_core::{
     domain::{
         composition::Shape,
         live::{FocusPoint, PhonePairing},
+        photo::Classification,
     },
     ports::store::Store,
     services::{
@@ -33,8 +34,9 @@ use psm_core::{
         live_view,
         phone_view::{self, phone_view_build},
         quick_framing::QuickFraming,
+        requests::{Outcome, RequestOrigin},
         review::ReviewService,
-        template_placement::{self, ClassifyTo, HandAction, MoveTarget},
+        template_placement::{self, HandAction, MoveTarget},
     },
 };
 
@@ -44,7 +46,6 @@ use crate::{
         auth::token_of,
         host::mac_name,
         pairing::PhonePairings,
-        requests::Outcome,
         server::Shared,
         wire::{
             self, CacheRule, CaptureBody, ClassifyBody, ClassifyToDto, CompositionBody,
@@ -369,9 +370,9 @@ where
             Err(e) => return (Some(pairing.id), false, refused(&e), NO_VIEW),
         };
         let now = handles.clock.now_ms();
-        let remembered = id
-            .as_deref()
-            .and_then(|id| shared.requests.recall(pairing.id, id, now));
+        let memory = handles.requests();
+        let origin = RequestOrigin::Phone(pairing.id);
+        let remembered = id.as_deref().and_then(|id| memory.recall(origin, id, now));
         let repeat = remembered.is_some();
         let outcome = remembered.unwrap_or_else(|| {
             let outcome = match f(&handles) {
@@ -379,9 +380,7 @@ where
                 Err(e) => refused(&e),
             };
             if let Some(id) = id.as_deref() {
-                shared
-                    .requests
-                    .store(pairing.id, id, outcome.clone(), handles.clock.now_ms());
+                memory.store(origin, id, outcome.clone(), handles.clock.now_ms());
             }
             outcome
         });
@@ -699,11 +698,11 @@ async fn capture(
         let held = lock
             .as_ref()
             .map(|lock| lock.lock().unwrap_or_else(|e| e.into_inner()));
-        let remembered = id.as_deref().and_then(|id| {
-            shared
-                .requests
-                .recall(pairing.id, id, handles.clock.now_ms())
-        });
+        let memory = handles.requests();
+        let origin = RequestOrigin::Phone(pairing.id);
+        let remembered = id
+            .as_deref()
+            .and_then(|id| memory.recall(origin, id, handles.clock.now_ms()));
         let repeat = remembered.is_some();
         let outcome = remembered.unwrap_or_else(|| {
             let outcome = match fire(&handles, &bytes, started_ms, id.as_deref()) {
@@ -711,9 +710,7 @@ async fn capture(
                 Err(e) => refused(&e),
             };
             if let Some(id) = id.as_deref() {
-                shared
-                    .requests
-                    .store(pairing.id, id, outcome.clone(), handles.clock.now_ms());
+                memory.store(origin, id, outcome.clone(), handles.clock.now_ms());
             }
             outcome
         });
@@ -952,10 +949,11 @@ async fn classify_photo(
         guard(h, b.session_id)?;
         phone_view::session_photo(h.store.as_ref(), Some(b.session_id), photo_id)?;
         let to = match b.to {
-            ClassifyToDto::Main => ClassifyTo::Main,
-            ClassifyToDto::Condition => ClassifyTo::Condition,
+            ClassifyToDto::Main => Classification::Main,
+            ClassifyToDto::Condition => Classification::Condition,
         };
-        template_placement::classify_to(&hand(h), photo_id, to)?;
+        // IA7: the one classify rule (the Mac's `photos_classify` reaches the same function).
+        template_placement::classify(&hand(h), photo_id, to)?;
         Ok(OK())
     })
     .await

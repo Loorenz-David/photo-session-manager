@@ -574,6 +574,19 @@ query per RAW).
    (15 s, 10–30) or on window focus. `MirrorTag` writes the colour tag once the first preview exists.
 
 ### Review and history (book `06`, `05A` MC-30)
+**Instant commands (CR21, book 11 "Instant actions, one standard"; `master_plan_corrections.md` §5 IA).**
+`photos_classify`, `photos_delete`, `history_undo`, `history_redo` and `session_arrange_next` take `request_id:
+Option<String>` and answer `rev`; each Tauri command only calls `psm_integrations::instant::{classify, delete, undo,
+redo, arrange}`, which run through `instant::act`: the id's form (1–64 of `[A-Za-z0-9_-]`, else `invalid_value`), the
+memory of outcomes (`psm_core::services::requests::RequestMemory`, keyed `RequestOrigin::{Phone(pairing), Mac}`; a
+remembered id answers its first outcome, a refusal too, and does nothing again), the action, `rev = of(session)` read
+after it, and one `action.done` log line. `instant::{session_view, template_view}` answer `session_get` /
+`template_session_view` with their `rev`. **One classify rule (IA7):** `template_placement::classify` is what both
+`photos_classify` and the phone's `POST /photos/<id>/classify` reach (a shot's photo → Condition or Main empties the shot
+and makes it the current shot of the active session; an unreviewed photo goes to the group's end; one step labelled by
+`label_classify`, the photo named first so undo makes it active). "Arranged" (`arranged::arrange`) no longer looks for
+a next session.
+
 `commands/photos.rs` → `ReviewService`/`PhotosService` (`services/review.rs`, `photos.rs`) →
 `mechanisms/position.rs` → `History` (`services/history.rs`, in memory, 25 steps, labels "Approve 02"…)
 → events `photo_changed`/`session_changed`/`history_changed` → UI `useWorkspaceState.ts`, `useHistory.ts`;
@@ -1324,6 +1337,15 @@ updated_at)`, QF1) (`SqliteStore::migrations()`); numbering is sequential, files
 | `settings` table | app state, not user config (`mechanisms_version`, `active_session_id`, spool dedupe keys) |
 
 ## Events: Rust → UI
+**The session revision (CR21 IA4).** One counter in core (`psm_core::services::revisions::Revisions`, seeded
+`max(1, now_ms) × 1000` at the App's build, carried by the `EventHub` across rebuilds with the request memory). The hub
+bumps it **before** its observers hear `SessionChanged`, `PhotoAdded`, `PhotoChanged` (their session) or
+`ActiveSessionChanged` (the new active session; a cleared one advances the counter), then calls its target's
+`EventSink::revision(session_id, rev)`: `TauriEvents` emits **`session_rev {session_id, rev}`**. `of(session)` = that
+session's last change. Events are synchronous, so a command's answer that reads `of(session)` after the action counts
+what it announced; `session_get` and `template_session_view` read it **before** they build (SY1's reading rule). The
+phone's `rev` is the same counter (`Feed::rev` = `of(active)`).
+
 `psm_core::events::AppEvent` → `EventHub` (integrations `lib.rs`) → `TauriEvents::emit` (desktop
 `lib.rs`) → Tauri event names: `session_changed`, `photo_added`, `photo_changed`, `publish_progress`,
 `export_progress`, `health_changed`, `camera_status_changed` (payload `CameraStatusResponse`),
@@ -1458,6 +1480,10 @@ exposure= container=`); its photo goes where CS3 puts a later photo of one bindi
 moves only at an exposure's binding (CS5) or the person's choice (CS7).
 
 ## The phone server (LV2; book 11 §Phone remote, 10J; `master_plan_live.md` §5 PH)
+- **Memory and revision in core (CR21 IA3, IA4).** The phone's memory of request outcomes is the App's
+  `RequestMemory` (origin `Phone(pairing)`; `phone/requests.rs` keeps only the turns and the capture locks) and its
+  `rev` is the App's `Revisions` (`Feed` reads `of(active)`; set from the handles at each request by `ensure_fed`).
+  The wire is unchanged; the counter now also moves on changes of sessions that are not active (no message is sent).
 - **Pairing (PH1).** `crates/integrations/src/phone/pairing.rs::PhonePairings` over the `Store` port: a token of 32
   random bytes (unpadded base64url, 43 characters) is returned once; only its lowercase hex SHA-256 is stored in
   `phone_pairings` (created by `ensure_live_columns`). `verify` updates `last_seen_at` only when it is unset or older

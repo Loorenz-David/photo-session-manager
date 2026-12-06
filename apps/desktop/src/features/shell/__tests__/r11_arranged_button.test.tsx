@@ -31,7 +31,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 // A19 (owner 2026-11-18): arranging goes back to the Sessions page with the New session field ready, never to the
 // next unarranged session.
 it('a19_c24a_arrange_goes_home_with_the_new_session_field_ready', async () => {
-  vi.mocked(arrangeNext).mockResolvedValue({ next_session_id: 7, research_queued: true });
+  vi.mocked(arrangeNext).mockResolvedValue({ research_queued: true, rev: 1 });
   show();
   fireEvent.click(await screen.findByRole('button', { name: 'Arranged — next' }));
   await waitFor(() => expect(arrangeNext).toHaveBeenCalledExactlyOnceWith(5));
@@ -41,7 +41,7 @@ it('a19_c24a_arrange_goes_home_with_the_new_session_field_ready', async () => {
 });
 
 it('a19_c24b_without_research_queued_it_still_goes_home', async () => {
-  vi.mocked(arrangeNext).mockResolvedValue({ next_session_id: null, research_queued: false });
+  vi.mocked(arrangeNext).mockResolvedValue({ research_queued: false, rev: 1 });
   show(); fireEvent.click(await screen.findByRole('button', { name: 'Arranged — next' }));
   await waitFor(() => expect(window.location.hash).toBe('#/'));
   expect(onNewSession).toHaveBeenCalledTimes(1);

@@ -10,7 +10,7 @@ use std::{
     net::SocketAddr,
     sync::{
         Arc, Mutex, Weak,
-        atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -36,7 +36,10 @@ use psm_core::{
     },
     events::AppEvent,
     ports::{events::EventSink, store::Store},
-    services::live_view::{FrameGaps, LatestSlot, LiveOutlet},
+    services::{
+        live_view::{FrameGaps, LatestSlot, LiveOutlet},
+        revisions::Revisions,
+    },
 };
 use serde_json::json;
 
@@ -100,33 +103,45 @@ fn live_of(state: &LiveState) -> (String, Option<String>) {
     }
 }
 
-/// The server's state for the sockets: the camera view, the active session and the `rev` counter
-/// of `session` messages (SY1: the session revision), fed by the App's events (one observer,
-/// carried across App rebuilds).
+/// The server's state for the sockets: the camera view, the active session and the session
+/// revision (SY1, IA4: the App's one counter, read through the hub's `Revisions`), fed by the
+/// App's events (one observer, carried across App rebuilds).
 pub(crate) struct Feed {
     camera: Mutex<CameraView>,
     active: Mutex<Option<i64>>,
-    rev: AtomicU64,
+    /// IA4 (CR21): the App's revisions (the event hub's, set at each request by `ensure_fed`);
+    /// before the first request, a counter of the server's own seeded as SY1.
+    revisions: Mutex<Arc<Revisions>>,
     /// The one observer of the App's events (carried from hub to hub on a rebuild, LV3·C28).
     bridge: std::sync::OnceLock<Arc<dyn EventSink>>,
 }
 
 impl Feed {
-    /// SY1: the revision starts at `seed` (`max(1, now_ms) × 1000` at the server's creation), so a
-    /// relaunched Mac counts above its previous run.
+    /// SY1: before the App's counter is known, the revision starts at `seed` (`max(1, now_ms) ×
+    /// 1000` at the server's creation).
     pub(crate) fn new(seed: u64) -> Self {
         Self {
             camera: Mutex::default(),
             active: Mutex::default(),
-            rev: AtomicU64::new(seed),
+            revisions: Mutex::new(Arc::new(Revisions::new(seed))),
             bridge: std::sync::OnceLock::new(),
         }
     }
 
-    /// SY1: the session revision now (the `rev` of the last `session` message, or the seed). An
+    fn revisions(&self) -> Arc<Revisions> {
+        self.revisions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// SY1 / IA4: the session revision now: the active session's (`of(active)`, the value its last
+    /// `session` message carried), or the counter's last value without an active session. An
     /// answer that carries a session reads it before it builds the view.
     pub(crate) fn rev(&self) -> u64 {
-        self.rev.load(Ordering::SeqCst)
+        let active = *self.active.lock().unwrap_or_else(|e| e.into_inner());
+        let revisions = self.revisions();
+        active.map_or_else(|| revisions.latest(), |id| revisions.of(id))
     }
 
     fn camera(&self) -> std::sync::MutexGuard<'_, CameraView> {
@@ -170,8 +185,10 @@ impl EventSink for AppEventsBridge {
     }
 }
 
+/// IA4: the hub took the change's revision before calling this observer, so the message carries
+/// `of(active)` (the counter's last value without an active session).
 fn session_message(feed: &Feed, session_id: Option<i64>) -> String {
-    let rev = feed.rev.fetch_add(1, Ordering::SeqCst) + 1;
+    let rev = feed.rev();
     json!({"type": "session", "session_id": session_id, "rev": rev}).to_string()
 }
 
@@ -186,6 +203,11 @@ pub(crate) fn ensure_fed(shared: &Arc<Shared>, handles: &AppHandles) {
         .get_or_init(|| Arc::new(AppEventsBridge(Arc::downgrade(shared))))
         .clone();
     handles.events.observe_carried(bridge);
+    *shared
+        .feed
+        .revisions
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = handles.revisions();
     if let Ok(active) = handles.store.active_session_id() {
         *shared.feed.active.lock().unwrap_or_else(|e| e.into_inner()) = active;
     }

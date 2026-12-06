@@ -49,6 +49,7 @@ const container = (final_no: number, shoot_no: number) => ({
 /** Three containers; `entries` are [photo id, slot, differs]. */
 function view(entries: Array<[number, number | null, boolean]>): TemplateView {
   return {
+    rev: 0,
     templated: true,
     template_id: 8,
     containers: [container(1, 2), container(2, 1), container(3, 3)],
@@ -112,6 +113,6 @@ it('T3·C4(d) dropAction: container placeholders and placed tiles are template d
   expect(dropAction(14, 'photo:13', templated, photos)).toEqual({ kind: 'default' });
   expect(dropAction(12, 'photo:13', templated, photos)).toEqual({ kind: 'default' });
   expect(dropAction(12, 'group:condition', templated, photos)).toEqual({ kind: 'default' });
-  const untemplated: TemplateView = { templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null, rule_name: null, item_type: '', incoming: [] };
+  const untemplated: TemplateView = { rev: 0, templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null, rule_name: null, item_type: '', incoming: [] };
   expect(dropAction(12, 'photo:11', untemplated, photos)).toEqual({ kind: 'default' });
 });

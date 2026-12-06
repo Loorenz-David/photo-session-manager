@@ -3030,6 +3030,12 @@ impl ConversationsChangedPayload {
 struct SessionChangedPayload {
     session_id: i64,
 }
+/// IA8 (CR21): `session_rev {session_id, rev}`.
+#[derive(serde::Serialize, Clone)]
+struct SessionRevPayload {
+    session_id: i64,
+    rev: u64,
+}
 #[derive(serde::Serialize, Clone)]
 struct HistoryChangedPayload {
     session_id: i64,
@@ -3254,6 +3260,12 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                     .emit("capture_not_taken", CaptureNotTakenPayload { capture_id });
             }
         }
+    }
+    /// IA8 (CR21): `session_rev {session_id, rev}` at each revision a change took.
+    fn revision(&self, session_id: i64, rev: u64) {
+        let _ = self
+            .app
+            .emit("session_rev", SessionRevPayload { session_id, rev });
     }
 }
 use tauri_specta::{Builder, collect_commands};

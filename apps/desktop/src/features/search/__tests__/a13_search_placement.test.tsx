@@ -60,6 +60,7 @@ function photo(id: number): Photo {
   };
 }
 const VIEW: SessionView = {
+  rev: 0,
   session: { id: SESSION, item_id: 9, published_at: null, published_seq: 0, change_seq: 0, dirty: false, last_activity_at: 0, created_at: 0, arranged_at: null, photo_count: 1, unreviewed_count: 0, main_count: 1, condition_count: 0, publish: null, changes: null },
   item: { id: 9, sku: 'AC-0002', folder_key: 'AC-0002', barcode: null, item_type: 'Armchairs', title: 'test-2 armchair', origin: 'local', external_id: null, created_at: 0, updated_at: 0 },
   photos: [photo(21)],

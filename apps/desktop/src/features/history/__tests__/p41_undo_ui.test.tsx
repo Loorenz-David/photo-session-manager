@@ -24,7 +24,7 @@ import { ServiceError } from '@/services/sessions';
 import { getForm } from '@/services/attributes';
 
 const p = () => view([photo(1, 'main', { position: 1 })]);
-const undone = { label: 'Approve 03', direction: 'undone' as const, sessions: [], active_photo_id: null };
+const undone = { label: 'Approve 03', direction: 'undone' as const, sessions: [], active_photo_id: null, rev: 0 };
 const redone = { ...undone, direction: 'redone' as const };
 const press = (key: string, options: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...options });
 const change = (session_id: number, undo: string | null, redo: string | null) => act(() => delivered.history.forEach(send => send({ session_id, undo, redo })));

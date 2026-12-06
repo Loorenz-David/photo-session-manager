@@ -40,6 +40,10 @@ pub struct ReviewResponse {
     pub sessions: Vec<SessionResponse>,
     #[specta(type = Option<specta_typescript::Number>)]
     pub active_photo_id: Option<i64>,
+    /// IA4 (CR21): the session's revision read after an instant command (`0` for the commands
+    /// not yet on the standard).
+    #[specta(type = specta_typescript::Number)]
+    pub rev: u64,
 }
 
 impl From<ReviewResult> for ReviewResponse {
@@ -47,6 +51,16 @@ impl From<ReviewResult> for ReviewResponse {
         Self {
             sessions: value.sessions.into_iter().map(Into::into).collect(),
             active_photo_id: value.active_photo_id,
+            rev: 0,
+        }
+    }
+}
+
+impl From<psm_integrations::instant::Answered<ReviewResult>> for ReviewResponse {
+    fn from(answered: psm_integrations::instant::Answered<ReviewResult>) -> Self {
+        Self {
+            rev: answered.rev.unwrap_or_default(),
+            ..answered.value.into()
         }
     }
 }
@@ -70,12 +84,13 @@ pub async fn photos_classify(
     state: State<'_, AppState>,
     photo_id: CommandId,
     classification: PhotoClassification,
+    request_id: Option<String>,
 ) -> Result<ReviewResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<ReviewResponse, CommandError> {
-        with_review(&app, |service| {
-            service.classify(photo_id.0, classification.into())
-        })
+        psm_integrations::instant::classify(&app, request_id, photo_id.0, classification.into())
+            .map(Into::into)
+            .map_err(Into::into)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
@@ -101,10 +116,13 @@ pub async fn photos_reorder(
 pub async fn photos_delete(
     state: State<'_, AppState>,
     photo_id: CommandId,
+    request_id: Option<String>,
 ) -> Result<ReviewResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<ReviewResponse, CommandError> {
-        with_review(&app, |service| service.delete(photo_id.0))
+        psm_integrations::instant::delete(&app, request_id, photo_id.0)
+            .map(Into::into)
+            .map_err(Into::into)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?

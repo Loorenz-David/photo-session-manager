@@ -125,6 +125,13 @@ emit `SessionChanged` so `phone/ws.rs` sends `session` and the phone re-reads th
 | A new phone command or a `settings.phone` field | `commands/phone.rs` or `commands/settings.rs` DTOs, `specta_builder()`, regenerated `bindings.ts`, `services/phone.ts`, `PhoneSection.tsx` | the UI never sees it or `npm run typecheck` is red | `cargo test -p psm-desktop`, `cd apps/desktop && npx vitest run src/features/settings` |
 | The phone page's location or build (`phone.html`, `vite.config.ts` inputs, `tauri.conf.json` `bundle.resources`, `phone/web_root.rs`) | build with `npm run build` before `cargo build -p psm-desktop` (tauri checks the `../dist/` resource) | the packaged app serves no phone page, or the desktop crate does not build | `cd apps/desktop && npm run build` then `ls dist/phone.html` |
 
+## Instant actions (CR21; `master_plan_corrections.md` §5 IA)
+| If you change… | You must also change… | Otherwise… | Check |
+|---|---|---|---|
+| A Mac rule the prediction follows (`template_placement::classify`, `ReviewService::delete`, the history's undo/redo of a classify) | rewrite `apps/desktop/src/features/workspace/__tests__/fixtures/mac_prediction_cases.json` (`PSM_WRITE_CASES=1 … cr21_mac_prediction_cases::`), then make `predictWorkspace` pass; the phone's `prediction_cases.json` too when the phone shows it | the Mac's shown result differs from what it stores (a photo jumps when the answer lands) | `cargo test -p psm-testkit --test suite -- cr21_mac_prediction_cases:: cr13_prediction_cases::` |
+| A new Mac instant command | a function in `psm_integrations::instant` that goes through `act` (request id, `rev`, `action.done`); the Tauri command only calls it | the action runs twice on a repeat, or is missing from the log | `cargo test -p psm-testkit --test suite -- cr21_instant_commands::` |
+| `Revisions` or what the `EventHub` bumps | the phone's `rev` (`Feed::rev`), `session_rev`, the answers' `rev` | a view never settles, or the phone ignores a change | `cargo test -p psm-testkit --test suite -- cr21_instant_commands:: cr12_` |
+
 ## Capture One
 | If you change… | You must also change… | Otherwise… | Check |
 |---|---|---|---|

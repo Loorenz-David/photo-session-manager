@@ -77,9 +77,15 @@ export async function deactivateSession(): Promise<void> {
   unwrap(await commands.sessionDeactivate());
 }
 
-/** Records the arranged mark and returns the next eligible session, if there is one. */
-export async function arrangeNext(sessionId: number): Promise<{ next_session_id: number | null; research_queued: boolean }> {
-  return unwrap(await commands.sessionArrangeNext(sessionId));
+/**
+ * Records the arranged mark and queues research (book 11 decision 3: no next session is looked for); answers whether
+ * research was queued and the session's revision. `requestId` (IA3) makes a repeat act once.
+ */
+export async function arrangeNext(
+  sessionId: number,
+  requestId?: string,
+): Promise<{ research_queued: boolean; rev: number }> {
+  return unwrap(await commands.sessionArrangeNext(sessionId, requestId ?? null));
 }
 
 /** A17: what the "Delete session" confirm dialog shows. */

@@ -100,6 +100,7 @@ function photo(id: number, classification: Photo['classification'], position: nu
 
 function view(photos: Photo[]): SessionView {
   return {
+    rev: 0,
     session: {
       id: SESSION,
       item_id: ITEM.id,
@@ -121,7 +122,7 @@ function view(photos: Photo[]): SessionView {
   };
 }
 
-const reviewed = { sessions: [], active_photo_id: null };
+const reviewed = { sessions: [], active_photo_id: null, rev: 0 };
 
 /** Opens the workspace; `getSessionView` answers with each view in turn, then keeps the last. */
 async function openWorkspace(views: SessionView[]) {

@@ -53,6 +53,7 @@ const container = (final_no: number, shoot_no: number, presets = { split: false,
 /** The Chair-3 template: shooting order K2, K1, K3; K3 split + zoom 20. */
 function chairView(slots: Array<[number, number | null]>, next_shot: number | null = null): TemplateView {
   return {
+    rev: 0,
     templated: true,
     template_id: 8,
     containers: [container(1, 2), container(2, 1), container(3, 3, { split: true, shape: null, zoom: 20, frame_position: { x: 50, y: 50 } })],
@@ -66,7 +67,7 @@ function chairView(slots: Array<[number, number | null]>, next_shot: number | nu
   };
 }
 
-const untemplated: TemplateView = { templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null, rule_name: null, item_type: '', incoming: [] };
+const untemplated: TemplateView = { rev: 0, templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null, rule_name: null, item_type: '', incoming: [] };
 
 function panel(photos: Photo[], templateView: TemplateView) {
   render(

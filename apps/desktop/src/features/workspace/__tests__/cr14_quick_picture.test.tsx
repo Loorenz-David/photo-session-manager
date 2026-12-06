@@ -57,6 +57,7 @@ const container = (id: number, final_no: number, shoot_no: number) => ({
 /** Template A (final 1), B (final 2), both empty; `incoming` the shutters on their way. */
 function templated(incoming: TemplateView['incoming']): TemplateView {
   return {
+    rev: 0,
     templated: true,
     template_id: 8,
     containers: [container(101, 1, 2), container(B, 2, 1)],
@@ -70,7 +71,7 @@ function templated(incoming: TemplateView['incoming']): TemplateView {
   };
 }
 function untemplated(incoming: TemplateView['incoming']): TemplateView {
-  return { templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null, rule_name: null, item_type: '', incoming };
+  return { rev: 0, templated: false, template_id: null, containers: [], photos: [], differs: 0, can_shift_back: false, next_shot: null, rule_name: null, item_type: '', incoming };
 }
 
 /** The photo panel; returns its Main section. */

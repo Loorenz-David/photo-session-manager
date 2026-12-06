@@ -68,6 +68,7 @@ function field(definition: Definition): FormField {
 }
 const FIELDS = [field(def('custom.designer', 'Designer')), field(def('custom.manufacturer', 'Manufacturer'))];
 const VIEW: SessionView = {
+  rev: 0,
   session: { id: SESSION, item_id: ITEM_ID, published_at: null, published_seq: 0, change_seq: 0, dirty: false, last_activity_at: 0, created_at: 0, arranged_at: null, photo_count: 2, unreviewed_count: 0, main_count: 2, condition_count: 0, publish: null, changes: null },
   item: { id: ITEM_ID, sku: 'VF-0042', folder_key: 'VF-0042', barcode: null, item_type: 'Sideboard', title: 'Teak sideboard', origin: 'local', external_id: null, created_at: 0, updated_at: 0 },
   photos: [photo(11), photo(12)],

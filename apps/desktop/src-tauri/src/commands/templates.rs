@@ -124,6 +124,10 @@ pub struct TemplateViewDto {
     pub item_type: String,
     /// QP3 (CR14): the shutters on the way (container, or `null`: Condition / end of Main).
     pub incoming: Vec<IncomingShotDto>,
+    /// IA4 (CR21): the session's revision, read before the view was built (`0` outside
+    /// `template_session_view`).
+    #[specta(type = specta_typescript::Number)]
+    pub rev: u64,
 }
 impl From<Template> for TemplateDto {
     fn from(t: Template) -> Self {
@@ -209,6 +213,7 @@ impl From<TemplateView> for TemplateViewDto {
                     }),
                 })
                 .collect(),
+            rev: 0,
         }
     }
 }
@@ -221,24 +226,12 @@ pub async fn template_session_view(
 ) -> std::result::Result<TemplateViewDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let mut view = psm_core::services::template_placement::session_view_with_current(
-            app.store.as_ref(),
-            app.camera_runtime.current_shots().as_ref(),
-            app.clock.now_ms(),
-            session_id.0,
-        )?;
-        for c in &mut view.containers {
-            c.example_path = c.example_file.as_ref().map(|file| {
-                app.paths
-                    .root
-                    .join("templates")
-                    .join(view.template_id.expect("templated view id").to_string())
-                    .join(file)
-                    .to_string_lossy()
-                    .into_owned()
-            });
-        }
-        Ok::<_, psm_core::Error>(TemplateViewDto::from(view))
+        psm_integrations::instant::template_view(&app, session_id.0).map(|(view, rev)| {
+            TemplateViewDto {
+                rev,
+                ..TemplateViewDto::from(view)
+            }
+        })
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?

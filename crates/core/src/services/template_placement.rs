@@ -1051,23 +1051,52 @@ struct Moved {
 /// back at place `i` (positions only: no place row changes); a source outside that group or an
 /// `i` outside `1..=group length` → `invalid_value`; the same place → nothing changes.
 pub fn move_to(h: &HandAction<'_>, photo_id: i64, target: MoveTarget) -> Result<ReviewResult> {
-    let moved = move_photo(h, photo_id, &|_| Some(target))?;
+    let moved = move_photo(h, photo_id, &|_| Some(target), false)?;
     h.finish(moved.session_id, moved.step)
 }
 
-/// PH4a: the phone's classify. **To Main:** a Condition photo → Main at the end (as `ExtraEnd`); a
-/// photo in a template container → an extra at the end; an extra (any Main photo of an
-/// untemplated session) → nothing changes. **To Condition:** a Main photo → Condition at the end
-/// (as `ConditionEnd`); a Condition photo → nothing changes. Any other photo state →
-/// `invalid_value`. A container the photo left empty becomes the current shot of the active
-/// session (as Retake's), after the commit and before the announcement, so the phone's re-read
-/// sees both. One undo step "Move image"; undo does not restore the current shot (CS1: memory).
-pub fn classify_to(h: &HandAction<'_>, photo_id: i64, to: ClassifyTo) -> Result<ReviewResult> {
-    let moved = move_photo(h, photo_id, &|origin| match (to, origin) {
-        (ClassifyTo::Main, Whence::Extra) | (ClassifyTo::Condition, Whence::Condition) => None,
-        (ClassifyTo::Main, _) => Some(MoveTarget::ExtraEnd),
-        (ClassifyTo::Condition, _) => Some(MoveTarget::ConditionEnd),
-    })?;
+/// IA7 (`master_plan_corrections.md` §5 IA, CR21; book 06 amendment 2026-12-06): the one classify
+/// rule of the Mac (`photos_classify` through `psm_integrations::instant::classify`) and the phone
+/// (`POST /photos/<id>/classify`). To Main / to Condition:
+///
+/// | the photo is | → Main | → Condition |
+/// |---|---|---|
+/// | unreviewed (or denied) | Main's end, no slot | Condition's end |
+/// | in a shot | the extras' end; the shot empties and becomes the current shot (active session) | Condition's end; the same |
+/// | an extra | unchanged | Condition's end |
+/// | in Condition | the extras' end | unchanged |
+///
+/// One history step labelled by `label_classify`; one mirror-tag job. `Deleted` is
+/// `ReviewService::delete` and `Unreviewed` `ReviewService::classify`, as before.
+pub fn classify(h: &HandAction<'_>, photo_id: i64, to: Classification) -> Result<ReviewResult> {
+    let review = crate::services::review::ReviewService::new(h.store, h.clock, h.history);
+    let to = match to {
+        Classification::Deleted => return review.delete(photo_id),
+        Classification::Unreviewed => return review.classify(photo_id, to),
+        Classification::Main => ClassifyTo::Main,
+        Classification::Condition => ClassifyTo::Condition,
+    };
+    let photo = h.store.photo(photo_id)?;
+    if !photo.classification.is_ordered() {
+        // Unreviewed (or a denied photo brought back, P66's refusal included): the group's end.
+        return review.classify(
+            photo_id,
+            match to {
+                ClassifyTo::Main => Classification::Main,
+                ClassifyTo::Condition => Classification::Condition,
+            },
+        );
+    }
+    let moved = move_photo(
+        h,
+        photo_id,
+        &|origin| match (to, origin) {
+            (ClassifyTo::Main, Whence::Extra) | (ClassifyTo::Condition, Whence::Condition) => None,
+            (ClassifyTo::Main, _) => Some(MoveTarget::ExtraEnd),
+            (ClassifyTo::Condition, _) => Some(MoveTarget::ConditionEnd),
+        },
+        true,
+    )?;
     if let (Some(_), Some(container_id)) = (&moved.step, moved.emptied)
         && h.store.active_session_id()? == Some(moved.session_id)
     {
@@ -1076,13 +1105,27 @@ pub fn classify_to(h: &HandAction<'_>, photo_id: i64, to: ClassifyTo) -> Result<
     h.finish(moved.session_id, moved.step)
 }
 
-/// The one transaction behind `move_to` and `classify_to`: reads the phone's model of the
-/// session, asks `choose` where the photo goes given where it is (`None` → nothing changes),
-/// and writes the result.
+/// PH4a: the phone's classify, now IA7's [`classify`] (to Main or to Condition).
+pub fn classify_to(h: &HandAction<'_>, photo_id: i64, to: ClassifyTo) -> Result<ReviewResult> {
+    classify(
+        h,
+        photo_id,
+        match to {
+            ClassifyTo::Main => Classification::Main,
+            ClassifyTo::Condition => Classification::Condition,
+        },
+    )
+}
+
+/// The one transaction behind `move_to` and `classify`: reads the phone's model of the session,
+/// asks `choose` where the photo goes given where it is (`None` → nothing changes), and writes
+/// the result. `classifying` (IA7): the step is labelled by `label_classify` and names the photo
+/// first (undo makes it the active photo, 06); else "Move image".
 fn move_photo(
     h: &HandAction<'_>,
     photo_id: i64,
     choose: &dyn Fn(Whence) -> Option<MoveTarget>,
+    classifying: bool,
 ) -> Result<Moved> {
     crate::services::retention::ensure_photo_not_cleared(h.store, photo_id)?;
     let at = h.clock.now_ms();
@@ -1298,17 +1341,42 @@ fn move_photo(
         let mut changed = (Vec::new(), Vec::new(), Vec::new());
         for ((id, b), a) in all.iter().zip(before).zip(after) {
             if b != a {
-                changed.0.push(*id);
-                changed.1.push(b);
-                changed.2.push(a);
+                // IA7: a classify names the classified photo first.
+                let at = if classifying && *id == photo_id {
+                    0
+                } else {
+                    changed.0.len()
+                };
+                changed.0.insert(at, *id);
+                changed.1.insert(at, b);
+                changed.2.insert(at, a);
             }
         }
+        let label = if classifying {
+            let moved = photos
+                .iter()
+                .find(|p| p.id == photo_id)
+                .expect("session photo");
+            let after = wanted.iter().find(|(id, ..)| *id == photo_id).map_or(
+                crate::services::history::Place {
+                    classification: moved.classification,
+                    position: moved.position,
+                },
+                |(_, class, _, position)| crate::services::history::Place {
+                    classification: *class,
+                    position: Some(*position),
+                },
+            );
+            crate::services::history::label_classify(
+                crate::services::history::photo_place(moved),
+                after,
+                1,
+            )
+        } else {
+            "Move image".into()
+        };
         step = Some(template_step(
-            "Move image".into(),
-            session_id,
-            &changed.0,
-            changed.1,
-            changed.2,
+            label, session_id, &changed.0, changed.1, changed.2,
         ));
         emptied = left_empty;
         Ok(())

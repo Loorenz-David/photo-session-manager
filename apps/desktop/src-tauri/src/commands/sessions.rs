@@ -214,6 +214,10 @@ pub struct SessionViewResponse {
     pub session: SessionResponse,
     pub item: Option<ItemDto>,
     pub photos: Vec<PhotoResponse>,
+    /// IA4 (CR21): the session's revision, read before the view was built (`0` where a view is
+    /// built outside `session_get`).
+    #[specta(type = specta_typescript::Number)]
+    pub rev: u64,
 }
 
 impl From<SessionView> for SessionViewResponse {
@@ -240,6 +244,7 @@ impl From<SessionView> for SessionViewResponse {
                     },
                 )
                 .collect(),
+            rev: 0,
         }
     }
 }
@@ -252,10 +257,8 @@ pub async fn session_get(
 ) -> Result<SessionViewResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<SessionViewResponse, CommandError> {
-        SessionsService::new(app.store.as_ref(), &SystemClock)
-            .with_commerce(app.commerce.as_deref())
-            .view(session_id.0)
-            .map(Into::into)
+        psm_integrations::instant::session_view(&app, session_id.0)
+            .map(|(view, rev)| SessionViewResponse { rev, ..view.into() })
             .map_err(Into::into)
     })
     .await
@@ -572,9 +575,10 @@ pub async fn session_active(
 
 #[derive(Serialize, Type)]
 pub struct ArrangeNextResponse {
-    #[specta(type = Option<specta_typescript::Number>)]
-    pub next_session_id: Option<i64>,
     pub research_queued: bool,
+    /// IA4 (CR21): the session's revision read after the arranging.
+    #[specta(type = specta_typescript::Number)]
+    pub rev: u64,
 }
 
 #[tauri::command]
@@ -582,13 +586,14 @@ pub struct ArrangeNextResponse {
 pub async fn session_arrange_next(
     state: State<'_, AppState>,
     session_id: CommandId,
+    request_id: Option<String>,
 ) -> Result<ArrangeNextResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        psm_integrations::arranged::arrange_and_next(&app, session_id.0)
-            .map(|result| ArrangeNextResponse {
-                next_session_id: result.next_session_id,
-                research_queued: result.research_queued,
+        psm_integrations::instant::arrange(&app, request_id, session_id.0)
+            .map(|answered| ArrangeNextResponse {
+                research_queued: answered.value.research_queued,
+                rev: answered.rev.unwrap_or_default(),
             })
             .map_err(CommandError::from)
     })

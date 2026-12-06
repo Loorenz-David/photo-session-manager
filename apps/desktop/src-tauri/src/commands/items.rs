@@ -46,135 +46,22 @@ pub struct CommandId(pub i64);
 
 impl From<Error> for CommandError {
     fn from(error: Error) -> Self {
-        let mut data = BTreeMap::new();
-        let code = match &error {
-            Error::TemplateExists => "template_exists",
-            Error::TemplateImageUnreadable => "template_image_unreadable",
-            Error::NoTemplate => "no_template",
-            Error::ShotFilled => "shot_filled",
-            Error::SessionChanged => "session_changed",
-            Error::NotInTemplate => "not_in_template",
-            Error::PairingUnknown => "pairing_unknown",
-            Error::PhonePortInvalid => "phone_port_invalid",
-            Error::NothingToShift => "nothing_to_shift",
-            Error::NothingToExport => "nothing_to_export",
-            Error::DeleteRefused(_) => "delete_refused",
-            Error::FilesBusy(_) => "files_busy",
-            Error::CompositionInvalid { reason } => {
-                data.insert("reason".into(), reason.clone());
-                "composition_invalid"
-            }
-            Error::FrameUnknown => "frame_unknown",
-            Error::CompositionChanged => "composition_changed",
-            Error::NeedsReview { photos } => {
-                data.insert("photos".into(), photos.join(", "));
-                "needs_review"
-            }
-            Error::SkuCollision { existing_sku } => {
-                data.insert("existing_sku".into(), existing_sku.clone());
-                "sku_collision"
-            }
-            Error::SkuInShop { sku } => {
-                data.insert("sku".into(), sku.clone());
-                "sku_in_shop"
-            }
-            Error::NoIntegration => "no_integration",
-            Error::SeveralProductsCarrySku { sku } => {
-                data.insert("sku".into(), sku.clone());
-                "several_products_carry_sku"
-            }
-            Error::ForeignMediaAdded { n } => {
-                data.insert("n".into(), n.to_string());
-                "foreign_media_added"
-            }
-            Error::GalleryVerification => "gallery_verification",
-            Error::UploadIncomplete => "upload_incomplete",
-            Error::RelativePath => "relative_path",
-            Error::InvalidValue(_) => "invalid_value",
-            Error::SourceLinkUnavailable => "source_link_unavailable",
-            Error::NotFound(_) => "not_found",
-            Error::Timeout => "timeout",
-            Error::Io(_) => "io",
-            Error::InvalidData(_) => "invalid_data",
-            Error::Provider(_) => "provider",
-            Error::EditorWaitExpired(_) => "editor_wait_expired",
-            Error::SuggestionsChanged => "suggestions_changed",
-            Error::TargetHasRaw => "target_has_raw",
-            Error::TargetPublished => "target_published",
-            Error::NothingToUndo => "nothing_to_undo",
-            Error::NothingToRedo => "nothing_to_redo",
-            Error::StepCannotApply { label, reason, .. } => {
-                data.insert("label".into(), label.clone());
-                data.insert("reason".into(), reason.clone());
-                "step_cannot_apply"
-            }
-            Error::CaptureFolderNotSet => "capture_folder_not_set",
-            Error::CameraNotConnected => "camera_not_connected",
-            Error::FocusUnsupported => "focus_unsupported",
-            Error::ReconnectOnCableRefused => "reconnect_on_cable_refused",
-            Error::SidecarUnavailable => "sidecar_unavailable",
-            Error::SupportArchiveInvalid { file } => {
-                data.insert("file".into(), file.clone());
-                "support_archive_invalid"
-            }
-            Error::SupportVersionUnsupported { version } => {
-                data.insert("version".into(), version.clone());
-                "support_version_unsupported"
-            }
-            Error::SupportNotInstalled => "support_not_installed",
-            Error::FingerprintNotPending => "fingerprint_not_pending",
-            Error::FingerprintChanged => "fingerprint_changed",
-            Error::EditorLaunchDeferred => "editor_launch_deferred",
-            Error::TakeBackBlocked { reason } => {
-                data.insert("reason".into(), reason.clone());
-                "take_back_blocked"
-            }
-            Error::TakeBackFailed { step, cause } => {
-                // `data` is a string map: the step arrives as "2"…"5" (P48 L18).
-                data.insert("step".into(), step.to_string());
-                data.insert("cause".into(), cause.clone());
-                "take_back_failed"
-            }
-            Error::HooksNotInstalled => "hooks_not_installed",
-            Error::RecipeMissing { name } => {
-                data.insert("name".into(), name.clone());
-                "recipe_missing"
-            }
-            Error::TagVerification => "tag_verification",
-            Error::VariantNotFound => "variant_not_found",
-            Error::DocumentNotOpen => "document_not_open",
-            Error::DocumentNotFront => "document_not_front",
-            Error::DocumentNotSession => "document_not_session",
-            Error::RawChanged { photo_id } => {
-                data.insert("photo_id".into(), photo_id.to_string());
-                "raw_changed"
-            }
-            Error::RawMissing { photo_id } => {
-                data.insert("photo_id".into(), photo_id.to_string());
-                "raw_missing"
-            }
-            Error::AttributeVerification { keys } => {
-                data.insert("keys".into(), keys.join(","));
-                "attribute_verification"
-            }
-            Error::NotConfirmed => "not_confirmed",
-            Error::ShopNotPermitted => "shop_not_permitted",
-            Error::AppNotInstalled => "app_not_installed",
-            Error::CredentialsRejected => "credentials_rejected",
-            Error::ShopDomainInvalid { domain } => {
-                data.insert("domain".into(), domain.clone());
-                "shop_domain_invalid"
-            }
-            Error::FilesCleared => "files_cleared",
-            Error::ImageGone => "image_gone",
-            Error::NotRemote => "not_remote",
-            Error::BringBackRunning => "bring_back_running",
-            Error::BringBackFailed { .. } => "bring_back_failed",
-        };
+        let (code, data) = error.code_and_data();
         Self {
             code: code.into(),
             message: error.to_string(),
             data,
+        }
+    }
+}
+
+/// IA (CR21): an instant command's refusal (a remembered one too) is the same `CommandError`.
+impl From<psm_integrations::instant::Refusal> for CommandError {
+    fn from(refusal: psm_integrations::instant::Refusal) -> Self {
+        Self {
+            code: refusal.code,
+            message: refusal.message,
+            data: refusal.data,
         }
     }
 }

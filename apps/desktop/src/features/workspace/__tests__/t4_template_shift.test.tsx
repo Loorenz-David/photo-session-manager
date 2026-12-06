@@ -51,6 +51,7 @@ const container = (final_no: number, shoot_no: number) => ({
 /** Three containers; `entries` are [photo id, slot, differs]. */
 function view(entries: Array<[number, number | null, boolean]>, can_shift_back: boolean): TemplateView {
   return {
+    rev: 0,
     templated: true,
     template_id: 8,
     containers: [container(1, 2), container(2, 1), container(3, 3)],

@@ -171,6 +171,14 @@ The source-link write is triggered only by a click in the app's own search page.
 - Live logs and the phone's picture (CR6 PB): the phone's picture is paced, never delayed more than 150 ms after a
   frame arrives (`PLAYOUT_DELAY_MS`, a constant); after a stall the newest frame shows. No frame is re-encoded (H3).
 
+## Instant actions, one standard (book `11` "Instant actions, one standard"; `master_plan_corrections.md` §5 IA; CR21)
+- Every photographer-flow action is instant by the standard: the result shows at the tap (the Mac's rules, shared
+  with the phone), the work runs in the background in the order made, each action once (its request id), a refusal
+  undoes only that action with a short reason, and nothing re-reads a whole page per change. Every Mac instant
+  command goes through `psm_integrations::instant::act` (one `action.done` line each). Not made instant (IA10):
+  publishing, export, research runs, the camera's capture, Capture One's own work, the shop's reads and writes, AI
+  calls, deleting a session, Settings saves other than the template editor.
+
 ## Stack and boundaries (`CLAUDE.md`; book `11`; master plan §6.1)
 - Rust is the backend. **No Python in the product** (`11` §Processes: a Python sidecar only for a
   demonstrated need; none exists). `python3` is used only by the pipeline runner's template rendering

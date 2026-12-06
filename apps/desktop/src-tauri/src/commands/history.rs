@@ -6,10 +6,7 @@ use crate::{
     },
     state::AppState,
 };
-use psm_core::{
-    ports::clock::SystemClock,
-    services::history::{Direction, HistoryOutcome, HistoryService},
-};
+use psm_core::services::history::{Direction, HistoryOutcome};
 use serde::Serialize;
 use specta::Type;
 use tauri::{State, Wry};
@@ -32,10 +29,15 @@ pub struct HistoryOutcomeDto {
     pub sessions: Vec<SessionResponse>,
     #[specta(type = Option<specta_typescript::Number>)]
     pub active_photo_id: Option<i64>,
+    /// IA4, IA11 (CR21): the session's revision read after the undo or redo.
+    #[specta(type = specta_typescript::Number)]
+    pub rev: u64,
 }
-impl From<HistoryOutcome> for HistoryOutcomeDto {
-    fn from(out: HistoryOutcome) -> Self {
+impl From<psm_integrations::instant::Answered<HistoryOutcome>> for HistoryOutcomeDto {
+    fn from(answered: psm_integrations::instant::Answered<HistoryOutcome>) -> Self {
+        let out = answered.value;
         Self {
+            rev: answered.rev.unwrap_or_default(),
             label: out.label,
             direction: match out.direction {
                 Direction::Undone => HistoryDirectionDto::Undone,
@@ -45,13 +47,6 @@ impl From<HistoryOutcome> for HistoryOutcomeDto {
             active_photo_id: out.active_photo_id,
         }
     }
-}
-
-/// A21: after an undo or redo (of a move, for one), the photos' files follow their sessions.
-fn follow_files(app: &psm_integrations::AppHandles, outcome: HistoryOutcome) -> HistoryOutcome {
-    let sessions: Vec<i64> = outcome.sessions.iter().map(|s| s.session.id).collect();
-    psm_integrations::photo_files::after_history(app, &sessions);
-    outcome
 }
 
 #[tauri::command]
@@ -76,14 +71,13 @@ pub async fn history_get(
 pub async fn history_undo(
     state: State<'_, AppState>,
     session_id: CommandId,
+    request_id: Option<String>,
 ) -> Result<HistoryOutcomeDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        HistoryService::new(app.store.as_ref(), &SystemClock, app.history.as_ref())
-            .undo(session_id.0)
-            .map(|outcome| follow_files(&app, outcome))
+        psm_integrations::instant::undo(&app, request_id, session_id.0)
             .map(Into::into)
-            .map_err(Into::into)
+            .map_err(CommandError::from)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
@@ -93,14 +87,13 @@ pub async fn history_undo(
 pub async fn history_redo(
     state: State<'_, AppState>,
     session_id: CommandId,
+    request_id: Option<String>,
 ) -> Result<HistoryOutcomeDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        HistoryService::new(app.store.as_ref(), &SystemClock, app.history.as_ref())
-            .redo(session_id.0)
-            .map(|outcome| follow_files(&app, outcome))
+        psm_integrations::instant::redo(&app, request_id, session_id.0)
             .map(Into::into)
-            .map_err(Into::into)
+            .map_err(CommandError::from)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?

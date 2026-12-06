@@ -16,6 +16,7 @@ afterEach(cleanup);
 
 function tableView(rule_name: string | null): TemplateView {
   return {
+    rev: 0,
     templated: true,
     template_id: 8,
     containers: [{

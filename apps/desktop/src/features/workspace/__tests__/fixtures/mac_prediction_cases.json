@@ -1,0 +1,1742 @@
+[
+  {
+    "action": {
+      "kind": "classify",
+      "photo_id": 2,
+      "session_id": 2,
+      "to": "condition"
+    },
+    "after": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 2,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 2,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 2
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "condition",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "classify_condition_from_shot"
+  },
+  {
+    "action": {
+      "kind": "classify",
+      "photo_id": 3,
+      "session_id": 2,
+      "to": "condition"
+    },
+    "after": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "condition",
+            "id": 3,
+            "position": 2
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "classify_condition_from_extra"
+  },
+  {
+    "action": {
+      "kind": "classify",
+      "photo_id": 4,
+      "session_id": 2,
+      "to": "main"
+    },
+    "after": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "main",
+            "id": 4,
+            "position": 4
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "classify_main_from_condition"
+  },
+  {
+    "action": {
+      "kind": "classify",
+      "photo_id": 5,
+      "session_id": 2,
+      "to": "main"
+    },
+    "after": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "main",
+            "id": 5,
+            "position": 4
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "classify_main_from_unreviewed"
+  },
+  {
+    "action": {
+      "kind": "classify",
+      "photo_id": 5,
+      "session_id": 2,
+      "to": "condition"
+    },
+    "after": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "condition",
+            "id": 5,
+            "position": 2
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "classify_condition_from_unreviewed"
+  },
+  {
+    "action": {
+      "kind": "classify",
+      "photo_id": 1,
+      "session_id": 2,
+      "to": "condition"
+    },
+    "after": {
+      "template": {
+        "containers": [],
+        "next_shot": null,
+        "photos": [],
+        "templated": false
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 1
+          },
+          {
+            "classification": "condition",
+            "id": 3,
+            "position": 1
+          },
+          {
+            "classification": "condition",
+            "id": 1,
+            "position": 2
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [],
+        "next_shot": null,
+        "photos": [],
+        "templated": false
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "condition",
+            "id": 3,
+            "position": 1
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "classify_condition_untemplated"
+  },
+  {
+    "action": {
+      "kind": "delete",
+      "photo_id": 1,
+      "session_id": 2
+    },
+    "after": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 2
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "delete_from_shot"
+  },
+  {
+    "action": {
+      "kind": "delete",
+      "photo_id": 3,
+      "session_id": 2
+    },
+    "after": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "delete_from_extra"
+  },
+  {
+    "action": {
+      "kind": "delete",
+      "photo_id": 4,
+      "session_id": 2
+    },
+    "after": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "delete_from_condition"
+  },
+  {
+    "action": {
+      "kind": "delete",
+      "photo_id": 1,
+      "session_id": 2
+    },
+    "after": {
+      "template": {
+        "containers": [],
+        "next_shot": null,
+        "photos": [],
+        "templated": false
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 1
+          },
+          {
+            "classification": "condition",
+            "id": 3,
+            "position": 1
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [],
+        "next_shot": null,
+        "photos": [],
+        "templated": false
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "condition",
+            "id": 3,
+            "position": 1
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "delete_untemplated"
+  },
+  {
+    "action": {
+      "kind": "undo",
+      "photo_id": 2,
+      "place": {
+        "classification": "main",
+        "position": 2,
+        "slot": 2
+      },
+      "session_id": 2
+    },
+    "after": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 2,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 2,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 2
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "condition",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "undo_classify_condition_from_shot"
+  },
+  {
+    "action": {
+      "kind": "redo",
+      "photo_id": 2,
+      "place": {
+        "classification": "condition",
+        "position": 2,
+        "slot": null
+      },
+      "session_id": 2
+    },
+    "after": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 2,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 2
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "condition",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "before": {
+      "template": {
+        "containers": [
+          {
+            "final_no": 1,
+            "id": 1,
+            "shoot_no": 1
+          },
+          {
+            "final_no": 2,
+            "id": 2,
+            "shoot_no": 2
+          },
+          {
+            "final_no": 3,
+            "id": 3,
+            "shoot_no": 3
+          }
+        ],
+        "next_shot": 3,
+        "photos": [
+          {
+            "photo_id": 1,
+            "slot": 1
+          },
+          {
+            "photo_id": 2,
+            "slot": 2
+          },
+          {
+            "photo_id": 3,
+            "slot": null
+          },
+          {
+            "photo_id": 4,
+            "slot": null
+          },
+          {
+            "photo_id": 5,
+            "slot": null
+          }
+        ],
+        "templated": true
+      },
+      "view": {
+        "photos": [
+          {
+            "classification": "main",
+            "id": 1,
+            "position": 1
+          },
+          {
+            "classification": "main",
+            "id": 2,
+            "position": 2
+          },
+          {
+            "classification": "main",
+            "id": 3,
+            "position": 3
+          },
+          {
+            "classification": "condition",
+            "id": 4,
+            "position": 1
+          },
+          {
+            "classification": "unreviewed",
+            "id": 5,
+            "position": null
+          }
+        ],
+        "session": {
+          "id": 2
+        }
+      }
+    },
+    "name": "redo_after_undo"
+  }
+]

@@ -74,6 +74,7 @@ Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yy
 (or `<PSM_DATA_DIR>/logs/`). Secrets are redacted. Useful greps:
 | Line | Meaning |
 |---|---|
+| `action.done kind=<command> subject=session:<id> request=<id>\|- ms=<n> outcome=ok\|refused:<code>[ repeat=true]` (`psm::instant`, CR21 IA9) | one Mac instant command ended (`photos_classify`, `photos_delete`, `history_undo`, `history_redo`, `session_arrange_next`): `ms` is its time in the background from the command's start; `repeat=true` = a remembered id answered again without acting. **An action felt slow:** find its `action.done` line and read `ms` |
 | `app.quit clean=<true\|false> ms=<n> left=<names\|->` (`psm::app`, CR18 QT2) | the app quit: whether every stop (`phone`, `camera`) finished within 4 s, how long it took, and which were still running (the process ended anyway). No line at all means the quit did not reach the exit hook (a crash or a force quit) |
 | `app.quit forced after_ms=<n>` (`psm::app`, CR18 QT2) | the hard bound (6 s) ended the process while something was still running; the line is flushed before the end |
 | `app.quit terminate signal` (`psm::app`, CR18 QT4) | a terminate signal (the installer's polite ask) started the quit, as ⌘Q would |
@@ -190,6 +191,13 @@ rewrite it with `PSM_WRITE_CASES=1 cargo test -p psm-testkit --test suite -- cr1
 run the same command without the variable (it must pass), then make the phone pass `cd apps/desktop && npx vitest run
 src/phone/__tests__/cr13_predict.test.ts`. Picture tokens (`preview`, `example_version`, a quick picture's `v`) are
 written as `"<token>"`.
+
+### The Mac's prediction case file (CR21 IA6)
+`apps/desktop/src/features/workspace/__tests__/fixtures/mac_prediction_cases.json` holds 12 Mac actions (classify,
+delete, undo, redo) with the session view and template view before and after, recorded through
+`psm_integrations::instant`. After changing a Mac rule the workspace predicts, rewrite it with `PSM_WRITE_CASES=1 cargo
+test -p psm-testkit --test suite -- cr21_mac_prediction_cases::`, check the diff, then make `predictWorkspace` pass (`cd
+apps/desktop && npx vitest run src/lib/instant`).
 
 ### How to read a freeze (CR12 DF4)
 Every hop reports, per 10-s window, its longest gap between two frames and how many gaps were ≥ 400 ms. A gap counts in

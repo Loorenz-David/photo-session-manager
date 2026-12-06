@@ -23,6 +23,7 @@ const container = (id: number, final_no: number, shoot_no: number) => ({
 });
 function templateView(framing: TemplateViewDto_Serialize['incoming'][number]['framing']): TemplateViewDto_Serialize {
   return {
+    rev: 0,
     templated: true, template_id: 8, containers: [container(101, 1, 2), container(B, 2, 1)], photos: [], differs: 0, can_shift_back: false,
     next_shot: 2, rule_name: null, item_type: 'Chair',
     incoming: [{ exposure_id: 51, container_id: B, quick_preview_path: '/q/51.jpg', framing }],

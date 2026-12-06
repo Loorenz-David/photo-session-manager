@@ -127,6 +127,7 @@ function photo(id: number, classification: Photo['classification'], extra: Parti
 
 function view(photos: Photo[], sessionId = SESSION): SessionView {
   return {
+    rev: 0,
     session: {
       id: sessionId,
       item_id: sessionId === 1 ? null : ITEM.id,
@@ -168,7 +169,7 @@ function sessionRow(id: number, title: string, status: SessionStatusResponse = '
   };
 }
 
-const reviewed = { sessions: [], active_photo_id: null };
+const reviewed = { sessions: [], active_photo_id: null, rev: 0 };
 
 /** Opens the workspace of `sessionId`; `getSessionView` answers with each view in turn, then keeps the last. */
 async function openWorkspace(views: SessionView[], sessionId = SESSION) {
@@ -346,7 +347,7 @@ describe('C2 undo', () => {
   });
 
   it('C2(b) ⌘Z at 6 000 ms, after the toast has gone, undoes and makes the restored photo active', async () => {
-    vi.mocked(historyUndo).mockResolvedValue({ label: 'Delete 01', direction: 'undone', sessions: [], active_photo_id: 1 });
+    vi.mocked(historyUndo).mockResolvedValue({ label: 'Delete 01', direction: 'undone', sessions: [], active_photo_id: 1, rev: 0 });
     await openWorkspace([view([p, q]), view([q]), view([p, q])]);
     vi.useFakeTimers();
     press('Backspace');
@@ -372,7 +373,7 @@ describe('C2 undo', () => {
   });
 
   it('C2(c) the toast Undo button undoes', async () => {
-    vi.mocked(historyUndo).mockResolvedValue({ label: 'Delete 01', direction: 'undone', sessions: [], active_photo_id: 1 });
+    vi.mocked(historyUndo).mockResolvedValue({ label: 'Delete 01', direction: 'undone', sessions: [], active_photo_id: 1, rev: 0 });
     await openWorkspace([view([p, q]), view([q]), view([p, q])]);
     press('Backspace');
     const deleted = await screen.findByText('Photo denied · Undo ⌘Z');
@@ -510,7 +511,7 @@ describe('C5 Unassigned workspace', () => {
 
   it('C5(d) "Assign product" then picking an item assigns the Unassigned set to it', async () => {
     vi.mocked(searchItems).mockResolvedValue([ITEM]);
-    vi.mocked(assignUnassigned).mockResolvedValue({ sessions: [], active_photo_id: null });
+    vi.mocked(assignUnassigned).mockResolvedValue({ sessions: [], active_photo_id: null, rev: 0 });
     await openUnassigned([]);
     fireEvent.click(screen.getByRole('button', { name: 'Assign product' }));
     fireEvent.change(await screen.findByLabelText('Search items by title or SKU'), { target: { value: 'Oak' } });
