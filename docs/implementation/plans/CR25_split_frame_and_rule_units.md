@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR25 — Split reframe after the full photo; units in set conditions (changelog D33; book 10G §16)
 
-**Tracker:** IMPLEMENTED (2026-12-06, codex) — U1 `b9707849` (FM1–FM5: `made_on` on `composition_set` / `composition_apply` / the phone's route, the fit in `set_unrecorded`, `composition.refused`, `FrameCommit.changed` → `PhotoChanged` at both master sites) · U2 `5d46ced0` (FM6–FM7: the editor follows the frame, every Mac and phone framing save says its frame) · U3 `15976b6c` (CU1–CU5: unit picker, `default_unit`, `convert_measure` in core) · closing gate green once (suite 3,341 ✓, clippy, fmt, sidecar 5/5, typecheck, `npm test` 1,664 ✓); handoff `handoff_CR25_split_frame_and_rule_units_implement_r1.md`.
+**Tracker:** APPROVED (2026-12-06, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the 52 declared paths over U1 `b9707849` / U2 `5d46ced0` / U3 `15976b6c` + closing `e0ce3136` (tracker, Review log, handoff); Review-mode Rust 47/47 ✓ and vitest 1,028/1,029 on clean `90eea7f0` (the one red = the known `p33_split_grid` C4(d) flake, green alone and in 2 workspace re-runs; CR25 touches nothing it reads); all 35 rows have a boundary test that fails on a wrong outcome; every framing save path carries `made_on` (FM7), saves without it behave as before (C1(c), C2(b)), no unit factor in TypeScript, the 1 px rule unchanged, the fixed phone tests and prediction JSONs untouched; no assumption contradicts 10G §16 / §5 FM, CU; H1–H8 hold; 3 backlog notes (`backlog_corrections/CR25_split_frame_and_rule_units.md`); handoff `handoff_CR25_split_frame_and_rule_units_review_r1.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -405,3 +405,51 @@ edits follow from it). `applyComposition` maps each item to `{photo_id, values, 
 
 **Stamp.** Closing gate once, on `15976b6c`: build ✓ · `cargo test --workspace` 3,341 ✓ (0 failed) · clippy ✓ · fmt ✓ ·
 sidecar stub 5/5 ✓ · typecheck ✓ · `npm test` 231 files / 1,664 ✓.
+
+### 2026-12-06 — review r1 (Opus 5.5): APPROVED_WITH_NOTES
+**Perimeter.** `git show --stat` of U1 `b9707849` (16 paths), U2 `5d46ced0` (16), U3 `15976b6c` (20) equals the
+handoff's Files changed; closing `e0ce3136` = plan + handoff. Tree clean at `90eea7f0`.
+**Checks (Review mode, once each).** `cargo test -p psm-testkit --test suite -- cr25_frame_change:: cr25_rule_units::
+cr20_split_reframe:: lv10_phone_composition::` → 47/47 ✓. `npx vitest run src/features/compose src/features/workspace
+src/features/settings src/phone` → 1,028/1,029: the one red is `p33_split_grid.test.tsx` C4(d) (known flake, backlog
+since P35); the file alone 7/7, `src/features/workspace` 138/138 twice; no CR25 file is read by it → not B4. The
+implementer's full closing stamp on `15976b6c` stands (no production file changed since).
+**Verified correct.**
+- FM2: `fit_made_on` (made_on given and ≠ stored, `w`/`h`) runs before `validate` in `set_unrecorded`, the one place
+  `set_made_on`, `apply_made_on` and `set_at_revision_made_on` reach; only the rect changes (`fitted`); the old
+  `set`/`set_at_revision`/`apply` delegate with `None` (FM1 "absent = today"). The "same values" compare uses the
+  fitted values. C1(a)–(d), C2(a)–(b), C3(a) assert stored kind/shape/rect (`refit_rect(…, M)`), revision, origin,
+  history step and the exact refusal code/reason.
+- FM4: `composition.refused photo reason frame made_on|-` on target `psm::composition`, once per validate `Err`, before
+  the command's `action.done`; C4(b)/(c) match the full lines and their order.
+- FM5: `adopt_frame_tx` (now `adopt_frame_one` per photo) compares frame and rect before/after for every photo and
+  excludes `needs_review`; `commit_prepared` and `master_ready` emit `needs_review ∪ changed` (the old `needs_review`
+  emission in `master_ready` moved ahead of `fail_runs`, same set). The preview caller keeps only `needs_review` (it
+  announces already). C5(a)/(b) count exactly one new `PhotoChanged` for Z and read the frame from `session_view`;
+  C5(c) the negative.
+- FM6: `ComposeMode` keys `seenOf` on revision **and** frame; the machine's `Saved`, idle, frame ≠ `state.frame` →
+  `adopt` (frame, values, entry, view). C6(a) fails without either half (the save would say P and not validate on M).
+- FM7, by reading every save site (`grep setComposition|applyComposition|saveComposition|.frame(|applyFrames`): editor
+  saves go through the `Save` effect with the pre-event state's frame (also the Blur flush); grid/menu Split/Normal
+  (single → `state.frame(…, made_on)`, multi → `applyFrames` items), Apply framing (`refitClipboard`'s frame), the lane
+  → `setComposition(…, made_on)` / `applyComposition` items; QF8 stand-in saves still go to the exposure route
+  (`frameQuick`, no `made_on`, QF4); the phone's Reframe save → `made_on` = editor frame; resets and `compose_quick*`
+  carry none. C6(b), C7(a)/(b), C8(a) assert the exact `made_on`.
+- CU1–CU3: picker = `ChoiceSelect` "Unit of condition k", field units in order labelled by `short`, only for measured
+  kinds with units (else the text); it sends parsing values + chosen unit + previous unit as `from_unit`
+  (C13(a)/(b)). `rule_condition_unit_set` = `rule_conditions_set`'s write (condition_of, auto name, save, views) for one
+  index; `from_unit` check for measured kinds; `convert_measure` = v·f(from)/f(to) as exact i-rational, ×10⁴ with half
+  away from zero, `canonical_decimal`; `None` (kept as typed) without a factor. C9(a)–(e), C10(a) assert stored
+  values/units and texts exactly. `default_unit`: preset default (all groups) → most-used valid not-cleared stored unit
+  among the field's units, tie to the earlier unit → first unit; C11(a)–(c) each discriminate one step; C13(c)/(d) the
+  editor's start unit. C12(a)–(d) the owner's case through `session_actions::start` / `fields` with the shop's shapes.
+- Rules: no file under `src/phone/__tests__/` changed except the new file and `lv10_c14a`; prediction JSONs unchanged;
+  no unit factor in TypeScript; `validate`'s 1 px rule (`mechanisms/composition.rs`, `geometry.ts`) untouched. Guide
+  rows (`02`, `04`, `05`) present and accurate.
+- H1–H8: core holds the fit and the conversion, Tauri commands only map DTOs (H8); no platform code in core (`unit_names`
+  is read from the definition, H7); no external write (H1); no pixel or RAW change (H2, H3).
+**Assumptions.** None contradicts 10G §16 or §5 FM/CU (1: save frame = pre-event state; 2: entry re-adopted on frame
+change; 3: `changed` in every branch, read at the two master sites; 4–7: CU2/CU3 readings; 8–10: fixture choices; 11:
+quick saves carry none, FM1).
+**Notes** (`backlog_corrections/CR25_split_frame_and_rule_units.md`): N1 `p33` C4(d) flake recurrence; N2 the phone's
+save fits twice (harmless while `refit_rect` returns a valid rect); N3 tracker actor `codex` for a Claude session.
