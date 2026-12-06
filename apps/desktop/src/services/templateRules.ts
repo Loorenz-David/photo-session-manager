@@ -1,6 +1,6 @@
 // CR9 (corrections master plan §4.10, §5 RE): the property-rule editor's commands. Every write
 // returns the template's whole rule list (in list order); the editor replaces its list with it.
-import { commands, type RuleConditionDto_Serialize, type RuleDto_Serialize, type RuleFieldDto, type RuleShotDto_Serialize } from './bindings';
+import { commands, type RuleConditionDto_Serialize, type RuleDto_Serialize, type RuleFieldDto_Serialize, type RuleShotDto_Serialize } from './bindings';
 import { unwrap } from './sessions';
 import type { Presets } from './templates';
 
@@ -9,7 +9,8 @@ export type RuleTest = 'any_of' | 'yes' | 'no' | 'is' | 'at_least' | 'at_most' |
 export type RuleCondition = RuleConditionDto_Serialize;
 export type RuleShot = RuleShotDto_Serialize;
 export type Rule = RuleDto_Serialize;
-export type RuleField = RuleFieldDto;
+/** CR25 CU2: with `default_unit`, the unit a new condition on a measured field starts in. */
+export type RuleField = RuleFieldDto_Serialize;
 /** One condition as the editor saves it (the property's integration and kind are the definition's). */
 export type ConditionInput = { key: string; test: RuleTest; values: string[]; unit: string | null };
 
@@ -21,6 +22,13 @@ export async function templateRulesReorder(templateId: number, ids: number[]): P
 export async function templateRuleNameSet(ruleId: number, name: string): Promise<Rule[]> { return unwrap(await commands.templateRuleNameSet(ruleId, name)); }
 export async function templateRuleConditionsSet(ruleId: number, conditions: ConditionInput[]): Promise<Rule[]> {
   return unwrap(await commands.templateRuleConditionsSet(ruleId, conditions));
+}
+/**
+ * CU3 (CR25): the unit picker of condition `index`: `condition` (its values typed in `fromUnit`, its new unit) replaces
+ * it; the core converts the numbers (no unit factor lives in TypeScript).
+ */
+export async function templateRuleConditionUnitSet(ruleId: number, index: number, condition: ConditionInput, fromUnit: string): Promise<Rule[]> {
+  return unwrap(await commands.templateRuleConditionUnitSet(ruleId, index, condition, fromUnit));
 }
 /** A type shot as the rule should have it; only the fields that differ from the type's are stored. */
 export async function templateRuleShotSet(ruleId: number, containerId: number, change: { left_out: boolean } & Presets, requestId?: string): Promise<Rule[]> {

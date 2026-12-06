@@ -47,9 +47,9 @@ const c = (id: number, name: string, final_no = id, shoot_no = id) => ({
 const t = (): Template => ({ id: 8, item_type: 'Armchairs', containers: [c(1, 'Front'), c(2, 'Side'), c(3, 'Detail')] });
 const EIGHT = ['1', '2', '3', '4', '5', '6', '7', '8'];
 const FIELDS: RuleField[] = [
-  { key: 'custom.extension_quantity', label: 'Extension Quantity', kind: 'choice', choices: EIGHT, units: [], numeric: true },
-  { key: 'custom.extensions', label: 'Extensions', kind: 'integer', choices: [], units: [], numeric: true },
-  { key: 'custom.table_shape', label: 'Shape', kind: 'choice', choices: ['Round', 'Oval'], units: [], numeric: false },
+  { key: 'custom.extension_quantity', label: 'Extension Quantity', kind: 'choice', choices: EIGHT, units: [], numeric: true, default_unit: null },
+  { key: 'custom.extensions', label: 'Extensions', kind: 'integer', choices: [], units: [], numeric: true, default_unit: null },
+  { key: 'custom.table_shape', label: 'Shape', kind: 'choice', choices: ['Round', 'Oval'], units: [], numeric: false, default_unit: null },
 ];
 const plain = (): RuleShot[] => [
   { container: c(1, 'Front'), mark: 'template', final_index: 1, shoot_index: 1, own_example: false, own_name: null, own_description: null },

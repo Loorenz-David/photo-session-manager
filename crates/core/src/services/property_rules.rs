@@ -5,7 +5,7 @@
 use crate::{
     Result,
     domain::{
-        attribute::{AiStatus, Definition},
+        attribute::{AiStatus, AttributeGroup, CoreType, Definition},
         property_rule::{Field, Properties},
     },
     mechanisms::property_rules::comparable,
@@ -85,6 +85,48 @@ pub fn numeric_keys(
         }
     }
     Ok(keys)
+}
+
+/// CU2 (CR25): the unit a new condition on the measured field `definition` of `item_type` starts
+/// in, the first that applies: (1) the unit of the field's default in the type's attribute presets
+/// (P67; the item form preselects it for a new item), when it is one of the field's units; (2) the
+/// unit most used among the stored, valid, not-cleared values of the field of the type's items,
+/// counting only the field's units, a tie going to the one earlier in the field's units; (3) the
+/// field's first unit. `None` for a field that is not measured or has no units.
+pub fn default_unit(
+    tx: &dyn StoreTx,
+    item_type: &str,
+    definition: &Definition,
+) -> Result<Option<String>> {
+    if !matches!(definition.core_type, CoreType::Dimension | CoreType::Weight) {
+        return Ok(None);
+    }
+    let Some(units) = definition.units().filter(|units| !units.is_empty()) else {
+        return Ok(None);
+    };
+    for group in AttributeGroup::ALL {
+        let Some(preset) = tx.attribute_preset(item_type, group)? else {
+            continue;
+        };
+        let unit = preset
+            .layout
+            .iter()
+            .find(|field| field.key == definition.key)
+            .and_then(|field| field.default.as_ref())
+            .and_then(|default| default.get("unit")?.as_str());
+        if let Some(unit) = unit.filter(|unit| units.contains(unit)) {
+            return Ok(Some(unit.to_owned()));
+        }
+    }
+    let used = tx.measured_units(item_type, &definition.key)?;
+    let mut best: Option<(&str, usize)> = None;
+    for unit in &units {
+        let count = used.iter().filter(|u| u.as_str() == *unit).count();
+        if count > 0 && best.is_none_or(|(_, n)| count > n) {
+            best = Some((unit, count));
+        }
+    }
+    Ok(Some(best.map_or(units[0], |(unit, _)| unit).to_owned()))
 }
 
 /// PR1, PR2 (v7), RE1: the fields a rule of `item_type` may test: every form field of the

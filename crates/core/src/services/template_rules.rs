@@ -20,7 +20,7 @@ use crate::{
     },
     mechanisms::{
         name_key::name_key,
-        property_rules::{fits, number_text, rule_text, state},
+        property_rules::{convert_measure, fits, number_text, rule_text, state},
         template::{Entry, effective, entry_container, left_out, sequences},
     },
     ports::{
@@ -552,6 +552,60 @@ impl<'a> TemplateRulesService<'a> {
         })
     }
 
+    /// CU3 (CR25): the rule's condition at `index` replaced by `input`, whose values were typed in
+    /// `from_unit` and are converted to `input.unit` (measured kinds; MC-A1's factors; values kept
+    /// as typed where a unit has no factor), in one transaction (auto name and views as
+    /// [`Self::rule_conditions_set`]). `InvalidValue` when there is no condition at `index`, or
+    /// `from_unit` is not one of a measured field's units (nothing written).
+    pub fn rule_condition_unit_set(
+        &self,
+        rule_id: i64,
+        index: usize,
+        input: ConditionInput,
+        from_unit: &str,
+    ) -> Result<Vec<RuleView>> {
+        let now = self.clock.now_ms();
+        self.run(|tx| {
+            let (template, mut rule) = Self::rule_of(tx, rule_id)?;
+            if index >= rule.conditions.len() {
+                return Err(invalid("no condition at that place"));
+            }
+            let fields = property_rules::rule_fields(tx, &template.item_type, self.integration)?;
+            let definition = fields.iter().find(|d| d.key == input.key).ok_or_else(|| {
+                Error::InvalidValue(format!("not a property of {}", template.item_type))
+            })?;
+            let kind = definition.core_type;
+            let mut input = input.clone();
+            if matches!(kind, CoreType::Dimension | CoreType::Weight) {
+                if definition
+                    .units()
+                    .is_some_and(|units| !units.contains(&from_unit))
+                {
+                    return Err(invalid("not one of the property's units"));
+                }
+                if let Some(to) = input.unit.clone().filter(|to| to != from_unit) {
+                    input.values = input
+                        .values
+                        .into_iter()
+                        .map(|value| match number_text(&value) {
+                            Some(number) => {
+                                convert_measure(kind, definition, &number, from_unit, &to)
+                                    .unwrap_or(number)
+                            }
+                            None => value,
+                        })
+                        .collect();
+                }
+            }
+            let condition = condition_of(input, definition)?;
+            rule.conditions[index] = condition;
+            let props = form_properties(tx, &template.item_type, self.integration)?;
+            rule.auto_name = rule_text(&rule.conditions, &props);
+            tx.template_rule_save(&rule, now)?;
+            self.view(tx, template.id)
+        })
+    }
+
     pub fn rule_shot_set(
         &self,
         rule_id: i64,
@@ -886,6 +940,22 @@ impl<'a> TemplateRulesService<'a> {
     /// RE1, PR1: the properties a rule of `item_type` may test (the editor's picker).
     pub fn rule_fields(&self, item_type: &str) -> Result<Vec<Definition>> {
         self.run(|tx| property_rules::rule_fields(tx, item_type, self.integration))
+    }
+
+    /// CU2 (CR25): each measured rule field's default unit (key → unit) for `item_type`.
+    pub fn default_units(
+        &self,
+        item_type: &str,
+    ) -> Result<std::collections::BTreeMap<String, String>> {
+        self.run(|tx| {
+            let mut out = std::collections::BTreeMap::new();
+            for definition in property_rules::rule_fields(tx, item_type, self.integration)? {
+                if let Some(unit) = property_rules::default_unit(tx, item_type, &definition)? {
+                    out.insert(definition.key, unit);
+                }
+            }
+            Ok(out)
+        })
     }
 
     /// NC5 (CR19): the keys of `rule_fields`, in their order, whose field compares as a number (what

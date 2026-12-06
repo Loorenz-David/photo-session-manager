@@ -2409,6 +2409,22 @@ impl StoreTx for SqliteTx<'_> {
             .map_err(db)?;
         rows.collect::<rusqlite::Result<Vec<String>>>().map_err(db)
     }
+    fn measured_units(&self, item_type: &str, key: &str) -> Result<Vec<String>> {
+        let mut stmt = self
+            .tx
+            .prepare("SELECT v.value FROM attribute_values v JOIN items i ON i.id=v.item_id WHERE i.item_type=?1 AND v.key=?2 AND v.valid=1 AND (v.ai_status IS NULL OR v.ai_status<>'cleared') ORDER BY v.item_id")
+            .map_err(db)?;
+        let rows = stmt
+            .query_map(params![item_type, key], |r| r.get::<_, String>(0))
+            .map_err(db)?
+            .collect::<rusqlite::Result<Vec<String>>>()
+            .map_err(db)?;
+        Ok(rows
+            .iter()
+            .filter_map(|text| serde_json::from_str::<serde_json::Value>(text).ok())
+            .filter_map(|value| value.get("unit")?.as_str().map(str::to_owned))
+            .collect())
+    }
     fn put_saved_attribute_value(
         &mut self,
         item_type: &str,

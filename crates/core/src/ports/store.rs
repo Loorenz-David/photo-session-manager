@@ -277,6 +277,9 @@ pub trait StoreTx {
     /// P67 (changelog 46 (4)): the saved values (canonical JSON text) of one field for one item
     /// type, most recently saved first.
     fn saved_attribute_values(&self, item_type: &str, key: &str) -> Result<Vec<String>>;
+    /// CU2 (CR25): the `unit` of each valid, not-cleared stored value of `key` of the items whose
+    /// `item_type` is `item_type` (one entry per value; values without a unit are skipped).
+    fn measured_units(&self, item_type: &str, key: &str) -> Result<Vec<String>>;
     /// Adds the value, or moves it to the top when it is already saved.
     fn put_saved_attribute_value(
         &mut self,

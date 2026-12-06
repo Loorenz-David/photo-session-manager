@@ -425,6 +425,11 @@ export const commands = {
 	templateRulesReorder: (templateId: CommandId, ids: CommandId[]) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rules_reorder", { templateId, ids })),
 	templateRuleNameSet: (ruleId: CommandId, name: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_name_set", { ruleId, name })),
 	templateRuleConditionsSet: (ruleId: CommandId, conditions: ConditionInputDto_Deserialize[]) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_conditions_set", { ruleId, conditions })),
+	/**
+	 *  CU3 (CR25): the unit picker of a set condition: the condition at `index` replaced by
+	 *  `condition`, whose values were typed in `from_unit` and are converted (in core) to its unit.
+	 */
+	templateRuleConditionUnitSet: (ruleId: CommandId, index: number, condition: ConditionInputDto_Deserialize, fromUnit: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_condition_unit_set", { ruleId, index, condition, fromUnit })),
 	templateRuleShotSet: (ruleId: CommandId, containerId: CommandId, change: ShotChangeInputDto_Deserialize, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_set", { ruleId, containerId, change, requestId })),
 	templateRuleShotAdd: (ruleId: CommandId, source: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_add", { ruleId, source })),
 	templateRuleShotRemove: (shotId: CommandId) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_remove", { shotId })),
@@ -440,7 +445,7 @@ export const commands = {
 	templateRuleShotsOrderSet: (ruleId: CommandId, shooting: boolean, ids: CommandId[], requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shots_order_set", { ruleId, shooting, ids, requestId })),
 	/**  CR10 RE1: the set follows the Original's order again in that order. */
 	templateRuleOrderReset: (ruleId: CommandId, shooting: boolean, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_order_reset", { ruleId, shooting, requestId })),
-	templateRuleFields: (itemType: string) => typedError<RuleFieldDto[], CommandError>(__TAURI_INVOKE("template_rule_fields", { itemType })),
+	templateRuleFields: (itemType: string) => typedError<RuleFieldDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_fields", { itemType })),
 	templateRuleKeys: (itemType: string) => typedError<string[], CommandError>(__TAURI_INVOKE("template_rule_keys", { itemType })),
 	templateComparisonsList: (templateId: CommandId) => typedError<ComparisonDto_Serialize[], CommandError>(__TAURI_INVOKE("template_comparisons_list", { templateId })),
 	templateComparisonSet: (templateId: CommandId, ruleId: CommandId | null, containerId: CommandId, otherTemplateId: CommandId, otherRuleId: CommandId | null, otherContainerId: CommandId) => typedError<ComparisonDto_Serialize[], CommandError>(__TAURI_INVOKE("template_comparison_set", { templateId, ruleId, containerId, otherTemplateId, otherRuleId, otherContainerId })),
@@ -2826,7 +2831,10 @@ export type RuleDto_Serialize = {
 };
 
 /**  PR2: a property a rule may test (the editor's property picker). */
-export type RuleFieldDto = {
+export type RuleFieldDto = RuleFieldDto_Serialize | RuleFieldDto_Deserialize;
+
+/**  PR2: a property a rule may test (the editor's property picker). */
+export type RuleFieldDto_Deserialize = {
 	key: string,
 	label: string,
 	kind: string,
@@ -2834,6 +2842,27 @@ export type RuleFieldDto = {
 	units: RuleUnitDto[],
 	/**  NC5 (CR19): the field compares as a number (`numeric_keys`): the editor offers number tests. */
 	numeric: boolean,
+	/**
+	 *  CU2 (CR25): the unit a new condition on this measured field starts in (`null` for other
+	 *  fields): the preset default's unit, else the one the type's values use most, else the first.
+	 */
+	default_unit?: string | null,
+};
+
+/**  PR2: a property a rule may test (the editor's property picker). */
+export type RuleFieldDto_Serialize = {
+	key: string,
+	label: string,
+	kind: string,
+	choices: string[],
+	units: RuleUnitDto[],
+	/**  NC5 (CR19): the field compares as a number (`numeric_keys`): the editor offers number tests. */
+	numeric: boolean,
+	/**
+	 *  CU2 (CR25): the unit a new condition on this measured field starts in (`null` for other
+	 *  fields): the preset default's unit, else the one the type's values use most, else the first.
+	 */
+	default_unit: string | null,
 };
 
 /**  RE1: one shot of a rule (left-out shots included, numbered 0). */

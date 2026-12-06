@@ -8,7 +8,7 @@ use std::cmp::Ordering;
 
 use serde_json::Value as Json;
 
-use crate::domain::attribute::CoreType;
+use crate::domain::attribute::{CoreType, Definition};
 use crate::domain::property_rule::{Condition, ConditionState, Field, Properties, TestKind};
 use crate::mechanisms::name_key::name_key;
 use crate::mechanisms::sameness::{decimal, factor};
@@ -155,10 +155,47 @@ fn scale(a: Ratio, by: Ratio) -> Option<Ratio> {
 
 /// The neutral name (`mm`, `kg` …) whose `unit_names` entry is `code`.
 fn neutral<'a>(field: &'a Field, code: &str) -> Option<&'a str> {
-    let names = field.definition.validations.get("unit_names")?;
+    neutral_of(&field.definition, code)
+}
+
+/// The neutral name (`mm`, `kg` …) of the definition's `unit_names` whose entry is `code`.
+fn neutral_of(definition: &Definition, code: &str) -> Option<&'static str> {
+    let names = definition.validations.get("unit_names")?;
     NEUTRAL_UNITS
         .into_iter()
         .find(|name| names.get(*name).and_then(Json::as_str) == Some(code))
+}
+
+/// CU3 (CR25): `text` (a number typed in `from`) in the unit `to`: v × factor(from) ÷ factor(to)
+/// with MC-A1's factors found through the definition's `unit_names`, as an exact rational written
+/// as a canonical decimal — exact when it ends within 4 fraction digits, else rounded half away
+/// from zero at 4. `None` when `text` is not a number, the kind is not measured, or either unit
+/// has no factor (the caller keeps the value as typed).
+pub fn convert_measure(
+    kind: CoreType,
+    definition: &Definition,
+    text: &str,
+    from: &str,
+    to: &str,
+) -> Option<String> {
+    if !measured(kind) {
+        return None;
+    }
+    let n = decimal(&number_text(text)?)?;
+    let from = factor(kind, neutral_of(definition, from)?)?;
+    let to = factor(kind, neutral_of(definition, to)?)?;
+    let num = n.0.checked_mul(from.0)?.checked_mul(to.1)?;
+    let den = n.1.checked_mul(from.1)?.checked_mul(to.0)?;
+    if den <= 0 {
+        return None;
+    }
+    let scaled = num.checked_mul(10_000)?;
+    let mut q = scaled.abs() / den;
+    if 2 * (scaled.abs() % den) >= den {
+        q += 1;
+    }
+    let sign = if scaled < 0 { "-" } else { "" };
+    canonical_decimal(&format!("{sign}{}.{:04}", q / 10_000, q % 10_000))
 }
 
 /// The value's number in the condition's unit's terms: the pair (value, bound scale) to compare

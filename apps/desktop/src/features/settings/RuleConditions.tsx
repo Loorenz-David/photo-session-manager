@@ -12,6 +12,8 @@ import type { ConditionInput, Rule, RuleCondition, RuleField, RuleTest } from '@
 // between first), the field's own values as ticks plus typed values, a comma as the decimal sign.
 
 // CR19 NC6 (10G §14): number tests for number fields and for choice / text fields whose values are numbers.
+// CR25 CU1–CU2 (10G §16 decision 1): a measured condition's unit is a picker; a new one starts in the field's default
+// unit. Changing the unit sends the numbers typed with the unit they were typed in: the core converts them (CU3).
 
 const TEST_LABELS: Record<RuleTest, string> = {
   any_of: 'is any of', yes: 'is yes', no: 'is no', is: 'is', at_least: 'at least', at_most: 'at most', between: 'between',
@@ -42,6 +44,10 @@ const input = (c: Pick<RuleCondition, 'key' | 'test' | 'values' | 'unit'>): Cond
 const shown = (c: Pick<RuleCondition, 'test' | 'values'>): Draft =>
   c.test === 'yes' || c.test === 'no' ? { test: 'any_of', values: [c.test] } : { test: c.test as RuleTest, values: c.values };
 
+/** CU2 (CR25): the unit a new condition on `field` starts in (`null` for a field that is not measured). */
+const startUnit = (field: RuleField): string | null =>
+  MEASURE_KINDS.includes(field.kind) ? field.default_unit ?? field.units[0]?.code ?? null : null;
+
 /** Whether the values are enough for the test (PR4's count; numbers must parse). */
 function complete(test: RuleTest, values: string[]): boolean {
   if (test === 'yes' || test === 'no') return true;
@@ -52,9 +58,9 @@ function complete(test: RuleTest, values: string[]): boolean {
 
 type Draft = { test: RuleTest; values: string[] };
 
-function ConditionRow({ index, condition, itemType, fields, onSave, onRemove }:
+function ConditionRow({ index, condition, itemType, fields, onSave, onUnit, onRemove }:
   { index: number; condition: RuleCondition; itemType: string; fields: RuleField[];
-    onSave: (next: ConditionInput) => void; onRemove: () => void }) {
+    onSave: (next: ConditionInput) => void; onUnit: (next: ConditionInput, fromUnit: string) => void; onRemove: () => void }) {
   const k = index + 1;
   const field = fields.find(f => f.key === condition.key);
   const kind = condition.state === 'unavailable' ? condition.kind : field?.kind ?? condition.kind;
@@ -64,6 +70,18 @@ function ConditionRow({ index, condition, itemType, fields, onSave, onRemove }:
   useEffect(() => { setDraft(shown(condition)); }, [condition.test, condition.values]);
   const unit = condition.unit ?? field?.units[0]?.code ?? null;
   const unitShort = unit ? field?.units.find(u => u.code === unit)?.short ?? unit : null;
+  // CU1: the unit as a picker of the field's units (a field that is unavailable, or has no units, keeps the text).
+  const unitChoices = condition.state !== 'unavailable' && field && MEASURE_KINDS.includes(kind)
+    ? field.units.map(u => ({ value: u.code, label: u.short })) : [];
+  const unitOf = () => unitChoices.length > 0 && unit
+    ? <ChoiceSelect className="rule-condition-unit h-8 w-20" aria-label={`Unit of condition ${k}`} value={unit} choices={unitChoices}
+      onValueChange={next => {
+        if (!next || next === unit) return;
+        // CU3: the values that parse, typed in the unit shown until now; the core converts them.
+        const values = draft.values.map(v => numberText(v ?? '')).filter((v): v is string => v !== null);
+        onUnit({ key: condition.key, test: draft.test, values, unit: next }, unit);
+      }} />
+    : unitShort && <span className="rule-condition-unit text-sm">{unitShort}</span>;
   const save = (next: Draft) => {
     setDraft(next);
     // Ticks and chips always save, even down to no value (RE1 stores it incomplete); numbers wait until they parse.
@@ -133,15 +151,15 @@ function ConditionRow({ index, condition, itemType, fields, onSave, onRemove }:
           inputMode={numbers ? 'decimal' : undefined}
           onChange={event => { setTyped(event.target.value); if (!event.target.value.trim()) setNotNumber(false); }}
           onBlur={addTyped} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addTyped(); } }} />
-        {unitShort && MEASURE_KINDS.includes(kind) && <span className="rule-condition-unit text-sm">{unitShort}</span>}
+        {MEASURE_KINDS.includes(kind) && unitOf()}
       </div>
     </div>;
   } else if (draft.test === 'between') {
     value = <div className="rule-condition-numbers flex items-center gap-2">{numberField(0, 'From')}<span aria-hidden>–</span>{numberField(1, 'To')}
-      {unitShort && <span className="rule-condition-unit text-sm">{unitShort}</span>}</div>;
+      {unitOf()}</div>;
   } else if (draft.test !== 'yes' && draft.test !== 'no') {
     value = <div className="rule-condition-numbers flex items-center gap-2">{numberField(0, `Value of condition ${k}`)}
-      {unitShort && <span className="rule-condition-unit text-sm">{unitShort}</span>}</div>;
+      {unitOf()}</div>;
   }
 
   return <li className="rule-condition" data-testid={`rule-condition-${k}`}>
@@ -150,7 +168,7 @@ function ConditionRow({ index, condition, itemType, fields, onSave, onRemove }:
         onValueChange={key => {
           const next = fields.find(f => f.key === key);
           if (!next || key === condition.key) return;
-          onSave({ key, test: testsOf(next.kind, next.numeric)[0], values: [], unit: MEASURE_KINDS.includes(next.kind) ? next.units[0]?.code ?? null : null });
+          onSave({ key, test: testsOf(next.kind, next.numeric)[0], values: [], unit: startUnit(next) });
         }} />
       <ChoiceSelect aria-label={`Condition ${k}`} value={draft.test} choices={tests} onValueChange={changeTest} />
       {value}
@@ -176,8 +194,10 @@ function NewConditionRow({ index, fields, onChoose, onRemove }:
   </li>;
 }
 
-export function RuleConditions({ rule, itemType, fields, fieldsFailed = false, onSave }:
-  { rule: Rule; itemType: string; fields: RuleField[]; fieldsFailed?: boolean; onSave: (conditions: ConditionInput[]) => void }) {
+export function RuleConditions({ rule, itemType, fields, fieldsFailed = false, onSave, onUnit }:
+  { rule: Rule; itemType: string; fields: RuleField[]; fieldsFailed?: boolean; onSave: (conditions: ConditionInput[]) => void;
+    /** CU1, CU3 (CR25): condition `index` in another unit; its values were typed in `fromUnit`. */
+    onUnit: (index: number, condition: ConditionInput, fromUnit: string) => void }) {
   // A new rule shows one empty row at once.
   const [extra, setExtra] = useState(rule.conditions.length === 0 ? 1 : 0);
   const stored = rule.conditions.map(input);
@@ -186,11 +206,12 @@ export function RuleConditions({ rule, itemType, fields, fieldsFailed = false, o
       {rule.conditions.map((condition, index) => <ConditionRow key={`${index}-${condition.key}`} index={index} condition={condition}
         itemType={itemType} fields={fields}
         onSave={next => onSave(stored.map((c, i) => i === index ? next : c))}
+        onUnit={(next, fromUnit) => onUnit(index, next, fromUnit)}
         onRemove={() => onSave(stored.filter((_, i) => i !== index))} />)}
       {Array.from({ length: extra }, (_, n) => <NewConditionRow key={`new-${n}`} index={rule.conditions.length + n} fields={fields}
         onChoose={field => {
           setExtra(count => Math.max(0, count - 1));
-          onSave([...stored, { key: field.key, test: testsOf(field.kind, field.numeric)[0], values: [], unit: MEASURE_KINDS.includes(field.kind) ? field.units[0]?.code ?? null : null }]);
+          onSave([...stored, { key: field.key, test: testsOf(field.kind, field.numeric)[0], values: [], unit: startUnit(field) }]);
         }}
         onRemove={() => setExtra(count => Math.max(0, count - 1))} />)}
     </ul>

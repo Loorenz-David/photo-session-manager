@@ -234,6 +234,15 @@ wrapper `services/search.ts`. Saved pages:
   booleans); number chips and number fields go through `numberText` (dot or one comma, sent with a dot; a typed chip that
   does not parse shows "Not a number"). `SetBar.tsx` passes `fieldsFailed` when `templateRuleFields` rejects: "Fields could
   not be read", "+ condition" disabled, stored rows show their own property.
+- **Units in set conditions (CR25 CU1–CU5; book 10G §16 decision 1).** A condition on a measured field (`dimension`,
+  `weight`) with units shows its unit as a `ChoiceSelect` "Unit of condition <k>" (the field's units in order, labelled by
+  `short`); an unavailable field or one without units keeps the unit text. Picking another unit calls
+  `templateRuleConditionUnitSet(rule, index, condition, fromUnit)` (`SetBar` → command `template_rule_condition_unit_set`
+  → `TemplateRulesService::rule_condition_unit_set`): the numbers typed in `fromUnit` are converted in core by
+  `mechanisms::property_rules::convert_measure` (MC-A1's factors through `unit_names`; exact, else 4 places half away
+  from zero; kept as typed for a unit without a factor such as `FEET`). No unit factor exists in TypeScript. A new
+  condition starts in `RuleFieldDto.default_unit` (`services::property_rules::default_unit`: the type's preset default's
+  unit, else the unit the type's stored values use most (`StoreTx::measured_units`), else the field's first unit).
 - **Number conditions (CR19 NC1–NC8; book 10G §14).** `TestKind` gains `greater_than` and `less_than` (9 in `ALL`).
   `fits`: number kinds take `any_of` and the six number tests (is, greater than, less than, at least, at most, between);
   `choice` and `text` take `any_of` and the same six, compared as numbers (a JSON string `number_text` reads; anything

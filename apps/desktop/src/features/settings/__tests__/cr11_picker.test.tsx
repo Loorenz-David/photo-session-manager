@@ -46,12 +46,12 @@ const c = (id: number, name: string, final_no = id, shoot_no = id) => ({
 });
 const t = (): Template => ({ id: 8, item_type: 'Armchairs', containers: [c(1, 'Front'), c(2, 'Side'), c(3, 'Detail')] });
 const FIELDS: RuleField[] = [
-  { key: 'product.title', label: 'Title', kind: 'text', choices: [], units: [], numeric: false },
-  { key: 'custom.extensions', label: 'Extensions', kind: 'integer', choices: [], units: [], numeric: true },
-  { key: 'custom.table_shape', label: 'Shape', kind: 'choice', choices: ['Round', 'Square', 'Oval'], units: [], numeric: false },
-  { key: 'custom.width', label: 'Width', kind: 'dimension', choices: [], units: [{ code: 'CENTIMETERS', short: 'cm' }, { code: 'MILLIMETERS', short: 'mm' }], numeric: true },
-  { key: 'custom.folding', label: 'Folding', kind: 'boolean', choices: [], units: [], numeric: false },
-  { key: 'custom.notes', label: 'Notes', kind: 'textarea', choices: [], units: [], numeric: false },
+  { key: 'product.title', label: 'Title', kind: 'text', choices: [], units: [], numeric: false, default_unit: null },
+  { key: 'custom.extensions', label: 'Extensions', kind: 'integer', choices: [], units: [], numeric: true, default_unit: null },
+  { key: 'custom.table_shape', label: 'Shape', kind: 'choice', choices: ['Round', 'Square', 'Oval'], units: [], numeric: false, default_unit: null },
+  { key: 'custom.width', label: 'Width', kind: 'dimension', choices: [], units: [{ code: 'CENTIMETERS', short: 'cm' }, { code: 'MILLIMETERS', short: 'mm' }], numeric: true, default_unit: null },
+  { key: 'custom.folding', label: 'Folding', kind: 'boolean', choices: [], units: [], numeric: false, default_unit: null },
+  { key: 'custom.notes', label: 'Notes', kind: 'textarea', choices: [], units: [], numeric: false, default_unit: null },
 ];
 const plain = (): RuleShot[] => [
   { container: c(1, 'Front'), mark: 'template', final_index: 1, shoot_index: 1, own_example: false, own_name: null, own_description: null },

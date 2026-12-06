@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
-  templateRuleAdd, templateRuleConditionsSet, templateRuleDelete, templateRuleFields, templateRuleNameSet, templateRulesReorder,
+  templateRuleAdd, templateRuleConditionUnitSet, templateRuleConditionsSet, templateRuleDelete, templateRuleFields, templateRuleNameSet, templateRulesReorder,
   type Rule, type RuleField,
 } from '@/services/templateRules';
 import { RuleConditions } from './RuleConditions';
@@ -146,7 +146,8 @@ export function SetBar({ templateId, itemType, sets, failed, open, onOpen, chang
           <DeleteSetButton name={current.display_name} onDelete={() => void change(() => templateRuleDelete(current.id))} />
         </div>
         <RuleConditions key={current.id} rule={current} itemType={itemType} fields={fields} fieldsFailed={fieldsFailed}
-          onSave={conditions => void change(() => templateRuleConditionsSet(current.id, conditions))} />
+          onSave={conditions => void change(() => templateRuleConditionsSet(current.id, conditions))}
+          onUnit={(index, condition, fromUnit) => void change(() => templateRuleConditionUnitSet(current.id, index, condition, fromUnit))} />
       </div>
       : <p className="health-detail">A set changes the shots for items with given properties. Items that match no set use the Original.</p>}
   </section>;

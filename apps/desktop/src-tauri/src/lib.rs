@@ -3479,6 +3479,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::templates::template_rules_reorder,
         commands::templates::template_rule_name_set,
         commands::templates::template_rule_conditions_set,
+        commands::templates::template_rule_condition_unit_set,
         commands::templates::template_rule_shot_set,
         commands::templates::template_rule_shot_add,
         commands::templates::template_rule_shot_remove,

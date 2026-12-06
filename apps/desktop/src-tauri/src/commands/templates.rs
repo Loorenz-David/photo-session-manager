@@ -604,6 +604,9 @@ pub struct RuleFieldDto {
     pub units: Vec<RuleUnitDto>,
     /// NC5 (CR19): the field compares as a number (`numeric_keys`): the editor offers number tests.
     pub numeric: bool,
+    /// CU2 (CR25): the unit a new condition on this measured field starts in (`null` for other
+    /// fields): the preset default's unit, else the one the type's values use most, else the first.
+    pub default_unit: Option<String>,
 }
 #[derive(Deserialize, Type)]
 pub struct ConditionInputDto {
@@ -695,6 +698,7 @@ impl From<Definition> for RuleFieldDto {
             choices: d.choices,
             units,
             numeric: false,
+            default_unit: None,
         }
     }
 }
@@ -829,6 +833,31 @@ pub async fn template_rule_conditions_set(
             })
             .collect::<Result<Vec<_>>>()?;
         s.rule_conditions_set(rule_id.0, inputs).map(rule_dtos)
+    })
+    .await
+}
+/// CU3 (CR25): the unit picker of a set condition: the condition at `index` replaced by
+/// `condition`, whose values were typed in `from_unit` and are converted (in core) to its unit.
+#[tauri::command]
+#[specta::specta]
+pub async fn template_rule_condition_unit_set(
+    state: State<'_, AppState>,
+    rule_id: CommandId,
+    index: u32,
+    condition: ConditionInputDto,
+    from_unit: String,
+) -> std::result::Result<Vec<RuleDto>, CommandError> {
+    rules_run(state, move |s| {
+        let input = ConditionInput {
+            key: condition.key,
+            test: TestKind::parse(&condition.test).ok_or_else(|| {
+                psm_core::Error::InvalidValue("the condition does not fit the property".into())
+            })?,
+            values: condition.values,
+            unit: condition.unit,
+        };
+        s.rule_condition_unit_set(rule_id.0, index as usize, input, &from_unit)
+            .map(rule_dtos)
     })
     .await
 }
@@ -1045,12 +1074,15 @@ pub async fn template_rule_fields(
 ) -> std::result::Result<Vec<RuleFieldDto>, CommandError> {
     rules_run(state, move |s| {
         let numeric = s.numeric_keys(&item_type)?;
+        let default_units = s.default_units(&item_type)?;
         Ok(s.rule_fields(&item_type)?
             .into_iter()
             .map(|d| {
                 let is_numeric = numeric.contains(&d.key);
+                let default_unit = default_units.get(&d.key).cloned();
                 RuleFieldDto {
                     numeric: is_numeric,
+                    default_unit,
                     ..d.into()
                 }
             })
