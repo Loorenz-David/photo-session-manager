@@ -264,7 +264,7 @@ it('cr10_c13b_x_in_a_set_leaves_the_shot_out_without_asking', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Next set' }));
   fireEvent.click(screen.getByRole('button', { name: 'Leave out Front in this set' }));
   await waitFor(() => expect(templateRuleShotSet).toHaveBeenCalledExactlyOnceWith(41, 1,
-    { left_out: true, split: false, shape: null, zoom: 0, frame_position: { x: 50, y: 50 } }));
+    { left_out: true, split: false, shape: null, zoom: 0, frame_position: { x: 50, y: 50 } }, expect.any(String)));
   expect(screen.queryByText(/and its example photo\?/)).not.toBeInTheDocument();
 });
 

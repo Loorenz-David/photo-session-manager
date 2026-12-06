@@ -85,7 +85,7 @@ it('cr17_c16b_shift_moves_ten_pixels_and_the_moves_are_saved_once_they_rest', as
   expect(setPresets).not.toHaveBeenCalled();
   await elapse(1);
   expect(setPresets).toHaveBeenCalledTimes(1);
-  expect(setPresets).toHaveBeenCalledWith(1, { split: false, shape: null, zoom: 40, frame_position: { x: 56, y: 67 } });
+  expect(setPresets).toHaveBeenCalledWith(1, { split: false, shape: null, zoom: 40, frame_position: { x: 56, y: 67 } }, expect.any(String));
 });
 
 it('cr17_c16c_the_crop_stops_at_the_limit', async () => {
@@ -116,5 +116,5 @@ it('cr17_c16e_the_arrows_save_carries_the_zoom_draft_and_drops_the_sliders_save'
   fireEvent.keyDown(element, { key: 'ArrowRight' });
   await elapse(300);
   expect(setPresets).toHaveBeenCalledTimes(1);
-  expect(setPresets).toHaveBeenCalledWith(1, { split: false, shape: null, zoom: 50, frame_position: { x: 51, y: 50 } });
+  expect(setPresets).toHaveBeenCalledWith(1, { split: false, shape: null, zoom: 50, frame_position: { x: 51, y: 50 } }, expect.any(String));
 });

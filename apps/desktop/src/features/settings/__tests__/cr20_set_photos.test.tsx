@@ -85,7 +85,7 @@ it('cr20_c10b_use_the_originals_photo_resets_and_shows_only_with_an_own_photo', 
   vi.mocked(templateRuleTypeExampleReset).mockResolvedValue([sets()]);
   await openSets();
   fireEvent.click(within(card(BACK)).getByRole('button', { name: "Use the Original's photo" }));
-  await waitFor(() => expect(templateRuleTypeExampleReset).toHaveBeenCalledExactlyOnceWith(S, BACK));
+  await waitFor(() => expect(templateRuleTypeExampleReset).toHaveBeenCalledExactlyOnceWith(S, BACK, expect.any(String)));
   await waitFor(() => expect(within(card(BACK)).queryByRole('button', { name: "Use the Original's photo" })).not.toBeInTheDocument());
   expect(within(card(1)).queryByRole('button', { name: "Use the Original's photo" })).not.toBeInTheDocument();
 });
@@ -102,7 +102,7 @@ it('cr20_c10c_the_name_in_a_set_is_the_sets_own_over_the_originals', async () =>
   expect(templateRuleTypeLabelSet).not.toHaveBeenCalled();
   fireEvent.change(name, { target: { value: 'Back, low' } });
   fireEvent.blur(name);
-  await waitFor(() => expect(templateRuleTypeLabelSet).toHaveBeenCalledExactlyOnceWith(S, BACK, 'Back, low', ''));
+  await waitFor(() => expect(templateRuleTypeLabelSet).toHaveBeenCalledExactlyOnceWith(S, BACK, 'Back, low', '', expect.any(String)));
 });
 
 it('cr20_c10d_the_add_tile_names_the_set', async () => {

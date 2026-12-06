@@ -79,7 +79,7 @@ it('cr10_c16a_a_crop_drag_right_after_the_zoom_slider_is_kept', async () => {
   pointer('pointerup', crop, 50, 100);
   await elapse(300);
   expect(setPresets).toHaveBeenCalledTimes(1);
-  expect(setPresets).toHaveBeenCalledWith(1, { split: false, shape: null, zoom: 30, frame_position: { x: 0, y: 50 } });
+  expect(setPresets).toHaveBeenCalledWith(1, { split: false, shape: null, zoom: 30, frame_position: { x: 0, y: 50 } }, expect.any(String));
 });
 
 it('cr10_c16b_the_zoom_save_carries_the_latest_presets', async () => {
@@ -91,6 +91,6 @@ it('cr10_c16b_the_zoom_save_carries_the_latest_presets', async () => {
   await pick(screen.getByRole('combobox', { name: 'Shape container 1' }), '1:1');
   await elapse(300);
   expect(setPresets).toHaveBeenCalledTimes(2);
-  expect(vi.mocked(setPresets).mock.calls[0]).toEqual([1, { split: false, shape: '1:1', zoom: 0, frame_position: { x: 50, y: 50 } }]);
-  expect(vi.mocked(setPresets).mock.calls[1]).toEqual([1, { split: false, shape: '1:1', zoom: 30, frame_position: { x: 50, y: 50 } }]);
+  expect(vi.mocked(setPresets).mock.calls[0]).toEqual([1, { split: false, shape: '1:1', zoom: 0, frame_position: { x: 50, y: 50 } }, expect.any(String)]);
+  expect(vi.mocked(setPresets).mock.calls[1]).toEqual([1, { split: false, shape: '1:1', zoom: 30, frame_position: { x: 50, y: 50 } }, expect.any(String)]);
 });

@@ -67,7 +67,7 @@ it('cr7_c11a_a_drag_moves_the_crop_saves_once_and_never_opens_replace', async ()
   // The browser's click after a drag lands on the crop, inside the Replace photo button.
   fireEvent.click(crop);
   await waitFor(() => expect(setPresets).toHaveBeenCalledTimes(1));
-  expect(setPresets).toHaveBeenCalledWith(3, { split: true, shape: null, zoom: 20, frame_position: { x: 0, y: 50 } });
+  expect(setPresets).toHaveBeenCalledWith(3, { split: true, shape: null, zoom: 20, frame_position: { x: 0, y: 50 } }, expect.any(String));
   expect(pickExampleFiles).not.toHaveBeenCalled();
 });
 
@@ -80,7 +80,7 @@ it('cr7_c11b_the_drag_maps_pixels_to_percent_of_the_room', async () => {
   expect(setPresets).not.toHaveBeenCalled();
   pointer('pointerup', crop, 165, 94);
   await waitFor(() => expect(setPresets).toHaveBeenCalledTimes(1));
-  expect(setPresets).toHaveBeenCalledWith(3, { split: true, shape: null, zoom: 20, frame_position: { x: 75, y: 30 } });
+  expect(setPresets).toHaveBeenCalledWith(3, { split: true, shape: null, zoom: 20, frame_position: { x: 75, y: 30 } }, expect.any(String));
 });
 
 it('cr7_c11c_a_zoom_of_0_has_nothing_to_move', async () => {

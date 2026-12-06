@@ -98,16 +98,16 @@ it('t1_c6d_saves_split_shape_and_zoom_without_a_save_button_and_previews_them', 
   await show();
   expect(card(3).querySelector('[data-side]')).toBeNull();
   fireEvent.click(screen.getByRole('checkbox', { name: 'Split container 3' }));
-  await waitFor(() => expect(setPresets).toHaveBeenCalledWith(3, { split: true, shape: null, zoom: 0, frame_position: { x: 50, y: 50 } }));
+  await waitFor(() => expect(setPresets).toHaveBeenCalledWith(3, { split: true, shape: null, zoom: 0, frame_position: { x: 50, y: 50 } }, expect.any(String)));
   await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Split container 3' })).toBeChecked());
   // The split result is the two square halves, Left and Right, as the session shows it.
   expect(Array.from(card(3).querySelectorAll('[data-side]')).map(side => side.getAttribute('data-side'))).toEqual(['left', 'right']);
   expect(card(3).querySelector('.preset-crop')).toHaveAttribute('data-split');
   await chooseValue(within(card(3)).getByRole('combobox', { name: 'Shape container 3' }), '4:5');
-  await waitFor(() => expect(setPresets).toHaveBeenNthCalledWith(2, 3, { split: true, shape: '4:5', zoom: 0, frame_position: { x: 50, y: 50 } }));
+  await waitFor(() => expect(setPresets).toHaveBeenNthCalledWith(2, 3, { split: true, shape: '4:5', zoom: 0, frame_position: { x: 50, y: 50 } }, expect.any(String)));
   fireEvent.change(screen.getByRole('slider', { name: 'Zoom container 3' }), { target: { value: '20' } });
   expect(screen.getByLabelText('Zoom of container 3')).toHaveTextContent('20 % · 1.25×');
-  await waitFor(() => expect(setPresets).toHaveBeenNthCalledWith(3, 3, { split: true, shape: '4:5', zoom: 20, frame_position: { x: 50, y: 50 } }));
+  await waitFor(() => expect(setPresets).toHaveBeenNthCalledWith(3, 3, { split: true, shape: '4:5', zoom: 20, frame_position: { x: 50, y: 50 } }, expect.any(String)));
   expect(setPresets).toHaveBeenCalledTimes(3);
   expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument();
 });
@@ -133,7 +133,7 @@ it('t1_c6e_shooting_order_shows_cards_by_shot_and_a_drop_saves_the_new_shooting_
   expect(within(card(2)).getByLabelText('Final image 2')).toBeInTheDocument();
   // Container 3 dragged onto the first place of the route.
   act(() => drag.end!({ active: { id: 3 }, over: { id: 2 } }));
-  await waitFor(() => expect(setShootingOrder).toHaveBeenCalledExactlyOnceWith(8, [3, 2, 1]));
+  await waitFor(() => expect(setShootingOrder).toHaveBeenCalledExactlyOnceWith(8, [3, 2, 1], expect.any(String)));
   expect(reorderContainers).not.toHaveBeenCalled();
   await waitFor(() => expect(cardIds()).toEqual([3, 1, 2]));
 });
@@ -142,7 +142,7 @@ it('t1_c6f_a_drop_in_final_order_reorders_the_final_containers', async () => {
   vi.mocked(reorderContainers).mockResolvedValue(t([c(1,1),c(3,2),c(2,3)]));
   await show();
   act(() => drag.end!({ active: { id: 3 }, over: { id: 2 } }));
-  await waitFor(() => expect(reorderContainers).toHaveBeenCalledExactlyOnceWith(8, [1, 3, 2]));
+  await waitFor(() => expect(reorderContainers).toHaveBeenCalledExactlyOnceWith(8, [1, 3, 2], expect.any(String)));
   expect(setShootingOrder).not.toHaveBeenCalled();
   act(() => drag.end!({ active: { id: 1 }, over: null }));
   expect(reorderContainers).toHaveBeenCalledTimes(1);
@@ -183,12 +183,12 @@ it('t1_c6i_names_and_describes_a_container', async () => {
   const name = within(card(2)).getByRole('textbox', { name: 'Name of container 2' });
   fireEvent.change(name, { target: { value: 'Front, low' } });
   fireEvent.blur(name);
-  await waitFor(() => expect(setLabel).toHaveBeenCalledExactlyOnceWith(2, 'Front, low', ''));
+  await waitFor(() => expect(setLabel).toHaveBeenCalledExactlyOnceWith(2, 'Front, low', '', expect.any(String)));
   await waitFor(() => expect(within(card(2)).getByRole('button', { name: 'Description, Front, low' })).toBeInTheDocument());
   fireEvent.click(within(card(2)).getByRole('button', { name: 'Description, Front, low' }));
   fireEvent.change(await screen.findByRole('textbox', { name: 'Description of Front, low' }), { target: { value: 'Kneel at seat height.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save description' }));
-  await waitFor(() => expect(setLabel).toHaveBeenNthCalledWith(2, 2, 'Front, low', 'Kneel at seat height.'));
+  await waitFor(() => expect(setLabel).toHaveBeenNthCalledWith(2, 2, 'Front, low', 'Kneel at seat height.', expect.any(String)));
   // An unchanged name is not written again.
   fireEvent.blur(within(card(2)).getByRole('textbox', { name: 'Name of container 2' }));
   expect(setLabel).toHaveBeenCalledTimes(2);

@@ -11,7 +11,7 @@ import {
   type Rule, type RuleField,
 } from '@/services/templateRules';
 import { RuleConditions } from './RuleConditions';
-import { moved } from './TemplatesSection';
+import { moved, type WriteOptions } from './TemplatesSection';
 
 // CR10 RE5 (book 10G §12 rules 1–2): the set bar above the cards. The Original first, then the
 // template's sets (code: rules) in priority order; the open set's name, conditions and delete are
@@ -56,10 +56,14 @@ function SetRow({ set, current, onOpen }: { set: Rule; current: boolean; onOpen:
   </li>;
 }
 
-export function SetBar({ templateId, itemType, sets, failed, open, onOpen, onSets, change }:
+/**
+ * CR22: every write goes through `change`, the template's lane (`TemplatesSection`): one at a time, the answer becoming
+ * the stored sets; the new priority is shown at once (predicted) while its write waits.
+ */
+export function SetBar({ templateId, itemType, sets, failed, open, onOpen, change }:
   { templateId: number; itemType: string; sets: Rule[] | null; failed: boolean; open: number | null;
-    onOpen: (id: number | null) => void; onSets: (sets: Rule[]) => void;
-    change: (op: () => Promise<Rule[]>) => Promise<Rule[] | null> }) {
+    onOpen: (id: number | null) => void;
+    change: (op: (requestId: string) => Promise<Rule[]>, options?: WriteOptions<Rule[]>) => Promise<Rule[] | null> }) {
   const [fields, setFields] = useState<RuleField[]>([]);
   const [fieldsFailed, setFieldsFailed] = useState(false);
   const [listOpen, setListOpen] = useState(false);
@@ -91,9 +95,11 @@ export function SetBar({ templateId, itemType, sets, failed, open, onOpen, onSet
     if (!sets || !event.over) return;
     const ids = moved(sets.map(s => s.id), Number(event.active.id), Number(event.over.id));
     if (!ids) return;
-    // Show the new priority at once; the stored sets replace it when the write returns.
-    onSets(ids.map(id => sets.find(s => s.id === id)!));
-    void change(() => templateRulesReorder(templateId, ids));
+    // Shown at once; the stored sets replace it when the write is answered.
+    void change(() => templateRulesReorder(templateId, ids), {
+      key: 'sets-order',
+      predict: stored => [...ids.flatMap(id => stored.filter(s => s.id === id)), ...stored.filter(s => !ids.includes(s.id))],
+    });
   };
   const saveName = (set: Rule, value: string) => { if (value.trim() !== (set.name ?? '')) void change(() => templateRuleNameSet(set.id, value)); };
 

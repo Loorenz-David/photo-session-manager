@@ -164,6 +164,16 @@ wrapper `services/search.ts`. Saved pages:
   (`services/templates.rs`) over the `Store` port; every change is its own write (no Save). Example images
   are JPEG copies under `<data>/templates/<template id>/<uuid>.jpg` (`ImageOpsImpl::thumbnail`; the webview
   reads that folder through the asset protocol), shown black and white.
+- **The editor's lane (CR22·U4; book 11 decision 3 "the template editor's saves"; IA1, IA2, IA5, IA12).**
+  `TemplatesSection.tsx` keeps one `Lane` per template, subject `template:<id>`, for both stored parts (the template
+  and its sets, `TemplateWrite.part`). `change` / `ruleChange` (and `SetBar`'s writes, through its `change` prop) add a
+  write with an optional `predict` over the stored part and an optional IA12 `key` (one card's presets, one label, one
+  order: a newer write withdraws an unsent older one); the shown template and sets are the stored ones with the pending
+  predictions folded in order. Predicted: the Original's presets, labels and orders; a set's shot change (left out /
+  brought back / presets, with its mark), an added shot's presets and label, a type card's label and photo reset, a
+  set's shot order and the sets' priority. Unpredicted writes (add, remove, photo picks, conditions, set name, order
+  reset) still go one at a time on the lane. Each answer becomes the stored part (`settle` by answer, no read); a
+  refusal shows the alert, drops the write and reads the part again. The request id reaches the U1 editor commands.
 - **Frame position (CR7, book 10G §3; `master_plan_corrections.md` §5 FP).** `Presets.frame_position: FramePosition
   {x, y}` (0–100 % of the room the zoom leaves in the default rect; `CENTRE` = 50/50 = the default; `> 100` is
   `InvalidValue("preset is out of range")`). Stored in `template_containers.frame_x/frame_y`, the pending one beside

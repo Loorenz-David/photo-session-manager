@@ -113,7 +113,7 @@ it('cr9_c9a_framing_a_type_card_in_a_rule_saves_the_rules_change', async () => {
   await selectRule2();
   await chooseValue(within(card(2)).getByRole('combobox', { name: 'Shape container 3' }), '1:1');
   await waitFor(() => expect(templateRuleShotSet).toHaveBeenCalledExactlyOnceWith(41, 2,
-    { left_out: false, split: false, shape: '1:1', zoom: 10, frame_position: { x: 50, y: 50 } }));
+    { left_out: false, split: false, shape: '1:1', zoom: 10, frame_position: { x: 50, y: 50 } }, expect.any(String)));
   expect(setPresets).not.toHaveBeenCalled();
 });
 
@@ -122,14 +122,14 @@ it('cr9_c9b_leaving_out_a_type_card_and_bringing_it_back', async () => {
   await selectRule2();
   fireEvent.click(within(card(3)).getByRole('button', { name: 'Leave out Detail in this set' }));
   await waitFor(() => expect(templateRuleShotSet).toHaveBeenCalledExactlyOnceWith(41, 3,
-    { left_out: true, split: false, shape: null, zoom: 0, frame_position: { x: 50, y: 50 } }));
+    { left_out: true, split: false, shape: null, zoom: 0, frame_position: { x: 50, y: 50 } }, expect.any(String)));
   expect(screen.queryByRole('button', { name: 'Keep' })).not.toBeInTheDocument();
   await waitFor(() => expect(card(3)).toHaveAttribute('data-mark', 'left_out'));
   expect(within(card(3)).getByText('Left out')).toBeInTheDocument();
   expect(card(3).querySelector('.template-card-number')).toBeNull();
   fireEvent.click(within(card(3)).getByRole('button', { name: 'Bring back Detail' }));
   await waitFor(() => expect(templateRuleShotSet).toHaveBeenNthCalledWith(2, 41, 3,
-    { left_out: false, split: false, shape: null, zoom: 0, frame_position: { x: 50, y: 50 } }));
+    { left_out: false, split: false, shape: null, zoom: 0, frame_position: { x: 50, y: 50 } }, expect.any(String)));
 });
 
 // CR20 OP5 (RE4 v12): a type card in a set now names and replaces the set's own photo (cr20_set_photos.test.tsx); it
@@ -157,7 +157,7 @@ it('cr9_c10b_an_added_card_is_a_full_card_over_the_rule_shot_commands', async ()
   const name = within(card(T)).getByRole('textbox', { name: 'Name of container 2' });
   fireEvent.change(name, { target: { value: 'Top' } });
   fireEvent.blur(name);
-  await waitFor(() => expect(templateRuleShotLabelSet).toHaveBeenCalledExactlyOnceWith(T, 'Top', ''));
+  await waitFor(() => expect(templateRuleShotLabelSet).toHaveBeenCalledExactlyOnceWith(T, 'Top', '', expect.any(String)));
   fireEvent.click(within(card(T)).getByRole('button', { name: 'Delete shot Top view' }));
   expect(templateRuleShotRemove).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByRole('button', { name: 'Delete shot' }));
@@ -168,7 +168,7 @@ it('cr9_c11a_dragging_an_added_card_in_final_order', async () => {
   vi.mocked(templateRuleShotsOrderSet).mockResolvedValue([rule2]);
   await selectRule2();
   act(() => drag.cards!({ active: { id: T }, over: { id: 3 } }));
-  await waitFor(() => expect(templateRuleShotsOrderSet).toHaveBeenCalledExactlyOnceWith(41, false, [1, 2, 3, T]));
+  await waitFor(() => expect(templateRuleShotsOrderSet).toHaveBeenCalledExactlyOnceWith(41, false, [1, 2, 3, T], expect.any(String)));
 });
 
 // CR10·U3 (RE6): a type card in a set drags too; its second half (a type card's drop) is CR10·C14(c).
@@ -177,5 +177,5 @@ it('cr9_c11b_dragging_an_added_card_in_shooting_order', async () => {
   await selectRule2();
   fireEvent.click(screen.getByRole('button', { name: 'Shooting order' }));
   act(() => drag.cards!({ active: { id: T }, over: { id: 1 } }));
-  await waitFor(() => expect(templateRuleShotsOrderSet).toHaveBeenCalledExactlyOnceWith(41, true, [T, 1, 2, 3]));
+  await waitFor(() => expect(templateRuleShotsOrderSet).toHaveBeenCalledExactlyOnceWith(41, true, [T, 1, 2, 3], expect.any(String)));
 });

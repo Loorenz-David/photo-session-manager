@@ -83,7 +83,7 @@ it('cr10_c14a_any_card_of_a_set_drags_in_final_order', async () => {
   await openSet(ordered);
   for (const title of ['Front', 'Side', 'Detail', 'Top view']) expect(screen.getByRole('button', { name: `Drag ${title}` })).toBeInTheDocument();
   act(() => drag.cards!({ active: { id: 3 }, over: { id: T } }));
-  expect(templateRuleShotsOrderSet).toHaveBeenCalledExactlyOnceWith(41, false, [1, 3, T, 2]);
+  expect(templateRuleShotsOrderSet).toHaveBeenCalledExactlyOnceWith(41, false, [1, 3, T, 2], expect.any(String));
 });
 
 it('cr10_c14b_an_own_order_is_marked_and_goes_back_to_the_originals', async () => {
@@ -95,7 +95,7 @@ it('cr10_c14b_an_own_order_is_marked_and_goes_back_to_the_originals', async () =
   act(() => drag.cards!({ active: { id: 3 }, over: { id: T } }));
   expect(await screen.findByText('Own order')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: "Use the Original's order" }));
-  await waitFor(() => expect(templateRuleOrderReset).toHaveBeenCalledExactlyOnceWith(41, false));
+  await waitFor(() => expect(templateRuleOrderReset).toHaveBeenCalledExactlyOnceWith(41, false, expect.any(String)));
 });
 
 it('cr10_c14c_the_shooting_order_is_its_own', async () => {
@@ -104,7 +104,7 @@ it('cr10_c14c_the_shooting_order_is_its_own', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Shooting order' }));
   expect(screen.queryByText('Own order')).not.toBeInTheDocument();
   act(() => drag.cards!({ active: { id: T }, over: { id: 1 } }));
-  expect(templateRuleShotsOrderSet).toHaveBeenCalledExactlyOnceWith(41, true, [T, 1, 2, 3]);
+  expect(templateRuleShotsOrderSet).toHaveBeenCalledExactlyOnceWith(41, true, [T, 1, 2, 3], expect.any(String));
 });
 
 it('cr10_c14d_a_left_out_card_keeps_its_place_and_does_not_drag', async () => {
@@ -112,5 +112,5 @@ it('cr10_c14d_a_left_out_card_keeps_its_place_and_does_not_drag', async () => {
   await openSet(sets);
   expect(screen.queryByRole('button', { name: 'Drag Detail' })).not.toBeInTheDocument();
   act(() => drag.cards!({ active: { id: 2 }, over: { id: 1 } }));
-  expect(templateRuleShotsOrderSet).toHaveBeenCalledExactlyOnceWith(41, false, [2, 1, T, 3]);
+  expect(templateRuleShotsOrderSet).toHaveBeenCalledExactlyOnceWith(41, false, [2, 1, T, 3], expect.any(String));
 });

@@ -11,6 +11,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ChoiceSelect } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
+import { ANSWERED_WITHOUT_REV, Lane, registerLane } from '@/lib/instant/lane';
+import type { Pending } from '@/lib/instant/pending';
 import {
   addContainer, createTemplate, deleteTemplate, getTemplate, listTemplates, pickExampleFiles,
   removeContainer, reorderContainers, setExample, setLabel, setPresets, setShootingOrder,
@@ -36,6 +38,48 @@ const SHAPES = [
   { value: '3:2', label: '3:2' }, { value: '2:3', label: '2:3' }, { value: '16:9', label: '16:9' },
 ];
 const ZOOM_SAVE_MS = SAVE_REST_MS;
+
+/**
+ * CR22 (book 11 "Instant actions, one standard" decision 3, "the template editor's saves"; `master_plan_corrections.md`
+ * §5 IA1, IA2, IA5 (a) by answer, IA12): a write on the template's lane `template:<id>`. `predict` shows it at the tap
+ * over the stored part (the template, or its sets); the lane sends one write at a time with its request id; the answer
+ * becomes the stored part (the later pending writes still shown over it); a refusal shows the alert, drops the write and
+ * reads the part again. A newer write with the same `key` (one card's presets, one label, one order) replaces an older
+ * one not yet sent.
+ */
+export type WriteOptions<T> = { key?: string; predict?: (stored: T) => T };
+type Write<T> = WriteOptions<T> & { send: (requestId: string) => Promise<T>; done: (answer: T | null) => void };
+type TemplateWrite = ({ part: 'template' } & Write<Template>) | ({ part: 'rules' } & Write<Rule[]>);
+
+/** The refusal's words (a `ServiceError`, an `Error`, or a bare `{message}`). */
+function failureText(cause: unknown): string {
+  const message = (cause as { message?: unknown } | null)?.message;
+  return typeof message === 'string' ? message : String(cause);
+}
+
+/** `stored` with the pending writes of `part` predicted over it, in the order made. */
+function shownPart<T>(stored: T | null, pending: readonly Pending<TemplateWrite>[], part: TemplateWrite['part']): T | null {
+  if (stored === null) return null;
+  return pending.reduce<T>((shown, entry) => {
+    const write = entry.action as WriteOptions<T> & { part: string };
+    return write.part === part && write.predict ? write.predict(shown) : shown;
+  }, stored);
+}
+
+/** Each container's number in `ids`' order (the Original's final or shooting order). */
+function reordered(template: Template, ids: number[], order: Order): Template {
+  const position = new Map(ids.map((id, index) => [id, index + 1]));
+  const key = order === 'shooting' ? 'shoot_no' : 'final_no';
+  return { ...template, containers: template.containers.map(c => ({ ...c, [key]: position.get(c.id) ?? c[key] })) };
+}
+const withContainer = (template: Template, id: number, patch: (container: Container) => Container): Template =>
+  ({ ...template, containers: template.containers.map(c => (c.id === id ? patch(c) : c)) });
+/** A set's shots with `patch` applied to the shot of container `containerId` (`ruleId` null: in every set). */
+const withShot = (rules: Rule[], ruleId: number | null, containerId: number, patch: (shot: RuleShot) => RuleShot): Rule[] =>
+  rules.map(r => (ruleId !== null && r.id !== ruleId ? r : { ...r, shots: r.shots.map(shot => (shot.container.id === containerId ? patch(shot) : shot)) }));
+const samePresets = (a: Presets, b: Presets) => a.split === b.split && (a.shape ?? null) === (b.shape ?? null) && a.zoom === b.zoom
+  && a.frame_position.x === b.frame_position.x && a.frame_position.y === b.frame_position.y;
+const textOrNull = (text: string) => (text.trim() === '' ? null : text);
 
 /** The ids of `ids` with `active` moved to where `over` is (dnd-kit's sortable move). */
 export function moved(ids: number[], active: number, over: number): number[] | null {
@@ -245,13 +289,13 @@ function TemplateCardBody({ container, order, title, zoom, setZoom, replaceable,
 export function TemplatesSection({ active = true }: { active?: boolean }) {
   const [itemType, setItemType] = useState('');
   const [summaries, setSummaries] = useState<TemplateSummary[]>([]);
-  const [template, setTemplate] = useState<Template | null>(null);
+  const [storedTemplate, setTemplate] = useState<Template | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<Order>('final');
   const [deleteOpen, setDeleteOpen] = useState(false);
   // CR9 RE3, CR10 RE5: the template's sets (code: rules; `null` until read), whether reading them failed, the open set
   // (`null` = the Original).
-  const [rules, setRules] = useState<Rule[] | null>(null);
+  const [storedRules, setRules] = useState<Rule[] | null>(null);
   const [rulesFailed, setRulesFailed] = useState(false);
   const [selectedRule, setSelectedRule] = useState<number | null>(null);
   // CR11 CP5: the template's comparisons (a failed read = none, no alert) and the card whose Compare picker is open.
@@ -263,6 +307,70 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
+  // CR22: the template's lane and the writes on it (shown over the stored parts).
+  const [pending, setPending] = useState<readonly Pending<TemplateWrite>[]>([]);
+  const laneRef = useRef<Lane<TemplateWrite> | null>(null);
+  const itemTypeRef = useRef(itemType);
+  itemTypeRef.current = itemType;
+  const template = useMemo(() => shownPart<Template>(storedTemplate, pending, 'template'), [storedTemplate, pending]);
+  const rules = useMemo(() => shownPart<Rule[]>(storedRules, pending, 'rules'), [storedRules, pending]);
+  const templateId = storedTemplate?.id;
+  useEffect(() => {
+    setPending([]);
+    if (templateId === undefined) { laneRef.current = null; return; }
+    let alive = true;
+    const lane: Lane<TemplateWrite> = new Lane<TemplateWrite>(`template:${templateId}`, {
+      send: async (write, requestId) => {
+        if (write.part === 'template') {
+          const answer = await write.send(requestId);
+          if (alive) { setTemplate(answer); setError(null); }
+          write.done(answer);
+        } else {
+          const answer = await write.send(requestId);
+          if (alive) { setRules(answer); setError(null); }
+          write.done(answer);
+        }
+        return ANSWERED_WITHOUT_REV;
+      },
+      changed: next => { if (alive) setPending(next); },
+      // IA5 (a) by answer: the answered write leaves; its answer is already the stored part.
+      answered: entry => lane.settle(list => list.filter(other => other.request_id !== entry.request_id)),
+      // IA5 (b): the alert, the write dropped, the part read again (as before CR22).
+      refused: (entry, cause, list) => {
+        entry.action.done(null);
+        if (alive) {
+          setError(failureText(cause));
+          if (entry.action.part === 'template') {
+            const type = itemTypeRef.current;
+            if (type.trim()) void getTemplate(type).then(found => { if (alive) setTemplate(found); }).catch(() => undefined);
+          } else {
+            void templateRulesList(templateId).then(found => { if (alive) setRules(found); }).catch(() => undefined);
+          }
+        }
+        return list.filter(other => other.request_id !== entry.request_id);
+      },
+    });
+    laneRef.current = lane;
+    const unregister = registerLane(lane);
+    return () => {
+      alive = false;
+      unregister();
+      if (laneRef.current === lane) laneRef.current = null;
+    };
+  }, [templateId]);
+  /** Puts a write on the template's lane (IA12: an unsent one with the same key is replaced); resolves with its answer. */
+  const write = <T,>(part: TemplateWrite['part'], send: (requestId: string) => Promise<T>, options: WriteOptions<T> = {}): Promise<T | null> =>
+    new Promise(resolve => {
+      const lane = laneRef.current;
+      if (!lane) { resolve(null); return; }
+      if (options.key !== undefined) {
+        lane.pending.filter(entry => !entry.sent && entry.action.key === options.key).forEach(entry => {
+          if (lane.withdraw(entry.request_id)) entry.action.done(null);
+        });
+      }
+      lane.add({ part, key: options.key, predict: options.predict, send, done: resolve } as unknown as TemplateWrite);
+    });
+
   useEffect(() => { if (active) void listTemplates().then(setSummaries).catch(e => setError(String(e))); }, [active]);
   useEffect(() => {
     let live = true;
@@ -270,15 +378,15 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
     void getTemplate(itemType).then(found => { if (live) setTemplate(found); }).catch(e => { if (live) setError(String(e)); });
     return () => { live = false; };
   }, [active, itemType]);
-  // A rule's shots follow the type's template, so the rules are read again whenever it changes.
+  // A rule's shots follow the type's template, so the rules are read again whenever the stored one changes.
   useEffect(() => {
     let live = true;
-    if (!template) { setRules(null); setRulesFailed(false); setSelectedRule(null); return; }
-    void templateRulesList(template.id)
+    if (!storedTemplate) { setRules(null); setRulesFailed(false); setSelectedRule(null); return; }
+    void templateRulesList(storedTemplate.id)
       .then(found => { if (live) { setRules(found); setRulesFailed(false); } })
       .catch(() => { if (live) { setRules(null); setRulesFailed(true); } });
     return () => { live = false; };
-  }, [template]);
+  }, [storedTemplate]);
   useEffect(() => { setSelectedRule(null); }, [template?.id]);
   useEffect(() => {
     let live = true;
@@ -302,24 +410,24 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
       try { setTemplate(await getTemplate(itemType)); } catch { /* keep the visible failure */ }
     }
   };
-  const change = async (op: () => Promise<Template>) => {
-    try { setTemplate(await op()); setError(null); } catch (cause) { await failure(cause); }
+  /** CR22: a write of the template on its lane (shown at once when it has a prediction). */
+  const change = async (op: (requestId: string) => Promise<Template>, options?: WriteOptions<Template>) => {
+    await write<Template>('template', op, options);
   };
-  const ruleChange = async (op: () => Promise<Rule[]>): Promise<Rule[] | null> => {
-    try {
-      const next = await op();
-      setRules(next);
-      setError(null);
-      if (selectedRule !== null && !next.some(r => r.id === selectedRule)) setSelectedRule(null);
-      return next;
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-      if (template) {
-        try { setRules(await templateRulesList(template.id)); } catch { /* keep the visible failure */ }
-      }
-      return null;
-    }
+  /** CR22: a write of the template's sets on its lane; resolves with the sets it answered (`null`: refused). */
+  const ruleChange = async (op: (requestId: string) => Promise<Rule[]>, options?: WriteOptions<Rule[]>): Promise<Rule[] | null> => {
+    const next = await write<Rule[]>('rules', op, options);
+    if (next) setSelectedRule(current => (current !== null && !next.some(r => r.id === current) ? null : current));
+    return next;
   };
+  /** A set's shot changed: left out, brought back, or its presets (CR22: shown at once with its mark). */
+  const predictShotSet = (ruleId: number, containerId: number, leftOut: boolean, presets: Presets) => (stored: Rule[]) =>
+    withShot(stored, ruleId, containerId, shot => {
+      const original = template?.containers.find(c => c.id === containerId);
+      const own = shot.own_name !== null || shot.own_description !== null || shot.own_example;
+      const mark = leftOut ? 'left_out' : original && samePresets(original.presets, presets) && !own ? 'template' : 'changed';
+      return { ...shot, mark, container: { ...shot.container, presets: { ...presets } } };
+    });
   const compareChange = async (op: () => Promise<Comparison[]>) => {
     try { setComparisons(await op()); setError(null); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
   };
@@ -347,16 +455,25 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
       // CR10 RE6: any shown card moves (every shown id is sent, left-out ones where they are); the service keeps the set
       // following the Original when only added shots moved among the Original's shots in their order.
       const ids = moved(shownIds, Number(event.active.id), Number(event.over.id));
-      if (ids) void ruleChange(() => templateRuleShotsOrderSet(rule.id, order === 'shooting', ids));
+      const shooting = order === 'shooting';
+      if (ids) {
+        const position = new Map(ids.map((id, index) => [id, index + 1]));
+        void ruleChange(id => templateRuleShotsOrderSet(rule.id, shooting, ids, id), {
+          key: `set-order:${rule.id}:${order}`,
+          predict: stored => stored.map(r => (r.id !== rule.id ? r : {
+            ...r,
+            shots: r.shots.map(shot => ({ ...shot, [shooting ? 'shoot_index' : 'final_index']: position.get(shot.container.id) ?? (shooting ? shot.shoot_index : shot.final_index) })),
+          })),
+        });
+      }
       return;
     }
     const ids = moved(ordered.map(c => c.id), Number(event.active.id), Number(event.over.id));
     if (!ids) return;
-    // Show the new order at once; the stored template replaces it when the write returns.
-    const position = new Map(ids.map((id, index) => [id, index + 1]));
-    const key = order === 'shooting' ? 'shoot_no' : 'final_no';
-    setTemplate({ ...template, containers: template.containers.map(c => ({ ...c, [key]: position.get(c.id) ?? c[key] })) });
-    void change(() => order === 'shooting' ? setShootingOrder(template.id, ids) : reorderContainers(template.id, ids));
+    // Shown at once; the stored template replaces it when the write is answered.
+    const templateId = template.id;
+    void change(id => order === 'shooting' ? setShootingOrder(templateId, ids, id) : reorderContainers(templateId, ids, id),
+      { key: `order:${order}`, predict: stored => reordered(stored, ids, order) });
   };
   const replace = async (container: Container) => {
     try {
@@ -387,11 +504,18 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
     const container = shot.container;
     if (shot.mark === 'added') {
       return <TemplateCard key={container.id} container={container} order={order} mark="added" {...compareProps(container.id)}
-        onPresets={presets => void ruleChange(() => templateRuleShotPresetsSet(container.id, presets))}
-        onLabel={(name, description) => void ruleChange(() => templateRuleShotLabelSet(container.id, name, description))}
+        onPresets={presets => void ruleChange(id => templateRuleShotPresetsSet(container.id, presets, id), {
+          key: `shot-presets:${container.id}`,
+          predict: stored => withShot(stored, null, container.id, shot => ({ ...shot, container: { ...shot.container, presets: { ...presets } } })),
+        })}
+        onLabel={(name, description) => void ruleChange(id => templateRuleShotLabelSet(container.id, name, description, id), {
+          key: `shot-label:${container.id}`,
+          predict: stored => withShot(stored, null, container.id, shot => ({ ...shot, container: { ...shot.container, name: textOrNull(name), description: textOrNull(description) } })),
+        })}
         onReplace={() => void replaceRuleExample(container.id)} onRemove={() => void ruleChange(() => templateRuleShotRemove(container.id))} />;
     }
-    const set = (left_out: boolean, presets: Presets) => void ruleChange(() => templateRuleShotSet(ruleId, container.id, { left_out, ...presets }));
+    const set = (left_out: boolean, presets: Presets) => void ruleChange(id => templateRuleShotSet(ruleId, container.id, { left_out, ...presets }, id),
+      { key: `shot:${ruleId}:${container.id}`, predict: predictShotSet(ruleId, container.id, left_out, presets) });
     const original = template?.containers.find(c => c.id === container.id);
     const own: OwnInSet = {
       name: shot.own_name, description: shot.own_description, example: shot.own_example,
@@ -400,9 +524,17 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
     return <TemplateCard key={container.id} container={container} order={order} typeInRule own={own} {...compareProps(container.id)}
       mark={shot.mark === 'changed' || shot.mark === 'left_out' ? shot.mark : undefined}
       onPresets={presets => set(false, presets)}
-      onLabel={(name, description) => void ruleChange(() => templateRuleTypeLabelSet(ruleId, container.id, name, description))}
+      onLabel={(name, description) => void ruleChange(id => templateRuleTypeLabelSet(ruleId, container.id, name, description, id), {
+        key: `type-label:${ruleId}:${container.id}`,
+        predict: stored => withShot(stored, ruleId, container.id, shot => ({ ...shot, own_name: textOrNull(name), own_description: textOrNull(description) })),
+      })}
       onReplace={() => void replaceTypeExample(ruleId, container.id)}
-      onUseOriginal={() => void ruleChange(() => templateRuleTypeExampleReset(ruleId, container.id))}
+      onUseOriginal={() => void ruleChange(id => templateRuleTypeExampleReset(ruleId, container.id, id), {
+        predict: stored => withShot(stored, ruleId, container.id, shot => ({
+          ...shot, own_example: false,
+          container: { ...shot.container, example_file: original?.example_file ?? shot.container.example_file, example_path: original?.example_path ?? shot.container.example_path },
+        })),
+      })}
       onRemove={() => set(true, container.presets)} onBringBack={() => set(false, container.presets)} />;
   };
   const remove = (container: Container) => { void change(() => removeContainer(container.id).then(t => { refreshList(); return t; })); };
@@ -419,7 +551,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
     {itemType.trim() && !template && <Button type="button" onClick={() => void create()}>Create template</Button>}
     {template && <>
       <SetBar templateId={template.id} itemType={template.item_type} sets={rules} failed={rulesFailed}
-        open={selectedRule} onOpen={setSelectedRule} onSets={setRules} change={ruleChange} />
+        open={selectedRule} onOpen={setSelectedRule} change={ruleChange} />
       <div className="template-toolbar">
         <div className="template-order-switch" role="group" aria-label="Order">
           <button type="button" aria-pressed={order === 'final'} onClick={() => setOrder('final')}>Final order</button>
@@ -427,7 +559,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
         </div>
         {rule && (order === 'shooting' ? rule.own_shooting : rule.own_final) && <>
           <span className="template-own-order">Own order</span>
-          <Button type="button" variant="outline" size="sm" onClick={() => void ruleChange(() => templateRuleOrderReset(rule.id, order === 'shooting'))}>Use the Original's order</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => void ruleChange(id => templateRuleOrderReset(rule.id, order === 'shooting', id))}>Use the Original's order</Button>
         </>}
         <Button type="button" variant="outline" className="template-delete" onClick={() => setDeleteOpen(true)}>Delete template</Button>
       </div>
@@ -451,8 +583,14 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
               </div>
             </> : <>
             {ordered.map(container => <TemplateCard key={container.id} container={container} order={order} {...compareProps(container.id)}
-              onPresets={presets => void change(() => setPresets(container.id, presets))}
-              onLabel={(name, description) => void change(() => setLabel(container.id, name, description))}
+              onPresets={presets => void change(id => setPresets(container.id, presets, id), {
+                key: `presets:${container.id}`,
+                predict: stored => withContainer(stored, container.id, c => ({ ...c, presets: { ...presets } })),
+              })}
+              onLabel={(name, description) => void change(id => setLabel(container.id, name, description, id), {
+                key: `label:${container.id}`,
+                predict: stored => withContainer(stored, container.id, c => ({ ...c, name: textOrNull(name), description: textOrNull(description) })),
+              })}
               onReplace={() => void replace(container)} onRemove={() => remove(container)} />)}
             <div className="template-add-tile">
               <button type="button" className="template-add-main" onClick={() => void addPhotos()}>
