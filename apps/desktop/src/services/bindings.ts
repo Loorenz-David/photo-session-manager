@@ -97,8 +97,8 @@ export const commands = {
 	historyUndo: (sessionId: CommandId, requestId: string | null) => typedError<HistoryOutcomeDto_Serialize, CommandError>(__TAURI_INVOKE("history_undo", { sessionId, requestId })),
 	historyRedo: (sessionId: CommandId, requestId: string | null) => typedError<HistoryOutcomeDto_Serialize, CommandError>(__TAURI_INVOKE("history_redo", { sessionId, requestId })),
 	editMenuSet: (undo: string | null, redo: string | null) => typedError<null, CommandError>(__TAURI_INVOKE("edit_menu_set", { undo, redo })),
-	compositionSet: (photoId: CommandId, values: CompositionValuesDto, requestId: string | null) => typedError<CompositionAnswerDto_Serialize, CommandError>(__TAURI_INVOKE("composition_set", { photoId, values, requestId })),
-	compositionApply: (items: CompositionApplyItemDto[], requestId: string | null) => typedError<ApplyResultDto, CommandError>(__TAURI_INVOKE("composition_apply", { items, requestId })),
+	compositionSet: (photoId: CommandId, values: CompositionValuesDto, requestId: string | null, madeOn: FrameDto | null) => typedError<CompositionAnswerDto_Serialize, CommandError>(__TAURI_INVOKE("composition_set", { photoId, values, requestId, madeOn })),
+	compositionApply: (items: CompositionApplyItemDto_Deserialize[], requestId: string | null) => typedError<ApplyResultDto, CommandError>(__TAURI_INVOKE("composition_apply", { items, requestId })),
 	compositionReset: (photoId: CommandId, requestId: string | null) => typedError<CompositionAnswerDto_Serialize, CommandError>(__TAURI_INVOKE("composition_reset", { photoId, requestId })),
 	/**  QF4, QF8 (CR16): the Mac's Compose on a waiting container saves to its exposure. */
 	exposureCompositionSet: (exposureId: CommandId, revision: CommandId, values: CompositionValuesDto, requestId: string | null) => typedError<ExposureCompositionDto, CommandError>(__TAURI_INVOKE("exposure_composition_set", { exposureId, revision, values, requestId })),
@@ -830,9 +830,20 @@ export type CompositionAnswerDto_Serialize = {
 	rev: number,
 };
 
-export type CompositionApplyItemDto = {
+export type CompositionApplyItemDto = CompositionApplyItemDto_Serialize | CompositionApplyItemDto_Deserialize;
+
+export type CompositionApplyItemDto_Deserialize = {
 	photo_id: CommandId,
 	values: CompositionValuesDto,
+	/**  FM1 (CR25): the frame `values` were made on (the photo's view frame); null or absent = today. */
+	made_on?: FrameDto | null,
+};
+
+export type CompositionApplyItemDto_Serialize = {
+	photo_id: CommandId,
+	values: CompositionValuesDto,
+	/**  FM1 (CR25): the frame `values` were made on (the photo's view frame); null or absent = today. */
+	made_on: FrameDto | null,
 };
 
 export type CompositionDto = CompositionDto_Serialize | CompositionDto_Deserialize;

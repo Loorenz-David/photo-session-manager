@@ -53,6 +53,9 @@ pub struct PreviewCommit {
 pub struct FrameCommit {
     /// `(photo_id, session_id)` of the compositions this observation made `needs_review`.
     pub needs_review: Vec<(i64, i64)>,
+    /// FM5 (CR25): `(photo_id, session_id)` of the photos whose stored frame size or rect this
+    /// observation changed and that did not become `needs_review`.
+    pub changed: Vec<(i64, i64)>,
 }
 
 pub trait StoreTx {

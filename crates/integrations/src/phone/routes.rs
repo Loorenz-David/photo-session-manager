@@ -1051,7 +1051,7 @@ async fn save_composition(
         phone_view::session_photo(h.store.as_ref(), Some(b.session_id), photo_id)?;
         let saved = h
             .compositions
-            .set_at_revision(photo_id, b.revision, b.values)?;
+            .set_at_revision_made_on(photo_id, b.revision, b.values, b.made_on)?;
         Ok(serde_json::json!({"revision": saved.revision}))
     })
     .await

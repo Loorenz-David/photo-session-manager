@@ -36,6 +36,7 @@ mod cr21_mac_prediction_cases;
 mod cr22_instant_commands;
 mod cr23_session_actions;
 mod cr24_phone_start;
+mod cr25_frame_change;
 mod cr2_source_link;
 mod cr5_live_measurements;
 mod cr6_live;

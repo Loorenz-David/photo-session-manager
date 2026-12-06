@@ -26,11 +26,24 @@ struct SavedChange {
 }
 impl CompositionService {
     pub fn apply(&self, items: Vec<(i64, CompositionValues)>) -> ApplyResult {
+        self.apply_made_on(
+            items
+                .into_iter()
+                .map(|(photo_id, values)| (photo_id, values, None))
+                .collect(),
+        )
+    }
+    /// FM1 (CR25): [`Self::apply`] with each item's `made_on`, the frame its values were made on
+    /// (fitted to the stored frame before validating, FM2).
+    pub fn apply_made_on(
+        &self,
+        items: Vec<(i64, CompositionValues, Option<Frame>)>,
+    ) -> ApplyResult {
         let mut result = ApplyResult::default();
         let mut changes = Vec::new();
         let mut session_id = None;
-        for (photo_id, values) in items {
-            match self.set_unrecorded(photo_id, values) {
+        for (photo_id, values, made_on) in items {
+            match self.set_unrecorded(photo_id, values, made_on) {
                 Ok(saved) => {
                     result.applied.push(photo_id);
                     if saved.changed {
@@ -72,7 +85,17 @@ impl CompositionService {
         result
     }
     pub fn set(&self, photo_id: i64, values: CompositionValues) -> Result<Composition> {
-        let saved = self.set_unrecorded(photo_id, values)?;
+        self.set_made_on(photo_id, values, None)
+    }
+    /// FM1 (CR25): [`Self::set`] with `made_on`, the frame the values were made on (fitted to the
+    /// stored frame before validating when it differs, FM2; `None` = today's behaviour).
+    pub fn set_made_on(
+        &self,
+        photo_id: i64,
+        values: CompositionValues,
+        made_on: Option<Frame>,
+    ) -> Result<Composition> {
+        let saved = self.set_unrecorded(photo_id, values, made_on)?;
         if saved.changed {
             self.record_one(photo_id, saved.before, saved.after)?;
         }
@@ -88,11 +111,23 @@ impl CompositionService {
         revision: i64,
         values: CompositionValues,
     ) -> Result<Composition> {
+        self.set_at_revision_made_on(photo_id, revision, values, None)
+    }
+    /// FM1 (CR25): [`Self::set_at_revision`] with `made_on`; "same values save nothing" compares
+    /// the fitted values (FM2).
+    pub fn set_at_revision_made_on(
+        &self,
+        photo_id: i64,
+        revision: i64,
+        values: CompositionValues,
+        made_on: Option<Frame>,
+    ) -> Result<Composition> {
         let current = self.at_revision(photo_id, revision)?;
+        let values = fit_made_on(photo_id, &current, values, made_on);
         if current.state == CompositionState::Ok && current.values().as_ref() == Some(&values) {
             return Ok(current);
         }
-        self.set(photo_id, values)
+        self.set_made_on(photo_id, values, made_on)
     }
     /// PH4b: [`Self::reset`] behind the same revision check as [`Self::set_at_revision`].
     pub fn reset_at_revision(&self, photo_id: i64, revision: i64) -> Result<Composition> {
@@ -108,13 +143,30 @@ impl CompositionService {
             Err(Error::CompositionChanged)
         }
     }
-    fn set_unrecorded(&self, photo_id: i64, values: CompositionValues) -> Result<SavedChange> {
+    /// The one place the Mac's set, apply and the phone's set reach (FM2): a framing made on
+    /// another frame is fitted to the stored one, then validated; a refusal is logged (FM4).
+    fn set_unrecorded(
+        &self,
+        photo_id: i64,
+        values: CompositionValues,
+        made_on: Option<Frame>,
+    ) -> Result<SavedChange> {
         crate::services::retention::ensure_photo_not_cleared(self.store.as_ref(), photo_id)?;
         let current = self.store.composition(photo_id)?;
         let frame = current.frame().ok_or(Error::FrameUnknown)?;
-        validate(&values, frame).map_err(|reason| Error::CompositionInvalid {
-            reason: reason.into(),
-        })?;
+        let values = fit_made_on(photo_id, &current, values, made_on);
+        if let Err(reason) = validate(&values, frame) {
+            let made_on = made_on.map_or_else(|| "-".to_owned(), |f| format!("{}x{}", f.w, f.h));
+            tracing::info!(
+                target: "psm::composition",
+                "composition.refused photo={photo_id} reason={reason} frame={}x{} made_on={made_on}",
+                frame.w,
+                frame.h
+            );
+            return Err(Error::CompositionInvalid {
+                reason: reason.into(),
+            });
+        }
         let before = (current.values().ok_or(Error::FrameUnknown)?, current.origin);
         let (result, changed) = self.save(photo_id, &values, Origin::User)?;
         Ok(SavedChange {
@@ -189,6 +241,22 @@ impl CompositionService {
             self.events.emit(AppEvent::SessionChanged { session_id });
         }
         Ok((result, changed))
+    }
+}
+
+/// FM2 (CR25): `values` fitted to the stored frame when they were made on another one (`made_on`
+/// given and different in `w` or `h`); otherwise as sent.
+fn fit_made_on(
+    photo_id: i64,
+    current: &Composition,
+    values: CompositionValues,
+    made_on: Option<Frame>,
+) -> CompositionValues {
+    match (made_on, current.frame()) {
+        (Some(made_on), Some(stored)) if made_on != stored => {
+            fitted(photo_id, &values, Some(made_on), stored)
+        }
+        _ => values,
     }
 }
 

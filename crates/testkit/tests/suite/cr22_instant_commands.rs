@@ -289,8 +289,8 @@ fn cr22_c1c_a_repeated_framing_saves_once() {
     let s = session(&a, "CR22-C");
     let p = framed_photo(&a, s, "CR22-C.ARW");
     let r = a.store().composition(p).unwrap().revision;
-    let first = instant::composition_set(&h(&a), Some("m2-3".into()), p, square()).unwrap();
-    let second = instant::composition_set(&h(&a), Some("m2-3".into()), p, square()).unwrap();
+    let first = instant::composition_set(&h(&a), Some("m2-3".into()), p, square(), None).unwrap();
+    let second = instant::composition_set(&h(&a), Some("m2-3".into()), p, square(), None).unwrap();
     assert_eq!(a.store().composition(p).unwrap().revision, r + 1);
     assert_eq!(first.value.revision, r + 1);
     assert!(second.repeat);

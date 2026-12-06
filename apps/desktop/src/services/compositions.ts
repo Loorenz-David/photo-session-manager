@@ -15,10 +15,16 @@ export type StoredComposition = { composition: Composition; rev: number };
 
 /**
  * Saves the composition; the backend validates (MC-27 §Validation) and answers with the stored row (`revision + 1`).
- * `requestId` (IA3, CR22): a repeat of the same id is saved once.
+ * `requestId` (IA3, CR22): a repeat of the same id is saved once. `madeOn` (FM1, CR25): the frame `values` were made
+ * on; the backend fits them to the photo's stored frame when it differs.
  */
-export async function setComposition(photoId: number, values: CompositionValues, requestId?: string): Promise<Composition> {
-  return unwrap(await commands.compositionSet(photoId, values, requestId ?? null)).composition;
+export async function setComposition(
+  photoId: number,
+  values: CompositionValues,
+  requestId?: string,
+  madeOn?: Frame | null,
+): Promise<Composition> {
+  return unwrap(await commands.compositionSet(photoId, values, requestId ?? null, madeOn ?? null)).composition;
 }
 
 /** Back to the default composition of the current `default_shape`. */
@@ -39,9 +45,15 @@ export async function resetExposureComposition(exposureId: number, revision: num
   return unwrap(await commands.exposureCompositionReset(exposureId, revision, requestId ?? null)).revision;
 }
 
-export type CompositionApplyItem = { photo_id: number; values: CompositionValues };
+/** One photo of Apply framing; `made_on` (FM1, CR25): the frame `values` were made on (the photo's view frame). */
+export type CompositionApplyItem = { photo_id: number; values: CompositionValues; made_on?: Frame | null };
 export async function applyComposition(items: CompositionApplyItem[], requestId?: string) {
-  return unwrap(await commands.compositionApply(items, requestId ?? null));
+  return unwrap(
+    await commands.compositionApply(
+      items.map((item) => ({ photo_id: item.photo_id, values: item.values, made_on: item.made_on ?? null })),
+      requestId ?? null,
+    ),
+  );
 }
 
 /** The composition's values when the backend has materialised its rect, else null. */

@@ -5,7 +5,7 @@ use crate::{
 use psm_core::{
     Error,
     domain::composition::{
-        Composition, CompositionKind, CompositionValues, Flip, Orientation, Rect, Shape,
+        Composition, CompositionKind, CompositionValues, Flip, Frame, Orientation, Rect, Shape,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -40,6 +40,13 @@ pub struct CompositionValuesDto {
 pub struct CompositionApplyItemDto {
     pub photo_id: CommandId,
     pub values: CompositionValuesDto,
+    /// FM1 (CR25): the frame `values` were made on (the photo's view frame); null or absent = today.
+    pub made_on: Option<FrameDto>,
+}
+impl From<FrameDto> for Frame {
+    fn from(dto: FrameDto) -> Self {
+        Self { w: dto.w, h: dto.h }
+    }
 }
 #[derive(Serialize, Type)]
 pub struct ApplyRefusalDto {
@@ -206,12 +213,19 @@ pub async fn composition_set(
     photo_id: CommandId,
     values: CompositionValuesDto,
     request_id: Option<String>,
+    made_on: Option<FrameDto>,
 ) -> Result<CompositionAnswerDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        psm_integrations::instant::composition_set(&app, request_id, photo_id.0, values.try_into()?)
-            .map(Into::into)
-            .map_err(CommandError::from)
+        psm_integrations::instant::composition_set(
+            &app,
+            request_id,
+            photo_id.0,
+            values.try_into()?,
+            made_on.map(Into::into),
+        )
+        .map(Into::into)
+        .map_err(CommandError::from)
     })
     .await
     .map_err(|e| CommandError::from(Error::InvalidData(e.to_string())))?
@@ -242,10 +256,10 @@ pub async fn composition_apply(
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
         let mut refused = Vec::new();
-        let mut valid: Vec<(i64, CompositionValues)> = Vec::new();
+        let mut valid: Vec<(i64, CompositionValues, Option<Frame>)> = Vec::new();
         for item in items {
             match item.values.try_into() {
-                Ok(values) => valid.push((item.photo_id.0, values)),
+                Ok(values) => valid.push((item.photo_id.0, values, item.made_on.map(Into::into))),
                 Err(error) => refused.push(psm_integrations::instant::ApplyRefused {
                     photo_id: item.photo_id.0,
                     reason: psm_core::Error::to_string(&error),

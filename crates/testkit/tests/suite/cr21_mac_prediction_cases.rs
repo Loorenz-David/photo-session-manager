@@ -333,7 +333,8 @@ fn run(a: &TestApp, s: i64, action: &Value) -> Value {
                 .map(|_| ())
         }
         "composition" => {
-            instant::composition_set(&h, None, photo, values_of(&action["values"])).map(|_| ())
+            instant::composition_set(&h, None, photo, values_of(&action["values"]), None)
+                .map(|_| ())
         }
         "composition_reset" => instant::composition_reset(&h, None, photo).map(|_| ()),
         other => panic!("unknown action {other}"),

@@ -182,6 +182,9 @@ pub struct CompositionBody {
     pub session_id: i64,
     pub revision: i64,
     pub values: psm_core::domain::composition::CompositionValues,
+    /// FM1 (CR25): the frame the values were made on (absent from an older phone page = today).
+    #[serde(default)]
+    pub made_on: Option<psm_core::domain::composition::Frame>,
 }
 
 /// `POST /photos/<id>/composition/reset` (PH4b).

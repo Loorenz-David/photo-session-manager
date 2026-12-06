@@ -8,7 +8,7 @@ use std::{collections::BTreeMap, time::Instant};
 use psm_core::{
     Error,
     domain::{
-        composition::{Composition, CompositionValues},
+        composition::{Composition, CompositionValues, Frame},
         photo::Classification,
         session::SessionView,
         template::TemplateView,
@@ -430,19 +430,21 @@ pub fn template_drop(
     )
 }
 
-/// `composition_set` (10D MC-27): the stored row (`revision + 1` when it changed).
+/// `composition_set` (10D MC-27): the stored row (`revision + 1` when it changed). `made_on`
+/// (FM1, CR25): the frame the values were made on; fitted to the stored frame when it differs.
 pub fn composition_set(
     h: &AppHandles,
     request_id: Option<String>,
     photo_id: i64,
     values: CompositionValues,
+    made_on: Option<Frame>,
 ) -> Result<Answered<Composition>, Refusal> {
     act(
         h,
         "composition_set",
         session_of_photo(h, photo_id),
         request_id,
-        || h.compositions.set(photo_id, values),
+        || h.compositions.set_made_on(photo_id, values, made_on),
     )
 }
 
@@ -480,12 +482,12 @@ pub struct Applied {
 pub fn composition_apply(
     h: &AppHandles,
     request_id: Option<String>,
-    items: Vec<(i64, CompositionValues)>,
+    items: Vec<(i64, CompositionValues, Option<Frame>)>,
     refused: Vec<ApplyRefused>,
 ) -> Result<Answered<Applied>, Refusal> {
     let ids: Vec<i64> = items
         .iter()
-        .map(|(id, _)| *id)
+        .map(|(id, _, _)| *id)
         .chain(refused.iter().map(|r| r.photo_id))
         .collect();
     act(
@@ -494,7 +496,7 @@ pub fn composition_apply(
         session_of_photos(h, &ids),
         request_id,
         || {
-            let result = h.compositions.apply(items);
+            let result = h.compositions.apply_made_on(items);
             Ok(Applied {
                 applied: result.applied,
                 refused: refused

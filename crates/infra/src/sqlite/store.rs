@@ -705,7 +705,7 @@ fn with_rect(c: &Composition, rect: Rect) -> CompositionValues {
         rect,
     }
 }
-fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Result<Vec<(i64, i64)>> {
+fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Result<FrameCommit> {
     let mut stmt = conn
         .prepare("SELECT id,session_id FROM photos WHERE raw_path=?1 ORDER BY id")
         .map_err(db)?;
@@ -718,8 +718,43 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
     let geometry =
         serde_json::to_string(&observed.geometry).map_err(|e| Error::InvalidData(e.to_string()))?;
     let mut needs_review = Vec::new();
+    let mut changed = Vec::new();
     for &(id, session_id) in &rows {
         let current = composition(conn, id)?;
+        adopt_frame_one(
+            conn,
+            id,
+            session_id,
+            &current,
+            observed,
+            &geometry,
+            &mut needs_review,
+        )?;
+        // FM5 (CR25): a photo whose stored frame size or rect this observation changed, and that
+        // did not become `needs_review`, is announced by the callers that do not announce already.
+        let after = composition(conn, id)?;
+        if !needs_review.contains(&(id, session_id))
+            && (after.frame() != current.frame() || after.rect != current.rect)
+        {
+            changed.push((id, session_id));
+        }
+    }
+    Ok(FrameCommit {
+        needs_review,
+        changed,
+    })
+}
+
+fn adopt_frame_one(
+    conn: &Connection,
+    id: i64,
+    session_id: i64,
+    current: &Composition,
+    observed: &Fingerprint,
+    geometry: &str,
+    needs_review: &mut Vec<(i64, i64)>,
+) -> Result<()> {
+    {
         if current.fingerprint.is_none() {
             let pending = photo_place_read(conn, id)?;
             let pending_zoom = pending.as_ref().and_then(|r| r.pending_zoom);
@@ -742,7 +777,7 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
                 }),
             };
             // FR2 (CR20): a rect made before this frame (a carried framing) is fitted to it.
-            let rect = fitted(id, &with_rect(&current, rect), None, observed.frame).rect;
+            let rect = fitted(id, &with_rect(current, rect), None, observed.frame).rect;
             conn.execute("UPDATE compositions SET x=?1,y=?2,w=?3,h=?4,frame_w=?5,frame_h=?6,frame_source=?7,geometry=?8 WHERE photo_id=?9", params![rect.x,rect.y,rect.w,rect.h,observed.frame.w,observed.frame.h,observed.source.as_str(),geometry,id]).map_err(db)?;
             if pending_zoom.is_some() {
                 conn.execute(
@@ -754,7 +789,7 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
         } else if let Some(stored) = &current.fingerprint {
             if observed.source == FrameSource::Camera {
                 // P58: the camera preview only stands in until Capture One has measured the frame.
-                continue;
+                return Ok(());
             }
             let provisional = stored.source == FrameSource::Camera;
             if provisional && orientation_of(stored.frame) == orientation_of(observed.frame) {
@@ -806,7 +841,7 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
             }
         }
     }
-    Ok(needs_review)
+    Ok(())
 }
 
 fn item_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Item> {
@@ -3061,6 +3096,7 @@ impl Store for SqliteStore {
             .as_ref()
             .map(|f| adopt_frame_tx(&tx, raw, f))
             .transpose()?
+            .map(|commit| commit.needs_review)
             .unwrap_or_default();
         tx.commit().map_err(db)?;
         Ok(PreviewCommit {
@@ -3178,9 +3214,9 @@ impl Store for SqliteStore {
             .lock()
             .map_err(|e| Error::InvalidData(e.to_string()))?;
         let tx = conn.transaction().map_err(db)?;
-        let needs_review = adopt_frame_tx(&tx, raw, &observed)?;
+        let commit = adopt_frame_tx(&tx, raw, &observed)?;
         tx.commit().map_err(db)?;
-        Ok(FrameCommit { needs_review })
+        Ok(commit)
     }
     fn adjusted_gen(&self, raw: &str) -> Result<i64> {
         let conn = self
