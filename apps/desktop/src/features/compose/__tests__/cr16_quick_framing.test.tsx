@@ -4,7 +4,7 @@
 // containers A (final 1, shoot 2) and B (final 2, shoot 1); B's shot is on its way (exposure 51) with its quick picture
 // `/q/51.jpg` and the framing V on the 1024 × 680 live frame at revision 0.
 // The harness registers the service mocks; it must be evaluated before this file's own service imports.
-import { compose, composition, layoutStage, openWorkspace, photo, SESSION, stage, view, announce } from './harness';
+import { compose, composition, delivered, layoutStage, openWorkspace, photo, SESSION, stage, view, announce } from './harness';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { commands, type TemplateViewDto_Serialize } from '@/services/bindings';
@@ -23,7 +23,8 @@ const container = (id: number, final_no: number, shoot_no: number) => ({
 });
 function templateView(framing: TemplateViewDto_Serialize['incoming'][number]['framing']): TemplateViewDto_Serialize {
   return {
-    rev: 0,
+    /** The fake Mac answers at the session's current revision, ≥ every signal it sent (IA8). */
+    get rev() { return delivered.rev; },
     templated: true, template_id: 8, containers: [container(101, 1, 2), container(B, 2, 1)], photos: [], differs: 0, can_shift_back: false,
     next_shot: 2, rule_name: null, item_type: 'Chair',
     incoming: [{ exposure_id: 51, container_id: B, quick_preview_path: '/q/51.jpg', framing }],

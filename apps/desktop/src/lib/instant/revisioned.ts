@@ -10,8 +10,9 @@
  *    without `rev` (an older Mac; the tests' fake) is applied and leaves `shown` as it was.
  * 2. A signal whose `rev ≤ shown` starts nothing; otherwise `wanted = max(wanted, rev)`, and a
  *    read starts now iff nothing is being read or acted on.
- * 3. When a read returns: (1) applies; then one more read iff `wanted > shown` (CR21: unless that read brought no
- *    newer `rev` than the one shown before it: the chase ends there, and the next signal reads again).
+ * 3. When a read returns: (1) applies; then one more read iff `wanted > shown`. A signal that arrived during the
+ *    read is therefore read even when that read brought nothing newer (CR21 fix 1, F1). The owner answers every read
+ *    at a `rev` ≥ every signal it has sent (an answer's `rev` is `of(session)`), so this never loops.
  * 4. When an action answer returns: its view, if present, is offered to (1); then one read iff
  *    `wanted > shown` or the answer had no view (CR15 SY3 (4) v9: except an answer that carries
  *    none by design, `sessionless`, which reads only when `wanted > shown`).
@@ -99,11 +100,7 @@ export class RevisionedRead<V = unknown> {
       return false;
     }
     this.reading -= 1;
-    const before = this.shown;
     this.offer(view, wantedAtStart, number);
-    // A read that brought nothing newer ends the chase (the owner has nothing newer yet; the next signal reads again),
-    // so an announced revision the owner never reaches costs one read, not a loop.
-    if (view.rev !== undefined && before !== null && view.rev <= before) this.wanted = Math.min(this.wanted, before);
     this.follow();
     return true;
   }

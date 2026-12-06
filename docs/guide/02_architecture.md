@@ -1371,8 +1371,9 @@ session (`onSessionRevision`: the workspace's session view and template view in 
 `useRemoteItem`, the header's session row) or any session (`onAnyRevision`, through `onSessionsChanged`, which also
 passes `publish_progress` and `research_changed` without a revision: the Sessions page, `SessionsPanel`, the review
 queue, `usePublish`, `useResearchOverview`, the visit bar). Each reads through `RevisionedRead` (the phone's SY3 rules):
-a signal it already holds starts nothing; one read in flight at most and one more after it; a read that brings nothing
-newer ends the chase. A view without its own revision (the lists, a session's row) uses `revisionedLoad`: its revision
+a signal it already holds starts nothing; one read in flight at most and one more after it, whenever a signal newer than
+what is shown arrived (even when the read in flight brought nothing newer: CR21 fix 1). This never loops because every
+read answers at a `rev` ≥ every signal sent before it; a test's fake Mac must do the same. A view without its own revision (the lists, a session's row) uses `revisionedLoad`: its revision
 is the highest it was offered when its read started. No view re-reads on `session_changed`, `photo_added`,
 `photo_changed` or `history_changed` any more (they stay emitted: arrival toasts, the new capture becoming active, the
 history labels, publish state). "Arranged — next" (`Header.tsx::arrangeAtTap`) opens `#/` and the New session dialog at

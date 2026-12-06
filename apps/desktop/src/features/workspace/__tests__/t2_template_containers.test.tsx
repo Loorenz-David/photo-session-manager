@@ -5,12 +5,13 @@ import type { Photo } from '@/services/photos';
 import type { TemplateView } from '@/services/templates';
 
 vi.mock('@/services/templates', () => ({ getTemplateView: vi.fn() }));
-const signals = vi.hoisted(() => ({ rev: [] as ((event: { session_id: number; rev: number }) => void)[] }));
+// The fake Mac answers its session view at the session's current revision (≥ every signal it sent, IA8).
+const signals = vi.hoisted(() => ({ rev: [] as ((event: { session_id: number; rev: number }) => void)[], at: 10 }));
 vi.mock('@/services/events', () => ({
   onWorkspaceEvents: vi.fn(),
   onSessionRev: vi.fn(async (handler: (event: { session_id: number; rev: number }) => void) => { signals.rev.push(handler); return () => undefined; }),
 }));
-vi.mock('@/services/photos', () => ({ getSessionView: vi.fn(async () => ({ rev: 10, session: { id: 7 }, item: null, photos: [] })) }));
+vi.mock('@/services/photos', () => ({ getSessionView: vi.fn(async () => ({ rev: signals.at, session: { id: 7 }, item: null, photos: [] })) }));
 vi.mock('@/services/history', () => ({
   historyGet: vi.fn(async () => ({ undo: null, redo: null })), historyUndo: vi.fn(), historyRedo: vi.fn(),
   editMenuSet: vi.fn(async () => undefined), onHistoryChanged: vi.fn(async () => () => undefined), onEditMenu: vi.fn(async () => () => undefined),
@@ -31,7 +32,7 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); signals.at = 10; });
 
 function photo(id: number, classification: Photo['classification'], position: number | null): Photo {
   return {
@@ -210,6 +211,7 @@ it('t2_c8e_view_reloads_on_events_of_its_session_only', async () => {
   await waitFor(() => expect(getTemplateView).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(signals.rev.length).toBeGreaterThan(0));
   vi.mocked(getTemplateView).mockResolvedValue({ ...untemplated, rev: 11 });
+  signals.at = 11;
   await act(async () => { signals.rev.forEach(handler => handler({ session_id: 7, rev: 11 })); });
   await act(async () => { signals.rev.forEach(handler => handler({ session_id: 8, rev: 12 })); });
   expect(getTemplateView).toHaveBeenCalledTimes(2);

@@ -143,7 +143,8 @@ function photo(id: number, classification: Photo['classification'], extra: Parti
 
 function view(photos: Photo[], sessionId = SESSION): SessionView {
   return {
-    rev: 0,
+    /** The fake Mac answers at the session's current revision, ≥ every signal it sent (IA8). */
+    get rev() { return delivered.rev; },
     session: {
       id: sessionId,
       item_id: sessionId === 1 ? null : ITEM.id,
