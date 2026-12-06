@@ -12,7 +12,7 @@ curl -sS https://api.openai.com/v1/images/edits \
   -H "Authorization: Bearer $OPENAI_API_KEY" \
   -F "image[]=@$OUT.input.jpg" \
   --form-string "model=$MODEL" --form-string "prompt=$PROMPT" \
-  --form-string "background=transparent" --form-string "output_format=png" \
+  --form-string "output_format=png" \
   --form-string "quality=$QUALITY" --form-string "size=auto" --form-string "n=1" \
   -o "$OUT.response.json"
 python3 -I - "$OUT.response.json" "$OUT.png" <<'PY'

@@ -1,0 +1,45 @@
+{
+ "names": [
+  "seat top (front edge of the cushion)",
+  "armrest top",
+  "floor under the front leg"
+ ],
+ "answer": {
+  "points": [
+   {
+    "name": "seat top (front edge of the cushion)",
+    "found": true,
+    "x": 0.16,
+    "y": 0.497
+   },
+   {
+    "name": "armrest top",
+    "found": true,
+    "x": 0.48,
+    "y": 0.316
+   },
+   {
+    "name": "floor under the front leg",
+    "found": true,
+    "x": 0.19,
+    "y": 0.936
+   }
+  ]
+ },
+ "usage": {
+  "input_tokens": 1382,
+  "input_tokens_details": {
+   "cache_write_tokens": 1379,
+   "cache_write_tokens_details": {
+    "ttl_12h_tokens": 0,
+    "ttl_30m_tokens": 1379
+   },
+   "cached_tokens": 0
+  },
+  "output_tokens": 123,
+  "output_tokens_details": {
+   "reasoning_tokens": 35
+  },
+  "total_tokens": 1505
+ }
+}

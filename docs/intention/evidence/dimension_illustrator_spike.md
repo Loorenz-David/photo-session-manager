@@ -117,3 +117,32 @@ Sources (fetched 2026-12-06): [Create image edit](https://developers.openai.com/
 [GPT-Image-2.5 Sunburst](https://developers.openai.com/api/docs/models/gpt-image-2.5-sunburst),
 [mask and transparency thread](https://community.openai.com/t/understanding-how-gpt-image-models-on-edits-see-mask-and-transparency/1381752),
 [transparent-background preview report](https://mlq.ai/news/openai-previews-native-transparent-backgrounds-for-gpt-image-2-api/).
+
+## Live test (2026-12-06, owner's key, owner's 15 photos of 7 pieces)
+
+Photos: sideboard (front, side), chest of drawers (front, side), cabinet (front, open, side), easy chair (3/4, side),
+two dining chairs (3/4, side each), extending table (3/4; extended, a split photo joined). Fixtures and recorded
+answers: `crates/illustrate/fixtures/`. Sheets: `design/08D_live_sheet_1.jpg`, `design/08D_live_sheet_2.jpg`
+(photo | drawing with lines; **numbers on the sheets are placeholders**, not the pieces' sizes), `design/08D_points_sheet.jpg`.
+
+- **Style call** (`gpt-image-2`, medium, `/v1/images/edits`, prompt `tools/spikes/dimension_illustrator/prompt_v2.txt`):
+  `background=transparent` is refused ("Transparent background is not supported for this model"), so the drawing
+  comes on white and code clears it. Per call ≈ 1 690 input tokens (1 520 image) and ≈ 2 060 output image tokens
+  ≈ **$0.06**. All 15 drawings keep pose, angle, every leg, door, drawer and handle; no grain or fabric texture.
+- **Background clearing:** flood fill of pure white from the frame edge works for case goods; a chair keeps enclosed
+  white (30 % of one chair's opaque area), so enclosed pure-white regions must be cleared too.
+- **Cutout-based checks** (IoU ≥ 0.90 and row profile against the Vision + clean-up mask): 12 of 15 flagged, nearly
+  all false (chairs: IoU 0.62–0.87 because the photo cutout is wrong, not the drawing). Not usable as a gate.
+- **Drawing check by a model** (`gpt-6.1-terra`, low, strict schema; `compare.py`): 2 660 input / 28–143 output tokens
+  ≈ **$0.003**. Caught the tampered drawing (one leg erased: "Right front leg is missing"), passed the original;
+  flagged 3 of 15 real drawings: sideboard side (an invented vertical handle on the side panel: a real
+  hallucination), cabinet front (rear legs drawn that are barely visible), dining chair B side (a far rear leg
+  missing). The last two are borderline; a photographer would look and approve.
+- **Points call** (`gpt-6.1-terra`, low; `points.py`): seat front edge, armrest top and floor under the front leg on
+  three chairs, ≈ 1 380 input / ~100 output tokens; all seven spots on target by eye (sheet), good enough as a
+  proposal the photographer corrects.
+- **Files:** lossless WebP of the styled drawing with lines: 250–800 KB at 1600 px (anti-aliasing noise; the clean
+  code drawings were 15–59 KB). Colour-reduce before encoding.
+- **3/4 views:** the style keeps the angle; horizontal/vertical lines read acceptably on case goods, the owner judges
+  them on the chairs and the table. The `gap` rule on side and 3/4 views measures from a front to a back leg.
+- Total spend of the live test ≈ **$1.05**.

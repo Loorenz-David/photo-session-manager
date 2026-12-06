@@ -1,0 +1,265 @@
+{
+ "_note": "Independent reference (Python flood fill of pure white >=245 from the frame edge, outermost gap on the row at 10% of the height above the bottom), computed 2026-12-06 on these quantized drawings; tolerance 1% of the outline size (MC-DI2). Gaps on 3/4 and side views measure front-to-back legs and are only meaningful when a guide view asks for them.",
+ "pieces": {
+  "cabinet_front": {
+   "size": [
+    1254,
+    1254
+   ],
+   "extent": {
+    "x0": 212,
+    "x1": 1047,
+    "y0": 99,
+    "y1": 1133
+   },
+   "gap_outermost_at_0.10": {
+    "row_y": 1030,
+    "x_left_inner": 250,
+    "x_right_inner": 967,
+    "solid_runs": 4
+   }
+  },
+  "cabinet_open": {
+   "size": [
+    1254,
+    1254
+   ],
+   "extent": {
+    "x0": 37,
+    "x1": 1213,
+    "y0": 144,
+    "y1": 1051
+   },
+   "gap_outermost_at_0.10": {
+    "row_y": 961,
+    "x_left_inner": 291,
+    "x_right_inner": 977,
+    "solid_runs": 5
+   }
+  },
+  "cabinet_side": {
+   "size": [
+    1254,
+    1254
+   ],
+   "extent": {
+    "x0": 448,
+    "x1": 830,
+    "y0": 76,
+    "y1": 1190
+   },
+   "gap_outermost_at_0.10": {
+    "row_y": 1079,
+    "x_left_inner": 500,
+    "x_right_inner": 782,
+    "solid_runs": 5
+   }
+  },
+  "chest_front": {
+   "size": [
+    1254,
+    1254
+   ],
+   "extent": {
+    "x0": 180,
+    "x1": 1072,
+    "y0": 194,
+    "y1": 999
+   },
+   "gap_outermost_at_0.10": {
+    "row_y": 919,
+    "x_left_inner": 272,
+    "x_right_inner": 980,
+    "solid_runs": 2
+   }
+  },
+  "chest_side": {
+   "size": [
+    1254,
+    1254
+   ],
+   "extent": {
+    "x0": 371,
+    "x1": 893,
+    "y0": 99,
+    "y1": 1109
+   },
+   "gap_outermost_at_0.10": {
+    "row_y": 1008,
+    "x_left_inner": 397,
+    "x_right_inner": 824,
+    "solid_runs": 4
+   }
+  },
+  "dchairA_main": {
+   "size": [
+    1254,
+    1254
+   ],
+   "extent": {
+    "x0": 237,
+    "x1": 974,
+    "y0": 102,
+    "y1": 1164
+   },
+   "gap_outermost_at_0.10": {
+    "row_y": 1058,
+    "x_left_inner": 272,
+    "x_right_inner": 939,
+    "solid_runs": 3
+   }
+  },
+  "dchairA_side": {
+   "size": [
+    1254,
+    1254
+   ],
+   "extent": {
+    "x0": 369,
+    "x1": 961,
+    "y0": 97,
+    "y1": 1157
+   },
+   "gap_outermost_at_0.10": {
+    "row_y": 1051,
+    "x_left_inner": 436,
+    "x_right_inner": 893,
+    "solid_runs": 2
+   }
+  },
+  "dchairB_main": {
+   "size": [
+    1264,
+    1244
+   ],
+   "extent": {
+    "x0": 274,
+    "x1": 988,
+    "y0": 109,
+    "y1": 1108
+   },
+   "gap_outermost_at_0.10": {
+    "row_y": 1008,
+    "x_left_inner": 304,
+    "x_right_inner": 668,
+    "solid_runs": 2
+   }
+  },
+  "dchairB_side": {
+   "size": [
+    1254,
+    1254
+   ],
+   "extent": {
+    "x0": 348,
+    "x1": 957,
+    "y0": 98,
+    "y1": 1104
+   },
+   "gap_outermost_at_0.10": {
+    "row_y": 1004,
+    "x_left_inner": 421,
+    "x_right_inner": 918,
+    "solid_runs": 2
+   }
+  },
+  "easychair_main": {
+   "size": [
+    1254,
+    1254
+   ],
+   "extent": {
+    "x0": 179,
+    "x1": 1076,
+    "y0": 125,
+    "y1": 1099
+   },
+   "gap_outermost_at_0.10": null
+  },
+  "easychair_side": {
+   "size": [
+    1254,
+    1254
+   ],
+   "extent": {
+    "x0": 143,
+    "x1": 1137,
+    "y0": 64,
+    "y1": 1185
+   },
+   "gap_outermost_at_0.10": {
+    "row_y": 1073,
+    "x_left_inner": 277,
+    "x_right_inner": 941,
+    "solid_runs": 4
+   }
+  },
+  "sideboard_front": {
+   "size": [
+    1254,
+    1254
+   ],
+   "extent": {
+    "x0": 46,
+    "x1": 1207,
+    "y0": 353,
+    "y1": 877
+   },
+   "gap_outermost_at_0.10": {
+    "row_y": 825,
+    "x_left_inner": 295,
+    "x_right_inner": 960,
+    "solid_runs": 2
+   }
+  },
+  "sideboard_side": {
+   "size": [
+    1254,
+    1254
+   ],
+   "extent": {
+    "x0": 355,
+    "x1": 930,
+    "y0": 83,
+    "y1": 1177
+   },
+   "gap_outermost_at_0.10": {
+    "row_y": 1068,
+    "x_left_inner": 464,
+    "x_right_inner": 843,
+    "solid_runs": 2
+   }
+  },
+  "table_extended": {
+   "size": [
+    1774,
+    887
+   ],
+   "extent": {
+    "x0": 33,
+    "x1": 1748,
+    "y0": 204,
+    "y1": 706
+   },
+   "gap_outermost_at_0.10": {
+    "row_y": 656,
+    "x_left_inner": 484,
+    "x_right_inner": 1297,
+    "solid_runs": 2
+   }
+  },
+  "table_main": {
+   "size": [
+    1254,
+    1254
+   ],
+   "extent": {
+    "x0": 93,
+    "x1": 1225,
+    "y0": 308,
+    "y1": 1018
+   },
+   "gap_outermost_at_0.10": null
+  }
+ }
+}

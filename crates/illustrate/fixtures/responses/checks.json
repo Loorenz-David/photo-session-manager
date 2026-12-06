@@ -1,0 +1,19 @@
+{
+ "_note": "Drawing-check answers recorded 2026-12-06 from the live run (model gpt-6.1-terra, effort low, Responses API, strict schema drawing_check; instructions in tools/spikes/dimension_illustrator/compare.py). Verbatim outputs; usage is input/output tokens.",
+ "sideboard_front_TAMPERED": {"faithful": false, "missing_parts": ["Right front leg is missing.", "Right rear leg is only partially drawn."], "extra_parts": [], "shape_differences": [], "usage": [2660, 68]},
+ "sideboard_front": {"faithful": true, "missing_parts": [], "extra_parts": [], "shape_differences": [], "usage": [2660, 57]},
+ "sideboard_side": {"faithful": false, "missing_parts": [], "extra_parts": ["Vertical handle on the visible panel"], "shape_differences": [], "usage": [2660, 54]},
+ "chest_front": {"faithful": true, "missing_parts": [], "extra_parts": [], "shape_differences": [], "usage": [2660, 66]},
+ "chest_side": {"faithful": true, "missing_parts": [], "extra_parts": [], "shape_differences": [], "usage": [2660, 28]},
+ "cabinet_front": {"faithful": false, "missing_parts": [], "extra_parts": ["Two short rear legs are shown behind the front legs but are not visible in the photo."], "shape_differences": [], "usage": [2660, 121]},
+ "cabinet_open": {"faithful": true, "missing_parts": [], "extra_parts": [], "shape_differences": [], "usage": [2660, 76]},
+ "cabinet_side": {"faithful": true, "missing_parts": [], "extra_parts": [], "shape_differences": [], "usage": [2660, 28]},
+ "easychair_main": {"faithful": true, "missing_parts": [], "extra_parts": [], "shape_differences": [], "usage": [2660, 46]},
+ "easychair_side": {"faithful": true, "missing_parts": [], "extra_parts": [], "shape_differences": [], "usage": [2660, 28]},
+ "dchairA_main": {"faithful": true, "missing_parts": [], "extra_parts": [], "shape_differences": [], "usage": [2660, 28]},
+ "dchairA_side": {"faithful": true, "missing_parts": [], "extra_parts": [], "shape_differences": [], "usage": [2660, 28]},
+ "dchairB_main": {"faithful": true, "missing_parts": [], "extra_parts": [], "shape_differences": [], "usage": [2660, 50]},
+ "dchairB_side": {"faithful": false, "missing_parts": ["The partially visible far rear leg behind the back post."], "extra_parts": [], "shape_differences": [], "usage": [2660, 143]},
+ "table_main": {"faithful": true, "missing_parts": [], "extra_parts": [], "shape_differences": [], "usage": [2660, 28]},
+ "table_extended": {"faithful": true, "missing_parts": [], "extra_parts": [], "shape_differences": [], "usage": [1432, 28]}
+}

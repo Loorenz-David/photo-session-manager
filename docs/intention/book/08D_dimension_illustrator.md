@@ -1,6 +1,6 @@
 # 08D — Dimension illustrator and the Dimension guide
 
-**Status: COLLABORATING** (shaper draft 2026-12-06; owner answers and the spike of 2026-12-06 folded in; changelog E1–E4).
+**Status: COLLABORATING** (shaper draft 2026-12-06; owner answers and the spike of 2026-12-06 folded in; changelog E1–E5).
 Shaper Claude. Branch `feature/illustrator` (from `origin/main` at `3428c78`). Owner: David Loorenz.
 Evidence: `evidence/dimension_illustrator_spike.md` (spike 2026-12-06). The fourth assistant beside research (08A),
 the writer (08C) and the mechanical shooting templates (10G). Amends 09A MC-24 (one more file-list field), 10G
@@ -29,7 +29,7 @@ package reusable in other apps.
 | # | Constraint | Why |
 |---|---|---|
 | HD1 | **No number and no dimension line is ever drawn by a model.** Lines, ticks and numbers are drawn by code from the item's field values at render time. | A wrong number on a dimension drawing is a false claim to a buyer; image models invent text. |
-| HD2 | **The drawing is checked against the photo.** Every styled drawing is compared with the photo's cutout (MC-DI3: overlap and a row-by-row shape check). A drawing that fails either check is marked **needs check** with the reason and is never published until the photographer approves it, **even when approval is turned off**. | Hallucinated parts (an extra leg, a missing armrest) destroy the trust the drawing is for. The spike showed overlap alone misses a missing leg (0.986). |
+| HD2 | **The drawing is checked against the photo.** Every styled drawing gets one **drawing check**: a model compares it with the photo and lists missing parts, invented parts and shape differences (MC-DI3). A drawing with any finding is marked **needs check** with the findings as the reason and is never published until the photographer approves it, **even when approval is turned off**. | Hallucinated parts (an extra leg, an invented handle) destroy the trust the drawing is for. Live test: the check caught an erased leg and an invented handle; the cutout-based checks flagged 12 of 15 correct drawings. |
 | HD3 | **Points the photographer set are never moved by an automatic run.** Only the photographer (Reset points) removes them. | A checked placement must stay checked (HA1's spirit). |
 | HD4 | Images leave the Mac only through the research call gateway: recorded, counted toward the same day cap, exported, never a RAW or a `deleted` photo (HA3, HA6, MC-A5, MC-A9). | One budget, one record. |
 | HD5 | With no key, no network or no integration, everything else works; the illustrator says why it does not run. A code-drawn illustration needs no key and no network. | H6, HA4. |
@@ -94,8 +94,9 @@ Per item type (same list as Shooting templates):
   never redraws existing illustrations by itself.
 - Model, quality and price for the style call, model and effort for the points call (08A §9 pattern; shipped
   default for style: the provider's image-edit model at medium quality, about $0.06 per drawing, evidence S4),
-  `min_overlap` (default 0.90) and the row-check tolerance (calibrated on the fixtures), `max_corrections` per
-  illustration per day (default 5).
+  model and effort of the drawing check (shipped default: the research Compare stage's model at low effort, about
+  $0.003 per check, 2 660 input tokens in the live test), `max_corrections` per illustration per day (default 5).
+  Live test cost per drawing ≈ $0.06 (style, ~2 060 output image tokens) + $0.003 (check).
 - Number format (owner 2026-12-06): **centimetres, plain number** (§5.4).
 - Shop field: `integration.dimension_illustrations_key` (`namespace.key`; no default; set in Settings → Shop
   beside the condition-photos key). §10.
@@ -106,10 +107,15 @@ Per item type (same list as Shooting templates):
 | `extent` | the outline's outermost points along the line's axis (bottom/top side → left-most and right-most; left/right side → top-most and bottom-most). Overall width, height, depth. |
 | `gap` (`at` = height above the floor as a share of the piece's height, default 0.10; `pick` = **outermost** (default: the span between the first and last solid part's inner edges), widest, or nth) | the inner edges of the two solid parts around the chosen empty span on that row. Clearance between legs. |
 
-**Dimension views are shot straight on** (front or side, camera at mid-height). A 3/4 view makes gaps ambiguous
-(spike: a span between a front and a back leg). The view's source container shows "Dimension view — shoot straight
-on" in its template description and in the session's shooting guidance.
 | `points` (with a **name**, e.g. "seat top") | spots that cannot be found from the outline alone. The points call (MC-DI4) proposes them; when it cannot, the illustration waits for the photographer's points. |
+
+**Views and angles.** A view may use any template shot, straight on or 3/4 (owner photos 2026-12-06: the chairs'
+and the table's main shots are 3/4). The style keeps the photo's angle. Lines stay horizontal and vertical (§5.3), so
+on a 3/4 view a width line spans the drawing's projected width while its number is the field's true value; the owner
+judges this look in the live test sheet. `gap` is meaningful only on a straight front view: on side and 3/4 views it
+measures from a front to a back leg, so a new view starts with **width (bottom) and height (right) only**, and the
+owner adds a `gap` line where it makes sense. The template description of a view's source shot carries the hint
+"Dimension view — straight on gives the clearest lines".
 
 A line on the top or bottom side is horizontal; on the left or right side, vertical. `points` lines measure
 along the side's axis (a seat height is vertical: floor to the named spot).
@@ -136,17 +142,20 @@ line (the other lines are drawn); publishing is not blocked (owner 2026-12-06: "
       photo; a poor cutout (light upholstery on a light wall) can at worst cause a false "needs check", never a
       wrong line.
    2. **Style** — one image-edit call with the **photo** (cropped to the cutout's box plus a margin, not masked)
-      and the house style → a drawing. The drawing's own background is removed by code (transparent output when
-      the provider supports it, else a plain white background cleared from the frame edges inwards; adapter
-      detail). **Check** it against the cutout (MC-DI3). Fails → one retry; still fails → delivered as **needs
-      check** with the reason ("one leg may be missing", "shape differs from the photo"), both drawings kept for
-      the photographer to choose. No key, offline, day cap reached or the call failed → the **code drawing**
+      and the house style → a drawing on a **plain white background** (the shipped image-edit model refuses
+      transparent output, live test 2026-12-06). Code clears the background: every pure-white region (min channel
+      ≥ 245), the one touching the frame edge **and** enclosed ones such as the space between a chair's legs and
+      stretchers (30 % of one chair's drawing was enclosed white in the live test); the house fill is never pure
+      white. **Check** it with the drawing check (MC-DI3). Findings → **one automatic retry** with the findings
+      sent as a correction note ("the far rear leg is missing"); still findings → delivered as **needs check** with
+      the findings as the reason, both attempts kept for the photographer to choose. No key, offline, day cap reached or the call failed → the **code drawing**
       (smoothed cutout, flat fill, uniform outline, long straight interior edges) with that reason.
    3. **Place lines** — rule lines on the **drawing's own outline** (§5.3): the drawing is what the buyer sees, and
       its background is clean, so gaps between legs are found there reliably. `points` lines: the photographer's
       points if any, else one points call (MC-DI4).
    4. **Draw** — line layer (SVG, from the field values, §5.4) composed with the drawing → transparent lossless
-      WebP (spike: 15–59 KB at 1600 px).
+      WebP. The styled drawing is colour-reduced first (≤ 16 colours; its anti-aliasing noise made 250–800 KB files
+      in the live test against 15–59 KB for clean code drawings); target ≤ 150 KB at 1600 px (delegated detail).
 4. **Delivered.** The card appears in the **Dimensions** strip with its state (§7.1). If `needs_approval` is on,
    it waits for Approve.
 5. **Values change.** Any change of a dimension field shown on an illustration (typed, accepted suggestion, tape,
@@ -263,13 +272,16 @@ axis). A `gap` row with no empty span → `unplaced` (the card asks for points).
 model > rule.
 
 ### MC-DI3 — Drawing check and alignment
-The drawing's alpha mask is aligned to the cutout by bounding box (scale + translation, no rotation); the transform
-is stored and maps photo points to drawing points (§7.2). Two checks, both on the aligned masks:
-1. **Overlap:** IoU ≥ `min_overlap` (default 0.90).
-2. **Row profile:** on 19 rows from 5 % to 95 % of the height, the number of solid runs in the drawing equals the
-   cutout's, within the tolerance; a differing row names its height band (a missing leg shows in the bottom rows).
-Pass both → `to check` (or approved-ready). Fail either after the one retry → `needs check` with the failing check's
-reason (HD2). Thresholds are calibrated on the fixture set before the night build (§15) and stored as settings.
+**Check.** One model call per styled drawing (and per retry) through the gateway: the photo (research copy, 1024 px)
+and the drawing on white (1024 px), the check instruction (simplification is expected; report only structural
+differences a buyer would care about), strict schema `{faithful: bool, missing_parts: [string], extra_parts:
+[string], shape_differences: [string]}`. `faithful = false` or any non-empty list → findings. No findings → `to check`
+(or delivered approved-ready when approval is off). Findings after the one retry → `needs check` (HD2), the findings
+shown as the reason. The check cannot run (offline, cap, call failed) → `needs check` with that reason.
+**Backstop (no call).** The drawing's mask is aligned to the photo's cutout by bounding box (scale + translation);
+IoU < 0.5 means a grossly different shape → `needs check` without a retry. The cutout-based overlap and row checks
+are not gates: in the live test they flagged 12 of 15 drawings the owner's eye and the drawing check found faithful.
+**Alignment.** The same bounding-box transform is stored and maps photo points to drawing points (§7.2).
 The code drawing is made from the cutout and is not checked.
 
 ### MC-DI4 — Points call
@@ -304,7 +316,7 @@ shooting template; editing the drawing's strokes by hand.
 | ID | Contract | Observable outcome | Defect family guarded |
 |---|---|---|---|
 | **M-DI1** | HD1, MC-DI1 | Every number on every delivered illustration equals its field's value at render time converted to cm per §5.4; a field change produces a new line layer with **zero** provider calls; a field without a value draws no line. | false or stale numbers in front of a buyer |
-| **M-DI2** | HD2, MC-DI3 | Every styled drawing that fails the overlap or the row check is `needs check` and is never published without an approval, whatever the approval setting; on the fixture set the drawing with one leg erased fails the row check; when the style call cannot run, a code drawing is delivered with the reason. | hallucinated parts reaching the shop; nothing delivered when the model fails |
+| **M-DI2** | HD2, MC-DI3 | Every styled drawing with a drawing-check finding, or whose check could not run, is `needs check` and is never published without an approval, whatever the approval setting; replaying the recorded check answers, the drawing with one leg erased and the drawing with an invented handle are `needs check` and the faithful ones are not; when the style call cannot run, a code drawing is delivered with the reason. | hallucinated parts reaching the shop; nothing delivered when the model fails |
 | **M-DI3** | HD3, MC-DI2 | On the fixture set, `extent` and `gap` ends are within tolerance of the expected ends; no automatic run, redraw or correction ever changes a `human` point. | lines on the wrong spot; the photographer's fix undone |
 | **M-DI4** | §6, MC-DI5 | A source shot whose preview is ready gets exactly one run; a retake or replacement marks the illustration out of date and redraws it, resetting approval; recomposing does not; sessions without a view queue nothing. | missing or duplicate drawings, stale drawings published |
 | **M-DI5** | §10, M30 amended | A publish sends exactly the illustrations the approval rule allows, in view order, to the configured key only; condition photos and the damage report are unchanged; a missing key leaves everything else published and says so. | wrong field, unchecked drawings in the shop, condition photos broken |
@@ -316,14 +328,13 @@ shooting template; editing the drawing's strokes by hand.
 Before the owner ratifies, all of these are true (owner 2026-12-06 agreed to each):
 1. Spike done and written (`evidence/dimension_illustrator_spike.md`): Apple Vision cut-out from Rust, line rules on
    the mask, resvg drawing with text, transparent WebP, the image-edit request ready. — *done 2026-12-06, no key*
-1a. **Live style test** with the owner present: the prepared request on 5–10 straight-on photos (≈ $0.50), the owner
-   judges the look and tunes the house-style text; the answers become the recorded fixtures of item 3 and calibrate
-   MC-DI3's thresholds. — *needs the owner's OK to use the key*
-2. **Fixtures:** 10–20 real photos (front and side views, legs, cabinet, upholstered) from the owner, checked into
-   `crates/illustrate/fixtures/` with a JSON of expected line ends per photo. — *owner photos; shaper writes the
-   expected ends, owner glances at them*
-3. **Recorded provider answers** for the style and points calls (captured by a live run with the key, sanitised,
-   as R1 did). — *needs the owner's OK to use the key (the spike ran without it)*
+1a. **Live style test:** 15 owner photos of 7 pieces styled and checked (≈ $1.00 in total); sheets for the owner's
+   judgement; evidence `dimension_illustrator_spike.md` §Live test. — *done 2026-12-06; the owner judges the look*
+2. **Fixtures:** `crates/illustrate/fixtures/` (README there): 15 owner photos, the 15 drawings, independent expected
+   geometry (`expected.json`). — *done 2026-12-06*
+3. **Recorded provider answers:** the 15 style responses (image stripped) and 16 drawing-check answers (one on a
+   tampered drawing) in `crates/illustrate/fixtures/responses/`; the points call's answers are recorded the same way. —
+   *style and check done 2026-12-06; points: see the evidence*
 4. **Shop fields (test):** created 2026-12-06 by the shaper with the owner's permission in the connected store (`68c5b4-6a.myshopify.com`), to be removed once the feature is proven: `custom.test_illustration_drawings` (list.file_reference, images; "TEST illustration · Dimension drawings"), and Dimension-type `custom.test_illustration_leg_clearance`, `custom.test_illustration_seat_height`, `custom.test_illustration_seat_depth`. The store already has Dimension-type `custom.width_dimension`, `custom.height_dimension`, `custom.depth_dimension`, `custom.extension_dimension`. — *done*
 5. **Design:** the Dimensions strip and card states, Place points, Send back, the Settings section and line editor,
    in the app's current minimalist style, made by the shaper (owner 2026-12-06), committed beside this chapter so
@@ -347,6 +358,12 @@ Keep as guide · **ID4** publish role, M30 amendment, metafield setting. ID1 and
   and the style will be retouched in use (§5.2, §6.3). A missing dimension does not block publishing. Approval
   before publish, with a setting to turn it off. Centimetres, plain number. Keep as guide warns and asks before
   replacing. The shaper designs the screens in the app's current style. Prerequisites 2–4 and 6 accepted.
+- **E5 (2026-12-06, shaper, live style test).** The image-edit model refuses transparent output: white background,
+  cleared by code including enclosed regions (§6.3). The drawing check becomes a model comparison of photo and
+  drawing (MC-DI3, HD2, M-DI2): it caught an erased leg and an invented handle, while the cutout-based checks flagged
+  12 of 15 faithful drawings, so those are no longer gates (gross-shape backstop only). One automatic retry with the
+  findings as the correction note. Views may be 3/4 (the owner's chair and table shots); new views start with width
+  and height only (§5.3). Styled drawings are colour-reduced before WebP. Cost ≈ $0.063 per drawing.
 - **E4 (2026-12-06, owner).** Card 1 = (a): an unapproved or needs-check drawing is left out of a publish and the
   confirmation says so. Card 2 = (a): only Shopify Dimension-type fields. Owner photos given (16: sideboard, chest,
   cabinet closed/open/side, easy chair, two dining chairs, extending table closed and extended as a split photo).
