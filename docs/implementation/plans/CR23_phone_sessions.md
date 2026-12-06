@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR23 — Sessions from the phone, first part (changelog D32; book 10J LV-D26 (1)–(3), (6)–(8))
 
-**Tracker:** IMPLEMENTED (2026-12-06, codex) — implement r1: U1–U4 built (checkpoints `e85fcefd`, `0fceea70`, `c28f7e9c`, `bedfbfcd` + closing commit); closing gate ✓ (build; `cargo test --workspace` 3,298 ✓ after one fix (`session_activate` keeps `Ok` for a remote item, MF3); clippy ✓; fmt ✓ after `cargo fmt`; sidecar 5/5; typecheck ✓; vitest 1,645/1,646 with the known P33 C4(d) flake, green alone); 0 owner cards; handoff `handoff_CR23_phone_sessions_implement_r1.md`.
+**Tracker:** APPROVED (2026-12-06, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the 36 declared paths (`e85fcefd^..39e32e7c`); Review-mode Rust 49/49 and vitest 56 files / 520 ✓ on clean `c3ca20a2`; all 51 rows have a boundary test that fails on a wrong outcome; SX1 holds (the Mac's three commands and the six phone routes call `session_actions`); no file under `src/phone/__tests__/` changed but the two new ones; no timer reads; the phone's session actions ride its one lane; no assumption contradicts LV-D26 / §5 SX, MF, PS; H1–H8 hold; 5 new backlog notes (`backlog_corrections/CR23_phone_sessions.md`); handoff `handoff_CR23_phone_sessions_review_r1.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -396,3 +396,46 @@ with every shot taken), which are the other way round from the rows' literal tex
 **Stamp.** Closing gate once: build ✓ · `cargo test --workspace` ✗ (`psm-desktop` `h4_c2c`) → fixed, re-run ✓ (3,298) ·
 clippy ✓ · fmt ✗ (the fix's formatting) → `cargo fmt --all`, check ✓ · sidecar stub 5/5 ✓ · typecheck ✓ · `npm test`
 1 failed / 1,646 (P33 C4(d), the known flake) → the file alone 7/7 ✓.
+
+### 2026-12-06 — review r1 (Opus 5.5) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `e85fcefd`, `0fceea70`, `c28f7e9c`, `bedfbfcd` + closing `39e32e7c` in
+`git log`; tree clean at `c3ca20a2` (only the runner's review prompt after the closing commit). **Perimeter.**
+`git diff --stat e85fcefd^ 39e32e7c` = 36 paths = the handoff's declared list (plan Files + the disclosed
+`phone_view.rs` `pub`, `ControlBar.tsx` / `finishSession` in U3, tracker, Review log, handoff). No file under
+`src/phone/__tests__/` but the two new CR23 files; `prediction_cases.json` / `mac_prediction_cases.json` and
+`bindings.ts` unchanged. **Checks (once each, Review mode).** `cargo test -p psm-testkit --test suite --
+cr23_session_actions:: lv2_phone_http:: cr13_prediction_cases::` 49/49 ✓; `npx vitest run src/phone src/features/shell
+src/lib/instant` 56 files / 520 ✓. The implementer's full-suite, clippy, fmt, sidecar and typecheck stamps stand (taken
+on the closing tree). **Verified correct (by reading).** U1: `session_actions` is Tauri-free (H8); `search_sessions`
+trims, empty → `[]`, `list(All, q)` flattened in its order and cut at `PAGE_SIZE`; the barcode match is in core's
+`list` from `SessionListRecord.barcode` (both store queries select `i.barcode`), so the Mac's Sessions page finds by it
+too; `open_sessions` = `session_page(Open, None)`, `pages ≥ 1`; `cover` = Main position 1's `thumbnail_path` file, token
+`preview_token`, `None` for a remote item, the route serves only that file through `file` (SY4 rules, 404 otherwise);
+`open`: unknown → `not_found`, `Remote(_)` → `RemoteItem` before any switch, else `session_switch::open`; `leave` /
+`finish`: guard on the phone's id, phone without id → `invalid_value`, Mac `None` unguarded; `finish` =
+`arranged::arrange` (idempotent `arrange_session_once`) then `session_switch::leave`, nothing left on an arrange error;
+`PhoneOpenedSession` only for `Phone(_)` and only after the switch returned `Ok`; one `action.done … subject=sessions …
+by=` line per executed action, a remembered id logs `repeat=true` from `action_by` without running `f` (no event);
+`wire::error_code` `RemoteItem` → 409; `FEATURES` appended; the bridge arm emits `phone_opened_session`. The Mac's
+`sessions_page`, `session_activate` (`RemoteItem` → `Ok`, its answer as before, MF3/h4_c2c) and `session_deactivate`
+call the module (SX1). U2: `follow(T)` marks T; the next target change to T sets `activated`/`active` and returns
+before any `activateSession`/`deactivateSession`; own switches counted through `track`; MF2 (a)–(d) and MF4 as written
+(`leaveThen`, dialogs closed, one toast id, toast for a session only); subscription through a promise with a `catch`.
+U3: `targetOf` folds the last session action; session actions skip `act`'s and the send loop's `shownOf` checks, wait
+for an unreported capture (`answered_rev === null` until `exposed`, QP7) of the session they leave, and on refusal drop
+with later session actions only, one `GET /session`, the §6 v13 notice; `away` disables shutter, dock actions, Menu,
+Preview; Sessions screen reads page 1 once per showing and once per new `rev` (one in flight, one more), search 75 ms
+with abort and stale drop, no timer reads; ‹ SKU stops the pointer and is absent in simplified view. U4: `nextStep`
+Done iff feature + templated + ≥ 1 shot + every shot in `taken(shown)` (a `taking` capture is not taken); same button
+element/class/style, check path in the 20 px svg; Done/Arranged — next = `finish` + Menu closed + box focused inside
+`flushSync`; Menu rows first with the feature. Guide 02/04/05 match the code. **Tests.** Every row's test observes its
+outcome at the row's boundary and fails on a wrong one (e.g. C3(b) would get 200 without the remote check, since
+`activate` of a remote item answers `Ok`; C8(a)/(b) would see the second `activateSession`/`deactivateSession` without
+`follow`; C16(d) counts finish POSTs before and after `exposed`). C15(b)/(d): the rows' literal labels are inverted
+against today's code; the tests assert today's real labels and the absence of Done, which is the rows' "(as today)"
+intent (plan lesson, not a defect). **Assumptions.** None contradicts LV-D26 or §5 SX, MF, PS; all go to the narrative.
+**Notes** (`backlog_corrections/CR23_phone_sessions.md`): N1 a row's cover costs a remote-state read and a whole
+`photos_in_session` read per row (50 store reads per page / search); N2 the phone's leave/finish guard is read before
+the switch takes its order ticket (a Mac open in between would be left); N3 the Mac's open of an archived item logs
+`refused:remote_item by=mac` while answering `Ok`; N4 the Menu button does nothing while the phone waits for an open;
+N5 plan lesson: C15(b)/(d) labels.
