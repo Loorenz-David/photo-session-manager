@@ -78,6 +78,11 @@ pub enum AppEvent {
     CaptureNotTaken {
         capture_id: String,
     },
+    /// SX7, MF1 (CR23): a phone opened (`Some`) or left (`None`) the active session; emitted only
+    /// for a phone-origin action, after its switch returned; the Mac window follows.
+    PhoneOpenedSession {
+        session_id: Option<i64>,
+    },
 }
 
 /// `export_progress.state` (master plan §6.7).

@@ -606,6 +606,8 @@ impl SessionsService<'_> {
         let mut rows = Vec::new();
         for record in records {
             let record_id = record.session.session.id;
+            // SX2 (CR23): the item's barcode is matched too (one search for the Mac and the phone).
+            let barcode = record.barcode.clone().unwrap_or_default().to_lowercase();
             let row = self.row_from_record(record, pictures.as_ref(), cleared.contains(&record_id));
             counts.all += 1;
             if row.status == SessionStatus::Published {
@@ -617,7 +619,8 @@ impl SessionsService<'_> {
                 || (filter == ListFilter::Published && row.status != SessionStatus::Published)
                 || (!query.is_empty()
                     && !row.title.to_lowercase().contains(&query)
-                    && !row.sku.to_lowercase().contains(&query))
+                    && !row.sku.to_lowercase().contains(&query)
+                    && !barcode.contains(&query))
             {
                 continue;
             }

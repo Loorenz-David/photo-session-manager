@@ -174,6 +174,9 @@ pub enum Error {
     /// them; nothing was confirmed.
     #[error("AI suggestions changed while you were confirming")]
     SuggestionsChanged,
+    /// SX5 (CR23; 10H §6): a session whose item is remote is never opened as the capture target.
+    #[error("Bring this item back on the Mac to shoot it")]
+    RemoteItem,
 }
 
 impl Error {
@@ -304,6 +307,7 @@ impl Error {
             Error::NotRemote => "not_remote",
             Error::BringBackRunning => "bring_back_running",
             Error::BringBackFailed { .. } => "bring_back_failed",
+            Error::RemoteItem => "remote_item",
         };
         (code, data)
     }

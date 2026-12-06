@@ -3033,6 +3033,11 @@ impl ConversationsChangedPayload {
 struct SessionChangedPayload {
     session_id: i64,
 }
+/// CR23 MF1: `phone_opened_session {session_id}` (`null`: the phone left its session).
+#[derive(serde::Serialize, Clone)]
+struct PhoneOpenedSessionPayload {
+    session_id: Option<i64>,
+}
 /// IA8 (CR21): `session_rev {session_id, rev}`.
 #[derive(serde::Serialize, Clone)]
 struct SessionRevPayload {
@@ -3261,6 +3266,13 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                 let _ = self
                     .app
                     .emit("capture_not_taken", CaptureNotTakenPayload { capture_id });
+            }
+            // CR23 MF1: a phone opened or left the active session; the window follows.
+            AppEvent::PhoneOpenedSession { session_id } => {
+                let _ = self.app.emit(
+                    "phone_opened_session",
+                    PhoneOpenedSessionPayload { session_id },
+                );
             }
         }
     }

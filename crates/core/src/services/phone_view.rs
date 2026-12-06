@@ -267,7 +267,8 @@ fn quick_ref(row: Option<&QuickRow>) -> Option<QuickRef> {
 }
 
 /// PH6a: the token of a served file: a hash of its path and modification time (never a path).
-fn preview_token(path: &str, metadata: &std::fs::Metadata) -> Option<String> {
+/// CR23 SX4: also a session cover's token.
+pub fn preview_token(path: &str, metadata: &std::fs::Metadata) -> Option<String> {
     let modified = metadata.modified().ok()?;
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     path.hash(&mut hash);

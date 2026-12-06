@@ -496,6 +496,15 @@ wrapper `services/search.ts`. Saved pages:
 has overtaken is skipped, so overlapping switches (opening sessions one after another) cannot end on
 a stale session. Each Capture One step logs `capture_one.switch_step`, each switch `capture_one.switch`.
 
+**A switch from the phone (CR23 SX1, SX5–SX7).** `psm_integrations::session_actions` is the one set of session
+actions both sides call: the Mac's `sessions_page`, `session_activate` (`open(h, Mac, None, id)`) and
+`session_deactivate` (`leave(h, Mac, None, None)`) and the phone's session routes. `open` refuses an unknown session
+(`not_found`) and a remote item's session (`Error::RemoteItem`, 409 `remote_item`), then calls `session_switch::open`;
+`leave` / `finish` from the phone are guarded by the active session (`session_changed`); `finish` = `arranged::arrange`
+then `session_switch::leave` (not `instant::arrange`, whose memory is the Mac's). A **phone-origin** action that switched
+emits `AppEvent::PhoneOpenedSession {session_id}` (open → `Some`, leave/finish → `None`); a Mac-origin one never does.
+One action, one switch: the other side follows from the event or the answer, never by switching again.
+
 **A16 (owner 2026-11-18):** with a camera that does not shoot through Capture One, the request first
 **claims the filing target** (`SwitchOrder::claim` + `SessionsService::claim_target`, a short lock of
 its own, never behind a running Capture One switch; `arrival.target` logs every change), then waits for
@@ -1420,7 +1429,7 @@ adopted first (its local id is needed).
 `psm_core::events::AppEvent` → `EventHub` (integrations `lib.rs`) → `TauriEvents::emit` (desktop
 `lib.rs`) → Tauri event names: `session_changed`, `photo_added`, `photo_changed`, `publish_progress`,
 `export_progress`, `health_changed`, `camera_status_changed` (payload `CameraStatusResponse`),
-`camera_fingerprint_pending`, `history_changed`, `active_session_changed` (LV2, payload the session id or null), `research_changed`, `picture_ready {kind: 'cover' | 'search', session_id?, external_id?, path}` (H2; listener `onPictureReady`), `conversations_changed {toasts: [{conversation_id, text}], more}` (C1; built by `conversation_rules::notice_lines`, listener `onConversationsChanged`; C2: the same arm plays the chime and shows the Mac banners through `alerts.rs`); `labels_changed {product_ids, access}` (L1; listener `onLabelsChanged`); plus `edit_menu` emitted by the menu handler. The UI
+`camera_fingerprint_pending`, `history_changed`, `active_session_changed` (LV2, payload the session id or null), `research_changed`, `picture_ready {kind: 'cover' | 'search', session_id?, external_id?, path}` (H2; listener `onPictureReady`), `conversations_changed {toasts: [{conversation_id, text}], more}` (C1; built by `conversation_rules::notice_lines`, listener `onConversationsChanged`; C2: the same arm plays the chime and shows the Mac banners through `alerts.rs`); `labels_changed {product_ids, access}` (L1; listener `onLabelsChanged`); `phone_opened_session {session_id}` (CR23 MF1: a phone opened (`number`) or left (`null`) the active session; listener `onPhoneOpenedSession`, used by `usePhoneFollow`); plus `edit_menu` emitted by the menu handler. The UI
 subscribes in `apps/desktop/src/services/events.ts` (and `history.ts`). Events are **not** in the
 specta builder: adding one means a new `AppEvent` variant, a new match arm in `TauriEvents`, and a
 listener in `events.ts`.
@@ -1555,6 +1564,14 @@ exposure= container=`); its photo goes where CS3 puts a later photo of one bindi
 moves only at an exposure's binding (CS5) or the person's choice (CS7).
 
 ## The phone server (LV2; book 11 §Phone remote, 10J; `master_plan_live.md` §5 PH)
+- **Session routes (CR23 §4.22, SX2–SX6; feature `sessions`).** `GET /sessions?page=<n>` → `{rows, page, pages}` (the
+  Mac's Sessions page with its Open filter, `PAGE_SIZE` 25), `GET /sessions/search?q=` → `{rows}` (SKU, title or the
+  item's barcode, any status, newest created first, ≤ 25), `GET /sessions/{id}/cover?v=` (Main photo 1's
+  `thumbnail_path` only, never a full preview; SY4's cache rule; no thumbnail → 404), and three action POSTs through
+  `action_by` (the pairing's turn and request memory, SY2's `rev` and `session`): `/sessions/{id}/open`,
+  `/session/leave {session_id}`, `/session/finish {session_id}` (+ `research_queued`). A row: `{id, sku, title,
+  item_type, photos, published, arranged, cover}` (`cover` = `phone_view::preview_token` of the thumbnail, `null` for a
+  remote item). No new socket message: the phone reads the list when it shows it.
 - **Memory and revision in core (CR21 IA3, IA4).** The phone's memory of request outcomes is the App's
   `RequestMemory` (origin `Phone(pairing)`; `phone/requests.rs` keeps only the turns and the capture locks) and its
   `rev` is the App's `Revisions` (`Feed` reads `of(active)`; set from the handles at each request by `ensure_fed`).

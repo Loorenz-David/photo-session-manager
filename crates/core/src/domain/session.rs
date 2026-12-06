@@ -185,6 +185,8 @@ pub struct SessionListRecord {
     pub sku: String,
     pub item_type: String,
     pub title: String,
+    /// SX2 (CR23): the item's barcode (`NULL` → `None`); the list's search matches it.
+    pub barcode: Option<String>,
     pub non_deleted_missing_preview_count: i64,
     /// The stored preview paths of the main photo at position 1 (MC-H1.1(i); the files may be
     /// gone).

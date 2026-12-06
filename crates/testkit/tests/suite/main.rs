@@ -34,6 +34,7 @@ mod cr20_split_reframe;
 mod cr21_instant_commands;
 mod cr21_mac_prediction_cases;
 mod cr22_instant_commands;
+mod cr23_session_actions;
 mod cr2_source_link;
 mod cr5_live_measurements;
 mod cr6_live;

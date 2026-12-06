@@ -23,6 +23,8 @@ pub fn error_code(error: &Error) -> (u16, &'static str) {
         Error::CompositionInvalid { .. } => (400, "composition_invalid"),
         Error::FrameUnknown => (409, "frame_unknown"),
         Error::CompositionChanged => (409, "composition_changed"),
+        // SX5 (CR23): a remote item's session is never opened from the phone (10H §6).
+        Error::RemoteItem => (409, "remote_item"),
         _ => (500, "internal"),
     }
 }
@@ -208,8 +210,16 @@ pub struct PairingRef {
     pub name: String,
 }
 
-/// LV-D18: what this server offers (later additions append).
-pub const FEATURES: [&str; 5] = ["live", "capture", "focus", "current_shot", "move"];
+/// LV-D18: what this server offers (later additions append). CR23 PS1: `sessions` (the phone's
+/// Sessions screen, its session routes, Done and the Menu's rows).
+pub const FEATURES: [&str; 6] = [
+    "live",
+    "capture",
+    "focus",
+    "current_shot",
+    "move",
+    "sessions",
+];
 
 /// PH4: the web app manifest; the installed app starts with its token.
 pub fn manifest(token: &str) -> serde_json::Value {

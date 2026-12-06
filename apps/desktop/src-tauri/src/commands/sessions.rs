@@ -12,7 +12,7 @@ use psm_core::{
         session::{LatestPublish, PublishStep, SessionDto, SessionView},
     },
     ports::clock::SystemClock,
-    services::sessions::SessionsService,
+    services::{requests::RequestOrigin, sessions::SessionsService},
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -492,8 +492,8 @@ pub async fn sessions_page(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
-/// The body of `sessions_page`.
-pub(crate) fn session_page(
+/// The body of `sessions_page`: `psm_integrations::session_actions::session_page` (SX1, CR23).
+fn session_page(
     app: &psm_integrations::AppHandles,
     filter: SessionFilter,
     query: Option<String>,
@@ -502,17 +502,16 @@ pub(crate) fn session_page(
     page: u32,
 ) -> Result<SessionPageResponse, CommandError> {
     let only_ids: Option<Vec<i64>> = only_ids.map(|ids| ids.into_iter().map(|id| id.0).collect());
-    SessionsService::new(app.store.as_ref(), &SystemClock)
-        .with_remote(app.remote.as_ref())
-        .page(
-            filter.into(),
-            query,
-            created_from.map(|at| at.0),
-            only_ids.as_deref(),
-            page,
-        )
-        .map(Into::into)
-        .map_err(Into::into)
+    psm_integrations::session_actions::session_page(
+        app,
+        filter.into(),
+        query,
+        created_from.map(|at| at.0),
+        only_ids.as_deref(),
+        page,
+    )
+    .map(Into::into)
+    .map_err(Into::into)
 }
 
 #[tauri::command]
@@ -611,7 +610,8 @@ pub async fn session_activate(
 ) -> Result<(), CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        psm_integrations::session_switch::open(&app, session_id.0)
+        // SX1, SX5 (CR23): the shared session action, from the Mac (no request id, no event).
+        psm_integrations::session_actions::open(&app, RequestOrigin::Mac, None, session_id.0)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
@@ -623,10 +623,13 @@ pub async fn session_activate(
 #[specta::specta]
 pub async fn session_deactivate(state: State<'_, AppState>) -> Result<(), CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
-    tauri::async_runtime::spawn_blocking(move || psm_integrations::session_switch::leave(&app))
-        .await
-        .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
-        .map_err(Into::into)
+    // SX1, SX6 (CR23): the shared session action, from the Mac (no guard, no event).
+    tauri::async_runtime::spawn_blocking(move || {
+        psm_integrations::session_actions::leave(&app, RequestOrigin::Mac, None, None)
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
+    .map_err(Into::into)
 }
 
 /// A17: what the "Delete session" confirm dialog shows.

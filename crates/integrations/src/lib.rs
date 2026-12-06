@@ -10,6 +10,7 @@ pub mod phone;
 pub mod photo_files;
 pub mod quit;
 pub mod render_output;
+pub mod session_actions;
 pub mod session_delete;
 pub mod session_switch;
 

@@ -2652,6 +2652,7 @@ fn session_list_record(
     sku: String,
     item_type: String,
     title: String,
+    barcode: Option<String>,
 ) -> Result<SessionListRecord> {
     let session = session(conn, id)?;
     let non_deleted_missing_preview_count = conn.query_row("SELECT COUNT(*) FROM photos WHERE session_id=?1 AND classification<>'deleted' AND integrity<>'raw_missing' AND adjusted_preview_path IS NULL", [id], |r| r.get(0)).map_err(db)?;
@@ -2681,6 +2682,7 @@ fn session_list_record(
         sku,
         item_type,
         title,
+        barcode,
         non_deleted_missing_preview_count,
         cover_adjusted_preview_path,
         cover_original_preview_path,
@@ -3507,7 +3509,7 @@ impl Store for SqliteStore {
             .conn
             .lock()
             .map_err(|e| Error::InvalidData(e.to_string()))?;
-        let mut stmt = conn.prepare("SELECT s.id,i.sku,i.item_type,i.title FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.id<>1 ORDER BY s.id").map_err(db)?;
+        let mut stmt = conn.prepare("SELECT s.id,i.sku,i.item_type,i.title,i.barcode FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.id<>1 ORDER BY s.id").map_err(db)?;
         let base = stmt
             .query_map([], |r| {
                 Ok((
@@ -3515,14 +3517,15 @@ impl Store for SqliteStore {
                     r.get::<_, String>(1)?,
                     r.get::<_, String>(2)?,
                     r.get::<_, String>(3)?,
+                    r.get::<_, Option<String>>(4)?,
                 ))
             })
             .map_err(db)?
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(db)?;
         base.into_iter()
-            .map(|(id, sku, item_type, title)| {
-                session_list_record(&conn, id, sku, item_type, title)
+            .map(|(id, sku, item_type, title, barcode)| {
+                session_list_record(&conn, id, sku, item_type, title, barcode)
             })
             .collect()
     }
@@ -3535,9 +3538,11 @@ impl Store for SqliteStore {
             .conn
             .lock()
             .map_err(|e| Error::InvalidData(e.to_string()))?;
-        let base = conn.query_row("SELECT i.sku,i.item_type,i.title FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional().map_err(db)?;
-        base.map(|(sku, item_type, title)| session_list_record(&conn, id, sku, item_type, title))
-            .transpose()
+        let base = conn.query_row("SELECT i.sku,i.item_type,i.title,i.barcode FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional().map_err(db)?;
+        base.map(|(sku, item_type, title, barcode)| {
+            session_list_record(&conn, id, sku, item_type, title, barcode)
+        })
+        .transpose()
     }
 
     fn latest_publish(

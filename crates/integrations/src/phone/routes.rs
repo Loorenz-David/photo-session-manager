@@ -14,7 +14,7 @@ use std::{
 use axum::{
     Json, Router,
     body::Body,
-    extract::{ConnectInfo, Path as UrlPath, RawQuery, Request, State},
+    extract::{ConnectInfo, Path as UrlPath, Query, RawQuery, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -53,6 +53,7 @@ use crate::{
             REQUEST_HEADER, ResetBody, RetakeBody, SessionBody,
         },
     },
+    session_actions::{self, KIND_FINISH, KIND_LEAVE, KIND_OPEN},
 };
 
 type Shared_ = State<Arc<Shared>>;
@@ -93,6 +94,13 @@ pub(crate) fn router(shared: Arc<Shared>) -> Router {
             "/api/phone/v1/exposures/{id}/composition/reset",
             post(reset_exposure_composition),
         )
+        // CR23 (§4.22): the session routes (SX2–SX6).
+        .route("/api/phone/v1/sessions", get(sessions_open))
+        .route("/api/phone/v1/sessions/search", get(sessions_search))
+        .route("/api/phone/v1/sessions/{id}/cover", get(session_cover))
+        .route("/api/phone/v1/sessions/{id}/open", post(session_open))
+        .route("/api/phone/v1/session/leave", post(session_leave))
+        .route("/api/phone/v1/session/finish", post(session_finish))
         .route("/api/phone/v1/ws", get(crate::phone::ws::upgrade))
         .layer(middleware::from_fn(peers))
         .with_state(shared)
@@ -342,6 +350,36 @@ async fn action<F>(
 where
     F: FnOnce(&AppHandles) -> Result<serde_json::Value> + Send + 'static,
 {
+    action_by(shared, route, headers, query, None, move |h, _, _| f(h)).await
+}
+
+/// SX7 (CR23): the `outcome=` of a remembered outcome (`ok` or `refused:<code>`).
+fn outcome_text(outcome: &Outcome) -> String {
+    match outcome {
+        Outcome::Done(_) => "ok".to_owned(),
+        Outcome::Refused { body, .. } => format!(
+            "refused:{}",
+            body["error"]["code"].as_str().unwrap_or("internal")
+        ),
+    }
+}
+
+/// [`action`] for a session action (CR23 SX1, SX7): `f` also gets the phone's origin and the
+/// request id (for its `action.done` line), and a remembered id logs `kind`'s line with
+/// `repeat=true` (nothing is done again, no event).
+async fn action_by<F>(
+    shared: Arc<Shared>,
+    route: &'static str,
+    headers: &HeaderMap,
+    query: Option<&str>,
+    kind: Option<&'static str>,
+    f: F,
+) -> Response
+where
+    F: FnOnce(&AppHandles, RequestOrigin, Option<&str>) -> Result<serde_json::Value>
+        + Send
+        + 'static,
+{
     let started = Instant::now();
     let token = token_of(headers, query);
     let request = request_of(headers);
@@ -374,8 +412,17 @@ where
         let origin = RequestOrigin::Phone(pairing.id);
         let remembered = id.as_deref().and_then(|id| memory.recall(origin, id, now));
         let repeat = remembered.is_some();
+        if let (Some(kind), Some(outcome)) = (kind, remembered.as_ref()) {
+            crate::session_actions::log_repeat(
+                kind,
+                origin,
+                id.as_deref(),
+                started,
+                &outcome_text(outcome),
+            );
+        }
         let outcome = remembered.unwrap_or_else(|| {
-            let outcome = match f(&handles) {
+            let outcome = match f(&handles, origin, id.as_deref()) {
                 Ok(fields) => Outcome::Done(fields),
                 Err(e) => refused(&e),
             };
@@ -1113,5 +1160,132 @@ async fn example(
         )
         .map(|(path, version)| (path, Some(version)))
     })
+    .await
+}
+
+// ---- CR23 (§4.22, SX2–SX6): the session routes ----
+
+type Params = Query<std::collections::HashMap<String, String>>;
+
+/// SX3 `GET /sessions?page=<n>`: `{rows, page, pages}` (the open sessions, newest created first).
+async fn sessions_open(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    Query(params): Params,
+) -> Response {
+    let page = params
+        .get("page")
+        .and_then(|p| p.parse::<u32>().ok())
+        .unwrap_or(1);
+    api(
+        shared,
+        "/api/phone/v1/sessions",
+        token_of(&headers, q.as_deref()),
+        move |h, _| session_actions::open_sessions(h, page),
+    )
+    .await
+}
+
+/// SX2 `GET /sessions/search?q=`: `{rows}` (SKU, title or barcode; any status).
+async fn sessions_search(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    Query(params): Params,
+) -> Response {
+    let query = params.get("q").cloned().unwrap_or_default();
+    api(
+        shared,
+        "/api/phone/v1/sessions/search",
+        token_of(&headers, q.as_deref()),
+        move |h, _| Ok(serde_json::json!({"rows": session_actions::search_sessions(h, &query)?})),
+    )
+    .await
+}
+
+/// SX4 `GET /sessions/<id>/cover?v=`: the cover thumbnail only (never a full preview), SY4's cache
+/// rule; no thumbnail is 404.
+async fn session_cover(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    UrlPath(session_id): UrlPath<i64>,
+) -> Response {
+    let route = "/api/phone/v1/sessions/{id}/cover";
+    let token = token_of(&headers, q.as_deref());
+    file(shared, route, token, version_of(q.as_deref()), move |h| {
+        session_actions::cover(h, session_id)?
+            .map(|(path, version)| (path, Some(version)))
+            .ok_or_else(|| Error::NotFound(format!("cover of session {session_id}")))
+    })
+    .await
+}
+
+/// SX5 `POST /sessions/<id>/open` (an action: RQ1–RQ3, SY2).
+async fn session_open(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    UrlPath(session_id): UrlPath<i64>,
+) -> Response {
+    let route = "/api/phone/v1/sessions/{id}/open";
+    action_by(
+        shared,
+        route,
+        &headers,
+        q.as_deref(),
+        Some(KIND_OPEN),
+        move |h, origin, request| {
+            session_actions::open(h, origin, request, session_id)?;
+            Ok(OK())
+        },
+    )
+    .await
+}
+
+/// SX6 `POST /session/leave {session_id}` (guarded: the active session only).
+async fn session_leave(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    bytes: axum::body::Bytes,
+) -> Response {
+    let route = "/api/phone/v1/session/leave";
+    action_by(
+        shared,
+        route,
+        &headers,
+        q.as_deref(),
+        Some(KIND_LEAVE),
+        move |h, origin, request| {
+            let b: SessionBody = body(&bytes)?;
+            session_actions::leave(h, origin, request, Some(b.session_id))?;
+            Ok(OK())
+        },
+    )
+    .await
+}
+
+/// SX6 `POST /session/finish {session_id}`: arranged, then left; answers `research_queued`.
+async fn session_finish(
+    State(shared): Shared_,
+    headers: HeaderMap,
+    RawQuery(q): RawQuery,
+    bytes: axum::body::Bytes,
+) -> Response {
+    let route = "/api/phone/v1/session/finish";
+    action_by(
+        shared,
+        route,
+        &headers,
+        q.as_deref(),
+        Some(KIND_FINISH),
+        move |h, origin, request| {
+            let b: SessionBody = body(&bytes)?;
+            let finished = session_actions::finish(h, origin, request, b.session_id)?;
+            serde_json::to_value(finished).map_err(|e| Error::InvalidData(e.to_string()))
+        },
+    )
     .await
 }
