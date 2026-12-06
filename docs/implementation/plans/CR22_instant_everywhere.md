@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR22 — Instant everywhere in the first wave (changelog D31; book 11 "Instant actions, one standard" decision 3)
 
-**Tracker:** IMPLEMENTED (2026-12-06, codex) — U1–U6 built, 39 rows C1–C16 each with a boundary test; checkpoints `203bb732` `1e0bf413` `d6924f4d` `15a63d98` `6e901ae5` `1f259a74` + closing `27d4642c` (guide 03/04; p28/p40 read the new answer shapes; p31/p32 reopenings forget the view cache); closing gate green; card 1 built as the owner decided (r12); handoff `handoff_CR22_instant_everywhere_implement_r1.md`.
+**Tracker:** APPROVED (2026-12-06, opus) — review r1 APPROVED_WITH_NOTES: perimeter = the 72 declared paths (`203bb732^..27d4642c`); Review-mode Rust 10/10 and vitest 170 files / 1225 ✓ (one known P33 C4(d) flake on the first run, green alone and on the second run), typecheck ✓ on the final tree; all 39 rows have a boundary test that fails on a wrong outcome; no assumption contradicts book 11 / IA; H1–H8 hold; 5 new backlog notes (`backlog_corrections/CR22_instant_everywhere.md`); handoff `handoff_CR22_instant_everywhere_review_r1.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -380,3 +380,36 @@ between actions).
 answer shapes) → fixed, re-run with `--no-fail-fast` ✓ (3,277) · clippy ✓ · fmt ✗ (the fix's formatting) → `cargo fmt
 --all`, ✓ · sidecar 5/5 ✓ · typecheck ✓ · `npm test` 2 failed (p31 C6(b), p32 C3(c): the view cache across a reopening
 in one test) → fixed, the two files re-run 25/25 ✓ (whole run 222 files / 1612 tests, 1610 passed before the fix).
+
+### 2026-12-06 — review r1 (Opus 5.5) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `203bb732` … `1f259a74` + closing `27d4642c` in `git log`; tree clean.
+**Perimeter.** `git diff --stat 203bb732^ 27d4642c` = 72 paths = the handoff's list (plan Files + the disclosed
+construction edits: `SessionsPage`, `SessionsPanel`, `test/setup.ts`, `lane.ts` `forgetLanes`, services/bindings, the
+listed earlier tests); nothing after `27d4642c` but runner files. No file under `src/phone/__tests__/`;
+`prediction_cases.json` unchanged. **Checks (once each, Review mode).** `cargo test -p psm-testkit --test suite --
+cr22_instant_commands:: cr21_mac_prediction_cases:: cr13_prediction_cases::` 10/10 ✓; `npx vitest run src/lib/instant
+src/features/{workspace,compose,sessions,settings,form} src/phone` first run 1 failed (`p33_split_grid` C4(d) `waitFor`
+timeout, the known load flake; failing id captured, the file alone 7/7), second run 170 files / 1225 ✓; `npm run
+typecheck` ✓ (the implementer's typecheck predated the closing p31/p32 test edits). The implementer's full-suite,
+clippy and fmt stamps stand (taken after the last Rust change). **Verified correct (by reading).** U1: the nine session
+commands go through `instant::act` with the source session's subject and `rev` read after; editor commands through
+`instant::editor` (`template:<id>` by store lookup), AI decisions through `instant::decision` (`form:<item>`); commands
+stay thin (H8). U2: `predictWorkspace` reorder / move / copy / template drop / framings match the services' rules as
+recorded in the 18 parity cases; framings settle by answer (`storeComposition` keeps the newer revision), the others
+by revision; IA12 withdraws only unsent framings of the same photo / exposure; refusals restore the stored state with
+`refusalText` or the framing texts; `stacked` limited to placing actions. U3: view cache of eight sessions (session +
+template view with `rev`), first read of each `RevisionedRead` is the remembered one, `revisionOf` drives the follow-up
+read; header from the list row; `NewSessionDialog` awaits `refreshItem` only when the type has rule keys (card 1 as the
+owner decided), `adoptItem` (shop pick, IA10) still awaited. U4: one lane per template, predictions per write, answer =
+stored part with later writes folded, refusal = alert + drop + re-read of that part, IA12 by write key. U5:
+`FormDialog`'s `actionQueue` is gone; decisions and other writes on `form:<item>` (module-held lane), answer rows
+overlay the form, no form read for a decision, refusal = IR3 toast + one read. U6: phone uses `requestIds`,
+`nextToSend`, `settled`, `ANSWERED_WITHOUT_REV` (0 for −1 is equivalent: revisions are positive and `rev ?? Infinity`
+keeps the old "no rev → settle all"). Guide 02/03/04/05 match the code; nothing of IA10 is predicted. **Tests.** Every
+row's test observes its outcome at the row's boundary and fails on a wrong one (e.g. C8(b) would fail on the tile if
+the second save were kept instead of the third; C10(a)/(d) count reads; C11(c) asserts the step absent before
+`refreshItem` resolves). **Assumptions.** None contradicts book 11 or §5 IA; all go to the narrative. **Notes**
+(`backlog_corrections/CR22_instant_everywhere.md`): N1 a session reopened while its previous lane still sends does not
+show those actions (pre-existing since CR21, easier to reach with the cache); N2 an answer row can be hidden by a form
+read started before it; N3 P33 C4(d) flake; N4 the phone's resend/bound/boot stay in `PhoneApp`; N5 `template_of` scans
+all templates. CR21 N1 carried (still open), CR21 N2 resolved.
