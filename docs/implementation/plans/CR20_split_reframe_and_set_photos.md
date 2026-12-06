@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR20 — Split reframe, and a set's own photos (changelog D31; book 10G §15)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-06, codex) — U1 `2b7439ef`, U2 `dab30954`; suite `cr20_split_reframe::` 12/12, `cr20_set_photos::` 12/12, vitest `cr20_set_photos` 4/4; closing gate green (workspace 1959 behaviour + crate tests, clippy, fmt, sidecar 5/5, typecheck, npm test 214 files / 1561).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -346,3 +346,52 @@ On the work Mac with the camera and the phone (a build made with `tools/release/
    "Changed" goes when nothing else was changed.
 
 ## Review log
+
+### 2026-12-06 — implement r1 (Claude Opus 5.5, `PSM_IMPLEMENTER=claude`; tracker actor `codex` as the prompt asks)
+**Built.** U1 (FR1–FR4): `services::composition::fitted` (validate → `refit_rect`, logs `composition.refit` only when the
+rect changed); `adopt_frame_tx` fits at the first frame (a carried rect), at Capture One's frame replacing a camera one
+(as before, now logged) and **at a compatible master** (new); QF5's `carry` fits held values to the photo's stored frame;
+QF4 (d) fits to the photo's frame before `set_at_revision`; `Store::repair_compositions` (state `ok`, known frame, failing
+`validate` → rect only) runs at every App build after `backfill_compositions`, `composition.repaired count=<n>` when n ≥ 1.
+U2 (OP1–OP5): three `template_rule_changes` columns (`ensure`), `ShotChange` and `RuleShotView` fields, `entry_container`
+applies them, `rule_type_example_set` / `_reset` / `rule_type_label_set` + Tauri commands + bindings + TS services,
+cleanup on reset / replace / `rule_delete` / container removal, the Settings type card in a set (Replace photo, name and
+description over the Original's placeholders, "Use the Original's photo", Changed) and "Add shot to <set>".
+
+**Task 1 — the measured cause (red baseline before any production edit, `cr20_split_reframe::`, 10 of 12 failing):**
+C1(a) `split_ratio` on M (the compatible-master branch kept the fractions: rect 0.8 × 0.5997 from Q is valid on P, 0.6 px,
+but 3.7 px off a split on 9504×6336); C1(b) `off_shape` on M (full-height square on P: 1.2 px); C2(a) `split_ratio` on E
+(the carry wrote Q's values onto E); C3(a) `CompositionInvalid { split_ratio }`; C3(b) `400 composition_invalid:
+split_ratio`; C4(a) `CompositionInvalid { split_ratio }` (a zoom of the stored master framing — the owner's report);
+C4(b) `400 composition_invalid: split_ratio`; C5(a) `split_ratio` (no repair); C5(c) no line. C2(b) failed only on my test's
+comparison (it compared with the in-memory values; the held row's JSON round trip differs by 1 ULP) and was corrected to
+compare with the held row as the row says; C1(c) and C5(b) (valid rects untouched) passed before and after. No other path
+was found. U2's tests were written after its production code (no red baseline recorded for U2).
+
+**Assumptions.** (1) The `needs_review` branch of `adopt_frame_tx` keeps its rect (P28 C5e asserts the rect is kept for
+the person to re-frame; FR2 lists the three `ok` branches and FR4 repairs `ok` only). (2) C2(a): no public path holds a
+revision ≥ 1 framing before a late match (the exposure is created inside the same `exposure_observed` call that carries),
+so the test performs the late match, writes the held row (revision 1, T's start on Q) through the store and calls
+`quick_framing::carry` as the late match does. (3) `composition.refit … from=-` when the rect was made before the photo had
+a frame. (4) `entry_container` leaves `example_path` `None` for a set's own example; every reader presents it from
+`example_file` in the template's folder (C6(b) asserts `example_file` of the core view the command presents). (5) The
+phone's shot carries no description, so C6(c) asserts the phone's name and the Mac's name and description. (6) A
+left-out type card keeps the fixed name (no input); a type card's picture reads "Replace photo" / "Add photo" as the
+Original's does. (7) Blank name and description after other fields: the row stays with `NULL`s (C6(d) sets a zoom first so
+the stored `NULL`s are observable).
+
+**Deviations.** `template_container_remove` (port) returns `Vec<String>` (every file it orphans) instead of
+`Option<String>`; `TemplatesService::container_remove` removes each and tolerates a file already gone. Construction-only
+edits (§3 Perimeter rule): `p01_storage_identity.rs` (three columns); TS `RuleShot` fixtures gain `own_example: false,
+own_name: null, own_description: null` in `cr9_rule_shots`, `cr9_rules_editor`, `cr10_set_bar`, `cr10_set_orders`,
+`cr11_compare`, `cr11_picker`, `cr19_number_conditions`; `ShotChange {` occurrences: 9 over `crates/` (the definition; `rule_changes_read` and
+`change_of`, which gained the fields; the new `edit_type_shot` and five unit-test literals use `..ShotChange::default()`),
+so no test literal needed an edit.
+**One earlier test changed in behaviour:** `cr9_c9c_a_type_card_in_a_rule_cannot_rename_replace_or_remove_the_types_shot`
+→ `cr9_c9c_a_type_card_in_a_rule_cannot_remove_the_types_shot` (it asserted no name input and no Replace on a type card in
+a set, which OP5 / RE4 v12 replaces; the "cannot delete the type's shot" part is kept). The plan's U1 command names the
+stem `cr16_framing_on_the_quick_picture::`; the stem is `cr16_quick_framing::` (run that).
+
+**Observations.** The suite's build lives in `apps/desktop/src-tauri/target` (CARGO_TARGET_DIR), so the first U1 run was
+warm (15 s), not cold.
+
