@@ -123,7 +123,7 @@ pub enum Placement {
     Placed(Ends),
     Unplaced(Unplaced),
 }
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct NormEnds {
     pub a: (f64, f64),
     pub b: (f64, f64),

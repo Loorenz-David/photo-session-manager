@@ -19,6 +19,9 @@ platform-specific in core (H7; known debts are listed in `backlog.md` as "H7 fam
 are thin and run off the app lock (`spawn_blocking`); business logic never depends on Tauri (H8).
 
 ## Crates and their key modules
+### `crates/illustrate` (psm-illustrate)
+Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres. `layer`, `compose`, and `encode` draw the line layer over the illustration and produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring belongs to the later illustrator milestones.
+
 ### `crates/core` (psm-core)
 | Module | Holds |
 |---|---|

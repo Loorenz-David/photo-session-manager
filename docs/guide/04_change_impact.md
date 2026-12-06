@@ -160,6 +160,8 @@ emit `SessionChanged` so `phone/ws.rs` sends `session` and the phone re-reads th
 | Add a research test file | `mod <stem>;` in `crates/research/tests/engine/main.rs`, `crates/research-tool/tests/tool/main.rs` or `crates/testkit/tests/suite/research/mod.rs` | the file never compiles or runs, and nothing warns | the command must list your tests |
 
 ## Tests and build
+- Changing the engine crate's line rules or white clearing: run `cargo test -p psm-illustrate --test engine`; its `expected.json` fixture rows cover all 15 recorded drawings. Keep the fixture files read-only.
+- Adding a dependency to `crates/illustrate`: check HD7 first. The engine must never depend on a `psm-*` crate.
 | If you change… | You must also change… | Otherwise… | Check |
 |---|---|---|---|
 | Add a behaviour-test file `crates/testkit/tests/suite/<stem>.rs` | add `mod <stem>;` to `crates/testkit/tests/suite/main.rs` | **the file never compiles or runs, and nothing warns** (`autotests = false`); `--test suite <stem>::` prints `0 passed` | `cargo test -p psm-testkit --test suite <stem>::` must list your tests |

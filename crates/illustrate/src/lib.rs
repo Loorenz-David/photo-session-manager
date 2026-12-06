@@ -1,11 +1,16 @@
 pub mod backstop;
 pub mod clear;
+pub mod cli;
 pub mod code_drawing;
+pub mod compose;
 pub mod cutout;
+pub mod encode;
 pub mod error;
 pub mod label;
+pub mod layer;
 pub mod lines;
 pub mod mask;
+pub mod ports;
 pub mod refine;
 pub mod spots;
 #[cfg(target_os = "macos")]

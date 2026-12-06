@@ -130,6 +130,7 @@ Each rule names its source. When a rule here and the source disagree, the source
   lock): it runs over plain HTTP on the LAN (card LV3).
 
 ## Stack and boundaries (`CLAUDE.md`; book `11`; master plan §6.1)
+- The reusable dimension illustrator engine (`crates/illustrate`) knows no Session Manager type and depends on no `psm-*` crate (HD7, book `08D`).
 - Rust is the backend. **No Python in the product** (`11` §Processes: a Python sidecar only for a
   demonstrated need; none exists). `python3` is used only by the pipeline runner's template rendering
   (`tools/pipeline/run_phase.sh`), never by a build or by the app.
