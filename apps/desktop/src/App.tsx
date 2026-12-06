@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Toaster } from './components/ui/sonner';
 import { Header } from './features/shell/Header';
@@ -9,6 +9,7 @@ import { NewSessionDialog } from './features/sessions/NewSessionDialog';
 import { SessionsPage } from './features/sessions/SessionsPage';
 import { ArrivalToasts } from './features/shell/ArrivalToasts';
 import { CaptureToasts } from './features/shell/CaptureToasts';
+import { usePhoneFollow, type CaptureTargetControl } from './features/shell/usePhoneFollow';
 import { WriterToasts } from './features/sessions/ResearchPill';
 import { WorkspacePage } from './features/workspace/WorkspacePage';
 import { REVIEW_STEP, type Step } from './features/form/StepTabs';
@@ -97,21 +98,42 @@ function useNav(): Nav {
  * whose first read failed); an archived or shop-only product is never the capture folder, and the call is made once
  * when the state becomes activatable while the session is still the target (after bring back).
  */
-function useCaptureTarget(sessionId: number | undefined, canActivate: boolean) {
+function useCaptureTarget(sessionId: number | undefined, canActivate: boolean): CaptureTargetControl {
   const active = useRef(false);
   // The target this hook already activated: a state that is read again (or read by another instance during a visit)
   // never activates the same target twice.
   const activated = useRef<number | undefined>(undefined);
   const previous = useRef(sessionId);
+  // CR23 MF2 (c): a target the phone already switched to (`null`: no session), consumed by the next target change.
+  const followed = useRef<{ target: number | null } | null>(null);
+  // CR23 MF2 (b): the window's own unanswered switches, and who waits for none.
+  const inFlight = useRef(0);
+  const waiters = useRef<(() => void)[]>([]);
+  const track = useCallback(<T,>(call: Promise<T>): Promise<T> => {
+    inFlight.current += 1;
+    return call.finally(() => {
+      inFlight.current -= 1;
+      if (inFlight.current === 0) waiters.current.splice(0).forEach(wake => wake());
+    });
+  }, []);
   useEffect(() => {
     if (previous.current !== sessionId) {
       previous.current = sessionId;
       activated.current = undefined;
+      const marked = followed.current;
+      followed.current = null;
+      const target = sessionId === undefined || sessionId === 1 ? null : sessionId;
+      if (marked !== null && marked.target === target) {
+        // CR23 MF2 (c): the phone already switched to this target; the window only follows.
+        activated.current = target ?? undefined;
+        active.current = target !== null;
+        return;
+      }
     }
     if (sessionId !== undefined && sessionId !== 1) {
       if (!canActivate || activated.current === sessionId) return;
       activated.current = sessionId;
-      activateSession(sessionId)
+      track(activateSession(sessionId))
         .then(() => {
           active.current = true;
         })
@@ -120,9 +142,18 @@ function useCaptureTarget(sessionId: number | undefined, canActivate: boolean) {
     }
     if (active.current) {
       active.current = false;
-      deactivateSession().catch(error => toast.error(`Could not switch captures to Unassigned: ${(error as Error).message}`));
+      track(deactivateSession()).catch(error => toast.error(`Could not switch captures to Unassigned: ${(error as Error).message}`));
     }
-  }, [sessionId, canActivate]);
+  }, [sessionId, canActivate, track]);
+  const follow = useCallback((target: number | null) => {
+    followed.current = { target };
+  }, []);
+  const whenIdle = useCallback(
+    () => (inFlight.current === 0 ? Promise.resolve() : new Promise<void>(resolve => waiters.current.push(resolve))),
+    [],
+  );
+  const busy = useCallback(() => inFlight.current > 0, []);
+  return useMemo(() => ({ follow, whenIdle, busy }), [follow, whenIdle, busy]);
 }
 
 /**
@@ -180,7 +211,13 @@ export default function App() {
   const target = captureTarget(nav);
   const screenRemote = useRemoteItem(sessionId);
   const otherRemote = useRemoteItem(target !== sessionId ? target : undefined);
-  useCaptureTarget(target, activatable(target === sessionId ? screenRemote : otherRemote));
+  const capture = useCaptureTarget(target, activatable(target === sessionId ? screenRemote : otherRemote));
+  // CR23 MF1–MF4: the window follows a session the phone opened or left (the dialogs acting on the old target close).
+  const closeTargetDialogs = useCallback(() => {
+    setNewSessionOpen(false);
+    setAssignOpen(false);
+  }, []);
+  usePhoneFollow({ target, capture, navigate, onFollow: closeTargetDialogs });
   useHistory(sessionId);
   useHistoryKeys(sessionId);
   // C2 (09B §6, §7, §9): one conversations state for every route (header icon, panel, toasts).

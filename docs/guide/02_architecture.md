@@ -504,6 +504,13 @@ actions both sides call: the Mac's `sessions_page`, `session_activate` (`open(h,
 then `session_switch::leave` (not `instant::arrange`, whose memory is the Mac's). A **phone-origin** action that switched
 emits `AppEvent::PhoneOpenedSession {session_id}` (open → `Some`, leave/finish → `None`); a Mac-origin one never does.
 One action, one switch: the other side follows from the event or the answer, never by switching again.
+**The Mac follows the phone (CR23 MF1–MF4).** `App` subscribes once to `phone_opened_session` (`usePhoneFollow`,
+`features/shell/usePhoneFollow.ts`, through a promise with a `catch`, `CaptureToasts`' pattern). `useCaptureTarget`
+returns `{follow, whenIdle, busy}`: `follow(T)` marks T as already switched, so the next target change to T makes no
+`activateSession` / `deactivateSession`; its own unanswered switches are counted. Following T: the window's capture target
+already T → nothing; an own switch answering → wait, read `activeSession()` once and follow that; else `follow(T)`, close
+the New session and assign dialogs, navigate through `leaveThen` (a session → `#/session/T`, which ends a visit; `null` →
+`#/` only from a session) and toast "Opened on the phone" (one id) for a session.
 
 **A16 (owner 2026-11-18):** with a camera that does not shoot through Capture One, the request first
 **claims the filing target** (`SwitchOrder::claim` + `SessionsService::claim_target`, a short lock of

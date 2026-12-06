@@ -39,6 +39,11 @@ export async function onCaptureNotTaken(handler: (event: { capture_id: string })
   return listen<{ capture_id: string }>('capture_not_taken', event => handler(event.payload));
 }
 
+/** CR23 MF1: `phone_opened_session {session_id}`: a phone opened (`number`) or left (`null`) the active session. */
+export async function onPhoneOpenedSession(handler: (event: { session_id: number | null }) => void): Promise<UnlistenFn> {
+  return listen<{ session_id: number | null }>('phone_opened_session', event => handler(event.payload));
+}
+
 export async function onFingerprintPending(handler: (event: {fingerprint: string; replace: boolean}) => void): Promise<UnlistenFn> {
   return listen<{fingerprint: string; replace: boolean}>('camera_fingerprint_pending', event => handler(event.payload));
 }
