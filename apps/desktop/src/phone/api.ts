@@ -221,8 +221,8 @@ export type CompositionValuesBody = Pick<PhoneComposition, 'kind' | 'shape' | 'o
  * only if its framing is still that one (else 409 `composition_changed`), validates as for its own
  * editor (400 `composition_invalid`) and answers the new revision.
  */
-export const saveComposition = (token: string, photo_id: number, session_id: number, revision: number, values: CompositionValuesBody, requestId: string) =>
-  request<{ revision: number } & ActionAnswer>('POST', `/photos/${photo_id}/composition`, token, { session_id, revision, values }, requestId);
+export const saveComposition = (token: string, photo_id: number, session_id: number, revision: number, values: CompositionValuesBody, requestId: string, madeOn?: { w: number; h: number }) =>
+  request<{ revision: number } & ActionAnswer>('POST', `/photos/${photo_id}/composition`, token, madeOn ? { session_id, revision, values, made_on: madeOn } : { session_id, revision, values }, requestId);
 /** PH4b: Done after Reset: the Mac's own default framing, behind the same revision check. */
 export const resetComposition = (token: string, photo_id: number, session_id: number, revision: number, requestId: string) =>
   request<{ revision: number } & ActionAnswer>('POST', `/photos/${photo_id}/composition/reset`, token, { session_id, revision }, requestId);

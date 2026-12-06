@@ -20,7 +20,8 @@ export type PhoneAction =
   | { kind: 'move'; session_id: number; photo_id: number; target: MoveTarget }
   | { kind: 'classify'; session_id: number; photo_id: number; to: 'main' | 'condition' }
   | { kind: 'delete'; session_id: number; photo_id: number }
-  | { kind: 'composition'; session_id: number; photo_id: number; revision: number; values: CompositionValuesBody }
+  /** CR25 FM7: `made_on`, the frame Reframe framed on (the prediction ignores it: the frame is the photo's). */
+  | { kind: 'composition'; session_id: number; photo_id: number; revision: number; values: CompositionValuesBody; made_on?: { w: number; h: number } }
   | { kind: 'composition_reset'; session_id: number; photo_id: number; revision: number }
   /**
    * CR14 QP7: the shutter. `local` is the phone's own last drawn frame (an object URL) when live was shown and that

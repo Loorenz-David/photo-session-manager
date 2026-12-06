@@ -60,6 +60,8 @@ test('lv10_c14a_done_saves_the_framing_into_the_macs_composition', async () => {
   expect({ ...body, values: { ...body.values, rect: null } }).toEqual({
     session_id: 7, revision: 1,
     values: { kind: 'normal', shape: '1:1', orientation: 'named', quarter_turns: 0, flip: 'none', straighten: 0, rect: null },
+    // CR25 FM7: the frame Reframe framed on.
+    made_on: { w: 2560, h: 1707 },
   });
   expect(Object.keys(body.values.rect).sort()).toEqual(['h', 'w', 'x', 'y']);
   expect(Math.abs(body.values.rect.x - 0.0999219)).toBeLessThan(1e-6);

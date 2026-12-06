@@ -64,7 +64,7 @@ function post(token: string, action: PhoneAction, id: string, at: number) {
     case 'move': return movePhoto(token, action.photo_id, action.session_id, action.target, id);
     case 'classify': return classifyPhoto(token, action.photo_id, action.session_id, action.to, id);
     case 'delete': return deletePhoto(token, action.photo_id, action.session_id, id);
-    case 'composition': return saveComposition(token, action.photo_id, action.session_id, action.revision, action.values, id);
+    case 'composition': return saveComposition(token, action.photo_id, action.session_id, action.revision, action.values, id, action.made_on);
     case 'composition_reset': return resetComposition(token, action.photo_id, action.session_id, action.revision, id);
     case 'compose_quick': return exposureCompositionSave(token, action.exposure_id, action.session_id, action.revision, action.values, id);
     case 'compose_quick_reset': return exposureCompositionReset(token, action.exposure_id, action.session_id, action.revision, id);
@@ -680,7 +680,8 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
     const made = reframing.kind === 'quick'
       ? act(values ? { kind: 'compose_quick', session_id: view.id, exposure_id: reframing.exposure_id, revision: reframing.revision, values }
         : { kind: 'compose_quick_reset', session_id: view.id, exposure_id: reframing.exposure_id, revision: reframing.revision })
-      : act(values ? { kind: 'composition', session_id: view.id, photo_id: reframing.photo_id, revision: reframing.revision, values }
+      // CR25 FM7: the photo's save says the frame Reframe framed on (the core fits it to the stored frame).
+      : act(values && result.kind === 'save' ? { kind: 'composition', session_id: view.id, photo_id: reframing.photo_id, revision: reframing.revision, values, made_on: result.frame }
         : { kind: 'composition_reset', session_id: view.id, photo_id: reframing.photo_id, revision: reframing.revision });
     if (!made) return;
     buzz(HAPTIC.select);

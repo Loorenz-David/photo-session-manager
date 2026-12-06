@@ -19,7 +19,7 @@ import {
   type ReviewResult,
   type SessionView,
 } from '@/services/photos';
-import { applyComposition, resetComposition, setComposition, type Composition, type CompositionValues } from '@/services/compositions';
+import { applyComposition, resetComposition, setComposition, type Composition, type CompositionApplyItem, type CompositionValues, type Frame } from '@/services/compositions';
 import { arrangeNext, ServiceError } from '@/services/sessions';
 import { getTemplateView, templateBack as templateBackCommand, templateDrop as templateDropCommand, templateShiftBack as templateShiftBackCommand, type TemplateView } from '@/services/templates';
 import { setPendingCompositions } from '@/features/compose/useCompositionSaves';
@@ -298,7 +298,7 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
           case 'composition':
           case 'composition_reset': {
             const composition = action.kind === 'composition'
-              ? await setComposition(action.photo_id, action.values as CompositionValues, id)
+              ? await setComposition(action.photo_id, action.values as CompositionValues, id, action.made_on ?? null)
               : await resetComposition(action.photo_id, id);
             storeComposition(action.photo_id, composition);
             action.answered?.(composition);
@@ -310,7 +310,7 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
             return undefined;
           }
           case 'composition_apply': {
-            const result = await applyComposition(action.items as { photo_id: number; values: CompositionValues }[], id);
+            const result = await applyComposition(action.items as CompositionApplyItem[], id);
             const stored = storedRef.current.view;
             for (const item of action.items) {
               if (!result.applied.includes(item.photo_id)) continue;
@@ -601,15 +601,15 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
 
   /**
    * CR22 IA12: a framing of one photo on the lane, shown at once. A newer save replaces an older one not yet sent (the
-   * one in flight stays).
+   * one in flight stays). CR25 FM7: `madeOn`, the frame the values were made on (the core fits them to the stored one).
    */
-  const frame = useCallback((photoId: number, values: CompositionValues, ends: FramingEnds = {}) => {
+  const frame = useCallback((photoId: number, values: CompositionValues, ends: FramingEnds = {}, madeOn: Frame | null = null) => {
     const lane = laneRef.current;
     if (!lane) return;
     for (const entry of lane.pending) {
       if (!entry.sent && entry.action.kind === 'composition' && entry.action.photo_id === photoId) lane.withdraw(entry.request_id);
     }
-    lane.add({ kind: 'composition', session_id: sessionId, photo_id: photoId, values, ...ends });
+    lane.add({ kind: 'composition', session_id: sessionId, photo_id: photoId, values, made_on: madeOn, ...ends });
     // IA11: a framing is a history step the lane does not record.
     ownRef.current = [];
     undoneRef.current = [];
@@ -636,7 +636,7 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
   }, [sessionId]);
 
   /** CR22: Apply framing to several photos (one action; the answer tells how many took it). */
-  const applyFrames = useCallback((items: { photo_id: number; values: CompositionValues }[], options: { announce?: boolean; skipped?: number[] } = {}) => {
+  const applyFrames = useCallback((items: CompositionApplyItem[], options: { announce?: boolean; skipped?: number[] } = {}) => {
     if (items.length === 0) return;
     laneRef.current?.add({ kind: 'composition_apply', session_id: sessionId, photo_id: null, items, ...options });
     ownRef.current = [];

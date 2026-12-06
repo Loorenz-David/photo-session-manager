@@ -21,7 +21,7 @@ import { setPreviewFocus } from '@/services/previews';
 import { createSession } from '@/services/sessions';
 import { adoptItem, type Item } from '@/services/items';
 import { useKeyboard } from '@/lib/keyboard';
-import { canCompose, COMPOSE_WAITING, valuesOf, type Composition, type CompositionValues } from '@/services/compositions';
+import { canCompose, COMPOSE_WAITING, valuesOf, type Composition, type CompositionValues, type Frame } from '@/services/compositions';
 import { clipboardComposition, refitClipboard } from '@/features/compose/useClipboardComposition';
 import { ComposeMode } from '@/features/compose/ComposeMode';
 import { refit } from '@/features/compose/refit';
@@ -324,7 +324,7 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
 
   const setKind = useCallback(
     (photoIds: number[], to: 'split' | 'normal') => {
-      const items = [] as { photo_id: number; values: NonNullable<ReturnType<typeof valuesOf>> }[];
+      const items = [] as { photo_id: number; values: NonNullable<ReturnType<typeof valuesOf>>; made_on: Frame }[];
       for (const photoId of photoIds) {
         const photo = state.photos.find(candidate => candidate.id === photoId);
         if (!photo || !canCompose(photo) || photo.composition.kind === to) continue;
@@ -332,10 +332,11 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
         const values = valuesOf(photo.composition);
         const frame = photo.composition.frame;
         if (!values || !frame) continue;
-        items.push({ photo_id: photoId, values: refit(values, { kind: 'kind', to }, frame) });
+        // CR25 FM7: made on the photo's view frame (the one `refit` used).
+        items.push({ photo_id: photoId, values: refit(values, { kind: 'kind', to }, frame), made_on: frame });
       }
       // CR22 (book 11 decision 3, "Split / Normal"): on the session's lane, shown at once.
-      if (items.length === 1) state.frame(items[0].photo_id, items[0].values);
+      if (items.length === 1) state.frame(items[0].photo_id, items[0].values, undefined, items[0].made_on);
       else state.applyFrames(items, { announce: false });
     },
     [state, composing],
@@ -356,7 +357,8 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
         if (!clip || state.selection.size === 0) return;
         const selected = displaySequence(state.photos).filter(p => state.selection.has(p.id));
         const frameless = selected.filter(p => !p.composition.frame).map(p => p.id);
-        const items = selected.filter(p => p.composition.frame).map(p => ({ photo_id: p.id, values: refitClipboard(clip, p.composition.frame!) }));
+        // CR25 FM7: each item made on the photo's view frame (the one `refitClipboard` used).
+        const items = selected.filter(p => p.composition.frame).map(p => ({ photo_id: p.id, values: refitClipboard(clip, p.composition.frame!), made_on: p.composition.frame! }));
         // CR22 (book 11 decision 3, "applying a framing"): on the session's lane, shown at once.
         state.applyFrames(items, { skipped: frameless });
       }

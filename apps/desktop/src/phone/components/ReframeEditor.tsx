@@ -13,8 +13,11 @@ import { composedOf, GUIDE_KINDS, GUIDE_LABELS, readGuides, REFRAME_GUIDES_KEY, 
 
 type Pointer = ReactPointerEvent<HTMLDivElement>;
 
-/** What Done sends: the framing as edited, or (after Reset with nothing changed since) the Mac's own reset. */
-export type ReframeResult = { kind: 'save'; values: CompositionValues } | { kind: 'reset' };
+/**
+ * What Done sends: the framing as edited, with the frame it was made on (CR25 FM7: the editor's frame at Done), or
+ * (after Reset with nothing changed since) the Mac's own reset.
+ */
+export type ReframeResult = { kind: 'save'; values: CompositionValues; frame: { w: number; h: number } } | { kind: 'reset' };
 
 type Props = {
   token: string;
@@ -213,7 +216,7 @@ export function ReframeEditor({ token, image, defaultShape, src: given, busy = f
     if (busy) return;
     // Nothing changed: nothing is sent (plan point P7).
     if (same(values, opened)) return onCancel();
-    onDone(wasReset ? { kind: 'reset' } : { kind: 'save', values });
+    onDone(wasReset ? { kind: 'reset' } : { kind: 'save', values, frame: { w: frame.w, h: frame.h } });
   };
 
   const view = stageBox && viewTransform(values, frame, stageBox);

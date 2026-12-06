@@ -74,6 +74,9 @@ function firstOpen(): boolean {
   }
 }
 
+/** CR25 FM6: what the editor last saw of a photo's stored composition (its revision and its frame). */
+const seenOf = (composition: Composition) => `${composition.revision}@${composition.frame ? `${composition.frame.w}x${composition.frame.h}` : '-'}`;
+
 const sameBox = (a: Box | null, b: Box) => a !== null && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
 
 /**
@@ -169,16 +172,18 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const loupePicture = state ? editorPicture(active, state.values) : null;
   const pending = usePendingCompositions();
-  const seenRevision = useRef(new Map<number, number>([[active.id, active.composition.revision]]));
+  // The stored composition's revision and (CR25 FM6) frame last seen per photo: a change of either reaches the machine.
+  const seenRevision = useRef(new Map<number, string>([[active.id, seenOf(active.composition)]]));
   useEffect(() => {
     if (!state || state.photoId !== active.id || pending.has(active.id)) return;
     const previous = seenRevision.current.get(active.id);
+    const seen = seenOf(active.composition);
     if (previous === undefined) {
-      seenRevision.current.set(active.id, active.composition.revision);
+      seenRevision.current.set(active.id, seen);
       return;
     }
-    if (previous !== active.composition.revision) {
-      seenRevision.current.set(active.id, active.composition.revision);
+    if (previous !== seen) {
+      seenRevision.current.set(active.id, seen);
       controller.dispatch({ type: 'Saved', photoId: active.id, composition: active.composition });
     }
   }, [active.id, active.composition, controller, pending, state]);

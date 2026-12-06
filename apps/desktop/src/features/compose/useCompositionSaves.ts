@@ -1,6 +1,6 @@
 import { useMemo, useRef, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
-import type { Composition, CompositionValues } from '@/services/compositions';
+import type { Composition, CompositionValues, Frame } from '@/services/compositions';
 import type { FramingEnds } from '@/features/workspace/useWorkspaceState';
 
 /**
@@ -12,8 +12,8 @@ import type { FramingEnds } from '@/features/workspace/useWorkspaceState';
  * answer (`onSettled`) only when it is the photo's newest save, so it never jumps back to an older framing.
  */
 export type FramingLane = {
-  /** A photo's framing on the lane (`frame` of `useWorkspaceState`). */
-  frame: (photoId: number, values: CompositionValues, ends: FramingEnds) => void;
+  /** A photo's framing on the lane (`frame` of `useWorkspaceState`); `madeOn` (CR25 FM7): the frame it was made on. */
+  frame: (photoId: number, values: CompositionValues, ends: FramingEnds, madeOn: Frame | null) => void;
   /** CR16 QF8: a stand-in's framing (`save` answers the stored row as the stand-in takes it). */
   frameQuick: (photoId: number, exposureId: number, values: CompositionValues, save: () => Promise<Composition>, ends: FramingEnds) => void;
 };
@@ -51,14 +51,17 @@ export function usePendingCompositions(): ReadonlySet<number> {
   return useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => pendingIds);
 }
 
-/** Autosave on the session's lane, latest-wins per photo (P31 task 4, IA12). */
-export function useCompositionSaves(options: SavesOptions): (photoId: number, values: CompositionValues) => void {
+/**
+ * Autosave on the session's lane, latest-wins per photo (P31 task 4, IA12). `madeOn` (CR25 FM7): the editor's frame the
+ * values were made on (the core fits them to the photo's stored frame when it differs).
+ */
+export function useCompositionSaves(options: SavesOptions): (photoId: number, values: CompositionValues, madeOn?: Frame) => void {
   const latest = useRef(options);
   latest.current = options;
   return useMemo(() => {
     /** Each photo's newest save (only its end reaches the editor). */
     const tickets = new Map<number, number>();
-    return (photoId: number, values: CompositionValues) => {
+    return (photoId: number, values: CompositionValues, madeOn?: Frame) => {
       const ticket = (tickets.get(photoId) ?? 0) + 1;
       tickets.set(photoId, ticket);
       const newest = () => tickets.get(photoId) === ticket;
@@ -75,7 +78,7 @@ export function useCompositionSaves(options: SavesOptions): (photoId: number, va
       };
       const quick = latest.current.quick?.(photoId, values) ?? null;
       if (quick) latest.current.lane.frameQuick(photoId, quick.exposureId, values, quick.save, ends);
-      else latest.current.lane.frame(photoId, values, ends);
+      else latest.current.lane.frame(photoId, values, ends, madeOn ?? null);
     };
   }, []);
 }

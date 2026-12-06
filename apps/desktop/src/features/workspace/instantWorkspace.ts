@@ -84,12 +84,12 @@ export type WorkspaceAction<P extends WorkspacePhoto = WorkspacePhoto, TP extend
   | { kind: 'move' | 'copy'; session_id: number; photo_id: null; photo_ids: number[]; target_session_id: number }
   /** CR22: the photo onto the shot of final number `container_no` (`template_drop`). */
   | { kind: 'template_drop'; session_id: number; photo_id: number; container_no: number }
-  /** CR22: a framing saved (`composition_set`). */
-  | { kind: 'composition'; session_id: number; photo_id: number; values: FramingValues }
+  /** CR22: a framing saved (`composition_set`); CR25 FM7: `made_on`, the frame it was made on (the prediction ignores it). */
+  | { kind: 'composition'; session_id: number; photo_id: number; values: FramingValues; made_on?: { w: number; h: number } | null }
   /** CR22: Reset (`composition_reset`): the default framing of `default_shape` (`null`: unknown, shown at its answer). */
   | { kind: 'composition_reset'; session_id: number; photo_id: number; default_shape: string | null }
   /** CR22: Apply framing to several photos (`composition_apply`). */
-  | { kind: 'composition_apply'; session_id: number; photo_id: null; items: { photo_id: number; values: FramingValues }[]; announce?: boolean; skipped?: number[] };
+  | { kind: 'composition_apply'; session_id: number; photo_id: null; items: { photo_id: number; values: FramingValues; made_on?: { w: number; h: number } | null }[]; announce?: boolean; skipped?: number[] };
 
 type Image<P> = { photo_id: number; photo: P };
 type Shot<P> = ArrangedShot<Image<P>> & { final_no: number; shoot_no: number };
