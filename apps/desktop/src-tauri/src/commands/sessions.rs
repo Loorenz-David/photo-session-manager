@@ -610,8 +610,13 @@ pub async fn session_activate(
 ) -> Result<(), CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        // SX1, SX5 (CR23): the shared session action, from the Mac (no request id, no event).
-        psm_integrations::session_actions::open(&app, RequestOrigin::Mac, None, session_id.0)
+        // SX1, SX5 (CR23): the shared session action, from the Mac (no request id, no event). MF3: the Mac's answer
+        // is unchanged: a remote item's session changes nothing and answers `Ok`, as before (the phone's 409).
+        match psm_integrations::session_actions::open(&app, RequestOrigin::Mac, None, session_id.0)
+        {
+            Err(psm_core::Error::RemoteItem) => Ok(()),
+            other => other,
+        }
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?

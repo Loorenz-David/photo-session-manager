@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR23 — Sessions from the phone, first part (changelog D32; book 10J LV-D26 (1)–(3), (6)–(8))
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-06, codex) — implement r1: U1–U4 built (checkpoints `e85fcefd`, `0fceea70`, `c28f7e9c`, `bedfbfcd` + closing commit); closing gate ✓ (build; `cargo test --workspace` 3,298 ✓ after one fix (`session_activate` keeps `Ok` for a remote item, MF3); clippy ✓; fmt ✓ after `cargo fmt`; sidecar 5/5; typecheck ✓; vitest 1,645/1,646 with the known P33 C4(d) flake, green alone); 0 owner cards; handoff `handoff_CR23_phone_sessions_implement_r1.md`.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -371,3 +371,28 @@ On the work Mac and the phone, with a few sessions made on the Mac.
 5. **The Mac still works as before**: opening, Arranged — next and New session on the Mac.
 
 ## Review log
+
+### 2026-12-06 — implement r1 (Claude Opus 5.5; tracker actor `codex` as the prompt asks)
+**Built.** U1 (SX1–SX7): `psm_integrations::session_actions` (search by SKU, title or barcode; the open sessions page;
+the cover thumbnail; open, leave, finish; the `action.done … subject=sessions … by=` line; `PhoneOpenedSession` only for
+a phone action), six phone routes through `action_by`, `FEATURES` + `"sessions"`, `Error::RemoteItem`,
+`SessionListRecord.barcode`; the Mac's `sessions_page`, `session_activate` and `session_deactivate` call the module; the
+bridge forwards `phone_opened_session`. U2 (MF1–MF4): `usePhoneFollow` and `useCaptureTarget`'s `follow` / `whenIdle` /
+`busy`; following closes the New session and assign dialogs. U3 (PS1–PS6): `phone/sessions.ts` (`targetOf`, the 8-view
+cache), `SessionsScreen`, session actions on the one lane (not predicted on `shownOf`; held for an unanswered capture
+of the session they leave; a refusal drops later session actions, one read, the §6 v13 notice), the skeleton, ‹ SKU.
+U4 (PS7–PS8): Done on the same next button, the Menu's two first rows, the box focused in the tap.
+
+**Assumptions** (full list in the handoff): SX7's `ms` from the session action's start; `photos` = Main + Condition +
+unreviewed; a phone leave without `session_id` is `invalid_value`; session actions are a `PhoneAction` kind passed
+unchanged by `predict`; a new `rev` re-reads page 1; the skeleton is three sweeping tiles; while away the Menu, the
+item drawer and the Preview are off; Done counts `incoming` as taken.
+
+**Deviations.** `phone_view::preview_token` made `pub`; `action()` delegates to `action_by(…, kind)`; `session_page`
+private; `ControlBar.tsx` and `finishSession` landed in U3; gate fix: `session_activate` maps `remote_item` back to `Ok`
+(MF3, `h4_c2c`); C15(b) / C15(d) assert today's labels ("Free shot" for the last shot not taken; "Next shot", dimmed,
+with every shot taken), which are the other way round from the rows' literal text; C16(b) is two tests.
+
+**Stamp.** Closing gate once: build ✓ · `cargo test --workspace` ✗ (`psm-desktop` `h4_c2c`) → fixed, re-run ✓ (3,298) ·
+clippy ✓ · fmt ✗ (the fix's formatting) → `cargo fmt --all`, check ✓ · sidecar stub 5/5 ✓ · typecheck ✓ · `npm test`
+1 failed / 1,646 (P33 C4(d), the known flake) → the file alone 7/7 ✓.
