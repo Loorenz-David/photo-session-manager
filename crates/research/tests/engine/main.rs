@@ -13,6 +13,7 @@ mod derived;
 mod export;
 mod gateway;
 mod harness;
+mod id2_after;
 mod id2_calls;
 mod id2_runs;
 mod images_and_storage;

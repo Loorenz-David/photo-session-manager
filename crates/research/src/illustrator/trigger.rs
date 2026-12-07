@@ -201,6 +201,13 @@ impl ResearchService {
             return Ok(());
         };
         let sources = self.container_sources(session_id)?;
+        // DI5.6, DI5.7: the source change and the value redraw need no call.
+        let out_of_date = self.mark_out_of_date(session_id, &guide, &sources)?;
+        let redrawn = self.redraw_values(session_id, &guide)?;
+        if out_of_date || redrawn {
+            self.events
+                .emit(psm_core::events::AppEvent::IllustrationsChanged { session_id });
+        }
         let settings = self.illustrator_settings();
         let candidates = self.store.research_transaction(|tx| {
             let conn = tx.conn();

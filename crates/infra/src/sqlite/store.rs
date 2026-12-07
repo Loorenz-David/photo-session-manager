@@ -3760,6 +3760,22 @@ impl Store for SqliteStore {
         tx.commit().map_err(db)?;
         Ok(deleted)
     }
+    fn clear_item_illustrations(&self, item_id: i64) -> Result<Vec<String>> {
+        let mut conn = self.locked()?;
+        let tx = conn.transaction().map_err(db)?;
+        let sessions: Vec<i64> = {
+            let mut stmt = tx
+                .prepare("SELECT id FROM sessions WHERE item_id=?1")
+                .map_err(db)?;
+            stmt.query_map([item_id], |r| r.get(0))
+                .map_err(db)?
+                .collect::<rusqlite::Result<_>>()
+                .map_err(db)?
+        };
+        let unused = super::session_delete::delete_illustration_rows(&tx, &sessions)?;
+        tx.commit().map_err(db)?;
+        Ok(unused)
+    }
 
     fn relocate_raw(&self, old: &str, new: &str, cache_dirs: &[(String, String)]) -> Result<()> {
         let mut conn = self.locked()?;

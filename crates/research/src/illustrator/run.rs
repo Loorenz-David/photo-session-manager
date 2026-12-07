@@ -692,7 +692,10 @@ impl Runner<'_> {
                 drawing_id: None,
                 source_photo_id: Some(self.job.photo_id),
                 state: IllustrationState::Failed,
-                approved: false,
+                // DI3.7: a draw or correct run needs approval again; a place run keeps it.
+                approved: self.job.kind == RunKind::Place
+                    && same_photo
+                    && previous.is_some_and(|r| r.approved),
                 reason: None,
                 geometry: "{}".into(),
                 human_points: human_text.clone(),
@@ -708,20 +711,14 @@ impl Runner<'_> {
                         &spots,
                         &place::human_points(&human_text),
                     );
-                    let shown: place::ValuesSnapshot = lines
-                        .iter()
-                        .filter_map(|l| place::line_key(guide, l))
-                        .filter_map(|k| values.get(&k).map(|v| (k, v.clone())))
-                        .collect();
-                    let drawn = place::drawn_lines(guide, &lines, &placed, &shown, &lengths, None);
-                    let webp = place::webp(&cleared.drawing, &drawn.lines, true);
-                    let (state, reason) =
-                        place::view_outcome(Some(drawing), &placed, drawn.unknown_unit);
-                    row.state = state;
-                    row.reason = reason;
-                    row.geometry = place::geometry_json(&placed);
-                    row.values_snapshot = serde_json::to_string(&shown).unwrap_or_default();
-                    row.webp_sha = Some(self.files.put_webp(&webp)?);
+                    let composed = place::compose_view(
+                        guide, &lines, drawing, cleared, &placed, &values, &lengths,
+                    );
+                    row.state = composed.state;
+                    row.reason = composed.reason;
+                    row.geometry = composed.geometry;
+                    row.values_snapshot = composed.values_snapshot;
+                    row.webp_sha = Some(self.files.put_webp(&composed.webp)?);
                 }
                 _ => {
                     let (state, reason) = place::view_outcome(None, &[], false);

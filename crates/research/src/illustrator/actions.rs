@@ -1,0 +1,796 @@
+//! After the run (master plan illustrator §5 DI5.6–DI5.8, IS1–IS5, KG.1–KG.2): the strip's
+//! data, the card actions, the redraws that need no call (values, points), the source change,
+//! corrections and "Keep as guide". Each change commits in one transaction and is followed by
+//! one `IllustrationsChanged` (IS8).
+
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+};
+
+use chrono::TimeZone;
+use psm_core::{
+    Error, Result,
+    domain::{
+        dimension_guide::{DimensionGuide, GuideLine},
+        illustration::{Illustration, IllustrationDrawing, IllustrationState},
+    },
+    events::AppEvent,
+    ports::store::Store,
+    services::template_placement::session_view_at,
+};
+use psm_illustrate::{
+    clear::Cleared,
+    encode::webp_lossless,
+    layer::DrawnLine,
+    lines::{LineSpec, NormEnds, Placement},
+    spots::{SpotAnswer, SpotMap, accept},
+};
+use rusqlite::{OptionalExtension, params};
+
+use super::{
+    IllustratorJob, LOG, RunKind,
+    api::{IllustrationCard, IllustrationsView, KeepResult},
+    files::{GuideFiles, IllustrationFiles},
+    place,
+    trigger::{job_of, open_runs},
+};
+use crate::{
+    domain::{RunState, Stage},
+    service::ResearchService,
+    store::{self, db},
+};
+
+/// DI5.8: how many of `started` (ms) fall on the local calendar date of `now_ms` in `tz`.
+pub fn corrections_on_day<Tz: TimeZone>(started: &[i64], now_ms: i64, tz: &Tz) -> u32 {
+    let day = |ms: i64| tz.timestamp_millis_opt(ms).single().map(|t| t.date_naive());
+    let today = day(now_ms);
+    started
+        .iter()
+        .filter(|ms| today.is_some() && day(**ms) == today)
+        .count() as u32
+}
+
+fn refused() -> Error {
+    Error::IllustrationActionRefused
+}
+
+fn state_name(state: IllustrationState) -> String {
+    store::name_of(&state)
+}
+
+impl ResearchService {
+    pub(crate) fn illustration_files(&self) -> IllustrationFiles {
+        IllustrationFiles::new(&self.data_dir)
+    }
+
+    fn illustration_row(&self, id: i64) -> Result<Illustration> {
+        self.store
+            .research_transaction(|tx| store::illustration(tx.conn(), id))?
+            .ok_or_else(|| Error::NotFound(format!("illustration {id}")))
+    }
+
+    fn drawing_row(&self, row: &Illustration) -> Result<Option<IllustrationDrawing>> {
+        let Some(drawing_id) = row.drawing_id else {
+            return Ok(None);
+        };
+        self.store
+            .research_transaction(|tx| store::drawing(tx.conn(), drawing_id))
+    }
+
+    fn guide_of_item(&self, item_id: i64) -> Result<DimensionGuide> {
+        self.store.dimension_guide_get(&self.item_type(item_id)?)
+    }
+
+    fn illustrations_changed(&self, session_id: i64) {
+        self.events
+            .emit(AppEvent::IllustrationsChanged { session_id });
+    }
+
+    /// Removes the WebP / PNG files of `shas` no illustration row references any more.
+    fn forget_files(&self, shas: &[String]) -> Result<()> {
+        let files = self.illustration_files();
+        let unused: Vec<String> = self.store.research_transaction(|tx| {
+            let mut out = Vec::new();
+            for sha in shas {
+                if !store::sha_in_use(tx.conn(), sha)? {
+                    out.push(sha.clone());
+                }
+            }
+            Ok(out)
+        })?;
+        for sha in unused {
+            files.remove_webp(&sha);
+            files.remove_png(&sha);
+        }
+        Ok(())
+    }
+
+    /// Writes a recomposed row (one transaction), drops the replaced WebP, logs and emits.
+    fn store_redrawn(
+        &self,
+        row: &Illustration,
+        old_webp: Option<String>,
+        reason: &str,
+    ) -> Result<()> {
+        self.store
+            .research_transaction(|tx| store::put_illustration(tx.conn(), row).map(|_| ()))?;
+        if let Some(old) = old_webp.filter(|old| row.webp_sha.as_deref() != Some(old.as_str())) {
+            self.forget_files(&[old])?;
+        }
+        tracing::info!(
+            target: LOG,
+            "illustrator.redrawn illustration={} reason={reason} calls=0",
+            row.id
+        );
+        Ok(())
+    }
+
+    /// The model's accepted spots for the photo's drawing: the latest `spots` answer of an
+    /// `illustrate` run of (session, photo).
+    fn latest_spots(&self, session_id: i64, photo_id: i64, cleared: &Cleared) -> Result<SpotMap> {
+        let answers: Vec<SpotAnswer> = self.store.research_transaction(|tx| {
+            let conn = tx.conn();
+            let mut runs = store::illustrate_runs(conn, Some(session_id))?;
+            runs.retain(|r| job_of(r).is_some_and(|j| j.photo_id == photo_id));
+            runs.sort_by_key(|r| std::cmp::Reverse(r.id));
+            for run in runs {
+                if let Some(output) = store::output(conn, run.id, Stage::Spots.as_str(), "spots")? {
+                    let value: serde_json::Value =
+                        serde_json::from_str(&output.output).unwrap_or_default();
+                    let answers: Vec<SpotAnswer> =
+                        serde_json::from_value(value["answers"].clone()).unwrap_or_default();
+                    if !answers.is_empty() {
+                        return Ok(answers);
+                    }
+                }
+            }
+            Ok(Vec::new())
+        })?;
+        Ok(accept(&cleared.silhouette, &answers))
+    }
+
+    /// The row recomposed from its drawing with `placed` and the values of now.
+    fn recomposed(
+        &self,
+        row: &Illustration,
+        guide: &DimensionGuide,
+        lines: &[GuideLine],
+        drawing: &IllustrationDrawing,
+        cleared: &Cleared,
+        placed: &[(LineSpec, Placement)],
+    ) -> Result<Illustration> {
+        let keys: Vec<String> = lines
+            .iter()
+            .filter_map(|l| place::line_key(guide, l))
+            .collect();
+        let (values, lengths) = self.store.research_transaction(|tx| {
+            Ok((
+                place::values_now(tx, row.item_id, &keys)?,
+                place::unit_lengths(tx, &keys)?,
+            ))
+        })?;
+        let composed =
+            place::compose_view(guide, lines, drawing, cleared, placed, &values, &lengths);
+        let mut out = row.clone();
+        out.state = composed.state;
+        out.reason = composed.reason;
+        out.geometry = composed.geometry;
+        out.values_snapshot = composed.values_snapshot;
+        out.webp_sha = Some(self.illustration_files().put_webp(&composed.webp)?);
+        out.changed_at = self.clock.now_ms();
+        Ok(out)
+    }
+
+    /// DI5.7: every delivered illustration of the session whose shown values changed is
+    /// recomposed from its stored drawing and geometry (no call). Returns whether any changed.
+    pub(crate) fn redraw_values(&self, session_id: i64, guide: &DimensionGuide) -> Result<bool> {
+        let rows = self
+            .store
+            .research_transaction(|tx| store::illustrations(tx.conn(), session_id))?;
+        let mut changed = false;
+        for row in rows {
+            if row.webp_sha.is_none()
+                || !matches!(
+                    row.state,
+                    IllustrationState::ToCheck
+                        | IllustrationState::NeedsCheck
+                        | IllustrationState::NeedsPoints
+                )
+            {
+                continue;
+            }
+            let Some(drawing) = self.drawing_row(&row)? else {
+                continue;
+            };
+            let lines = place::view_lines(guide, row.view_id);
+            let keys: Vec<String> = lines
+                .iter()
+                .filter_map(|l| place::line_key(guide, l))
+                .collect();
+            let now = self
+                .store
+                .research_transaction(|tx| place::values_now(tx, row.item_id, &keys))?;
+            let shown = place::shown_values(guide, &lines, &now);
+            let stored: place::ValuesSnapshot =
+                serde_json::from_str(&row.values_snapshot).unwrap_or_default();
+            if shown == stored {
+                continue;
+            }
+            let cleared =
+                place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
+            let placed = place::placements_from_geometry(&row.geometry, &lines);
+            let redrawn = self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
+            self.store_redrawn(&redrawn, row.webp_sha.clone(), "values")?;
+            changed = true;
+        }
+        Ok(changed)
+    }
+
+    /// DI5.6: views whose container's source photo is no longer the photo of their drawing →
+    /// `out_of_date`, approval and human points cleared. Returns whether any changed.
+    pub(crate) fn mark_out_of_date(
+        &self,
+        session_id: i64,
+        guide: &DimensionGuide,
+        sources: &HashMap<i64, Option<i64>>,
+    ) -> Result<bool> {
+        let now = self.clock.now_ms();
+        let marked = self.store.research_transaction(|tx| {
+            let conn = tx.conn();
+            let mut marked = Vec::new();
+            for mut row in store::illustrations(conn, session_id)? {
+                if matches!(
+                    row.state,
+                    IllustrationState::Removed | IllustrationState::OutOfDate
+                ) {
+                    continue;
+                }
+                let Some(view) = guide.views.iter().find(|v| v.id == row.view_id) else {
+                    continue;
+                };
+                let current = view
+                    .container_id
+                    .and_then(|c| sources.get(&c).copied().flatten());
+                if current == row.source_photo_id {
+                    continue;
+                }
+                row.state = IllustrationState::OutOfDate;
+                row.approved = false;
+                row.human_points = "{}".into();
+                row.changed_at = now;
+                store::put_illustration(conn, &row)?;
+                marked.push((row.view_id, current));
+            }
+            Ok(marked)
+        })?;
+        for (view, photo) in &marked {
+            tracing::info!(
+                target: LOG,
+                "illustrator.out_of_date session={session_id} view={view} photo={}",
+                photo.map_or_else(|| "none".to_owned(), |p| p.to_string())
+            );
+        }
+        Ok(!marked.is_empty())
+    }
+
+    // ---- IS1 ---------------------------------------------------------------------------------
+
+    pub fn illustrations_list(&self, session_id: i64) -> Result<IllustrationsView> {
+        let settings = self.illustrator_settings();
+        let empty = IllustrationsView {
+            needs_approval: settings.needs_approval,
+            cards: Vec::new(),
+        };
+        let Some(item_id) = self.session_item(session_id)? else {
+            return Ok(empty);
+        };
+        let guide = self.guide_of_item(item_id)?;
+        let (rows, open, drawings) = self.store.research_transaction(|tx| {
+            let conn = tx.conn();
+            let rows = store::illustrations(conn, session_id)?;
+            let mut drawings = HashMap::new();
+            for row in &rows {
+                if let Some(id) = row.drawing_id
+                    && let Some(d) = store::drawing(conn, id)?
+                {
+                    drawings.insert(id, d);
+                }
+            }
+            Ok((rows, open_runs(conn, Some(session_id))?, drawings))
+        })?;
+        if guide.views.is_empty() && rows.is_empty() {
+            return Ok(empty);
+        }
+        let template = session_view_at(self.store.as_ref(), self.clock.now_ms(), session_id)?;
+        let busy: HashSet<i64> = open
+            .iter()
+            .filter_map(|r| job_of(r).map(|j| j.photo_id))
+            .collect();
+        let files = self.illustration_files();
+        let mut cards = Vec::new();
+        for view in &guide.views {
+            let container = view
+                .container_id
+                .and_then(|c| template.containers.iter().find(|x| x.id == c));
+            let current = container.and_then(|c| {
+                template
+                    .photos
+                    .iter()
+                    .find(|p| p.slot == Some(c.final_no))
+                    .map(|p| p.photo_id)
+            });
+            let row = rows.iter().find(|r| r.view_id == view.id);
+            let photo = row.and_then(|r| r.source_photo_id).or(current);
+            let drawing = row
+                .and_then(|r| r.drawing_id)
+                .and_then(|id| drawings.get(&id));
+            let state = if photo.is_some_and(|p| busy.contains(&p))
+                && row.is_none_or(|r| r.state != IllustrationState::Removed)
+            {
+                "drawing".to_owned()
+            } else {
+                row.map_or_else(|| "waiting".to_owned(), |r| state_name(r.state))
+            };
+            let lines = place::view_lines(&guide, view.id);
+            let unplaced = row
+                .map(|r| {
+                    place::placements_from_geometry(&r.geometry, &lines)
+                        .into_iter()
+                        .zip(&lines)
+                        .filter(|((_, p), _)| matches!(p, Placement::Unplaced(_)))
+                        .map(|(_, line)| line_name(&guide, line))
+                        .collect()
+                })
+                .unwrap_or_default();
+            cards.push(IllustrationCard {
+                illustration_id: row.map(|r| r.id),
+                view_id: view.id,
+                name: view.name.clone(),
+                shot: container.map(|c| c.shoot_no),
+                detail_of: view.detail_of,
+                state,
+                approved: row.is_some_and(|r| r.approved),
+                reason: row.and_then(|r| r.reason.clone()),
+                webp_path: row
+                    .and_then(|r| r.webp_sha.as_deref())
+                    .map(|sha| files.webp_path(sha)),
+                other_attempt: drawing.is_some_and(|d| d.other_sha.is_some()),
+                unplaced,
+                corrections_today: match photo {
+                    Some(p) => self.corrections_today(item_id, p)?,
+                    None => 0,
+                },
+                max_corrections: settings.max_corrections,
+            });
+        }
+        Ok(IllustrationsView {
+            needs_approval: settings.needs_approval,
+            cards,
+        })
+    }
+
+    /// DI5.8: `correct` runs of (item, photo) queued or started on today's local date.
+    pub(crate) fn corrections_today(&self, item_id: i64, photo_id: i64) -> Result<u32> {
+        let started: Vec<i64> = self.store.research_transaction(|tx| {
+            Ok(store::illustrate_runs(tx.conn(), None)?
+                .into_iter()
+                .filter(|r| r.item_id == item_id)
+                .filter(|r| {
+                    job_of(r).is_some_and(|j| j.photo_id == photo_id && j.kind == RunKind::Correct)
+                })
+                .filter(|r| r.state != RunState::Cancelled)
+                .map(|r| r.started_at.unwrap_or(r.queued_at))
+                .collect())
+        })?;
+        Ok(corrections_on_day(
+            &started,
+            self.clock.now_ms(),
+            &chrono::Local,
+        ))
+    }
+
+    // ---- IS2–IS4 -----------------------------------------------------------------------------
+
+    fn set_approved(&self, id: i64, approved: bool) -> Result<()> {
+        let mut row = self.illustration_row(id)?;
+        let allowed = if approved {
+            matches!(
+                row.state,
+                IllustrationState::ToCheck | IllustrationState::NeedsCheck
+            ) && row.drawing_id.is_some()
+        } else {
+            row.approved
+        };
+        if !allowed {
+            return Err(refused());
+        }
+        row.approved = approved;
+        row.changed_at = self.clock.now_ms();
+        self.store
+            .research_transaction(|tx| store::put_illustration(tx.conn(), &row).map(|_| ()))?;
+        self.illustrations_changed(row.session_id);
+        Ok(())
+    }
+
+    pub fn illustration_approve(&self, id: i64) -> Result<()> {
+        self.set_approved(id, true)
+    }
+
+    pub fn illustration_unapprove(&self, id: i64) -> Result<()> {
+        self.set_approved(id, false)
+    }
+
+    pub fn illustration_remove(&self, id: i64) -> Result<()> {
+        let mut row = self.illustration_row(id)?;
+        if row.state == IllustrationState::Removed {
+            return Err(refused());
+        }
+        let old = row.webp_sha.take();
+        row.state = IllustrationState::Removed;
+        row.approved = false;
+        row.changed_at = self.clock.now_ms();
+        self.store
+            .research_transaction(|tx| store::put_illustration(tx.conn(), &row).map(|_| ()))?;
+        if let Some(old) = old {
+            self.forget_files(&[old])?;
+        }
+        self.illustrations_changed(row.session_id);
+        Ok(())
+    }
+
+    /// IS4 Draw: `place` when the view's photo already has a drawing, else `draw`.
+    pub fn illustration_draw(&self, session_id: i64, view_id: i64) -> Result<()> {
+        let item_id = self.session_item(session_id)?.ok_or_else(refused)?;
+        let guide = self.guide_of_item(item_id)?;
+        let view = guide
+            .views
+            .iter()
+            .find(|v| v.id == view_id)
+            .ok_or_else(|| Error::NotFound(format!("view {view_id}")))?;
+        let container = view.container_id.ok_or_else(refused)?;
+        let photo = self
+            .container_sources(session_id)?
+            .get(&container)
+            .copied()
+            .flatten()
+            .ok_or_else(refused)?;
+        let drawn = self
+            .store
+            .research_transaction(|tx| store::latest_drawing(tx.conn(), session_id, photo))?;
+        let kind = if drawn.is_some() {
+            RunKind::Place
+        } else {
+            RunKind::Draw
+        };
+        self.queue_illustrate(
+            session_id,
+            item_id,
+            IllustratorJob {
+                photo_id: photo,
+                kind,
+                note: None,
+            },
+        )?;
+        Ok(())
+    }
+
+    /// IS4 Redraw: the whole pass for the illustration's source photo.
+    pub fn illustration_redraw(&self, id: i64) -> Result<()> {
+        let row = self.illustration_row(id)?;
+        let photo = row.source_photo_id.ok_or_else(refused)?;
+        self.queue_illustrate(
+            row.session_id,
+            row.item_id,
+            IllustratorJob {
+                photo_id: photo,
+                kind: RunKind::Draw,
+                note: None,
+            },
+        )?;
+        Ok(())
+    }
+
+    /// IS4 Cancel: a queued or running run of the illustration's source photo ends `cancelled`.
+    pub fn illustration_cancel(&self, id: i64) -> Result<()> {
+        let row = self.illustration_row(id)?;
+        let photo = row.source_photo_id.ok_or_else(refused)?;
+        let now = self.clock.now_ms();
+        let cancelled = self.store.research_transaction(|tx| {
+            let conn = tx.conn();
+            let mut cancelled = Vec::new();
+            for run in open_runs(conn, Some(row.session_id))? {
+                if run.item_id == row.item_id && job_of(&run).is_some_and(|j| j.photo_id == photo) {
+                    store::set_run_state(conn, run.id, RunState::Cancelled, None, Some(now))?;
+                    cancelled.push(run.id);
+                }
+            }
+            Ok(cancelled)
+        })?;
+        if cancelled.is_empty() {
+            return Err(refused());
+        }
+        for run in cancelled {
+            tracing::info!(target: LOG, "illustrator.cancelled run={run} session={}", row.session_id);
+        }
+        self.changed(row.session_id);
+        self.illustrations_changed(row.session_id);
+        Ok(())
+    }
+
+    /// IS3: swap the two attempts and place the lines again on the other one.
+    pub fn illustration_use_other(&self, id: i64) -> Result<()> {
+        let row = self.illustration_row(id)?;
+        let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
+        if drawing.other_sha.is_none() || row.state == IllustrationState::Removed {
+            return Err(refused());
+        }
+        self.store
+            .research_transaction(|tx| store::swap_attempts(tx.conn(), drawing.id))?;
+        self.queue_illustrate(
+            row.session_id,
+            row.item_id,
+            IllustratorJob {
+                photo_id: drawing.source_photo_id,
+                kind: RunKind::Place,
+                note: None,
+            },
+        )?;
+        Ok(())
+    }
+
+    // ---- IS5 ---------------------------------------------------------------------------------
+
+    fn replace_points(&self, id: i64, line_id: i64, ends: Option<NormEnds>) -> Result<()> {
+        let row = self.illustration_row(id)?;
+        if row.state == IllustrationState::Removed {
+            return Err(refused());
+        }
+        let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
+        let guide = self.guide_of_item(row.item_id)?;
+        let lines = place::view_lines(&guide, row.view_id);
+        if !lines.iter().any(|l| l.id == line_id) {
+            return Err(Error::NotFound(format!("line {line_id}")));
+        }
+        let mut human = place::human_points(&row.human_points);
+        match ends {
+            Some(ends) => {
+                human.insert(line_id.to_string(), ends);
+            }
+            None => {
+                if human.remove(&line_id.to_string()).is_none() {
+                    return Err(refused());
+                }
+            }
+        }
+        let cleared =
+            place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
+        let spots = self.latest_spots(row.session_id, drawing.source_photo_id, &cleared)?;
+        let placed = place::place_lines(&cleared.silhouette, &lines, &spots, &human);
+        let mut with_points = row.clone();
+        with_points.human_points =
+            serde_json::to_string(&human).map_err(|e| Error::InvalidData(e.to_string()))?;
+        let redrawn = self.recomposed(&with_points, &guide, &lines, &drawing, &cleared, &placed)?;
+        self.store_redrawn(&redrawn, row.webp_sha.clone(), "points")?;
+        self.illustrations_changed(row.session_id);
+        Ok(())
+    }
+
+    pub fn illustration_points_set(
+        &self,
+        id: i64,
+        line_id: i64,
+        a: (f64, f64),
+        b: (f64, f64),
+    ) -> Result<()> {
+        let clamp = |(x, y): (f64, f64)| {
+            let c = |v: f64| {
+                if v.is_finite() {
+                    v.clamp(0.0, 1.0)
+                } else {
+                    0.0
+                }
+            };
+            (c(x), c(y))
+        };
+        self.replace_points(
+            id,
+            line_id,
+            Some(NormEnds {
+                a: clamp(a),
+                b: clamp(b),
+            }),
+        )
+    }
+
+    pub fn illustration_points_reset(&self, id: i64, line_id: i64) -> Result<()> {
+        self.replace_points(id, line_id, None)
+    }
+
+    // ---- DI5.8 -------------------------------------------------------------------------------
+
+    pub fn illustration_send_back(&self, id: i64, note: &str) -> Result<()> {
+        let note = note.trim();
+        if note.is_empty() {
+            return Err(Error::InvalidValue("note".into()));
+        }
+        let row = self.illustration_row(id)?;
+        if row.state == IllustrationState::Removed {
+            return Err(refused());
+        }
+        let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
+        let max = self.illustrator_settings().max_corrections;
+        if self.corrections_today(row.item_id, drawing.source_photo_id)? >= max {
+            return Err(Error::CorrectionLimit);
+        }
+        self.queue_illustrate(
+            row.session_id,
+            row.item_id,
+            IllustratorJob {
+                photo_id: drawing.source_photo_id,
+                kind: RunKind::Correct,
+                note: Some(note.to_owned()),
+            },
+        )?;
+        Ok(())
+    }
+
+    // ---- KG ----------------------------------------------------------------------------------
+
+    pub fn illustration_keep_as_guide(&self, id: i64, replace: bool) -> Result<KeepResult> {
+        let row = self.illustration_row(id)?;
+        if row.state == IllustrationState::Removed {
+            return Err(refused());
+        }
+        let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
+        let existing: Option<i64> = self.store.research_transaction(|tx| {
+            tx.conn()
+                .query_row(
+                    "SELECT kept_at FROM dimension_guide_references WHERE view_id=?1",
+                    [row.view_id],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(db)
+        })?;
+        if let Some(kept_at) = existing
+            && !replace
+        {
+            return Ok(KeepResult::NeedsConfirm { kept_at });
+        }
+        let cleared =
+            place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
+        let sha = GuideFiles::new(&self.data_dir).put(&webp_lossless(&cleared.drawing))?;
+        let kept_at = self.clock.now_ms();
+        self.store.research_transaction(|tx| {
+            tx.conn()
+                .execute(
+                    "INSERT INTO dimension_guide_references(view_id,drawing_sha,geometry,kept_at,\
+                     from_illustration_id) VALUES (?1,?2,?3,?4,?5) ON CONFLICT(view_id) DO UPDATE \
+                     SET drawing_sha=excluded.drawing_sha,geometry=excluded.geometry,\
+                     kept_at=excluded.kept_at,from_illustration_id=excluded.from_illustration_id",
+                    params![row.view_id, sha, row.geometry, kept_at, row.id],
+                )
+                .map_err(db)?;
+            Ok(())
+        })?;
+        tracing::info!(
+            target: LOG,
+            "illustrator.kept_as_guide illustration={} view={} replaced={}",
+            row.id,
+            row.view_id,
+            existing.is_some()
+        );
+        Ok(KeepResult::Kept { kept_at })
+    }
+
+    fn render_to_file(&self, bytes: &[u8]) -> Result<PathBuf> {
+        let sha = crate::files::sha256_hex(bytes);
+        let dir = self.data_dir.join("illustrations").join("render");
+        std::fs::create_dir_all(&dir).map_err(|e| Error::InvalidData(e.to_string()))?;
+        let path = dir.join(format!("{sha}.webp"));
+        if !path.is_file() {
+            std::fs::write(&path, bytes).map_err(|e| Error::InvalidData(e.to_string()))?;
+        }
+        Ok(path)
+    }
+
+    /// KG.2: the drawing with its lines, `highlight` in the highlight colour, numbers on or off.
+    pub fn illustration_render(
+        &self,
+        id: i64,
+        highlight: Option<i64>,
+        numbers: bool,
+    ) -> Result<PathBuf> {
+        let row = self.illustration_row(id)?;
+        let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
+        let guide = self.guide_of_item(row.item_id)?;
+        let lines = place::view_lines(&guide, row.view_id);
+        let keys: Vec<String> = lines
+            .iter()
+            .filter_map(|l| place::line_key(&guide, l))
+            .collect();
+        let (values, lengths) = self.store.research_transaction(|tx| {
+            Ok((
+                place::values_now(tx, row.item_id, &keys)?,
+                place::unit_lengths(tx, &keys)?,
+            ))
+        })?;
+        let cleared =
+            place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
+        let placed = place::placements_from_geometry(&row.geometry, &lines);
+        let drawn = place::drawn_lines(&guide, &lines, &placed, &values, &lengths, highlight);
+        self.render_to_file(&place::webp(&cleared.drawing, &drawn.lines, numbers))
+    }
+
+    /// KG.2 for a kept reference: its drawing and every placed line, no numbers.
+    pub fn reference_render(&self, view_id: i64, highlight: Option<i64>) -> Result<PathBuf> {
+        let item_type = self
+            .store
+            .dimension_guide_owner(
+                psm_core::domain::dimension_guide::GuideEntity::View,
+                view_id,
+            )?
+            .ok_or_else(|| Error::NotFound(format!("view {view_id}")))?;
+        let guide = self.store.dimension_guide_get(&item_type)?;
+        let reference = guide
+            .references
+            .iter()
+            .find(|r| r.view_id == view_id)
+            .ok_or_else(|| Error::NotFound(format!("reference of view {view_id}")))?;
+        let bytes = std::fs::read(GuideFiles::new(&self.data_dir).path(&reference.drawing_sha))
+            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let drawing = image::load_from_memory(&bytes)
+            .map_err(|e| Error::InvalidData(e.to_string()))?
+            .to_rgba8();
+        let lines = place::view_lines(&guide, view_id);
+        let drawn: Vec<DrawnLine> = place::placements_from_geometry(&reference.geometry, &lines)
+            .into_iter()
+            .zip(&lines)
+            .filter(|((_, p), _)| matches!(p, Placement::Placed(_)))
+            .map(|((spec, placement), line)| DrawnLine {
+                spec,
+                placement,
+                label: None,
+                highlight: highlight == Some(line.id),
+            })
+            .collect();
+        self.render_to_file(&place::webp(&drawing, &drawn, false))
+    }
+}
+
+/// A line's name on the card: the dimension's label, else its field key.
+fn line_name(guide: &DimensionGuide, line: &GuideLine) -> String {
+    guide
+        .dimensions
+        .iter()
+        .find(|d| d.id == line.dimension_id)
+        .map(|d| d.label.clone().unwrap_or_else(|| d.attribute_key.clone()))
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    #[test]
+    fn correction_count_per_local_day() {
+        let tz = chrono_tz::Europe::Berlin;
+        let at = |d: u32, h: u32, m: u32| {
+            tz.with_ymd_and_hms(2026, 12, d, h, m, 0)
+                .single()
+                .unwrap()
+                .timestamp_millis()
+        };
+        let started = [at(7, 0, 5), at(7, 12, 0), at(6, 23, 59), at(8, 0, 0)];
+        assert_eq!(corrections_on_day(&started, at(7, 23, 59), &tz), 2);
+        assert_eq!(corrections_on_day(&started, at(8, 0, 1), &tz), 1);
+        assert_eq!(corrections_on_day(&[], at(8, 0, 1), &tz), 0);
+        // The same instant is another date in another zone.
+        assert_eq!(
+            corrections_on_day(&[at(7, 0, 5)], at(7, 12, 0), &chrono::Utc),
+            0
+        );
+    }
+}

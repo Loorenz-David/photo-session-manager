@@ -3,6 +3,8 @@
 //! session's guide views from their source photos and keeps the drawings current when values
 //! change.
 
+pub mod actions;
+pub mod api;
 pub mod config;
 pub mod files;
 pub mod images;

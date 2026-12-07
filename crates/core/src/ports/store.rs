@@ -564,6 +564,10 @@ pub trait Store: Send + Sync {
     /// other session uses. Capture-ledger rows keep their history without a session; the filing
     /// target is cleared when it was this session. The Unassigned session is refused.
     fn delete_session_rows(&self, session_id: i64) -> Result<DeletedRows>;
+    /// ID2 (KG.3): retention clears the illustrations and drawings of the item's sessions in one
+    /// transaction; returns the illustration files (SHA-256 names) no remaining row references.
+    /// The dimension guide and its references are never touched.
+    fn clear_item_illustrations(&self, item_id: i64) -> Result<Vec<String>>;
     /// A21: the RAW at `old` now lives at `new` (its files were moved into its session's folder):
     /// in one transaction every row naming the RAW by path follows (photos, `raw_state` with its
     /// path key, change reasons, jobs), and the photos' preview paths under each moved cache folder

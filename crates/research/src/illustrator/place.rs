@@ -392,6 +392,51 @@ pub fn view_outcome(
     (state, reason)
 }
 
+/// The values a view's lines show now: its lines' keys that have a value (DI1.3).
+pub fn shown_values(
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    values: &ValuesSnapshot,
+) -> ValuesSnapshot {
+    lines
+        .iter()
+        .filter_map(|l| line_key(guide, l))
+        .filter_map(|k| values.get(&k).map(|v| (k, v.clone())))
+        .collect()
+}
+
+/// One delivered view composed from its drawing (DI1, DI2, DI3.7): state, reason, the stored
+/// geometry and values snapshot, and the WebP bytes.
+pub struct Composed {
+    pub state: IllustrationState,
+    pub reason: Option<String>,
+    pub geometry: String,
+    pub values_snapshot: String,
+    pub webp: Vec<u8>,
+}
+
+pub fn compose_view(
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    drawing: &IllustrationDrawing,
+    cleared: &Cleared,
+    placed: &[(LineSpec, Placement)],
+    values: &ValuesSnapshot,
+    lengths: &HashMap<String, Json>,
+) -> Composed {
+    let shown = shown_values(guide, lines, values);
+    let drawn = drawn_lines(guide, lines, placed, &shown, lengths, None);
+    let webp = webp(&cleared.drawing, &drawn.lines, true);
+    let (state, reason) = view_outcome(Some(drawing), placed, drawn.unknown_unit);
+    Composed {
+        state,
+        reason,
+        geometry: geometry_json(placed),
+        values_snapshot: serde_json::to_string(&shown).unwrap_or_default(),
+        webp,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1105,6 +1105,7 @@ impl App {
                         preview_cache: paths.root.join("previews"),
                         masters: paths.root.join("masters"),
                         outputs: paths.root.join("outputs"),
+                        illustrations: paths.root.join("illustrations"),
                     },
                     // 10F §6: never while a capture, an upload, a render, a take-back, an export
                     // or a publish is running.

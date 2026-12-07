@@ -1055,3 +1055,14 @@ pub fn resume_running(conn: &Connection, id: i64) -> Result<()> {
     .map_err(db)?;
     Ok(())
 }
+
+/// Whether any illustration or drawing row still names the file `sha` (WebP or drawing PNG).
+pub fn sha_in_use(conn: &Connection, sha: &str) -> Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM illustrations WHERE webp_sha=?1) \
+         OR EXISTS(SELECT 1 FROM illustration_drawings WHERE drawing_sha=?1 OR other_sha=?1)",
+        [sha],
+        |r| r.get(0),
+    )
+    .map_err(db)
+}

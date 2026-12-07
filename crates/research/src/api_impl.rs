@@ -218,3 +218,70 @@ impl crate::writer::api::WriterApi for ResearchService {
         ResearchService::writer_preview(self, settings, language)
     }
 }
+
+/// ID2: the illustrator's surface, on the same service (master plan illustrator §4.3).
+impl crate::illustrator::api::IllustratorApi for ResearchService {
+    fn list(&self, session_id: i64) -> Result<crate::illustrator::api::IllustrationsView> {
+        self.illustrations_list(session_id)
+    }
+
+    fn approve(&self, id: i64) -> Result<()> {
+        self.illustration_approve(id)
+    }
+
+    fn unapprove(&self, id: i64) -> Result<()> {
+        self.illustration_unapprove(id)
+    }
+
+    fn remove(&self, id: i64) -> Result<()> {
+        self.illustration_remove(id)
+    }
+
+    fn draw(&self, session_id: i64, view_id: i64) -> Result<()> {
+        self.illustration_draw(session_id, view_id)
+    }
+
+    fn redraw(&self, id: i64) -> Result<()> {
+        self.illustration_redraw(id)
+    }
+
+    fn cancel(&self, id: i64) -> Result<()> {
+        self.illustration_cancel(id)
+    }
+
+    fn use_other(&self, id: i64) -> Result<()> {
+        self.illustration_use_other(id)
+    }
+
+    fn points_set(&self, id: i64, line_id: i64, a: (f64, f64), b: (f64, f64)) -> Result<()> {
+        self.illustration_points_set(id, line_id, a, b)
+    }
+
+    fn points_reset(&self, id: i64, line_id: i64) -> Result<()> {
+        self.illustration_points_reset(id, line_id)
+    }
+
+    fn send_back(&self, id: i64, note: &str) -> Result<()> {
+        self.illustration_send_back(id, note)
+    }
+
+    fn keep_as_guide(&self, id: i64, replace: bool) -> Result<crate::illustrator::api::KeepResult> {
+        self.illustration_keep_as_guide(id, replace)
+    }
+
+    fn render(&self, id: i64, highlight: Option<i64>, numbers: bool) -> Result<PathBuf> {
+        self.illustration_render(id, highlight, numbers)
+    }
+
+    fn reference_render(&self, view_id: i64, highlight: Option<i64>) -> Result<PathBuf> {
+        ResearchService::reference_render(self, view_id, highlight)
+    }
+
+    fn noted(&self, session_id: i64) {
+        self.illustrator_noted(session_id);
+    }
+
+    fn settings(&self) -> crate::illustrator::config::IllustratorSettings {
+        self.illustrator_settings()
+    }
+}

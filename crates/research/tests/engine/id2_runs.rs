@@ -38,14 +38,14 @@ use serde_json::{Value as Json, json};
 
 use crate::harness::{Harness, kill};
 
-const TYPE: &str = "Dining chairs";
-const W: &str = "ill.width";
-const H: &str = "ill.height";
-const SEAT: &str = "ill.seat_height";
-const SEAT_SPOT: &str = "top of the seat at its front edge";
-const STYLE_USAGE: [(&str, i64); 2] = [("input_token", 1688), ("output_token", 2058)];
+pub(crate) const TYPE: &str = "Dining chairs";
+pub(crate) const W: &str = "ill.width";
+pub(crate) const H: &str = "ill.height";
+pub(crate) const SEAT: &str = "ill.seat_height";
+pub(crate) const SEAT_SPOT: &str = "top of the seat at its front edge";
+pub(crate) const STYLE_USAGE: [(&str, i64); 2] = [("input_token", 1688), ("output_token", 2058)];
 
-fn fx(path: &str) -> Vec<u8> {
+pub(crate) fn fx(path: &str) -> Vec<u8> {
     std::fs::read(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../illustrate/fixtures")
@@ -53,13 +53,13 @@ fn fx(path: &str) -> Vec<u8> {
     )
     .unwrap()
 }
-fn drawing(name: &str) -> Vec<u8> {
+pub(crate) fn drawing(name: &str) -> Vec<u8> {
     fx(&format!("drawings/{name}.png"))
 }
-fn silhouette(name: &str) -> Mask {
+pub(crate) fn silhouette(name: &str) -> Mask {
     clear_white(&image::load_from_memory(&drawing(name)).unwrap().to_rgb8()).silhouette
 }
-fn png(rgb: &image::RgbImage) -> Vec<u8> {
+pub(crate) fn png(rgb: &image::RgbImage) -> Vec<u8> {
     let mut out = Vec::new();
     image::codecs::png::PngEncoder::new(&mut out)
         .write_image(
@@ -72,14 +72,14 @@ fn png(rgb: &image::RgbImage) -> Vec<u8> {
     out
 }
 /// The same drawing with other bytes (one white pixel a shade off): another attempt.
-fn tweaked(bytes: &[u8]) -> Vec<u8> {
+pub(crate) fn tweaked(bytes: &[u8]) -> Vec<u8> {
     let mut rgb = image::load_from_memory(bytes).unwrap().to_rgb8();
     rgb.put_pixel(0, 0, image::Rgb([250, 250, 250]));
     png(&rgb)
 }
 /// `sideboard_front` with the right front leg erased (fixtures README: white box over x
 /// 75.5–80 %, y 58.5–71 %).
-fn tampered() -> Vec<u8> {
+pub(crate) fn tampered() -> Vec<u8> {
     let mut rgb = image::load_from_memory(&drawing("sideboard_front"))
         .unwrap()
         .to_rgb8();
@@ -91,17 +91,17 @@ fn tampered() -> Vec<u8> {
     }
     png(&rgb)
 }
-fn check_answer(name: &str) -> Json {
+pub(crate) fn check_answer(name: &str) -> Json {
     let all: Json = serde_json::from_slice(&fx("responses/checks.json")).unwrap();
     let mut answer = all[name].clone();
     answer.as_object_mut().unwrap().remove("usage");
     answer
 }
-fn sha(bytes: &[u8]) -> String {
+pub(crate) fn sha(bytes: &[u8]) -> String {
     psm_research::files::sha256_hex(bytes)
 }
 
-fn prices() -> Json {
+pub(crate) fn prices() -> Json {
     json!([
         {"provider": FakeImageEdit::ID, "model": "gpt-image-2", "unit": "input_token", "usd_per_million": "8"},
         {"provider": FakeImageEdit::ID, "model": "gpt-image-2", "unit": "output_token", "usd_per_million": "30"},
@@ -115,16 +115,16 @@ fn prices() -> Json {
 /// A Dining chairs item with a two-shot template; Front (shot 1: width bottom, height right)
 /// and Side (shot 2: seat height from its front edge spot to the floor); width 45, height 80,
 /// seat height 45.5 cm.
-struct Ill {
-    h: Harness,
-    containers: Vec<i64>,
-    front: i64,
-    side: i64,
+pub(crate) struct Ill {
+    pub(crate) h: Harness,
+    pub(crate) containers: Vec<i64>,
+    pub(crate) front: i64,
+    pub(crate) side: i64,
     /// The harness's first session (a Sideboard item, no guide).
-    other_session: i64,
+    pub(crate) other_session: i64,
 }
 
-fn definitions() -> Vec<Definition> {
+pub(crate) fn definitions() -> Vec<Definition> {
     [(W, "Width"), (H, "Height"), (SEAT, "Seat height")]
         .into_iter()
         .map(|(key, label)| Definition {
@@ -133,7 +133,7 @@ fn definitions() -> Vec<Definition> {
             label: label.into(),
             core_type: CoreType::Dimension,
             choices: vec![],
-            validations: json!({"unit_lengths_dmm": {"CENTIMETERS": 100},
+            validations: json!({"unit_lengths_dmm": {"CENTIMETERS": 100, "INCHES": 254},
                                 "unit_names": {"cm": "CENTIMETERS"}}),
             group: AttributeGroup::Details,
             description: None,
@@ -142,7 +142,7 @@ fn definitions() -> Vec<Definition> {
         .collect()
 }
 
-fn ill_with(container_for_front: bool) -> Ill {
+pub(crate) fn ill_with(container_for_front: bool) -> Ill {
     let mut h = Harness::new();
     let other_session = h.session_id;
     let defs = definitions();
@@ -228,12 +228,12 @@ fn ill_with(container_for_front: bool) -> Ill {
     }
 }
 
-fn ill() -> Ill {
+pub(crate) fn ill() -> Ill {
     ill_with(true)
 }
 
 impl Ill {
-    fn hand(&self) -> HandAction<'_> {
+    pub(crate) fn hand(&self) -> HandAction<'_> {
         let a = &self.h.app;
         HandAction {
             store: a.store(),
@@ -245,7 +245,7 @@ impl Ill {
     }
 
     /// A photo dropped on shot `n`, without an adjusted preview yet.
-    fn placed(&self, n: i64) -> i64 {
+    pub(crate) fn placed(&self, n: i64) -> i64 {
         let photo = self
             .h
             .add_photo_without_preview(self.h.session_id, Classification::Unreviewed);
@@ -254,33 +254,33 @@ impl Ill {
     }
 
     /// The photo gets its adjusted preview (the fixture photo `name`); the app notes the session.
-    fn preview(&self, photo: i64, name: &str) {
+    pub(crate) fn preview(&self, photo: i64, name: &str) {
         self.h
             .give_preview_bytes(photo, &fx(&format!("photos/{name}.jpg")));
         self.h.service.session_changed(self.h.session_id);
     }
 
     /// A photo on shot `n` with the fixture photo `name` as its adjusted preview.
-    fn shoot(&self, n: i64, name: &str) -> i64 {
+    pub(crate) fn shoot(&self, n: i64, name: &str) -> i64 {
         let photo = self.placed(n);
         self.preview(photo, name);
         photo
     }
 
-    fn style(&self, png: Vec<u8>) {
+    pub(crate) fn style(&self, png: Vec<u8>) {
         self.h.ill.image.reply(png, Some(usage()));
     }
-    fn style_for(&self, unit: &str, png: Vec<u8>) {
+    pub(crate) fn style_for(&self, unit: &str, png: Vec<u8>) {
         self.h.ill.image.reply_for(unit, png, Some(usage()));
     }
-    fn cut(&self, name: &str) {
+    pub(crate) fn cut(&self, name: &str) {
         self.h.ill.cutout.set(FakeCutout::new(silhouette(name)));
     }
-    fn check(&self, unit: &str, answer: &str) {
+    pub(crate) fn check(&self, unit: &str, answer: &str) {
         self.h.model.reply(Stage::Check, unit, check_answer(answer));
     }
     /// The whole styled pass for `name` on shot `n`.
-    fn styled(&self, n: i64, name: &str) -> i64 {
+    pub(crate) fn styled(&self, n: i64, name: &str) -> i64 {
         self.cut(name);
         self.style(drawing(name));
         self.check("check:1", name);
@@ -288,37 +288,37 @@ impl Ill {
     }
 
     /// The quiet time passes: the scan queues, the runner starts and runs the run.
-    fn draw(&self) {
+    pub(crate) fn draw(&self) {
         self.h.tick(1_100);
     }
 
-    fn runs(&self) -> Vec<RunRow> {
+    pub(crate) fn runs(&self) -> Vec<RunRow> {
         let session = self.h.session_id;
         self.h
             .query(|c| rstore::illustrate_runs(c, Some(session)).unwrap())
     }
-    fn run(&self) -> RunRow {
+    pub(crate) fn run(&self) -> RunRow {
         let runs = self.runs();
         assert_eq!(runs.len(), 1, "one illustrate run");
         runs[0].clone()
     }
-    fn illustrations(&self) -> Vec<Illustration> {
+    pub(crate) fn illustrations(&self) -> Vec<Illustration> {
         let session = self.h.session_id;
         self.h.query(|c| rstore::illustrations(c, session).unwrap())
     }
-    fn view(&self, view_id: i64) -> Illustration {
+    pub(crate) fn view(&self, view_id: i64) -> Illustration {
         self.illustrations()
             .into_iter()
             .find(|i| i.view_id == view_id)
             .expect("an illustration for the view")
     }
-    fn drawing_of(&self, photo: i64) -> IllustrationDrawing {
+    pub(crate) fn drawing_of(&self, photo: i64) -> IllustrationDrawing {
         let session = self.h.session_id;
         self.h
             .query(|c| rstore::latest_drawing(c, session, photo).unwrap())
             .expect("a drawing row")
     }
-    fn drawing_count(&self) -> i64 {
+    pub(crate) fn drawing_count(&self) -> i64 {
         let session = self.h.session_id;
         self.h.query(|c| {
             c.query_row(
@@ -330,14 +330,14 @@ impl Ill {
         })
     }
     /// `(stage, unit_key, state)` of every call of the run, in order.
-    fn calls(&self, run: i64) -> Vec<(String, String, String)> {
+    pub(crate) fn calls(&self, run: i64) -> Vec<(String, String, String)> {
         self.h
             .calls(run)
             .into_iter()
             .map(|c| (c.stage, c.unit_key, c.state))
             .collect()
     }
-    fn webp_path(&self, sha: &str) -> std::path::PathBuf {
+    pub(crate) fn webp_path(&self, sha: &str) -> std::path::PathBuf {
         self.h
             .app
             .app
@@ -347,7 +347,7 @@ impl Ill {
             .join(&sha[..2])
             .join(format!("{sha}.webp"))
     }
-    fn changed_events(&self) -> usize {
+    pub(crate) fn changed_events(&self) -> usize {
         let session = self.h.session_id;
         self.h
             .app
@@ -361,16 +361,16 @@ impl Ill {
             })
             .count()
     }
-    fn no_model_key(&self) {
+    pub(crate) fn no_model_key(&self) {
         self.h.app.secrets.set("research-model-key", "").unwrap();
     }
 }
 
-fn usage() -> Vec<(String, i64)> {
+pub(crate) fn usage() -> Vec<(String, i64)> {
     STYLE_USAGE.iter().map(|(u, n)| ((*u).into(), *n)).collect()
 }
 
-fn answered(stage: &str, unit: &str) -> (String, String, String) {
+pub(crate) fn answered(stage: &str, unit: &str) -> (String, String, String) {
     (stage.into(), unit.into(), "answered".into())
 }
 
@@ -526,7 +526,7 @@ fn id2_c14b_starts_without_research_prerequisites_and_over_the_day_limit() {
     assert_eq!(s.drawing_of(run_photo(&run)).source, DrawingSource::Code);
 }
 
-fn run_photo(run: &RunRow) -> i64 {
+pub(crate) fn run_photo(run: &RunRow) -> i64 {
     psm_research::illustrator::trigger::job_of(run)
         .unwrap()
         .photo_id
@@ -904,7 +904,7 @@ fn id2_c18e_check_cannot_run() {
 
 // ---- C19: spots -------------------------------------------------------------------------------
 
-fn seat_answer(found: bool) -> Json {
+pub(crate) fn seat_answer(found: bool) -> Json {
     let recorded: Json = serde_json::from_slice(&fx("responses/spots/dchairA_side.json")).unwrap();
     let mut point = recorded["answer"]
         .as_array()
