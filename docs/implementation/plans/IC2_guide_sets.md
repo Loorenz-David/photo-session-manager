@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC2 — The guide follows the template's sets
 
-**Tracker:** IMPLEMENTED (2026-12-07, codex r1: guide set differences, the session's effective guide in illustrator and publish, Settings set bar and shot picker; gate green except the pre-existing id2_c27c; awaiting review)
+**Tracker:** CHANGES_REQUESTED (2026-12-07, opus review r1: B1-1 place run ignores auto off, B2-1 C4(a) test cannot see the cascade, B4-1 pre-existing red id2_c27c; 1 owner card on guide edits redrawing existing drawings; 9 notes)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -318,3 +318,20 @@ On the work Mac, with the signed build. A drawing costs about $0.02 (low quality
   pre-existing `id2_after::id2_c27c_render_highlight_without_numbers` failure (IC1's TEXT number colour vs the test's
   ink threshold) is not fixed and is proposed for the backlog. Handoff
   `handoffs/implementer/handoff_IC2_guide_sets_implement_r1.md`.
+- 2026-12-07, opus review r1: **CHANGES_REQUESTED** (tree `b3a3c8a2`; handoff
+  `handoffs/reviewer/handoff_IC2_guide_sets_review_r1.md`). Perimeter = declared paths. Review-mode checks green: core
+  `dimension_guide` 10; testkit illustrator + p01 + cr8/cr10/cr20 stems 169; research lib illustrator 5; vitest
+  settings 292; clippy; fmt. Verified correct: GS.1 storage and ALTER path; `effective`/`marked`; differences-only
+  storage; set edits and shot validity; GS.8 cascades (inside the delete transactions only, never on rule save); no
+  second set choice (`session_view.rule_id`); every illustrator guide read goes through `for_session`; publish
+  membership and order from the effective guide; GS.7 (a)–(d); commands and bindings; Settings set bar, marks, Leave
+  out / Bring back, shot picker; H1–H8. Blocking:
+  - **B1-1** the GS.7 `place` run is queued with `auto` off (assumption vs 08D §5.2): gate it on `auto` in
+    `actions.rs`;
+  - **B2-1** `ic2_c4a` cannot fail without the cascade. Probe: dangling rows are invisible to `set_get`, and a reused
+    Original id then shows Left out. Assert the stored set rows in `ic2_sets.rs`;
+  - **B4-1** workspace red on the pre-existing `id2_after::id2_c27c` (IC1's TEXT colour vs `< 80` ink): count TEXT
+    pixels in `id2_after.rs`.
+
+  Owner card 1: Original guide edits now redraw existing drawings everywhere, published items included (GS.7 does not
+  know why the lines changed; probe confirmed). 9 notes in `backlog_illustrator/IC2_guide_sets.md`.
