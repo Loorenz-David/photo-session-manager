@@ -4953,11 +4953,10 @@ impl Store for SqliteStore {
         let conn = self.locked()?;
         let mut stmt = conn
             .prepare(
-                "SELECT i.id,i.item_id,i.state,i.approved,i.webp_sha,\
-                 (SELECT COUNT(*) FROM dimension_guide_views w WHERE w.item_type=v.item_type \
-                  AND (w.position<v.position OR (w.position=v.position AND w.id<v.id))) \
-                 FROM illustrations i JOIN dimension_guide_views v ON v.id=i.view_id \
-                 WHERE i.session_id=?1 ORDER BY v.position,v.id",
+                // IC2 (PB.1, PB.3 amended): every illustration of the session, a set's added
+                // views included; the publish service keeps and orders them by the effective guide.
+                "SELECT i.id,i.item_id,i.state,i.approved,i.webp_sha,i.view_id \
+                 FROM illustrations i WHERE i.session_id=?1 ORDER BY i.id",
             )
             .map_err(db)?;
         let rows = stmt
@@ -4975,15 +4974,16 @@ impl Store for SqliteStore {
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(db)?;
         rows.into_iter()
-            .map(|(id, item_id, state, approved, webp_sha, index)| {
+            .map(|(id, item_id, state, approved, webp_sha, view_id)| {
                 Ok(psm_core::domain::publish::PublishIllustration {
                     illustration_id: id,
                     item_id,
+                    view_id,
                     state: serde_json::from_value(serde_json::Value::String(state))
                         .map_err(|e| Error::InvalidData(e.to_string()))?,
                     approved,
                     webp_sha,
-                    view_index: index as usize,
+                    view_index: 0,
                 })
             })
             .collect()

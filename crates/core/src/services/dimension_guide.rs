@@ -489,6 +489,23 @@ impl<'a> DimensionGuideService<'a> {
         self.set_line_set(set_id, view_id, dimension_id, spec)
     }
 
+    pub fn for_session(&self, session_id: i64) -> Result<DimensionGuide> {
+        let session = self.store.session(session_id)?.session;
+        let Some(item_id) = session.item_id else {
+            return Ok(DimensionGuide::empty(""));
+        };
+        let item = self.store.item(item_id)?;
+        let original = self.get(&item.item_type)?;
+        let view = crate::services::template_placement::session_view(self.store, session_id)?;
+        let Some(set_id) = view.rule_id else {
+            return Ok(original);
+        };
+        let diff = self
+            .store
+            .dimension_guide_set_get(set_id, &item.item_type)?;
+        Ok(effective_guide(&original, Some(&diff)))
+    }
+
     pub fn dimension_add(&self, item_type: &str, attribute_key: &str) -> Result<DimensionGuide> {
         if !self
             .fields()?

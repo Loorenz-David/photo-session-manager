@@ -8,8 +8,8 @@ use std::collections::{BTreeSet, HashMap};
 use psm_core::{
     Error, Result,
     domain::dimension_guide::DimensionGuide,
-    ports::store::{Store, StoreTx},
-    services::template_placement::session_view_at,
+    ports::store::StoreTx,
+    services::{dimension_guide::DimensionGuideService, template_placement::session_view_at},
 };
 use rusqlite::params;
 use serde_json::json;
@@ -61,10 +61,6 @@ impl ResearchService {
             let noted = state.illustrator.noted.entry(session_id).or_insert(at_ms);
             *noted = (*noted).min(at_ms);
         }
-    }
-
-    pub(crate) fn item_type(&self, item_id: i64) -> Result<String> {
-        Ok(Store::item(self.store.as_ref(), item_id)?.item_type)
     }
 
     /// Each container of the session's template → the photo placed in it now (DI5.2: the
@@ -187,6 +183,12 @@ impl ResearchService {
         Ok(())
     }
 
+    /// GS.5, GS.6: the session's effective guide (the Original changed by the set its template
+    /// uses for the item); every guide read of the illustrator goes through it.
+    pub(crate) fn effective_guide(&self, session_id: i64) -> Result<DimensionGuide> {
+        DimensionGuideService::new(self.store.as_ref()).for_session(session_id)
+    }
+
     /// The session's guide, when its item type has a view with a container.
     fn session_guide(&self, session_id: i64) -> Result<Option<(i64, DimensionGuide)>> {
         let item = self
@@ -195,7 +197,7 @@ impl ResearchService {
         let Some(item_id) = item else {
             return Ok(None);
         };
-        let guide = self.store.dimension_guide_get(&self.item_type(item_id)?)?;
+        let guide = self.effective_guide(session_id)?;
         if guide.views.iter().all(|v| v.container_id.is_none()) {
             return Ok(None);
         }
@@ -208,10 +210,11 @@ impl ResearchService {
             return Ok(());
         };
         let sources = self.container_sources(session_id)?;
-        // DI5.6, DI5.7: the source change and the value redraw need no call.
+        // DI5.6, GS.7, DI5.7: the source change and the line and value redraws need no call.
         let out_of_date = self.mark_out_of_date(session_id, &guide, &sources)?;
+        let lines = self.redraw_lines(session_id, item_id, &guide)?;
         let redrawn = self.redraw_values(session_id, &guide)?;
-        if out_of_date || redrawn {
+        if out_of_date || lines || redrawn {
             self.events
                 .emit(psm_core::events::AppEvent::IllustrationsChanged { session_id });
         }

@@ -203,11 +203,13 @@ pub struct FrozenIllustration {
 }
 
 /// One illustration as publishing reads it (ID4, PB.1/PB.4): its state, approval, WebP and the
-/// 0-based index of its view in the item type's guide order.
+/// 0-based index of its view in the session's effective guide order (IC2 GS.6; the store gives
+/// every illustration of the session with its view, the publish service keeps and orders them).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PublishIllustration {
     pub illustration_id: i64,
     pub item_id: i64,
+    pub view_id: i64,
     pub state: crate::domain::illustration::IllustrationState,
     pub approved: bool,
     pub webp_sha: Option<String>,

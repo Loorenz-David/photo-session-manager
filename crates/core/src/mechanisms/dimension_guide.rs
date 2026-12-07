@@ -40,9 +40,41 @@ pub fn effective(original: &DimensionGuide, diff: Option<&GuideSetDiff>) -> Dime
             line.spec = spec.clone();
         }
     }
-    guide.dimensions.extend(diff.dimensions.iter().cloned());
-    guide.views.extend(diff.views.iter().cloned());
-    guide.lines.extend(diff.lines.iter().cloned());
+    // What the set adds comes after the Original's (GS.2): readers that sort by position (a
+    // view's lines, LS.7's stacking) keep the effective order even after the Original grows.
+    let after = |positions: &mut dyn Iterator<Item = i64>| positions.max().map_or(0, |p| p + 1);
+    let base = after(&mut original.dimensions.iter().map(|d| d.position));
+    guide
+        .dimensions
+        .extend(diff.dimensions.iter().enumerate().map(|(i, d)| {
+            let mut d = d.clone();
+            d.position = base + i as i64;
+            d
+        }));
+    let base = after(&mut original.views.iter().map(|v| v.position));
+    guide
+        .views
+        .extend(diff.views.iter().enumerate().map(|(i, v)| {
+            let mut v = v.clone();
+            v.position = base + i as i64;
+            v
+        }));
+    let mut next: std::collections::HashMap<i64, i64> = std::collections::HashMap::new();
+    for line in &diff.lines {
+        let position = next.entry(line.view_id).or_insert_with(|| {
+            after(
+                &mut original
+                    .lines
+                    .iter()
+                    .filter(|l| l.view_id == line.view_id)
+                    .map(|l| l.position),
+            )
+        });
+        let mut line = line.clone();
+        line.position = *position;
+        *position += 1;
+        guide.lines.push(line);
+    }
     guide.lines.retain(|l| {
         guide.views.iter().any(|v| v.id == l.view_id)
             && guide.dimensions.iter().any(|d| d.id == l.dimension_id)

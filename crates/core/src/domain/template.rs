@@ -262,6 +262,10 @@ pub struct TemplateView {
     pub next_shot: Option<i64>,
     /// CR8 RU7: the display name of the property rule in use, `None` for the type's template.
     pub rule_name: Option<String>,
+    /// IC2 GS.5: the id of that rule (the template set in use; `template_rules::settle` chose
+    /// it), `None` for the type's template. The session's dimension guide follows it.
+    #[serde(default)]
+    pub rule_id: Option<i64>,
     /// CR8 RU7: the template's item type, `""` for an untemplated session.
     pub item_type: String,
     /// QP3 (CR14): the reported shutters on the way (CS4a) at the read, in shot order.

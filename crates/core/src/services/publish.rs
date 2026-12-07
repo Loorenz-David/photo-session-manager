@@ -8,8 +8,9 @@ use crate::{
         photo::{Classification, Integrity},
         publish::{
             ConfirmedRun, FrozenIllustration, IllustrationLink, Notification, PhotoLink,
-            PreviewConflict, PublishActivity, PublishItem, PublishPreview, PublishPreviewItem, Seo,
-            ShownSuggestions, StockChoice, StockLocations, StockOutcome, UploadFormat,
+            PreviewConflict, PublishActivity, PublishIllustration, PublishItem, PublishPreview,
+            PublishPreviewItem, Seo, ShownSuggestions, StockChoice, StockLocations, StockOutcome,
+            UploadFormat,
         },
         research::FeedbackAction,
         session::PublishStep,
@@ -36,6 +37,7 @@ use crate::{
     },
     services::{
         attributes::{PRODUCT_SEO_DESCRIPTION, PRODUCT_SEO_TITLE, layout_keys},
+        dimension_guide::DimensionGuideService,
         export::ExportService,
         health::{DrawingsFieldStatus, drawings_field_sentence, drawings_field_status},
         integrity::IntegrityCheck,
@@ -304,6 +306,26 @@ impl PublishService {
         Ok(found.then_some(key))
     }
 
+    /// IC2 (PB.1, PB.3 amended; GS.6): the session's illustrations of views in its effective
+    /// guide (`for_session`), in that guide's view order, `view_index` = the view's index there.
+    /// An illustration of a view the set in use leaves out is not read.
+    fn effective_illustrations(&self, session_id: i64) -> Result<Vec<PublishIllustration>> {
+        let guide = DimensionGuideService::new(self.store.as_ref()).for_session(session_id)?;
+        let rows = self.store.publish_illustrations(session_id)?;
+        Ok(guide
+            .views
+            .iter()
+            .enumerate()
+            .filter_map(|(index, view)| {
+                rows.iter().find(|r| r.view_id == view.id).map(|r| {
+                    let mut row = r.clone();
+                    row.view_index = index;
+                    row
+                })
+            })
+            .collect())
+    }
+
     /// ID4 (PB.1, PB.3): the session's sendable drawings in guide view order and how many are
     /// left out unchecked. Nothing while no drawings key is set.
     fn drawing_partition(&self, session_id: i64) -> Result<(Vec<FrozenIllustration>, usize)> {
@@ -313,7 +335,7 @@ impl PublishService {
         let needs_approval = source.needs_approval();
         let mut sent = Vec::new();
         let mut unchecked = 0;
-        for row in self.store.publish_illustrations(session_id)? {
+        for row in self.effective_illustrations(session_id)? {
             let state = Some(row.state);
             match row.webp_sha {
                 Some(webp_sha) if sendable(state, row.approved, needs_approval) => {
@@ -337,7 +359,7 @@ impl PublishService {
     /// ID4 (PB.4): the item's frozen drawings with their view's guide index; a drawing whose
     /// illustration no longer exists is left out.
     fn frozen_drawings(&self, item: &PublishItem) -> Result<Vec<(FrozenIllustration, usize)>> {
-        let rows = self.store.publish_illustrations(item.session_id)?;
+        let rows = self.effective_illustrations(item.session_id)?;
         Ok(item
             .frozen_illustrations
             .iter()

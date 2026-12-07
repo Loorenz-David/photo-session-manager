@@ -14,7 +14,6 @@ use psm_core::{
         },
     },
     events::AppEvent,
-    ports::store::Store,
 };
 use psm_illustrate::{
     backstop::{IOU_MIN, iou_by_box},
@@ -528,8 +527,7 @@ impl Runner<'_> {
             },
             None => self.draw()?,
         };
-        let item_type = svc.item_type(self.ctx.run.item_id)?;
-        let guide = svc.store.dimension_guide_get(&item_type)?;
+        let guide = svc.effective_guide(session_id)?;
         let views = views_of_photo(svc, &guide, session_id, self.job.photo_id)?;
         let rows = svc
             .store
@@ -748,6 +746,15 @@ impl Runner<'_> {
                 let mut row = row.clone();
                 row.drawing_id = drawing_id;
                 store::put_illustration(conn, &row)?;
+                // GS.7: the lines this compose drew.
+                if row.webp_sha.is_some() {
+                    place::store_lines_snapshot(
+                        conn,
+                        row.session_id,
+                        row.view_id,
+                        &place::lines_snapshot(&place::view_lines(guide, row.view_id)),
+                    )?;
+                }
             }
             store::insert_output(
                 conn,
