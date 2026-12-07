@@ -44,7 +44,7 @@ fn ic1_c5b_custom_and_versioned_values_stay() {
     assert_eq!(custom.style.instruction, "My own words");
     assert_eq!(custom.models.style.quality, "high");
     let versioned = IllustratorSettings::from_slot(Some(
-        &json!({"defaults_version":2,"style":{"instruction":old},"models":{"style":{"quality":"medium"}}}),
+        &json!({"defaults_version":3,"style":{"instruction":old},"models":{"style":{"quality":"medium"}}}),
     ));
     assert_eq!(versioned.style.instruction, old);
     assert_eq!(versioned.models.style.quality, "medium");
@@ -55,7 +55,7 @@ fn migrate_patch_preserves_old_fields_then_respects_new_choice() {
     let migrated = migrate_patch(Some(&stored), &json!({"max_corrections":3}));
     assert_eq!(migrated["style"]["instruction"], STYLE_INSTRUCTION);
     assert_eq!(migrated["models"]["style"]["quality"], "low");
-    assert_eq!(migrated["defaults_version"], 2);
+    assert_eq!(migrated["defaults_version"], 3);
     let chosen = migrate_patch(
         Some(&stored),
         &json!({"models":{"style":{"quality":"medium"}}}),

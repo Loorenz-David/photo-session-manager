@@ -4,9 +4,15 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
 use crate::config::PriceRow;
-use psm_illustrate::ports::{LEGACY_STYLE_INSTRUCTION, STYLE_INSTRUCTION};
+use psm_illustrate::ports::{E9_STYLE_INSTRUCTION, LEGACY_STYLE_INSTRUCTION, STYLE_INSTRUCTION};
 
-pub const DEFAULTS_VERSION: u32 = 2;
+pub const DEFAULTS_VERSION: u32 = 3;
+
+/// MIG.6: an earlier shipped style text, never edited by the owner.
+fn earlier_shipped(instruction: &str) -> bool {
+    let trimmed = instruction.trim();
+    trimmed == LEGACY_STYLE_INSTRUCTION || trimmed == E9_STYLE_INSTRUCTION
+}
 
 pub fn migrate_patch(stored: Option<&Json>, patch: &Json) -> Json {
     let Some(fields) = patch.as_object() else {
@@ -29,7 +35,7 @@ pub fn migrate_patch(stored: Option<&Json>, patch: &Json) -> Json {
         if style
             .get("instruction")
             .and_then(Json::as_str)
-            .is_some_and(|s| s.trim() == LEGACY_STYLE_INSTRUCTION)
+            .is_some_and(earlier_shipped)
         {
             style.insert("instruction".into(), Json::String(STYLE_INSTRUCTION.into()));
         }
@@ -41,12 +47,13 @@ pub fn migrate_patch(stored: Option<&Json>, patch: &Json) -> Json {
             .and_then(Json::as_object)
     {
         let mut models = models.clone();
-        if models
-            .get("style")
-            .and_then(Json::as_object)
-            .and_then(|v| v.get("quality"))
-            .and_then(Json::as_str)
-            == Some("medium")
+        if version < 2
+            && models
+                .get("style")
+                .and_then(Json::as_object)
+                .and_then(|v| v.get("quality"))
+                .and_then(Json::as_str)
+                == Some("medium")
             && let Some(style) = models.get_mut("style").and_then(Json::as_object_mut)
         {
             style.insert("quality".into(), Json::String("low".into()));
@@ -186,20 +193,20 @@ impl IllustratorSettings {
             }
         }
         let mut settings: Self = serde_json::from_value(merged).unwrap_or_default();
-        if given
+        let version = given
             .get("defaults_version")
             .and_then(Json::as_u64)
-            .unwrap_or(0)
-            < DEFAULTS_VERSION as u64
-        {
-            if settings.style.instruction.trim() == LEGACY_STYLE_INSTRUCTION {
+            .unwrap_or(0);
+        if version < DEFAULTS_VERSION as u64 {
+            if earlier_shipped(&settings.style.instruction) {
                 settings.style.instruction = STYLE_INSTRUCTION.into();
             }
-            if given
-                .get("models")
-                .and_then(|v| v.pointer("/style/quality"))
-                .and_then(Json::as_str)
-                == Some("medium")
+            if version < 2
+                && given
+                    .get("models")
+                    .and_then(|v| v.pointer("/style/quality"))
+                    .and_then(Json::as_str)
+                    == Some("medium")
             {
                 settings.models.style.quality = "low".into();
             }

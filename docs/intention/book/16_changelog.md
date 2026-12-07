@@ -686,3 +686,9 @@ quality low by default ($0.020 against $0.075, same judge findings); starting li
 right), next free row, no shared side and row; choosing a photo closes a drawing's large view; one guide per item type
 whose template sets store differences only, shot picker by picture grouped by set. Local drawings and model training
 parked (study on `research/local-illustrator`).
+
+E10. **2026-12-07 — Owner: simpler house colours** (08D §16 item 1, amended). After trying the E9 build the owner found
+the dark grey handles "very intense … cheap" and asked for something simpler, also for the future local model. Of two
+tested options (one colour; two colours) the owner chose two: cream for every part including handles and metal, light
+greige `#DDD5CA` for upholstery only, handles outline only; the metal grey is dropped from the palette. The style text
+asks the model to count drawers, doors and legs. All three test drawings passed the drawing check ($0.021 each, low).

@@ -2,18 +2,15 @@ use image::{Rgba, RgbaImage};
 
 pub const OUTLINE: [u8; 3] = [59, 52, 48];
 pub const WOOD: [u8; 3] = [239, 232, 222];
-pub const FABRIC: [u8; 3] = [205, 195, 182];
-pub const METAL: [u8; 3] = [158, 150, 141];
+pub const FABRIC: [u8; 3] = [221, 213, 202];
 pub const WHITE: [u8; 3] = [255, 255, 255];
-pub const HOUSE_PALETTE: [[u8; 3]; 8] = [
+pub const HOUSE_PALETTE: [[u8; 3]; 6] = [
     OUTLINE,
     WOOD,
     FABRIC,
-    METAL,
     WHITE,
     [149, 142, 135],
-    [132, 123, 115],
-    [108, 101, 94],
+    [140, 132, 125],
 ];
 
 pub fn snap_house(input: &RgbaImage) -> RgbaImage {
@@ -46,6 +43,7 @@ mod tests {
             [100, 95, 90, 255],
             [210, 200, 190, 255],
             [150, 140, 130, 255],
+            [158, 150, 141, 255],
             [200, 190, 180, 100],
         ];
         let source = RgbaImage::from_fn(values.len() as u32, 1, |x, _| Rgba(values[x as usize]));
@@ -54,8 +52,9 @@ mod tests {
             [59, 52, 48, 255],
             [255, 255, 255, 255],
             [239, 232, 222, 255],
-            [108, 101, 94, 255],
-            [205, 195, 182, 255],
+            [140, 132, 125, 255],
+            [221, 213, 202, 255],
+            [149, 142, 135, 255],
             [149, 142, 135, 255],
             [0, 0, 0, 0],
         ];

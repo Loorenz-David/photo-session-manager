@@ -67,7 +67,12 @@ edited by this track. Wake prompt: `docs/process/prompts/wake_orchestrator_illus
   label gap only where drawn and kept arrow keys in Place points); IC2_guide_sets APPROVED after FIX2_AUTHORISED (R2-1:
   with auto off a held-back view froze on value changes). Review r1 card 1 answered by the orchestrator: (a) Original
   guide edits redraw existing drawings at no cost, as built; the owner may ask for (b) "only unpublished follow".
-- Next: PR to main, merge, signed zip for the work Mac. Backlog: `docs/implementation/backlog_illustrator/IC*.md`.
+- PR #36 merged to main (e4bfb3d6); signed zip built (01aa087408ae).
+- Owner tried it: handles "very intense … cheap", wants simpler colours, also for the local model. Tested two prompts
+  (one colour; two colours), owner chose two (E10, 08D §16 item 1 amended). Milestone IC3_simple_colours on branch
+  `feature/illustrator-colours` (plan written by the orchestrator, no planner session). Then PR, merge, zip.
+- Owner's sideboard guide still has the pre-IC1 swapped lines (76 cm on the width line); told them to fix it in
+  Settings → Dimensions, since line edits now save. Backlog: `docs/implementation/backlog_illustrator/IC*.md`.
 
 ## Run in flight
 - none

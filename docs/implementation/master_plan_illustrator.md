@@ -40,6 +40,7 @@ from `origin/main` 9f27a4a1):**
 |---|---|---|---|---|---|---|---|---|
 | `IC1_look_and_defects` | house palette snap (HL), catalogue dimension lines and stacking (LS), the new style text, `low` quality, saved settings migrated (MIG); starting lines by meaning, `line_add`, `line_set` updating a line, the shared side and row refused (SL); the large view closes on a photo choice and shows its buttons | 4 | 11 | 41 | default | normal | ID4 | a Redraw gives the owner's catalogue look; the line editor places and moves lines as asked |
 | `IC2_guide_sets` | the guide's set differences (GS): storage, effective guide, set edits, cascades; the session's guide from the template's set in use; set shots as sources; redraws when the set changes; publishing in the effective order; Settings → Dimensions with a set switcher, marks and a shot picker by picture | 3 | 12 | 42 | default | high | IC1 | a Sideboards set with its own side shot and an extra dimension is drawn for wide sideboards |
+| `IC3_simple_colours` | the simpler house palette (two fills, no metal grey) and style text v4 (HL.5); saved settings with an earlier shipped text follow it (MIG.6) | 1 | 2 | 9 | default | normal | IC2 | a Redraw gives cream handles shown by outline only and light greige upholstery |
 
 Counted the same way with `IC<n>`: **2 milestones, 7 units, 23 criteria, 83 rows**; every unit has at most 8 criteria.
 
@@ -623,6 +624,15 @@ pixels, scaled to the output), with no colour outside the palette; the cream sha
    replaced by `"No ground shadow, no gradients,"` (08D §16 item 1: no ground shadow). The pre-E9 text stays as
    `LEGACY_STYLE_INSTRUCTION` (= `prompt_v2.txt`, trimmed) for MIG only.
 
+5. *Amended 2026-12-07 (E10, 08D §16 item 1 amended; IC3):* **simpler palette.** `palette::HOUSE_PALETTE:
+   [[u8; 3]; 6]` = [OUTLINE `#3B3430`, WOOD `#EFE8DE`, FABRIC `#DDD5CA` (221, 213, 202), WHITE, OUTLINE/WOOD (149, 142,
+   135), OUTLINE/FABRIC (140, 132, 125)] (blends per HL.1's rule). `METAL` and its blend are removed; `FABRIC` changes
+   value. Rules HL.2 and HL.3 are unchanged. `ports::STYLE_INSTRUCTION` = `tools/spikes/dimension_illustrator/
+   prompt_v4.txt`, trimmed; the E9 text (HL.4's derivation from `prompt_v3.txt`) is kept as `ports::E9_STYLE_INSTRUCTION`
+   for MIG only. Evidence: `docs/intention/evidence/local_illustrator/simple_colours.jpg`; fixtures
+   `crates/illustrate/fixtures/drawings_full/*.v4.webp` (measured with the six-colour snap, before compose: cream share of
+   non-white pixels 0.891 on `sideboard_front`, greige 0.630 on `easychair_main`, 0.304 on `dchairA_side`).
+
 ### LS — Dimension lines in the catalogue style (added 2026-12-07; 08D §16 items 2, 4, E9) — IC1
 Values from the owner-approved sample (`evidence/local_illustrator/house_look_sample.jpg`, drawn by
 `tools/spikes/dimension_illustrator/house_look.py`).
@@ -683,6 +693,14 @@ Values from the owner-approved sample (`evidence/local_illustrator/house_look_sa
    (unless the patch replaces them) and `defaults_version: 2`; a version-2 slot's patch passes unchanged. After the first
    save the file holds no old default, and later choices (`medium` included) stay.
 5. Reset (Settings → Illustrator saves `style` without `instruction`) reads as `STYLE_INSTRUCTION` (unchanged rule).
+
+6. *Amended 2026-12-07 (E10; IC3):* `DEFAULTS_VERSION = 3`. A slot below 3 is migrated as follows (read by `from_slot`, and
+   on save by `migrate_patch`, which writes `defaults_version: 3`):
+   - its instruction moves to `STYLE_INSTRUCTION` when `trim()` equals `LEGACY_STYLE_INSTRUCTION` or
+     `E9_STYLE_INSTRUCTION`;
+   - its quality moves `medium` → `low` only when the slot is below 2 (MIG.2 unchanged), so a version-2 `medium` is the
+     owner's choice and stays;
+   - every other field stays as saved, and a slot at version 3 is read and saved as is.
 
 ### GS — The guide follows the template's sets (added 2026-12-07; 08D §16 item 6, 10G §11–§12, §15, E9) — IC2
 1. **Storage** (§4.9): a set's differences only, keyed by the template set's id (`template_rules.id`). Changes to

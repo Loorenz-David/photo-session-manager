@@ -9,3 +9,5 @@ ID4_publish
 # Corrections after first use (book 08D §16, changelog E9; branch feature/illustrator-corrections, owner 2026-12-07). Same rules; Codex by default, no fable.
 IC1_look_and_defects
 IC2_guide_sets
+# Simpler colours (book 08D §16 item 1 amended, changelog E10; branch feature/illustrator-colours, owner 2026-12-07).
+IC3_simple_colours

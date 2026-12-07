@@ -1,6 +1,6 @@
 # 08D — Dimension illustrator and the Dimension guide
 
-**Status: RATIFIED** (owner David Loorenz, 2026-12-06: "the intention is ratified"; changelog E8). Amended after first use 2026-12-07 (§16, E9). Shaped 2026-12-06 with owner answers, spike, live style test, detail views and aligned lines (E1–E7).
+**Status: RATIFIED** (owner David Loorenz, 2026-12-06: "the intention is ratified"; changelog E8). Amended after first use 2026-12-07 (§16, E9; simpler colours E10). Shaped 2026-12-06 with owner answers, spike, live style test, detail views and aligned lines (E1–E7).
 Shaper Claude. Branch `feature/illustrator` (from `origin/main` at `3428c78`). Owner: David Loorenz.
 Evidence: `evidence/dimension_illustrator_spike.md` (spike 2026-12-06). The fourth assistant beside research (08A),
 the writer (08C) and the mechanical shooting templates (10G). Amends 09A MC-24 (one more file-list field), 10G
@@ -378,6 +378,15 @@ The owner tried the built illustrator (PR #35, build 9f27a4a1) on sideboards and
      Pure white is cleared as today; the house fills are never near-white.
    - A saved style instruction equal to the old shipped text follows the new one; a text the owner edited is kept
      (Settings → Illustrator → Reset gives the new text).
+   - *Amended 2026-12-07 (E10, owner after trying the build: "the handles have very intense colour that makes it
+     look cheap … I want something more simple, especially for the local model"; chose option B of
+     `evidence/local_illustrator/simple_colours.jpg`):* **two fills only.** Every part — wood, frame, legs, doors,
+     drawers, and every handle, knob, pull and metal fitting — is light cream `#EFE8DE`; only upholstery, cushions and
+     fabric are a slightly darker warm greige `#DDD5CA`. Handles and other small parts are shown by their outline only,
+     never filled darker. The separate metal grey goes. The house palette becomes the outline, the two fills, white and
+     the outline's half-way blends with each fill. The style text also asks the model to count drawers, doors and legs
+     and draw exactly that many. A saved instruction equal to any earlier shipped text (before E9 or E9's) follows the
+     new one; an edited text is kept; a quality the owner chose is kept.
 2. **Dimension lines in the catalogue style (owner's example).** Thin light warm-grey dimension and extension lines;
    short **slash ticks** in the outline colour at both ends instead of arrowheads; the number **centred in a gap** of
    the line, mid warm grey, larger than today (about 3 % of the image's long side); vertical numbers read bottom to
