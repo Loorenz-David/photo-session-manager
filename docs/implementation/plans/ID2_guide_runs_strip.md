@@ -465,3 +465,4 @@ check; a retry doubles it).
 Settings screens for the guide come in ID3; until then the guide file is the way to set it.
 
 ## Review log
+- 2026-12-07 orchestrator (lesson from ID1 re-review): a render row asserts what must **not** appear too (no line-only colour such as the highlight in the drawing when nothing is highlighted), not only that the ink is present.
