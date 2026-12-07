@@ -1271,27 +1271,45 @@ mod u2 {
         assert_eq!(s.calls("spots"), 1);
     }
 
-    /// Review r1 B1-1 (08D §5.2): with automatic drawing off, a new named spot queues no
-    /// `place` run and makes no spots call; Side stays as it was, its snapshot unwritten.
+    /// Review r1 B1-1 and r2 R2-1 (08D §5.2, §7.1, DI5.7): with automatic drawing off, a new
+    /// named spot queues no `place` run and makes no spots call; Side is recomposed with that
+    /// line unplaced (`needs_points` "Show where …"), and a later value change is drawn.
     #[test]
     fn ic2_c7c_auto_off_new_named_spot_queues_nothing() {
         let (x, y) = inside();
         let answer = json!({"points": [{"name": TOP_OF_BACK, "found": true, "x": x, "y": y}]});
-        let (s, photo, before, ..) = spots_line_on_side(answer, false);
+        let (s, photo, ..) = spots_line_on_side(answer, false);
         assert_eq!(s.runs(), [("draw".to_owned(), photo)], "no place run");
         assert_eq!(s.calls("spots"), 0, "no spots call");
         let (state, _, after, _, _, lines) = s.row(s.side);
+        assert_eq!(state, "needs_points");
+        let reason = |s: &S| -> Option<String> {
+            s.db()
+                .query_row(
+                    "SELECT reason FROM illustrations WHERE session_id=?1 AND view_id=?2",
+                    [s.session, s.side],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
         assert_eq!(
-            (state.as_str(), &after),
-            ("to_check", &before),
-            "Side unchanged"
+            reason(&s).as_deref(),
+            Some("Show where \"top of the back\" is")
         );
         let g = s.effective();
-        assert_ne!(
+        assert_eq!(
             lines,
             place::lines_snapshot(&place::view_lines(&g, s.side)),
-            "snapshot not written"
+            "snapshot written"
         );
+        // A later value change is shown on the drawing (DI5.7), still with no run or call.
+        s.change(D, "60");
+        let (state, _, depth_after, _, values, _) = s.row(s.side);
+        assert_eq!(values[D]["value"], "60");
+        assert_ne!(depth_after, after, "a new WebP");
+        assert_eq!(state, "needs_points");
+        assert_eq!(s.runs(), [("draw".to_owned(), photo)], "still no run");
+        assert_eq!(s.calls("spots"), 0, "still no spots call");
     }
 
     #[test]

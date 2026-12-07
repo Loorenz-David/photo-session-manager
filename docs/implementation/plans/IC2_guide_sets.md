@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC2 — The guide follows the template's sets
 
-**Tracker:** CHANGES_REQUESTED (2026-12-07, opus re-review r2: B1-1, B2-1, B4-1 resolved; one MUST, R2-1: with auto off the view B1-1 holds back stops following value changes (DI5.7), probe-confirmed; fix budget spent, orchestrator decides; r1 owner card 1 still pending)
+**Tracker:** IMPLEMENTED (2026-12-07, opus fix 2: R2-1 resolved; with auto off a view with an unanswered named spot is recomposed with no call, `needs_points`, snapshot written, value redraws resume; r1 owner card 1 answered (a) by the orchestrator)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -379,3 +379,16 @@ On the work Mac, with the signed build. A drawing costs about $0.02 (low quality
   spots call (about $0.003) and is gated by `auto`. Nothing reaches the shop behind the owner's back: a published item
   shows "Changed after publishing", and only the owner's Publish replaces its drawings. The narrative states this
   under "Choices made for you", so the owner can still ask for (b).
+- 2026-12-07, opus fix 2 (round 3): **IMPLEMENTED**. Resolved R2-1 only, as the orchestrator's ruling says:
+  - `redraw_lines` (`crates/research/src/illustrator/actions.rs`) no longer skips a view with an unanswered named spot
+    when `illustrator.auto` is off. It falls through to GS.7 (b)'s no-call path (`place_lines` → `recomposed` →
+    `store_redrawn(.., "lines")`): the spot's line stays unplaced, the card is `needs_points` "Show where "top of the
+    back" is", and the snapshot is written, so `redraw_values` recomposes later value changes. Comment and the
+    `02_architecture` GS.7 clause adjusted.
+  - `ic2_c7c_auto_off_new_named_spot_queues_nothing` now expects `needs_points` with that reason, runs `[draw]`, 0
+    spots calls, the snapshot written, then Depth 42 → 60 shown (`values_snapshot` "60", a new WebP), still no run and
+    no call.
+
+  Runs: `ic2_sets` 26 passed; `--test suite illustrator::` 88 passed; `cargo test -p psm-research` 306 + 460 + 1
+  passed; clippy, fmt, `npm run typecheck` green. No full workspace run: no shared code changed (flow.md §4A, fix).
+  Handoff `handoffs/implementer/handoff_IC2_guide_sets_fix_r3.md`.
