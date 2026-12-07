@@ -23,16 +23,17 @@ pub fn reduce_colours(input: &RgbaImage, max: usize) -> RgbaImage {
         }
         *counts.entry(c).or_default() += 1;
     }
+    let ink = style_colour(LineStyle::INK);
+    let highlight = style_colour(LineStyle::HIGHLIGHT);
+    let has_highlight = counts.contains_key(&highlight);
     let mut colors: Vec<_> = counts.into_iter().collect();
     colors.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    let required = [
-        style_colour(LineStyle::INK),
-        style_colour(LineStyle::HIGHLIGHT),
-        style_colour(LineStyle::HALO),
-        [0, 0, 0, 0],
-    ];
+    let required = [ink, style_colour(LineStyle::HALO), [0, 0, 0, 0]];
     let mut palette = Vec::<[u8; 4]>::new();
-    for colour in required {
+    for colour in required
+        .into_iter()
+        .chain(has_highlight.then_some(highlight))
+    {
         if palette.len() < max && !palette.contains(&colour) {
             palette.push(colour);
         }
@@ -55,7 +56,7 @@ pub fn reduce_colours(input: &RgbaImage, max: usize) -> RgbaImage {
         } else {
             *palette
                 .iter()
-                .filter(|c| c[3] > 127)
+                .filter(|c| c[3] > 127 && (p == **c || (**c != ink && **c != highlight)))
                 .min_by_key(|c| {
                     (0..4)
                         .map(|i| (p[i] as i32 - c[i] as i32).pow(2))

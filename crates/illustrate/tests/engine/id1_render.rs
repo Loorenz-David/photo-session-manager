@@ -173,6 +173,81 @@ fn id1_c12b_chest_dimension_ink_survives_lossless_webp() {
 }
 
 #[test]
+fn id1_c12d_line_colours_do_not_recolour_drawings() {
+    let highlight = [178, 107, 57, 255];
+    for name in ["chest_front", "easychair_main"] {
+        let cleared = clear_white(&drawing(name));
+        let plain = compose(
+            &cleared.drawing,
+            &[],
+            ComposeOptions {
+                numbers: true,
+                max_edge: 1600,
+            },
+        );
+        let plain = image::load_from_memory(&webp_lossless(&reduce_colours(&plain, 16)))
+            .unwrap()
+            .to_rgba8();
+        assert!(
+            plain.pixels().all(|pixel| pixel.0 != highlight),
+            "{name}: unhighlighted drawing must not contain the line highlight colour"
+        );
+
+        let spec = LineSpec {
+            id: "bottom".into(),
+            rule: Rule::Extent,
+            side: Side::Bottom,
+            row: 0,
+            direction: Direction::Straight,
+            flip: false,
+        };
+        let line = DrawnLine {
+            placement: place(&cleared.silhouette, &spec, &SpotMap::new(), None),
+            spec,
+            label: Some("120 cm".into()),
+            highlight: true,
+        };
+        let margin =
+            (cleared.drawing.width().max(cleared.drawing.height()) as f64 * 0.16).ceil() as u32;
+        let composed = compose(
+            &cleared.drawing,
+            &[line],
+            ComposeOptions {
+                numbers: true,
+                max_edge: 1600,
+            },
+        );
+        let decoded = image::load_from_memory(&webp_lossless(&reduce_colours(&composed, 16)))
+            .unwrap()
+            .to_rgba8();
+        let outline = cleared.silhouette.bbox().unwrap();
+        let scale = decoded.width() as f64 / (cleared.drawing.width() + margin * 2) as f64;
+        let x0 = ((outline.x0 + margin) as f64 * scale).floor().max(0.0) as u32;
+        let x1 = ((outline.x1 + margin) as f64 * scale)
+            .ceil()
+            .min((decoded.width() - 1) as f64) as u32;
+        let y0 = ((outline.y1 + margin) as f64 * scale).floor().max(0.0) as u32;
+        let y1 = ((outline.y1 + 30 + margin) as f64 * scale + 80.0)
+            .ceil()
+            .min((decoded.height() - 1) as f64) as u32;
+        let highlight_pixels: Vec<_> = decoded
+            .enumerate_pixels()
+            .filter(|(_, _, pixel)| pixel.0 == highlight)
+            .collect();
+        assert!(
+            !highlight_pixels.is_empty(),
+            "{name}: highlighted line is visible"
+        );
+        assert!(
+            highlight_pixels
+                .iter()
+                .all(|(x, y, _)| { *x >= x0 && *x <= x1 && *y >= y0 && *y <= y1 }),
+            "{name}: highlight-coloured pixels must stay around the bottom line, its extensions, and label"
+        );
+    }
+}
+
+#[test]
 fn id1_c11_seat_height_line_offsets_from_silhouette_box() {
     let cleared = clear_white(&drawing("dchairA_side"));
     let spec = LineSpec {
