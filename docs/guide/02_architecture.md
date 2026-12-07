@@ -937,7 +937,7 @@ the answer key; `report` summarises an export (or a benchmark recording); `repla
 recorded stage of one run, optionally with another model, effort or instructions file; `probe`,
 `bench-search`, `bench-models` are R1's benchmarks. Commands: `05_working.md` §Research tool.
 
-## Dimension illustrator (book `08D`; `docs/implementation/master_plan_illustrator.md` §4–§5; ID1–ID2)
+## Dimension illustrator (book `08D`; `docs/implementation/master_plan_illustrator.md` §4–§5; ID1–ID3)
 - **Guide** (core): `services/dimension_guide.rs` (`DimensionGuideService`) over the tables
   `dimension_guide_dimensions`, `_views`, `_lines`, `_references` (`infra/sqlite/ensure.rs`, `guide.rs`). One guide per
   item type: dimensions (each an eligible Dimension field), views (each on a template container = a shot, or a detail of
@@ -958,8 +958,24 @@ recorded stage of one run, optionally with another model, effort or instructions
   illustration rows and their unreferenced files (KG.3); references stay.
 - **App**: `AppHandles::illustrator` (`IllustratorApi`, `None` exactly when research is); commands in
   `commands/dimension_guide.rs` and `commands/illustrations.rs` (all answer `research_unavailable` without the engine);
-  event `illustrations_changed {session_id}`; the cut-out is `VisionCutout` (tests: `ResearchTestSeams.cutout`); the
-  strip is `features/workspace/DimensionsStrip.tsx` (+ `useIllustrations.ts`) below Condition.
+  event `illustrations_changed {session_id}`; the cut-out is `VisionCutout` (tests: `ResearchTestSeams.cutout`).
+- **Screens** (ID3; words and layout from `docs/intention/evidence/design/08D_dimension_illustrator.html`):
+  - *Workspace* (`features/workspace/`): `DimensionsStrip.tsx` (+ `useIllustrations.ts`) below Condition holds the
+    list, the Remove dialog and which view is open. `DimensionCard.tsx` is one view's card and owns the per-state
+    tables (`pillOf`, `wordsOf`, `actionsOf`, `primaryOf`) that the large view reuses through `DimensionActions`.
+    `DimensionStage.tsx` is the large view, a portal into `#dimension-stage-root` (rendered by `Stage.tsx`, over the
+    photo); while open it holds back the workspace's own keys (A, C, ⌫, arrows, Space, F, I) and Esc closes it.
+    `PlacePoints.tsx` works on the drawing layer alone (`illustration_points_get`: the delivered WebP has a margin, the
+    stored points do not) and maps the pointer with the pure `toNormalised`. `SendBackPopover.tsx` and
+    `KeepAsGuideDialog.tsx` are the two remaining actions.
+  - *Settings* (`features/settings/`): `DimensionsSection.tsx` (the guide per item type: dimensions, views, the
+    reference drawing), `DimensionLineEditor.tsx` (a view's lines; `parseSpec` / `lineSummary` read a
+    `GuideLineSpec`), `IllustratorSection.tsx` (the `illustrator` slot, one save per field; a patch's top-level
+    field replaces the stored one, so `style` and `models` travel whole). "Dimension drawings key" sits in the
+    Shopify block of `SettingsPage.tsx`. Illustrator is hidden with Research.
+  - Commands added for the screens: `illustration_cancel_source` (a view's first drawing has no illustration id),
+    `illustration_points_get`, `illustration_reference_render`, `illustrator_example_add` / `illustrator_examples`
+    (example display copies in `<data>/dimension_guide/examples/`).
 
 ## Persistence
 | Where | What |
@@ -1001,7 +1017,7 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   `useTemplateView.ts`), `compose` (editor; see above), `form` (FormDialog, StepTabs, MetafieldInput, kinds,
   ItemTypePicker, StockFields, AI pills, AiReviewTab, ResearchPanel), `publish` (PublishPopover, PublishProgress, BatchQueue,
   FailurePopover, NotificationsDrawer, `usePublish.ts`), `settings` (SettingsPage, CameraSection,
-  FingerprintBox, StorageSection, StockSection, ResearchSection, ShopFieldPicker, `cameraSteps.ts`; a drawer of sections: SettingsNav, TemplatesSection, TemplateExample), `health`, `history`, `pending`.
+  FingerprintBox, StorageSection, StockSection, ResearchSection, ShopFieldPicker, `cameraSteps.ts`; a drawer of sections: SettingsNav, TemplatesSection, TemplateExample; the Dimensions screens: see §Dimension illustrator), `health`, `history`, `pending`.
 - `components/ui/` shadcn primitives; `components/pending/` skeletons; `styles/tokens.css` from the
   design handoff. **Drop-downs** are `components/ui/select.tsx` (Radix Select; `ChoiceSelect` for plain
   value/label lists, "" = none), never a native `<select>` (owner 2026-11-16). A typed field with
@@ -1012,7 +1028,7 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   protocol (`convertFileSrc`), scoped to the `previews/` folder in `lib.rs`.
 - Tests: vitest + jsdom + Testing Library, `features/<f>/__tests__/<phase>_<slug>.test.tsx`,
   services mocked with `vi.mock`; pure-TS mechanisms (`geometry.ts`, `machine.ts`, `refit.ts`,
-  `snapping.ts`, `workspace/outputs.ts`) have unit tests.
+  `snapping.ts`, `workspace/outputs.ts`, `workspace/PlacePoints.tsx` `toNormalised`) have unit tests.
 
 ## Logging
 `psm_infra::logging::init` (called by `open_logged` before `App::open`): one file per day,

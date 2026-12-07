@@ -5,6 +5,7 @@ import type { Photo } from '@/services/photos';
 import { previewUrl } from '@/services/sessions';
 import { DimensionCard, type DimensionHandlers } from './DimensionCard';
 import { DimensionStage } from './DimensionStage';
+import { KeepAsGuideDialog } from './KeepAsGuideDialog';
 import { useIllustrations } from './useIllustrations';
 
 /**
@@ -16,6 +17,8 @@ export function DimensionsStrip({ sessionId, photos = [] }: { sessionId: number;
   const { view, reload } = useIllustrations(sessionId);
   const [removing, setRemoving] = useState<IllustrationCard | null>(null);
   const [openView, setOpenView] = useState<number | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const [keeping, setKeeping] = useState<IllustrationCard | null>(null);
   const [busy, setBusy] = useState(false);
   if (!view || view.cards.length === 0) return null;
 
@@ -26,8 +29,12 @@ export function DimensionsStrip({ sessionId, photos = [] }: { sessionId: number;
       .catch(() => undefined)
       .finally(() => { setBusy(false); return reload(); });
   };
-  const open = (card: IllustrationCard) => setOpenView(card.view_id);
-  const handlers: DimensionHandlers = { sessionId, needsApproval: view.needs_approval, busy, run, onRemove: setRemoving, onPlace: open, onSendBack: open, onKeep: open };
+  const open = (card: IllustrationCard) => { setOpenView(card.view_id); setPlacing(false); };
+  const handlers: DimensionHandlers = {
+    sessionId, needsApproval: view.needs_approval, busy, run, reload: () => void reload(), onRemove: setRemoving, onKeep: setKeeping,
+    // Points are placed on the large drawing: the card's button opens it there.
+    onPlace: card => { setOpenView(card.view_id); setPlacing(true); },
+  };
 
   const toCheck = view.cards.filter(card => !card.approved && (card.state === 'to_check' || card.state === 'needs_check')).length;
   const openIndex = view.cards.findIndex(card => card.view_id === openView);
@@ -46,8 +53,9 @@ export function DimensionsStrip({ sessionId, photos = [] }: { sessionId: number;
       </div>
       {opened && (
         <DimensionStage key={opened.view_id} card={opened} index={openIndex + 1} total={view.cards.length} photoUrl={sourcePath ? previewUrl(sourcePath) : null}
-          handlers={handlers} onClose={() => setOpenView(null)} />
+          handlers={handlers} placing={placing} onPlacing={setPlacing} onClose={() => { setOpenView(null); setPlacing(false); }} />
       )}
+      {keeping && <KeepAsGuideDialog key={keeping.illustration_id} card={keeping} itemType={view.item_type} onDone={() => { setKeeping(null); void reload(); }} />}
       <Dialog open={removing !== null} onOpenChange={next => { if (!next) setRemoving(null); }}>
         <DialogContent>
           <DialogTitle>Remove the {removing?.name} drawing?</DialogTitle>

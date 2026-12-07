@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { SendBackPopover } from './SendBackPopover';
 import { illustrationApprove, illustrationCancel, illustrationCancelSource, illustrationDraw, illustrationRedraw, illustrationUnapprove, illustrationUrl, illustrationUseOther, type IllustrationCard } from '@/services/illustrations';
 
 /** What the strip gives a card and the large view to act with. */
@@ -10,8 +11,9 @@ export type DimensionHandlers = {
   /** Runs one command, then reloads the strip. */
   run: (action: () => Promise<unknown>) => void;
   onRemove: (card: IllustrationCard) => void;
+  /** Reloads the strip after something a card's own popover did. */
+  reload: () => void;
   onPlace: (card: IllustrationCard) => void;
-  onSendBack: (card: IllustrationCard) => void;
   onKeep: (card: IllustrationCard) => void;
 };
 
@@ -84,7 +86,7 @@ export function DimensionActions({ card, handlers, primary = false, className }:
       case 'cancel': return handlers.run(() => (id !== null ? illustrationCancel(id) : illustrationCancelSource(handlers.sessionId, card.source_photo_id!)));
       case 'remove': return handlers.onRemove(card);
       case 'place': return handlers.onPlace(card);
-      case 'send_back': return handlers.onSendBack(card);
+      case 'send_back': return undefined;
       case 'keep': return handlers.onKeep(card);
     }
   };
@@ -92,7 +94,9 @@ export function DimensionActions({ card, handlers, primary = false, className }:
   if (actions.length === 0) return null;
   const dark = primary ? primaryOf(card) : null;
   return <div className={className}>
-    {actions.map(action => <button key={action} type="button" disabled={handlers.busy} data-primary={action === dark || undefined} onClick={() => press(action)}>{LABEL[action]}</button>)}
+    {actions.map(action => action === 'send_back'
+      ? <SendBackPopover key={action} card={card} disabled={handlers.busy} onSent={handlers.reload} />
+      : <button key={action} type="button" disabled={handlers.busy} data-primary={action === dark || undefined} onClick={() => press(action)}>{LABEL[action]}</button>)}
   </div>;
 }
 

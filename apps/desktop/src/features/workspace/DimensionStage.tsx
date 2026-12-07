@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { isTyping } from '@/lib/keyboard';
 import { illustrationUrl, type IllustrationCard } from '@/services/illustrations';
+import { PlacePoints } from './PlacePoints';
 import { DimensionActions, DimensionPill, ProgressDots, wordsOf, type DimensionHandlers } from './DimensionCard';
 
 /** Where the large view mounts: over the photo stage (`Stage` renders the root), else over the window. */
@@ -18,6 +19,9 @@ type DimensionStageProps = {
   /** The source photo's preview, when the session still has it. */
   photoUrl: string | null;
   handlers: DimensionHandlers;
+  /** Place points is open on this drawing (08D §7.2). */
+  placing: boolean;
+  onPlacing: (placing: boolean) => void;
   onClose: () => void;
 };
 
@@ -26,11 +30,12 @@ type DimensionStageProps = {
  * switches to the photo it was drawn from; the state's reason and "Drawn without style — …" sit under it; the
  * state's actions below, Approve the only dark button.
  */
-export function DimensionStage({ card, index, total, photoUrl, handlers, onClose }: DimensionStageProps) {
+export function DimensionStage({ card, index, total, photoUrl, handlers, placing, onPlacing, onClose }: DimensionStageProps) {
   const [showing, setShowing] = useState<'drawing' | 'photo'>('drawing');
   const root = useRef<HTMLElement>(null);
+  // Esc leaves Place points first, then the large view.
   const close = useRef(onClose);
-  close.current = onClose;
+  close.current = placing ? () => onPlacing(false) : onClose;
 
   useEffect(() => { root.current?.focus(); }, []);
   useEffect(() => {
@@ -57,12 +62,15 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, onClose
       <div className="stage-bar">
         <span className="stage-place"><strong>{card.name}</strong> · {index} of {total}</span>
         <DimensionPill card={card} />
-        <span className="dimension-switch" role="group" aria-label="Show">
+        {!placing && <span className="dimension-switch" role="group" aria-label="Show">
           <button type="button" aria-pressed={!photo} onClick={() => setShowing('drawing')}>Drawing</button>
           <button type="button" aria-pressed={photo} disabled={photoUrl === null} onClick={() => setShowing('photo')}>Photo</button>
-        </span>
+        </span>}
         <button type="button" className="stage-icon-button" aria-label="Close" onClick={onClose}><X /></button>
       </div>
+      {placing && card.illustration_id !== null
+        ? <PlacePoints card={card} photoUrl={photoUrl} onCancel={() => onPlacing(false)} onDone={() => { onPlacing(false); handlers.reload(); }} />
+        : <>
       <div className={`dimension-stage-body${photo ? '' : ' checker'}`}>
         {photo
           ? <img src={photoUrl} alt={`${card.name} photo`} />
@@ -75,6 +83,7 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, onClose
         {card.style_note && <p className="dimension-stage-style">{card.style_note}</p>}
       </div>
       <DimensionActions card={card} handlers={handlers} primary className="dimension-stage-actions" />
+        </>}
     </section>,
     document.getElementById(DIMENSION_STAGE_ROOT) ?? document.body,
   );

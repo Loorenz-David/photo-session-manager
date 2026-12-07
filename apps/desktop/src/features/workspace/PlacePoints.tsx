@@ -1,0 +1,213 @@
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { illustrationPointsGet, illustrationPointsReset, illustrationPointsSet, illustrationUrl, type IllustrationCard, type PlaceLine, type PlaceView, type Point } from '@/services/illustrations';
+
+type Box = { left: number; top: number; width: number; height: number };
+type Ends = { a: Point | null; b: Point | null };
+type End = 'a' | 'b';
+
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+/**
+ * A pointer position on the displayed drawing as a point in the drawing's own frame, 0..1 each way (the frame
+ * `illustration_points_set` takes). The drawing is shown whole inside `box` (letterboxed when the box has another
+ * shape); a position outside the drawing lands on its nearest edge.
+ */
+export function toNormalised(clientX: number, clientY: number, box: Box, natural: { width: number; height: number }): Point {
+  if (box.width <= 0 || box.height <= 0 || natural.width <= 0 || natural.height <= 0) return { x: 0, y: 0 };
+  const scale = Math.min(box.width / natural.width, box.height / natural.height);
+  const width = natural.width * scale;
+  const height = natural.height * scale;
+  const left = box.left + (box.width - width) / 2;
+  const top = box.top + (box.height - height) / 2;
+  return { x: clamp((clientX - left) / width), y: clamp((clientY - top) / height) };
+}
+
+/** The line as it is drawn between its ends: a straight line keeps its side's axis, an aligned one joins the ends. */
+function drawn(line: PlaceLine, ends: Ends): { x1: number; y1: number; x2: number; y2: number } | null {
+  if (!ends.a || !ends.b) return null;
+  if (line.direction !== 'straight') return { x1: ends.a.x, y1: ends.a.y, x2: ends.b.x, y2: ends.b.y };
+  return line.side === 'left' || line.side === 'right'
+    ? { x1: ends.a.x, y1: ends.a.y, x2: ends.a.x, y2: ends.b.y }
+    : { x1: ends.a.x, y1: ends.a.y, x2: ends.b.x, y2: ends.a.y };
+}
+const same = (one: Point | null, other: Point | null) => one === other || (one !== null && other !== null && one.x === other.x && one.y === other.y);
+const NUDGE: Record<string, [number, number]> = { ArrowLeft: [-0.005, 0], ArrowRight: [0.005, 0], ArrowUp: [0, -0.005], ArrowDown: [0, 0.005] };
+
+type PlacePointsProps = {
+  card: IllustrationCard;
+  /** The source photo, shown for reference while "Photo" is on (points are placed on the drawing only). */
+  photoUrl: string | null;
+  onCancel: () => void;
+  /** After Done stored the points (the drawing's lines are redrawn by the engine). */
+  onDone: () => void;
+};
+
+/**
+ * ID3 (08D §7.2): show where a line's two ends are, on the drawing. Drag an end, or click where each end goes
+ * (end 1, then end 2). Names only, never a value. Done stores each changed line as the photographer's points.
+ */
+export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsProps) {
+  const id = card.illustration_id!;
+  const [view, setView] = useState<PlaceView | null>(null);
+  /** The lines listed: the unplaced ones while any is unplaced, else every line of the view. */
+  const [listed, setListed] = useState<number[]>([]);
+  const [draft, setDraft] = useState<Record<number, Ends>>({});
+  const [index, setIndex] = useState(0);
+  /** The end the next click places; until one is clicked, the line's first missing end. */
+  const [clicked, setClicked] = useState<End | null>(null);
+  const [showing, setShowing] = useState<'drawing' | 'photo'>('drawing');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const dragging = useRef<End | null>(null);
+  const dragged = useRef(false);
+
+  const load = useCallback(async (keep: boolean) => {
+    try {
+      const loaded = await illustrationPointsGet(id);
+      setView(loaded);
+      if (!keep) {
+        const unplaced = loaded.lines.filter(line => !line.a || !line.b);
+        setListed((unplaced.length > 0 ? unplaced : loaded.lines).map(line => line.line_id));
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : (cause as { message?: string }).message ?? String(cause));
+    }
+  }, [id]);
+  useEffect(() => { void load(false); }, [load]);
+
+  const lines = view ? listed.map(lineId => view.lines.find(line => line.line_id === lineId)).filter((line): line is PlaceLine => line !== undefined) : [];
+  const line = lines[index] as PlaceLine | undefined;
+  const ends: Ends = line ? draft[line.line_id] ?? { a: line.a, b: line.b } : { a: null, b: null };
+  const next: End = clicked ?? (ends.a && !ends.b ? 'b' : 'a');
+  const state = useRef({ line, ends, view });
+  state.current = { line, ends, view };
+
+  const setEnd = useCallback((end: End, point: Point) => {
+    const { line: current, ends: now } = state.current;
+    if (!current) return;
+    setDraft(all => ({ ...all, [current.line_id]: { ...now, ...all[current.line_id], [end]: point } }));
+  }, []);
+  const at = useCallback((clientX: number, clientY: number): Point | null => {
+    const node = surface.current;
+    const shown = state.current.view;
+    return node && shown ? toNormalised(clientX, clientY, node.getBoundingClientRect(), shown) : null;
+  }, []);
+
+  useEffect(() => {
+    function onMove(event: MouseEvent) {
+      if (!dragging.current) return;
+      const point = at(event.clientX, event.clientY);
+      if (!point) return;
+      dragged.current = true;
+      setEnd(dragging.current, point);
+    }
+    function onUp() { dragging.current = null; }
+    function onKey(event: KeyboardEvent) {
+      const end = (document.activeElement as HTMLElement | null)?.dataset.end as End | undefined;
+      const step = NUDGE[event.key];
+      const from = end && state.current.ends[end];
+      if (!step || !from) return;
+      event.preventDefault();
+      setEnd(end, { x: clamp(from.x + step[0]), y: clamp(from.y + step[1]) });
+    }
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    window.addEventListener('keydown', onKey, true);
+    return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); window.removeEventListener('keydown', onKey, true); };
+  }, [at, setEnd]);
+
+  const go = (to: number) => { setIndex(to); setClicked(null); };
+  const onSurfaceClick = (event: ReactMouseEvent) => {
+    if (dragged.current) { dragged.current = false; return; }
+    if ((event.target as HTMLElement).closest('.place-handle')) return;
+    const point = at(event.clientX, event.clientY);
+    if (!point || !line) return;
+    setEnd(next, point);
+    setClicked(next === 'a' ? 'b' : 'a');
+  };
+  const done = async () => {
+    if (!view) return onCancel();
+    setBusy(true);
+    setError(null);
+    try {
+      for (const stored of view.lines) {
+        const moved = draft[stored.line_id];
+        if (!moved || !moved.a || !moved.b || (same(moved.a, stored.a) && same(moved.b, stored.b))) continue;
+        await illustrationPointsSet(id, stored.line_id, moved.a, moved.b);
+      }
+      onDone();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : (cause as { message?: string }).message ?? String(cause));
+      setBusy(false);
+    }
+  };
+  const reset = async () => {
+    if (!line) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await illustrationPointsReset(id, line.line_id);
+      setDraft(({ [line.line_id]: _gone, ...rest }) => rest);
+      setClicked(null);
+      await load(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : (cause as { message?: string }).message ?? String(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const segment = line ? drawn(line, ends) : null;
+  const photo = showing === 'photo' && photoUrl !== null;
+  return (
+    <div className="place-points" role="group" aria-label="Place points">
+      <div className="place-bar">
+        {lines.length > 1 && line && (
+          <span className="place-list">
+            <button type="button" className="stage-icon-button" aria-label="Previous line" disabled={index === 0} onClick={() => go(index - 1)}><ChevronLeft /></button>
+            <span>{index + 1} of {lines.length} · {line.name}</span>
+            <button type="button" className="stage-icon-button" aria-label="Next line" disabled={index === lines.length - 1} onClick={() => go(index + 1)}><ChevronRight /></button>
+          </span>
+        )}
+        <strong className="place-title">Place points</strong>
+        {line && <span className="place-line-name">{card.name} · {line.name}</span>}
+        <span className="dimension-switch" role="group" aria-label="Show">
+          <button type="button" aria-pressed={photo} disabled={photoUrl === null} onClick={() => setShowing('photo')}>Photo</button>
+          <button type="button" aria-pressed={!photo} onClick={() => setShowing('drawing')}>Drawing</button>
+        </span>
+      </div>
+      <div className={`dimension-stage-body${photo ? '' : ' checker'}`}>
+        {photo && <img src={photoUrl} alt={`${card.name} photo`} />}
+        {/* The drawing stays mounted under the photo so the ends keep their place. */}
+        {view && (
+          <div ref={surface} className="place-surface" hidden={photo} style={{ aspectRatio: `${view.width} / ${view.height}` }} onClick={onSurfaceClick}>
+            <img src={illustrationUrl(view.drawing_path)} alt={`${card.name} drawing`} draggable={false} />
+            <svg className="place-lines" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
+              {segment && <line data-testid="place-line" x1={segment.x1} y1={segment.y1} x2={segment.x2} y2={segment.y2} />}
+            </svg>
+            {line && (['a', 'b'] as const).map((end, order) => {
+              const point = ends[end];
+              return point && (
+                <button key={end} type="button" className="place-handle" data-end={end} data-next={next === end || undefined} aria-label={`End ${order + 1} of ${line.name}`}
+                  style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }}
+                  onMouseDown={event => { event.preventDefault(); event.currentTarget.focus(); dragging.current = end; dragged.current = false; }} />
+              );
+            })}
+          </div>
+        )}
+        {!view && !error && <p className="dimension-stage-empty" role="status">Loading…</p>}
+      </div>
+      <div className="dimension-stage-notes">
+        <p>Drag the two ends, or click where each end goes.</p>
+        {error && <p role="alert">{error}</p>}
+      </div>
+      <div className="dimension-stage-actions">
+        <button type="button" disabled={busy || line?.origin !== 'human'} onClick={() => void reset()}>Reset points</button>
+        <button type="button" disabled={busy} onClick={onCancel}>Cancel</button>
+        <button type="button" data-primary disabled={busy} onClick={() => void done()}>Done</button>
+      </div>
+    </div>
+  );
+}
