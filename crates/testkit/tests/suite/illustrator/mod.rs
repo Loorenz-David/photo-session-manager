@@ -1,3 +1,4 @@
+mod ic1_settings;
 mod id2_commands;
 mod id2_delete;
 mod id2_guide;

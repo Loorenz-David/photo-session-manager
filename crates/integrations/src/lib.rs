@@ -278,7 +278,14 @@ impl SettingsSetContext {
         if let Some(conversations) = patch.get("conversations") {
             conversations::validate_patch(conversations)?;
         }
-        let mut next = SettingsService::set(&previous, patch)?;
+        let mut migrated_patch = patch.clone();
+        if let Some(illustrator) = patch.get("illustrator") {
+            migrated_patch["illustrator"] = psm_research::illustrator::config::migrate_patch(
+                previous.get("illustrator"),
+                illustrator,
+            );
+        }
+        let mut next = SettingsService::set(&previous, &migrated_patch)?;
         if patch.get("conversations").is_some() {
             next["conversations"] = conversations::normalised_slot(next.get("conversations"));
         }

@@ -20,6 +20,7 @@ mod derived;
 mod export;
 mod gateway;
 mod harness;
+mod ic1_style;
 mod id2_after;
 mod id2_calls;
 mod id2_runs;

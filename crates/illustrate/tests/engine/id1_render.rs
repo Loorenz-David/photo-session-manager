@@ -397,12 +397,31 @@ fn id1_c13d_style_prompt() {
             .join("../../tools/spikes/dimension_illustrator/prompt_v2.txt"),
     )
     .unwrap();
-    assert_eq!(STYLE_INSTRUCTION, spike.trim());
+    assert_eq!(
+        psm_illustrate::ports::LEGACY_STYLE_INSTRUCTION,
+        spike.trim()
+    );
     assert_eq!(style_prompt(STYLE_INSTRUCTION, None), STYLE_INSTRUCTION);
     assert_eq!(
         style_prompt(STYLE_INSTRUCTION, Some("Leg missing")),
         format!("{STYLE_INSTRUCTION}\n\nCorrections: Leg missing")
     );
+}
+#[test]
+fn ic1_c4a_shipped_style_matches_house_text() {
+    let root =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tools/spikes/dimension_illustrator");
+    let v2 = std::fs::read_to_string(root.join("prompt_v2.txt")).unwrap();
+    let v3 = std::fs::read_to_string(root.join("prompt_v3.txt")).unwrap();
+    let expected = v3
+        .trim()
+        .replace(
+            " One very soft, light grey ground shadow directly under the piece.",
+            "",
+        )
+        .replace("No gradients,", "No ground shadow, no gradients,");
+    assert_eq!(psm_illustrate::ports::LEGACY_STYLE_INSTRUCTION, v2.trim());
+    assert_eq!(STYLE_INSTRUCTION, expected);
 }
 use std::path::PathBuf;
 
