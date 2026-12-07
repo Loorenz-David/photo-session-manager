@@ -1,5 +1,151 @@
 //! Meaning and placement rules shared by guide edits.
-use crate::domain::dimension_guide::{GuideLineSpec, LineSide};
+use crate::domain::dimension_guide::{
+    DimensionGuide, GuideEntity, GuideLineSpec, GuideMark, GuideSetDiff, GuideSetView, LineSide,
+};
+
+pub const GUIDE_SET_ID_BASE: i64 = 1 << 40;
+
+pub fn effective(original: &DimensionGuide, diff: Option<&GuideSetDiff>) -> DimensionGuide {
+    let Some(diff) = diff else {
+        return original.clone();
+    };
+    let hidden = |entity, id| {
+        diff.changes
+            .iter()
+            .any(|c| c.entity == entity && c.target_id == id && c.left_out)
+    };
+    let mut guide = original.clone();
+    guide
+        .dimensions
+        .retain(|d| !hidden(GuideEntity::Dimension, d.id));
+    guide.views.retain(|v| !hidden(GuideEntity::View, v.id));
+    guide.lines.retain(|l| !hidden(GuideEntity::Line, l.id));
+    for view in &mut guide.views {
+        if let Some(change) = diff
+            .changes
+            .iter()
+            .find(|c| c.entity == GuideEntity::View && c.target_id == view.id)
+            && let Some(id) = change.container_id
+        {
+            view.container_id = Some(id);
+        }
+    }
+    for line in &mut guide.lines {
+        if let Some(change) = diff
+            .changes
+            .iter()
+            .find(|c| c.entity == GuideEntity::Line && c.target_id == line.id)
+            && let Some(spec) = &change.spec
+        {
+            line.spec = spec.clone();
+        }
+    }
+    guide.dimensions.extend(diff.dimensions.iter().cloned());
+    guide.views.extend(diff.views.iter().cloned());
+    guide.lines.extend(diff.lines.iter().cloned());
+    guide.lines.retain(|l| {
+        guide.views.iter().any(|v| v.id == l.view_id)
+            && guide.dimensions.iter().any(|d| d.id == l.dimension_id)
+    });
+    guide
+        .references
+        .retain(|r| guide.views.iter().any(|v| v.id == r.view_id));
+    guide
+}
+
+pub fn marked(original: &DimensionGuide, diff: &GuideSetDiff) -> GuideSetView {
+    let guide = effective(original, Some(diff));
+    let mut marks = Vec::new();
+    let mut left_out = DimensionGuide::empty(&original.item_type);
+    for d in &original.dimensions {
+        let hidden = diff
+            .changes
+            .iter()
+            .any(|c| c.entity == GuideEntity::Dimension && c.target_id == d.id && c.left_out);
+        if hidden {
+            left_out.dimensions.push(d.clone());
+        }
+        marks.push((
+            GuideEntity::Dimension,
+            d.id,
+            if hidden {
+                GuideMark::LeftOut
+            } else {
+                GuideMark::Original
+            },
+        ));
+    }
+    for v in &original.views {
+        let change = diff
+            .changes
+            .iter()
+            .find(|c| c.entity == GuideEntity::View && c.target_id == v.id);
+        let hidden = change.is_some_and(|c| c.left_out);
+        if hidden {
+            left_out.views.push(v.clone());
+        }
+        marks.push((
+            GuideEntity::View,
+            v.id,
+            if hidden {
+                GuideMark::LeftOut
+            } else if change.is_some_and(|c| c.container_id.is_some()) {
+                GuideMark::Changed
+            } else {
+                GuideMark::Original
+            },
+        ));
+    }
+    for l in &original.lines {
+        if left_out.views.iter().any(|v| v.id == l.view_id)
+            || left_out.dimensions.iter().any(|d| d.id == l.dimension_id)
+        {
+            continue;
+        }
+        let change = diff
+            .changes
+            .iter()
+            .find(|c| c.entity == GuideEntity::Line && c.target_id == l.id);
+        let hidden = change.is_some_and(|c| c.left_out);
+        if hidden {
+            left_out.lines.push(l.clone());
+        }
+        marks.push((
+            GuideEntity::Line,
+            l.id,
+            if hidden {
+                GuideMark::LeftOut
+            } else if change.is_some_and(|c| c.spec.is_some()) {
+                GuideMark::Changed
+            } else {
+                GuideMark::Original
+            },
+        ));
+    }
+    marks.extend(
+        diff.dimensions
+            .iter()
+            .map(|d| (GuideEntity::Dimension, d.id, GuideMark::Added)),
+    );
+    marks.extend(
+        diff.views
+            .iter()
+            .map(|v| (GuideEntity::View, v.id, GuideMark::Added)),
+    );
+    marks.extend(
+        diff.lines
+            .iter()
+            .filter(|l| guide.lines.iter().any(|e| e.id == l.id))
+            .map(|l| (GuideEntity::Line, l.id, GuideMark::Added)),
+    );
+    GuideSetView {
+        set_id: diff.set_id,
+        set_name: String::new(),
+        guide,
+        marks,
+        left_out,
+    }
+}
 
 pub const HEIGHT_WORDS: [&str; 5] = ["height", "höjd", "höhe", "hauteur", "altura"];
 
@@ -37,6 +183,229 @@ pub fn next_free_row(lines: &[GuideLineSpec], side: LineSide) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::dimension_guide::{GuideDimension, GuideLine, GuideSetChange, GuideView};
+    fn fixture() -> (DimensionGuide, GuideSetDiff) {
+        let mut g = DimensionGuide::empty("Sideboards");
+        for (i, key) in ["height", "width", "depth"].iter().enumerate() {
+            g.dimensions.push(GuideDimension {
+                id: i as i64 + 1,
+                item_type: g.item_type.clone(),
+                position: i as i64,
+                attribute_key: key.to_string(),
+                label: None,
+                hint: None,
+                required: true,
+                field_missing: false,
+            });
+        }
+        for (i, name) in ["Front", "Side"].iter().enumerate() {
+            g.views.push(GuideView {
+                id: i as i64 + 10,
+                item_type: g.item_type.clone(),
+                position: i as i64,
+                name: name.to_string(),
+                container_id: Some(i as i64 + 100),
+                detail_of: None,
+            });
+        }
+        for (id, view_id, dimension_id, side) in [
+            (20, 10, 2, LineSide::Bottom),
+            (21, 10, 1, LineSide::Right),
+            (22, 11, 3, LineSide::Bottom),
+            (23, 11, 1, LineSide::Right),
+        ] {
+            g.lines.push(GuideLine {
+                id,
+                view_id,
+                dimension_id,
+                position: id - 20,
+                spec: GuideLineSpec::extent(side),
+            });
+        }
+        (g, GuideSetDiff::empty(50))
+    }
+    fn change(
+        entity: GuideEntity,
+        target_id: i64,
+        left_out: bool,
+        container_id: Option<i64>,
+        spec: Option<GuideLineSpec>,
+    ) -> GuideSetChange {
+        GuideSetChange {
+            set_id: 50,
+            entity,
+            target_id,
+            left_out,
+            container_id,
+            spec,
+        }
+    }
+    #[test]
+    fn ic2_c2a_empty_set_is_original() {
+        let (g, d) = fixture();
+        assert_eq!(effective(&g, None), g);
+        assert_eq!(effective(&g, Some(&d)), g);
+    }
+    #[test]
+    fn ic2_c2b_dimension_left_out_removes_its_lines() {
+        let (g, mut d) = fixture();
+        d.changes
+            .push(change(GuideEntity::Dimension, 3, true, None, None));
+        let e = effective(&g, Some(&d));
+        assert_eq!(
+            e.dimensions.iter().map(|x| x.id).collect::<Vec<_>>(),
+            [1, 2]
+        );
+        assert_eq!(
+            e.lines.iter().map(|x| x.id).collect::<Vec<_>>(),
+            [20, 21, 23]
+        );
+    }
+    #[test]
+    fn ic2_c2c_view_left_out_or_shot_changed() {
+        let (g, mut d) = fixture();
+        d.changes
+            .push(change(GuideEntity::View, 11, true, None, None));
+        assert_eq!(
+            effective(&g, Some(&d))
+                .views
+                .iter()
+                .map(|v| v.id)
+                .collect::<Vec<_>>(),
+            [10]
+        );
+        d.changes[0] = change(GuideEntity::View, 11, false, Some(500), None);
+        let e = effective(&g, Some(&d));
+        assert_eq!(e.views[1].container_id, Some(500));
+        assert_eq!(
+            e.lines
+                .iter()
+                .filter(|l| l.view_id == 11)
+                .map(|l| l.id)
+                .collect::<Vec<_>>(),
+            [22, 23]
+        );
+    }
+    #[test]
+    fn ic2_c2d_line_changes_and_added_dimension() {
+        let (g, mut d) = fixture();
+        let mut width = GuideLineSpec::extent(LineSide::Bottom);
+        width.row = 1;
+        d.changes.extend([
+            change(GuideEntity::Line, 20, false, None, Some(width)),
+            change(GuideEntity::Line, 21, true, None, None),
+        ]);
+        d.dimensions.push(GuideDimension {
+            id: 1000,
+            item_type: g.item_type.clone(),
+            position: 3,
+            attribute_key: "extension".into(),
+            label: None,
+            hint: None,
+            required: true,
+            field_missing: false,
+        });
+        d.lines.push(GuideLine {
+            id: 1001,
+            view_id: 10,
+            dimension_id: 1000,
+            position: 4,
+            spec: GuideLineSpec::extent(LineSide::Bottom),
+        });
+        let e = effective(&g, Some(&d));
+        assert_eq!(
+            e.lines
+                .iter()
+                .filter(|l| l.view_id == 10)
+                .map(|l| (l.id, l.spec.row))
+                .collect::<Vec<_>>(),
+            [(20, 1), (1001, 0)]
+        );
+    }
+    #[test]
+    fn ic2_c2e_original_later_edits_flow_through() {
+        let (mut g, mut d) = fixture();
+        d.changes.push(change(
+            GuideEntity::Line,
+            20,
+            false,
+            None,
+            Some({
+                let mut s = GuideLineSpec::extent(LineSide::Bottom);
+                s.row = 1;
+                s
+            }),
+        ));
+        g.views[0].name = "Front view".into();
+        g.lines.push(GuideLine {
+            id: 24,
+            view_id: 10,
+            dimension_id: 3,
+            position: 4,
+            spec: GuideLineSpec::extent(LineSide::Top),
+        });
+        let e = effective(&g, Some(&d));
+        assert_eq!(e.views[0].name, "Front view");
+        assert_eq!(
+            e.lines
+                .iter()
+                .filter(|l| l.view_id == 10)
+                .map(|l| l.id)
+                .collect::<Vec<_>>(),
+            [20, 21, 24]
+        );
+    }
+    #[test]
+    fn ic2_c2f_marks_changes_additions_and_left_out() {
+        let (g, mut d) = fixture();
+        d.changes.extend([
+            change(GuideEntity::Dimension, 3, true, None, None),
+            change(GuideEntity::Line, 21, true, None, None),
+            change(
+                GuideEntity::Line,
+                20,
+                false,
+                None,
+                Some({
+                    let mut s = GuideLineSpec::extent(LineSide::Bottom);
+                    s.row = 1;
+                    s
+                }),
+            ),
+        ]);
+        d.dimensions.push(GuideDimension {
+            id: 1000,
+            item_type: g.item_type.clone(),
+            position: 3,
+            attribute_key: "extension".into(),
+            label: None,
+            hint: None,
+            required: true,
+            field_missing: false,
+        });
+        d.lines.push(GuideLine {
+            id: 1001,
+            view_id: 10,
+            dimension_id: 1000,
+            position: 4,
+            spec: GuideLineSpec::extent(LineSide::Bottom),
+        });
+        let m = marked(&g, &d);
+        for expected in [
+            (GuideEntity::Line, 20, GuideMark::Changed),
+            (GuideEntity::Dimension, 1000, GuideMark::Added),
+            (GuideEntity::Line, 1001, GuideMark::Added),
+            (GuideEntity::Dimension, 3, GuideMark::LeftOut),
+            (GuideEntity::Line, 21, GuideMark::LeftOut),
+            (GuideEntity::View, 10, GuideMark::Original),
+        ] {
+            assert!(m.marks.contains(&expected), "missing {expected:?}");
+        }
+        assert_eq!(
+            m.left_out.lines.iter().map(|l| l.id).collect::<Vec<_>>(),
+            [21]
+        );
+    }
     #[test]
     fn ic1_c6d_height_words() {
         for (key, label) in [

@@ -3,11 +3,13 @@ use crate::{
     Error, Result,
     domain::dimension_guide::{
         DimensionGuide, EligibleDimensionField, GuideDimension, GuideEntity, GuideLine,
-        GuideLineSpec, GuideView, LineSide,
+        GuideLineSpec, GuideSetChange, GuideSetDiff, GuideSetView, GuideView, LineSide,
     },
     mechanisms::{
-        dimension_guide::{is_height, next_free_row, starting_lines},
-        template::type_key,
+        dimension_guide::{
+            effective as effective_guide, is_height, marked, next_free_row, starting_lines,
+        },
+        template::{effective as effective_template, type_key},
     },
     ports::store::Store,
 };
@@ -57,14 +59,434 @@ impl<'a> DimensionGuideService<'a> {
             return Ok(());
         };
         let template = self.store.template_get(&type_key(item_type))?;
-        if template
+        let valid = template
             .as_ref()
-            .is_some_and(|template| template.containers.iter().any(|c| c.id == container_id))
-        {
+            .is_some_and(|template| template.containers.iter().any(|c| c.id == container_id));
+        let mut added = false;
+        if let Some(template) = template {
+            self.store.transaction(&mut |tx| {
+                added = tx
+                    .template_rules(template.id)?
+                    .iter()
+                    .any(|r| r.added.iter().any(|s| s.id == container_id));
+                Ok(())
+            })?;
+        }
+        if valid || added {
             Ok(())
         } else {
             Err(Error::ViewSourceInvalid(container_id.to_string()))
         }
+    }
+
+    fn set_context(
+        &self,
+        set_id: i64,
+    ) -> Result<(
+        crate::domain::template::Template,
+        crate::domain::template::Rule,
+    )> {
+        let mut context = None;
+        self.store.transaction(&mut |tx| {
+            let template_id = tx
+                .template_rule_owner(set_id)?
+                .ok_or_else(|| Error::InvalidValue("unknown set".into()))?;
+            let template = tx.template_by_id(template_id)?;
+            let rule = tx
+                .template_rules(template_id)?
+                .into_iter()
+                .find(|r| r.id == set_id)
+                .ok_or_else(|| Error::InvalidValue("unknown set".into()))?;
+            context = Some((template, rule));
+            Ok(())
+        })?;
+        Ok(context.expect("set context"))
+    }
+
+    fn set_view_of(
+        &self,
+        item_type: &str,
+        name: &str,
+        diff: &GuideSetDiff,
+    ) -> Result<GuideSetView> {
+        let original = self.get(item_type)?;
+        let mut view = marked(&original, diff);
+        view.set_name = name.into();
+        Ok(view)
+    }
+
+    pub fn set_get(&self, item_type: &str, set_id: i64) -> Result<GuideSetView> {
+        let (template, rule) = self.set_context(set_id)?;
+        if type_key(&template.item_type) != type_key(item_type) {
+            return Err(Error::InvalidValue("set is outside this item type".into()));
+        }
+        let diff = self.store.dimension_guide_set_get(set_id, item_type)?;
+        self.set_view_of(
+            item_type,
+            rule.name.as_deref().unwrap_or(&rule.auto_name),
+            &diff,
+        )
+    }
+
+    fn mutate_set(
+        &self,
+        set_id: i64,
+        change: impl FnOnce(
+            &DimensionGuide,
+            &mut GuideSetDiff,
+            &crate::domain::template::Template,
+            &crate::domain::template::Rule,
+        ) -> Result<()>,
+    ) -> Result<GuideSetView> {
+        let (template, rule) = self.set_context(set_id)?;
+        let original = self.get(&template.item_type)?;
+        let mut diff = self
+            .store
+            .dimension_guide_set_get(set_id, &template.item_type)?;
+        change(&original, &mut diff, &template, &rule)?;
+        let diff = self
+            .store
+            .dimension_guide_set_replace(&diff, &template.item_type)?;
+        self.set_view_of(
+            &template.item_type,
+            rule.name.as_deref().unwrap_or(&rule.auto_name),
+            &diff,
+        )
+    }
+
+    fn set_valid_source(
+        template: &crate::domain::template::Template,
+        rule: &crate::domain::template::Rule,
+        container_id: Option<i64>,
+    ) -> Result<()> {
+        if let Some(id) = container_id
+            && !effective_template(template, Some(rule))
+                .containers
+                .iter()
+                .any(|c| c.id == id)
+        {
+            return Err(Error::ViewSourceInvalid(id.to_string()));
+        }
+        Ok(())
+    }
+
+    pub fn set_leave_out(&self, set_id: i64, entity: GuideEntity, id: i64) -> Result<GuideSetView> {
+        self.mutate_set(set_id, |original, diff, _, _| {
+            let added = match entity {
+                GuideEntity::Dimension => diff.dimensions.iter().any(|d| d.id == id),
+                GuideEntity::View => diff.views.iter().any(|v| v.id == id),
+                GuideEntity::Line => diff.lines.iter().any(|l| l.id == id),
+            };
+            if added {
+                match entity {
+                    GuideEntity::Dimension => {
+                        diff.dimensions.retain(|d| d.id != id);
+                        diff.lines.retain(|l| l.dimension_id != id);
+                    }
+                    GuideEntity::View => {
+                        diff.views.retain(|v| v.id != id);
+                        diff.lines.retain(|l| l.view_id != id);
+                    }
+                    GuideEntity::Line => diff.lines.retain(|l| l.id != id),
+                }
+                return Ok(());
+            }
+            let exists = match entity {
+                GuideEntity::Dimension => original.dimensions.iter().any(|d| d.id == id),
+                GuideEntity::View => original.views.iter().any(|v| v.id == id),
+                GuideEntity::Line => original.lines.iter().any(|l| l.id == id),
+            };
+            if !exists {
+                return Err(Error::NotFound(format!("guide {entity:?} {id}")));
+            }
+            let change = diff
+                .changes
+                .iter_mut()
+                .find(|c| c.entity == entity && c.target_id == id);
+            if let Some(change) = change {
+                change.left_out = true;
+            } else {
+                diff.changes.push(GuideSetChange {
+                    set_id,
+                    entity,
+                    target_id: id,
+                    left_out: true,
+                    container_id: None,
+                    spec: None,
+                });
+            }
+            Ok(())
+        })
+    }
+
+    pub fn set_restore(&self, set_id: i64, entity: GuideEntity, id: i64) -> Result<GuideSetView> {
+        self.mutate_set(set_id, |_, diff, _, _| {
+            diff.changes
+                .retain(|c| !(c.entity == entity && c.target_id == id));
+            Ok(())
+        })
+    }
+
+    pub fn set_dimension_add(&self, set_id: i64, attribute_key: &str) -> Result<GuideSetView> {
+        if !self.fields()?.iter().any(|f| f.key == attribute_key) {
+            return Err(Error::NotADimensionField(attribute_key.into()));
+        }
+        self.mutate_set(set_id, |original, diff, _, _| {
+            if let Some(d) = original
+                .dimensions
+                .iter()
+                .find(|d| d.attribute_key == attribute_key)
+            {
+                if diff.changes.iter().any(|c| {
+                    c.entity == GuideEntity::Dimension && c.target_id == d.id && c.left_out
+                }) {
+                    diff.changes
+                        .retain(|c| !(c.entity == GuideEntity::Dimension && c.target_id == d.id));
+                    return Ok(());
+                }
+                return Err(Error::InvalidValue("dimension already in set".into()));
+            }
+            if diff
+                .dimensions
+                .iter()
+                .any(|d| d.attribute_key == attribute_key)
+            {
+                return Err(Error::InvalidValue("dimension already in set".into()));
+            }
+            diff.dimensions.push(GuideDimension {
+                id: -1,
+                item_type: original.item_type.clone(),
+                position: original.dimensions.len() as i64 + diff.dimensions.len() as i64,
+                attribute_key: attribute_key.into(),
+                label: None,
+                hint: None,
+                required: true,
+                field_missing: false,
+            });
+            Ok(())
+        })
+    }
+
+    pub fn set_view_add(
+        &self,
+        set_id: i64,
+        name: &str,
+        container_id: Option<i64>,
+        detail_of: Option<i64>,
+    ) -> Result<GuideSetView> {
+        if name.trim().is_empty() {
+            return Err(Error::InvalidValue("view name is empty".into()));
+        }
+        let fields = self.fields()?;
+        self.mutate_set(set_id, |original, diff, template, rule| {
+            Self::set_valid_source(template, rule, container_id)?;
+            let guide = effective_guide(original, Some(diff));
+            if detail_of.is_some_and(|id| !guide.views.iter().any(|v| v.id == id)) {
+                return Err(Error::ViewSourceInvalid(
+                    "detail view is outside this guide".into(),
+                ));
+            }
+            let view_id = -1;
+            diff.views.push(GuideView {
+                id: view_id,
+                item_type: original.item_type.clone(),
+                position: original.views.len() as i64 + diff.views.len() as i64,
+                name: name.into(),
+                container_id,
+                detail_of,
+            });
+            let starts = starting_lines(
+                &guide
+                    .dimensions
+                    .iter()
+                    .map(|d| {
+                        let label = d.label.as_deref().or_else(|| {
+                            fields
+                                .iter()
+                                .find(|f| f.key == d.attribute_key)
+                                .map(|f| f.label.as_str())
+                        });
+                        (d.id, is_height(&d.attribute_key, label))
+                    })
+                    .collect::<Vec<_>>(),
+            );
+            for (index, (dimension_id, side)) in starts.into_iter().enumerate() {
+                diff.lines.push(GuideLine {
+                    id: -(index as i64 + 1),
+                    view_id,
+                    dimension_id,
+                    position: index as i64,
+                    spec: GuideLineSpec::extent(side),
+                });
+            }
+            Ok(())
+        })
+    }
+
+    pub fn set_view_update(
+        &self,
+        set_id: i64,
+        view_id: i64,
+        name: &str,
+        container_id: Option<i64>,
+    ) -> Result<GuideSetView> {
+        self.mutate_set(set_id, |original, diff, template, rule| {
+            Self::set_valid_source(template, rule, container_id)?;
+            if let Some(view) = diff.views.iter_mut().find(|v| v.id == view_id) {
+                if name.trim().is_empty() {
+                    return Err(Error::InvalidValue("view name is empty".into()));
+                }
+                view.name = name.into();
+                view.container_id = container_id;
+                return Ok(());
+            }
+            let view = original
+                .views
+                .iter()
+                .find(|v| v.id == view_id)
+                .ok_or_else(|| Error::NotFound("view".into()))?;
+            if name != view.name {
+                return Err(Error::InvalidValue(
+                    "Original view name changes in Original only".into(),
+                ));
+            }
+            diff.changes
+                .retain(|c| !(c.entity == GuideEntity::View && c.target_id == view_id));
+            if container_id != view.container_id {
+                diff.changes.push(GuideSetChange {
+                    set_id,
+                    entity: GuideEntity::View,
+                    target_id: view_id,
+                    left_out: false,
+                    container_id,
+                    spec: None,
+                });
+            }
+            Ok(())
+        })
+    }
+
+    pub fn set_line_set(
+        &self,
+        set_id: i64,
+        view_id: i64,
+        dimension_id: i64,
+        spec: GuideLineSpec,
+    ) -> Result<GuideSetView> {
+        spec.validate().map_err(Error::InvalidValue)?;
+        self.mutate_set(set_id, |original, diff, _, _| {
+            let guide = effective_guide(original, Some(diff));
+            if !guide.views.iter().any(|v| v.id == view_id) {
+                return Err(Error::NotFound("view".into()));
+            }
+            if !guide.dimensions.iter().any(|d| d.id == dimension_id) {
+                return Err(Error::NotFound("dimension".into()));
+            }
+            let existing = guide
+                .lines
+                .iter()
+                .find(|l| l.view_id == view_id && l.dimension_id == dimension_id);
+            let changed_place =
+                existing.is_none_or(|l| l.spec.side != spec.side || l.spec.row != spec.row);
+            if changed_place
+                && let Some(taken) = guide.lines.iter().find(|l| {
+                    l.view_id == view_id
+                        && l.dimension_id != dimension_id
+                        && l.spec.side == spec.side
+                        && l.spec.row == spec.row
+                })
+            {
+                return Err(Error::LinePlaceTaken {
+                    side: format!("{:?}", spec.side).to_lowercase(),
+                    row: spec.row,
+                    line_id: taken.id,
+                });
+            }
+            if let Some(line) = diff
+                .lines
+                .iter_mut()
+                .find(|l| l.view_id == view_id && l.dimension_id == dimension_id)
+            {
+                line.spec = spec;
+                return Ok(());
+            }
+            if let Some(line) = original
+                .lines
+                .iter()
+                .find(|l| l.view_id == view_id && l.dimension_id == dimension_id)
+            {
+                diff.changes
+                    .retain(|c| !(c.entity == GuideEntity::Line && c.target_id == line.id));
+                if spec != line.spec {
+                    diff.changes.push(GuideSetChange {
+                        set_id,
+                        entity: GuideEntity::Line,
+                        target_id: line.id,
+                        left_out: false,
+                        container_id: None,
+                        spec: Some(spec),
+                    });
+                }
+                return Ok(());
+            }
+            diff.lines.push(GuideLine {
+                id: -1,
+                view_id,
+                dimension_id,
+                position: guide.lines.iter().filter(|l| l.view_id == view_id).count() as i64,
+                spec,
+            });
+            Ok(())
+        })
+    }
+
+    pub fn set_line_add(
+        &self,
+        set_id: i64,
+        view_id: i64,
+        dimension_id: i64,
+    ) -> Result<GuideSetView> {
+        let fields = self.fields()?;
+        let (template, _) = self.set_context(set_id)?;
+        let original = self.get(&template.item_type)?;
+        let diff = self
+            .store
+            .dimension_guide_set_get(set_id, &template.item_type)?;
+        let guide = effective_guide(&original, Some(&diff));
+        let dimension = guide
+            .dimensions
+            .iter()
+            .find(|d| d.id == dimension_id)
+            .ok_or_else(|| Error::NotFound("dimension".into()))?;
+        if guide
+            .lines
+            .iter()
+            .any(|l| l.view_id == view_id && l.dimension_id == dimension_id)
+        {
+            return Err(Error::DimensionAlreadyInView);
+        }
+        let label = dimension.label.as_deref().or_else(|| {
+            fields
+                .iter()
+                .find(|f| f.key == dimension.attribute_key)
+                .map(|f| f.label.as_str())
+        });
+        let side = if is_height(&dimension.attribute_key, label) {
+            LineSide::Right
+        } else {
+            LineSide::Bottom
+        };
+        let mut spec = GuideLineSpec::extent(side);
+        spec.row = next_free_row(
+            &guide
+                .lines
+                .iter()
+                .filter(|l| l.view_id == view_id)
+                .map(|l| l.spec.clone())
+                .collect::<Vec<_>>(),
+            side,
+        );
+        self.set_line_set(set_id, view_id, dimension_id, spec)
     }
 
     pub fn dimension_add(&self, item_type: &str, attribute_key: &str) -> Result<DimensionGuide> {

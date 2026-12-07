@@ -166,7 +166,8 @@ fn id2_c1a_fresh_and_second_open_keep_six_tables() {
                 "human_points",
                 "values_snapshot",
                 "webp_sha",
-                "changed_at"
+                "changed_at",
+                "lines_snapshot"
             ],
         ]
     );

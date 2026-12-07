@@ -71,6 +71,7 @@ impl SqliteStore {
         super::ensure::ensure_held_framings(&conn)?;
         super::ensure::ensure_view_indexes(&conn)?;
         super::ensure::ensure_illustrator_tables(&conn)?;
+        super::ensure::ensure_guide_set_tables(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
             default_shape: shape.to_string(),
@@ -385,6 +386,7 @@ fn rule_shots_read(conn: &Connection, rule_id: i64) -> Result<Vec<AddedShot>> {
 
 /// CR8: the rule's rows (conditions, changes, added shots) and the rule itself.
 fn template_rule_rows_delete(conn: &Connection, rule_id: i64) -> Result<()> {
+    super::guide::set_delete(conn, rule_id)?;
     for sql in [
         "DELETE FROM template_rule_conditions WHERE rule_id=?1",
         "DELETE FROM template_rule_changes WHERE rule_id=?1",
@@ -2797,6 +2799,28 @@ impl Store for SqliteStore {
             .lock()
             .map_err(|error| Error::InvalidData(error.to_string()))?;
         super::guide::owner(&conn, entity, id)
+    }
+    fn dimension_guide_set_get(
+        &self,
+        set_id: i64,
+        item_type: &str,
+    ) -> Result<psm_core::domain::dimension_guide::GuideSetDiff> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        super::guide::set_read(&conn, set_id, item_type)
+    }
+    fn dimension_guide_set_replace(
+        &self,
+        diff: &psm_core::domain::dimension_guide::GuideSetDiff,
+        item_type: &str,
+    ) -> Result<psm_core::domain::dimension_guide::GuideSetDiff> {
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        super::guide::set_replace(&mut conn, diff, item_type)
     }
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>> {
         let conn = self

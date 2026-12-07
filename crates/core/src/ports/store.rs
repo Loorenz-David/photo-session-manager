@@ -6,7 +6,7 @@ use crate::domain::{
         PendingUpdate, QuickPicture, QuickPictureState,
     },
     composition::{Composition, CompositionValues, Fingerprint, Origin},
-    dimension_guide::{DimensionGuide, EligibleDimensionField, GuideEntity},
+    dimension_guide::{DimensionGuide, EligibleDimensionField, GuideEntity, GuideSetDiff},
     editing::Job,
     item::{Item, NewItem},
     photo::{Classification, Integrity, NewPhoto, Photo},
@@ -315,6 +315,12 @@ pub trait Store: Send + Sync {
     fn dimension_guide_replace(&self, guide: &DimensionGuide) -> Result<DimensionGuide>;
     fn eligible_dimension_fields(&self) -> Result<Vec<EligibleDimensionField>>;
     fn dimension_guide_owner(&self, entity: GuideEntity, id: i64) -> Result<Option<String>>;
+    fn dimension_guide_set_get(&self, set_id: i64, item_type: &str) -> Result<GuideSetDiff>;
+    fn dimension_guide_set_replace(
+        &self,
+        diff: &GuideSetDiff,
+        item_type: &str,
+    ) -> Result<GuideSetDiff>;
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>>;
     fn template_list(&self) -> Result<Vec<TemplateSummary>>;
     fn template_get(&self, type_key: &str) -> Result<Option<Template>>;
