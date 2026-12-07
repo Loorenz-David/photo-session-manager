@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # ID2 — Guide, runs and a simple strip
 
-**Tracker:** CHANGES_REQUESTED (2026-12-07, opus — review r1: one B1, a run that delivers nothing is re-queued by the trigger every runner turn; handoff `docs/implementation/handoffs/reviewer/handoff_ID2_guide_runs_strip_review_r1.md`)
+**Tracker:** IMPLEMENTED (2026-12-07, fix 1 — R1-1: the trigger no longer re-queues a photo that already had an `illustrate` run; handoff `docs/implementation/handoffs/implementer/handoff_ID2_guide_runs_strip_fix_r2.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -557,3 +557,10 @@ Settings screens for the guide come in ID3; until then the guide file is the way
     failed run re-trigger itself; fold to "no earlier `illustrate` run for (item, photo)" (or "no illustration row for
     that photo").
   - Notes: `docs/implementation/backlog_illustrator/ID2_guide_runs_strip.md` (5).
+- 2026-12-07 fix r2 (fix 1, Claude Opus 5.5): **R1-1 resolved.** `illustrator/trigger.rs::scan_session` now skips a
+  photo that already had any `illustrate` run for (item, photo), whatever its state (queued, running, finished, failed,
+  cancelled); only Draw, Redraw or Send back queue it again; a new photo in the container still triggers. Test
+  `id2_runs::id2_r1_1_an_ended_run_is_not_queued_again_by_the_trigger` (failed with 9 runs before the change): a failed
+  run, 8 noted ticks → one run; Redraw then Cancel, 8 ticks → [failed, cancelled]; Redraw → a third run queued. Runs:
+  `cargo test -p psm-research` 276 + 406 + 1 pass; suite `illustrator::` 24 pass; clippy `-D warnings`, fmt,
+  typecheck clean. No shared code changed, so no full suite.

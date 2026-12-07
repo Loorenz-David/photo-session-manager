@@ -858,6 +858,45 @@ fn id2_c18d_nothing_delivered_the_run_fails() {
     assert_eq!(s.drawing_count(), 0);
 }
 
+/// Review r1 R1-1: a run that ended without a drawing (failed, or cancelled) is not queued again
+/// by the trigger while ticks continue and the session is noted (the wiring forwards every
+/// research change as a note); only Redraw queues that photo again.
+#[test]
+fn id2_r1_1_an_ended_run_is_not_queued_again_by_the_trigger() {
+    let s = ill();
+    s.no_model_key();
+    s.h.ill.cutout.set(FakeCutout::failing("no piece"));
+    let photo = s.shoot(1, "sideboard_front");
+    s.draw();
+    assert_eq!(s.run().state, RunState::Failed);
+    let ticks = |s: &Ill| {
+        for _ in 0..8 {
+            s.h.service.session_changed(s.h.session_id);
+            s.h.tick(1_100);
+        }
+    };
+    ticks(&s);
+    let runs = s.runs();
+    assert_eq!(runs.len(), 1, "a failed run is not queued again");
+    assert_eq!(runs[0].state, RunState::Failed);
+    assert_eq!(s.view(s.front).state, IllustrationState::Failed);
+
+    // Redraw queues one more; cancelled while queued, it is not queued again either.
+    let front = s.view(s.front).id;
+    s.h.service.illustration_redraw(front).unwrap();
+    s.h.service.illustration_cancel(front).unwrap();
+    ticks(&s);
+    let states: Vec<RunState> = s.runs().iter().map(|r| r.state).collect();
+    assert_eq!(states, vec![RunState::Failed, RunState::Cancelled]);
+
+    // Redraw still queues that photo after both.
+    s.h.service.illustration_redraw(front).unwrap();
+    let runs = s.runs();
+    assert_eq!(runs.len(), 3);
+    assert_eq!(runs[2].state, RunState::Queued);
+    assert_eq!(run_photo(&runs[2]), photo);
+}
+
 #[test]
 fn id2_c18e_check_cannot_run() {
     // The style call (75 244 µUSD) reaches the run's cap of 0.05 USD.

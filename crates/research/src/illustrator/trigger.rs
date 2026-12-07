@@ -1,6 +1,7 @@
 //! When an `illustrate` run is queued (master plan illustrator §5 DI5.1, DI5.2): the scan of
 //! noted sessions on every runner turn, the source photo of each guide view's container, the
-//! quiet timer, and the one-run-per-(item, photo) insert.
+//! quiet timer, and the one-run-per-(item, photo) insert. The trigger queues a photo only once:
+//! after any `illustrate` run for (item, photo) has existed, only an action queues it again.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -218,7 +219,13 @@ impl ResearchService {
         let candidates = self.store.research_transaction(|tx| {
             let conn = tx.conn();
             let rows = store::illustrations(conn, session_id)?;
-            let open = open_runs(conn, Some(session_id))?;
+            // Every `illustrate` run of the item, in any state (review r1 R1-1): a photo that
+            // already had one — open, finished, failed or cancelled — is never queued again by
+            // the trigger; only Draw, Redraw or Send back queue it.
+            let item_runs: Vec<RunRow> = store::illustrate_runs(conn, None)?
+                .into_iter()
+                .filter(|r| r.item_id == item_id)
+                .collect();
             let mut out: Vec<i64> = Vec::new();
             for view in &guide.views {
                 let Some(container) = view.container_id else {
@@ -242,10 +249,10 @@ impl ResearchService {
                     });
                 let ready = source(tx, photo)?.is_some();
                 let drawn = store::latest_drawing(conn, session_id, photo)?.is_some();
-                let busy = open
+                let had_run = item_runs
                     .iter()
                     .any(|r| job_of(r).is_some_and(|j| j.photo_id == photo));
-                if any_open && ready && !drawn && !busy {
+                if any_open && ready && !drawn && !had_run {
                     out.push(photo);
                 }
             }
