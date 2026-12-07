@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC2 — The guide follows the template's sets
 
-**Tracker:** IMPLEMENTED (2026-12-07, opus fix 2: R2-1 resolved; with auto off a view with an unanswered named spot is recomposed with no call, `needs_points`, snapshot written, value redraws resume; r1 owner card 1 answered (a) by the orchestrator)
+**Tracker:** APPROVED (2026-12-07, opus re-review r3: R2-1 resolved as corrected; nothing blocking; 10 earlier notes in `backlog_illustrator/IC2_guide_sets.md`; narrative written)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -392,3 +392,12 @@ On the work Mac, with the signed build. A drawing costs about $0.02 (low quality
   Runs: `ic2_sets` 26 passed; `--test suite illustrator::` 88 passed; `cargo test -p psm-research` 306 + 460 + 1
   passed; clippy, fmt, `npm run typecheck` green. No full workspace run: no shared code changed (flow.md §4A, fix).
   Handoff `handoffs/implementer/handoff_IC2_guide_sets_fix_r3.md`.
+- 2026-12-07, opus re-review r3: **APPROVED** (tree `7abfecdd`; handoff
+  `handoffs/reviewer/handoff_IC2_guide_sets_review_r3.md`). Perimeter = the 5 paths the FIX2 ruling allows. Runs:
+  `--test suite illustrator::` 88 passed (`ic2_sets` 26); `cargo test -p psm-research` 306 + 460 + 1; clippy, fmt,
+  typecheck green. **R2-1 resolved as corrected**: with `auto` off, `redraw_lines` falls through to GS.7 (b)'s no-call
+  recompose. The spot is left `Unplaced` → `needs_points` "Show where …", and `store_redrawn` writes the snapshot, so
+  `redraw_values` recomposes later value changes (DI5.7). No run and no call (08D §5.2). The test asserts that state,
+  that reason, the snapshot, and then Depth 60 shown with a new WebP, still with no run or call. The approval kept
+  while `needs_points` is safe: `sendable` refuses `NeedsPoints`, so no drawing with a missing line is published.
+  No new notes.
