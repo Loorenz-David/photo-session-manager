@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # ID4 — Publishing the drawings
 
-**Tracker:** IMPLEMENTED (2026-12-07, claude — implement r1: U1 `3395e63`, U2 `937ff80`; closing gate green; SV-8 not captured in the session (environment, wrong store in `~/.psm_shopify.env`), orchestrator runs it on the host; handoff `docs/implementation/handoffs/implementer/handoff_ID4_publish_implement_r1.md`)
+**Tracker:** APPROVED (2026-12-07, opus — review r1: APPROVED_WITH_NOTES; perimeter exact for U1 `3395e63` and U2 `937ff80`; review-mode checks green; 32 of 33 rows proven at their boundary; C5(a) (SV-8 capture) open on an owner card — the host's credentials name another store; 7 notes in `docs/implementation/backlog_illustrator/ID4_publish.md`; handoff `docs/implementation/handoffs/reviewer/handoff_ID4_publish_review_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -262,3 +262,23 @@ On a test product only. In Shopify admin, a file-list field for products named, 
   `research/src/illustrator/`), `infra/sqlite/session_delete.rs` (links go with their illustrations),
   `features/form/StepTabs.tsx` + its new test, `features/settings/DrawingsFieldPill.tsx`; no header count exists, so
   "6 + 2 + 1" is the popover's Publish button.
+- 2026-12-07 reviewer (opus, review r1). **Verdict APPROVED_WITH_NOTES.** Gate: Tracker IMPLEMENTED, both
+  checkpoints in `git log`. **Perimeter:** `git show --stat` of `3395e63` (23 paths) and `937ff80` (17 paths) equals the
+  handoff's Files changed; the out-of-plan paths are the declared deviations. **Checks (host, run once):** suite
+  `-- illustrator:: p12_shopify_adapter:: p13_publish_runs:: p14_publish_update:: p64_publish_speed_and_visibility::`
+  189 passed / 0 failed (includes `id1_clearing::id1_c2b_vision_cutout`, green on the host); vitest
+  `src/features/publish src/features/settings` 213 passed; clippy `-D warnings` and `fmt --check` clean. The
+  implementer's full-suite stamp stands. **Verified correct by reading:** PB.1 `sendable` / `not_checked` match the
+  contract over all 8×2×2 cases (a `needs_check` drawing is sendable only when approved, so it can be frozen only when
+  approved; `needs_points` never); preview counts and the frozen list in guide order (position, then id); WebP staging
+  through the adapter (`image/webp`, `<stem>.webp`, JPEG path byte-identical); one-at-a-time drawing upload with
+  `illustration_links` per (illustration, sha) and MC-11 adoption after a crash (H4); the drawings write beside the
+  damage report, only when the readback differs, verified by its own file-list readback, and **an empty frozen list
+  never writes** (`!ids.is_empty()` guard; C10(c), C12(c)); the drawings key excluded from `attributes_read` and from
+  form writes; missing/not-file-list field → drawings skipped, everything else published, notification quotes the
+  health sentence; PB.6 in `put_illustration` (one `app` change on a published session per new `webp_sha`). Every row
+  but C5(a) has a test at its boundary that fails on a wrong outcome. H1–H8 hold (frozen at confirm; link table holds
+  the platform ids; commands thin). **Probe:** `sv8` is not in `all`, issues no definition mutation, and its one
+  capture holds no token or shop domain. **C5(a) open:** SV-8 was not captured, and the host's `~/.psm_shopify.env`
+  names another store than the one holding the test field, so a host rerun stops the same way → owner card. Notes:
+  `docs/implementation/backlog_illustrator/ID4_publish.md` (7).
