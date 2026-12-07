@@ -3330,6 +3330,35 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::writer::writer_settings_import,
         commands::writer::writer_instruction_reset,
         commands::writer::writer_preview,
+        commands::dimension_guide::dimension_guide_get,
+        commands::dimension_guide::dimension_guide_fields,
+        commands::dimension_guide::dimension_guide_dimension_add,
+        commands::dimension_guide::dimension_guide_dimension_update,
+        commands::dimension_guide::dimension_guide_dimension_usage,
+        commands::dimension_guide::dimension_guide_dimension_remove,
+        commands::dimension_guide::dimension_guide_dimensions_reorder,
+        commands::dimension_guide::dimension_guide_view_add,
+        commands::dimension_guide::dimension_guide_view_update,
+        commands::dimension_guide::dimension_guide_view_remove,
+        commands::dimension_guide::dimension_guide_views_reorder,
+        commands::dimension_guide::dimension_guide_line_set,
+        commands::dimension_guide::dimension_guide_line_remove,
+        commands::dimension_guide::dimension_guide_reference_remove,
+        commands::illustrations::illustrations_list,
+        commands::illustrations::illustration_approve,
+        commands::illustrations::illustration_unapprove,
+        commands::illustrations::illustration_remove,
+        commands::illustrations::illustration_draw,
+        commands::illustrations::illustration_redraw,
+        commands::illustrations::illustration_cancel,
+        commands::illustrations::illustration_use_other,
+        commands::illustrations::illustration_points_set,
+        commands::illustrations::illustration_points_reset,
+        commands::illustrations::illustration_send_back,
+        commands::illustrations::illustration_keep_as_guide,
+        commands::illustrations::illustration_render,
+        commands::illustrations::illustrator_settings_get,
+        commands::illustrations::illustrator_settings_save,
         commands::conversations::conversations_settings_get,
         commands::conversations::conversations_settings_save,
         commands::conversations::conversations_key_set,
@@ -3515,7 +3544,7 @@ pub fn run() {
                     .and_then(|window| window.is_focused().ok())
                     .unwrap_or(true),
             ));
-            let (previews, templates) = {
+            let (previews, templates, illustrations, dimension_guide) = {
                 let app = state.handles().expect("app state");
                 let reader = focused.clone();
                 app.events.set_target(Arc::new(TauriEvents::new(
@@ -3523,7 +3552,12 @@ pub fn run() {
                     Arc::new(alerts::SystemAlerts::new(handle.handle().clone(), app.paths.root.clone())),
                     Arc::new(move || reader.load(std::sync::atomic::Ordering::Relaxed)),
                 )));
-                (app.paths.root.join("previews"), app.paths.root.join("templates"))
+                (
+                    app.paths.root.join("previews"),
+                    app.paths.root.join("templates"),
+                    app.paths.root.join("illustrations"),
+                    app.paths.root.join("dimension_guide"),
+                )
             };
             // LV2 (PH2): the phone server, once per process, over the App's current handles.
             {
@@ -3552,6 +3586,13 @@ pub fn run() {
                 .asset_protocol_scope()
                 .allow_directory(previews, true)?;
             handle.asset_protocol_scope().allow_directory(templates, true)?;
+            // ID2 (§4.6): the illustrator's WebP drawings and the guide's kept references.
+            handle
+                .asset_protocol_scope()
+                .allow_directory(illustrations, true)?;
+            handle
+                .asset_protocol_scope()
+                .allow_directory(dimension_guide, true)?;
             if let Some(window) = handle.get_webview_window("main") {
                 let app_handle = handle.handle().clone();
                 window.on_window_event(move |event| {
@@ -5300,6 +5341,154 @@ mod w1_writer_command_tests {
             "writer_look_again",
         ] {
             assert!(bindings.contains(name), "binding missing {name}");
+        }
+    }
+
+    /// ID2·C29(c) (§4.6, HD5): an app whose research engine could not be built answers
+    /// `research_unavailable` for every guide and illustration command; a non-research command
+    /// still answers; the bindings carry every command.
+    #[test]
+    fn id2_c29c_illustrator_commands_without_the_engine_answer_research_unavailable() {
+        let a = psm_testkit::TestApp::with_research().unwrap();
+        let s = a
+            .items()
+            .create_local("CMD-ID2", "Chair", "Chair", None)
+            .unwrap()
+            .1
+            .session
+            .id;
+        let psm_testkit::TestApp {
+            dir: _dir, mut app, ..
+        } = a;
+        app.research = None;
+        app.writer = None;
+        app.illustrator = None;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::dimension_guide::dimension_guide_get,
+                commands::dimension_guide::dimension_guide_fields,
+                commands::dimension_guide::dimension_guide_dimension_add,
+                commands::dimension_guide::dimension_guide_dimension_update,
+                commands::dimension_guide::dimension_guide_dimension_usage,
+                commands::dimension_guide::dimension_guide_dimension_remove,
+                commands::dimension_guide::dimension_guide_dimensions_reorder,
+                commands::dimension_guide::dimension_guide_view_add,
+                commands::dimension_guide::dimension_guide_view_update,
+                commands::dimension_guide::dimension_guide_view_remove,
+                commands::dimension_guide::dimension_guide_views_reorder,
+                commands::dimension_guide::dimension_guide_line_set,
+                commands::dimension_guide::dimension_guide_line_remove,
+                commands::dimension_guide::dimension_guide_reference_remove,
+                commands::illustrations::illustrations_list,
+                commands::illustrations::illustration_approve,
+                commands::illustrations::illustration_unapprove,
+                commands::illustrations::illustration_remove,
+                commands::illustrations::illustration_draw,
+                commands::illustrations::illustration_redraw,
+                commands::illustrations::illustration_cancel,
+                commands::illustrations::illustration_use_other,
+                commands::illustrations::illustration_points_set,
+                commands::illustrations::illustration_points_reset,
+                commands::illustrations::illustration_send_back,
+                commands::illustrations::illustration_keep_as_guide,
+                commands::illustrations::illustration_render,
+                commands::illustrations::illustrator_settings_get,
+                commands::illustrations::illustrator_settings_save,
+                commands::sessions::session_active,
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        let spec = r#"{"rule":"extent","side":"bottom"}"#;
+        let point = json!({"x": 0.1, "y": 0.2});
+        let calls = [
+            ("dimension_guide_get", json!({"itemType": "Chair"})),
+            ("dimension_guide_fields", json!({})),
+            (
+                "dimension_guide_dimension_add",
+                json!({"itemType": "Chair", "attributeKey": "width"}),
+            ),
+            (
+                "dimension_guide_dimension_update",
+                json!({"id": 1, "label": null, "hint": null, "required": false}),
+            ),
+            ("dimension_guide_dimension_usage", json!({"id": 1})),
+            ("dimension_guide_dimension_remove", json!({"id": 1})),
+            (
+                "dimension_guide_dimensions_reorder",
+                json!({"itemType": "Chair", "ids": [1]}),
+            ),
+            (
+                "dimension_guide_view_add",
+                json!({"itemType": "Chair", "name": "Front", "containerId": null, "detailOf": null}),
+            ),
+            (
+                "dimension_guide_view_update",
+                json!({"id": 1, "name": "Front", "containerId": null}),
+            ),
+            ("dimension_guide_view_remove", json!({"id": 1})),
+            (
+                "dimension_guide_views_reorder",
+                json!({"itemType": "Chair", "ids": [1]}),
+            ),
+            (
+                "dimension_guide_line_set",
+                json!({"viewId": 1, "dimensionId": 1, "spec": spec}),
+            ),
+            ("dimension_guide_line_remove", json!({"id": 1})),
+            ("dimension_guide_reference_remove", json!({"viewId": 1})),
+            ("illustrations_list", json!({"sessionId": s})),
+            ("illustration_approve", json!({"id": 1})),
+            ("illustration_unapprove", json!({"id": 1})),
+            ("illustration_remove", json!({"id": 1})),
+            ("illustration_draw", json!({"sessionId": s, "viewId": 1})),
+            ("illustration_redraw", json!({"id": 1})),
+            ("illustration_cancel", json!({"id": 1})),
+            ("illustration_use_other", json!({"id": 1})),
+            (
+                "illustration_points_set",
+                json!({"id": 1, "lineId": 1, "a": point, "b": point}),
+            ),
+            ("illustration_points_reset", json!({"id": 1, "lineId": 1})),
+            ("illustration_send_back", json!({"id": 1, "note": "a note"})),
+            (
+                "illustration_keep_as_guide",
+                json!({"id": 1, "replace": false}),
+            ),
+            (
+                "illustration_render",
+                json!({"id": 1, "highlight": null, "numbers": true}),
+            ),
+            ("illustrator_settings_get", json!({})),
+            ("illustrator_settings_save", json!({"value": "{}"})),
+        ];
+        for (cmd, args) in &calls {
+            let error = call(&w, cmd, args.clone()).unwrap_err();
+            assert_eq!(error["code"], "research_unavailable", "{cmd}: {error}");
+        }
+        assert!(
+            call(&w, "session_active", json!({})).is_ok(),
+            "a non-research command still answers"
+        );
+        let bindings = include_str!("../../src/services/bindings.ts");
+        for (cmd, _) in &calls {
+            assert!(
+                bindings.contains(&format!("\"{cmd}\"")),
+                "binding missing {cmd}"
+            );
+        }
+        for dto in [
+            "IllustrationsViewDto",
+            "IllustrationCardDto",
+            "KeepResultDto",
+            "DimensionGuideDto",
+            "DimensionFieldDto",
+            "PointDto",
+        ] {
+            assert!(bindings.contains(dto), "binding missing {dto}");
         }
     }
 

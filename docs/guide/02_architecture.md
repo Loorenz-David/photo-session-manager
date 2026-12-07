@@ -20,7 +20,7 @@ are thin and run off the app lock (`spawn_blocking`); business logic never depen
 
 ## Crates and their key modules
 ### `crates/illustrate` (psm-illustrate)
-Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres. `layer`, `compose`, and `encode` draw the line layer over the illustration and produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring belongs to the later illustrator milestones.
+Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres. `layer`, `compose`, and `encode` draw the line layer over the illustration and produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring is in `psm-research::illustrator` (§Dimension illustrator).
 
 ### `crates/core` (psm-core)
 | Module | Holds |
@@ -937,6 +937,30 @@ the answer key; `report` summarises an export (or a benchmark recording); `repla
 recorded stage of one run, optionally with another model, effort or instructions file; `probe`,
 `bench-search`, `bench-models` are R1's benchmarks. Commands: `05_working.md` §Research tool.
 
+## Dimension illustrator (book `08D`; `docs/implementation/master_plan_illustrator.md` §4–§5; ID1–ID2)
+- **Guide** (core): `services/dimension_guide.rs` (`DimensionGuideService`) over the tables
+  `dimension_guide_dimensions`, `_views`, `_lines`, `_references` (`infra/sqlite/ensure.rs`, `guide.rs`). One guide per
+  item type: dimensions (each an eligible Dimension field), views (each on a template container = a shot, or a detail of
+  another view), lines (a `GuideLineSpec` rule per view and dimension), references (a kept drawing per view, files in
+  `<data>/dimension_guide/<sha[..2]>/<sha>.webp`, `GuideFiles`). Dev import: `psm-research guide-set`.
+- **Illustrations** (research crate, `illustrator/`): tables `illustration_drawings` (one per (session, source photo):
+  the drawing PNG and an other attempt, check outcome) and `illustrations` (one per (session, view): state, approved,
+  geometry, human points, values snapshot, WebP), files under `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and
+  renders in `<data>/illustrations/render/`.
+- **Runs**: a research run with trigger `illustrate` (`trigger.rs` queues it after the quiet time once the shot's photo
+  has its adjusted preview; `runs.rs` starts it first, tier 0, ignoring research prerequisites; `run.rs` commits the
+  units cutout → style:n → check:n → code → spots → result through the call gateway; a fallback draws the code drawing).
+  Illustrate runs never show in research lists or the overview.
+- **After the run** (`actions.rs`): value redraws (no call), out of date on a source change, the card actions,
+  corrections per local day, keep as guide, render. The wiring (`integrations/src/lib.rs`) notes a session on
+  `PhotoAdded`, `PhotoChanged`, `SessionChanged`, `HistoryChanged` (a form save), `ResearchChanged`, and tells the
+  engine at the runner's next turn with the time it heard it. Delete session and retention drop the session's
+  illustration rows and their unreferenced files (KG.3); references stay.
+- **App**: `AppHandles::illustrator` (`IllustratorApi`, `None` exactly when research is); commands in
+  `commands/dimension_guide.rs` and `commands/illustrations.rs` (all answer `research_unavailable` without the engine);
+  event `illustrations_changed {session_id}`; the cut-out is `VisionCutout` (tests: `ResearchTestSeams.cutout`); the
+  strip is `features/workspace/DimensionsStrip.tsx` (+ `useIllustrations.ts`) below Condition.
+
 ## Persistence
 | Where | What |
 |---|---|
@@ -953,7 +977,7 @@ recorded stage of one run, optionally with another model, effort or instructions
 `psm_core::events::AppEvent` → `EventHub` (integrations `lib.rs`) → `TauriEvents::emit` (desktop
 `lib.rs`) → Tauri event names: `session_changed`, `photo_added`, `photo_changed`, `publish_progress`,
 `export_progress`, `health_changed`, `camera_status_changed` (payload `CameraStatusResponse`),
-`camera_fingerprint_pending`, `history_changed`, `active_session_changed` (LV2, payload the session id or null), `research_changed`, `picture_ready {kind: 'cover' | 'search', session_id?, external_id?, path}` (H2; listener `onPictureReady`), `conversations_changed {toasts: [{conversation_id, text}], more}` (C1; built by `conversation_rules::notice_lines`, listener `onConversationsChanged`; C2: the same arm plays the chime and shows the Mac banners through `alerts.rs`); `labels_changed {product_ids, access}` (L1; listener `onLabelsChanged`); plus `edit_menu` emitted by the menu handler. The UI
+`camera_fingerprint_pending`, `history_changed`, `active_session_changed` (LV2, payload the session id or null), `research_changed`, `picture_ready {kind: 'cover' | 'search', session_id?, external_id?, path}` (H2; listener `onPictureReady`), `conversations_changed {toasts: [{conversation_id, text}], more}` (C1; built by `conversation_rules::notice_lines`, listener `onConversationsChanged`; C2: the same arm plays the chime and shows the Mac banners through `alerts.rs`); `labels_changed {product_ids, access}` (L1; listener `onLabelsChanged`); `illustrations_changed {session_id}` (ID2; listener `onIllustrationsChanged`, defined in `services/illustrations.ts`, re-exported by `events.ts`); plus `edit_menu` emitted by the menu handler. The UI
 subscribes in `apps/desktop/src/services/events.ts` (and `history.ts`). Events are **not** in the
 specta builder: adding one means a new `AppEvent` variant, a new match arm in `TauriEvents`, and a
 listener in `events.ts`.

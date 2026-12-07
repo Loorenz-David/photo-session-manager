@@ -209,6 +209,47 @@ export const commands = {
 	 *  built-in example item, under the saved settings. Nothing is sent and no run is made.
 	 */
 	writerPreview: (language: string) => typedError<WriterPreviewDto, CommandError>(__TAURI_INVOKE("writer_preview", { language })),
+	dimensionGuideGet: (itemType: string) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_get", { itemType })),
+	/**  The dimension fields a guide can use (eligible fields of the form). */
+	dimensionGuideFields: () => typedError<DimensionFieldDto[], CommandError>(__TAURI_INVOKE("dimension_guide_fields")),
+	dimensionGuideDimensionAdd: (itemType: string, attributeKey: string) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_dimension_add", { itemType, attributeKey })),
+	dimensionGuideDimensionUpdate: (id: CommandId, label: string | null, hint: string | null, required: boolean) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_dimension_update", { id, label, hint, required })),
+	/**  The names of the views whose lines use the dimension. */
+	dimensionGuideDimensionUsage: (id: CommandId) => typedError<string[], CommandError>(__TAURI_INVOKE("dimension_guide_dimension_usage", { id })),
+	dimensionGuideDimensionRemove: (id: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_dimension_remove", { id })),
+	dimensionGuideDimensionsReorder: (itemType: string, ids: CommandId[]) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_dimensions_reorder", { itemType, ids })),
+	dimensionGuideViewAdd: (itemType: string, name: string, containerId: CommandId | null, detailOf: CommandId | null) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_view_add", { itemType, name, containerId, detailOf })),
+	dimensionGuideViewUpdate: (id: CommandId, name: string, containerId: CommandId | null) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_view_update", { id, name, containerId })),
+	dimensionGuideViewRemove: (id: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_view_remove", { id })),
+	dimensionGuideViewsReorder: (itemType: string, ids: CommandId[]) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_views_reorder", { itemType, ids })),
+	/**  Adds the dimension's line to the view; `spec` is the line's rule as JSON text. */
+	dimensionGuideLineSet: (viewId: CommandId, dimensionId: CommandId, spec: string) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_set", { viewId, dimensionId, spec })),
+	dimensionGuideLineRemove: (id: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_remove", { id })),
+	dimensionGuideReferenceRemove: (viewId: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_reference_remove", { viewId })),
+	illustrationsList: (sessionId: CommandId) => typedError<IllustrationsViewDto_Serialize, CommandError>(__TAURI_INVOKE("illustrations_list", { sessionId })),
+	illustrationApprove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_approve", { id })),
+	illustrationUnapprove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_unapprove", { id })),
+	illustrationRemove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_remove", { id })),
+	illustrationDraw: (sessionId: CommandId, viewId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_draw", { sessionId, viewId })),
+	illustrationRedraw: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_redraw", { id })),
+	illustrationCancel: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_cancel", { id })),
+	illustrationUseOther: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_use_other", { id })),
+	illustrationPointsSet: (id: CommandId, lineId: CommandId, a: PointDto, b: PointDto) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_set", { id, lineId, a, b })),
+	illustrationPointsReset: (id: CommandId, lineId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_reset", { id, lineId })),
+	illustrationSendBack: (id: CommandId, note: string) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_send_back", { id, note })),
+	illustrationKeepAsGuide: (id: CommandId, replace: boolean) => typedError<KeepResultDto, CommandError>(__TAURI_INVOKE("illustration_keep_as_guide", { id, replace })),
+	/**
+	 *  The drawing with its lines (the `highlight` line in the highlight colour, numbers only with
+	 *  `numbers`), as a WebP file; returns its path.
+	 */
+	illustrationRender: (id: CommandId, highlight: CommandId | null, numbers: boolean) => typedError<string, CommandError>(__TAURI_INVOKE("illustration_render", { id, highlight, numbers })),
+	/**  The `illustrator` slot as the engine reads it (JSON text, every field filled). */
+	illustratorSettingsGet: () => typedError<string, CommandError>(__TAURI_INVOKE("illustrator_settings_get")),
+	/**
+	 *  Saves a patch of the `illustrator` slot (JSON text; validated first, read live, no rebuild);
+	 *  returns the slot as the engine now reads it.
+	 */
+	illustratorSettingsSave: (value: string) => typedError<string, CommandError>(__TAURI_INVOKE("illustrator_settings_save", { value })),
 	conversationsSettingsGet: () => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_settings_get")),
 	conversationsSettingsSave: (patch: ConversationsSettingsPatchDto_Deserialize) => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_settings_save", { patch })),
 	conversationsKeySet: (key: string) => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_key_set", { key })),
@@ -1145,6 +1186,31 @@ export type DetailedConditionDto_Serialize = {
 	levels: ConditionLevelDto_Serialize[],
 };
 
+export type DimensionFieldDto = {
+	key: string,
+	label: string,
+	/**  The field's unit names (JSON text). */
+	unit_names: string,
+};
+
+export type DimensionGuideDto = DimensionGuideDto_Serialize | DimensionGuideDto_Deserialize;
+
+export type DimensionGuideDto_Deserialize = {
+	item_type: string,
+	dimensions: GuideDimensionDto_Deserialize[],
+	views: GuideViewDto_Deserialize[],
+	lines: GuideLineDto[],
+	references: ReferenceDrawingDto[],
+};
+
+export type DimensionGuideDto_Serialize = {
+	item_type: string,
+	dimensions: GuideDimensionDto_Serialize[],
+	views: GuideViewDto_Serialize[],
+	lines: GuideLineDto[],
+	references: ReferenceDrawingDto[],
+};
+
 /**
  *  The styles Capture One lists for Settings → Style (P63): the photographer's own first, then the
  *  built-in ones.
@@ -1304,6 +1370,52 @@ export type FtpPasswordDto = {
 	password: string,
 };
 
+export type GuideDimensionDto = GuideDimensionDto_Serialize | GuideDimensionDto_Deserialize;
+
+export type GuideDimensionDto_Deserialize = {
+	id: number,
+	attribute_key: string,
+	label?: string | null,
+	hint?: string | null,
+	required: boolean,
+	/**  The field is no longer among the eligible dimension fields. */
+	field_missing: boolean,
+};
+
+export type GuideDimensionDto_Serialize = {
+	id: number,
+	attribute_key: string,
+	label: string | null,
+	hint: string | null,
+	required: boolean,
+	/**  The field is no longer among the eligible dimension fields. */
+	field_missing: boolean,
+};
+
+export type GuideLineDto = {
+	id: number,
+	view_id: number,
+	dimension_id: number,
+	/**  The line's rule (`GuideLineSpec`) as JSON text. */
+	spec: string,
+};
+
+export type GuideViewDto = GuideViewDto_Serialize | GuideViewDto_Deserialize;
+
+export type GuideViewDto_Deserialize = {
+	id: number,
+	name: string,
+	container_id?: number | null,
+	detail_of?: number | null,
+};
+
+export type GuideViewDto_Serialize = {
+	id: number,
+	name: string,
+	container_id: number | null,
+	detail_of: number | null,
+};
+
 export type HealthItemDto = {
 	code: string,
 	ok: boolean,
@@ -1342,6 +1454,72 @@ export type HistoryStateDto_Deserialize = {
 export type HistoryStateDto_Serialize = {
 	undo: string | null,
 	redo: string | null,
+};
+
+/**  One card of the strip (IS1). */
+export type IllustrationCardDto = IllustrationCardDto_Serialize | IllustrationCardDto_Deserialize;
+
+/**  One card of the strip (IS1). */
+export type IllustrationCardDto_Deserialize = {
+	/**  `None`: the view has no illustration yet (`waiting`). */
+	illustration_id?: number | null,
+	view_id: number,
+	name: string,
+	/**  The container's shooting number. */
+	shot?: number | null,
+	detail_of?: number | null,
+	/**
+	 *  `waiting`, `drawing`, `to_check`, `needs_check`, `needs_points`, `out_of_date`, `failed`,
+	 *  `removed`.
+	 */
+	state: string,
+	approved: boolean,
+	reason?: string | null,
+	/**  The drawing's WebP file (shown through the asset protocol). */
+	webp_path?: string | null,
+	other_attempt: boolean,
+	unplaced: string[],
+	corrections_today: number,
+	max_corrections: number,
+};
+
+/**  One card of the strip (IS1). */
+export type IllustrationCardDto_Serialize = {
+	/**  `None`: the view has no illustration yet (`waiting`). */
+	illustration_id: number | null,
+	view_id: number,
+	name: string,
+	/**  The container's shooting number. */
+	shot: number | null,
+	detail_of: number | null,
+	/**
+	 *  `waiting`, `drawing`, `to_check`, `needs_check`, `needs_points`, `out_of_date`, `failed`,
+	 *  `removed`.
+	 */
+	state: string,
+	approved: boolean,
+	reason: string | null,
+	/**  The drawing's WebP file (shown through the asset protocol). */
+	webp_path: string | null,
+	other_attempt: boolean,
+	unplaced: string[],
+	corrections_today: number,
+	max_corrections: number,
+};
+
+/**  The strip of one session (IS1): no card, no strip. */
+export type IllustrationsViewDto = IllustrationsViewDto_Serialize | IllustrationsViewDto_Deserialize;
+
+/**  The strip of one session (IS1): no card, no strip. */
+export type IllustrationsViewDto_Deserialize = {
+	needs_approval: boolean,
+	cards: IllustrationCardDto_Deserialize[],
+};
+
+/**  The strip of one session (IS1): no card, no strip. */
+export type IllustrationsViewDto_Serialize = {
+	needs_approval: boolean,
+	cards: IllustrationCardDto_Serialize[],
 };
 
 /**  An earlier instruction text, newest first. */
@@ -1433,6 +1611,15 @@ export type ItemStockDto_Deserialize = {
 export type ItemStockDto_Serialize = {
 	new_item: boolean,
 	choice: StockChoiceDto | null,
+};
+
+/**
+ *  What "Keep as guide" did (KG.1): `kept`, or `needs_confirm` when the view already has a
+ *  reference (kept at `kept_at`) and `replace` was false.
+ */
+export type KeepResultDto = {
+	kind: string,
+	kept_at: number,
 };
 
 /**
@@ -2003,6 +2190,12 @@ export type PlanTemplateDto = {
 	height_mm: number | null,
 };
 
+/**  A point of a line, in the drawing's frame (0..1 each way). */
+export type PointDto = {
+	x: number | null,
+	y: number | null,
+};
+
 export type PresetDto = PresetDto_Serialize | PresetDto_Deserialize;
 
 export type PresetDto_Deserialize = {
@@ -2275,6 +2468,12 @@ export type RectDto = {
 	y: number | null,
 	w: number | null,
 	h: number | null,
+};
+
+export type ReferenceDrawingDto = {
+	view_id: number,
+	drawing_sha: string,
+	kept_at: number,
 };
 
 /**

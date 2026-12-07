@@ -50,9 +50,15 @@ impl ResearchService {
     /// A session's photos, values or placement may have changed: the next runner turn scans it
     /// (DI5.2, DI5.7). Never fails; cheap (in memory).
     pub fn illustrator_noted(&self, session_id: i64) {
-        let now = self.clock.now_ms();
+        self.illustrator_noted_at(session_id, self.clock.now_ms());
+    }
+
+    /// As [`Self::illustrator_noted`], for a change heard at `at_ms` (the wiring hears events
+    /// and tells the engine at its next turn; the quiet time runs from the change).
+    pub fn illustrator_noted_at(&self, session_id: i64, at_ms: i64) {
         if let Ok(mut state) = self.state.lock() {
-            state.illustrator.noted.entry(session_id).or_insert(now);
+            let noted = state.illustrator.noted.entry(session_id).or_insert(at_ms);
+            *noted = (*noted).min(at_ms);
         }
     }
 

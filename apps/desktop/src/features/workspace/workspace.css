@@ -175,3 +175,14 @@
 /* H4 (10H §6): the line under the header of a product whose photos are on Shopify. */
 .remote-note { flex: none; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); background: var(--color-bg); border-bottom: 1px solid var(--hair); }
 .remote-note span { flex: 1; min-width: 0; }
+
+/* ID2 (08D §7.1): the simple Dimensions strip below Condition; ID3 brings the full card set. */
+.dimensions-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-2); }
+.dimension-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--hair-strong); border-radius: 8px; }
+.dimension-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--text-xs); }
+.dimension-approved { width: 14px; height: 14px; }
+.dimension-card-image { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 4px; }
+.dimension-card-state, .dimension-card-reason { margin: 0; font-size: var(--text-xs); }
+.dimension-card-reason { color: var(--muted); }
+.dimension-card-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.dimension-card-actions button { font-size: var(--text-xs); padding: 2px 6px; border: 1px solid var(--hair-strong); border-radius: 4px; background: transparent; }

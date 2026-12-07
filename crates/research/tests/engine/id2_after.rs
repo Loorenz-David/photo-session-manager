@@ -659,17 +659,28 @@ fn id2_c27c_render_highlight_without_numbers() {
     let width = line_id(W, s.front)(&s);
     let plain = svc(&s).illustration_render(id, Some(width), false).unwrap();
     let numbered = svc(&s).illustration_render(id, Some(width), true).unwrap();
-    let image = image::open(&plain).unwrap().to_rgba8();
     let near = |p: &image::Rgba<u8>, c: [u8; 3]| {
         p[3] > 0 && (0..3).all(|i| (i32::from(p[i]) - i32::from(c[i])).abs() <= 24)
     };
-    let highlight = image
-        .pixels()
-        .filter(|p| near(p, [0xB2, 0x6B, 0x39]))
-        .count();
+    let highlighted = |path: &std::path::Path| {
+        image::open(path)
+            .unwrap()
+            .to_rgba8()
+            .pixels()
+            .filter(|p| near(p, [0xB2, 0x6B, 0x39]))
+            .count()
+    };
+    let highlight = highlighted(&plain);
     assert!(
         highlight > 100,
         "the width line in the highlight colour ({highlight})"
+    );
+    // What must not appear: without a highlighted line no pixel has the highlight colour.
+    let none = svc(&s).illustration_render(id, None, false).unwrap();
+    assert_eq!(
+        highlighted(&none),
+        0,
+        "no highlight colour when nothing is highlighted"
     );
     let ink = |path: &std::path::Path| {
         image::open(path)

@@ -13,6 +13,9 @@ export async function onResearchChanged(handler: (sessionId: number) => void): P
   return listen<{ session_id: number }>('research_changed', event => handler(event.payload.session_id));
 }
 
+/** ID2 (IS8): `illustrations_changed {session_id}`, defined beside the illustration commands. */
+export { onIllustrationsChanged } from './illustrations';
+
 /** Delivers every `camera_status_changed` payload (the new status). */
 export async function onCameraStatus(handler: (status: CameraStatus) => void): Promise<UnlistenFn> {
   return listen<CameraStatus>('camera_status_changed', event => handler(event.payload));

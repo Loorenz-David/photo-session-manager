@@ -69,6 +69,45 @@ pub struct ResearchFakes {
     pub model: Arc<psm_research::fakes::FakeModel>,
     pub search: Arc<psm_research::fakes::FakeVisualSearch>,
     pub reader: Arc<psm_research::fakes::FakePageReader>,
+    /// ID2: the illustrator's image-edit provider.
+    pub image: Arc<psm_research::fakes::FakeImageEdit>,
+    /// ID2: the illustrator's subject cut-out (fails until a test sets one).
+    pub cutout: Arc<TestCutout>,
+}
+
+/// ID2: a cut-out a test can change while the app runs (`ResearchTestSeams.cutout`).
+pub struct TestCutout(std::sync::Mutex<Arc<dyn psm_research::illustrate::cutout::Cutout>>);
+
+impl Default for TestCutout {
+    fn default() -> Self {
+        Self(std::sync::Mutex::new(Arc::new(
+            psm_research::illustrate::cutout::FakeCutout::failing("no cut-out set by the test"),
+        )))
+    }
+}
+
+impl TestCutout {
+    pub fn set(&self, cutout: impl psm_research::illustrate::cutout::Cutout + 'static) {
+        if let Ok(mut current) = self.0.lock() {
+            *current = Arc::new(cutout);
+        }
+    }
+}
+
+impl psm_research::illustrate::cutout::Cutout for TestCutout {
+    fn cut(
+        &self,
+        photo: &std::path::Path,
+    ) -> std::result::Result<
+        psm_research::illustrate::mask::Mask,
+        psm_research::illustrate::error::IllustrateError,
+    > {
+        let cutout =
+            self.0.lock().map(|c| c.clone()).map_err(|e| {
+                psm_research::illustrate::error::IllustrateError::Cutout(e.to_string())
+            })?;
+        cutout.cut(photo)
+    }
 }
 
 /// Distinctive research key values (they appear in no expected text).
@@ -640,7 +679,7 @@ impl TestApp {
         let seam_providers = match (&custom, &research) {
             (Some((_, providers)), _) => Some(providers.clone()),
             (None, Some(fakes)) => Some(psm_research::ports::Providers {
-                image: None,
+                image: Some(fakes.image.clone()),
                 model: Some(fakes.model.clone()),
                 search: Some(fakes.search.clone()),
                 reader: Some(fakes.reader.clone()),
@@ -656,6 +695,9 @@ impl TestApp {
                     providers,
                     wait: Arc::new(move |ms| {
                         wait_clock.advance(i64::try_from(ms).unwrap_or(i64::MAX))
+                    }),
+                    cutout: research.as_ref().map(|fakes| {
+                        fakes.cutout.clone() as Arc<dyn psm_research::illustrate::cutout::Cutout>
                     }),
                 },
             );

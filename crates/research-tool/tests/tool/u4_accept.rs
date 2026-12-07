@@ -253,6 +253,7 @@ fn accept_two(settings_patch: Option<Json>) -> Accepted {
         ResearchTestSeams {
             providers: seams,
             wait: Arc::new(|_| {}),
+            cutout: None,
         },
     );
     let env = |name: &str| match name {
