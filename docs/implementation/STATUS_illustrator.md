@@ -25,8 +25,15 @@ edited by this track. Wake prompt: `docs/process/prompts/wake_orchestrator_illus
   - **Orchestrator amendment (2026-12-07):** ID4 SV-8 reads the existing `custom.test_illustration_drawings` definition and
     never creates or deletes a definition (the planner's cleanup would have deleted the owner's test field).
 
+  - **ID1 engine APPROVED by the orchestrator** (01:35): implement 00:36–00:53, review r1 CHANGES_REQUESTED (3: colour
+    reduction erased lines, Vision fallback guessed, offsets from the wrong box), fix r2 BLOCKED only by the Codex sandbox
+    (git index lock, Apple Vision ANE) → orchestrator committed and ran the crate on the host (54/54); re-review r2 MUST
+    R2-1 (copper highlight in every drawing) → FIX2_AUTHORISED → fix r3 (host 55/55) → re-review r3 MUST R3-1 (lines
+    pale on 5/15 after reduction) with a card; **card answered: defer to ID2** (two-fix limit kept); R3-1 is ID2·U0.
+    Plans ID2–ID4 now say sandbox-only failures are not blocks. Branch pushed.
+
 ## Run in flight
-- `tools/pipeline/run_phase.sh phase ID1_engine` started 2026-12-07 00:35 (background)
+- `tools/pipeline/run_phase.sh phase ID2_guide_runs_strip` started 2026-12-07 01:27 (background)
 
 ## Needs the owner
 - nothing
