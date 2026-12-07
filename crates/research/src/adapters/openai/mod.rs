@@ -3,7 +3,9 @@
 
 pub mod adapter;
 pub mod errors;
+pub mod images;
 pub mod schema;
 pub mod usage;
 
 pub use adapter::OpenAiModel;
+pub use images::OpenAiImages;

@@ -41,6 +41,8 @@ pub struct Settings {
     /// research engine (`psm_research::writer::config::WriterSettings::from_slot`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub writer: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub illustrator: Option<serde_json::Value>,
     /// C1 (`master_plan_conversations.md` §4 Settings): the conversations slot
     /// (`ConversationSettings`: server, sound, banner), read live through the slot port.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -102,6 +104,7 @@ impl Default for Settings {
             integration: None,
             research: None,
             writer: None,
+            illustrator: None,
             conversations: None,
             storage: StorageSettings::default(),
             export: ExportSettings::default(),
@@ -221,6 +224,8 @@ pub struct IntegrationSettings {
     pub client_secret: String,
     #[serde(default = "default_condition_photos_key")]
     pub condition_photos_key: String,
+    #[serde(default)]
+    pub dimension_illustrations_key: String,
 }
 
 fn default_api_version() -> String {
@@ -240,6 +245,7 @@ impl std::fmt::Debug for IntegrationSettings {
             .field("client_id", &self.client_id)
             .field("client_secret", &"<redacted>")
             .field("condition_photos_key", &self.condition_photos_key)
+            .field("dimension_illustrations_key", &self.dimension_illustrations_key)
             .finish()
     }
 }

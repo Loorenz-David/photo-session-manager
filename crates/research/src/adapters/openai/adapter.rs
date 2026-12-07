@@ -70,14 +70,19 @@ impl OpenAiModel {
     /// The body that is sent and the body as the `Exchange` records it (each image as
     /// `{"image_sha256": …}`).
     fn bodies(&self, request: &ModelRequest, schema: Json) -> Result<(Json, Json), CallFailure> {
-        let mut input = request.input.clone();
-        match input.as_object_mut() {
-            Some(object) => {
-                object.insert("language".into(), json!(request.language));
+        let text_value = if request.stage == crate::domain::Stage::Check {
+            "Image 1: the photo. Image 2: the drawing.".to_owned()
+        } else if request.stage == crate::domain::Stage::Spots {
+            request.input.as_str().unwrap_or_default().to_owned()
+        } else {
+            let mut input = request.input.clone();
+            match input.as_object_mut() {
+                Some(object) => { object.insert("language".into(), json!(request.language)); }
+                None => input = json!({ "input": input, "language": request.language }),
             }
-            None => input = json!({ "input": input, "language": request.language }),
-        }
-        let text = json!({ "type": "input_text", "text": input.to_string() });
+            input.to_string()
+        };
+        let text = json!({ "type": "input_text", "text": text_value });
         let mut sent = vec![text.clone()];
         let mut recorded = vec![text];
         for image in &request.images {
@@ -95,6 +100,14 @@ impl OpenAiModel {
             sent.push(image_part(json!(data_url(&bytes))));
             recorded.push(image_part(json!({ "image_sha256": image.sha256() })));
         }
+        for sha in &request.drawings {
+            let bytes = std::fs::read(self.files.path(sha)).map_err(|e| CallFailure {
+                sent: false, status: None, kind: FailureKind::Status, quota: false,
+                text: format!("drawing {sha} could not be read: {e}"), usage: None,
+            })?;
+            sent.push(image_part(json!(data_url(&bytes))));
+            recorded.push(image_part(json!({ "image_sha256": sha })));
+        }
         for sha in &request.listing_images {
             // A listing image whose file is missing is left out; the rest is sent.
             if let Ok(bytes) = std::fs::read(self.files.path(sha)) {
@@ -111,7 +124,9 @@ impl OpenAiModel {
                 "store": false,
                 "text": { "format": {
                     "type": "json_schema",
-                    "name": request.stage.as_str(),
+                    "name": if request.stage == crate::domain::Stage::Check { "drawing_check" }
+                        else if request.stage == crate::domain::Stage::Spots { "points" }
+                        else { request.stage.as_str() },
                     "strict": true,
                     "schema": schema,
                 } },

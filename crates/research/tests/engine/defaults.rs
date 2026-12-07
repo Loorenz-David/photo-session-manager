@@ -71,6 +71,7 @@ pub(crate) fn fresh_app() -> (Harness, ResearchService) {
     settings.research = None;
     Settings::set(&h.app.app.paths, &settings).unwrap();
     let providers = Providers {
+        image: None,
         model: Some(Arc::new(Named(h.model.clone(), DEFAULT_MODEL_PROVIDER))),
         search: Some(Arc::new(Named(
             h.search.clone(),

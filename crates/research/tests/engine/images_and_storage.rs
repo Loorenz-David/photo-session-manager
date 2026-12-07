@@ -25,6 +25,7 @@ fn request(
         instructions: String::new(),
         input: json!({}),
         images,
+        drawings: Vec::new(),
         listing_images: Vec::new(),
     }
 }

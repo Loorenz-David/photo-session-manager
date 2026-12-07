@@ -161,6 +161,7 @@ fn providers(data: &Path, secrets: Arc<dyn SecretStore>) -> (Providers, Arc<Fake
         Ok(capture("serpapi_lens/search_cut_to_3.json")),
     );
     let providers = Providers {
+        image: None,
         model: Some(Arc::new(OpenAiModel::new(
             http.clone(),
             secrets.clone(),

@@ -23,7 +23,7 @@ use crate::{
     domain::{CallFailure, CallState, ErrorClass, RunState, Stage},
     files::ResearchFiles,
     images::{ResearchImage, eligible},
-    ports::{ModelReply, ModelRequest, PageReply, Providers, SearchReply},
+    ports::{ImageEditReply, ImageEditRequest, ModelReply, ModelRequest, PageReply, Providers, SearchReply},
     rules::{
         calls::{CallAction, Redacted, action, classify, redact},
         cost::{NextCall, call_cost, next_call},
@@ -40,6 +40,7 @@ pub type Waiter = Arc<dyn Fn(u64) + Send + Sync>;
 #[derive(Debug, Clone)]
 pub enum CallRequest {
     Model(ModelRequest),
+    ImageEdit(ImageEditRequest),
     Search(ResearchImage),
     Read { url: String },
 }
@@ -48,6 +49,7 @@ pub enum CallRequest {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Answer {
     Model(ModelReply),
+    Image(ImageEditReply),
     Search(SearchReply),
     Page {
         reply: Box<PageReply>,
@@ -114,6 +116,7 @@ impl CallRequest {
     fn images(&self) -> Vec<ResearchImage> {
         match self {
             CallRequest::Model(m) => m.images.clone(),
+            CallRequest::ImageEdit(edit) => vec![edit.photo.clone()],
             CallRequest::Search(image) => vec![image.clone()],
             CallRequest::Read { .. } => Vec::new(),
         }
@@ -135,9 +138,15 @@ impl CallRequest {
                 "instructions": m.instructions,
                 "input": m.input,
                 "images": m.images.iter().map(|i| image_ref(i.sha256())).collect::<Vec<_>>(),
+                "drawings": m.drawings.iter().map(|s| json!({ "drawing_sha256": s })).collect::<Vec<_>>(),
                 "listing_images": m.listing_images.iter().map(|s| image_ref(s)).collect::<Vec<_>>(),
             }),
             CallRequest::Search(image) => json!({ "image": image_ref(image.sha256()) }),
+            CallRequest::ImageEdit(edit) => json!({
+                "model": edit.model, "quality": edit.quality, "prompt": edit.prompt,
+                "photo": image_ref(edit.photo.sha256()),
+                "examples": edit.examples.iter().map(|s| image_ref(s)).collect::<Vec<_>>()
+            }),
             CallRequest::Read { url } => json!({ "url": url }),
         }
     }
@@ -189,6 +198,10 @@ impl CallGateway {
                     .unwrap_or_default(),
                 m.model.clone(),
                 m.effort.clone(),
+            ),
+            CallRequest::ImageEdit(edit) => (
+                self.providers.image.as_ref().map(|p| p.id()).unwrap_or_default(),
+                edit.model.clone(), String::new(),
             ),
             CallRequest::Search(_) => (
                 self.providers
@@ -468,6 +481,10 @@ impl CallGateway {
                 Some(p) => p.call(m).map(Answer::Model),
                 None => Err(missing("model")),
             },
+            CallRequest::ImageEdit(edit) => match &self.providers.image {
+                Some(p) => p.edit(edit).map(Answer::Image),
+                None => Err(missing("image edit")),
+            },
             CallRequest::Search(image) => match &self.providers.search {
                 Some(p) => p.search(image).map(Answer::Search),
                 None => Err(missing("visual search")),
@@ -490,6 +507,7 @@ impl CallGateway {
                 json!({ "body": reply.exchange.response }),
                 reply.usage.clone(),
             ),
+            Answer::Image(reply) => (reply.exchange.response.clone(), reply.usage.clone()),
             Answer::Search(reply) => (
                 json!({ "body": reply.exchange.response }),
                 reply.usage.clone(),

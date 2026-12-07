@@ -407,6 +407,7 @@ fn adapter_request(input: Json, images: Vec<psm_research::images::ResearchImage>
         instructions: "look".into(),
         input,
         images,
+        drawings: Vec::new(),
         listing_images: Vec::new(),
     }
 }

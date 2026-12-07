@@ -383,6 +383,7 @@ impl Ctx<'_> {
             instructions: instructions.to_owned(),
             input,
             images,
+            drawings: Vec::new(),
             listing_images,
         })
     }

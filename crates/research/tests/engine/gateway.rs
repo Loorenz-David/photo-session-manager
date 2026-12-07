@@ -28,6 +28,7 @@ fn model(stage: Stage, unit: &str, images: Vec<ResearchImage>) -> CallRequest {
         instructions: "look".into(),
         input: json!({"keys": ["custom.wood"]}),
         images,
+        drawings: Vec::new(),
         listing_images: Vec::new(),
     })
 }

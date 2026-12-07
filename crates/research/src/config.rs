@@ -133,6 +133,7 @@ pub struct ResearchConfig {
     pub instructions_version: u32,
     /// W2 (WC7): a writer run's settings, instruction and examples; `None` for every other run.
     pub writer: Option<crate::writer::config::WriterSnapshot>,
+    pub illustrator: Option<crate::illustrator::config::IllustratorSettings>,
 }
 
 impl Default for ResearchConfig {
@@ -174,11 +175,37 @@ impl Default for ResearchConfig {
             fingerprint_version: crate::rules::fingerprint::RESEARCH_FINGERPRINT_VERSION,
             instructions_version: INSTRUCTIONS_VERSION,
             writer: None,
+            illustrator: None,
         }
     }
 }
 
 impl ResearchConfig {
+    /// Add the illustrator stages and prices to a run's immutable start snapshot.
+    pub fn with_illustrator(mut self, settings: crate::illustrator::config::IllustratorSettings) -> Self {
+        for (stage, model, effort) in [
+            (Stage::Style, &settings.models.style.model, ""),
+            (Stage::Check, &settings.models.check.model, &settings.models.check.effort),
+            (Stage::Spots, &settings.models.spots.model, &settings.models.spots.effort),
+        ] {
+            self.stages.insert(stage.as_str().into(), StageConfig {
+                model: model.clone(), effort: effort.into(), image_long_edge: 1536,
+            });
+        }
+        for row in &settings.prices {
+            if let (Some(unit), Some(rate)) = (&row.unit, &row.usd_per_million)
+                && let Some(micro_usd_per_million) = crate::rules::cost::parse_micro_usd(rate) {
+                self.prices.push(PriceSnapshot { provider: row.provider.clone(), model: row.model.clone(),
+                    unit: unit.clone(), micro_usd_per_million });
+            }
+            if let Some(rate) = &row.fallback_call_usd
+                && let Some(micro_usd) = crate::rules::cost::parse_micro_usd(rate) {
+                self.fallbacks.push(FallbackSnapshot { provider: row.provider.clone(), model: row.model.clone(), micro_usd });
+            }
+        }
+        self.illustrator = Some(settings);
+        self
+    }
     pub fn stage(&self, stage: Stage) -> StageConfig {
         self.stages.get(stage.as_str()).cloned().unwrap_or_default()
     }

@@ -16,7 +16,7 @@ use crate::{
     domain::{CallFailure, FailureKind, Stage},
     images::ResearchImage,
     ports::{
-        Exchange, ModelProvider, ModelReply, ModelRequest, PageReader, PageReply, SearchCandidate,
+        Exchange, ImageEditProvider, ImageEditReply, ImageEditRequest, ModelProvider, ModelReply, ModelRequest, PageReader, PageReply, SearchCandidate,
         SearchReply, VisualSearchProvider,
     },
 };
@@ -31,6 +31,7 @@ pub struct FakeCall {
     /// Each image as (SHA-256, long edge).
     pub images: Vec<(String, u32)>,
     pub listing_images: Vec<String>,
+    pub drawings: Vec<String>,
     pub input: Json,
     pub language: String,
     pub model: String,
@@ -268,6 +269,7 @@ impl ModelProvider for FakeModel {
                 .map(|i| (i.sha256().to_owned(), i.long_edge()))
                 .collect(),
             listing_images: request.listing_images.clone(),
+            drawings: request.drawings.clone(),
             input: request.input.clone(),
             language: request.language.clone(),
             model: request.model.clone(),
@@ -364,6 +366,7 @@ impl VisualSearchProvider for FakeVisualSearch {
             unit_key: "cover".to_owned(),
             images: vec![(image.sha256().to_owned(), image.long_edge())],
             listing_images: Vec::new(),
+            drawings: Vec::new(),
             input: Json::Null,
             language: String::new(),
             model: String::new(),
@@ -476,6 +479,7 @@ impl PageReader for FakePageReader {
             unit_key: url.to_owned(),
             images: Vec::new(),
             listing_images: Vec::new(),
+            drawings: Vec::new(),
             input: Json::Null,
             language: String::new(),
             model: String::new(),
@@ -609,5 +613,49 @@ pub fn reply_from_capture(capture: &Json) -> crate::adapters::http::HttpReply {
         status: u16::try_from(response["status"].as_u64().unwrap_or(0)).unwrap_or(0),
         headers,
         body,
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ImageEditScript {
+    pub png: Vec<u8>,
+    pub usage: Option<Vec<(String, i64)>>,
+}
+
+/// The image-edit provider test seam: one scripted PNG, faults, and an ordered request log.
+pub struct FakeImageEdit {
+    core: Core<ImageEditScript>,
+}
+impl Default for FakeImageEdit {
+    fn default() -> Self { Self { core: Core::new() } }
+}
+impl FakeImageEdit {
+    pub const ID: &'static str = "fake-image-edit";
+    pub fn reply(&self, png: Vec<u8>, usage: Option<Vec<(String, i64)>>) {
+        self.core.reply("style".into(), ImageEditScript { png, usage });
+    }
+    pub fn fault(&self, failure: CallFailure) { self.core.fault(None, failure); }
+    pub fn fault_for(&self, failure: CallFailure) { self.fault(failure); }
+    pub fn requests(&self) -> Vec<FakeCall> { self.core.requests() }
+    pub fn before_call(&self, hook: impl FnMut(&FakeCall) + Send + 'static) {
+        self.core.set_hook(Box::new(hook));
+    }
+}
+impl ImageEditProvider for FakeImageEdit {
+    fn id(&self) -> String { Self::ID.into() }
+    fn edit(&self, request: &ImageEditRequest) -> Result<ImageEditReply, CallFailure> {
+        let call = FakeCall {
+            port: "image", stage: Some(Stage::Style), unit_key: "style".into(),
+            images: vec![(request.photo.sha256().into(), request.photo.long_edge())],
+            listing_images: request.examples.clone(), drawings: Vec::new(),
+            input: json!({ "prompt": request.prompt, "quality": request.quality }),
+            language: String::new(), model: request.model.clone(), url: None,
+        };
+        let script = self.core.arrive(call, "style")?.ok_or_else(|| status(400, "no image-edit reply scripted"))?;
+        let sha = crate::files::sha256_hex(&script.png);
+        Ok(ImageEditReply { png: script.png, usage: script.usage,
+            exchange: Exchange { request: json!({ "photo": { "image_sha256": request.photo.sha256() },
+                "examples": request.examples.iter().map(|s| json!({ "image_sha256": s })).collect::<Vec<_>>() }),
+                response: json!({ "image_sha256": sha }) } })
     }
 }

@@ -77,6 +77,7 @@ fn request(stage: Stage, input: Json, images: Vec<ResearchImage>) -> ModelReques
         instructions: "look".into(),
         input,
         images,
+        drawings: Vec::new(),
         listing_images: Vec::new(),
     }
 }

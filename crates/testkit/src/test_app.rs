@@ -640,6 +640,7 @@ impl TestApp {
         let seam_providers = match (&custom, &research) {
             (Some((_, providers)), _) => Some(providers.clone()),
             (None, Some(fakes)) => Some(psm_research::ports::Providers {
+                image: None,
                 model: Some(fakes.model.clone()),
                 search: Some(fakes.search.clone()),
                 reader: Some(fakes.reader.clone()),

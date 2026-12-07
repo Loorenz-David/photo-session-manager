@@ -730,6 +730,7 @@ fn call(
         instructions: instructions.to_owned(),
         input: input.clone(),
         images: Vec::new(),
+        drawings: Vec::new(),
         listing_images: Vec::new(),
     });
     let (asked, _) = ctx.ask(Stage::Write, unit_key, request)?;

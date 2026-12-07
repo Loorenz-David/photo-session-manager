@@ -71,6 +71,9 @@ pub enum Stage {
     Decide,
     /// W2 (WC7): the writer's call, units `texts` and `retry`, and its `result` unit.
     Write,
+    Style,
+    Check,
+    Spots,
 }
 
 impl Stage {
@@ -95,6 +98,9 @@ impl Stage {
             Self::Condition => 6,
             Self::Decide => 7,
             Self::Write => 8,
+            Self::Style => 9,
+            Self::Check => 10,
+            Self::Spots => 11,
         }
     }
 }
@@ -153,6 +159,9 @@ impl Stage {
             Self::Condition => "condition",
             Self::Decide => "decide",
             Self::Write => "write",
+            Self::Style => "style",
+            Self::Check => "check",
+            Self::Spots => "spots",
         }
     }
 
@@ -161,7 +170,7 @@ impl Stage {
     pub fn parse(text: &str) -> Option<Self> {
         Self::ALL
             .into_iter()
-            .chain([Self::Write])
+            .chain([Self::Write, Self::Style, Self::Check, Self::Spots])
             .find(|s| s.as_str() == text)
     }
 }

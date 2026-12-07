@@ -94,6 +94,7 @@ fn build_service(
         imaging: Arc::new(ImageOpsImpl),
         data_dir: app.app.paths.root.clone(),
         providers: Providers {
+            image: None,
             model: Some(model.clone()),
             search: Some(search.clone()),
             reader: Some(reader.clone()),
@@ -111,6 +112,8 @@ fn build_service(
         integration: Some(INTEGRATION.to_owned()),
         settings: Arc::new(move || Settings::open(&paths).ok().and_then(|s| s.research)),
         writer_settings: Arc::new(move || writer.lock().unwrap().clone()),
+        illustrator_settings: Arc::new(|| None),
+        cutout: Arc::new(psm_research::illustrate::cutout::FakeCutout::failing("not configured")),
         events: app.events.clone(),
         wait: Arc::new(move |ms| clock.advance(i64::try_from(ms).unwrap())),
     };
@@ -825,6 +828,7 @@ impl Harness {
     /// The providers: the crate's three fakes.
     pub fn providers(&self) -> Providers {
         Providers {
+            image: None,
             model: Some(self.model.clone()),
             search: Some(self.search.clone()),
             reader: Some(self.reader.clone()),

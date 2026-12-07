@@ -161,6 +161,7 @@ fn a25_c10b_saved_reset_allows_arranged_run() {
     h.add_main_photo_with_preview(h.session_id);
     let service = h.service_with(|deps| {
         deps.providers = Providers {
+            image: None,
             model: Some(Arc::new(DefaultModel)),
             search: Some(Arc::new(DefaultSearch)),
             reader: Some(Arc::new(DefaultReader)),

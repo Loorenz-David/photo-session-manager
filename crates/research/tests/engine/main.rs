@@ -14,6 +14,7 @@ mod export;
 mod gateway;
 mod harness;
 mod images_and_storage;
+mod id2_calls;
 mod lifecycle;
 mod overview;
 mod photo_look;

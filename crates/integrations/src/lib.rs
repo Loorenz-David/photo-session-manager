@@ -243,6 +243,7 @@ impl SettingsSetContext {
             current.research = on_disk.research;
             // W3: so does the writer's.
             current.writer = on_disk.writer;
+            current.illustrator = on_disk.illustrator;
             // C1: and the conversations slot (written by its own commands).
             current.conversations = on_disk.conversations;
         }
@@ -259,6 +260,10 @@ impl SettingsSetContext {
         if let Some(writer) = patch.get("writer") {
             psm_research::writer::config::WriterSettings::validate(writer)
                 .map_err(psm_core::Error::InvalidData)?;
+        }
+        if let Some(illustrator) = patch.get("illustrator") {
+            psm_research::illustrator::config::IllustratorSettings::validate(illustrator)
+                .map_err(psm_core::Error::InvalidValue)?;
         }
         // C1: a `conversations` patch is validated first (an invalid server names `server`).
         if let Some(conversations) = patch.get("conversations") {
@@ -292,6 +297,10 @@ impl SettingsSetContext {
         let settings: Settings = serde_json::from_value(next.clone())
             .map_err(|e| psm_core::Error::InvalidValue(e.to_string()))?;
         if let Some(integration) = settings.integration_settings()? {
+            if !integration.dimension_illustrations_key.is_empty()
+                && integration.dimension_illustrations_key == integration.condition_photos_key {
+                return Err(psm_core::Error::InvalidValue("dimension_illustrations_key".into()));
+            }
             psm_infra::logging::add_secret(&integration.client_secret);
         }
         Settings::set(&self.paths, &settings)?;
@@ -307,6 +316,7 @@ impl SettingsSetContext {
             "storage",
             "export",
             "writer",
+            "illustrator",
             "conversations",
         ] {
             a[key] = serde_json::Value::Null;
@@ -2052,6 +2062,11 @@ fn build_research(parts: ResearchParts<'_>) -> Result<Arc<ResearchWiring>> {
                     .and_then(|settings| settings.writer)
             })
         },
+        illustrator_settings: {
+            let paths = parts.paths.clone();
+            Arc::new(move || Settings::open(&paths).ok().and_then(|settings| settings.illustrator))
+        },
+        cutout: Arc::new(psm_illustrate::vision::VisionCutout),
         events: parts.events.clone(),
         wait,
     }));
