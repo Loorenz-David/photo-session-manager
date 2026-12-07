@@ -387,8 +387,9 @@ within 1 px of its silhouette (planner probe). The call cannot run (no key, offl
    sessions with a pending quiet timer. For each guide view of the session's item type (`items.item_type`) with a
    `container_id`: the **source photo** = the photo `template_placement::session_view` places in that container
    (`TemplatePhotoView.slot` = the container's `final_no`, not by hand-moved elsewhere); **ready** = that photo has an
-   adjusted preview of its current generation (`images::source`). A ready source photo with **no drawing**, no queued or
-   running run for (item, photo), and at least one view of that container whose illustration is not `removed`, starts a
+   adjusted preview of its current generation (`images::source`). A ready source photo with **no earlier `illustrate` run for (item, photo)** (finished, failed or cancelled; after
+   one, only an action queues it again — ID2 review lesson, orchestrator 2026-12-07), no queued or running run for
+   (item, photo), and at least one view of that container whose illustration is not `removed`, starts a
    quiet timer (in memory, `Clock::now_ms`); once `illustrator.quiet_seconds` have passed with the same source photo
    still ready, and `illustrator.auto` is on, one run of kind `draw` is queued. A session whose item type has no view
    with a container queues nothing. A new generation of the same photo's preview, or a composition change, queues

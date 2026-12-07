@@ -53,6 +53,17 @@ TemplatesSection.tsx, TemplateExample.tsx, WriterSection.tsx, ResearchSection.ts
 - **Every change in Settings → Dimensions saves at once** and shows "Saved", like the design.
 - **Removing a dimension used by lines asks first and names the views.**
 
+## Carried from ID2 (orchestrator 2026-12-07, from the ID2 review notes; build these inside the units named)
+- **U4 — cancel a view's first drawing.** A `drawing` card whose view has no illustration row yet still shows
+  "Cancel"; it calls `illustration_cancel` with the session and the view's source photo (add the parameter shape the
+  command needs if ID2's takes only an illustration id). One row in `id3_strip.test.tsx`.
+- **U4 — needs-points words name the spot.** "Show where "<spot>" is" uses the unplaced **spot's** name (e.g. "Seat
+  top"), not the dimension's, as C17(c) already says; fix ID2's strip text if it differs.
+- **U4 — Use other attempt clears approval** (HD2: you approve the picture you see; a swapped attempt is a different
+  picture, the same as a new drawing). Backend change in `illustrator/actions.rs` plus one row beside C19(c).
+- Left in the backlog (not this milestone): render-file clean-up under `illustrations/render/`, restarting the quiet
+  timer on a second change, scoping the trigger's scan to the session.
+
 ## Shared test boundary
 Vitest + Testing Library on the component, with the service wrappers (`services/dimensionGuide.ts`,
 `services/illustrations.ts`, `services/settings` as used today) mocked at the module boundary; assertions on what the
