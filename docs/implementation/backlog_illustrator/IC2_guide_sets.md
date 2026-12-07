@@ -40,3 +40,8 @@
   - It fires on Original guide edits for every item type, sets or not (reviewer probe). Existing drawings are
     recomposed and published items become "Changed after publishing".
   - Owner card 1 in the r1 review handoff.
+- **2026-12-07 r2 · C4(a)'s `dimension_guide_set_lines` count has no non-zero before-count.**
+  - The plan's input gives "Wide" no set lines on the removed view or dimension, so the count asserts 0 with no
+    before-count.
+  - The row already discriminates through the change rows (3 → 0). A set line on Side in the fixture would make the
+    lines half bite too.

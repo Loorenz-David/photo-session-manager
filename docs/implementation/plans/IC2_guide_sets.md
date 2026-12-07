@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC2 — The guide follows the template's sets
 
-**Tracker:** IMPLEMENTED (2026-12-07, opus fix 1: B1-1 GS.7 place run gated on auto, B2-1 C4(a) asserts the stored set rows, B4-1 id2_c27c counts TEXT pixels; ic2_sets 26/26, research 306+460+1, illustrator suite 88; clippy, fmt, typecheck green; owner card 1 still pending)
+**Tracker:** CHANGES_REQUESTED (2026-12-07, opus re-review r2: B1-1, B2-1, B4-1 resolved; one MUST, R2-1: with auto off the view B1-1 holds back stops following value changes (DI5.7), probe-confirmed; fix budget spent, orchestrator decides; r1 owner card 1 still pending)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -350,3 +350,16 @@ On the work Mac, with the signed build. A drawing costs about $0.02 (low quality
   `--test suite illustrator::` 88 passed; clippy, fmt, `npm run typecheck` green. No full workspace run: no shared code
   changed (flow.md §4A, fix). Owner card 1 (review r1) is unaffected and still pending. Handoff
   `handoffs/implementer/handoff_IC2_guide_sets_fix_r2.md`.
+- 2026-12-07, opus re-review r2: **CHANGES_REQUESTED** (tree `a24c8a44`; handoff
+  `handoffs/reviewer/handoff_IC2_guide_sets_review_r2.md`). Perimeter = the 6 declared paths (the `02_architecture`
+  GS.7 clause is a sound §7A divergence). Runs: `--test suite illustrator::` green (88 + 2 temporary probes,
+  reverted); `cargo test -p psm-research` 306 + 460 + 1; clippy, fmt, typecheck green. B1-1, B2-1, B4-1 resolved as
+  corrected. Triage, one MUST:
+  - **R2-1** (B1, MUST): with `auto` off, `redraw_lines` leaves the view's `lines_snapshot` unwritten, so
+    `redraw_values` (which skips views whose lines differ, waiting for a `place` run) never recomposes it again. Probe:
+    Depth 42 → 60, Side still shows 42, `to_check`, no sign (DI5.7, 08D §6.5). Correction: with `auto` off, fall
+    through to GS.7 (b)'s no-call recompose, leave the unanswered spot `Unplaced` → `needs_points` "Show where …"
+    (as C7(c)'s failed answer), snapshot written; adjust the test and the guide clause.
+
+  DROP: B2-1's `set_lines` half has no non-zero before (backlog). Fix budget spent: the orchestrator decides
+  (`FIX2_AUTHORISED` or a card). Review r1's owner card 1 still pending.
