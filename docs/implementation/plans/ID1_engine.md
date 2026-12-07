@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # ID1 — The illustration engine (`crates/illustrate`)
 
-**Tracker:** CHANGES_REQUESTED (re-review r3, 2026-12-07, opus) — R2-1 resolved (no copper on plain renders), but the exact-match palette rule makes R3-1 (MUST): after the 1600 px resize, lines and numbers fade to pale grey on 5/15 drawings and the highlight shows 1–35 copper pixels on all 15 (try-out sideboard fades when highlighted). Two fixes spent; owner card 1 in the r3 handoff.
+**Tracker:** APPROVED (orchestrator 2026-12-07, after re-review r3; R3-1 carried to ID2·U0, owner card answered: defer)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
