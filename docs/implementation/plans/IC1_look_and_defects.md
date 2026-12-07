@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC1 — Look and defects after first use
 
-**Tracker:** BLOCKED (2026-12-07, codex — four units implemented; C8(d)'s required tool-boundary test is outside Unit 3's file perimeter)
+**Tracker:** IMPLEMENTED (2026-12-07, codex r1 + orchestrator C8(d) tool-boundary test; awaiting review)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -226,7 +226,7 @@ New: `crates/core/src/mechanisms/dimension_guide.rs` (SL.1–SL.3 functions; `me
 ic1_line_editor.test.tsx`. Edited: `crates/core/src/{services/dimension_guide.rs, error.rs, mechanisms/mod.rs}`,
 `apps/desktop/src-tauri/src/{commands/dimension_guide.rs, lib.rs (specta_builder)}`, `apps/desktop/src/services/
 {dimensionGuide.ts, bindings.ts (generated)}`, `apps/desktop/src/features/settings/DimensionLineEditor.tsx`,
-`crates/testkit/tests/suite/illustrator/{mod.rs, id2_guide.rs (re-derived rows)}`.
+`crates/testkit/tests/suite/illustrator/{mod.rs, id2_guide.rs (re-derived rows)}`, `crates/research-tool/tests/tool/id2_guide.rs` (the C8(d) boundary test; orchestrator 2026-12-07), `apps/desktop/src/features/settings/__tests__/id3_line_editor.test.tsx` (re-derived rows).
 
 ### Core mechanisms (the only functions with unit tests)
 `mechanisms::dimension_guide::{is_height, starting_lines, next_free_row}`.
@@ -376,3 +376,9 @@ On the work Mac, with the signed build. A Redraw costs about $0.02 with low qual
   stopped at Apple Vision's model-load failure in `id1_clearing::id1_c2b_vision_cutout` (environmental under this plan);
   build, clippy, fmt, typecheck, and 1,775 desktop tests passed. The tracker remains blocked pending a perimeter
   correction and the C8(d) boundary test.
+- 2026-12-07, orchestrator: the C8(d) block is a plan perimeter gap, not a product question. Unit 3's Files list now
+  also permits `crates/research-tool/tests/tool/id2_guide.rs`. The orchestrator added
+  `id2_guide::ic1_c8d_guide_set_refuses_two_lines_on_one_place` there (through `psm_research_tool::run_with`:
+  exit 1, the message names Front, bottom, row 0, and `guide-show` is unchanged); `cargo test -p psm-research-tool
+  --test tool id2_guide` passes 4/4. The Vision row ran on the host: `cargo test -p psm-illustrate` passes 71/71,
+  `id1_c2b_vision_cutout` included. The implementer's handoff is set to DONE and the run resumes at review.

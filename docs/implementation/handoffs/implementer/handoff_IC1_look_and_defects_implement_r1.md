@@ -2,7 +2,7 @@
 plan: IC1_look_and_defects
 role: implement
 round: 1
-state: BLOCKED
+state: DONE
 date: 2026-12-07
 actor: codex
 ---
@@ -93,3 +93,9 @@ Earlier rows were re-derived in `id1_lines`, `id1_render`, `id2_calls`, `id2_gui
 ## ⚠ OWNER DECISIONS REQUIRED (0)
 
 None. The coordinator can amend the test perimeter for C8(d); there is no product decision to make.
+
+## Orchestrator note (2026-12-07)
+
+State changed BLOCKED → DONE. The C8(d) perimeter was amended in the plan's Review log, and the boundary test
+`crates/research-tool/tests/tool/id2_guide.rs::ic1_c8d_guide_set_refuses_two_lines_on_one_place` was added. It passes,
+and the Vision test passes on the host (71/71 illustrate engine tests). Reviewers: map C8(d) to that test.

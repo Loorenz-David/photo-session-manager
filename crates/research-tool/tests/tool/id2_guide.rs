@@ -110,3 +110,23 @@ fn id2_c6c_replacement_only_changes_its_item_type() {
     assert_eq!(serde_json::from_str::<Value>(&chairs).unwrap(), next);
     assert_eq!(serde_json::from_str::<Value>(&sideboards).unwrap(), initial);
 }
+
+/// IC1·C8(d) (SL.5, orchestrator 2026-12-07): two lines on one side and row in a view are refused at
+/// the tool boundary; the message names the view, side and row; the stored guide is unchanged.
+#[test]
+fn ic1_c8d_guide_set_refuses_two_lines_on_one_place() {
+    let a = app();
+    let baseline = input();
+    let path = file(&a, "guide.json", &baseline);
+    assert_eq!(call(&a, "guide-set", "Sideboards", Some(&path)).0, 0);
+    let mut bad = baseline.clone();
+    bad["views"][0]["lines"][1]["side"] = json!("bottom");
+    let path = file(&a, "taken.json", &bad);
+    let (code, message) = call(&a, "guide-set", "Sideboards", Some(&path));
+    assert_eq!(code, 1, "{message}");
+    assert!(message.contains("Front"), "{message}");
+    assert!(message.to_lowercase().contains("bottom"), "{message}");
+    assert!(message.contains("row 0"), "{message}");
+    let (_, shown) = call(&a, "guide-show", "Sideboards", None);
+    assert_eq!(serde_json::from_str::<Value>(&shown).unwrap(), baseline);
+}
