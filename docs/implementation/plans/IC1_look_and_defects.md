@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC1 — Look and defects after first use
 
-**Tracker:** IMPLEMENTED (2026-12-07, codex r1 + orchestrator C8(d) tool-boundary test; awaiting review)
+**Tracker:** CHANGES_REQUESTED (2026-12-07, opus review r1: B1 stacked line leaves a hole in the inner line; B1 arrow nudge in Place points changes the photo; B2 C3(a), C2(c), C2(e) tests)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -382,3 +382,14 @@ On the work Mac, with the signed build. A Redraw costs about $0.02 with low qual
   exit 1, the message names Front, bottom, row 0, and `guide-show` is unchanged); `cargo test -p psm-research-tool
   --test tool id2_guide` passes 4/4. The Vision row ran on the host: `cargo test -p psm-illustrate` passes 71/71,
   `id1_c2b_vision_cutout` included. The implementer's handoff is set to DONE and the run resumes at review.
+- 2026-12-07, opus review r1: **CHANGES_REQUESTED** (tree `8be74d37`; handoff
+  `handoffs/reviewer/handoff_IC1_look_and_defects_review_r1.md`). Perimeter = declared paths; Review-mode checks green
+  (illustrate 71+2, research lib 5, ic1_style 5, testkit illustrator 62, vitest settings+workspace 473, clippy, fmt).
+  Verified correct: HL snap (no reduction before it; C1(c) identity), LS in `line_svg` incl. stacked offsets (probe),
+  MIG read/save, SL service rules and import refusal, line editor, photo-choice closing, re-derived rows. Blocking:
+  **B1-1** `compose`'s number-gap clearing uses the stored row, so a stacked line cuts a number-sized hole into the
+  inner line (probe: extra 211-px hole; also runs with numbers off) — fix in `compose.rs`; **B1-2** the arrow-key
+  nudge in Place points now also steps the workspace photo, closing Place points and losing the points (probe) — fix
+  in `PlacePoints.tsx`/`DimensionStage.tsx` + one test; **B2-1** C3(a) test never reads the drawn offsets; **B2-2**
+  C2(c) test cannot tell ticks from arrowheads or see the gap; **B2-3** C2(e) test omits end boxes, number and right
+  line, one fixture instead of 15. 8 notes in `backlog_illustrator/IC1_look_and_defects.md`.
