@@ -254,3 +254,28 @@
 .guide-number { width: 64px; }
 .guide-end { display: flex; align-items: center; gap: 8px; }
 .guide-floor { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); white-space: nowrap; }
+
+/* ID3 U3 — Settings → Illustrator (design page §6). */
+.illustrator-settings { max-width: 720px; }
+.illustrator-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--border); }
+.illustrator-row-top { align-items: flex-start; }
+.illustrator-row-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.illustrator-row-text > span { font-size: 12px; color: var(--muted-foreground); }
+.illustrator-toggle { position: relative; width: 34px; height: 20px; border-radius: 999px; background: var(--muted); border: 1px solid var(--border); flex: none; transition: background 120ms; }
+.illustrator-toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--background); box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 120ms; }
+.illustrator-toggle[aria-checked='true'] { background: var(--primary); }
+.illustrator-toggle[aria-checked='true']::after { transform: translateX(14px); }
+.illustrator-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.illustrator-instruction { min-height: 110px; font-size: 12.5px; margin-top: 6px; }
+.illustrator-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.illustrator-examples { display: flex; gap: 8px; margin-top: 10px; }
+.illustrator-example { position: relative; width: 84px; height: 84px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.illustrator-example-art { width: 100%; height: 100%; }
+.illustrator-example-art img { width: 100%; height: 100%; object-fit: contain; }
+.illustrator-example > .template-icon-button { position: absolute; top: 2px; right: 2px; background: var(--background); }
+.illustrator-example-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-style: dashed; font-size: 11.5px; color: var(--muted-foreground); }
+.illustrator-example-add > svg { display: none; }
+.illustrator-example-add:disabled { opacity: 0.45; cursor: not-allowed; }
+.illustrator-models { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.illustrator-models h3 { font-size: 12px; font-weight: 600; margin-top: 4px; }
+.illustrator-models td, .illustrator-models th { padding: 2px 4px; text-align: left; font-weight: 500; }

@@ -35,11 +35,12 @@ const sections: { id: SettingsSection; label: string }[] = [
   { id: 'writer', label: 'Writer' },
   { id: 'shooting-templates', label: 'Shooting templates' },
   { id: 'dimensions', label: 'Dimensions' },
+  { id: 'illustrator', label: 'Illustrator' },
 ];
 
 export function SettingsNav({ active, showResearch, onSelect }: { active: SettingsSection; showResearch: boolean; onSelect: (section: SettingsSection) => void }) {
   return <nav aria-label="Settings sections" className="settings-nav">
-    {sections.filter(section => showResearch || (section.id !== 'research' && section.id !== 'writer')).map(section =>
+    {sections.filter(section => showResearch || (section.id !== 'research' && section.id !== 'writer' && section.id !== 'illustrator')).map(section =>
       <button key={section.id} type="button" aria-current={section.id === active ? 'page' : undefined} onClick={() => onSelect(section.id)}>
         {section.label}
       </button>)}
