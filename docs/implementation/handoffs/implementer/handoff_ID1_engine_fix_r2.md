@@ -2,7 +2,7 @@
 plan: ID1_engine
 role: fix
 round: 2
-state: BLOCKED
+state: DONE
 date: 2026-12-07
 actor: codex
 ---
@@ -33,6 +33,11 @@ actor: codex
 - `crates/illustrate/tests/engine/id1_render.rs`
 - `docs/implementation/plans/ID1_engine.md`
 - This handoff
+
+## Orchestrator note (2026-12-07)
+The block was environmental only. The orchestrator ran `cargo test -p psm-illustrate` on the host: **54 passed, 0
+failed** (incl. `id1_clearing::id1_c2b_vision_cutout`, Apple Vision works outside the Codex sandbox) and committed the
+fix as `a5494f5f`. State set to DONE so the re-review runs.
 
 ## Checkpoint SHA
 
