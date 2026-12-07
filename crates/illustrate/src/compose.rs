@@ -1,4 +1,5 @@
 use crate::{
+    encode::{MAX_COLOURS, reduce_colours},
     layer::{DrawnLine, FONT_MEDIUM, FONT_REGULAR, line_svg},
     mask::PxBox,
 };
@@ -56,27 +57,11 @@ pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -
     options.fontdb_mut().load_font_data(FONT_REGULAR.to_vec());
     options.fontdb_mut().load_font_data(FONT_MEDIUM.to_vec());
     let tree = resvg::usvg::Tree::from_str(&svg, &options).expect("engine-produced SVG");
-    let mut pixmap = resvg::tiny_skia::Pixmap::new(w, h).expect("canvas");
+    let mut canvas = RgbaImage::new(w, h);
     for y in 0..drawing.height() {
         for x in 0..drawing.width() {
-            let p = drawing.get_pixel(x, y);
-            let c = resvg::tiny_skia::ColorU8::from_rgba(p[0], p[1], p[2], p[3]).premultiply();
-            pixmap.pixels_mut()[((y + margin) * w + x + margin) as usize] = c;
+            canvas.put_pixel(x + margin, y + margin, *drawing.get_pixel(x, y));
         }
-    }
-    resvg::render(
-        &tree,
-        resvg::tiny_skia::Transform::default(),
-        &mut pixmap.as_mut(),
-    );
-    let mut out = RgbaImage::new(w, h);
-    for (i, p) in pixmap.pixels().iter().enumerate() {
-        let c = p.demultiply();
-        out.put_pixel(
-            i as u32 % w,
-            i as u32 / w,
-            Rgba([c.red(), c.green(), c.blue(), c.alpha()]),
-        );
     }
     let edge = opts.max_edge.max(1);
     let (ow, oh) = if w >= h {
@@ -90,5 +75,48 @@ pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -
             edge,
         )
     };
-    imageops::resize(&out, ow, oh, imageops::FilterType::Lanczos3)
+    // Reserve room for the line layer in the final 16-colour image. The drawing is
+    // reduced before the lines are rendered, so its greys cannot become line ink.
+    let line_colours = if lines.iter().any(|line| line.highlight) {
+        3
+    } else {
+        2
+    };
+    let mut out = reduce_colours(
+        &imageops::resize(&canvas, ow, oh, imageops::FilterType::Lanczos3),
+        MAX_COLOURS - line_colours,
+    );
+    let mut layer = resvg::tiny_skia::Pixmap::new(ow, oh).expect("line canvas");
+    let scale_x = ow as f32 / w as f32;
+    let scale_y = oh as f32 / h as f32;
+    resvg::render(
+        &tree,
+        resvg::tiny_skia::Transform::from_scale(scale_x, scale_y),
+        &mut layer.as_mut(),
+    );
+    let ink = [38, 38, 38, 255];
+    let halo = [255, 255, 255, 255];
+    let highlight = [178, 107, 57, 255];
+    let colours = if lines.iter().any(|line| line.highlight) {
+        &[ink, halo, highlight][..]
+    } else {
+        &[ink, halo][..]
+    };
+    for (index, pixel) in layer.pixels().iter().enumerate() {
+        let pixel = pixel.demultiply();
+        if pixel.alpha() <= 127 {
+            continue;
+        }
+        let rgb = [pixel.red(), pixel.green(), pixel.blue()];
+        let nearest = colours
+            .iter()
+            .min_by_key(|colour| {
+                (0..3)
+                    .map(|channel| (rgb[channel] as i32 - colour[channel] as i32).pow(2))
+                    .sum::<i32>()
+            })
+            .expect("line palette");
+        out.put_pixel(index as u32 % ow, index as u32 / ow, Rgba(*nearest));
+    }
+    out
 }
