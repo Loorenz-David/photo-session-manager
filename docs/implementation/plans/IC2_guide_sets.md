@@ -363,3 +363,19 @@ On the work Mac, with the signed build. A drawing costs about $0.02 (low quality
 
   DROP: B2-1's `set_lines` half has no non-zero before (backlog). Fix budget spent: the orchestrator decides
   (`FIX2_AUTHORISED` or a card). Review r1's owner card 1 still pending.
+- **2026-12-07, orchestrator ruling on re-review r2.** FIX2_AUTHORISED: R2-1 only, exactly as the re-review's
+  correction says. With `auto` off, `redraw_lines` must not skip a view that has an unanswered named spot. It falls
+  through to GS.7 (b)'s no-call path (`place_lines` → recompose → `store_redrawn(.., "lines")`), leaving the spot
+  `Unplaced`, so the card shows `needs_points` "Show where …" with **Place points**, and the snapshot is written so
+  value redraws resume. Adjust the code comment and the `docs/guide/02_architecture.md` GS.7 clause. Change
+  `ic2_c7c_auto_off_new_named_spot_queues_nothing` to expect `needs_points` with that reason, no run, 0 spots calls,
+  and a later value change that is shown on the drawing. Files: `crates/research/src/illustrator/actions.rs`,
+  `crates/testkit/tests/suite/illustrator/ic2_sets.rs`, `docs/guide/02_architecture.md`, this plan's Tracker and
+  Review log, the fix handoff. Nothing else.
+- **2026-12-07, orchestrator answer to review r1's card 1 (Original guide edits redraw existing drawings): (a), as
+  built. No code change.** The owner delegated card answers to the intention's direction. 08D §16 item 6 says
+  everything a set does not change "follows the Original, including later edits". The owner is tuning guides now and
+  needs to see an edit on the drawings without paying for a Redraw. The recompose is free; a new named spot costs one
+  spots call (about $0.003) and is gated by `auto`. Nothing reaches the shop behind the owner's back: a published item
+  shows "Changed after publishing", and only the owner's Publish replaces its drawings. The narrative states this
+  under "Choices made for you", so the owner can still ask for (b).
