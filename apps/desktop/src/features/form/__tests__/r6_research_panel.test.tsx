@@ -60,7 +60,7 @@ function step(seq: number, kind: string, extra: Partial<ResearchStep> = {}): Res
 function status(extra: Partial<ResearchStatus> = {}): ResearchStatus {
   return { reason: null, run: null, steps: [], fields_filled: 0, to_review: 0, can_run: false, wait_ends_at: null, queue: null, ...extra };
 }
-const run = (state: string, extra: Partial<NonNullable<ResearchStatus['run']>> = {}) => ({ id: 1, state, trigger: 'arranged', stage_reached: null, error: null, ...extra });
+const run = (state: string, extra: Partial<NonNullable<ResearchStatus['run']>> = {}) => ({ id: 1, cost_micro_usd: 0, state, trigger: 'arranged', stage_reached: null, error: null, ...extra });
 
 const panel = (s: ResearchStatus | null, props: Partial<Parameters<typeof ResearchPanel>[0]> = {}) =>
   render(<ResearchPanel status={s} fields={[]} focusKey={null} onFocus={() => undefined} onRun={async () => undefined} onAcceptAll={async () => undefined} onClose={() => undefined} {...props} />);
@@ -201,7 +201,10 @@ it('a18_c5a_header_to_review_lists_the_fields_opens_the_panel_and_hides_at_zero'
     field(def('maker', 'Maker'), ai('maker', 'Carl Hansen', { ai_status: 'accepted' })),
     field(def('model', 'Model'), ai('model', 'CH24', { ai_status: 'accepted' })),
   ]));
-  vi.mocked(acceptSuggestion).mockResolvedValue(ai('designer', 'Hans J. Wegner', { ai_status: 'accepted' }));
+  vi.mocked(acceptSuggestion).mockImplementation(async (_item, key) => ai(key, key === 'designer' ? 'Hans J. Wegner' : 'Carl Hansen', { ai_status: 'accepted' }));
+  // CR22 (IA5 (a) by answer): no form read follows a decision, so each suggestion is accepted here.
+  fireEvent.click(within(list).getAllByRole('button', { name: 'Accept' })[0]);
+  await waitFor(() => expect(screen.getByRole('button', { name: '1 to review' })).toBeInTheDocument());
   fireEvent.click(within(list).getAllByRole('button', { name: 'Accept' })[0]);
   await waitFor(() => expect(screen.queryByRole('button', { name: /to review$/ })).not.toBeInTheDocument());
 });

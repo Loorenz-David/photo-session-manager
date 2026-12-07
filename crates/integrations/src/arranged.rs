@@ -6,11 +6,6 @@ use psm_core::{
 
 use crate::AppHandles;
 
-pub struct ArrangedNext {
-    pub next_session_id: Option<i64>,
-    pub research_queued: bool,
-}
-
 pub struct PublishResearchPreview {
     pub preview: PublishPreview,
     pub researching: Vec<bool>,
@@ -20,7 +15,10 @@ fn sessions(app: &AppHandles) -> SessionsService<'_> {
     SessionsService::new(app.store.as_ref(), app.clock.as_ref()).with_events(app.events.as_ref())
 }
 
-fn mark(app: &AppHandles, session_id: i64) -> Result<bool> {
+/// "Arranged" (R11; book 11 decision 3, CR21): the session marked arranged (first press only) and
+/// research queued; answers whether a run was queued. No next session is looked for (the Sessions
+/// page opens at the tap).
+pub fn arrange(app: &AppHandles, session_id: i64) -> Result<bool> {
     sessions(app).arrange(session_id)?;
     match &app.research {
         Some(research) => match research.arranged(session_id) {
@@ -34,21 +32,13 @@ fn mark(app: &AppHandles, session_id: i64) -> Result<bool> {
     }
 }
 
-pub fn arrange_and_next(app: &AppHandles, session_id: i64) -> Result<ArrangedNext> {
-    let research_queued = mark(app, session_id)?;
-    Ok(ArrangedNext {
-        next_session_id: sessions(app).next_unarranged(session_id)?,
-        research_queued,
-    })
-}
-
 pub fn preview_for_publish(
     app: &AppHandles,
     session_ids: &[i64],
 ) -> Result<PublishResearchPreview> {
     for &session_id in session_ids {
         if sessions(app).get(session_id)?.session.arranged_at.is_none() {
-            mark(app, session_id)?;
+            arrange(app, session_id)?;
         }
     }
     let preview = app

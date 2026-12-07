@@ -34,6 +34,9 @@ pub trait CaptureSink: Send + Sync {
     /// The FTP receiver accepted a connection on this Mac's address `local` (P68: the address the
     /// camera uploads to).
     fn connection_accepted(&self, _local: std::net::IpAddr) {}
+    /// CR19 NR5: the camera reported no exposure for this capture within its bound. Every sink that
+    /// delegates to another must forward it (the default does nothing).
+    fn capture_not_taken(&self, _capture_id: &CaptureId) {}
 }
 pub trait ArrivalSource: Send + Sync {
     fn via(&self) -> Link;

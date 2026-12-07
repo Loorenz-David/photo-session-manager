@@ -33,7 +33,7 @@ const FIELDS = [
 ];
 const container = (id: number, shoot_no: number, example_path: string | null = null) => ({
   id, final_no: shoot_no, shoot_no, example_file: example_path ? 'x.jpg' : null, example_path,
-  presets: { split: false, shape: null as string | null, zoom: 0 }, name: null as string | null, description: null as string | null,
+  presets: { split: false, shape: null as string | null, zoom: 0, frame_position: { x: 50, y: 50 } }, name: null as string | null, description: null as string | null,
 });
 const template = (first: string | null = '/templates/ex1.jpg'): Template => ({ id: 8, item_type: TYPE, containers: [container(11, 1, first), container(12, 2)] });
 const dim = (id: number, attribute_key: string) => ({ id, attribute_key, label: null, hint: null, required: true, field_missing: false });

@@ -1,0 +1,270 @@
+# STATUS — corrections of 28 November (changelog A35)
+
+Running log of the corrections track on branch `feature/corrections`, worktree
+`~/Desktop/Developer/Photo-Session-Manager-corrections` (made from `origin/main` at `3428c782`, after PR #33). The main
+tracker `STATUS.md` and other tracks' files are not edited by this track. Wake prompt:
+`docs/process/prompts/wake_orchestrator_corrections.md`.
+
+## Where things stand
+- **2026-11-28:** owner's notes after real use, organised into nine corrections and answered (source link = list or
+  single by shop type; asked once per page; no Claude Design). Recorded as changelog **A35** with amendments in 08A,
+  08B MC-A4, 07, 07A MC-10, 04 S-H. Planning prompt written:
+  `docs/implementation/prompts/reviewer/corrections_plan_r1.md`. Not started: CR1–CR3.
+- **2026-11-28 planner done** (Opus, handoff `handoffs/reviewer/handoff_corrections_plan_r1.md`, 0 owner cards): master plan
+  + CR1 (3 units, 9 criteria, 37 rows), CR2 (4 units, 11, 53), CR3 (4 units, 14, 59); projection off. Findings: cost
+  records deleted by retention after 30 days → permanent cost ledger; Shopify `list.url` not writable → mapped to Tags;
+  three late header items (arrange, export/publish, progress); internal ids in two step texts. To fold into the book
+  when landed: 07A MC-13 (`list.url`), 08B MC-A8/MC-A11 (cost ledger). Map relayed.
+- **Owner go (2026-11-28):** Codex at 100 %; the owner has resets to use, so when Codex runs out **stop and tell the
+  owner** (no Opus fallback): runner switch `PSM_CODEX_OUT=stop` (flow log v1.8). Every launch of this track sets it.
+- **Owner away (2026-11-28):** "i will leave you running … you can resolve any questions or clarifications with the plan
+  and intention" → run CR1 → CR2 → CR3 without waiting between milestones; answer blocked sessions from A35, the book
+  and the plan; stop only for Codex out of usage or a material semantic change (card).
+
+- **CR1 implement r1 (15:35–16:05, Codex Sol medium): BLOCKED on file lists only.** U1 header (`f0d3395e`), U2 batch
+  publish (`b6230099`), U3 spending except C9 run cost (`d68047a1`). Blocks: `RunView` initialiser in `writer/api.rs`
+  outside U3's list; `p01_storage_identity` exact table list and `p09_export_action` mock broken by declared additions;
+  HD1 still reads remote pictures/cleared over all sessions. Resolved by the orchestrator from the plan's contracts:
+  master plan §3 **Perimeter rule** (for CR1–CR3) and a Continuation block in CR1 (finish C9, HD1 one-session reads,
+  the two tests, full gate). Attempt archived; CR1 relaunched.
+- **CR1 APPROVED (2026-11-28 17:27).** Continuation implement 17:01–17:14 (Codex Sol, `6e991530`); review r1
+  CHANGES_REQUESTED (two small: stage names in AI spending, a too-loose width test); fix r2 (Luna) done but its commit was
+  refused by the sandbox's git lock (implement sessions commit fine; fix sessions did not) — orchestrator committed it
+  (`599d216a`), handoff DONE, `RESUME=1`; re-review r2 APPROVED. Narrative relayed. Notes in `backlog_corrections/`.
+  Open note for later: a deleted session's AI cost drops out of totals.
+- **CR2 APPROVED_WITH_NOTES (2026-11-28 18:04).** Implement 17:28–17:58 (Codex Sol), review r1, no fix. Page pinch via
+  WKWebView magnification wired (log `allowed=true`), not yet tried on a real trackpad (owner try-out step 2). Notes:
+  Keep link hover wording, settings hint, google country domains. Narrative relayed.
+
+- **CR3 APPROVED_WITH_NOTES (2026-11-28 19:55).** First attempt (Codex Sol) cut by Codex usage at 18:07; owner: "you
+  can continue using claude" → archived, relaunched with `PSM_IMPLEMENTER=claude` (Opus). Implement 19:00–19:47 (four
+  units, `87ffd546`…`601f6732`), review r1, no fix. Notes in `backlog_corrections/CR3_photos_while_checking.md`; the
+  first one matters: **the Observe/Condition instructions never say a read's `photos` holds call indexes** (while the
+  mention rule says labels) → "From photos" chips can name the wrong photos; one sentence + `INSTRUCTIONS_VERSION` 5.
+  Owner told; first item of the next correction round. Narrative relayed.
+- **Wrap-up (2026-11-28):** book folded: 07A MC-13 row `list.url` → `tags`; 08B MC-A8/MC-A11 cost ledger
+  `research_call_costs` kept by retention (deleted-session gap stated as open). Guide 01 pending rows for both
+  removed. Branch pushed; PR #34 to `main` opened; waiting for the owner.
+
+- **Owner 2026-11-29:** will test only when complete; two more before the work Mac: (10) the "From photos" numbering,
+  (11) "deleting a session takes its AI cost out of the totals — this shouldn't because that cost has been paid".
+  Recorded as **A35 follow-up (10), (11)** (changelog; 08B MC-A4, MC-A8, MC-A11). Cause of (10): contract EK1 asked for
+  call indexes while PM2's mention rule asks for form labels. Planning prompt
+  `prompts/reviewer/corrections_plan_r2.md` → milestone CR4, then run on Claude. PR #34 stays open; it gets CR4.
+
+- **CR4 planned (2026-11-29, Opus planner, handoff `handoff_corrections_plan_r2.md`, 0 owner cards):** 2 units, 10
+  criteria, 22 rows. Found beyond the prompt: marking photos and condition-note photo also came back as positions
+  (→ labels); Condition units were reusable across instruction versions (→ same-version precondition; book row 08B
+  MC-A7 to fold); SQLite reuses deleted ids, so the CR1 ledger keyed by `call_id` could overwrite a paid row (→
+  surrogate key, detached rows); "earlier runs" of a deleted session also dropped (→ backfilled once as ledger rows).
+
+- **CR4 APPROVED_WITH_NOTES (2026-11-29 08:33).** Implement 08:00–08:27 (Opus), review r1, no fix. Notes: the
+  schema `description` keyword not yet seen live by OpenAI (owner's first run is the check); nothing rebuilds a run's
+  remainder after the one-time backfill (guide 04 row names the rule); plan totals not derived from the fixture
+  (lesson for planners). Book folded: 08B MC-A7 same-version reuse; guide 01 pending row removed. Narrative relayed;
+  PR #34 updated. Owner tests the whole branch, then the work Mac.
+
+- **Work-Mac build (2026-11-29 10:00):** owner: the Desktop zip (25 Nov) predates the phone integration. Sidecar
+  rebuilt against the Sony SDK (`tools/sidecar/build.sh --sdk …/CrSDK_v2.02.00_Mac`; the worktree's copy was a stub and
+  the sidecar changed for LV1/LV5), `npm run tauri -- build --bundles app` from `feature/corrections` @ `5543feb9`,
+  zipped to `~/Desktop/Session Manager.zip`; old zip kept as `Session Manager (before corrections).zip`.
+
+- **Owner on the work Mac (2026-11-29):** live preview lags over time, missing for long stretches, few frames; help
+  texts over the preview take space ("i need a smooth experience and reliable"). Log read (owner's copy
+  `~/Downloads/logs 2/psm.2026-11-29.log`): camera Wi-Fi dropped at 09:19 and 10:17 (`NetworkErrorOccurred`, 0x8207,
+  not found; owner power-cycled ~09:50), camera fps 20 → 7–12 while phones watched, up to ~900 skipped/min to phones,
+  9 `idle` closes, pairings 1 and 3 at once. Owner: "if you place the correct logs to find the culprits i can run a
+  fresh real work test"; alternative to weigh: keep the phone's picture off the shared Wi-Fi. Recorded as changelog
+  **D22**; planning prompt `prompts/reviewer/corrections_plan_r3.md` → CR5 (measurements + no help texts), then a new
+  work-Mac build (sidecar `--sdk`).
+
+- **Owner (2026-11-29):** "wireless is the way to go" — no cables while moving around (camera USB exists but is not
+  used); a Wi-Fi travel router only if the measured session shows Wi-Fi overload; otherwise keep the setup as is.
+  → CR5's try-out drops the Ethernet stretch (amend the plan when the planner returns); keep the one-phone stretch.
+
+- **CR5 planned (2026-11-29, Opus planner, handoff r3, 0 owner cards):** 2 units, 9 criteria, 29 rows. Found: a
+  "repeat" is a local SDK copy (lab: ≤ 1 ms, no air time), so repeats do not explain the fps drop; the sidecar measured
+  pull time and dropped it, and the window before a stop was lost (→ a `final` stats line); pings get numbers for
+  round trip; Mac Wi-Fi via CoreWLAN (objc2 already in the lock; not probed live). Try-out cable stretches removed by
+  the orchestrator (owner: wireless only).
+
+- **CR5 APPROVED_WITH_NOTES (2026-11-29 13:07).** Implement 12:24, review r1 CHANGES_REQUESTED (the phone's reconnect
+  report kept the last failed attempt instead of the original drop), fix r2, re-review APPROVED. Notes: the Mac does not
+  rate-limit `client_stats`; a doubled stop writes `final` twice (pre-existing). Narrative relayed. Work-Mac build:
+  sidecar `--sdk` rebuilt 13:08, app build running; morning zip kept as `Session Manager (29 Nov morning).zip`.
+
+- **Measured session (owner, 2026-11-29 12:33–12:49Z; log `~/Downloads/psm.2026-11-29.log`).** "a bit better … still
+  lags"; a photo landed on the next template shot; wants a visible gradient loading on photo containers. Two
+  investigations (orchestrator-spawned agents, verified): (1) wrong shot = `match_late_exposure` runs on every exposure,
+  any session, 300 s window → claimed stray files filed with no session → chain of arrivals bound at arrival (P57
+  backlog note predicted it); (2) lag = camera fps 19 → 14 (low 9) while each ~50 MB RAW uploads over the camera's
+  Wi-Fi; Mac Wi-Fi strong; Mac→phone 0.5 % skipped; one hidden-page drop; helper LM1 fields empty from a C++
+  dangling-temporary bug (`live_runner.cpp:46`), not a stale helper. Recorded as changelog **D23**; planning prompt
+  `prompts/reviewer/corrections_plan_r4.md` → CR6.
+
+- **Owner (2026-11-29):** switches the camera from RAW size M to **RAW S** ("not much difference for what I'm doing");
+  will also try a stretch **with the cable** to compare. → CR6 try-out: note the RAW S change and a cable stretch
+  (owner's own test; the app stays wireless-first). Amend the plan's try-out when the planner returns.
+
+- **CR6 planned (2026-11-29, Opus planner, handoff r4, 0 owner cards):** 3 units, 12 criteria, 30 rows; contracts LR
+  (late-report match), SW (sweep), PB (playout buffer), CK, LM6a, RV, HC, LM1a. Bounds chosen: 15 s late report,
+  150 ms playout delay, 3 s probe. Try-out amended by the orchestrator with the owner's RAW S switch and a cable stretch.
+
+- **CR6 APPROVED_WITH_NOTES (2026-11-29 15:12).** Implement 14:35–15:06 (Opus), review r1, no fix. Orchestrator checked
+  the helper fix (`live_runner.cpp:45` names the window) and the build id (`--sdk` build reports `6e4f272f` = HEAD).
+  Notes: `emit_stats` reached by no automated test (the next real log is the check); helper copy maybe refreshed at
+  every start (the new log line will show). Work-Mac build running; previous zip kept as `Session Manager (29 Nov
+  afternoon).zip`.
+
+- **Zip delivered (2026-11-29 ~15:15):** `~/Desktop/Session Manager.zip` (CR6, sidecar build `6e4f272f`).
+
+- **Owner (2026-11-29, after trying the previous version again):** iPhone did not lag, an Android phone struggled
+  (read the next log per phone). New decisions, asked and answered in chat: (1) **simplified view** setting on the
+  phone (no text on live; guides, split line, opacity % while sliding, camera notice while it lasts, focus point until
+  focused stay); (2) **double-tap returns to basic**, opacity reset to 35 % (locked or not); (3) **move a template
+  shot's crop** (frame position); (4) **property rules** for templates: a rule changes framing and which shots,
+  narrowest wins, stores only differences, equals + number ranges, properties from the Mac/Shopify/session creation;
+  a shared mechanism reused later by the wireless measurement recording. Recorded as 10J **LV-D22**, 10G §3 frame
+  position and **§11**, changelog **D24**, **D25**. CR7 = (1)–(3) (prompt `corrections_plan_r5.md`); property rules
+  planned after the owner says whether the rule editor gets a Claude Design first.
+
+- **CR7 planned (2026-11-29, Opus planner, handoff r5, 0 owner cards):** 3 units, 11 criteria, 30 rows. Preview hold
+  shows the template over the photo (not live) → book LV-D22 wording corrected by the orchestrator. Owner: rule editor
+  built from the description in the simple style (no Claude Design); condition = property → condition → value pickers
+  (10G §11 rule 6). Property rules planned after CR7 (not concurrently: same worktree).
+
+- **CR7 APPROVED_WITH_NOTES (2026-11-29 21:29).** Implement 20:57–21:21 (Opus), review r1, no fix. Notes: a crop drag
+  released within 300 ms of moving the zoom slider can be lost (backlog); planner survey slips (lesson folded into the
+  r6 prompt). Not yet: the Mac session view and Template window show examples uncropped.
+
+- **Property rules planned (2026-11-30, Opus planner, handoff r6, 0 owner cards):** CR8 (3 units, 23 criteria, 70 rows)
+  + CR9 (3 units, 13 criteria, 32 rows). Found: a photo's place is stored as a position, so a rule change mid-session
+  re-numbers placed photos by their own shot (nothing moves); a left-out shot's photo stays in Main after the shots,
+  marked differing; a field change on the Mac now refreshes the phone. Delegated (accepted by the orchestrator under
+  the owner's overnight authorisation, all within 10G §11): an AI suggestion picks no rule until accepted; a removed
+  field or unconvertible unit makes the rule not apply (type template, shown in the Template window); read-back
+  "Table where Extensions is 2"; the New session step shows only for types whose rules use fields, prefilled.
+
+- **CR8 APPROVED_WITH_NOTES (2026-11-30 01:29).** Implement 00:50–01:24 (Opus, effort high), review r1 (thorough: 70
+  rows checked, perimeter clean), no fix. Notes: `template.rule` line logged before commit (backlog); RE1 stale option
+  rule → folded into the master plan RE1 by the orchestrator before CR9.
+
+- **CR9 APPROVED (2026-11-30 02:03).** Implement 01:2x–01:52, review r1 → one fix (unticking the last option/removing
+  the last word saved nothing, so the rule kept matching the old value; now kept as unfinished "Pick a value" and not
+  applied), re-review r2 APPROVED. Backlog: comma decimals not taken; empty property picker without a reason.
+  Work-Mac zip built for the morning.
+
+- **Owner (2026-11-30 morning), after first use of the rule editor:** could not find how to edit the template again once
+  a rule was open (cards identical, Rules list below). Decided (10G **§12**, changelog **D26**): rules shown as **sets**,
+  Original first (empty, permanent); a set bar above the cards (prev/next + list); × = Delete shot vs Leave out in this
+  set; **own final and shooting order per set**; property picker = **every field** of the type's form, **is any of** for
+  all with the field's values loaded and made-up values allowed; **side-by-side comparison** with any shot of another
+  item type's template (editor aid). Planning prompt `corrections_plan_r7.md` (with CR7/CR8/CR9 carry-overs).
+
+- **Rule sets planned (2026-11-30, Opus planner, handoff r7, 0 owner cards):** CR10 + CR11. Reading accepted by the
+  orchestrator: "own order" starts when the Original's shots are reordered inside the set (placing an added shot keeps
+  following the Original); reordering a set with a session open moves no placed photo.
+
+- **CR10 APPROVED_WITH_NOTES (2026-11-30 10:09).** Implement 09:30–10:03, review r1, no fix. Notes: set-priority drag in
+  the popover list only tested via onDragEnd (owner try-out A18 is the check); planner lessons (phone shots list in
+  shooting order since PH6; carry over CR9 name-clear row).
+
+- **CR11 APPROVED_WITH_NOTES (2026-11-30 10:42).** Implement 10:10–10:36, review r1, no fix. Notes: money typed values
+  not checked in the editor; compared picture ~12 px narrower (CSS; owner try-out A22); dedupe rules differ (harmless).
+
+- **Owner, after a real work day with CR11 (2026-11-30 evening; 10J LV-D23, 10G §12 rule 6 amendment, changelog D27).**
+  Phone feels slow in workflows → instant actions settled in the background; the live frame at the exposure as the
+  photo's **quick picture** on phone and Mac (croppable; owner dropped the RAW built-in JPEG step); fewer trips; fixes
+  (first reconnect after a drop, session open without waiting for Capture One, storage warning told once, live-freeze
+  measurement); compare crop previews together. Log read on the Mac (not copied): ≈13 s shutter → photo on phone, 952
+  session reads (235 duplicates), photos all in the right shot, live ≈17 fps / ≈165 ms. Owner: no Shopify store
+  locations needed; checks the deferred Shopify picture tomorrow. Planning prompt `corrections_plan_r8.md`.
+
+- **Instant phone planned (2026-11-30, Opus planner, handoff r8, 0 owner cards):** CR12_fewer_trips_and_fixes,
+  CR13_instant_actions, CR14_quick_picture. Readings accepted by the orchestrator: framing on the quick picture opens
+  once the photo's file reached the Mac (≈1–5 s); "missing images" treated as unchangeable like a deleted product; the
+  embedded-JPEG job keeps running (its `original.jpg` feeds the AI photo reads) but is no longer shown in between — the
+  owner's "no need of the small jpeg" is read as "not shown", the extraction is a cheap byte copy. Found by the planner:
+  the 75 s is macOS's connect timeout to a camera that is off (a 3 s check first); session open already filed at once
+  (only the screen waited); a fixed 1 s look before each filed photo (skipped for ledger-filed files).
+
+- **CR12 APPROVED_WITH_NOTES (2026-12-01 06:45).** Implement 2026-11-30 19:10–19:48 (U1–U4; cut off by the usage
+  limit in U5), resumed 2026-12-01 with a resume note (`.pipeline/runs/CR12_resume_note.md`) → U5 + close 06:38; review r1
+  via `RESUME=1`, no fix. Notes folded: DF3 `blocked_missing`, DF4 gap window wording (master plan), phone capture not
+  yet through `SessionSync.act` → CR14 carry-over; C12(c) test reads the last op early (re-check when
+  `CAPTURE_TARGET_ORDER` changes); planner lesson: list earlier tests that time arrivals or compare whole messages.
+
+- **CR13 APPROVED_WITH_NOTES (2026-12-01 07:31).** Implement 06:45–07:25, review r1, no fix. Notes: capture holds the
+  pairing's turn, composition revision +1 on re-apply, parity case 23 starts from the default → CR14 carry-over; plan
+  lessons (list earlier tests reading a changed shared reader/sending order; check each row's input against PL1/SY3).
+
+- **CR14 APPROVED_WITH_NOTES (2026-12-01 08:17).** Implement 07:32–08:12, review r1, no fix. Notes: an orphan quick
+  file after a crash between file and row; the phone's own frame leaves early when the Mac kept none; **the shutter waits
+  behind an action already on its way** (owner try-out: if felt, let `capture` skip the queue); the Mac's sweep inverts in
+  the dark theme; `previews.rs` `?` after commit can skip events.
+
+- **D28 (2026-12-01 midday).** Owner tried CR14 in real work (log `psm.2026-12-01.log`, cut at 3 MB at 10:31 local, and
+  research export of 19 runs, both read on the Mac, not copied). Causes: Mac asset scope lacks the quick folder; framing
+  opened only on arrival (≈10 s); shutter queued behind pending actions + pairing turn + full-session answers (0.6 s avg,
+  >1 s 134×, max 3.1 s) + capture autofocus ≈0.33 s; picked product keeps only sku/barcode/type/title (shop values read
+  only by FormDialog; AI rows skip the shop's value); writer check missed "nick"/"discolouration". Owner answers: no
+  second focus after tap-to-focus ("yes"); photos show the piece as sold; new upholstery has no marks; "Completely
+  restored" = usual work; writer decides upholstery material from photos until a shop field exists. Book: 10J LV-D24,
+  10G §13, 08A §7, 08C §6/§7, 09 amendment, changelog D28. Planning prompt r9 → CR15–CR17; planner started.
+
+- **CR15, CR16, CR17 APPROVED_WITH_NOTES (2026-12-01 13:16, 13:59, 14:42).** Chain run on Claude, review r1 each, no fix.
+  Notes: a phone view takes the store lock ≈5×, the build itself ≈1 ms (0.6 s answers likely store waits; read
+  `phone.view` lines next); Mac Compose may refuse one save (409) while the photo lands mid-edit; carry-over in its own
+  transaction; Reset on a quick picture = default framing; short damage stems ("ring", "mark", "slag", "lös") match
+  inside words (follow-up: word-start for ≤4 letters); barcode search unconfirmed + one extra Shopify request per search.
+
+- **CR18 APPROVED_WITH_NOTES (2026-12-01 15:48, fix r2).** Quit bounded (4 s clean, 6 s forced), helper ends with the
+  app, leftovers ended, installer, `tools/release/release.sh`, signing identity script (owner runs it once).
+- **D30 (2026-12-01 ~16:00).** Owner: shutter after tap-to-focus did not fire, yet the shot moved on (CR15 af=false =
+  35 ms full press with the tap's focus already released). Also: greater/less/equal for set conditions (Quantity and
+  Extension Quantity are choice fields with numeric options). Book 10J LV-D25, 10G §14; prompt r11 → CR19 (planner +
+  run chained).
+
+- **CR19 APPROVED_WITH_NOTES (2026-12-01 16:58).** Focus held after tap (≤10 s), retry with AF after no exposure,
+  shot advances only on exposure, "The camera did not take the picture"; number tests on numeric choice fields.
+  Notes: an SDK-refused press gives no Mac toast/retry; retry tail test not discriminating. **Release:** owner made the
+  signing identity; `release.sh --sdk` failed at step 4 (runs the bundled helper, which cannot load libCr_Core outside
+  its installed copy) → orchestrator checked signer (`Authority=Session Manager Local Signing`) and helper build
+  (`strings` = HEAD 2fc6b1099189) by hand and packed with `--package`. Follow-up: step 4 must read the build id
+  without running the helper.
+
+## Milestones
+| Id | What it changes | State |
+|---|---|---|
+| CR1_quick_fixes | header that does not move; publish a selection straight to the photo confirmation; AI spending in Settings | APPROVED |
+| CR2_search_window | trackpad zoom (shared); research links open in the search window; source-link field with Keep link and ask-once | APPROVED |
+| CR3_photos_while_checking | large photo view in the form, right-click Search, photo numbers; AI photo mentions with hover preview; evidence kind per value | APPROVED |
+| CR4_photo_numbers_and_paid_cost | one photo numbering for "From photos"; a deleted session's paid AI cost stays counted | APPROVED |
+| CR5_live_measurements | each hop of the live picture measured every 10 s (camera, Mac Wi-Fi, each phone, the phone's own view); no help texts over the phone preview | APPROVED |
+| CR6_right_shot_and_smooth_live | every photo in the shot current when the camera fired; gradient loading sweep; steady live pacing, reconnect on show, frame age, helper summary fixed | APPROVED |
+| CR7_simple_view_and_frame_position | simplified live view setting; double-tap back to basic (opacity 35 %); a template shot's crop can be moved | APPROVED |
+| CR8_property_rules | rules on item properties choose a template's framing and shots (narrowest wins, differences only) | APPROVED |
+| CR9_rule_editor_and_session_fields | rule editor (property → condition → value), New session shows the rules' fields | APPROVED |
+| CR10_rule_sets_and_order_per_set | rules are sets (Original first) with a set bar; own order per set | APPROVED |
+| CR11_all_fields_and_comparison | every field with "is any of"; Compare side by side | APPROVED |
+| CR12_fewer_trips_and_fixes | session revision, answers with state, one read per burst, cache headers; reconnect check, session open, storage told once, freeze measure; compare previews together | APPROVED |
+| CR13_instant_actions | every phone action shows at once, settles in the background, refusal undoes quietly | APPROVED |
+| CR14_quick_picture | the live frame at the exposure is the photo's quick picture on phone and Mac, croppable | APPROVED |
+| CR15_shutter_first | Mac shows the quick picture; shutter sent at once naming its shot; no re-focus after a tap-to-focus within 10 s; session view reused; tap time logged | APPROVED |
+| CR16_framing_on_the_quick_picture | crop on the quick picture on phone and Mac, carried to the photo on arrival | APPROVED |
+| CR18_smooth_updates | bounded quit, helper ends with the app, installer, release script, one signature | APPROVED |
+| CR19_shutter_always_fires_and_number_conditions | tap focus held, retry with AF, advance only on exposure; greater/less/equal on numeric choices | APPROVED |
+| CR17_shop_values_review_and_writer | picked product brings shop values; research re-reads them; barcode search; instant AI review; publisher rules; template arrow keys | APPROVED |
+
+## Run in flight
+None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zip` = CR25 (build `2ecdf16c`, signed Session Manager Local Signing); CR24, CR22, CR19, CR17, CR14, CR11 zips kept.
+
+## Next
+000. Owner tries CR20–CR25 (narratives' try-outs) on the work Mac and the phone; first real scan of a barcode label with the phone; brings the zipped log (split warning day too). Owner will check whether Add shot / Leave out in sets were missed. Follow-up candidates: release.sh step 4 (read build id without running the helper); CR22 notes N1 (adopt the session lane on remount), N2 (review overlay vs earlier read); CR21 N1 (Mac undo vs phone step); CR20 N3/N4 cosmetics; CR23 N1 (cover read per row), N2 (guarded leave inside the claim), N3 (Mac log of archived open), N4 (Menu while opening); CR25 N2 (phone save fits twice), N3 (tracker actor says codex under PSM_IMPLEMENTER=claude); CR24 N1 (shop link by integration kind), N2 (phone item search requests covers), N3 (‹ during a start). After each release, clear `apps/desktop/src-tauri/target/debug` (reached 82 GB).
+00. Owner tries CR15–CR17 (narratives' try-outs) and brings the log from the work Mac's logs folder (not a 3 MB copy). Small follow-up candidates: short damage stems at word start; Compose 409 on arrival; barcode request only for no-space queries.
+0. Owner tries CR12–CR14 together (narratives' try-outs; shutter from phone and camera body, crop on the quick picture,
+   change shots fast, camera off/on, open a session, storage text, Compare previews) and brings the log.
+1. Owner tries CR10/CR11 from the real "Sets" set on Armchairs (A17–A22; set-priority drag in Choose set; Compare width),
+   and CR6/CR7 in work; brings the log (per phone).
+2. Backlog for a small settings polish round if wanted: money typed values; Compare width; set-priority drag if it fails.
+3. PR #34 open (body to update for CR10/CR11); the owner merges.

@@ -2,6 +2,7 @@
 // Every operation fails loudly with an explanation; nothing is simulated, so
 // a stub build can never be mistaken for real camera evidence.
 #include "crlab/camera.hpp"
+#include "crlab/shutter_control.hpp"
 
 namespace crlab {
 
@@ -18,9 +19,20 @@ const char* to_string(ControlMode m) {
   return "?";
 }
 
+// Every camera operation fails (CR19: the shutter control exists, its operations refuse).
+struct NullShutterOps final : RealtimeShutterOps {
+  uint32_t s1(bool) override { return 1; }
+  int wait_af(int, bool) override { return 0; }
+  PressResult press() override { return {1, 1}; }
+  bool focus_point_movable() override { return false; }
+  bool set_focus_point(int, int, int64_t*, uint32_t*) override { return false; }
+};
+
 struct CameraSession::Impl {
-  explicit Impl(EventSink& l) : log(l) {}
+  explicit Impl(EventSink& l) : log(l), shutter(ops, l) {}
   EventSink& log;
+  NullShutterOps ops;
+  ShutterControl shutter;
 };
 
 bool CameraSession::sdk_available() { return false; }
@@ -59,7 +71,7 @@ LiveViewState CameraSession::live_view_state() { return {}; }
 LiveViewFrame CameraSession::pull_live_view_frame() { LiveViewFrame r; r.status=LvPull::Unsupported; return r; }
 FocusState CameraSession::focus_state() { return {}; }
 bool CameraSession::set_focus_point(int,int,int64_t*,uint32_t*) { return false; }
-std::string CameraSession::autofocus(int,int64_t*,uint32_t*) { return "unsupported"; }
+ShutterControl& CameraSession::shutter() { return impl_->shutter; }
 std::vector<FocusFrame> CameraSession::focus_frames(bool*) { return {}; }
 void CameraSession::cancel_autofocus() {}
 void CameraSession::resume_autofocus() {}

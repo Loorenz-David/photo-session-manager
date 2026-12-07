@@ -1116,8 +1116,9 @@ impl ExportService {
                 geometry: render.geometry.clone(),
             },
         ) {
+            // FM5 (CR25): every photo whose frame or rect the master changed is announced.
             Ok(commit) => {
-                for &(photo_id, session_id) in &commit.needs_review {
+                for &(photo_id, session_id) in commit.needs_review.iter().chain(&commit.changed) {
                     self.events.emit(AppEvent::PhotoChanged {
                         photo_id,
                         session_id,
@@ -1184,14 +1185,15 @@ impl ExportStaging for ExportService {
                 geometry: render.geometry.clone(),
             },
         )?;
+        // FM5 (CR25): every photo whose frame or rect the master changed is announced.
+        for &(photo_id, session_id) in commit.needs_review.iter().chain(&commit.changed) {
+            self.events.emit(AppEvent::PhotoChanged {
+                photo_id,
+                session_id,
+            });
+        }
         if !commit.needs_review.is_empty() {
             let flagged: HashSet<i64> = commit.needs_review.iter().map(|(id, _)| *id).collect();
-            for &(photo_id, session_id) in &commit.needs_review {
-                self.events.emit(AppEvent::PhotoChanged {
-                    photo_id,
-                    session_id,
-                });
-            }
             self.fail_runs(
                 &mut state,
                 |t| flagged.contains(&t.photo_id),

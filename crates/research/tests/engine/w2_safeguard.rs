@@ -200,6 +200,9 @@ const STAINS: &str = "custom.condition_stains_discoloration";
 #[test]
 fn w2_c23a_a_damage_the_report_omits_twice_becomes_a_question() {
     let h = texts_harness(true);
+    // CR17 WR3: a question only while the owner sets Missing in text to Ask (the default is a
+    // note); a slot at the current defaults version keeps that choice.
+    h.set_writer_settings(json!({"defaults_version": 1, "safeguard": {"missing_in_text": "ask"}}));
     let mut stains = definition(
         STAINS,
         "Condition.Stains/Discoloration",

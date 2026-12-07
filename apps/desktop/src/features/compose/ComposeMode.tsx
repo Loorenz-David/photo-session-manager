@@ -7,8 +7,10 @@ import { Stage } from '@/features/workspace/Stage';
 import { FoldedStrip } from '@/features/workspace/FoldedStrip';
 import { PhotoPanel } from '@/features/workspace/PhotoPanel';
 import { pickAndImport } from '@/features/workspace/ImportDropZone';
-import type { ViewMode } from '@/features/workspace/useWorkspaceState';
-import { canCompose, resetComposition, type Composition } from '@/services/compositions';
+import type { FramingEnds, ViewMode } from '@/features/workspace/useWorkspaceState';
+import { canCompose, resetExposureComposition, setExposureComposition, type Composition, type CompositionValues } from '@/services/compositions';
+import { getSettings } from '@/services/settings';
+import { getTemplateView } from '@/services/templates';
 import type { Photo } from '@/services/photos';
 import { EditorToolbar } from './EditorToolbar';
 import { ComposeStage } from './ComposeStage';
@@ -19,7 +21,7 @@ import { refit } from './refit';
 import { ToolsPanel } from './ToolsPanel';
 import { useComposeGesture } from './useComposeGesture';
 import { useComposeKeys } from './useComposeKeys';
-import { useCompositionSaves, usePendingCompositions } from './useCompositionSaves';
+import { useCompositionSaves, usePendingCompositions, type FramingLane } from './useCompositionSaves';
 import { useToolsPanelState } from './useToolsPanelState';
 import { clipboardComposition, copyComposition, refitClipboard, useClipboardComposition } from './useClipboardComposition';
 import { useComposePrefs } from './useComposePrefs';
@@ -33,7 +35,11 @@ export const COMPOSE_HINT_KEY = 'compose.hintShown';
 
 type ComposeModeProps = {
   photos: readonly Photo[];
-  /** The photo on the stage; `canCompose(active)` holds while this is mounted. */
+  /**
+   * The photo on the stage; `canCompose(active)` holds while this is mounted. CR16 QF8: or the stand-in of a shot on its
+   * way (`id` = −its exposure, `exposure_id` set, its quick picture and held framing), which is in no photo list; its
+   * saves go to the exposure.
+   */
   active: Photo;
   mode: ViewMode;
   onMenu: (action: PhotoMenuAction, photo: Photo) => void;
@@ -42,6 +48,15 @@ type ComposeModeProps = {
   onExit: () => void;
   onSwitch: (photoId: number) => void;
   patchPhoto: (photoId: number, patch: Partial<Photo>) => void;
+  /**
+   * CR22: the session's lane for the framings (book 11 decision 3: Split / Normal, framing saves): a save or a Reset
+   * shows at once and is sent in order.
+   */
+  framing: FramingLane & {
+    reset: (photoId: number, defaultShape: string | null, ends: FramingEnds) => void;
+    /** The photo's stored composition (what a refused save goes back to). */
+    stored: (photoId: number) => Composition | null;
+  };
   sessionsOpen?: boolean;
   onToggleSessions?: () => void;
   /** The stage column's other occupants (item card, the Details and Sessions buttons). */
@@ -59,6 +74,9 @@ function firstOpen(): boolean {
   }
 }
 
+/** CR25 FM6: what the editor last saw of a photo's stored composition (its revision and its frame). */
+const seenOf = (composition: Composition) => `${composition.revision}@${composition.frame ? `${composition.frame.w}x${composition.frame.h}` : '-'}`;
+
 const sameBox = (a: Box | null, b: Box) => a !== null && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
 
 /**
@@ -66,7 +84,22 @@ const sameBox = (a: Box | null, b: Box) => a !== null && a.left === b.left && a.
  * editor, the right browser behind the edge reveal; every gesture, control and key runs through the machine and the
  * changes save when a gesture ends.
  */
-export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, onExit, onSwitch, patchPhoto, sessionsOpen = false, onToggleSessions = () => undefined, children }: ComposeModeProps) {
+/** The Mac's default shape (Settings), for Reset's prediction; `null` until read (Reset then shows at its answer). */
+function useDefaultShape(): string | null {
+  const [shape, setShape] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    try {
+      void getSettings().then(settings => { if (alive) setShape(settings.default_shape); }, () => undefined);
+    } catch {
+      // No settings bridge (a test without one): Reset shows at its answer.
+    }
+    return () => { alive = false; };
+  }, []);
+  return shape;
+}
+
+export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, onExit, onSwitch, patchPhoto, framing, sessionsOpen = false, onToggleSessions = () => undefined, children }: ComposeModeProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLDivElement>(null);
   const [stageBox, setStageBox] = useState<Box | null>(null);
@@ -100,12 +133,38 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
     return () => observer?.disconnect();
   }, []);
 
+  // CR16 QF8: the last stand-in of a shot on its way, and the revision each exposure's next save is checked against.
+  const standIn = useRef<Photo | null>(active.id < 0 ? active : null);
+  if (active.id < 0) standIn.current = active;
+  const exposureRevisions = useRef(new Map<number, number>());
+  const framingStored = framing.stored;
+  const storedOf = useCallback((photoId: number) => framingStored(photoId)
+    ?? (standIn.current?.id === photoId ? standIn.current.composition : null), [framingStored]);
+  const defaultShape = useDefaultShape();
+  const framingRef = useRef(framing);
+  framingRef.current = framing;
   const save = useCompositionSaves({
+    lane: framing,
     onStored: useCallback((photoId: number, composition: Composition) => patchPhoto(photoId, { composition }), [patchPhoto]),
     onSettled: useCallback((photoId: number, composition: Composition) => {
       dispatchRef.current({ type: 'Saved', photoId, composition });
     }, []),
-    storedOf: useCallback((photoId: number) => photosRef.current.find(photo => photo.id === photoId)?.composition ?? null, []),
+    storedOf,
+    // QF8: a stand-in saves to its exposure (latest-wins as a photo's), at the revision the last answer gave.
+    quick: useCallback((photoId: number, values: CompositionValues) => {
+      const subject = standIn.current;
+      if (photoId >= 0 || subject?.id !== photoId || subject.exposure_id === null) return null;
+      const exposureId = subject.exposure_id;
+      return {
+        exposureId,
+        save: async () => {
+          const revision = exposureRevisions.current.get(photoId) ?? subject.composition.revision;
+          const next = await setExposureComposition(exposureId, revision, values);
+          exposureRevisions.current.set(photoId, next);
+          return { ...subject.composition, ...values, origin: 'user', revision: next, state: 'ok', review_reason: null };
+        },
+      };
+    }, []),
   });
 
   const controller = useComposeGesture({ stageRef, imageRef, photo: active, stageBox, onSave: save, onExit, onSwitch, snapEnabled: prefs.snap });
@@ -113,16 +172,18 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const loupePicture = state ? editorPicture(active, state.values) : null;
   const pending = usePendingCompositions();
-  const seenRevision = useRef(new Map<number, number>([[active.id, active.composition.revision]]));
+  // The stored composition's revision and (CR25 FM6) frame last seen per photo: a change of either reaches the machine.
+  const seenRevision = useRef(new Map<number, string>([[active.id, seenOf(active.composition)]]));
   useEffect(() => {
     if (!state || state.photoId !== active.id || pending.has(active.id)) return;
     const previous = seenRevision.current.get(active.id);
+    const seen = seenOf(active.composition);
     if (previous === undefined) {
-      seenRevision.current.set(active.id, active.composition.revision);
+      seenRevision.current.set(active.id, seen);
       return;
     }
-    if (previous !== active.composition.revision) {
-      seenRevision.current.set(active.id, active.composition.revision);
+    if (previous !== seen) {
+      seenRevision.current.set(active.id, seen);
       controller.dispatch({ type: 'Saved', photoId: active.id, composition: active.composition });
     }
   }, [active.id, active.composition, controller, pending, state]);
@@ -154,14 +215,33 @@ export function ComposeMode({ photos, active, mode, onMenu, onItemCard, tiles, o
   /** Reset (⌘⌥R): the backend's default composition becomes the stored row and the view (machine rule 16). */
   const reset = useCallback(() => {
     const photoId = activeRef.current.id;
-    resetComposition(photoId).then(
-      composition => {
-        patchPhoto(photoId, { composition });
-        dispatchRef.current({ type: 'Saved', photoId, composition });
+    const subject = activeRef.current;
+    if (photoId < 0 && subject.exposure_id !== null) {
+      // CR16 QF4: a stand-in's reset goes to its exposure; the framing it stored is read back from the template view.
+      const exposureId = subject.exposure_id;
+      const revision = exposureRevisions.current.get(photoId) ?? subject.composition.revision;
+      resetExposureComposition(exposureId, revision)
+        .then(async next => {
+          exposureRevisions.current.set(photoId, next);
+          const framing = (await getTemplateView(subject.session_id)).incoming.find(entry => entry.exposure_id === exposureId)?.framing;
+          if (!framing) return;
+          const composition: Composition = { ...subject.composition, ...framing.values, frame: framing.frame, revision: framing.revision, origin: 'user', state: 'ok', review_reason: null };
+          patchPhoto(photoId, { composition });
+          dispatchRef.current({ type: 'Saved', photoId, composition });
+        })
+        .catch(error => toast.error(`Not reset: ${(error as Error).message}`));
+      return;
+    }
+    // CR22: Reset on the session's lane, shown at once when the default shape is known.
+    framingRef.current.reset(photoId, defaultShape, {
+      answered: composition => dispatchRef.current({ type: 'Saved', photoId, composition }),
+      refused: error => {
+        toast.error(`Not reset: ${(error as Error).message}`);
+        const stored = storedOf(photoId);
+        if (stored) dispatchRef.current({ type: 'Saved', photoId, composition: stored });
       },
-      error => toast.error(`Not reset: ${(error as Error).message}`),
-    );
-  }, [patchPhoto]);
+    });
+  }, [patchPhoto, defaultShape, storedOf]);
 
   const done = useCallback(() => controller.dispatch({ type: 'KeyReturn' }), [controller]);
 

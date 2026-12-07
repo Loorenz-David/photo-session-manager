@@ -170,6 +170,8 @@ pub struct StagedTarget {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PublishPreviewItem {
     pub session_id: i64,
+    pub name: String,
+    pub sku: String,
     pub main: Vec<i64>,
     pub condition: Vec<i64>,
     pub main_thumbnails: Vec<Option<String>>,

@@ -95,6 +95,9 @@ pub struct PreviewService {
     known_missing: Mutex<HashSet<String>>,
     /// 10F §2: where a copied preview export is noted for the storage clean-up.
     pub copied_exports: Option<Arc<crate::services::storage::CopiedExports>>,
+    /// QP6 (CR14): the quick pictures removed once Capture One's preview is committed; `None` in
+    /// bare services.
+    pub quick: Option<Arc<crate::services::quick_pictures::QuickPictures>>,
 }
 
 type RenderHold = Arc<dyn Fn() -> bool + Send + Sync>;
@@ -128,6 +131,7 @@ impl PreviewService {
             render_hold: Mutex::new(None),
             known_missing: Mutex::new(HashSet::new()),
             copied_exports: None,
+            quick: None,
         }
     }
     /// Installs the take-back's hold (`true` while it holds Capture One).
@@ -492,6 +496,15 @@ impl PreviewService {
                                 photo_id,
                                 (now - photo.created_at).max(0),
                             );
+                        }
+                    }
+                }
+                // QP6 (CR14): the adjusted preview is committed (and served from now on), so the
+                // photo's quick picture goes.
+                if let Some(quick) = &self.quick {
+                    for photo in self.store.photos_for_raw(&entry.raw)? {
+                        if let Err(error) = quick.drop_for_photo(photo.id) {
+                            tracing::warn!(photo_id = photo.id, %error, "quick.drop_failed");
                         }
                     }
                 }

@@ -30,6 +30,7 @@ pub struct StepView {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunView {
     pub id: i64,
+    pub cost_micro_usd: i64,
     pub state: String,
     pub trigger: String,
     pub stage_reached: Option<String>,
@@ -113,6 +114,7 @@ pub enum ExportSelection {
 
 pub trait ResearchApi: Send + Sync {
     fn status(&self, session_id: i64) -> Result<ResearchStatus>;
+    fn spending(&self) -> Result<crate::spending::SpendingReport>;
     /// A6: the research state of every session that has one (or of `session` only), in one call.
     fn overview(&self, session: Option<i64>) -> Result<Vec<SessionResearch>>;
     fn run(&self, session_id: i64) -> Result<()>;

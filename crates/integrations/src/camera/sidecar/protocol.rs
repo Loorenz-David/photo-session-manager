@@ -83,9 +83,29 @@ pub enum SidecarEvent {
         capture_id: Option<String>,
         transport: Transport,
         association: String,
+        /// LR2: for a capture the app sent, ms from its request to this report (helper clock).
+        ms_since_capture_request: Option<i64>,
     },
     CaptureExposureMissing {
         capture_id: String,
+    },
+    /// CR19 NR2: a press without focusing brought no exposure within 1.5 s; the helper focused
+    /// and pressed again (`skipped`: the first exposure came meanwhile, no second press).
+    CaptureRetryAf {
+        capture_id: String,
+        skipped: bool,
+    },
+    /// CR19 NR3: no exposure within the capture's bound: the camera did not take the picture.
+    CaptureNotExposed {
+        capture_id: String,
+        retried: bool,
+    },
+    /// CR19 FH1–FH2: the helper keeps (`started`) or let go of (`ended`, with the reason) a
+    /// tap-to-focus's half-press.
+    FocusHold {
+        state: String,
+        cmd_id: String,
+        reason: Option<String>,
     },
     CaptureUncertain {
         operation: String,
@@ -293,9 +313,23 @@ pub fn parse_line(line: &str) -> Result<Stamped, ProtocolError> {
             capture_id: f.opt_str("capture_id"),
             transport: f.transport()?,
             association: f.req_str("association")?,
+            ms_since_capture_request: f.opt_i64("ms_since_capture_request"),
         },
         "capture.exposure_missing" => SidecarEvent::CaptureExposureMissing {
             capture_id: f.req_str("capture_id")?,
+        },
+        "capture.retry_af" => SidecarEvent::CaptureRetryAf {
+            capture_id: f.req_str("capture_id")?,
+            skipped: f.req_bool("skipped")?,
+        },
+        "capture.not_exposed" => SidecarEvent::CaptureNotExposed {
+            capture_id: f.req_str("capture_id")?,
+            retried: f.req_bool("retried")?,
+        },
+        "focus.hold" => SidecarEvent::FocusHold {
+            state: f.req_str("state")?,
+            cmd_id: f.req_str("cmd_id")?,
+            reason: f.opt_str("reason"),
         },
         "capture.uncertain" => SidecarEvent::CaptureUncertain {
             operation: f.req_str("operation")?,
@@ -740,6 +774,7 @@ mod tests {
                 capture_id: Some(id),
                 transport: Transport::Wifi,
                 association: s("latest_release_provisional"),
+                ms_since_capture_request: None,
             },
             CmdDone {
                 cmd: s("capture"),

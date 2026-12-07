@@ -1,5 +1,5 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { commands, type AskAnswerDto_Serialize, type AskFoundDto, type PutTextDto_Serialize, type SavedPageDto, type SelectionAnswerDto_Serialize, type VisualMatchDto_Serialize } from './bindings';
+import { commands, type AskAnswerDto_Serialize, type AskFoundDto, type PutTextDto_Serialize, type SavedPageDto, type SelectionAnswerDto_Serialize, type VisualMatchDto_Serialize, type SourceFieldDto, type KeepLinkDto_Serialize } from './bindings';
 import { unwrap } from './sessions';
 
 /** Owner correction A12: the "Search this photo" window. A18: every search runs in its own tab (`tab`). */
@@ -9,6 +9,8 @@ export type SelectionAnswer = SelectionAnswerDto_Serialize;
 export type AskAnswer = AskAnswerDto_Serialize;
 export type AskFound = AskFoundDto;
 export type PutText = PutTextDto_Serialize;
+export type SourceField = SourceFieldDto;
+export type KeepLink = KeepLinkDto_Serialize;
 /** A18: "Ask AI…" answers in words (`answer`) or sends suggestions to AI review (`suggest`). */
 export type AskMode = 'answer' | 'suggest';
 export type ZoomAction = 'in' | 'out' | 'reset';
@@ -16,6 +18,16 @@ export type ZoomAction = 'in' | 'out' | 'reset';
 /** Opens the session's search window pinned on the photo (or brings it forward and opens a new search tab for it). */
 export async function openSearchWindow(sessionId: number, photoId: number): Promise<void> {
   unwrap(await commands.searchWindowOpen(sessionId, photoId));
+}
+
+export async function openSearchWindowOnUrl(sessionId: number, url: string): Promise<void> {
+  unwrap(await commands.searchWindowOpenUrl(sessionId, url));
+}
+export async function sourceField(sessionId: number): Promise<SourceField | null> {
+  return unwrap(await commands.searchSourceField(sessionId));
+}
+export async function keepLink(sessionId: number, url: string): Promise<KeepLink> {
+  return unwrap(await commands.searchKeepLink(sessionId, url));
 }
 
 /** Where the browser area is (CSS pixels of the window), which tab shows there, and whether it shows. */
@@ -120,12 +132,13 @@ export type LensEvent =
 /** A tab's page (address, title, loading), a tab's Google Lens route phase, a photo to search (from the main window) and the View menu's zoom keys, for one session. */
 export async function onSearchEvents(
   sessionId: number,
-  handlers: { page: (event: PageEvent) => void; lens: (event: LensEvent) => void; photo: (photoId: number) => void; zoom?: (action: ZoomAction) => void },
+  handlers: { page: (event: PageEvent) => void; lens: (event: LensEvent) => void; photo: (photoId: number) => void; openUrl?: (url: string) => void; zoom?: (action: ZoomAction) => void },
 ): Promise<UnlistenFn> {
   const offs = await Promise.all([
     listen<PageEvent>('search_web_page', event => { if (event.payload.session_id === sessionId) handlers.page(event.payload); }),
     listen<LensEvent>('search_lens', event => { if (event.payload.session_id === sessionId) handlers.lens(event.payload); }),
     listen<{ session_id: number; photo_id: number }>('search_photo', event => { if (event.payload.session_id === sessionId) handlers.photo(event.payload.photo_id); }),
+    listen<{ session_id: number; url: string }>('search_open_url', event => { if (event.payload.session_id === sessionId) handlers.openUrl?.(event.payload.url); }),
     listen<{ session_id: number; action: ZoomAction }>('search_zoom', event => { if (event.payload.session_id === sessionId) handlers.zoom?.(event.payload.action); }),
   ]);
   return () => offs.forEach(off => off());

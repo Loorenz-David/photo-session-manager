@@ -145,6 +145,19 @@ research review, or a question already answered. The safeguard looks only at und
 
 The default modes are a starting point for the owner's experiments.
 
+> **Amended 2026-12-01 (owner, changelog D28): fewer repeated questions.** Owner: "some times I get really good
+> questions that prevent issues but some other times I get repetitive questions". The day's research export (19 runs,
+> six chairs, nine questions): four of the answers were "it is" to "Condition.Dents/Chips (or Stains/Discoloration) is
+> not in the condition report" while the report said "a small nick" and "discolouration"; the check matched only the
+> field's own words in American spelling. Decided: (1) **Missing in text is the writer's job first:** a condition
+> field the report seems to omit sends the report back to the writer once (like a length miss); only if it is still
+> missing does it become a finding, and then a **note**, never a question (the default for Missing in text becomes
+> note). (2) The check counts the field's usual words and their British spellings and near words (dent, chip, nick,
+> ding; stain, discolouration, discoloration, colour change, fading; scratch, scuff, mark; crack, split; …) in both
+> languages. (3) **One question per thing:** a field the owner already answered about is never asked again in a
+> follow-up question, even when the answer was short or unclear; the writer uses the answer as given, in the cautious
+> reading.
+
 ## 7. The writing guide (default, editable)
 
 > **Amended 2026-11-19 (A23, owner):** the grade word, the stability sentence, the title formula and
@@ -200,6 +213,19 @@ The default guide (before A29) was the evidence file's §7, adapted. In short:
   the title and once in the description. Spelling variants are never written into visible text.
 - **Style examples:** 3–5 per language, shown to the model as examples, never copied. They start
   from the evidence file's examples and the owner's own published texts edited to the guide (§12).
+
+> **Amended 2026-12-01 (owner answers, changelog D28): the company's rules the writer follows without asking.**
+> (1) **The photos show the piece as sold:** photos are always taken after restoration, so damage seen in the photos
+> remains in the piece unless a field says it was repaired; the writer writes it as remaining and never asks whether
+> it was repaired. (2) **New upholstery has no marks:** when Damage details says Reupholstered and Condition.Upholstery
+> is None, the fabric is new; shading, texture, specks or fibres in the photos are the fabric's look, never a mark,
+> and never asked about. (3) **"Completely restored" means the usual work was done:** small marks in the Condition
+> fields or visible in the photos may remain; it is never a contradiction and never asked about (the text still
+> never says "completely restored", §7 A29). (4) **Upholstery material:** until the owner adds a shop field for it, the
+> writer decides the material from the photos and the product note itself (a smooth leather-like surface is
+> leather, a woven one fabric, bouclé when it looks like bouclé) and does not ask (owner: "you can let him answer for
+> now, in the future I will add the metafield for this"); when the field exists, the field wins. These rules are in
+> the shipped instruction (English and Swedish); an owner who has not changed the instruction gets them.
 
 ## 8. Settings (Settings → Writer)
 

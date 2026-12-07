@@ -6,6 +6,7 @@ import type { Item } from '@/services/items';
 import type { ResearchStatus } from '@/services/research';
 
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }));
+vi.mock('@/services/search', async importOriginal => ({ ...(await importOriginal<typeof import('@/services/search')>()), openSearchWindowOnUrl: vi.fn(async () => undefined) }));
 vi.mock('@/services/attributes', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/attributes')>()),
   getForm: vi.fn(),
@@ -27,6 +28,7 @@ vi.mock('@/features/form/StockFields', () => ({ StockFields: () => null }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { openSearchWindowOnUrl } from '@/services/search';
 import { FormDialog, type FormPosition } from '@/features/form/FormDialog';
 import { emptyReason } from '@/features/form/AiReviewTab';
 import { acceptSuggestion, clearAttribute, getForm, resolveConflict } from '@/services/attributes';
@@ -58,7 +60,7 @@ function field(definition: Definition, value: AttributeValue | null = null): For
 function status(extra: Partial<ResearchStatus> = {}): ResearchStatus {
   return { reason: null, run: null, steps: [], fields_filled: 0, to_review: 0, can_run: true, wait_ends_at: null, queue: null, ...extra };
 }
-const run = (state: string) => ({ id: 1, state, trigger: 'arranged', stage_reached: null, error: null });
+const run = (state: string) => ({ id: 1, cost_micro_usd: 0, state, trigger: 'arranged', stage_reached: null, error: null });
 const prior = (value: string, provenance: string) => ({ value: JSON.stringify(value), provenance }) as AttributeValue['ai_prior'];
 
 function form(details: FormField[], condition: FormField[] = [], product: FormField[] = []): Form {
@@ -111,9 +113,10 @@ it('a11_1_the_tab_lists_exactly_the_pending_suggestions_of_every_step_with_their
   expect(designer).toHaveTextContent('Hans J. Wegner');
   expect(within(designer).getByText('The field was empty')).toBeInTheDocument();
   expect(within(designer).getByText('Two dealers name him')).toBeInTheDocument();
-  // Sources open in the browser.
+  // Sources open beside the item's photos.
   fireEvent.click(within(designer).getByRole('link'));
-  expect(openUrl).toHaveBeenCalledWith('https://www.pamono.com/wegner-ch24');
+  expect(openSearchWindowOnUrl).toHaveBeenCalledWith(4, 'https://www.pamono.com/wegner-ch24');
+  expect(openUrl).not.toHaveBeenCalled();
   const model = screen.getByRole('listitem', { name: 'Model' });
   expect(model).toHaveTextContent('· Product');
   expect(model).toHaveTextContent('Medium confidence');
@@ -141,7 +144,7 @@ it('a11_2_looks_right_and_clear_use_the_pill_commands_and_the_row_leaves_with_th
   after.groups[0].fields[0] = field(def('designer', 'Designer'), ai('designer', 'Hans J. Wegner', { ai_status: 'accepted' }));
   vi.mocked(getForm).mockResolvedValue(after);
   fireEvent.click(within(screen.getByRole('listitem', { name: 'Designer' })).getByRole('button', { name: 'Accept' }));
-  await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'designer'));
+  await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'designer', expect.any(String)));
   await waitFor(() => expect(rowKeys()).toEqual(['maker', 'wear', 'model']));
   expect(count()).toBe('3');
 
@@ -150,7 +153,7 @@ it('a11_2_looks_right_and_clear_use_the_pill_commands_and_the_row_leaves_with_th
   cleared.groups[1].fields[0] = field(def('wear', 'Wear', 'condition'));
   vi.mocked(getForm).mockResolvedValue(cleared);
   fireEvent.click(within(screen.getByRole('listitem', { name: 'Wear' })).getByRole('button', { name: 'Dismiss' }));
-  await waitFor(() => expect(clearAttribute).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'wear'));
+  await waitFor(() => expect(clearAttribute).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'wear', expect.any(String)));
   await waitFor(() => expect(rowKeys()).toEqual(['maker', 'model']));
   expect(count()).toBe('2');
   // The tab stays open on its own list.
@@ -164,8 +167,13 @@ it('a11_2_a_conflict_offers_the_conflict_actions_and_edit_goes_to_the_field_in_e
   const maker = await screen.findByRole('listitem', { name: 'Maker' });
   expect(within(maker).queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument();
   fireEvent.click(within(maker).getByRole('button', { name: 'Keep previous' }));
-  await waitFor(() => expect(resolveConflict).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'maker', 'keep_previous'));
-  fireEvent.click(within(screen.getByRole('listitem', { name: 'Maker' })).getByRole('button', { name: 'Edit' }));
+  await waitFor(() => expect(resolveConflict).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'maker', 'keep_previous', undefined, expect.any(String)));
+  // CR22 (IA5 (a) by answer): no form read follows the decision, so Maker stays decided; Edit is tried on the form
+  // opened again (the decision answered, the stored form as the mock reads it).
+  cleanup();
+  renderForm();
+  await openReviewTab();
+  fireEvent.click(within(await screen.findByRole('listitem', { name: 'Maker' })).getByRole('button', { name: 'Edit' }));
   expect(await screen.findByRole('region', { name: 'Details fields' })).toBeInTheDocument();
   await waitFor(() => expect(document.activeElement?.id).toBe('field-maker'));
 });
@@ -216,12 +224,17 @@ it('a18_keep_previous_and_accept_on_a_suggestion_with_a_prior_that_is_not_a_conf
   await openReviewTab();
   const model = await screen.findByRole('listitem', { name: 'Model' });
   fireEvent.click(within(model).getByRole('button', { name: 'Keep previous' }));
-  await waitFor(() => expect(resolveConflict).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'model', 'keep_previous'));
-  fireEvent.click(within(screen.getByRole('listitem', { name: 'Model' })).getByRole('button', { name: 'Accept' }));
-  await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledWith(ITEM.id, 'model'));
+  await waitFor(() => expect(resolveConflict).toHaveBeenCalledExactlyOnceWith(ITEM.id, 'model', 'keep_previous', undefined, expect.any(String)));
+  // CR22 (IA5 (a) by answer): no form read follows the decision, so Model stays decided; Accept is tried on the form
+  // opened again.
+  cleanup();
+  renderForm();
+  await openReviewTab();
+  fireEvent.click(within(await screen.findByRole('listitem', { name: 'Model' })).getByRole('button', { name: 'Accept' }));
+  await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledWith(ITEM.id, 'model', expect.any(String)));
   // A conflict's Accept is its Use suggestion.
   fireEvent.click(within(screen.getByRole('listitem', { name: 'Maker' })).getByRole('button', { name: 'Accept' }));
-  await waitFor(() => expect(resolveConflict).toHaveBeenCalledWith(ITEM.id, 'maker', 'use_suggestion'));
+  await waitFor(() => expect(resolveConflict).toHaveBeenCalledWith(ITEM.id, 'maker', 'use_suggestion', undefined, expect.any(String)));
 });
 
 it('a18_a_row_reads_as_before_arrow_after_with_confidence_in_words_and_sources_as_site_chips', async () => {

@@ -53,7 +53,7 @@ function defaults(extra: Partial<WriterSettings> = {}): WriterSettings {
 
 const price = (model: string) => ({ provider: 'openai', model, unit: 'input_token', usd_per_million: '2', fallback_call_usd: '0.01' });
 const RESEARCH: ResearchSettings = {
-  source_wait_seconds: 120, attribution_keys: [], fill_keys: [], extra_shop_hosts: [], detailed_condition: { key: '', levels: [] }, trusted_sites: [], max_pages: 10,
+  source_link_key: '', source_wait_seconds: 120, attribution_keys: [], fill_keys: [], extra_shop_hosts: [], detailed_condition: { key: '', levels: [] }, trusted_sites: [], max_pages: 10,
   stages: {}, max_cost_per_run: '0.50', max_cost_per_day: '15', prices: [price('gpt-6.1-sol'), price('gpt-6.1-terra'), price('gpt-6-luna')],
   language: 'English', record_days: 30, call_timeout_seconds: { model: 180, other: 60 }, providers: { model: '', visual_search: '', page_reader: '' },
 };

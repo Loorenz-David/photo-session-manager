@@ -198,7 +198,8 @@ fn c2a_stub_build_and_cpp_tests() {
     assert!(bin.is_file());
     assert_ne!(fs::metadata(&bin).unwrap().permissions().mode() & 0o111, 0);
     assert!(stdout.contains("0 failed"), "{stdout}");
-    assert!(stdout.contains("100% tests passed out of 2"), "{stdout}");
+    // CR18 added the `eof_guard` and `version_build` CMake tests (HE1, HE2); CR19 `shutter_control`.
+    assert!(stdout.contains("100% tests passed out of 5"), "{stdout}");
 }
 
 #[test]
@@ -356,6 +357,7 @@ fn c5a_events_flow_in_order() {
             capture_id: Some(id),
             transport: Transport::Wifi,
             association: s("latest_release_provisional"),
+            ms_since_capture_request: None,
         },
         SidecarEvent::CmdDone {
             cmd: s("capture"),

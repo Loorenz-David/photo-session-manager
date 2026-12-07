@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActionButton } from '@/components/ui/action-button';
+import { MentionText, PhotoChip } from '@/components/photo/PhotoMention';
 import { writerLookAgain, writerNote, type ProductNote as Note } from '@/services/writer';
 
 /**
@@ -49,14 +50,18 @@ export function ProductNote({ sessionId, refresh }: { sessionId: number; refresh
           {note.observations.map(observation => (
             <li key={observation.ref} data-ref={observation.ref} data-owner={observation.owner || undefined} className="flex flex-col gap-0.5">
               <span>
-                {observation.text}
+                <MentionText text={observation.text} />
+                {/* PM5: the condition photo the observation is about, as a chip with its current number. */}
+                {observation.photo_id != null && observation.in_writer_input && <PhotoChip photoId={observation.photo_id} />}
                 {observation.owner && (
                   <span className="ml-1.5 rounded-full bg-(--ai-muted) px-1.5 py-px text-[10px] text-(--ai-foreground)" data-your-decision>
                     Your decision
                   </span>
                 )}
               </span>
-              {observation.photo && <span className="text-[11px] text-muted-foreground">{observation.photo}</span>}
+              {observation.photo && !(observation.photo_id != null && observation.in_writer_input) && (
+                <span className="text-[11px] text-muted-foreground">{observation.photo}</span>
+              )}
             </li>
           ))}
         </ul>

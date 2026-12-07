@@ -1526,3 +1526,77 @@ fn w5_c5b_a_refused_search_title_is_the_provider_error_naming_update_seo() {
         other => panic!("expected the provider error, got {other:?}"),
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// CR17·C6 barcode in the shop search (`master_plan_corrections.md` §5 SH5). `item_find` sends the
+// SKU request, then the barcode request, then the title search (the replay order below).
+
+const CR17_BARCODE: &str = "7350000000017";
+
+fn cr17_title_reply(products: Json) -> HttpReply {
+    HttpReply::new(200, json!({"data": {"products": {"nodes": products}}}))
+}
+
+/// `item_find(CR17_BARCODE)` with the SKU request answered empty, the barcode request answered
+/// `barcode` and the title search answered `title`.
+fn cr17_find(barcode: HttpReply, title: HttpReply) -> psm_core::Result<Vec<RemoteItemOf>> {
+    let shop = shop();
+    shop.fake.on_graphql(
+        "VariantSearch",
+        None,
+        vec![fixture("sv6_search_none").reply(), barcode],
+    );
+    shop.fake.on_graphql("TitleSearch", None, vec![title]);
+    shop.adapter.item_find(CR17_BARCODE)
+}
+type RemoteItemOf = psm_core::domain::publish::RemoteItem;
+
+#[test]
+fn cr17_c6a_a_barcode_finds_the_product() {
+    let found = cr17_find(
+        fixture("cr17_search_barcode").reply(),
+        cr17_title_reply(json!([])),
+    )
+    .unwrap();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(
+        (
+            found[0].external_id.as_str(),
+            found[0].sku.as_deref(),
+            found[0].barcode.as_deref()
+        ),
+        (PRODUCT, Some("T-100"), Some(CR17_BARCODE))
+    );
+}
+
+#[test]
+fn cr17_c6b_a_barcode_that_only_resembles_is_no_hit() {
+    let mut near = fixture("cr17_search_barcode").reply();
+    near.body["data"]["productVariants"]["nodes"][0]["barcodes"]["nodes"][0]["value"] =
+        json!("7350000000018");
+    let found = cr17_find(near, cr17_title_reply(json!([]))).unwrap();
+    assert_eq!(found, vec![]);
+}
+
+#[test]
+fn cr17_c6c_a_failed_barcode_request_keeps_the_title_hit() {
+    let error = HttpReply::new(
+        200,
+        json!({"errors": [{"message": "Invalid search field for this query: barcode"}]}),
+    );
+    let title = cr17_title_reply(json!([{
+        "id": "gid://shopify/Product/9001",
+        "title": "Table 7350000000017 oak",
+        "productType": "Tables",
+        "featuredMedia": null,
+        "variants": {"nodes": [{"sku": "T-200", "barcodes": {"nodes": []}, "inventoryItem": {"sku": "T-200"}}]}
+    }]));
+    let found = cr17_find(error, title).unwrap();
+    assert_eq!(
+        found
+            .iter()
+            .map(|i| (i.external_id.as_str(), i.sku.as_deref()))
+            .collect::<Vec<_>>(),
+        vec![("gid://shopify/Product/9001", Some("T-200"))]
+    );
+}

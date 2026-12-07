@@ -64,6 +64,8 @@ function photo(id: number, classification: Photo['classification'], position: nu
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
+    exposure_id: null,
   };
 }
 
@@ -77,6 +79,7 @@ function field(definition: Definition): FormField {
 const FIELDS = [field(def('custom.wood', 'Wood')), field(def('custom.designer', 'Designer')), field(def('custom.manufacturer', 'Manufacturer')), field(def('custom.photos', 'Damage photos', 'media_list'))];
 
 const VIEW: SessionView = {
+  rev: 0,
   session: { id: SESSION, item_id: ITEM_ID, published_at: null, published_seq: 0, change_seq: 0, dirty: false, last_activity_at: 0, created_at: 0, arranged_at: null, photo_count: 3, unreviewed_count: 0, main_count: 2, condition_count: 1, publish: null, changes: null },
   item: { id: ITEM_ID, sku: 'VF-0042', folder_key: 'VF-0042', barcode: null, item_type: 'Sideboard', title: 'Teak sideboard', origin: 'local', external_id: null, created_at: 0, updated_at: 0 },
   photos: [photo(11, 'main', 1), photo(12, 'main', 2), photo(13, 'condition', 1)],
@@ -229,9 +232,10 @@ it('a12_put_fields_orders_and_filters', () => {
   expect(fields.map(f => f.definition.label)).toEqual(['Designer', 'Manufacturer', 'Wood']);
 });
 
-it('a12_a_photo_of_the_media_preview_opens_the_search_window', () => {
-  render(<MediaColumn photos={VIEW.photos} step="details" />);
-  fireEvent.click(screen.getAllByRole('button', { name: /Search this photo/ })[1]);
+it('a12_a_photo_of_the_media_preview_opens_the_search_window', async () => {
+  render(<MediaColumn photos={VIEW.photos} step="details" onView={vi.fn()} />);
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'Photo 2' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Search this photo' }));
   expect(search.openSearchWindow).toHaveBeenCalledWith(SESSION, 12);
 });
 

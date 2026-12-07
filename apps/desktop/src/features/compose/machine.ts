@@ -48,7 +48,9 @@
  *     `MIN_RECT_FRACTION`; with `straighten ≠ 0` a move, zoom or trim whose result fails `insideAfterStraighten` is
  *     refused (the previous `live` stays).
  * 16. `Saved { photoId, composition }` of another photo → no change; of this photo while `idle` with values ≠ `values`
- *     (a refused save returned the stored composition) → `values = live = stored`, `View`.
+ *     (a refused save returned the stored composition) → `values = live = stored`, `View`. CR25 FM6: of this photo
+ *     while `idle` with a frame ≠ `frame` (the full photo replaced the preview) → the editor comes to the photo as
+ *     stored again (`frame`, `values = entry = live = stored`, the view recomputed), `View`.
  * P32 trims: `TrimStart { handle, pointerId, point }` while `idle` (or `wheeling`/`adjusting`: commit first) →
  *     `trimming { handle, pointerId, startRect: live, origin: point }`; `TrimMove { pointerId, point }` (or `PointerMove`
  *     of that pointer) → `live = trim(startRect, handle, p − origin)` under rule 15 — the view does **not** change (the
@@ -377,6 +379,13 @@ function reduceEvent(state: ComposeState, event: ComposeEvent): Step {
     }
     case 'Saved': {
       if (event.photoId !== state.photoId || phase.kind !== 'idle') return noop(state);
+      const frame = event.composition.frame;
+      if (frame && (frame.w !== state.frame.w || frame.h !== state.frame.h)) {
+        // CR25 FM6: the photo's frame changed (Capture One's full photo): the editor takes it and the stored values.
+        if (!valuesOf(event.composition)) return noop(state);
+        const next = adopt(state, state.photoId, event.composition);
+        return { state: next, effects: [{ type: 'View', rect: next.live }] };
+      }
       const stored = valuesOf(event.composition);
       if (!stored || sameValues(stored, state.values)) return noop(state);
       return { state: withLive({ ...state, values: stored }, stored.rect), effects: [{ type: 'View', rect: stored.rect }] };

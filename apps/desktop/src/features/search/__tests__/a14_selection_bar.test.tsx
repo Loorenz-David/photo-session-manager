@@ -58,7 +58,7 @@ function photo(id: number): Photo {
   return {
     id, session_id: SESSION, classification: 'main', position: id, captured_at: id, original_preview_path: null, adjusted_preview_path: `/p/${id}.jpg`, thumbnail_path: null,
     composition: { photo_id: id, kind: 'normal', shape: '1:1', orientation: 'named', quarter_turns: 0, flip: 'none', straighten: 0, rect: null, frame: null, frame_source: null, origin: 'default', revision: 0, state: 'ok', review_reason: null, updated_at: 0 },
-    orientation: null, source: 'capture', integrity: 'ok', upload_state: null,
+    orientation: null, source: 'capture', integrity: 'ok', upload_state: null, quick_preview_path: null, exposure_id: null,
   };
 }
 function def(key: string, label: string, core_type = 'text'): Definition {
@@ -69,6 +69,7 @@ function field(definition: Definition): FormField {
 }
 const FIELDS = [field(def('custom.wood', 'Wood')), field(def('custom.colour', 'Colour')), field(def('custom.volume', 'Volume')), field(def('custom.manufacturer', 'Manufacturer')), field(def('custom.designer', 'Designer'))];
 const VIEW: SessionView = {
+  rev: 0,
   session: { id: SESSION, item_id: ITEM_ID, published_at: null, published_seq: 0, change_seq: 0, dirty: false, last_activity_at: 0, created_at: 0, arranged_at: null, photo_count: 1, unreviewed_count: 0, main_count: 1, condition_count: 0, publish: null, changes: null },
   item: { id: ITEM_ID, sku: 'BT-0001', folder_key: 'BT-0001', barcode: null, item_type: 'Bottle', title: 'Bottle', origin: 'local', external_id: null, created_at: 0, updated_at: 0 },
   photos: [photo(11)],

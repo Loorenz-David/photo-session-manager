@@ -39,6 +39,7 @@ impl AppPaths {
             "camera",
             "camera/fingerprints",
             "camera/staging",
+            "quick",
         ] {
             fs::create_dir_all(self.root.join(name))?;
         }
@@ -59,5 +60,9 @@ impl AppPaths {
     }
     pub fn hooks(&self) -> PathBuf {
         self.root.join("hooks")
+    }
+    /// QP2 (CR14): where the quick pictures are kept (`<data root>/quick/<exposure_id>.jpg`).
+    pub fn quick(&self) -> PathBuf {
+        self.root.join("quick")
     }
 }

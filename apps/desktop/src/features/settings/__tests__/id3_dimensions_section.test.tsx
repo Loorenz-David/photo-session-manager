@@ -67,7 +67,7 @@ const FIELDS = [
 ];
 const container = (id: number, shoot_no: number) => ({
   id, final_no: shoot_no, shoot_no, example_file: null, example_path: null,
-  presets: { split: false, shape: null as string | null, zoom: 0 }, name: null as string | null, description: null as string | null,
+  presets: { split: false, shape: null as string | null, zoom: 0, frame_position: { x: 50, y: 50 } }, name: null as string | null, description: null as string | null,
 });
 const TEMPLATE: Template = { id: 8, item_type: TYPE, containers: [container(11, 1), container(12, 2), container(13, 3)] };
 const dim = (id: number, attribute_key: string, extra: Partial<DimensionGuide['dimensions'][number]> = {}) =>

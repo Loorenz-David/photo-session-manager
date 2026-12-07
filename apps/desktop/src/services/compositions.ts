@@ -10,19 +10,50 @@ export type Rect = { x: number; y: number; w: number; h: number };
 /** What a save sends: the DTO with a materialised rect. */
 export type CompositionValues = Omit<CompositionValuesDto, 'rect'> & { rect: Rect };
 
-/** Saves the composition; the backend validates (MC-27 §Validation) and answers with the stored row (`revision + 1`). */
-export async function setComposition(photoId: number, values: CompositionValues): Promise<Composition> {
-  return unwrap(await commands.compositionSet(photoId, values));
+/** A save's answer: the stored row and (IA4, CR22) the session's revision read after it. */
+export type StoredComposition = { composition: Composition; rev: number };
+
+/**
+ * Saves the composition; the backend validates (MC-27 §Validation) and answers with the stored row (`revision + 1`).
+ * `requestId` (IA3, CR22): a repeat of the same id is saved once. `madeOn` (FM1, CR25): the frame `values` were made
+ * on; the backend fits them to the photo's stored frame when it differs.
+ */
+export async function setComposition(
+  photoId: number,
+  values: CompositionValues,
+  requestId?: string,
+  madeOn?: Frame | null,
+): Promise<Composition> {
+  return unwrap(await commands.compositionSet(photoId, values, requestId ?? null, madeOn ?? null)).composition;
 }
 
 /** Back to the default composition of the current `default_shape`. */
-export async function resetComposition(photoId: number): Promise<Composition> {
-  return unwrap(await commands.compositionReset(photoId));
+export async function resetComposition(photoId: number, requestId?: string): Promise<Composition> {
+  return unwrap(await commands.compositionReset(photoId, requestId ?? null)).composition;
 }
 
-export type CompositionApplyItem = { photo_id: number; values: CompositionValues };
-export async function applyComposition(items: CompositionApplyItem[]) {
-  return unwrap(await commands.compositionApply(items));
+/**
+ * CR16 QF4, QF8: a framing saved on the quick picture of a shot on its way (exposure `exposureId`) at the revision the
+ * editor holds; answers the new revision (the held one, or the photo's once it has arrived).
+ */
+export async function setExposureComposition(exposureId: number, revision: number, values: CompositionValues, requestId?: string): Promise<number> {
+  return unwrap(await commands.exposureCompositionSet(exposureId, revision, values, requestId ?? null)).revision;
+}
+
+/** CR16 QF4: Reset on the quick picture of a shot on its way; answers the new revision. */
+export async function resetExposureComposition(exposureId: number, revision: number, requestId?: string): Promise<number> {
+  return unwrap(await commands.exposureCompositionReset(exposureId, revision, requestId ?? null)).revision;
+}
+
+/** One photo of Apply framing; `made_on` (FM1, CR25): the frame `values` were made on (the photo's view frame). */
+export type CompositionApplyItem = { photo_id: number; values: CompositionValues; made_on?: Frame | null };
+export async function applyComposition(items: CompositionApplyItem[], requestId?: string) {
+  return unwrap(
+    await commands.compositionApply(
+      items.map((item) => ({ photo_id: item.photo_id, values: item.values, made_on: item.made_on ?? null })),
+      requestId ?? null,
+    ),
+  );
 }
 
 /** The composition's values when the backend has materialised its rect, else null. */
@@ -42,20 +73,26 @@ export function valuesOf(composition: Composition): CompositionValues | null {
 
 /**
  * The editor opens on a photo with a materialised frame and a picture to show (plan P31 Goal). Capture One's adjusted
- * preview always qualifies. The camera's own preview qualifies only while the composition's frame came from it
- * (`frame_source === 'camera'`, P58, book changelog 39): a frame from an export's master with no adjusted preview yet
- * says nothing about the camera preview matching, so Compose waits.
+ * preview always qualifies. The camera's own pictures — the quick picture (CR16 QF8, QP4 v9) and the embedded preview —
+ * qualify only while the composition's frame came from the camera (`frame_source === 'camera'`, P58, book changelog
+ * 39): a frame from an export's master with no adjusted preview yet says nothing about them matching, so Compose waits.
  */
 export function canCompose(photo: Photo): boolean {
   if (photo.composition.rect === null || photo.composition.frame === null) return false;
   return photo.adjusted_preview_path !== null
-    || (photo.original_preview_path !== null && photo.composition.frame_source === 'camera');
+    || ((photo.quick_preview_path !== null || photo.original_preview_path !== null) && photo.composition.frame_source === 'camera');
 }
 
-/** The preview the editor composes on: Capture One's adjusted one, else the camera's (P58). */
-export function composePreview(photo: Photo): { path: string; camera: boolean } | null {
-  if (photo.adjusted_preview_path) return { path: photo.adjusted_preview_path, camera: false };
-  if (canCompose(photo) && photo.original_preview_path) return { path: photo.original_preview_path, camera: true };
+/**
+ * The preview the editor composes on (QP4 v9's order): Capture One's adjusted one, else the quick picture (the live frame
+ * at the shutter, CR16), else the camera's embedded preview (P58). `camera`: not Capture One's (the editor says so);
+ * `quick`: the quick picture, shown as the sensor gave it (no EXIF orientation).
+ */
+export function composePreview(photo: Photo): { path: string; camera: boolean; quick: boolean } | null {
+  if (photo.adjusted_preview_path) return { path: photo.adjusted_preview_path, camera: false, quick: false };
+  if (!canCompose(photo)) return null;
+  if (photo.quick_preview_path) return { path: photo.quick_preview_path, camera: true, quick: true };
+  if (photo.original_preview_path) return { path: photo.original_preview_path, camera: true, quick: false };
   return null;
 }
 

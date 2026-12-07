@@ -38,5 +38,14 @@ otherwise). Mapping:
   ID, then by filename and hash (H4). Tests never touch the live store (fixtures captured once
   from the dev store).
 
+- **Amended 2026-12-01 (owner, changelog D28): a picked product brings its values.** Owner: "when I create a session I
+  search through SKU (which I should be able to search through barcode also in the same input field) and then I select
+  the product, then for instance tables which already have the extension quantity metafield I still get asked the
+  quantity". When a shop product is picked for a new session (newly linked or already linked), all its shop values are
+  read into the item before the session-creation step shows, the same read the item form does; a set's conditions and
+  the step's fields then see the shop's values. A read that fails does not hold up the session (the step shows what the
+  Mac has, as today). The same search box finds a product by its **barcode** as well as by SKU or title, in the shop and
+  among the Mac's items. A shop value no longer stays out of the item because an AI proposal for that field exists.
+
 ## What stays out of core
 Shopify IDs (in `item_links` / `photo_links`), metafield namespaces, GraphQL, media states.

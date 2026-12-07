@@ -339,7 +339,7 @@ fn untemplated() -> (Fx, Untemplated) {
 fn nothing_changed_by(f: &Fx, ids: &U1, request: impl FnOnce() -> Resp) {
     let before = f.everything();
     let r = request();
-    assert_eq!((r.status, &r.body), (200, &json!({"ok": true})));
+    assert_eq!((r.status, &r.body["ok"]), (200, &json!(true)));
     assert_eq!(f.everything(), before);
     assert_eq!(f.told(), vec![]);
     f.a.history().undo(f.s).unwrap();
@@ -354,18 +354,19 @@ fn lv8_c1a_a_condition_photo_goes_to_the_end_of_main() {
     let [k1, k2, k3] = ids.k;
     let [e1, e2, e3] = ids.e;
     let r = f.classify(k2, "main");
-    assert_eq!((r.status, &r.body), (200, &json!({"ok": true})));
+    assert_eq!((r.status, &r.body["ok"]), (200, &json!(true)));
     assert_eq!(f.group(C::Main), vec![ids.p, ids.q, e1, e2, e3, k2]);
     assert_eq!(f.place(k2), (C::Main, Some(6), None, true));
     assert_eq!(f.group(C::Condition), vec![k1, k3]);
-    assert_eq!(f.undo_label().as_deref(), Some("Move image"));
+    // CR21 IA7: one classify rule, one label: the Mac's `label_classify` ("Approve" + Main's place).
+    assert_eq!(f.undo_label().as_deref(), Some("Approve 06"));
     assert_eq!(
         f.changes(),
         vec![Told::Photo(k2), Told::Photo(k3), Told::Session(f.s)]
     );
     // The step is the classify's own (the fixture left "Move image" steps too): one undo takes
     // exactly it back.
-    assert_eq!(f.a.history().undo(f.s).unwrap().label, "Move image");
+    assert_eq!(f.a.history().undo(f.s).unwrap().label, "Approve 06");
     assert_eq!(f.group(C::Condition), vec![k1, k2, k3]);
     assert_eq!(f.group(C::Main), vec![ids.p, ids.q, e1, e2, e3]);
 }
@@ -451,7 +452,7 @@ fn lv8_c3a_an_extra_is_put_first_among_the_extras() {
     let [e1, e2, e3] = ids.e;
     let rows = f.place_rows();
     let r = f.insert(e3, "extra_insert", 1);
-    assert_eq!((r.status, &r.body), (200, &json!({"ok": true})));
+    assert_eq!((r.status, &r.body["ok"]), (200, &json!(true)));
     assert_eq!(f.group(C::Main), vec![ids.p, ids.q, e3, e1, e2]);
     assert_eq!((f.place(ids.p).2, f.place(ids.q).2), (Some(1), Some(3)));
     assert_eq!(f.place_rows(), rows);

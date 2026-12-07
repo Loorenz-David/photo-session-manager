@@ -859,6 +859,49 @@ fn search_query(sku: &str) -> String {
     format!("sku:\"{escaped}\"")
 }
 
+/// SH5 (CR17): the `productVariants` search for a barcode, escaped as `search_query`.
+fn barcode_query(value: &str) -> String {
+    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("barcode:\"{escaped}\"")
+}
+
+/// One search result per product of the variants `keep` accepts (a variant with no SKU is
+/// skipped); `barcode` is the variant's barcode `keep` matched, else its first.
+fn variant_items(
+    variants: Vec<VariantNode>,
+    keep: impl Fn(&VariantNode) -> Option<Option<String>>,
+) -> Vec<RemoteItem> {
+    let mut items: Vec<RemoteItem> = Vec::new();
+    for variant in variants {
+        let Some(variant_sku) = variant.sku() else {
+            continue;
+        };
+        let Some(matched_barcode) = keep(&variant) else {
+            continue;
+        };
+        let Some(product) = variant.product.clone() else {
+            continue;
+        };
+        if items.iter().any(|i| i.external_id == product.id) {
+            continue;
+        }
+        items.push(RemoteItem {
+            external_id: product.id,
+            title: product.title,
+            item_type: product.product_type,
+            sku: Some(variant_sku),
+            barcode: matched_barcode.or_else(|| variant.barcode()),
+            thumbnail_url: product
+                .featured_media
+                .and_then(|m| m.preview)
+                .and_then(|p| p.image)
+                .and_then(|i| i.url),
+            media: Vec::new(),
+        });
+    }
+    items
+}
+
 impl CommerceAdapter for ShopifyAdapter {
     fn render_description(&self, paragraphs: &str) -> String {
         description_html(paragraphs)
@@ -993,39 +1036,36 @@ impl CommerceAdapter for ShopifyAdapter {
             json!({ "query": search_query(sku) }),
         )?;
         let variants: Vec<VariantNode> = parse(&data["productVariants"]["nodes"], "search")?;
-        let mut items: Vec<RemoteItem> = Vec::new();
-        for variant in variants {
-            let Some(variant_sku) = variant.sku() else {
-                continue;
-            };
-            if nfc(&variant_sku) != wanted {
-                continue;
-            }
-            let Some(product) = variant.product.clone() else {
-                continue;
-            };
-            if items.iter().any(|i| i.external_id == product.id) {
-                continue;
-            }
-            items.push(RemoteItem {
-                external_id: product.id,
-                title: product.title,
-                item_type: product.product_type,
-                sku: Some(variant_sku),
-                barcode: variant.barcode(),
-                thumbnail_url: product
-                    .featured_media
-                    .and_then(|m| m.preview)
-                    .and_then(|p| p.image)
-                    .and_then(|i| i.url),
-                media: Vec::new(),
-            });
-        }
-        Ok(items)
+        Ok(variant_items(variants, |variant| {
+            variant.sku().filter(|sku| nfc(sku) == wanted).map(|_| None)
+        }))
     }
 
     fn item_find(&self, query: &str) -> Result<Vec<RemoteItem>> {
         let mut found = self.item_search(query)?;
+        // SH5 (CR17): exact barcode hits, best effort (an error only loses them).
+        let wanted = nfc(query);
+        let barcode_hits = self
+            .call(
+                graphql::VARIANT_SEARCH,
+                json!({ "query": barcode_query(query) }),
+            )
+            .and_then(|data| {
+                parse::<Vec<VariantNode>>(&data["productVariants"]["nodes"], "barcode search")
+            });
+        if let Ok(variants) = barcode_hits {
+            for hit in variant_items(variants, |variant| {
+                variant
+                    .barcodes
+                    .as_ref()
+                    .and_then(|b| b.nodes.iter().find(|n| nfc(&n.value) == wanted))
+                    .map(|n| Some(n.value.clone()))
+            }) {
+                if !found.iter().any(|item| item.external_id == hit.external_id) {
+                    found.push(hit);
+                }
+            }
+        }
         let safe = query.replace(['"', '\\', ':', '*'], " ");
         let terms = safe
             .split_whitespace()

@@ -65,6 +65,9 @@ import {
 } from '@/services/photos';
 import { activateSession, activeSession, deactivateSession, listSessions } from '@/services/sessions';
 
+/** CR21 IA3: the session lane sends each review action and undo/redo with its request id `<page>-<n>`. */
+const REQUEST = expect.stringMatching(/^[a-z0-9]{8}-\d+$/);
+
 // jsdom lacks these browser APIs, which cmdk, Radix and dnd-kit use.
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -107,12 +110,15 @@ function photo(id: number, classification: Photo['classification'], extra: Parti
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
+    exposure_id: null,
     ...extra,
   };
 }
 
 function view(photos: Photo[], sessionId = SESSION): SessionView {
   return {
+    rev: 0,
     session: {
       id: sessionId,
       item_id: sessionId === 1 ? null : ITEM.id,
@@ -134,7 +140,7 @@ function view(photos: Photo[], sessionId = SESSION): SessionView {
   };
 }
 
-const reviewed = { sessions: [], active_photo_id: null };
+const reviewed = { sessions: [], active_photo_id: null, rev: 0 };
 
 /** Opens the workspace of `sessionId`; `getSessionView` answers with each view in turn, then keeps the last. */
 async function openWorkspace(views: SessionView[], sessionId = SESSION) {
@@ -215,7 +221,7 @@ it('C3(a) reorder occupies its destination before the command settles and remain
   layout({ '[data-photo-id="1"]': [0, 0], '[data-photo-id="2"]': [110, 0], '[data-photo-id="5"]': [0, 85] });
   await releaseAt(tile(1), [50, 122]);
   expect(mainOrder()).toEqual([2, 5, 1]);
-  expect(reorderPhoto).toHaveBeenCalledExactlyOnceWith(1, 3);
+  expect(reorderPhoto).toHaveBeenCalledExactlyOnceWith(1, 3, REQUEST);
   await act(async () => { resolve(reviewed); });
   expect(mainOrder()).toEqual([2, 5, 1]);
 });
@@ -240,7 +246,7 @@ it('C3(c) crossing into Main occupies the end of Main before classification sett
   await releaseAt(tile(4), [50, 37]);
   expect(mainOrder()).toEqual([1, 2, 4]);
   expect(conditionOrder()).toEqual([]);
-  expect(classifyPhoto).toHaveBeenCalledExactlyOnceWith(4, 'main');
+  expect(classifyPhoto).toHaveBeenCalledExactlyOnceWith(4, 'main', REQUEST);
   expect(reorderPhoto).not.toHaveBeenCalled();
   await act(async () => { resolve(reviewed); });
 });

@@ -21,7 +21,7 @@ function item(extra: Partial<Item> = {}): Item {
   const main = [1, 2, 3, 4, 5, 6];
   const condition = [7, 8];
   return {
-    session_id: 9, main, condition, main_thumbnails: main.map(id => `/${id}.jpg`), condition_thumbnails: condition.map(id => `/${id}.jpg`),
+    session_id: 9, name: 'Dining chair', sku: 'DC-1', main, condition, main_thumbnails: main.map(id => `/${id}.jpg`), condition_thumbnails: condition.map(id => `/${id}.jpg`),
     details_filled: 3, details_total: 3, unreviewed: 0, announced_removals: [], create_item: false, n_withheld: 0, conflicts: [], researching: false,
     drawings_sent: 1, drawings_not_checked: 1, ...extra,
   };

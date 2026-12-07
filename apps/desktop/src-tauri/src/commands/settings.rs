@@ -92,6 +92,7 @@ pub struct ResearchProvidersDto {
 /// research engine validates it before it is saved (R7·U1).
 #[derive(Serialize, Deserialize, Type, Clone)]
 pub struct ResearchSettingsDto {
+    pub source_link_key: String,
     #[specta(type = specta_typescript::Number)]
     pub source_wait_seconds: i64,
     pub attribution_keys: Vec<String>,

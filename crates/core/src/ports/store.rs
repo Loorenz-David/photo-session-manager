@@ -1,7 +1,10 @@
 use crate::Result;
 use crate::domain::{
     attribute::{AttributeGroup, Definition, Preset, Value as AttributeValue},
-    camera::{DeliveryRow, Exposure, ExposureStatus, NewDelivery, NewExposure, PendingUpdate},
+    camera::{
+        DeliveryRow, Exposure, ExposureStatus, HeldFramingRow, NewDelivery, NewExposure,
+        PendingUpdate, QuickPicture, QuickPictureState,
+    },
     composition::{Composition, CompositionValues, Fingerprint, Origin},
     dimension_guide::{DimensionGuide, EligibleDimensionField, GuideEntity},
     editing::Job,
@@ -9,10 +12,22 @@ use crate::domain::{
     photo::{Classification, Integrity, NewPhoto, Photo},
     publish::{DefinitionLink, Notification, PhotoLink, PublishItem},
     session::{LatestPublish, Session, SessionDto, SessionListRecord},
-    storage::{ArchivedImage, DeletedRows, ItemRetention, PhotoDenial},
-    template::{PlaceRow, Presets, ShotBinding, ShotKey, Template, TemplateSummary},
+    storage::{ArchivedImage, DeletedRows, ItemRetention, PhotoDenial, RetentionBlock},
+    template::{
+        CardRef, PlaceRow, Presets, Rule, SessionRule, ShotBinding, ShotKey, Template,
+        TemplateSummary,
+    },
 };
 use crate::mechanisms::remote::RemoteInput;
+
+/// LR1: what the late match took (the delivery for the log line, and the binding of its file's
+/// place row when it is bound).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LateMatch {
+    pub delivery_id: i64,
+    pub completed_at: i64,
+    pub binding: Option<ShotBinding>,
+}
 
 #[derive(Debug, Clone)]
 pub struct RawPreviewState {
@@ -39,20 +54,93 @@ pub struct PreviewCommit {
 pub struct FrameCommit {
     /// `(photo_id, session_id)` of the compositions this observation made `needs_review`.
     pub needs_review: Vec<(i64, i64)>,
+    /// FM5 (CR25): `(photo_id, session_id)` of the photos whose stored frame size or rect this
+    /// observation changed and that did not become `needs_review`.
+    pub changed: Vec<(i64, i64)>,
 }
 
 pub trait StoreTx {
     fn template_for_session(&self, session_id: i64) -> Result<Option<Template>>;
+    /// CR8: the type template `id` (`NotFound("template")` when absent).
+    fn template_by_id(&self, id: i64) -> Result<Template>;
+    /// CR8 ET1: the template's rules in list order, each with its conditions (in order), changes
+    /// and added shots (`example_path` not filled).
+    fn template_rules(&self, template_id: i64) -> Result<Vec<Rule>>;
+    /// CR8: the template a rule belongs to, `None` when there is no such rule.
+    fn template_rule_owner(&self, rule_id: i64) -> Result<Option<i64>>;
+    /// CR8: the rule an added shot belongs to, `None` when there is no such shot.
+    fn template_rule_shot_owner(&self, shot_id: i64) -> Result<Option<i64>>;
+    /// CR8: a new rule at the end of the template's list (no condition, auto name "New set", CR10).
+    fn template_rule_insert(&mut self, template_id: i64, at: i64) -> Result<i64>;
+    /// CR8 ET1: writes the rule's position, names, conditions and changes (replaced), and its
+    /// added shots (upserted by id; the rule's shots not in `rule.added` are deleted).
+    fn template_rule_save(&mut self, rule: &Rule, at: i64) -> Result<()>;
+    /// CR8 ET3: a new added shot of the rule with default presets; its id (≥ 2^40).
+    fn template_rule_shot_insert(&mut self, rule_id: i64) -> Result<i64>;
+    /// CR8: deletes the rule with its conditions, changes and added shots.
+    fn template_rule_delete(&mut self, rule_id: i64) -> Result<()>;
+    /// CR11 CP1: the template's comparison rows `(card, other)` in `(rule_id, container_id)`
+    /// order (the Original first). Read only by the editor's service (CP4).
+    fn template_comparisons(&self, template_id: i64) -> Result<Vec<(CardRef, CardRef)>>;
+    /// CR11 CP1: stores the card's comparison, replacing the one it had in that set.
+    fn template_comparison_put(&mut self, card: &CardRef, other: &CardRef, at: i64) -> Result<()>;
+    /// CR11 CP2: deletes the card's comparison in that set (none → nothing).
+    fn template_comparison_delete(&mut self, card: &CardRef) -> Result<()>;
+    /// CR8 RU2: the session's stored rule row.
+    fn session_rule(&self, session_id: i64) -> Result<Option<SessionRule>>;
+    fn session_rule_put(&mut self, row: &SessionRule) -> Result<()>;
+    /// CR10 RU5 (amended): `run` is called, in queue order on the same thread, once the
+    /// transaction has committed; it is dropped unrun when the operation or the commit fails.
+    fn after_commit(&mut self, run: Box<dyn FnOnce() + Send>);
     fn shot_keys(&self, session_id: i64) -> Result<Vec<ShotKey>>;
     fn hold_times(&self, session_id: i64, now_ms: i64) -> Result<Vec<(i64, i64)>>;
     /// The binding of a `camera_exposures` row (`None` when `shot_bound = 0` or no such row).
     fn exposure_shot(&self, exposure_id: i64) -> Result<Option<ShotBinding>>;
+    /// QP3 (CR14): the quick picture kept at that exposure.
+    fn quick_picture(&self, exposure_id: i64) -> Result<Option<QuickPicture>>;
+    /// QP4 (CR14): the quick picture of the photo's exposure (through the delivery whose
+    /// `final_path` is the photo's RAW).
+    fn quick_picture_for_photo(&self, photo_id: i64) -> Result<Option<QuickPicture>>;
+    /// SA4 (CR15): `quick_picture_for_photo` of every photo of the session, by photo id, in one read.
+    fn session_quick_pictures(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, QuickPicture>>;
+    /// QF1 (CR16): the framing held on that exposure's quick picture.
+    fn held_framing(&self, exposure_id: i64) -> Result<Option<HeldFramingRow>>;
+    /// QF1 (CR16): inserts or replaces the exposure's held framing.
+    fn put_held_framing(&mut self, row: &HeldFramingRow) -> Result<()>;
+    /// QF4 (a) (CR16): whether that exposure exists and belongs to session `session_id`.
+    fn exposure_in_session(&self, exposure_id: i64, session_id: i64) -> Result<bool>;
+    /// QF3 (CR16): the exposure of each photo of the session that has one (its latest filed,
+    /// non-duplicate delivery's), by photo id, in one read.
+    fn session_photo_exposures(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, i64>>;
+    /// SA4 (CR15): the place rows of the session's photos, by photo id, in one read.
+    fn session_place_rows(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, PlaceRow>>;
+    /// SA4 (CR15): the compositions of the session's photos, by photo id, in one read.
+    fn session_compositions(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, Composition>>;
     /// The ledger's exposure insert, inside the caller's transaction (CS5).
     fn insert_exposure(&mut self, exposure: &NewExposure) -> Result<i64>;
-    /// R-I25's late match inside the caller's transaction: the oldest completed delivery with no
-    /// exposure within the FIFO window takes `exposure_id`. When its photo's place row is bound
-    /// (CS6), the exposure takes that binding, which is returned.
-    fn match_late_exposure(&mut self, exposure_id: i64, at: i64) -> Result<Option<ShotBinding>>;
+    /// R-I25's late match inside the caller's transaction (LR1): the oldest completed delivery
+    /// with no exposure, of the same session (`session_id`, NULL-safe), completed within
+    /// `from..=to`, takes `exposure_id`; the exposure becomes `received` (its session is never
+    /// written). When the file's place row is bound (CS6), the exposure takes that binding.
+    fn match_late_exposure(
+        &mut self,
+        exposure_id: i64,
+        session_id: Option<i64>,
+        from: i64,
+        to: i64,
+    ) -> Result<Option<LateMatch>>;
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>>;
     fn photo_place_put(&mut self, row: &PlaceRow) -> Result<()>;
     fn photo_place_mark(
@@ -63,6 +151,7 @@ pub trait StoreTx {
         slot: Option<i64>,
     ) -> Result<()>;
     fn photo_place_delete(&mut self, photo_id: i64) -> Result<()>;
+    #[allow(clippy::too_many_arguments)]
     fn template_frame_unknown(
         &mut self,
         photo_id: i64,
@@ -70,6 +159,8 @@ pub trait StoreTx {
         shape: crate::domain::composition::Shape,
         origin: Origin,
         zoom: Option<u8>,
+        // CR7 FP3: the frame position stored with `zoom`.
+        position: Option<crate::domain::template::FramePosition>,
         at: i64,
     ) -> Result<()>;
     fn default_shape(&self) -> crate::domain::composition::Shape;
@@ -187,6 +278,9 @@ pub trait StoreTx {
     /// P67 (changelog 46 (4)): the saved values (canonical JSON text) of one field for one item
     /// type, most recently saved first.
     fn saved_attribute_values(&self, item_type: &str, key: &str) -> Result<Vec<String>>;
+    /// CU2 (CR25): the `unit` of each valid, not-cleared stored value of `key` of the items whose
+    /// `item_type` is `item_type` (one entry per value; values without a unit are skipped).
+    fn measured_units(&self, item_type: &str, key: &str) -> Result<Vec<String>>;
     /// Adds the value, or moves it to the top when it is already saved.
     fn put_saved_attribute_value(
         &mut self,
@@ -239,7 +333,9 @@ pub trait Store: Send + Sync {
         example_file: &str,
         at: i64,
     ) -> Result<(Template, Option<String>)>;
-    fn template_container_remove(&self, id: i64, at: i64) -> Result<(Template, Option<String>)>;
+    /// Removes a type container; the example files it leaves unused (its own, and the sets' own
+    /// copies of it, OP4) for the caller to remove after the commit.
+    fn template_container_remove(&self, id: i64, at: i64) -> Result<(Template, Vec<String>)>;
     fn template_order_set(&self, id: i64, ids: &[i64], shooting: bool, at: i64)
     -> Result<Template>;
     fn template_container_presets_set(
@@ -288,6 +384,9 @@ pub trait Store: Send + Sync {
         now_ms: i64,
     ) -> Result<(Composition, bool)>;
     fn backfill_compositions(&self, default_shape: &str, now_ms: i64) -> Result<usize>;
+    /// FR4 (CR20): each composition with state `ok`, a known frame and values failing `validate`
+    /// on it gets `rect := refit_rect(values, frame)` (the rect columns only). Returns how many.
+    fn repair_compositions(&self) -> Result<usize>;
     fn mark_previews_stale_once(&self, flag_key: &str, now_ms: i64) -> Result<usize>;
     /// The materialise/fingerprint rule of P28 for any render: a frameless composition gets its
     /// rect and fingerprint, an incompatible observation sets `needs_review` and replaces the
@@ -356,6 +455,7 @@ pub trait Store: Send + Sync {
     /// Sets the first arranged timestamp, returning whether this call set it.
     fn arrange_session_once(&self, id: i64, at: i64) -> Result<bool>;
     fn session_list_records(&self) -> Result<Vec<SessionListRecord>>;
+    fn session_list_record(&self, id: i64) -> Result<Option<SessionListRecord>>;
     fn latest_publish(&self, session_id: i64) -> Result<Option<LatestPublish>>;
     fn photo_insert_or_get(&self, photo: NewPhoto) -> Result<Photo>;
     /// MC-1 arrival: the photo row once per (session, RAW), as `classification` — at the end of
@@ -478,8 +578,6 @@ pub trait Store: Send + Sync {
     ) -> Result<()>;
     // Capture ledger (10E MC-33, P44).
     fn insert_exposure(&self, exposure: &NewExposure) -> Result<i64>;
-    /// Link a late camera notification to an already filed, unassociated delivery.
-    fn match_late_exposure(&self, exposure_id: i64, at: i64) -> Result<bool>;
     fn set_exposure_status(&self, id: i64, status: ExposureStatus) -> Result<()>;
     /// Every exposure with status `from` becomes `to`; returns the number changed.
     fn set_exposures_status_where(&self, from: ExposureStatus, to: ExposureStatus)
@@ -493,12 +591,36 @@ pub trait Store: Send + Sync {
     fn deliveries_by_stem(&self, stem_key: &str) -> Result<Vec<DeliveryRow>>;
     /// Delivery rows (any state) associated with that exposure, in id order.
     fn deliveries_for_exposure(&self, exposure_id: i64) -> Result<Vec<DeliveryRow>>;
+    /// QP2 (CR14): stores a quick picture's row (its file is written first).
+    fn insert_quick_picture(&self, picture: &QuickPicture) -> Result<()>;
+    /// QP3 (CR14): the quick picture kept at that exposure.
+    fn quick_picture_of_exposure(&self, exposure_id: i64) -> Result<Option<QuickPicture>>;
+    /// QP4 (CR14): the quick picture of the photo's exposure.
+    fn quick_picture_of_photo(&self, photo_id: i64) -> Result<Option<QuickPicture>>;
+    /// QP3 (CR14): the quick picture of an exposure of session `session_id` (none for an exposure
+    /// of another session).
+    fn quick_picture_in_session(
+        &self,
+        session_id: i64,
+        exposure_id: i64,
+    ) -> Result<Option<QuickPicture>>;
+    /// QP6 (CR14): every quick picture with its exposure's time and whether its photo exists.
+    fn quick_picture_states(&self) -> Result<Vec<QuickPictureState>>;
+    /// QP6 (CR14): removes the row of that exposure's quick picture.
+    fn delete_quick_picture(&self, exposure_id: i64) -> Result<()>;
+    /// QF6 (CR16): removes the exposure's held framing.
+    fn delete_held_framing(&self, exposure_id: i64) -> Result<()>;
+    /// QF6 (CR16): removes the held framings last updated before `cutoff`; returns how many.
+    fn delete_held_framings_before(&self, cutoff: i64) -> Result<usize>;
     fn pending_deliveries(&self) -> Result<Vec<DeliveryRow>>;
     fn pending_delivery_for_written_path(&self, written_path: &str) -> Result<Option<DeliveryRow>>;
     /// MC-2 rule 0: the delivery (pending or done) whose `final_path` equals `canonical` →
     /// `(its session if that session still exists, the matched exposure's exposed_at else the
     /// delivery's completed_at)`.
     fn delivery_for_path(&self, canonical: &str) -> Result<Option<(Option<i64>, i64)>>;
+    /// DF5 (CR12): the size of the latest `done` delivery the capture ledger filed at `canonical`
+    /// (its `final_path`), if any.
+    fn filed_delivery_size(&self, canonical: &str) -> Result<Option<u64>>;
     /// `(camera_filename, size, completed_at)` of `done` deliveries completed at or after
     /// `since_ms`, one per name (the latest), oldest first.
     fn completed_names_since(&self, since_ms: i64) -> Result<Vec<(String, u64, i64)>>;
@@ -509,6 +631,12 @@ pub trait Store: Send + Sync {
     /// The item's pin and clearing time (both unset for an item never pinned or cleared).
     fn item_retention(&self, item_id: i64) -> Result<ItemRetention>;
     fn set_item_keep_files(&self, item_id: i64, keep: bool) -> Result<()>;
+    /// DF3 (CR12): blocks the item's clearing (`Some((why, published_seq))`) or lifts the block.
+    fn item_retention_block(
+        &self,
+        item_id: i64,
+        block: Option<(RetentionBlock, i64)>,
+    ) -> Result<()>;
     /// Marks the item cleared at `at` and stores the published images it is shown from.
     fn mark_item_cleared(&self, item_id: i64, at: i64, images: &[ArchivedImage]) -> Result<()>;
     /// The item's remote pictures, gallery first, each role in order.
@@ -544,8 +672,14 @@ pub trait Store: Send + Sync {
     /// MC-H1.1 (H2), one read: for every item session, what the row picture rule needs about
     /// its item (the remote state inputs and the record's cover picture).
     fn remote_covers(&self) -> Result<Vec<crate::mechanisms::remote::RemoteCover>>;
+    /// The remote cover inputs for one session, without reading other sessions.
+    fn remote_cover(
+        &self,
+        session_id: i64,
+    ) -> Result<Option<crate::mechanisms::remote::RemoteCover>>;
     /// The sessions whose item's local files were cleared.
     fn cleared_sessions(&self) -> Result<Vec<i64>>;
+    fn session_cleared(&self, session_id: i64) -> Result<bool>;
     // Denied photos (changelog 46 (2); P66).
     /// Every photo denied since P66 whose files are not deleted yet, oldest deny first.
     fn pending_denials(&self) -> Result<Vec<PhotoDenial>>;

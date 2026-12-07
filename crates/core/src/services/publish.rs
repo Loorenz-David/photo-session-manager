@@ -841,8 +841,15 @@ impl PublishService {
                 })
                 .count();
             let (drawings, drawings_not_checked) = self.drawing_partition(session_id)?;
+            let item = self.store.item(item_id)?;
             items.push(PublishPreviewItem {
                 session_id,
+                name: if item.item_type.is_empty() {
+                    item.title.clone()
+                } else {
+                    item.item_type.clone()
+                },
+                sku: item.sku,
                 main,
                 condition,
                 main_thumbnails,

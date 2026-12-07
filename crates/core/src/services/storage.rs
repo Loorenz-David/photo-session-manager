@@ -36,7 +36,7 @@ use crate::{
         camera::{DeliveryOutcome, DeliveryState},
         photo::{Classification, Photo},
         remote::{CallBudget, RemoteKind, RemoteState},
-        storage::{PhotoDenial, StorageReport},
+        storage::{PhotoDenial, RetentionBlock, StorageReport},
     },
     events::AppEvent,
     mechanisms::{
@@ -96,8 +96,22 @@ pub const RETENTION_NOT_CLEARED: &str = "retention_not_cleared";
 /// Items verified against Shopify and cleared per scan (10F §6: small batches); the rest follow
 /// at the next scans.
 pub const ITEMS_PER_SCAN: usize = 5;
-/// An item Shopify did not verify is read again at most this often.
+/// An item Shopify did not verify is read again at most this often (DF3: a failed read only; a
+/// product gone or images missing block the item until it is published again).
 pub const VERIFY_RETRY: Duration = Duration::from_secs(900);
+
+/// DF3 (CR12): the storage health text of a blocked item (§6 v8).
+pub fn blocked_text(sku: &str, block: RetentionBlock) -> String {
+    match block {
+        RetentionBlock::ProductGone => {
+            format!("Not cleared: {sku} — the product is no longer on Shopify; its files are kept")
+        }
+        RetentionBlock::ImagesMissing { missing } => format!(
+            "Not cleared: {sku} — Shopify is missing {missing} {}; publish it again to replace them",
+            if missing == 1 { "image" } else { "images" }
+        ),
+    }
+}
 /// A denied photo can be restored this long after the deny, unless the session is published
 /// first (changelog 46 (2)).
 pub const DENY_UNDO_WINDOW_MS: i64 = 24 * 60 * 60 * 1000;
@@ -738,11 +752,16 @@ impl StorageService {
         let days = self.retention_days();
         let cleared = retention::cleared_sessions(self.store.as_ref())?;
         let mut eligible: Vec<(i64, i64, String, RetentionCandidate)> = Vec::new();
+        // DF3: the blocked items (why, `published_seq` at the block, `published_seq` now).
+        let mut blocks: BTreeMap<i64, (RetentionBlock, i64, i64)> = BTreeMap::new();
         for record in self.store.session_list_records()? {
             let Some(item_id) = record.session.session.item_id else {
                 continue;
             };
             let state = self.store.item_retention(item_id)?;
+            if let Some((block, seq)) = state.blocked {
+                blocks.insert(item_id, (block, seq, record.session.session.published_seq));
+            }
             let input = RetentionInput {
                 integration: true,
                 published_at: record.session.session.published_at,
@@ -773,7 +792,20 @@ impl StorageService {
         let needs_budget = free_after_levels < min_free;
         let mut remaining: Vec<RetentionCandidate> = Vec::new();
         work.verify_after.retain(|_, at| *at > mono);
-        for (item_id, session_id, _, candidate) in eligible.iter_mut() {
+        // DF3: a blocked item is told (on health) and not read again while its session's
+        // `published_seq` is unchanged; a new publish lifts the block.
+        let mut not_cleared = BTreeMap::new();
+        for (item_id, session_id, sku, candidate) in eligible.iter_mut() {
+            if let Some(&(block, seq, published_seq)) = blocks.get(item_id) {
+                if seq == published_seq {
+                    if candidate.due || needs_budget {
+                        not_cleared.insert(*item_id, blocked_text(sku, block));
+                    }
+                    continue;
+                }
+                self.store.item_retention_block(*item_id, None)?;
+                work.verify_after.remove(item_id);
+            }
             if work.verify_after.contains_key(item_id) {
                 continue;
             }
@@ -787,7 +819,6 @@ impl StorageService {
             }
         }
         let mut free = free_after_levels;
-        let mut not_cleared = BTreeMap::new();
         let mut processed = 0;
         let mut budget_waiting = false;
         loop {
@@ -889,10 +920,22 @@ impl StorageService {
             session_id,
         ) {
             Ok(Verification::Holds(images)) => images,
-            Ok(Verification::Missing(n)) => {
-                let line = format!("Not cleared: {sku} — Shopify is missing {n} images");
-                tracing::warn!("storage.not_cleared item={sku} missing={n}");
-                return Ok(ItemClearing::NotCleared(line));
+            // DF3: neither can change without a new publish: told once, blocked until then.
+            Ok(Verification::ProductGone) => {
+                tracing::warn!("storage.not_cleared item={sku} reason=product_gone");
+                return self.block(item_id, session_id, sku, RetentionBlock::ProductGone);
+            }
+            Ok(Verification::Missing(m)) => {
+                tracing::warn!(
+                    "storage.not_cleared item={sku} reason=images_missing missing={} \
+                     not_uploaded={} no_media_id={} not_on_shop={}",
+                    m.total(),
+                    m.not_uploaded,
+                    m.no_media_id,
+                    m.not_on_shop
+                );
+                let block = RetentionBlock::ImagesMissing { missing: m.total() };
+                return self.block(item_id, session_id, sku, block);
             }
             Err(error) => {
                 tracing::warn!(%error, "storage.not_cleared item={sku} read failed");
@@ -948,6 +991,20 @@ impl StorageService {
             });
         }
         Ok(ItemClearing::Cleared)
+    }
+
+    /// DF3: stores the block at the session's `published_seq` now; the health line names it.
+    fn block(
+        &self,
+        item_id: i64,
+        session_id: i64,
+        sku: &str,
+        block: RetentionBlock,
+    ) -> Result<ItemClearing> {
+        let seq = self.store.session(session_id)?.session.published_seq;
+        self.store
+            .item_retention_block(item_id, Some((block, seq)))?;
+        Ok(ItemClearing::NotCleared(blocked_text(sku, block)))
     }
 
     fn set_not_cleared(&self, work: &mut Work, not_cleared: BTreeMap<i64, String>) {

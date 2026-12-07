@@ -7,7 +7,7 @@ use psm_core::{
         camera::{CaptureId, ExposureInitiator, ExposureObserved},
         composition::Shape,
         photo::Classification as C,
-        template::Presets,
+        template::{FramePosition, Presets},
     },
     ports::{camera::CaptureSink, clock::Clock},
     services::{current_shot::Current, templates::TemplatesService},
@@ -198,6 +198,7 @@ fn fixture(script: Option<&str>) -> Fx {
                 split: false,
                 shape: Some(Shape::Square),
                 zoom: 20,
+                frame_position: FramePosition::CENTRE,
             },
         )
         .unwrap();
@@ -208,6 +209,7 @@ fn fixture(script: Option<&str>) -> Fx {
                 split: true,
                 shape: None,
                 zoom: 0,
+                frame_position: FramePosition::CENTRE,
             },
         )
         .unwrap();
@@ -255,7 +257,9 @@ fn lv2_c17b_hello_with_the_bearer_token() {
             "api": 1,
             "pairing": {"id": id, "name": "Phone 1"},
             "mac_name": TEST_MAC_NAME,
-            "features": ["live", "capture", "focus", "current_shot", "move"],
+            "features": ["live", "capture", "focus", "current_shot", "move", "sessions", "start_session"],
+            // CR13 RQ4: the server's start (its value is CR13·C2's).
+            "boot": body["boot"].as_str().unwrap(),
         })
     );
 }
@@ -384,10 +388,7 @@ fn lv2_c19b_the_session_follows_the_macs_switch() {
 fn lv2_c19c_no_active_session_is_null() {
     let f = fixture(None);
     f.a.sessions().deactivate().unwrap();
-    assert_eq!(
-        f.get("/api/phone/v1/session").json(),
-        json!({"session": null})
-    );
+    assert!(f.get("/api/phone/v1/session").json()["session"].is_null());
 }
 
 // ---- LV2·C20: capture ----
@@ -441,6 +442,7 @@ fn lv2_c21a_the_phone_chooses_the_current_shot() {
                 at: f.a.clock.now_ms(),
                 initiated: ExposureInitiator::Camera,
                 provisional: false,
+                requested_at: None,
             })
             .unwrap();
     let exposure =

@@ -24,6 +24,8 @@ axum = { version = "0.8", features = ["ws"] }
 futures-util = "0.3"
 ipnet = "2"
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+# CR18 QT3–QT4: `_exit` for the forced end and the terminate signal's pipe.
+libc = "0.2"
 
 [dev-dependencies]
 tempfile = "3"

@@ -35,8 +35,9 @@ removed. To look at the phone page without a phone, `npm run dev` and open `http
 phone-sized browser window (it shows the pairing text: the dev server is not the Mac's phone server; for the full app
 open `http://localhost:8686/phone/?pair=<token>` from a pairing link while the app runs). Phone tests:
 `npx vitest run src/phone` (from `apps/desktop`); server rows `cargo test -p psm-testkit --test suite -- lv2_phone_http::
-lv2_phone_ws:: lv3_server_carry::`. Log lines: `phone.server listening port=… addresses=…`, `phone.request route=… status=… pairing=…`,
-`phone.viewer opened|closed`, `current_shot.bound …`. `psm-desktop` builds only when `apps/desktop/dist/` exists
+lv2_phone_ws:: lv3_server_carry::`. Log lines: `phone.server listening port=… addresses=…`, `phone.request route=… status=… pairing=… ms=… request=… repeat=… view=…` (CR12: `ms` the handler's time; a slow `GET /session` shows here; CR13: `request` the action's `X-PSM-Request` id or `-`, `repeat=true` = a resend the Mac answered from memory without acting again; CR15 SA2: `view=built` the answer built the session view, `cached` it reused the view of the same revision, `-` no view: a capture, a refusal, a picture), `phone.view session= rev= ms= current_ms= build_ms= files_ms= photos=` (CR15 SA4: one per view built: total, the current shot's part, the store transaction (it includes waiting for the store), the file look-ups after it, how many Main + Condition photos; a large `ms` with a small `build_ms` + `files_ms` is time spent elsewhere),
+`phone.viewer opened … via=` / `phone.viewer closed … reason= heard_ms_ago= life_ms= frames= bytes=`, `live.viewer …`
+(every 10 s per phone), `live.link …`, `phone.client_stats …` (CR5, the table below), `current_shot.bound …`. `psm-desktop` builds only when `apps/desktop/dist/` exists
 (`tauri.conf.json` bundles it as `phone-web/`).
 
 ## Tests, lint, typecheck (flow §4A; one cargo command at a time, never two, never piped into `head`)
@@ -73,6 +74,14 @@ Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yy
 (or `<PSM_DATA_DIR>/logs/`). Secrets are redacted. Useful greps:
 | Line | Meaning |
 |---|---|
+| `action.done kind=session_open\|session_leave\|session_finish\|session_start\|session_field_set subject=sessions request=<id>\|- ms=<n> outcome=ok\|refused:<code>[ repeat=true] by=mac\|phone` (`psm::instant`, CR23 SX7) | one session action ended, from the Mac (`by=mac`, `request=-`) or the phone (`by=phone`, its `X-PSM-Request` id; the phone's routes `GET /sessions`, `/sessions/search`, `/sessions/{id}/cover`, `POST /sessions/{id}/open`, `/session/leave`, `/session/finish`; CR24: `POST /sessions/start` → `session_start`, `POST /sessions/{id}/fields/{key}` → `session_field_set`, and the reads `GET /items/search`, `/items/search/shop`, `/items/new`, `/sessions/{id}/fields`). **The phone switched a session and the Mac did not follow:** find this line with `by=phone`. **A start from the phone made no item:** its `session_start` line ends `outcome=refused:sku_collision` (the SKU was taken meanwhile) or `refused:remote_item` |
+| `action.done kind=<command> subject=session:<id> request=<id>\|- ms=<n> outcome=ok\|refused:<code>[ repeat=true]` (`psm::instant`, CR21 IA9) | one Mac instant command ended (`photos_classify`, `photos_delete`, `history_undo`, `history_redo`, `session_arrange_next`): `ms` is its time in the background from the command's start; `repeat=true` = a remembered id answered again without acting. **An action felt slow:** find its `action.done` line and read `ms` |
+| `app.quit clean=<true\|false> ms=<n> left=<names\|->` (`psm::app`, CR18 QT2) | the app quit: whether every stop (`phone`, `camera`) finished within 4 s, how long it took, and which were still running (the process ended anyway). No line at all means the quit did not reach the exit hook (a crash or a force quit) |
+| `app.quit forced after_ms=<n>` (`psm::app`, CR18 QT2) | the hard bound (6 s) ended the process while something was still running; the line is flushed before the end |
+| `app.quit terminate signal` (`psm::app`, CR18 QT4) | a terminate signal (the installer's polite ask) started the quit, as ⌘Q would |
+| `template.rule session= rule=<id>\|none reason=first\|changed` (`psm::templates`, CR8 RU5) | the property rule (a "set" on screen) in use for a session changed (`first` = the session had no rule recorded): the next shots follow it; placed photos keep their shot. Written once the change is saved (CR10): an action that fails writes none, and the next read logs the change |
+| `item.shop_read item=<sku> outcome=read\|failed\|not_linked ms=<n> [reason=<code>]` (`psm::items`, CR17 SH1) | a shop product was picked in New session (or a linked item refreshed): its shop values were read into the item before the step showed; `failed` = the step showed what the Mac had (the pick itself went through) |
+| `research.shop_read run=<id> outcome=read\|failed\|not_linked` (`psm::research`, CR17 SH4) | a research run read the item's shop values again before it started; `failed` = it started on the local values |
 | `publish.timing item=<sku> masters_ms= outputs_ms= upload_ms= shopify_ms= total_ms= masters_reused=n/m` | one per finished publish item: wait for Capture One masters, the app's own render, upload, Shopify calls (P69) |
 | `publish.seo item=<publish item id> written=<bool>` | the publish's search-texts step (W5): `written=false` when the shop already held the frozen texts (or none were frozen, then no line); `verified=false` added when the read-back differed |
 | `capture_one.sync …` / `capture_one.variant_seen … after_ms=` | the app asked Capture One to look at the folder; how long until the variant existed (P65) |
@@ -109,10 +118,42 @@ Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yy
 | `search_window.page_saved item= host=` / `search_window.text_to_field session= key= chars=` (`psm::search`, A12) | a page saved; selected text put in a field (no text in the log) |
 | `search_window.ask_ai session= run= result=ok suggested=n\|failed cost_micro_usd=` / `search_window.serpapi_search …` (`psm::search`, A12) | Ask AI on selected text, or the window's own visual search, with its cost; the call itself is in the research record (`browse` run) |
 | `writer.requested session= origin=next_to_review\|all_checked\|write_texts\|answer queued= reason=` (`psm::writer`, W2/W3) | a request for the session's texts and whether it queued a `write` run (reason = the `WriterBlock` code when refused; empty when an automatic origin did nothing) |
-| `writer.started run= session=` / `writer.post_check run= attempt= hits=` / `writer.finished run= written= flagged= regenerated= findings= questions= cost_micro_usd=` (`psm::writer`) | one writer run: its start, each post-check, its end with what it wrote and what it cost |
+| `writer.started run= session=` / `writer.post_check run= attempt= hits=` / `writer.finished run= written= flagged= regenerated= findings= questions= cost_micro_usd=` (`psm::writer`) | one writer run: its start, each post-check, its end with what it wrote and what it cost. CR17: a condition the report omits is a hit of attempt 1 and sends the texts back once; attempt 2 without it (`hits=` lower) means the rewrite named it, else it is stored as a `missing_in_text` note |
+| `ledger.late_match exposure= delivery= age_ms=` (`psm::camera`, CR6 LR1) | a shutter reported after its file was filed took that file ("the file came first"): `age_ms` = report time − filing time (≤ 15 000; the same session only) |
 | `camera.event <name> {fields}` | every sidecar event, redacted |
+| `camera.event liveview.stats epoch= frames= repeats= errors= fps= window_ms= pulls= new_frames= same_frames= not_updated= empty= failed= error_codes= pull_ms_avg= pull_ms_max= jpeg_bytes_avg= jpeg_bytes_max= frame_gaps= new_gap_ms_max= new_gaps_400= final=` (CR5 LM1; `new_gap*` CR12 DF4) | the camera → Mac pulls every 10 s: `frames`/`repeats`/`errors` cumulative per live-view start; the rest over the window: every pull by result (a new frame, the same frame again, "not updated", an empty answer, an SDK error), the SDK error codes with counts (`0x00008207:2`, `-` when none), how long a pull took, the JPEG sizes, how many frame numbers the camera skipped (`frame_gaps` > 0 = the camera numbered frames we never got), the longest time between two new frames (`new_gap_ms_max`, `"-"` before the second one) and how many of those gaps were ≥ 400 ms (`new_gaps_400`). `final=true` = the last, partial window, written just before `liveview.stopped` |
+| `camera.event liveview.frame_size epoch= width= height=` (CR5 LM1) | the live frame's size at the first frame and whenever it changes |
+| `live.source start= link= frames_10s= repeats_10s= errors_10s= via= gap_ms_max= gaps_400=` (LV1; `via=` CR5 LM2; `gap*` CR12 DF4) | the Mac's view of the camera's live stream every 10 s; `via=usb` over the cable, else the Mac interface the camera's Wi-Fi address belongs to (`en0`), `unknown` when not known; the longest time between two frames the Mac's hub passed on since the last line, and how many of those gaps were ≥ 400 ms (`-` / 0 without a gap) |
+| `live.link wifi= rssi= noise= tx_mbps= channel= band= width_mhz= wired= camera=` (`psm::live`, CR5 LM3) | the Mac's own network every 10 s while live view runs or a phone is open: its Wi-Fi interface (`none`), signal and noise in dBm, transmit rate, channel, band (2.4/5/6 GHz), width; `wired=` the Ethernet links up (`en7+en8`, `none`); `camera=usb\|wifi\|off`. A value macOS does not give is `-` |
+| `live.viewer viewer= pairing= sent_10s= skipped_10s= bytes_10s= send_ms_avg= send_ms_max= pings_10s= pongs_10s= ping_ms_avg= ping_ms_max= client_rejected_10s= gap_ms_max= gaps_400=` (`psm::live`; window fields CR5 LM4; `gap*` CR12 DF4) | Mac → one phone every 10 s: frames sent, frames skipped because the phone was still busy with the previous one, bytes, how long a frame took to hand over, keep-alive pings and their round trip, phone texts that were not understood, the longest time between two frames written to that phone and how many of those gaps were ≥ 400 ms. The line with `live= visible=` is the phone's demand (unchanged) |
+| `phone.viewer opened viewer= pairing= reason=open via=` / `phone.viewer closed viewer= pairing= reason= heard_ms_ago= life_ms= frames= bytes=` (`psm::phone`, CR5 LM5) | a phone's socket: through which Mac interface it came; why it closed (`idle` = nothing heard for 15 s, `stalled`, `closed` by the phone, `revoked`, `overflow`, `write`), how long the Mac had heard nothing before, how long it lived, frames and bytes sent in its life |
+| `phone.client_stats viewer= pairing= window_ms= rx= drawn= gap_ms_avg= gap_ms_max= draw_ms_avg= draw_ms_max= hidden_ms= reconnects= closes= net= downlink_mbps= age_ms_avg= age_ms_max= rx_gap_ms_max= rx_gaps_400= gaps_400=` (`psm::phone`, CR5 LM6/LM7; `age_ms_*` CR6 LM6a; the last three CR12 DF4) | the phone's own view every 10 s: frames received and drawn, time between drawn frames, decode + draw time, time its screen was hidden, its reconnects (`code:down_ms:reason`, e.g. `1006:3200:-`; `4000:…:stale` = the phone replaced a socket that stayed silent after the screen came back, CR6 RV1), its connection type and downlink where the browser tells (Chrome on Android; Safari: `-`), and how old the drawn pictures were by the Mac's clock (`-` from an older page or before the first `clock` answer); the longest time between two frames **received** and how many received gaps and how many **drawn** gaps were ≥ 400 ms (`-` from an older page) |
+| `camera.helper_copy state=refreshed\|current\|not_installed\|test\|no_bundle\|failed bundle=<12 hex\|->` (`psm::camera`, CR6 HC1) | once per camera helper start: whether the installed helper copy was replaced by the app's bundled helper (`refreshed`), already matched it (`current`), or why nothing was compared; `bundle` = the first 12 hex digits of the bundled helper's SHA-256 |
+| `quick.kept exposure=<id> seq=<frame seq> age_ms=<n> bytes=<n>` (`psm::camera`, CR14 QP2) | the live frame was kept as that shot's quick picture; `age_ms` = how old the frame was when the Mac heard of the exposure (a dark quick picture with a small `age_ms` means the camera blanked its live view at the shutter) |
+| `quick.none exposure=<id> reason=no_live\|stale` (CR14 QP1) | no quick picture: no live frame at that moment (live off, Capture One's tether, a stopped source), or the newest was older than 2 s; the shot shows the sweep alone |
+| `quick.dropped exposure=<id> reason=preview\|never_came\|expired` (CR14 QP6) | a quick picture was removed: Capture One's preview is there, the file never came (5 min after the shutter), or it was a day old |
+| `quick.framing_saved exposure=<id> revision=<n>` (`psm::camera`, CR16 QF4 (c)) | a framing was saved on a shot's quick picture before its photo arrived (the phone's Reframe or the Mac's Compose on the waiting tile) |
+| `quick.framing_carried exposure=<id> photo=<id>` (CR16 QF5) | that framing became the arrived photo's framing (by hand; the template's framing is not applied over it) |
+| `composition.refit photo=<id> reason=<split_ratio\|off_shape\|…> from=<w>x<h>\|- to=<w>x<h>` (`psm::composition`, CR20 FR2/FR3, CR25 FM2) | a framing's rect was fitted to the photo's frame because it failed `validate` there: a new frame (Capture One's preview, the master), a framing carried from the quick picture, or a framing save made on another frame (`from=` is then the frame the save was made on). `from=-` = made before the photo had a frame |
+| `composition.refused photo=<id> reason=<reason> frame=<w>x<h> made_on=<w>x<h>\|-` (`psm::composition`, CR25 FM4) | a framing was refused: find this line (next to the command's own `action.done … outcome=refused:composition_invalid` or `phone.request` line). `made_on` ≠ `frame` means the save was made on another frame and could not be fitted; `made_on=-` = the caller did not say which frame it framed on |
+| `composition.repaired count=<n>` (`psm::composition`, CR20 FR4) | at the start, n stored framings that failed `validate` on their own frame (made by an older build) were fitted; only their rect changed. No line when none failed |
+| `capture.request capture=<id> af=<0\|1> focus_age_ms=<n\|->` (CR15 SF4; CR19 FH4) | every app capture sent to the camera: `af=0` = the helper holds a tap's focus (`focus.hold started` `focus_age_ms` ago, at most 10 s, not used yet) and fires without focusing again; `af=1` = it focuses first; `-` = no hold remembered |
+| `camera.event focus.hold state=started\|ended cmd_id= [reason=shutter\|new_focus\|timeout\|live_stopped\|camera_unlocked\|exposure held_ms=]` (helper, CR19 FH1–FH2) | the helper kept a tap's focus (the half-press held after `focus.result af=focused`) and when it let go, and why |
+| `camera.event capture.retry_af capture_id= skipped= waited_ms= af_result=` (helper, CR19 NR2) | a press without focusing brought no exposure within 1.5 s: the helper focused and pressed again (`skipped=true`: the first press's exposure came during that focusing, so it did not press again) |
+| `camera.event capture.not_exposed capture_id= retried= waited_ms=` (helper, CR19 NR3) | a focusing press brought no exposure within 1.5 s: the camera did not take the picture (`retried=true` after the retry) |
+| `camera.event capture.exposed … association=retry_second` (helper, CR19 NR4) | both presses of a retried capture fired: the second photo is named with the same capture id |
+| `focus.hold state=started\|ended focus=<id>[ reason=<r>]` (`psm::camera`, CR19 FH4) | the app saw the helper keep (or let go of) a tap's focus; the next shutter within 10 s of `started` sends `af=0` once |
+| `capture.retry_af capture=<id> skipped=<0\|1>` (CR19 NR5) | the helper pressed again with focusing (`skipped=1`: the first press had fired after all) |
+| `capture.not_taken capture=<id> retried=<0\|1>` (CR19 NR5) | the camera did not take the picture of that capture: the phone said so and kept its shot; the Mac showed the toast; nothing was recorded |
+| `current_shot.repeat capture=<id> exposure=<id> container=<c\|none>` (`psm::current_shot`, CR19 NR6) | a second exposure of one capture (both presses of a retry fired, or a camera press within 3 s): bound to the same shot, the current shot did not move; its photo goes to Condition |
+| `capture.tap capture=<id> request=<id\|-> tap_to_mac_ms=<n\|-> phone_wait_ms=<n\|->` (`psm::phone`, CR15 SF5) | once per phone shutter handled (not for a resend): `tap_to_mac_ms` = from the person's press on the phone to the Mac starting to handle it (phone wait + network + the Mac's queue; its error is the phone's clock-offset error), `-` while the phone knows no offset; `phone_wait_ms` = the phone's own part, press → request sent |
+| `camera.leftover ended pid=<pid> signal=term\|kill` / `camera.leftover stuck pid=<pid>` (`psm::camera`, CR18 LO2) | before the first camera helper of this run started, a helper of an earlier run (same data folder) was ended: asked (`term`) or, after 1 s, killed (`kill`); `stuck` = still there 1 s after the kill (the start went on). No line = there was none |
+| `camera.event sdk.init success= duration_ms= sdk_version= build=` (CR6 HC2) | the helper's SDK start and which helper build it is (`git` revision, `-dirty` = built from uncommitted helper sources, `unknown` = built outside git) |
 | `camera helper restarted for the new Capture One session` / `camera helper waits: the Capture One session is missing` | P63 document handling |
-| `storage.cleared rule=<rule> path=… bytes=…` / `storage.item_cleared item=<sku> …` / `storage.not_cleared item=<sku> missing=n` | 10F clean-up, retention clearing, Shopify verification failure |
+| `storage.cleared rule=<rule> path=… bytes=…` / `storage.item_cleared item=<sku> …` | 10F clean-up, retention clearing |
+| `storage.not_cleared item=<sku> reason=product_gone` / `storage.not_cleared item=<sku> reason=images_missing missing=<n> not_uploaded=<a> no_media_id=<b> not_on_shop=<c>` (CR12 DF3) | written **once**, when the item is blocked: the shop no longer has the product, or `n` images of the latest publish are missing — `not_uploaded` (its link never became ready), `no_media_id` (ready but no media id was recorded), `not_on_shop` (the shop does not list that media). Not read again until the item is published again; the storage health item names it meanwhile |
+| `storage.not_cleared item=<sku> read failed` (with `error=`) | the shop could not be read (network, a 5xx): tried again after 15 minutes |
+| `camera.event connect.unreachable transport=wifi port=<22\|15740> duration_ms=` (CR12 DF1) | a cached Wi-Fi reconnect found no camera at its address within 3 s (the camera off or out of range); no SDK call was made and the helper tries again. A row of these while the camera was off is expected; the camera should be back within seconds of being switched on |
 | `recipe repaired before rendering` / `render refused: recipe missing; repairing once` | 10F §5 self-repair of `PSM Preview`/`PSM Master` |
 | `settings.json invalid; using defaults` / `integration settings invalid; using Export mode` | the file did not parse; health `settings_invalid` |
 | `osascript` debug lines with `duration_ms` | every Capture One script call and its time (30 s timeout) |
@@ -125,6 +166,81 @@ Settings → Research → "Export research" (a zip the tool's `report` and `repl
 The Health page (`#/health`) lists every health item with its code and detail; the header dots show
 the first failing one. `camera_helper_log` shows the sidecar's recent stderr.
 
+### How to read a drop (CR5 LM8)
+1. **Find the time**: the owner's note, a `phone.viewer closed`, a `camera.event sdk.on_warning`.
+2. **Camera → Mac**: the `camera.event liveview.stats` lines before it. `new_frames`/`fps` falling with `frame_gaps=0`
+   and small `pull_ms_*` = the camera sent fewer frames (camera Wi-Fi, a RAW upload: book 10J §Shared Wi-Fi); `failed`
+   with its `error_codes`, `sdk.on_warning`/`sdk.on_disconnected` = the camera link dropped; the `final=true` line = the
+   last window before live view stopped; a large `pull_ms_max` = the Mac or the SDK waited. A repeat (`same_frames`)
+   moves no image over the air (the SDK buffers the camera's stream; a pull copies it on the Mac).
+3. **The Mac**: `live.link` before it. RSSI falling (below about −70), noise rising, `tx_mbps` dropping, a channel or
+   band change, `wired=` (was a cable carrying it), and `via=` of the camera (`live.source`) and of each phone
+   (`phone.viewer opened`).
+4. **Mac → phone**: `live.viewer` of that viewer. `skipped_10s` high with `send_ms_max` and `ping_ms_*` rising = that
+   phone's link is slow; then `phone.viewer closed … reason=idle heard_ms_ago=` (silent that long).
+5. **The phone**: `phone.client_stats`. `rx` well below the Mac's `sent_10s` = frames still in flight (the link);
+   `drawn` well below `rx` with high `draw_ms_*` = the phone itself cannot keep up; high `gap_ms_max` with normal `rx` =
+   drawing stalls; `hidden_ms` > 0 = screen off or app switched; `closes` with 1006 and a long `down_ms`, or
+   `net=cellular` = the phone lost the Wi-Fi. `age_ms_*` = how old the picture was when drawn (Mac → phone + ≤ 150 ms
+   playout + decode; CR6); it does not include camera → Mac (that is `pull_ms_*` and `frame_gaps` in step 2).
+6. **Compare the stretches** (one phone vs two; Ethernet vs Wi-Fi).
+
+### The phone's prediction case file (CR13 PL3)
+`apps/desktop/src/phone/__tests__/fixtures/prediction_cases.json` holds 27 phone actions (CR14 added the two shutter
+cases) with the Mac's view before and
+its answer after, recorded from the Mac's routes. After changing a Mac rule the phone predicts (`04_change_impact.md`),
+rewrite it with `PSM_WRITE_CASES=1 cargo test -p psm-testkit --test suite -- cr13_prediction_cases::`, check the diff,
+run the same command without the variable (it must pass), then make the phone pass `cd apps/desktop && npx vitest run
+src/phone/__tests__/cr13_predict.test.ts`. Picture tokens (`preview`, `example_version`, a quick picture's `v`) are
+written as `"<token>"`.
+
+### The Mac's prediction case file (CR21 IA6; CR22)
+`apps/desktop/src/features/workspace/__tests__/fixtures/mac_prediction_cases.json` holds 18 Mac actions (classify,
+delete, undo, redo; CR22: reorder in Main and in Condition, move to another session, a template drop onto a filled
+container, Split → Normal, a framing Reset) with the session view and template view before and after, recorded through
+`psm_integrations::instant`. After changing a Mac rule the workspace predicts, rewrite it with `PSM_WRITE_CASES=1 cargo
+test -p psm-testkit --test suite -- cr21_mac_prediction_cases::`, check the diff, then make `predictWorkspace` pass (`cd
+apps/desktop && npx vitest run src/lib/instant`).
+
+### How to make an action instant (CR22; book 11 "Instant actions, one standard"; `master_plan_corrections.md` §5 IA)
+A new action the photographer makes follows the standard by default:
+1. **The Rust command goes through `psm_integrations::instant`** (`act`, or `act_on` with its `Subject`): it takes
+   `request_id: Option<String>`, answers its `rev` (or its own row / view, as `composition_set` does), a repeated id
+   answers the first outcome and does nothing again, and one `action.done kind=… subject=… request=… ms=… outcome=…`
+   line is logged. The Tauri command stays thin.
+2. **If it changes a session's arrangement, add a parity case** in `crates/testkit/tests/suite/cr21_mac_prediction_cases.rs`
+   and re-record `mac_prediction_cases.json` (above).
+3. **A prediction**: in `features/workspace/instantWorkspace.ts::predictWorkspace` for a session action, or the
+   subject's own fold (the template editor's `predict`, the review page's `predictForm`), using the shared rules of
+   `lib/instant/arrangement.ts` where the arrangement moves.
+4. **The UI adds it to the subject's lane and never awaits it** (`session:<id>` in `useWorkspaceState`,
+   `template:<id>` in `TemplatesSection`, `form:<item>` in `useReviewDecisions`; another part of the window finds a lane
+   with `laneOf`). A newer action that replaces an unsent older one (one card's presets, one photo's framing) withdraws
+   it (IA12).
+5. **A refusal text**: `refusalText` (workspace) or the subject's own (the alert, `<failure>: <message>`); the action
+   leaves with what the prediction now refuses, and the subject is read again where the stored view may have moved.
+6. **A vitest with a never-resolving command**: the result shows at once, the call is made once with a request id,
+   and a refusal puts the stored state back.
+**Never instant (IA10):** publishing and its steps; export; research runs and their progress; the camera's capture
+(the phone keeps `taking` until the exposure; the Mac's "Take photo"); Capture One's own work (session switch, tags,
+renders, masters); the shop's reads and writes (SH1's read before the properties step); AI calls; deleting a session;
+Settings saves other than the template editor. They keep showing their real progress.
+
+### How to read a freeze (CR12 DF4)
+Every hop reports, per 10-s window, its longest gap between two frames and how many gaps were ≥ 400 ms. A gap counts in
+the window of the frame that ends it (the frame before may be in the previous window), so a freeze across two windows
+is still counted once.
+1. **Take the window of the freeze** (the owner's clock time; the lines carry their own time).
+2. **Read the hops in order** and stop at the first whose window has a gap ≥ 400 ms — that is where the picture stopped:
+   camera → helper `camera.event liveview.stats new_gaps_400`; helper → Mac `live.source gaps_400`; Mac → phone
+   `live.viewer gaps_400` (that phone's viewer); the phone receiving `phone.client_stats rx_gaps_400`; the phone drawing
+   `phone.client_stats gaps_400`.
+3. **What each means**: the camera stopped sending (`liveview.stats`, with `new_frames` and `error_codes` of that
+   window); the helper's frame channel to the Mac stalled (`live.source` only); the Mac's write to that phone stalled
+   (`live.viewer`, with `send_ms_max`, `ping_ms_max`); frames stopped arriving at the phone (`rx_gaps_400`: the phone's
+   Wi-Fi); the phone received but did not draw (`gaps_400` only: the phone itself — `draw_ms_max`, `hidden_ms`).
+4. A whole window without frames at a hop shows `-` there and the long gap in the next window that has frames.
+
 ## Debugging recipes
 | Symptom | Where to look | What it usually is |
 |---|---|---|
@@ -132,7 +248,10 @@ the first failing one. `camera_helper_log` shows the sidecar's recent stderr.
 | `export failed: timeout` / publish stuck at Preparing | `publish.timing masters_ms`, `export stopped waiting` | Capture One took too long to render masters (P69 pipelines batches one item ahead and prepares masters when Ready). Free space < `storage.min_free_gb` also blocks master renders. Retry re-runs the failed step only |
 | Publish `needs_review` | the row's "Re-frame first: Main 02 …" | a photo's frame changed in Capture One and its composition no longer fits; open Compose, re-frame |
 | Camera dot red / `camera_held` | Health detail names the holder; `ownership.rs` | Capture One (through `ptpcamerad`) holds the cable: "Take the camera back" or plug in with auto take-back on; Imaging Edge/Lightroom must be quit |
+| The shutter did not fire / "The camera did not take the picture" (CR19) | the day's log around the press: `capture.request … af=`, then the helper's `camera.event focus.hold`, `camera.event capture.retry_af`, `camera.event capture.not_exposed`, the app's `capture.not_taken` | `af=0` without a `focus.hold state=started` before it is a bug (FH4). A `capture.retry_af skipped=0` followed by an exposure = the held focus did not fire and the retry did; a `capture.not_exposed retried=…` = the camera could not focus (lens cap, plain wall, AF-S "AF" priority) or the exposure is longer than about 1 s |
 | Camera never connects over Wi-Fi | Health `camera_auth_refused`, `camera_fingerprint_unconfirmed`/`_mismatch`, `camera_support_not_installed`, `camera_phone_connected` | wrong Access Authentication login (Settings → Camera, saved to Keychain with Save settings); fingerprint pending (confirm in the header card); support not installed; a phone app connected |
+| The shutter was late (CR15) | `capture.tap … tap_to_mac_ms=` (phone → Mac), then `phone.request route=/api/phone/v1/capture ms=` (the Mac's handling), `capture.request … af=` (whether the camera focused again), then the helper's `camera.event capture.exposed` | a long `tap_to_mac_ms` with a small `phone_wait_ms` is the network (Wi-Fi); a long `phone_wait_ms` is the phone; `af=1` adds the camera's focusing (≈ 0.3 s, ≈ 1 s when it cannot find focus). The capture no longer waits behind another phone action on either side (SF1, SF6) |
+| A photo in the wrong shot (CR6) | `current_shot.bound session= exposure= container=` after each shutter; `ledger.late_match`; `current_shot.bound … exposure=none photo=` (bound at arrival) | Since CR6 a late camera report takes only a file of its own session filed ≤ 15 s before it. `exposure=none` lines in a row mean the files found no shutter (a report later than 15 s, or a session switch between the file and the report): they take the shot current at arrival. A shutter whose file never comes takes the session's next file within 5 min (the FIFO rule, known limit) |
 | Photos taken but not received (`camera_files_not_received`) | `ftp.upload …` lines; Health detail with `camera FTP: …` | the camera's FTP server points at the wrong host (P68: Settings → Camera step 3 shows this Mac's address; "This Mac's address changed to … — set Host Name on the camera"), wrong password (Show password re-reads the Keychain), user must be `sessionmanager`, port 2121, passive 50000–50009 reachable |
 | Fingerprint card keeps coming back | `camera_fingerprint_reject` only declines to pin; the sidecar retries (backlog P51) | confirm it if the camera is yours; rejection is not a block |
 | `The shop domain looks wrong: …` / old `http: builder error` | Settings → Shopify | P68 normalises `https://<shop>.myshopify.com/admin/` and `admin.shopify.com/store/<x>` to `<shop>.myshopify.com`; re-save |
@@ -144,31 +263,43 @@ the first failing one. `camera_helper_log` shows the sidecar's recent stderr.
 | Item shows "Archived in Shopify" | `storage.item_cleared` | retention cleared its files (default 4 days after publish); read-only by design (`10F`); pin "Keep files" beforehand to prevent it |
 | Research does not run | the research panel's sentence (`rules::run_rules::first_failing`, `runs.rs::status`) | first failing prerequisite: no shop connected · model key or visual-search key missing · "No price is set for …" (a stage model without a price row) · no fillable field · **"Choose the fields research fills in Settings → Research"** (`fill_keys` empty: the fresh-install state) · day limit · offline; "Waiting for Capture One" = adjusted previews not there yet. "Arranged — next" also queues nothing when the session has no Main photo or nothing changed since the last run |
 | Research ran but a field stayed empty | the panel's steps (`not_determined`), the field's class | the key is not in "Fields research fills", is a never-written type (Product step, money, rich text, …), the person cleared that value before, or the evidence did not reach a decision |
+| The phone's scan says "No barcode found" (CR24) | the label in the photo; the phone's network tab for `/assets/zxing_reader-*.wasm` (`application/wasm`) | the decoder (`zxing-wasm` 3.1.8, MIT; reader script ≈ 39 kB and wasm ≈ 946 kB, loaded once at the first scan and kept by the phone as a versioned asset, never from a CDN) reads EAN-13, EAN-8, UPC-A, UPC-E and Code 128 only; a blurred or tilted label reads nothing: take the photo closer and straight |
 | Item stuck at "Waiting for you · n conflicts" | the publish popover's conflict list | a confirmed item with unresolved conflicts is `held` by design (MC-A10): resolve each (Keep previous / Use suggestion / Edit) or cancel |
 
 ## Release build with the SDK sidecar and distribution to the other Mac
-From STATUS entries 2026-11-09 … 2026-11-12. Nothing from the SDK is ever committed or bundled.
-1. Build from a clean tree, ideally a **detached worktree with its own target dir** so the running
-   pipeline's tree and `binaries/` are untouched (the suite's `p45` test would put the stub back).
-2. `tools/sidecar/build.sh --sdk <path to the extracted Sony SDK on the build machine>` → the SDK
-   sidecar lands in `apps/desktop/src-tauri/binaries/camera-sidecar-aarch64-apple-darwin`. Check the
-   size (SDK build ≈ 350 KB, stub ≈ 220 KB on 2026-11-12).
-3. `cd apps/desktop && npm ci && npm run tauri -- build --bundles app` →
-   `apps/desktop/src-tauri/target/release/bundle/macos/Session Manager.app` (ad-hoc signed; the
-   worktree's target dir if you changed it).
-4. Install locally: move the previous build out of `/Applications`, copy the new one in, launch once.
-   Expect Keychain prompts (first use after a re-sign, 3–4 times) and the Automation prompt for
-   Capture One.
-5. For the work Mac: zip the `.app` (`Session Manager.zip`), transfer it, unzip into `/Applications`.
-   Gatekeeper: first launch via right-click Open or System Settings → Privacy & Security → "Open
-   Anyway" (ad-hoc signature, not notarised).
-6. On the work Mac, once: Settings → Camera → install Sony support from a zip that holds the seven
-   runtime dylibs at top level (Sony's own download nests them in `RemoteCli.zip` and is refused);
-   generate the FTP password and type it, the user `sessionmanager`, and this Mac's address into the
-   camera's FTP server entry; confirm the camera's fingerprint when the card appears; enter the Access
-   Authentication login; choose the Capture One session; enter the shop domain and client id/secret.
-7. Afterwards put the repo back on the stub (`tools/sidecar/build.sh --stub`) if you built in the
-   main tree. Never commit `binaries/`.
+Since CR18 (book 11 "Updating to a new version", D29) one command builds, checks and packs a release; nothing from the SDK
+is ever committed or bundled.
+1. **Once per build Mac: the local signature.** `tools/release/make_signing_identity.sh` prints what it will do;
+   `tools/release/make_signing_identity.sh --run` makes the self-signed code-signing identity "Session Manager Local
+   Signing" (`PSM_SIGNING_IDENTITY` overrides the name) in the login keychain. macOS asks for the password (trust for code
+   signing) and whether codesign may use the key (choose "Always Allow"). It ends with "Signing identity ready: <name>".
+   Every build signed with it has the same designated requirement, so the keychain's saved keys stop asking after the
+   first signed version (that one asks once per key: "Always Allow"). Re-making it brings the questions back once.
+2. **The release.** Build from a clean tree, ideally a **detached worktree with its own target dir** (the suite's `p45`
+   test puts the stub helper back into `binaries/`): `tools/release/release.sh --sdk <extracted Sony SDK root> [--out
+   <zip>]` (default `~/Desktop/Session Manager.zip`; an older zip there becomes `Session Manager (previous).zip`). Its
+   five steps, each printed before it runs: (1) `tools/sidecar/build.sh --sdk <root>`; (2) `npm run tauri -- build
+   --bundles app`, with `--config '{"bundle":{"macOS":{"signingIdentity":"<name>"}}}'` when the identity is on this Mac
+   (else ad hoc with a warning; `tauri.conf.json` keeps `"-"`); (3) `codesign --verify --deep --strict` and
+   `Authority=<name>` (or `Signature=adhoc`); (4) the bundled helper's `version` build = `git rev-parse --short=12 HEAD`
+   (commit the helper's sources first: a `-dirty` build stops here); (5) the zip with `Session Manager.app` and
+   `Install Session Manager.command`. Last line: "Release ready: <zip> (build <id>, signed by <name>|ad hoc, <size>)".
+   `--dry-run` prints the steps and checks only the SDK folder; `--package <app> --out <zip>` runs step 5 alone. Run
+   `npm ci` in `apps/desktop` first on a fresh worktree.
+3. **The work Mac.** Copy the zip, unpack it, open "Install Session Manager". A `.command` from a downloaded zip asks once
+   (macOS 15 and later: System Settings → Privacy & Security → "Open Anyway"; earlier: right-click → Open); a zip copied
+   by USB stick or a network folder carries no download mark. The installer copies the new app into Applications under a
+   hidden name (`.Session Manager.app.installing-<pid>`) and clears the download mark, asks a running Session Manager to
+   quit (terminate signal = ⌘Q, waits up to 10 s, then ends it), ends a camera helper left from an earlier run, swaps the
+   new app in (the old one is kept until the new one is in place), opens it and says what it did. A failure before the
+   swap changes nothing. Moving the app by hand still works.
+4. On the work Mac, once: Settings → Camera → install Sony support from a zip that holds the seven runtime dylibs at top
+   level (Sony's own download nests them in `RemoteCli.zip` and is refused); generate the FTP password and type it, the
+   user `sessionmanager`, and this Mac's address into the camera's FTP server entry; confirm the camera's fingerprint when
+   the card appears; enter the Access Authentication login; choose the Capture One session; enter the shop domain and
+   client id/secret. After the first camera connection the log's `camera.event sdk.init … build=` is the commit built.
+5. Afterwards put the repo back on the stub (`tools/sidecar/build.sh --stub`) if you built in the main tree. Never commit
+   `binaries/`.
 
 ## Research tool (`crates/research-tool`; usage text: `USAGE` in `crates/research-tool/src/lib.rs`)
 ```
@@ -267,5 +398,6 @@ writes one deterministic record over the channel the fake connects to at process
 640×424 records; `badframe` writes wrong magic. `{focus_cmd_id}` substitutes the last focus
 command id. `cargo test -p psm-testkit --test suite lv1_frame_channel::` checks the wired path;
 `lv1_live_hub::` checks viewer demand and focus independently of the SDK. `PSM_LOG=debug` shows
-`liveview.started`, `live.source … frames_10s=`, `focus.request` and `focus.result` when an SDK
+`liveview.started`, `live.source … frames_10s= … via=`, the `liveview.stats` window (CR5) with its `final=true` line
+before `liveview.stopped`, `focus.request` and `focus.result` when an SDK
 helper and a camera are present.

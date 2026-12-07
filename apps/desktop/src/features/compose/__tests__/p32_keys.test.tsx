@@ -130,7 +130,7 @@ describe('C5 the editor keys', () => {
     placedAt(61.09);
     await key('r', { metaKey: true, altKey: true });
     expect(resetComposition).toHaveBeenCalledTimes(1);
-    expect(resetComposition).toHaveBeenCalledWith(1);
+    expect(resetComposition).toHaveBeenCalledWith(1, expect.stringMatching(/^[a-z0-9]{8}-\d+$/));
     frames.flush();
     placedAt(11.09);
     expect(setComposition).toHaveBeenCalledTimes(1);

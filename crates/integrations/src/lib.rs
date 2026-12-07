@@ -3,11 +3,16 @@ pub mod camera;
 pub mod commerce;
 pub mod conversations;
 pub mod editing;
+pub mod instant;
+pub mod item_pick;
 pub mod labels;
 pub mod phone;
 pub mod photo_files;
+pub mod quit;
 pub mod render_output;
+pub mod session_actions;
 pub mod session_delete;
+pub mod session_switch;
 
 use psm_research::{api::ResearchApi, illustrator::api::IllustratorApi, writer::api::WriterApi};
 
@@ -376,6 +381,14 @@ impl SettingsSetContext {
 }
 
 impl AppHandles {
+    /// IA4 (CR21): the session revisions (carried by the event hub).
+    pub fn revisions(&self) -> Arc<psm_core::services::revisions::Revisions> {
+        self.events.revisions()
+    }
+    /// IA3 (CR21): the memory of request outcomes (carried by the event hub).
+    pub fn requests(&self) -> Arc<psm_core::services::requests::RequestMemory> {
+        self.events.requests()
+    }
     pub fn health_check(&self) -> Result<psm_core::domain::HealthReport> {
         {
             // A20: the Health page checks recipes and hooks in full, even when this Capture One
@@ -656,6 +669,11 @@ impl App {
                 .map_err(|e| psm_core::Error::InvalidData(e.to_string()))?,
         );
         store.backfill_compositions(&settings.default_shape, clock.now_ms())?;
+        // FR4 (CR20): framings stored failing `validate` on their frame are fitted (rect only).
+        let repaired = store.repair_compositions()?;
+        if repaired > 0 {
+            tracing::info!(target: "psm::composition", "composition.repaired count={repaired}");
+        }
         // ch12 §Backup: a copy at every start (a settings reopen is not a start).
         let backup_problem = if start_backup {
             backup::create(&paths).err().map(|e| e.to_string())
@@ -719,7 +737,9 @@ impl App {
                 document_id: document_id.clone(),
             })
         };
-        let events = Arc::new(EventHub::default());
+        let events = Arc::new(EventHub::with_seed(
+            psm_core::services::revisions::Revisions::seed_at(clock.now_ms()),
+        ));
         events.observe(Arc::new(CurrentShotObserver(
             camera_runtime.current_shots(),
         )));
@@ -780,6 +800,9 @@ impl App {
         previews.imaging = imaging.clone();
         previews.export_staging = Some(export.clone());
         previews.health = Some(health.clone());
+        previews.quick = Some(Arc::new(
+            psm_core::services::quick_pictures::QuickPictures::new(store.clone(), paths.quick()),
+        ));
         let copied_exports = Arc::new(CopiedExports::default());
         previews.copied_exports = Some(copied_exports.clone());
         let previews = Arc::new(previews);
@@ -1576,9 +1599,21 @@ pub fn commerce_from_settings(
     )))
 }
 
-#[derive(Default)]
 pub struct EventHub {
     state: std::sync::Mutex<EventHubState>,
+    /// IA4 (CR21): the one session revision counter, bumped before the observers hear a change;
+    /// carried to the next App's hub on a rebuild (so it never goes back).
+    revisions: std::sync::Mutex<Arc<psm_core::services::revisions::Revisions>>,
+    /// IA3 (CR21): the one memory of request outcomes (the Mac's and the phones'), carried too.
+    requests: std::sync::Mutex<Arc<psm_core::services::requests::RequestMemory>>,
+}
+impl Default for EventHub {
+    /// A hub whose revisions start at the system clock's seed (SY1).
+    fn default() -> Self {
+        Self::with_seed(psm_core::services::revisions::Revisions::seed_at(
+            SystemClock.now_ms(),
+        ))
+    }
 }
 /// CS7 (`master_plan_live.md` §5): a session switch forgets the held current shot. The holder
 /// lives with the camera runtime (one per process); each App's hub observes for it.
@@ -1604,9 +1639,35 @@ fn same_sink(a: &Arc<dyn EventSink>, b: &Arc<dyn EventSink>) -> bool {
     std::ptr::addr_eq(Arc::as_ptr(a), Arc::as_ptr(b))
 }
 impl EventHub {
-    /// A rebuild (`apply_settings`): the new App's hub takes this hub's target and its carried
-    /// observers.
+    /// A hub whose revisions start at `seed` (IA4: `max(1, now_ms) × 1000` at the App's build).
+    pub fn with_seed(seed: u64) -> Self {
+        Self {
+            state: std::sync::Mutex::default(),
+            revisions: std::sync::Mutex::new(Arc::new(
+                psm_core::services::revisions::Revisions::new(seed),
+            )),
+            requests: std::sync::Mutex::default(),
+        }
+    }
+    /// IA4: the session revisions (one counter for the Mac and the phone).
+    pub fn revisions(&self) -> Arc<psm_core::services::revisions::Revisions> {
+        self.revisions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+    /// IA3: the memory of request outcomes.
+    pub fn requests(&self) -> Arc<psm_core::services::requests::RequestMemory> {
+        self.requests
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+    /// A rebuild (`apply_settings`): the new App's hub takes this hub's target, its carried
+    /// observers, its revisions and its request memory.
     pub fn transfer_target_to(&self, other: &EventHub) {
+        *other.revisions.lock().unwrap_or_else(|e| e.into_inner()) = self.revisions();
+        *other.requests.lock().unwrap_or_else(|e| e.into_inner()) = self.requests();
         let (target, carried) = match self.state.lock() {
             Ok(state) => (state.target.clone(), state.carried.clone()),
             Err(_) => return,
@@ -1647,6 +1708,21 @@ impl EventHub {
 }
 impl EventSink for EventHub {
     fn emit(&self, event: AppEvent) {
+        // IA4: an announced change of a session takes the next revision before anyone hears it.
+        let revisions = self.revisions();
+        let bumped = match &event {
+            AppEvent::SessionChanged { session_id }
+            | AppEvent::PhotoAdded { session_id, .. }
+            | AppEvent::PhotoChanged { session_id, .. }
+            | AppEvent::ActiveSessionChanged {
+                session_id: Some(session_id),
+            } => Some((*session_id, revisions.bump(*session_id))),
+            AppEvent::ActiveSessionChanged { session_id: None } => {
+                revisions.advance();
+                None
+            }
+            _ => None,
+        };
         let observers: Vec<Arc<dyn EventSink>> = self
             .state
             .lock()
@@ -1666,6 +1742,10 @@ impl EventSink for EventHub {
             if let Some(target) = state.target.clone() {
                 drop(state);
                 target.emit(event);
+                // IA8: the target (the window) hears the revision the change took.
+                if let Some((session_id, rev)) = bumped {
+                    target.revision(session_id, rev);
+                }
             } else {
                 state.queued.push(event);
             }

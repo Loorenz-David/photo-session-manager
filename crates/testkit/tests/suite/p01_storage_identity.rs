@@ -205,6 +205,7 @@ fn c1a_open_creates_all_domain_columns() {
                 "ai_sources",
                 "updated_at",
                 "ai_prior",
+                "ai_evidence",
             ],
         ),
         (
@@ -414,6 +415,9 @@ fn c1a_open_creates_all_domain_columns() {
                 "cleared_at",
                 "restored_at",
                 "remote_checked_at",
+                "blocked_reason",
+                "blocked_seq",
+                "blocked_missing",
             ],
         ),
         (
@@ -515,6 +519,20 @@ fn c1a_open_creates_all_domain_columns() {
             ],
         ),
         (
+            "research_call_costs",
+            &[
+                "id",
+                "call_id",
+                "run_id",
+                "session_id",
+                "deleted_session",
+                "source",
+                "stage",
+                "started_at",
+                "cost_micro_usd",
+            ],
+        ),
+        (
             "research_outbound",
             &[
                 "id", "run_id", "call_id", "photo_id", "provider", "sent_at", "sha256",
@@ -571,6 +589,9 @@ fn c1a_open_creates_all_domain_columns() {
                 "zoom",
                 "name",
                 "description",
+                // CR7 (`ensure_template_columns`): the shot's frame position.
+                "frame_x",
+                "frame_y",
             ],
         ),
         (
@@ -587,6 +608,119 @@ fn c1a_open_creates_all_domain_columns() {
                 // LV2 (`ensure_live_columns`): the photo's binding at arrival.
                 "shot_bound",
                 "shot_container_id",
+                // CR7 (`ensure_template_columns`): the pending frame position beside `pending_zoom`.
+                "pending_frame_x",
+                "pending_frame_y",
+            ],
+        ),
+        // CR8 (`ensure_template_rule_tables`): property rules on a template and the rule a
+        // session's slots were written with.
+        (
+            "template_rules",
+            &[
+                "id",
+                "template_id",
+                "position",
+                "name",
+                "auto_name",
+                "created_at",
+                "updated_at",
+                // CR10 ET6: a set's own orders.
+                "final_order",
+                "shoot_order",
+            ],
+        ),
+        (
+            "template_rule_conditions",
+            &[
+                "id",
+                "rule_id",
+                "position",
+                "integration",
+                "key",
+                "kind",
+                "test",
+                "rule_values",
+                "unit",
+                // CR19 NC8: the exact test beside the old-readable `test`.
+                "test_exact",
+            ],
+        ),
+        (
+            "template_rule_changes",
+            &[
+                "rule_id",
+                "container_id",
+                "left_out",
+                "split",
+                "shape",
+                "zoom",
+                "frame_x",
+                "frame_y",
+                "example_file",
+                "name",
+                "description",
+            ],
+        ),
+        (
+            "template_rule_shots",
+            &[
+                "id",
+                "rule_id",
+                "example_file",
+                "name",
+                "description",
+                "split",
+                "shape",
+                "zoom",
+                "frame_x",
+                "frame_y",
+                "final_after",
+                "final_rank",
+                "shoot_after",
+                "shoot_rank",
+            ],
+        ),
+        (
+            "session_template_rules",
+            &["session_id", "rule_id", "slots"],
+        ),
+        // CR11 CP1 (`ensure_template_rule_tables`): one comparison per card per set.
+        (
+            "template_comparisons",
+            &[
+                "template_id",
+                "rule_id",
+                "container_id",
+                "other_template_id",
+                "other_rule_id",
+                "other_container_id",
+                "created_at",
+            ],
+        ),
+        // CR14 QP2 (`ensure_quick_pictures`): the live frame kept at each exposure.
+        (
+            "quick_pictures",
+            &[
+                "exposure_id",
+                "file",
+                "width",
+                "height",
+                "seq",
+                "age_ms",
+                "created_at",
+            ],
+        ),
+        // CR16 QF1 (`ensure_held_framings`): the framing held on an exposure's quick picture.
+        (
+            "held_framings",
+            &[
+                "exposure_id",
+                "values_json",
+                "revision",
+                "photo_id",
+                "photo_revision",
+                "updated_at",
             ],
         ),
         // LV2 (`ensure_live_columns`): one row per paired phone (only the token's hash).

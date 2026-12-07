@@ -7,7 +7,7 @@ use psm_core::{
         camera::{CaptureId, ExposureInitiator, ExposureObserved},
         composition::Shape,
         photo::Classification as C,
-        template::Presets,
+        template::{FramePosition, Presets},
     },
     events::AppEvent,
     ports::{camera::CaptureSink, clock::Clock},
@@ -49,6 +49,7 @@ fn t3(a: &TestApp) -> [i64; 3] {
                 split: false,
                 shape: Some(Shape::Square),
                 zoom: 20,
+                frame_position: FramePosition::CENTRE,
             },
         )
         .unwrap();
@@ -59,6 +60,7 @@ fn t3(a: &TestApp) -> [i64; 3] {
                 split: true,
                 shape: None,
                 zoom: 0,
+                frame_position: FramePosition::CENTRE,
             },
         )
         .unwrap();
@@ -408,6 +410,7 @@ fn lv2_c12a_set_exposure_and_retake_each_emit_one_session_change() {
             at: a.clock.now_ms(),
             initiated: ExposureInitiator::Camera,
             provisional: false,
+            requested_at: None,
         })
         .unwrap();
     assert_eq!(changes(&a), vec![s, s]);

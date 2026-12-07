@@ -26,6 +26,9 @@ pub const MODES: [&str; 3] = ["off", "note", "ask"];
 pub const MAX_QUESTIONS_LIMIT: u32 = 10;
 /// The most earlier instruction texts kept per language (`master_plan_writer.md` §4).
 pub const VERSIONS_MAX: usize = 20;
+/// CR17 WR3: the shipped defaults a stored slot follows (`WriterSettings::defaults_version`).
+/// 1: `missing_in_text` is a note, and the instruction holds the company's rules (WR5).
+pub const WRITER_DEFAULTS_VERSION: u32 = 1;
 
 /// An earlier saved instruction text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,7 +104,9 @@ impl Default for SafeguardModes {
             field_vs_photos: "ask".to_owned(),
             field_vs_field: "note".to_owned(),
             field_vs_listings: "note".to_owned(),
-            missing_in_text: "ask".to_owned(),
+            // WR3 (CR17, 08C §6 (1)): a condition the report seems to omit goes back to the writer
+            // once; what is still missing is a note.
+            missing_in_text: "note".to_owned(),
             text_vs_facts: "ask".to_owned(),
         }
     }
@@ -151,6 +156,10 @@ pub struct WriterSettings {
     pub title_formula: bool,
     /// A23: the description ends with the dimensions line, whose format is sent.
     pub dimensions_line: bool,
+    /// WR3 (CR17): the shipped defaults this slot follows; 0 (absent) is a slot stored before
+    /// v9, upgraded once by [`WriterSettings::from_slot`].
+    #[serde(default)]
+    pub defaults_version: u32,
 }
 
 /// A23: the `kind` of an exported writer settings file.
@@ -187,6 +196,7 @@ impl Default for WriterSettings {
             stability_sentence: false,
             title_formula: false,
             dimensions_line: false,
+            defaults_version: WRITER_DEFAULTS_VERSION,
         }
     }
 }
@@ -296,8 +306,35 @@ impl WriterSettings {
     }
 
     /// Reads the slot tolerantly (as `ResearchSettings::from_slot`): a missing slot or field takes
-    /// its default, and a field held in another shape is ignored with a warning.
+    /// its default, and a field held in another shape is ignored with a warning. WR3 (CR17): a
+    /// slot stored before v9 (`defaults_version` < 1) is upgraded once, in memory: `missing_in_text`
+    /// "ask" becomes "note", an instruction equal to the old shipped text becomes the shipped
+    /// default (`None`); the next save stores it. A slot already at 1 is read as stored.
     pub fn from_slot(slot: Option<&Json>) -> Self {
+        let mut settings = Self::read_slot(slot);
+        if settings.defaults_version < WRITER_DEFAULTS_VERSION {
+            if settings.safeguard.missing_in_text == "ask" {
+                settings.safeguard.missing_in_text = "note".to_owned();
+            }
+            for (language, old) in [
+                ("English", defaults::INSTRUCTION_EN_V0),
+                ("Swedish", defaults::INSTRUCTION_SV_V0),
+            ] {
+                if let Some(instruction) = settings.instructions.get_mut(language)
+                    && instruction
+                        .text
+                        .as_deref()
+                        .is_some_and(|text| text.trim_end() == old.trim_end())
+                {
+                    instruction.text = None;
+                }
+            }
+            settings.defaults_version = WRITER_DEFAULTS_VERSION;
+        }
+        settings
+    }
+
+    fn read_slot(slot: Option<&Json>) -> Self {
         let Some(Json::Object(given)) = slot else {
             return Self::default();
         };
@@ -305,6 +342,8 @@ impl WriterSettings {
             return settings;
         }
         let mut merged = serde_json::to_value(Self::default()).unwrap_or_default();
+        // WR3: a slot without `defaults_version` was stored before v9, whatever else it holds.
+        merged["defaults_version"] = Json::from(0);
         for (key, value) in given {
             let mut trial = merged.clone();
             trial[key] = value.clone();
@@ -500,7 +539,7 @@ mod tests {
                     "field_vs_photos": "ask",
                     "field_vs_field": "note",
                     "field_vs_listings": "note",
-                    "missing_in_text": "ask",
+                    "missing_in_text": "note",
                     "text_vs_facts": "ask",
                 },
                 "max_questions": 3,
@@ -511,6 +550,7 @@ mod tests {
                 "stability_sentence": false,
                 "title_formula": false,
                 "dimensions_line": false,
+                "defaults_version": 1,
             })
         );
     }
@@ -696,5 +736,48 @@ mod tests {
             assert!(error.starts_with(switch), "{switch}: {error}");
             assert_eq!(WriterSettings::validate(&json!({ switch: true })), Ok(()));
         }
+    }
+
+    // CR17·C14 (WR3): the defaults that follow.
+    #[test]
+    fn cr17_c14a_missing_in_text_is_a_note_by_default() {
+        assert_eq!(SafeguardModes::default().missing_in_text, "note");
+        assert_eq!(
+            WriterSettings::default().defaults_version,
+            WRITER_DEFAULTS_VERSION
+        );
+        assert_eq!(WRITER_DEFAULTS_VERSION, 1);
+    }
+
+    #[test]
+    fn cr17_c14b_an_unchanged_stored_copy_follows_the_new_defaults() {
+        let mut old = serde_json::to_value(WriterSettings::default()).unwrap();
+        old.as_object_mut().unwrap().remove("defaults_version");
+        old["safeguard"]["missing_in_text"] = json!("ask");
+        old["instructions"] = json!({
+            "English": {"text": format!("{}\n", defaults::INSTRUCTION_EN_V0), "versions": []}
+        });
+        let read = WriterSettings::from_slot(Some(&old));
+        assert_eq!(read.safeguard.missing_in_text, "note");
+        assert_eq!(read.instructions["English"].text, None);
+        assert_eq!(read.defaults_version, 1);
+        assert_eq!(
+            read.resolved_instruction("English"),
+            defaults::INSTRUCTION_EN
+        );
+    }
+
+    #[test]
+    fn cr17_c14c_an_owners_choice_is_kept() {
+        let mut mine = serde_json::to_value(WriterSettings::default()).unwrap();
+        mine["defaults_version"] = json!(1);
+        mine["safeguard"]["missing_in_text"] = json!("ask");
+        mine["instructions"] = json!({"English": {"text": "My own words.", "versions": []}});
+        let read = WriterSettings::from_slot(Some(&mine));
+        assert_eq!(read.safeguard.missing_in_text, "ask");
+        assert_eq!(
+            read.instructions["English"].text.as_deref(),
+            Some("My own words.")
+        );
     }
 }

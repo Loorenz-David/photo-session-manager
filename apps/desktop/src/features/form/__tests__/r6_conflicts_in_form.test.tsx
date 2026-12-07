@@ -82,7 +82,7 @@ it('a20_c5a_conflict_field_is_marked_offers_the_three_actions_and_edit_saves_onc
   expect(resolveConflict).not.toHaveBeenCalled();
   expect(setAttributeValue).not.toHaveBeenCalled();
   fireEvent.keyDown(input, { key: 'Enter' });
-  await waitFor(() => expect(resolveConflict).toHaveBeenCalledWith(ITEM.id, 'designer', 'edit', 'Walnut'));
+  await waitFor(() => expect(resolveConflict).toHaveBeenCalledWith(ITEM.id, 'designer', 'edit', 'Walnut', expect.any(String)));
   fireEvent.blur(input);
   await act(async () => { await new Promise(resolve => setTimeout(resolve, SAVE_DEBOUNCE_MS + 100)); });
   expect(resolveConflict).toHaveBeenCalledTimes(1);

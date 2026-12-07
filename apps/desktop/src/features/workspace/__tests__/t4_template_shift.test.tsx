@@ -39,22 +39,28 @@ function photo(id: number, classification: Photo['classification'], position: nu
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
+    exposure_id: null,
   };
 }
 
 const container = (final_no: number, shoot_no: number) => ({
-  id: 100 + final_no, final_no, shoot_no, example_file: null, example_path: null, presets: { split: false, shape: null, zoom: 0 }, name: null, description: null,
+  id: 100 + final_no, final_no, shoot_no, example_file: null, example_path: null, presets: { split: false, shape: null, zoom: 0, frame_position: { x: 50, y: 50 } }, name: null, description: null,
 });
 
 /** Three containers; `entries` are [photo id, slot, differs]. */
 function view(entries: Array<[number, number | null, boolean]>, can_shift_back: boolean): TemplateView {
   return {
+    rev: 0,
     templated: true,
     template_id: 8,
     containers: [container(1, 2), container(2, 1), container(3, 3)],
     photos: entries.map(([photo_id, slot, differs]) => ({ photo_id, slot, by_hand: differs, differs })),
     differs: entries.filter(([, , differs]) => differs).length,
     can_shift_back,
+    rule_name: null,
+    item_type: 'Chair',
+    incoming: [],
     next_shot: null,
   };
 }

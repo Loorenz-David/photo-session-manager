@@ -345,7 +345,7 @@ async function shoot(): Promise<void> {
 /** The plan's fixture with a fourth shot D (final 04), empty and current. */
 const D = 14;
 const withFourth = (photo: number | null) => chairSession(s => {
-  s.shots.push({ container_id: D, final_no: 4, shoot_no: 4, name: 'Detail', ratio: 1, split: false, zoom: 0, example: false, photo: photo === null ? null : { photo_id: photo, revision: 1, ratio: 1, preview: 'k0' }, incoming: false });
+  s.shots.push({ container_id: D, final_no: 4, shoot_no: 4, name: 'Detail', ratio: 1, split: false, zoom: 0, frame_position: { x: 50, y: 50 }, example: false, photo: photo === null ? null : { photo_id: photo, revision: 1, ratio: 1, preview: 'k0' }, incoming: false });
   s.extras = [];
   s.current = { kind: 'shot', container_id: D };
 });
@@ -361,7 +361,8 @@ test('lv3_c14a_the_shutter_presses_in_then_captures_with_a_flash', async () => {
   expect(disc()).toBe('scale(0.86)');
   expect(env.mac.posts('/capture')).toEqual([]);
   fireEvent.pointerUp(shutter(), { pointerId: 3 });
-  expect(env.mac.posts('/capture')).toEqual([{ session_id: 7 }]);
+  // CR15 SF6: the capture names the shot shown as current (A), with the tap time (no clock offset yet) and its wait.
+  expect(env.mac.posts('/capture')).toEqual([{ session_id: 7, shot: { container_id: 11 }, tapped_at: null, wait_ms: 0 }]);
   expect(flash().opacity).toBe('1');
   expect(buzzed(env, [80, 40, 120])).toBe(1);
   expect(disc()).toBe('scale(1)');
@@ -425,7 +426,8 @@ test('lv3_c14e_a_capture_the_camera_did_not_take_says_not_taken', async () => {
   env.mac.answer('POST /api/phone/v1/capture', 200, { capture_id: 'c1' });
   await shoot();
   await env.socket().text({ type: 'capture', capture_id: 'c1', state: 'failed' });
-  expect(toast().textContent).toBe('Not taken. Try again.');
+  // CR19 AX3 (§6 v11): the notice's new words.
+  expect(toast().textContent).toBe('The camera did not take the picture');
   expect(toast().style.opacity).toBe('1');
 });
 
@@ -439,15 +441,17 @@ test('lv3_c14e_a_session_changed_on_the_mac_says_so_and_is_read_again', async ()
   expect(env.mac.gets('/session')).toHaveLength(reads + 1);
 });
 
-test('lv3_c14f_next_follows_the_macs_current_shot_and_the_phone_never_advances_by_itself', async () => {
+test('lv3_c14f_next_follows_the_macs_current_shot_and_the_phone_never_asks_to_advance', async () => {
   const env = phoneEnv();
   await startPhone(env);
   env.mac.answer('POST /api/phone/v1/capture', 200, { capture_id: 'c1' });
   await shoot();
   await env.socket().text({ type: 'capture', capture_id: 'c1', state: 'exposed' });
   await advance(2000);
-  // Nothing moved on the phone: the Mac has not said so.
-  expect(screen.getByText('Next shot')).toBeTruthy();
+  // CR14 QP7 (declared deviation; was "nothing moved on the phone"): the shutter is a pending action, so A is on its
+  // way and the phone shows the Mac's advance at once (C, the last shot: Next reads "Free shot"); it never asks the
+  // Mac to move the current shot.
+  expect(screen.getByText('Free shot')).toBeTruthy();
   expect(env.mac.posts('/current')).toEqual([]);
   // The Mac filled A and made C (the last shot) current.
   await macChanges(env, chairSession(s => {

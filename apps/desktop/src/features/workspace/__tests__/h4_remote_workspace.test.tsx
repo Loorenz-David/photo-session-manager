@@ -39,7 +39,10 @@ vi.mock('@/services/sessions', async importOriginal => ({
   listSessions: vi.fn(async () => ({ groups: [], counts: { open: 0, published: 0, all: 0 }, unassigned_count: 0 })),
   previewUrl: (path: string) => `asset://${path}`,
 }));
+/** CR21 IA8: the window's one `session_rev` listener (`lib/instant/changes.ts`, made once per file); a change of a session is a signal. */
+const revisions = vi.hoisted(() => ({ handlers: [] as ((event: { session_id: number; rev: number }) => void)[], next: 100 }));
 vi.mock('@/services/events', () => ({
+  onSessionRev: vi.fn(async (handler: (event: { session_id: number; rev: number }) => void) => { revisions.handlers.push(handler); return () => undefined; }),
   onWorkspaceEvents: vi.fn(async (handler: (event: WorkspaceEvent) => void) => { delivered.workspace.push(handler); return () => undefined; }),
   onPictureReady: vi.fn(async (handler: (event: PictureReady) => void) => { delivered.pictures.push(handler); return () => undefined; }),
   onBringBack: vi.fn(async (handler: (event: BringBack) => void) => { delivered.bringBack.push(handler); return () => undefined; }),
@@ -182,7 +185,7 @@ it('H4·C10(f) checking Shopify, then the failed check with Try again', async ()
   open(remoteView('unknown', [], { check_failed: false }));
   expect(await screen.findByText('Checking Shopify…')).toBeInTheDocument();
   vi.mocked(getRemote).mockResolvedValue(remoteView('unknown', [], { check_failed: true }));
-  act(() => delivered.workspace.forEach(handler => handler({ kind: 'session_changed', session_id: SESSION })));
+  act(() => revisions.handlers.forEach(handler => handler({ session_id: SESSION, rev: ++revisions.next })));
   expect(await screen.findByText("Could not check Shopify for this product's photos.")).toBeInTheDocument();
   const calls = vi.mocked(getRemote).mock.calls.length;
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));

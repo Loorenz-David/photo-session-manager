@@ -19,6 +19,7 @@ import { PhoneSection } from './PhoneSection';
 import { PricingSection } from './PricingSection';
 import { ResearchSection } from './ResearchSection';
 import { WriterSection } from './WriterSection';
+import { SpendingSection } from './SpendingSection';
 import { SETTINGS_SECTION_EVENT, SettingsNav, takeRequestedSection, type SettingsSection } from './SettingsNav';
 import { TemplatesSection } from './TemplatesSection';
 import { DimensionsSection } from './DimensionsSection';
@@ -281,6 +282,7 @@ export function SettingsPage() {
     <section data-section="phone" data-active={section === 'phone'}><PhoneSection /></section>
     {saved?.research && <section data-section="research" data-active={section === 'research'}><ResearchSection research={saved.research} shopDomain={saved.integration?.shop_domain || null} /></section>}
     {saved?.research && <section data-section="writer" data-active={section === 'writer'}><WriterSection research={saved.research} active={section === 'writer'} /></section>}
+    {saved?.research && <section data-section="ai-spending" data-active={section === 'ai-spending'}><SpendingSection active={section === 'ai-spending'} /></section>}
     <section data-section="shooting-templates" data-active={section === 'shooting-templates'}><TemplatesSection active={section === 'shooting-templates'} /></section>
     {saved?.research && <section data-section="illustrator" data-active={section === 'illustrator'}><IllustratorSection active={section === 'illustrator'} /></section>}
     {/* ID3 (08D §5.1): the Dimension guide; like templates, every change saves by itself. */}

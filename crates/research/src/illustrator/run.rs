@@ -491,6 +491,8 @@ pub(crate) fn execute(svc: &ResearchService, run: RunRow) -> Result<ExecuteOutco
         run,
         config,
         form: FormSnapshot::default(),
+        // The illustrator's calls name no photo by its form label (PN1 is research's).
+        labels: Vec::new(),
     };
     let runner = Runner {
         ctx: &ctx,

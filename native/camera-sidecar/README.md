@@ -57,3 +57,26 @@ file, a credential, or an SSH fingerprint (`*.fingerprint`). `.gitignore` covers
   worker and reports a focus result. A capture waits for an active focus and takes priority
   over a queued one. Every disconnect stops and joins those workers first. SIGINT and SIGTERM
   request the same clean stop as `quit`.
+- **The held focus and the shutter (CR19, `ShutterControl`, `src/shutter_control.cpp`).** One
+  class decides every half-press (S1), press, wait and report of the focus job and the capture,
+  through `ShutterOps` (the SDK build: `CameraSession`; the ctest `shutter_control`: a scripted
+  fake on a manual clock).
+  - A `focus … af=1` whose verdict is `focused` keeps S1 locked (the hold) and emits
+    `focus.hold {"state":"started","cmd_id"}` after its `focus.result`. The hold ends, with S1
+    Unlocked written exactly once and `focus.hold {"state":"ended","cmd_id","reason","held_ms"}`,
+    at the shutter (`shutter`), a new focus job (`new_focus`), 10 s (`timeout`), the live view
+    stopping (`live_stopped`), the camera's AF status `unlocked` (`camera_unlocked`) or an
+    exposure with no capture pending (`exposure`). SDK callbacks only mark an end; the unlock is
+    written by the focus thread's tick (≤ 25 ms) or the capture, under `ActionLock`.
+  - `capture id=<id> af=0|1`: on a live hold the press without focusing (`capture.requested`
+    `"held":true`); if no exposure is reported within 1.5 s of the release, the hold ends and the
+    capture is pressed again once with focusing (`capture.retry_af {"capture_id","skipped",
+    "waited_ms"}`; `skipped:true` when the first press's exposure arrived during the AF wait).
+    Without a hold (`af=0` whose hold ended on the way: `capture.af` `"reason":"no_hold"`, or
+    `af=1`): S1 lock, the AF verdict wait (≤ 3 s), the press, S1 unlock 1 s after the release.
+    A focusing press with no exposure within 1.5 s of its release is reported
+    `capture.not_exposed {"capture_id","retried","waited_ms"}` and forgotten. The capture
+    finishes (exposure or `not_exposed`) before the next stdin command is read.
+  - Exposure association: the most recent release at or before the notification, as before. A
+    retried capture keeps one entry; within 3 s of its exposure one more notification with none
+    pending is `capture.exposed {"capture_id",…,"association":"retry_second"}` (both presses fired).

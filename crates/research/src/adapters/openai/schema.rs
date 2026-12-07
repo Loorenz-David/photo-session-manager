@@ -97,6 +97,31 @@ fn photo_read(field: &Json) -> Json {
     ])
 }
 
+/// EK1A: the description of a read's `photos`.
+pub const READ_PHOTOS_DESCRIPTION: &str = "The labels of the photos that show this value, as \
+    listed in `photos` (for example \"2\" or \"C1\").";
+/// EK1A: the description of Observe's `marking_photos`.
+pub const MARKING_PHOTOS_DESCRIPTION: &str =
+    "The labels of the photos that show a label, stamp or marking, as listed in `photos`.";
+/// EK1A: the description of a Condition observation's `photo`.
+pub const NOTE_PHOTO_DESCRIPTION: &str =
+    "The label of the photo this observation is about, as listed in `photos`.";
+
+/// An array of photo labels (EK1A) with its description.
+fn labels_array(description: &str) -> Json {
+    json!({ "type": "array", "items": { "type": "string" }, "description": description })
+}
+
+/// EK1 (amended): `{value, sure, photos}`: a read over several listed photos also names the labels
+/// of the photos that show it.
+fn photo_read_naming_photos(field: &Json) -> Json {
+    object(vec![
+        ("value".to_owned(), nullable(value_schema(field))),
+        ("sure".to_owned(), boolean()),
+        ("photos".to_owned(), labels_array(READ_PHOTOS_DESCRIPTION)),
+    ])
+}
+
 /// `{stated, value}`: what a page or a label states.
 fn statement(field: &Json) -> Json {
     object(vec![
@@ -106,11 +131,14 @@ fn statement(field: &Json) -> Json {
 }
 
 /// W1 (WC1.2): the note of a photo look, an array of observations, each with its text and the
-/// `note_fields` keys it bears on; a Condition observation also names its photo by index.
+/// `note_fields` keys it bears on; a Condition observation also names its photo by label (EK1A).
 fn note(condition: bool) -> Json {
     let mut properties = Vec::new();
     if condition {
-        properties.push(("photo".to_owned(), json!({ "type": "integer" })));
+        properties.push((
+            "photo".to_owned(),
+            json!({ "type": "string", "description": NOTE_PHOTO_DESCRIPTION }),
+        ));
     }
     properties.push(("text".to_owned(), string()));
     properties.push((
@@ -121,25 +149,31 @@ fn note(condition: bool) -> Json {
 }
 
 /// The schema of the request's stage. An Observe request whose input carries `photos` (R12·U1:
-/// several photos in one call) answers the indexes of the marking photos and (W1) the note; one
+/// several photos in one call) answers the labels of the marking photos and (W1) the note; one
 /// without it (a replay of a run exported before R12) keeps the one-photo schema. A Condition
 /// request answers its reads and (W1) the note.
 pub fn schema_for(request: &ModelRequest) -> Json {
     let reads = || ("reads".to_owned(), per_field(request, photo_read));
+    let reads_naming_photos = || {
+        (
+            "reads".to_owned(),
+            per_field(request, photo_read_naming_photos),
+        )
+    };
     match request.stage {
         Stage::Check => psm_illustrate::ports::check_schema(),
         Stage::Spots => psm_illustrate::ports::spots_schema(),
         Stage::Style => object(Vec::new()),
         Stage::Observe if request.input.get("photos").is_some() => object(vec![
-            reads(),
+            reads_naming_photos(),
             (
                 "marking_photos".to_owned(),
-                json!({ "type": "array", "items": { "type": "integer" } }),
+                labels_array(MARKING_PHOTOS_DESCRIPTION),
             ),
             ("note".to_owned(), note(false)),
         ]),
         Stage::Observe => object(vec![reads(), ("shows_marking".to_owned(), boolean())]),
-        Stage::Condition => object(vec![reads(), ("note".to_owned(), note(true))]),
+        Stage::Condition => object(vec![reads_naming_photos(), ("note".to_owned(), note(true))]),
         // A18: "Ask AI…" answering in words also answers the owner's question in `answer`.
         Stage::Read if request.input.get("answer").is_some() => object(vec![
             ("answer".to_owned(), string()),
@@ -295,7 +329,7 @@ mod tests {
     fn w1_c1a_observe_with_photos_answers_a_note_of_texts_and_keys() {
         let schema = schema_for(&stage_request(
             Stage::Observe,
-            json!({"photos": [{"index": 1, "role": "wide"}], "fields": two_fields()}),
+            json!({"photos": [{"label": "1", "role": "wide"}], "fields": two_fields()}),
         ));
         assert_eq!(sorted_keys(&schema), ["marking_photos", "note", "reads"]);
         assert_eq!(
@@ -313,6 +347,14 @@ mod tests {
         assert_eq!(sorted_keys(item), ["keys", "text"]);
         assert_eq!(sorted_required(item), ["keys", "text"]);
         assert_eq!(item["additionalProperties"], json!(false));
+        // CR3 (EK1), CR4 (EK1A): each read names the labels of the photos that show it.
+        let read = &schema["properties"]["reads"]["properties"]["custom.wood"];
+        assert_eq!(sorted_keys(read), ["photos", "sure", "value"]);
+        assert_eq!(sorted_required(read), ["photos", "sure", "value"]);
+        assert_eq!(
+            read["properties"]["photos"],
+            json!({"type": "array", "items": {"type": "string"}, "description": READ_PHOTOS_DESCRIPTION})
+        );
     }
 
     #[test]
@@ -324,7 +366,10 @@ mod tests {
         assert_eq!(sorted_keys(&schema), ["note", "reads"]);
         assert_eq!(sorted_required(&schema), ["note", "reads"]);
         let item = &schema["properties"]["note"]["items"];
-        assert_eq!(item["properties"]["photo"], json!({"type": "integer"}));
+        assert_eq!(
+            item["properties"]["photo"],
+            json!({"type": "string", "description": NOTE_PHOTO_DESCRIPTION})
+        );
         assert_eq!(item["properties"]["text"], json!({"type": "string"}));
         assert_eq!(
             item["properties"]["keys"],
@@ -333,6 +378,9 @@ mod tests {
         assert_eq!(sorted_keys(item), ["keys", "photo", "text"]);
         assert_eq!(sorted_required(item), ["keys", "photo", "text"]);
         assert_eq!(item["additionalProperties"], json!(false));
+        // CR3 (EK1): each read names the photos that show it.
+        let read = &schema["properties"]["reads"]["properties"]["custom.wood"];
+        assert_eq!(sorted_keys(read), ["photos", "sure", "value"]);
     }
 
     #[test]

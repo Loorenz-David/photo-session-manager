@@ -1,7 +1,7 @@
 use crate::paths::AppPaths;
 use std::{
     io::{self, Write},
-    sync::{OnceLock, RwLock},
+    sync::{Mutex, OnceLock, RwLock},
 };
 use tracing_subscriber::fmt::MakeWriter;
 
@@ -104,7 +104,19 @@ impl<W: Write> Drop for RedactingWriter<W> {
     }
 }
 
-pub fn init(paths: &AppPaths) -> Option<tracing_appender::non_blocking::WorkerGuard> {
+/// QT3 (CR18): the log file's writer guard, kept process-wide so the quit can flush the log
+/// without the desktop's `run()` frame (which never returns on macOS).
+static GUARD: Mutex<Option<tracing_appender::non_blocking::WorkerGuard>> = Mutex::new(None);
+
+/// What [`init`] hands back: dropping it flushes the log ([`flush`]).
+pub struct LogGuard(());
+impl Drop for LogGuard {
+    fn drop(&mut self) {
+        flush();
+    }
+}
+
+pub fn init(paths: &AppPaths) -> Option<LogGuard> {
     let file = tracing_appender::rolling::RollingFileAppender::builder()
         .rotation(tracing_appender::rolling::Rotation::DAILY)
         .filename_prefix("psm")
@@ -117,7 +129,15 @@ pub fn init(paths: &AppPaths) -> Option<tracing_appender::non_blocking::WorkerGu
         .with_ansi(false)
         .finish();
     let _ = tracing::subscriber::set_global_default(subscriber);
-    Some(guard)
+    *GUARD.lock().unwrap_or_else(|e| e.into_inner()) = Some(guard);
+    Some(LogGuard(()))
+}
+
+/// QT3 (CR18): drops the log's writer guard, which writes every buffered line to the file
+/// (tracing-appender bounds the wait). Lines logged after this are lost. Safe to call more than once.
+pub fn flush() {
+    let guard = GUARD.lock().unwrap_or_else(|e| e.into_inner()).take();
+    drop(guard);
 }
 
 #[cfg(test)]

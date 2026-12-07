@@ -51,10 +51,10 @@ it('C4(a) queues two AI accept clicks and reloads even when the second action fa
   fireEvent.click(within(maker.closest('[data-field]') as HTMLElement).getByRole('button', { name: /AI suggestion/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Looks right' }));
   expect(acceptSuggestion).toHaveBeenCalledTimes(1);
-  expect(acceptSuggestion).toHaveBeenNthCalledWith(1, ITEM_ID, 'custom.era');
+  expect(acceptSuggestion).toHaveBeenNthCalledWith(1, ITEM_ID, 'custom.era', expect.any(String));
   await act(async () => { resolveA(stored('custom.era', '1960s')); });
   await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledTimes(2));
-  expect(acceptSuggestion).toHaveBeenNthCalledWith(2, ITEM_ID, 'custom.maker');
+  expect(acceptSuggestion).toHaveBeenNthCalledWith(2, ITEM_ID, 'custom.maker', expect.any(String));
   const beforeFailure = vi.mocked(getForm).mock.calls.length;
   await act(async () => { rejectB(new Error('nope')); });
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('nope')));

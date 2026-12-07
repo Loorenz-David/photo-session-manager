@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Check, CheckCheck, PencilLine, Sparkles, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ActionButton } from '@/components/ui/action-button';
-import { ExternalLink } from '@/components/ExternalLink';
+import { ResearchLink } from '@/components/ResearchLink';
 import { cn } from '@/lib/utils';
 import type { FormField, Group } from '@/services/attributes';
 import type { ResearchStatus } from '@/services/research';
@@ -11,6 +10,8 @@ import { requestTexts } from '@/features/sessions/reviewQueue';
 import { CONFIDENCE_LABEL, displayValue, jsonText, priorOrigin, type ConflictActions } from './AiPopover';
 import { STEP_LABEL } from './StepTabs';
 import { WriterBlock, writing } from './WriterBlock';
+import { MentionText } from '@/components/photo/PhotoMention';
+import { EvidenceLine, readFromPhotos } from './EvidenceLine';
 
 /** A field holding an AI suggestion to confirm, and the step it is on. */
 export type ReviewEntry = { field: FormField; group: Group };
@@ -84,7 +85,7 @@ type RowActions = {
  * how sure AI is in words; why, in one sentence (more on demand); where from, as small site chips; and three clear
  * actions: Accept, Keep previous (or Dismiss when the field was empty, so "keep what I had" is always one tap), Edit.
  */
-function ReviewRow({ entry, conflict, actions }: { entry: ReviewEntry; conflict: boolean; actions: RowActions }) {
+function ReviewRow({ entry, conflict, actions, sessionId }: { entry: ReviewEntry; conflict: boolean; actions: RowActions; sessionId?: number }) {
   const { definition } = entry.field;
   const value = entry.field.value!;
   const prior = value.ai_prior;
@@ -96,6 +97,7 @@ function ReviewRow({ entry, conflict, actions }: { entry: ReviewEntry; conflict:
   const sources = value.ai_sources ?? [];
   return (
     <li data-review-row={definition.key} aria-label={definition.label} className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3.5 shadow-(--shadow-sm)">
+      <EvidenceLine value={value} sessionId={sessionId} />
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-sm font-semibold">{definition.label}</span>
         <span className="text-xs text-muted-foreground">· {STEP_LABEL[entry.group]}</span>
@@ -159,7 +161,7 @@ function ReviewRow({ entry, conflict, actions }: { entry: ReviewEntry; conflict:
         <div className="flex flex-col gap-1.5">
           {reason && (
             <p className="text-[13px] leading-relaxed text-muted-foreground">
-              <span className={cn('whitespace-pre-line', longReason && !more && 'line-clamp-2')}>{reason}</span>
+              <span className={cn('whitespace-pre-line', longReason && !more && 'line-clamp-2')} data-reason><MentionText text={reason} /></span>
               {longReason && (
                 <button type="button" className="ml-1 text-xs font-medium text-foreground underline-offset-2 hover:underline" onClick={() => setMore(m => !m)}>
                   {more ? 'Less' : 'More'}
@@ -168,10 +170,10 @@ function ReviewRow({ entry, conflict, actions }: { entry: ReviewEntry; conflict:
             </p>
           )}
           <div className="flex flex-wrap items-center gap-1.5" aria-label="Sources">
-            {sources.map(source => (
-              <ExternalLink key={source} href={source} className="inline-flex h-6 max-w-[220px] items-center rounded-full border bg-background px-2 text-[11px] no-underline hover:bg-muted">
+            {!readFromPhotos(value) && sources.map(source => (
+              <ResearchLink key={source} href={source} sessionId={sessionId} className="inline-flex h-6 max-w-[220px] items-center rounded-full border bg-background px-2 text-[11px] no-underline hover:bg-muted">
                 <span className="truncate">{siteOf(source)}</span>
-              </ExternalLink>
+              </ResearchLink>
             ))}
             <button type="button" className="inline-flex h-6 items-center gap-1 rounded-full px-1.5 text-[11px] text-(--ai-foreground) hover:bg-(--ai-muted)" onClick={actions.onSeeResearch}>
               <Sparkles className="size-3" aria-hidden /> See research
@@ -181,17 +183,18 @@ function ReviewRow({ entry, conflict, actions }: { entry: ReviewEntry; conflict:
       )}
 
       <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-        <ActionButton size="sm" action={actions.onAccept} title="Use the suggested value">
+        {/* CR17 IR1: a decision shows its result at the tap; the work runs behind, so no button waits. */}
+        <Button size="sm" onClick={() => void actions.onAccept()} title="Use the suggested value">
           <Check /> Accept
-        </ActionButton>
+        </Button>
         {actions.onKeepPrevious ? (
-          <ActionButton size="sm" variant="outline" action={actions.onKeepPrevious} title={prior ? `Keep ${jsonText(prior.value)}` : 'Keep the previous value'}>
+          <Button size="sm" variant="outline" onClick={() => void actions.onKeepPrevious?.()} title={prior ? `Keep ${jsonText(prior.value)}` : 'Keep the previous value'}>
             <Undo2 /> Keep previous
-          </ActionButton>
+          </Button>
         ) : actions.onDismiss ? (
-          <ActionButton size="sm" variant="outline" action={actions.onDismiss} title="Don't use the suggestion; the field stays empty">
+          <Button size="sm" variant="outline" onClick={() => void actions.onDismiss?.()} title="Don't use the suggestion; the field stays empty">
             <X /> Dismiss
-          </ActionButton>
+          </Button>
         ) : null}
         <Button size="sm" variant="ghost" onClick={actions.onEdit} title="Type your own value in the field">
           <PencilLine /> Edit
@@ -296,9 +299,9 @@ function ReviewBody({ entries, acceptable, status, anyAi, onLooksRight, onClear,
         <Button size="sm" variant="ghost" className="text-(--ai-foreground)" onClick={() => onSeeResearch(null)}>
           <Sparkles /> See research
         </Button>
-        <ActionButton size="sm" disabled={acceptable === 0} action={onAcceptAll}>
+        <Button size="sm" disabled={acceptable === 0} onClick={() => void onAcceptAll()}>
           <Check /> Accept all{acceptable > 0 ? ` (${acceptable})` : ''}
-        </ActionButton>
+        </Button>
       </div>
       <ul className="flex flex-col gap-3" aria-label="Suggestions to confirm">
         {entries.map(entry => {
@@ -315,7 +318,7 @@ function ReviewBody({ entries, acceptable, status, anyAi, onLooksRight, onClear,
             onEdit: conflict ? conflict.onEdit : () => onShowField(entry),
             onSeeResearch: () => onSeeResearch(field.definition.key),
           };
-          return <ReviewRow key={field.definition.key} entry={entry} conflict={conflict !== undefined} actions={actions} />;
+          return <ReviewRow key={field.definition.key} entry={entry} conflict={conflict !== undefined} actions={actions} sessionId={sessionId} />;
         })}
       </ul>
     </div>

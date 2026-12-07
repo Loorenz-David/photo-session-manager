@@ -19,9 +19,22 @@ export const TemplateDiffersContext = createContext<ReadonlySet<number>>(new Set
 
 type ThumbProps = { photo: Photo; transform?: string; swapped?: boolean };
 
-/** Thumbnail: the 640 px thumbnail (MC-28) or the adjusted preview when it exists, else the camera original with its orientation (MC-20). */
+/** CR14 QP4: the photo shows its quick picture (the live frame at the exposure): Capture One's picture is not there yet. */
+export function showsQuick(photo: Photo): boolean {
+  return !(photo.thumbnail_path ?? photo.adjusted_preview_path) && Boolean(photo.quick_preview_path);
+}
+
+/** CR14 QP8: the loading sweep over a quick picture (`over`, no base) or alone on a waiting tile. */
+export function PhotoWait({ over }: { over: boolean }) {
+  return <span className="photo-wait" data-over={over ? '' : undefined} aria-hidden />;
+}
+
+/**
+ * Thumbnail: the 640 px thumbnail (MC-28) or the adjusted preview when it exists, else (CR14 QP4) the quick picture,
+ * else the camera original with its orientation (MC-20). The quick picture is the live frame: no EXIF orientation.
+ */
 export function Thumb({ photo, transform, swapped }: ThumbProps) {
-  const developed = photo.thumbnail_path ?? photo.adjusted_preview_path;
+  const developed = photo.thumbnail_path ?? photo.adjusted_preview_path ?? photo.quick_preview_path;
   if (developed) {
     return <img className="thumb-image" src={previewUrl(developed)} alt="" draggable={false} data-swapped={swapped || undefined} style={transform ? { transform } : undefined} />;
   }
@@ -77,6 +90,7 @@ export function PhotoTileFace({ photo, number, last = number, variant }: Pick<Ph
   const values = valuesOf(photo.composition);
   return <>
     {composed ? <TileComposition photo={photo} /> : <Thumb photo={photo} />}
+    {showsQuick(photo) && <PhotoWait over />}
     {variant === 'grid' && <>
       <span className="tile-number">{outputLabel(number, last)}</span>
       {isCover && <span className="tile-cover">Cover</span>}

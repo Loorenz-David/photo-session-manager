@@ -391,9 +391,17 @@ impl FakeCommerce {
             s.fail_after = None;
         }
         let unreachable = s.unreachable;
+        // CR17: a `fail_before_effect` on a read fails that read once (nothing is read).
+        let refused = s.fail_before.as_deref() == Some(op);
+        if refused {
+            s.fail_before = None;
+        }
         drop(s);
         if interrupted {
             panic!("simulated process kill after {op}")
+        }
+        if refused {
+            return Err(Error::Provider(format!("{op} unavailable")));
         }
         if unreachable {
             Err(Error::Provider("shop unavailable".into()))
@@ -493,6 +501,8 @@ impl CommerceAdapter for FakeCommerce {
                     .as_ref()
                     .is_some_and(|s| s.to_lowercase().contains(&q))
                     || p.title.to_lowercase().contains(&q)
+                    // SH5 (CR17), as the Shopify adapter: exact barcode hits too.
+                    || p.barcode.as_deref() == Some(query)
             })
             .cloned()
             .collect())

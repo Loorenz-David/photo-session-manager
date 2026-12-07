@@ -19,10 +19,13 @@ use std::path::Path;
 use psm_core::{
     Error, Result,
     domain::{
-        attribute::{AiConfidence, CoreType},
+        attribute::{AiConfidence, AiEvidence, CoreType, EvidenceKind},
         photo::Classification,
     },
-    ports::{images::Imaging, store::StoreTx},
+    ports::{
+        images::Imaging,
+        store::{Store, StoreTx},
+    },
 };
 use psm_infra::sqlite::store::SqliteStore;
 use serde::{Deserialize, Serialize};
@@ -591,17 +594,25 @@ impl ResearchService {
                     quote.trim()
                 )
             };
-            let outcome = writes::suggest(
-                self.store.as_ref(),
-                self.clock.as_ref(),
-                self.integration.as_deref(),
-                item_id,
-                &definition.key,
-                &value,
-                AiConfidence::Medium,
-                Some(&reason),
-                std::slice::from_ref(&page_url),
-            )?;
+            // EK2 line 8: a suggestion from the page the owner selected text on.
+            let evidence = AiEvidence::new(EvidenceKind::SelectedPage, Vec::new());
+            let now = self.clock.now_ms();
+            let mut outcome = WriteOutcome::Unchanged;
+            self.store.transaction(&mut |tx| {
+                outcome = writes::suggest_with_evidence_in(
+                    tx,
+                    now,
+                    self.integration.as_deref(),
+                    item_id,
+                    &definition.key,
+                    &value,
+                    AiConfidence::Medium,
+                    Some(&reason),
+                    std::slice::from_ref(&page_url),
+                    Some(&evidence),
+                )?;
+                Ok(())
+            })?;
             match outcome {
                 WriteOutcome::Written(_) => {
                     let mut concluded = crate::stages::step(

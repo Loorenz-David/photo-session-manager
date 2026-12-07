@@ -225,7 +225,49 @@ pub struct Value {
     pub ai_reason: Option<String>,
     pub ai_sources: Option<Vec<String>>,
     pub ai_prior: Option<AiPrior>,
+    /// EK2 (changelog A35 (6)): the kind of evidence an AI value rests on, written and cleared
+    /// exactly where `ai_reason` is. `None` on rows written before it and on every non-AI row.
+    #[serde(default)]
+    pub ai_evidence: Option<AiEvidence>,
     pub updated_at: i64,
+}
+
+/// EK2: where a research value came from (corrections master plan §5 EK). Stored as the JSON
+/// `{"kind": "...", "photo_ids": [...]}` in `attribute_values.ai_evidence`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AiEvidence {
+    pub kind: EvidenceKind,
+    pub photo_ids: Vec<i64>,
+}
+
+impl AiEvidence {
+    pub fn new(kind: EvidenceKind, photo_ids: Vec<i64>) -> Self {
+        Self { kind, photo_ids }
+    }
+
+    /// The stored JSON text.
+    pub fn to_json_text(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
+    }
+
+    /// The stored JSON text read back; anything unreadable is no evidence.
+    pub fn from_json_text(text: &str) -> Option<Self> {
+        serde_json::from_str(text).ok()
+    }
+}
+
+/// EK2's kinds of evidence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceKind {
+    /// Read from the photos (which ones in `photo_ids`).
+    Photos,
+    /// Read from a label, stamp or marking in a photo.
+    LabelPhoto,
+    /// From shop listings.
+    Listings,
+    /// From a page the person selected text from (Ask AI "Fill fields").
+    SelectedPage,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -247,6 +289,9 @@ pub struct PriorReview {
     pub ai_status: Option<AiStatus>,
     pub ai_reason: Option<String>,
     pub ai_sources: Option<Vec<String>>,
+    /// EK2: restored with the rest by **Keep previous** (absent on priors written before it).
+    #[serde(default)]
+    pub ai_evidence: Option<AiEvidence>,
 }
 
 impl AiPrior {
@@ -262,6 +307,7 @@ impl AiPrior {
                 ai_status: row.ai_status,
                 ai_reason: row.ai_reason.clone(),
                 ai_sources: row.ai_sources.clone(),
+                ai_evidence: row.ai_evidence.clone(),
             }),
         }
     }

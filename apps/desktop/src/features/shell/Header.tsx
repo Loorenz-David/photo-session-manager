@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/tooltip';
 import { ActionButton } from '@/components/ui/action-button';
 import { integrationKind, onExportProgress, openExportFolder, runExport } from '@/services/export';
-import { arrangeNext, listSessions } from '@/services/sessions';
+import { arrangeNext, sessionRow, type SessionRow } from '@/services/sessions';
 import { CameraDot } from './CameraDot';
 import { ThemeToggle, type Theme } from './ThemeToggle';
 import { PublishPopover } from '@/features/publish/PublishPopover';
@@ -19,7 +19,9 @@ import { ResearchPill, WriterPill, useResearchOverview } from '@/features/sessio
 import { ChangedPill } from '@/features/sessions/ChangedPill';
 import { SessionActionsMenu } from '@/features/sessions/DeleteSession';
 import { requestTexts, showsNextToReview } from '@/features/sessions/reviewQueue';
-import { onSessionsChanged } from '@/services/events';
+import { onSessionRevision, rememberedRow, revisionedLoad } from '@/lib/instant/changes';
+import { laneOf, Lane } from '@/lib/instant/lane';
+import type { ArrangeOnLane, LaneAction } from '@/features/workspace/useWorkspaceState';
 import { ConversationsButton } from '@/features/conversations/ConversationsButton';
 import { LabelPill } from '@/features/labels/LabelPill';
 import { useSessionLabels } from '@/features/labels/useSessionLabels';
@@ -41,42 +43,71 @@ type HeaderProps = {
 
 type SessionIdentity = { name: string; sku: string; arranged: boolean; archived: boolean; changes: PublishedChanges | null };
 
-/** Item type (or title until a type is set) and SKU of the open session, read from the sessions list. */
+/**
+ * Book 11 decision 3 (CR21): "Arranged — next" opens the Sessions page and the New session dialog at the tap; the
+ * session is marked arranged in the background, on its lane (after what was made before it), with a request id. Its
+ * end is a toast: "Arranged · AI research queued" / "Arranged", or "Could not mark the session arranged: <message>"
+ * without taking the person back.
+ */
+function arrangeAtTap(sessionId: number, onNewSession: () => void): void {
+  window.location.hash = '#/';
+  onNewSession();
+  const action: ArrangeOnLane = {
+    kind: 'arrange',
+    session_id: sessionId,
+    photo_id: null,
+    answered: done => { toast.success(done.research_queued ? 'Arranged · AI research queued' : 'Arranged'); },
+    refused: error => { toast.error(`Could not mark the session arranged: ${(error as Error)?.message ?? String(error)}`); },
+  };
+  const subject = `session:${sessionId}`;
+  // No workspace keeps the session's lane (the header alone): a lane for this action.
+  const lane = laneOf<LaneAction>(subject) ?? new Lane<LaneAction>(subject, {
+    send: async (_action, id) => {
+      const done = await arrangeNext(sessionId, id);
+      action.answered(done);
+      return done?.rev;
+    },
+    changed: () => undefined,
+    refused: (entry, error, pending) => {
+      action.refused(error);
+      return pending.filter(candidate => candidate !== entry);
+    },
+  });
+  lane.add(action);
+}
+
+const identityOf = (row: SessionRow): SessionIdentity => ({ name: row.item_type || row.title, sku: row.sku, arranged: row.arranged, archived: row.label.kind === 'archived', changes: row.changes ?? null });
+
+/**
+ * Item type (or title until a type is set) and SKU of the open session, read from the sessions list. CR22 (IA8): the
+ * row a list last showed for it is shown at once, while the session's own row is on its way.
+ */
 function useSessionIdentity(sessionId?: number): [SessionIdentity | null, () => void] {
   const [identity, setIdentity] = useState<SessionIdentity | null>(null);
   const [version, setVersion] = useState(0);
   useEffect(() => {
-    setIdentity(null);
+    const listed = sessionId ? rememberedRow(sessionId) : undefined;
+    setIdentity(listed ? identityOf(listed) : null);
   }, [sessionId]);
   useEffect(() => {
     if (!sessionId || sessionId === 1) return;
     let alive = true;
-    listSessions({ filter: 'all', query: null })
-      .then(list => {
-        const row = list.groups.flatMap(group => group.rows).find(candidate => candidate.id === sessionId);
-        if (alive && row) setIdentity({ name: row.item_type || row.title, sku: row.sku, arranged: row.arranged, archived: row.label.kind === 'archived', changes: row.changes ?? null });
+    const load = () => sessionRow(sessionId)
+      .then(row => {
+        if (alive && row) setIdentity(identityOf(row));
       })
       .catch(() => undefined);
+    void load();
+    // A10: "Changed after publishing" follows the session live (a late photo, an undo); IA8: at its session's signals,
+    // at most one read per change.
+    const follower = revisionedLoad(load);
+    const stop = onSessionRevision(sessionId, rev => follower.offer(rev));
     return () => {
       alive = false;
+      follower.stop();
+      stop();
     };
   }, [sessionId, version]);
-  // A10: "Changed after publishing" follows the session live (a late photo, an undo).
-  useEffect(() => {
-    if (!sessionId || sessionId === 1) return;
-    let unlisten: (() => void) | undefined;
-    let alive = true;
-    onSessionsChanged(() => setVersion(v => v + 1))
-      .then(stop => {
-        if (alive) unlisten = stop;
-        else stop();
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-      unlisten?.();
-    };
-  }, [sessionId]);
   return [identity, () => setVersion(v => v + 1)];
 }
 
@@ -211,6 +242,7 @@ export function Header({ sessionId, theme, onThemeChange, onNewSession, onAssign
           </>
         )}
       </>}>
+        {sessionId !== 1 && publish.label?.kind === 'publishing' && <PublishProgress value={publish.label.value} sessionId={sessionId} />}
         <DiskWarning />
         <CameraDot />
         <span className="header-divider" aria-hidden />
@@ -224,35 +256,22 @@ export function Header({ sessionId, theme, onThemeChange, onNewSession, onAssign
           </ActionButton>
         ) : (
           <>
-            <Hint text="Details (D)"><Button variant="outline" onClick={onDetails}><ClipboardList /> Details</Button></Hint>
-            {identity && !identity.archived && (reviewQueue && showsNextToReview(identity.arranged, research.get(sessionId), reviewQueue.left) ? (
-              // A19: reviewing — an arranged session whose research has finished, while others wait for review.
-              // W3 (WC3): the writer drafts this session's texts while the owner moves on.
-              <Button onClick={() => { requestTexts(sessionId, 'next_to_review'); reviewQueue.onNext(); }} title="Open the next session whose AI suggestions wait for review">
-                Next to review ({reviewQueue.left} left) <ArrowRight />
-              </Button>
-            ) : (
-              <ActionButton action={async () => {
-                try {
-                  const done = await arrangeNext(sessionId);
-                  // A19 (owner 2026-11-18): back to the Sessions page, the New session field ready to type.
-                  window.location.hash = '#/';
-                  onNewSession();
-                  toast.success(done.research_queued ? 'Arranged · AI research queued' : 'Arranged');
-                } catch (error) {
-                  toast.error((error as Error).message);
-                }
-              }}>{identity.arranged ? 'Arranged ✓ — next' : 'Arranged — next'}</ActionButton>
-            ))}
-            {integration === null && (
-              <ActionButton action={() => runExport(sessionId)} onError={error => toast.error(exportFailureText(error), { id: EXPORT_TOAST_ID })} disabled={exporting.has(sessionId)} title="Export the main and condition photos to the export folder">
-                <FolderDown /> Export
-              </ActionButton>
-            )}
-            {publish.label?.kind === 'publishing' && <PublishProgress value={publish.label.value} sessionId={sessionId} />}
-            {typeof integration === 'string' && <div className="relative"><ActionButton action={async () => { setPublishOpen(true); }}><CloudUpload /> Publish</ActionButton>{publishOpen && <PublishPopover sessionIds={[sessionId]} onClose={() => { setPublishOpen(false); void publish.refresh(); }} />}</div>}
+            <span data-header-slot="details"><Hint text="Details (D)"><Button variant="outline" onClick={onDetails}><ClipboardList /> Details</Button></Hint></span>
+            <span data-header-slot="arrange" className="header-slot-arrange">
+              {identity && !identity.archived && (reviewQueue && showsNextToReview(identity.arranged, research.get(sessionId), reviewQueue.left) ? (
+                <Button onClick={() => { requestTexts(sessionId, 'next_to_review'); reviewQueue.onNext(); }} title="Open the next session whose AI suggestions wait for review">
+                  Next to review ({reviewQueue.left} left) <ArrowRight />
+                </Button>
+              ) : (
+                <Button onClick={() => arrangeAtTap(sessionId, onNewSession)}>{identity.arranged ? 'Arranged ✓ — next' : 'Arranged — next'}</Button>
+              ))}
+            </span>
+            <span data-header-slot="output" className="header-slot-output">
+              {integration === null && <ActionButton action={() => runExport(sessionId)} onError={error => toast.error(exportFailureText(error), { id: EXPORT_TOAST_ID })} disabled={exporting.has(sessionId)} title="Export the main and condition photos to the export folder"><FolderDown /> Export</ActionButton>}
+              {typeof integration === 'string' && <div className="relative"><ActionButton action={async () => { setPublishOpen(true); }}><CloudUpload /> Publish</ActionButton>{publishOpen && <PublishPopover sessionIds={[sessionId]} onClose={() => { setPublishOpen(false); void publish.refresh(); }} />}</div>}
+            </span>
             {/* A17: "Delete session…" (Session Manager only); afterwards the sessions list. */}
-            <SessionActionsMenu sessionId={sessionId} className="header-menu-button" onDeleted={() => { window.location.hash = '#/'; }} label={sessionLabel} labelsAccess={labels.access} />
+            <span data-header-slot="menu"><SessionActionsMenu sessionId={sessionId} className="header-menu-button" onDeleted={() => { window.location.hash = '#/'; }} label={sessionLabel} labelsAccess={labels.access} /></span>
           </>
         )}
     </PageHeader>

@@ -101,7 +101,7 @@ async function startNewSession(title: string) {
   render(<App />);
   await act(async () => undefined);
   fireEvent.keyDown(window, { key: 'n' });
-  const input = await screen.findByLabelText('Search items by title or SKU');
+  const input = await screen.findByLabelText('Search items by title, SKU or barcode');
   fireEvent.change(input, { target: { value: title } });
 }
 

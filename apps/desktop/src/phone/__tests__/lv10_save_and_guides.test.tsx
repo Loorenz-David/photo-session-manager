@@ -7,10 +7,10 @@
 // (0, 110) in the 390 × 610 stage.
 import { cleanup, screen, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import { transformCss, viewTransform } from '@/features/compose/geometry';
+import { composedLayout } from '@/features/compose/composed';
 import { overlayLines } from '@/features/compose/overlays';
 import {
-  advance, chairSession, composed45Session, composedSession, K_FRAME, K_VALUES, lift, macChanges, type PhoneEnv, phoneEnv, press, REFRAME_STAGE, slide, startPhone,
+  advance, chairSession, composed45Session, composedSession, K_FRAME, K_VALUES, lift, macChanges, type PhoneEnv, phoneEnv, press, slide, startPhone,
 } from './helpers';
 
 const X_B = 44;
@@ -46,13 +46,6 @@ function pan(): void {
   slide(stage(), 229.2, 260);
   lift(stage(), 229.2, 260);
 }
-const PANNED = { ...K_VALUES, rect: { ...K_VALUES.rect, x: 0.0999219 } };
-/** The picture is where the Mac's view maths puts it for C10(a)'s framing (within a step of the transform's 0.01 px). */
-function showsPanned(): boolean {
-  const number = (text: string) => /translate\((-?[\d.]+)px/.exec(text)![1];
-  const want = Number(number(transformCss(viewTransform(PANNED, K_FRAME, REFRAME_STAGE))));
-  return Math.abs(Number(number(screen.getByTestId('reframe-picture').style.transform)) - want) < 0.0101;
-}
 const refusal = (env: PhoneEnv, status: number, code: string) => env.mac.answer(SAVE, status, { error: { code, message: code } });
 
 // ---- LV10·C14: Done ----
@@ -67,6 +60,8 @@ test('lv10_c14a_done_saves_the_framing_into_the_macs_composition', async () => {
   expect({ ...body, values: { ...body.values, rect: null } }).toEqual({
     session_id: 7, revision: 1,
     values: { kind: 'normal', shape: '1:1', orientation: 'named', quarter_turns: 0, flip: 'none', straighten: 0, rect: null },
+    // CR25 FM7: the frame Reframe framed on.
+    made_on: { w: 2560, h: 1707 },
   });
   expect(Object.keys(body.values.rect).sort()).toEqual(['h', 'w', 'x', 'y']);
   expect(Math.abs(body.values.rect.x - 0.0999219)).toBeLessThan(1e-6);
@@ -104,10 +99,9 @@ test('lv10_c14d_one_request_per_done', async () => {
   pan();
   env.mac.hold();
   await click(done());
-  expect(done().disabled).toBe(true);
-  await click(done());
+  // CR13 PL6: Done is an instant action: the editor is closed after the first Done, with one request.
+  expect(editor()).toBeNull();
   expect(env.mac.allPosts()).toHaveLength(1);
-  expect(editor()).not.toBeNull();
   await env.mac.release();
   await advance(0);
   expect(env.mac.allPosts()).toHaveLength(1);
@@ -132,11 +126,10 @@ test('lv10_c15b_a_refused_framing_stays_in_the_editor', async () => {
   pan();
   await click(done());
   expect(env.mac.allPosts()).toHaveLength(1);
-  expect(editor()).not.toBeNull();
-  expect(showsPanned()).toBe(true);
+  // CR13 PL5 (b): the editor closed at Done; the refusal puts back the framing the Preview had before.
+  expect(editor()).toBeNull();
+  expect(within(screen.getByTestId('preview-photo')).getByTestId('composed-frame').style.left).toBe(composedLayout(K_VALUES, K_FRAME).frame.left);
   expect(toast()).toBe('That framing could not be saved.');
-  // Done can be tried again.
-  expect(done().disabled).toBe(false);
 });
 
 test('lv10_c15c_a_session_changed_on_the_mac_closes_the_editor_and_rereads', async () => {

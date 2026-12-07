@@ -13,8 +13,11 @@ import { composedOf, GUIDE_KINDS, GUIDE_LABELS, readGuides, REFRAME_GUIDES_KEY, 
 
 type Pointer = ReactPointerEvent<HTMLDivElement>;
 
-/** What Done sends: the framing as edited, or (after Reset with nothing changed since) the Mac's own reset. */
-export type ReframeResult = { kind: 'save'; values: CompositionValues } | { kind: 'reset' };
+/**
+ * What Done sends: the framing as edited, with the frame it was made on (CR25 FM7: the editor's frame at Done), or
+ * (after Reset with nothing changed since) the Mac's own reset.
+ */
+export type ReframeResult = { kind: 'save'; values: CompositionValues; frame: { w: number; h: number } } | { kind: 'reset' };
 
 type Props = {
   token: string;
@@ -22,6 +25,8 @@ type Props = {
   image: PhoneImage & { composition: PhoneComposition };
   /** The Mac's `default_shape`: what Reset frames with. */
   defaultShape: string;
+  /** CR16 QF7: the picture's address when it is not the photo's preview (the quick picture of a shot on its way). */
+  src?: string;
   /** Done's request is out: Done waits for its answer. */
   busy?: boolean;
   onCancel: () => void;
@@ -58,7 +63,7 @@ const same = (a: CompositionValues, b: CompositionValues) =>
  * The editor stays upright whatever the photo's shape (plan point P9); it has no trimming handles
  * (P8: a Free shape keeps its proportions here).
  */
-export function ReframeEditor({ token, image, defaultShape, busy = false, onCancel, onDone }: Props) {
+export function ReframeEditor({ token, image, defaultShape, src: given, busy = false, onCancel, onDone }: Props) {
   const frame = image.composition.frame;
   // What the editor opened with: the stored framing, re-fitted to the frame when the Mac asks for a review (as the Mac's editor).
   const [opened] = useState<CompositionValues>(() => {
@@ -211,14 +216,14 @@ export function ReframeEditor({ token, image, defaultShape, busy = false, onCanc
     if (busy) return;
     // Nothing changed: nothing is sent (plan point P7).
     if (same(values, opened)) return onCancel();
-    onDone(wasReset ? { kind: 'reset' } : { kind: 'save', values });
+    onDone(wasReset ? { kind: 'reset' } : { kind: 'save', values, frame: { w: frame.w, h: frame.h } });
   };
 
   const view = stageBox && viewTransform(values, frame, stageBox);
   const layout = composedLayout(values, frame);
   const split = values.kind === 'split';
   const degrees = values.straighten ?? 0;
-  const src = previewUrl(token, image) ?? undefined;
+  const src = given ?? previewUrl(token, image) ?? undefined;
   const menuItems = menu === 'shape' ? SHAPES.map(shape => ({ label: shape.label, on: values.shape === shape.value, pick: () => { setMenu(null); apply({ kind: 'shape', shape: shape.value }); } }))
     : menu === 'turn' ? TURNS.map(turn => ({ label: turn.label, on: false, pick: () => { setMenu(null); apply(turn.change); } }))
       : menu === 'guides' ? GUIDE_KINDS.map(kind => ({ label: GUIDE_LABELS[kind], on: guides === kind, pick: () => pickGuides(kind) }))

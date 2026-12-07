@@ -61,5 +61,64 @@ LV3). It follows the Mac's active session (LV-D18). Live frames: WebSocket to ph
 desktop live view. New services for live view, focus and the current shot sit behind the same application
 services; the server and Tauri stay thin (H8).
 
+## Updating to a new version (owner 2026-12-01, changelog D29)
+
+Owner: "the new app version is packed in a zip that I take to the work pc … I unpack it and then move it to the
+applications replacing the old one, but then after I do that and I try to open that new app it doesn't open, it stays
+opening (the icon on the bottom bar jumping); I have to command + option + esc to force quit, then I have to restart
+the pc to be able to open it, and then after that when I open the app it asks me about the keychain permissions. I
+should be able to open the new app without having to go through all that." The work Mac's log of that morning: the old
+version stopped writing at 07:24 without a clean exit and the new one started only at 07:32, after the restart; macOS
+kept the stuck old copy and the new one could not start beside it. Every build was signed with a one-off signature, so
+macOS treated each version as a new app and asked again for every saved key.
+
+Decided:
+1. **Quitting always finishes:** the app quits within a few seconds whatever the camera, the phone server or Capture
+   One are doing; anything still running is left behind cleanly, and the camera helper ends with the app.
+2. **A new version starts even after an untidy end:** at start, a camera helper or other leftover of an earlier run is
+   ended before anything waits on it.
+3. **One installer step:** the zip holds the app and an "Install Session Manager" step. Opening it quits a running
+   Session Manager (it asks first, and ends it if it does not quit), puts the new app in Applications in place of the
+   old one, and opens it. Moving the app by hand keeps working.
+4. **One signature for every version:** builds are signed with the same local signature (made once on the build Mac),
+   so macOS knows each new version as the same app and does not ask again for the saved keys. The first version with
+   that signature asks one last time ("Always Allow").
+
+## Instant actions, one standard (owner 2026-12-06, changelog D31)
+
+Owner: "the current pc system is reacting slow, we need to work on optimistic behaviour: when I classify images on the
+pc (approve, condition, delete) it takes time for the UI to react, I need optimistic reactions so that I can work
+fast"; "when I finish shooting on a session I tap Arranged — next and that sends me to the session listing with the
+search bar open, this is also taking its time, it needs to react fast (standardised optimistic approach)"; "have a
+look at the optimistic system to see if we can centralise it to standardise it … we will start applying it to the
+majority of actions regarding the photographer flow to move and work fast; the system shouldn't slow down the physical
+part of the work."
+
+What the code does today (orchestrator's reading, 2026-12-06): the phone has its own instant layer (LV-D23: a
+predicted result shown at the tap, actions sent in order with an id, a refusal undone with a notice); the Mac's AI
+review page has a second, separate one (D28); everywhere else on the Mac an action waits for the Mac's answer and
+then re-reads the whole session before anything moves (Main / Condition / Delete included), and every "changed"
+message makes several parts of the window re-read their data again. "Arranged — next" waits for the arranging (which
+also looks through every session for a next one it no longer uses) before the Sessions page opens.
+
+Decided:
+1. **One way to act, everywhere in the photographer's flow, on the Mac and the phone:** the result shows at the tap;
+   the work is done in the background, in the order the person acted, each action once (a resend never doubles it);
+   the person keeps working while earlier actions are on their way; a refusal undoes only that action, quietly, with
+   a short reason; nothing waits for a whole page to be read again.
+2. **One set of rules for the shown result:** the Mac and the phone work out the shown result with the same rules
+   (one shared piece, kept equal to what the Mac stores), so both show the same thing.
+3. **Where it applies first:** in an open session on the Mac: Main, Condition, Delete (keys, buttons, swipe, menu,
+   drag) with the next photo opening at once, undo and redo, move and reorder, Split / Normal, framing saves and
+   applying a framing; "Arranged — next" (the Sessions page with the New session search opens at the tap; the session
+   is marked arranged and research is queued in the background, and a failure says so without taking the person
+   back); opening and switching sessions; starting a new session; the template editor's saves; the AI review page
+   and the phone move onto the same standard. Later actions of the photographer's flow use it by default.
+4. **Told once, read once:** a change is announced once, and each part of the window re-reads what it shows at most
+   once per change (not three or four times).
+5. **Measured:** the log tells how long each action took in the background, so a slow one can be found and fixed.
+6. **Not faked:** work whose outcome the person must see happen (publishing to Shopify, a research run's progress,
+   the camera taking a photo) keeps showing its real progress.
+
 ## Not in the MVP
 Signed or notarised installer, auto-update, licensing, multi-window, Python component.

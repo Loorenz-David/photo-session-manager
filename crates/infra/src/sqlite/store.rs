@@ -1,14 +1,16 @@
 use crate::paths::AppPaths;
+use psm_core::services::composition::fitted;
 use psm_core::{
     Error, Result,
     domain::{
         attribute::{
-            AiConfidence, AiPrior, AiStatus, AttributeGroup, CoreType, Definition, Preset,
-            Provenance, Value as AttributeValue,
+            AiConfidence, AiEvidence, AiPrior, AiStatus, AttributeGroup, CoreType, Definition,
+            Preset, Provenance, Value as AttributeValue,
         },
         camera::{
             Association, DeliveryOutcome, DeliveryRow, DeliveryState, Exposure, ExposureInitiator,
-            ExposureStatus, Link, NewDelivery, NewExposure, PendingUpdate,
+            ExposureStatus, HeldFramingRow, Link, NewDelivery, NewExposure, PendingUpdate,
+            QuickPicture, QuickPictureState,
         },
         composition::{
             Composition, CompositionState, CompositionValues, Fingerprint, Frame, FrameSource,
@@ -19,23 +21,26 @@ use psm_core::{
         live::PhonePairing,
         output::slot_name,
         photo::{Classification, Integrity, NewPhoto, Photo, PhotoSource},
+        property_rule::{Condition, TestKind},
         publish::{DefinitionLink, Notification, PhotoLink, PublishItem},
         research::{Feedback, FeedbackAction},
         session::{
             LatestPublish, PublishStep, PublishedChanges, Session, SessionDto, SessionListRecord,
         },
-        storage::{ArchivedImage, ItemRetention},
-        template::{Container, PlaceRow, Presets, ShotBinding, ShotKey, Template, TemplateSummary},
+        storage::{ArchivedImage, ItemRetention, RetentionBlock},
+        template::{
+            AddedShot, CardRef, Container, FramePosition, PlaceRow, Presets, Rule, SessionRule,
+            ShotBinding, ShotChange, ShotKey, Template, TemplateSummary,
+        },
     },
     mechanisms::{
         canon::canon,
         composition::{
-            default_rect, fingerprint_compatible, orientation_of, refit_rect, review_reason,
-            turned_frame,
+            default_rect, fingerprint_compatible, orientation_of, review_reason, turned_frame,
         },
         remote::RemoteInput,
     },
-    ports::store::{FrameCommit, PreviewCommit, RawPreviewState, Store, StoreTx},
+    ports::store::{FrameCommit, LateMatch, PreviewCommit, RawPreviewState, Store, StoreTx},
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use rusqlite_migration::{M, Migrations};
@@ -59,6 +64,12 @@ impl SqliteStore {
         Migrations::new(Self::migrations()).to_latest(&mut conn)?;
         super::ensure::ensure_research_columns(&conn)?;
         super::ensure::ensure_live_columns(&conn)?;
+        super::ensure::ensure_template_columns(&conn)?;
+        super::ensure::ensure_template_rule_tables(&conn)?;
+        super::ensure::ensure_retention_columns(&conn)?;
+        super::ensure::ensure_quick_pictures(&conn)?;
+        super::ensure::ensure_held_framings(&conn)?;
+        super::ensure::ensure_view_indexes(&conn)?;
         super::ensure::ensure_illustrator_tables(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
@@ -123,17 +134,25 @@ impl SqliteStore {
         &self,
         op: impl FnOnce(&mut SqliteTx<'_>) -> Result<T>,
     ) -> Result<T> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
-        let tx = conn.transaction().map_err(db)?;
-        let mut store_tx = SqliteTx {
-            tx,
-            default_shape: self.default_shape.clone(),
+        let (value, after) = {
+            let mut conn = self
+                .conn
+                .lock()
+                .map_err(|e| Error::InvalidData(e.to_string()))?;
+            let tx = conn.transaction().map_err(db)?;
+            let mut store_tx = SqliteTx {
+                tx,
+                default_shape: self.default_shape.clone(),
+                after_commit: Vec::new(),
+            };
+            let value = op(&mut store_tx)?;
+            let after = std::mem::take(&mut store_tx.after_commit);
+            store_tx.tx.commit().map_err(db)?;
+            (value, after)
         };
-        let value = op(&mut store_tx)?;
-        store_tx.tx.commit().map_err(db)?;
+        for run in after {
+            run();
+        }
         Ok(value)
     }
 }
@@ -168,7 +187,7 @@ fn template_read(conn: &Connection, id: i64) -> Result<Template> {
         .ok_or_else(|| Error::NotFound("template".into()))?;
     let mut stmt = conn
         .prepare(
-            "SELECT id, final_no, shoot_no, example_file, split, shape, zoom, name, description
+            "SELECT id, final_no, shoot_no, example_file, split, shape, zoom, name, description, frame_x, frame_y
          FROM template_containers WHERE template_id=?1 ORDER BY final_no",
         )
         .map_err(db)?;
@@ -186,6 +205,13 @@ fn template_read(conn: &Connection, id: i64) -> Result<Template> {
                     split: r.get::<_, i64>(4)? != 0,
                     shape,
                     zoom: r.get(6)?,
+                    // CR7 FP1: NULL (a container from before CR7 or an older build) is centred.
+                    frame_position: FramePosition {
+                        x: r.get::<_, Option<u8>>(9)?
+                            .unwrap_or(FramePosition::CENTRE.x),
+                        y: r.get::<_, Option<u8>>(10)?
+                            .unwrap_or(FramePosition::CENTRE.y),
+                    },
                 },
                 name: r.get(7)?,
                 description: r.get(8)?,
@@ -198,16 +224,339 @@ fn template_read(conn: &Connection, id: i64) -> Result<Template> {
         id,
         item_type,
         containers,
+        rule: None,
+    })
+}
+
+fn frame_of(x: Option<u8>, y: Option<u8>) -> Option<FramePosition> {
+    match (x, y) {
+        (Some(x), Some(y)) => Some(FramePosition { x, y }),
+        _ => None,
+    }
+}
+
+/// CR8 ET1: the template's rules in list order with their conditions, changes and added shots.
+fn template_rules_read(conn: &Connection, template_id: i64) -> Result<Vec<Rule>> {
+    let mut stmt = conn
+        .prepare("SELECT id, position, name, auto_name, final_order, shoot_order FROM template_rules WHERE template_id=?1 ORDER BY position, id")
+        .map_err(db)?;
+    let heads = stmt
+        .query_map([template_id], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, Option<String>>(4)?,
+                r.get::<_, Option<String>>(5)?,
+            ))
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)?;
+    let mut rules = Vec::with_capacity(heads.len());
+    for (id, position, name, auto_name, final_order, shoot_order) in heads {
+        rules.push(Rule {
+            id,
+            template_id,
+            position,
+            name,
+            auto_name,
+            conditions: rule_conditions_read(conn, id)?,
+            changes: rule_changes_read(conn, id)?,
+            added: rule_shots_read(conn, id)?,
+            final_order: order_read(final_order)?,
+            shoot_order: order_read(shoot_order)?,
+        });
+    }
+    Ok(rules)
+}
+
+/// CR10 ET6: a stored own order (`NULL` → `None`, else its JSON array of shot ids).
+fn order_read(text: Option<String>) -> Result<Option<Vec<i64>>> {
+    text.map(|t| serde_json::from_str(&t).map_err(|e| Error::InvalidData(e.to_string())))
+        .transpose()
+}
+
+/// CR10 ET6: an own order as stored.
+fn order_text(order: Option<&Vec<i64>>) -> Result<Option<String>> {
+    order
+        .map(|o| serde_json::to_string(o).map_err(|e| Error::InvalidData(e.to_string())))
+        .transpose()
+}
+
+fn rule_conditions_read(conn: &Connection, rule_id: i64) -> Result<Vec<Condition>> {
+    let mut stmt = conn
+        .prepare("SELECT integration, key, kind, test, rule_values, unit, test_exact FROM template_rule_conditions WHERE rule_id=?1 ORDER BY position, id")
+        .map_err(db)?;
+    let rows = stmt
+        .query_map([rule_id], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, String>(4)?,
+                r.get::<_, Option<String>>(5)?,
+                r.get::<_, Option<String>>(6)?,
+            ))
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)?;
+    rows.into_iter()
+        .map(|(integration, key, kind, test, values, unit, exact)| {
+            // NC8 (CR19): `test_exact` when present and known, else `test`.
+            let test = exact
+                .as_deref()
+                .and_then(TestKind::parse)
+                .or_else(|| TestKind::parse(&test))
+                .ok_or_else(|| Error::InvalidData(format!("rule condition test {test}")))?;
+            Ok(Condition {
+                integration,
+                key,
+                kind: CoreType::parse(&kind)
+                    .ok_or_else(|| Error::InvalidData(format!("rule condition kind {kind}")))?,
+                test,
+                values: serde_json::from_str(&values)
+                    .map_err(|e| Error::InvalidData(e.to_string()))?,
+                unit,
+            })
+        })
+        .collect()
+}
+
+fn rule_changes_read(conn: &Connection, rule_id: i64) -> Result<Vec<ShotChange>> {
+    let mut stmt = conn
+        .prepare("SELECT container_id, left_out, split, shape, zoom, frame_x, frame_y, example_file, name, description FROM template_rule_changes WHERE rule_id=?1 ORDER BY container_id")
+        .map_err(db)?;
+    stmt.query_map([rule_id], |r| {
+        let shape: Option<String> = r.get(3)?;
+        let shape = match shape {
+            None => None,
+            Some(text) if text == "none" => Some(None),
+            Some(text) => Some(Some(parse_enum(text)?)),
+        };
+        Ok(ShotChange {
+            container_id: r.get(0)?,
+            left_out: r.get::<_, i64>(1)? != 0,
+            split: r.get::<_, Option<i64>>(2)?.map(|v| v != 0),
+            shape,
+            zoom: r.get(4)?,
+            frame_position: frame_of(r.get(5)?, r.get(6)?),
+            example_file: r.get(7)?,
+            name: r.get(8)?,
+            description: r.get(9)?,
+        })
+    })
+    .map_err(db)?
+    .collect::<rusqlite::Result<Vec<_>>>()
+    .map_err(db)
+}
+
+fn rule_shots_read(conn: &Connection, rule_id: i64) -> Result<Vec<AddedShot>> {
+    let mut stmt = conn
+        .prepare("SELECT id, example_file, name, description, split, shape, zoom, frame_x, frame_y, final_after, final_rank, shoot_after, shoot_rank FROM template_rule_shots WHERE rule_id=?1 ORDER BY id")
+        .map_err(db)?;
+    stmt.query_map([rule_id], |r| {
+        let shape: Option<String> = r.get(5)?;
+        Ok(AddedShot {
+            id: r.get(0)?,
+            example_file: r.get(1)?,
+            example_path: None,
+            name: r.get(2)?,
+            description: r.get(3)?,
+            presets: Presets {
+                split: r.get::<_, i64>(4)? != 0,
+                shape: shape.map(parse_enum).transpose()?,
+                zoom: r.get(6)?,
+                frame_position: frame_of(r.get(7)?, r.get(8)?).unwrap_or(FramePosition::CENTRE),
+            },
+            final_after: r.get(9)?,
+            final_rank: r.get(10)?,
+            shoot_after: r.get(11)?,
+            shoot_rank: r.get(12)?,
+        })
+    })
+    .map_err(db)?
+    .collect::<rusqlite::Result<Vec<_>>>()
+    .map_err(db)
+}
+
+/// CR8: the rule's rows (conditions, changes, added shots) and the rule itself.
+fn template_rule_rows_delete(conn: &Connection, rule_id: i64) -> Result<()> {
+    for sql in [
+        "DELETE FROM template_rule_conditions WHERE rule_id=?1",
+        "DELETE FROM template_rule_changes WHERE rule_id=?1",
+        "DELETE FROM template_rule_shots WHERE rule_id=?1",
+        "DELETE FROM template_rules WHERE id=?1",
+        // CR11 CP3: the comparisons naming the set, on either side (0 is the Original, never a rule id).
+        "DELETE FROM template_comparisons WHERE rule_id=?1 OR other_rule_id=?1",
+    ] {
+        conn.execute(sql, [rule_id]).map_err(db)?;
+    }
+    Ok(())
+}
+
+/// CR8 ET4: a type container is removed: its change rows go, and each added shot anchored to it
+/// (per order) is anchored to its predecessor in that order (`None` when it was first), after
+/// the added shots already anchored there. CR10 ET4 (amended): its id also leaves every own
+/// order of the template's rules (container rowids are reused, so a later container must not
+/// take its place there).
+fn template_rules_forget_container(
+    conn: &Connection,
+    old: &Template,
+    container_id: i64,
+) -> Result<Vec<String>> {
+    // OP4 (CR20): the sets' own example files of the removed shot (removed after commit).
+    let files: Vec<String> = {
+        let mut stmt = conn
+            .prepare("SELECT example_file FROM template_rule_changes WHERE container_id=?1 AND example_file IS NOT NULL AND rule_id IN (SELECT id FROM template_rules WHERE template_id=?2)")
+            .map_err(db)?;
+        stmt.query_map(params![container_id, old.id], |r| r.get(0))
+            .map_err(db)?
+            .collect::<rusqlite::Result<_>>()
+            .map_err(db)?
+    };
+    conn.execute(
+        "DELETE FROM template_rule_changes WHERE container_id=?1 AND rule_id IN (SELECT id FROM template_rules WHERE template_id=?2)",
+        params![container_id, old.id],
+    )
+    .map_err(db)?;
+    // CR11 CP3: the comparisons naming the removed shot, on either side, in this transaction
+    // (container rowids are reused, so a later container must not inherit them).
+    conn.execute(
+        "DELETE FROM template_comparisons WHERE (template_id=?2 AND container_id=?1) OR (other_template_id=?2 AND other_container_id=?1)",
+        params![container_id, old.id],
+    )
+    .map_err(db)?;
+    for column in ["final_order", "shoot_order"] {
+        let lists = {
+            let mut stmt = conn
+                .prepare(&format!(
+                    "SELECT id, {column} FROM template_rules WHERE template_id=?1 AND {column} IS NOT NULL"
+                ))
+                .map_err(db)?;
+            stmt.query_map([old.id], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+            })
+            .map_err(db)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(db)?
+        };
+        for (rule_id, text) in lists {
+            let Some(mut list) = order_read(Some(text))? else {
+                continue;
+            };
+            if !list.contains(&container_id) {
+                continue;
+            }
+            list.retain(|id| *id != container_id);
+            conn.execute(
+                &format!("UPDATE template_rules SET {column}=?2 WHERE id=?1"),
+                params![rule_id, order_text(Some(&list))?],
+            )
+            .map_err(db)?;
+        }
+    }
+    for (after, rank, by_shoot) in [
+        ("final_after", "final_rank", false),
+        ("shoot_after", "shoot_rank", true),
+    ] {
+        let mut order: Vec<&Container> = old.containers.iter().collect();
+        order.sort_by_key(|c| if by_shoot { c.shoot_no } else { c.final_no });
+        let Some(at) = order.iter().position(|c| c.id == container_id) else {
+            continue;
+        };
+        let predecessor = at.checked_sub(1).map(|i| order[i].id);
+        let rules = {
+            let mut stmt = conn
+                .prepare(&format!(
+                    "SELECT DISTINCT s.rule_id FROM template_rule_shots s JOIN template_rules r ON r.id=s.rule_id WHERE r.template_id=?1 AND s.{after}=?2"
+                ))
+                .map_err(db)?;
+            stmt.query_map(params![old.id, container_id], |r| r.get::<_, i64>(0))
+                .map_err(db)?
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .map_err(db)?
+        };
+        for rule_id in rules {
+            // Behind the shots already anchored at the predecessor, in their own rank order.
+            let offset: i64 = conn
+                .query_row(
+                    &format!(
+                        "SELECT COALESCE(MAX({rank}), -1) + 1 FROM template_rule_shots WHERE rule_id=?1 AND {after} IS ?2"
+                    ),
+                    params![rule_id, predecessor],
+                    |r| r.get(0),
+                )
+                .map_err(db)?;
+            conn.execute(
+                &format!(
+                    "UPDATE template_rule_shots SET {rank}={rank}+?3, {after}=?4 WHERE rule_id=?1 AND {after}=?2"
+                ),
+                params![rule_id, container_id, offset, predecessor],
+            )
+            .map_err(db)?;
+        }
+    }
+    Ok(files)
+}
+
+fn session_rule_read(conn: &Connection, session_id: i64) -> Result<Option<SessionRule>> {
+    let row: Option<(Option<i64>, String)> = conn
+        .query_row(
+            "SELECT rule_id, slots FROM session_template_rules WHERE session_id=?1",
+            [session_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(db)?;
+    row.map(|(rule_id, slots)| {
+        Ok(SessionRule {
+            session_id,
+            rule_id,
+            slots: serde_json::from_str(&slots).map_err(|e| Error::InvalidData(e.to_string()))?,
+        })
+    })
+    .transpose()
+}
+
+const PLACE_COLUMNS: &str = "pp.photo_id,pp.slot,pp.place_by_hand,pp.frame_by_hand,pp.released,pp.key_at,pp.key_name,pp.pending_zoom,pp.shot_bound,pp.shot_container_id,pp.pending_frame_x,pp.pending_frame_y";
+
+fn place_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PlaceRow> {
+    Ok(PlaceRow {
+        photo_id: r.get(0)?,
+        slot: r.get(1)?,
+        place_by_hand: r.get::<_, i64>(2)? != 0,
+        frame_by_hand: r.get::<_, i64>(3)? != 0,
+        released: r.get::<_, i64>(4)? != 0,
+        key_at: r.get(5)?,
+        key_name: r.get(6)?,
+        pending_zoom: r.get(7)?,
+        // CR7 FP3: only beside a pending zoom (an older build clears that, not these columns).
+        pending_frame_position: match (
+            r.get::<_, Option<u8>>(7)?,
+            r.get::<_, Option<u8>>(10)?,
+            r.get::<_, Option<u8>>(11)?,
+        ) {
+            (Some(_), Some(x), Some(y)) => Some(FramePosition { x, y }),
+            _ => None,
+        },
+        shot: (r.get::<_, i64>(8)? != 0).then_some(ShotBinding {
+            container_id: r.get(9)?,
+        }),
     })
 }
 
 fn photo_place_read(conn: &Connection, photo_id: i64) -> Result<Option<PlaceRow>> {
-    conn.query_row("SELECT photo_id,slot,place_by_hand,frame_by_hand,released,key_at,key_name,pending_zoom,shot_bound,shot_container_id FROM photo_places WHERE photo_id=?1", [photo_id], |r| Ok(PlaceRow {
-        photo_id: r.get(0)?, slot: r.get(1)?, place_by_hand: r.get::<_,i64>(2)? != 0,
-        frame_by_hand: r.get::<_,i64>(3)? != 0, released: r.get::<_,i64>(4)? != 0,
-        key_at: r.get(5)?, key_name: r.get(6)?, pending_zoom: r.get(7)?,
-        shot: (r.get::<_, i64>(8)? != 0).then_some(ShotBinding { container_id: r.get(9)? }),
-    })).optional().map_err(db)
+    conn.query_row(
+        &format!("SELECT {PLACE_COLUMNS} FROM photo_places pp WHERE pp.photo_id=?1"),
+        [photo_id],
+        place_row,
+    )
+    .optional()
+    .map_err(db)
 }
 
 fn template_owner(conn: &Connection, container_id: i64) -> Result<i64> {
@@ -345,7 +694,19 @@ fn save_composition_in(
     conn.execute("INSERT INTO session_changes(session_id,seq,kind,raw_path,at) SELECT s.id,s.change_seq,?1,NULL,?2 FROM sessions s WHERE s.id=(SELECT session_id FROM photos WHERE id=?3 AND classification!='deleted')", params![kind,now_ms,photo_id]).map_err(db)?;
     Ok((composition(conn, photo_id)?, true))
 }
-fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Result<Vec<(i64, i64)>> {
+/// The composition's values with `rect`.
+fn with_rect(c: &Composition, rect: Rect) -> CompositionValues {
+    CompositionValues {
+        kind: c.kind,
+        shape: c.shape,
+        orientation: c.orientation,
+        quarter_turns: c.quarter_turns,
+        flip: c.flip,
+        straighten: c.straighten,
+        rect,
+    }
+}
+fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Result<FrameCommit> {
     let mut stmt = conn
         .prepare("SELECT id,session_id FROM photos WHERE raw_path=?1 ORDER BY id")
         .map_err(db)?;
@@ -358,25 +719,70 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
     let geometry =
         serde_json::to_string(&observed.geometry).map_err(|e| Error::InvalidData(e.to_string()))?;
     let mut needs_review = Vec::new();
+    let mut changed = Vec::new();
     for &(id, session_id) in &rows {
         let current = composition(conn, id)?;
+        adopt_frame_one(
+            conn,
+            id,
+            session_id,
+            &current,
+            observed,
+            &geometry,
+            &mut needs_review,
+        )?;
+        // FM5 (CR25): a photo whose stored frame size or rect this observation changed, and that
+        // did not become `needs_review`, is announced by the callers that do not announce already.
+        let after = composition(conn, id)?;
+        if !needs_review.contains(&(id, session_id))
+            && (after.frame() != current.frame() || after.rect != current.rect)
+        {
+            changed.push((id, session_id));
+        }
+    }
+    Ok(FrameCommit {
+        needs_review,
+        changed,
+    })
+}
+
+fn adopt_frame_one(
+    conn: &Connection,
+    id: i64,
+    session_id: i64,
+    current: &Composition,
+    observed: &Fingerprint,
+    geometry: &str,
+    needs_review: &mut Vec<(i64, i64)>,
+) -> Result<()> {
+    {
         if current.fingerprint.is_none() {
-            let pending_zoom = photo_place_read(conn, id)?.and_then(|r| r.pending_zoom);
-            let mut rect = current.rect.unwrap_or_else(|| {
-                default_rect(
+            let pending = photo_place_read(conn, id)?;
+            let pending_zoom = pending.as_ref().and_then(|r| r.pending_zoom);
+            let pending_position = pending
+                .and_then(|r| r.pending_frame_position)
+                .unwrap_or(FramePosition::CENTRE);
+            // QF2 (CR16): the same completion as the start of a framing on a quick picture.
+            let rect = match current.rect {
+                None => psm_core::mechanisms::template::first_rect(
                     current.kind,
                     current.shape,
                     current.orientation,
-                    turned_frame(observed.frame, current.quarter_turns),
-                )
-            });
-            if let Some(zoom) = pending_zoom {
-                rect = psm_core::mechanisms::template::zoomed(rect, zoom);
-            }
+                    current.quarter_turns,
+                    observed.frame,
+                    pending_zoom,
+                    pending_position,
+                ),
+                Some(rect) => pending_zoom.map_or(rect, |zoom| {
+                    psm_core::mechanisms::template::zoomed(rect, zoom, pending_position)
+                }),
+            };
+            // FR2 (CR20): a rect made before this frame (a carried framing) is fitted to it.
+            let rect = fitted(id, &with_rect(current, rect), None, observed.frame).rect;
             conn.execute("UPDATE compositions SET x=?1,y=?2,w=?3,h=?4,frame_w=?5,frame_h=?6,frame_source=?7,geometry=?8 WHERE photo_id=?9", params![rect.x,rect.y,rect.w,rect.h,observed.frame.w,observed.frame.h,observed.source.as_str(),geometry,id]).map_err(db)?;
             if pending_zoom.is_some() {
                 conn.execute(
-                    "UPDATE photo_places SET pending_zoom=NULL WHERE photo_id=?1",
+                    "UPDATE photo_places SET pending_zoom=NULL, pending_frame_x=NULL, pending_frame_y=NULL WHERE photo_id=?1",
                     [id],
                 )
                 .map_err(db)?;
@@ -384,7 +790,7 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
         } else if let Some(stored) = &current.fingerprint {
             if observed.source == FrameSource::Camera {
                 // P58: the camera preview only stands in until Capture One has measured the frame.
-                continue;
+                return Ok(());
             }
             let provisional = stored.source == FrameSource::Camera;
             if provisional && orientation_of(stored.frame) == orientation_of(observed.frame) {
@@ -393,7 +799,7 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
                 // image. Later Capture One geometry changes are compared against this render.
                 let rect = current
                     .values()
-                    .map(|values| refit_rect(&values, observed.frame))
+                    .map(|values| fitted(id, &values, Some(stored.frame), observed.frame).rect)
                     .or(current.rect)
                     .unwrap_or_else(|| {
                         default_rect(
@@ -419,12 +825,24 @@ fn adopt_frame_tx(conn: &Connection, raw: &str, observed: &Fingerprint) -> Resul
                 conn.execute("UPDATE compositions SET frame_w=?1,frame_h=?2,frame_source=?3,geometry=?4,state='needs_review',review_reason=?5 WHERE photo_id=?6", params![observed.frame.w,observed.frame.h,observed.source.as_str(),geometry,reason.as_str(),id]).map_err(db)?;
                 needs_review.push((id, session_id));
             } else if observed.source == FrameSource::Master {
-                // A compatible master replaces the fingerprint: its size becomes the frame.
+                // A compatible master replaces the fingerprint: its size becomes the frame. FR2
+                // (CR20): the rect is fitted to it (fractions of a 3:2 preview are off a locked
+                // ratio on the master by more than a pixel); a rect valid there is kept as is.
+                let rect = current
+                    .values()
+                    .map(|values| fitted(id, &values, Some(stored.frame), observed.frame).rect);
                 conn.execute("UPDATE compositions SET frame_w=?1,frame_h=?2,frame_source='master',geometry=?3 WHERE photo_id=?4", params![observed.frame.w,observed.frame.h,geometry,id]).map_err(db)?;
+                if let Some(rect) = rect {
+                    conn.execute(
+                        "UPDATE compositions SET x=?1,y=?2,w=?3,h=?4 WHERE photo_id=?5",
+                        params![rect.x, rect.y, rect.w, rect.h, id],
+                    )
+                    .map_err(db)?;
+                }
             }
         }
     }
-    Ok(needs_review)
+    Ok(())
 }
 
 fn item_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Item> {
@@ -820,9 +1238,88 @@ fn enqueue_mirror_tag(conn: &Connection, raw_path: &str, photo_id: i64, now_ms: 
     Ok(())
 }
 
+const QUICK_COLUMNS: &str = "q.exposure_id,q.file,q.width,q.height,q.seq,q.age_ms,q.created_at";
+
+fn quick_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<QuickPicture> {
+    Ok(QuickPicture {
+        exposure_id: r.get(0)?,
+        file: r.get(1)?,
+        width: r.get(2)?,
+        height: r.get(3)?,
+        seq: r.get(4)?,
+        age_ms: r.get(5)?,
+        created_at: r.get(6)?,
+    })
+}
+
+/// QP3 (CR14): the quick picture of an exposure.
+fn quick_of_exposure(conn: &Connection, exposure_id: i64) -> Result<Option<QuickPicture>> {
+    conn.query_row(
+        &format!("SELECT {QUICK_COLUMNS} FROM quick_pictures q WHERE q.exposure_id=?1"),
+        [exposure_id],
+        quick_row,
+    )
+    .optional()
+    .map_err(db)
+}
+
+/// QF1 (CR16): the held framing of an exposure.
+fn held_framing_of(conn: &Connection, exposure_id: i64) -> Result<Option<HeldFramingRow>> {
+    let row = conn
+        .query_row(
+            "SELECT exposure_id,values_json,revision,photo_id,photo_revision,updated_at FROM \
+             held_framings WHERE exposure_id=?1",
+            [exposure_id],
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)?,
+                    r.get::<_, Option<i64>>(3)?,
+                    r.get::<_, Option<i64>>(4)?,
+                    r.get::<_, i64>(5)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(db)?;
+    row.map(
+        |(exposure_id, values, revision, photo_id, photo_revision, updated_at)| {
+            Ok(HeldFramingRow {
+                exposure_id,
+                values: serde_json::from_str(&values)
+                    .map_err(|e| Error::InvalidData(e.to_string()))?,
+                revision,
+                photo_id,
+                photo_revision,
+                updated_at,
+            })
+        },
+    )
+    .transpose()
+}
+
+/// QP4 (CR14): the quick picture of a photo: the exposure of the latest filed, non-duplicate
+/// delivery whose `final_path` is the photo's RAW (CS2's join).
+fn quick_of_photo(conn: &Connection, photo_id: i64) -> Result<Option<QuickPicture>> {
+    conn.query_row(
+        &format!(
+            "SELECT {QUICK_COLUMNS} FROM photos p JOIN camera_deliveries d ON d.final_path=p.raw_path \
+             AND d.state='done' AND d.outcome!='duplicate' JOIN quick_pictures q ON \
+             q.exposure_id=d.exposure_id WHERE p.id=?1 ORDER BY d.id DESC LIMIT 1"
+        ),
+        [photo_id],
+        quick_row,
+    )
+    .optional()
+    .map_err(db)
+}
+
 pub struct SqliteTx<'a> {
     tx: Transaction<'a>,
     default_shape: String,
+    /// CR10 RU5: closures to run after the commit (`StoreTx::after_commit`).
+    after_commit: Vec<Box<dyn FnOnce() + Send>>,
 }
 
 impl SqliteTx<'_> {
@@ -891,6 +1388,230 @@ fn feedback_rows(
 }
 
 impl StoreTx for SqliteTx<'_> {
+    fn template_by_id(&self, id: i64) -> Result<Template> {
+        template_read(&self.tx, id)
+    }
+    fn template_rules(&self, template_id: i64) -> Result<Vec<Rule>> {
+        template_rules_read(&self.tx, template_id)
+    }
+    fn template_rule_owner(&self, rule_id: i64) -> Result<Option<i64>> {
+        self.tx
+            .query_row(
+                "SELECT template_id FROM template_rules WHERE id=?1",
+                [rule_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db)
+    }
+    fn template_rule_shot_owner(&self, shot_id: i64) -> Result<Option<i64>> {
+        self.tx
+            .query_row(
+                "SELECT rule_id FROM template_rule_shots WHERE id=?1",
+                [shot_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db)
+    }
+    fn template_rule_insert(&mut self, template_id: i64, at: i64) -> Result<i64> {
+        self.tx
+            .execute(
+                "INSERT INTO template_rules(template_id, position, name, auto_name, created_at, updated_at) \
+                 VALUES (?1, (SELECT COALESCE(MAX(position), 0) + 1 FROM template_rules WHERE template_id=?1), NULL, 'New set', ?2, ?2)",
+                params![template_id, at],
+            )
+            .map_err(db)?;
+        Ok(self.tx.last_insert_rowid())
+    }
+    fn template_rule_save(&mut self, rule: &Rule, at: i64) -> Result<()> {
+        let tx = &self.tx;
+        tx.execute(
+            "UPDATE template_rules SET position=?2, name=?3, auto_name=?4, updated_at=?5, final_order=?6, shoot_order=?7 WHERE id=?1",
+            params![
+                rule.id,
+                rule.position,
+                rule.name,
+                rule.auto_name,
+                at,
+                order_text(rule.final_order.as_ref())?,
+                order_text(rule.shoot_order.as_ref())?
+            ],
+        )
+        .map_err(db)?;
+        tx.execute(
+            "DELETE FROM template_rule_conditions WHERE rule_id=?1",
+            [rule.id],
+        )
+        .map_err(db)?;
+        for (n, c) in rule.conditions.iter().enumerate() {
+            let values =
+                serde_json::to_string(&c.values).map_err(|e| Error::InvalidData(e.to_string()))?;
+            // NC8 (CR19): `test` only ever holds a name an older build reads (CR17's seven); the
+            // two newer tests are stored as their nearest stand-in with the exact test beside it.
+            let (test, exact) = match c.test {
+                TestKind::GreaterThan => (TestKind::AtLeast, Some(c.test.as_str())),
+                TestKind::LessThan => (TestKind::AtMost, Some(c.test.as_str())),
+                other => (other, None),
+            };
+            tx.execute(
+                "INSERT INTO template_rule_conditions(rule_id, position, integration, key, kind, test, rule_values, unit, test_exact) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                params![rule.id, n as i64 + 1, c.integration, c.key, c.kind.as_str(), test.as_str(), values, c.unit, exact],
+            )
+            .map_err(db)?;
+        }
+        tx.execute(
+            "DELETE FROM template_rule_changes WHERE rule_id=?1",
+            [rule.id],
+        )
+        .map_err(db)?;
+        for ch in &rule.changes {
+            let shape = ch
+                .shape
+                .map(|shape| shape.map_or("none", |s| s.as_str()).to_owned());
+            tx.execute(
+                "INSERT INTO template_rule_changes(rule_id, container_id, left_out, split, shape, zoom, frame_x, frame_y, example_file, name, description) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+                params![
+                    rule.id,
+                    ch.container_id,
+                    i64::from(ch.left_out),
+                    ch.split.map(i64::from),
+                    shape,
+                    ch.zoom,
+                    ch.frame_position.map(|p| p.x),
+                    ch.frame_position.map(|p| p.y),
+                    ch.example_file,
+                    ch.name,
+                    ch.description
+                ],
+            )
+            .map_err(db)?;
+        }
+        let kept = serde_json::to_string(&rule.added.iter().map(|a| a.id).collect::<Vec<_>>())
+            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        // CR11 CP3: the comparisons naming an added shot this save drops (added-shot ids are
+        // never reused and never a type container's).
+        tx.execute(
+            "DELETE FROM template_comparisons WHERE container_id IN (SELECT id FROM template_rule_shots WHERE rule_id=?1 AND id NOT IN (SELECT value FROM json_each(?2))) \
+             OR other_container_id IN (SELECT id FROM template_rule_shots WHERE rule_id=?1 AND id NOT IN (SELECT value FROM json_each(?2)))",
+            params![rule.id, kept],
+        )
+        .map_err(db)?;
+        tx.execute(
+            "DELETE FROM template_rule_shots WHERE rule_id=?1 AND id NOT IN (SELECT value FROM json_each(?2))",
+            params![rule.id, kept],
+        )
+        .map_err(db)?;
+        for a in &rule.added {
+            tx.execute(
+                "UPDATE template_rule_shots SET example_file=?3, name=?4, description=?5, split=?6, shape=?7, zoom=?8, frame_x=?9, frame_y=?10, final_after=?11, final_rank=?12, shoot_after=?13, shoot_rank=?14 WHERE id=?1 AND rule_id=?2",
+                params![
+                    a.id,
+                    rule.id,
+                    a.example_file,
+                    a.name,
+                    a.description,
+                    i64::from(a.presets.split),
+                    a.presets.shape.map(|s| s.as_str()),
+                    a.presets.zoom,
+                    a.presets.frame_position.x,
+                    a.presets.frame_position.y,
+                    a.final_after,
+                    a.final_rank,
+                    a.shoot_after,
+                    a.shoot_rank
+                ],
+            )
+            .map_err(db)?;
+        }
+        Ok(())
+    }
+    fn template_rule_shot_insert(&mut self, rule_id: i64) -> Result<i64> {
+        self.tx
+            .execute(
+                "INSERT INTO template_rule_shots(rule_id) VALUES (?1)",
+                [rule_id],
+            )
+            .map_err(db)?;
+        Ok(self.tx.last_insert_rowid())
+    }
+    fn template_rule_delete(&mut self, rule_id: i64) -> Result<()> {
+        template_rule_rows_delete(&self.tx, rule_id)
+    }
+    fn template_comparisons(&self, template_id: i64) -> Result<Vec<(CardRef, CardRef)>> {
+        let rule = |id: i64| (id != 0).then_some(id);
+        let mut stmt = self
+            .tx
+            .prepare(
+                "SELECT rule_id, container_id, other_template_id, other_rule_id, other_container_id \
+                 FROM template_comparisons WHERE template_id=?1 ORDER BY rule_id, container_id",
+            )
+            .map_err(db)?;
+        stmt.query_map([template_id], |r| {
+            Ok((
+                CardRef {
+                    template_id,
+                    rule_id: rule(r.get(0)?),
+                    container_id: r.get(1)?,
+                },
+                CardRef {
+                    template_id: r.get(2)?,
+                    rule_id: rule(r.get(3)?),
+                    container_id: r.get(4)?,
+                },
+            ))
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)
+    }
+    fn template_comparison_put(&mut self, card: &CardRef, other: &CardRef, at: i64) -> Result<()> {
+        self.tx
+            .execute(
+                "INSERT INTO template_comparisons(template_id, rule_id, container_id, other_template_id, other_rule_id, other_container_id, created_at) \
+                 VALUES (?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(template_id, rule_id, container_id) DO UPDATE SET \
+                 other_template_id=excluded.other_template_id, other_rule_id=excluded.other_rule_id, \
+                 other_container_id=excluded.other_container_id, created_at=excluded.created_at",
+                params![
+                    card.template_id,
+                    card.rule_id.unwrap_or(0),
+                    card.container_id,
+                    other.template_id,
+                    other.rule_id.unwrap_or(0),
+                    other.container_id,
+                    at
+                ],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn template_comparison_delete(&mut self, card: &CardRef) -> Result<()> {
+        self.tx
+            .execute(
+                "DELETE FROM template_comparisons WHERE template_id=?1 AND rule_id=?2 AND container_id=?3",
+                params![card.template_id, card.rule_id.unwrap_or(0), card.container_id],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn session_rule(&self, session_id: i64) -> Result<Option<SessionRule>> {
+        session_rule_read(&self.tx, session_id)
+    }
+    fn session_rule_put(&mut self, row: &SessionRule) -> Result<()> {
+        let slots =
+            serde_json::to_string(&row.slots).map_err(|e| Error::InvalidData(e.to_string()))?;
+        self.tx
+            .execute(
+                "INSERT INTO session_template_rules(session_id, rule_id, slots) VALUES (?1,?2,?3) \
+                 ON CONFLICT(session_id) DO UPDATE SET rule_id=excluded.rule_id, slots=excluded.slots",
+                params![row.session_id, row.rule_id, slots],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn after_commit(&mut self, run: Box<dyn FnOnce() + Send>) {
+        self.after_commit.push(run);
+    }
     fn template_for_session(&self, session_id: i64) -> Result<Option<Template>> {
         let Some(item_id) = session(&self.tx, session_id)?.session.item_id else {
             return Ok(None);
@@ -947,20 +1668,141 @@ impl StoreTx for SqliteTx<'_> {
             .map(Option::flatten)
             .map_err(db)
     }
+    fn quick_picture(&self, exposure_id: i64) -> Result<Option<QuickPicture>> {
+        quick_of_exposure(&self.tx, exposure_id)
+    }
+    fn quick_picture_for_photo(&self, photo_id: i64) -> Result<Option<QuickPicture>> {
+        quick_of_photo(&self.tx, photo_id)
+    }
+    fn held_framing(&self, exposure_id: i64) -> Result<Option<HeldFramingRow>> {
+        held_framing_of(&self.tx, exposure_id)
+    }
+    fn put_held_framing(&mut self, row: &HeldFramingRow) -> Result<()> {
+        let values =
+            serde_json::to_string(&row.values).map_err(|e| Error::InvalidData(e.to_string()))?;
+        self.tx
+            .execute(
+                "INSERT OR REPLACE INTO held_framings(exposure_id,values_json,revision,photo_id,\
+                 photo_revision,updated_at) VALUES (?1,?2,?3,?4,?5,?6)",
+                params![
+                    row.exposure_id,
+                    values,
+                    row.revision,
+                    row.photo_id,
+                    row.photo_revision,
+                    row.updated_at
+                ],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn exposure_in_session(&self, exposure_id: i64, session_id: i64) -> Result<bool> {
+        self.tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM camera_exposures WHERE id=?1 AND session_id=?2)",
+                params![exposure_id, session_id],
+                |r| r.get(0),
+            )
+            .map_err(db)
+    }
+    fn session_photo_exposures(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, i64>> {
+        let mut stmt = self
+            .tx
+            .prepare(
+                "SELECT p.id,(SELECT d.exposure_id FROM camera_deliveries d WHERE \
+                 d.final_path=p.raw_path AND d.state='done' AND d.outcome!='duplicate' ORDER BY \
+                 d.id DESC LIMIT 1) FROM photos p WHERE p.session_id=?1",
+            )
+            .map_err(db)?;
+        let rows = stmt
+            .query_map([session_id], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i64>>(1)?))
+            })
+            .map_err(db)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(db)?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(photo, exposure)| exposure.map(|e| (photo, e)))
+            .collect())
+    }
+    fn session_quick_pictures(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, QuickPicture>> {
+        // `quick_of_photo` for every photo of the session in one query (SA4).
+        let mut stmt = self
+            .tx
+            .prepare(&format!(
+                "SELECT {QUICK_COLUMNS},p.id FROM photos p JOIN camera_deliveries d ON \
+                 d.final_path=p.raw_path AND d.state='done' AND d.outcome!='duplicate' JOIN \
+                 quick_pictures q ON q.exposure_id=d.exposure_id WHERE p.session_id=?1 \
+                 ORDER BY p.id,d.id DESC"
+            ))
+            .map_err(db)?;
+        let rows = stmt
+            .query_map([session_id], |r| Ok((r.get::<_, i64>(7)?, quick_row(r)?)))
+            .map_err(db)?;
+        let mut out = std::collections::HashMap::new();
+        for row in rows {
+            let (photo_id, quick) = row.map_err(db)?;
+            out.entry(photo_id).or_insert(quick);
+        }
+        Ok(out)
+    }
+    fn session_place_rows(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, PlaceRow>> {
+        let mut stmt = self
+            .tx
+            .prepare(&format!(
+                "SELECT {PLACE_COLUMNS} FROM photo_places pp JOIN photos p ON p.id=pp.photo_id \
+                 WHERE p.session_id=?1"
+            ))
+            .map_err(db)?;
+        let rows = stmt.query_map([session_id], place_row).map_err(db)?;
+        rows.map(|r| r.map(|row| (row.photo_id, row)).map_err(db))
+            .collect()
+    }
+    fn session_compositions(
+        &self,
+        session_id: i64,
+    ) -> Result<std::collections::HashMap<i64, Composition>> {
+        let mut stmt = self
+            .tx
+            .prepare(&format!(
+                "{COMPOSITION_SELECT} JOIN photos p ON p.id=c.photo_id WHERE p.session_id=?1"
+            ))
+            .map_err(db)?;
+        let rows = stmt.query_map([session_id], composition_row).map_err(db)?;
+        rows.map(|r| r.map(|c| (c.photo_id, c)).map_err(db))
+            .collect()
+    }
     fn insert_exposure(&mut self, e: &NewExposure) -> Result<i64> {
         insert_exposure_row(&self.tx, e)
     }
-    fn match_late_exposure(&mut self, exposure_id: i64, at: i64) -> Result<Option<ShotBinding>> {
-        let row: Option<(i64, Option<i64>)> = self
+    fn match_late_exposure(
+        &mut self,
+        exposure_id: i64,
+        session_id: Option<i64>,
+        from: i64,
+        to: i64,
+    ) -> Result<Option<LateMatch>> {
+        // LR1: same session (NULL-safe), filed within `from..=to`; never writes the exposure's session.
+        let row: Option<(i64, i64, Option<i64>)> = self
             .tx
             .query_row(
-                "SELECT d.id,(SELECT p.id FROM photos p WHERE p.raw_path=d.final_path ORDER BY p.id LIMIT 1) FROM camera_deliveries d WHERE d.exposure_id IS NULL AND d.state='done' AND d.outcome!='duplicate' AND d.completed_at BETWEEN ?1 AND ?2 ORDER BY d.completed_at,d.id LIMIT 1",
-                params![at - psm_core::domain::camera::FIFO_WINDOW_MS, at],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                "SELECT d.id,d.completed_at,(SELECT p.id FROM photos p WHERE p.raw_path=d.final_path ORDER BY p.id LIMIT 1) FROM camera_deliveries d WHERE d.exposure_id IS NULL AND d.state='done' AND d.outcome!='duplicate' AND d.session_id IS ?3 AND d.completed_at BETWEEN ?1 AND ?2 ORDER BY d.completed_at,d.id LIMIT 1",
+                params![from, to, session_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()
             .map_err(db)?;
-        let Some((delivery_id, photo_id)) = row else {
+        let Some((delivery_id, completed_at, photo_id)) = row else {
             return Ok(None);
         };
         self.tx
@@ -971,8 +1813,8 @@ impl StoreTx for SqliteTx<'_> {
             .map_err(db)?;
         self.tx
             .execute(
-                "UPDATE camera_exposures SET status='received',session_id=(SELECT session_id FROM camera_deliveries WHERE id=?2) WHERE id=?1",
-                params![exposure_id, delivery_id],
+                "UPDATE camera_exposures SET status='received' WHERE id=?1",
+                params![exposure_id],
             )
             .map_err(db)?;
         let binding = match photo_id {
@@ -987,13 +1829,17 @@ impl StoreTx for SqliteTx<'_> {
                 )
                 .map_err(db)?;
         }
-        Ok(binding)
+        Ok(Some(LateMatch {
+            delivery_id,
+            completed_at,
+            binding,
+        }))
     }
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>> {
         photo_place_read(&self.tx, photo_id)
     }
     fn photo_place_put(&mut self, row: &PlaceRow) -> Result<()> {
-        self.tx.execute("INSERT INTO photo_places(photo_id,slot,place_by_hand,frame_by_hand,released,key_at,key_name,pending_zoom,shot_bound,shot_container_id) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10) ON CONFLICT(photo_id) DO UPDATE SET slot=excluded.slot,place_by_hand=excluded.place_by_hand,frame_by_hand=excluded.frame_by_hand,released=excluded.released,key_at=excluded.key_at,key_name=excluded.key_name,pending_zoom=excluded.pending_zoom,shot_bound=excluded.shot_bound,shot_container_id=excluded.shot_container_id", params![row.photo_id,row.slot,row.place_by_hand as i64,row.frame_by_hand as i64,row.released as i64,row.key_at,row.key_name,row.pending_zoom,row.shot.is_some() as i64,row.shot.and_then(|b| b.container_id)]).map_err(db)?;
+        self.tx.execute("INSERT INTO photo_places(photo_id,slot,place_by_hand,frame_by_hand,released,key_at,key_name,pending_zoom,shot_bound,shot_container_id,pending_frame_x,pending_frame_y) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12) ON CONFLICT(photo_id) DO UPDATE SET slot=excluded.slot,place_by_hand=excluded.place_by_hand,frame_by_hand=excluded.frame_by_hand,released=excluded.released,key_at=excluded.key_at,key_name=excluded.key_name,pending_zoom=excluded.pending_zoom,shot_bound=excluded.shot_bound,shot_container_id=excluded.shot_container_id,pending_frame_x=excluded.pending_frame_x,pending_frame_y=excluded.pending_frame_y", params![row.photo_id,row.slot,row.place_by_hand as i64,row.frame_by_hand as i64,row.released as i64,row.key_at,row.key_name,row.pending_zoom,row.shot.is_some() as i64,row.shot.and_then(|b| b.container_id),row.pending_frame_position.map(|p| p.x),row.pending_frame_position.map(|p| p.y)]).map_err(db)?;
         Ok(())
     }
     fn photo_place_mark(
@@ -1025,6 +1871,7 @@ impl StoreTx for SqliteTx<'_> {
         if frame {
             row.frame_by_hand = true;
             row.pending_zoom = None;
+            row.pending_frame_position = None;
         }
         self.photo_place_put(&row)
     }
@@ -1041,13 +1888,14 @@ impl StoreTx for SqliteTx<'_> {
         shape: psm_core::domain::composition::Shape,
         origin: Origin,
         zoom: Option<u8>,
+        position: Option<FramePosition>,
         at: i64,
     ) -> Result<()> {
         self.tx.execute("UPDATE compositions SET kind=?2,shape=?3,orientation='named',x=NULL,y=NULL,w=NULL,h=NULL,origin=?4,revision=revision+1,state='ok',review_reason=NULL,updated_at=?5 WHERE photo_id=?1",params![photo_id,kind.as_str(),shape.as_str(),origin.as_str(),at]).map_err(db)?;
         self.tx
             .execute(
-                "UPDATE photo_places SET pending_zoom=?2 WHERE photo_id=?1",
-                params![photo_id, zoom],
+                "UPDATE photo_places SET pending_zoom=?2, pending_frame_x=?3, pending_frame_y=?4 WHERE photo_id=?1",
+                params![photo_id, zoom, position.map(|p| p.x), position.map(|p| p.y)],
             )
             .map_err(db)?;
         Ok(())
@@ -1344,7 +2192,7 @@ impl StoreTx for SqliteTx<'_> {
         Ok(())
     }
     fn attribute_values(&self, item_id: i64) -> Result<Vec<AttributeValue>> {
-        let mut stmt = self.tx.prepare("SELECT item_id,key,value,valid,provenance,ai_confidence,ai_status,ai_reason,ai_sources,updated_at,ai_prior FROM attribute_values WHERE item_id=?1 ORDER BY key").map_err(db)?;
+        let mut stmt = self.tx.prepare("SELECT item_id,key,value,valid,provenance,ai_confidence,ai_status,ai_reason,ai_sources,updated_at,ai_prior,ai_evidence FROM attribute_values WHERE item_id=?1 ORDER BY key").map_err(db)?;
         let rows = stmt
             .query_map([item_id], |r| {
                 Ok((
@@ -1359,6 +2207,7 @@ impl StoreTx for SqliteTx<'_> {
                     r.get::<_, Option<String>>(8)?,
                     r.get::<_, i64>(9)?,
                     r.get::<_, Option<String>>(10)?,
+                    r.get::<_, Option<String>>(11)?,
                 ))
             })
             .map_err(db)?
@@ -1378,6 +2227,7 @@ impl StoreTx for SqliteTx<'_> {
                     sources,
                     updated_at,
                     prior,
+                    evidence,
                 )| {
                     let bad = |what: &str| Error::InvalidData(format!("{what} of value {key}"));
                     Ok(AttributeValue {
@@ -1393,6 +2243,7 @@ impl StoreTx for SqliteTx<'_> {
                         ai_reason: reason,
                         ai_sources: sources.map(|s| from_json(&s)).transpose()?,
                         ai_prior: prior.map(|s| from_json::<AiPrior>(&s)).transpose()?,
+                        ai_evidence: evidence.as_deref().and_then(AiEvidence::from_json_text),
                         key,
                         value,
                         valid,
@@ -1521,7 +2372,8 @@ impl StoreTx for SqliteTx<'_> {
     fn put_attribute_value(&mut self, v: &AttributeValue) -> Result<()> {
         let sources = v.ai_sources.as_ref().map(to_json).transpose()?;
         let prior = v.ai_prior.as_ref().map(to_json).transpose()?;
-        self.tx.execute("INSERT INTO attribute_values(item_id,key,value,valid,provenance,ai_confidence,ai_status,ai_reason,ai_sources,updated_at,ai_prior) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11) ON CONFLICT(item_id,key) DO UPDATE SET value=excluded.value,valid=excluded.valid,provenance=excluded.provenance,ai_confidence=excluded.ai_confidence,ai_status=excluded.ai_status,ai_reason=excluded.ai_reason,ai_sources=excluded.ai_sources,updated_at=excluded.updated_at,ai_prior=excluded.ai_prior", params![v.item_id,v.key,v.value,v.valid,v.provenance.as_str(),v.ai_confidence.map(AiConfidence::as_str),v.ai_status.map(AiStatus::as_str),v.ai_reason,sources,v.updated_at,prior]).map_err(db)?;
+        let evidence = v.ai_evidence.as_ref().map(AiEvidence::to_json_text);
+        self.tx.execute("INSERT INTO attribute_values(item_id,key,value,valid,provenance,ai_confidence,ai_status,ai_reason,ai_sources,updated_at,ai_prior,ai_evidence) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12) ON CONFLICT(item_id,key) DO UPDATE SET value=excluded.value,valid=excluded.valid,provenance=excluded.provenance,ai_confidence=excluded.ai_confidence,ai_status=excluded.ai_status,ai_reason=excluded.ai_reason,ai_sources=excluded.ai_sources,updated_at=excluded.updated_at,ai_prior=excluded.ai_prior,ai_evidence=excluded.ai_evidence", params![v.item_id,v.key,v.value,v.valid,v.provenance.as_str(),v.ai_confidence.map(AiConfidence::as_str),v.ai_status.map(AiStatus::as_str),v.ai_reason,sources,v.updated_at,prior,evidence]).map_err(db)?;
         Ok(())
     }
     fn set_item_activity(&mut self, item_id: i64, at: i64) -> Result<()> {
@@ -1566,6 +2418,22 @@ impl StoreTx for SqliteTx<'_> {
             .query_map(params![item_type, key], |r| r.get(0))
             .map_err(db)?;
         rows.collect::<rusqlite::Result<Vec<String>>>().map_err(db)
+    }
+    fn measured_units(&self, item_type: &str, key: &str) -> Result<Vec<String>> {
+        let mut stmt = self
+            .tx
+            .prepare("SELECT v.value FROM attribute_values v JOIN items i ON i.id=v.item_id WHERE i.item_type=?1 AND v.key=?2 AND v.valid=1 AND (v.ai_status IS NULL OR v.ai_status<>'cleared') ORDER BY v.item_id")
+            .map_err(db)?;
+        let rows = stmt
+            .query_map(params![item_type, key], |r| r.get::<_, String>(0))
+            .map_err(db)?
+            .collect::<rusqlite::Result<Vec<String>>>()
+            .map_err(db)?;
+        Ok(rows
+            .iter()
+            .filter_map(|text| serde_json::from_str::<serde_json::Value>(text).ok())
+            .filter_map(|value| value.get("unit")?.as_str().map(str::to_owned))
+            .collect())
     }
     fn put_saved_attribute_value(
         &mut self,
@@ -1774,6 +2642,121 @@ fn from_json<T: serde::de::DeserializeOwned>(text: &str) -> Result<T> {
     serde_json::from_str(text).map_err(|e| Error::InvalidData(e.to_string()))
 }
 
+fn remote_covers_for(
+    conn: &rusqlite::Connection,
+    session_id: Option<i64>,
+) -> Result<Vec<psm_core::mechanisms::remote::RemoteCover>> {
+    let predicate = if session_id.is_some() {
+        "s.id=?2"
+    } else {
+        "?2 IS NULL"
+    };
+    let mut stmt = conn
+            .prepare(&format!(
+                "SELECT s.id, i.id, i.sku, \
+                        r.cleared_at IS NOT NULL, \
+                        EXISTS(SELECT 1 FROM item_links l WHERE l.item_id=i.id AND l.integration=?1), \
+                        i.origin='linked', \
+                        (SELECT COUNT(*) FROM photos p WHERE p.session_id=s.id), \
+                        r.remote_checked_at IS NOT NULL, \
+                        (SELECT COUNT(*) FROM archived_images a WHERE a.item_id=i.id), \
+                        c.position, c.media_id, c.url, c.bytes, \
+                        (SELECT COUNT(*) FROM archived_images g WHERE g.item_id=i.id AND g.role='gallery'), \
+                        (SELECT COUNT(*) FROM archived_images k WHERE k.item_id=i.id AND k.role='condition') \
+                 FROM sessions s JOIN items i ON i.id=s.item_id \
+                 LEFT JOIN item_retention r ON r.item_id=i.id \
+                 LEFT JOIN archived_images c ON c.item_id=i.id AND c.role='gallery' \
+                   AND c.position=(SELECT MIN(position) FROM archived_images m \
+                                   WHERE m.item_id=i.id AND m.role='gallery') \
+                 WHERE {predicate} ORDER BY s.id",
+            ))
+            .map_err(db)?;
+    stmt.query_map(
+        rusqlite::params![psm_core::services::retention::INTEGRATION, session_id],
+        |r| {
+            let cover = match r.get::<_, Option<i64>>(9)? {
+                Some(position) => Some(ArchivedImage {
+                    role: psm_core::services::retention::ROLE_GALLERY.into(),
+                    position,
+                    media_id: r.get(10)?,
+                    url: r.get(11)?,
+                    bytes: r.get(12)?,
+                }),
+                None => None,
+            };
+            Ok(psm_core::mechanisms::remote::RemoteCover {
+                session_id: r.get(0)?,
+                item_id: r.get(1)?,
+                sku: r.get(2)?,
+                input: RemoteInput {
+                    cleared: r.get::<_, Option<bool>>(3)?.unwrap_or(false),
+                    linked: r.get(4)?,
+                    adopted: r.get(5)?,
+                    photo_rows: r.get::<_, i64>(6)? as usize,
+                    checked: r.get::<_, Option<bool>>(7)?.unwrap_or(false),
+                    pictures: r.get::<_, i64>(8)? as usize,
+                },
+                cover,
+                gallery: r.get::<_, i64>(13)? as usize,
+                condition: r.get::<_, i64>(14)? as usize,
+            })
+        },
+    )
+    .map_err(db)?
+    .collect::<rusqlite::Result<Vec<_>>>()
+    .map_err(db)
+}
+
+fn session_list_record(
+    conn: &Connection,
+    id: i64,
+    sku: String,
+    item_type: String,
+    title: String,
+    barcode: Option<String>,
+) -> Result<SessionListRecord> {
+    let session = session(conn, id)?;
+    let non_deleted_missing_preview_count = conn.query_row("SELECT COUNT(*) FROM photos WHERE session_id=?1 AND classification<>'deleted' AND integrity<>'raw_missing' AND adjusted_preview_path IS NULL", [id], |r| r.get(0)).map_err(db)?;
+    let (cover_adjusted_preview_path, cover_original_preview_path) = conn.query_row("SELECT adjusted_preview_path,original_preview_path FROM photos WHERE session_id=?1 AND classification='main' AND position=1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db)?.unwrap_or((None, None));
+    let publish = latest_publish(conn, id)?;
+    let unresolved_conflicts = if let Some(latest) = &publish {
+        if latest.step == PublishStep::Held {
+            publish_item(conn, latest.item_id)?.unresolved_conflicts() as i64
+        } else {
+            0
+        }
+    } else {
+        0
+    };
+    let (latest_step, failed_step, uploaded, total) = match &publish {
+        Some(latest) => (
+            Some(latest.step),
+            latest.failed_step,
+            latest.uploaded,
+            latest.total,
+        ),
+        None => (None, None, 0, 0),
+    };
+    let waiting_for_editor: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM jobs WHERE kind='render_export' AND target=?1 AND status='running' AND error='waiting_for_editor')", [format!("session:{id}")], |r| r.get(0)).map_err(db)?;
+    Ok(SessionListRecord {
+        session,
+        sku,
+        item_type,
+        title,
+        barcode,
+        non_deleted_missing_preview_count,
+        cover_adjusted_preview_path,
+        cover_original_preview_path,
+        latest_step,
+        failed_step,
+        uploaded,
+        total,
+        unresolved_conflicts,
+        publish,
+        waiting_for_editor,
+    })
+}
+
 impl Store for SqliteStore {
     fn dimension_guide_get(
         &self,
@@ -1874,6 +2857,16 @@ impl Store for SqliteStore {
     fn template_delete(&self, id: i64) -> Result<()> {
         template_tx(self, |tx| {
             template_read(tx, id)?;
+            // CR8 ET4: the template's rules go with it (their example files go with the folder).
+            for rule in template_rules_read(tx, id)? {
+                template_rule_rows_delete(tx, rule.id)?;
+            }
+            // CR11 CP3: the comparisons naming the template, on either side.
+            tx.execute(
+                "DELETE FROM template_comparisons WHERE template_id=?1 OR other_template_id=?1",
+                [id],
+            )
+            .map_err(db)?;
             tx.execute("DELETE FROM template_containers WHERE template_id=?1", [id])
                 .map_err(db)?;
             tx.execute("DELETE FROM shooting_templates WHERE id=?1", [id])
@@ -1919,17 +2912,20 @@ impl Store for SqliteStore {
             Ok((template_read(tx, owner)?, old))
         })
     }
-    fn template_container_remove(&self, id: i64, at: i64) -> Result<(Template, Option<String>)> {
+    fn template_container_remove(&self, id: i64, at: i64) -> Result<(Template, Vec<String>)> {
         template_tx(self, |tx| {
             let owner = template_owner(tx, id)?;
             let old = template_read(tx, owner)?;
-            let removed = old
+            let mut removed: Vec<String> = old
                 .containers
                 .iter()
                 .find(|c| c.id == id)
-                .and_then(|c| c.example_file.clone());
+                .and_then(|c| c.example_file.clone())
+                .into_iter()
+                .collect();
             tx.execute("DELETE FROM template_containers WHERE id=?1", [id])
                 .map_err(db)?;
+            removed.extend(template_rules_forget_container(tx, &old, id)?);
             let mut final_order: Vec<_> = old.containers.iter().filter(|c| c.id != id).collect();
             final_order.sort_by_key(|c| c.final_no);
             for (n, c) in final_order.iter().enumerate() {
@@ -2005,12 +3001,14 @@ impl Store for SqliteStore {
         template_tx(self, |tx| {
             let owner = template_owner(tx, id)?;
             tx.execute(
-                "UPDATE template_containers SET split=?2, shape=?3, zoom=?4 WHERE id=?1",
+                "UPDATE template_containers SET split=?2, shape=?3, zoom=?4, frame_x=?5, frame_y=?6 WHERE id=?1",
                 params![
                     id,
                     i64::from(presets.split),
                     presets.shape.map(|s| s.as_str()),
-                    presets.zoom
+                    presets.zoom,
+                    presets.frame_position.x,
+                    presets.frame_position.y
                 ],
             )
             .map_err(db)?;
@@ -2164,6 +3162,7 @@ impl Store for SqliteStore {
             .as_ref()
             .map(|f| adopt_frame_tx(&tx, raw, f))
             .transpose()?
+            .map(|commit| commit.needs_review)
             .unwrap_or_default();
         tx.commit().map_err(db)?;
         Ok(PreviewCommit {
@@ -2214,6 +3213,42 @@ impl Store for SqliteStore {
             .map_err(|e| Error::InvalidData(e.to_string()))?;
         conn.execute("INSERT INTO compositions(photo_id,kind,shape,updated_at) SELECT p.id,'normal',?1,?2 FROM photos p WHERE NOT EXISTS(SELECT 1 FROM compositions c WHERE c.photo_id=p.id)", params![default_shape,now_ms]).map_err(db)
     }
+    fn repair_compositions(&self) -> Result<usize> {
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let tx = conn.transaction().map_err(db)?;
+        let stored: Vec<Composition> = {
+            let mut stmt = tx
+                .prepare(&format!(
+                    "{COMPOSITION_SELECT} WHERE c.state='ok' AND c.frame_w IS NOT NULL AND c.frame_h IS NOT NULL AND c.x IS NOT NULL"
+                ))
+                .map_err(db)?;
+            stmt.query_map([], composition_row)
+                .map_err(db)?
+                .collect::<rusqlite::Result<_>>()
+                .map_err(db)?
+        };
+        let mut repaired = 0;
+        for c in stored {
+            let (Some(values), Some(frame)) = (c.values(), c.frame()) else {
+                continue;
+            };
+            if psm_core::mechanisms::composition::validate(&values, frame).is_ok() {
+                continue;
+            }
+            let rect = psm_core::mechanisms::composition::refit_rect(&values, frame);
+            tx.execute(
+                "UPDATE compositions SET x=?1,y=?2,w=?3,h=?4 WHERE photo_id=?5",
+                params![rect.x, rect.y, rect.w, rect.h, c.photo_id],
+            )
+            .map_err(db)?;
+            repaired += 1;
+        }
+        tx.commit().map_err(db)?;
+        Ok(repaired)
+    }
     fn mark_previews_stale_once(&self, flag_key: &str, _now_ms: i64) -> Result<usize> {
         let mut conn = self
             .conn
@@ -2245,9 +3280,9 @@ impl Store for SqliteStore {
             .lock()
             .map_err(|e| Error::InvalidData(e.to_string()))?;
         let tx = conn.transaction().map_err(db)?;
-        let needs_review = adopt_frame_tx(&tx, raw, &observed)?;
+        let commit = adopt_frame_tx(&tx, raw, &observed)?;
         tx.commit().map_err(db)?;
-        Ok(FrameCommit { needs_review })
+        Ok(commit)
     }
     fn adjusted_gen(&self, raw: &str) -> Result<i64> {
         let conn = self
@@ -2370,8 +3405,11 @@ impl Store for SqliteStore {
     }
     fn phone_pairing_seen(&self, token_sha256: &str, at: i64) -> Result<Option<PhonePairing>> {
         let conn = self.locked()?;
+        // SY5: written only when unset or older than a minute (the phone server's
+        // `wire::SEEN_WRITE_MS`), so a picture request does not write the database.
         conn.execute(
-            "UPDATE phone_pairings SET last_seen_at=?2 WHERE token_sha256=?1 AND revoked_at IS NULL",
+            "UPDATE phone_pairings SET last_seen_at=?2 WHERE token_sha256=?1 AND revoked_at IS NULL \
+             AND (last_seen_at IS NULL OR last_seen_at < ?2 - 60000)",
             params![token_sha256, at],
         )
         .map_err(db)?;
@@ -2519,17 +3557,28 @@ impl Store for SqliteStore {
         job(&conn, id)
     }
     fn transaction(&self, op: &mut dyn FnMut(&mut dyn StoreTx) -> Result<()>) -> Result<()> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
-        let tx = conn.transaction().map_err(db)?;
-        let mut store_tx = SqliteTx {
-            tx,
-            default_shape: self.default_shape.clone(),
+        // CR10 RU5: the queued closures run only once the commit succeeded (after the connection
+        // is released); a failed operation or commit drops them unrun.
+        let after = {
+            let mut conn = self
+                .conn
+                .lock()
+                .map_err(|e| Error::InvalidData(e.to_string()))?;
+            let tx = conn.transaction().map_err(db)?;
+            let mut store_tx = SqliteTx {
+                tx,
+                default_shape: self.default_shape.clone(),
+                after_commit: Vec::new(),
+            };
+            op(&mut store_tx)?;
+            let after = std::mem::take(&mut store_tx.after_commit);
+            store_tx.tx.commit().map_err(db)?;
+            after
         };
-        op(&mut store_tx)?;
-        store_tx.tx.commit().map_err(db)
+        for run in after {
+            run();
+        }
+        Ok(())
     }
 
     fn item(&self, id: i64) -> Result<Item> {
@@ -2562,7 +3611,7 @@ impl Store for SqliteStore {
             .conn
             .lock()
             .map_err(|e| Error::InvalidData(e.to_string()))?;
-        let mut stmt = conn.prepare("SELECT s.id,i.sku,i.item_type,i.title FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.id<>1 ORDER BY s.id").map_err(db)?;
+        let mut stmt = conn.prepare("SELECT s.id,i.sku,i.item_type,i.title,i.barcode FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.id<>1 ORDER BY s.id").map_err(db)?;
         let base = stmt
             .query_map([], |r| {
                 Ok((
@@ -2570,28 +3619,32 @@ impl Store for SqliteStore {
                     r.get::<_, String>(1)?,
                     r.get::<_, String>(2)?,
                     r.get::<_, String>(3)?,
+                    r.get::<_, Option<String>>(4)?,
                 ))
             })
             .map_err(db)?
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(db)?;
-        base.into_iter().map(|(id,sku,item_type,title)| {
-            let session = session(&conn, id)?;
-            let non_deleted_missing_preview_count = conn.query_row("SELECT COUNT(*) FROM photos WHERE session_id=?1 AND classification<>'deleted' AND integrity<>'raw_missing' AND adjusted_preview_path IS NULL", [id], |r| r.get(0)).map_err(db)?;
-            let (cover_adjusted_preview_path, cover_original_preview_path) = conn.query_row("SELECT adjusted_preview_path,original_preview_path FROM photos WHERE session_id=?1 AND classification='main' AND position=1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db)?.unwrap_or((None, None));
-            let publish = latest_publish(&conn, id)?;
-            let unresolved_conflicts = if let Some(latest) = &publish {
-                if latest.step == PublishStep::Held {
-                    publish_item(&conn, latest.item_id)?.unresolved_conflicts() as i64
-                } else { 0 }
-            } else { 0 };
-            let (latest_step,failed_step,uploaded,total) = match &publish {
-                Some(latest) => (Some(latest.step),latest.failed_step,latest.uploaded,latest.total),
-                None => (None,None,0,0),
-            };
-            let waiting_for_editor: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM jobs WHERE kind='render_export' AND target=?1 AND status='running' AND error='waiting_for_editor')", [format!("session:{id}")], |r| r.get(0)).map_err(db)?;
-            Ok(SessionListRecord { session,sku,item_type,title,non_deleted_missing_preview_count,cover_adjusted_preview_path,cover_original_preview_path,latest_step,failed_step,uploaded,total,unresolved_conflicts,publish,waiting_for_editor })
-        }).collect()
+        base.into_iter()
+            .map(|(id, sku, item_type, title, barcode)| {
+                session_list_record(&conn, id, sku, item_type, title, barcode)
+            })
+            .collect()
+    }
+
+    fn session_list_record(&self, id: i64) -> Result<Option<SessionListRecord>> {
+        if id == 1 {
+            return Ok(None);
+        }
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let base = conn.query_row("SELECT i.sku,i.item_type,i.title,i.barcode FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional().map_err(db)?;
+        base.map(|(sku, item_type, title, barcode)| {
+            session_list_record(&conn, id, sku, item_type, title, barcode)
+        })
+        .transpose()
     }
 
     fn latest_publish(
@@ -3333,17 +4386,6 @@ impl Store for SqliteStore {
     fn insert_exposure(&self, exposure: &NewExposure) -> Result<i64> {
         self.ledger_insert_exposure(exposure)
     }
-    fn match_late_exposure(&self, exposure_id: i64, at: i64) -> Result<bool> {
-        let conn = self.locked()?;
-        let changed = conn.execute(
-            "UPDATE camera_deliveries SET exposure_id=?1, association='fifo' WHERE id=(SELECT id FROM camera_deliveries WHERE exposure_id IS NULL AND state='done' AND outcome!='duplicate' AND completed_at BETWEEN ?2 AND ?3 ORDER BY completed_at,id LIMIT 1)",
-            params![exposure_id, at - psm_core::domain::camera::FIFO_WINDOW_MS, at],
-        ).map_err(db)?;
-        if changed > 0 {
-            conn.execute("UPDATE camera_exposures SET status='received',session_id=(SELECT session_id FROM camera_deliveries WHERE exposure_id=?1) WHERE id=?1", [exposure_id]).map_err(db)?;
-        }
-        Ok(changed > 0)
-    }
     fn set_exposure_status(&self, id: i64, status: ExposureStatus) -> Result<()> {
         self.locked()?
             .execute(
@@ -3398,6 +4440,83 @@ impl Store for SqliteStore {
     fn deliveries_for_exposure(&self, exposure_id: i64) -> Result<Vec<DeliveryRow>> {
         deliveries_where(&*self.locked()?, "exposure_id=?1", [exposure_id])
     }
+    fn insert_quick_picture(&self, q: &QuickPicture) -> Result<()> {
+        self.locked()?
+            .execute(
+                "INSERT OR REPLACE INTO quick_pictures(exposure_id,file,width,height,seq,age_ms,created_at) \
+                 VALUES (?1,?2,?3,?4,?5,?6,?7)",
+                params![q.exposure_id, q.file, q.width, q.height, q.seq, q.age_ms, q.created_at],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn quick_picture_of_exposure(&self, exposure_id: i64) -> Result<Option<QuickPicture>> {
+        quick_of_exposure(&*self.locked()?, exposure_id)
+    }
+    fn quick_picture_of_photo(&self, photo_id: i64) -> Result<Option<QuickPicture>> {
+        quick_of_photo(&*self.locked()?, photo_id)
+    }
+    fn quick_picture_in_session(
+        &self,
+        session_id: i64,
+        exposure_id: i64,
+    ) -> Result<Option<QuickPicture>> {
+        self.locked()?
+            .query_row(
+                &format!(
+                    "SELECT {QUICK_COLUMNS} FROM quick_pictures q JOIN camera_exposures e ON \
+                     e.id=q.exposure_id WHERE q.exposure_id=?1 AND e.session_id=?2"
+                ),
+                params![exposure_id, session_id],
+                quick_row,
+            )
+            .optional()
+            .map_err(db)
+    }
+    fn quick_picture_states(&self) -> Result<Vec<QuickPictureState>> {
+        let conn = self.locked()?;
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT {QUICK_COLUMNS},e.exposed_at,EXISTS(SELECT 1 FROM camera_deliveries d \
+                 JOIN photos p ON p.raw_path=d.final_path WHERE d.exposure_id=q.exposure_id AND \
+                 d.outcome!='duplicate') FROM quick_pictures q LEFT JOIN camera_exposures e ON \
+                 e.id=q.exposure_id ORDER BY q.exposure_id"
+            ))
+            .map_err(db)?;
+        stmt.query_map([], |r| {
+            Ok(QuickPictureState {
+                picture: quick_row(r)?,
+                exposed_at: r.get(7)?,
+                has_photo: r.get::<_, i64>(8)? != 0,
+            })
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)
+    }
+    fn delete_quick_picture(&self, exposure_id: i64) -> Result<()> {
+        self.locked()?
+            .execute(
+                "DELETE FROM quick_pictures WHERE exposure_id=?1",
+                [exposure_id],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn delete_held_framing(&self, exposure_id: i64) -> Result<()> {
+        self.locked()?
+            .execute(
+                "DELETE FROM held_framings WHERE exposure_id=?1",
+                [exposure_id],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+    fn delete_held_framings_before(&self, cutoff: i64) -> Result<usize> {
+        self.locked()?
+            .execute("DELETE FROM held_framings WHERE updated_at<?1", [cutoff])
+            .map_err(db)
+    }
     fn pending_deliveries(&self) -> Result<Vec<DeliveryRow>> {
         deliveries_where(&*self.locked()?, "state='pending'", [])
     }
@@ -3419,6 +4538,18 @@ impl Store for SqliteStore {
             .optional()
             .map_err(db)
     }
+    fn filed_delivery_size(&self, canonical: &str) -> Result<Option<u64>> {
+        self.locked()?
+            .query_row(
+                "SELECT size FROM camera_deliveries WHERE final_path=?1 AND state='done' \
+                 ORDER BY id DESC LIMIT 1",
+                [canonical],
+                |r| r.get::<_, i64>(0),
+            )
+            .optional()
+            .map_err(db)
+            .map(|size| size.and_then(|s| u64::try_from(s).ok()))
+    }
     fn completed_names_since(&self, since_ms: i64) -> Result<Vec<(String, u64, i64)>> {
         self.ledger_completed_names_since(since_ms)
     }
@@ -3433,14 +4564,26 @@ impl Store for SqliteStore {
         let conn = self.locked()?;
         Ok(conn
             .query_row(
-                "SELECT keep_files,cleared_at,restored_at,remote_checked_at FROM item_retention WHERE item_id=?1",
+                "SELECT keep_files,cleared_at,restored_at,remote_checked_at,blocked_reason,blocked_seq,\
+                 blocked_missing FROM item_retention WHERE item_id=?1",
                 [item_id],
                 |r| {
+                    let reason: Option<String> = r.get(4)?;
+                    let seq: Option<i64> = r.get(5)?;
+                    let missing: Option<i64> = r.get(6)?;
+                    let block = match reason.as_deref() {
+                        Some("product_gone") => Some(RetentionBlock::ProductGone),
+                        Some("images_missing") => Some(RetentionBlock::ImagesMissing {
+                            missing: u32::try_from(missing.unwrap_or(0)).unwrap_or(0),
+                        }),
+                        _ => None,
+                    };
                     Ok(ItemRetention {
                         keep_files: r.get::<_, i64>(0)? != 0,
                         cleared_at: r.get(1)?,
                         restored_at: r.get(2)?,
                         remote_checked_at: r.get(3)?,
+                        blocked: block.zip(seq),
                     })
                 },
             )
@@ -3455,6 +4598,33 @@ impl Store for SqliteStore {
             params![item_id, keep as i64],
         )
         .map_err(db)?;
+        Ok(())
+    }
+    fn item_retention_block(
+        &self,
+        item_id: i64,
+        block: Option<(RetentionBlock, i64)>,
+    ) -> Result<()> {
+        let (reason, seq, missing) = match block {
+            Some((why, seq)) => (
+                Some(why.as_str()),
+                Some(seq),
+                match why {
+                    RetentionBlock::ImagesMissing { missing } => Some(i64::from(missing)),
+                    RetentionBlock::ProductGone => None,
+                },
+            ),
+            None => (None, None, None),
+        };
+        self.locked()?
+            .execute(
+                "INSERT INTO item_retention(item_id,blocked_reason,blocked_seq,blocked_missing) \
+                 VALUES (?1,?2,?3,?4) ON CONFLICT(item_id) DO UPDATE SET \
+                 blocked_reason=excluded.blocked_reason,blocked_seq=excluded.blocked_seq,\
+                 blocked_missing=excluded.blocked_missing",
+                params![item_id, reason, seq, missing],
+            )
+            .map_err(db)?;
         Ok(())
     }
     fn mark_item_cleared(&self, item_id: i64, at: i64, images: &[ArchivedImage]) -> Result<()> {
@@ -3643,57 +4813,16 @@ impl Store for SqliteStore {
     }
     fn remote_covers(&self) -> Result<Vec<psm_core::mechanisms::remote::RemoteCover>> {
         let conn = self.locked()?;
-        let mut stmt = conn
-            .prepare(
-                "SELECT s.id, i.id, i.sku, \
-                        r.cleared_at IS NOT NULL, \
-                        EXISTS(SELECT 1 FROM item_links l WHERE l.item_id=i.id AND l.integration=?1), \
-                        i.origin='linked', \
-                        (SELECT COUNT(*) FROM photos p WHERE p.session_id=s.id), \
-                        r.remote_checked_at IS NOT NULL, \
-                        (SELECT COUNT(*) FROM archived_images a WHERE a.item_id=i.id), \
-                        c.position, c.media_id, c.url, c.bytes, \
-                        (SELECT COUNT(*) FROM archived_images g WHERE g.item_id=i.id AND g.role='gallery'), \
-                        (SELECT COUNT(*) FROM archived_images k WHERE k.item_id=i.id AND k.role='condition') \
-                 FROM sessions s JOIN items i ON i.id=s.item_id \
-                 LEFT JOIN item_retention r ON r.item_id=i.id \
-                 LEFT JOIN archived_images c ON c.item_id=i.id AND c.role='gallery' \
-                   AND c.position=(SELECT MIN(position) FROM archived_images m \
-                                   WHERE m.item_id=i.id AND m.role='gallery') \
-                 ORDER BY s.id",
-            )
-            .map_err(db)?;
-        stmt.query_map([psm_core::services::retention::INTEGRATION], |r| {
-            let cover = match r.get::<_, Option<i64>>(9)? {
-                Some(position) => Some(ArchivedImage {
-                    role: psm_core::services::retention::ROLE_GALLERY.into(),
-                    position,
-                    media_id: r.get(10)?,
-                    url: r.get(11)?,
-                    bytes: r.get(12)?,
-                }),
-                None => None,
-            };
-            Ok(psm_core::mechanisms::remote::RemoteCover {
-                session_id: r.get(0)?,
-                item_id: r.get(1)?,
-                sku: r.get(2)?,
-                input: RemoteInput {
-                    cleared: r.get::<_, Option<bool>>(3)?.unwrap_or(false),
-                    linked: r.get(4)?,
-                    adopted: r.get(5)?,
-                    photo_rows: r.get::<_, i64>(6)? as usize,
-                    checked: r.get::<_, Option<bool>>(7)?.unwrap_or(false),
-                    pictures: r.get::<_, i64>(8)? as usize,
-                },
-                cover,
-                gallery: r.get::<_, i64>(13)? as usize,
-                condition: r.get::<_, i64>(14)? as usize,
-            })
-        })
-        .map_err(db)?
-        .collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(db)
+        remote_covers_for(&conn, None)
+    }
+    fn remote_cover(
+        &self,
+        session_id: i64,
+    ) -> Result<Option<psm_core::mechanisms::remote::RemoteCover>> {
+        let conn = self.locked()?;
+        Ok(remote_covers_for(&conn, Some(session_id))?
+            .into_iter()
+            .next())
     }
     fn archived_images(&self, item_id: i64) -> Result<Vec<ArchivedImage>> {
         let conn = self.locked()?;
@@ -3722,6 +4851,14 @@ impl Store for SqliteStore {
             .map_err(db)?
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(db)
+    }
+    fn session_cleared(&self, session_id: i64) -> Result<bool> {
+        let conn = self.locked()?;
+        conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sessions s JOIN item_retention r ON r.item_id=s.item_id WHERE s.id=?1 AND r.cleared_at IS NOT NULL)",
+            [session_id],
+            |r| r.get(0),
+        ).map_err(db)
     }
     fn pending_denials(&self) -> Result<Vec<psm_core::domain::storage::PhotoDenial>> {
         let conn = self.locked()?;

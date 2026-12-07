@@ -28,6 +28,7 @@ fn stored(
         ai_reason: None,
         ai_sources: None,
         ai_prior: None,
+        ai_evidence: None,
         updated_at: T0,
     };
     h.put(&row);

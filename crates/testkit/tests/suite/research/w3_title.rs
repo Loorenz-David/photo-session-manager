@@ -107,6 +107,7 @@ fn suggestion(
                     provenance,
                     review: None,
                 }),
+                ai_evidence: None,
                 updated_at: NOW_MS,
             })
         })

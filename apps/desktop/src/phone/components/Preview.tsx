@@ -28,6 +28,8 @@ type Props = {
   onSwipe: (action: Exclude<SwipeAction, 'none'>) => void;
   /** The photo strip, between the picture and the two buttons (LV-D20 (2)). */
   strip: ReactNode;
+  /** LV-D22 (1), SV4: the simplified view (the hold shows no pill; the overlay bar reads only its percentage). */
+  simple: boolean;
 };
 
 /**
@@ -94,7 +96,7 @@ const shift = (swipe: Swipe, by: number) => (swipe.axis === 'up' ? `translateY($
  * back to 1×. A second finger during a swipe or a hold ends it with nothing sent and starts a
  * pinch. The zoom goes back to 1× when another photo shows.
  */
-export function Preview({ token, subject, ratio, overlay, dispatch, enabled, onClose, onDetails, onSwipe, strip }: Props) {
+export function Preview({ token, subject, ratio, overlay, dispatch, enabled, onClose, onDetails, onSwipe, strip, simple }: Props) {
   const header = previewHeader(subject, ratio);
   const hasTemplate = subject.kind === 'shot';
   const rotated = isRotated(ratio);
@@ -317,16 +319,16 @@ export function Preview({ token, subject, ratio, overlay, dispatch, enabled, onC
     <div className="ph-safe-top" />
     <ImageFrame ratio={ratio} testId="preview-viewport" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancelled}>
       <div className="ph-zoom" data-testid="preview-zoom" data-settling={shown.settling || undefined} style={{ transform: zoomCss(shown.zoom) }}>
-        {hasTemplate && subject.shot.example && <img className="ph-cover ph-grey" alt="" draggable={false} src={exampleUrl(token, subject.shot.container_id)} />}
+        {hasTemplate && subject.shot.example && <img className="ph-cover ph-grey" alt="" draggable={false} src={exampleUrl(token, subject.shot.container_id, subject.shot.example_version)} />}
         <PhotoImage key={photoId} token={token} image={subject.image} className="ph-cover ph-preview-photo" testId="preview-photo" style={photoStyle}>Preparing preview…</PhotoImage>
         {hasTemplate && subject.shot.split && !composedOf(subject.image) && <div className="ph-split-line" style={{ left: '50%' }} />}
       </div>
       {flyOut && <img key={flyOut.n} className="ph-cover ph-swipe-out" alt="" draggable={false} src={flyOut.src}
         style={{ '--ph-swipe-from': flyOut.from, '--ph-swipe-to': flyOut.to } as CSSProperties} />}
-      {holding && <div className="ph-top-row">
+      {holding && !simple && <div className="ph-top-row">
         <div className="ph-pill" data-testid="preview-pill">TEMPLATE</div>
       </div>}
-      {adjust && <OverlayBar at={adjust} percent={overlay} label="PHOTO" />}
+      {adjust && <OverlayBar at={adjust} percent={overlay} label={simple ? null : 'PHOTO'} />}
       {swipe && action && direction && distance >= SWIPE.hintPx && <div className="ph-swipe-hint-row">
         <div className="ph-mono ph-swipe-hint" data-testid="swipe-hint" data-tone={action === 'none' ? 'none' : direction === 'left' ? 'deny' : 'go'} data-armed={armed || undefined}
           style={{ opacity: Math.min(1, distance / SWIPE.commitPx) }}>{hintOf(action, direction)}</div>

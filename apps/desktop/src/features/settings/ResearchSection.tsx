@@ -386,6 +386,16 @@ export function ResearchSection({ research: loaded, shopDomain }: ResearchSectio
         {research.fill_keys.length === 0 && <p className="health-detail">No field is chosen: research will not fill anything.</p>}
       </div>
 
+      <div role="group" aria-label="Source link field" className="flex flex-col gap-2">
+        <label htmlFor="source-link-field">Source link field</label>
+        {shopDomain ? <ChoiceSelect id="source-link-field" value={research.source_link_key ?? ''}
+          onValueChange={key => edit({ source_link_key: key })}
+          choices={[{ value: '', label: 'None' }, ...shopFieldsOf(definitions)
+            .filter(field => field.writable && ['text', 'url', 'tags'].includes(field.core_type))
+            .map(field => ({ value: field.key, label: `${field.label} (${field.key})` }))]} />
+          : <p className="health-detail">Connect a shop to choose fields</p>}
+      </div>
+
       <div role="group" aria-label="Extra shop addresses" className="flex flex-col gap-2">
         <h3>Extra shop addresses</h3>
         <p className="health-detail">Other addresses of your own shop. Their pages are never evidence for a designer or a maker.</p>

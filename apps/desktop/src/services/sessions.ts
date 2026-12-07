@@ -8,11 +8,13 @@ import {
   type SessionDeletePreviewResponse,
   type SessionFilter,
   type SessionListResponse_Serialize,
+  type SessionRowResponse_Serialize,
   type SessionPageResponse_Serialize,
   type SessionResponse_Serialize,
 } from './bindings';
 
 export type SessionList = SessionListResponse_Serialize;
+export type SessionRow = SessionRowResponse_Serialize;
 /** H2 (MC-H2.1): one page of the Sessions page's list. */
 export type SessionPage = SessionPageResponse_Serialize;
 export type Session = SessionResponse_Serialize;
@@ -33,6 +35,10 @@ export class ServiceError extends Error {
 export function unwrap<T>(result: { status: 'ok'; data: T } | { status: 'error'; error: CommandError }): T {
   if (result.status === 'error') throw new ServiceError(result.error);
   return result.data;
+}
+
+export async function sessionRow(sessionId: number): Promise<SessionRow | null> {
+  return unwrap(await commands.sessionRow(sessionId));
 }
 
 export async function listSessions(args: { filter: SessionFilter; query: string | null }): Promise<SessionList> {
@@ -71,9 +77,15 @@ export async function deactivateSession(): Promise<void> {
   unwrap(await commands.sessionDeactivate());
 }
 
-/** Records the arranged mark and returns the next eligible session, if there is one. */
-export async function arrangeNext(sessionId: number): Promise<{ next_session_id: number | null; research_queued: boolean }> {
-  return unwrap(await commands.sessionArrangeNext(sessionId));
+/**
+ * Records the arranged mark and queues research (book 11 decision 3: no next session is looked for); answers whether
+ * research was queued and the session's revision. `requestId` (IA3) makes a repeat act once.
+ */
+export async function arrangeNext(
+  sessionId: number,
+  requestId?: string,
+): Promise<{ research_queued: boolean; rev: number }> {
+  return unwrap(await commands.sessionArrangeNext(sessionId, requestId ?? null));
 }
 
 /** A17: what the "Delete session" confirm dialog shows. */

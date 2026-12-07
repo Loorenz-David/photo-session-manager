@@ -80,6 +80,7 @@ pub(crate) fn put(
         ai_reason: None,
         ai_sources: None,
         ai_prior: None,
+        ai_evidence: None,
         updated_at: h.now(),
     });
 }
@@ -608,7 +609,9 @@ fn w2_c13c_the_day_cap_holds_a_writer_run() {
              VALUES (?1,'decide','decide',1,'fake-model','m1','low','answered','{}',?2,1000)",
             rusqlite::params![earlier, now],
         )
-        .unwrap()
+        .unwrap();
+        // The gateway always records a cost in the ledger (SP2), which today's spend reads.
+        psm_research::store::record_call_cost(c, c.last_insert_rowid()).unwrap();
     });
     assert!(request(&h, h.session_id, Origin::WriteTexts).queued);
     let run = write_runs(&h, h.session_id)[0].id;

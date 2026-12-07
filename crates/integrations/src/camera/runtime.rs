@@ -147,6 +147,10 @@ impl CaptureSink for RoutingSink {
     fn transfer_in_progress(&self, source: Link, active: bool) {
         self.0.read().unwrap().transfer_in_progress(source, active);
     }
+    /// CR19 NR5: forwarded like every other report (the trait's default would swallow it).
+    fn capture_not_taken(&self, capture_id: &psm_core::domain::camera::CaptureId) {
+        self.0.read().unwrap().capture_not_taken(capture_id);
+    }
 }
 /// Before the first bind there is no ledger: a delivery is refused (the receiver answers 426 and
 /// the camera re-sends) and nothing is listed.
@@ -242,6 +246,8 @@ pub struct CameraRuntime {
     network: RwLock<NetworkAddresses>,
     /// When the address was last compared with the camera's upload address (real time).
     address_checked: Mutex<Option<std::time::Instant>>,
+    /// LO1 (CR18): helpers of an earlier run are ended once, before this runtime's first spawn.
+    leftovers_ended: std::sync::Once,
 }
 
 /// How often the tick compares this Mac's address with the camera's upload address (P68).
@@ -303,6 +309,7 @@ impl CameraRuntime {
             direct: OnceLock::new(),
             tick_serial: Mutex::new(()),
             helper_running: AtomicBool::new(false),
+            leftovers_ended: std::sync::Once::new(),
             watchdog_at: Mutex::new(None),
             watchdog_pending: AtomicUsize::new(0),
             start_order,
@@ -444,6 +451,10 @@ impl CameraRuntime {
     pub fn run_id(&self) -> &str {
         &self.run_id
     }
+    /// SF4 (CR15): the App's clock (the adapter's focus memory and capture read it).
+    pub(crate) fn now_ms(&self) -> i64 {
+        self.clock.now_ms()
+    }
     pub fn live_hub(&self) -> Arc<LiveViewHub> {
         self.live_hub.clone()
     }
@@ -496,6 +507,8 @@ impl CameraRuntime {
                 capture_root: ledger.capture_root.clone(),
                 shared: self.ledger_shared.clone(),
                 current_shots: self.current_shots.clone(),
+                live: ledger.live.clone(),
+                quick_folder: ledger.quick_folder.clone(),
             });
         }
     }
@@ -686,9 +699,21 @@ impl CameraRuntime {
             capture_root: self.capture_root_fn(),
             shared: self.ledger_shared.clone(),
             current_shots: self.current_shots.clone(),
+            live: Some(self.live_hub.clone()),
+            quick_folder: self.paths.quick(),
         });
         if let Err(error) = ledger.recover_pending() {
             tracing::warn!(%error, "camera ledger recovery failed");
+        }
+        // QP6 (CR14) at start: the quick pictures whose file never came or that are older than
+        // a day go.
+        if let Err(error) = psm_core::services::quick_pictures::QuickPictures::new(
+            ledger.store.clone(),
+            ledger.quick_folder.clone(),
+        )
+        .sweep(self.clock.now_ms())
+        {
+            tracing::warn!(%error, "quick.sweep_failed");
         }
         *self.binding.write().expect("camera binding") = Some(binding);
         self.set_auto_take_back(settings.auto_take_back);
@@ -729,12 +754,23 @@ impl CameraRuntime {
             .unwrap()
             .clone()
             .or_else(|| super::support::bundled_for(&self.paths));
-        if let Some(bundled) = bundled
-            && super::support::installed(&self.paths).is_some_and(|s| s.version != "test")
-            && let Err(error) = super::support::sony::refresh_sidecar_copy(&self.paths, &bundled)
-        {
-            tracing::warn!(%error, "camera sidecar refresh failed");
-        }
+        // HC1: one line per helper start saying what happened to the installed helper copy.
+        let (state, bundle) = match bundled {
+            _ if super::support::installed(&self.paths).is_some_and(|s| s.version == "test") => {
+                ("test", "-".to_string())
+            }
+            None => ("no_bundle", "-".to_string()),
+            Some(bundled) => {
+                match super::support::sony::refresh_sidecar_copy(&self.paths, &bundled) {
+                    Ok(copy) => (copy.state.as_str(), copy.bundle),
+                    Err(error) => {
+                        tracing::warn!(%error, "camera sidecar refresh failed");
+                        ("failed", "-".to_string())
+                    }
+                }
+            }
+        };
+        tracing::info!(target: "psm::camera", "camera.helper_copy state={state} bundle={bundle}");
         if !self.spawn_helper(&mut guard) {
             return;
         }
@@ -845,6 +881,10 @@ impl CameraRuntime {
         if let Some(adapter) = self.direct.get() {
             adapter.set_staging_dir(&staging);
         }
+        // LO1–LO3 (CR18): before this runtime's first helper, a helper of an earlier run on this data
+        // folder (and nothing else) is ended.
+        self.leftovers_ended
+            .call_once(|| super::leftovers::end_leftovers(&self.paths));
         let mut supervisor = Supervisor::new(spec);
         match supervisor.spawn(self.clock.mono()) {
             Ok(_) => {

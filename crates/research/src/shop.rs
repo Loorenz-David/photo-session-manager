@@ -33,6 +33,11 @@ impl CommerceShopFacts {
         Self { adapter }
     }
 
+    /// SH4 (CR17): the shop itself, for the item's values read again at a run's start.
+    pub fn adapter(&self) -> &dyn CommerceAdapter {
+        self.adapter.as_ref()
+    }
+
     /// The shop's hosts, and the item's own listing when it is linked (`external_id`).
     pub fn facts(&self, external_id: Option<&str>) -> Result<ShopFacts> {
         let listing = self.adapter.public_listing(external_id.unwrap_or(""))?;

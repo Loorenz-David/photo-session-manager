@@ -240,6 +240,13 @@ fn a17_delete_removes_every_row_and_sends_the_files_to_the_trash() {
     ] {
         conn.execute(sql, [run]).unwrap();
     }
+    // CR4 (SP2A v2): the run's paid cost in the ledger, which the delete detaches.
+    conn.execute(
+        "INSERT INTO research_call_costs(call_id,run_id,session_id,source,stage,started_at,cost_micro_usd) \
+         SELECT id,run_id,?2,'research',stage,started_at,5 FROM research_calls WHERE run_id=?1",
+        params![run, gone],
+    )
+    .unwrap();
 
     let deleted = session_delete::delete(&a.app.handles(), gone).unwrap();
     assert_eq!(deleted.sku, "test-4-4");

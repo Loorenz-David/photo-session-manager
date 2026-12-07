@@ -210,6 +210,7 @@ pub(crate) fn ill_with(container_for_front: bool) -> Ill {
             value: json!({"value": value, "unit": "CENTIMETERS"}).to_string(),
             valid: true,
             provenance: Provenance::Human,
+            ai_evidence: None,
             ai_confidence: None,
             ai_status: None,
             ai_reason: None,

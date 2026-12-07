@@ -23,6 +23,10 @@ pub fn error_code(error: &Error) -> (u16, &'static str) {
         Error::CompositionInvalid { .. } => (400, "composition_invalid"),
         Error::FrameUnknown => (409, "frame_unknown"),
         Error::CompositionChanged => (409, "composition_changed"),
+        // SX5 (CR23): a remote item's session is never opened from the phone (10H §6).
+        Error::RemoteItem => (409, "remote_item"),
+        // SX9 (CR24): a new item's SKU taken on this Mac or in the shop.
+        Error::SkuCollision { .. } | Error::SkuInShop { .. } => (409, "sku_collision"),
         _ => (500, "internal"),
     }
 }
@@ -64,10 +68,45 @@ pub fn frame_header(
     h
 }
 
-/// `POST /capture`, `/focus/clear`, `/photos/<id>/delete`.
+/// `POST /focus/clear`, `/photos/<id>/delete`.
 #[derive(Debug, Deserialize)]
 pub struct SessionBody {
     pub session_id: i64,
+}
+
+/// SX9 (CR24): `POST /sessions/start {from, open_when_no_fields}`.
+#[derive(Debug, Deserialize)]
+pub struct StartBody {
+    pub from: crate::session_actions::StartFrom,
+    #[serde(default)]
+    pub open_when_no_fields: bool,
+}
+
+/// SX10 (CR24): `POST /sessions/<id>/fields/<key> {value}` (`null` or absent clears).
+#[derive(Debug, Deserialize)]
+pub struct FieldBody {
+    #[serde(default)]
+    pub value: Option<serde_json::Value>,
+}
+
+/// SF3, SF5 (CR15): `POST /capture`: the session, and from a newer phone the shot the person saw as
+/// current (`shot`), the press time in the Mac's clock (`tapped_at`, `null` while the phone knows no
+/// offset) and the phone's wait from the press to the request (`wait_ms`). Each is optional.
+#[derive(Debug, Deserialize)]
+pub struct CaptureBody {
+    pub session_id: i64,
+    #[serde(default)]
+    pub shot: Option<NamedShot>,
+    #[serde(default)]
+    pub tapped_at: Option<i64>,
+    #[serde(default)]
+    pub wait_ms: Option<i64>,
+}
+
+/// SF3: the named shot: a container, or `null` for Free.
+#[derive(Debug, Deserialize)]
+pub struct NamedShot {
+    pub container_id: Option<i64>,
 }
 
 /// `POST /focus`: a point of the live frame, 0…1 each.
@@ -143,6 +182,9 @@ pub struct CompositionBody {
     pub session_id: i64,
     pub revision: i64,
     pub values: psm_core::domain::composition::CompositionValues,
+    /// FM1 (CR25): the frame the values were made on (absent from an older phone page = today).
+    #[serde(default)]
+    pub made_on: Option<psm_core::domain::composition::Frame>,
 }
 
 /// `POST /photos/<id>/composition/reset` (PH4b).
@@ -159,6 +201,27 @@ pub struct Hello {
     pub pairing: PairingRef,
     pub mac_name: String,
     pub features: Vec<&'static str>,
+    /// RQ4: which start of the server answered (16 lowercase hex characters, drawn at the
+    /// `PhoneServer`'s creation). Another value means the Mac forgot its request ids.
+    pub boot: String,
+}
+
+/// RQ1: the header that carries an action's request id.
+pub const REQUEST_HEADER: &str = "x-psm-request";
+
+/// RQ1: a request id is 1–64 characters of `[A-Za-z0-9_-]`; any other value is `invalid_value`.
+pub fn request_id(value: &str) -> Result<String, Error> {
+    let ok = (1..=64).contains(&value.len())
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    if ok {
+        Ok(value.to_owned())
+    } else {
+        Err(Error::InvalidValue(format!(
+            "{REQUEST_HEADER} must be 1–64 characters of A–Z, a–z, 0–9, _ or -"
+        )))
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -167,8 +230,18 @@ pub struct PairingRef {
     pub name: String,
 }
 
-/// LV-D18: what this server offers (later additions append).
-pub const FEATURES: [&str; 5] = ["live", "capture", "focus", "current_shot", "move"];
+/// LV-D18: what this server offers (later additions append). CR23 PS1: `sessions` (the phone's
+/// Sessions screen, its session routes, Done and the Menu's rows). CR24 PS1: `start_session`
+/// (starting a session from the phone: the item routes, start, the set fields, the scan).
+pub const FEATURES: [&str; 7] = [
+    "live",
+    "capture",
+    "focus",
+    "current_shot",
+    "move",
+    "sessions",
+    "start_session",
+];
 
 /// PH4: the web app manifest; the installed app starts with its token.
 pub fn manifest(token: &str) -> serde_json::Value {
@@ -182,6 +255,42 @@ pub fn manifest(token: &str) -> serde_json::Value {
         "theme_color": "#ffffff",
         "icons": [{"src": "/phone/icon.png", "sizes": "512x512", "type": "image/png"}],
     })
+}
+
+/// SY5: a pairing's `last_seen_at` is written at most once per this many milliseconds (the store's
+/// `phone_pairing_seen` applies it).
+pub const SEEN_WRITE_MS: i64 = 60_000;
+
+/// SY4: the `ETag` of the phone page: `"<byte length>-<modified ms>"` (quotes included).
+pub fn etag(len: u64, modified_ms: i64) -> String {
+    format!("\"{len}-{modified_ms}\"")
+}
+
+/// SY4: how long a phone may keep an answer (RFC 9111, RFC 8246).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CacheRule {
+    /// `/assets/<file>`: Vite gives a changed file a new hashed name.
+    Immutable,
+    /// A picture whose request's `v` is the served file's current token (CR12: SY4's private
+    /// immutable row, beside the four of the registry).
+    Versioned,
+    /// The phone page: kept, but asked again each time (`ETag`, `304`).
+    Revalidate,
+    /// The icon.
+    Day,
+    /// The manifest (it carries the token), a picture without its current `v`, any error.
+    NoStore,
+}
+
+/// SY4's `Cache-Control` strings.
+pub fn cache_control(rule: CacheRule) -> &'static str {
+    match rule {
+        CacheRule::Immutable => "public, max-age=31536000, immutable",
+        CacheRule::Versioned => "private, max-age=31536000, immutable",
+        CacheRule::Revalidate => "no-cache",
+        CacheRule::Day => "public, max-age=86400",
+        CacheRule::NoStore => "no-store",
+    }
 }
 
 /// The content type of a static file by its extension.
@@ -203,6 +312,8 @@ pub fn content_type(path: &std::path::Path) -> &'static str {
         Some("woff2") => "font/woff2",
         Some("woff") => "font/woff",
         Some("ico") => "image/x-icon",
+        // PS11 (CR24): WebAssembly's streaming compile wants its own type (the barcode decoder).
+        Some("wasm") => "application/wasm",
         _ => "application/octet-stream",
     }
 }

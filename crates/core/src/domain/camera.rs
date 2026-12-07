@@ -2,10 +2,60 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 pub const FIFO_WINDOW_MS: i64 = 300_000;
+/// LR1 (3): a late camera report may claim a file filed at most this long before the report
+/// (evidence F16/F20: helper reports reached the app up to ~12 s after the file).
+pub const LATE_REPORT_MS: i64 = 15_000;
 pub const WATCHDOG_MIN_AGE_MS: i64 = 60_000;
 pub const WATCHDOG_MAX_AGE_MS: i64 = 1_800_000;
 pub const TRANSFER_EXPECTED_MS: i64 = 10_000;
 pub const COMPLETED_NAMES_WINDOW_MS: i64 = 86_400_000;
+/// QP1 (CR14): a live frame older than this at the exposure is not kept as its quick picture.
+pub const QUICK_MAX_AGE_MS: i64 = 2_000;
+/// QP6 (CR14): a quick picture is kept at most this long.
+pub const QUICK_KEEP_MS: i64 = 86_400_000;
+/// SF4 (CR15): a capture skips the camera's focusing when a tap-to-focus succeeded at most this long
+/// ago (the App's clock) and no focus request was made since.
+pub const FOCUS_FRESH_MS: i64 = 10_000;
+
+/// QP2 (CR14): a `quick_pictures` row: the live frame kept at an exposure.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuickPicture {
+    pub exposure_id: i64,
+    /// The file `<data root>/quick/<exposure_id>.jpg`.
+    pub file: String,
+    pub width: i64,
+    pub height: i64,
+    /// The hub's `seq` of the frame.
+    pub seq: i64,
+    /// The exposure's `created_at` minus the frame's `captured_at_ms`.
+    pub age_ms: i64,
+    pub created_at: i64,
+}
+
+/// QP6 (CR14): a quick picture with what its retention depends on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuickPictureState {
+    pub picture: QuickPicture,
+    /// The exposure's `exposed_at` (`None`: the exposure row is gone).
+    pub exposed_at: Option<i64>,
+    /// A photo row exists for a delivery of the exposure.
+    pub has_photo: bool,
+}
+
+/// QF1 (CR16): a `held_framings` row: the framing saved on an exposure's quick picture before (or
+/// while) its photo arrives, and the photo it was carried to (QF5).
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeldFramingRow {
+    pub exposure_id: i64,
+    pub values: crate::domain::composition::CompositionValues,
+    /// 0 before any save (the row then only records the photo, QF5); + 1 at every save.
+    pub revision: i64,
+    /// The photo QF5 carried the framing to (`None`: no photo yet).
+    pub photo_id: Option<i64>,
+    /// That photo's composition revision after the carry-over or after the last save to it.
+    pub photo_revision: Option<i64>,
+    pub updated_at: i64,
+}
 
 pub mod secrets {
     pub const SERVICE: &str = "com.loorenz.sessionmanager.camera";
@@ -141,6 +191,9 @@ pub struct ExposureObserved {
     pub at: i64,
     pub initiated: ExposureInitiator,
     pub provisional: bool,
+    /// LR2: when the app requested this capture (ms, the helper's clock, like `at`); `None` for
+    /// camera-initiated exposures and other providers. Not stored.
+    pub requested_at: Option<i64>,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Delivery {

@@ -31,7 +31,7 @@ function detailsOnlyLabel(preview: PreviewDto | null | undefined): string | null
 
 /**
  * The publish confirmation surface (07A MC-10). `modal` renders it as a dialog of its own, for callers that sit inside
- * another modal (the batch queue's form dialog): mounted in that dialog's tree, it stacks as the top layer.
+ * a selection from the Sessions page.
  */
 export function PublishPopover({ sessionIds, onClose, onConfirmed, modal = false }: { sessionIds: number[]; onClose: () => void; onConfirmed?: () => void; modal?: boolean }) {
   const key = sessionIds.join(',');
@@ -69,6 +69,7 @@ export function PublishPopover({ sessionIds, onClose, onConfirmed, modal = false
   }, error => toast.error(publishFailureText(error)));
   const body = !preview ? <SkeletonRows n={3} /> : <>
       {preview.items.map(item => <div key={item.session_id} data-session={item.session_id} className="space-y-2 py-2">
+        <h3 className="font-semibold">{item.name} · {item.sku}</h3>
         {item.details_only && <p data-details-only>Details only: the photos stay as they are on Shopify.</p>}
         {!item.details_only && <><p>Main images</p><div className="flex gap-1">{item.main_thumbnails.map((path, index) => path ? <img key={item.main[index]} src={previewUrl(path)} alt={`Main ${index + 1}`} className="size-12 object-cover" /> : <span key={item.main[index]}>Main {index + 1}</span>)}</div>
         <p>Condition images</p><div className="flex gap-1">{item.condition_thumbnails.map((path, index) => path ? <img key={item.condition[index]} src={previewUrl(path)} alt={`Condition ${index + 1}`} className="size-12 object-cover" /> : <span key={item.condition[index]}>Condition {index + 1}</span>)}</div></>}
@@ -88,7 +89,7 @@ export function PublishPopover({ sessionIds, onClose, onConfirmed, modal = false
   if (modal) return <Dialog open onOpenChange={open => !open && !confirm.busy && onClose()}>
     <DialogContent showCloseButton={false} className="max-h-[85vh] overflow-y-auto">
       <DialogTitle>Review publish</DialogTitle>
-      <DialogDescription className="sr-only">What will be published for the confirmed sessions</DialogDescription>
+      <DialogDescription className="sr-only">What will be published for the selected sessions</DialogDescription>
       <div>{body}</div>
     </DialogContent>
   </Dialog>;

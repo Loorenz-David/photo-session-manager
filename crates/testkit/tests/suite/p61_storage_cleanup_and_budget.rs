@@ -57,6 +57,7 @@ fn expose(a: &TestApp) {
             at: a.clock.now_ms(),
             initiated: ExposureInitiator::App,
             provisional: false,
+            requested_at: None,
         })
         .unwrap();
 }

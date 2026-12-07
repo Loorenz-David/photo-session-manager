@@ -49,6 +49,29 @@ pub struct ItemRetention {
     pub restored_at: Option<i64>,
     /// When the item's remote pictures were last read from the shop (MC-H3.2).
     pub remote_checked_at: Option<i64>,
+    /// DF3 (CR12): why clearing waits for a new publish, and the session's `published_seq` when
+    /// it was blocked; the item is not read from the shop again while that is unchanged.
+    pub blocked: Option<(RetentionBlock, i64)>,
+}
+
+/// DF3 (CR12): a "not cleared" that cannot change without a new publish (the expected images are
+/// the latest publish's links).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RetentionBlock {
+    /// The shop no longer has the product.
+    ProductGone,
+    /// `missing` published images are not on the shop (the health text's count).
+    ImagesMissing { missing: u32 },
+}
+
+impl RetentionBlock {
+    /// `item_retention.blocked_reason`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ProductGone => "product_gone",
+            Self::ImagesMissing { .. } => "images_missing",
+        }
+    }
 }
 
 /// One remote picture of an item (10H §3): a published image of a cleared item as the shop held

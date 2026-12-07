@@ -21,7 +21,7 @@ import { setPreviewFocus } from '@/services/previews';
 import { createSession } from '@/services/sessions';
 import { adoptItem, type Item } from '@/services/items';
 import { useKeyboard } from '@/lib/keyboard';
-import { applyComposition, canCompose, COMPOSE_WAITING, setComposition, valuesOf } from '@/services/compositions';
+import { canCompose, COMPOSE_WAITING, valuesOf, type Composition, type CompositionValues, type Frame } from '@/services/compositions';
 import { clipboardComposition, refitClipboard } from '@/features/compose/useClipboardComposition';
 import { ComposeMode } from '@/features/compose/ComposeMode';
 import { refit } from '@/features/compose/refit';
@@ -47,10 +47,10 @@ import { SessionsPanel } from './SessionsPanel';
 import { Stage } from './Stage';
 import type { SwipeAction } from './SwipeLayer';
 import { useWorkspaceKeyboard } from './useKeyboard';
-import { useWorkspaceState, type WorkspaceState } from './useWorkspaceState';
-import { useTemplateView } from './useTemplateView';
+import { useWorkspaceState, type FramingEnds, type WorkspaceState } from './useWorkspaceState';
 import { dropAction } from './templateDrop';
 import type { TemplateView } from '@/services/templates';
+import type { IncomingShot } from './PhotoGrid';
 import './workspace.css';
 
 export const UNASSIGNED_SESSION_ID = 1;
@@ -186,7 +186,8 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
     if (wasRemote.current && !remote) void reloadWorkspace();
     wasRemote.current = remote;
   }, [remote, reloadWorkspace]);
-  const templateView = useTemplateView(sessionId);
+  // IA2 (CR21): the template view as shown (the stored one with the lane's pending actions predicted on it).
+  const templateView = workspace.template;
   const [folded, setFolded] = useState(false);
   const [sessionsOpen, setSessionsOpen] = useState(unassigned);
   const [itemCardOpen, setItemCardOpen] = useState(false);
@@ -195,6 +196,8 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
   const [overId, setOverId] = useState<string | number | null>(null);
   const [failureOpen, setFailureOpen] = useState(false);
   const [composing, setComposing] = useState(false);
+  /** CR16 QF8: the editor's subject while it is a shot on its way (a stand-in in no list), else the stage photo. */
+  const [standIn, setStandIn] = useState<Photo | null>(null);
   const shownFailure = useRef<number | null>(null);
   const shownFailureSession = useRef(sessionId);
   const drop = useDrop(state, templateView);
@@ -277,19 +280,51 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
     },
     [state, remote, askBringBack],
   );
+  /**
+   * CR16 QF8: a click on a waiting container (or waiting tile) whose quick picture has a framing opens Compose with the
+   * exposure as its subject; each save goes to the exposure.
+   */
+  const openIncoming = useCallback(
+    (entry: IncomingShot) => {
+      if (remote) { askBringBack(); return; }
+      if (!entry.framing || !entry.quick_preview_path) return;
+      setStandIn(standInOf(entry, sessionId));
+      setComposing(true);
+    },
+    [remote, askBringBack, sessionId],
+  );
+  // QF8: once the workspace holds the photo of that exposure, the editor is on that photo (its saves go to it).
+  const arrived = standIn ? state.photos.find(photo => photo.exposure_id === standIn.exposure_id) ?? null : null;
+  const { setActiveId } = state;
+  useEffect(() => {
+    if (!arrived || !canCompose(arrived)) return;
+    setActiveId(arrived.id);
+    setStandIn(null);
+  }, [arrived, setActiveId]);
+  const subject = standIn ?? active;
   // The editor needs a frame: when the stage photo loses it (or the stage empties) the normal stage returns.
   useEffect(() => {
-    if (composing && (!active || !canCompose(active))) setComposing(false);
-  }, [composing, active]);
+    if (composing && (!subject || !canCompose(subject))) setComposing(false);
+  }, [composing, subject]);
 
   /**
    * Split / Normal from the grid (10D: "Allowed for Main and Condition photos"; plan P33 task 4): every named photo whose
    * kind differs is re-fitted at the same centre and area; the answer updates its
    * tile in place. While composing, the stage photo belongs to the editor's machine (`ComposeMode` handles it).
    */
+  /** CR22: the editor's framings on the session's lane. */
+  const { frame, frameQuick, resetFrame, storedComposition } = workspace;
+  const framing = useMemo(() => ({
+    frame,
+    reset: resetFrame,
+    stored: storedComposition,
+    frameQuick: (photoId: number, exposureId: number, values: CompositionValues, save: () => Promise<Composition>, ends: FramingEnds) =>
+      frameQuick({ photo_id: photoId, exposure_id: exposureId, values, send: save, ...ends }),
+  }), [frame, frameQuick, resetFrame, storedComposition]);
+
   const setKind = useCallback(
-    async (photoIds: number[], to: 'split' | 'normal') => {
-      const items = [] as { photo_id: number; values: NonNullable<ReturnType<typeof valuesOf>> }[];
+    (photoIds: number[], to: 'split' | 'normal') => {
+      const items = [] as { photo_id: number; values: NonNullable<ReturnType<typeof valuesOf>>; made_on: Frame }[];
       for (const photoId of photoIds) {
         const photo = state.photos.find(candidate => candidate.id === photoId);
         if (!photo || !canCompose(photo) || photo.composition.kind === to) continue;
@@ -297,24 +332,12 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
         const values = valuesOf(photo.composition);
         const frame = photo.composition.frame;
         if (!values || !frame) continue;
-        items.push({ photo_id: photoId, values: refit(values, { kind: 'kind', to }, frame) });
+        // CR25 FM7: made on the photo's view frame (the one `refit` used).
+        items.push({ photo_id: photoId, values: refit(values, { kind: 'kind', to }, frame), made_on: frame });
       }
-      if (items.length === 0) return;
-      try {
-        if (items.length === 1) {
-          const item = items[0];
-          state.patchPhoto(item.photo_id, { composition: await setComposition(item.photo_id, item.values) });
-          return;
-        }
-        const result = await applyComposition(items);
-        for (const item of items) {
-          if (!result.applied.includes(item.photo_id)) continue;
-          const photo = state.photos.find(candidate => candidate.id === item.photo_id)!;
-          state.patchPhoto(item.photo_id, { composition: { ...photo.composition, ...item.values, revision: photo.composition.revision + 1, origin: 'user', state: 'ok', review_reason: null } });
-        }
-      } catch (error) {
-        toast.error(`Not saved: ${(error as Error).message}`);
-      }
+      // CR22 (book 11 decision 3, "Split / Normal"): on the session's lane, shown at once.
+      if (items.length === 1) state.frame(items[0].photo_id, items[0].values, undefined, items[0].made_on);
+      else state.applyFrames(items, { announce: false });
     },
     [state, composing],
   );
@@ -333,21 +356,13 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
         const clip = clipboardComposition();
         if (!clip || state.selection.size === 0) return;
         const selected = displaySequence(state.photos).filter(p => state.selection.has(p.id));
-        const frameless = selected.filter(p => !p.composition.frame);
-        const items = selected.filter(p => p.composition.frame).map(p => ({ photo_id: p.id, values: refitClipboard(clip, p.composition.frame!) }));
-        void applyComposition(items).then(result => {
-          for (const item of items) {
-            if (!result.applied.includes(item.photo_id)) continue;
-            const target = selected.find(p => p.id === item.photo_id)!;
-            state.patchPhoto(item.photo_id, { composition: { ...target.composition, ...item.values, revision: target.composition.revision + 1, origin: 'user', state: 'ok', review_reason: null } });
-          }
-          const refused = [...frameless, ...result.refused.map(r => selected.find(p => p.id === r.photo_id)).filter((p): p is Photo => !!p)];
-          const labels = refused.map(p => String(displaySequence(state.photos).indexOf(p) + 1).padStart(2, '0'));
-          const n = result.applied.length;
-          toast.success(`Applied to ${n} ${n === 1 ? 'photo' : 'photos'}${refused.length ? `; ${refused.length} refused: ${labels.join(', ')}` : ''}`);
-        }).catch(error => toast.error(`Not applied: ${(error as Error).message}`));
+        const frameless = selected.filter(p => !p.composition.frame).map(p => p.id);
+        // CR25 FM7: each item made on the photo's view frame (the one `refitClipboard` used).
+        const items = selected.filter(p => p.composition.frame).map(p => ({ photo_id: p.id, values: refitClipboard(clip, p.composition.frame!), made_on: p.composition.frame! }));
+        // CR22 (book 11 decision 3, "applying a framing"): on the session's lane, shown at once.
+        state.applyFrames(items, { skipped: frameless });
       }
-      else if (action === 'split' || action === 'normal') void setKind(photoIds, action);
+      else if (action === 'split' || action === 'normal') setKind(photoIds, action);
       else if (action === 'toggle') void state.classify(photo.id, photo.classification === 'condition' ? 'main' : 'condition', false);
       else if (action === 'delete') void state.remove(photo.id);
       else setPicker({ kind: action, photoIds });
@@ -433,6 +448,7 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
     onOpen: state.setActiveId,
     onToggleSelected: state.toggleSelected,
     onMenu,
+    onOpenIncoming: openIncoming,
   };
 
   if (state.loadError && !state.view) {
@@ -459,18 +475,19 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
     <PublishFailedContext.Provider value={failure !== null}>
     <DndContext sensors={sensors} collisionDetection={collisions} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={() => { setDraggingId(null); setOverId(null); }}>
       <main className="workspace" data-folded={folded || undefined} data-composing={composing || undefined}>
-        {composing && active && canCompose(active) ? (
+        {composing && subject && canCompose(subject) ? (
           // The editor owns its folded strip while composing; workspace folding is restored when it closes.
           <ComposeMode
             photos={state.photos}
-            active={active}
+            active={subject}
             mode={state.mode}
             onMenu={onMenu}
             onItemCard={() => setItemCardOpen(current => !current)}
             tiles={{ activeId: state.activeId, selection: state.selection, onToggleSelected: state.toggleSelected, onMenu }}
-            onExit={() => setComposing(false)}
-            onSwitch={state.setActiveId}
-            patchPhoto={state.patchPhoto}
+            onExit={() => { setComposing(false); setStandIn(null); }}
+            onSwitch={photoId => { if (photoId >= 0) setStandIn(null); state.setActiveId(photoId); }}
+            patchPhoto={(photoId, patch) => (standIn?.id === photoId ? setStandIn(current => current && { ...current, ...patch }) : state.patchPhoto(photoId, patch))}
+            framing={framing}
             sessionsOpen={sessionsOpen}
             onToggleSessions={() => setSessionsOpen(open => !open)}
           >
@@ -532,4 +549,34 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
     </DndContext>
     </PublishFailedContext.Provider>
   );
+}
+
+/**
+ * CR16 QF8: the editor's stand-in for a shot on its way (never a photo of any list, count or number): `id` −its
+ * exposure, its quick picture as the picture, the frame, values and revision of its held framing, a camera frame.
+ */
+function standInOf(entry: IncomingShot, sessionId: number): Photo | null {
+  const framing = entry.framing;
+  if (!framing || !entry.quick_preview_path) return null;
+  const id = -entry.exposure_id;
+  return {
+    id,
+    session_id: sessionId,
+    classification: 'main',
+    position: null,
+    captured_at: null,
+    original_preview_path: null,
+    adjusted_preview_path: null,
+    thumbnail_path: null,
+    composition: {
+      photo_id: id, ...framing.values, frame: framing.frame, frame_source: 'camera', origin: 'user',
+      revision: framing.revision, state: 'ok', review_reason: null, updated_at: 0,
+    },
+    orientation: null,
+    source: 'capture',
+    integrity: 'ok',
+    upload_state: null,
+    quick_preview_path: entry.quick_preview_path,
+    exposure_id: entry.exposure_id,
+  };
 }

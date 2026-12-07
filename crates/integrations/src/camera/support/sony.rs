@@ -202,12 +202,49 @@ pub fn install_with_manifest(
     })
 }
 
-pub fn refresh_sidecar_copy(paths: &AppPaths, bundled: &Path) -> Result<()> {
+/// HC1 (CR6): what `refresh_sidecar_copy` did with the installed helper copy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyState {
+    /// The bundle was copied (and signed) over the installed copy.
+    Refreshed,
+    /// The installed copy already had the bundle's bytes.
+    Current,
+    /// No camera support is installed.
+    NotInstalled,
+}
+impl CopyState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CopyState::Refreshed => "refreshed",
+            CopyState::Current => "current",
+            CopyState::NotInstalled => "not_installed",
+        }
+    }
+}
+/// HC1: the state and the first 12 hex digits of the bundled helper's SHA-256 (`-` when unknown).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HelperCopy {
+    pub state: CopyState,
+    pub bundle: String,
+}
+fn hex12(digest: &[u8]) -> String {
+    digest.iter().take(6).map(|b| format!("{b:02x}")).collect()
+}
+
+pub fn refresh_sidecar_copy(paths: &AppPaths, bundled: &Path) -> Result<HelperCopy> {
     let Some(installed) = super::installed(paths) else {
-        return Ok(());
+        return Ok(HelperCopy {
+            state: CopyState::NotInstalled,
+            bundle: hash(bundled).map_or_else(|_| "-".into(), |d| hex12(&d)),
+        });
     };
-    if hash(&installed.sidecar_path)? == hash(bundled)? {
-        return Ok(());
+    let bundle_hash = hash(bundled)?;
+    let bundle = hex12(&bundle_hash);
+    if hash(&installed.sidecar_path)? == bundle_hash {
+        return Ok(HelperCopy {
+            state: CopyState::Current,
+            bundle,
+        });
     }
     let temp = installed.folder.join("camera-sidecar.new");
     fs::copy(bundled, &temp)?;
@@ -221,5 +258,8 @@ pub fn refresh_sidecar_copy(paths: &AppPaths, bundled: &Path) -> Result<()> {
         SIDECAR_NEEDS_LIBRARY_VALIDATION_OFF.then_some(entitlements.as_path()),
     )?;
     fs::rename(temp, installed.sidecar_path)?;
-    Ok(())
+    Ok(HelperCopy {
+        state: CopyState::Refreshed,
+        bundle,
+    })
 }

@@ -3,13 +3,15 @@ import { CircleCheck, CircleHelp, Eye, FileText, Scale, Search, TriangleAlert, X
 import { Button } from '@/components/ui/button';
 import { ActionButton } from '@/components/ui/action-button';
 import { cn } from '@/lib/utils';
-import { ExternalLink } from '@/components/ExternalLink';
+import { money } from '@/lib/money';
+import { ResearchLink } from '@/components/ResearchLink';
 import { ordinal } from '@/features/sessions/ResearchPill';
 import type { FormField } from '@/services/attributes';
 import type { ResearchStatus, ResearchStep } from '@/services/research';
 import { ProductNote } from './ProductNote';
 import { WriterPanel } from './WriterPanel';
 import type { WriterStatus } from '@/services/writer';
+import { MentionText } from '@/components/photo/PhotoMention';
 
 /** The verb each step kind is shown with (08A §8). */
 export const STEP_VERB: Record<string, string> = {
@@ -104,7 +106,7 @@ function useNowPast(at: number | null | undefined): boolean {
   return past;
 }
 
-function Step({ step, dimmed }: { step: ResearchStep; dimmed: boolean }) {
+function Step({ step, dimmed, sessionId }: { step: ResearchStep; dimmed: boolean; sessionId?: number }) {
   const look = stepLook(step);
   const { label } = STEP_LOOK[look];
   const Icon = step.kind === 'looked' ? Eye : STEP_LOOK[look].icon;
@@ -114,14 +116,14 @@ function Step({ step, dimmed }: { step: ResearchStep; dimmed: boolean }) {
       <span className="research-step-head">
         <Icon className="research-step-icon" aria-hidden />
         <span className="research-step-verb">{verb}</span>
-        {step.summary && !step.unread && <>{' '}<span className="research-step-summary">{step.summary}</span></>}
+        {step.summary && !step.unread && <>{' '}<span className="research-step-summary"><MentionText text={step.summary} /></span></>}
       </span>
       {step.kind === 'read' && step.source_url && (
-        <ExternalLink href={step.source_url} className="truncate text-xs">
+        <ResearchLink href={step.source_url} sessionId={sessionId} className="truncate text-xs">
           {step.source_title || step.source_url}
-        </ExternalLink>
+        </ResearchLink>
       )}
-      {step.detail && <span className="research-step-detail">{step.detail}</span>}
+      {step.detail && <span className="research-step-detail"><MentionText text={step.detail} /></span>}
     </li>
   );
 }
@@ -166,6 +168,7 @@ export function ResearchPanel({ sessionId, status, fields, focusKey, onFocus, on
       {status && (
         <div className="flex flex-col gap-2 border-b px-4 py-3 text-xs" data-research-state>
           {run && DONE.has(run.state) && <p className="font-semibold">{finishedLine(status)}</p>}
+          {run && <p className="text-muted-foreground" data-run-cost>Cost {money(run.cost_micro_usd)}</p>}
           {run?.state === 'failed' && (
             <p className="text-destructive">
               Stopped at {run.stage_reached ?? 'the start'}{run.error ? `: ${run.error}` : ''}
@@ -187,7 +190,7 @@ export function ResearchPanel({ sessionId, status, fields, focusKey, onFocus, on
       <ol className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-3" aria-label="Research steps">
         {status && steps.length === 0 && !running && <li className="text-xs text-muted-foreground">No research steps yet.</li>}
         {steps.map(step => (
-          <Step key={step.seq} step={step} dimmed={focusKey !== null && !step.field_keys.includes(focusKey)} />
+          <Step key={step.seq} step={step} dimmed={focusKey !== null && !step.field_keys.includes(focusKey)} sessionId={sessionId} />
         ))}
       </ol>
       {sessionId !== undefined && <ProductNote sessionId={sessionId} refresh={status} />}

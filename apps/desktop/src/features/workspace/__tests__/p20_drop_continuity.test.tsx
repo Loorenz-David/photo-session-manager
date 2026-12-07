@@ -5,6 +5,9 @@ import { toast } from 'sonner';
 import type { ItemDto_Serialize } from '@/services/bindings';
 import type { FileDropEvent, PhotoEvent, WorkspaceEvent } from '@/services/events';
 import type { Photo, SessionView } from '@/services/photos';
+
+/** CR22 IA3: the lane's request id `<page>-<n>`. */
+const REQUEST = expect.stringMatching(/^[a-z0-9]{8}-\d+$/);
 import type { DropAnimation } from '@dnd-kit/core';
 
 const overlayProps = vi.hoisted(() => ({ dropAnimation: undefined as DropAnimation | null | undefined }));
@@ -120,12 +123,15 @@ function photo(id: number, classification: Photo['classification'], extra: Parti
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
+    exposure_id: null,
     ...extra,
   };
 }
 
 function view(photos: Photo[], sessionId = SESSION): SessionView {
   return {
+    rev: 0,
     session: {
       id: sessionId,
       item_id: sessionId === 1 ? null : ITEM.id,
@@ -147,7 +153,7 @@ function view(photos: Photo[], sessionId = SESSION): SessionView {
   };
 }
 
-const reviewed = { sessions: [], active_photo_id: null };
+const reviewed = { sessions: [], active_photo_id: null, rev: 0 };
 
 /** Opens the workspace of `sessionId`; `getSessionView` answers with each view in turn, then keeps the last. */
 async function openWorkspace(views: SessionView[], sessionId = SESSION) {
@@ -280,7 +286,7 @@ it('C1(c) the reorder is immediate and the landed tile is fully visible', async 
   layout({ '[data-photo-id="1"]': [0, 0], '[data-photo-id="2"]': [110, 0], '[data-photo-id="5"]': [0, 85] });
   await releaseAt(tile(1), [50, 122]);
   expect(mainOrder()).toEqual([2, 5, 1]);
-  expect(reorderPhoto).toHaveBeenCalledExactlyOnceWith(1, 3);
+  expect(reorderPhoto).toHaveBeenCalledExactlyOnceWith(1, 3, REQUEST);
   await act(async () => { resolve(reviewed); });
   expect(mainOrder()).toEqual([2, 5, 1]);
   expect(tile(1)).not.toHaveAttribute('data-dragging');

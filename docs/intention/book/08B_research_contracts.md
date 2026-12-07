@@ -222,6 +222,13 @@ Value **and** confidence are computed by a pure core function over the stored st
 sets a confidence. Its only inputs here are values, verdicts, statements, and a `sure` flag on photo reads.
 `ai_reason` is model-written text in `research.language`. `ai_sources` = the `U` of the listing items supporting
 the written value at the decided level, in reading order.
+**Amended (owner 2026-11-28, changelog A35 (5), (6)):** the decision also yields the value's **evidence kind** — the
+row of the class table that produced it: a photo read (`photos`, with the photo ids read; the model names them by their form number, as in its texts, and a
+number not among the photos sent names none — A35 (10)), a label item (`label_photo`,
+its photo p), listing items only (`listings`), or the person's selected page (`selected_page`, A12 Ask AI) — stored
+with the value. Value and confidence are unchanged by this. The Decide call that writes `ai_reason` receives the
+evidence kind and the photos by their form number, and its text refers to photos only through photo ids resolved
+for display; a reason for a `photos`/`label_photo` value never presents listings as the origin.
 
 **Field class** (the first match wins): 1 never-written (MC-A1) → skip · 2 **condition** (the definition's group
 is `condition`) · 3 **attribution** (key ∈ `research.attribution_keys`) · 4 **measured** (core type `dimension` or
@@ -420,6 +427,9 @@ repeat a no-op.
 latest earlier run of the same session is copied, with `reused_from_run_id`, no call and no step. The earlier
 unit's output must still be complete, meaning every file it references is present (MC-A11 retention). A
 `manual` run reuses nothing (R-IA18).
+**Amended (A35 (10), 2026-11-29, CR4):** a photo look (stage 1 Observe, stage 6 Condition) is copied only from a run
+whose settings snapshot has the same `instructions_version` (a run that records none counts as different), so a
+change of the photo numbering is never carried over by reuse.
 
 **Follow-up trigger set** (R-IA17). A follow-up is queued when, compared with the latest run's
 snapshot, any of these changed: the set of stage 1 unit identities, the cover identity, or the stage 6 Condition
@@ -454,6 +464,9 @@ send, `unknown` on resume, an error reply without usage) costs `fallback_call_us
 never sent (`not_sent`, class `offline`) costs 0. A reported unit that is missing from the table is charged the
 fallback and logged. `research_runs.cost` is the sum of its calls, updated in the transaction that records each
 reply.
+The same transaction writes the call's cost to the ledger of MC-A11 (A35 (7)); writer and search-window calls are
+recorded there too, so the Settings report covers all AI spending.
+Today's spend for the day limit is read from that ledger, so a deleted session's calls still count (A35 (11)).
 
 **Stop rule** (owner card 5 = B, 2026-11-12; checked in the transaction of MC-A5 step 1, before every call):
 with `reserve` = `fallback_call_usd` of the stage 7 model, a call of stages 1–6 is made only if
@@ -613,6 +626,14 @@ every confidence. Conflicts are among them, and the form marks them.
 (`mechanisms::retention`). The check runs at launch and hourly. Kept while the item exists: `research_runs`,
 `research_steps`, `research_feedback`, `research_outbound` (the HA3 proof is small and must outlive the bytes)
 and `research_stage_outputs` (R-IA26).
+
+**Amended (A35 (7), 2026-11-28, CR1):** every call's cost is also written, in the same transaction as its reply, to
+a **cost ledger** `research_call_costs` (call id, run id, stage, `started_at`, `cost_micro_usd`) that retention
+never deletes, so Settings → AI spending (today, this month, all time; Research, Writer, Search window) stays
+whole after the detailed call records expire. Older runs whose calls were already gone count as "Earlier runs"
+from `research_runs.cost`. **Paid cost stays (owner 2026-11-29, A35 (11)):** deleting a session never removes or
+skips its ledger rows; each row carries its own source and session so the report and today's spend (MC-A8, the day
+limit) count it without the run; such a session shows as "Deleted session" among the costliest.
 
 **Export selection.** Runs whose `started_at` local date is in `[from, to]` inclusive, or all runs of the chosen
 items. Layout: `research-export-<local YYYYMMDD-HHMMSS>/<item id>-<folder key>/run-<id>/` containing

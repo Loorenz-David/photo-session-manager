@@ -1,13 +1,7 @@
 import type { WriterStatus } from '@/services/writer';
-
-/**
- * The research panel's money: USD with two decimals, from micro-dollars; an amount above zero and below one cent shows
- * "< $0.01" (W5·U4: never "$0.00" for a real cost).
- */
-export function money(microUsd: number): string {
-  if (microUsd > 0 && microUsd < 10_000) return '< $0.01';
-  return `$${(microUsd / 1_000_000).toFixed(2)}`;
-}
+import { money } from '@/lib/money';
+import { MentionText } from '@/components/photo/PhotoMention';
+export { money } from '@/lib/money';
 
 /** A24: the words of a writer run's end state. */
 const ENDED: Record<string, string> = { finished: 'finished', failed: 'failed', stopped_at_cap: 'stopped', cancelled: 'cancelled' };
@@ -71,7 +65,7 @@ export function WriterPanel({ status }: { status: WriterStatus | null }) {
         <ul className="flex flex-col gap-1" aria-label="Findings and questions">
           {status.findings.map(finding => (
             <li key={finding.id} data-writer-finding={finding.id}>
-              {finding.kind === 'question' ? 'Question' : 'Note'}: {finding.text}
+              {finding.kind === 'question' ? 'Question' : 'Note'}: <MentionText text={finding.text} />
             </li>
           ))}
         </ul>

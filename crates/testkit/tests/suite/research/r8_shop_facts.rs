@@ -254,6 +254,13 @@ fn a17_c6a_the_items_own_listing_is_no_evidence_in_the_wired_app() {
         Some(&json!({"handle": "teak-sideboard-2"})),
         other_product(),
     );
+    // CR17 SH4: the run's start reads the item's shop values again (best effort); this shop
+    // answers that read with no product, so the run starts on the local values as before.
+    fake.on_graphql_always(
+        "ProductValues",
+        None,
+        ShopReply::new(200, json!({"data": {"product": null}})),
+    );
     let model = Arc::new(FakeModel::default());
     let search = Arc::new(FakeVisualSearch::default());
     search.set_results(vec![

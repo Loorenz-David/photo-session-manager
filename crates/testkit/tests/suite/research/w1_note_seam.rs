@@ -111,6 +111,7 @@ fn researched(a: &TestApp) -> (i64, i64) {
                 ai_reason: None,
                 ai_sources: None,
                 ai_prior: None,
+                ai_evidence: None,
                 updated_at: NOW_MS,
             })
         })

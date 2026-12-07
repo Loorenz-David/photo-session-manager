@@ -45,6 +45,8 @@ product (new items) or Preparing images → Uploading n of N → Updating produc
 
 **S-H. Publishing many.** Tick rows → "Review & publish 4" opens the form as a queue; "Confirm &
 next" walks the items; "Publish N confirmed" sends the confirmed ones.
+*Amended (owner 2026-11-28, changelog A35 (8)):* "Review & publish 4" opens the confirmation popover for the four
+at once (photos, details count, withheld suggestions, conflicts); Confirm sends them. The forms were checked before.
 
 **S-I. The Mac sleeps mid-publish.** Two of four published, the third has uploaded 2 of 4. Next
 start, the run resumes from the upload step after checking what already exists. End state equals

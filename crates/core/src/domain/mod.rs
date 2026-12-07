@@ -13,6 +13,7 @@ pub mod label;
 pub mod live;
 pub mod output;
 pub mod photo;
+pub mod property_rule;
 pub mod publish;
 pub mod remote;
 pub mod research;

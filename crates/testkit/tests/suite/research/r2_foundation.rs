@@ -131,6 +131,7 @@ fn f_c2a_research_transaction_commits_and_rolls_back_both_views() {
         ai_reason: None,
         ai_sources: None,
         ai_prior: None,
+        ai_evidence: None,
         updated_at: 1,
     };
     a.app

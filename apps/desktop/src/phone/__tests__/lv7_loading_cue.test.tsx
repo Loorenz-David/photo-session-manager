@@ -88,7 +88,8 @@ test('lv7_c3a_a_waiting_tile_does_not_hold_up_the_shutter_and_still_opens_on_a_t
   fireEvent.pointerDown(shutter, { pointerId: 3 });
   fireEvent.pointerUp(shutter, { pointerId: 3 });
   await advance(0);
-  expect(env.mac.posts('/capture')).toEqual([{ session_id: 7 }]);
+  // CR15 SF6: the capture names the shot shown as current (A), with the tap time (no clock offset yet) and its wait.
+  expect(env.mac.posts('/capture')).toEqual([{ session_id: 7, shot: { container_id: 11 }, tapped_at: null, wait_ms: 0 }]);
   press(dock(), X_B, Y);
   lift(dock(), X_B, Y);
   await advance(0);

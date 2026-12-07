@@ -9,6 +9,8 @@
 # Exit codes: 0 approved/done · 10 orchestrator must look · 20 runner error
 # Env: DRY_RUN=1 prints the commands instead of running sessions.
 #      PSM_IMPL_DIR overrides docs/implementation (used by the dry run).
+#      PSM_CODEX_OUT=stop exits 10 (marker .pipeline/runs/CODEX_OUT) when Codex is out of usage, instead of
+#      continuing on Claude Opus (owner 2026-11-28: the owner resets Codex).
 #      RESUME=1 skips the implement and first review sessions of a phase whose handoffs already say
 #      state DONE (a later session was cut off, e.g. by a usage limit); the next step runs as usual.
 set -euo pipefail
@@ -127,6 +129,11 @@ run_codex() {  # run_codex MODEL EFFORT PROMPT LAST LOG
   # owner 2026-11-26: when Codex is out of usage entirely, continue on Claude Opus (implement and fix),
   # and stay on Claude for the rest of this run
   if [[ $rc -ne 0 ]] && grep -qiE 'usage limit|hit your limit|insufficient_quota|quota exceeded|exceeded your current quota' "$logf"; then
+    # owner 2026-11-28 (corrections track): PSM_CODEX_OUT=stop → stop and let the owner reset Codex instead of Opus
+    if [[ "${PSM_CODEX_OUT:-fallback}" == stop ]]; then
+      log "codex out of usage → STOP for the owner to reset Codex (PSM_CODEX_OUT=stop); log kept: $logf"
+      date '+%F %T' > "$RUNS/CODEX_OUT"; exit 10
+    fi
     log "codex out of usage → claude opus for the rest of this run"
     IMPLEMENTER=claude; mv "$logf" "${logf%.log}.codex.log"
     run_impl "$model" "$effort" "$prompt" "$last" "$logf"; return $?

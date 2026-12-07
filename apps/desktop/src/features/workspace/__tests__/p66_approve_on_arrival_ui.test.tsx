@@ -50,6 +50,9 @@ import { classifyPhoto, deletePhoto, getSessionView } from '@/services/photos';
 import { activateSession, activeSession, deactivateSession, listSessions, sessionsPage } from '@/services/sessions';
 import { answerFromList } from '@/features/sessions/__tests__/pageFromList';
 
+/** CR21 IA3: the session lane sends each review action and undo/redo with its request id `<page>-<n>`. */
+const REQUEST = expect.stringMatching(/^[a-z0-9]{8}-\d+$/);
+
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -93,11 +96,14 @@ function photo(id: number, classification: Photo['classification'], position: nu
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
+    exposure_id: null,
   };
 }
 
 function view(photos: Photo[]): SessionView {
   return {
+    rev: 0,
     session: {
       id: SESSION,
       item_id: ITEM.id,
@@ -119,7 +125,7 @@ function view(photos: Photo[]): SessionView {
   };
 }
 
-const reviewed = { sessions: [], active_photo_id: null };
+const reviewed = { sessions: [], active_photo_id: null, rev: 0 };
 
 /** Opens the workspace; `getSessionView` answers with each view in turn, then keeps the last. */
 async function openWorkspace(views: SessionView[]) {
@@ -209,7 +215,7 @@ describe('C3(b) review of photos that arrive approved', () => {
 
     press('c');
     await waitFor(() => expect(classifyPhoto).toHaveBeenCalledTimes(1));
-    expect(classifyPhoto).toHaveBeenCalledWith(1, 'condition');
+    expect(classifyPhoto).toHaveBeenCalledWith(1, 'condition', REQUEST);
     await waitFor(() => expect(activeTile()).toBe(2));
   });
 
@@ -220,7 +226,7 @@ describe('C3(b) review of photos that arrive approved', () => {
 
     press('Backspace');
     await waitFor(() => expect(deletePhoto).toHaveBeenCalledTimes(1));
-    expect(deletePhoto).toHaveBeenCalledWith(2);
+    expect(deletePhoto).toHaveBeenCalledWith(2, REQUEST);
     expect(await screen.findByText('Photo denied · Undo ⌘Z')).toBeInTheDocument();
     await waitFor(() => expect(activeTile()).toBe(3));
   });
@@ -228,14 +234,14 @@ describe('C3(b) review of photos that arrive approved', () => {
   it('swiping the stage photo left denies it', async () => {
     await openWorkspace([view(arrived)]);
     await swipe(-200, 0);
-    await waitFor(() => expect(deletePhoto).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(deletePhoto).toHaveBeenCalledWith(1, REQUEST));
     expect(classifyPhoto).not.toHaveBeenCalled();
   });
 
   it('swiping the stage photo up marks it Condition', async () => {
     await openWorkspace([view(arrived)]);
     await swipe(0, -200);
-    await waitFor(() => expect(classifyPhoto).toHaveBeenCalledWith(1, 'condition'));
+    await waitFor(() => expect(classifyPhoto).toHaveBeenCalledWith(1, 'condition', REQUEST));
     expect(deletePhoto).not.toHaveBeenCalled();
   });
 
@@ -249,7 +255,7 @@ describe('C3(b) review of photos that arrive approved', () => {
 
     expect(reviewButtons()).toEqual(['Deny', 'Move to Condition', 'Approve']);
     press('a');
-    await waitFor(() => expect(classifyPhoto).toHaveBeenCalledWith(9, 'main'));
+    await waitFor(() => expect(classifyPhoto).toHaveBeenCalledWith(9, 'main', REQUEST));
   });
 });
 

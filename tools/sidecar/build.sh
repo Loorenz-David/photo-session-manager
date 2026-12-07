@@ -41,7 +41,16 @@ fi
 
 src="$repo/native/camera-sidecar"
 build="$repo/target/camera-sidecar/$mode"
-configure=(-S "$src" -B "$build" -DCMAKE_BUILD_TYPE=Release)
+# HC2: the helper reports this in `sdk.init build=`: the git revision, `-dirty` when the helper's sources have
+# uncommitted changes, `unknown` outside git.
+build_id="unknown"
+if rev="$(git -C "$repo" rev-parse --short=12 HEAD 2>/dev/null)"; then
+  build_id="$rev"
+  if [ -n "$(git -C "$repo" status --porcelain -- native/camera-sidecar 2>/dev/null)" ]; then
+    build_id="$build_id-dirty"
+  fi
+fi
+configure=(-S "$src" -B "$build" -DCMAKE_BUILD_TYPE=Release "-DCRLAB_BUILD_ID=$build_id")
 if [ "$mode" = "sdk" ]; then
   [ -d "$sdk_root" ] || { echo "camera sidecar: SDK root not found: $sdk_root" >&2; exit 2; }
   configure+=(-DCAMERA_SIDECAR_WITH_SDK=ON "-DCRSDK_ROOT=$(cd "$sdk_root" && pwd)")

@@ -521,7 +521,7 @@ fn a15_c6a_full_run_with_the_openai_adapter() {
         // R12·U1: one observe call over both main photos.
         (
             OBSERVE_LUNA,
-            json!({"reads": {WOODS: {"value": ["Teak"], "sure": true}}, "marking_photos": [],
+            json!({"reads": {WOODS: {"value": ["Teak"], "sure": true, "photos": []}}, "marking_photos": [],
                    "note": []})
             .to_string(),
         ),
@@ -545,7 +545,7 @@ fn a15_c6a_full_run_with_the_openai_adapter() {
         ),
         (
             "openai/stage_condition_gpt-6-luna.json",
-            json!({"reads": {SCRATCHES: {"value": "Minor", "sure": true}}, "note": []}).to_string(),
+            json!({"reads": {SCRATCHES: {"value": "Minor", "sure": true, "photos": []}}, "note": []}).to_string(),
         ),
         (
             "openai/image_strict_schema_gpt-6-luna.json",

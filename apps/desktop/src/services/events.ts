@@ -1,11 +1,27 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
+import { onAnyRevision } from '@/lib/instant/changes';
 import type { CameraStatus } from './camera';
 
-/** Calls `refresh` whenever a session or its photos change (`session_changed`, `photo_added`). */
-export async function onSessionsChanged(refresh: () => void): Promise<UnlistenFn> {
-  const unlisteners = await Promise.all(['session_changed', 'photo_added', 'publish_progress', 'research_changed'].map(name => listen(name, () => refresh())));
-  return () => unlisteners.forEach(unlisten => unlisten());
+/**
+ * IA8 (CR21): calls `refresh` when any session changed (`session_rev`, with its revision, through the window's one
+ * listener in `lib/instant/changes.ts`), and at a publish's progress or a research run's change (`publish_progress`,
+ * `research_changed`, without one: the lists' own progress, IA10). A list reads through `RevisionedRead`, so a burst
+ * costs at most one more read.
+ */
+export async function onSessionsChanged(refresh: (rev?: number) => void): Promise<UnlistenFn> {
+  const unlisteners = await Promise.all(['publish_progress', 'research_changed'].map(name => listen(name, () => refresh())));
+  const stopRevisions = onAnyRevision((_sessionId, rev) => refresh(rev));
+  return () => {
+    unlisteners.forEach(unlisten => unlisten());
+    stopRevisions();
+  };
+}
+
+/** IA8 (CR21): `session_rev {session_id, rev}`: a change of that session took that revision (one listener: `changes.ts`). */
+export type SessionRev = { session_id: number; rev: number };
+export async function onSessionRev(handler: (event: SessionRev) => void): Promise<UnlistenFn> {
+  return listen<SessionRev>('session_rev', event => handler(event.payload));
 }
 
 /** `research_changed {session_id}`: a research run of that session changed (a step, its state, its writes). */
@@ -19,6 +35,16 @@ export { onIllustrationsChanged } from './illustrations';
 /** Delivers every `camera_status_changed` payload (the new status). */
 export async function onCameraStatus(handler: (status: CameraStatus) => void): Promise<UnlistenFn> {
   return listen<CameraStatus>('camera_status_changed', event => handler(event.payload));
+}
+
+/** CR19 AX1: `capture_not_taken {capture_id}`: the camera did not take the picture of that capture. */
+export async function onCaptureNotTaken(handler: (event: { capture_id: string }) => void): Promise<UnlistenFn> {
+  return listen<{ capture_id: string }>('capture_not_taken', event => handler(event.payload));
+}
+
+/** CR23 MF1: `phone_opened_session {session_id}`: a phone opened (`number`) or left (`null`) the active session. */
+export async function onPhoneOpenedSession(handler: (event: { session_id: number | null }) => void): Promise<UnlistenFn> {
+  return listen<{ session_id: number | null }>('phone_opened_session', event => handler(event.payload));
 }
 
 export async function onFingerprintPending(handler: (event: {fingerprint: string; replace: boolean}) => void): Promise<UnlistenFn> {

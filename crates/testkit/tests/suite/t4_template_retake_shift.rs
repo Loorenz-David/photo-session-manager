@@ -9,7 +9,7 @@ use psm_core::{
             CompositionKind, EditorGeometry, Fingerprint, Frame, FrameSource, Origin, Rect,
         },
         photo::{Classification as C, Photo},
-        template::{PlaceRow, Presets, Template, TemplateView},
+        template::{FramePosition, PlaceRow, Presets, Template, TemplateView},
     },
     ports::{camera::CaptureSink, clock::Clock},
     services::{
@@ -60,6 +60,7 @@ fn chair(a: &TestApp) -> Template {
                 split: true,
                 shape: None,
                 zoom: 20,
+                frame_position: FramePosition::CENTRE,
             },
         )
         .unwrap();
@@ -482,6 +483,7 @@ fn expose(a: &TestApp, at: i64, n: i64) {
             at,
             initiated: ExposureInitiator::App,
             provisional: false,
+            requested_at: None,
         })
         .unwrap();
 }
@@ -537,6 +539,7 @@ fn t4_c4a_the_owners_story() {
                 split: true,
                 shape: None,
                 zoom: 20,
+                frame_position: FramePosition::CENTRE,
             },
         )
         .unwrap();
@@ -564,7 +567,8 @@ fn t4_c4a_the_owners_story() {
         Presets {
             split: true,
             shape: None,
-            zoom: 20
+            zoom: 20,
+            frame_position: FramePosition::CENTRE,
         }
     );
 

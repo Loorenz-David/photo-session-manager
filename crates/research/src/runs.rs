@@ -18,6 +18,7 @@ use crate::{
     job::KIND,
     rules::{
         cost::{day_spend, parse_micro_usd},
+        mentions::legacy_step_text,
         photo_plan::{PhotoCandidate, look_at},
         run_rules::{
             InputSnapshot, MayStart, PrerequisiteInput, StartInput, arranged_queues, first_failing,
@@ -151,10 +152,12 @@ impl ResearchService {
         })
     }
 
+    /// MC-A8's today's spend over the ledger (SP4 v2): the rows the spending report reads, so a
+    /// deleted session or an expired call never lowers it.
     fn today_spend(&self) -> Result<i64> {
         let calls = self
             .store
-            .research_transaction(|tx| store::call_costs(tx.conn()))?;
+            .research_transaction(|tx| store::ledger_costs(tx.conn()))?;
         Ok(day_spend(&calls, self.clock.now_ms(), &chrono::Local))
     }
 
@@ -516,6 +519,31 @@ impl ResearchService {
         Ok(None)
     }
 
+    /// SH4 (CR17, 08A §7 (b)): before a run's form and input snapshots, the item's shop values
+    /// are read again (SH2's precedence), so research sees the shop's value and MC-A1 takes it as
+    /// a proposal's "before". Best effort: a failure starts the run on the local values. One line
+    /// `research.shop_read`; nothing without a configured shop.
+    fn shop_read(&self, run_id: i64, item_id: i64) {
+        let Some(shop) = &self.shop else {
+            return;
+        };
+        let read = psm_core::services::attributes::AttributesService::new(
+            self.store.as_ref(),
+            self.clock.as_ref(),
+            self.integration.as_deref(),
+        )
+        .read_integration_values(Some(shop.adapter()), item_id);
+        let outcome = match read {
+            Ok(psm_core::services::attributes::RemoteRead::Read) => "read",
+            Ok(psm_core::services::attributes::RemoteRead::NotLinked) => "not_linked",
+            Ok(psm_core::services::attributes::RemoteRead::Failed(_)) | Err(_) => "failed",
+        };
+        tracing::info!(
+            target: "psm::research",
+            "research.shop_read run={run_id} outcome={outcome}"
+        );
+    }
+
     /// The start transaction: `running`, `started_at`, the settings, form and input snapshots,
     /// and one `jobs` row of kind `research` whose target is the run. Nothing is written when
     /// another run started first (returns `false`).
@@ -523,6 +551,7 @@ impl ResearchService {
         if run.trigger == RunTrigger::Illustrate {
             return self.start_illustrate(run, settings);
         }
+        self.shop_read(run.id, run.item_id);
         let facts = match &self.shop {
             Some(shop) => shop.facts(self.external_id(run.item_id)?.as_deref())?,
             None => ShopFacts::default(),
@@ -708,8 +737,9 @@ impl ResearchService {
                     seq: s.seq,
                     stage: s.stage,
                     kind: s.kind,
-                    summary: s.summary,
-                    detail: s.detail,
+                    // PM4: a step stored before the mention tokens named its photo by id.
+                    summary: legacy_step_text(&s.summary, &s.photo_ids),
+                    detail: legacy_step_text(&s.detail, &s.photo_ids),
                     source_url: s.source_url,
                     source_title: s.source_title,
                     photo_ids: s.photo_ids,
@@ -730,6 +760,7 @@ impl ResearchService {
             }),
             run: latest.map(|r| RunView {
                 id: r.id,
+                cost_micro_usd: r.cost_micro_usd,
                 state: r.state.as_str().to_owned(),
                 trigger: r.trigger.as_str().to_owned(),
                 stage_reached: r.stage_reached,

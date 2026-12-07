@@ -40,15 +40,29 @@ export function zoomScale(zoom: number): number {
   return 1 / (1 - Math.min(Math.max(zoom, 0), 90) / 100);
 }
 
+/** CR7 FP1: a shot's frame position (% of the room its zoom leaves); `CENTRE` is the default crop. */
+export type FramePosition = { x: number; y: number };
+export const CENTRE: FramePosition = { x: 50, y: 50 };
+
+/**
+ * CR7 FP4: the `transform-origin` that shows the crop at `p`. Scaling about the point at p·V of the
+ * viewport V maps the crop's corner p·(V − V/s) to 0, so the zoomed picture shows exactly that crop.
+ */
+export function cropOrigin(p: FramePosition): string {
+  return `${p.x}% ${p.y}%`;
+}
+
 /**
  * HB6: the point of the full live frame under a tap. The frame is drawn to cover the viewport
- * (cropped on its longer side), then scaled by the zoom about the centre; both are undone here.
+ * (cropped on its longer side), then scaled by the zoom about the crop's origin (CR7 FP4: the
+ * point at `position` % of the viewport; the centre by default); both are undone here.
  */
-export function tapToFrame(local: Point, viewport: Size, frame: Size, zoom: number): Point {
+export function tapToFrame(local: Point, viewport: Size, frame: Size, zoom: number, position: FramePosition = CENTRE): Point {
   const scale = zoomScale(zoom);
+  const origin = { x: (position.x / 100) * viewport.width, y: (position.y / 100) * viewport.height };
   const unzoomed = {
-    x: viewport.width / 2 + (local.x - viewport.width / 2) / scale,
-    y: viewport.height / 2 + (local.y - viewport.height / 2) / scale,
+    x: origin.x + (local.x - origin.x) / scale,
+    y: origin.y + (local.y - origin.y) / scale,
   };
   const cover = Math.max(viewport.width / frame.width, viewport.height / frame.height);
   const drawn = { width: frame.width * cover, height: frame.height * cover };

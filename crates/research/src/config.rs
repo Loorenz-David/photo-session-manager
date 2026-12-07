@@ -16,8 +16,11 @@ use crate::{
     },
 };
 
-/// The version of the instructions each stage sends (part of every unit identity, MC-A7).
-pub const INSTRUCTIONS_VERSION: u32 = 3;
+/// The version of the instructions each stage sends (part of every unit identity, MC-A7). 4: photo
+/// labels and the mention rule (CR3, PM2), so no unit computed before them is reused. 5: one
+/// numbering, every photo the model names is a label (CR4, EK1A); a photo look is reused only from
+/// a run of the same version.
+pub const INSTRUCTIONS_VERSION: u32 = 5;
 
 /// How many photos stage 1 looks at by default (R12·U1).
 pub const DEFAULT_OBSERVE_MAX_PHOTOS: u32 = 8;
@@ -313,6 +316,7 @@ impl Default for CallTimeouts {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ResearchSettings {
+    pub source_link_key: String,
     pub source_wait_seconds: i64,
     /// The shop's designer and maker fields (08A §6), as the owner points them; empty by default
     /// (no field is treated as attribution until chosen).
@@ -453,6 +457,7 @@ fn default_detailed_condition() -> DetailedCondition {
 impl Default for ResearchSettings {
     fn default() -> Self {
         Self {
+            source_link_key: String::new(),
             source_wait_seconds: 120,
             // Owner 2026-11-15: no field is attribution until the owner points at one.
             attribution_keys: Vec::new(),
@@ -587,6 +592,12 @@ pub fn validate(value: &serde_json::Value) -> Result<(), String> {
     let Some(object) = value.as_object() else {
         return Err("research settings must be an object".to_owned());
     };
+    if object
+        .get("source_link_key")
+        .is_some_and(|v| !v.is_string())
+    {
+        return Err("source_link_key must be text".to_owned());
+    }
     let money = |field: &str, value: &Json| -> Result<(), String> {
         match value.as_str().and_then(crate::rules::cost::parse_micro_usd) {
             Some(_) => Ok(()),
@@ -660,4 +671,19 @@ pub fn validate(value: &serde_json::Value) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod cr2_tests {
+    use super::*;
+    #[test]
+    fn cr2_c8d_source_link_key_is_text() {
+        assert!(
+            validate(&serde_json::json!({"source_link_key": 5}))
+                .unwrap_err()
+                .contains("source_link_key")
+        );
+        assert!(validate(&serde_json::json!({"source_link_key": ""})).is_ok());
+        assert!(validate(&serde_json::json!({"source_link_key": "custom.sources"})).is_ok());
+    }
 }

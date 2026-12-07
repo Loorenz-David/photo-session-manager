@@ -47,7 +47,8 @@ export class ApiError extends Error {
   }
 }
 
-export type Hello = { api: number; pairing: { id: number; name: string }; mac_name: string; features: string[] };
+/** RQ4: `boot` names the server's start (a different one: the Mac relaunched and forgot its request ids); absent from an older Mac. */
+export type Hello = { api: number; pairing: { id: number; name: string }; mac_name: string; features: string[]; boot?: string };
 /**
  * PH6 `Image`. `ratio` null = the photo keeps the camera's own shape. PH6a: `preview` is null while
  * the Mac has no preview file to serve, otherwise a token that changes whenever that file does.
@@ -63,7 +64,24 @@ export type PhoneImage = {
    * be reframed yet.
    */
   composition?: PhoneComposition | null;
+  /**
+   * CR14 QP4: the picture served is the photo's quick picture (the live frame at the exposure): it shows under the
+   * loading sweep until Capture One's preview replaces it. Absent from an older Mac.
+   */
+  quick?: boolean;
+  /** CR16 QF3: the exposure of the photo's delivery (`null`: none, e.g. an import; absent from an older Mac). */
+  exposure_id?: number | null;
 };
+/**
+ * CR14 QP3: a shot's quick picture on the Mac (`/exposures/<exposure_id>/quick?v=<v>`). CR16 QF3: the framing on it
+ * (its saved values, else the framing its photo would get at arrival) on the quick frame, and its revision (0 before
+ * any save); absent from an older Mac.
+ */
+export type QuickRef = { exposure_id: number; v: string; revision?: number; composition?: PhoneComposition | null };
+/** CR14 QP7: the phone's own last drawn frame (an object URL), shown on the shot its shutter fired until the Mac's picture has loaded. */
+export type LocalPicture = { local: string };
+/** What a shot on its way shows: the Mac's quick picture or the phone's own frame. */
+export type WaitingPicture = QuickRef | LocalPicture;
 /**
  * PH6c: a composition as the Mac stores it, in its own spellings (`normal`/`split`; `original`,
  * `1:1`, `4:5`, `3:2`, `2:3`, `16:9`, `free`; `named`/`turned`; `none`/`horizontal`), so the values go
@@ -89,15 +107,27 @@ export type PhoneShot = {
   ratio: number | null;
   split: boolean;
   zoom: number;
+  /** CR7 FP4: where the zoomed crop sits, % of the room the zoom leaves (50/50 = centred). */
+  frame_position: { x: number; y: number };
   example: boolean;
+  /** SY4: the example file's version (`&v=` of its URL); `null` or absent without one, or from an older Mac. */
+  example_version?: string | null;
   photo: PhoneImage | null;
   /** PH6b: no photo yet, and a reported shutter whose photo is on its way is bound to this shot. */
   incoming: boolean;
+  /** CR14 QP3: that shutter's quick picture (non-null only while `incoming`); QP7: or the phone's own frame. */
+  quick?: WaitingPicture | null;
+  /**
+   * CR19 AX2 (phone-only, never on the wire): a capture of the phone names this shot and the camera has not reported
+   * its exposure yet. Shown as waiting; never counted in `taken`.
+   */
+  taking?: true;
 };
 export type PhoneCurrent = { kind: 'shot'; container_id: number } | { kind: 'free' };
 export type PhoneSession = {
   id: number;
-  item: { name: string; sku: string; article_number: string | null };
+  /** CR8 RU7: `item_type` is the item's type (`""` for Unassigned). */
+  item: { name: string; sku: string; article_number: string | null; item_type: string };
   templated: boolean;
   /** `null` for an untemplated session. */
   current: PhoneCurrent | null;
@@ -112,10 +142,17 @@ export type PhoneSession = {
    * without a template (`extras`), the Condition images in a templated one (`condition`).
    */
   incoming: { extras: number; condition: number };
+  /** CR14 QP3: each of those waiting tiles' quick picture, in exposure order (QP7: or the phone's own frame). */
+  incoming_quick?: { extras: (WaitingPicture | null)[]; condition: (WaitingPicture | null)[] };
   /** PH6c: the Mac's `default_shape` setting (what Reset frames with); absent = `1:1`. */
   default_shape?: string;
+  /** CR8 RU7: the property rule in use (its name); `null` = the type's template, or untemplated. */
+  rule: string | null;
 };
-export type PhoneSessionView = { session: PhoneSession | null };
+/** SY2: `rev` is the Mac's session revision the view holds (absent from an older Mac). */
+export type PhoneSessionView = { session: PhoneSession | null; rev?: number };
+/** SY2: what an action answers besides its own fields: the revision and the session after it (absent from an older Mac). */
+export type ActionAnswer = { rev?: number; session?: PhoneSession | null };
 /** PH4 `POST /photos/<id>/move` targets. */
 export type MoveTarget =
   | { kind: 'container'; container_id: number }
@@ -128,10 +165,16 @@ export type MoveTarget =
   /** PH4a: the same among the Condition images. */
   | { kind: 'condition_insert'; index: number };
 
-async function request<T>(method: 'GET' | 'POST', path: string, token: string, body?: unknown): Promise<T> {
+/** RQ1: the header an action's request id travels in (the bodies are unchanged). */
+export const REQUEST_HEADER = 'X-PSM-Request';
+
+async function request<T>(method: 'GET' | 'POST', path: string, token: string, body?: unknown, requestId?: string, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const response = await fetch(`${API}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (requestId !== undefined) headers[REQUEST_HEADER] = requestId;
+  const init: RequestInit = { method, headers, body: body === undefined ? undefined : JSON.stringify(body) };
+  if (signal !== undefined) init.signal = signal;
+  const response = await fetch(`${API}${path}`, init);
   if (response.status === 401) throw new Unpaired('pairing_unknown');
   if (!response.ok) {
     let code = 'internal';
@@ -148,22 +191,29 @@ async function request<T>(method: 'GET' | 'POST', path: string, token: string, b
 
 export const hello = (token: string) => request<Hello>('GET', '/hello', token);
 export const session = (token: string) => request<PhoneSessionView>('GET', '/session', token);
-export const capture = (token: string, session_id: number) => request<{ capture_id: string }>('POST', '/capture', token, { session_id });
+/** Every action wrapper takes the action's request id (RQ1, PL4): a resend with the same id is done once. */
+/**
+ * CR15 SF3, SF5, SF6: the shutter names the shot the person saw as current (`{container_id: null}` = Free), the press in
+ * the Mac's clock (`tapped_at`, `null` while no clock offset is known) and the phone's wait from the press to this
+ * request (`wait_ms`). The answer is `{capture_id, rev}` (no session, SF2).
+ */
+export const capture = (token: string, session_id: number, shot: { container_id: number | null }, tapped_at: number | null, wait_ms: number, requestId: string) =>
+  request<{ capture_id: string } & ActionAnswer>('POST', '/capture', token, { session_id, shot, tapped_at, wait_ms }, requestId);
 export const focus = (token: string, session_id: number, x: number, y: number) =>
   request<{ focus_id: string }>('POST', '/focus', token, { session_id, x, y });
 export const focusClear = (token: string, session_id: number) => request<{ focus_id: string }>('POST', '/focus/clear', token, { session_id });
 /** `container_id` null = Free shot (Condition in a templated session, card LV7). */
-export const setCurrent = (token: string, session_id: number, container_id: number | null) =>
-  request<unknown>('POST', '/current', token, { session_id, container_id });
-export const retake = (token: string, session_id: number, container_id: number) =>
-  request<unknown>('POST', '/retake', token, { session_id, container_id });
-export const movePhoto = (token: string, photo_id: number, session_id: number, target: MoveTarget) =>
-  request<unknown>('POST', `/photos/${photo_id}/move`, token, { session_id, target });
+export const setCurrent = (token: string, session_id: number, container_id: number | null, requestId: string) =>
+  request<ActionAnswer>('POST', '/current', token, { session_id, container_id }, requestId);
+export const retake = (token: string, session_id: number, container_id: number, requestId: string) =>
+  request<ActionAnswer>('POST', '/retake', token, { session_id, container_id }, requestId);
+export const movePhoto = (token: string, photo_id: number, session_id: number, target: MoveTarget, requestId: string) =>
+  request<ActionAnswer>('POST', `/photos/${photo_id}/move`, token, { session_id, target }, requestId);
 /** PH4a: the swipe to Main or to Condition (and a drop into the other group); the Mac decides what that changes. */
-export const classifyPhoto = (token: string, photo_id: number, session_id: number, to: 'main' | 'condition') =>
-  request<unknown>('POST', `/photos/${photo_id}/classify`, token, { session_id, to });
-export const deletePhoto = (token: string, photo_id: number, session_id: number) =>
-  request<unknown>('POST', `/photos/${photo_id}/delete`, token, { session_id });
+export const classifyPhoto = (token: string, photo_id: number, session_id: number, to: 'main' | 'condition', requestId: string) =>
+  request<ActionAnswer>('POST', `/photos/${photo_id}/classify`, token, { session_id, to }, requestId);
+export const deletePhoto = (token: string, photo_id: number, session_id: number, requestId: string) =>
+  request<ActionAnswer>('POST', `/photos/${photo_id}/delete`, token, { session_id }, requestId);
 /** PH4b `values`: a framing in the Mac's spellings (what `PhoneComposition` carries, without its frame and state). */
 export type CompositionValuesBody = Pick<PhoneComposition, 'kind' | 'shape' | 'orientation' | 'quarter_turns' | 'flip' | 'straighten' | 'rect'>;
 /**
@@ -171,11 +221,80 @@ export type CompositionValuesBody = Pick<PhoneComposition, 'kind' | 'shape' | 'o
  * only if its framing is still that one (else 409 `composition_changed`), validates as for its own
  * editor (400 `composition_invalid`) and answers the new revision.
  */
-export const saveComposition = (token: string, photo_id: number, session_id: number, revision: number, values: CompositionValuesBody) =>
-  request<{ revision: number }>('POST', `/photos/${photo_id}/composition`, token, { session_id, revision, values });
+export const saveComposition = (token: string, photo_id: number, session_id: number, revision: number, values: CompositionValuesBody, requestId: string, madeOn?: { w: number; h: number }) =>
+  request<{ revision: number } & ActionAnswer>('POST', `/photos/${photo_id}/composition`, token, madeOn ? { session_id, revision, values, made_on: madeOn } : { session_id, revision, values }, requestId);
 /** PH4b: Done after Reset: the Mac's own default framing, behind the same revision check. */
-export const resetComposition = (token: string, photo_id: number, session_id: number, revision: number) =>
-  request<{ revision: number }>('POST', `/photos/${photo_id}/composition/reset`, token, { session_id, revision });
+export const resetComposition = (token: string, photo_id: number, session_id: number, revision: number, requestId: string) =>
+  request<{ revision: number } & ActionAnswer>('POST', `/photos/${photo_id}/composition/reset`, token, { session_id, revision }, requestId);
+/**
+ * CR16 QF4: Done in the reframe editor opened on a quick picture: saved on the exposure (before its photo), or on its
+ * photo once it arrived unless the photo's framing changed since (409 `composition_changed`); the answer's `revision`
+ * is the held one, or the photo's.
+ */
+export const exposureCompositionSave = (token: string, exposure_id: number, session_id: number, revision: number, values: CompositionValuesBody, requestId: string) =>
+  request<{ revision: number } & ActionAnswer>('POST', `/exposures/${exposure_id}/composition`, token, { session_id, revision, values }, requestId);
+/** CR16 QF4: Done after Reset on a quick picture: the Mac's default framing, behind the same revision check. */
+export const exposureCompositionReset = (token: string, exposure_id: number, session_id: number, revision: number, requestId: string) =>
+  request<{ revision: number } & ActionAnswer>('POST', `/exposures/${exposure_id}/composition/reset`, token, { session_id, revision }, requestId);
+
+/**
+ * CR23 SX2–SX4 (§4.22): one session as the Sessions screen lists it. `cover` is the cover thumbnail's version (`null`:
+ * none to show); `photos` counts the session's photos that are not denied.
+ */
+export type SessionRow = { id: number; sku: string; title: string; item_type: string; photos: number; published: boolean; arranged: boolean; cover: string | null };
+/** CR23 SX3: one page of the open sessions. */
+export type SessionsPage = { rows: SessionRow[]; page: number; pages: number };
+/** CR23 SX3: the open sessions, page `page` (from 1). */
+export const sessionsPage = (token: string, page: number, signal?: AbortSignal) =>
+  request<SessionsPage>('GET', `/sessions?page=${page}`, token, undefined, undefined, signal);
+/** CR23 SX2: the sessions whose item's SKU, title or barcode holds `q`. */
+export const searchSessions = (token: string, q: string, signal?: AbortSignal) =>
+  request<{ rows: SessionRow[] }>('GET', `/sessions/search?q=${encodeURIComponent(q)}`, token, undefined, undefined, signal);
+/** CR23 SX5: opens session `session_id` (not guarded by the active session: it chooses it). */
+export const openSession = (token: string, session_id: number, requestId: string) =>
+  request<{ ok: true } & ActionAnswer>('POST', `/sessions/${session_id}/open`, token, undefined, requestId);
+/** CR23 SX6: back to no session, while `session_id` is the active one. */
+export const leaveSession = (token: string, session_id: number, requestId: string) =>
+  request<{ ok: true } & ActionAnswer>('POST', '/session/leave', token, { session_id }, requestId);
+/** CR23 SX6: the active session `session_id` marked arranged (research queued), then left. */
+export const finishSession = (token: string, session_id: number, requestId: string) =>
+  request<{ research_queued: boolean } & ActionAnswer>('POST', '/session/finish', token, { session_id }, requestId);
+/**
+ * CR24 SX8 (§4.22): an item a session can be started for: a Mac item without a session (`kind: "item"`, `item_id`) or a
+ * shop product not yet on the Mac (`kind: "shop"`, `external_id`).
+ */
+export type ItemHit = { kind: 'item' | 'shop'; item_id?: number; external_id?: string; sku: string; title: string; item_type: string; barcode: string | null };
+/** CR24 SX9: where a started session's item comes from. */
+export type StartFrom =
+  | { kind: 'shop'; external_id: string }
+  | { kind: 'item'; item_id: number }
+  | { kind: 'new'; sku: string; title: string; item_type: string };
+/** CR24 SX10: one set field (`kind`: choice, choices, boolean, integer, decimal, text, other); `value` the item's (`null`: none). */
+export type FieldView = { key: string; label: string; kind: string; choices: string[]; unit: string | null; value: unknown };
+/** CR24 SX9: what a start did (`opened: false`: the set-fields step shows `fields` and `set_in_use`). */
+export type Started = { session_id: number; opened: boolean; fields: FieldView[]; set_in_use: string | null };
+/** CR24 SX8: the New item sheet's facts (`types_failed`: the shop's types could not be read). */
+export type NewItem = { sku: string | null; types: string[]; types_failed: boolean };
+/** CR24 SX8: the Mac's items without a session whose SKU, title or barcode holds `q`. */
+export const searchItems = (token: string, q: string, signal?: AbortSignal) =>
+  request<{ items: ItemHit[] }>('GET', `/items/search?q=${encodeURIComponent(q)}`, token, undefined, undefined, signal);
+/** CR24 SX8, SH5: the shop's products (by SKU, title or barcode) not yet on the Mac. */
+export const searchShop = (token: string, q: string, signal?: AbortSignal) =>
+  request<{ items: ItemHit[] }>('GET', `/items/search/shop?q=${encodeURIComponent(q)}`, token, undefined, undefined, signal);
+/** CR24 SX8: the next free SKU and the shop's types. */
+export const newItem = (token: string, signal?: AbortSignal) => request<NewItem>('GET', '/items/new', token, undefined, undefined, signal);
+/** CR24 SX9: a session started for `from` (opened at once when no set field is needed). */
+export const startSession = (token: string, from: StartFrom, requestId: string) =>
+  request<Started & ActionAnswer>('POST', '/sessions/start', token, { from, open_when_no_fields: true }, requestId);
+/** CR24 SX10: a session's set fields and the set in use. */
+export const sessionFields = (token: string, session_id: number) =>
+  request<{ fields: FieldView[]; set_in_use: string | null }>('GET', `/sessions/${session_id}/fields`, token);
+/** CR24 SX10: one set field written (`null` clears it); the answer is the field and the set in use after it. */
+export const setField = (token: string, session_id: number, key: string, value: unknown, requestId: string) =>
+  request<{ field: FieldView; set_in_use: string | null } & ActionAnswer>('POST', `/sessions/${session_id}/fields/${encodeURIComponent(key)}`, token, { value }, requestId);
+/** CR23 SX4: a session's cover thumbnail; `v` names the file, so the phone may keep it (SY4). */
+export const coverUrl = (token: string, session_id: number, v: string) =>
+  `${API}/sessions/${session_id}/cover?v=${encodeURIComponent(v)}&pair=${encodeURIComponent(token)}`;
 
 /**
  * The photo's preview as the Mac shows it, or `null` while the Mac has none to serve (PH6a: never
@@ -189,8 +308,17 @@ export function previewUrl(token: string, image: PhoneImage, attempt = 0): strin
   const url = `${API}/photos/${image.photo_id}/preview?pair=${encodeURIComponent(token)}&v=${encodeURIComponent(image.preview)}`;
   return attempt > 0 ? `${url}&try=${attempt}` : url;
 }
-/** The container's template example as stored (black and white is the phone's own display filter, H3). */
-export const exampleUrl = (token: string, container_id: number) => `${API}/containers/${container_id}/example?pair=${encodeURIComponent(token)}`;
+/**
+ * The container's template example as stored (black and white is the phone's own display filter, H3).
+ * SY4: with its `version`, the URL names that file, so the phone may keep it.
+ */
+export const exampleUrl = (token: string, container_id: number, version?: string | null) =>
+  `${API}/containers/${container_id}/example?pair=${encodeURIComponent(token)}${typeof version === 'string' ? `&v=${encodeURIComponent(version)}` : ''}`;
+/** CR14 QP3: a shot's quick picture on the Mac; `v` names the file, so the phone may keep it (SY4). */
+export const quickUrl = (token: string, ref: QuickRef) =>
+  `${API}/exposures/${ref.exposure_id}/quick?pair=${encodeURIComponent(token)}&v=${encodeURIComponent(ref.v)}`;
+/** The address of what a shot on its way shows: the Mac's quick picture, or the phone's own frame (QP7). */
+export const waitingUrl = (token: string, picture: WaitingPicture) => ('local' in picture ? picture.local : quickUrl(token, picture));
 /** PH5: the socket's address follows the page's scheme (`ws:` from `http:`, `wss:` from `https:`). */
 export const socketUrl = (token: string) =>
   `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}${API}/ws?pair=${encodeURIComponent(token)}`;

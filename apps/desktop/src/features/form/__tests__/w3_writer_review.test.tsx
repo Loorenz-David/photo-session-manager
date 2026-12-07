@@ -72,11 +72,11 @@ function form(details: FormField[], condition: FormField[] = [], product: FormFi
   return { item_id: ITEM.id, item_type_from_integration: false, groups: [g('details', details), g('condition', condition), g('product', product)] };
 }
 function research(): ResearchStatus {
-  return { reason: null, run: { id: 1, state: 'finished', trigger: 'arranged', stage_reached: null, error: null }, steps: [], fields_filled: 0, to_review: 0, can_run: true, wait_ends_at: null, queue: null };
+  return { reason: null, run: { id: 1, cost_micro_usd: 0, state: 'finished', trigger: 'arranged', stage_reached: null, error: null }, steps: [], fields_filled: 0, to_review: 0, can_run: true, wait_ends_at: null, queue: null };
 }
 function writer(extra: Partial<WriterStatus> = {}): WriterStatus {
   return {
-    reason: null, run: { id: 9, state: 'finished', trigger: 'write', stage_reached: 'write', error: null }, texts: [], attempts: [], regenerated: [],
+    reason: null, run: { id: 9, cost_micro_usd: 0, state: 'finished', trigger: 'write', stage_reached: 'write', error: null }, texts: [], attempts: [], regenerated: [],
     findings: [], steps: [], cost_micro_usd: 0, inputs: { fields: 0, note: 0, listings: [] }, stale_main: false, stale_condition: false, can_write: true, finished_at: null, not_offered: [],
     ...extra,
   };
@@ -132,7 +132,7 @@ it('w3_c8b_a_dismissed_note_leaves_after_the_re_read', async () => {
 
 it('w3_c8c_while_the_writer_writes_the_tab_says_so', async () => {
   vi.mocked(getForm).mockResolvedValue(form([field(def('designer', 'Designer', 'details'), ai('designer', 'Børge Mogensen', { ai_status: 'accepted' }))]));
-  vi.mocked(writerStatus).mockResolvedValue(writer({ run: { id: 9, state: 'running', trigger: 'write', stage_reached: null, error: null } }));
+  vi.mocked(writerStatus).mockResolvedValue(writer({ run: { id: 9, cost_micro_usd: 0, state: 'running', trigger: 'write', stage_reached: null, error: null } }));
   const region = await openReviewTab();
   expect(await within(region).findByText('Writing texts…')).toBeInTheDocument();
   // The tab's empty reason names the writer as the cause.
@@ -152,7 +152,7 @@ it('w3_c9a_a_description_shows_its_previous_text_and_every_suggested_paragraph_a
   expect(within(row).getByText('A dining chair in solid beech.')).toBeInTheDocument();
   expect(within(row).getByText('We cleaned and oiled the frame.')).toBeInTheDocument();
   fireEvent.click(within(row).getByRole('button', { name: 'Accept' }));
-  await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledWith(ITEM.id, 'product.description'));
+  await waitFor(() => expect(acceptSuggestion).toHaveBeenCalledWith(ITEM.id, 'product.description', expect.any(String)));
   expect(acceptSuggestion).toHaveBeenCalledTimes(1);
 });
 

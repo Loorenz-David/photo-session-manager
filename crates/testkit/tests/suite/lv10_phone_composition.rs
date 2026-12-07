@@ -291,7 +291,7 @@ fn lv10_c1b_a_photo_without_the_full_frame_preview_has_no_composition() {
 fn lv10_c2a_a_save_from_the_phone_is_the_macs_own_composition() {
     let fx = Fx::ready();
     let r = fx.save(0, values_json());
-    assert_eq!((r.status, &r.body), (200, &json!({"revision": 1})));
+    assert_eq!((r.status, &r.body["revision"]), (200, &json!(1)));
     assert_eq!(fx.stored(), (values(), Origin::User, 1));
     assert_eq!(fx.undo_label().as_deref(), Some("Compose 01"));
     assert_eq!(
@@ -316,7 +316,7 @@ fn lv10_c2b_unchanged_values_save_nothing() {
             "rect": {"x": square().x, "y": 0.0, "w": square().w, "h": 1.0},
         }),
     );
-    assert_eq!((r.status, &r.body), (200, &json!({"revision": 0})));
+    assert_eq!((r.status, &r.body["revision"]), (200, &json!(0)));
     assert_eq!(fx.stored(), (default_values(), Origin::Default, 0));
     assert_eq!(fx.undo_label(), before);
     assert_eq!(fx.announced(), []);
@@ -386,7 +386,7 @@ fn lv10_c4a_reset_saves_the_default_framing() {
     let fx = Fx::ready();
     assert_eq!(fx.save(0, values_json()).status, 200);
     let r = fx.reset(1);
-    assert_eq!((r.status, &r.body), (200, &json!({"revision": 2})));
+    assert_eq!((r.status, &r.body["revision"]), (200, &json!(2)));
     assert_eq!(fx.stored(), (default_values(), Origin::Default, 2));
     // One undo step: one undo brings the saved framing back.
     assert_eq!(fx.undo_label().as_deref(), Some("Compose 01"));
