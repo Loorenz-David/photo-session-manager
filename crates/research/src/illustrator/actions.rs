@@ -697,7 +697,8 @@ impl ResearchService {
     /// settings screen can show. Returns the SHA-256; saving it into `style.examples` is the
     /// caller's settings write.
     pub fn illustrator_example_add(&self, path: &std::path::Path) -> Result<String> {
-        let bytes = std::fs::read(path).map_err(|e| Error::InvalidValue(format!("example: {e}")))?;
+        let bytes =
+            std::fs::read(path).map_err(|e| Error::InvalidValue(format!("example: {e}")))?;
         let ext = match image::guess_format(&bytes) {
             Ok(image::ImageFormat::Png) => "png",
             Ok(image::ImageFormat::Jpeg) => "jpg",

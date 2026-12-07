@@ -743,7 +743,10 @@ fn id3_c17b_cancel_the_first_drawing_of_a_view() {
     assert_eq!(s.run().state, RunState::Queued);
     assert!(s.illustrations().is_empty(), "no illustration row yet");
     let card = svc(&s).illustrations_list(s.h.session_id).unwrap().cards[0].clone();
-    assert_eq!((card.state.as_str(), card.illustration_id), ("drawing", None));
+    assert_eq!(
+        (card.state.as_str(), card.illustration_id),
+        ("drawing", None)
+    );
     assert_eq!(card.source_photo_id, Some(photo));
     svc(&s)
         .illustration_cancel_source(s.h.session_id, photo)
@@ -782,7 +785,10 @@ fn id3_c23_points_get_is_in_the_frame_points_set_takes() {
     assert!(near(line.a, (0.7, 0.41)), "{:?}", line.a);
     assert!(near(line.b, (0.7, 0.92)), "{:?}", line.b);
     assert_eq!(line.origin.as_deref(), Some("human"));
-    assert_eq!(after.drawing_path, before.drawing_path, "the drawing layer did not change");
+    assert_eq!(
+        after.drawing_path, before.drawing_path,
+        "the drawing layer did not change"
+    );
 
     let view = svc(&s).illustrations_list(s.h.session_id).unwrap();
     assert_eq!(view.item_type, TYPE);
@@ -815,7 +821,10 @@ fn id3_c13b_style_example_stored_and_listed() {
     let name = svc(&s).illustrator_example_add(&file).unwrap();
     assert_eq!(name, sha(&bytes));
     assert!(svc(&s).files().exists(&name));
-    assert!(svc(&s).illustrator_examples().unwrap().is_empty(), "not saved yet");
+    assert!(
+        svc(&s).illustrator_examples().unwrap().is_empty(),
+        "not saved yet"
+    );
     *s.h.ill.settings.lock().unwrap() =
         Some(json!({"prices": prices(), "style": {"examples": [name]}}));
     let listed = svc(&s).illustrator_examples().unwrap();
