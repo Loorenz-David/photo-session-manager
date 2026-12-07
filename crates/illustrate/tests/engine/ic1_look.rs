@@ -47,6 +47,32 @@ fn encoded(c: &image::RgbaImage) -> image::RgbaImage {
 fn luminance(p: &[u8; 4]) -> u32 {
     (2126 * p[0] as u32 + 7152 * p[1] as u32 + 722 * p[2] as u32) / 10000
 }
+fn svg_paths(svg: &str) -> Vec<(String, String, Option<String>)> {
+    svg.split("<path ")
+        .skip(1)
+        .filter_map(|path| {
+            let tag = path.split_once("/>")?.0;
+            let attr = |name: &str| {
+                let key = format!("{name}=\"");
+                let start = tag.match_indices(&key).find_map(|(start, _)| {
+                    (start == 0 || tag.as_bytes()[start - 1].is_ascii_whitespace())
+                        .then_some(start + key.len())
+                })?;
+                Some(tag[start..].split_once('"')?.0.to_string())
+            };
+            Some((attr("stroke")?, attr("d")?, attr("data-line-id")))
+        })
+        .collect()
+}
+fn path_points(d: &str) -> ((f64, f64), (f64, f64)) {
+    let values: Vec<f64> = d
+        .split(|c: char| !c.is_ascii_digit() && c != '.' && c != '-')
+        .filter(|value| !value.is_empty())
+        .map(|value| value.parse().unwrap())
+        .collect();
+    assert_eq!(values.len(), 4, "expected one straight path: {d}");
+    ((values[0], values[1]), (values[2], values[3]))
+}
 #[test]
 fn ic1_c1a_outline_survives() {
     for name in ["sideboard_front", "dchairA_side", "easychair_main"] {
@@ -158,12 +184,84 @@ fn ic1_c2c_slash_ticks_and_gap() {
         true,
         c.silhouette.bbox().unwrap(),
     );
+    let paths = svg_paths(&svg);
+    let ticks: Vec<_> = paths
+        .iter()
+        .filter(|(stroke, _, _)| stroke == LineStyle::TICK)
+        .collect();
+    assert_eq!(ticks.len(), 4, "{paths:?}");
+    let metric = Metrics::for_drawing(c.drawing.width(), c.drawing.height());
+    for (_, d, _) in ticks {
+        let (a, b) = path_points(d);
+        let dx = (b.0 - a.0).abs();
+        let dy = (b.1 - a.1).abs();
+        assert!((dx - dy).abs() <= 0.01, "tick is not a slash: {d}");
+        assert!(
+            ((dx.hypot(dy)) - 2.0 * metric.tick * 2.0_f64.sqrt()).abs() <= 1.0,
+            "tick length: {d}"
+        );
+    }
+    let line_paths: Vec<_> = paths
+        .iter()
+        .filter(|(stroke, _, _)| stroke == LineStyle::LINE)
+        .collect();
+    let horizontal: Vec<_> = line_paths
+        .iter()
+        .filter_map(|(_, d, _)| {
+            let (a, b) = path_points(d);
+            let expected_y = c.silhouette.bbox().unwrap().y1 as f64
+                + canvas_margin(c.drawing.width(), c.drawing.height(), &ls) as f64
+                + Metrics::for_drawing(c.drawing.width(), c.drawing.height()).base;
+            ((a.1 - b.1).abs() < 0.01 && (a.1 - expected_y).abs() < 0.01).then_some((
+                a.0.min(b.0),
+                a.0.max(b.0),
+                a.1,
+            ))
+        })
+        .collect();
+    let vertical: Vec<_> = line_paths
+        .iter()
+        .filter_map(|(_, d, _)| {
+            let (a, b) = path_points(d);
+            let expected_x = c.silhouette.bbox().unwrap().x1 as f64
+                + canvas_margin(c.drawing.width(), c.drawing.height(), &ls) as f64
+                + Metrics::for_drawing(c.drawing.width(), c.drawing.height()).base;
+            ((a.0 - b.0).abs() < 0.01 && (a.0 - expected_x).abs() < 0.01).then_some((
+                a.1.min(b.1),
+                a.1.max(b.1),
+                a.0,
+            ))
+        })
+        .collect();
     assert_eq!(
-        svg.matches(&format!("stroke=\"{}\"", LineStyle::TICK))
-            .count(),
-        4
+        horizontal.len(),
+        2,
+        "horizontal dimension is not split: {horizontal:?}"
     );
-    assert!(!svg.contains("L0 0 L"));
+    assert_eq!(
+        vertical.len(),
+        2,
+        "vertical dimension is not split: {vertical:?}"
+    );
+    let text_x: f64 = svg
+        .split("<text ")
+        .nth(1)
+        .unwrap()
+        .split("x=\"")
+        .nth(1)
+        .unwrap()
+        .split_once('"')
+        .unwrap()
+        .0
+        .parse()
+        .unwrap();
+    let mut horizontal = horizontal;
+    horizontal.sort_by(|a, b| a.0.total_cmp(&b.0));
+    assert!(horizontal[0].1 < text_x && text_x < horizontal[1].0);
+    assert!(
+        horizontal[1].0 > horizontal[0].1,
+        "no number gap: {horizontal:?}"
+    );
     assert_eq!(svg.matches("data-line-id=").count(), 2);
     assert_eq!(svg.matches("<text ").count(), 2);
 }
@@ -182,24 +280,73 @@ fn ic1_c2d_vertical_label_bottom_to_top() {
     assert!(svg.contains("rotate(-90 "));
 }
 #[test]
-fn ic1_c3a_duplicate_place_stacks_without_mutating_spec() {
+fn ic1_c3a_extent_and_gap_stack_and_compose_clears_the_drawn_row() {
     let c = clear_white(&full("sideboard_front", "v2"));
     let mut ls = lines(&c, false);
+    ls[1].spec.id = "gap".into();
+    ls[1].spec.rule = Rule::Gap {
+        at: 0.5,
+        pick: psm_illustrate::lines::GapPick::Widest,
+    };
     ls[1].spec.side = Side::Bottom;
     ls[1].spec.row = 0;
-    ls[1].placement = place(&c.silhouette, &ls[1].spec, &SpotMap::new(), None);
-    let before = ls[1].spec.row;
+    let mut gap_ends = match &ls[0].placement {
+        Placement::Placed(ends) => ends.clone(),
+        Placement::Unplaced(_) => unreachable!(),
+    };
+    gap_ends.b.0 = gap_ends.a.0 + (gap_ends.b.0 - gap_ends.a.0) * 0.45;
+    ls[1].placement = Placement::Placed(gap_ends);
+    let margin = canvas_margin(c.drawing.width(), c.drawing.height(), &ls);
+    let metric = Metrics::for_drawing(c.drawing.width(), c.drawing.height());
     let svg = line_svg(
         c.drawing.width(),
         c.drawing.height(),
-        200,
+        margin,
         &ls,
         true,
         c.silhouette.bbox().unwrap(),
     );
-    assert!(svg.contains("data-line-id=\"height\""));
-    assert_eq!(ls[1].spec.row, before);
-    assert_eq!(psm_illustrate::layer::stacked_rows(&ls), [0, 1]);
+    let paths = svg_paths(&svg);
+    for (id, row) in [("width", 0.0), ("gap", 1.0)] {
+        let (_, d, _) = paths
+            .iter()
+            .find(|(_, _, line_id)| line_id.as_deref() == Some(id))
+            .unwrap_or_else(|| panic!("missing {id}: {paths:?}"));
+        let (a, _) = path_points(d);
+        let expected = c.silhouette.bbox().unwrap().y1 as f64
+            + margin as f64
+            + metric.base
+            + metric.step * row;
+        assert!(
+            (a.1 - expected).abs() < 0.01,
+            "{id} at {}, expected {expected}",
+            a.1
+        );
+    }
+    let out = encoded(&compose(&c.drawing, &ls, ComposeOptions::default()));
+    let width_layout = psm_illustrate::lines::layout(
+        match &ls[0].placement {
+            Placement::Placed(ends) => ends,
+            _ => unreachable!(),
+        },
+        &ls[0].spec,
+        c.silhouette.bbox().unwrap(),
+        &metric,
+    );
+    let sx = out.width() as f64 / (c.drawing.width() + margin * 2) as f64;
+    let sy = out.height() as f64 / (c.drawing.height() + margin * 2) as f64;
+    let y = ((width_layout.line.0.1 + margin as f64) * sy).round() as u32;
+    let x0 = ((width_layout.line.0.0 + margin as f64) * sx).round() as u32;
+    let x1 = ((width_layout.line.1.0 + margin as f64) * sx).round() as u32;
+    let mid = (x0 + x1) / 2;
+    for x in x0..=x1 {
+        if (x as i64 - mid as i64).abs() > 170 {
+            assert!(
+                near_colour(&out, x, y, [200, 193, 185, 255], false),
+                "extent row x={x}"
+            );
+        }
+    }
 }
 #[test]
 fn ic1_c3d_unplaced_does_not_take_row() {
@@ -332,23 +479,105 @@ fn ic1_c2b_number_on_line_and_in_gap() {
 }
 #[test]
 fn ic1_c2e_highlight_all_and_none() {
-    let (selected, _, _, _) = fixture_line_image("sideboard_front", true);
-    let (normal, _, _, _) = fixture_line_image("sideboard_front", false);
-    let (x0, x1, y, _, _) = line_geometry(&selected, "sideboard_front");
-    let mid = (x0 + x1) / 2;
-    for x in x0..=x1 {
-        if (x as i64 - mid as i64).abs() > 170 {
-            assert!(near_colour(&selected, x, y, [178, 107, 57, 255], false));
+    for name in [
+        "cabinet_front",
+        "cabinet_open",
+        "cabinet_side",
+        "chest_front",
+        "chest_side",
+        "dchairA_main",
+        "dchairA_side",
+        "dchairB_main",
+        "dchairB_side",
+        "easychair_main",
+        "easychair_side",
+        "sideboard_front",
+        "sideboard_side",
+        "table_extended",
+        "table_main",
+    ] {
+        let c = clear_white(&drawing(name));
+        let ls = lines(&c, true);
+        let margin = canvas_margin(c.drawing.width(), c.drawing.height(), &ls);
+        let selected = encoded(&compose(&c.drawing, &ls, ComposeOptions::default()));
+        let normal = encoded(&compose(
+            &c.drawing,
+            &lines(&c, false),
+            ComposeOptions::default(),
+        ));
+        assert!(
+            normal.pixels().all(|p| p.0 != [178, 107, 57, 255]),
+            "{name}: unselected highlight"
+        );
+        let sx = selected.width() as f64 / (c.drawing.width() + margin * 2) as f64;
+        let sy = selected.height() as f64 / (c.drawing.height() + margin * 2) as f64;
+        let metric = Metrics::for_drawing(c.drawing.width(), c.drawing.height());
+        let bbox = c.silhouette.bbox().unwrap();
+        let width_ends = match &ls[0].placement {
+            Placement::Placed(ends) => ends,
+            _ => panic!("{name}: width unplaced"),
+        };
+        let width_layout = psm_illustrate::lines::layout(width_ends, &ls[0].spec, bbox, &metric);
+        for end in [width_layout.line.0, width_layout.line.1] {
+            let cx = ((end.0 + margin as f64) * sx).round() as i32;
+            let cy = ((end.1 + margin as f64) * sy).round() as i32;
+            let radius = ((metric.tick + 2.0) * sx.max(sy)).ceil() as i32;
+            let highlighted = (-radius..=radius)
+                .flat_map(|dy| (-radius..=radius).map(move |dx| (cx + dx, cy + dy)))
+                .filter(|(x, y)| {
+                    *x >= 0
+                        && *y >= 0
+                        && (*x as u32) < selected.width()
+                        && (*y as u32) < selected.height()
+                })
+                .filter(|(x, y)| selected.get_pixel(*x as u32, *y as u32).0 == [178, 107, 57, 255])
+                .count();
+            assert!(
+                highlighted >= 6,
+                "{name}: endpoint at {end:?} has {highlighted} highlight pixels"
+            );
+        }
+        let lx = ((width_layout.label_at.0 + margin as f64) * sx).round() as i32;
+        let ly = ((width_layout.label_at.1 + margin as f64) * sy).round() as i32;
+        let rx = (metric.font * 2.0 * sx).ceil() as i32;
+        let ry = (metric.font * sy).ceil() as i32;
+        let number = (-ry..=ry)
+            .flat_map(|dy| (-rx..=rx).map(move |dx| (lx + dx, ly + dy)))
+            .filter(|(x, y)| {
+                *x >= 0
+                    && *y >= 0
+                    && (*x as u32) < selected.width()
+                    && (*y as u32) < selected.height()
+            })
+            .filter(|(x, y)| selected.get_pixel(*x as u32, *y as u32).0 == [178, 107, 57, 255])
+            .count();
+        assert!(
+            number >= 30,
+            "{name}: highlighted number has {number} pixels"
+        );
+
+        let (x0, x1, y, rx, top) = line_geometry(&selected, name);
+        let mid = (x0 + x1) / 2;
+        for x in x0..=x1 {
+            if (x as i64 - mid as i64).abs() > 170 {
+                assert!(
+                    near_colour(&selected, x, y, [178, 107, 57, 255], false),
+                    "{name}: width x={x}"
+                );
+            }
+        }
+        let sy = selected.height() as f64 / (c.drawing.height() + margin * 2) as f64;
+        let right_end = ((bbox.y1 + margin) as f64 * sy).floor() as u32;
+        let right_mid = (top + right_end) / 2;
+        for yy in top..=right_end {
+            if (yy as i64 - right_mid as i64).abs() > 180 {
+                assert!(
+                    near_colour(&selected, rx, yy, [200, 193, 185, 255], true),
+                    "{name}: right y={yy}"
+                );
+            }
         }
     }
-    assert!(
-        selected
-            .pixels()
-            .filter(|p| p.0 == [178, 107, 57, 255])
-            .count()
-            > 100
-    );
-    assert!(normal.pixels().all(|p| p.0 != [178, 107, 57, 255]));
 }
 #[test]
 fn ic1_c3c_three_rows_fit_output() {

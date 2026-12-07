@@ -110,6 +110,7 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
       const from = end && state.current.ends[end];
       if (!step || !from) return;
       event.preventDefault();
+      event.stopPropagation();
       setEnd(end, { x: clamp(from.x + step[0]), y: clamp(from.y + step[1]) });
     }
     window.addEventListener('mousemove', onMove);

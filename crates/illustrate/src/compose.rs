@@ -101,35 +101,43 @@ pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -
         &[line, tick, text, halo][..]
     };
     let metrics = Metrics::for_drawing(drawing.width(), drawing.height());
-    let label_regions: Vec<_> = lines
-        .iter()
-        .filter_map(|line| {
-            let (Placement::Placed(ends), Some(label)) = (&line.placement, &line.label) else {
-                return None;
-            };
-            let l = layout(ends, &line.spec, outline, &metrics);
-            let cx = (l.label_at.0 + margin as f64) * scale_x as f64;
-            let cy = (l.label_at.1 + margin as f64) * scale_y as f64;
-            let half_width = (label.chars().count() as f64 * metrics.font * 0.42
-                + metrics.font * 0.15)
-                * scale_x as f64;
-            let half_height = metrics.font * 0.55 * scale_y as f64;
-            Some((
-                cx,
-                cy,
-                if l.label_deg.abs() > 45.0 {
-                    half_height
-                } else {
-                    half_width
-                },
-                if l.label_deg.abs() > 45.0 {
-                    half_width
-                } else {
-                    half_height
-                },
-            ))
-        })
-        .collect();
+    let rows = crate::layer::stacked_rows(lines);
+    let label_regions: Vec<_> = if opts.numbers {
+        lines
+            .iter()
+            .zip(rows)
+            .filter_map(|(line, row)| {
+                let (Placement::Placed(ends), Some(label)) = (&line.placement, &line.label) else {
+                    return None;
+                };
+                let mut spec = line.spec.clone();
+                spec.row = row;
+                let l = layout(ends, &spec, outline, &metrics);
+                let cx = (l.label_at.0 + margin as f64) * scale_x as f64;
+                let cy = (l.label_at.1 + margin as f64) * scale_y as f64;
+                let half_width = (label.chars().count() as f64 * metrics.font * 0.42
+                    + metrics.font * 0.15)
+                    * scale_x as f64;
+                let half_height = metrics.font * 0.55 * scale_y as f64;
+                Some((
+                    cx,
+                    cy,
+                    if l.label_deg.abs() > 45.0 {
+                        half_height
+                    } else {
+                        half_width
+                    },
+                    if l.label_deg.abs() > 45.0 {
+                        half_width
+                    } else {
+                        half_height
+                    },
+                ))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     for (index, pixel) in layer.pixels().iter().enumerate() {
         let pixel = pixel.demultiply();
         if pixel.alpha() <= 127 {

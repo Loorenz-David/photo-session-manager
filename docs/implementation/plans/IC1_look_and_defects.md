@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC1 — Look and defects after first use
 
-**Tracker:** CHANGES_REQUESTED (2026-12-07, opus review r1: B1 stacked line leaves a hole in the inner line; B1 arrow nudge in Place points changes the photo; B2 C3(a), C2(c), C2(e) tests)
+**Tracker:** IMPLEMENTED (2026-12-07, codex fix 1: stacked label clearing, Place points arrow nudge, and C3(a)/C2(c)/C2(e) tests corrected; IC1 tests/UI tests and static checks passed; Apple Vision host model-load test remains environment-limited)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -393,3 +393,10 @@ On the work Mac, with the signed build. A Redraw costs about $0.02 with low qual
   in `PlacePoints.tsx`/`DimensionStage.tsx` + one test; **B2-1** C3(a) test never reads the drawn offsets; **B2-2**
   C2(c) test cannot tell ticks from arrowheads or see the gap; **B2-3** C2(e) test omits end boxes, number and right
   line, one fixture instead of 15. 8 notes in `backlog_illustrator/IC1_look_and_defects.md`.
+- 2026-12-07, codex fix r2: Resolved all five blocking findings. `compose` now clears number halos at the same
+  stacked row used by `line_svg`, and only when numbers are enabled. Place points stops a consumed arrow nudge from
+  reaching the workspace keyboard. C3(a) now reads the extent and gap SVG offsets and checks the composed extent row;
+  C2(c) parses tick and line paths for the specified slash lengths and gap; C2(e) checks end boxes, number pixels,
+  and the right line across all 15 fixtures. The 12 IC1 engine tests and 192 workspace tests pass; clippy, fmt and
+  typecheck pass. `cargo test -p psm-illustrate` passed 70/71; the existing Vision cutout test could not load its
+  Apple Neural Engine model in this sandbox, as the plan anticipates. No divergences.

@@ -78,7 +78,7 @@ vi.mock('@/services/illustrations', () => ({
 
 import App from '@/App';
 import { historyUndo } from '@/services/history';
-import { illustrationsList } from '@/services/illustrations';
+import { illustrationPointsGet, illustrationsList } from '@/services/illustrations';
 import type { IllustrationCard } from '@/services/illustrations';
 // @ts-expect-error The frontend tsconfig omits Node types; Vitest runs in Node.
 import { readFileSync } from 'node:fs';
@@ -295,5 +295,23 @@ it('ic1_c11b_photo_review_keys_stay_held_by_large_view',async()=>{
   fireEvent.keyDown(large,{key:'Delete'});
   expect(classifyPhoto).not.toHaveBeenCalled();
   expect(deletePhoto).not.toHaveBeenCalled();
+  expect(activeTile()).toBe(1);
+});
+it('ic1_c11b_place_points_arrow_nudge_keeps_large_view_and_photo',async()=>{
+  vi.mocked(illustrationPointsGet).mockResolvedValue({
+    drawing_path:'/drawings/front.webp',width:100,height:100,
+    lines:[{line_id:1,name:'Width',side:'bottom',direction:'straight',a:{x:0.2,y:0.8},b:{x:0.8,y:0.8},origin:'human'}],
+  });
+  const cards=illustrations();
+  cards.cards[0].illustration_id=21;
+  vi.mocked(illustrationsList).mockResolvedValue(cards);
+  const large=await openLarge([view([first(),second()])]);
+  fireEvent.click(within(large).getByRole('button',{name:'Place points'}));
+  await screen.findByRole('group',{name:'Place points'});
+  const end=screen.getByRole('button',{name:'End 1 of Width'});
+  end.focus();
+  fireEvent.keyDown(window,{key:'ArrowRight'});
+  await waitFor(()=>expect(end).toHaveStyle({left:'20.5%'}));
+  expect(screen.getByRole('dialog',{name:'Front drawing'})).toBeInTheDocument();
   expect(activeTile()).toBe(1);
 });
