@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # ID2 — Guide, runs and a simple strip
 
-**Tracker:** NOT_STARTED (2026-12-07)
+**Tracker:** IMPLEMENTED, closing gate BLOCKED by plan defect C12(d) (2026-12-07, codex — run on Claude Opus 5.5; handoff `docs/implementation/handoffs/implementer/handoff_ID2_guide_runs_strip_implement_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -502,3 +502,25 @@ Settings screens for the guide come in ID3; until then the guide file is the way
   ("failed to load ANE model"); it passes on the host. An implementer or fix session records that one failure as
   environmental in its stamp and **does not BLOCK** on it; the reviewer runs it on the host. A git `index.lock`
   refusal is also environmental: leave the changes uncommitted, say so, and finish with STATE: DONE.
+- 2026-12-07 implementer r1 (codex role, run on Claude Opus 5.5): built U0–U5 (checkpoints f2378ef8, 815f2e93,
+  1318c134, 3d5dc818, fd12899c, 484ed092): the readable-lines carry-over; guide and illustration storage, guide service
+  and import; the `illustrator` slot, image-edit adapter, check and spots calls, prices; the illustrate run (trigger,
+  tier-0 start, units, fallbacks, spots, resume); after the run (value redraws, out of date, card actions, corrections,
+  keep as guide, render, deletion and retention); commands, event, wiring and the simple strip. Assumptions: illustrate
+  runs are left out of research lists, overview and the writer's busy check; `illustrations_changed` only after a
+  commit; the quiet time runs from the change the wiring heard; the illustrator cancels its own runs (no general
+  research cancel existed); a WebP or PNG no row references is deleted; renders go to `<data>/illustrations/render/`;
+  a `place` run keeps `approved`; corrections count queued and started `correct` runs of the local day; the guide
+  commands also answer `research_unavailable` without the engine. Deviations: `reference_render` added to the API (ID3
+  needs it; no command yet); `onIllustrationsChanged` is defined in `services/illustrations.ts` and re-exported from
+  `events.ts` (workspace tests mock `events.ts` with fixed lists); `TestApp` research fakes gained `image` and `cutout`;
+  C27(c) also asserts no highlight colour without a highlighted line (orchestrator lesson above).
+- 2026-12-07 implementer r1, closing gate: **plan defect in ID2·C12(d).** "`adapters::build` gives `Providers.image`
+  only with a model key" puts a Keychain read in `App::build`. That breaks P50·C5e (`c5e_no_support_does_not_read_
+  keychain_secrets`: no Keychain read at start without the camera support) and makes desktop
+  `p25_tests::c6a_startup_marker_is_written_before_app_open` hang on a Keychain prompt. The master plan §4.3 does not ask
+  for the key condition, and the run's gate already turns "no key" into the code drawing (C18(a)). Proposed row:
+  "`Some(OpenAiImages)` whenever the model provider is OpenAI; `None` for another provider; the key is read at the call".
+  The fix is one condition in `crates/research/src/adapters/mod.rs` plus the C12(d) test; left as the plan wrote it,
+  pending the route. Also in the close: two price-label schema lists gained `dimension_guide_dimensions.label`.
+
