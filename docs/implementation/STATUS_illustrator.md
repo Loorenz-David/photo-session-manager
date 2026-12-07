@@ -43,8 +43,14 @@ edited by this track. Wake prompt: `docs/process/prompts/wake_orchestrator_illus
     drawing, spot name in needs-points text, Use other attempt clears approval); 2, 4, 6, 7 left in
     `backlog_illustrator/ID2_guide_runs_strip.md`.
 
+  - **ID3 APPROVED** (04:48, APPROVED_WITH_NOTES; Fable implemented 03:57–04:37, 86 rows; host: cargo workspace 2955
+    passed, vitest 1333): r1 found the needs-points words named the dimension, not the spot → fix r2 → approved. Six
+    backlog notes in `backlog_illustrator/ID3_screens.md` (strip actions fail silently on an engine refusal; Place
+    points lists only unplaced lines; line editor has no drag; needs-check band outline; broken thumbnail on a missing
+    example copy; large view not modal). ID4 got two notes: probe environment = not a block; DTO-field fixture lesson.
+
 ## Run in flight
-- `tools/pipeline/run_phase.sh phase ID3_screens` (Fable) started 2026-12-07 ~04:00 (background)
+- `tools/pipeline/run_phase.sh phase ID4_publish` started 2026-12-07 ~04:52 (background)
 
 ## Needs the owner
 - nothing

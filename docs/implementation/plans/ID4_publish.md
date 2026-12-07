@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # ID4 — Publishing the drawings
 
-**Tracker:** NOT_STARTED (2026-12-07)
+**Tracker:** IMPLEMENTED (2026-12-07, claude — implement r1: U1 `3395e63`, U2 `937ff80`; closing gate green; SV-8 not captured in the session (environment, wrong store in `~/.psm_shopify.env`), orchestrator runs it on the host; handoff `docs/implementation/handoffs/implementer/handoff_ID4_publish_implement_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -241,3 +241,24 @@ On a test product only. In Shopify admin, a file-list field for products named, 
   ("failed to load ANE model"); it passes on the host. An implementer or fix session records that one failure as
   environmental in its stamp and **does not BLOCK** on it; the reviewer runs it on the host. A git `index.lock`
   refusal is also environmental: leave the changes uncommitted, say so, and finish with STATE: DONE.
+- 2026-12-07 implementer (claude, implement r1). **Built:** U1: the `sv8` probe step (not run to the end, see
+  below); `AttributeGroup::Dimensions` (not a form step; `isFormStep` hides it in the form); the adapter maps the
+  drawings key (`list.file_reference`) to `media_list` / `dimensions` and keeps it out of `attributes_read`; health
+  `dimension_drawings_field_missing` / `_not_file_list`; `dimension_drawings_field_status` + the Settings → Shopify
+  pill; `UploadFormat` and `staged_uploads_create_as` (JPEG requests unchanged); `matches_as`, `illustration_stem`;
+  `illustration_links` + `publish_items.frozen_illustrations`. U2: `mechanisms::illustrations::{sendable,
+  not_checked}`; preview counts, frozen list at confirm, per-drawing WebP upload after the condition photos (and for
+  details-only items), the file-list write beside the damage report with readback verification, the missing-field
+  notification, PB.6 in `research::store::put_illustration`, the popover line with Check and "Publish 6 + 2 + 1".
+  **SV-8:** `~/.psm_shopify.env` names a store without `custom.test_illustration_drawings`; the step stopped at its
+  first read, created nothing; recorded in `shopify_admin.md` as not captured (environment); C5(a) stays open until
+  the host run. **Assumptions:** sentences without backticks (condition-field precedent); counts and the frozen list
+  whenever a key is set (the missing-field notification needs the frozen list), 0 without a key; the stem uses the
+  item's folder key (as photo stems do); NN = index in the item type's guide order; a drawing without a WebP is never
+  sent and counts as not checked when its state is one of the three; drawings upload one after the other (the C9(b)
+  resume point); the drawings do not count in the photo progress total; `needs_approval` defaults to on when the
+  slot cannot be read. **Deviations:** files outside the listed perimeter: `crates/integrations/src/lib.rs`
+  (adapter key builder, `PublishDrawings` wiring), `crates/research/src/store.rs` (PB.6; the plan named
+  `research/src/illustrator/`), `infra/sqlite/session_delete.rs` (links go with their illustrations),
+  `features/form/StepTabs.tsx` + its new test, `features/settings/DrawingsFieldPill.tsx`; no header count exists, so
+  "6 + 2 + 1" is the popover's Publish button.
