@@ -466,3 +466,7 @@ Settings screens for the guide come in ID3; until then the guide file is the way
 
 ## Review log
 - 2026-12-07 orchestrator (lesson from ID1 re-review): a render row asserts what must **not** appear too (no line-only colour such as the highlight in the drawing when nothing is highlighted), not only that the ink is present.
+- 2026-12-07 orchestrator (environment): `id1_clearing::id1_c2b_vision_cutout` fails **inside the Codex sandbox only**
+  ("failed to load ANE model"); it passes on the host. An implementer or fix session records that one failure as
+  environmental in its stamp and **does not BLOCK** on it; the reviewer runs it on the host. A git `index.lock`
+  refusal is also environmental: leave the changes uncommitted, say so, and finish with STATE: DONE.

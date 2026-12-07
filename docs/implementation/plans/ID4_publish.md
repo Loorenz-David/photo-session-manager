@@ -230,3 +230,7 @@ On a test product only. In Shopify admin, a file-list field for products named, 
 
 ## Review log
 - 2026-12-07 orchestrator: SV-8 reads the existing `custom.test_illustration_drawings` definition and never creates or deletes a definition (it is the owner's test field, 08D §15 item 4).
+- 2026-12-07 orchestrator (environment): `id1_clearing::id1_c2b_vision_cutout` fails **inside the Codex sandbox only**
+  ("failed to load ANE model"); it passes on the host. An implementer or fix session records that one failure as
+  environmental in its stamp and **does not BLOCK** on it; the reviewer runs it on the host. A git `index.lock`
+  refusal is also environmental: leave the changes uncommitted, say so, and finish with STATE: DONE.

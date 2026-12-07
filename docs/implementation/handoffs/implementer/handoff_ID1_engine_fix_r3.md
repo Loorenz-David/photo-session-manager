@@ -2,7 +2,7 @@
 plan: ID1_engine
 role: fix
 round: 3
-state: BLOCKED
+state: DONE
 date: 2026-12-07
 actor: codex
 ---
@@ -52,3 +52,7 @@ called `Result::unwrap()` on an `Err` value: Cutout("perform: Could not build in
 ## ⚠ OWNER DECISIONS REQUIRED (0)
 
 none
+
+## Orchestrator note (2026-12-07)
+Environmental block only. Host run of `cargo test -p psm-illustrate`: **55 passed, 0 failed** (incl. the Apple Vision
+test). State set to DONE so the re-review runs.
