@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC2 — The guide follows the template's sets
 
-**Tracker:** NOT_STARTED (2026-12-07, planner — plan r2 written)
+**Tracker:** IMPLEMENTED (2026-12-07, codex r1: guide set differences, the session's effective guide in illustrator and publish, Settings set bar and shot picker; gate green except the pre-existing id2_c27c; awaiting review)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -303,3 +303,18 @@ On the work Mac, with the signed build. A drawing costs about $0.02 (low quality
    drawing goes out of date and is drawn again from the Original's side shot.
 
 ## Review log
+- 2026-12-07, codex implement r1: Built the guide's set differences (storage keyed by `template_rules.id`,
+  `effective`/`marked`, set edits, cascades on Original removals and set deletion), `for_session` through
+  `session_view(..).rule_id` (new `TemplateView.rule_id`), the illustrator (trigger, run, actions, Place points) and
+  publish on the effective guide, the GS.7 set-change redraws (shot differs → out of date; lines differ → recompose
+  with `lines_snapshot`, no call; new named spot → one `place` run), and Settings → Dimensions with the set bar, marks,
+  leave out / bring back and the grouped shot picker. Checkpoints `44943711`, `173a1725`, `f1d1e45b`. Assumptions:
+  `effective` places set additions after the Original's highest positions; the GS.7 place run is queued regardless of
+  `auto`; an empty stored snapshot counts as unchanged; the set UI appears only for templates with sets, and in a set
+  dimension fields, Original view names and the reference aside are read-only/hidden. Deviations: files outside a
+  unit's list (`infra/sqlite/guide.rs`, `domain/publish.rs` `view_id`, U3's `shot_groups` in core, `lib.rs`'s
+  `id2_c29c`); `l1_c13f` and `l3_c8c`'s label-column lists re-derived to allow
+  `dimension_guide_set_dimensions.label` (a display name, as ID2 did); the workspace test run was detached because it exceeds the session's 10-minute foreground limit; the
+  pre-existing `id2_after::id2_c27c_render_highlight_without_numbers` failure (IC1's TEXT number colour vs the test's
+  ink threshold) is not fixed and is proposed for the backlog. Handoff
+  `handoffs/implementer/handoff_IC2_guide_sets_implement_r1.md`.

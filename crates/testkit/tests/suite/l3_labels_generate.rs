@@ -494,7 +494,9 @@ fn l3_c8c_nothing_of_a_check_survives_a_restart() {
             "attribute_definitions.label",
             "conversation_sync.labels_access",
             // ID2: a guide dimension's display name (no price-label state).
-            "dimension_guide_dimensions.label"
+            "dimension_guide_dimensions.label",
+            // IC2: a guide set's added dimension carries the same display name.
+            "dimension_guide_set_dimensions.label"
         ]
     );
 }
