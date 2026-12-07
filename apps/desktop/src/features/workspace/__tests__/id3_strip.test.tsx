@@ -95,7 +95,8 @@ it('id3_c17b_first_drawing_is_cancelled_by_its_source_photo', async () => {
 });
 
 it('id3_c17c_needs_points_card', async () => {
-  const shown = await showCard(side({ state: 'needs_points', unplaced: ['Seat top'], reason: 'A named spot was not found' }));
+  // The DTO's shape: `unplaced` names the lines (dimensions); the spot to find is in the engine's `reason`.
+  const shown = await showCard(side({ state: 'needs_points', unplaced: ['Seat height'], reason: 'Show where "Seat top" is' }));
   expect(within(shown).getByText('Needs points')).toHaveClass('dimension-pill');
   expect(within(shown).getByTestId('unplaced-line')).toHaveClass('dimension-unplaced');
   expect(within(shown).getByText('Show where "Seat top" is')).toBeInTheDocument();
@@ -206,7 +207,7 @@ it('id3_c20c_large_view_buttons_and_the_one_primary', async () => {
   await waitFor(() => expect(illustrationApprove).toHaveBeenCalledWith(21));
   cleanup();
 
-  shown = await showCard(side({ state: 'needs_points', unplaced: ['Seat top'] }));
+  shown = await showCard(side({ state: 'needs_points', unplaced: ['Seat height'], reason: 'Show where "Seat top" is' }));
   fireEvent.click(within(shown).getByRole('button', { name: 'Open Side' }));
   view = await large('Side');
   expect(within(view).getByText('Show where "Seat top" is')).toBeInTheDocument();

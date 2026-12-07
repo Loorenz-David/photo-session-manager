@@ -9,7 +9,7 @@ blocked_on: none
 ---
 # ID3 — The illustrator's screens
 
-**Tracker:** CHANGES_REQUESTED (2026-12-07, opus — review r1: one B1, the needs-points words name the dimension instead of the spot (C17(c), C20(c)); everything else verified; handoff `docs/implementation/handoffs/reviewer/handoff_ID3_screens_review_r1.md`)
+**Tracker:** IMPLEMENTED (2026-12-07, claude fable — fix 1: R1-1 resolved, the needs-points words are the engine's reason and name the spot (C17(c), C20(c)); vitest workspace 20 files / 154 tests, typecheck, clippy, fmt green; handoff `docs/implementation/handoffs/implementer/handoff_ID3_screens_fix_r2.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -419,3 +419,17 @@ Uses the real model key; each drawing about $0.07–0.08.
     and its refusal on the field. Backend additions thin over services (H8), no external write (H1), no RAW touched
     (H2). Assumptions 1–17: none contradicts 08D. Texts spot-checked against the design page.
   - Notes → `docs/implementation/backlog_illustrator/ID3_screens.md`.
+- 2026-12-07 implementer (claude fable, fix 1 / round 2):
+  - **R1-1 resolved as written.** `wordsOf` (`DimensionCard.tsx`) returns `card.reason` for `needs_points`, with the
+    generic "Show where the line goes" kept for a null reason; the card and the large view both read `wordsOf`, so
+    both now say the engine's `Show where "<spot>" is`. `card.unplaced` is no longer read for the words.
+  - **Tests.** `id3_c17c_needs_points_card` and the `needs_points` half of `id3_c20c_…` now carry the DTO's real
+    shape (`unplaced: ['Seat height']`, `reason: 'Show where "Seat top" is'`) and assert `Show where "Seat top" is`.
+    Red before the production edit (both showed `Show where "Seat height" is`), green after. No test added.
+  - **Judgment calls.** (1) When the engine finds no spot name it sends "Place the points of a line" as the reason;
+    the card shows that text as it comes (the correction says show `card.reason`). (2) `id3_c22b`'s fixture still has
+    `unplaced: ['Seat top']`; it asserts pills only, does not depend on the words, and was left alone.
+    `id3_place_send_keep.test.tsx` needed no change (its `needs_points` cards assert nothing about the words).
+  - **Runs.** `npx vitest run src/features/workspace` 20 files / 154 tests passed; `npm run typecheck` clean;
+    `cargo fmt --all -- --check` clean; `cargo clippy --workspace --all-targets -- -D warnings` exit 0. No Rust file
+    and no shared code changed, so the Rust suite was not run again (implement r1's stamp stands for it).

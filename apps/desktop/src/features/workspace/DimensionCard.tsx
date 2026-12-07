@@ -41,7 +41,8 @@ export function wordsOf(card: IllustrationCard): string | null {
   switch (card.state) {
     case 'waiting': return card.shot === null ? 'waiting for its shot' : `waiting for shot ${card.shot}`;
     case 'drawing': return 'Drawing…';
-    case 'needs_points': return card.unplaced.length > 0 ? `Show where "${card.unplaced[0]}" is` : card.reason ?? 'Show where the line goes';
+    // The engine's reason names the spot to find ("Show where "<spot>" is"); `unplaced` holds the lines' names, not spots.
+    case 'needs_points': return card.reason ?? 'Show where the line goes';
     case 'needs_check':
     case 'failed': return card.reason;
     default: return null;
