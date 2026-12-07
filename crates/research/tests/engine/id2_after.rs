@@ -695,3 +695,138 @@ fn id2_c27c_render_highlight_without_numbers() {
         "the numbered render has text, the plain one none"
     );
 }
+
+// ---- ID3: what the screens added (plan ID3_screens, "Carried from ID2" and the handoff's backend list) ----
+
+/// ID3·C19(c), backend half (HD2: you approve the picture you see): the other attempt is another
+/// picture, so the swap clears the approval, at once and after the lines are placed again.
+#[test]
+fn id3_c19c_use_other_attempt_clears_approval() {
+    let s = ill();
+    let first = tampered();
+    let second = erased(&first);
+    s.cut("sideboard_front");
+    s.style_for("style:1", first);
+    s.style_for("style:2", second);
+    s.check("check:1", "sideboard_front_TAMPERED");
+    s.check("check:2", "sideboard_front_TAMPERED");
+    s.shoot(1, "sideboard_front");
+    s.draw();
+    let row = s.view(s.front);
+    svc(&s).illustration_approve(row.id).unwrap();
+    assert!(s.view(s.front).approved);
+    svc(&s).illustration_use_other(row.id).unwrap();
+    assert!(!s.view(s.front).approved, "cleared with the swap");
+    s.h.tick(0);
+    let after = s.view(s.front);
+    assert_eq!(after.state, IllustrationState::NeedsCheck);
+    assert!(!after.approved, "still not approved once placed again");
+}
+
+/// ID3·C17(b), backend half: a view's first drawing (no illustration row yet) is cancelled by its
+/// session and source photo; nothing is drawn afterwards.
+#[test]
+fn id3_c17b_cancel_the_first_drawing_of_a_view() {
+    let s = ill();
+    // A running run of another session keeps the illustrator's run queued.
+    let other_item = s.h.query(|c| {
+        c.query_row(
+            "SELECT item_id FROM sessions WHERE id=?1",
+            [s.other_session],
+            |r| r.get::<_, i64>(0),
+        )
+        .unwrap()
+    });
+    s.h.insert_run_for(other_item, s.other_session, RunState::Running, None, None);
+    let photo = s.styled(1, "sideboard_front");
+    s.draw();
+    assert_eq!(s.run().state, RunState::Queued);
+    assert!(s.illustrations().is_empty(), "no illustration row yet");
+    let card = svc(&s).illustrations_list(s.h.session_id).unwrap().cards[0].clone();
+    assert_eq!((card.state.as_str(), card.illustration_id), ("drawing", None));
+    assert_eq!(card.source_photo_id, Some(photo));
+    svc(&s)
+        .illustration_cancel_source(s.h.session_id, photo)
+        .unwrap();
+    assert_eq!(s.run().state, RunState::Cancelled);
+    assert!(s.illustrations().is_empty());
+    assert!(matches!(
+        svc(&s).illustration_cancel_source(s.h.session_id, photo),
+        Err(Error::IllustrationActionRefused)
+    ));
+}
+
+/// ID3·C23 / C20(b), backend half: Place points gets the drawing layer and each line's ends in the
+/// drawing's own frame (0..1), which is what `points_set` takes; the strip names the item type, the
+/// source photo and why a drawing was made without style.
+#[test]
+fn id3_c23_points_get_is_in_the_frame_points_set_takes() {
+    let s = side_delivered(false);
+    let row = s.view(s.side);
+    let seat = line_id(SEAT, s.side)(&s);
+    let before = svc(&s).illustration_points_get(row.id).unwrap();
+    let line = before.lines.iter().find(|l| l.line_id == seat).unwrap();
+    assert_eq!((line.a, line.b, line.origin.clone()), (None, None, None));
+    assert_eq!(line.direction, "straight");
+    let (w, h) = image::image_dimensions(&before.drawing_path).unwrap();
+    assert_eq!((w, h), (before.width, before.height));
+    svc(&s)
+        .illustration_points_set(row.id, seat, (0.7, 0.41), (0.7, 0.92))
+        .unwrap();
+    let after = svc(&s).illustration_points_get(row.id).unwrap();
+    let line = after.lines.iter().find(|l| l.line_id == seat).unwrap();
+    let near = |got: Option<(f64, f64)>, want: (f64, f64)| {
+        let got = got.unwrap();
+        (got.0 - want.0).abs() < 1e-9 && (got.1 - want.1).abs() < 1e-9
+    };
+    assert!(near(line.a, (0.7, 0.41)), "{:?}", line.a);
+    assert!(near(line.b, (0.7, 0.92)), "{:?}", line.b);
+    assert_eq!(line.origin.as_deref(), Some("human"));
+    assert_eq!(after.drawing_path, before.drawing_path, "the drawing layer did not change");
+
+    let view = svc(&s).illustrations_list(s.h.session_id).unwrap();
+    assert_eq!(view.item_type, TYPE);
+    let side = view.cards.iter().find(|c| c.view_id == s.side).unwrap();
+    assert_eq!(side.source_photo_id, row.source_photo_id);
+    assert_eq!(side.style_note, None);
+
+    let s = ill();
+    s.no_model_key();
+    s.styled(1, "sideboard_front");
+    s.draw();
+    let view = svc(&s).illustrations_list(s.h.session_id).unwrap();
+    assert_eq!(
+        view.cards[0].style_note.as_deref(),
+        Some("Drawn without style — no key")
+    );
+}
+
+/// ID3·C13(b), backend half: an example file is stored under its SHA-256 where the style call
+/// reads it, with a copy the settings screen can show once the name is saved; a file that is not
+/// a PNG or JPEG is refused.
+#[test]
+fn id3_c13b_style_example_stored_and_listed() {
+    let s = ill();
+    let bytes = drawing("sideboard_front");
+    let dir = std::env::temp_dir().join(format!("psm-id3-example-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("example.png");
+    std::fs::write(&file, &bytes).unwrap();
+    let name = svc(&s).illustrator_example_add(&file).unwrap();
+    assert_eq!(name, sha(&bytes));
+    assert!(svc(&s).files().exists(&name));
+    assert!(svc(&s).illustrator_examples().unwrap().is_empty(), "not saved yet");
+    *s.h.ill.settings.lock().unwrap() =
+        Some(json!({"prices": prices(), "style": {"examples": [name]}}));
+    let listed = svc(&s).illustrator_examples().unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].sha, name);
+    assert_eq!(std::fs::read(&listed[0].path).unwrap(), bytes);
+    let text = dir.join("notes.txt");
+    std::fs::write(&text, b"not an image").unwrap();
+    assert!(matches!(
+        svc(&s).illustrator_example_add(&text),
+        Err(Error::InvalidValue(_))
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+}

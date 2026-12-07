@@ -4,7 +4,8 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use psm_research::illustrator::api::{
-    IllustrationCard, IllustrationsView, IllustratorApi, KeepResult,
+    IllustrationCard, IllustrationsView, IllustratorApi, KeepResult, PlaceLine, PlaceView,
+    StyleExample,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -67,6 +68,11 @@ pub struct IllustrationCardDto {
     pub unplaced: Vec<String>,
     pub corrections_today: u32,
     pub max_corrections: u32,
+    /// ID3: the photo the view is (or will be) drawn from.
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub source_photo_id: Option<i64>,
+    /// ID3: "Drawn without style — …" for a code drawing, else `None`.
+    pub style_note: Option<String>,
 }
 
 impl From<IllustrationCard> for IllustrationCardDto {
@@ -85,6 +91,8 @@ impl From<IllustrationCard> for IllustrationCardDto {
             unplaced: c.unplaced,
             corrections_today: c.corrections_today,
             max_corrections: c.max_corrections,
+            source_photo_id: c.source_photo_id,
+            style_note: c.style_note,
         }
     }
 }
@@ -93,6 +101,8 @@ impl From<IllustrationCard> for IllustrationCardDto {
 #[derive(Serialize, Type)]
 pub struct IllustrationsViewDto {
     pub needs_approval: bool,
+    /// ID3: the session's item type (empty without an item).
+    pub item_type: String,
     pub cards: Vec<IllustrationCardDto>,
 }
 
@@ -100,6 +110,7 @@ impl From<IllustrationsView> for IllustrationsViewDto {
     fn from(v: IllustrationsView) -> Self {
         Self {
             needs_approval: v.needs_approval,
+            item_type: v.item_type,
             cards: v.cards.into_iter().map(Into::into).collect(),
         }
     }
@@ -130,10 +141,78 @@ impl From<KeepResult> for KeepResultDto {
 }
 
 /// A point of a line, in the drawing's frame (0..1 each way).
-#[derive(Deserialize, Type)]
+#[derive(Serialize, Deserialize, Type, Clone, Copy)]
 pub struct PointDto {
     pub x: f64,
     pub y: f64,
+}
+
+/// ID3 (08D §7.2): one line of a view for Place points; `a`/`b` are `null` while unplaced.
+#[derive(Serialize, Type)]
+pub struct PlaceLineDto {
+    #[specta(type = specta_typescript::Number)]
+    pub line_id: i64,
+    /// The dimension's name (never a value).
+    pub name: String,
+    /// `top`, `bottom`, `left`, `right`.
+    pub side: String,
+    /// `straight` or `aligned`.
+    pub direction: String,
+    pub a: Option<PointDto>,
+    pub b: Option<PointDto>,
+    /// `rule`, `model`, `human`; `null` while unplaced.
+    pub origin: Option<String>,
+}
+
+impl From<PlaceLine> for PlaceLineDto {
+    fn from(l: PlaceLine) -> Self {
+        let point = |(x, y): (f64, f64)| PointDto { x, y };
+        Self {
+            line_id: l.line_id,
+            name: l.name,
+            side: l.side,
+            direction: l.direction,
+            a: l.a.map(point),
+            b: l.b.map(point),
+            origin: l.origin,
+        }
+    }
+}
+
+/// ID3 (08D §7.2): the drawing layer alone (the frame points are normalised to) and the lines.
+#[derive(Serialize, Type)]
+pub struct PlaceViewDto {
+    pub drawing_path: String,
+    pub width: u32,
+    pub height: u32,
+    pub lines: Vec<PlaceLineDto>,
+}
+
+impl From<PlaceView> for PlaceViewDto {
+    fn from(v: PlaceView) -> Self {
+        Self {
+            drawing_path: v.drawing_path.to_string_lossy().into_owned(),
+            width: v.width,
+            height: v.height,
+            lines: v.lines.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// ID3 (§4.5): a house-style example: its name and the file the screen shows.
+#[derive(Serialize, Type)]
+pub struct StyleExampleDto {
+    pub sha: String,
+    pub path: String,
+}
+
+impl From<StyleExample> for StyleExampleDto {
+    fn from(e: StyleExample) -> Self {
+        Self {
+            sha: e.sha,
+            path: e.path.to_string_lossy().into_owned(),
+        }
+    }
 }
 
 #[tauri::command]
@@ -198,6 +277,74 @@ pub async fn illustration_cancel(
     id: CommandId,
 ) -> Result<(), CommandError> {
     blocking(&state, move |api| api.cancel(id.0)).await
+}
+
+/// ID3: cancel the first drawing of a view (no illustration yet): the open runs of the
+/// session's source photo.
+#[tauri::command]
+#[specta::specta]
+pub async fn illustration_cancel_source(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+    photo_id: CommandId,
+) -> Result<(), CommandError> {
+    blocking(&state, move |api| {
+        api.cancel_source(session_id.0, photo_id.0)
+    })
+    .await
+}
+
+/// ID3 (08D §7.2): what Place points shows for an illustration.
+#[tauri::command]
+#[specta::specta]
+pub async fn illustration_points_get(
+    state: State<'_, AppState>,
+    id: CommandId,
+) -> Result<PlaceViewDto, CommandError> {
+    blocking(&state, move |api| api.points_get(id.0).map(Into::into)).await
+}
+
+/// ID3 (KG.2): a view's kept reference drawing with its kept lines, no numbers; returns the
+/// WebP's path.
+#[tauri::command]
+#[specta::specta]
+pub async fn illustration_reference_render(
+    state: State<'_, AppState>,
+    view_id: CommandId,
+    highlight: Option<CommandId>,
+) -> Result<String, CommandError> {
+    blocking(&state, move |api| {
+        api.reference_render(view_id.0, highlight.map(|h| h.0))
+            .map(|path| path.to_string_lossy().into_owned())
+    })
+    .await
+}
+
+/// ID3 (§4.5): stores an image file (PNG or JPEG) as a house-style example; returns its name.
+/// The caller saves the name into `style.examples`.
+#[tauri::command]
+#[specta::specta]
+pub async fn illustrator_example_add(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<String, CommandError> {
+    blocking(&state, move |api| {
+        api.example_add(std::path::Path::new(&path))
+    })
+    .await
+}
+
+/// ID3 (§4.5): the saved house-style examples with the file the screen shows.
+#[tauri::command]
+#[specta::specta]
+pub async fn illustrator_examples(
+    state: State<'_, AppState>,
+) -> Result<Vec<StyleExampleDto>, CommandError> {
+    blocking(&state, move |api| {
+        api.examples()
+            .map(|list| list.into_iter().map(Into::into).collect())
+    })
+    .await
 }
 
 #[tauri::command]

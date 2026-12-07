@@ -1,6 +1,6 @@
 import { goTo } from '@/lib/routes';
 
-export type SettingsSection = 'capture-one' | 'camera' | 'phone' | 'export-and-previews' | 'shopify' | 'pricing' | 'storage' | 'research' | 'writer' | 'shooting-templates';
+export type SettingsSection = 'capture-one' | 'camera' | 'phone' | 'export-and-previews' | 'shopify' | 'pricing' | 'storage' | 'research' | 'writer' | 'shooting-templates' | 'dimensions' | 'illustrator';
 
 /** A28: another page can open Settings on one section (the conversations panel → Pricing). */
 export const SETTINGS_SECTION_EVENT = 'psm:settings-section';
@@ -34,6 +34,7 @@ const sections: { id: SettingsSection; label: string }[] = [
   { id: 'research', label: 'Research' },
   { id: 'writer', label: 'Writer' },
   { id: 'shooting-templates', label: 'Shooting templates' },
+  { id: 'dimensions', label: 'Dimensions' },
 ];
 
 export function SettingsNav({ active, showResearch, onSelect }: { active: SettingsSection; showResearch: boolean; onSelect: (section: SettingsSection) => void }) {

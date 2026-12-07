@@ -21,6 +21,7 @@ import { ResearchSection } from './ResearchSection';
 import { WriterSection } from './WriterSection';
 import { SETTINGS_SECTION_EVENT, SettingsNav, takeRequestedSection, type SettingsSection } from './SettingsNav';
 import { TemplatesSection } from './TemplatesSection';
+import { DimensionsSection } from './DimensionsSection';
 
 const emptyIntegration: IntegrationSettings = {
   kind: 'shopify', shop_domain: '', api_version: '2026-10', client_id: '', client_secret: '', condition_photos_key: 'custom.damage_report',
@@ -255,6 +256,8 @@ export function SettingsPage() {
     {saved?.research && <section data-section="research" data-active={section === 'research'}><ResearchSection research={saved.research} shopDomain={saved.integration?.shop_domain || null} /></section>}
     {saved?.research && <section data-section="writer" data-active={section === 'writer'}><WriterSection research={saved.research} active={section === 'writer'} /></section>}
     <section data-section="shooting-templates" data-active={section === 'shooting-templates'}><TemplatesSection active={section === 'shooting-templates'} /></section>
+    {/* ID3 (08D §5.1): the Dimension guide; like templates, every change saves by itself. */}
+    <section data-section="dimensions" data-active={section === 'dimensions'}><DimensionsSection active={section === 'dimensions'} onOpenTemplates={() => setSection('shooting-templates')} /></section>
     </div>
   </main></>;
 }

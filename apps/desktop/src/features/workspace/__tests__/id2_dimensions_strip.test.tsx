@@ -59,6 +59,8 @@ function card(partial: Partial<IllustrationCard>): IllustrationCard {
     unplaced: [],
     corrections_today: 0,
     max_corrections: 3,
+    source_photo_id: null,
+    style_note: null,
     ...partial,
   };
 }
@@ -68,7 +70,7 @@ const front = (partial: Partial<IllustrationCard> = {}) =>
 const side = card({ view_id: 2, name: 'Side', shot: 2, state: 'waiting' });
 
 function strip(cards: IllustrationCard[]): IllustrationsView {
-  return { needs_approval: true, cards };
+  return { needs_approval: true, item_type: 'Dining tables', cards };
 }
 
 function photo(id: number, classification: Photo['classification'], position: number | null): Photo {

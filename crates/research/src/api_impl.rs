@@ -253,6 +253,22 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
         self.illustration_use_other(id)
     }
 
+    fn cancel_source(&self, session_id: i64, photo_id: i64) -> Result<()> {
+        self.illustration_cancel_source(session_id, photo_id)
+    }
+
+    fn points_get(&self, id: i64) -> Result<crate::illustrator::api::PlaceView> {
+        self.illustration_points_get(id)
+    }
+
+    fn example_add(&self, path: &std::path::Path) -> Result<String> {
+        self.illustrator_example_add(path)
+    }
+
+    fn examples(&self) -> Result<Vec<crate::illustrator::api::StyleExample>> {
+        self.illustrator_examples()
+    }
+
     fn points_set(&self, id: i64, line_id: i64, a: (f64, f64), b: (f64, f64)) -> Result<()> {
         self.illustration_points_set(id, line_id, a, b)
     }

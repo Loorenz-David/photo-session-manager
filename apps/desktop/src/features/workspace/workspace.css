@@ -186,3 +186,49 @@
 .dimension-card-reason { color: var(--muted); }
 .dimension-card-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .dimension-card-actions button { font-size: var(--text-xs); padding: 2px 6px; border: 1px solid var(--hair-strong); border-radius: 4px; background: transparent; }
+
+/* ID3 (08D §5, design page §5–§6): Settings → Dimensions and Settings → Illustrator. */
+.checker { background-color: #fff; background-image: linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%), linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+.guide-editor { display: flex; flex-direction: column; gap: 16px; max-width: 920px; }
+.guide-head { display: flex; align-items: center; gap: 12px; }
+.guide-head h2 { margin: 0; flex: 1; }
+.guide-saved { font-size: var(--text-sm); color: var(--muted); min-height: 1em; }
+.guide-block { display: flex; flex-direction: column; gap: 8px; }
+.guide-block h3 small, .guide-lines h4 small { letter-spacing: 0; text-transform: none; font-weight: var(--weight-medium); color: var(--muted); }
+.guide-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.guide-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--hair); border-radius: var(--r); background: #fff; }
+[data-theme="dark"] .guide-row { background: var(--color-surface); }
+.guide-row[data-dragging] { box-shadow: var(--shadow-md); z-index: 1; }
+.guide-row[data-selected="true"] { outline: 2px solid var(--color-accent); }
+.guide-row-number { width: 22px; }
+.guide-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.guide-row-label { width: 170px; font-weight: var(--weight-bold); }
+.guide-row-field { font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
+.guide-row-missing { font-size: var(--text-sm); color: var(--danger-700); }
+.guide-row-hint { width: 220px; font-size: var(--text-sm); }
+.guide-pill { height: 20px; padding: 0 8px; border: 0; border-radius: var(--r-pill); font-size: var(--text-xs); font-weight: var(--weight-semibold); background: var(--accent-tint); color: var(--color-text); cursor: pointer; white-space: nowrap; }
+[data-theme="dark"] .guide-pill { background: var(--hair-strong); }
+.guide-add, .guide-editor select, .illustrator-settings select { font: inherit; font-size: var(--text-base); border: 1px solid var(--hair-strong); border-radius: var(--r); padding: 6px 10px; background: var(--color-surface); color: var(--color-text); }
+.guide-add { border-style: dashed; background: transparent; color: var(--muted); width: 100%; }
+.guide-no-template { margin: 0; }
+.guide-link { border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: var(--weight-bold); text-decoration: underline; cursor: pointer; }
+.guide-views-head { display: flex; align-items: center; gap: 8px; }
+.guide-views-head h3 { flex: 1; margin: 0; }
+.guide-segment { display: inline-flex; flex-wrap: wrap; gap: 2px; background: var(--color-surface); border-radius: var(--r-lg); padding: 2px; }
+.guide-segment button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border: 0; border-radius: var(--r-pill); background: transparent; font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--muted); cursor: pointer; }
+.guide-segment button svg { display: none; }
+.guide-segment button[aria-pressed="true"] { background: #fff; color: var(--color-text); box-shadow: var(--shadow-sm); }
+[data-theme="dark"] .guide-segment button[aria-pressed="true"] { background: var(--color-bg); }
+.guide-segment button:disabled { opacity: .45; cursor: default; }
+.guide-menu { display: flex; flex-direction: column; gap: 2px; }
+.guide-menu button { text-align: left; padding: 6px 8px; border: 0; border-radius: var(--r-sm); background: transparent; font-size: var(--text-md); cursor: pointer; }
+.guide-menu button:hover, .guide-menu button:focus-visible { background: var(--color-surface); }
+.guide-new-view, .guide-view-settings { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.guide-new-view label, .guide-view-settings label, .guide-field > label { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.guide-view { display: flex; flex-direction: column; gap: 14px; }
+.guide-lines { display: flex; flex-direction: column; gap: 8px; }
+.guide-reference { display: flex; flex-direction: column; gap: 8px; }
+.guide-reference-card { width: 150px; border: 1px solid var(--hair); border-radius: var(--r); overflow: hidden; background: #fff; }
+.guide-reference-art { aspect-ratio: 4 / 3; display: grid; place-items: center; }
+.guide-reference-art img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.guide-reference-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--hair); font-size: var(--text-sm); font-weight: var(--weight-semibold); color: #201e1d; }

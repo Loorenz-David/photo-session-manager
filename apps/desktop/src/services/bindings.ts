@@ -250,6 +250,25 @@ export const commands = {
 	 *  returns the slot as the engine now reads it.
 	 */
 	illustratorSettingsSave: (value: string) => typedError<string, CommandError>(__TAURI_INVOKE("illustrator_settings_save", { value })),
+	/**
+	 *  ID3: cancel the first drawing of a view (no illustration yet): the open runs of the
+	 *  session's source photo.
+	 */
+	illustrationCancelSource: (sessionId: CommandId, photoId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_cancel_source", { sessionId, photoId })),
+	/**  ID3 (08D §7.2): what Place points shows for an illustration. */
+	illustrationPointsGet: (id: CommandId) => typedError<PlaceViewDto_Serialize, CommandError>(__TAURI_INVOKE("illustration_points_get", { id })),
+	/**
+	 *  ID3 (KG.2): a view's kept reference drawing with its kept lines, no numbers; returns the
+	 *  WebP's path.
+	 */
+	illustrationReferenceRender: (viewId: CommandId, highlight: CommandId | null) => typedError<string, CommandError>(__TAURI_INVOKE("illustration_reference_render", { viewId, highlight })),
+	/**
+	 *  ID3 (§4.5): stores an image file (PNG or JPEG) as a house-style example; returns its name.
+	 *  The caller saves the name into `style.examples`.
+	 */
+	illustratorExampleAdd: (path: string) => typedError<string, CommandError>(__TAURI_INVOKE("illustrator_example_add", { path })),
+	/**  ID3 (§4.5): the saved house-style examples with the file the screen shows. */
+	illustratorExamples: () => typedError<StyleExampleDto[], CommandError>(__TAURI_INVOKE("illustrator_examples")),
 	conversationsSettingsGet: () => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_settings_get")),
 	conversationsSettingsSave: (patch: ConversationsSettingsPatchDto_Deserialize) => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_settings_save", { patch })),
 	conversationsKeySet: (key: string) => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_key_set", { key })),
@@ -1481,6 +1500,10 @@ export type IllustrationCardDto_Deserialize = {
 	unplaced: string[],
 	corrections_today: number,
 	max_corrections: number,
+	/**  ID3: the photo the view is (or will be) drawn from. */
+	source_photo_id?: number | null,
+	/**  ID3: "Drawn without style — …" for a code drawing, else `None`. */
+	style_note?: string | null,
 };
 
 /**  One card of the strip (IS1). */
@@ -1505,6 +1528,10 @@ export type IllustrationCardDto_Serialize = {
 	unplaced: string[],
 	corrections_today: number,
 	max_corrections: number,
+	/**  ID3: the photo the view is (or will be) drawn from. */
+	source_photo_id: number | null,
+	/**  ID3: "Drawn without style — …" for a code drawing, else `None`. */
+	style_note: string | null,
 };
 
 /**  The strip of one session (IS1): no card, no strip. */
@@ -1513,12 +1540,16 @@ export type IllustrationsViewDto = IllustrationsViewDto_Serialize | Illustration
 /**  The strip of one session (IS1): no card, no strip. */
 export type IllustrationsViewDto_Deserialize = {
 	needs_approval: boolean,
+	/**  ID3: the session's item type (empty without an item). */
+	item_type: string,
 	cards: IllustrationCardDto_Deserialize[],
 };
 
 /**  The strip of one session (IS1): no card, no strip. */
 export type IllustrationsViewDto_Serialize = {
 	needs_approval: boolean,
+	/**  ID3: the session's item type (empty without an item). */
+	item_type: string,
 	cards: IllustrationCardDto_Serialize[],
 };
 
@@ -1532,13 +1563,36 @@ export type InstructionVersionDto = {
  *  The `integration` block as shown and as patched (09A MC-23/MC-24). On read the client
  *  secret is masked (`••••` + last 4); sending the masked value back keeps the stored secret.
  */
-export type IntegrationSettingsDto = {
+export type IntegrationSettingsDto = IntegrationSettingsDto_Serialize | IntegrationSettingsDto_Deserialize;
+
+/**
+ *  The `integration` block as shown and as patched (09A MC-23/MC-24). On read the client
+ *  secret is masked (`••••` + last 4); sending the masked value back keeps the stored secret.
+ */
+export type IntegrationSettingsDto_Deserialize = {
 	kind: string,
 	shop_domain: string,
 	api_version: string,
 	client_id: string,
 	client_secret: string,
 	condition_photos_key: string,
+	/**  ID3 (08D §10, §4.5): the shop field the dimension drawings go to; empty = none. */
+	dimension_illustrations_key?: string,
+};
+
+/**
+ *  The `integration` block as shown and as patched (09A MC-23/MC-24). On read the client
+ *  secret is masked (`••••` + last 4); sending the masked value back keeps the stored secret.
+ */
+export type IntegrationSettingsDto_Serialize = {
+	kind: string,
+	shop_domain: string,
+	api_version: string,
+	client_id: string,
+	client_secret: string,
+	condition_photos_key: string,
+	/**  ID3 (08D §10, §4.5): the shop field the dimension drawings go to; empty = none. */
+	dimension_illustrations_key: string,
 };
 
 export type ItemDto = ItemDto_Serialize | ItemDto_Deserialize;
@@ -2163,6 +2217,58 @@ export type PhotoResponse_Serialize = {
 	source: string,
 	integrity: string,
 	upload_state: string | null,
+};
+
+/**  ID3 (08D §7.2): one line of a view for Place points; `a`/`b` are `null` while unplaced. */
+export type PlaceLineDto = PlaceLineDto_Serialize | PlaceLineDto_Deserialize;
+
+/**  ID3 (08D §7.2): one line of a view for Place points; `a`/`b` are `null` while unplaced. */
+export type PlaceLineDto_Deserialize = {
+	line_id: number,
+	/**  The dimension's name (never a value). */
+	name: string,
+	/**  `top`, `bottom`, `left`, `right`. */
+	side: string,
+	/**  `straight` or `aligned`. */
+	direction: string,
+	a?: PointDto | null,
+	b?: PointDto | null,
+	/**  `rule`, `model`, `human`; `null` while unplaced. */
+	origin?: string | null,
+};
+
+/**  ID3 (08D §7.2): one line of a view for Place points; `a`/`b` are `null` while unplaced. */
+export type PlaceLineDto_Serialize = {
+	line_id: number,
+	/**  The dimension's name (never a value). */
+	name: string,
+	/**  `top`, `bottom`, `left`, `right`. */
+	side: string,
+	/**  `straight` or `aligned`. */
+	direction: string,
+	a: PointDto | null,
+	b: PointDto | null,
+	/**  `rule`, `model`, `human`; `null` while unplaced. */
+	origin: string | null,
+};
+
+/**  ID3 (08D §7.2): the drawing layer alone (the frame points are normalised to) and the lines. */
+export type PlaceViewDto = PlaceViewDto_Serialize | PlaceViewDto_Deserialize;
+
+/**  ID3 (08D §7.2): the drawing layer alone (the frame points are normalised to) and the lines. */
+export type PlaceViewDto_Deserialize = {
+	drawing_path: string,
+	width: number,
+	height: number,
+	lines: PlaceLineDto_Deserialize[],
+};
+
+/**  ID3 (08D §7.2): the drawing layer alone (the frame points are normalised to) and the lines. */
+export type PlaceViewDto_Serialize = {
+	drawing_path: string,
+	width: number,
+	height: number,
+	lines: PlaceLineDto_Serialize[],
 };
 
 /**  One note of a check item: its kind, the message as given, the address (or null). */
@@ -3086,7 +3192,7 @@ export type SettingsDto_Deserialize = {
 	effective_preview_delay_s: number,
 	theme: string,
 	sku_prefix?: string | null,
-	integration?: IntegrationSettingsDto | null,
+	integration?: IntegrationSettingsDto_Deserialize | null,
 	export?: ExportSettingsDto | null,
 	/**  Settings → Research (R6·U2). */
 	research?: ResearchSettingsDto_Deserialize | null,
@@ -3113,7 +3219,7 @@ export type SettingsDto_Serialize = {
 	effective_preview_delay_s: number,
 	theme: string,
 	sku_prefix: string | null,
-	integration: IntegrationSettingsDto | null,
+	integration: IntegrationSettingsDto_Serialize | null,
 	export?: ExportSettingsDto,
 	/**  Settings → Research (R6·U2). */
 	research?: ResearchSettingsDto_Serialize,
@@ -3137,7 +3243,7 @@ export type SettingsPatchDto_Deserialize = {
 	preview_delay_s?: number | null,
 	theme?: string | null,
 	sku_prefix?: string | null,
-	integration?: IntegrationSettingsDto | null,
+	integration?: IntegrationSettingsDto_Deserialize | null,
 	export?: ExportSettingsDto | null,
 	research?: ResearchSettingsDto_Deserialize | null,
 	phone?: PhoneSettingsPatchDto_Deserialize | null,
@@ -3156,7 +3262,7 @@ export type SettingsPatchDto_Serialize = {
 	preview_delay_s?: number,
 	theme?: string,
 	sku_prefix?: string,
-	integration?: IntegrationSettingsDto,
+	integration?: IntegrationSettingsDto_Serialize,
 	export?: ExportSettingsDto,
 	research?: ResearchSettingsDto_Serialize,
 	phone?: PhoneSettingsPatchDto_Serialize,
@@ -3268,6 +3374,12 @@ export type StorageDto_Serialize = {
 	masters_bytes: number | null,
 	min_free_gb: number,
 	warning: string | null,
+};
+
+/**  ID3 (§4.5): a house-style example: its name and the file the screen shows. */
+export type StyleExampleDto = {
+	sha: string,
+	path: string,
 };
 
 export type TakeBackAvailability = TakeBackAvailability_Serialize | TakeBackAvailability_Deserialize;

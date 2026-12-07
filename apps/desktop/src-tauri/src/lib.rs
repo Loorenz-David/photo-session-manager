@@ -3359,6 +3359,11 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::illustrations::illustration_render,
         commands::illustrations::illustrator_settings_get,
         commands::illustrations::illustrator_settings_save,
+        commands::illustrations::illustration_cancel_source,
+        commands::illustrations::illustration_points_get,
+        commands::illustrations::illustration_reference_render,
+        commands::illustrations::illustrator_example_add,
+        commands::illustrations::illustrator_examples,
         commands::conversations::conversations_settings_get,
         commands::conversations::conversations_settings_save,
         commands::conversations::conversations_key_set,
@@ -5395,6 +5400,11 @@ mod w1_writer_command_tests {
                 commands::illustrations::illustration_render,
                 commands::illustrations::illustrator_settings_get,
                 commands::illustrations::illustrator_settings_save,
+                commands::illustrations::illustration_cancel_source,
+                commands::illustrations::illustration_points_get,
+                commands::illustrations::illustration_reference_render,
+                commands::illustrations::illustrator_example_add,
+                commands::illustrations::illustrator_examples,
                 commands::sessions::session_active,
             ])
             .build(mock_context(noop_assets()))
@@ -5464,6 +5474,18 @@ mod w1_writer_command_tests {
             ),
             ("illustrator_settings_get", json!({})),
             ("illustrator_settings_save", json!({"value": "{}"})),
+            // ID3: the commands the screens added.
+            (
+                "illustration_cancel_source",
+                json!({"sessionId": s, "photoId": 1}),
+            ),
+            ("illustration_points_get", json!({"id": 1})),
+            (
+                "illustration_reference_render",
+                json!({"viewId": 1, "highlight": null}),
+            ),
+            ("illustrator_example_add", json!({"path": "/tmp/x.png"})),
+            ("illustrator_examples", json!({})),
         ];
         for (cmd, args) in &calls {
             let error = call(&w, cmd, args.clone()).unwrap_err();

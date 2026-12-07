@@ -13,7 +13,7 @@ use psm_core::{
     Error, Result,
     domain::{
         dimension_guide::{DimensionGuide, GuideLine},
-        illustration::{Illustration, IllustrationDrawing, IllustrationState},
+        illustration::{DrawingSource, Illustration, IllustrationDrawing, IllustrationState},
     },
     events::AppEvent,
     ports::store::Store,
@@ -30,7 +30,7 @@ use rusqlite::{OptionalExtension, params};
 
 use super::{
     IllustratorJob, LOG, RunKind,
-    api::{IllustrationCard, IllustrationsView, KeepResult},
+    api::{IllustrationCard, IllustrationsView, KeepResult, PlaceLine, PlaceView, StyleExample},
     files::{GuideFiles, IllustrationFiles},
     place,
     trigger::{job_of, open_runs},
@@ -278,14 +278,16 @@ impl ResearchService {
 
     pub fn illustrations_list(&self, session_id: i64) -> Result<IllustrationsView> {
         let settings = self.illustrator_settings();
-        let empty = IllustrationsView {
+        let mut empty = IllustrationsView {
             needs_approval: settings.needs_approval,
+            item_type: String::new(),
             cards: Vec::new(),
         };
         let Some(item_id) = self.session_item(session_id)? else {
             return Ok(empty);
         };
         let guide = self.guide_of_item(item_id)?;
+        empty.item_type = guide.item_type.clone();
         let (rows, open, drawings) = self.store.research_transaction(|tx| {
             let conn = tx.conn();
             let rows = store::illustrations(conn, session_id)?;
@@ -362,10 +364,15 @@ impl ResearchService {
                     None => 0,
                 },
                 max_corrections: settings.max_corrections,
+                source_photo_id: photo,
+                style_note: drawing
+                    .filter(|d| d.source == DrawingSource::Code)
+                    .and_then(|d| d.reason.clone()),
             });
         }
         Ok(IllustrationsView {
             needs_approval: settings.needs_approval,
+            item_type: guide.item_type.clone(),
             cards,
         })
     }
@@ -495,12 +502,22 @@ impl ResearchService {
     pub fn illustration_cancel(&self, id: i64) -> Result<()> {
         let row = self.illustration_row(id)?;
         let photo = row.source_photo_id.ok_or_else(refused)?;
+        self.cancel_runs_of(row.session_id, photo)
+    }
+
+    /// ID3 (carried from the ID2 review): the same for a view that has no illustration row yet
+    /// (its first drawing): the open runs of (session, source photo) end `cancelled`.
+    pub fn illustration_cancel_source(&self, session_id: i64, photo_id: i64) -> Result<()> {
+        self.cancel_runs_of(session_id, photo_id)
+    }
+
+    fn cancel_runs_of(&self, session_id: i64, photo: i64) -> Result<()> {
         let now = self.clock.now_ms();
         let cancelled = self.store.research_transaction(|tx| {
             let conn = tx.conn();
             let mut cancelled = Vec::new();
-            for run in open_runs(conn, Some(row.session_id))? {
-                if run.item_id == row.item_id && job_of(&run).is_some_and(|j| j.photo_id == photo) {
+            for run in open_runs(conn, Some(session_id))? {
+                if job_of(&run).is_some_and(|j| j.photo_id == photo) {
                     store::set_run_state(conn, run.id, RunState::Cancelled, None, Some(now))?;
                     cancelled.push(run.id);
                 }
@@ -511,10 +528,10 @@ impl ResearchService {
             return Err(refused());
         }
         for run in cancelled {
-            tracing::info!(target: LOG, "illustrator.cancelled run={run} session={}", row.session_id);
+            tracing::info!(target: LOG, "illustrator.cancelled run={run} session={session_id}");
         }
-        self.changed(row.session_id);
-        self.illustrations_changed(row.session_id);
+        self.changed(session_id);
+        self.illustrations_changed(session_id);
         Ok(())
     }
 
@@ -525,8 +542,22 @@ impl ResearchService {
         if drawing.other_sha.is_none() || row.state == IllustrationState::Removed {
             return Err(refused());
         }
-        self.store
-            .research_transaction(|tx| store::swap_attempts(tx.conn(), drawing.id))?;
+        // ID3 (HD2: you approve the picture you see): the other attempt is a different picture,
+        // so every view of this drawing loses its approval with the swap.
+        let now = self.clock.now_ms();
+        self.store.research_transaction(|tx| {
+            let conn = tx.conn();
+            store::swap_attempts(conn, drawing.id)?;
+            for mut view in store::illustrations(conn, row.session_id)? {
+                if view.drawing_id == Some(drawing.id) && view.approved {
+                    view.approved = false;
+                    view.changed_at = now;
+                    store::put_illustration(conn, &view)?;
+                }
+            }
+            Ok(())
+        })?;
+        self.illustrations_changed(row.session_id);
         self.queue_illustrate(
             row.session_id,
             row.item_id,
@@ -605,6 +636,99 @@ impl ResearchService {
 
     pub fn illustration_points_reset(&self, id: i64, line_id: i64) -> Result<()> {
         self.replace_points(id, line_id, None)
+    }
+
+    /// ID3 (08D §7.2): what Place points shows: the drawing layer alone (the frame the points
+    /// are normalised to; the delivered WebP has a margin around it) and every line of the view
+    /// with its ends in that frame.
+    pub fn illustration_points_get(&self, id: i64) -> Result<PlaceView> {
+        let row = self.illustration_row(id)?;
+        if row.state == IllustrationState::Removed {
+            return Err(refused());
+        }
+        let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
+        let guide = self.guide_of_item(row.item_id)?;
+        let lines = place::view_lines(&guide, row.view_id);
+        let cleared =
+            place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
+        let (width, height) = (cleared.drawing.width(), cleared.drawing.height());
+        let norm = |(x, y): (f64, f64)| {
+            (
+                (x / f64::from(width.max(1))).clamp(0.0, 1.0),
+                (y / f64::from(height.max(1))).clamp(0.0, 1.0),
+            )
+        };
+        let placed = place::placements_from_geometry(&row.geometry, &lines);
+        let lines = lines
+            .iter()
+            .zip(&placed)
+            .map(|(line, (spec, placement))| {
+                let ends = match placement {
+                    Placement::Placed(ends) => Some(ends),
+                    Placement::Unplaced(_) => None,
+                };
+                PlaceLine {
+                    line_id: line.id,
+                    name: line_name(&guide, line),
+                    side: store::name_of(&spec.side),
+                    direction: store::name_of(&spec.direction),
+                    a: ends.map(|e| norm(e.a)),
+                    b: ends.map(|e| norm(e.b)),
+                    origin: ends.map(|e| store::name_of(&e.origin)),
+                }
+            })
+            .collect();
+        Ok(PlaceView {
+            drawing_path: self.render_to_file(&webp_lossless(&cleared.drawing))?,
+            width,
+            height,
+            lines,
+        })
+    }
+
+    // ---- ID3: house-style examples (§4.5) ----------------------------------------------------
+
+    fn example_copies(&self) -> PathBuf {
+        self.data_dir.join("dimension_guide").join("examples")
+    }
+
+    /// Stores a PNG or JPEG file as a house-style example: its bytes in the research file store
+    /// (what the style call sends, by SHA-256) and a copy under `dimension_guide/examples/` the
+    /// settings screen can show. Returns the SHA-256; saving it into `style.examples` is the
+    /// caller's settings write.
+    pub fn illustrator_example_add(&self, path: &std::path::Path) -> Result<String> {
+        let bytes = std::fs::read(path).map_err(|e| Error::InvalidValue(format!("example: {e}")))?;
+        let ext = match image::guess_format(&bytes) {
+            Ok(image::ImageFormat::Png) => "png",
+            Ok(image::ImageFormat::Jpeg) => "jpg",
+            _ => return Err(Error::InvalidValue("example must be a PNG or JPEG".into())),
+        };
+        let sha = self.files.put(&bytes)?;
+        let dir = self.example_copies();
+        std::fs::create_dir_all(&dir).map_err(|e| Error::InvalidData(e.to_string()))?;
+        std::fs::write(dir.join(format!("{sha}.{ext}")), &bytes)
+            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        Ok(sha)
+    }
+
+    /// The saved examples (`style.examples`) with the copy the screen shows.
+    pub fn illustrator_examples(&self) -> Result<Vec<StyleExample>> {
+        let dir = self.example_copies();
+        Ok(self
+            .illustrator_settings()
+            .style
+            .examples
+            .into_iter()
+            .map(|sha| {
+                let png = dir.join(format!("{sha}.png"));
+                let path = if png.is_file() {
+                    png
+                } else {
+                    dir.join(format!("{sha}.jpg"))
+                };
+                StyleExample { sha, path }
+            })
+            .collect())
     }
 
     // ---- DI5.8 -------------------------------------------------------------------------------
