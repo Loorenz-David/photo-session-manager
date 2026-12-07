@@ -8,6 +8,7 @@ pub mod cleanup;
 pub mod composition;
 pub mod conversation_rules;
 pub mod current_shot;
+pub mod dimension_guide;
 pub mod hash;
 pub mod hook_payload;
 pub mod illustrations;

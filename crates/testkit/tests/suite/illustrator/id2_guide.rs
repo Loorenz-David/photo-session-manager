@@ -389,10 +389,11 @@ fn id2_c5a_spots_direction_defaults_from_ends() {
         .views[0]
         .id;
     let named = spec(
-        json!({"rule":"spots","a":{"spot":"front left corner of the seat"},"b":{"spot":"front right corner of the seat"},"side":"bottom"}),
+        json!({"rule":"spots","a":{"spot":"front left corner of the seat"},"b":{"spot":"front right corner of the seat"},"side":"bottom","row":1}),
     );
-    let floor =
-        spec(json!({"rule":"spots","a":{"spot":"top of the seat"},"b":"floor","side":"right"}));
+    let floor = spec(
+        json!({"rule":"spots","a":{"spot":"top of the seat"},"b":"floor","side":"right","row":1}),
+    );
     let guide = s.line_set(view, third, named).unwrap();
     assert_eq!(
         guide.lines[2].spec.direction,
@@ -430,10 +431,11 @@ fn id2_c5b_line_set_rejects_bad_spec_and_duplicate_dimension() {
             ));
         }
     }
-    assert!(matches!(
-        s.line_set(view, width, GuideLineSpec::extent(LineSide::Bottom)),
-        Err(Error::DimensionAlreadyInView)
-    ));
+    let updated = s
+        .line_set(view, width, GuideLineSpec::extent(LineSide::Bottom))
+        .unwrap();
+    assert_eq!(updated.lines.len(), 2);
+    assert_eq!(updated.lines[0].id, guide.lines[0].id);
 }
 
 #[test]

@@ -234,6 +234,8 @@ export const commands = {
 	dimensionGuideViewRemove: (id: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_view_remove", { id })),
 	dimensionGuideViewsReorder: (itemType: string, ids: CommandId[]) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_views_reorder", { itemType, ids })),
 	/**  Adds the dimension's line to the view; `spec` is the line's rule as JSON text. */
+	dimensionGuideLineAdd: (viewId: CommandId, dimensionId: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_add", { viewId, dimensionId })),
+	/**  Adds or edits the dimension's line in the view. */
 	dimensionGuideLineSet: (viewId: CommandId, dimensionId: CommandId, spec: string) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_set", { viewId, dimensionId, spec })),
 	dimensionGuideLineRemove: (id: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_remove", { id })),
 	dimensionGuideReferenceRemove: (viewId: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_reference_remove", { viewId })),

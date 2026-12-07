@@ -3405,6 +3405,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::dimension_guide::dimension_guide_view_update,
         commands::dimension_guide::dimension_guide_view_remove,
         commands::dimension_guide::dimension_guide_views_reorder,
+        commands::dimension_guide::dimension_guide_line_add,
         commands::dimension_guide::dimension_guide_line_set,
         commands::dimension_guide::dimension_guide_line_remove,
         commands::dimension_guide::dimension_guide_reference_remove,
@@ -5673,6 +5674,7 @@ mod w1_writer_command_tests {
                 commands::dimension_guide::dimension_guide_view_update,
                 commands::dimension_guide::dimension_guide_view_remove,
                 commands::dimension_guide::dimension_guide_views_reorder,
+                commands::dimension_guide::dimension_guide_line_add,
                 commands::dimension_guide::dimension_guide_line_set,
                 commands::dimension_guide::dimension_guide_line_remove,
                 commands::dimension_guide::dimension_guide_reference_remove,
@@ -5735,6 +5737,10 @@ mod w1_writer_command_tests {
             (
                 "dimension_guide_views_reorder",
                 json!({"itemType": "Chair", "ids": [1]}),
+            ),
+            (
+                "dimension_guide_line_add",
+                json!({"viewId": 1, "dimensionId": 1}),
             ),
             (
                 "dimension_guide_line_set",
@@ -6226,5 +6232,21 @@ mod lv2_tests {
         ] {
             assert!(bindings.contains(name), "missing {name}");
         }
+    }
+}
+
+#[cfg(test)]
+mod ic1_guide_error_test {
+    #[test]
+    fn ic1_c8b_taken_place_command_error_code_and_data() {
+        let error = crate::commands::items::CommandError::from(psm_core::Error::LinePlaceTaken {
+            side: "bottom".into(),
+            row: 0,
+            line_id: 17,
+        });
+        assert_eq!(error.code, "line_place_taken");
+        assert_eq!(error.data.get("side").unwrap(), "bottom");
+        assert_eq!(error.data.get("row").unwrap(), "0");
+        assert_eq!(error.data.get("line_id").unwrap(), "17");
     }
 }

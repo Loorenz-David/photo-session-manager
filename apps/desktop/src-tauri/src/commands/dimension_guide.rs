@@ -312,6 +312,20 @@ pub async fn dimension_guide_views_reorder(
 /// Adds the dimension's line to the view; `spec` is the line's rule as JSON text.
 #[tauri::command]
 #[specta::specta]
+pub async fn dimension_guide_line_add(
+    state: State<'_, AppState>,
+    view_id: CommandId,
+    dimension_id: CommandId,
+) -> Result<DimensionGuideDto, CommandError> {
+    guide(&state, move |s| {
+        s.line_add(view_id.0, dimension_id.0).map(Into::into)
+    })
+    .await
+}
+
+/// Adds or edits the dimension's line in the view.
+#[tauri::command]
+#[specta::specta]
 pub async fn dimension_guide_line_set(
     state: State<'_, AppState>,
     view_id: CommandId,

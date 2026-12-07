@@ -5,7 +5,10 @@ use crate::{
         DimensionGuide, EligibleDimensionField, GuideDimension, GuideEntity, GuideLine,
         GuideLineSpec, GuideView, LineSide,
     },
-    mechanisms::template::type_key,
+    mechanisms::{
+        dimension_guide::{is_height, next_free_row, starting_lines},
+        template::type_key,
+    },
     ports::store::Store,
 };
 use std::collections::HashSet;
@@ -170,6 +173,7 @@ impl<'a> DimensionGuideService<'a> {
         if name.trim().is_empty() {
             return Err(Error::InvalidValue("view name is empty".into()));
         }
+        let fields = self.fields()?;
         self.mutate(item_type, |guide| {
             if detail_of.is_some_and(|id| !guide.views.iter().any(|view| view.id == id)) {
                 return Err(Error::ViewSourceInvalid(
@@ -185,16 +189,29 @@ impl<'a> DimensionGuideService<'a> {
                 container_id,
                 detail_of,
             });
-            for (index, side) in [LineSide::Bottom, LineSide::Right].into_iter().enumerate() {
-                if let Some(dimension) = guide.dimensions.get(index) {
-                    guide.lines.push(GuideLine {
-                        id: -(index as i64 + 1),
-                        view_id,
-                        dimension_id: dimension.id,
-                        position: index as i64,
-                        spec: GuideLineSpec::extent(side),
-                    });
-                }
+            let starts = starting_lines(
+                &guide
+                    .dimensions
+                    .iter()
+                    .map(|d| {
+                        let label = d.label.as_deref().or_else(|| {
+                            fields
+                                .iter()
+                                .find(|f| f.key == d.attribute_key)
+                                .map(|f| f.label.as_str())
+                        });
+                        (d.id, is_height(&d.attribute_key, label))
+                    })
+                    .collect::<Vec<_>>(),
+            );
+            for (index, (dimension_id, side)) in starts.into_iter().enumerate() {
+                guide.lines.push(GuideLine {
+                    id: -(index as i64 + 1),
+                    view_id,
+                    dimension_id,
+                    position: index as i64,
+                    spec: GuideLineSpec::extent(side),
+                });
             }
             Ok(())
         })
@@ -264,6 +281,56 @@ impl<'a> DimensionGuideService<'a> {
             if !guide.dimensions.iter().any(|d| d.id == dimension_id) {
                 return Err(Error::NotFound("dimension".into()));
             }
+            let existing = guide
+                .lines
+                .iter()
+                .position(|line| line.view_id == view_id && line.dimension_id == dimension_id);
+            let changed_place = existing.is_none_or(|i| {
+                guide.lines[i].spec.side != spec.side || guide.lines[i].spec.row != spec.row
+            });
+            if changed_place
+                && let Some(taken) = guide.lines.iter().find(|line| {
+                    line.view_id == view_id
+                        && Some(line.dimension_id) != existing.map(|_| dimension_id)
+                        && line.spec.side == spec.side
+                        && line.spec.row == spec.row
+                })
+            {
+                return Err(Error::LinePlaceTaken {
+                    side: format!("{:?}", spec.side).to_lowercase(),
+                    row: spec.row,
+                    line_id: taken.id,
+                });
+            }
+            if let Some(index) = existing {
+                guide.lines[index].spec = spec;
+                return Ok(());
+            }
+            let position = guide
+                .lines
+                .iter()
+                .filter(|line| line.view_id == view_id)
+                .count() as i64;
+            guide.lines.push(GuideLine {
+                id: -1,
+                view_id,
+                dimension_id,
+                position,
+                spec,
+            });
+            Ok(())
+        })
+    }
+
+    pub fn line_add(&self, view_id: i64, dimension_id: i64) -> Result<DimensionGuide> {
+        let item_type = self.owner(GuideEntity::View, view_id)?;
+        let fields = self.fields()?;
+        self.mutate(&item_type, |guide| {
+            let dimension = guide
+                .dimensions
+                .iter()
+                .find(|d| d.id == dimension_id)
+                .ok_or_else(|| Error::NotFound("dimension".into()))?;
             if guide
                 .lines
                 .iter()
@@ -271,11 +338,28 @@ impl<'a> DimensionGuideService<'a> {
             {
                 return Err(Error::DimensionAlreadyInView);
             }
-            let position = guide
-                .lines
-                .iter()
-                .filter(|line| line.view_id == view_id)
-                .count() as i64;
+            let label = dimension.label.as_deref().or_else(|| {
+                fields
+                    .iter()
+                    .find(|f| f.key == dimension.attribute_key)
+                    .map(|f| f.label.as_str())
+            });
+            let side = if is_height(&dimension.attribute_key, label) {
+                LineSide::Right
+            } else {
+                LineSide::Bottom
+            };
+            let mut spec = GuideLineSpec::extent(side);
+            spec.row = next_free_row(
+                &guide
+                    .lines
+                    .iter()
+                    .filter(|l| l.view_id == view_id)
+                    .map(|l| l.spec.clone())
+                    .collect::<Vec<_>>(),
+                side,
+            );
+            let position = guide.lines.iter().filter(|l| l.view_id == view_id).count() as i64;
             guide.lines.push(GuideLine {
                 id: -1,
                 view_id,
@@ -338,6 +422,7 @@ impl<'a> DimensionGuideService<'a> {
             self.valid_source(&guide.item_type, view.container_id)?;
         }
         let mut seen_lines = HashSet::new();
+        let mut seen_places = std::collections::HashMap::new();
         for line in &guide.lines {
             line.spec.validate().map_err(Error::InvalidValue)?;
             if !guide.views.iter().any(|v| v.id == line.view_id) {
@@ -348,6 +433,21 @@ impl<'a> DimensionGuideService<'a> {
             }
             if !seen_lines.insert((line.view_id, line.dimension_id)) {
                 return Err(Error::DimensionAlreadyInView);
+            }
+            if seen_places
+                .insert((line.view_id, line.spec.side as u8, line.spec.row), line.id)
+                .is_some()
+            {
+                let view = guide
+                    .views
+                    .iter()
+                    .find(|v| v.id == line.view_id)
+                    .map(|v| v.name.as_str())
+                    .unwrap_or("view");
+                return Err(Error::InvalidValue(format!(
+                    "line_place_taken: {view} {:?} row {}",
+                    line.spec.side, line.spec.row
+                )));
             }
         }
         self.store.dimension_guide_replace(guide)?;

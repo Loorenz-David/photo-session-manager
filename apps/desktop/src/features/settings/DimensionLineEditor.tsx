@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { ChoiceSelect } from '@/components/ui/select';
-import { dimensionGuideLineRemove, dimensionGuideLineSet, type DimensionGuide } from '@/services/dimensionGuide';
+import { dimensionGuideLineAdd, dimensionGuideLineRemove, dimensionGuideLineSet, type DimensionGuide } from '@/services/dimensionGuide';
 import { illustrationReferenceRender, illustrationUrl } from '@/services/illustrations';
 import { previewUrl } from '@/services/sessions';
 
@@ -65,6 +65,12 @@ function pickValue(pick: Pick | undefined): string {
   return typeof pick === 'object' ? `nth:${pick.nth}` : pick ?? 'outermost';
 }
 function failure(error: unknown): string {
+  const place = error as { code?: string; data?: Record<string, string> };
+  if (place.code === 'line_place_taken' && place.data) {
+    const side = place.data.side ?? 'This side';
+    const row = Number(place.data.row ?? 0) + 1;
+    return `${side[0].toUpperCase()}${side.slice(1)} row ${row} already has a line`;
+  }
   const text = error instanceof Error ? error.message : (error as { message?: string }).message ?? String(error);
   return (error as { code?: string }).code === 'invalid_value' ? `Invalid value: ${text}` : text;
 }
@@ -218,10 +224,12 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
           onValueChange={value => {
             const dimensionId = Number(value);
             if (!dimensionId) return;
-            void save(dimensionId, { rule: 'extent', side: 'bottom', row: 0, direction: 'straight', flip: false }, 'rule').then(saved => {
+            void dimensionGuideLineAdd(view.id, dimensionId).then(saved => {
+              setError(null);
+              onSaved(saved);
               const added = saved?.lines.find(line => line.view_id === view.id && line.dimension_id === dimensionId);
               if (added) setSelectedId(added.id);
-            });
+            }).catch(cause => setError({ field: 'side', text: failure(cause) }));
           }} />
         {selected && spec && (
           <form className="guide-line-form" aria-label={`Line ${nameOf(selected.dimension_id)}`} onSubmit={event => event.preventDefault()}>

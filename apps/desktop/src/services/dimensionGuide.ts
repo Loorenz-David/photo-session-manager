@@ -40,6 +40,10 @@ export async function dimensionGuideViewsReorder(itemType: string, ids: number[]
   return unwrap(await commands.dimensionGuideViewsReorder(itemType, ids));
 }
 /** Adds the dimension's line to the view; `spec` is the line's rule (`GuideLineSpec`). */
+export async function dimensionGuideLineAdd(viewId: number, dimensionId: number): Promise<DimensionGuide> {
+  return unwrap(await commands.dimensionGuideLineAdd(viewId, dimensionId));
+}
+/** Adds or edits the dimension's line in the view. */
 export async function dimensionGuideLineSet(viewId: number, dimensionId: number, spec: Record<string, unknown>): Promise<DimensionGuide> {
   return unwrap(await commands.dimensionGuideLineSet(viewId, dimensionId, JSON.stringify(spec)));
 }
