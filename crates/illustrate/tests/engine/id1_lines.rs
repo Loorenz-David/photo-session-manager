@@ -2,6 +2,7 @@ use super::common::*;
 use psm_illustrate::{
     clear::clear_white,
     label::cm_label,
+    layer::Metrics,
     lines::*,
     mask::Mask,
     spots::{SpotAnswer, SpotMap, accept, spot_names},
@@ -233,7 +234,12 @@ fn id1_c7b_spots_straight() {
         Side::Bottom,
     );
     let e = ends(place(&m, &s, &map, None));
-    let l = layout(&e, &s, m.bbox().unwrap());
+    let l = layout(
+        &e,
+        &s,
+        m.bbox().unwrap(),
+        &Metrics::for_drawing(m.width, m.height),
+    );
     near((l.line.1.0 - l.line.0.0).abs(), 383.7, 1.);
     near(l.line.0.1, l.line.1.1, 0.);
 }
@@ -377,7 +383,12 @@ fn table_layout(flip: bool, swap: bool) -> (Ends, LineLayout) {
         )
     };
     let e = ends(place(&m, &s, &map, None));
-    let l = layout(&e, &s, m.bbox().unwrap());
+    let l = layout(
+        &e,
+        &s,
+        m.bbox().unwrap(),
+        &Metrics::for_drawing(m.width, m.height),
+    );
     (e, l)
 }
 #[test]
@@ -422,7 +433,10 @@ fn id1_c8d_vertical_angles() {
             origin: Origin::Rule,
         },
     ] {
-        assert_eq!(layout(&e, &s, b).label_deg, 90.);
+        assert_eq!(
+            layout(&e, &s, b, &Metrics::for_drawing(1254, 1254)).label_deg,
+            -90.
+        );
     }
 }
 #[test]
@@ -431,9 +445,19 @@ fn id1_c8e_rows_outward() {
     for side in [Side::Bottom, Side::Right] {
         let mut s = spec("e", Rule::Extent, side);
         let e = at(&m, &s);
-        let l0 = layout(&e, &s, m.bbox().unwrap());
+        let l0 = layout(
+            &e,
+            &s,
+            m.bbox().unwrap(),
+            &Metrics::for_drawing(m.width, m.height),
+        );
         s.row = 1;
-        let l1 = layout(&e, &s, m.bbox().unwrap());
+        let l1 = layout(
+            &e,
+            &s,
+            m.bbox().unwrap(),
+            &Metrics::for_drawing(m.width, m.height),
+        );
         if side == Side::Bottom {
             assert!(l1.line.0.1 > l0.line.0.1 && l0.line.0.1 > 877.);
         } else {

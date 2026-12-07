@@ -2,16 +2,37 @@ use crate::{
     lines::{LineSpec, Placement, layout},
     mask::PxBox,
 };
-use std::fmt::Write;
+use std::{collections::HashSet, fmt::Write};
+
 pub const FONT_REGULAR: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
 pub const FONT_MEDIUM: &[u8] = include_bytes!("../assets/fonts/Inter-Medium.ttf");
 pub struct LineStyle;
 impl LineStyle {
-    pub const INK: &'static str = "#262626";
-    pub const HIGHLIGHT: &'static str = "#B26B39";
+    pub const LINE: &'static str = "#C8C1B9";
+    pub const TICK: &'static str = "#3B3430";
+    pub const TEXT: &'static str = "#5C5550";
     pub const HALO: &'static str = "#FFFFFF";
-    pub const STROKE: f64 = 2.0;
-    pub const FONT_SIZE: f64 = 28.0;
+    pub const HIGHLIGHT: &'static str = "#B26B39";
+}
+#[derive(Debug, Clone, Copy)]
+pub struct Metrics {
+    pub font: f64,
+    pub base: f64,
+    pub step: f64,
+    pub tick: f64,
+    pub line_width: f64,
+}
+impl Metrics {
+    pub fn for_drawing(width: u32, height: u32) -> Self {
+        let d = width.max(height) as f64;
+        Self {
+            font: d * 0.04,
+            base: d * 0.06,
+            step: d * 0.06,
+            tick: d * 0.01,
+            line_width: (d * 0.0025).max(1.5),
+        }
+    }
 }
 #[derive(Debug, Clone)]
 pub struct DrawnLine {
@@ -20,11 +41,56 @@ pub struct DrawnLine {
     pub label: Option<String>,
     pub highlight: bool,
 }
+fn drawn(line: &DrawnLine) -> bool {
+    matches!(line.placement, Placement::Placed(_)) && line.label.is_some()
+}
+pub fn stacked_rows(lines: &[DrawnLine]) -> Vec<u32> {
+    let mut occupied = HashSet::new();
+    lines
+        .iter()
+        .map(|line| {
+            let mut row = line.spec.row;
+            if drawn(line) {
+                while occupied.contains(&(line.spec.side, row)) {
+                    row += 1;
+                }
+                occupied.insert((line.spec.side, row));
+            }
+            row
+        })
+        .collect()
+}
+pub fn canvas_margin(width: u32, height: u32, lines: &[DrawnLine]) -> u32 {
+    let d = width.max(height) as f64;
+    let metrics = Metrics::for_drawing(width, height);
+    let row = stacked_rows(lines).into_iter().max().unwrap_or(0);
+    (d * 0.16)
+        .max(metrics.base + metrics.step * row as f64 + d * 0.05)
+        .ceil() as u32
+}
 fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
+}
+fn path(
+    svg: &mut String,
+    a: (f64, f64),
+    b: (f64, f64),
+    margin: f64,
+    colour: &str,
+    width: f64,
+    extra: &str,
+) {
+    let _ = write!(
+        svg,
+        r#"<path {extra}d="M{} {} L{} {}" fill="none" stroke="{colour}" stroke-width="{width}"/>"#,
+        a.0 + margin,
+        a.1 + margin,
+        b.0 + margin,
+        b.1 + margin
+    );
 }
 pub fn line_svg(
     width: u32,
@@ -39,69 +105,149 @@ pub fn line_svg(
     let mut svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{cw}" height="{ch}" viewBox="0 0 {cw} {ch}">"#
     );
-    for line in lines {
+    let metrics = Metrics::for_drawing(width, height);
+    let rows = stacked_rows(lines);
+    for (line, row) in lines.iter().zip(rows) {
         let Placement::Placed(e) = &line.placement else {
             continue;
         };
-        let l = layout(e, &line.spec, outline);
-        let col = if line.highlight {
+        let mut spec = line.spec.clone();
+        spec.row = row;
+        let l = layout(e, &spec, outline, &metrics);
+        let highlight = line.highlight;
+        let line_colour = if highlight {
             LineStyle::HIGHLIGHT
         } else {
-            LineStyle::INK
+            LineStyle::LINE
+        };
+        let tick_colour = if highlight {
+            LineStyle::HIGHLIGHT
+        } else {
+            LineStyle::TICK
+        };
+        let text_colour = if highlight {
+            LineStyle::HIGHLIGHT
+        } else {
+            LineStyle::TEXT
         };
         let m = margin as f64;
         for (from, to) in l.extensions {
-            let _ = write!(
-                svg,
-                r#"<path d="M{} {} L{} {}" fill="none" stroke="{col}" stroke-width="1.4"/>"#,
-                from.0 + m,
-                from.1 + m,
-                to.0 + m,
-                to.1 + m
+            let dx = to.0 - from.0;
+            let dy = to.1 - from.1;
+            let len = dx.hypot(dy).max(1.0);
+            let start = (
+                from.0 + dx / len * metrics.tick * 0.25,
+                from.1 + dy / len * metrics.tick * 0.25,
             );
+            let end = (
+                to.0 + dx / len * metrics.tick * 0.4,
+                to.1 + dy / len * metrics.tick * 0.4,
+            );
+            path(&mut svg, start, end, m, line_colour, metrics.line_width, "");
         }
         let (a, b) = l.line;
-        let id = escape(&line.spec.id);
-        let _ = write!(
-            svg,
-            r#"<path data-line-id="{id}" d="M{} {} L{} {}" fill="none" stroke="{col}" stroke-width="{}"/>"#,
-            a.0 + m,
-            a.1 + m,
-            b.0 + m,
-            b.1 + m,
-            LineStyle::STROKE
-        );
         let dx = b.0 - a.0;
         let dy = b.1 - a.1;
         let len = dx.hypot(dy);
-        if len > 1.0 {
-            let (ux, uy) = (dx / len, dy / len);
-            for (tip, sgn) in [(a, 1.0), (b, -1.0)] {
-                let (px, py) = (-uy, ux);
-                let _ = write!(
-                    svg,
-                    r#"<path d="M{} {} L{} {} L{} {}" fill="none" stroke="{col}" stroke-width="2"/>"#,
-                    tip.0 + m + sgn * ux * 12.0 + px * 4.0,
-                    tip.1 + m + sgn * uy * 12.0 + py * 4.0,
-                    tip.0 + m,
-                    tip.1 + m,
-                    tip.0 + m + sgn * ux * 12.0 - px * 4.0,
-                    tip.1 + m + sgn * uy * 12.0 - py * 4.0
-                );
-            }
+        if len <= 1.0 {
+            continue;
+        }
+        let ux = dx / len;
+        let uy = dy / len;
+        let id = escape(&line.spec.id);
+        let gap = if numbers {
+            line.label
+                .as_ref()
+                .map(|label| {
+                    // Inter's ordinary glyphs average roughly half an em wide.
+                    (label.chars().count() as f64 * metrics.font * 0.70 + metrics.font * 0.75)
+                        .min(len * 0.8)
+                })
+                .unwrap_or(0.0)
+        } else {
+            0.0
+        };
+        let mid = ((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5);
+        let left = (mid.0 - ux * gap * 0.5, mid.1 - uy * gap * 0.5);
+        let right = (mid.0 + ux * gap * 0.5, mid.1 + uy * gap * 0.5);
+        path(
+            &mut svg,
+            a,
+            left,
+            m,
+            line_colour,
+            metrics.line_width,
+            &format!(r#"data-line-id="{id}" "#),
+        );
+        path(&mut svg, right, b, m, line_colour, metrics.line_width, "");
+        // Rotate the horizontal slash basis with the line direction.
+        for end in [a, b] {
+            let vx = (ux - uy) * metrics.tick;
+            let vy = (uy + ux) * metrics.tick;
+            path(
+                &mut svg,
+                (end.0 - vx, end.1 + vy),
+                (end.0 + vx, end.1 - vy),
+                m,
+                tick_colour,
+                metrics.line_width,
+                "",
+            );
         }
         if numbers && let Some(label) = &line.label {
-            let (x, y) = (l.label_at.0 + m, l.label_at.1 + m - 9.0);
+            let x = l.label_at.0 + m;
+            let y = l.label_at.1 + m + metrics.font * 0.35;
             let _ = write!(
                 svg,
-                r#"<text x="{x}" y="{y}" transform="rotate({} {x} {y})" font-family="Inter" font-size="{}" fill="{col}" text-anchor="middle" paint-order="stroke" stroke="{}" stroke-width="5" stroke-linejoin="round">{}</text>"#,
+                r#"<text x="{x}" y="{y}" transform="rotate({} {} {})" font-family="Inter" font-size="{}" fill="{text_colour}" text-anchor="middle" paint-order="stroke" stroke="{}" stroke-width="{}" stroke-linejoin="round">{}</text>"#,
                 l.label_deg,
-                LineStyle::FONT_SIZE,
+                l.label_at.0 + m,
+                l.label_at.1 + m,
+                metrics.font,
                 LineStyle::HALO,
+                metrics.line_width * 1.5,
                 escape(label)
             );
         }
     }
     svg.push_str("</svg>");
     svg
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lines::{Direction, Rule};
+    fn line(side: crate::lines::Side, row: u32) -> DrawnLine {
+        DrawnLine {
+            spec: LineSpec {
+                id: format!("{side:?}{row}"),
+                rule: Rule::Extent,
+                side,
+                row,
+                direction: Direction::Straight,
+                flip: false,
+            },
+            placement: Placement::Placed(crate::lines::Ends {
+                a: (0.0, 0.0),
+                b: (10.0, 0.0),
+                origin: crate::lines::Origin::Rule,
+            }),
+            label: Some("1 cm".into()),
+            highlight: false,
+        }
+    }
+    #[test]
+    fn ic1_c3b_stacked_rows() {
+        use crate::lines::Side::{Bottom, Left, Right};
+        assert_eq!(
+            stacked_rows(&[line(Bottom, 0), line(Bottom, 2), line(Bottom, 0)]),
+            [0, 2, 1]
+        );
+        assert_eq!(stacked_rows(&[line(Bottom, 0), line(Right, 0)]), [0, 0]);
+        assert_eq!(
+            stacked_rows(&[line(Left, 1), line(Left, 1), line(Left, 1)]),
+            [1, 2, 3]
+        );
+    }
 }

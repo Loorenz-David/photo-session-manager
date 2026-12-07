@@ -1,7 +1,8 @@
 use crate::{
-    encode::{MAX_COLOURS, reduce_colours},
-    layer::{DrawnLine, FONT_MEDIUM, FONT_REGULAR, line_svg},
+    layer::{DrawnLine, FONT_MEDIUM, FONT_REGULAR, Metrics, canvas_margin, line_svg},
+    lines::{Placement, layout},
     mask::PxBox,
+    palette::snap_house,
 };
 use image::{Rgba, RgbaImage, imageops};
 #[derive(Debug, Clone, Copy)]
@@ -43,7 +44,7 @@ pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -
         x1: 0,
         y1: 0,
     });
-    let margin = (drawing.width().max(drawing.height()) as f64 * 0.16).ceil() as u32;
+    let margin = canvas_margin(drawing.width(), drawing.height(), lines);
     let (w, h) = (drawing.width() + margin * 2, drawing.height() + margin * 2);
     let svg = line_svg(
         drawing.width(),
@@ -75,17 +76,12 @@ pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -
             edge,
         )
     };
-    // Reserve room for the line layer in the final 16-colour image. The drawing is
-    // reduced before the lines are rendered, so its greys cannot become line ink.
-    let line_colours = if lines.iter().any(|line| line.highlight) {
-        3
-    } else {
-        2
-    };
-    let mut out = reduce_colours(
-        &imageops::resize(&canvas, ow, oh, imageops::FilterType::Lanczos3),
-        MAX_COLOURS - line_colours,
-    );
+    let mut out = snap_house(&imageops::resize(
+        &canvas,
+        ow,
+        oh,
+        imageops::FilterType::Lanczos3,
+    ));
     let mut layer = resvg::tiny_skia::Pixmap::new(ow, oh).expect("line canvas");
     let scale_x = ow as f32 / w as f32;
     let scale_y = oh as f32 / h as f32;
@@ -94,14 +90,46 @@ pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -
         resvg::tiny_skia::Transform::from_scale(scale_x, scale_y),
         &mut layer.as_mut(),
     );
-    let ink = [38, 38, 38, 255];
+    let line = [200, 193, 185, 255];
+    let tick = [59, 52, 48, 255];
+    let text = [92, 85, 80, 255];
     let halo = [255, 255, 255, 255];
     let highlight = [178, 107, 57, 255];
     let colours = if lines.iter().any(|line| line.highlight) {
-        &[ink, halo, highlight][..]
+        &[line, tick, text, halo, highlight][..]
     } else {
-        &[ink, halo][..]
+        &[line, tick, text, halo][..]
     };
+    let metrics = Metrics::for_drawing(drawing.width(), drawing.height());
+    let label_regions: Vec<_> = lines
+        .iter()
+        .filter_map(|line| {
+            let (Placement::Placed(ends), Some(label)) = (&line.placement, &line.label) else {
+                return None;
+            };
+            let l = layout(ends, &line.spec, outline, &metrics);
+            let cx = (l.label_at.0 + margin as f64) * scale_x as f64;
+            let cy = (l.label_at.1 + margin as f64) * scale_y as f64;
+            let half_width = (label.chars().count() as f64 * metrics.font * 0.42
+                + metrics.font * 0.15)
+                * scale_x as f64;
+            let half_height = metrics.font * 0.55 * scale_y as f64;
+            Some((
+                cx,
+                cy,
+                if l.label_deg.abs() > 45.0 {
+                    half_height
+                } else {
+                    half_width
+                },
+                if l.label_deg.abs() > 45.0 {
+                    half_width
+                } else {
+                    half_height
+                },
+            ))
+        })
+        .collect();
     for (index, pixel) in layer.pixels().iter().enumerate() {
         let pixel = pixel.demultiply();
         if pixel.alpha() <= 127 {
@@ -116,7 +144,17 @@ pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -
                     .sum::<i32>()
             })
             .expect("line palette");
-        out.put_pixel(index as u32 % ow, index as u32 / ow, Rgba(*nearest));
+        let x = index as u32 % ow;
+        let y = index as u32 / ow;
+        let colour = if *nearest == line
+            && label_regions.iter().any(|(cx, cy, hw, hh)| {
+                (x as f64 - *cx).abs() <= *hw && (y as f64 - *cy).abs() <= *hh
+            }) {
+            halo
+        } else {
+            *nearest
+        };
+        out.put_pixel(x, y, Rgba(colour));
     }
     out
 }
