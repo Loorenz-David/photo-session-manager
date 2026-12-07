@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC3 — Simpler house colours
 
-**Tracker:** IMPLEMENTED (2026-12-07, codex: six-colour house palette, style text v4, MIG.6 with `DEFAULTS_VERSION` 3; closing gate green)
+**Tracker:** APPROVED (2026-12-07, opus review r1: APPROVED_WITH_NOTES; all 9 rows proved at their boundary; review-mode checks green; 3 notes in `backlog_illustrator/IC3_simple_colours.md`; narrative written)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -202,3 +202,26 @@ On the work Mac, with the signed build. A Redraw costs about $0.02 (low quality)
   [158, 150, 141] snaps to the OUTLINE/WOOD blend.
 - **Deviations:** none.
 - **Gate:** `cargo test --workspace` ok, clippy ok, fmt ok, typecheck ok, `npm test` 243 files / 1786 tests ok.
+
+### 2026-12-07 — review r1 (actor opus): **APPROVED_WITH_NOTES**
+- **Perimeter:** `git show --stat e14d8f45` = the 16 declared paths (incl. the disclosed `mod` lines in both
+  `tests/engine/main.rs`); after it only the runner's handoff/prompt commits. Code tree reviewed = `e14d8f45`.
+- **Checks (review mode, run once, one at a time):** `cargo test -p psm-illustrate` ok (77 engine + lib);
+  `cargo test -p psm-research --lib illustrator::` ok (5); `cargo test -p psm-research --test engine` ok (463);
+  `cargo test -p psm-testkit --test suite illustrator::` ok (89); clippy `-D warnings` ok; fmt ok. Implementer's
+  full-suite/UI stamp stands.
+- **Verified correct:** `HOUSE_PALETTE` = HL.5 exactly (blends `floor((OUTLINE+fill)/2)`: (149,142,135), (140,132,125));
+  no `METAL` in code (the only [158,150,141] left are the E9 text, the snap test's old-grey case and C1(b)'s exclusion);
+  `STYLE_INSTRUCTION` = `prompt_v4.txt` trimmed, `E9_STYLE_INSTRUCTION` = HL.4 derivation of v3, LEGACY unchanged;
+  MIG.6 in both `from_slot` and `migrate_patch` (instruction moves below 3 for LEGACY or E9 by `trim()`; `medium` → `low`
+  only below 2, so a version-2 `medium` is never lowered; version 3 read and saved as is). Rows C1(a)–(e), C2(a)–(d)
+  each have a boundary test that fails on a wrong outcome (exact palette/blends/WHITE_MIN; every opaque pixel in the
+  six on nine fixtures; share thresholds; outline survival; byte-exact texts; exact `from_slot`/stored-slot values).
+  Re-derivations keep their intent (IC1·C1 loops gain v4, C1(d) on v3+v4, snap unit values recomputed by HL.2,
+  IC1·C4(a) now pins E9, versioned-slot case moved to 3, ID2 `defaults_version` 3). Assumptions within Delegated
+  choices; none contradicts 08D §16 item 1 (E10). H1–H8 hold. Guide rows 02/04 updated. CLI `draw` of
+  `sideboard_front.v4` / `easychair_main.v4` looked at: cream doors and handles shown by outline, light greige
+  cushions, dark outlines, no grey fill.
+- **Notes (backlog_illustrator/IC3_simple_colours.md):** plan unit command lacks `--`; an older drawing re-snapped by
+  a line/value redraw keeps mid-grey handles (OUTLINE/WOOD blend) until a full Redraw; drawer counting is a request
+  to the model with no automated or live evidence yet.
