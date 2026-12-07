@@ -74,7 +74,7 @@ export function PhotoPanel({ photos, templateView, sessionId, onTemplateBack, on
           </h3>
           <PhotoGrid group="condition" photos={order.condition} variant="grid" {...handlers} />
         </section>
-        {session !== undefined && <DimensionsStrip sessionId={session} />}
+        {session !== undefined && <DimensionsStrip sessionId={session} photos={photos} />}
       </div>
       </TemplateDiffersContext.Provider>
       {templateView?.templated && <TemplateInfoDialog view={templateView} open={infoOpen} onOpenChange={setInfoOpen} />}

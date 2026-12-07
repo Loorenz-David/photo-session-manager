@@ -1,116 +1,54 @@
-import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
-import {
-  illustrationApprove,
-  illustrationCancel,
-  illustrationDraw,
-  illustrationRedraw,
-  illustrationRemove,
-  illustrationUnapprove,
-  illustrationUrl,
-  type IllustrationCard,
-} from '@/services/illustrations';
+import { illustrationRemove, type IllustrationCard } from '@/services/illustrations';
+import type { Photo } from '@/services/photos';
+import { previewUrl } from '@/services/sessions';
+import { DimensionCard, type DimensionHandlers } from './DimensionCard';
+import { DimensionStage } from './DimensionStage';
 import { useIllustrations } from './useIllustrations';
 
-/** The words a card shows for its state (08D §7.1). */
-function stateWords(card: IllustrationCard): string {
-  switch (card.state) {
-    case 'waiting':
-      return card.shot === null ? 'waiting for its shot' : `waiting for shot ${card.shot}`;
-    case 'drawing':
-      return 'Drawing…';
-    case 'needs_points':
-      return card.unplaced.length > 0 ? `Show where ${card.unplaced.join(', ')} goes` : 'Needs points';
-    case 'needs_check':
-      return card.approved ? 'Approved' : 'Needs a check';
-    case 'to_check':
-      return card.approved ? 'Approved' : 'To check';
-    case 'out_of_date':
-      return 'Out of date';
-    case 'failed':
-      return 'Not drawn';
-    case 'removed':
-      return 'Removed';
-    default:
-      return card.state;
-  }
-}
-
-const DRAWN = new Set(['to_check', 'needs_check']);
-
 /**
- * ID2 (08D §7.1, simple strip): the Dimensions section below Condition, one card per guide view of the session's item
- * type. Shown only when the list has cards. ID3 replaces the cards with the full set; the commands stay.
+ * ID3 (08D §7.1): the Dimensions section below Condition, one card per guide view of the session's item type in
+ * the guide's order, each in its state. Shown only when the list has cards. A card opens the large view over the
+ * photo stage; the view stays open while the cards reload on `illustrations_changed`.
  */
-export function DimensionsStrip({ sessionId }: { sessionId: number }) {
+export function DimensionsStrip({ sessionId, photos = [] }: { sessionId: number; photos?: readonly Photo[] }) {
   const { view, reload } = useIllustrations(sessionId);
   const [removing, setRemoving] = useState<IllustrationCard | null>(null);
+  const [openView, setOpenView] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   if (!view || view.cards.length === 0) return null;
 
-  const act = async (action: () => Promise<void>) => {
+  const run = (action: () => Promise<unknown>) => {
     setBusy(true);
-    try {
-      await action();
-    } catch {
+    void action()
       // The refusal leaves the card as it is; the reload shows the current state.
-    } finally {
-      setBusy(false);
-      await reload();
-    }
+      .catch(() => undefined)
+      .finally(() => { setBusy(false); return reload(); });
   };
+  const open = (card: IllustrationCard) => setOpenView(card.view_id);
+  const handlers: DimensionHandlers = { sessionId, needsApproval: view.needs_approval, busy, run, onRemove: setRemoving, onPlace: open, onSendBack: open, onKeep: open };
+
+  const toCheck = view.cards.filter(card => !card.approved && (card.state === 'to_check' || card.state === 'needs_check')).length;
+  const openIndex = view.cards.findIndex(card => card.view_id === openView);
+  const opened = openIndex < 0 ? null : view.cards[openIndex];
+  const source = opened ? photos.find(photo => photo.id === opened.source_photo_id) : undefined;
+  const sourcePath = source?.adjusted_preview_path ?? source?.original_preview_path ?? null;
 
   return (
     <section className="panel-section dimensions-strip" aria-label="Dimensions">
       <h3 className="section-caps">
         Dimensions <span>{view.cards.length}</span>
+        {toCheck > 0 && <em className="dimensions-to-check">{toCheck} to check</em>}
       </h3>
       <div className="dimensions-cards">
-        {view.cards.map(card => {
-          const id = card.illustration_id;
-          const drawn = DRAWN.has(card.state);
-          return (
-            <article key={card.view_id} className="dimension-card" aria-label={card.name} data-state={card.state} data-approved={card.approved || undefined}>
-              <header className="dimension-card-head">
-                <strong>{card.name}</strong>
-                {card.approved && <Check aria-label="Approved" className="dimension-approved" />}
-              </header>
-              {card.webp_path && card.state !== 'removed' && (
-                <img
-                  className="dimension-card-image"
-                  src={illustrationUrl(card.webp_path)}
-                  alt={`${card.name} drawing`}
-                  style={card.state === 'out_of_date' ? { opacity: 0.45 } : undefined}
-                />
-              )}
-              <p className="dimension-card-state">{stateWords(card)}</p>
-              {card.reason && (card.state === 'needs_check' || card.state === 'failed') && <p className="dimension-card-reason">{card.reason}</p>}
-              <div className="dimension-card-actions">
-                {id !== null && drawn && !card.approved && (
-                  <button type="button" disabled={busy} onClick={() => void act(() => illustrationApprove(id))}>Approve</button>
-                )}
-                {id !== null && drawn && card.approved && (
-                  <button type="button" disabled={busy} onClick={() => void act(() => illustrationUnapprove(id))}>Unapprove</button>
-                )}
-                {id !== null && card.state === 'drawing' && (
-                  <button type="button" disabled={busy} onClick={() => void act(() => illustrationCancel(id))}>Cancel</button>
-                )}
-                {id !== null && (drawn || card.state === 'out_of_date' || card.state === 'failed') && (
-                  <button type="button" disabled={busy} onClick={() => void act(() => illustrationRedraw(id))}>Redraw</button>
-                )}
-                {(card.state === 'removed' || (id === null && card.state === 'waiting' && card.shot === null)) && (
-                  <button type="button" disabled={busy} onClick={() => void act(() => illustrationDraw(sessionId, card.view_id))}>Draw</button>
-                )}
-                {id !== null && card.state !== 'removed' && card.state !== 'drawing' && card.state !== 'waiting' && (
-                  <button type="button" disabled={busy} onClick={() => setRemoving(card)}>Remove</button>
-                )}
-              </div>
-            </article>
-          );
-        })}
+        {view.cards.map(card => <DimensionCard key={card.view_id} card={card} handlers={handlers} onOpen={open} />)}
       </div>
-      <Dialog open={removing !== null} onOpenChange={open => { if (!open) setRemoving(null); }}>
+      {opened && (
+        <DimensionStage key={opened.view_id} card={opened} index={openIndex + 1} total={view.cards.length} photoUrl={sourcePath ? previewUrl(sourcePath) : null}
+          handlers={handlers} onClose={() => setOpenView(null)} />
+      )}
+      <Dialog open={removing !== null} onOpenChange={next => { if (!next) setRemoving(null); }}>
         <DialogContent>
           <DialogTitle>Remove the {removing?.name} drawing?</DialogTitle>
           <DialogDescription>The drawing is deleted. It is not drawn again until you press Draw.</DialogDescription>
@@ -119,12 +57,9 @@ export function DimensionsStrip({ sessionId }: { sessionId: number }) {
             <button
               type="button"
               onClick={() => {
-                const card = removing;
+                const id = removing?.illustration_id;
                 setRemoving(null);
-                if (card?.illustration_id != null) {
-                  const id = card.illustration_id;
-                  void act(() => illustrationRemove(id));
-                }
+                if (id != null) run(() => illustrationRemove(id));
               }}
             >
               Remove

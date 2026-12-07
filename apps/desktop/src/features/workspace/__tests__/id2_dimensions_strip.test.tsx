@@ -144,9 +144,10 @@ it('ID2·C33(a) Approve calls the command once and the reload shows the approved
   list.mockResolvedValueOnce(strip([front()])).mockResolvedValue(strip([front({ approved: true })]));
   panel();
   const frontCard = await screen.findByRole('article', { name: 'Front' });
-  expect(within(frontCard).queryByLabelText('Approved')).toBeNull();
+  expect(within(frontCard).queryByText('Approved')).toBeNull();
   fireEvent.click(within(frontCard).getByRole('button', { name: 'Approve' }));
-  await waitFor(() => expect(within(screen.getByRole('article', { name: 'Front' })).getByLabelText('Approved')).toBeInTheDocument());
+  // ID3: the approved mark is the card's "Approved" pill.
+  await waitFor(() => expect(within(screen.getByRole('article', { name: 'Front' })).getByText('Approved')).toBeInTheDocument());
   expect(illustrationApprove).toHaveBeenCalledTimes(1);
   expect(illustrationApprove).toHaveBeenCalledWith(21);
 });

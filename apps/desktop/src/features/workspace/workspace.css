@@ -178,16 +178,51 @@
 
 /* ID2 (08D §7.1): the simple Dimensions strip below Condition; ID3 brings the full card set. */
 .dimensions-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-2); }
-.dimension-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--hair-strong); border-radius: 8px; }
+.dimensions-to-check { margin-left: auto; font-style: normal; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.dimension-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--hair-strong); border-radius: 8px; min-width: 0; }
+.dimension-card[data-state='removed'], .dimension-card[data-state='waiting'] { border-style: dashed; }
+.dimension-card-open { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 4px; overflow: hidden; cursor: pointer; }
+.dimension-card-open:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.dimension-card[data-state='removed'] .dimension-card-open, .dimension-card[data-state='waiting'] .dimension-card-open { background: transparent; }
 .dimension-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--text-xs); }
-.dimension-approved { width: 14px; height: 14px; }
-.dimension-card-image { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 4px; }
+.dimension-card-image { width: 100%; height: 100%; object-fit: contain; }
+.dimension-card-image[data-faded], .dimension-stage-body img[data-faded] { opacity: 0.45; }
+.dimension-unplaced { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.dimension-unplaced line { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.dimension-pill { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 500; white-space: nowrap; border: 1px solid var(--hair-strong); }
+.dimension-pill svg { width: 11px; height: 11px; }
+.dimension-pill[data-tone='review'] { color: var(--warn); border-color: currentColor; }
+.dimension-pill[data-tone='ok'] { background: var(--color-text); color: var(--color-bg); border-color: transparent; }
+.dimension-pill[data-tone='bad'] { color: var(--danger); border-color: currentColor; }
 .dimension-card-state, .dimension-card-reason { margin: 0; font-size: var(--text-xs); }
 .dimension-card-reason { color: var(--muted); }
+.dimension-dots { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
+.dimension-dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: dimension-dot 1.2s infinite ease-in-out; }
+.dimension-dots i:nth-child(2) { animation-delay: 0.2s; }
+.dimension-dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dimension-dot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dimension-dots i { animation: none; opacity: 0.6; } }
 .dimension-card-actions { display: flex; flex-wrap: wrap; gap: 4px; }
-.dimension-card-actions button { font-size: var(--text-xs); padding: 2px 6px; border: 1px solid var(--hair-strong); border-radius: 4px; background: transparent; }
-
-/* ID3 (08D §5, design page §5–§6): Settings → Dimensions and Settings → Illustrator. */
+.dimension-card-actions button, .dimension-stage-actions button, .dimension-switch button { font-size: var(--text-xs); padding: 2px 6px; border: 1px solid var(--hair-strong); border-radius: 4px; background: transparent; }
+.dimension-stage { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--color-bg); outline: none; }
+body > .dimension-stage { position: fixed; z-index: 40; }
+.dimension-stage .stage-bar { gap: var(--space-2); }
+.dimension-stage .stage-place { margin-right: auto; }
+.dimension-switch { display: inline-flex; }
+.dimension-switch button { border-radius: 0; padding: 3px 10px; }
+.dimension-switch button:first-child { border-radius: 6px 0 0 6px; }
+.dimension-switch button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.dimension-switch button[aria-pressed='true'] { background: var(--color-text); color: var(--color-bg); }
+.dimension-stage-body { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; margin: 0 var(--space-3); border-radius: 8px; overflow: hidden; }
+.dimension-stage-body > img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.dimension-stage-empty { margin: 0; color: var(--muted); }
+.dimension-stage-notes { min-height: 20px; padding: 6px var(--space-3) 0; text-align: center; font-size: var(--text-xs); }
+.dimension-stage-notes p { margin: 0; }
+.dimension-stage-reason[data-state='needs_points'], .dimension-stage-reason[data-state='needs_check'] { color: var(--warn); }
+.dimension-stage-style { color: var(--muted); }
+.dimension-stage-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: var(--space-2) var(--space-3) var(--space-3); }
+.dimension-stage-actions button { padding: 5px 12px; border-radius: 6px; font-size: var(--text-sm); }
+.dimension-stage-actions button[data-primary] { background: var(--color-text); color: var(--color-bg); border-color: transparent; }
 .checker { background-color: #fff; background-image: linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%), linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; }
 .guide-editor { display: flex; flex-direction: column; gap: 16px; max-width: 920px; }
 .guide-head { display: flex; align-items: center; gap: 12px; }
