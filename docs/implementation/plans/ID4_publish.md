@@ -229,6 +229,13 @@ On a test product only. In Shopify admin, a file-list field for products named, 
 7. Delete the test field and the test product afterwards.
 
 ## Review log
+- 2026-12-07 orchestrator (environment, before the run): if task 1's live probe cannot reach the shop from the
+  session (no network, Keychain refused or prompting, no token), **do not BLOCK**: record SV-8 in
+  `shopify_admin.md` as "not captured in the session (environment) — orchestrator runs it on the host", build the
+  rest on the 08D assumption that a file-list field takes a WebP uploaded as an image, and finish with STATE: DONE.
+  Never create, change or delete a metafield definition (see SV-8 above).
+- 2026-12-07 orchestrator (lesson from ID3): when a row depends on which DTO field holds a value, the test fixture must
+  use the field the engine actually fills; read the engine's producer before writing the fixture.
 - 2026-12-07 orchestrator: SV-8 reads the existing `custom.test_illustration_drawings` definition and never creates or deletes a definition (it is the owner's test field, 08D §15 item 4).
 - 2026-12-07 orchestrator (environment): `id1_clearing::id1_c2b_vision_cutout` fails **inside the Codex sandbox only**
   ("failed to load ANE model"); it passes on the host. An implementer or fix session records that one failure as
