@@ -9,7 +9,7 @@ import { DimensionActions, DimensionPill, ProgressDots, wordsOf, type DimensionH
 /** Where the large view mounts: over the photo stage (`Stage` renders the root), else over the window. */
 export const DIMENSION_STAGE_ROOT = 'dimension-stage-root';
 /** The workspace's own keys (useWorkspaceKeyboard): held back while the large view is open, so "A" does not approve the photo under it. */
-const WORKSPACE_KEYS = new Set(['a', 'c', 'backspace', 'delete', 'arrowleft', 'arrowup', 'arrowright', 'arrowdown', ' ', 'f', 'i']);
+const WORKSPACE_KEYS = new Set(['a', 'c', 'backspace', 'delete', ' ', 'f', 'i']);
 
 type DimensionStageProps = {
   card: IllustrationCard;

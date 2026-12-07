@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { illustrationRemove, type IllustrationCard } from '@/services/illustrations';
 import type { Photo } from '@/services/photos';
@@ -13,13 +13,21 @@ import { useIllustrations } from './useIllustrations';
  * the guide's order, each in its state. Shown only when the list has cards. A card opens the large view over the
  * photo stage; the view stays open while the cards reload on `illustrations_changed`.
  */
-export function DimensionsStrip({ sessionId, photos = [] }: { sessionId: number; photos?: readonly Photo[] }) {
+export function DimensionsStrip({ sessionId, photos = [], photoChoice = 0 }: { sessionId: number; photos?: readonly Photo[]; photoChoice?: number }) {
   const { view, reload } = useIllustrations(sessionId);
   const [removing, setRemoving] = useState<IllustrationCard | null>(null);
   const [openView, setOpenView] = useState<number | null>(null);
   const [placing, setPlacing] = useState(false);
   const [keeping, setKeeping] = useState<IllustrationCard | null>(null);
   const [busy, setBusy] = useState(false);
+  const previousChoice = useRef(photoChoice);
+  useEffect(() => {
+    if (previousChoice.current !== photoChoice) {
+      previousChoice.current = photoChoice;
+      setOpenView(null);
+      setPlacing(false);
+    }
+  }, [photoChoice]);
   if (!view || view.cards.length === 0) return null;
 
   const run = (action: () => Promise<unknown>) => {
