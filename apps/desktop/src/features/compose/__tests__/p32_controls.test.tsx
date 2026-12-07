@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { chooseValue } from '@/test/select';
 import { describe, expect, it, vi } from 'vitest';
 import { setComposition, type Rect } from '@/services/compositions';
+import { forgetViews } from '@/lib/instant/changes';
 
 const SCALE = 652 / 1707;
 const near = (actual: number, expected: number, tolerance = 1e-6) => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance);
@@ -108,6 +109,8 @@ describe('C3 the Composition section', () => {
 
     const free = photo(1, 'main', { position: 1, composition: composition(1, { shape: 'free', rect: { x: 0.1, y: 0, w: 0.5, h: 0.75 } }) });
     cleanup();
+    // CR22 (IA8 view cache): a fresh window; the fake Mac's other view comes at the same revision as the first one.
+    forgetViews();
     vi.mocked(setComposition).mockClear();
     await editor(view([free, photo(2, 'main', { position: 2 })]));
     await click('Rotate and flip');

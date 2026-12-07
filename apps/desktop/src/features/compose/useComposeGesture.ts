@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { isTyping } from '@/lib/keyboard';
-import type { CompositionValues } from '@/services/compositions';
+import type { CompositionValues, Frame } from '@/services/compositions';
 import type { Photo } from '@/services/photos';
 import { transformCss, viewTransform, type Box, type Point } from './geometry';
 import { initialState, reduce, sameRect, WHEEL_SETTLE_MS, type ComposeEvent, type ComposeState } from './machine';
@@ -14,7 +14,8 @@ type GestureOptions = {
   photo: Photo;
   /** The stage's measured client box; null until measured. */
   stageBox: Box | null;
-  onSave: (photoId: number, values: CompositionValues) => void;
+  /** CR25 FM7: `frame`, the frame of the machine state the save was made on. */
+  onSave: (photoId: number, values: CompositionValues, frame: Frame) => void;
   onExit: () => void;
   onSwitch: (photoId: number) => void;
   snapEnabled?: boolean;
@@ -135,7 +136,8 @@ export function useComposeGesture(options: GestureOptions): ComposeController {
             if (raf.current === null) raf.current = requestAnimationFrame(flush);
             break;
           case 'Save':
-            latest.current.onSave(effect.photoId, effect.values);
+            // CR25 FM7: a save is made on the frame of the state it came from (a `Save` never changes the frame).
+            latest.current.onSave(effect.photoId, effect.values, current.frame);
             break;
           case 'Exit':
             latest.current.onExit();
@@ -279,7 +281,7 @@ export function useComposeGesture(options: GestureOptions): ComposeController {
       const state = stateRef.current;
       if (state && state.phase.kind !== 'idle') {
         for (const effect of reduce(state, { type: 'Blur' }).effects) {
-          if (effect.type === 'Save') latest.current.onSave(effect.photoId, effect.values);
+          if (effect.type === 'Save') latest.current.onSave(effect.photoId, effect.values, state.frame);
         }
       }
       stateRef.current = null;

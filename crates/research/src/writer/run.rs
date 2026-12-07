@@ -21,7 +21,7 @@ use crate::{
     domain::{RunState, RunTrigger, Stage, StepKind},
     gateway::{Answer, CallRequest},
     ports::ModelRequest,
-    rules::fingerprint::fingerprint,
+    rules::{fingerprint::fingerprint, mentions::map_mentions},
     service::{MODEL_ACCOUNT, ResearchService, form_snapshot},
     stages::{Asked, Ctx, ExecuteOutcome, Flow, Work, display, step},
     store::{self, NewRun, NewStep, OutputRow},
@@ -451,6 +451,8 @@ pub fn instructions_text(snapshot: &WriterSnapshot) -> String {
             defaults::dimensions_line(language)
         ));
     }
+    // PM2: the note names photos as `[photo <label>]`; findings and questions may too.
+    out.push(crate::rules::mentions::MENTION_RULE.to_owned());
     for example in &snapshot.examples {
         out.push(format!(
             "Example {}\nFields: {}\nTitle: {}\nDescription:\n{}\nCondition report: {}\n\
@@ -919,7 +921,12 @@ pub(crate) fn execute(ctx: &Ctx<'_>) -> Result<ExecuteOutcome> {
     let identity = json!({ "texts": texts, "hits": hits_json(&hits) });
     let fingerprint = fingerprint(Stage::Write.number(), &identity)
         .map_err(|e| psm_core::Error::InvalidData(e.to_string()))?;
-    let candidates = candidates(&first_answer, &hits, &key_of("condition_report"), &allowed);
+    let mut candidates = candidates(&first_answer, &hits, &key_of("condition_report"), &allowed);
+    // PM3: a finding or question may name any photo of the session.
+    let table = ctx.session_table();
+    for candidate in &mut candidates {
+        candidate.text = map_mentions(&candidate.text, &table);
+    }
     let layout: Vec<String> = ctx
         .form
         .fields
@@ -1243,6 +1250,35 @@ fn store_findings(
             .collect::<rusqlite::Result<Vec<String>>>()
             .map_err(store::db)?
     };
+    // WR4 (CR17): every key and text field of the item's answered findings and questions.
+    let answered_keys: Vec<String> = {
+        let mut stmt = conn
+            .prepare(
+                "SELECT keys, text_field FROM writer_findings WHERE item_id=?1 \
+                 AND state='answered'",
+            )
+            .map_err(store::db)?;
+        let rows = stmt
+            .query_map([target.item_id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            })
+            .map_err(store::db)?
+            .collect::<rusqlite::Result<Vec<(String, String)>>>()
+            .map_err(store::db)?;
+        let mut out: Vec<String> = Vec::new();
+        for (keys, text_field) in rows {
+            let keys: Vec<String> = serde_json::from_str(&keys).unwrap_or_default();
+            for key in keys
+                .into_iter()
+                .chain((!text_field.is_empty()).then_some(text_field))
+            {
+                if !out.contains(&key) {
+                    out.push(key);
+                }
+            }
+        }
+        out
+    };
     let filtered = filter(
         candidates,
         &FilterInput {
@@ -1250,6 +1286,7 @@ fn store_findings(
             layout,
             states: &states,
             resolved: &resolved,
+            answered_keys: &answered_keys,
             max_questions: settings.max_questions,
             written,
         },

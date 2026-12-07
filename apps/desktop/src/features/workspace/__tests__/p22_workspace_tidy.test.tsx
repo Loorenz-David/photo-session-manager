@@ -6,6 +6,9 @@ import type { ItemDto_Serialize } from '@/services/bindings';
 import type { FileDropEvent, PhotoEvent, WorkspaceEvent } from '@/services/events';
 import type { Photo, SessionView } from '@/services/photos';
 
+/** CR22 IA3: the lane's request id `<page>-<n>`. */
+const REQUEST = expect.stringMatching(/^[a-z0-9]{8}-\d+$/);
+
 /** Handlers the app registered with the (mocked) Tauri event services, so a test can deliver events. */
 const delivered = vi.hoisted(() => ({
   workspace: [] as ((event: WorkspaceEvent) => void)[],
@@ -107,12 +110,15 @@ function photo(id: number, classification: Photo['classification'], extra: Parti
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
+    exposure_id: null,
     ...extra,
   };
 }
 
 function view(photos: Photo[], sessionId = SESSION): SessionView {
   return {
+    rev: 0,
     session: {
       id: sessionId,
       item_id: sessionId === 1 ? null : ITEM.id,
@@ -134,7 +140,7 @@ function view(photos: Photo[], sessionId = SESSION): SessionView {
   };
 }
 
-const reviewed = { sessions: [], active_photo_id: null };
+const reviewed = { sessions: [], active_photo_id: null, rev: 0 };
 
 /** Opens the workspace of `sessionId`; `getSessionView` answers with each view in turn, then keeps the last. */
 async function openWorkspace(views: SessionView[], sessionId = SESSION) {
@@ -262,5 +268,5 @@ it('C3(b) the held overlay shows the destination number and Cover badge before r
   expect(overlay().querySelector('.tile-number')).toHaveTextContent('03');
   expect(overlay().querySelector('.tile-cover')).toBeNull();
   act(() => { fireEvent.pointerUp(document, { clientX: 160, clientY: 122 }); });
-  await waitFor(() => expect(reorderPhoto).toHaveBeenCalledWith(1, 3));
+  await waitFor(() => expect(reorderPhoto).toHaveBeenCalledWith(1, 3, REQUEST));
 });

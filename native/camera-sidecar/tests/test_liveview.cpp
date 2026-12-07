@@ -108,4 +108,115 @@ TEST_CASE("lv1_c5c_action_lock") {
   CHECK(std::chrono::steady_clock::now()-start >= 200ms);
 }
 
+// CR5·C1 — LiveStats, the sidecar's window (LM1). The NotUpdated pull carries the SDK's
+// CrWarning_Frame_NotUpdated code; any value works, it is never an error code.
+static const uint32_t kNotUpdated=0x00020004;
+static void feed_c1a(LiveStats& s) {
+  s.on_pull(PullKind::Ok,0,400,true,7,1000,0);
+  s.on_pull(PullKind::Ok,0,200,false,7,1000,25);
+  s.on_pull(PullKind::Ok,0,600,true,8,3000,50);
+  s.on_pull(PullKind::NotUpdated,kNotUpdated,100,false,0,0,75);
+  s.on_pull(PullKind::Error,0,100,false,0,0,100);
+  s.on_pull(PullKind::Error,0x8000,2000,false,0,0,125);
+  s.on_pull(PullKind::Error,0x8000,800,false,0,0,150);
+  s.on_pull(PullKind::Error,0x8207,600,false,0,0,175);
+}
+TEST_CASE("cr5_c1a_window_counts_codes_times_and_bytes") {
+  LiveStats s; s.reset(1,0); feed_c1a(s);
+  CHECK(!s.due(9999)); CHECK(s.due(10000));
+  CHECK_EQ(s.window(10000,false).encode_object(),std::string(
+    "{\"window_ms\":10000,\"pulls\":8,\"new_frames\":2,\"same_frames\":1,\"not_updated\":1,\"empty\":1,"
+    "\"failed\":3,\"error_codes\":\"0x00008000:2,0x00008207:1\",\"pull_ms_avg\":0.6,\"pull_ms_max\":2.0,"
+    "\"jpeg_bytes_avg\":2000,\"jpeg_bytes_max\":3000,\"frame_gaps\":0,\"new_gap_ms_max\":50.0,\"new_gaps_400\":0,"
+    "\"final\":false}"));
+}
+static std::string field(const Fields& f,const std::string& key) {
+  for (const auto& kv:f.items()) if (kv.first==key) return kv.second;
+  return "<absent>";
+}
+TEST_CASE("cr5_c1b_frame_gaps_and_epoch_reset") {
+  LiveStats s; s.reset(1,0);
+  int64_t at=0;
+  for (uint32_t n:{7u,8u,11u,0u,12u}) s.on_pull(PullKind::Ok,0,100,true,n,500,at+=50);
+  CHECK_EQ(field(s.window(10000,false),"frame_gaps"),std::string("2"));
+  s.reset(2,10000); s.on_pull(PullKind::Ok,0,100,true,3,500,10050);
+  CHECK_EQ(field(s.window(20000,false),"frame_gaps"),std::string("0"));
+}
+TEST_CASE("cr5_c1c_window_restarts_and_final_keeps_the_partial_window") {
+  LiveStats s; s.reset(1,0); feed_c1a(s); s.window(10000,false);
+  s.on_pull(PullKind::Ok,0,300,false,8,3000,12000);
+  CHECK_EQ(s.window(12500,true).encode_object(),std::string(
+    "{\"window_ms\":2500,\"pulls\":1,\"new_frames\":0,\"same_frames\":1,\"not_updated\":0,\"empty\":0,"
+    "\"failed\":0,\"error_codes\":\"-\",\"pull_ms_avg\":0.3,\"pull_ms_max\":0.3,"
+    "\"jpeg_bytes_avg\":0,\"jpeg_bytes_max\":0,\"frame_gaps\":0,\"new_gap_ms_max\":\"-\",\"new_gaps_400\":0,"
+    "\"final\":true}"));
+  auto third=s.window(20000,false);
+  CHECK_EQ(field(third,"pulls"),std::string("0"));
+  CHECK_EQ(field(third,"pull_ms_avg"),std::string("0.0"));
+  CHECK_EQ(field(third,"pull_ms_max"),std::string("0.0"));
+  CHECK_EQ(field(third,"final"),std::string("false"));
+}
+TEST_CASE("cr5_c1d_frame_size_only_on_change") {
+  LiveStats s; s.reset(1,0);
+  CHECK(s.size_changed(1024,680)); CHECK(!s.size_changed(1024,680));
+  CHECK(s.size_changed(640,424)); CHECK(!s.size_changed(640,424));
+  s.reset(2,0); CHECK(s.size_changed(640,424));
+}
+
+// CR12·C15 — DF4: the longest gap between new frames and the gaps ≥ 400 ms, per window.
+TEST_CASE("cr12_c15a_new_frame_gaps_per_window") {
+  LiveStats s; s.reset(1,0);
+  uint32_t n=0;
+  for (int64_t at:{0,100,200,700,800,1300}) s.on_pull(PullKind::Ok,0,100,true,++n,500,at);
+  Fields w=s.window(10000,false);
+  CHECK_EQ(field(w,"new_gap_ms_max"),std::string("500.0"));
+  CHECK_EQ(field(w,"new_gaps_400"),std::string("2"));
+  LiveStats one; one.reset(1,0);
+  one.on_pull(PullKind::Ok,0,100,true,1,500,0);
+  one.on_pull(PullKind::Ok,0,100,false,1,500,300);
+  Fields single=one.window(10000,false);
+  CHECK_EQ(field(single,"new_gap_ms_max"),std::string("\"-\""));
+  CHECK_EQ(field(single,"new_gaps_400"),std::string("0"));
+}
+
+// CR6·C7 — stats_event_fields, the helper's whole `liveview.stats` event (LM1a).
+static LivePacer pacer_c7() {
+  LivePacer p; p.reset(1);
+  std::vector<uint8_t> jpeg(1000,0x11);
+  p.on_pull(PullKind::Ok,7,jpeg,0,0);
+  p.on_pull(PullKind::Ok,7,jpeg,0,50);
+  p.on_pull(PullKind::Ok,8,jpeg,0,100);
+  return p;
+}
+static std::string cumulative_c7(const LivePacer& p) {
+  return "{\"epoch\":1,\"frames\":"+std::to_string(p.frames())+",\"repeats\":"+std::to_string(p.repeats())
+       +",\"errors\":"+std::to_string(p.errors())+","+Fields().dbl("fps",20.0).encode_object().substr(1,std::string::npos);
+}
+TEST_CASE("cr6_c7a_the_stats_event_carries_the_cumulative_counts_and_every_window_field") {
+  LivePacer p=pacer_c7();
+  CHECK_EQ(p.frames(),2u); CHECK_EQ(p.repeats(),1u); CHECK_EQ(p.errors(),0u);
+  LiveStats s; s.reset(1,0); feed_c1a(s);
+  Fields window=s.window(10000,false);
+  std::string head=cumulative_c7(p);
+  head.pop_back();  // the closing brace: the window's fields follow
+  CHECK_EQ(stats_event_fields(1,p,20.0,window).encode_object(),head+std::string(
+    ",\"window_ms\":10000,\"pulls\":8,\"new_frames\":2,\"same_frames\":1,\"not_updated\":1,\"empty\":1,"
+    "\"failed\":3,\"error_codes\":\"0x00008000:2,0x00008207:1\",\"pull_ms_avg\":0.6,\"pull_ms_max\":2.0,"
+    "\"jpeg_bytes_avg\":2000,\"jpeg_bytes_max\":3000,\"frame_gaps\":0,\"new_gap_ms_max\":50.0,\"new_gaps_400\":0,"
+    "\"final\":false}"));
+}
+TEST_CASE("cr6_c7b_the_final_line_goes_through_the_same_function") {
+  LivePacer p=pacer_c7();
+  LiveStats s; s.reset(1,0); feed_c1a(s); s.window(10000,false);
+  s.on_pull(PullKind::Ok,0,300,false,8,3000,12000);
+  Fields window=s.window(12500,true);
+  Fields event=stats_event_fields(1,p,20.0,window);
+  CHECK_EQ(field(event,"window_ms"),std::string("2500"));
+  CHECK_EQ(field(event,"pulls"),std::string("1"));
+  CHECK_EQ(field(event,"same_frames"),std::string("1"));
+  CHECK_EQ(field(event,"error_codes"),std::string("\"-\""));
+  CHECK_EQ(field(event,"final"),std::string("true"));
+  for (const char* key:{"epoch","frames","repeats","errors","fps"}) CHECK(field(event,key)!="<absent>");
+}
+
 int main() { return mt_run_all(); }

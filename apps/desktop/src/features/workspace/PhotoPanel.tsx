@@ -65,13 +65,13 @@ export function PhotoPanel({ photos, templateView, sessionId, onTemplateBack, on
             {order.unreviewed.length > 0 && <small>{order.unreviewed.length} to review</small>}
             {templateView?.templated && <button type="button" className="template-info-button" aria-label="Show template" onClick={() => setInfoOpen(true)}><Info aria-hidden />Template</button>}
           </h3>
-          {templateView?.templated ? <ContainerGrid photos={mainShown} view={templateView} {...handlers} /> : <PhotoGrid group="main" photos={mainShown} variant="grid" {...handlers} />}
+          {templateView?.templated ? <ContainerGrid photos={mainShown} view={templateView} {...handlers} /> : <PhotoGrid group="main" photos={mainShown} variant="grid" incoming={templateView?.incoming} {...handlers} />}
         </section>
         <section className="panel-section" aria-label="Condition">
           <h3 className="section-caps">
             Condition <span>{order.condition.length}</span>
           </h3>
-          <PhotoGrid group="condition" photos={order.condition} variant="grid" {...handlers} />
+          <PhotoGrid group="condition" photos={order.condition} variant="grid" incoming={templateView?.templated ? templateView.incoming.filter(entry => entry.container_id == null) : undefined} {...handlers} />
         </section>
       </div>
       </TemplateDiffersContext.Provider>

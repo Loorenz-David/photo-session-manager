@@ -7,7 +7,7 @@ use crate::{
     Error, Result,
     domain::{
         attribute::{
-            AiConfidence, AiStatus, AttributeGroup, CoreType, Definition, Form, FormField,
+            AiConfidence, AiPrior, AiStatus, AttributeGroup, CoreType, Definition, Form, FormField,
             FormGroup, Preset, PresetField, PriorReview, Provenance, Value,
         },
         item::Item,
@@ -17,6 +17,7 @@ use crate::{
     },
     mechanisms::{
         publish_partition::is_conflict,
+        source_link::{self, Kept, Outcome},
         values::{
             PhotoId, canonical_json, canonicalize, is_severity_set, selected_condition_photos,
         },
@@ -201,6 +202,7 @@ pub fn prefill_defaults(
                 ai_reason: None,
                 ai_sources: None,
                 ai_prior: None,
+                ai_evidence: None,
                 updated_at: at,
             })?;
         }
@@ -268,6 +270,21 @@ pub fn form_keys(
         .collect())
 }
 
+/// CR8 PR2: the definitions of the fields `form_get` shows for `item_type` (`form_keys`), in
+/// `active_definitions` order (built-in Product fields, the integration's in import order, then
+/// the other built-in fields).
+pub(crate) fn form_fields(
+    tx: &dyn StoreTx,
+    item_type: &str,
+    integration: Option<&str>,
+) -> Result<Vec<Definition>> {
+    let keys = form_keys(tx, item_type, integration)?;
+    Ok(active_definitions(tx, integration)?
+        .into_iter()
+        .filter(|d| keys.contains(&d.key))
+        .collect())
+}
+
 /// The item's title presented as the value of `product.title`: the title has one home, `items.title`
 /// (ch05), so this is the single source of the field. An empty title is no value.
 fn title_value(item: &Item) -> Option<Value> {
@@ -282,6 +299,7 @@ fn title_value(item: &Item) -> Option<Value> {
         ai_reason: None,
         ai_sources: None,
         ai_prior: None,
+        ai_evidence: None,
         updated_at: item.updated_at,
     })
 }
@@ -342,6 +360,7 @@ fn typed_title(item_id: i64, title: &str, at: i64) -> Value {
         ai_reason: None,
         ai_sources: None,
         ai_prior: None,
+        ai_evidence: None,
         updated_at: at,
     }
 }
@@ -512,7 +531,49 @@ pub struct AttributesService<'a> {
     history: Option<&'a History>,
 }
 
+pub struct KeepLinkResult {
+    pub outcome: Option<Outcome>,
+    pub stored: Option<Value>,
+    pub previous: Option<String>,
+}
+
 impl<'a> AttributesService<'a> {
+    pub fn keep_link(&self, item_id: i64, key: &str, url: &str) -> Result<KeepLinkResult> {
+        if key.is_empty() {
+            return Err(Error::SourceLinkUnavailable);
+        }
+        let definition = self
+            .definitions(self.integration)?
+            .into_iter()
+            .find(|d| d.key == key)
+            .filter(source_link::eligible)
+            .ok_or(Error::SourceLinkUnavailable)?;
+        let previous = self
+            .values(item_id)?
+            .into_iter()
+            .find(|v| v.key == key)
+            .map(|v| v.value);
+        let current = previous
+            .as_deref()
+            .and_then(|v| serde_json::from_str::<Json>(v).ok());
+        match source_link::keep_link(definition.core_type, current.as_ref(), url)
+            .map_err(|_| Error::SourceLinkUnavailable)?
+        {
+            Kept::Already => Ok(KeepLinkResult {
+                outcome: None,
+                stored: None,
+                previous,
+            }),
+            Kept::Write { value, outcome } => {
+                let stored = self.set_value(item_id, key, value, Provenance::Human)?;
+                Ok(KeepLinkResult {
+                    outcome: Some(outcome),
+                    stored: Some(stored),
+                    previous,
+                })
+            }
+        }
+    }
     /// Read the remote schema before opening the transaction, then replace both tables together.
     pub fn refresh_schema(&self, adapter: &dyn CommerceAdapter) -> Result<()> {
         let schema = adapter.attributes_schema()?;
@@ -607,6 +668,11 @@ impl<'a> AttributesService<'a> {
                 },
                 act.merge,
             );
+            // CR8 RU6: the session's views re-read, and the read chooses the rule again (a release
+            // of the same session announces it already).
+            if released.as_ref().is_none_or(|r| r.session_id != session_id) {
+                history.announce(&[], &[session_id]);
+            }
         }
         if let (Some(history), Some(released)) = (self.history, released) {
             history.emit_released(released);
@@ -838,6 +904,7 @@ impl<'a> AttributesService<'a> {
                     ai_reason: None,
                     ai_sources: None,
                     ai_prior: None,
+                    ai_evidence: None,
                     updated_at: now,
                 }))
             },
@@ -875,6 +942,7 @@ impl<'a> AttributesService<'a> {
                 ai_reason: reason.map(str::to_owned),
                 ai_sources: Some(sources.clone()),
                 ai_prior: None,
+                ai_evidence: None,
                 updated_at: now,
             }))
         })?
@@ -1050,6 +1118,7 @@ impl<'a> AttributesService<'a> {
                 ai_status: None,
                 ai_reason: None,
                 ai_sources: None,
+                ai_evidence: None,
             });
             let after = Value {
                 item_id,
@@ -1062,6 +1131,7 @@ impl<'a> AttributesService<'a> {
                 ai_reason: review.ai_reason,
                 ai_sources: review.ai_sources,
                 ai_prior: None,
+                ai_evidence: review.ai_evidence,
                 updated_at: ctx.now,
             };
             tx.put_attribute_value(&after)?;
@@ -1265,7 +1335,8 @@ impl<'a> AttributesService<'a> {
     /// shows its values in the form. A field the photographer owns locally (a human or AI value,
     /// or one they cleared) is never replaced; a default or an earlier read is replaced by a
     /// non-empty product value; a field the product leaves empty gets the item type's default
-    /// (changelog 46 (4)). The type follows the product while the local type is the one last read
+    /// (changelog 46 (4)). CR17 SH2: an open AI proposal over no person's value takes the
+    /// product value as its "before" (`ai_prior`); the precedence table is `apply_remote`'s. The type follows the product while the local type is the one last read
     /// (changelog 42); so does the title. Nothing is written to the platform.
     pub fn read_integration_values(
         &self,
@@ -1342,9 +1413,36 @@ impl<'a> AttributesService<'a> {
                     continue;
                 }
                 let current = stored.get(&definition.key);
-                if current.is_some_and(|v| {
-                    !v.is_live() || matches!(v.provenance, Provenance::Human | Provenance::Ai)
-                }) {
+                let shop = incoming.get(&definition.key).filter(|v| !is_empty_json(v));
+                // SH2 rows 4–8: a person's value, a cleared row and a review decision stay; an
+                // open proposal over no person's value takes the shop's value as its "before".
+                if let Some(current) = current
+                    && (!current.is_live()
+                        || matches!(current.provenance, Provenance::Human | Provenance::Ai))
+                {
+                    let open_over_machine = current.is_live()
+                        && current.provenance == Provenance::Ai
+                        && current.ai_status == Some(AiStatus::Suggested)
+                        && current.ai_prior.as_ref().is_none_or(|prior| {
+                            matches!(
+                                prior.provenance,
+                                Provenance::Default | Provenance::Integration
+                            )
+                        });
+                    if let (true, Some(raw)) = (open_over_machine, shop) {
+                        let (value, valid) = stored_form(&definition, raw.clone());
+                        let prior = AiPrior {
+                            value,
+                            valid,
+                            provenance: Provenance::Integration,
+                            review: None,
+                        };
+                        if current.ai_prior.as_ref() != Some(&prior) {
+                            let mut next = current.clone();
+                            next.ai_prior = Some(prior);
+                            tx.put_attribute_value(&next)?;
+                        }
+                    }
                     continue;
                 }
                 let row = |value: String, valid: bool, provenance: Provenance| Value {
@@ -1358,9 +1456,10 @@ impl<'a> AttributesService<'a> {
                     ai_reason: None,
                     ai_sources: None,
                     ai_prior: None,
+                    ai_evidence: None,
                     updated_at: now,
                 };
-                let next = match incoming.get(&definition.key).filter(|v| !is_empty_json(v)) {
+                let next = match shop {
                     Some(raw) => {
                         let (value, valid) = stored_form(&definition, raw.clone());
                         Some(row(value, valid, Provenance::Integration))
@@ -1526,6 +1625,7 @@ impl<'a> AttributesService<'a> {
                     ai_reason: None,
                     ai_sources: None,
                     ai_prior: None,
+                    ai_evidence: None,
                     updated_at: now,
                 };
                 tx.put_attribute_value(&row)?;

@@ -577,7 +577,7 @@ fn c2a_shopify_missing_an_image_or_unreadable_clears_nothing_and_says_so_on_heal
     assert_eq!(cleared_at(&a, &it), None);
     assert_eq!(
         health_detail(&a, RETENTION_NOT_CLEARED).as_deref(),
-        Some("Not cleared: SKU-7 — Shopify is missing 1 images")
+        Some("Not cleared: SKU-7 — Shopify is missing 1 image; publish it again to replace them")
     );
 
     // The read fails: nothing cleared either.

@@ -2,7 +2,7 @@ use psm_core::{
     Error,
     domain::{
         composition::Shape,
-        template::{Presets, Template},
+        template::{FramePosition, Presets, Template},
     },
     services::templates::TemplatesService,
 };
@@ -264,6 +264,7 @@ fn t1_c2g_presets_and_invalid_values() {
         split: true,
         shape: Some(Shape::FourFive),
         zoom: 20,
+        frame_position: FramePosition::CENTRE,
     };
     let after = s.container_presets_set(c3, wanted.clone()).unwrap();
     assert_eq!(after.containers[2].presets, wanted);
@@ -332,6 +333,7 @@ fn t1_c3a_restart_keeps_template() {
                 split: true,
                 shape: Some(Shape::FourFive),
                 zoom: 20,
+                frame_position: FramePosition::CENTRE,
             },
         )
         .unwrap();

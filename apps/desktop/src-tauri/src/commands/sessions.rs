@@ -12,7 +12,7 @@ use psm_core::{
         session::{LatestPublish, PublishStep, SessionDto, SessionView},
     },
     ports::clock::SystemClock,
-    services::sessions::{CAPTURE_TARGET_ORDER, SessionsService},
+    services::{requests::RequestOrigin, sessions::SessionsService},
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -132,8 +132,8 @@ pub async fn session_create(
 ) -> Result<SessionResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<SessionResponse, CommandError> {
-        SessionsService::new(app.store.as_ref(), &SystemClock)
-            .create(item_id.0)
+        // SX8 (CR24): the body the phone's start shares (one session per item).
+        psm_integrations::session_actions::create_session(&app, item_id.0)
             .map(Into::into)
             .map_err(Into::into)
     })
@@ -162,6 +162,13 @@ pub struct PhotoResponse {
     pub source: String,
     pub integrity: String,
     pub upload_state: Option<String>,
+    /// QP4 (CR14): the photo's quick picture while its file exists (shown after the adjusted
+    /// preview and before the original).
+    pub quick_preview_path: Option<String>,
+    /// QF3 (CR16): the exposure of the photo's delivery (the Mac's editor goes on from a quick
+    /// picture's exposure to its photo, QF8).
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub exposure_id: Option<i64>,
 }
 
 impl PhotoResponse {
@@ -195,6 +202,8 @@ impl PhotoResponse {
             }
             .into(),
             upload_state: None,
+            quick_preview_path: None,
+            exposure_id: None,
         }
     }
 }
@@ -205,6 +214,10 @@ pub struct SessionViewResponse {
     pub session: SessionResponse,
     pub item: Option<ItemDto>,
     pub photos: Vec<PhotoResponse>,
+    /// IA4 (CR21): the session's revision, read before the view was built (`0` where a view is
+    /// built outside `session_get`).
+    #[specta(type = specta_typescript::Number)]
+    pub rev: u64,
 }
 
 impl From<SessionView> for SessionViewResponse {
@@ -218,13 +231,20 @@ impl From<SessionView> for SessionViewResponse {
                 .photos
                 .into_iter()
                 .zip(view.upload_states)
+                .zip(view.quick_previews)
                 .zip(view.compositions)
-                .map(|((photo, upload_state), composition)| {
-                    let mut response = PhotoResponse::from_photo(photo, composition.into());
-                    response.upload_state = upload_state;
-                    response
-                })
+                .zip(view.exposures)
+                .map(
+                    |((((photo, upload_state), quick), composition), exposure)| {
+                        let mut response = PhotoResponse::from_photo(photo, composition.into());
+                        response.upload_state = upload_state;
+                        response.quick_preview_path = quick;
+                        response.exposure_id = exposure;
+                        response
+                    },
+                )
                 .collect(),
+            rev: 0,
         }
     }
 }
@@ -237,10 +257,8 @@ pub async fn session_get(
 ) -> Result<SessionViewResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<SessionViewResponse, CommandError> {
-        SessionsService::new(app.store.as_ref(), &SystemClock)
-            .with_commerce(app.commerce.as_deref())
-            .view(session_id.0)
-            .map(Into::into)
+        psm_integrations::instant::session_view(&app, session_id.0)
+            .map(|(view, rev)| SessionViewResponse { rev, ..view.into() })
             .map_err(Into::into)
     })
     .await
@@ -474,8 +492,8 @@ pub async fn sessions_page(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
-/// The body of `sessions_page`.
-pub(crate) fn session_page(
+/// The body of `sessions_page`: `psm_integrations::session_actions::session_page` (SX1, CR23).
+fn session_page(
     app: &psm_integrations::AppHandles,
     filter: SessionFilter,
     query: Option<String>,
@@ -484,17 +502,36 @@ pub(crate) fn session_page(
     page: u32,
 ) -> Result<SessionPageResponse, CommandError> {
     let only_ids: Option<Vec<i64>> = only_ids.map(|ids| ids.into_iter().map(|id| id.0).collect());
-    SessionsService::new(app.store.as_ref(), &SystemClock)
-        .with_remote(app.remote.as_ref())
-        .page(
-            filter.into(),
-            query,
-            created_from.map(|at| at.0),
-            only_ids.as_deref(),
-            page,
-        )
-        .map(Into::into)
-        .map_err(Into::into)
+    psm_integrations::session_actions::session_page(
+        app,
+        filter.into(),
+        query,
+        created_from.map(|at| at.0),
+        only_ids.as_deref(),
+        page,
+    )
+    .map(Into::into)
+    .map_err(Into::into)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn session_row(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+) -> Result<Option<SessionRowResponse>, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(
+        move || -> Result<Option<SessionRowResponse>, CommandError> {
+            SessionsService::new(app.store.as_ref(), &SystemClock)
+                .with_remote(app.remote.as_ref())
+                .row(session_id.0)
+                .map(|row| row.map(Into::into))
+                .map_err(Into::into)
+        },
+    )
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
 #[tauri::command]
@@ -537,9 +574,10 @@ pub async fn session_active(
 
 #[derive(Serialize, Type)]
 pub struct ArrangeNextResponse {
-    #[specta(type = Option<specta_typescript::Number>)]
-    pub next_session_id: Option<i64>,
     pub research_queued: bool,
+    /// IA4 (CR21): the session's revision read after the arranging.
+    #[specta(type = specta_typescript::Number)]
+    pub rev: u64,
 }
 
 #[tauri::command]
@@ -547,13 +585,14 @@ pub struct ArrangeNextResponse {
 pub async fn session_arrange_next(
     state: State<'_, AppState>,
     session_id: CommandId,
+    request_id: Option<String>,
 ) -> Result<ArrangeNextResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        psm_integrations::arranged::arrange_and_next(&app, session_id.0)
-            .map(|result| ArrangeNextResponse {
-                next_session_id: result.next_session_id,
-                research_queued: result.research_queued,
+        psm_integrations::instant::arrange(&app, request_id, session_id.0)
+            .map(|answered| ArrangeNextResponse {
+                research_queued: answered.value.research_queued,
+                rev: answered.rev.unwrap_or_default(),
             })
             .map_err(CommandError::from)
     })
@@ -561,80 +600,37 @@ pub async fn session_arrange_next(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
+/// DF2 (CR12): returns once the filing target is stored when the camera does not shoot through
+/// Capture One; Capture One follows on its own thread (`psm_integrations::session_switch`).
 #[tauri::command]
 #[specta::specta]
 pub async fn session_activate(
     state: State<'_, AppState>,
     session_id: CommandId,
 ) -> Result<(), CommandError> {
-    let (store, editing, health, provision, camera, follow, remote, events) = {
-        let app = state.handles().map_err(CommandError::from)?;
-        (
-            app.store.clone(),
-            app.editing.clone(),
-            app.health.clone(),
-            app.provision.clone(),
-            app.camera.clone(),
-            app.follow.clone(),
-            app.remote.clone(),
-            app.events.clone(),
-        )
-    };
-    // A10: switches apply in the order they were asked for (the ticket is taken now).
-    let ticket = CAPTURE_TARGET_ORDER.ticket();
+    let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        // MC-H3.4: both the filing-target claim and the switch read the item's remote state.
-        let service = || {
-            SessionsService::new(store.as_ref(), &SystemClock)
-                .with_editing(editing.as_ref(), health.as_ref(), &provision)
-                .with_camera(camera.as_ref())
-                .with_follow(follow.as_ref())
-                .with_remote(remote.as_ref())
-                .with_events(events.as_ref())
-        };
-        // A16: photos are filed to this session from now on, whatever Capture One is doing.
-        let claimed =
-            CAPTURE_TARGET_ORDER.claim(ticket, || service().claim_target(Some(session_id.0)))?;
-        CAPTURE_TARGET_ORDER.run(ticket, &format!("open session {}", session_id.0), || {
-            service()
-                .with_target_claimed(claimed)
-                .activate(session_id.0)
-        })
+        // SX1, SX5 (CR23): the shared session action, from the Mac (no request id, no event). MF3: the Mac's answer
+        // is unchanged: a remote item's session changes nothing and answers `Ok`, as before (the phone's 409).
+        match psm_integrations::session_actions::open(&app, RequestOrigin::Mac, None, session_id.0)
+        {
+            Err(psm_core::Error::RemoteItem) => Ok(()),
+            other => other,
+        }
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
     .map_err(Into::into)
 }
 
+/// DF2 (CR12): as `session_activate`, back to the list.
 #[tauri::command]
 #[specta::specta]
 pub async fn session_deactivate(state: State<'_, AppState>) -> Result<(), CommandError> {
-    let (store, editing, health, provision, camera, follow, events) = {
-        let app = state.handles().map_err(CommandError::from)?;
-        (
-            app.store.clone(),
-            app.editing.clone(),
-            app.health.clone(),
-            app.provision.clone(),
-            app.camera.clone(),
-            app.follow.clone(),
-            app.events.clone(),
-        )
-    };
-    let ticket = CAPTURE_TARGET_ORDER.ticket();
+    let app = state.handles().map_err(CommandError::from)?;
+    // SX1, SX6 (CR23): the shared session action, from the Mac (no guard, no event).
     tauri::async_runtime::spawn_blocking(move || {
-        let service = || {
-            SessionsService::new(store.as_ref(), &SystemClock)
-                .with_editing(editing.as_ref(), health.as_ref(), &provision)
-                .with_camera(camera.as_ref())
-                .with_follow(follow.as_ref())
-                .with_events(events.as_ref())
-        };
-        // A16: photos are filed to Unassigned from now on, whatever Capture One is doing.
-        let claimed = CAPTURE_TARGET_ORDER.claim(ticket, || service().claim_target(None))?;
-        CAPTURE_TARGET_ORDER.run(ticket, "leave session", || {
-            service().with_target_claimed(claimed).deactivate()
-        })
+        psm_integrations::session_actions::leave(&app, RequestOrigin::Mac, None, None)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?

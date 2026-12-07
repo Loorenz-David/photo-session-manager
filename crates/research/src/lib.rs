@@ -18,6 +18,7 @@ pub mod runs;
 pub mod schema;
 pub mod service;
 pub mod shop;
+pub mod spending;
 pub mod stages;
 pub mod store;
 pub mod writer;

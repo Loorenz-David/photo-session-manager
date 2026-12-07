@@ -2128,7 +2128,12 @@ mod r6_command_tests {
             json!({"itemId": item.id, "key": "k1", "action": "keep_previous", "value": null}),
         )
         .unwrap();
-        assert_eq!(told(), Vec::<String>::new(), "one conflict still waits");
+        // CR8 RU6: the recorded attribute step announces its session; no publish progress yet.
+        assert_eq!(
+            told(),
+            vec![format!("session_changed {session}")],
+            "one conflict still waits"
+        );
         call(
             &w,
             "attribute_conflict_resolve",
@@ -2608,6 +2613,23 @@ mod h4_tests {
         let (_dir, _app, w) = wired(a);
         call(&w, "session_activate", json!({"sessionId": b}));
         assert_eq!(store.active_session_id().unwrap(), Some(b));
+        // CR12 DF2: with the direct camera the command returns once the filing target is stored;
+        // Capture One follows on its own thread. Wait for it before counting what comes next.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !fake
+            .state
+            .lock()
+            .unwrap()
+            .ops
+            .iter()
+            .any(|op| op.starts_with("set_current_collection:") && op.ends_with("/B-CAM"))
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "Capture One never followed B"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
         let before = fake.state.lock().unwrap().ops.len();
         assert_eq!(
             call(&w, "session_activate", json!({"sessionId": archived})),
@@ -2927,13 +2949,16 @@ mod p40_tests {
         let v1 = json!({"kind":"normal","shape":"1:1","orientation":"named","quarter_turns":0,"flip":"none","straighten":0.0,"rect":{"x":0.25,"y":(1.0-1280.0/1707.0)/2.0,"w":0.5,"h":1280.0/1707.0}});
         let mut v2 = v1.clone();
         v2["rect"]["x"] = json!(0.3);
+        // CR22: the answer carries the session's revision too.
+        let applied = call(
+            &w,
+            "composition_apply",
+            json!({"items":[{"photo_id":ids[0],"values":v1},{"photo_id":ids[1],"values":v2}]}),
+        );
+        assert!(applied["rev"].as_i64().is_some());
         assert_eq!(
-            call(
-                &w,
-                "composition_apply",
-                json!({"items":[{"photo_id":ids[0],"values":v1},{"photo_id":ids[1],"values":v2}]})
-            ),
-            json!({"applied":ids,"refused":[]})
+            (&applied["applied"], &applied["refused"]),
+            (&json!(ids), &json!([]))
         );
         assert_eq!(
             call(&w, "history_get", json!({"sessionId":s})),
@@ -3008,6 +3033,17 @@ impl ConversationsChangedPayload {
 struct SessionChangedPayload {
     session_id: i64,
 }
+/// CR23 MF1: `phone_opened_session {session_id}` (`null`: the phone left its session).
+#[derive(serde::Serialize, Clone)]
+struct PhoneOpenedSessionPayload {
+    session_id: Option<i64>,
+}
+/// IA8 (CR21): `session_rev {session_id, rev}`.
+#[derive(serde::Serialize, Clone)]
+struct SessionRevPayload {
+    session_id: i64,
+    rev: u64,
+}
 #[derive(serde::Serialize, Clone)]
 struct HistoryChangedPayload {
     session_id: i64,
@@ -3036,6 +3072,11 @@ struct PictureReadyPayload {
     #[serde(flatten)]
     target: psm_core::domain::remote::PictureTarget,
     path: String,
+}
+/// CR19 AX1: `capture_not_taken {capture_id}`.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+struct CaptureNotTakenPayload {
+    capture_id: String,
 }
 /// L1 (`master_plan_labels.md` §4 Event): `labels_changed {product_ids, access}`.
 #[derive(serde::Serialize, Clone, Debug, PartialEq)]
@@ -3220,7 +3261,26 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                     },
                 );
             }
+            // CR19 AX1: the camera did not take the picture; the Mac shows a toast.
+            AppEvent::CaptureNotTaken { capture_id } => {
+                let _ = self
+                    .app
+                    .emit("capture_not_taken", CaptureNotTakenPayload { capture_id });
+            }
+            // CR23 MF1: a phone opened or left the active session; the window follows.
+            AppEvent::PhoneOpenedSession { session_id } => {
+                let _ = self.app.emit(
+                    "phone_opened_session",
+                    PhoneOpenedSessionPayload { session_id },
+                );
+            }
         }
+    }
+    /// IA8 (CR21): `session_rev {session_id, rev}` at each revision a change took.
+    fn revision(&self, session_id: i64, rev: u64) {
+        let _ = self
+            .app
+            .emit("session_rev", SessionRevPayload { session_id, rev });
     }
 }
 use tauri_specta::{Builder, collect_commands};
@@ -3240,6 +3300,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::items::items_next_sku,
         commands::sessions::session_create,
         commands::sessions::session_get,
+        commands::sessions::session_row,
         commands::sessions::sessions_list,
         commands::sessions::sessions_page,
         commands::sessions::session_activate,
@@ -3284,6 +3345,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::compositions::composition_set,
         commands::compositions::composition_apply,
         commands::compositions::composition_reset,
+        commands::compositions::exposure_composition_set,
+        commands::compositions::exposure_composition_reset,
         commands::export::export_run,
         commands::export::export_open_folder,
         commands::export::integration_get,
@@ -3303,6 +3366,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::attributes::attribute_saved_value_remove,
         commands::attributes::attribute_fill_defaults,
         commands::research::research_status,
+        commands::research::research_spending,
         commands::research::research_overview,
         commands::research::research_run,
         commands::research::research_settings_reset,
@@ -3350,6 +3414,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::conversations::conversation_mark_answered,
         commands::conversations::conversation_attachable,
         commands::search::search_window_open,
+        commands::search::search_window_open_url,
+        commands::search::search_source_field,
+        commands::search::search_keep_link,
         commands::search::search_web_place,
         commands::search::search_web_go,
         commands::search::search_web_step,
@@ -3406,6 +3473,29 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::templates::template_drop,
         commands::templates::template_back,
         commands::templates::template_shift_back,
+        commands::templates::template_rules_list,
+        commands::templates::template_rule_add,
+        commands::templates::template_rule_delete,
+        commands::templates::template_rules_reorder,
+        commands::templates::template_rule_name_set,
+        commands::templates::template_rule_conditions_set,
+        commands::templates::template_rule_condition_unit_set,
+        commands::templates::template_rule_shot_set,
+        commands::templates::template_rule_shot_add,
+        commands::templates::template_rule_shot_remove,
+        commands::templates::template_rule_shot_example_set,
+        commands::templates::template_rule_type_example_set,
+        commands::templates::template_rule_type_example_reset,
+        commands::templates::template_rule_type_label_set,
+        commands::templates::template_rule_shot_presets_set,
+        commands::templates::template_rule_shot_label_set,
+        commands::templates::template_rule_shots_order_set,
+        commands::templates::template_rule_order_reset,
+        commands::templates::template_rule_fields,
+        commands::templates::template_rule_keys,
+        commands::templates::template_comparisons_list,
+        commands::templates::template_comparison_set,
+        commands::templates::template_comparison_remove,
         commands::phone::phone_pairing_create,
         commands::phone::phone_pairings_list,
         commands::phone::phone_pairing_rename,
@@ -3417,14 +3507,21 @@ fn specta_builder() -> Builder<tauri::Wry> {
 pub fn open_logged(
     paths: AppPaths,
     open: impl FnOnce(AppPaths) -> psm_core::Result<psm_integrations::App>,
-) -> psm_core::Result<(
-    Option<tracing_appender::non_blocking::WorkerGuard>,
-    psm_integrations::App,
-)> {
+) -> psm_core::Result<(Option<psm_infra::logging::LogGuard>, psm_integrations::App)> {
     paths.create()?;
     let guard = psm_infra::logging::init(&paths);
     let app = open(paths)?;
     Ok((guard, app))
+}
+
+/// QP4 v9 (CR15): the folders the window may read through the asset protocol, one list: the
+/// previews, the template examples and the quick pictures. The setup allows each and nothing else.
+pub fn asset_scope_dirs(paths: &AppPaths) -> Vec<std::path::PathBuf> {
+    vec![
+        paths.root.join("previews"),
+        paths.root.join("templates"),
+        paths.quick(),
+    ]
 }
 
 pub fn run() {
@@ -3501,6 +3598,9 @@ pub fn run() {
             let _ = app.emit("edit_menu", serde_json::json!({ "action": action }));
         })
         .setup(|handle| {
+            // QT4 (CR18): a terminate signal (the installer's polite ask) quits like ⌘Q.
+            let exit_handle = handle.handle().clone();
+            psm_integrations::quit::on_terminate(move || exit_handle.exit(0));
             let state = handle.state::<AppState>();
             // C2: whether the main window has the focus, kept by its focus events (the banner rule).
             let focused = Arc::new(std::sync::atomic::AtomicBool::new(
@@ -3509,7 +3609,7 @@ pub fn run() {
                     .and_then(|window| window.is_focused().ok())
                     .unwrap_or(true),
             ));
-            let (previews, templates) = {
+            let scope = {
                 let app = state.handles().expect("app state");
                 let reader = focused.clone();
                 app.events.set_target(Arc::new(TauriEvents::new(
@@ -3517,7 +3617,7 @@ pub fn run() {
                     Arc::new(alerts::SystemAlerts::new(handle.handle().clone(), app.paths.root.clone())),
                     Arc::new(move || reader.load(std::sync::atomic::Ordering::Relaxed)),
                 )));
-                (app.paths.root.join("previews"), app.paths.root.join("templates"))
+                asset_scope_dirs(&app.paths)
             };
             // LV2 (PH2): the phone server, once per process, over the App's current handles.
             {
@@ -3535,17 +3635,18 @@ pub fn run() {
                         app.settings.phone,
                         web_root,
                         handle.state::<commands::phone::PhoneState>().host.clone(),
+                        Arc::new(psm_integrations::phone::link::SystemLink),
                     ),
                     Arc::new(move || app_handle.state::<AppState>().handles()),
                     app.camera_runtime.live_hub(),
                 );
                 commands::phone::set_server(Arc::new(server));
             }
-            // The workspace loads preview files through the asset protocol; only the previews folder is readable.
-            handle
-                .asset_protocol_scope()
-                .allow_directory(previews, true)?;
-            handle.asset_protocol_scope().allow_directory(templates, true)?;
+            // The workspace loads picture files through the asset protocol; only the folders of
+            // `asset_scope_dirs` are readable (QP4 v9: one list, so a new picture folder cannot be forgotten).
+            for dir in scope {
+                handle.asset_protocol_scope().allow_directory(dir, true)?;
+            }
             if let Some(window) = handle.get_webview_window("main") {
                 let app_handle = handle.handle().clone();
                 window.on_window_event(move |event| {
@@ -3567,12 +3668,18 @@ pub fn run() {
         .expect("build Session Manager")
         .run(|handle, event| {
             if let tauri::RunEvent::Exit = event {
-                if let Some(server) = commands::phone::server() {
-                    server.stop();
-                }
-                if let Ok(h) = handle.state::<AppState>().handles() {
-                    h.camera_runtime.shutdown();
-                }
+                // QT3 (CR18): nothing runs before `quit::run` starts its hard deadline; the App's
+                // handles (a lock a settings save can hold) are resolved inside the "camera" step.
+                let app_handle = handle.clone();
+                psm_integrations::quit::run(
+                    psm_integrations::quit::app_steps(
+                        move || app_handle.state::<AppState>().handles().ok(),
+                        commands::phone::server(),
+                    ),
+                    psm_integrations::quit::QuitBounds::default(),
+                    || psm_integrations::quit::end_process(),
+                );
+                psm_infra::logging::flush();
             }
         });
 }
@@ -4371,7 +4478,8 @@ mod w4_tests {
                 "visible_keys": null,
                 "safeguard": {
                     "field_vs_photos": "ask", "field_vs_field": "note",
-                    "field_vs_listings": "note", "missing_in_text": "ask", "text_vs_facts": "ask",
+                    // CR17 WR3: Missing in text is a note by default.
+                    "field_vs_listings": "note", "missing_in_text": "note", "text_vs_facts": "ask",
                 },
                 "max_questions": 3,
                 "shop_name": "",
@@ -4601,6 +4709,190 @@ mod w4_tests {
                 ("gpt-6.1-terra", "low")
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod cr15_asset_scope_tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn cr15_c1a_asset_scope_has_previews_templates_and_quick() {
+        let paths = AppPaths::for_dir("/d");
+        let dirs = asset_scope_dirs(&paths);
+        assert_eq!(
+            dirs,
+            vec![
+                PathBuf::from("/d/previews"),
+                PathBuf::from("/d/templates"),
+                PathBuf::from("/d/quick"),
+            ]
+        );
+        assert_eq!(dirs[2], paths.quick());
+    }
+
+    #[test]
+    fn cr15_c1b_asset_scope_setup_allows_only_the_list() {
+        // This file up to this test module (so the test's own text is not counted).
+        let source = include_str!("lib.rs");
+        let production = &source[..source
+            .find(concat!("#[cfg(test)]\nmod cr15_", "asset_scope_tests"))
+            .expect("test module marker")];
+        let call = concat!(".allow_", "directory(");
+        let sites: Vec<usize> = production.match_indices(call).map(|(i, _)| i).collect();
+        // One call site, inside the loop over `asset_scope_dirs`, so the number of folders allowed is
+        // exactly the number of elements of the list.
+        assert_eq!(sites.len(), 1, "allow_directory call sites: {sites:?}");
+        let before = &production[..sites[0]];
+        let loop_at = before
+            .rfind("for dir in scope {")
+            .expect("the allow call sits in the loop over the scope list");
+        let loop_body = &production[loop_at..sites[0]];
+        assert!(
+            !loop_body.contains('}'),
+            "the allow call is the loop's body"
+        );
+        assert!(production[sites[0]..].starts_with(concat!(".allow_", "directory(dir, true)")));
+        let scope_at = before
+            .rfind("let scope = {")
+            .expect("the scope list binding");
+        assert!(
+            before[scope_at..loop_at].contains("asset_scope_dirs(&app.paths)"),
+            "the scope is asset_scope_dirs of the App's paths"
+        );
+        assert_eq!(
+            production.matches("asset_protocol_scope()").count(),
+            1,
+            "one use of the asset scope"
+        );
+    }
+}
+
+#[cfg(test)]
+mod cr16_exposure_composition_tests {
+    use super::*;
+    use psm_core::{
+        domain::{
+            camera::{CaptureId, ExposureInitiator, ExposureObserved, Link},
+            composition::{CompositionValues, Shape},
+            live::CameraFrame,
+            template::{FramePosition, Presets},
+        },
+        ports::{camera::CaptureSink, clock::Clock},
+        services::{template_placement, templates::TemplatesService},
+    };
+    use serde_json::{Value, json};
+    use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
+    use tauri::{
+        ipc::{CallbackFn, InvokeBody, InvokeResponseBody},
+        webview::InvokeRequest,
+    };
+
+    /// CR16·C2(d): C1(a) (B current, 1:1 zoom 20 % at {30, 70}; a live 1024 × 680 frame; B's
+    /// shutter on its way), then the Mac's `exposure_composition_set(exposure, 0, FRAMING)`.
+    #[test]
+    fn cr16_c2d_exposure_composition_set_saves_on_the_exposure() {
+        let a = psm_testkit::TestApp::with_camera().unwrap();
+        let templates = || {
+            TemplatesService::new(
+                a.store(),
+                a.clock.as_ref(),
+                &psm_infra::imaging::ImageOpsImpl,
+                a.app.paths.root.join("templates"),
+            )
+        };
+        let t = templates().create("Chair").unwrap();
+        let t = (0..3).fold(t, |t, _| templates().container_add(t.id, None).unwrap());
+        let ids = [t.containers[0].id, t.containers[1].id, t.containers[2].id];
+        templates()
+            .shooting_order_set(t.id, &[ids[1], ids[0], ids[2]])
+            .unwrap();
+        templates()
+            .container_presets_set(
+                ids[1],
+                Presets {
+                    split: false,
+                    shape: Some(Shape::Square),
+                    zoom: 20,
+                    frame_position: FramePosition { x: 30, y: 70 },
+                },
+            )
+            .unwrap();
+        let s = a
+            .items()
+            .create_local("CR16-C2D", "CR16-C2D", "Chair", None)
+            .unwrap()
+            .1
+            .session
+            .id;
+        a.sessions().activate(s).unwrap();
+        a.live_hub().source_started(Link::Wireless, 1);
+        a.live_hub().publish(CameraFrame {
+            source: 1,
+            frame_no: 1,
+            width: 1024,
+            height: 680,
+            jpeg: psm_testkit::fixtures::synthetic_jpeg::SyntheticJpeg::rgb(
+                1024,
+                680,
+                [30, 120, 200],
+            ),
+            link: Link::Wireless,
+        });
+        let e = a
+            .ledger()
+            .exposure_observed(ExposureObserved {
+                capture_id: Some(CaptureId("cr16-c2d".into())),
+                at: a.clock.now_ms(),
+                initiated: ExposureInitiator::Camera,
+                provisional: false,
+                requested_at: None,
+            })
+            .unwrap();
+        let store = a.app.store.clone();
+        let clock = a.clock.clone();
+        let psm_testkit::TestApp { dir: _dir, app, .. } = a;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::compositions::exposure_composition_set
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        let framing = json!({
+            "kind": "normal", "shape": "1:1", "orientation": "named", "quarter_turns": 0,
+            "flip": "none", "straighten": 0.0,
+            "rect": {"x": 0.3, "y": 0.1, "w": 0.4 * 680.0 / 1024.0, "h": 0.4},
+        });
+        let answer = get_ipc_response(
+            &w,
+            InvokeRequest {
+                cmd: "exposure_composition_set".into(),
+                callback: CallbackFn(0),
+                error: CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: InvokeBody::Json(
+                    json!({"exposureId": e, "revision": 0, "values": framing.clone()}),
+                ),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        )
+        .map(|body| match body {
+            InvokeResponseBody::Json(s) => serde_json::from_str::<Value>(&s).unwrap(),
+            InvokeResponseBody::Raw(_) => panic!("raw"),
+        })
+        .unwrap();
+        assert_eq!(answer["revision"], json!(1));
+        let view = template_placement::session_view_at(store.as_ref(), clock.now_ms(), s).unwrap();
+        assert_eq!(
+            view.incoming[0].framing.as_ref().unwrap().values,
+            serde_json::from_value::<CompositionValues>(framing).unwrap()
+        );
     }
 }
 
@@ -5055,12 +5347,14 @@ mod p28_tests {
             .build()
             .unwrap();
         let values = json!({"kind":"normal","shape":"1:1","orientation":"turned","quarter_turns":1,"flip":"horizontal","straighten":2.5,"rect":{"x":0.1,"y":0.3,"w":0.8,"h":0.5334375}});
+        // CR22: `composition_set` / `composition_reset` answer the stored row with the session's revision.
         let good = result(
             &webview,
             "composition_set",
             json!({"photoId":p.id,"values":values}),
         )
-        .unwrap();
+        .unwrap()["composition"]
+            .clone();
         assert_eq!(
             (
                 good["revision"].as_i64(),
@@ -5085,7 +5379,9 @@ mod p28_tests {
         )
         .unwrap_err();
         assert_eq!(unknown["code"], "frame_unknown");
-        let reset = result(&webview, "composition_reset", json!({"photoId":p.id})).unwrap();
+        let reset =
+            result(&webview, "composition_reset", json!({"photoId":p.id})).unwrap()["composition"]
+                .clone();
         assert_eq!(reset["origin"], "default");
         let view = result(&webview, "session_get", json!({"sessionId":sid})).unwrap();
         let photo = view["photos"]

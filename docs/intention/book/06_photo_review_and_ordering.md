@@ -18,6 +18,11 @@ opens. `deleted` hides the photo; the RAW stays (H2). Every classification is un
 redoes; up to 25 steps per session, 05A MC-30); deleting shows a toast for 4.5 s; undo restores the
 original position and makes the photo active.
 
+*Amended 2026-12-06 (owner; changelog D31, chapter 11 "Instant actions, one standard"):* on the Mac a classification
+shows at the key or tap: the photo takes its new place, the next unreviewed photo opens and the delete toast shows at
+once, while the Mac stores it in the background; several quick classifications in a row never wait for each other; a
+refused one puts that photo back where it was with a short reason.
+
 **Mirror to the editing provider (D2, resolved R17):** when the photographer classifies in the
 app, the provider's variant gets the mapped color tag: `main` → green, `condition` → blue,
 `deleted` → red, `unreviewed` → none; ratings ignored (M2). Reading tags back from Capture One

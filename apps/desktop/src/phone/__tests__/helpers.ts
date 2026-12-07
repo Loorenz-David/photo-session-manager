@@ -11,18 +11,22 @@ import { afterEach, vi } from 'vitest';
 import type { Hello, PhoneSession, PhoneSessionView } from '../api';
 import { PhoneApp } from '../PhoneApp';
 
-export type SentRequest = { method: string; path: string; authorization: string | null; body: unknown };
+/** CR13: `request` is the `X-PSM-Request` header (the action's request id, RQ1), `null` without one. */
+export type SentRequest = { method: string; path: string; authorization: string | null; request: string | null; body: unknown };
 type Answer = { status: number; body: unknown };
 
 /** The Mac's HTTP side: answers `hello` and `session` from its fields, every POST with `{ok: true}` unless told otherwise. */
 export class FakeMac {
   requests: SentRequest[] = [];
-  hello: Hello = { api: 1, pairing: { id: 1, name: 'Phone 1' }, mac_name: 'Studio-Mac', features: ['live', 'capture', 'focus', 'current_shot', 'move'] };
+  /** CR13 RQ4: `boot` names this start of the Mac (a test changes it to play a relaunch). */
+  hello: Hello = { api: 1, pairing: { id: 1, name: 'Phone 1' }, mac_name: 'Studio-Mac', features: ['live', 'capture', 'focus', 'current_shot', 'move'], boot: '00c0ffee00c0ffee' };
   view: PhoneSessionView = { session: null };
   /** Answers by `"METHOD path"`, e.g. `"POST /api/phone/v1/capture"`; a function sees the request. */
   answers = new Map<string, Answer | ((request: SentRequest) => Answer)>();
   /** Requests held back until `release()` (to observe the app while the Mac has not answered). */
-  private held: (() => void)[] | null = null;
+  private held: { key: string; go: () => void }[] | null = null;
+  /** CR13: the next request to each of these (`"METHOD path"`) fails as a network error (no HTTP answer). */
+  private rejecting = new Set<string>();
 
   hold(): void {
     this.held = [];
@@ -31,9 +35,22 @@ export class FakeMac {
     const waiting = this.held ?? [];
     this.held = null;
     await act(async () => {
-      waiting.forEach(go => go());
+      waiting.forEach(entry => entry.go());
       await settle();
     });
+  }
+  /** CR13: lets only the held requests to `key` (`"METHOD path"`) through; the others stay held. */
+  async releaseOne(key: string): Promise<void> {
+    const waiting = (this.held ?? []).filter(entry => entry.key === key);
+    if (this.held) this.held = this.held.filter(entry => entry.key !== key);
+    await act(async () => {
+      waiting.forEach(entry => entry.go());
+      await settle();
+    });
+  }
+  /** CR13 PL5 (c): the next request to `key` gets no HTTP answer (the Fetch standard's rejected promise). */
+  reject(key: string): void {
+    this.rejecting.add(key);
   }
   answer(key: string, status: number, body: unknown): void {
     this.answers.set(key, { status, body });
@@ -58,10 +75,13 @@ export class FakeMac {
       method,
       path,
       authorization: headers.get('Authorization'),
+      request: headers.get('X-PSM-Request'),
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
     };
     this.requests.push(request);
-    if (this.held) await new Promise<void>(resolve => this.held!.push(resolve));
+    const key = `${method} ${path}`;
+    if (this.rejecting.delete(key)) throw new TypeError('Failed to fetch');
+    if (this.held) await new Promise<void>(resolve => this.held!.push({ key, go: resolve }));
     const given = this.answers.get(`${method} ${path}`);
     const answer: Answer = typeof given === 'function' ? given(request)
       : given ?? (path.endsWith('/hello') ? { status: 200, body: this.hello }
@@ -386,13 +406,13 @@ export const PHOTO_EXTRA = 202;
 export const PHOTO_C1 = 203;
 export function chairSession(change: (session: PhoneSession) => void = () => undefined): PhoneSession {
   const shot = (container_id: number, final_no: number, shoot_no: number, name: string, photo_id: number | null) => ({
-    container_id, final_no, shoot_no, name, ratio: 1, split: false, zoom: 0, example: true,
+    container_id, final_no, shoot_no, name, ratio: 1, split: false, zoom: 0, frame_position: { x: 50, y: 50 }, example: true,
     photo: photo_id === null ? null : { photo_id, revision: 1, ratio: 1, preview: 'k0' },
     incoming: false,
   });
   const session: PhoneSession = {
     id: 7,
-    item: { name: 'Oak Lounge Chair', sku: 'BEY-123', article_number: null },
+    item: { name: 'Oak Lounge Chair', sku: 'BEY-123', article_number: null, item_type: 'Chair' },
     templated: true,
     current: { kind: 'shot', container_id: A },
     shots: [shot(B, 2, 1, 'Back', PHOTO_B), shot(A, 1, 2, 'Front', null), shot(C, 3, 3, 'Container 3', null)],
@@ -400,6 +420,7 @@ export function chairSession(change: (session: PhoneSession) => void = () => und
     condition: [{ photo_id: PHOTO_C1, revision: 1, ratio: 1, preview: 'k0' }],
     counts: { main: 2, condition: 1 },
     incoming: { extras: 0, condition: 0 },
+    rule: null,
   };
   change(session);
   return session;

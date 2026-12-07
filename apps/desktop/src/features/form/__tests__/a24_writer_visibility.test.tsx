@@ -41,7 +41,7 @@ function status(extra: Partial<WriterStatus> = {}): WriterStatus {
   };
 }
 
-const run = (state: string, error: string | null = null) => ({ id: 32, state, trigger: 'write', stage_reached: 'write', error });
+const run = (state: string, error: string | null = null) => ({ id: 32, cost_micro_usd: 0, state, trigger: 'write', stage_reached: 'write', error });
 
 it('a24_a_failed_write_says_why_and_try_again_asks_for_texts', async () => {
   vi.mocked(writerRequest).mockResolvedValue({ queued: true, reason: null });

@@ -40,6 +40,10 @@ pub struct ReviewResponse {
     pub sessions: Vec<SessionResponse>,
     #[specta(type = Option<specta_typescript::Number>)]
     pub active_photo_id: Option<i64>,
+    /// IA4 (CR21): the session's revision read after an instant command (`0` for the commands
+    /// not yet on the standard).
+    #[specta(type = specta_typescript::Number)]
+    pub rev: u64,
 }
 
 impl From<ReviewResult> for ReviewResponse {
@@ -47,6 +51,16 @@ impl From<ReviewResult> for ReviewResponse {
         Self {
             sessions: value.sessions.into_iter().map(Into::into).collect(),
             active_photo_id: value.active_photo_id,
+            rev: 0,
+        }
+    }
+}
+
+impl From<psm_integrations::instant::Answered<ReviewResult>> for ReviewResponse {
+    fn from(answered: psm_integrations::instant::Answered<ReviewResult>) -> Self {
+        Self {
+            rev: answered.rev.unwrap_or_default(),
+            ..answered.value.into()
         }
     }
 }
@@ -70,12 +84,13 @@ pub async fn photos_classify(
     state: State<'_, AppState>,
     photo_id: CommandId,
     classification: PhotoClassification,
+    request_id: Option<String>,
 ) -> Result<ReviewResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<ReviewResponse, CommandError> {
-        with_review(&app, |service| {
-            service.classify(photo_id.0, classification.into())
-        })
+        psm_integrations::instant::classify(&app, request_id, photo_id.0, classification.into())
+            .map(Into::into)
+            .map_err(Into::into)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
@@ -87,10 +102,13 @@ pub async fn photos_reorder(
     state: State<'_, AppState>,
     photo_id: CommandId,
     position: CommandId,
+    request_id: Option<String>,
 ) -> Result<ReviewResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<ReviewResponse, CommandError> {
-        with_review(&app, |service| service.reorder(photo_id.0, position.0))
+        psm_integrations::instant::reorder(&app, request_id, photo_id.0, position.0)
+            .map(Into::into)
+            .map_err(Into::into)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
@@ -101,10 +119,13 @@ pub async fn photos_reorder(
 pub async fn photos_delete(
     state: State<'_, AppState>,
     photo_id: CommandId,
+    request_id: Option<String>,
 ) -> Result<ReviewResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<ReviewResponse, CommandError> {
-        with_review(&app, |service| service.delete(photo_id.0))
+        psm_integrations::instant::delete(&app, request_id, photo_id.0)
+            .map(Into::into)
+            .map_err(Into::into)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
@@ -132,12 +153,14 @@ pub async fn photos_move(
     state: State<'_, AppState>,
     photo_ids: Vec<CommandId>,
     target_session_id: CommandId,
+    request_id: Option<String>,
 ) -> Result<ReviewResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<ReviewResponse, CommandError> {
         // A21: the RAWs and Capture One's files of them move into the target's folder.
-        psm_integrations::photo_files::move_photos(
+        psm_integrations::instant::move_photos(
             &app,
+            request_id,
             &photo_ids.into_iter().map(|id| id.0).collect::<Vec<_>>(),
             target_session_id.0,
         )
@@ -154,15 +177,18 @@ pub async fn photos_copy(
     state: State<'_, AppState>,
     photo_ids: Vec<CommandId>,
     target_session_id: CommandId,
+    request_id: Option<String>,
 ) -> Result<ReviewResponse, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<ReviewResponse, CommandError> {
-        with_review(&app, |service| {
-            service.copy_photos(
-                &photo_ids.into_iter().map(|id| id.0).collect::<Vec<_>>(),
-                target_session_id.0,
-            )
-        })
+        psm_integrations::instant::copy_photos(
+            &app,
+            request_id,
+            &photo_ids.into_iter().map(|id| id.0).collect::<Vec<_>>(),
+            target_session_id.0,
+        )
+        .map(Into::into)
+        .map_err(Into::into)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?

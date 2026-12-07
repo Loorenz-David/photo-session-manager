@@ -517,6 +517,7 @@ fn c4b_blocked_while_a_photo_is_expected() {
             at: a.clock.now_ms() - 5_000,
             initiated: ExposureInitiator::Camera,
             provisional: false,
+            requested_at: None,
         })
         .unwrap();
     assert_eq!(blocked(&a), "a photo is still expected");

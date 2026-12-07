@@ -22,7 +22,7 @@ it('opens a linked item with its local data when shop refresh fails', async () =
   vi.mocked(refreshItem).mockRejectedValue(new Error('shop unavailable'));
   vi.mocked(createSession).mockResolvedValue({ id: 3 } as Awaited<ReturnType<typeof createSession>>);
   render(<NewSessionDialog open onOpenChange={() => undefined} onOpened={onOpened} />);
-  fireEvent.change(screen.getByLabelText('Search items by title or SKU'), { target: { value: 'Floor lamp' } });
+  fireEvent.change(screen.getByLabelText('Search items by title, SKU or barcode'), { target: { value: 'Floor lamp' } });
   fireEvent.click(await screen.findByText('Floor lamp'));
   await waitFor(() => expect(createSession).toHaveBeenCalledWith(item.id));
   expect(onOpened).toHaveBeenCalledWith(3);
@@ -35,7 +35,7 @@ async function openCreate() {
   vi.mocked(createItem).mockResolvedValue({ id: 2, sku: 'LAMP-2', title: 'Lamp', item_type: 'Lamps', folder_key: 'LAMP-2', barcode: null, origin: 'local', external_id: null, created_at: 0, updated_at: 0 });
   vi.mocked(createSession).mockResolvedValue({ id: 3 } as Awaited<ReturnType<typeof createSession>>);
   render(<NewSessionDialog open onOpenChange={() => undefined} onOpened={() => undefined} />);
-  fireEvent.change(screen.getByLabelText('Search items by title or SKU'), { target: { value: 'Lamp' } });
+  fireEvent.change(screen.getByLabelText('Search items by title, SKU or barcode'), { target: { value: 'Lamp' } });
   fireEvent.click(await screen.findByText('Create “Lamp”'));
   await waitFor(() => expect(screen.getByLabelText('SKU')).toHaveValue('LAMP-2'));
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { revisionedLoad } from '@/lib/instant/changes';
 import { onSessionsChanged } from '@/services/events';
 import { researchOverview, type SessionResearch } from '@/services/research';
 
@@ -147,12 +148,15 @@ export function useResearchOverview(sessionId: number | null | undefined): Map<n
       }
     };
     void load();
+    // IA8: at most one read in flight and one more after it (a research change counts as wanted).
+    const follower = revisionedLoad(load);
     Promise.resolve()
-      .then(() => onSessionsChanged(() => void load()))
+      .then(() => onSessionsChanged(rev => follower.offer(rev)))
       .then(unlisten => (alive ? (off = unlisten) : unlisten()))
       .catch(() => undefined);
     return () => {
       alive = false;
+      follower.stop();
       off?.();
     };
   }, [sessionId]);

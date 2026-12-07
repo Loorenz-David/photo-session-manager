@@ -23,6 +23,7 @@ fn timings(idle: Duration) -> PhoneTimings {
         ping: Duration::from_millis(200),
         idle_close: idle,
         stall_close: Duration::from_secs(3),
+        report: Duration::from_secs(10),
     }
 }
 async fn connect(phone: &TestPhone, token: &str) -> Ws {

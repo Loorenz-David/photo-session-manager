@@ -18,16 +18,22 @@ export const commands = {
 	itemsNextSku: () => typedError<string | null, CommandError>(__TAURI_INVOKE("items_next_sku")),
 	sessionCreate: (itemId: CommandId) => typedError<SessionResponse_Serialize, CommandError>(__TAURI_INVOKE("session_create", { itemId })),
 	sessionGet: (sessionId: CommandId) => typedError<SessionViewResponse_Serialize, CommandError>(__TAURI_INVOKE("session_get", { sessionId })),
+	sessionRow: (sessionId: CommandId) => typedError<SessionRowResponse_Serialize | null, CommandError>(__TAURI_INVOKE("session_row", { sessionId })),
 	sessionsList: (filter: SessionFilter, query: string | null) => typedError<SessionListResponse_Serialize, CommandError>(__TAURI_INVOKE("sessions_list", { filter, query })),
 	/**
 	 *  MC-H2.2: the Sessions page's list, one page of `PAGE_SIZE` rows; the page's pending covers
 	 *  are requested and fetched in the background (a `picture_ready` per cover).
 	 */
 	sessionsPage: (filter: SessionFilter, query: string | null, createdFrom: CommandId | null, onlyIds: CommandId[] | null, page: number) => typedError<SessionPageResponse_Serialize, CommandError>(__TAURI_INVOKE("sessions_page", { filter, query, createdFrom, onlyIds, page })),
+	/**
+	 *  DF2 (CR12): returns once the filing target is stored when the camera does not shoot through
+	 *  Capture One; Capture One follows on its own thread (`psm_integrations::session_switch`).
+	 */
 	sessionActivate: (sessionId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("session_activate", { sessionId })),
+	/**  DF2 (CR12): as `session_activate`, back to the list. */
 	sessionDeactivate: () => typedError<null, CommandError>(__TAURI_INVOKE("session_deactivate")),
 	sessionActive: () => typedError<SessionResponse_Serialize | null, CommandError>(__TAURI_INVOKE("session_active")),
-	sessionArrangeNext: (sessionId: CommandId) => typedError<ArrangeNextResponse_Serialize, CommandError>(__TAURI_INVOKE("session_arrange_next", { sessionId })),
+	sessionArrangeNext: (sessionId: CommandId, requestId: string | null) => typedError<ArrangeNextResponse, CommandError>(__TAURI_INVOKE("session_arrange_next", { sessionId, requestId })),
 	sessionDeletePreview: (sessionId: CommandId) => typedError<SessionDeletePreviewResponse, CommandError>(__TAURI_INVOKE("session_delete_preview", { sessionId })),
 	/**
 	 *  A17 (owner 2026-11-18): deletes the session in Session Manager only (files to the Trash,
@@ -70,9 +76,9 @@ export const commands = {
 	 */
 	cameraFtpPasswordGet: () => typedError<FtpPasswordDto | null, CommandError>(__TAURI_INVOKE("camera_ftp_password_get")),
 	cameraFtpAddress: () => typedError<FtpAddressDto_Serialize, CommandError>(__TAURI_INVOKE("camera_ftp_address")),
-	photosClassify: (photoId: CommandId, classification: PhotoClassification) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_classify", { photoId, classification })),
-	photosReorder: (photoId: CommandId, position: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_reorder", { photoId, position })),
-	photosDelete: (photoId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_delete", { photoId })),
+	photosClassify: (photoId: CommandId, classification: PhotoClassification, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_classify", { photoId, classification, requestId })),
+	photosReorder: (photoId: CommandId, position: CommandId, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_reorder", { photoId, position, requestId })),
+	photosDelete: (photoId: CommandId, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_delete", { photoId, requestId })),
 	/**
 	 *  "Keep as published" (A10): a published session that changed since is marked published again
 	 *  as it is; photos that arrived after the publish are denied. One undo step.
@@ -83,17 +89,21 @@ export const commands = {
 	 *  editing provider renders (P58, book changelog 39).
 	 */
 	photosPreviewFocus: (photoId: CommandId | null) => typedError<null, CommandError>(__TAURI_INVOKE("photos_preview_focus", { photoId })),
-	photosMove: (photoIds: CommandId[], targetSessionId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_move", { photoIds, targetSessionId })),
-	photosCopy: (photoIds: CommandId[], targetSessionId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_copy", { photoIds, targetSessionId })),
+	photosMove: (photoIds: CommandId[], targetSessionId: CommandId, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_move", { photoIds, targetSessionId, requestId })),
+	photosCopy: (photoIds: CommandId[], targetSessionId: CommandId, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_copy", { photoIds, targetSessionId, requestId })),
 	photosImport: (paths: string[]) => typedError<null, CommandError>(__TAURI_INVOKE("photos_import", { paths })),
 	photosAssignUnassigned: (itemId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("photos_assign_unassigned", { itemId })),
 	historyGet: (sessionId: CommandId) => typedError<HistoryStateDto_Serialize, CommandError>(__TAURI_INVOKE("history_get", { sessionId })),
-	historyUndo: (sessionId: CommandId) => typedError<HistoryOutcomeDto_Serialize, CommandError>(__TAURI_INVOKE("history_undo", { sessionId })),
-	historyRedo: (sessionId: CommandId) => typedError<HistoryOutcomeDto_Serialize, CommandError>(__TAURI_INVOKE("history_redo", { sessionId })),
+	historyUndo: (sessionId: CommandId, requestId: string | null) => typedError<HistoryOutcomeDto_Serialize, CommandError>(__TAURI_INVOKE("history_undo", { sessionId, requestId })),
+	historyRedo: (sessionId: CommandId, requestId: string | null) => typedError<HistoryOutcomeDto_Serialize, CommandError>(__TAURI_INVOKE("history_redo", { sessionId, requestId })),
 	editMenuSet: (undo: string | null, redo: string | null) => typedError<null, CommandError>(__TAURI_INVOKE("edit_menu_set", { undo, redo })),
-	compositionSet: (photoId: CommandId, values: CompositionValuesDto) => typedError<CompositionDto_Serialize, CommandError>(__TAURI_INVOKE("composition_set", { photoId, values })),
-	compositionApply: (items: CompositionApplyItemDto[]) => typedError<ApplyResultDto, CommandError>(__TAURI_INVOKE("composition_apply", { items })),
-	compositionReset: (photoId: CommandId) => typedError<CompositionDto_Serialize, CommandError>(__TAURI_INVOKE("composition_reset", { photoId })),
+	compositionSet: (photoId: CommandId, values: CompositionValuesDto, requestId: string | null, madeOn: FrameDto | null) => typedError<CompositionAnswerDto_Serialize, CommandError>(__TAURI_INVOKE("composition_set", { photoId, values, requestId, madeOn })),
+	compositionApply: (items: CompositionApplyItemDto_Deserialize[], requestId: string | null) => typedError<ApplyResultDto, CommandError>(__TAURI_INVOKE("composition_apply", { items, requestId })),
+	compositionReset: (photoId: CommandId, requestId: string | null) => typedError<CompositionAnswerDto_Serialize, CommandError>(__TAURI_INVOKE("composition_reset", { photoId, requestId })),
+	/**  QF4, QF8 (CR16): the Mac's Compose on a waiting container saves to its exposure. */
+	exposureCompositionSet: (exposureId: CommandId, revision: CommandId, values: CompositionValuesDto, requestId: string | null) => typedError<ExposureCompositionDto, CommandError>(__TAURI_INVOKE("exposure_composition_set", { exposureId, revision, values, requestId })),
+	/**  QF4 (CR16): Reset on an exposure's quick picture. */
+	exposureCompositionReset: (exposureId: CommandId, revision: CommandId, requestId: string | null) => typedError<ExposureCompositionDto, CommandError>(__TAURI_INVOKE("exposure_composition_reset", { exposureId, revision, requestId })),
 	/**
 	 *  Starts the local export of the session (ch07 §Completion without an integration). Progress and
 	 *  the outcome arrive as `export_progress` events; a changed or missing RAW fails here, before any render.
@@ -115,15 +125,15 @@ export const commands = {
 	 */
 	attributeValuesSet: (itemId: CommandId, key: string, value: string) => typedError<AttributeValueDto_Serialize, CommandError>(__TAURI_INVOKE("attribute_values_set", { itemId, key, value })),
 	/**  "Accept all": suggested AI values except low-confidence ones become accepted. Returns the count. */
-	attributeAiAcceptAll: (itemId: CommandId) => typedError<number, CommandError>(__TAURI_INVOKE("attribute_ai_accept_all", { itemId })),
-	attributeAiClear: (itemId: CommandId, key: string) => typedError<null, CommandError>(__TAURI_INVOKE("attribute_ai_clear", { itemId, key })),
+	attributeAiAcceptAll: (itemId: CommandId, requestId: string | null) => typedError<number, CommandError>(__TAURI_INVOKE("attribute_ai_accept_all", { itemId, requestId })),
+	attributeAiClear: (itemId: CommandId, key: string, requestId: string | null) => typedError<null, CommandError>(__TAURI_INVOKE("attribute_ai_clear", { itemId, key, requestId })),
 	/**  "Looks right" on a suggestion (MC-A12): `ai` + `suggested` becomes `ai` + `accepted`. */
-	attributeAiAccept: (itemId: CommandId, key: string) => typedError<AttributeValueDto_Serialize, CommandError>(__TAURI_INVOKE("attribute_ai_accept", { itemId, key })),
+	attributeAiAccept: (itemId: CommandId, key: string, requestId: string | null) => typedError<AttributeValueDto_Serialize, CommandError>(__TAURI_INVOKE("attribute_ai_accept", { itemId, key, requestId })),
 	/**
 	 *  Resolves a conflict: Keep previous, Use suggestion, or Edit with `value` (JSON text, as in
 	 *  `attribute_values_set`). `value` is required for Edit and refused with any other action.
 	 */
-	attributeConflictResolve: (itemId: CommandId, key: string, action: ConflictActionDto, value: string | null) => typedError<AttributeValueDto_Serialize, CommandError>(__TAURI_INVOKE("attribute_conflict_resolve", { itemId, key, action, value })),
+	attributeConflictResolve: (itemId: CommandId, key: string, action: ConflictActionDto, value: string | null, requestId: string | null) => typedError<AttributeValueDto_Serialize, CommandError>(__TAURI_INVOKE("attribute_conflict_resolve", { itemId, key, action, value, requestId })),
 	presetsGet: (itemType: string, group: AttributeGroupDto) => typedError<PresetDto_Serialize, CommandError>(__TAURI_INVOKE("presets_get", { itemType, group })),
 	/**
 	 *  Customize fields: stores the layout of one step for one item type (refused with
@@ -156,6 +166,7 @@ export const commands = {
 	 */
 	attributeFillDefaults: (itemId: CommandId) => typedError<number, CommandError>(__TAURI_INVOKE("attribute_fill_defaults", { itemId })),
 	researchStatus: (sessionId: CommandId) => typedError<ResearchStatusDto_Serialize, CommandError>(__TAURI_INVOKE("research_status", { sessionId })),
+	researchSpending: () => typedError<SpendingDto_Serialize, CommandError>(__TAURI_INVOKE("research_spending")),
 	/**  A6: the research state of every session that has one (or of `session_id` only), in one call. */
 	researchOverview: (sessionId: CommandId | null) => typedError<SessionResearchDto_Serialize[], CommandError>(__TAURI_INVOKE("research_overview", { sessionId })),
 	researchRun: (sessionId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("research_run", { sessionId })),
@@ -273,6 +284,10 @@ export const commands = {
 	conversationAttachable: (id: string) => typedError<AttachableDto_Serialize, CommandError>(__TAURI_INVOKE("conversation_attachable", { id })),
 	/**  Opens the session's search window pinned on `photo_id` (or brings it forward on that photo). */
 	searchWindowOpen: (sessionId: CommandId, photoId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("search_window_open", { sessionId, photoId })),
+	/**  Opens a research source beside the session's reference photo. */
+	searchWindowOpenUrl: (sessionId: CommandId, url: string) => typedError<null, CommandError>(__TAURI_INVOKE("search_window_open_url", { sessionId, url })),
+	searchSourceField: (sessionId: CommandId) => typedError<SourceFieldDto | null, CommandError>(__TAURI_INVOKE("search_source_field", { sessionId })),
+	searchKeepLink: (sessionId: CommandId, url: string) => typedError<KeepLinkDto_Serialize, CommandError>(__TAURI_INVOKE("search_keep_link", { sessionId, url })),
 	/**
 	 *  Where the browser area is in the app's page (CSS pixels of the app's page, i.e. logical
 	 *  points), and whether the current tab's page webview shows (hidden while the window's own
@@ -390,17 +405,51 @@ export const commands = {
 	templateContainerAdd: (templateId: CommandId, source: string | null) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_add", { templateId, source })),
 	templateContainerRemove: (containerId: CommandId) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_remove", { containerId })),
 	templateContainerExampleSet: (containerId: CommandId, source: string) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_example_set", { containerId, source })),
-	templateContainersReorder: (templateId: CommandId, containerIds: CommandId[]) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_containers_reorder", { templateId, containerIds })),
-	templateShootingOrderSet: (templateId: CommandId, containerIds: CommandId[]) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_shooting_order_set", { templateId, containerIds })),
-	templateContainerPresetsSet: (containerId: CommandId, presets: PresetsInput_Deserialize) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_presets_set", { containerId, presets })),
-	templateContainerLabelSet: (containerId: CommandId, name: string, description: string) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_label_set", { containerId, name, description })),
+	templateContainersReorder: (templateId: CommandId, containerIds: CommandId[], requestId: string | null) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_containers_reorder", { templateId, containerIds, requestId })),
+	templateShootingOrderSet: (templateId: CommandId, containerIds: CommandId[], requestId: string | null) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_shooting_order_set", { templateId, containerIds, requestId })),
+	templateContainerPresetsSet: (containerId: CommandId, presets: PresetsInput_Deserialize, requestId: string | null) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_presets_set", { containerId, presets, requestId })),
+	templateContainerLabelSet: (containerId: CommandId, name: string, description: string, requestId: string | null) => typedError<TemplateDto_Serialize, CommandError>(__TAURI_INVOKE("template_container_label_set", { containerId, name, description, requestId })),
 	templateSessionView: (sessionId: CommandId) => typedError<TemplateViewDto_Serialize, CommandError>(__TAURI_INVOKE("template_session_view", { sessionId })),
-	/**  T3: drop a photo onto container `container_no` (its final number); the touched session. */
-	templateDrop: (photoId: CommandId, containerNo: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("template_drop", { photoId, containerNo })),
+	/**
+	 *  T3: drop a photo onto container `container_no` (its final number); the touched session (CR22:
+	 *  through `instant`, with a request id and the session's revision).
+	 */
+	templateDrop: (photoId: CommandId, containerNo: CommandId, requestId: string | null) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("template_drop", { photoId, containerNo, requestId })),
 	/**  T3: Back to template for the session's differing photos; the touched session. */
 	templateBack: (sessionId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("template_back", { sessionId })),
 	/**  T4: Shift the rest back for the session; the touched session. */
 	templateShiftBack: (sessionId: CommandId) => typedError<ReviewResponse_Serialize, CommandError>(__TAURI_INVOKE("template_shift_back", { sessionId })),
+	templateRulesList: (templateId: CommandId) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rules_list", { templateId })),
+	templateRuleAdd: (templateId: CommandId) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_add", { templateId })),
+	templateRuleDelete: (ruleId: CommandId) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_delete", { ruleId })),
+	templateRulesReorder: (templateId: CommandId, ids: CommandId[]) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rules_reorder", { templateId, ids })),
+	templateRuleNameSet: (ruleId: CommandId, name: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_name_set", { ruleId, name })),
+	templateRuleConditionsSet: (ruleId: CommandId, conditions: ConditionInputDto_Deserialize[]) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_conditions_set", { ruleId, conditions })),
+	/**
+	 *  CU3 (CR25): the unit picker of a set condition: the condition at `index` replaced by
+	 *  `condition`, whose values were typed in `from_unit` and are converted (in core) to its unit.
+	 */
+	templateRuleConditionUnitSet: (ruleId: CommandId, index: number, condition: ConditionInputDto_Deserialize, fromUnit: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_condition_unit_set", { ruleId, index, condition, fromUnit })),
+	templateRuleShotSet: (ruleId: CommandId, containerId: CommandId, change: ShotChangeInputDto_Deserialize, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_set", { ruleId, containerId, change, requestId })),
+	templateRuleShotAdd: (ruleId: CommandId, source: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_add", { ruleId, source })),
+	templateRuleShotRemove: (shotId: CommandId) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_remove", { shotId })),
+	templateRuleShotExampleSet: (shotId: CommandId, source: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_example_set", { shotId, source })),
+	/**  OP3 (CR20) "Replace photo" on a type shot in a set. */
+	templateRuleTypeExampleSet: (ruleId: CommandId, containerId: CommandId, path: string) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_type_example_set", { ruleId, containerId, path })),
+	/**  OP3 (CR20) "Use the Original's photo". */
+	templateRuleTypeExampleReset: (ruleId: CommandId, containerId: CommandId, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_type_example_reset", { ruleId, containerId, requestId })),
+	/**  OP3 (CR20): a set's own name and description of a type shot (blank → the Original's). */
+	templateRuleTypeLabelSet: (ruleId: CommandId, containerId: CommandId, name: string, description: string, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_type_label_set", { ruleId, containerId, name, description, requestId })),
+	templateRuleShotPresetsSet: (shotId: CommandId, presets: PresetsInput_Deserialize, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_presets_set", { shotId, presets, requestId })),
+	templateRuleShotLabelSet: (shotId: CommandId, name: string, description: string, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shot_label_set", { shotId, name, description, requestId })),
+	templateRuleShotsOrderSet: (ruleId: CommandId, shooting: boolean, ids: CommandId[], requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_shots_order_set", { ruleId, shooting, ids, requestId })),
+	/**  CR10 RE1: the set follows the Original's order again in that order. */
+	templateRuleOrderReset: (ruleId: CommandId, shooting: boolean, requestId: string | null) => typedError<RuleDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_order_reset", { ruleId, shooting, requestId })),
+	templateRuleFields: (itemType: string) => typedError<RuleFieldDto_Serialize[], CommandError>(__TAURI_INVOKE("template_rule_fields", { itemType })),
+	templateRuleKeys: (itemType: string) => typedError<string[], CommandError>(__TAURI_INVOKE("template_rule_keys", { itemType })),
+	templateComparisonsList: (templateId: CommandId) => typedError<ComparisonDto_Serialize[], CommandError>(__TAURI_INVOKE("template_comparisons_list", { templateId })),
+	templateComparisonSet: (templateId: CommandId, ruleId: CommandId | null, containerId: CommandId, otherTemplateId: CommandId, otherRuleId: CommandId | null, otherContainerId: CommandId) => typedError<ComparisonDto_Serialize[], CommandError>(__TAURI_INVOKE("template_comparison_set", { templateId, ruleId, containerId, otherTemplateId, otherRuleId, otherContainerId })),
+	templateComparisonRemove: (templateId: CommandId, ruleId: CommandId | null, containerId: CommandId) => typedError<ComparisonDto_Serialize[], CommandError>(__TAURI_INVOKE("template_comparison_remove", { templateId, ruleId, containerId })),
 	/**  PH1: a new pairing (named, or "Phone <n>") with the URLs and QR codes that open the phone app. */
 	phonePairingCreate: (name: string | null) => typedError<PairingCreatedDto, CommandError>(__TAURI_INVOKE("phone_pairing_create", { name })),
 	/**  PH1: the pairings not removed, oldest first. */
@@ -413,6 +462,12 @@ export const commands = {
 };
 
 /* Types */
+/**  EK2: `kind` is `photos`, `label_photo`, `listings` or `selected_page`. */
+export type AiEvidenceDto = {
+	kind: string,
+	photo_ids: number[],
+};
+
 export type AiPriorDto = {
 	value: string,
 	valid: boolean,
@@ -433,18 +488,14 @@ export type ApplyRefusalDto = {
 export type ApplyResultDto = {
 	applied: number[],
 	refused: ApplyRefusalDto[],
+	/**  IA4 (CR22): the session's revision read after the action. */
+	rev: number,
 };
 
-export type ArrangeNextResponse = ArrangeNextResponse_Serialize | ArrangeNextResponse_Deserialize;
-
-export type ArrangeNextResponse_Deserialize = {
-	next_session_id?: number | null,
+export type ArrangeNextResponse = {
 	research_queued: boolean,
-};
-
-export type ArrangeNextResponse_Serialize = {
-	next_session_id: number | null,
-	research_queued: boolean,
+	/**  IA4 (CR21): the session's revision read after the arranging. */
+	rev: number,
 };
 
 export type AskAnswerDto = AskAnswerDto_Serialize | AskAnswerDto_Deserialize;
@@ -584,6 +635,8 @@ export type AttributeValueDto_Deserialize = {
 	ai_reason?: string | null,
 	ai_sources?: string[] | null,
 	ai_prior?: AiPriorDto | null,
+	/**  EK2 (CR3): where an AI value came from; absent for other rows and rows written before it. */
+	ai_evidence?: AiEvidenceDto | null,
 	updated_at: number,
 	/**
 	 *  MC-A1 conflict (`publish_partition::is_conflict`; R7·U1): the form offers Keep previous /
@@ -609,6 +662,8 @@ export type AttributeValueDto_Serialize = {
 	ai_reason: string | null,
 	ai_sources: string[] | null,
 	ai_prior: AiPriorDto | null,
+	/**  EK2 (CR3): where an AI value came from; absent for other rows and rows written before it. */
+	ai_evidence?: AiEvidenceDto,
 	updated_at: number,
 	/**
 	 *  MC-A1 conflict (`publish_partition::is_conflict`; R7·U1): the form offers Keep previous /
@@ -740,9 +795,60 @@ export type CommandError = {
 
 export type CommandId = number;
 
-export type CompositionApplyItemDto = {
+/**  CR11 CP2: a card's comparison as the editor reads it (`rule_id` `null` = the Original). */
+export type ComparisonDto = ComparisonDto_Serialize | ComparisonDto_Deserialize;
+
+/**  CR11 CP2: a card's comparison as the editor reads it (`rule_id` `null` = the Original). */
+export type ComparisonDto_Deserialize = {
+	rule_id?: number | null,
+	container_id: number,
+	other_template_id: number,
+	other_item_type: string,
+	other_rule_id?: number | null,
+	other_set_name: string,
+	other_shot: ContainerDto_Deserialize,
+};
+
+/**  CR11 CP2: a card's comparison as the editor reads it (`rule_id` `null` = the Original). */
+export type ComparisonDto_Serialize = {
+	rule_id: number | null,
+	container_id: number,
+	other_template_id: number,
+	other_item_type: string,
+	other_rule_id: number | null,
+	other_set_name: string,
+	other_shot: ContainerDto_Serialize,
+};
+
+/**  IA4 (CR22): a saved composition and the session's revision read after the save. */
+export type CompositionAnswerDto = CompositionAnswerDto_Serialize | CompositionAnswerDto_Deserialize;
+
+/**  IA4 (CR22): a saved composition and the session's revision read after the save. */
+export type CompositionAnswerDto_Deserialize = {
+	composition: CompositionDto_Deserialize,
+	rev: number,
+};
+
+/**  IA4 (CR22): a saved composition and the session's revision read after the save. */
+export type CompositionAnswerDto_Serialize = {
+	composition: CompositionDto_Serialize,
+	rev: number,
+};
+
+export type CompositionApplyItemDto = CompositionApplyItemDto_Serialize | CompositionApplyItemDto_Deserialize;
+
+export type CompositionApplyItemDto_Deserialize = {
 	photo_id: CommandId,
 	values: CompositionValuesDto,
+	/**  FM1 (CR25): the frame `values` were made on (the photo's view frame); null or absent = today. */
+	made_on?: FrameDto | null,
+};
+
+export type CompositionApplyItemDto_Serialize = {
+	photo_id: CommandId,
+	values: CompositionValuesDto,
+	/**  FM1 (CR25): the frame `values` were made on (the photo's view frame); null or absent = today. */
+	made_on: FrameDto | null,
 };
 
 export type CompositionDto = CompositionDto_Serialize | CompositionDto_Deserialize;
@@ -799,6 +905,22 @@ export type CompositionValuesDto = {
 	flip: string,
 	straighten: number | null,
 	rect: RectDto,
+};
+
+export type ConditionInputDto = ConditionInputDto_Serialize | ConditionInputDto_Deserialize;
+
+export type ConditionInputDto_Deserialize = {
+	key: string,
+	test: string,
+	values: string[],
+	unit?: string | null,
+};
+
+export type ConditionInputDto_Serialize = {
+	key: string,
+	test: string,
+	values: string[],
+	unit: string | null,
 };
 
 export type ConditionLevelDto = ConditionLevelDto_Serialize | ConditionLevelDto_Deserialize;
@@ -1165,6 +1287,16 @@ export type ExportSettingsDto = {
 	prepare_masters: boolean,
 };
 
+/**
+ *  QF4 (CR16): the answer of a framing saved on an exposure's quick picture: the held revision, or
+ *  the photo's once it arrived (QF4 (d)).
+ */
+export type ExposureCompositionDto = {
+	revision: number,
+	/**  IA4 (CR22): the active session's revision read after the save. */
+	rev: number,
+};
+
 /**  A21: what "Fix photo files location" did. */
 export type FilesFixedResponse = {
 	moved: number,
@@ -1276,6 +1408,12 @@ export type FrameDto = {
 	h: number,
 };
 
+/**  CR7 FP1: where the zoomed crop sits (% of the room the zoom leaves, from the left and the top). */
+export type FramePositionDto = {
+	x: number,
+	y: number,
+};
+
 /**
  *  This Mac's address for the camera's Host Name (P68), and the sentence shown when it is no
  *  longer the address the camera last uploaded to.
@@ -1314,6 +1452,16 @@ export type HealthReportDto = {
 	items: HealthItemDto[],
 };
 
+/**
+ *  QF3 (CR16): a framing held on an exposure's quick picture: the quick frame, the values, the
+ *  revision to save at.
+ */
+export type HeldFramingDto = {
+	frame: FrameDto,
+	values: CompositionValuesDto,
+	revision: number,
+};
+
 export type HistoryDirectionDto = "undone" | "redone";
 
 export type HistoryOutcomeDto = HistoryOutcomeDto_Serialize | HistoryOutcomeDto_Deserialize;
@@ -1323,6 +1471,8 @@ export type HistoryOutcomeDto_Deserialize = {
 	direction: HistoryDirectionDto,
 	sessions: SessionResponse_Deserialize[],
 	active_photo_id?: number | null,
+	/**  IA4, IA11 (CR21): the session's revision read after the undo or redo. */
+	rev: number,
 };
 
 export type HistoryOutcomeDto_Serialize = {
@@ -1330,6 +1480,8 @@ export type HistoryOutcomeDto_Serialize = {
 	direction: HistoryDirectionDto,
 	sessions: SessionResponse_Serialize[],
 	active_photo_id: number | null,
+	/**  IA4, IA11 (CR21): the session's revision read after the undo or redo. */
+	rev: number,
 };
 
 export type HistoryStateDto = HistoryStateDto_Serialize | HistoryStateDto_Deserialize;
@@ -1342,6 +1494,27 @@ export type HistoryStateDto_Deserialize = {
 export type HistoryStateDto_Serialize = {
 	undo: string | null,
 	redo: string | null,
+};
+
+/**  QP3 (CR14): a shutter on the way and its quick picture. */
+export type IncomingShotDto = IncomingShotDto_Serialize | IncomingShotDto_Deserialize;
+
+/**  QP3 (CR14): a shutter on the way and its quick picture. */
+export type IncomingShotDto_Deserialize = {
+	exposure_id: number,
+	container_id?: number | null,
+	quick_preview_path?: string | null,
+	/**  QF3 (CR16): the framing on the quick picture (`null` without one). */
+	framing?: HeldFramingDto | null,
+};
+
+/**  QP3 (CR14): a shutter on the way and its quick picture. */
+export type IncomingShotDto_Serialize = {
+	exposure_id: number,
+	container_id: number | null,
+	quick_preview_path: string | null,
+	/**  QF3 (CR16): the framing on the quick picture (`null` without one). */
+	framing: HeldFramingDto | null,
 };
 
 /**  An earlier instruction text, newest first. */
@@ -1433,6 +1606,20 @@ export type ItemStockDto_Deserialize = {
 export type ItemStockDto_Serialize = {
 	new_item: boolean,
 	choice: StockChoiceDto | null,
+};
+
+export type KeepLinkDto = KeepLinkDto_Serialize | KeepLinkDto_Deserialize;
+
+export type KeepLinkDto_Deserialize = {
+	outcome: string,
+	stored?: AttributeValueDto_Deserialize | null,
+	previous?: string | null,
+};
+
+export type KeepLinkDto_Serialize = {
+	outcome: string,
+	stored: AttributeValueDto_Serialize | null,
+	previous: string | null,
 };
 
 /**
@@ -1778,8 +1965,13 @@ export type ObservationDto_Deserialize = {
 	/**  The text shown: the owner's decisions replace what research saw. */
 	text: string,
 	keys: string[],
-	/**  "condition photo n", or "photo no longer in the condition photos". */
+	/**
+	 *  "[photo C<n>]" (the photo's label as the writer reads it), or "photo no longer in the
+	 *  condition photos".
+	 */
 	photo?: string | null,
+	/**  The condition photo the observation is about (PM1); the panel shows it as a chip. */
+	photo_id?: number | null,
 	/**  The text states the owner's decision ("Your decision"). */
 	owner: boolean,
 	decisions: KeyDecisionDto[],
@@ -1794,8 +1986,13 @@ export type ObservationDto_Serialize = {
 	/**  The text shown: the owner's decisions replace what research saw. */
 	text: string,
 	keys: string[],
-	/**  "condition photo n", or "photo no longer in the condition photos". */
+	/**
+	 *  "[photo C<n>]" (the photo's label as the writer reads it), or "photo no longer in the
+	 *  condition photos".
+	 */
 	photo: string | null,
+	/**  The condition photo the observation is about (PM1); the panel shows it as a chip. */
+	photo_id: number | null,
 	/**  The text states the owner's decision ("Your decision"). */
 	owner: boolean,
 	decisions: KeyDecisionDto[],
@@ -1884,6 +2081,13 @@ export type PendingViewDto_Serialize = {
 	created_at: number,
 };
 
+export type PeriodDto = {
+	total_micro_usd: number,
+	by_source: SourceSpendDto[],
+	by_stage: StageSpendDto[],
+	earlier_micro_usd: number,
+};
+
 /**
  *  The phone server: switched on (`phone.enabled`), listening, its port, and why it could not
  *  start.
@@ -1959,6 +2163,16 @@ export type PhotoResponse_Deserialize = {
 	source: string,
 	integrity: string,
 	upload_state?: string | null,
+	/**
+	 *  QP4 (CR14): the photo's quick picture while its file exists (shown after the adjusted
+	 *  preview and before the original).
+	 */
+	quick_preview_path?: string | null,
+	/**
+	 *  QF3 (CR16): the exposure of the photo's delivery (the Mac's editor goes on from a quick
+	 *  picture's exposure to its photo, QF8).
+	 */
+	exposure_id?: number | null,
 };
 
 /**  One visible photo of the workspace (P08): what the stage, grid and strip need. */
@@ -1976,6 +2190,16 @@ export type PhotoResponse_Serialize = {
 	source: string,
 	integrity: string,
 	upload_state: string | null,
+	/**
+	 *  QP4 (CR14): the photo's quick picture while its file exists (shown after the adjusted
+	 *  preview and before the original).
+	 */
+	quick_preview_path: string | null,
+	/**
+	 *  QF3 (CR16): the exposure of the photo's delivery (the Mac's editor goes on from a quick
+	 *  picture's exposure to its photo, QF8).
+	 */
+	exposure_id: number | null,
 };
 
 /**  One note of a check item: its kind, the message as given, the address (or null). */
@@ -2038,12 +2262,14 @@ export type PresetsDto_Deserialize = {
 	split: boolean,
 	shape?: string | null,
 	zoom: number,
+	frame_position: FramePositionDto,
 };
 
 export type PresetsDto_Serialize = {
 	split: boolean,
 	shape: string | null,
 	zoom: number,
+	frame_position: FramePositionDto,
 };
 
 export type PresetsInput = PresetsInput_Serialize | PresetsInput_Deserialize;
@@ -2052,12 +2278,14 @@ export type PresetsInput_Deserialize = {
 	split: boolean,
 	shape?: string | null,
 	zoom: number,
+	frame_position: FramePositionDto,
 };
 
 export type PresetsInput_Serialize = {
 	split: boolean,
 	shape: string | null,
 	zoom: number,
+	frame_position: FramePositionDto,
 };
 
 /**
@@ -2110,6 +2338,8 @@ export type PreviewItemDto = PreviewItemDto_Serialize | PreviewItemDto_Deseriali
 
 export type PreviewItemDto_Deserialize = {
 	session_id: number,
+	name: string,
+	sku: string,
 	main: number[],
 	condition: number[],
 	main_thumbnails: (string | null)[],
@@ -2133,6 +2363,8 @@ export type PreviewItemDto_Deserialize = {
 
 export type PreviewItemDto_Serialize = {
 	session_id: number,
+	name: string,
+	sku: string,
 	main: number[],
 	condition: number[],
 	main_thumbnails: (string | null)[],
@@ -2411,6 +2643,7 @@ export type ResearchSettingsDto = ResearchSettingsDto_Serialize | ResearchSettin
  *  research engine validates it before it is saved (R7·U1).
  */
 export type ResearchSettingsDto_Deserialize = {
+	source_link_key: string,
 	source_wait_seconds: number,
 	attribution_keys: string[],
 	fill_keys: string[],
@@ -2434,6 +2667,7 @@ export type ResearchSettingsDto_Deserialize = {
  *  research engine validates it before it is saved (R7·U1).
  */
 export type ResearchSettingsDto_Serialize = {
+	source_link_key: string,
 	source_wait_seconds: number,
 	attribution_keys: string[],
 	fill_keys: string[],
@@ -2505,11 +2739,21 @@ export type ReviewResponse = ReviewResponse_Serialize | ReviewResponse_Deseriali
 export type ReviewResponse_Deserialize = {
 	sessions: SessionResponse_Deserialize[],
 	active_photo_id?: number | null,
+	/**
+	 *  IA4 (CR21): the session's revision read after an instant command (`0` for the commands
+	 *  not yet on the standard).
+	 */
+	rev: number,
 };
 
 export type ReviewResponse_Serialize = {
 	sessions: SessionResponse_Serialize[],
 	active_photo_id: number | null,
+	/**
+	 *  IA4 (CR21): the session's revision read after an instant command (`0` for the commands
+	 *  not yet on the standard).
+	 */
+	rev: number,
 };
 
 export type RowLabelResponse = { kind: "waiting_for_you"; value: number } | { kind: "publishing"; value: number } | { kind: "publish_failed" } | 
@@ -2520,10 +2764,149 @@ export type RowLabelResponse = { kind: "waiting_for_you"; value: number } | { ki
 /**  Changelog 45 (P65): the publish waits for Capture One (`Waiting for Capture One…`). */
 { kind: "waiting_for_editor" };
 
+/**  RE1: one condition as the editor shows it. */
+export type RuleConditionDto = RuleConditionDto_Serialize | RuleConditionDto_Deserialize;
+
+/**  RE1: one condition as the editor shows it. */
+export type RuleConditionDto_Deserialize = {
+	key: string,
+	label: string,
+	/**  `CoreType::as_str`. */
+	kind: string,
+	/**  The test's serde name (`any_of`, `yes`, `no`, `is`, `at_least`, `at_most`, `between`). */
+	test: string,
+	values: string[],
+	unit?: string | null,
+	/**  `ready`, `incomplete` or `unavailable`. */
+	state: string,
+	stale_values: string[],
+};
+
+/**  RE1: one condition as the editor shows it. */
+export type RuleConditionDto_Serialize = {
+	key: string,
+	label: string,
+	/**  `CoreType::as_str`. */
+	kind: string,
+	/**  The test's serde name (`any_of`, `yes`, `no`, `is`, `at_least`, `at_most`, `between`). */
+	test: string,
+	values: string[],
+	unit: string | null,
+	/**  `ready`, `incomplete` or `unavailable`. */
+	state: string,
+	stale_values: string[],
+};
+
+/**  RE1: one rule of a template as the editor shows it. */
+export type RuleDto = RuleDto_Serialize | RuleDto_Deserialize;
+
+/**  RE1: one rule of a template as the editor shows it. */
+export type RuleDto_Deserialize = {
+	id: number,
+	position: number,
+	name?: string | null,
+	display_name: string,
+	sentence: string,
+	usable: boolean,
+	conditions: RuleConditionDto_Deserialize[],
+	shots: RuleShotDto_Deserialize[],
+	/**  CR10 ET6: the set keeps its own final / shooting order. */
+	own_final: boolean,
+	own_shooting: boolean,
+};
+
+/**  RE1: one rule of a template as the editor shows it. */
+export type RuleDto_Serialize = {
+	id: number,
+	position: number,
+	name: string | null,
+	display_name: string,
+	sentence: string,
+	usable: boolean,
+	conditions: RuleConditionDto_Serialize[],
+	shots: RuleShotDto_Serialize[],
+	/**  CR10 ET6: the set keeps its own final / shooting order. */
+	own_final: boolean,
+	own_shooting: boolean,
+};
+
+/**  PR2: a property a rule may test (the editor's property picker). */
+export type RuleFieldDto = RuleFieldDto_Serialize | RuleFieldDto_Deserialize;
+
+/**  PR2: a property a rule may test (the editor's property picker). */
+export type RuleFieldDto_Deserialize = {
+	key: string,
+	label: string,
+	kind: string,
+	choices: string[],
+	units: RuleUnitDto[],
+	/**  NC5 (CR19): the field compares as a number (`numeric_keys`): the editor offers number tests. */
+	numeric: boolean,
+	/**
+	 *  CU2 (CR25): the unit a new condition on this measured field starts in (`null` for other
+	 *  fields): the preset default's unit, else the one the type's values use most, else the first.
+	 */
+	default_unit?: string | null,
+};
+
+/**  PR2: a property a rule may test (the editor's property picker). */
+export type RuleFieldDto_Serialize = {
+	key: string,
+	label: string,
+	kind: string,
+	choices: string[],
+	units: RuleUnitDto[],
+	/**  NC5 (CR19): the field compares as a number (`numeric_keys`): the editor offers number tests. */
+	numeric: boolean,
+	/**
+	 *  CU2 (CR25): the unit a new condition on this measured field starts in (`null` for other
+	 *  fields): the preset default's unit, else the one the type's values use most, else the first.
+	 */
+	default_unit: string | null,
+};
+
+/**  RE1: one shot of a rule (left-out shots included, numbered 0). */
+export type RuleShotDto = RuleShotDto_Serialize | RuleShotDto_Deserialize;
+
+/**  RE1: one shot of a rule (left-out shots included, numbered 0). */
+export type RuleShotDto_Deserialize = {
+	container: ContainerDto_Deserialize,
+	/**  `template`, `changed`, `added` or `left_out`. */
+	mark: string,
+	final_index: number,
+	shoot_index: number,
+	/**  OP3 (CR20): the set gives this type shot its own example photo. */
+	own_example: boolean,
+	/**  OP3 (CR20): the set's own name / description of this type shot (`null` = the Original's). */
+	own_name?: string | null,
+	own_description?: string | null,
+};
+
+/**  RE1: one shot of a rule (left-out shots included, numbered 0). */
+export type RuleShotDto_Serialize = {
+	container: ContainerDto_Serialize,
+	/**  `template`, `changed`, `added` or `left_out`. */
+	mark: string,
+	final_index: number,
+	shoot_index: number,
+	/**  OP3 (CR20): the set gives this type shot its own example photo. */
+	own_example: boolean,
+	/**  OP3 (CR20): the set's own name / description of this type shot (`null` = the Original's). */
+	own_name: string | null,
+	own_description: string | null,
+};
+
+/**  A unit of a dimension/weight property: its code and its neutral short name. */
+export type RuleUnitDto = {
+	code: string,
+	short: string,
+};
+
 export type RunViewDto = RunViewDto_Serialize | RunViewDto_Deserialize;
 
 export type RunViewDto_Deserialize = {
 	id: number,
+	cost_micro_usd: number,
 	state: string,
 	trigger: string,
 	stage_reached?: string | null,
@@ -2532,6 +2915,7 @@ export type RunViewDto_Deserialize = {
 
 export type RunViewDto_Serialize = {
 	id: number,
+	cost_micro_usd: number,
 	state: string,
 	trigger: string,
 	stage_reached: string | null,
@@ -2843,6 +3227,24 @@ export type SessionRowResponse_Serialize = {
 	changes: PublishedChangesResponse | null,
 };
 
+export type SessionSpendDto = SessionSpendDto_Serialize | SessionSpendDto_Deserialize;
+
+export type SessionSpendDto_Deserialize = {
+	/**  `null` = a deleted session (SP6 v2: shown as "Deleted session", not openable). */
+	session_id?: number | null,
+	name: string,
+	sku: string,
+	micro_usd: number,
+};
+
+export type SessionSpendDto_Serialize = {
+	/**  `null` = a deleted session (SP6 v2: shown as "Deleted session", not openable). */
+	session_id: number | null,
+	name: string,
+	sku: string,
+	micro_usd: number,
+};
+
 export type SessionStatusResponse = "publishing" | "failed" | "published" | "ready" | "in_progress";
 
 /**  `session_get`: the session, its item (null for Unassigned) and its visible photos. */
@@ -2853,6 +3255,11 @@ export type SessionViewResponse_Deserialize = {
 	session: SessionResponse_Deserialize,
 	item?: ItemDto_Deserialize | null,
 	photos: PhotoResponse_Deserialize[],
+	/**
+	 *  IA4 (CR21): the session's revision, read before the view was built (`0` where a view is
+	 *  built outside `session_get`).
+	 */
+	rev: number,
 };
 
 /**  `session_get`: the session, its item (null for Unassigned) and its visible photos. */
@@ -2860,6 +3267,11 @@ export type SessionViewResponse_Serialize = {
 	session: SessionResponse_Serialize,
 	item: ItemDto_Serialize | null,
 	photos: PhotoResponse_Serialize[],
+	/**
+	 *  IA4 (CR21): the session's revision, read before the view was built (`0` where a view is
+	 *  built outside `session_get`).
+	 */
+	rev: number,
 };
 
 /**
@@ -2963,6 +3375,24 @@ export type SettingsPatchDto_Serialize = {
 	phone?: PhoneSettingsPatchDto_Serialize,
 };
 
+export type ShotChangeInputDto = ShotChangeInputDto_Serialize | ShotChangeInputDto_Deserialize;
+
+export type ShotChangeInputDto_Deserialize = {
+	left_out: boolean,
+	split: boolean,
+	shape?: string | null,
+	zoom: number,
+	frame_position: FramePositionDto,
+};
+
+export type ShotChangeInputDto_Serialize = {
+	left_out: boolean,
+	split: boolean,
+	shape: string | null,
+	zoom: number,
+	frame_position: FramePositionDto,
+};
+
 /**
  *  What the confirmation popover showed for one session (MC-A10): passed back to
  *  `publish_confirm`, which refuses with `suggestions_changed` when either part changed.
@@ -2971,6 +3401,38 @@ export type ShownSuggestionsDto = {
 	session_id: CommandId,
 	n_withheld: number,
 	conflict_keys: string[],
+};
+
+export type SourceFieldDto = {
+	key: string,
+	label: string,
+	kind: string,
+};
+
+export type SourceSpendDto = {
+	source: string,
+	micro_usd: number,
+};
+
+export type SpendingDto = SpendingDto_Serialize | SpendingDto_Deserialize;
+
+export type SpendingDto_Deserialize = {
+	today: PeriodDto,
+	month: PeriodDto,
+	total: PeriodDto,
+	sessions: SessionSpendDto_Deserialize[],
+};
+
+export type SpendingDto_Serialize = {
+	today: PeriodDto,
+	month: PeriodDto,
+	total: PeriodDto,
+	sessions: SessionSpendDto_Serialize[],
+};
+
+export type StageSpendDto = {
+	stage: string,
+	micro_usd: number,
 };
 
 export type StepViewDto = StepViewDto_Serialize | StepViewDto_Deserialize;
@@ -3133,6 +3595,17 @@ export type TemplateViewDto_Deserialize = {
 	differs: number,
 	can_shift_back: boolean,
 	next_shot?: number | null,
+	/**  CR8 RU7: the property rule in use (its display name), `null` for the type's template. */
+	rule_name?: string | null,
+	/**  CR8 RU7: the template's item type (`""` when untemplated). */
+	item_type: string,
+	/**  QP3 (CR14): the shutters on the way (container, or `null`: Condition / end of Main). */
+	incoming: IncomingShotDto_Deserialize[],
+	/**
+	 *  IA4 (CR21): the session's revision, read before the view was built (`0` outside
+	 *  `template_session_view`).
+	 */
+	rev: number,
 };
 
 export type TemplateViewDto_Serialize = {
@@ -3143,6 +3616,17 @@ export type TemplateViewDto_Serialize = {
 	differs: number,
 	can_shift_back: boolean,
 	next_shot: number | null,
+	/**  CR8 RU7: the property rule in use (its display name), `null` for the type's template. */
+	rule_name: string | null,
+	/**  CR8 RU7: the template's item type (`""` when untemplated). */
+	item_type: string,
+	/**  QP3 (CR14): the shutters on the way (container, or `null`: Condition / end of Main). */
+	incoming: IncomingShotDto_Serialize[],
+	/**
+	 *  IA4 (CR21): the session's revision, read before the view was built (`0` outside
+	 *  `template_session_view`).
+	 */
+	rev: number,
 };
 
 /**

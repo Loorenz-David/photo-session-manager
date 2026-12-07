@@ -5,11 +5,12 @@ import type { ReviewResult } from './photos';
 
 export type Template = TemplateDto_Serialize;
 export type TemplateSummary = TemplateSummaryDto;
-export type Presets = { split: boolean; shape: string | null; zoom: number };
+/** CR7 FP1: `frame_position` is where the zoomed crop sits, % of the room the zoom leaves (50/50 = centred). */
+export type Presets = { split: boolean; shape: string | null; zoom: number; frame_position: { x: number; y: number } };
 export type TemplateView = TemplateViewDto_Serialize;
 export async function getTemplateView(sessionId: number): Promise<TemplateView> { return unwrap(await commands.templateSessionView(sessionId)); }
 /** T3: put a photo into container `containerNo` (fill an empty one, swap two placed photos). */
-export async function templateDrop(photoId: number, containerNo: number): Promise<ReviewResult> { return unwrap(await commands.templateDrop(photoId, containerNo)); }
+export async function templateDrop(photoId: number, containerNo: number, requestId?: string): Promise<ReviewResult> { return unwrap(await commands.templateDrop(photoId, containerNo, requestId ?? null)); }
 /** T3: Back to template for the session's differing photos (one undo step). */
 export async function templateBack(sessionId: number): Promise<ReviewResult> { return unwrap(await commands.templateBack(sessionId)); }
 /** T4: Shift the rest back — later template-placed photos move back over the denied ones (one undo step). */
@@ -22,12 +23,12 @@ export async function deleteTemplate(id: number): Promise<void> { unwrap(await c
 export async function addContainer(id: number, source: string | null): Promise<Template> { return unwrap(await commands.templateContainerAdd(id, source)); }
 export async function removeContainer(id: number): Promise<Template> { return unwrap(await commands.templateContainerRemove(id)); }
 export async function setExample(id: number, source: string): Promise<Template> { return unwrap(await commands.templateContainerExampleSet(id, source)); }
-export async function reorderContainers(id: number, ids: number[]): Promise<Template> { return unwrap(await commands.templateContainersReorder(id, ids)); }
-export async function setShootingOrder(id: number, ids: number[]): Promise<Template> { return unwrap(await commands.templateShootingOrderSet(id, ids)); }
-export async function setPresets(id: number, presets: Presets): Promise<Template> { return unwrap(await commands.templateContainerPresetsSet(id, presets)); }
+export async function reorderContainers(id: number, ids: number[], requestId?: string): Promise<Template> { return unwrap(await commands.templateContainersReorder(id, ids, requestId ?? null)); }
+export async function setShootingOrder(id: number, ids: number[], requestId?: string): Promise<Template> { return unwrap(await commands.templateShootingOrderSet(id, ids, requestId ?? null)); }
+export async function setPresets(id: number, presets: Presets, requestId?: string): Promise<Template> { return unwrap(await commands.templateContainerPresetsSet(id, presets, requestId ?? null)); }
 export async function pickExampleFiles(): Promise<string[]> {
   const chosen = await open({ multiple: true, directory: false, title: 'Add example photos', filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'tif', 'tiff', 'webp'] }] });
   if (!chosen) return [];
   return Array.isArray(chosen) ? chosen : [chosen];
 }
-export async function setLabel(id: number, name: string, description: string): Promise<Template> { return unwrap(await commands.templateContainerLabelSet(id, name, description)); }
+export async function setLabel(id: number, name: string, description: string, requestId?: string): Promise<Template> { return unwrap(await commands.templateContainerLabelSet(id, name, description, requestId ?? null)); }

@@ -6,7 +6,7 @@ use psm_core::{
             FrameSource, Orientation, Origin, Rect, Shape,
         },
         photo::{Classification as C, Photo},
-        template::{Presets, Template},
+        template::{FramePosition, Presets, Template},
     },
     events::AppEvent,
     ports::{camera::CaptureSink, clock::Clock},
@@ -57,6 +57,7 @@ fn chair(a: &TestApp) -> Template {
                 split: true,
                 shape: None,
                 zoom: 20,
+                frame_position: FramePosition::CENTRE,
             },
         )
         .unwrap();
@@ -98,6 +99,7 @@ fn expose(a: &TestApp, at: i64, n: i64) {
             at,
             initiated: ExposureInitiator::App,
             provisional: false,
+            requested_at: None,
         })
         .unwrap();
 }

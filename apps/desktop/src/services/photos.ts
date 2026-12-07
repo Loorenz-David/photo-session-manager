@@ -18,30 +18,38 @@ export async function getSessionView(sessionId: number): Promise<SessionView> {
   return unwrap(await commands.sessionGet(sessionId));
 }
 
-/** Classify into a group (MC-5 "classify into g": appended at the end of the group). */
-export async function classifyPhoto(photoId: number, classification: Classification): Promise<ReviewResult> {
-  return unwrap(await commands.photosClassify(photoId, classification));
+/**
+ * Classify into a group (MC-5 "classify into g": appended at the end of the group; IA7's one rule). `requestId`
+ * (IA3, `<page>-<n>`): a repeat of the same id is done once.
+ */
+export async function classifyPhoto(
+  photoId: number,
+  classification: Classification,
+  requestId?: string,
+): Promise<ReviewResult> {
+  return unwrap(await commands.photosClassify(photoId, classification, requestId ?? null));
 }
 
 /** Reorder within the photo's group to the 1-based `position` (clamped by the backend). */
-export async function reorderPhoto(photoId: number, position: number): Promise<ReviewResult> {
-  return unwrap(await commands.photosReorder(photoId, position));
+export async function reorderPhoto(photoId: number, position: number, requestId?: string): Promise<ReviewResult> {
+  return unwrap(await commands.photosReorder(photoId, position, requestId ?? null));
 }
 
 /**
  * Denies the photo (changelog 46 (2)): it is hidden and never published; the deny is one undo step (MC-30). Its RAW is
  * deleted by the app once the undo window closes (the session's next publish, or 24 h).
  */
-export async function deletePhoto(photoId: number): Promise<ReviewResult> {
-  return unwrap(await commands.photosDelete(photoId));
+export async function deletePhoto(photoId: number, requestId?: string): Promise<ReviewResult> {
+  return unwrap(await commands.photosDelete(photoId, requestId ?? null));
 }
 
-export async function movePhotos(photoIds: number[], targetSessionId: number): Promise<ReviewResult> {
-  return unwrap(await commands.photosMove(photoIds, targetSessionId));
+/** Moves photos to another session; `requestId` (IA3): a repeat is done once; the answer's `rev` is the source session's. */
+export async function movePhotos(photoIds: number[], targetSessionId: number, requestId?: string): Promise<ReviewResult> {
+  return unwrap(await commands.photosMove(photoIds, targetSessionId, requestId ?? null));
 }
 
-export async function copyPhotos(photoIds: number[], targetSessionId: number): Promise<ReviewResult> {
-  return unwrap(await commands.photosCopy(photoIds, targetSessionId));
+export async function copyPhotos(photoIds: number[], targetSessionId: number, requestId?: string): Promise<ReviewResult> {
+  return unwrap(await commands.photosCopy(photoIds, targetSessionId, requestId ?? null));
 }
 
 /** Imports files the same way captures arrive (`source = import`). */

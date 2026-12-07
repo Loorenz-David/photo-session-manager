@@ -1,5 +1,5 @@
-// Remote shutter (SendCommand Release Down/Up, optional S1 half-press with AF
-// wait) and the "Save to PC" SDK transfer baseline (SetSaveInfo +
+// Remote shutter (SendCommand Release Down/Up, S1 half-press with AF wait, CR19's held focus
+// through ShutterControl) and the "Save to PC" SDK transfer baseline (SetSaveInfo +
 // StillImageStoreDestination + OnCompleteDownload).
 //
 // A successful SendCommand only means the SDK accepted the command. Observed
@@ -10,6 +10,7 @@
 #include <thread>
 #include <vector>
 
+#include "crlab/liveview.hpp"
 #include "crlab/sha256.hpp"
 #include "sdk_internal.hpp"
 
@@ -111,6 +112,60 @@ bool CameraSession::Impl::set_property_verified(uint32_t code, uint64_t value, u
 
 // ------------------------------------------------------------- capture
 
+namespace {
+// CR19: the SDK build's ShutterOps. Every call here is made by the ActionLock holder, never from
+// an SDK callback (the callbacks only hand state to ShutterControl).
+struct SdkShutterOps final : RealtimeShutterOps {
+  SdkShutterOps(CameraSession& s, CameraSession::Impl& i) : session(s), im(i) {}
+  CameraSession& session;
+  CameraSession::Impl& im;
+  uint64_t seq0 = 0;  // the AF status sequence before the latest S1 lock
+
+  uint32_t s1(bool lock) override {
+#if CRLAB_HAS_PROP_S1 && CRLAB_HAS_LockIndicatorLocked && CRLAB_HAS_UnlockIndicator
+    if (lock) {
+      std::lock_guard<std::mutex> lk(im.mu);
+      seq0 = im.af_status_seq;
+    }
+    // RemoteCli af_shutter pattern: S1 Locked = half-press, Unlocked = let go.
+    return im.write_camera(WriteIntent::HalfPress, lock ? SDK::CrLockIndicator_Locked : SDK::CrLockIndicator_Unlocked,
+                           static_cast<uint32_t>(SDK::CrDataType_UInt16));
+#else
+    (void)lock;
+    return 1;
+#endif
+  }
+  int wait_af(int timeout_ms, bool cancellable) override {
+    // The camera's AF verdict instead of a fixed delay; a focus job's wait ends when the live
+    // view stops (cancel_autofocus).
+    std::unique_lock<std::mutex> lk(im.mu);
+    auto verdict = [&] { return im.af_status_seq != seq0 && (im.af_status == kAfFocused || im.af_status == kAfNotFocused); };
+    im.cv.wait_for(lk, std::chrono::milliseconds(timeout_ms), [&] { return (cancellable && im.cancel_focus) || verdict(); });
+    if (cancellable && im.cancel_focus) return 0;
+    return verdict() ? im.af_status : 0;
+  }
+  PressResult press() override {
+    // Same press/release timing as the RemoteCli sample.
+    PressResult p;
+    p.error_down = im.write_camera(WriteIntent::ShutterRelease, 1, 0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(35));
+    p.error_up = im.write_camera(WriteIntent::ShutterRelease, 0, 0);
+    return p;
+  }
+  bool focus_point_movable() override {
+    auto state = session.focus_state();
+    return focus_area_movable(state.focus_area, state.focus_area >= 0, state.af_position_writable);
+  }
+  bool set_focus_point(int x, int y, int64_t* verify_ms, uint32_t* sdk_error) override {
+    return session.set_focus_point(x, y, verify_ms, sdk_error);
+  }
+};
+}  // namespace
+
+std::unique_ptr<ShutterOps> make_shutter_ops(CameraSession& session, CameraSession::Impl& impl) {
+  return std::make_unique<SdkShutterOps>(session, impl);
+}
+
 CaptureResult CameraSession::capture(const std::string& capture_id, bool af, int af_timeout_ms) {
   CaptureResult r;
   auto& im = *impl_;
@@ -119,82 +174,13 @@ CaptureResult CameraSession::capture(const std::string& capture_id, bool af, int
     im.log.emit("capture.rejected", Fields().str("capture_id", capture_id).str("reason", r.message).boolean("success", false));
     return r;
   }
-  std::string requested_at = iso_utc_now();
-  im.log.emit("capture.requested", Fields().str("capture_id", capture_id).str("transport", to_string(im.transport))
-                                       .boolean("af", af));
-  int64_t t0 = monotonic_ms();
   {
     std::lock_guard<std::mutex> lk(im.mu);
-    im.awaiting_download.emplace_back(capture_id, t0);
+    im.awaiting_download.emplace_back(capture_id, monotonic_ms());
     while (im.awaiting_download.size() > 64) im.awaiting_download.pop_front();
   }
-
-  bool s1_locked = false;
-#if CRLAB_HAS_PROP_S1 && CRLAB_HAS_LockIndicatorLocked
-  if (af) {
-    // Half-press: S1 lock (RemoteCli af_shutter pattern), then wait for the
-    // camera's AF verdict instead of a fixed delay.
-    uint64_t seq0;
-    {
-      std::lock_guard<std::mutex> lk(im.mu);
-      seq0 = im.af_status_seq;
-    }
-    SDK::CrDeviceProperty s1;
-    s1.SetCode(SDK::CrDeviceProperty_S1);
-    s1.SetCurrentValue(SDK::CrLockIndicator_Locked);
-    s1.SetValueType(SDK::CrDataType_UInt16);
-    auto e = im.write_camera(WriteIntent::HalfPress, SDK::CrLockIndicator_Locked, static_cast<uint32_t>(SDK::CrDataType_UInt16));
-    s1_locked = (e == SDK::CrError_None);
-    int af_result = 0;
-    {
-      std::unique_lock<std::mutex> lk(im.mu);
-      im.cv.wait_for(lk, std::chrono::milliseconds(af_timeout_ms),
-                     [&] { return im.af_status_seq != seq0 && (im.af_status == 2 || im.af_status == 3); });
-      af_result = (im.af_status_seq != seq0) ? im.af_status : 0;
-    }
-    const char* name = af_result == 2 ? "focused" : af_result == 3 ? "not_focused" : "no_af_report";
-    im.log.emit("capture.af", Fields().str("capture_id", capture_id).hex("s1_error", e).str("af_result", name)
-                                  .num("duration_ms", monotonic_ms() - t0)
-                                  .str("note", "no_af_report is expected in manual focus"));
-  }
-#else
-  if (af) im.log.emit("capture.af", Fields().str("capture_id", capture_id).str("af_result", "unsupported_by_sdk_headers"));
-#endif
-
-  // Same press/release timing as the RemoteCli sample.
-  int64_t t_press = monotonic_ms();
-  {
-    std::lock_guard<std::mutex> lk(im.mu);
-    im.awaiting_exposure.push_back({capture_id, t0, t_press});
-    while (im.awaiting_exposure.size() > 64) im.awaiting_exposure.pop_front();
-  }
-  auto e1 = im.write_camera(WriteIntent::ShutterRelease, 1, 0);
-  std::this_thread::sleep_for(std::chrono::milliseconds(35));
-  auto e2 = im.write_camera(WriteIntent::ShutterRelease, 0, 0);
-  r.ack_latency_ms = monotonic_ms() - t_press;
-  r.sdk_error = (e1 != SDK::CrError_None) ? e1 : e2;
-  r.ok = (e1 == SDK::CrError_None && e2 == SDK::CrError_None);
-  im.log.emit("capture.acknowledged", Fields()
-                                          .str("capture_id", capture_id)
-                                          .str("capture_requested_at", requested_at)
-                                          .boolean("success", r.ok)
-                                          .hex("sdk_error", r.sdk_error)
-                                          .hex("sdk_error_down", e1)
-                                          .hex("sdk_error_up", e2)
-                                          .num("duration_ms", r.ack_latency_ms)
-                                          .num("total_ms", monotonic_ms() - t0)
-                                          .str("note", "SDK acceptance only; see capture.exposed for the camera's confirmation"));
-#if CRLAB_HAS_PROP_S1 && CRLAB_HAS_LockIndicatorLocked
-  if (s1_locked) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(1000));
-    SDK::CrDeviceProperty s1;
-    s1.SetCode(SDK::CrDeviceProperty_S1);
-    s1.SetCurrentValue(SDK::CrLockIndicator_Unlocked);
-    s1.SetValueType(SDK::CrDataType_UInt16);
-    im.write_camera(WriteIntent::HalfPress, SDK::CrLockIndicator_Unlocked, static_cast<uint32_t>(SDK::CrDataType_UInt16));
-  }
-#endif
-  return r;
+  // FH3, NR1–NR3: the hold, the press, the retry with focusing and the bound.
+  return im.shutter->capture(capture_id, af, to_string(im.transport), af_timeout_ms);
 }
 
 #if CRLAB_HAS_OnCompleteDownload2

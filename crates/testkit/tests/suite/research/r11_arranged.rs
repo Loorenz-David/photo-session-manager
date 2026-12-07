@@ -12,7 +12,28 @@ use psm_core::{
     ports::{clock::Clock, store::Store},
 };
 use psm_infra::sqlite::store::SqliteStore;
-use psm_integrations::arranged::{arrange_and_next, preview_for_publish};
+use psm_integrations::arranged::{arrange, preview_for_publish};
+
+/// CR21 (book 11 decision 3): the app's "Arranged" no longer looks for a next session; R11's rule
+/// of the next one stays in `SessionsService::next_unarranged`, read here after the arranging.
+struct ArrangedNext {
+    next_session_id: Option<i64>,
+    research_queued: bool,
+}
+fn arrange_and_next(
+    h: &psm_integrations::AppHandles,
+    session_id: i64,
+) -> psm_core::Result<ArrangedNext> {
+    let research_queued = arrange(h, session_id)?;
+    Ok(ArrangedNext {
+        next_session_id: psm_core::services::sessions::SessionsService::new(
+            h.store.as_ref(),
+            h.clock.as_ref(),
+        )
+        .next_unarranged(session_id)?,
+        research_queued,
+    })
+}
 use psm_research::{
     domain::{RunState, Stage},
     store::{self as rstore, RunRow},

@@ -67,11 +67,9 @@ fn c1c_restart_reaps_old_child() {
         a.fake_sidecar_recording().pids.len() == 2 && !alive(p)
     });
     let r = a.fake_sidecar_recording();
-    assert_eq!(
-        r.stdin.iter().rfind(|(pid, _)| *pid == p).unwrap().1,
-        "quit"
-    );
-    assert!(r.exits.contains(&(p, 0)));
+    // CR18 LO1 (D29 decision 2): the restarted app's first start ends the earlier run's helper (it
+    // is a leftover on the same data folder), so it no longer waits for the old App's `quit`.
+    assert_eq!(r.pids.len(), 2);
     assert!(alive(r.pids[1]));
 }
 #[test]

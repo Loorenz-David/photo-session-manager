@@ -344,6 +344,19 @@ A34. **2026-11-24 — Owner corrections after the first use of labels and of 10H
 - **Generate:** saves and opens every PDF in Preview at once; the dialog closes with a toast when all went well and stays on the problems otherwise. No Download PDF step.
 - **Shop-only items count as Published** in the sessions list (counts and filters), unless a publish of theirs is running, held, failed or cancelled.
 
+A35. **2026-11-28 — Owner corrections after using research, the search window and publishing in real work.** The owner, after some time of daily use (notes of 28 Nov with a screenshot: "Extension Quantity · AI · Medium confidence · 2", reason "Two extension leaves are suggested by the references to two pull-out leaves, though the cited examples do not conclusively establish this table's configuration", eight shop links, while the photos plainly show both leaves pulled out). Answers on 28 Nov: the source-link field is a list of links, or a single link when the shop field is a single value ("it depends on the metafield type"); asked once per page; no Claude Design for these screens ("a simple and straight forward design using what we already have"). Not live preview (10J untouched). Amends 08A §7, §8, §9; 08B MC-A4; 07 §Publish; 07A MC-10; 04 S-H.
+1. **The source link of what was taken from a page.** A setting names the shop field that keeps where information came from (Settings → Research, one field, offered only when its shop type is a link or a single line of text, or a list of either). The search window's address bar has **Keep link**: it stores the current page's address in that field. A list field gains the address (once; an address already in it is not added again); a single-value field gets the address in place of what it held. The first time text from a page is put in a field (or given to Ask AI and accepted), the window asks once for that page whether to keep its link; taking the manufacturer and then the designer from the same page asks nothing more. A different page asks again. The person's edit (provenance human, one undo step, MC-30). No setting chosen → no Keep link and no question.
+2. **Research source links open in the search window.** Every source link of research (AI popover, AI review tab, research panel steps) opens as a new tab of the item's **Search this photo** window, beside the item's photos, with the window's usual tools (select, put in, Ask AI, save page, zoom). ⌘-click opens the default browser as before. Replaces the A6 sentence "Source links … open in the default browser".
+3. **Zoom with the trackpad everywhere a picture or page is looked at.** Pinch zooms in and out around the pointer; with two fingers the zoomed picture or page moves; the gesture acts on the container under the pointer only (the side photo or the web page). The same behaviour for every zoomable photo (search window side photo, the form's large view, the photo preview of an AI mention). Web pages keep the rule that a page can never reach the app.
+4. **Look at the photos while checking the form.** A click on a photo in the form's photo column opens it **large** with the shared zoom, next to the fields: the fields keep their place and size (the large view takes the photo column's place and the free space outside the form, never the fields' width), with the item's other photos to step through and a close button (Esc). "Search this photo" moves to the photo's right-click menu (with "View larger"). The form's photos carry small numbers (Main 1…n, Condition C1…Cn), the numbers the AI uses.
+5. **Photos the AI mentions can be seen at once.** Wherever research or the writer mentions a photo (reasons, research steps, "What research saw", writer findings and questions), the mention is tied to the real photo and shown as a chip with the photo's current number; hovering it shows the photo in a preview card like the session list's, beside the AI's text, with the shared zoom. A mention never shows the photo's internal id (today one step reads "Read the marking on photo 1234").
+6. **Say where a value came from.** Each research value records the kind of evidence it rests on: the photos (which ones), a label read in a photo (which one), shop listings, or a page the person selected text from. The popover and the AI review tab lead with it ("From photos 2, 5"); listings that agree are secondary ("also on 3 listings", opening the list). The model writing the reason is told the evidence kind and the photos, so a value read from the photos is never explained as found on the web.
+7. **AI spending is visible.** Settings shows what the AI has cost: today, this month and in total, split by research runs, the writer and the search window (Ask AI, visual search), and by stage; and the costliest sessions. A session's research panel shows that run's cost. From the costs already recorded per call (MC-A8, MC-A9); any AI call not yet recorded gets recorded.
+8. **Publishing a selection goes straight to the photo confirmation.** "Review & publish N" opens the confirmation for all N at once (photos, details count, withheld suggestions, conflicts, research still running), no walk through the forms: the owner checks the forms before publishing. The confirmation stays the safeguard against a mistaken click (H1). The single-session publish is unchanged.
+9. **The session header does not move (fix, not a semantic change).** Opening a session showed "Arranged — next" only after the whole sessions list had been read, pushing Details left under the pointer; a click meant for Details pressed "Arranged — next" (which leaves the session and can queue a paid research run). From the first frame, nothing in the header's right group moves when the session's state arrives; the state is read for that one session.
+
+**A35 follow-up (owner, 2026-11-29, after the CR3 review):** two more, before the app goes to the work Mac. 10. **One numbering for photos.** The model names the photos behind each value it reads by their form number (1…n, C1…Cn), the same numbers it uses in its texts, never by their place in the list it was sent; a number that is not among the photos it was sent names no photo. (The CR3 build asked for list positions in one place and form numbers in the other, so "From photos" could point at the wrong photos.) 11. **Paid AI cost stays counted.** Deleting a session never lowers what Settings → AI spending shows, nor today's spend that the day limit checks: "that cost has been paid" (owner). The deleted session's spend keeps its source (research, writer, search window) and stage; in the costliest sessions it appears as "Deleted session", not openable.
+
 **Devices track (D-series).** Entries for the measuring tape (10I) and live preview (10J), numbered D1… so they
 cannot collide with the A-series written on `feature/agentic` in parallel.
 
@@ -492,3 +505,139 @@ strip; no flicker when tiles move; a lifted template-shot photo leaves its templ
 header or button row (⋯ drawer with info and Retake, close icon); pinch to zoom in the Preview; reframe on the phone
 (10D MC-27 composition, two-finger gestures, straightening grid, composition guides); composition guides on the live
 view from the ⋯ menu. Built from the description.
+
+D22. **2026-11-29 — Owner, after the first real work session with the phone (10J).** On the work Mac the live preview
+lagged more and more, was missing for long stretches and, when shown, came at few frames. Log of 29 Nov: the camera's
+Wi-Fi dropped twice (camera `NetworkErrorOccurred`, then not found until the owner switched it off and on), the
+camera's frame rate fell from ~20 to 7–12 while phones watched, phones skipped many frames and were closed as silent
+nine times, two pairings watched at once. Owner: "i need a smooth experience and reliable"; "if you place the correct
+logs to find the culprits i can run a fresh real work test". Decided: (1) **measure before changing**: each hop of the
+live picture (camera → Mac, the Mac's own Wi-Fi link, Mac → each phone, and the phone's own view of what it received
+and drew) reports a short summary every 10 seconds in the Mac's log, with the reason of every drop; the phone's
+summary travels over its existing connection; nothing else in the live picture changes, so the next real session
+shows where it is lost. (2) **No help texts over the live preview**: the standing hint lines on the phone's live
+screen and photo drawer go; a camera problem (lost, busy) is still said, only while it lasts. The cure follows from
+the measured session (a later entry). Owner's alternative to weigh then: keep the phone's picture off the shared
+Wi-Fi (Ethernet for the Mac, camera on USB, or a link of their own).
+
+D23. **2026-11-29 — Owner, after the measured work session (CR5 build) (10J).** "It was a bit better this time but it
+still lags"; a photo taken on the first template shot was placed on the second after the owner moved on before it
+arrived; previews appear after a while, "understandable, but I need that container to show a loading animation …
+gradient loading". The measured log (12:33–12:49Z) shows: (a) **misplaced photo = a bug against 10J MC-LV3/M-LV4**
+(each exposure lands in the shot current when the camera fired): the late-exposure match claimed two stray files filed
+minutes earlier while no session was open, so the shutter's own file found no shutter and was bound at arrival to the
+then-current shot, and every later shutter took the previous file (a chain); (b) **the lag is mostly the camera
+making fewer live frames while it uploads each ~50 MB RAW over its own Wi-Fi** (≈19 fps without an upload, ≈14 with,
+lowest ≈9); the Mac's Wi-Fi was strong and the Mac → phone link and the phone drained what they got (0.5 % skipped);
+one drop came from the phone page being hidden; (c) the camera helper's own summary fields were empty (a helper bug),
+so the camera hop is half-measured. Decided (owner wants "smooth and reliable", wireless): (1) every photo lands in
+the shot that was current when the camera fired, whatever arrives in between; (2) a clearly visible, modern gradient
+loading sweep on every photo container from the shutter until its picture is actually shown on the phone (replaces
+the quiet band of D21 (1)); (3) the live picture made as smooth as the camera's frames allow: steady pacing on the
+phone instead of bursts, an immediate reconnect when the page is shown again, the helper's summary fixed and the
+picture's age measured; a camera-side change (RAW size, pacing during uploads) only on the owner's word or a measured
+gain.
+
+D24. **2026-11-29 — Owner, after trying the phone again (10J LV-D22).** "The live preview is too overwhelmed with
+info around it, i just want to see what im taking and if i place guides, nothing else, we can make that a simplify
+view setting, this should also apply with the split view (no text around just view and grid i have active)."
+Decided: (1) a **simplified view** setting on the phone (⋯ menu): no text on the live picture; the guides, the split
+line, the opacity bar while sliding, a camera problem while it lasts and the focus point until focused stay; (2) a
+**double-tap** on the live screen returns to basic — template at full opacity, live only while holding, opacity
+reset to 35 % (and unlocks when locked). Also observed with the previous version: the iPhone did not lag while an
+Android phone struggled; the next log (CR6 build) is read per phone.
+
+D25. **2026-11-29 — Owner: frame position and property rules for shooting templates (10G §3, §11).** "Not only i
+need the capability of setting the zoom reframing … but also the capability of moving the frame around." And: "tables
+where it has 2 extensions have a different framing zoom for some shot templates than tables with 1 or none extension
+boards … this system should not become tedious to set up, the per item property rule is a narrow one but if the item
+type doesn't have that narrow it falls into the wide set up of the item type template"; the capability "will be used
+also on other aspects like the wireless measurement recording". Owner answers in chat: rules change framing and which
+shots; narrowest rule wins; a rule stores only its differences; conditions are equals and number ranges; properties
+come from the Mac, Shopify or the session-creation step ("it can be a mix"). Recorded as 10G §3 (frame position) and
+§11 (property rules, a shared mechanism).
+
+D26. **2026-11-30 — Owner, after first use of the rule editor (10G §12).** The owner could not tell whether the cards
+showed the template or a rule, nor how to get back to the template. Decided: rules are **sets**, the Original template
+is the first set (empty, always there); a **set bar** above the cards moves through the sets (previous/next and a
+list) and shows what each set changes; × says Delete shot (Original) or Leave out in this set; a set can have **its
+own final and shooting order**; the property picker offers **every field** of the type's form with **is any of** for
+all, the field's own values loaded and made-up values allowed (comma decimals accepted, a message when fields cannot
+be read); and a **side-by-side comparison** of a shot with any shot of another item type's template, as an editor aid.
+
+D27. **2026-11-30 — Owner, after a real work day with the CR11 build (10J LV-D23, 10G §12 rule 6 amendment).** "The
+phone app is nice but on workflows it seems slow … it has to wait for the response of the server in order to execute
+its actions … what the frontend of this app is missing is an optimistic system". The day's log (read on the Mac,
+not copied): each action is decided by the Mac in under a millisecond but shows on the phone only after its answer
+and 3–5 full re-reads (0.4–0.9 s); a new photo shows ≈13 s after the shutter (camera 0.6 s, before sending 0.9 s,
+sending ≈39 MB 3.3 s, filing 1.1 s, Capture One's styled preview 6.8 s); photos landed in the right shot all day;
+the live picture ran ≈17 fps, ≈0.17 s behind the camera, with a ≥0.4 s freeze in 30 % of 10-s stretches (46 %
+before), not tied to uploads or downloads; four camera drops (the camera sleeping or off) reconnected in ≈1 s once it
+was back, but the first attempt after a drop hangs 75 s. Decided: actions show at once and settle in the background
+(a refusal undoes quietly with a reason); the live picture at the moment the camera fires is the photo's **quick
+picture** on the phone and the Mac, croppable, replaced by Capture One's preview (no built-in JPEG step); fewer trips
+(state in the answer, one read for several changes, pictures kept, no database write per picture); a shorter first
+reconnect after a drop; opening a session without waiting for Capture One; an unchangeable storage warning told once;
+one measurement to find the remaining live freezes. In the editor, the comparison's two crop previews sit together.
+Owner, not changed: the Shopify key may stay without store locations; the owner checks the deferred Shopify picture
+of the left session.
+
+D28. **2026-12-01 — Owner, after trying the CR14 build in real work (10J LV-D24, 10G §13, 08A §7, 08C §6 and §7,
+09 Shopify adapter).** The owner reported: the quick picture shows fast on the phone but not on the Mac; neither
+allows re-framing until the real picture arrives; a shutter tapped on the phone sometimes fires a couple of seconds
+later ("it is priority"); the template editor needs the arrow keys to move a zoomed crop precisely; a picked shop
+product's filled fields (e.g. a table's extension quantity, which a set's condition uses) are asked again and
+research says they were empty; the barcode should be searchable in the same box; the AI review page must answer at
+the tap; the publisher repeats questions. The day's log and research export (read on the Mac, not copied) gave the
+causes: the Mac's window was not allowed to show the quick-picture folder; framing was planned to open on the file's
+arrival (≈10 s); the shutter waited behind any phone action awaiting its answer, and each answer rebuilt the whole
+session (0.6 s on average, up to 3 s), plus the camera focusing again (≈0.33 s); a picked product kept only its SKU,
+barcode, type and title (its other shop values were read only when the item form opened, and a field with an AI
+proposal skipped the shop's value); the publisher's "not in the condition report" check missed "nick" and
+"discolouration". Decided: the shutter first and no second focusing after a tap-to-focus within 10 s (owner: "yes");
+the Mac shows the quick picture; framing on the quick picture on both; faster answers; the shutter tap time logged;
+arrow keys on template cards; a picked product brings all its shop values and research reads them again first;
+barcode search; an instant review page; and the publisher rules in 08C (photos show the piece as sold; new upholstery
+has no marks; "Completely restored" means the usual work; the writer decides the upholstery material from the photos
+until a shop field exists; Missing in text goes back to the writer and is a note at most; one question per thing).
+
+D29. **2026-12-01 — Owner: installing a new version must just work (11 "Updating to a new version").** Replacing the
+app in Applications left it bouncing (force quit and a restart needed), then the keychain asked again for every
+saved key. The work Mac's log: the old version stopped without a clean exit and the new one started only after the
+restart; every build carried a one-off signature. Decided: quitting always finishes within a few seconds, the camera
+helper ends with the app; leftovers of an earlier run are ended at start; the zip holds an install step that quits the
+running app, replaces it and opens the new one; every build is signed with one local signature so the keychain stops
+asking (one last time with the first such build).
+
+D30. **2026-12-01 — Owner, trying the CR17 build (10J LV-D25, 10G §14).** A shutter right after a tap-to-focus did
+not take the photo: the camera focused again and gave up, yet the app moved to the next shot. Cause: the no-refocus
+shutter sent only a short full press while the tap's focus had already been let go, and the shot counted as taken
+when the Mac accepted the shutter. Decided: a missed press is repeated once with focusing (no photo lost); the tap's
+focus is held until the shutter (≤ 10 s); the shot moves on only when the camera fired, else it stays with "The
+camera did not take the picture". Also: set conditions on fields whose choices are numbers (Quantity, Extension
+Quantity) compare as numbers, with is, greater than, less than, at least, at most, between and is any of; number
+fields gain greater than and less than.
+
+D31. **2026-12-06 — Owner, trying the CR19 build (11 "Instant actions, one standard", 06, 10G §15).** The Mac reacts
+slowly: Main / Condition / Delete and "Arranged — next" wait for the Mac's work and a full re-read before anything
+moves. Decided: one instant standard for the photographer's flow on the Mac and the phone (shown at the tap, work in
+order in the background, a refusal undone with a reason, one shared set of rules for the shown result, each change
+read once, background time logged), applied first to the open session's actions, "Arranged — next", opening and
+starting sessions, the template editor and the AI review page. Shooting-template sets can give a shot its own photo
+(and name, description); adding and leaving out shots in a set stay and are easier to find. Defect: a split photo
+framed by a template or on the quick picture refused reframing ("invalid split framing") until made Normal and Split
+again; such a framing is now fitted to the photo, never refused. Owner (card 1, 2026-12-06): starting a new session from a shop product whose type has set conditions
+still waits for the shop's values (about a second) before the properties step shows (09 amendment unchanged).
+
+D32. **2026-12-06 — Owner: sessions from the phone (10J LV-D26).** After finishing a session the owner is already
+walking with the phone to the next item. Decided: a Sessions screen on the phone (one search for SKU, title or barcode;
+open sessions; items to start; New item), Done in place of Next after the last shot (same size: the lower bar never
+resizes) and Arranged — next / Sessions in the Menu, starting a session from the phone with only the set fields
+(filled from the shop), a photo barcode scan, and the Mac window following the session the phone opens. The phone and
+the Mac use the same actions on the instant standard; nothing may slow either side. The item form stays on the Mac.
+
+D33. **2026-12-06 — Owner, trying the CR24 build (10G §16).** A split photo still refused reframing: the refusals came
+seconds after Capture One's full photo replaced the preview, so a framing made on what the person saw is now fitted to
+the photo as stored, never refused for that. A set condition on a measured field gets a unit picker (cm, not only mm),
+converting the typed numbers when the unit changes. The Sideboards set did not apply because its second condition
+(height under 70 cm) was false for a 76 cm sideboard: correct behaviour, explained to the owner.

@@ -6,6 +6,14 @@
 //! (`psm_research::schema`, never a numbered migration); they are cleared here when they exist,
 //! by name. A new table that names a session, item, photo or research run must be added here
 //! (`docs/guide/04_change_impact.md`); the suite's schema test fails until it is.
+//!
+//! One research table is **detached, not deleted**: the cost ledger `research_call_costs`
+//! (corrections master plan §5 SP2A v2, changelog A35 follow-up (11)). It holds money only (no
+//! photo, request, response, text or image), and that cost has been paid, so Settings → AI
+//! spending and today's spend for the day limit keep it. Its `call_id`, `run_id` and `session_id`
+//! are set NULL and `deleted_session` takes a new number (1 + the greatest so far), so afterwards
+//! no column names the deleted session, its runs or its calls, and A17's rule "nothing left
+//! pointing at a session that no longer exists" holds unchanged.
 
 use psm_core::{Error, Result, domain::storage::DeletedRows};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
@@ -18,6 +26,17 @@ fn table_exists(conn: &Connection, name: &str) -> Result<bool> {
     conn.query_row(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1",
         [name],
+        |_| Ok(()),
+    )
+    .optional()
+    .map(|found| found.is_some())
+    .map_err(db)
+}
+
+fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool> {
+    conn.query_row(
+        "SELECT 1 FROM pragma_table_info(?1) WHERE name=?2",
+        params![table, column],
         |_| Ok(()),
     )
     .optional()
@@ -132,6 +151,26 @@ pub fn delete_session_rows(tx: &Transaction<'_>, session_id: i64) -> Result<Dele
     )
     .map_err(db)?;
 
+    if research
+        && table_exists(tx, "research_call_costs")?
+        && has_column(tx, "research_call_costs", "deleted_session")?
+    {
+        // SP2A v2 (b): the session's paid cost stays, detached (see the header).
+        let number: i64 = tx
+            .query_row(
+                "SELECT COALESCE(MAX(deleted_session), 0) + 1 FROM research_call_costs",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(db)?;
+        tx.execute(
+            "UPDATE research_call_costs SET call_id=NULL, run_id=NULL, session_id=NULL, \
+             deleted_session=?1 \
+             WHERE run_id IN (SELECT value FROM json_each(?2)) OR session_id=?3",
+            params![number, runs_json, session_id],
+        )
+        .map_err(db)?;
+    }
     if research {
         for table in [
             "research_steps",
@@ -172,6 +211,15 @@ pub fn delete_session_rows(tx: &Transaction<'_>, session_id: i64) -> Result<Dele
     if table_exists(tx, "writer_findings")? {
         tx.execute(
             "DELETE FROM writer_findings WHERE session_id=?1",
+            [session_id],
+        )
+        .map_err(db)?;
+    }
+
+    // CR8 RU2: the rule the session's template was read with.
+    if table_exists(tx, "session_template_rules")? {
+        tx.execute(
+            "DELETE FROM session_template_rules WHERE session_id=?1",
             [session_id],
         )
         .map_err(db)?;

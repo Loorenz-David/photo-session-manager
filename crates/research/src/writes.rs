@@ -6,7 +6,8 @@ use psm_core::{
     Result,
     domain::{
         attribute::{
-            AiConfidence, AiStatus, AttributeGroup, Definition, PresetField, Provenance, Value,
+            AiConfidence, AiEvidence, AiStatus, AttributeGroup, Definition, PresetField,
+            Provenance, Value,
         },
         research::FeedbackAction,
     },
@@ -22,6 +23,8 @@ use serde_json::Value as Json;
 use crate::rules::write_table::{WriteDecision, decide_write, never_written};
 
 /// What a research write did, for the trace.
+// `Written` carries the whole row (CR3 added `ai_evidence`); one outcome per write, so no box.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WriteOutcome {
     /// The row now stored.
@@ -139,6 +142,7 @@ pub(crate) fn same_content(a: &Value, b: &Value) -> bool {
         && a.ai_status == b.ai_status
         && a.ai_reason == b.ai_reason
         && a.ai_sources == b.ai_sources
+        && a.ai_evidence == b.ai_evidence
 }
 
 /// Writes one research suggestion through MC-A1's table, in one store transaction.
@@ -187,6 +191,34 @@ pub fn suggest_in(
     reason: Option<&str>,
     sources: &[String],
 ) -> Result<WriteOutcome> {
+    suggest_with_evidence_in(
+        tx,
+        now,
+        integration,
+        item_id,
+        key,
+        value,
+        confidence,
+        reason,
+        sources,
+        None,
+    )
+}
+
+/// [`suggest_in`] with the value's evidence (EK2), stored beside its reason.
+#[allow(clippy::too_many_arguments)]
+pub fn suggest_with_evidence_in(
+    tx: &mut dyn StoreTx,
+    now: i64,
+    integration: Option<&str>,
+    item_id: i64,
+    key: &str,
+    value: &Json,
+    confidence: AiConfidence,
+    reason: Option<&str>,
+    sources: &[String],
+    evidence: Option<&AiEvidence>,
+) -> Result<WriteOutcome> {
     let item = tx.item(item_id)?;
     let all = definitions(tx, integration)?;
     let Some(definition) = all.iter().find(|d| d.key == key) else {
@@ -223,6 +255,7 @@ pub fn suggest_in(
         ai_reason: reason.map(str::to_owned),
         ai_sources: Some(sources.to_vec()),
         ai_prior,
+        ai_evidence: evidence.cloned(),
         updated_at: now,
     };
     if stored.as_ref().is_some_and(|s| same_content(s, &row)) {

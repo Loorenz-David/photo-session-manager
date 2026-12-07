@@ -1,28 +1,50 @@
 import { useMemo, useRef, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
-import { setComposition, type Composition, type CompositionValues } from '@/services/compositions';
+import type { Composition, CompositionValues, Frame } from '@/services/compositions';
+import type { FramingEnds } from '@/features/workspace/useWorkspaceState';
+
+/**
+ * CR22 (book 11 "Instant actions, one standard" decision 3; §5 IA1, IA2, IA5, IA12): the editor's saves on the session's
+ * lane. Each save shows at once (the workspace folds it over its stored view, so the strip tile and the stage follow);
+ * the lane sends one at a time in the order made; a newer save of a photo replaces an older one not yet sent (IA12; the
+ * one in flight stays); each answer's row becomes the stored one (IA5 (a)). A refusal tells the photographer ("Not
+ * saved: …") and hands the stored composition back so the editor snaps to it (machine rule 16). The editor hears an
+ * answer (`onSettled`) only when it is the photo's newest save, so it never jumps back to an older framing.
+ */
+export type FramingLane = {
+  /** A photo's framing on the lane (`frame` of `useWorkspaceState`); `madeOn` (CR25 FM7): the frame it was made on. */
+  frame: (photoId: number, values: CompositionValues, ends: FramingEnds, madeOn: Frame | null) => void;
+  /** CR16 QF8: a stand-in's framing (`save` answers the stored row as the stand-in takes it). */
+  frameQuick: (photoId: number, exposureId: number, values: CompositionValues, save: () => Promise<Composition>, ends: FramingEnds) => void;
+};
 
 type SavesOptions = {
-  /** Called with the backend's row after every successful save (the workspace row is patched, tiles redraw). */
+  /** Where the saves go (the session's lane). */
+  lane: FramingLane;
+  /** Called with the backend's row after every successful save (a stand-in is patched, the photo's tile redraws). */
   onStored: (photoId: number, composition: Composition) => void;
   /**
-   * Called only when the photo's queue is quiet — a success with nothing newer waiting, or a refusal (with the last
-   * stored row) — so the editor (machine rule 16) never hears an older answer while a newer save is still queued.
+   * Called only for the photo's newest save — its answer, or a refusal (with the last stored row) — so the editor
+   * (machine rule 16) never hears an older answer while a newer save is on its way.
    */
   onSettled: (photoId: number, composition: Composition) => void;
   /** The last composition known to be stored for the photo (the workspace view's row). */
   storedOf: (photoId: number) => Composition | null;
+  /** CR16 QF8: a save of the stand-in `photoId` goes to its exposure (answering the stored row); `null`: the photo's own. */
+  quick?: (photoId: number, values: CompositionValues) => { exposureId: number; save: () => Promise<Composition> } | null;
 };
 
-type Entry = { inFlight: boolean; pending: CompositionValues | null; latest: number };
-
-let pendingIds = new Set<number>();
+/** The photos with a framing on its way, per session (the tiles' "saving" mark). */
+const pendingBySession = new Map<number, ReadonlySet<number>>();
+let pendingIds: ReadonlySet<number> = new Set<number>();
 const listeners = new Set<() => void>();
-function markPending(photoId: number, pending: boolean) {
-  const next = new Set(pendingIds);
-  if (pending) next.add(photoId);
-  else next.delete(photoId);
-  pendingIds = next;
+/** The lane of `sessionId` holds framings of `photoIds` (`useWorkspaceState` calls it at each change of its lane). */
+export function setPendingCompositions(sessionId: number, photoIds: readonly number[]) {
+  const before = pendingBySession.get(sessionId) ?? new Set<number>();
+  if (before.size === photoIds.length && photoIds.every(id => before.has(id))) return;
+  if (photoIds.length === 0) pendingBySession.delete(sessionId);
+  else pendingBySession.set(sessionId, new Set(photoIds));
+  pendingIds = new Set([...pendingBySession.values()].flatMap(ids => [...ids]));
   listeners.forEach(listener => listener());
 }
 export function usePendingCompositions(): ReadonlySet<number> {
@@ -30,56 +52,33 @@ export function usePendingCompositions(): ReadonlySet<number> {
 }
 
 /**
- * Autosave, latest-wins per photo (plan P31 task 4): one save in flight per photo, the newest values waiting behind
- * it; a settle older than the photo's latest ticket is ignored; a refused save tells the photographer and hands the
- * stored composition back so the editor snaps to it (machine rule 16). An older success that lands while a newer save
- * is queued reaches the tiles (`onStored`) but not the editor (`onSettled`), so the stage stays on what the
- * photographer sees (review r1 F1). Leaving the editor flushes nothing extra.
+ * Autosave on the session's lane, latest-wins per photo (P31 task 4, IA12). `madeOn` (CR25 FM7): the editor's frame the
+ * values were made on (the core fits them to the photo's stored frame when it differs).
  */
-export function useCompositionSaves(options: SavesOptions): (photoId: number, values: CompositionValues) => void {
+export function useCompositionSaves(options: SavesOptions): (photoId: number, values: CompositionValues, madeOn?: Frame) => void {
   const latest = useRef(options);
   latest.current = options;
   return useMemo(() => {
-    const entries = new Map<number, Entry>();
-    const settle = (photoId: number, ticket: number, composition: Composition | null, error: unknown) => {
-      const entry = entries.get(photoId);
-      if (!entry || ticket !== entry.latest) return;
-      entry.inFlight = false;
-      if (composition) {
-        latest.current.onStored(photoId, composition);
-        const next = entry.pending;
-        entry.pending = null;
-        if (next) send(photoId, next);
-        else {
-          markPending(photoId, false);
-          latest.current.onSettled(photoId, composition);
-        }
-        return;
-      }
-      entry.pending = null;
-      markPending(photoId, false);
-      toast.error(`Not saved: ${(error as Error).message}`);
-      const stored = latest.current.storedOf(photoId);
-      if (stored) latest.current.onSettled(photoId, stored);
-    };
-    const send = (photoId: number, values: CompositionValues) => {
-      const entry = entries.get(photoId)!;
-      const ticket = ++entry.latest;
-      entry.inFlight = true;
-      setComposition(photoId, values).then(
-        composition => settle(photoId, ticket, composition, null),
-        error => settle(photoId, ticket, null, error),
-      );
-    };
-    return (photoId: number, values: CompositionValues) => {
-      let entry = entries.get(photoId);
-      if (!entry) {
-        entry = { inFlight: false, pending: null, latest: 0 };
-        entries.set(photoId, entry);
-      }
-      if (entry.inFlight) entry.pending = values;
-      else send(photoId, values);
-      markPending(photoId, true);
+    /** Each photo's newest save (only its end reaches the editor). */
+    const tickets = new Map<number, number>();
+    return (photoId: number, values: CompositionValues, madeOn?: Frame) => {
+      const ticket = (tickets.get(photoId) ?? 0) + 1;
+      tickets.set(photoId, ticket);
+      const newest = () => tickets.get(photoId) === ticket;
+      const ends: FramingEnds = {
+        answered: composition => {
+          latest.current.onStored(photoId, composition);
+          if (newest()) latest.current.onSettled(photoId, composition);
+        },
+        refused: error => {
+          toast.error(`Not saved: ${(error as Error)?.message ?? String(error)}`);
+          const stored = latest.current.storedOf(photoId);
+          if (newest() && stored) latest.current.onSettled(photoId, stored);
+        },
+      };
+      const quick = latest.current.quick?.(photoId, values) ?? null;
+      if (quick) latest.current.lane.frameQuick(photoId, quick.exposureId, values, quick.save, ends);
+      else latest.current.lane.frame(photoId, values, ends, madeOn ?? null);
     };
   }, []);
 }

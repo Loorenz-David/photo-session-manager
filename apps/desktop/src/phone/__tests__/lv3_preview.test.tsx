@@ -18,7 +18,6 @@ const photo = () => screen.getByTestId('preview-photo');
 const viewport = () => screen.getByTestId('preview-viewport');
 const toast = () => screen.getByTestId('toast');
 const named = () => screen.getByTestId('preview').getAttribute('aria-label');
-const HOLD_HINT = 'Hold to view template · slide sideways for overlay';
 /** The photo drawer, opened by ⋯. */
 async function details(): Promise<ReturnType<typeof within>> {
   preview().getByRole('button', { name: 'Photo details' }).click();
@@ -80,7 +79,6 @@ test('lv3_c21a_holding_a_template_shots_photo_shows_the_template_through_it', as
   await startPhone(env);
   await open(X.b);
   expect(photo().style.opacity).toBe('1');
-  expect(within(screen.getByTestId('photo-drawer')).getByText(HOLD_HINT)).toBeTruthy();
   // The template lies under the photo.
   const layers = Array.from(viewport().querySelectorAll('img')).map(image => image.getAttribute('src'));
   expect(layers).toEqual([`/api/phone/v1/containers/${B}/example?pair=T`, '/api/phone/v1/photos/201/preview?pair=T&v=k0']);
@@ -115,7 +113,7 @@ test('lv3_c21c_an_extra_has_no_template_to_hold_for', async () => {
   const env = phoneEnv();
   await startPhone(env);
   await open(X.extra);
-  expect(within(screen.getByTestId('photo-drawer')).queryByText(HOLD_HINT)).toBeNull();
+  expect(within(screen.getByTestId('photo-drawer')).queryByText('Hold to view template · slide sideways for overlay')).toBeNull();
   press(viewport(), 195, 305);
   slide(viewport(), 235, 305);
   expect(photo().style.opacity).toBe('1');

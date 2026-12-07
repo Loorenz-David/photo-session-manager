@@ -191,7 +191,8 @@ test('lv8_c15c_a_drop_the_mac_refuses_otherwise_goes_back', async () => {
   expect(keys()).toEqual(DROPPED);
   await env.mac.release();
   expect(keys()).toEqual(AS_GIVEN);
-  expect(toast()).toBe('That did not work. Try again.');
+  // CR13 §6 v8: the notice of `invalid_value`.
+  expect(toast()).toBe('That move is not possible');
 });
 
 test('lv8_c15d_a_drop_the_mac_does_not_answer_goes_back_after_8_s_and_asks_again', async () => {
@@ -220,7 +221,8 @@ test('lv8_c15e_nothing_lifts_while_a_drop_is_pending', async () => {
   await advance(0);
   expect(lifted()).toEqual([]);
   expect(buzzes(env).filter(pattern => pattern === '12')).toHaveLength(1);
-  expect(kicker()).toBe('IMAGE 05 · EXTRA');
+  // CR13 PL1: the Preview reads the view shown (the drop applied): 205 is the first extra.
+  expect(kicker()).toBe('IMAGE 04 · EXTRA');
   expect(screen.getByTestId('preview-photo').getAttribute('src')).toContain('/photos/205/preview');
 });
 

@@ -57,26 +57,26 @@ export async function setAttributeValue(itemId: number, key: string, value: unkn
 }
 
 /** Clears the field (an AI suggestion, or any value the photographer empties). */
-export async function clearAttribute(itemId: number, key: string): Promise<void> {
-  unwrap(await commands.attributeAiClear(itemId, key));
+export async function clearAttribute(itemId: number, key: string, requestId?: string): Promise<void> {
+  unwrap(await commands.attributeAiClear(itemId, key, requestId ?? null));
 }
 
 /** "Looks right" on a suggestion (08B MC-A12): the suggestion is accepted and stays AI-owned. */
-export async function acceptSuggestion(itemId: number, key: string): Promise<AttributeValue> {
-  return unwrap(await commands.attributeAiAccept(itemId, key));
+export async function acceptSuggestion(itemId: number, key: string, requestId?: string): Promise<AttributeValue> {
+  return unwrap(await commands.attributeAiAccept(itemId, key, requestId ?? null));
 }
 
 /** One of a conflict's actions (08B MC-A10, MC-A12). */
 export type ConflictAction = ConflictActionDto;
 
 /** Resolves a conflict: Keep previous, Use suggestion, or Edit with `value` (the value in its core form). */
-export async function resolveConflict(itemId: number, key: string, action: ConflictAction, value?: unknown): Promise<AttributeValue> {
-  return unwrap(await commands.attributeConflictResolve(itemId, key, action, action === 'edit' ? JSON.stringify(value) : null));
+export async function resolveConflict(itemId: number, key: string, action: ConflictAction, value?: unknown, requestId?: string): Promise<AttributeValue> {
+  return unwrap(await commands.attributeConflictResolve(itemId, key, action, action === 'edit' ? JSON.stringify(value) : null, requestId ?? null));
 }
 
 /** "Accept all": suggested AI values except low-confidence ones and conflicts become accepted. Returns how many. */
-export async function acceptAllSuggestions(itemId: number): Promise<number> {
-  return unwrap(await commands.attributeAiAcceptAll(itemId));
+export async function acceptAllSuggestions(itemId: number, requestId?: string): Promise<number> {
+  return unwrap(await commands.attributeAiAcceptAll(itemId, requestId ?? null));
 }
 
 /** The stored layout of one step for one item type, else every definition of the step without defaults. */

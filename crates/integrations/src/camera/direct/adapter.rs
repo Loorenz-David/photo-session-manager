@@ -17,7 +17,8 @@ use psm_core::{
         HealthItem,
         camera::{
             BusyReason, CameraCapabilities, CameraName, CameraStatus, CaptureId, Delivery,
-            ExposureInitiator, ExposureObserved, Link, NeedsActionReason, TRANSFER_EXPECTED_MS,
+            ExposureInitiator, ExposureObserved, FOCUS_FRESH_MS, Link, NeedsActionReason,
+            TRANSFER_EXPECTED_MS,
         },
         live::{
             CaptureReportState, FocusId, FocusOutcome, FocusPoint, FocusRefusal, LiveEvent,
@@ -112,11 +113,55 @@ struct AdapterState {
     usb_present: Option<bool>,
     auto_waiting: Option<String>,
     last_live_stats: Option<(u32, u64, u64, u64)>,
+    /// CR5 LM2: the link of the running live view and the camera's last Wi-Fi address.
+    live_link: Option<Link>,
+    camera_wifi_ip: Option<std::net::IpAddr>,
 }
 
 pub struct DirectCameraAdapter {
     runtime: Weak<CameraRuntime>,
     state: Mutex<AdapterState>,
+    /// FH4 (CR19): the last focus request and the helper's held focus.
+    focus: Mutex<FocusMemory>,
+}
+
+/// FH4 (CR19; replaces SF4): the newest focus request (a tap, or the clear) and the helper's held
+/// focus `(focus id, since)` (the App's clock), set at `focus.hold started` of the newest request.
+/// It is forgotten at the hold's end, a new request, the live view stopping, the session closing or
+/// lost, and when a capture uses it (a hold is used once).
+#[derive(Default)]
+struct FocusMemory {
+    latest: Option<String>,
+    held: Option<(String, i64)>,
+}
+
+impl FocusMemory {
+    /// A focus request is about to be sent: it replaces the remembered one, and any hold ends.
+    fn requested(&mut self, id: &str) {
+        self.latest = Some(id.to_owned());
+        self.held = None;
+    }
+    /// `focus.hold started` for `cmd_id` at `now`: held only when it is the newest request.
+    fn hold_started(&mut self, cmd_id: &str, now: i64) {
+        if self.latest.as_deref() == Some(cmd_id) {
+            self.held = Some((cmd_id.to_owned(), now));
+        }
+    }
+    /// `focus.hold ended` for `cmd_id`.
+    fn hold_ended(&mut self, cmd_id: &str) {
+        if self.held.as_ref().is_some_and(|(id, _)| id == cmd_id) {
+            self.held = None;
+        }
+    }
+    fn forget(&mut self) {
+        self.held = None;
+    }
+    /// FH4: `(af, focus_age_ms)` for a capture at `now`: no autofocus iff a hold is remembered and
+    /// at most `FOCUS_FRESH_MS` old (a guard against a lost end line). The hold is used once.
+    fn capture_af(&mut self, now: i64) -> (bool, Option<i64>) {
+        let age = self.held.take().map(|(_, since)| now - since);
+        (!age.is_some_and(|age| age <= FOCUS_FRESH_MS), age)
+    }
 }
 
 fn link_of(transport: Transport) -> Option<Link> {
@@ -243,7 +288,10 @@ impl DirectCameraAdapter {
                 usb_present: None,
                 auto_waiting: None,
                 last_live_stats: None,
+                live_link: None,
+                camera_wifi_ip: None,
             }),
+            focus: Mutex::new(FocusMemory::default()),
         }
     }
 
@@ -495,7 +543,12 @@ impl DirectCameraAdapter {
         sink: &dyn CaptureSink,
         out: &mut StepOutcome,
     ) {
-        self.apply_live(&stamped.event);
+        // SY2 (CR12): an exposure reaches the ledger (whose binding announces `SessionChanged`)
+        // before the hub reports `Exposed`, so the phone's `capture` message counts the binding.
+        let exposure = matches!(stamped.event, SidecarEvent::CaptureExposed { .. });
+        if !exposure {
+            self.apply_live(&stamped.event);
+        }
         if let SidecarEvent::SshFingerprint {
             status,
             fingerprint: Some(fp),
@@ -524,8 +577,14 @@ impl DirectCameraAdapter {
                 capture_id,
                 transport,
                 association,
+                ms_since_capture_request,
             } => {
                 let camera_initiated = association.starts_with("none");
+                // LR2: an app capture's request time, on the helper's clock like `at`.
+                let requested_at = match (camera_initiated, capture_id, ms_since_capture_request) {
+                    (false, Some(_), Some(ms)) => Some(stamped.timestamp_ms - ms),
+                    _ => None,
+                };
                 if let Err(error) = sink.exposure_observed(ExposureObserved {
                     capture_id: capture_id
                         .clone()
@@ -538,9 +597,11 @@ impl DirectCameraAdapter {
                         ExposureInitiator::App
                     },
                     provisional: association == "latest_release_provisional",
+                    requested_at,
                 }) {
                     tracing::warn!(%error, "camera exposure not recorded");
                 }
+                self.apply_live(&stamped.event);
                 if *transport == Transport::Usb {
                     let mut state = locked(&self.state);
                     state.expected_transfer = Some(now);
@@ -548,6 +609,18 @@ impl DirectCameraAdapter {
                     drop(state);
                     sink.transfer_in_progress(Link::Cable, true);
                 }
+            }
+            // NR5 (CR19): the phone's `failed` went out in `apply_live`; the Mac is told and the log
+            // says so. No exposure row, no binding, no advance.
+            SidecarEvent::CaptureNotExposed {
+                capture_id,
+                retried,
+            } => {
+                tracing::info!(
+                    "capture.not_taken capture={capture_id} retried={}",
+                    u8::from(*retried)
+                );
+                sink.capture_not_taken(&CaptureId(capture_id.clone()));
             }
             SidecarEvent::CaptureUncertain { .. } => {
                 if let Err(error) = sink.session_uncertain() {
@@ -638,13 +711,22 @@ impl DirectCameraAdapter {
         };
         let hub = runtime.live_hub();
         match event {
+            SidecarEvent::CameraDiscovered {
+                transport: Transport::Wifi,
+                ip_address,
+                ..
+            } => locked(&self.state).camera_wifi_ip = ip_address.parse().ok(),
             SidecarEvent::LiveviewStarted {
                 epoch,
                 transport,
                 status,
                 frame_channel,
             } => {
-                locked(&self.state).last_live_stats = None;
+                {
+                    let mut state = locked(&self.state);
+                    state.last_live_stats = None;
+                    state.live_link = link_of(*transport);
+                }
                 if status == "enabled" && frame_channel == "connected" {
                     if let Some(link) = link_of(*transport) {
                         runtime.live_start(*epoch, link);
@@ -661,7 +743,36 @@ impl DirectCameraAdapter {
             }
             SidecarEvent::LiveviewStopped { .. }
             | SidecarEvent::SessionClosed { .. }
-            | SidecarEvent::SessionLost { .. } => runtime.live_stop(SourceStop::SessionClosed),
+            | SidecarEvent::SessionLost { .. } => {
+                // FH4: a hold whose end line was lost with the live view is not used.
+                locked(&self.focus).forget();
+                runtime.live_stop(SourceStop::SessionClosed)
+            }
+            SidecarEvent::FocusHold {
+                state,
+                cmd_id,
+                reason,
+            } => {
+                tracing::info!(
+                    "focus.hold state={state} focus={cmd_id}{}",
+                    reason
+                        .as_deref()
+                        .map_or(String::new(), |r| format!(" reason={r}"))
+                );
+                let mut focus = locked(&self.focus);
+                match state.as_str() {
+                    "started" => focus.hold_started(cmd_id, runtime.now_ms()),
+                    "ended" => focus.hold_ended(cmd_id),
+                    _ => {}
+                }
+            }
+            SidecarEvent::CaptureRetryAf {
+                capture_id,
+                skipped,
+            } => tracing::info!(
+                "capture.retry_af capture={capture_id} skipped={}",
+                u8::from(*skipped)
+            ),
             SidecarEvent::LiveviewUnavailable { reason } => {
                 runtime.live_stop(SourceStop::Unavailable {
                     reason: reason.clone(),
@@ -685,14 +796,27 @@ impl DirectCameraAdapter {
                 };
                 state.last_live_stats = Some((*epoch, *frames, *repeats, *errors));
                 let link = state.inputs.session.clone();
+                let via = match (&state.live_link, state.camera_wifi_ip) {
+                    (Some(Link::Cable), _) => "usb".to_owned(),
+                    (Some(Link::Wireless), Some(ip)) => {
+                        crate::phone::link::via(ip, &psm_infra::net::interfaces())
+                    }
+                    _ => "unknown".to_owned(),
+                };
                 drop(state);
+                // DF4: the longest gap between the hub's forwarded publishes since the last line.
+                let (gap_max, gaps_400) = hub.take_publish_gaps();
                 tracing::info!(
-                    "live.source start={} link={:?} frames_10s={} repeats_10s={} errors_10s={}",
+                    "live.source start={} link={:?} frames_10s={} repeats_10s={} errors_10s={} via={} \
+                     gap_ms_max={} gaps_400={}",
                     epoch,
                     link,
                     f,
                     r,
-                    e
+                    e,
+                    via,
+                    gap_max.map_or_else(|| "-".to_owned(), crate::phone::client_stats::dec1),
+                    gaps_400
                 );
             }
             SidecarEvent::LiveviewFocusFrame { frames } => hub.report(LiveEvent::FocusFrames(
@@ -760,10 +884,13 @@ impl DirectCameraAdapter {
                 capture_id: id.clone(),
                 state: CaptureReportState::Exposed,
             }),
-            SidecarEvent::CaptureExposureMissing { capture_id } => hub.report(LiveEvent::Capture {
-                capture_id: capture_id.clone(),
-                state: CaptureReportState::Failed,
-            }),
+            SidecarEvent::CaptureExposureMissing { capture_id }
+            | SidecarEvent::CaptureNotExposed { capture_id, .. } => {
+                hub.report(LiveEvent::Capture {
+                    capture_id: capture_id.clone(),
+                    state: CaptureReportState::Failed,
+                })
+            }
             _ => {}
         }
     }
@@ -973,10 +1100,18 @@ impl CameraProvider for DirectCameraAdapter {
                 return Err(Error::CameraNotConnected);
             }
         }
+        let runtime = self.runtime()?;
         let id = uuid::Uuid::new_v4().to_string();
-        self.runtime()?.send_command(Command::Capture {
+        // FH4: no focusing only while the helper holds a tap's focus (used once).
+        let (af, age) = locked(&self.focus).capture_af(runtime.now_ms());
+        tracing::info!(
+            "capture.request capture={id} af={} focus_age_ms={}",
+            u8::from(af),
+            age.map_or("-".to_owned(), |age| age.to_string())
+        );
+        runtime.send_command(Command::Capture {
             id: id.clone(),
-            af: true,
+            af,
             cmd_id: String::new(),
         })?;
         Ok(CaptureId(id))
@@ -1003,6 +1138,8 @@ impl CameraProvider for DirectCameraAdapter {
         }
         let (x, y) = to_grid(point);
         let id = uuid::Uuid::new_v4().simple().to_string();
+        // FH4: a new focus request (a tap, or the clear) forgets the held focus.
+        locked(&self.focus).requested(&id);
         tracing::info!(
             "focus.request focus={} x={} y={} af={}",
             id,

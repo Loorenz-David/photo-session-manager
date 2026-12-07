@@ -1,0 +1,51 @@
+# Corrections of 28 November (changelog A35, branch feature/corrections), single-track order. One runner phase each (flow.md §10; master_plan_corrections.md §3, §10).
+# Not read by `run_phase.sh all` (that reads phases.txt). Start each with `tools/pipeline/run_phase.sh phase <id>`.
+# Each needs the one before it approved (the Tracker line of its plan file). No projection, no inventory session (master_plan_corrections.md §3).
+# Implementer: the runner default (Codex) for CR1–CR3; no plan carries `implementer: fable` (owner 2026-11-28). CR3 is difficulty: high.
+# CR4 (A35 follow-up (10), (11), added 2026-11-29): launched with PSM_IMPLEMENTER=claude (owner 2026-11-28 "you can continue using claude"); difficulty: medium.
+# CR5 (changelog D22, added 2026-11-29): launched with PSM_IMPLEMENTER=claude; difficulty: medium; the work-Mac build after it needs the sidecar built with --sdk.
+# CR6 (changelog D23, added 2026-11-29): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (right shot) → U2 (loading sweep) → U3 (live picture); the work-Mac build after it needs the sidecar built with --sdk.
+# CR7 (changelog D24, D25 first part, added 2026-11-29): launched with PSM_IMPLEMENTER=claude; difficulty: medium; units U1 (simplified view) → U2 (double-tap back to basic) → U3 (frame position).
+# CR8 (changelog D25, 10G §11 property rules, added 2026-11-30): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (shared mechanism) → U2 (rules as differences, effective template, rules service) → U3 (applying it to every reader; the rule in use per session).
+# CR9 (changelog D25, 10G §11 rules 4 and 6, added 2026-11-30): launched with PSM_IMPLEMENTER=claude; difficulty: medium; units U1 (commands, Rules list, conditions) → U2 (the rule's shots on the cards) → U3 (New session properties step). Needs CR8 approved.
+# CR10 (changelog D26, 10G §12 rules 1–4, added 2026-11-30): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (order per set, template.rule after commit, "New set") → U2 (the set bar, frame and line, × wording) → U3 (dragging in a set, "set" wording, zoom-then-drag fix). Needs CR9 approved.
+# CR11 (changelog D26, 10G §12 rules 5–6, added 2026-11-30): launched with PSM_IMPLEMENTER=claude; difficulty: medium; units U1 (all fields, "is any of" for every kind) → U2 (the picker) → U3 (comparison storage and service) → U4 (Compare on the card). Needs CR10 approved.
+# CR12 (changelog D27, 10J LV-D23 (4) and the day's fixes, 10G §12 rule 6 amended, added 2026-11-30): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (sync on the Mac) → U2 (sync on the phone) → U3 (reach check, open without waiting, storage told once, filed files at once) → U4 (freeze measurement) → U5 (crop previews together). Needs CR11 approved; the work-Mac build after it needs the sidecar built with --sdk.
+# CR13 (changelog D27, 10J LV-D23 (1)(2), added 2026-11-30): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (request ids) → U2 (prediction rules and the case file) → U3 (the pending layer and every action). Needs CR12 approved.
+# CR14 (changelog D27, 10J LV-D23 (3), added 2026-11-30): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (kept, stored, passed on, served) → U2 (the Mac shows it) → U3 (the phone shows it; the shutter's own frame and advance). Needs CR13 approved; the work-Mac build after it needs the sidecar built with --sdk.
+# CR15 (changelog D28, 10J LV-D24 (1)(2)(3)(5)(6), added 2026-12-01): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (the Mac shows the quick picture) → U2 (the shutter lane on the Mac) → U3 (faster answers) → U4 (the shutter lane on the phone). Needs CR14 approved; the work-Mac build after it needs the sidecar built with --sdk.
+# CR16 (changelog D28, 10J LV-D24 (4), added 2026-12-01): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (held on the exposure) → U2 (the phone frames on it) → U3 (the Mac frames on it). Needs CR15 approved; the work-Mac build after it needs the sidecar built with --sdk.
+# CR17 (changelog D28, 09 amendment, 08A §7, 08C §6/§7, 10G §13, added 2026-12-01): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (shop values at pick, precedence, research re-read) → U2 (barcode) → U3 (instant review page) → U4 (publisher rules, psm-research only) → U5 (template arrow keys). Needs CR16 approved.
+# CR18 (changelog D29, book 11 "Updating to a new version", added 2026-12-01): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (quitting always finishes) → U2 (the helper's end, leftovers at start; changes the helper) → U3 (installer, release command, local signature; scripts only). Needs CR17 approved; the work-Mac build after it is made with tools/release/release.sh --sdk <root>.
+# CR19 (changelog D30, 10J LV-D25, 10G §14, added 2026-12-01): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (the helper holds the focus and never loses a press; changes the helper) → U2 (the app follows the hold, not taken, a second exposure, the Mac toast) → U3 (the phone moves on at the exposure) → U4 (number conditions). Needs CR18 approved; the work-Mac build after it is made with tools/release/release.sh --sdk <root>.
+# CR20 (changelog D31, 10G §15, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (every framing fits its photo's frame; the repair at start) → U2 (a set's own photo, name and description for a type shot). Needs CR19 approved; the work-Mac build after it is made with tools/release/release.sh --sdk <root>.
+# CR21 (changelog D31, book 11 "Instant actions, one standard", 06 amendment, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (the Mac's commands on the standard: ids, revisions, one classify rule, the log) → U2 (the shared rules and the Mac's session lane; undo/redo) → U3 (told once, read once; Arranged — next). Needs CR20 approved.
+# CR22 (changelog D31, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (ids and log for the remaining commands) → U2 (the open session's other actions) → U3 (opening, switching, starting sessions) → U4 (template editor) → U5 (AI review page) → U6 (the phone on the shared lane; the guide's recipe). Needs CR21 approved.
+# CR23 (changelog D32, 10J LV-D26, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (one set of session actions for the Mac and the phone; the phone's session routes) → U2 (the Mac follows the phone) → U3 (the phone's Sessions screen and ‹ SKU) → U4 (Done and the Menu). Needs CR22 approved.
+# CR24 (changelog D32, 10J LV-D26, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (starting on the shared actions: items, start, the set fields; the Mac's item commands moved) → U2 (starting on the phone: groups, the set-fields step, New item, the barcode scan). Needs CR23 approved.
+# CR25 (changelog D33, 10G §16, added 2026-12-06): launched with PSM_IMPLEMENTER=claude; difficulty: high; units U1 (the core fits a framing made on another frame; the refusal line; the master sites announce a frame change) → U2 (the Mac's editor follows the frame; every Mac and phone framing save carries the frame it was made on) → U3 (units in set conditions: the picker, the default unit, the conversion in core, the Sideboards case). Needs CR24 approved.
+CR1_quick_fixes
+CR2_search_window
+CR3_photos_while_checking
+CR4_photo_numbers_and_paid_cost
+CR5_live_measurements
+CR6_right_shot_and_smooth_live
+CR7_simple_view_and_frame_position
+CR8_property_rules
+CR9_rule_editor_and_session_fields
+CR10_rule_sets_and_order_per_set
+CR11_all_fields_and_comparison
+CR12_fewer_trips_and_fixes
+CR13_instant_actions
+CR14_quick_picture
+CR15_shutter_first
+CR16_framing_on_the_quick_picture
+CR17_shop_values_review_and_writer
+CR18_smooth_updates
+CR19_shutter_always_fires_and_number_conditions
+CR20_split_reframe_and_set_photos
+CR21_instant_standard
+CR22_instant_everywhere
+CR23_phone_sessions
+CR24_phone_start_session
+CR25_split_frame_and_rule_units

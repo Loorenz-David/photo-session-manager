@@ -1,4 +1,4 @@
-import { composition, compose, DEFAULT_RECT, delivered, openWorkspace, photo, SESSION, view } from './harness';
+import { composition, compose, DEFAULT_RECT, openWorkspace, photo, SESSION, view, announce } from './harness';
 import { act, fireEvent, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { setComposition } from '@/services/compositions';
@@ -13,7 +13,7 @@ it('C5(a) an undone framing in the open editor becomes the stored value; Esc the
     revision: 2, origin: 'user', updated_at: 2,
   });
   vi.mocked(getSessionView).mockResolvedValue(view([photo(1, 'main', { position: 1, composition: restored })]));
-  await act(async () => delivered.workspace.forEach(send => send({ kind: 'photo_changed', photo_id: 1, session_id: SESSION })));
+  await act(async () => announce({ kind: 'photo_changed', photo_id: 1, session_id: SESSION }));
   await waitFor(() => expect(getSessionView).toHaveBeenCalledTimes(2));
   expect(setComposition).not.toHaveBeenCalled();
   fireEvent.keyDown(window, { key: 'Escape' });

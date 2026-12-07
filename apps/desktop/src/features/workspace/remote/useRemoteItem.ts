@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { onBringBack, onPictureReady, onWorkspaceEvents } from '@/services/events';
+import { onSessionRevision, revisionedLoad } from '@/lib/instant/changes';
+import { onBringBack, onPictureReady } from '@/services/events';
 import { bringBack as bringBackCommand, getRemote, isRemote, refreshRemote, type RemoteState, type RemoteView } from '@/services/remote';
 
 /** The Unassigned workspace has no item, so no remote state. */
@@ -29,7 +30,8 @@ export function activatable(item: Pick<RemoteItem, 'view' | 'loaded'> | undefine
 }
 
 /**
- * H4 (10H §6, MC-H3.5): the remote view of one session: `getRemote` on mount and on `session_changed` for it, the
+ * H4 (10H §6, MC-H3.5): the remote view of one session: `getRemote` on mount and at its session's signals (IA8: read
+ * through `RevisionedRead`, at most once per change), the
  * `picture_ready {kind: 'remote'}` paths and `bring_back_progress` merged in place. Keyed by session id.
  */
 export function useRemoteItem(sessionId: number | undefined): RemoteItem {
@@ -57,12 +59,9 @@ export function useRemoteItem(sessionId: number | undefined): RemoteItem {
     let alive = true;
     const stops: (() => void)[] = [];
     const keep = (stop: () => void) => (alive ? stops.push(stop) : stop());
-    Promise.resolve()
-      .then(() => onWorkspaceEvents(event => {
-        if (event.kind === 'session_changed' && event.session_id === target) void reload();
-      }))
-      .then(keep)
-      .catch(() => undefined);
+    const follower = revisionedLoad(reload);
+    keep(follower.stop);
+    keep(onSessionRevision(target, rev => follower.offer(rev)));
     Promise.resolve()
       .then(() => onPictureReady(event => {
         if (event.kind !== 'remote' || event.session_id !== target) return;

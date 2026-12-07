@@ -5,7 +5,10 @@ use std::{collections::BTreeMap, sync::Arc};
 use psm_core::ports::clock::Clock as _;
 use psm_research::writer::{
     api::{HitView, Requested, WriterApi, WriterStatus},
-    config::{Example, Instruction, LANGUAGES, Lengths, SafeguardModes, WriterSettings},
+    config::{
+        Example, Instruction, LANGUAGES, Lengths, SafeguardModes, WRITER_DEFAULTS_VERSION,
+        WriterSettings,
+    },
     note::NoteView,
     run::Origin,
 };
@@ -56,8 +59,12 @@ pub struct ObservationDto {
     /// The text shown: the owner's decisions replace what research saw.
     pub text: String,
     pub keys: Vec<String>,
-    /// "condition photo n", or "photo no longer in the condition photos".
+    /// "[photo C<n>]" (the photo's label as the writer reads it), or "photo no longer in the
+    /// condition photos".
     pub photo: Option<String>,
+    /// The condition photo the observation is about (PM1); the panel shows it as a chip.
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub photo_id: Option<i64>,
     /// The text states the owner's decision ("Your decision").
     pub owner: bool,
     pub decisions: Vec<KeyDecisionDto>,
@@ -92,6 +99,7 @@ impl From<NoteView> for NoteDto {
                     text: o.text,
                     keys: o.keys,
                     photo: o.photo,
+                    photo_id: o.photo_id,
                     owner: o.owner,
                     decisions: o
                         .decisions
@@ -269,6 +277,7 @@ impl From<WriterStatus> for WriterStatusDto {
             }),
             run: s.run.map(|r| RunViewDto {
                 id: r.id,
+                cost_micro_usd: r.cost_micro_usd,
                 state: r.state,
                 trigger: r.trigger,
                 stage_reached: r.stage_reached,
@@ -675,6 +684,8 @@ fn settings_of(dto: WriterSettingsDto) -> WriterSettings {
         stability_sentence: dto.stability_sentence,
         title_formula: dto.title_formula,
         dimensions_line: dto.dimensions_line,
+        // CR17 WR3: the form showed (and the owner saves) the settings under the current defaults.
+        defaults_version: WRITER_DEFAULTS_VERSION,
     }
 }
 

@@ -357,6 +357,8 @@ fn a13_c8a_day_limit_waits_for_the_next_local_date() {
             },
         )
         .unwrap();
+        // The gateway always records a cost in the ledger (SP2), which today's spend reads.
+        rstore::record_call_cost(c, id).unwrap();
     });
     main_photo(&h);
     let run = h

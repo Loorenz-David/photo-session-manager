@@ -1,7 +1,7 @@
 use psm_core::{
     Error,
     domain::{
-        camera::{CaptureId, ExposureInitiator, ExposureObserved},
+        camera::{CaptureId, ExposureInitiator, ExposureObserved, ExposureStatus},
         composition::Shape,
         photo::Classification,
         template::Template,
@@ -56,6 +56,7 @@ fn expose(a: &TestApp, n: u32) -> i64 {
             at: a.clock.now_ms(),
             initiated: ExposureInitiator::Camera,
             provisional: false,
+            requested_at: None,
         })
         .unwrap()
 }
@@ -432,4 +433,41 @@ fn lv5_c3b_a_phone_tap_and_out_of_order_files_keep_each_shutters_shot() {
         [Some(2), Some(3), Some(4), Some(1)]
     );
     assert_eq!(photo_at(&a, s, &p5).0, Classification::Condition);
+}
+
+// ---- CR6·C2: the adapter turns `ms_since_capture_request` into the request time (LR2) ----
+
+#[test]
+fn cr6_c2a_a_file_filed_before_an_app_captures_request_is_not_its_file() {
+    let (a, _s, _) = fixture4();
+    let t0 = a.clock.now_ms();
+    let path = file(&a, 7578);
+    a.take_in_photo(&path).unwrap();
+    at(&a, t0, 3_000);
+    a.inject(
+        "capture.exposed",
+        serde_json::json!({"success": true, "transport": "wifi", "capture_id": "c-1",
+            "ms_since_capture_request": 2000, "association": "latest_release_provisional"}),
+    )
+    .unwrap();
+    let until = Instant::now() + Duration::from_secs(15);
+    let mut rows = Vec::new();
+    while Instant::now() < until {
+        a.tick(0).unwrap();
+        rows = a.ledger().exposures(None).unwrap();
+        if !rows.is_empty() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(rows.len(), 1, "camera exposure was not processed");
+    assert_eq!(rows[0].status, ExposureStatus::Expecting);
+    let delivery = a
+        .ledger()
+        .deliveries()
+        .unwrap()
+        .into_iter()
+        .find(|d| d.camera_filename == "DSC07578.ARW")
+        .unwrap();
+    assert_eq!(delivery.exposure_id, None);
 }

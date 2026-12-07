@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { revisionedLoad } from '@/lib/instant/changes';
 import { onSessionsChanged } from '@/services/events';
 import type { SessionResearch } from '@/services/research';
 import { listSessions } from '@/services/sessions';
@@ -72,12 +73,15 @@ export function useReviewQueue(current?: number): ReviewQueue {
       }
     };
     void load();
+    // IA8: at most one read in flight and one more after it.
+    const follower = revisionedLoad(load);
     Promise.resolve()
-      .then(() => onSessionsChanged(() => void load()))
+      .then(() => onSessionsChanged(rev => follower.offer(rev)))
       .then(unlisten => (alive ? (off = unlisten) : unlisten()))
       .catch(() => undefined);
     return () => {
       alive = false;
+      follower.stop();
       off?.();
     };
   }, []);

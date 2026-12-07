@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import { setComposition, type Composition, type CompositionValues } from '@/services/compositions';
 import { getSessionView } from '@/services/photos';
 import { ServiceError } from '@/services/sessions';
+import { forgetViews } from '@/lib/instant/changes';
 
 const PANNED_X = 0.11546683; // x − 50 / 977.81
 const ZOOMED = { x: 0.297783626, y: 0.19673467, w: 0.404432748, h: 0.60653066 }; // exp(0.5) about the frame centre
@@ -236,6 +237,9 @@ describe('C6 interrupted gestures and Esc', () => {
       placedAt(61.09);
       expect(setComposition, name).toHaveBeenCalledTimes(1);
       cleanup();
+      // CR22 (IA8 view cache): each interruption opens a fresh window; the fake Mac answers the first view again at the
+      // same revision, which the window's memory of the panned view would otherwise win over.
+      forgetViews();
       vi.mocked(setComposition).mockClear();
     }
   });
@@ -306,16 +310,19 @@ describe('C7 saves', () => {
     frames.flush();
     placedAt(11.09);
     await drag(500, 550, 350, frames.flush);
-    expect(setComposition).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(setComposition).mock.calls[0][0]).toBe(1);
-    near(savedValues(0).rect.x, PANNED_X);
-    expect(vi.mocked(setComposition).mock.calls[1][0]).toBe(2);
-    near(savedValues(1).rect.x, PANNED_X);
+    // CR22 IA1: the session has one lane: photo 2's save is shown at once and sent after photo 1's answer.
+    expect(setComposition).toHaveBeenCalledTimes(1);
+    expect(tile(2, browser).querySelector<HTMLElement>('.composed-frame')!.style.left).toBe('-17.3166%');
     frames.flush();
     placedAt(61.09);
     await act(async () => {
       resolveP1(saved(1, savedValues(0), 1));
     });
+    expect(setComposition).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(setComposition).mock.calls[0][0]).toBe(1);
+    near(savedValues(0).rect.x, PANNED_X);
+    expect(vi.mocked(setComposition).mock.calls[1][0]).toBe(2);
+    near(savedValues(1).rect.x, PANNED_X);
     expect(tile(1, browser).querySelector<HTMLElement>('.composed-frame')!.style.left).toBe('-17.3166%');
     expect(tile(2, browser).querySelector<HTMLElement>('.composed-frame')!.style.left).toBe('-17.3166%');
     frames.flush();

@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { ServiceError } from '@/services/sessions';
-import { editMenuSet, historyGet, historyRedo, historyUndo, onEditMenu, onHistoryChanged, type HistoryState } from '@/services/history';
+import { editMenuSet, historyGet, historyRedo, historyUndo, onEditMenu, onHistoryChanged, type HistoryOutcome, type HistoryState } from '@/services/history';
 
 type OpenHistory = HistoryState & { sessionId: number | null };
 let state: OpenHistory = { sessionId: null, undo: null, redo: null };
@@ -24,17 +24,43 @@ export function registerActivePhoto(handler: (id: number) => void): () => void {
   return () => { if (activePhoto === handler) activePhoto = null; };
 }
 
+/** The history's toast for an answered undo or redo (the delete toast leaves). */
+export function announce(outcome: HistoryOutcome): void {
+  toast(`${outcome.direction === 'undone' ? 'Undone' : 'Redone'}: ${outcome.label} · ${outcome.direction === 'undone' ? 'Redo ⌘⇧Z' : 'Undo ⌘Z'}`, { id: 'history' });
+  toast.dismiss('photo-deleted');
+}
+
+/** What a refused undo or redo tells the person. */
+export function historyRefusalText(error: unknown): string {
+  return error instanceof ServiceError && error.code === 'nothing_to_undo' ? 'Nothing to undo.'
+    : error instanceof ServiceError && error.code === 'nothing_to_redo' ? 'Nothing to redo.'
+    : (error as Error).message;
+}
+
+/**
+ * IA11: the open workspace's session lane. While one is registered for a session, its undo and redo (keys, menu,
+ * buttons, toasts) go through that lane (predicted at once, sent in order) instead of straight to the history.
+ */
+type LaneUndo = { sessionId: number; undo: () => void; redo: () => void };
+let lane: LaneUndo | null = null;
+
+export function registerUndo(sessionId: number, handlers: { undo: () => void; redo: () => void }): () => void {
+  const entry: LaneUndo = { sessionId, ...handlers };
+  lane = entry;
+  return () => { if (lane === entry) lane = null; };
+}
+
 async function act(sessionId: number, direction: 'undo' | 'redo') {
+  if (lane && lane.sessionId === sessionId) {
+    lane[direction]();
+    return;
+  }
   try {
     const outcome = direction === 'undo' ? await historyUndo(sessionId) : await historyRedo(sessionId);
-    toast(`${outcome.direction === 'undone' ? 'Undone' : 'Redone'}: ${outcome.label} · ${outcome.direction === 'undone' ? 'Redo ⌘⇧Z' : 'Undo ⌘Z'}`, { id: 'history' });
-    toast.dismiss('photo-deleted');
+    announce(outcome);
     if (state.sessionId === sessionId && outcome.active_photo_id !== null) activePhoto?.(outcome.active_photo_id);
   } catch (error) {
-    const message = error instanceof ServiceError && error.code === 'nothing_to_undo' ? 'Nothing to undo.'
-      : error instanceof ServiceError && error.code === 'nothing_to_redo' ? 'Nothing to redo.'
-      : (error as Error).message;
-    toast(message, { id: 'history' });
+    toast(historyRefusalText(error), { id: 'history' });
   }
 }
 

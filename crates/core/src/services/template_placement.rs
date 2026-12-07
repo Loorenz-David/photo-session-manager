@@ -5,10 +5,13 @@
 use crate::{
     Error, Result,
     domain::{
-        composition::{CompositionKind, CompositionValues, Flip, Orientation, Origin},
+        composition::{
+            CompositionKind, CompositionValues, Flip, Frame, Orientation, Origin, Shape,
+        },
         photo::{Classification, Photo},
         template::{
-            Container, PlaceRow, Presets, ShotBinding, Template, TemplatePhotoView, TemplateView,
+            Container, FramePosition, IncomingShot, PlaceRow, Presets, ShotBinding, Template,
+            TemplatePhotoView, TemplateView,
         },
     },
     events::AppEvent,
@@ -230,6 +233,74 @@ fn place_template_photos(
     Ok(changed)
 }
 
+/// CS3's framing of a photo placed with `presets` (none: Condition or no container), before its
+/// frame is known: kind, shape and origin, and the zoom and frame position its first frame is
+/// completed with (P58 `adopt_frame`). `current_shape` is the photo's stored shape.
+struct FramePlan {
+    kind: CompositionKind,
+    shape: Shape,
+    origin: Origin,
+    zoom: Option<u8>,
+    position: Option<FramePosition>,
+}
+
+fn frame_plan(presets: Option<&Presets>, current_shape: Shape, default_shape: Shape) -> FramePlan {
+    let active = presets.is_some_and(has_presets);
+    FramePlan {
+        kind: if presets.is_some_and(|p| p.split) {
+            CompositionKind::Split
+        } else {
+            CompositionKind::Normal
+        },
+        shape: if active {
+            presets.and_then(|p| p.shape).unwrap_or(current_shape)
+        } else {
+            default_shape
+        },
+        origin: if active {
+            Origin::User
+        } else {
+            Origin::Default
+        },
+        zoom: active.then(|| presets.map_or(0, |p| p.zoom)),
+        position: active.then(|| presets.map_or(FramePosition::CENTRE, |p| p.frame_position)),
+    }
+}
+
+/// QF2 (CR16): the framing a photo bound to a container with `presets` (none: no container, or
+/// Condition) has right after its arrival on `frame` with no save: CS3's [`apply_frame`] on a new
+/// photo (stored shape `default_shape`), completed as P58's `adopt_frame` completes it
+/// ([`template::first_rect`]). The start of a framing on a quick picture is this, so the start and
+/// arrival's result are equal by construction.
+pub fn arrival_framing(
+    presets: Option<&Presets>,
+    default_shape: Shape,
+    frame: Frame,
+) -> (CompositionValues, Origin) {
+    let plan = frame_plan(presets, default_shape, default_shape);
+    let rect = template::first_rect(
+        plan.kind,
+        plan.shape,
+        Orientation::Named,
+        0,
+        frame,
+        plan.zoom,
+        plan.position.unwrap_or(FramePosition::CENTRE),
+    );
+    (
+        CompositionValues {
+            kind: plan.kind,
+            shape: plan.shape,
+            orientation: Orientation::Named,
+            quarter_turns: 0,
+            flip: Flip::None,
+            straighten: 0.0,
+            rect,
+        },
+        plan.origin,
+    )
+}
+
 fn apply_frame(
     tx: &mut dyn StoreTx,
     photo_id: i64,
@@ -245,22 +316,13 @@ fn apply_frame(
     if !active && current.origin != Origin::User {
         return Ok(());
     }
-    let kind = if presets.is_some_and(|p| p.split) {
-        CompositionKind::Split
-    } else {
-        CompositionKind::Normal
-    };
-    let shape = if active {
-        presets.and_then(|p| p.shape).unwrap_or(current.shape)
-    } else {
-        tx.default_shape()
-    };
-    let origin = if active {
-        Origin::User
-    } else {
-        Origin::Default
-    };
-    let zoom = presets.map_or(0, |p| p.zoom);
+    let FramePlan {
+        kind,
+        shape,
+        origin,
+        zoom,
+        position,
+    } = frame_plan(presets, current.shape, tx.default_shape());
     if let Some(frame) = current.frame() {
         let values = if active {
             let current_values = current.values().unwrap_or_else(|| CompositionValues {
@@ -291,7 +353,7 @@ fn apply_frame(
         };
         tx.save_composition(photo_id, &values, origin, now)?;
     } else {
-        tx.template_frame_unknown(photo_id, kind, shape, origin, active.then_some(zoom), now)?;
+        tx.template_frame_unknown(photo_id, kind, shape, origin, zoom, position, now)?;
     }
     Ok(())
 }
@@ -390,16 +452,58 @@ pub fn session_view_at(store: &dyn Store, now: i64, session_id: i64) -> Result<T
         differs: 0,
         can_shift_back: false,
         next_shot: None,
+        rule_name: None,
+        item_type: String::new(),
+        incoming: Vec::new(),
     };
     store.transaction(&mut |tx| {
         result.photos.clear();
         result.differs = 0;
+        result.incoming.clear();
+        let quick_path = |tx: &dyn StoreTx, exposure: i64| -> Result<Option<String>> {
+            Ok(tx
+                .quick_picture(exposure)?
+                .map(|q| q.file)
+                .filter(|file| std::path::Path::new(file).is_file()))
+        };
+        // QF3 (CR16): the framing on the quick picture, given while the quick picture is.
+        let incoming = |tx: &dyn StoreTx,
+                        exposure: i64,
+                        container_id: Option<i64>,
+                        presets: Option<&Presets>|
+         -> Result<IncomingShot> {
+            let quick_preview_path = quick_path(tx, exposure)?;
+            let framing = match quick_preview_path {
+                Some(_) => crate::services::quick_framing::held_in(tx, exposure, presets)?,
+                None => None,
+            };
+            Ok(IncomingShot {
+                exposure_id: exposure,
+                container_id,
+                quick_preview_path,
+                framing,
+            })
+        };
         let Some(template) = template_of(tx, session_id)? else {
+            // QP3: an untemplated session's shutters on the way join the end of Main.
+            for (_, exposure) in tx.hold_times(session_id, now)? {
+                result.incoming.push(incoming(tx, exposure, None, None)?);
+            }
             return Ok(());
         };
         let plan = shot_plan(tx, session_id, now, &template)?;
+        for (exposure, container) in &plan.holds {
+            let presets = container
+                .and_then(|id| template.containers.iter().find(|c| c.id == id))
+                .map(|c| &c.presets);
+            result
+                .incoming
+                .push(incoming(tx, *exposure, *container, presets)?);
+        }
         result.templated = true;
         result.template_id = Some(template.id);
+        result.rule_name = template.rule.as_ref().map(|r| r.name.clone());
+        result.item_type = template.item_type.clone();
         for photo in tx.photos(session_id)? {
             if photo.classification == Classification::Deleted {
                 continue;
@@ -572,6 +676,11 @@ pub fn renumber_main(tx: &mut dyn StoreTx, session_id: i64) -> Result<()> {
     if template_of(tx, session_id)?.is_none() {
         return Ok(());
     }
+    renumber_main_with(tx, session_id)
+}
+
+/// P7 for Main, the session known to be templated (CR8 RU3 calls it from `settle`).
+pub(crate) fn renumber_main_with(tx: &mut dyn StoreTx, session_id: i64) -> Result<()> {
     let main: Vec<_> = tx
         .photos(session_id)?
         .into_iter()
@@ -588,7 +697,10 @@ pub fn renumber_main(tx: &mut dyn StoreTx, session_id: i64) -> Result<()> {
 /// Photos that share a slot keep the order they had, so a drag (which writes the dragged
 /// photo's position and slot first) keeps the dragged order, and a photo returned to its
 /// container by undo or Back to template takes that container's place.
-fn main_positions(main: &[&Photo], rows: &HashMap<i64, Option<PlaceRow>>) -> Vec<(i64, i64)> {
+pub(crate) fn main_positions(
+    main: &[&Photo],
+    rows: &HashMap<i64, Option<PlaceRow>>,
+) -> Vec<(i64, i64)> {
     let slot = |p: &Photo| {
         rows.get(&p.id)
             .and_then(Option::as_ref)
@@ -939,23 +1051,52 @@ struct Moved {
 /// back at place `i` (positions only: no place row changes); a source outside that group or an
 /// `i` outside `1..=group length` → `invalid_value`; the same place → nothing changes.
 pub fn move_to(h: &HandAction<'_>, photo_id: i64, target: MoveTarget) -> Result<ReviewResult> {
-    let moved = move_photo(h, photo_id, &|_| Some(target))?;
+    let moved = move_photo(h, photo_id, &|_| Some(target), false)?;
     h.finish(moved.session_id, moved.step)
 }
 
-/// PH4a: the phone's classify. **To Main:** a Condition photo → Main at the end (as `ExtraEnd`); a
-/// photo in a template container → an extra at the end; an extra (any Main photo of an
-/// untemplated session) → nothing changes. **To Condition:** a Main photo → Condition at the end
-/// (as `ConditionEnd`); a Condition photo → nothing changes. Any other photo state →
-/// `invalid_value`. A container the photo left empty becomes the current shot of the active
-/// session (as Retake's), after the commit and before the announcement, so the phone's re-read
-/// sees both. One undo step "Move image"; undo does not restore the current shot (CS1: memory).
-pub fn classify_to(h: &HandAction<'_>, photo_id: i64, to: ClassifyTo) -> Result<ReviewResult> {
-    let moved = move_photo(h, photo_id, &|origin| match (to, origin) {
-        (ClassifyTo::Main, Whence::Extra) | (ClassifyTo::Condition, Whence::Condition) => None,
-        (ClassifyTo::Main, _) => Some(MoveTarget::ExtraEnd),
-        (ClassifyTo::Condition, _) => Some(MoveTarget::ConditionEnd),
-    })?;
+/// IA7 (`master_plan_corrections.md` §5 IA, CR21; book 06 amendment 2026-12-06): the one classify
+/// rule of the Mac (`photos_classify` through `psm_integrations::instant::classify`) and the phone
+/// (`POST /photos/<id>/classify`). To Main / to Condition:
+///
+/// | the photo is | → Main | → Condition |
+/// |---|---|---|
+/// | unreviewed (or denied) | Main's end, no slot | Condition's end |
+/// | in a shot | the extras' end; the shot empties and becomes the current shot (active session) | Condition's end; the same |
+/// | an extra | unchanged | Condition's end |
+/// | in Condition | the extras' end | unchanged |
+///
+/// One history step labelled by `label_classify`; one mirror-tag job. `Deleted` is
+/// `ReviewService::delete` and `Unreviewed` `ReviewService::classify`, as before.
+pub fn classify(h: &HandAction<'_>, photo_id: i64, to: Classification) -> Result<ReviewResult> {
+    let review = crate::services::review::ReviewService::new(h.store, h.clock, h.history);
+    let to = match to {
+        Classification::Deleted => return review.delete(photo_id),
+        Classification::Unreviewed => return review.classify(photo_id, to),
+        Classification::Main => ClassifyTo::Main,
+        Classification::Condition => ClassifyTo::Condition,
+    };
+    let photo = h.store.photo(photo_id)?;
+    if !photo.classification.is_ordered() {
+        // Unreviewed (or a denied photo brought back, P66's refusal included): the group's end.
+        return review.classify(
+            photo_id,
+            match to {
+                ClassifyTo::Main => Classification::Main,
+                ClassifyTo::Condition => Classification::Condition,
+            },
+        );
+    }
+    let moved = move_photo(
+        h,
+        photo_id,
+        &|origin| match (to, origin) {
+            (ClassifyTo::Main, Whence::Extra) | (ClassifyTo::Condition, Whence::Condition) => None,
+            (ClassifyTo::Main, _) => Some(MoveTarget::ExtraEnd),
+            (ClassifyTo::Condition, _) => Some(MoveTarget::ConditionEnd),
+        },
+        true,
+    )?;
     if let (Some(_), Some(container_id)) = (&moved.step, moved.emptied)
         && h.store.active_session_id()? == Some(moved.session_id)
     {
@@ -964,13 +1105,27 @@ pub fn classify_to(h: &HandAction<'_>, photo_id: i64, to: ClassifyTo) -> Result<
     h.finish(moved.session_id, moved.step)
 }
 
-/// The one transaction behind `move_to` and `classify_to`: reads the phone's model of the
-/// session, asks `choose` where the photo goes given where it is (`None` → nothing changes),
-/// and writes the result.
+/// PH4a: the phone's classify, now IA7's [`classify`] (to Main or to Condition).
+pub fn classify_to(h: &HandAction<'_>, photo_id: i64, to: ClassifyTo) -> Result<ReviewResult> {
+    classify(
+        h,
+        photo_id,
+        match to {
+            ClassifyTo::Main => Classification::Main,
+            ClassifyTo::Condition => Classification::Condition,
+        },
+    )
+}
+
+/// The one transaction behind `move_to` and `classify`: reads the phone's model of the session,
+/// asks `choose` where the photo goes given where it is (`None` → nothing changes), and writes
+/// the result. `classifying` (IA7): the step is labelled by `label_classify` and names the photo
+/// first (undo makes it the active photo, 06); else "Move image".
 fn move_photo(
     h: &HandAction<'_>,
     photo_id: i64,
     choose: &dyn Fn(Whence) -> Option<MoveTarget>,
+    classifying: bool,
 ) -> Result<Moved> {
     crate::services::retention::ensure_photo_not_cleared(h.store, photo_id)?;
     let at = h.clock.now_ms();
@@ -1186,17 +1341,42 @@ fn move_photo(
         let mut changed = (Vec::new(), Vec::new(), Vec::new());
         for ((id, b), a) in all.iter().zip(before).zip(after) {
             if b != a {
-                changed.0.push(*id);
-                changed.1.push(b);
-                changed.2.push(a);
+                // IA7: a classify names the classified photo first.
+                let at = if classifying && *id == photo_id {
+                    0
+                } else {
+                    changed.0.len()
+                };
+                changed.0.insert(at, *id);
+                changed.1.insert(at, b);
+                changed.2.insert(at, a);
             }
         }
+        let label = if classifying {
+            let moved = photos
+                .iter()
+                .find(|p| p.id == photo_id)
+                .expect("session photo");
+            let after = wanted.iter().find(|(id, ..)| *id == photo_id).map_or(
+                crate::services::history::Place {
+                    classification: moved.classification,
+                    position: moved.position,
+                },
+                |(_, class, _, position)| crate::services::history::Place {
+                    classification: *class,
+                    position: Some(*position),
+                },
+            );
+            crate::services::history::label_classify(
+                crate::services::history::photo_place(moved),
+                after,
+                1,
+            )
+        } else {
+            "Move image".into()
+        };
         step = Some(template_step(
-            "Move image".into(),
-            session_id,
-            &changed.0,
-            changed.1,
-            changed.2,
+            label, session_id, &changed.0, changed.1, changed.2,
         ));
         emptied = left_empty;
         Ok(())

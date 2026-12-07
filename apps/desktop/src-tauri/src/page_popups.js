@@ -62,7 +62,6 @@
       },
       focus: function () {},
       blur: function () {},
-      postMessage: function () {},
       document: { write: function () {}, writeln: function () {}, open: function () {}, close: function () {} },
     };
     Object.defineProperty(stand, 'location', {

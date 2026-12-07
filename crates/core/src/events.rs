@@ -73,6 +73,16 @@ pub enum AppEvent {
         product_ids: Vec<String>,
         access: bool,
     },
+    /// CR19 NR5, AX1: the camera did not take the picture of this capture (the helper's
+    /// `capture.not_exposed`); the Mac shows a toast. Nothing was recorded or moved.
+    CaptureNotTaken {
+        capture_id: String,
+    },
+    /// SX7, MF1 (CR23): a phone opened (`Some`) or left (`None`) the active session; emitted only
+    /// for a phone-origin action, after its switch returned; the Mac window follows.
+    PhoneOpenedSession {
+        session_id: Option<i64>,
+    },
 }
 
 /// `export_progress.state` (master plan §6.7).

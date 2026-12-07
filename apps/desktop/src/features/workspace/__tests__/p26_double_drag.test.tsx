@@ -6,6 +6,9 @@ import type { ItemDto_Serialize } from '@/services/bindings';
 import type { FileDropEvent, PhotoEvent, WorkspaceEvent } from '@/services/events';
 import type { Photo, SessionView } from '@/services/photos';
 
+/** CR22 IA3: the lane's request id `<page>-<n>`. */
+const REQUEST = expect.stringMatching(/^[a-z0-9]{8}-\d+$/);
+
 /** Handlers the app registered with the (mocked) Tauri event services, so a test can deliver events. */
 const delivered = vi.hoisted(() => ({
   workspace: [] as ((event: WorkspaceEvent) => void)[],
@@ -107,12 +110,15 @@ function photo(id: number, classification: Photo['classification'], extra: Parti
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
+    exposure_id: null,
     ...extra,
   };
 }
 
 function view(photos: Photo[], sessionId = SESSION): SessionView {
   return {
+    rev: 0,
     session: {
       id: sessionId,
       item_id: sessionId === 1 ? null : ITEM.id,
@@ -134,7 +140,7 @@ function view(photos: Photo[], sessionId = SESSION): SessionView {
   };
 }
 
-const reviewed = { sessions: [], active_photo_id: null };
+const reviewed = { sessions: [], active_photo_id: null, rev: 0 };
 
 /** Opens the workspace of `sessionId`; `getSessionView` answers with each view in turn, then keeps the last. */
 async function openWorkspace(views: SessionView[], sessionId = SESSION) {
@@ -206,7 +212,7 @@ async function releaseAt(from: Element, to: [number, number]) {
 const mainOrder = () => panelOrder(screen.getByRole('region', { name: 'Main images' }));
 const original = view([photo(1, 'main', { position: 1 }), photo(2, 'main', { position: 2 }), photo(5, 'main', { position: 3 })]);
 
-it('C2(a) two quick drags keep the latest optimistic order until the last command reloads', async () => {
+it('C2(a) two quick drags show the latest order at once; the reorders go one at a time (CR22: the session lane)', async () => {
   let resolve1!: (value: typeof reviewed) => void;
   let resolve2!: (value: typeof reviewed) => void;
   vi.mocked(reorderPhoto)
@@ -217,17 +223,17 @@ it('C2(a) two quick drags keep the latest optimistic order until the last comman
   layout({ '[data-photo-id="1"]': [0, 0], '[data-photo-id="2"]': [110, 0], '[data-photo-id="5"]': [0, 85] });
   await releaseAt(tile(1), [50, 122]);
   await releaseAt(tile(2), [50, 122]);
-  expect(vi.mocked(reorderPhoto).mock.calls).toEqual([[1, 3], [2, 2]]);
+  // IA1: the second waits for the first's answer; both show at once (IA2).
+  expect(vi.mocked(reorderPhoto).mock.calls).toEqual([[1, 3, REQUEST]]);
   expect(mainOrder()).toEqual([5, 2, 1]);
-  const callsAfterDrags = vi.mocked(getSessionView).mock.calls.length;
-  vi.mocked(getSessionView).mockResolvedValue(original);
+  // The Mac stored the first reorder.
+  vi.mocked(getSessionView).mockResolvedValue(view([photo(2, 'main', { position: 1 }), photo(5, 'main', { position: 2 }), photo(1, 'main', { position: 3 })]));
   await act(async () => { resolve1(reviewed); });
+  expect(vi.mocked(reorderPhoto).mock.calls).toEqual([[1, 3, REQUEST], [2, 2, REQUEST]]);
   expect(mainOrder()).toEqual([5, 2, 1]);
-  expect(vi.mocked(getSessionView).mock.calls.length).toBe(callsAfterDrags);
   vi.mocked(getSessionView).mockResolvedValue(view([
     photo(1, 'main', { position: 3 }), photo(2, 'main', { position: 2 }), photo(5, 'main', { position: 1 }),
   ]));
   await act(async () => { resolve2(reviewed); });
-  expect(vi.mocked(getSessionView).mock.calls.length).toBe(callsAfterDrags + 1);
   expect(mainOrder()).toEqual([5, 2, 1]);
 });

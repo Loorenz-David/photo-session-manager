@@ -6,7 +6,7 @@ type Props = {
   kicker: string;
   title: string;
   chip: string;
-  /** A template shot's photo: it lies over its template (the hold hint) and can be retaken. */
+  /** A template shot's photo: it can be retaken. */
   hasTemplate: boolean;
   /** The Mac has the photo's full-frame preview, so it can be reframed (PH6c); else Reframe waits and says why. */
   canReframe: boolean;
@@ -14,9 +14,6 @@ type Props = {
   onRetake: () => void;
   onReframe: () => void;
 };
-
-/** master_plan_live §6 (v1.3): how the template shows through a template shot's photo. */
-const HOLD_HINT = 'Hold to view template · slide sideways for overlay';
 
 /**
  * Book 10J LV-D21 (4), master_plan_live §5 PH10: the photo's details and actions, in a bottom sheet
@@ -37,7 +34,6 @@ export function PhotoDrawer({ open, kicker, title, chip, hasTemplate, canReframe
       </div>
       <div className="ph-photo-facts">
         <span className="ph-mono ph-ratio-chip" data-testid="ratio-chip">{chip}</span>
-        {hasTemplate && <span className="ph-photo-hint">{HOLD_HINT}</span>}
       </div>
       <div className="ph-item-actions">
         <span className="ph-mono ph-section">ACTIONS</span>

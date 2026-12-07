@@ -27,7 +27,7 @@ it('C3(b) a local match appears before the 300 ms shop request and the shop resu
   const shop = deferred<Item[]>();
   vi.mocked(searchItemsShop).mockReturnValue(shop.promise);
   render(<NewSessionDialog open onOpenChange={() => undefined} onOpened={() => undefined} />);
-  fireEvent.change(screen.getByLabelText('Search items by title or SKU'), { target: { value: 'ab' } });
+  fireEvent.change(screen.getByLabelText('Search items by title, SKU or barcode'), { target: { value: 'ab' } });
   await advance(ITEM_SEARCH_DEBOUNCE_MS);
   expect(screen.getByText('local A')).toBeInTheDocument();
   expect(screen.getByText('1 found · searching the shop…')).toBeInTheDocument();
@@ -48,7 +48,7 @@ it('C3(c) an older shop response cannot replace the newer query result', async (
   const latest = deferred<Item[]>();
   vi.mocked(searchItemsShop).mockImplementation(query => query === 'a' ? old.promise : latest.promise);
   render(<NewSessionDialog open onOpenChange={() => undefined} onOpened={() => undefined} />);
-  const input = screen.getByLabelText('Search items by title or SKU');
+  const input = screen.getByLabelText('Search items by title, SKU or barcode');
   fireEvent.change(input, { target: { value: 'a' } });
   await advance(SHOP_SEARCH_DEBOUNCE_MS);
   expect(searchItemsShop).toHaveBeenCalledWith('a');
@@ -68,7 +68,7 @@ it('C3(c) NewSessionDialog hides completed shop hits as soon as a new shop query
   const latest = deferred<Item[]>();
   vi.mocked(searchItemsShop).mockImplementation(query => query === 'a' ? Promise.resolve([item(0, 'shop A', 'linked')]) : latest.promise);
   render(<NewSessionDialog open onOpenChange={() => undefined} onOpened={() => undefined} />);
-  const input = screen.getByLabelText('Search items by title or SKU');
+  const input = screen.getByLabelText('Search items by title, SKU or barcode');
   fireEvent.change(input, { target: { value: 'a' } });
   await advance(SHOP_SEARCH_DEBOUNCE_MS);
   expect(screen.getByText('shop A')).toBeInTheDocument();

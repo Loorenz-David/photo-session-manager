@@ -10,6 +10,9 @@ const delivered = vi.hoisted(() => ({
   workspace: [] as ((event: WorkspaceEvent) => void)[],
   photoAdded: [] as ((event: PhotoEvent) => void)[],
   fileDrop: [] as ((event: FileDropEvent) => void)[],
+  /** CR21 IA8: the window's one `session_rev` listener (made once per file, so never cleared). */
+  revisions: [] as ((event: { session_id: number; rev: number }) => void)[],
+  rev: 100,
 }));
 
 vi.mock('@/services/photos', () => ({
@@ -35,6 +38,10 @@ vi.mock('@/services/sessions', async importOriginal => ({
 vi.mock('@/services/items', () => ({ searchItems: vi.fn(), searchItemsShop: vi.fn(async () => []), nextSku: vi.fn(), createItem: vi.fn(), adoptItem: vi.fn(), listItemTypes: vi.fn(async () => { throw { code: 'no_integration' }; }), refreshItem: vi.fn() }));
 vi.mock('@/services/camera', () => ({ cameraStatus: vi.fn(), cameraRetry: vi.fn() }));
 vi.mock('@/services/events', () => ({
+  onSessionRev: vi.fn(async (handler: (event: { session_id: number; rev: number }) => void) => {
+    delivered.revisions.push(handler);
+    return () => undefined;
+  }),
   onSessionsChanged: vi.fn(async () => () => undefined),
   onCameraStatus: vi.fn(async () => () => undefined),
   onWorkspaceEvents: vi.fn(async (handler: (event: WorkspaceEvent) => void) => {
@@ -77,6 +84,9 @@ import {
 } from '@/services/photos';
 import { activateSession, activeSession, deactivateSession, listSessions } from '@/services/sessions';
 
+/** CR21 IA3: the session lane sends each review action and undo/redo with its request id `<page>-<n>`. */
+const REQUEST = expect.stringMatching(/^[a-z0-9]{8}-\d+$/);
+
 // jsdom lacks these browser APIs, which cmdk, Radix and dnd-kit use.
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -102,6 +112,12 @@ if (!('PointerEvent' in window)) {
 }
 
 const SESSION = 5;
+
+/** A change on the Mac as the window hears it (CR21 IA4, IA8): the event, and the session's signal with the next revision. */
+function announce(event: WorkspaceEvent) {
+  delivered.workspace.forEach(handler => handler(event));
+  delivered.revisions.forEach(handler => handler({ session_id: event.session_id, rev: ++delivered.rev }));
+}
 const ITEM: ItemDto_Serialize = { id: 50, sku: 'OAK-1', folder_key: 'OAK-1', barcode: null, item_type: 'Chair', title: 'Oak chair', origin: 'local', external_id: null, created_at: 0, updated_at: 0 };
 
 function photo(id: number, classification: Photo['classification'], extra: Partial<Photo> = {}): Photo {
@@ -119,12 +135,16 @@ function photo(id: number, classification: Photo['classification'], extra: Parti
     source: 'capture',
     integrity: 'ok',
     upload_state: null,
+    quick_preview_path: null,
+    exposure_id: null,
     ...extra,
   };
 }
 
 function view(photos: Photo[], sessionId = SESSION): SessionView {
   return {
+    /** The fake Mac answers at the session's current revision, ≥ every signal it sent (IA8). */
+    get rev() { return delivered.rev; },
     session: {
       id: sessionId,
       item_id: sessionId === 1 ? null : ITEM.id,
@@ -166,7 +186,7 @@ function sessionRow(id: number, title: string, status: SessionStatusResponse = '
   };
 }
 
-const reviewed = { sessions: [], active_photo_id: null };
+const reviewed = { sessions: [], active_photo_id: null, rev: 0 };
 
 /** Opens the workspace of `sessionId`; `getSessionView` answers with each view in turn, then keeps the last. */
 async function openWorkspace(views: SessionView[], sessionId = SESSION) {
@@ -257,21 +277,21 @@ describe('C1 review keys and the next unreviewed photo', () => {
     await openWorkspace([view([photo(1, 'unreviewed')])]);
     press('a');
     await waitFor(() => expect(classifyPhoto).toHaveBeenCalledTimes(1));
-    expect(classifyPhoto).toHaveBeenCalledWith(1, 'main');
+    expect(classifyPhoto).toHaveBeenCalledWith(1, 'main', REQUEST);
   });
 
   it('C1(b) C classifies it into Condition', async () => {
     await openWorkspace([view([photo(1, 'unreviewed')])]);
     press('c');
     await waitFor(() => expect(classifyPhoto).toHaveBeenCalledTimes(1));
-    expect(classifyPhoto).toHaveBeenCalledWith(1, 'condition');
+    expect(classifyPhoto).toHaveBeenCalledWith(1, 'condition', REQUEST);
   });
 
   it('C1(c) ⌫ deletes it', async () => {
     await openWorkspace([view([photo(1, 'unreviewed')])]);
     press('Backspace');
     await waitFor(() => expect(deletePhoto).toHaveBeenCalledTimes(1));
-    expect(deletePhoto).toHaveBeenCalledWith(1);
+    expect(deletePhoto).toHaveBeenCalledWith(1, REQUEST);
   });
 
   it('C1(d) after each action the earliest-captured remaining unreviewed photo opens', async () => {
@@ -289,7 +309,7 @@ describe('C1 review keys and the next unreviewed photo', () => {
     await waitFor(() => expect(activeTile()).toBe(12));
 
     press('a');
-    await waitFor(() => expect(classifyPhoto).toHaveBeenLastCalledWith(12, 'main'));
+    await waitFor(() => expect(classifyPhoto).toHaveBeenLastCalledWith(12, 'main', REQUEST));
     await waitFor(() => expect(activeTile()).toBe(9));
   });
 });
@@ -301,12 +321,12 @@ describe('Candidate C9 a capture arriving in the open session (ch04 S-C)', () =>
     await openWorkspace([view([first]), view([first, arrived])]);
     expect(activeTile()).toBe(1);
 
-    await act(async () => delivered.workspace.forEach(handler => handler({ kind: 'photo_added', photo_id: 2, session_id: SESSION })));
+    await act(async () => announce({ kind: 'photo_added', photo_id: 2, session_id: SESSION }));
     await waitFor(() => expect(activeTile()).toBe(2));
 
     press('c');
     await waitFor(() => expect(classifyPhoto).toHaveBeenCalledTimes(1));
-    expect(classifyPhoto).toHaveBeenCalledWith(2, 'condition');
+    expect(classifyPhoto).toHaveBeenCalledWith(2, 'condition', REQUEST);
   });
 });
 
@@ -344,7 +364,7 @@ describe('C2 undo', () => {
   });
 
   it('C2(b) ⌘Z at 6 000 ms, after the toast has gone, undoes and makes the restored photo active', async () => {
-    vi.mocked(historyUndo).mockResolvedValue({ label: 'Delete 01', direction: 'undone', sessions: [], active_photo_id: 1 });
+    vi.mocked(historyUndo).mockResolvedValue({ label: 'Delete 01', direction: 'undone', sessions: [], active_photo_id: 1, rev: 0 });
     await openWorkspace([view([p, q]), view([q]), view([p, q])]);
     vi.useFakeTimers();
     press('Backspace');
@@ -365,18 +385,18 @@ describe('C2 undo', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(historyUndo).toHaveBeenCalledTimes(1);
-    expect(historyUndo).toHaveBeenCalledWith(SESSION);
+    expect(historyUndo).toHaveBeenCalledWith(SESSION, REQUEST);
     expect(activeTile()).toBe(1);
   });
 
   it('C2(c) the toast Undo button undoes', async () => {
-    vi.mocked(historyUndo).mockResolvedValue({ label: 'Delete 01', direction: 'undone', sessions: [], active_photo_id: 1 });
+    vi.mocked(historyUndo).mockResolvedValue({ label: 'Delete 01', direction: 'undone', sessions: [], active_photo_id: 1, rev: 0 });
     await openWorkspace([view([p, q]), view([q]), view([p, q])]);
     press('Backspace');
     const deleted = await screen.findByText('Photo denied · Undo ⌘Z');
     fireEvent.click(within(deleted.closest('[data-sonner-toast]')!).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(historyUndo).toHaveBeenCalledTimes(1));
-    expect(historyUndo).toHaveBeenCalledWith(SESSION);
+    expect(historyUndo).toHaveBeenCalledWith(SESSION, REQUEST);
   });
 });
 
@@ -395,7 +415,7 @@ describe('C3 stage: Original / Adjusted', () => {
     await openWorkspace([view([pending]), view([{ ...pending, adjusted_preview_path: '/previews/1/adjusted-2.jpg' }])]);
     expect(screen.queryByAltText('Adjusted')).toBeNull();
 
-    await act(async () => delivered.workspace.forEach(handler => handler({ kind: 'photo_changed', photo_id: 1, session_id: SESSION })));
+    await act(async () => announce({ kind: 'photo_changed', photo_id: 1, session_id: SESSION }));
 
     const adjusted = await screen.findByAltText('Adjusted');
     expect(adjusted).toHaveAttribute('src', 'asset:///previews/1/adjusted-2.jpg');
@@ -446,7 +466,7 @@ describe('C4 order, reorder and groups', () => {
     await openWorkspace([view([a, b, c])]);
     layout({ '[data-photo-id="1"]': [0, 0], '[data-photo-id="2"]': [110, 0], '[data-photo-id="5"]': [0, 85] });
     await drag(tile(1), [50, 122]);
-    await waitFor(() => expect(reorderPhoto).toHaveBeenCalledWith(1, 3));
+    await waitFor(() => expect(reorderPhoto).toHaveBeenCalledWith(1, 3, REQUEST));
     expect(classifyPhoto).not.toHaveBeenCalled();
   });
 
@@ -454,7 +474,7 @@ describe('C4 order, reorder and groups', () => {
     await openWorkspace([view([a, b, d])]);
     layout({ '[data-photo-id="1"]': [0, 0], '[data-photo-id="2"]': [110, 0], '[data-photo-id="4"]': [0, 300] });
     await drag(tile(4), [50, 37]);
-    await waitFor(() => expect(classifyPhoto).toHaveBeenCalledWith(4, 'main'));
+    await waitFor(() => expect(classifyPhoto).toHaveBeenCalledWith(4, 'main', REQUEST));
     expect(reorderPhoto).not.toHaveBeenCalled();
   });
 
@@ -493,7 +513,7 @@ describe('C5 Unassigned workspace', () => {
     fireEvent.click(tile(2), { metaKey: true });
     layout({ '[data-photo-id="1"]': [0, 0], '[data-photo-id="2"]': [110, 0], '[data-session-id="7"]': [400, 0] }, [100, 40]);
     await drag(tile(1), [450, 20]);
-    await waitFor(() => expect(movePhotos).toHaveBeenCalledWith([1, 2], 7));
+    await waitFor(() => expect(movePhotos).toHaveBeenCalledWith([1, 2], 7, REQUEST));
   });
 
   it('C5(c) a published session row is not a drop target', async () => {
@@ -508,7 +528,7 @@ describe('C5 Unassigned workspace', () => {
 
   it('C5(d) "Assign product" then picking an item assigns the Unassigned set to it', async () => {
     vi.mocked(searchItems).mockResolvedValue([ITEM]);
-    vi.mocked(assignUnassigned).mockResolvedValue({ sessions: [], active_photo_id: null });
+    vi.mocked(assignUnassigned).mockResolvedValue({ sessions: [], active_photo_id: null, rev: 0 });
     await openUnassigned([]);
     fireEvent.click(screen.getByRole('button', { name: 'Assign product' }));
     fireEvent.change(await screen.findByLabelText('Search items by title or SKU'), { target: { value: 'Oak' } });
@@ -547,7 +567,7 @@ describe('C8 photo menu', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy to session…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Copy to session' });
     fireEvent.click(await within(dialog).findByText('Oak chair'));
-    await waitFor(() => expect(copyPhotos).toHaveBeenCalledWith([1], 7));
+    await waitFor(() => expect(copyPhotos).toHaveBeenCalledWith([1], 7, REQUEST));
   });
 });
 

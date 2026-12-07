@@ -461,6 +461,7 @@ fn suggestion(
                     provenance: Provenance::Integration,
                     review: None,
                 }),
+                ai_evidence: None,
                 updated_at: PUBLISH_NOW_MS,
             })
         })

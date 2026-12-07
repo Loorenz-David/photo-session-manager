@@ -7,6 +7,7 @@ import type { LensEvent, PageEvent, ZoomAction } from '@/services/search';
 
 vi.mock('@/services/search', () => ({
   openSearchWindow: vi.fn(async () => undefined),
+  openSearchWindowOnUrl: vi.fn(async () => undefined),
   placeBrowser: vi.fn(async () => undefined),
   goTo: vi.fn(async () => undefined),
   browserStep: vi.fn(async () => undefined),
@@ -35,7 +36,7 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), err
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }));
 
 import { SearchWindow, tabLabel, type SearchTab } from '@/features/search/SearchWindow';
-import { FIT, keepInside, zoomAround } from '@/features/search/ZoomablePhoto';
+import { FIT, keepInside, zoomAround } from '@/components/zoom/zoom';
 import { getForm } from '@/services/attributes';
 import { getSessionView } from '@/services/photos';
 import * as search from '@/services/search';
@@ -56,7 +57,7 @@ function photo(id: number): Photo {
   return {
     id, session_id: SESSION, classification: 'main', position: id, captured_at: id, original_preview_path: null, adjusted_preview_path: `/p/${id}.jpg`, thumbnail_path: null,
     composition: { photo_id: id, kind: 'normal', shape: '1:1', orientation: 'named', quarter_turns: 0, flip: 'none', straighten: 0, rect: null, frame: null, frame_source: null, origin: 'default', revision: 0, state: 'ok', review_reason: null, updated_at: 0 },
-    orientation: null, source: 'capture', integrity: 'ok', upload_state: null,
+    orientation: null, source: 'capture', integrity: 'ok', upload_state: null, quick_preview_path: null, exposure_id: null,
   };
 }
 function def(key: string, label: string): Definition {
@@ -67,12 +68,13 @@ function field(definition: Definition): FormField {
 }
 const FIELDS = [field(def('custom.designer', 'Designer')), field(def('custom.manufacturer', 'Manufacturer'))];
 const VIEW: SessionView = {
+  rev: 0,
   session: { id: SESSION, item_id: ITEM_ID, published_at: null, published_seq: 0, change_seq: 0, dirty: false, last_activity_at: 0, created_at: 0, arranged_at: null, photo_count: 2, unreviewed_count: 0, main_count: 2, condition_count: 0, publish: null, changes: null },
   item: { id: ITEM_ID, sku: 'VF-0042', folder_key: 'VF-0042', barcode: null, item_type: 'Sideboard', title: 'Teak sideboard', origin: 'local', external_id: null, created_at: 0, updated_at: 0 },
   photos: [photo(11), photo(12)],
 };
 
-type Handlers = { page: (e: PageEvent) => void; lens: (e: LensEvent) => void; photo: (id: number) => void; zoom?: (a: ZoomAction) => void };
+type Handlers = { page: (e: PageEvent) => void; lens: (e: LensEvent) => void; photo: (id: number) => void; openUrl?: (url: string) => void; zoom?: (a: ZoomAction) => void };
 let handlers: Handlers;
 
 beforeEach(() => {
@@ -92,6 +94,21 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+it('cr2_c6a_url_route_opens_one_page_tab_without_lens', async () => {
+  render(<SearchWindow sessionId={SESSION} initialPhotoId={11} initialUrl="https://www.pamono.se/x" />);
+  await waitFor(() => expect(search.goTo).toHaveBeenCalledWith(SESSION, 1, 'https://www.pamono.se/x'));
+  expect(search.startLens).not.toHaveBeenCalled();
+  expect(screen.getAllByRole('tab', { name: /pamono|New search/i })).toHaveLength(1);
+});
+
+it('cr2_c6b_open_url_event_adds_a_current_tab', async () => {
+  await renderWindow();
+  act(() => handlers.openUrl?.('https://a.se/p'));
+  await waitFor(() => expect(search.goTo).toHaveBeenCalledWith(SESSION, 2, 'https://a.se/p'));
+  expect(screen.getAllByRole('tab')).toHaveLength(2);
+  expect(screen.getAllByRole('tab')[1]).toHaveAttribute('aria-selected', 'true');
 });
 
 async function renderWindow() {
@@ -206,7 +223,7 @@ it('a18_the_pinned_photo_zooms_with_the_wheel_and_double_click_fits_it_again', a
   await renderWindow();
   const zoomable = screen.getByTestId('zoomable-photo');
   expect(zoomable).toHaveAttribute('data-zoom', '1.00');
-  fireEvent.wheel(zoomable, { deltaY: -200, clientX: 10, clientY: 10 });
+  fireEvent.wheel(zoomable, { deltaY: -200, ctrlKey: true, clientX: 10, clientY: 10 });
   await waitFor(() => expect(Number(zoomable.getAttribute('data-zoom'))).toBeGreaterThan(1.2));
   expect(screen.getByRole('button', { name: 'Fit the photo' })).toBeInTheDocument();
   fireEvent.doubleClick(zoomable);

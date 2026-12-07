@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { Search, X } from 'lucide-react';
 import { useDebounced } from '@/lib/keyboard';
+import { rememberRows, revisionedLoad } from '@/lib/instant/changes';
 import { onSessionsChanged } from '@/services/events';
 import { listSessions } from '@/services/sessions';
 import { Thumb } from '@/features/sessions/HoverPreview';
@@ -47,26 +48,30 @@ function SessionDropRow({ row }: { row: SessionRow }) {
 export function SessionsPanel({ currentSessionId, onClose }: { currentSessionId: number; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<SessionRow[]>([]);
-  const [version, setVersion] = useState(0);
   const debounced = useDebounced(query.trim(), 200);
+  const load = useRef<() => Promise<void>>(async () => undefined);
 
   useEffect(() => {
     let alive = true;
-    listSessions({ filter: 'all', query: debounced || null })
+    load.current = () => listSessions({ filter: 'all', query: debounced || null })
       .then(list => {
         if (!alive) return;
+        rememberRows(list.groups.flatMap(group => group.rows));
         setRows(list.groups.flatMap(group => group.rows).filter(row => row.id !== currentSessionId));
       })
       .catch(() => undefined);
+    void load.current();
     return () => {
       alive = false;
     };
-  }, [debounced, currentSessionId, version]);
+  }, [debounced, currentSessionId]);
 
+  // IA8: at most one read in flight and one more after it, however many sessions changed meanwhile.
   useEffect(() => {
     let stop: (() => void) | undefined;
     let alive = true;
-    onSessionsChanged(() => setVersion(current => current + 1))
+    const follower = revisionedLoad(() => load.current());
+    onSessionsChanged(rev => follower.offer(rev))
       .then(unlisten => {
         if (alive) stop = unlisten;
         else unlisten();
@@ -74,6 +79,7 @@ export function SessionsPanel({ currentSessionId, onClose }: { currentSessionId:
       .catch(() => undefined);
     return () => {
       alive = false;
+      follower.stop();
       stop?.();
     };
   }, []);

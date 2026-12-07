@@ -7,18 +7,20 @@ import type { NoteObservation, ProductNote } from '@/services/writer';
 vi.mock('@/services/writer', () => ({ writerNote: vi.fn(), writerLookAgain: vi.fn() }));
 
 import { ResearchPanel } from '@/features/form/ResearchPanel';
+import { FormPhotosProvider } from '@/features/form/FormPhotos';
+import { photo } from './cr3_fixture';
 import { writerLookAgain, writerNote } from '@/services/writer';
 
 const SESSION = 9;
 
-function observation(ref: string, text: string, owner: boolean, photo: string | null = null): NoteObservation {
-  return { ref, original: text, text, keys: [], photo, owner, decisions: [], in_writer_input: true };
+function observation(ref: string, text: string, owner: boolean, photo: string | null = null, photo_id: number | null = null): NoteObservation {
+  return { ref, original: text, text, keys: [], photo, photo_id, owner, decisions: [], in_writer_input: true };
 }
 function note(extra: Partial<ProductNote> = {}): ProductNote {
   return { observations: [], research_saw: [], stale_main: false, stale_condition: false, missing_main: false, ...extra };
 }
 const panel = () =>
-  render(<ResearchPanel sessionId={SESSION} status={null} fields={[]} focusKey={null} onFocus={() => undefined} onRun={async () => undefined} onAcceptAll={async () => undefined} onClose={() => undefined} />);
+  render(<FormPhotosProvider photos={[photo(31, 'condition', 1)]}><ResearchPanel sessionId={SESSION} status={null} fields={[]} focusKey={null} onFocus={() => undefined} onRun={async () => undefined} onAcceptAll={async () => undefined} onClose={() => undefined} /></FormPhotosProvider>);
 
 beforeEach(() => {
   vi.mocked(writerLookAgain).mockResolvedValue({ queued: true, reason: null });
@@ -29,7 +31,7 @@ it('w1_c14a lists every observation and marks only the owner decision', async ()
   vi.mocked(writerNote).mockResolvedValue(note({
     observations: [
       observation('p1.1', 'Wood: Teak (owner\'s decision)', true),
-      observation('c1.1', 'Scratch on the left arm', false, 'condition photo 1'),
+      observation('c1.1', 'Scratch on the left arm', false, '[photo C1]', 31),
     ],
   }));
   panel();
@@ -40,7 +42,9 @@ it('w1_c14a lists every observation and marks only the owner decision', async ()
   expect(items[0]).toHaveTextContent('Wood: Teak (owner\'s decision)');
   expect(within(items[0]).getByText('Your decision')).toBeInTheDocument();
   expect(items[1]).toHaveTextContent('Scratch on the left arm');
-  expect(items[1]).toHaveTextContent('condition photo 1');
+  // CR3 (PM5): the observation's condition photo is a chip with its form number.
+  expect(items[1].querySelector('[data-photo-chip]')).toHaveTextContent('C1');
+  expect(items[1].textContent).not.toContain('condition photo');
   expect(within(items[1]).queryByText('Your decision')).toBeNull();
   expect(writerNote).toHaveBeenCalledWith(SESSION);
 });

@@ -28,7 +28,8 @@ bool CameraSession::sdk_init(EventSink& log) {
   // can crash, so crlab initializes exactly once per process.
   int64_t t0 = monotonic_ms();
   bool ok = SDK::Init(0);
-  log.emit("sdk.init", Fields().boolean("success", ok).num("duration_ms", monotonic_ms() - t0).str("sdk_version", sdk_version()));
+  log.emit("sdk.init", Fields().boolean("success", ok).num("duration_ms", monotonic_ms() - t0).str("sdk_version", sdk_version())
+                           .str("build", CRLAB_BUILD_ID));  // HC2: which helper binary this is
   g_sdk_initialized = ok;
   return ok;
 }

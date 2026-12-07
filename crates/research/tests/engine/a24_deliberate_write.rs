@@ -48,6 +48,7 @@ fn reviewed(
         ai_reason: status.map(|_| "Earlier reason.".to_owned()),
         ai_sources: status.map(|_| vec!["https://example.test/a".to_owned()]),
         ai_prior: None,
+        ai_evidence: None,
         updated_at: h.now(),
     };
     h.put(&row);

@@ -7,7 +7,7 @@ import type { SessionResearch } from '@/services/research';
 
 vi.mock('@/services/sessions', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/sessions')>()),
-  listSessions: vi.fn(), sessionsPage: vi.fn(),
+  listSessions: vi.fn(), sessionRow: vi.fn(), sessionsPage: vi.fn(),
   arrangeNext: vi.fn(),
   previewUrl: (path: string) => `asset://${path}`,
 }));
@@ -27,7 +27,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), loading: v
 import { Header } from '@/features/shell/Header';
 import { SessionsPage } from '@/features/sessions/SessionsPage';
 import { nextToReview, showsNextToReview } from '@/features/sessions/reviewQueue';
-import { listSessions, sessionsPage } from '@/services/sessions';
+import { listSessions, sessionRow, sessionsPage } from '@/services/sessions';
 import { answerFromList } from '@/features/sessions/__tests__/pageFromList';
 import { researchOverview } from '@/services/research';
 
@@ -52,6 +52,7 @@ const LIST: SessionList = { groups: [{ label: 'Today', rows: [row(4, 'Desk'), ro
 beforeEach(() => {
   answerFromList(sessionsPage, listSessions);
   vi.mocked(listSessions).mockResolvedValue(LIST);
+  vi.mocked(sessionRow).mockImplementation(async id => LIST.groups.flatMap(group => group.rows).find(row => row.id === id) ?? null);
   vi.mocked(researchOverview).mockResolvedValue([research(4, 'to_review', 3), research(3, 'researching'), research(2, 'to_review', 1)]);
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });

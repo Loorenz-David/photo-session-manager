@@ -225,6 +225,9 @@ test('lv9_c8e_swipes_stack_while_the_mac_answers', async () => {
   // Before any answer: both are gone, and after 207 there is no photo to show.
   expect(keys(dock())).toEqual(['p201', 's11', 's13', 'p202', 'free']);
   expect(screen.queryByTestId('preview')).toBeNull();
+  // CR13 PL4: the actions go to the Mac one at a time: the second when the first is answered.
+  expect(env.mac.allPosts()).toEqual([['/photos/203/delete', { session_id: 7 }]]);
+  await env.mac.release();
   expect(env.mac.allPosts()).toEqual([['/photos/203/delete', { session_id: 7 }], ['/photos/207/delete', { session_id: 7 }]]);
 });
 
@@ -284,15 +287,17 @@ test('lv9_c9c_a_drop_then_a_swipe_stack_in_two_steps', async () => {
   expect(previewed()).toBe('205');
   swipe(0, -120);
   await advance(0);
-  expect(env.mac.allPosts()).toEqual([
-    ['/photos/202/move', { session_id: 7, target: { kind: 'extra_insert', index: 3 } }],
-    ['/photos/205/classify', { session_id: 7, to: 'condition' }],
-  ]);
+  // CR13 PL4: one at a time: the classify goes when the move is answered.
+  expect(env.mac.allPosts()).toEqual([['/photos/202/move', { session_id: 7, target: { kind: 'extra_insert', index: 3 } }]]);
   env.mac.view = { session: session(s => {
     s.extras = [image(206), image(202)];
     s.condition = [image(203), image(207), image(208), image(205)];
   }) };
   await env.mac.release();
+  expect(env.mac.allPosts()).toEqual([
+    ['/photos/202/move', { session_id: 7, target: { kind: 'extra_insert', index: 3 } }],
+    ['/photos/205/classify', { session_id: 7, to: 'condition' }],
+  ]);
   expect(seen()).toEqual([
     frame(...D_GIVEN),
     frame(...D_DROPPED),

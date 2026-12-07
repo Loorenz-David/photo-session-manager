@@ -22,7 +22,10 @@ use crate::{
         events::EventSink,
         store::{Store, StoreTx},
     },
-    services::health::HealthService,
+    services::{
+        health::HealthService,
+        quick_pictures::{QuickPictures, adopt_for_exposure},
+    },
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -69,6 +72,20 @@ pub struct LedgerService {
     pub capture_root: Arc<dyn Fn() -> Option<PathBuf> + Send + Sync>,
     pub shared: Arc<LedgerShared>,
     pub current_shots: Arc<crate::services::current_shot::CurrentShots>,
+    /// QP1 (CR14): the live view hub whose newest frame is kept at each exposure.
+    pub live: Option<Arc<crate::services::live_view::LiveViewHub>>,
+    /// QP2 (CR14): `<data root>/quick`, where the quick pictures are written.
+    pub quick_folder: PathBuf,
+}
+
+/// QP1 (CR14): holds the binding's events until the quick picture is stored, so the first read
+/// a `SessionChanged` starts already shows it (one event, as without a quick picture).
+#[derive(Default)]
+struct HeldEvents(Mutex<Vec<crate::events::AppEvent>>);
+impl EventSink for HeldEvents {
+    fn emit(&self, event: crate::events::AppEvent) {
+        locked(&self.0).push(event);
+    }
 }
 
 /// One file on its way to its final path.
@@ -579,18 +596,55 @@ impl CaptureSink for LedgerService {
         let _worker = locked(&self.shared.worker);
         let session_id = self.store.active_session_id()?;
         let at = e.at;
+        let created_at = self.clock.now_ms();
+        let held = HeldEvents::default();
         let id = self.current_shots.bind_exposure(
             self.store.as_ref(),
-            self.events.as_ref(),
+            &held,
             &NewExposure {
                 capture_id: e.capture_id.map(|c| c.0),
                 exposed_at: at,
                 initiated: e.initiated,
                 session_id,
-                created_at: self.clock.now_ms(),
+                created_at,
                 shot: None,
             },
+            e.requested_at,
         )?;
+        // QP6 at each new exposure, then QP1: the hub's newest frame becomes this exposure's.
+        let quick = QuickPictures::new(self.store.clone(), self.quick_folder.clone());
+        if let Err(error) = quick.sweep(created_at) {
+            tracing::warn!(target: "psm::camera", %error, "quick.sweep_failed");
+        }
+        let frame = self.live.as_ref().and_then(|hub| hub.newest());
+        if let Some(kept) = quick.keep(id, frame.as_deref(), created_at) {
+            // QP4 for a late match (LR1): the photo already exists; it takes the frame now.
+            match adopt_for_exposure(self.store.as_ref(), id, &kept) {
+                Ok(photos) => {
+                    for photo in photos {
+                        // QF5 (CR16): the late-matched photo's row records it.
+                        if let Err(error) = crate::services::quick_framing::carry(
+                            self.store.as_ref(),
+                            created_at,
+                            id,
+                            photo.id,
+                        ) {
+                            tracing::warn!(target: "psm::camera", %error, "quick.carry_failed exposure={id}");
+                        }
+                        held.emit(crate::events::AppEvent::PhotoChanged {
+                            photo_id: photo.id,
+                            session_id: photo.session_id,
+                        });
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(target: "psm::camera", %error, "quick.frame_failed exposure={id}");
+                }
+            }
+        }
+        for event in std::mem::take(&mut *locked(&held.0)) {
+            self.events.emit(event);
+        }
         Ok(id)
     }
     fn delivery(&self, d: Delivery) -> Result<DeliveryOutcome> {
@@ -605,6 +659,12 @@ impl CaptureSink for LedgerService {
     }
     /// A no-op in P44: P46 computes `transfer_active` itself.
     fn transfer_in_progress(&self, _source: Link, _active: bool) {}
+    /// CR19 NR5: no row, no binding, no advance; the Mac is told (AX1's toast).
+    fn capture_not_taken(&self, capture_id: &crate::domain::camera::CaptureId) {
+        self.events.emit(crate::events::AppEvent::CaptureNotTaken {
+            capture_id: capture_id.0.clone(),
+        });
+    }
 }
 
 impl CompletedNames for LedgerService {

@@ -70,7 +70,7 @@ impl<'a> TemplatesService<'a> {
         }
         Ok(())
     }
-    fn copy_example(&self, template_id: i64, source: &Path) -> Result<String> {
+    pub(crate) fn copy_example(&self, template_id: i64, source: &Path) -> Result<String> {
         let file = format!("{}.jpg", uuid::Uuid::new_v4());
         let dest = self.folder.join(template_id.to_string()).join(&file);
         match self.imaging.thumbnail(source, &dest, 1600) {
@@ -124,8 +124,12 @@ impl<'a> TemplatesService<'a> {
         let (t, old) = self
             .store
             .template_container_remove(container_id, self.clock.now_ms())?;
-        if let Some(old) = old {
-            fs::remove_file(self.folder.join(template_id.to_string()).join(old))?;
+        // OP4 (CR20): the sets' own copies of the shot go with it.
+        for old in old {
+            let path = self.folder.join(template_id.to_string()).join(old);
+            if path.exists() {
+                fs::remove_file(path)?;
+            }
         }
         Ok(self.present(t))
     }
@@ -149,7 +153,11 @@ impl<'a> TemplatesService<'a> {
             .map(|t| self.present(t))
     }
     pub fn container_presets_set(&self, container_id: i64, presets: Presets) -> Result<Template> {
-        if presets.zoom > 80 || presets.shape == Some(Shape::Free) {
+        if presets.zoom > 80
+            || presets.shape == Some(Shape::Free)
+            || presets.frame_position.x > 100
+            || presets.frame_position.y > 100
+        {
             return Err(Error::InvalidValue("preset is out of range".into()));
         }
         self.store

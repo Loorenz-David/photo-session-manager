@@ -10,11 +10,12 @@ export type EditMenuEvent = { action: 'undo' | 'redo' };
 export async function historyGet(sessionId: number): Promise<HistoryState> {
   return unwrap(await commands.historyGet(sessionId));
 }
-export async function historyUndo(sessionId: number): Promise<HistoryOutcome> {
-  return unwrap(await commands.historyUndo(sessionId));
+/** IA11: undo and redo answer the session's revision; `requestId` (IA3) makes a repeat act once. */
+export async function historyUndo(sessionId: number, requestId?: string): Promise<HistoryOutcome> {
+  return unwrap(await commands.historyUndo(sessionId, requestId ?? null));
 }
-export async function historyRedo(sessionId: number): Promise<HistoryOutcome> {
-  return unwrap(await commands.historyRedo(sessionId));
+export async function historyRedo(sessionId: number, requestId?: string): Promise<HistoryOutcome> {
+  return unwrap(await commands.historyRedo(sessionId, requestId ?? null));
 }
 export async function editMenuSet(undo: string | null, redo: string | null): Promise<void> {
   unwrap(await commands.editMenuSet(undo, redo));

@@ -12,10 +12,13 @@
 #include <string>
 #include <vector>
 
+#include "crlab/reach.hpp"
 #include "crlab/json_log.hpp"
 #include "crlab/transport.hpp"
 
 namespace crlab {
+
+class ShutterControl;
 
 struct DiscoveredCamera {
   int index = -1;
@@ -78,6 +81,7 @@ struct LiveViewState { bool ok=false; int64_t status=-1, quality=-1, protocol=-1
 enum class LvPull { Ok, NotUpdated, Error, Unsupported };
 struct LiveViewFrame {
   LvPull status=LvPull::Error; uint32_t sdk_error=0; int64_t pull_ms=0;
+  int64_t pull_us=0;  // LM1: GetLiveViewImageInfo + GetLiveViewImage, steady clock
   uint32_t frame_no=0; std::vector<uint8_t> jpeg;
 };
 struct FocusState {
@@ -117,17 +121,19 @@ class CameraSession {
   PropertyReadResult read_properties(Fields& out, bool all = false);
   PropertyReadResult read_ftp_status(Fields& out);
 
-  // Remote shutter. capture_id is echoed in events for ledger correlation.
-  // af=true: half-press (S1 lock), wait for the camera's AF status (focused /
-  // not focused, up to af_timeout_ms), full press, release, S1 unlock —
-  // the RemoteCli "af_shutter" sequence. af=false: full press/release only.
+  // Remote shutter. capture_id is echoed in events for ledger correlation. CR19: decided by the
+  // session's ShutterControl — on a held focus the press without focusing (FH3, pressed again with
+  // focusing once when no exposure came, NR2); otherwise (af=0 without a hold, or af=1) the
+  // half-press, the AF verdict wait (up to af_timeout_ms), the press, S1 unlock 1 s later. Returns
+  // after the exposure or `capture.not_exposed` (NR3).
   CaptureResult capture(const std::string& capture_id, bool af = false, int af_timeout_ms = 3000);
+  // CR19: the focus hold, the shutter and the exposure association of this session.
+  ShutterControl& shutter();
 
   LiveViewState live_view_state();
   LiveViewFrame pull_live_view_frame();
   FocusState focus_state();
   bool set_focus_point(int x, int y, int64_t* verify_ms, uint32_t* sdk_error);
-  std::string autofocus(int timeout_ms, int64_t* duration_ms, uint32_t* s1_error);
   std::vector<FocusFrame> focus_frames(bool* ok);
   void cancel_autofocus();
   void resume_autofocus();
@@ -174,6 +180,8 @@ class SdkCameraAdapter : public CameraAdapter {
   CameraSession& session() { return session_; }
   void set_usb_serial_hint(const std::string& serial) { usb_serial_hint_ = serial; }
   void set_before_disconnect(std::function<void()> fn) { before_disconnect_ = std::move(fn); }
+  // DF1 (CR12): the reach check run before a cached (`direct-ip:`) Wi-Fi connect; `reach` by default.
+  void set_reach(ReachProbe probe) { reach_ = std::move(probe); }
 
  private:
   // Connect sequence after a successful session connect (R-I19): SetSaveInfo(save_dir), then the
@@ -187,6 +195,7 @@ class SdkCameraAdapter : public CameraAdapter {
   std::vector<DiscoveredCamera> last_found_;
   std::string usb_serial_hint_;
   std::function<void()> before_disconnect_;
+  ReachProbe reach_ = reach;
 };
 
 // Host diagnostics (no SDK): processes known to compete for the camera.

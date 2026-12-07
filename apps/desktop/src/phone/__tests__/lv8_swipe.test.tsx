@@ -151,8 +151,9 @@ test('lv8_c6a_left_on_a_condition_image_denies_it_and_shows_the_next', async () 
   const env = await openPreview(X.c1);
   expect(kicker()).toBe('CONDITION 01');
   swipe(-120, 0);
-  // At once: before the Mac has answered anything.
-  expect(kicker()).toBe('CONDITION 02');
+  // At once: before the Mac has answered anything. CR13 PL1: the Preview reads the view shown, where
+  // 203 is gone, so 207 is the first Condition image.
+  expect(kicker()).toBe('CONDITION 01');
   expect(photo().getAttribute('src')).toContain('/photos/207/preview');
   await advance(0);
   expect(env.mac.allPosts()).toEqual([['/photos/203/delete', { session_id: 7 }]]);

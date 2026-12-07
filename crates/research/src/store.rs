@@ -4,7 +4,10 @@
 use psm_core::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::domain::{RunState, RunTrigger};
+use crate::{
+    domain::{RunState, RunTrigger},
+    spending::Source,
+};
 
 pub(crate) fn db(error: rusqlite::Error) -> Error {
     Error::InvalidData(error.to_string())
@@ -70,6 +73,17 @@ CREATE TABLE IF NOT EXISTS research_calls (
     redaction_hit INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS research_calls_run ON research_calls(run_id, stage, unit_key);
+CREATE TABLE IF NOT EXISTS research_call_costs (
+    id INTEGER PRIMARY KEY,
+    call_id INTEGER UNIQUE,
+    run_id INTEGER,
+    session_id INTEGER,
+    deleted_session INTEGER,
+    source TEXT NOT NULL,
+    stage TEXT,
+    started_at INTEGER NOT NULL,
+    cost_micro_usd INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS research_outbound (
     id INTEGER PRIMARY KEY,
     run_id INTEGER NOT NULL,
@@ -319,6 +333,36 @@ pub fn add_run_cost(conn: &Connection, id: i64, micro_usd: i64) -> Result<()> {
     Ok(())
 }
 
+/// SP2 v2: the call's ledger row, upserted from the call and its run: `(call_id, run_id,
+/// session_id = the run's, source = SP3 of the run's trigger, stage, started_at, cost)`; a row
+/// already there only takes the new cost. The row outlives the call record (retention) and the
+/// session (Delete session detaches it, SP2A).
+pub fn record_call_cost(conn: &Connection, call_id: i64) -> Result<()> {
+    let trigger: Option<String> = conn
+        .query_row(
+            "SELECT r.trigger FROM research_calls c JOIN research_runs r ON r.id=c.run_id \
+             WHERE c.id=?1",
+            [call_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    let source = trigger
+        .as_deref()
+        .and_then(RunTrigger::parse)
+        .map_or(Source::Research, Source::of);
+    conn.execute(
+        "INSERT INTO research_call_costs\
+         (call_id,run_id,session_id,source,stage,started_at,cost_micro_usd) \
+         SELECT c.id, r.id, r.session_id, ?2, c.stage, c.started_at, c.cost_micro_usd \
+         FROM research_calls c LEFT JOIN research_runs r ON r.id=c.run_id WHERE c.id=?1 \
+         ON CONFLICT(call_id) DO UPDATE SET cost_micro_usd=excluded.cost_micro_usd",
+        params![call_id, source.as_str()],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
 /// One `research_calls` row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CallRow {
@@ -482,10 +526,11 @@ pub fn open_calls(conn: &Connection, run_id: i64) -> Result<Vec<CallRow>> {
         .collect())
 }
 
-/// `(started_at, cost)` of every call, for today's spend (MC-A8).
-pub fn call_costs(conn: &Connection) -> Result<Vec<(i64, i64)>> {
+/// `(started_at, cost)` of every ledger row (detached included), for today's spend (MC-A8, SP4
+/// v2: the rows the spending report reads).
+pub fn ledger_costs(conn: &Connection) -> Result<Vec<(i64, i64)>> {
     let mut stmt = conn
-        .prepare("SELECT started_at,cost_micro_usd FROM research_calls")
+        .prepare("SELECT started_at,cost_micro_usd FROM research_call_costs")
         .map_err(db)?;
     let rows = stmt
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
@@ -745,7 +790,13 @@ pub fn calls_started_by(conn: &Connection, cutoff: i64) -> Result<Vec<CallRow>> 
         .map_err(db)
 }
 
+/// Deletes a call record (retention); SP2A v2 (a): its ledger row stays, detached from the call.
 pub fn delete_call(conn: &Connection, id: i64) -> Result<()> {
+    conn.execute(
+        "UPDATE research_call_costs SET call_id=NULL WHERE call_id=?1",
+        [id],
+    )
+    .map_err(db)?;
     conn.execute("DELETE FROM research_calls WHERE id=?1", [id])
         .map_err(db)?;
     Ok(())

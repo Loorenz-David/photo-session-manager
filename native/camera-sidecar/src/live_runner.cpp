@@ -8,6 +8,7 @@
 
 #include "crlab/camera.hpp"
 #include "crlab/liveview.hpp"
+#include "crlab/shutter_control.hpp"
 
 namespace crlab {
 
@@ -34,9 +35,20 @@ struct LiveRunner::Impl {
     }
     return off==bytes.size();
   }
+  // LM1: the window's fps keeps today's computation (forwarded frames since the previous line).
+  LiveStats stats;
+  int64_t stats_at=0; uint64_t prev_frames=0;
+  void emit_stats(int64_t now,bool final) {
+    uint64_t f=pacer.frames();
+    int64_t span=now-stats_at;
+    double fps=span>0?static_cast<double>(f-prev_frames)*1000.0/span:0.0;
+    // LM1a: the window is a named local, so its fields outlive the merge.
+    Fields window=stats.window(now,final);
+    log.emit("liveview.stats",stats_event_fields(epoch,pacer,fps,window));
+    prev_frames=f; stats_at=now;
+  }
   void pull() {
-    int64_t next=monotonic_ms(); int64_t stats_at=next;
-    uint64_t prev_frames=0,prev_repeats=0,prev_errors=0;
+    int64_t next=monotonic_ms(); stats_at=next; prev_frames=0; stats.reset(epoch,next);
     while (!stream_stop) {
       int64_t now=monotonic_ms();
       if (now<next) { std::this_thread::sleep_for(std::chrono::milliseconds(std::min<int64_t>(5,next-now))); continue; }
@@ -44,20 +56,17 @@ struct LiveRunner::Impl {
       PullKind kind=frame.status==LvPull::Ok?PullKind::Ok:frame.status==LvPull::NotUpdated?PullKind::NotUpdated:
                     frame.status==LvPull::Unsupported?PullKind::Unsupported:PullKind::Error;
       now=monotonic_ms(); auto decision=pacer.on_pull(kind,frame.frame_no,frame.jpeg,frame.sdk_error,now);
+      stats.on_pull(kind,frame.sdk_error,frame.pull_us,decision.forward,frame.frame_no,frame.jpeg.size(),now);
       next=decision.next_ms;
       if (decision.stop) { log.emit("liveview.unavailable",Fields().str("reason","sdk")); break; }
       if (decision.forward) {
         auto dims=FrameRecord::jpeg_size(frame.jpeg);
+        if (stats.size_changed(dims.first,dims.second))
+          log.emit("liveview.frame_size",Fields().unum("epoch",epoch).unum("width",dims.first).unum("height",dims.second));
         FrameRecord record{epoch,frame.frame_no,dims.first,dims.second,std::move(frame.jpeg)};
         auto bytes=record.encode(); if (!bytes.empty()) slot.put(std::move(bytes));
       }
-      if (now-stats_at>=10000) {
-        uint64_t f=pacer.frames(),r=pacer.repeats(),e=pacer.errors();
-        log.emit("liveview.stats",Fields().unum("epoch",epoch).unum("frames",f).unum("repeats",r)
-                 .unum("errors",e).dbl("fps",static_cast<double>(f-prev_frames)*1000.0/(now-stats_at)));
-        prev_frames=f;prev_repeats=r;prev_errors=e;stats_at=now;
-        (void)prev_repeats;(void)prev_errors;
-      }
+      if (stats.due(now)) emit_stats(now,false);
     }
   }
   void sender() {
@@ -105,23 +114,13 @@ struct LiveRunner::Impl {
       auto job=focus_queue.take(std::chrono::milliseconds(25));
       if (stop) break;
       if (job) {
+        // CR19 (FH1, FH2): the control ends a hold, sets the point, focuses and may keep the focus.
         action.lock_focus();
-        int64_t start=monotonic_ms(),point_ms=0,af_ms=0; uint32_t err=0;
-        auto state=session.focus_state();
-        if (!focus_area_movable(state.focus_area,state.focus_area>=0,state.af_position_writable)) {
-          log.emit("focus.result",Fields().str("cmd_id",job->cmd_id).num("x",job->x).num("y",job->y)
-                   .str("af","skipped").boolean("point_set",false).str("refused","focus_area_not_movable")
-                   .num("point_ms",0).num("af_ms",0).num("total_ms",monotonic_ms()-start));
-        } else {
-          bool point=session.set_focus_point(job->x,job->y,&point_ms,&err);
-          std::string af="skipped";
-          if (point && job->af && !stop) af=session.autofocus(3000,&af_ms,&err);
-          log.emit("focus.result",Fields().str("cmd_id",job->cmd_id).num("x",job->x).num("y",job->y)
-                   .str("af",af).boolean("point_set",point).num("point_ms",point_ms)
-                   .num("af_ms",af_ms).num("total_ms",monotonic_ms()-start));
-        }
+        session.shutter().run_focus(*job,&stop);
         action.unlock();
       }
+      // FH2: a hold that timed out or that a callback marked is let go here, under ActionLock.
+      if (session.shutter().tick_due()) { action.lock_focus(); session.shutter().tick(); action.unlock(); }
       int64_t now=monotonic_ms();
       if (now-focus_at>=250) { emit_focus_frames(); focus_at=now; }
       if (now-exposure_at>=1000) { emit_exposure(); exposure_at=now; }
@@ -153,6 +152,10 @@ void LiveRunner::stop(const std::string& reason) {
   if (impl_->pull_thread.joinable()) impl_->pull_thread.join();
   if (impl_->sender_thread.joinable()) impl_->sender_thread.join();
   if (impl_->focus_thread.joinable()) impl_->focus_thread.join();
+  // FH2 `live_stopped`: every path that stops the live view lets go of a held focus (no focus job
+  // can start a new one once the focus thread is joined).
+  impl_->action.lock_capture(); impl_->session.shutter().end_hold("live_stopped"); impl_->action.unlock();
+  if (impl_->streaming) impl_->emit_stats(monotonic_ms(),true);  // LM1: the last window before the stop
   if (impl_->streaming) impl_->log.emit("liveview.stopped",Fields().unum("epoch",impl_->epoch).str("reason",reason)
                                   .unum("frames",impl_->pacer.frames()).unum("repeats",impl_->pacer.repeats())
                                   .unum("errors",impl_->pacer.errors()));
