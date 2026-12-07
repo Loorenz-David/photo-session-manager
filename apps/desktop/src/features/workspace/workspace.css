@@ -220,7 +220,7 @@ body > .dimension-stage { position: fixed; z-index: 40; }
 .dimension-stage-notes p { margin: 0; }
 .dimension-stage-reason[data-state='needs_points'], .dimension-stage-reason[data-state='needs_check'] { color: var(--warn); }
 .dimension-stage-style { color: var(--muted); }
-.dimension-stage-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: var(--space-2) var(--space-3) var(--space-3); }
+.dimension-stage-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; justify-content: center; gap: 6px; padding: var(--space-2) var(--space-3) var(--space-3); }
 .dimension-stage-actions button { padding: 5px 12px; border-radius: 6px; font-size: var(--text-sm); }
 .dimension-stage-actions button[data-primary] { background: var(--color-text); color: var(--color-bg); border-color: transparent; }
 .place-points { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -314,6 +314,19 @@ body > .dimension-stage { position: fixed; z-index: 40; }
 .guide-number { width: 64px; }
 .guide-end { display: flex; align-items: center; gap: 8px; }
 .guide-floor { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); white-space: nowrap; }
+
+/* IC2 GS.9 — Settings → Dimensions with the template's sets (the set bar reuses Shooting templates' `set-bar`). */
+.guide-set-note { margin: 0; font-size: var(--text-sm); }
+.guide-faded { opacity: .55; border-style: dashed; }
+.guide-segment button[data-mark="changed"], .guide-segment button[data-mark="added"] { box-shadow: inset 0 -2px 0 var(--color-accent); }
+.shot-picker { display: flex; flex-direction: column; gap: 10px; max-height: 70vh; overflow: auto; }
+.shot-picker-group { display: flex; flex-direction: column; gap: 6px; }
+.shot-picker-group h4 { margin: 0; }
+.shot-picker-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.shot-picker-shot { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid var(--hair); border-radius: var(--r); background: transparent; text-align: left; cursor: pointer; }
+.shot-picker-shot[aria-pressed="true"] { outline: 2px solid var(--color-accent); }
+.shot-picker-shot:hover, .shot-picker-shot:focus-visible { background: var(--color-surface); }
+.shot-picker-name { font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ID3 U3 — Settings → Illustrator (design page §6). */
 .illustrator-settings { max-width: 720px; }

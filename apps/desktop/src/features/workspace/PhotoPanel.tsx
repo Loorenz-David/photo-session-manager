@@ -14,6 +14,7 @@ import { TemplateWarning } from './TemplateWarning';
 
 type PhotoPanelProps = TileHandlers & {
   photos: readonly Photo[];
+  photoChoice?: number;
   templateView?: TemplateView | null;
   /** The session shown (defaults to the photos' session). */
   sessionId?: number;
@@ -28,7 +29,7 @@ type PhotoPanelProps = TileHandlers & {
 };
 
 /** The photo panel (NOTES.md §Screens 4): Main images (unreviewed shown after Main), then Condition. */
-export function PhotoPanel({ photos, templateView, sessionId, onTemplateBack, onTemplateShiftBack, onFold, onImport, sessionsOpen, onToggleSessions, ...handlers }: PhotoPanelProps) {
+export function PhotoPanel({ photos, photoChoice = 0, templateView, sessionId, onTemplateBack, onTemplateShiftBack, onFold, onImport, sessionsOpen, onToggleSessions, ...handlers }: PhotoPanelProps) {
   const [infoOpen, setInfoOpen] = useState(false);
   const session = sessionId ?? photos[0]?.session_id;
   const back = onTemplateBack ?? (async () => { if (session !== undefined) await templateBack(session); });
@@ -74,7 +75,7 @@ export function PhotoPanel({ photos, templateView, sessionId, onTemplateBack, on
           </h3>
           <PhotoGrid group="condition" photos={order.condition} variant="grid" incoming={templateView?.templated ? templateView.incoming.filter(entry => entry.container_id == null) : undefined} {...handlers} />
         </section>
-        {session !== undefined && <DimensionsStrip sessionId={session} photos={photos} />}
+        {session !== undefined && <DimensionsStrip sessionId={session} photos={photos} photoChoice={photoChoice} />}
       </div>
       </TemplateDiffersContext.Provider>
       {templateView?.templated && <TemplateInfoDialog view={templateView} open={infoOpen} onOpenChange={setInfoOpen} />}

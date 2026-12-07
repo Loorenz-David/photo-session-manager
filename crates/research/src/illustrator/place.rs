@@ -78,6 +78,51 @@ pub fn view_lines(guide: &DimensionGuide, view_id: i64) -> Vec<GuideLine> {
     lines
 }
 
+/// GS.7: the canonical text of a view's effective lines, `[{line_id, dimension_id, spec}]` in
+/// order; compared with the one stored at the illustration's last compose.
+pub fn lines_snapshot(lines: &[GuideLine]) -> String {
+    Json::Array(
+        lines
+            .iter()
+            .map(|l| json!({"line_id": l.id, "dimension_id": l.dimension_id, "spec": l.spec}))
+            .collect(),
+    )
+    .to_string()
+}
+
+/// GS.7: the lines snapshot of the (session, view) illustration at its last compose (`''` when
+/// written before IC2, or no row).
+pub fn stored_lines_snapshot(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+) -> Result<String> {
+    Ok(conn
+        .query_row(
+            "SELECT lines_snapshot FROM illustrations WHERE session_id=?1 AND view_id=?2",
+            rusqlite::params![session_id, view_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?
+        .unwrap_or_default())
+}
+
+/// GS.7: stores the lines snapshot of the (session, view) illustration.
+pub fn store_lines_snapshot(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+    snapshot: &str,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE illustrations SET lines_snapshot=?3 WHERE session_id=?1 AND view_id=?2",
+        rusqlite::params![session_id, view_id, snapshot],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
 /// The field key a line shows.
 pub fn line_key(guide: &DimensionGuide, line: &GuideLine) -> Option<String> {
     guide

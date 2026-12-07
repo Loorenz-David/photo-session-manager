@@ -145,6 +145,7 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
   const [pending, setPending] = useState<readonly Entry[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeId, setActiveIdState] = useState<number | null>(null);
+  const [photoChoice, setPhotoChoice] = useState(0);
   const [mode, setMode] = useState<ViewMode>('adjusted');
   const [selection, setSelection] = useState<ReadonlySet<number>>(new Set());
   const activeRef = useRef<number | null>(null);
@@ -164,6 +165,7 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
   const setActiveId = useCallback((id: number | null) => {
     activeRef.current = id;
     setActiveIdState(id);
+    setPhotoChoice(count => count + 1);
   }, []);
 
   // The stored parts, each read by revision (IA8's reading rule; SY3). CR22 (IA8 view cache): a session this window
@@ -706,6 +708,7 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     photos,
     active,
     activeId,
+    photoChoice,
     setActiveId,
     mode,
     toggleMode,

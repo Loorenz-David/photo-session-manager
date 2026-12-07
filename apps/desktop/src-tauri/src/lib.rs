@@ -3405,9 +3405,19 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::dimension_guide::dimension_guide_view_update,
         commands::dimension_guide::dimension_guide_view_remove,
         commands::dimension_guide::dimension_guide_views_reorder,
+        commands::dimension_guide::dimension_guide_line_add,
         commands::dimension_guide::dimension_guide_line_set,
         commands::dimension_guide::dimension_guide_line_remove,
         commands::dimension_guide::dimension_guide_reference_remove,
+        commands::dimension_guide::dimension_guide_set_get,
+        commands::dimension_guide::dimension_guide_set_leave_out,
+        commands::dimension_guide::dimension_guide_set_restore,
+        commands::dimension_guide::dimension_guide_set_dimension_add,
+        commands::dimension_guide::dimension_guide_set_view_add,
+        commands::dimension_guide::dimension_guide_set_view_update,
+        commands::dimension_guide::dimension_guide_set_line_add,
+        commands::dimension_guide::dimension_guide_set_line_set,
+        commands::dimension_guide::dimension_guide_shots,
         commands::illustrations::illustrations_list,
         commands::illustrations::illustration_approve,
         commands::illustrations::illustration_unapprove,
@@ -5673,9 +5683,19 @@ mod w1_writer_command_tests {
                 commands::dimension_guide::dimension_guide_view_update,
                 commands::dimension_guide::dimension_guide_view_remove,
                 commands::dimension_guide::dimension_guide_views_reorder,
+                commands::dimension_guide::dimension_guide_line_add,
                 commands::dimension_guide::dimension_guide_line_set,
                 commands::dimension_guide::dimension_guide_line_remove,
                 commands::dimension_guide::dimension_guide_reference_remove,
+                commands::dimension_guide::dimension_guide_set_get,
+                commands::dimension_guide::dimension_guide_set_leave_out,
+                commands::dimension_guide::dimension_guide_set_restore,
+                commands::dimension_guide::dimension_guide_set_dimension_add,
+                commands::dimension_guide::dimension_guide_set_view_add,
+                commands::dimension_guide::dimension_guide_set_view_update,
+                commands::dimension_guide::dimension_guide_set_line_add,
+                commands::dimension_guide::dimension_guide_set_line_set,
+                commands::dimension_guide::dimension_guide_shots,
                 commands::illustrations::illustrations_list,
                 commands::illustrations::illustration_approve,
                 commands::illustrations::illustration_unapprove,
@@ -5737,11 +5757,49 @@ mod w1_writer_command_tests {
                 json!({"itemType": "Chair", "ids": [1]}),
             ),
             (
+                "dimension_guide_line_add",
+                json!({"viewId": 1, "dimensionId": 1}),
+            ),
+            (
                 "dimension_guide_line_set",
                 json!({"viewId": 1, "dimensionId": 1, "spec": spec}),
             ),
             ("dimension_guide_line_remove", json!({"id": 1})),
             ("dimension_guide_reference_remove", json!({"viewId": 1})),
+            // IC2 (§4.6 amended): the set edits and the shot picker.
+            (
+                "dimension_guide_set_get",
+                json!({"itemType": "Chair", "setId": 1}),
+            ),
+            (
+                "dimension_guide_set_leave_out",
+                json!({"setId": 1, "entity": "dimension", "id": 1}),
+            ),
+            (
+                "dimension_guide_set_restore",
+                json!({"setId": 1, "entity": "dimension", "id": 1}),
+            ),
+            (
+                "dimension_guide_set_dimension_add",
+                json!({"setId": 1, "attributeKey": "width"}),
+            ),
+            (
+                "dimension_guide_set_view_add",
+                json!({"setId": 1, "name": "Top", "containerId": null, "detailOf": null}),
+            ),
+            (
+                "dimension_guide_set_view_update",
+                json!({"setId": 1, "viewId": 1, "name": "Side", "containerId": null}),
+            ),
+            (
+                "dimension_guide_set_line_add",
+                json!({"setId": 1, "viewId": 1, "dimensionId": 1}),
+            ),
+            (
+                "dimension_guide_set_line_set",
+                json!({"setId": 1, "viewId": 1, "dimensionId": 1, "spec": spec}),
+            ),
+            ("dimension_guide_shots", json!({"itemType": "Chair"})),
             ("illustrations_list", json!({"sessionId": s})),
             ("illustration_approve", json!({"id": 1})),
             ("illustration_unapprove", json!({"id": 1})),
@@ -6226,5 +6284,21 @@ mod lv2_tests {
         ] {
             assert!(bindings.contains(name), "missing {name}");
         }
+    }
+}
+
+#[cfg(test)]
+mod ic1_guide_error_test {
+    #[test]
+    fn ic1_c8b_taken_place_command_error_code_and_data() {
+        let error = crate::commands::items::CommandError::from(psm_core::Error::LinePlaceTaken {
+            side: "bottom".into(),
+            row: 0,
+            line_id: 17,
+        });
+        assert_eq!(error.code, "line_place_taken");
+        assert_eq!(error.data.get("side").unwrap(), "bottom");
+        assert_eq!(error.data.get("row").unwrap(), "0");
+        assert_eq!(error.data.get("line_id").unwrap(), "17");
     }
 }

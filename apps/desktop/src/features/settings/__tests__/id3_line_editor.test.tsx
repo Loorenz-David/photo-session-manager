@@ -8,7 +8,7 @@ vi.mock('@/services/dimensionGuide', () => ({
   dimensionGuideGet: vi.fn(), dimensionGuideFields: vi.fn(), dimensionGuideDimensionAdd: vi.fn(), dimensionGuideDimensionUpdate: vi.fn(),
   dimensionGuideDimensionUsage: vi.fn(), dimensionGuideDimensionRemove: vi.fn(), dimensionGuideDimensionsReorder: vi.fn(),
   dimensionGuideViewAdd: vi.fn(), dimensionGuideViewUpdate: vi.fn(), dimensionGuideViewRemove: vi.fn(), dimensionGuideViewsReorder: vi.fn(),
-  dimensionGuideLineSet: vi.fn(), dimensionGuideLineRemove: vi.fn(), dimensionGuideReferenceRemove: vi.fn(),
+  dimensionGuideLineAdd: vi.fn(), dimensionGuideLineSet: vi.fn(), dimensionGuideLineRemove: vi.fn(), dimensionGuideReferenceRemove: vi.fn(),
 }));
 vi.mock('@/services/illustrations', () => ({
   illustrationReferenceRender: vi.fn(async (viewId: number, highlight: number | null) => `/data/illustrations/render/ref-${viewId}-${highlight ?? 'none'}.webp`),
@@ -18,7 +18,7 @@ vi.mock('@/services/templates', () => ({ getTemplate: vi.fn(), listTemplates: vi
 vi.mock('@/services/items', () => ({ listItemTypes: vi.fn().mockResolvedValue([]) }));
 vi.mock('@/services/sessions', () => ({ previewUrl: (path: string) => `asset://${path}` }));
 
-import { dimensionGuideFields, dimensionGuideGet, dimensionGuideLineRemove, dimensionGuideLineSet } from '@/services/dimensionGuide';
+import { dimensionGuideFields, dimensionGuideGet, dimensionGuideLineAdd, dimensionGuideLineRemove, dimensionGuideLineSet } from '@/services/dimensionGuide';
 import { illustrationReferenceRender } from '@/services/illustrations';
 import { getTemplate, listTemplates } from '@/services/templates';
 import { choose, chooseValue, optionsOf } from '@/test/select';
@@ -212,15 +212,15 @@ it('id3_c10c_direction_follows_the_segment_on_a_two_name_line', async () => {
   expect(lastSpec()).toEqual([1, 3, SPOTS]);
 });
 
-it('id3_c11a_add_line_offers_only_dimensions_not_in_the_view_and_adds_outer_edges_bottom', async () => {
+it('id3_c11a_add_line_offers_only_dimensions_not_in_the_view_and_uses_guide_placement', async () => {
   await show();
   const add = screen.getByRole('combobox', { name: 'Add line' });
   expect(add).toHaveTextContent('＋ Add line');
   expect(await optionsOf(add)).toEqual(['Seat height']);
-  vi.mocked(dimensionGuideLineSet).mockResolvedValueOnce({ ...guide(), lines: [...guide().lines, line(104, 4, EXTENT)] });
+  vi.mocked(dimensionGuideLineAdd).mockResolvedValueOnce({ ...guide(), lines: [...guide().lines, line(104, 4, { ...EXTENT, side: 'right' })] });
   await chooseValue(add, '4');
-  await waitFor(() => expect(dimensionGuideLineSet).toHaveBeenCalledTimes(1));
-  expect(lastSpec()).toEqual([1, 4, { rule: 'extent', side: 'bottom', row: 0, direction: 'straight', flip: false }]);
+  await waitFor(() => expect(dimensionGuideLineAdd).toHaveBeenCalledTimes(1));
+  expect(dimensionGuideLineAdd).toHaveBeenCalledWith(1, 4);
   await waitFor(() => expect(lineRow(104)).toHaveAttribute('data-selected', 'true'));
 });
 

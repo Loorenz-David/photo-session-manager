@@ -684,12 +684,15 @@ fn id2_c27c_render_highlight_without_numbers() {
         0,
         "no highlight colour when nothing is highlighted"
     );
+    // The numbers are drawn in the house palette's TEXT `#5C5550` (IC1, LS); ±8 per channel
+    // keeps the drawing's palette blends out.
+    const TEXT: [u8; 3] = [0x5C, 0x55, 0x50];
     let ink = |path: &std::path::Path| {
         image::open(path)
             .unwrap()
             .to_rgba8()
             .pixels()
-            .filter(|p| p[3] > 0 && p[0] < 80 && p[1] < 80 && p[2] < 80)
+            .filter(|p| p[3] > 0 && (0..3).all(|i| p[i].abs_diff(TEXT[i]) <= 8))
             .count()
     };
     assert!(

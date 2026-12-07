@@ -78,8 +78,9 @@ impl ResearchService {
             .research_transaction(|tx| store::drawing(tx.conn(), drawing_id))
     }
 
-    fn guide_of_item(&self, item_id: i64) -> Result<DimensionGuide> {
-        self.store.dimension_guide_get(&self.item_type(item_id)?)
+    /// GS.6: the session's effective guide.
+    fn guide_of_session(&self, session_id: i64) -> Result<DimensionGuide> {
+        self.effective_guide(session_id)
     }
 
     fn illustrations_changed(&self, session_id: i64) {
@@ -110,11 +111,20 @@ impl ResearchService {
     fn store_redrawn(
         &self,
         row: &Illustration,
+        lines: &[GuideLine],
         old_webp: Option<String>,
         reason: &str,
     ) -> Result<()> {
-        self.store
-            .research_transaction(|tx| store::put_illustration(tx.conn(), row).map(|_| ()))?;
+        self.store.research_transaction(|tx| {
+            store::put_illustration(tx.conn(), row)?;
+            // GS.7: the lines this compose drew.
+            place::store_lines_snapshot(
+                tx.conn(),
+                row.session_id,
+                row.view_id,
+                &place::lines_snapshot(lines),
+            )
+        })?;
         if let Some(old) = old_webp.filter(|old| row.webp_sha.as_deref() != Some(old.as_str())) {
             self.forget_files(&[old])?;
         }
@@ -182,6 +192,90 @@ impl ResearchService {
         Ok(out)
     }
 
+    /// GS.7: whether the view's effective lines differ from those of the illustration's last
+    /// compose (`''`, written before IC2, counts as equal).
+    fn lines_differ(&self, row: &Illustration, lines: &[GuideLine]) -> Result<bool> {
+        let stored = self.store.research_transaction(|tx| {
+            place::stored_lines_snapshot(tx.conn(), row.session_id, row.view_id)
+        })?;
+        Ok(!stored.is_empty() && stored != place::lines_snapshot(lines))
+    }
+
+    /// GS.7 (b): every delivered illustration whose view's effective lines changed (the set in
+    /// use changed) has its lines placed again on the stored drawing (rule lines on the
+    /// silhouette, a `spots` line from its human points or the spots already answered for the
+    /// drawing) and its WebP recomposed with no call, approval kept. When a `spots` line has
+    /// neither, one `place` run is queued (DI4's spots call) and the snapshot is written then, so
+    /// the scan never queues it again. With `illustrator.auto` off nothing is queued (08D §5.2):
+    /// the view is recomposed with that spot unplaced (`needs_points`) and its snapshot written.
+    /// Returns whether any illustration changed.
+    pub(crate) fn redraw_lines(
+        &self,
+        session_id: i64,
+        item_id: i64,
+        guide: &DimensionGuide,
+    ) -> Result<bool> {
+        let rows = self
+            .store
+            .research_transaction(|tx| store::illustrations(tx.conn(), session_id))?;
+        let mut changed = false;
+        for row in rows {
+            if row.webp_sha.is_none()
+                || !matches!(
+                    row.state,
+                    IllustrationState::ToCheck
+                        | IllustrationState::NeedsCheck
+                        | IllustrationState::NeedsPoints
+                )
+                || !guide.views.iter().any(|v| v.id == row.view_id)
+            {
+                continue;
+            }
+            let lines = place::view_lines(guide, row.view_id);
+            if !self.lines_differ(&row, &lines)? {
+                continue;
+            }
+            let Some(drawing) = self.drawing_row(&row)? else {
+                continue;
+            };
+            let cleared =
+                place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
+            let spots = self.latest_spots(session_id, drawing.source_photo_id, &cleared)?;
+            let human = place::human_points(&row.human_points);
+            let unanswered = place::needed_spots(&lines, &human)
+                .into_iter()
+                .any(|name| !spots.contains_key(&name));
+            // 08D §5.2: with `auto` off nothing starts a run; the view is recomposed below with
+            // no call, the unanswered spot left unplaced (`needs_points` "Show where …", Place
+            // points on the card), and its snapshot written so value redraws (DI5.7) go on.
+            if unanswered && self.illustrator_settings().auto {
+                self.store.research_transaction(|tx| {
+                    place::store_lines_snapshot(
+                        tx.conn(),
+                        session_id,
+                        row.view_id,
+                        &place::lines_snapshot(&lines),
+                    )
+                })?;
+                self.queue_illustrate(
+                    session_id,
+                    item_id,
+                    IllustratorJob {
+                        photo_id: drawing.source_photo_id,
+                        kind: RunKind::Place,
+                        note: None,
+                    },
+                )?;
+                continue;
+            }
+            let placed = place::place_lines(&cleared.silhouette, &lines, &spots, &human);
+            let redrawn = self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
+            self.store_redrawn(&redrawn, &lines, row.webp_sha.clone(), "lines")?;
+            changed = true;
+        }
+        Ok(changed)
+    }
+
     /// DI5.7: every delivered illustration of the session whose shown values changed is
     /// recomposed from its stored drawing and geometry (no call). Returns whether any changed.
     pub(crate) fn redraw_values(&self, session_id: i64, guide: &DimensionGuide) -> Result<bool> {
@@ -200,10 +294,18 @@ impl ResearchService {
             {
                 continue;
             }
+            // GS.7 (c): a view the set in use leaves out keeps its illustration as it is.
+            if !guide.views.iter().any(|v| v.id == row.view_id) {
+                continue;
+            }
             let Some(drawing) = self.drawing_row(&row)? else {
                 continue;
             };
             let lines = place::view_lines(guide, row.view_id);
+            // GS.7 (b): lines that differ wait for their `place` run; it composes the values too.
+            if self.lines_differ(&row, &lines)? {
+                continue;
+            }
             let keys: Vec<String> = lines
                 .iter()
                 .filter_map(|l| place::line_key(guide, l))
@@ -221,7 +323,7 @@ impl ResearchService {
                 place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
             let placed = place::placements_from_geometry(&row.geometry, &lines);
             let redrawn = self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
-            self.store_redrawn(&redrawn, row.webp_sha.clone(), "values")?;
+            self.store_redrawn(&redrawn, &lines, row.webp_sha.clone(), "values")?;
             changed = true;
         }
         Ok(changed)
@@ -286,7 +388,7 @@ impl ResearchService {
         let Some(item_id) = self.session_item(session_id)? else {
             return Ok(empty);
         };
-        let guide = self.guide_of_item(item_id)?;
+        let guide = self.guide_of_session(session_id)?;
         empty.item_type = guide.item_type.clone();
         let (rows, open, drawings) = self.store.research_transaction(|tx| {
             let conn = tx.conn();
@@ -449,7 +551,7 @@ impl ResearchService {
     /// IS4 Draw: `place` when the view's photo already has a drawing, else `draw`.
     pub fn illustration_draw(&self, session_id: i64, view_id: i64) -> Result<()> {
         let item_id = self.session_item(session_id)?.ok_or_else(refused)?;
-        let guide = self.guide_of_item(item_id)?;
+        let guide = self.guide_of_session(session_id)?;
         let view = guide
             .views
             .iter()
@@ -578,7 +680,7 @@ impl ResearchService {
             return Err(refused());
         }
         let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
-        let guide = self.guide_of_item(row.item_id)?;
+        let guide = self.guide_of_session(row.session_id)?;
         let lines = place::view_lines(&guide, row.view_id);
         if !lines.iter().any(|l| l.id == line_id) {
             return Err(Error::NotFound(format!("line {line_id}")));
@@ -602,7 +704,7 @@ impl ResearchService {
         with_points.human_points =
             serde_json::to_string(&human).map_err(|e| Error::InvalidData(e.to_string()))?;
         let redrawn = self.recomposed(&with_points, &guide, &lines, &drawing, &cleared, &placed)?;
-        self.store_redrawn(&redrawn, row.webp_sha.clone(), "points")?;
+        self.store_redrawn(&redrawn, &lines, row.webp_sha.clone(), "points")?;
         self.illustrations_changed(row.session_id);
         Ok(())
     }
@@ -647,7 +749,7 @@ impl ResearchService {
             return Err(refused());
         }
         let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
-        let guide = self.guide_of_item(row.item_id)?;
+        let guide = self.guide_of_session(row.session_id)?;
         let lines = place::view_lines(&guide, row.view_id);
         let cleared =
             place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
@@ -829,7 +931,7 @@ impl ResearchService {
     ) -> Result<PathBuf> {
         let row = self.illustration_row(id)?;
         let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
-        let guide = self.guide_of_item(row.item_id)?;
+        let guide = self.guide_of_session(row.session_id)?;
         let lines = place::view_lines(&guide, row.view_id);
         let keys: Vec<String> = lines
             .iter()

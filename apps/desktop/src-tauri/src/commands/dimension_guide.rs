@@ -4,17 +4,24 @@
 
 use psm_core::{
     domain::dimension_guide::{
-        DimensionGuide, EligibleDimensionField, GuideDimension, GuideLine, GuideLineSpec,
-        GuideView, ReferenceDrawing,
+        DimensionGuide, EligibleDimensionField, GuideDimension, GuideEntity, GuideLine,
+        GuideLineSpec, GuideMark, GuideSetView, GuideShot, GuideShotGroup, GuideView,
+        ReferenceDrawing,
     },
-    services::dimension_guide::DimensionGuideService,
+    services::{
+        dimension_guide::{DimensionGuideService, shot_groups},
+        template_rules::TemplateRulesService,
+        templates::TemplatesService,
+    },
 };
+use psm_infra::imaging::ImageOpsImpl;
 use serde::Serialize;
 use specta::Type;
 use tauri::State;
 
 use crate::{
     commands::{
+        attributes::integration,
         illustrations::unavailable,
         items::{CommandError, CommandId},
     },
@@ -145,6 +152,114 @@ impl From<EligibleDimensionField> for DimensionFieldDto {
             key: f.key,
             label: f.label,
             unit_names: f.unit_names.to_string(),
+        }
+    }
+}
+
+/// IC2 (GS.2, §4.6): one mark of a set's guide: `entity` `dimension` | `view` | `line`, `mark`
+/// `original` | `changed` | `added` | `left_out`.
+#[derive(Serialize, Type)]
+pub struct GuideMarkDto {
+    pub entity: String,
+    #[specta(type = specta_typescript::Number)]
+    pub id: i64,
+    pub mark: String,
+}
+
+/// IC2 (GS.3, §4.6): a template set's guide: the effective guide, the marks (left-out Original
+/// entries included) and the left-out Original entries themselves.
+#[derive(Serialize, Type)]
+pub struct GuideSetViewDto {
+    #[specta(type = specta_typescript::Number)]
+    pub set_id: i64,
+    pub set_name: String,
+    pub guide: DimensionGuideDto,
+    pub marks: Vec<GuideMarkDto>,
+    pub left_out: DimensionGuideDto,
+}
+
+/// IC2 (GS.9): a shot of the shot picker.
+#[derive(Serialize, Type)]
+pub struct GuideShotDto {
+    #[specta(type = specta_typescript::Number)]
+    pub container_id: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub shoot_no: i64,
+    pub name: Option<String>,
+    pub example_path: Option<String>,
+}
+
+/// IC2 (GS.9): the shots of the Original (`set_id` null) or of one template set.
+#[derive(Serialize, Type)]
+pub struct ShotGroupDto {
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub set_id: Option<i64>,
+    pub name: String,
+    pub shots: Vec<GuideShotDto>,
+}
+
+fn entity_name(entity: GuideEntity) -> &'static str {
+    match entity {
+        GuideEntity::Dimension => "dimension",
+        GuideEntity::View => "view",
+        GuideEntity::Line => "line",
+    }
+}
+
+fn entity_of(name: &str) -> Result<GuideEntity, CommandError> {
+    match name {
+        "dimension" => Ok(GuideEntity::Dimension),
+        "view" => Ok(GuideEntity::View),
+        "line" => Ok(GuideEntity::Line),
+        other => Err(CommandError::from(psm_core::Error::InvalidValue(format!(
+            "unknown guide entity {other}"
+        )))),
+    }
+}
+
+impl From<GuideSetView> for GuideSetViewDto {
+    fn from(v: GuideSetView) -> Self {
+        Self {
+            set_id: v.set_id,
+            set_name: v.set_name,
+            guide: v.guide.into(),
+            marks: v
+                .marks
+                .into_iter()
+                .map(|(entity, id, mark)| GuideMarkDto {
+                    entity: entity_name(entity).into(),
+                    id,
+                    mark: match mark {
+                        GuideMark::Original => "original",
+                        GuideMark::Changed => "changed",
+                        GuideMark::Added => "added",
+                        GuideMark::LeftOut => "left_out",
+                    }
+                    .into(),
+                })
+                .collect(),
+            left_out: v.left_out.into(),
+        }
+    }
+}
+
+impl From<GuideShot> for GuideShotDto {
+    fn from(s: GuideShot) -> Self {
+        Self {
+            container_id: s.container_id,
+            shoot_no: s.shoot_no,
+            name: s.name,
+            example_path: s.example_path,
+        }
+    }
+}
+
+impl From<GuideShotGroup> for ShotGroupDto {
+    fn from(g: GuideShotGroup) -> Self {
+        Self {
+            set_id: g.set_id,
+            name: g.name,
+            shots: g.shots.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -312,6 +427,20 @@ pub async fn dimension_guide_views_reorder(
 /// Adds the dimension's line to the view; `spec` is the line's rule as JSON text.
 #[tauri::command]
 #[specta::specta]
+pub async fn dimension_guide_line_add(
+    state: State<'_, AppState>,
+    view_id: CommandId,
+    dimension_id: CommandId,
+) -> Result<DimensionGuideDto, CommandError> {
+    guide(&state, move |s| {
+        s.line_add(view_id.0, dimension_id.0).map(Into::into)
+    })
+    .await
+}
+
+/// Adds or edits the dimension's line in the view.
+#[tauri::command]
+#[specta::specta]
 pub async fn dimension_guide_line_set(
     state: State<'_, AppState>,
     view_id: CommandId,
@@ -345,4 +474,174 @@ pub async fn dimension_guide_reference_remove(
         s.reference_remove(view_id.0).map(Into::into)
     })
     .await
+}
+
+// ---- IC2: the guide's set differences (GS.3, GS.9; §4.6 amended) ------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_set_get(
+    state: State<'_, AppState>,
+    item_type: String,
+    set_id: CommandId,
+) -> Result<GuideSetViewDto, CommandError> {
+    guide(&state, move |s| {
+        s.set_get(&item_type, set_id.0).map(Into::into)
+    })
+    .await
+}
+
+/// Leave out (an Original entry) or delete (an entry the set added) in the set; `entity`
+/// `dimension` | `view` | `line`.
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_set_leave_out(
+    state: State<'_, AppState>,
+    set_id: CommandId,
+    entity: String,
+    id: CommandId,
+) -> Result<GuideSetViewDto, CommandError> {
+    let entity = entity_of(&entity)?;
+    guide(&state, move |s| {
+        s.set_leave_out(set_id.0, entity, id.0).map(Into::into)
+    })
+    .await
+}
+
+/// Bring back / "Use the Original's": the set's change of the entry is cleared.
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_set_restore(
+    state: State<'_, AppState>,
+    set_id: CommandId,
+    entity: String,
+    id: CommandId,
+) -> Result<GuideSetViewDto, CommandError> {
+    let entity = entity_of(&entity)?;
+    guide(&state, move |s| {
+        s.set_restore(set_id.0, entity, id.0).map(Into::into)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_set_dimension_add(
+    state: State<'_, AppState>,
+    set_id: CommandId,
+    attribute_key: String,
+) -> Result<GuideSetViewDto, CommandError> {
+    guide(&state, move |s| {
+        s.set_dimension_add(set_id.0, &attribute_key)
+            .map(Into::into)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_set_view_add(
+    state: State<'_, AppState>,
+    set_id: CommandId,
+    name: String,
+    container_id: Option<CommandId>,
+    detail_of: Option<CommandId>,
+) -> Result<GuideSetViewDto, CommandError> {
+    guide(&state, move |s| {
+        s.set_view_add(
+            set_id.0,
+            &name,
+            container_id.map(|c| c.0),
+            detail_of.map(|d| d.0),
+        )
+        .map(Into::into)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_set_view_update(
+    state: State<'_, AppState>,
+    set_id: CommandId,
+    view_id: CommandId,
+    name: String,
+    container_id: Option<CommandId>,
+) -> Result<GuideSetViewDto, CommandError> {
+    guide(&state, move |s| {
+        s.set_view_update(set_id.0, view_id.0, &name, container_id.map(|c| c.0))
+            .map(Into::into)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_set_line_add(
+    state: State<'_, AppState>,
+    set_id: CommandId,
+    view_id: CommandId,
+    dimension_id: CommandId,
+) -> Result<GuideSetViewDto, CommandError> {
+    guide(&state, move |s| {
+        s.set_line_add(set_id.0, view_id.0, dimension_id.0)
+            .map(Into::into)
+    })
+    .await
+}
+
+/// `spec` is the line's rule (`GuideLineSpec`) as JSON text.
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_set_line_set(
+    state: State<'_, AppState>,
+    set_id: CommandId,
+    view_id: CommandId,
+    dimension_id: CommandId,
+    spec: String,
+) -> Result<GuideSetViewDto, CommandError> {
+    let spec: GuideLineSpec = serde_json::from_str(&spec)
+        .map_err(|e| CommandError::from(psm_core::Error::InvalidValue(e.to_string())))?;
+    guide(&state, move |s| {
+        s.set_line_set(set_id.0, view_id.0, dimension_id.0, spec)
+            .map(Into::into)
+    })
+    .await
+}
+
+/// GS.9: the shots a view can be drawn from, grouped by set (Original first, then the sets in
+/// priority order).
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_shots(
+    state: State<'_, AppState>,
+    item_type: String,
+) -> Result<Vec<ShotGroupDto>, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    if app.illustrator.is_none() {
+        return Err(unavailable());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let imaging = ImageOpsImpl;
+        let folder = app.paths.root.join("templates");
+        let integration = integration(&app);
+        let templates = TemplatesService::new(
+            app.store.as_ref(),
+            app.clock.as_ref(),
+            &imaging,
+            folder.clone(),
+        );
+        let rules = TemplateRulesService::new(
+            app.store.as_ref(),
+            app.clock.as_ref(),
+            &imaging,
+            folder,
+            integration.as_deref(),
+        );
+        shot_groups(&templates, &rules, &item_type)
+            .map(|groups| groups.into_iter().map(Into::into).collect())
+            .map_err(CommandError::from)
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }

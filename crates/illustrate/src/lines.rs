@@ -4,7 +4,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Side {
     Top,
@@ -232,10 +232,13 @@ pub fn place(mask: &Mask, spec: &LineSpec, model: &SpotMap, human: Option<NormEn
     })
 }
 
-pub fn layout(ends: &Ends, spec: &LineSpec, outline: PxBox) -> LineLayout {
-    let base = 30.0;
-    let step = 24.0;
-    let off = base + step * spec.row as f64;
+pub fn layout(
+    ends: &Ends,
+    spec: &LineSpec,
+    outline: PxBox,
+    metrics: &crate::layer::Metrics,
+) -> LineLayout {
+    let off = metrics.base + metrics.step * spec.row as f64;
     let (a, b) = ends.a;
     let (c, d) = ends.b;
     let (u, v) = if spec.direction == Direction::Aligned {
@@ -267,10 +270,10 @@ pub fn layout(ends: &Ends, spec: &LineSpec, outline: PxBox) -> LineLayout {
         }
     };
     let mut angle = (v.1 - u.1).atan2(v.0 - u.0).to_degrees();
-    if angle <= -90.0 {
+    if angle < -90.0 {
         angle += 180.0;
     }
-    if angle > 90.0 {
+    if angle >= 90.0 {
         angle -= 180.0;
     }
     LineLayout {

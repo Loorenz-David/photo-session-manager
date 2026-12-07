@@ -247,11 +247,81 @@ pub struct EligibleDimensionField {
     pub unit_names: serde_json::Value,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum GuideEntity {
     Dimension,
     View,
     Line,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideMark {
+    Original,
+    Changed,
+    Added,
+    LeftOut,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GuideSetChange {
+    pub set_id: i64,
+    pub entity: GuideEntity,
+    pub target_id: i64,
+    pub left_out: bool,
+    pub container_id: Option<i64>,
+    pub spec: Option<GuideLineSpec>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GuideSetDiff {
+    pub set_id: i64,
+    pub changes: Vec<GuideSetChange>,
+    pub dimensions: Vec<GuideDimension>,
+    pub views: Vec<GuideView>,
+    pub lines: Vec<GuideLine>,
+}
+
+impl GuideSetDiff {
+    pub fn empty(set_id: i64) -> Self {
+        Self {
+            set_id,
+            changes: vec![],
+            dimensions: vec![],
+            views: vec![],
+            lines: vec![],
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GuideSetView {
+    pub set_id: i64,
+    pub set_name: String,
+    pub guide: DimensionGuide,
+    pub marks: Vec<(GuideEntity, i64, GuideMark)>,
+    pub left_out: DimensionGuide,
+}
+
+/// GS.9 (§4.6 `dimension_guide_shots`): one shot a view can be drawn from, as the shot picker
+/// shows it: its number, its name and the example photo of its group (a set's own photo where
+/// the set replaced the Original's).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuideShot {
+    pub container_id: i64,
+    pub shoot_no: i64,
+    pub name: Option<String>,
+    pub example_path: Option<String>,
+}
+
+/// GS.9: the shots of the Original (`set_id` `None`) or of one template set (its effective
+/// shots, left-out ones not listed).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuideShotGroup {
+    pub set_id: Option<i64>,
+    pub name: String,
+    pub shots: Vec<GuideShot>,
 }
 
 #[cfg(test)]

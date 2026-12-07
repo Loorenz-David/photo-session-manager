@@ -453,6 +453,7 @@ pub fn session_view_at(store: &dyn Store, now: i64, session_id: i64) -> Result<T
         can_shift_back: false,
         next_shot: None,
         rule_name: None,
+        rule_id: None,
         item_type: String::new(),
         incoming: Vec::new(),
     };
@@ -503,6 +504,7 @@ pub fn session_view_at(store: &dyn Store, now: i64, session_id: i64) -> Result<T
         result.templated = true;
         result.template_id = Some(template.id);
         result.rule_name = template.rule.as_ref().map(|r| r.name.clone());
+        result.rule_id = template.rule.as_ref().map(|r| r.id);
         result.item_type = template.item_type.clone();
         for photo in tx.photos(session_id)? {
             if photo.classification == Classification::Deleted {

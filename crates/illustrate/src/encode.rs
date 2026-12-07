@@ -23,7 +23,7 @@ pub fn reduce_colours(input: &RgbaImage, max: usize) -> RgbaImage {
         }
         *counts.entry(c).or_default() += 1;
     }
-    let ink = style_colour(LineStyle::INK);
+    let ink = style_colour(LineStyle::TICK);
     let highlight = style_colour(LineStyle::HIGHLIGHT);
     let has_highlight = counts.contains_key(&highlight);
     let mut colors: Vec<_> = counts.into_iter().collect();

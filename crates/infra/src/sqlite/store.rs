@@ -71,6 +71,7 @@ impl SqliteStore {
         super::ensure::ensure_held_framings(&conn)?;
         super::ensure::ensure_view_indexes(&conn)?;
         super::ensure::ensure_illustrator_tables(&conn)?;
+        super::ensure::ensure_guide_set_tables(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
             default_shape: shape.to_string(),
@@ -385,6 +386,7 @@ fn rule_shots_read(conn: &Connection, rule_id: i64) -> Result<Vec<AddedShot>> {
 
 /// CR8: the rule's rows (conditions, changes, added shots) and the rule itself.
 fn template_rule_rows_delete(conn: &Connection, rule_id: i64) -> Result<()> {
+    super::guide::set_delete(conn, rule_id)?;
     for sql in [
         "DELETE FROM template_rule_conditions WHERE rule_id=?1",
         "DELETE FROM template_rule_changes WHERE rule_id=?1",
@@ -2798,6 +2800,28 @@ impl Store for SqliteStore {
             .map_err(|error| Error::InvalidData(error.to_string()))?;
         super::guide::owner(&conn, entity, id)
     }
+    fn dimension_guide_set_get(
+        &self,
+        set_id: i64,
+        item_type: &str,
+    ) -> Result<psm_core::domain::dimension_guide::GuideSetDiff> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        super::guide::set_read(&conn, set_id, item_type)
+    }
+    fn dimension_guide_set_replace(
+        &self,
+        diff: &psm_core::domain::dimension_guide::GuideSetDiff,
+        item_type: &str,
+    ) -> Result<psm_core::domain::dimension_guide::GuideSetDiff> {
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        super::guide::set_replace(&mut conn, diff, item_type)
+    }
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>> {
         let conn = self
             .conn
@@ -4929,11 +4953,10 @@ impl Store for SqliteStore {
         let conn = self.locked()?;
         let mut stmt = conn
             .prepare(
-                "SELECT i.id,i.item_id,i.state,i.approved,i.webp_sha,\
-                 (SELECT COUNT(*) FROM dimension_guide_views w WHERE w.item_type=v.item_type \
-                  AND (w.position<v.position OR (w.position=v.position AND w.id<v.id))) \
-                 FROM illustrations i JOIN dimension_guide_views v ON v.id=i.view_id \
-                 WHERE i.session_id=?1 ORDER BY v.position,v.id",
+                // IC2 (PB.1, PB.3 amended): every illustration of the session, a set's added
+                // views included; the publish service keeps and orders them by the effective guide.
+                "SELECT i.id,i.item_id,i.state,i.approved,i.webp_sha,i.view_id \
+                 FROM illustrations i WHERE i.session_id=?1 ORDER BY i.id",
             )
             .map_err(db)?;
         let rows = stmt
@@ -4951,15 +4974,16 @@ impl Store for SqliteStore {
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(db)?;
         rows.into_iter()
-            .map(|(id, item_id, state, approved, webp_sha, index)| {
+            .map(|(id, item_id, state, approved, webp_sha, view_id)| {
                 Ok(psm_core::domain::publish::PublishIllustration {
                     illustration_id: id,
                     item_id,
+                    view_id,
                     state: serde_json::from_value(serde_json::Value::String(state))
                         .map_err(|e| Error::InvalidData(e.to_string()))?,
                     approved,
                     webp_sha,
-                    view_index: index as usize,
+                    view_index: 0,
                 })
             })
             .collect()

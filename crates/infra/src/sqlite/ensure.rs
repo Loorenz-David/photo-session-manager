@@ -143,6 +143,44 @@ pub fn ensure_illustrator_tables(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+pub fn ensure_guide_set_tables(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS dimension_guide_set_changes (
+        set_id INTEGER NOT NULL, entity TEXT NOT NULL, target_id INTEGER NOT NULL,
+        left_out INTEGER NOT NULL DEFAULT 0, container_id INTEGER, spec TEXT,
+        PRIMARY KEY (set_id, entity, target_id)
+    );
+    CREATE TABLE IF NOT EXISTS dimension_guide_set_dimensions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, set_id INTEGER NOT NULL, position INTEGER NOT NULL,
+        attribute_key TEXT NOT NULL, label TEXT, hint TEXT, required INTEGER NOT NULL DEFAULT 1,
+        UNIQUE(set_id, attribute_key)
+    );
+    CREATE TABLE IF NOT EXISTS dimension_guide_set_views (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, set_id INTEGER NOT NULL, position INTEGER NOT NULL,
+        name TEXT NOT NULL, container_id INTEGER, detail_of INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS dimension_guide_set_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, set_id INTEGER NOT NULL, view_id INTEGER NOT NULL,
+        dimension_id INTEGER NOT NULL, position INTEGER NOT NULL, spec TEXT NOT NULL,
+        UNIQUE(set_id, view_id, dimension_id)
+    );",
+    )?;
+    for table in [
+        "dimension_guide_set_dimensions",
+        "dimension_guide_set_views",
+        "dimension_guide_set_lines",
+    ] {
+        conn.execute(&format!("INSERT INTO sqlite_sequence(name,seq) SELECT '{table}',?1 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='{table}')"), [psm_core::mechanisms::dimension_guide::GUIDE_SET_ID_BASE - 1])?;
+    }
+    if !has_column(conn, "illustrations", "lines_snapshot")? {
+        conn.execute(
+            "ALTER TABLE illustrations ADD COLUMN lines_snapshot TEXT NOT NULL DEFAULT ''",
+            [],
+        )?;
+    }
+    Ok(())
+}
+
 /// DF3 (CR12): why an item's clearing waits for a new publish (`product_gone` | `images_missing`),
 /// the session's `published_seq` then, and the missing count the health text names.
 pub fn ensure_retention_columns(conn: &Connection) -> rusqlite::Result<()> {

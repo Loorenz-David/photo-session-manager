@@ -4,6 +4,58 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
 use crate::config::PriceRow;
+use psm_illustrate::ports::{LEGACY_STYLE_INSTRUCTION, STYLE_INSTRUCTION};
+
+pub const DEFAULTS_VERSION: u32 = 2;
+
+pub fn migrate_patch(stored: Option<&Json>, patch: &Json) -> Json {
+    let Some(fields) = patch.as_object() else {
+        return patch.clone();
+    };
+    let version = stored
+        .and_then(|v| v.get("defaults_version"))
+        .and_then(Json::as_u64)
+        .unwrap_or(0);
+    if version >= DEFAULTS_VERSION as u64 {
+        return patch.clone();
+    }
+    let mut result = fields.clone();
+    if !result.contains_key("style")
+        && let Some(style) = stored
+            .and_then(|v| v.get("style"))
+            .and_then(Json::as_object)
+    {
+        let mut style = style.clone();
+        if style
+            .get("instruction")
+            .and_then(Json::as_str)
+            .is_some_and(|s| s.trim() == LEGACY_STYLE_INSTRUCTION)
+        {
+            style.insert("instruction".into(), Json::String(STYLE_INSTRUCTION.into()));
+        }
+        result.insert("style".into(), Json::Object(style));
+    }
+    if !result.contains_key("models")
+        && let Some(models) = stored
+            .and_then(|v| v.get("models"))
+            .and_then(Json::as_object)
+    {
+        let mut models = models.clone();
+        if models
+            .get("style")
+            .and_then(Json::as_object)
+            .and_then(|v| v.get("quality"))
+            .and_then(Json::as_str)
+            == Some("medium")
+            && let Some(style) = models.get_mut("style").and_then(Json::as_object_mut)
+        {
+            style.insert("quality".into(), Json::String("low".into()));
+        }
+        result.insert("models".into(), Json::Object(models));
+    }
+    result.insert("defaults_version".into(), Json::from(DEFAULTS_VERSION));
+    Json::Object(result)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -30,7 +82,7 @@ impl Default for ImageModel {
     fn default() -> Self {
         Self {
             model: "gpt-image-2".into(),
-            quality: "medium".into(),
+            quality: "low".into(),
         }
     }
 }
@@ -61,6 +113,7 @@ pub struct IllustratorModels {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct IllustratorSettings {
+    pub defaults_version: u32,
     pub auto: bool,
     pub needs_approval: bool,
     pub quiet_seconds: u32,
@@ -79,6 +132,7 @@ impl Default for IllustratorSettings {
             fallback_call_usd: fallback.map(str::to_owned),
         };
         Self {
+            defaults_version: DEFAULTS_VERSION,
             auto: true,
             needs_approval: true,
             quiet_seconds: 1,
@@ -131,12 +185,37 @@ impl IllustratorSettings {
                 }
             }
         }
-        serde_json::from_value(merged).unwrap_or_default()
+        let mut settings: Self = serde_json::from_value(merged).unwrap_or_default();
+        if given
+            .get("defaults_version")
+            .and_then(Json::as_u64)
+            .unwrap_or(0)
+            < DEFAULTS_VERSION as u64
+        {
+            if settings.style.instruction.trim() == LEGACY_STYLE_INSTRUCTION {
+                settings.style.instruction = STYLE_INSTRUCTION.into();
+            }
+            if given
+                .get("models")
+                .and_then(|v| v.pointer("/style/quality"))
+                .and_then(Json::as_str)
+                == Some("medium")
+            {
+                settings.models.style.quality = "low".into();
+            }
+        }
+        settings.defaults_version = DEFAULTS_VERSION;
+        settings
     }
     pub fn validate(patch: &Json) -> Result<(), String> {
         let Some(obj) = patch.as_object() else {
             return Err("illustrator must be an object".into());
         };
+        if let Some(version) = obj.get("defaults_version")
+            && !version.as_u64().is_some_and(|x| x <= u32::MAX as u64)
+        {
+            return Err("defaults_version must be an unsigned integer".into());
+        }
         if let Some(v) = obj.get("quiet_seconds")
             && !v.as_u64().is_some_and(|x| x <= 600)
         {

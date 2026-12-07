@@ -165,3 +165,23 @@ placeholder numbers): backrest widths and the table's length (140) and width (90
 backrest *height* between two spots that are not one above the other comes out slanted (dining chair B), so heights
 default to straight. One seat width's outer side is the seat itself, so its line crosses the seat: the per-line flip
 and the halo handle it. 16 of 16 spots found; ≈ $0.003 per view.
+
+## Cheaper style call (2026-12-07, owner: "let's test 2")
+Same prompt (`prompt_v2.txt`), same model `gpt-image-2`, the 17 live-test inputs; each drawing judged by the
+production-shape check (`gpt-6.1-terra`, low). Script `tools/spikes/dimension_illustrator/cheaper.py`. Sheets:
+`local_illustrator/cheaper_style_{1,2,3}.jpg` (photo · today's medium · low · low with a smaller input).
+
+| Setting | Input tokens | Output tokens | Cost per drawing | Time | Judge passed |
+|---|---|---|---|---|---|
+| Today: medium, input 1536 (2026-12-06 run) | ≈ 1 690 | ≈ 2 060 | ≈ $0.075 | ≈ 27 s | 12 / 15 |
+| **A: low, input 1536** | 1 664 | 222 | **$0.020** | 11.8 s | 15 / 17 |
+| B: low, input 1024 | 1 161 | 222 | $0.016 | 11.3 s | 15 / 17 |
+| C: medium, input 1024 | 1 161 | 1 995 | $0.069 | 27.4 s | 15 / 17 |
+
+Output size stays 1254 × 1254 (1774 × 887 for the wide table) in every setting. The judge's findings are the same
+kinds for every quality (a half-hidden rear leg, an invented handle on the sideboard's side panel). By eye the low
+drawings match medium: same outline, doors, drawers, handles, chair rails; lines a touch lighter. B dropped the far
+front leg of chair A's side view. **Recommendation: quality `low`, input unchanged (A): −73 % per drawing, ~2× faster.**
+Quality is already a setting (Settings → Illustrator → Models → Style quality); the default is `medium`
+(`crates/research/src/illustrator/config.rs` `ImageModel::default`). Spend of this test ≈ $2.05 (51 drawings, 51
+checks, 6 drawings of a first run lost to a script bug).

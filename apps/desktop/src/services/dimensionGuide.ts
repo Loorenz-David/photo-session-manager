@@ -1,9 +1,16 @@
-import { commands, type DimensionFieldDto, type DimensionGuideDto_Serialize } from './bindings';
+import { commands, type DimensionFieldDto, type DimensionGuideDto_Serialize, type GuideSetViewDto_Serialize, type ShotGroupDto_Serialize } from './bindings';
 import { unwrap } from './sessions';
 
 /** ID2 (master plan illustrator §4.6): the dimension guide of an item type. The screens come in ID3. */
 export type DimensionGuide = DimensionGuideDto_Serialize;
 export type DimensionField = DimensionFieldDto;
+/** IC2 (GS.2, GS.3): a template set's guide: the effective guide, its marks and the left-out Original entries. */
+export type GuideSetView = GuideSetViewDto_Serialize;
+export type GuideEntity = 'dimension' | 'view' | 'line';
+export type GuideMark = 'original' | 'changed' | 'added' | 'left_out';
+/** IC2 (GS.9): the shots a view can be drawn from, grouped by set (Original first). */
+export type ShotGroup = ShotGroupDto_Serialize;
+export type GuideShot = ShotGroup['shots'][number];
 
 export async function dimensionGuideGet(itemType: string): Promise<DimensionGuide> {
   return unwrap(await commands.dimensionGuideGet(itemType));
@@ -40,6 +47,10 @@ export async function dimensionGuideViewsReorder(itemType: string, ids: number[]
   return unwrap(await commands.dimensionGuideViewsReorder(itemType, ids));
 }
 /** Adds the dimension's line to the view; `spec` is the line's rule (`GuideLineSpec`). */
+export async function dimensionGuideLineAdd(viewId: number, dimensionId: number): Promise<DimensionGuide> {
+  return unwrap(await commands.dimensionGuideLineAdd(viewId, dimensionId));
+}
+/** Adds or edits the dimension's line in the view. */
 export async function dimensionGuideLineSet(viewId: number, dimensionId: number, spec: Record<string, unknown>): Promise<DimensionGuide> {
   return unwrap(await commands.dimensionGuideLineSet(viewId, dimensionId, JSON.stringify(spec)));
 }
@@ -48,4 +59,35 @@ export async function dimensionGuideLineRemove(id: number): Promise<DimensionGui
 }
 export async function dimensionGuideReferenceRemove(viewId: number): Promise<DimensionGuide> {
   return unwrap(await commands.dimensionGuideReferenceRemove(viewId));
+}
+
+// ---- IC2: the guide's set differences (master plan illustrator §4.6 amended, §5 GS) ----------
+export async function dimensionGuideSetGet(itemType: string, setId: number): Promise<GuideSetView> {
+  return unwrap(await commands.dimensionGuideSetGet(itemType, setId));
+}
+/** Leave out (an Original entry) or delete (an entry the set added); no confirmation. */
+export async function dimensionGuideSetLeaveOut(setId: number, entity: GuideEntity, id: number): Promise<GuideSetView> {
+  return unwrap(await commands.dimensionGuideSetLeaveOut(setId, entity, id));
+}
+/** Bring back / "Use the Original's": the set's change of the entry is cleared. */
+export async function dimensionGuideSetRestore(setId: number, entity: GuideEntity, id: number): Promise<GuideSetView> {
+  return unwrap(await commands.dimensionGuideSetRestore(setId, entity, id));
+}
+export async function dimensionGuideSetDimensionAdd(setId: number, attributeKey: string): Promise<GuideSetView> {
+  return unwrap(await commands.dimensionGuideSetDimensionAdd(setId, attributeKey));
+}
+export async function dimensionGuideSetViewAdd(setId: number, name: string, containerId: number | null, detailOf: number | null): Promise<GuideSetView> {
+  return unwrap(await commands.dimensionGuideSetViewAdd(setId, name, containerId, detailOf));
+}
+export async function dimensionGuideSetViewUpdate(setId: number, viewId: number, name: string, containerId: number | null): Promise<GuideSetView> {
+  return unwrap(await commands.dimensionGuideSetViewUpdate(setId, viewId, name, containerId));
+}
+export async function dimensionGuideSetLineAdd(setId: number, viewId: number, dimensionId: number): Promise<GuideSetView> {
+  return unwrap(await commands.dimensionGuideSetLineAdd(setId, viewId, dimensionId));
+}
+export async function dimensionGuideSetLineSet(setId: number, viewId: number, dimensionId: number, spec: Record<string, unknown>): Promise<GuideSetView> {
+  return unwrap(await commands.dimensionGuideSetLineSet(setId, viewId, dimensionId, JSON.stringify(spec)));
+}
+export async function dimensionGuideShots(itemType: string): Promise<ShotGroup[]> {
+  return unwrap(await commands.dimensionGuideShots(itemType));
 }

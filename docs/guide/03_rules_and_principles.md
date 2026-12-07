@@ -204,6 +204,8 @@ The source-link write is triggered only by a click in the app's own search page.
   (`attribute_values` is read only to it). A changed value redraws the WebP without a call (DI5.7).
 - Every illustrator call goes through the call gateway (`CallGateway::call`), never a provider directly; no run writes or
   removes `human` points (DI2.7); a needs-check drawing becomes sendable only by Approve.
+- Two lines of a view never share a side and row; the drawing stacks older rows outward. A move onto an occupied
+  place is refused instead of replacing either line.
 
 ## Stack and boundaries (`CLAUDE.md`; book `11`; master plan §6.1)
 - The reusable dimension illustrator engine (`crates/illustrate`) knows no Session Manager type and depends on no `psm-*` crate (HD7, book `08D`).

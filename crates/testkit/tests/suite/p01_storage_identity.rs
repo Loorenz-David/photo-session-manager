@@ -246,6 +246,51 @@ fn c1a_open_creates_all_domain_columns() {
             ],
         ),
         (
+            "dimension_guide_set_changes",
+            &[
+                "set_id",
+                "entity",
+                "target_id",
+                "left_out",
+                "container_id",
+                "spec",
+            ],
+        ),
+        (
+            "dimension_guide_set_dimensions",
+            &[
+                "id",
+                "set_id",
+                "position",
+                "attribute_key",
+                "label",
+                "hint",
+                "required",
+            ],
+        ),
+        (
+            "dimension_guide_set_views",
+            &[
+                "id",
+                "set_id",
+                "position",
+                "name",
+                "container_id",
+                "detail_of",
+            ],
+        ),
+        (
+            "dimension_guide_set_lines",
+            &[
+                "id",
+                "set_id",
+                "view_id",
+                "dimension_id",
+                "position",
+                "spec",
+            ],
+        ),
+        (
             "illustration_drawings",
             &[
                 "id",
@@ -280,6 +325,7 @@ fn c1a_open_creates_all_domain_columns() {
                 "values_snapshot",
                 "webp_sha",
                 "changed_at",
+                "lines_snapshot",
             ],
         ),
         // ID4 (`ensure_illustrator_tables`): one row per uploaded drawing version.

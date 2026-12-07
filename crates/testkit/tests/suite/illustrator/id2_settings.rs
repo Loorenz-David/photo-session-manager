@@ -18,7 +18,7 @@ fn id2_c7c_illustrator_slot_is_patched_field_by_field_without_a_rebuild() {
         .unwrap();
     assert_eq!(
         Settings::open(&a.app.paths).unwrap().illustrator,
-        Some(json!({"auto": false, "needs_approval": false}))
+        Some(json!({"auto": false, "needs_approval": false, "defaults_version": 2}))
     );
     assert_eq!(research_handle(&a), before, "the App was rebuilt");
 }

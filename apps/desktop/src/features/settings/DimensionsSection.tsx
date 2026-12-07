@@ -11,17 +11,22 @@ import { ChoiceSelect } from '@/components/ui/select';
 import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
 import {
   dimensionGuideDimensionAdd, dimensionGuideDimensionRemove, dimensionGuideDimensionUpdate, dimensionGuideDimensionUsage,
-  dimensionGuideDimensionsReorder, dimensionGuideFields, dimensionGuideGet, dimensionGuideReferenceRemove, dimensionGuideViewAdd,
-  dimensionGuideViewRemove, dimensionGuideViewUpdate, dimensionGuideViewsReorder, type DimensionField, type DimensionGuide,
+  dimensionGuideDimensionsReorder, dimensionGuideFields, dimensionGuideGet, dimensionGuideReferenceRemove, dimensionGuideSetDimensionAdd,
+  dimensionGuideSetGet, dimensionGuideSetLeaveOut, dimensionGuideSetLineAdd, dimensionGuideSetLineSet, dimensionGuideSetRestore,
+  dimensionGuideSetViewAdd, dimensionGuideSetViewUpdate, dimensionGuideShots, dimensionGuideViewAdd, dimensionGuideViewRemove,
+  dimensionGuideViewUpdate, dimensionGuideViewsReorder, type DimensionField, type DimensionGuide, type GuideEntity, type GuideMark,
+  type GuideSetView, type ShotGroup,
 } from '@/services/dimensionGuide';
 import { illustrationReferenceRender, illustrationUrl } from '@/services/illustrations';
+import { templateRulesList, type Rule } from '@/services/templateRules';
 import { getTemplate, listTemplates, type Template, type TemplateSummary } from '@/services/templates';
-import { DimensionLineEditor } from './DimensionLineEditor';
+import { DimensionLineEditor, type LineOps } from './DimensionLineEditor';
+import { GuideSetBar } from './GuideSetBar';
+import { ShotPicker, shotLabel } from './ShotPicker';
 import { moved } from './TemplatesSection';
 
 export type GuideDimension = DimensionGuide['dimensions'][number];
 export type GuideView = DimensionGuide['views'][number];
-type Container = Template['containers'][number];
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : (error as { message?: string }).message ?? String(error);
@@ -38,9 +43,42 @@ export function keptOn(ms: number): string {
 }
 
 /** A view as the segment names it: "Front · shot 1" (design page §5). */
-function viewLabel(view: GuideView, containers: readonly Container[]): string {
-  const shot = containers.find(c => c.id === view.container_id)?.shoot_no;
+function viewLabel(view: GuideView, shotNo: (containerId: number | null) => number | undefined): string {
+  const shot = shotNo(view.container_id);
   return shot === undefined ? `${view.name} · no shot` : `${view.name} · shot ${shot}`;
+}
+
+const MARK_WORDS: Partial<Record<GuideMark, string>> = { changed: 'Changed', added: 'Added', left_out: 'Left out' };
+
+/** IC2 GS.9: a mark beside an entry of a set's guide (none for an entry the set keeps as the Original has it). */
+function MarkBadge({ mark }: { mark: GuideMark | null }) {
+  const word = mark ? MARK_WORDS[mark] : undefined;
+  return word ? <span className="template-card-mark" data-mark={mark}>{word}</span> : null;
+}
+
+/**
+ * IC2 GS.9: a dimension of a set's guide. Its label and hint are the Original's (edited in the Original); × leaves it
+ * out of the set (no confirmation), a left-out one is faded with Bring back.
+ */
+function SetDimensionRow({ dimension, index, fields, mark, onLeaveOut, onBringBack }: {
+  dimension: GuideDimension; index: number | null; fields: readonly DimensionField[]; mark: GuideMark | null;
+  onLeaveOut?: () => void; onBringBack?: () => void;
+}) {
+  const name = dimensionName(dimension, fields);
+  const field = fields.find(f => f.key === dimension.attribute_key);
+  const leftOut = mark === 'left_out';
+  return <li className={leftOut ? 'guide-row guide-faded' : 'guide-row'} data-testid={leftOut ? `guide-dimension-left-out-${dimension.id}` : `guide-dimension-${dimension.id}`}>
+    <b className="guide-row-number" aria-hidden>{index === null ? '' : index + 1}</b>
+    <span className="guide-row-main">
+      <b>{name}</b>
+      <span className="guide-row-field">· {field?.label ?? dimension.attribute_key}</span>
+      {dimension.field_missing && <span className="guide-row-missing" role="note">This field is not in the shop</span>}
+    </span>
+    <MarkBadge mark={mark} />
+    {leftOut
+      ? <Button type="button" variant="outline" size="sm" aria-label={`Bring back ${name}`} onClick={onBringBack}>Bring back</Button>
+      : <button type="button" className="template-icon-button" aria-label={`Leave out dimension ${name}`} onClick={onLeaveOut}><X aria-hidden /></button>}
+  </li>;
 }
 
 function DimensionRow({ dimension, index, fields, onUpdate, onRemove }: {
@@ -115,6 +153,11 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
   const [removingView, setRemovingView] = useState<GuideView | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [newView, setNewView] = useState<{ name: string; container: string } | null>(null);
+  // IC2 GS.9: the template's sets (priority order), the open one (`null` = the Original), its guide and the shots.
+  const [sets, setSets] = useState<Rule[]>([]);
+  const [setId, setSetId] = useState<number | null>(null);
+  const [setView, setSetView] = useState<GuideSetView | null>(null);
+  const [groups, setGroups] = useState<ShotGroup[]>([]);
   const shopTypes = useItemTypes(active);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -129,6 +172,10 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
     setSaved(false);
     setViewId(null);
     setNewView(null);
+    setSets([]);
+    setSetId(null);
+    setSetView(null);
+    setGroups([]);
     if (!active || itemType.trim() === '') return;
     setError(null);
     void (async () => {
@@ -141,18 +188,54 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
         if (!live) return;
         setGuide(loaded);
         setFields(eligible);
+        // GS.9: the set bar and the shot picker only when the template has sets (an item type without sets is as before).
+        const foundSets = await templateRulesList(found.id).catch(() => [] as Rule[]);
+        if (!live || foundSets.length === 0) return;
+        const shots = await dimensionGuideShots(itemType).catch(() => [] as ShotGroup[]);
+        if (!live) return;
+        setSets(foundSets);
+        setGroups(shots);
       } catch (cause) {
         if (live) setError(message(cause));
       }
     })();
     return () => { live = false; };
   }, [active, itemType]);
+  useEffect(() => {
+    let live = true;
+    setSetView(null);
+    setNewView(null);
+    if (setId === null) return;
+    dimensionGuideSetGet(itemType, setId).then(view => { if (live) setSetView(view); }).catch(cause => { if (live) setError(message(cause)); });
+    return () => { live = false; };
+    // The item type's own effect resets the set; a set is read again when another one is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setId]);
 
   const choices = useMemo(() => Array.from(new Set([...summaries.map(s => s.item_type), ...(shopTypes.types ?? [])])), [shopTypes.types, summaries]);
   const hints = useMemo(() => Object.fromEntries(summaries.map(s => [s.item_type, 'has a template'])), [summaries]);
   const containers = useMemo(() => (template?.containers ?? []).slice().sort((a, b) => a.shoot_no - b.shoot_no), [template]);
   const shots = useMemo(() => [...containers.map(c => ({ value: String(c.id), label: `Shot ${c.shoot_no}${c.name ? ` · ${c.name}` : ''}` })), { value: '', label: 'No shot' }], [containers]);
-  const selected = guide?.views.find(view => view.id === viewId) ?? guide?.views[0] ?? null;
+  const inSet = setId !== null;
+  const hasSets = sets.length > 0;
+  // What the screen shows: the Original, or the open set's effective guide.
+  const shown: DimensionGuide | null = inSet ? setView?.guide ?? null : guide;
+  const markOf = (entity: GuideEntity, id: number): GuideMark | null =>
+    (setView?.marks.find(m => m.entity === entity && m.id === id)?.mark as GuideMark | undefined) ?? null;
+  // A shot's number: the open set's group first (its numbers), then the Original's, then the template's containers.
+  const shotOf = (containerId: number | null) => {
+    if (containerId === null) return undefined;
+    const ordered = [...groups.filter(g => g.set_id === setId), ...groups.filter(g => g.set_id !== setId)];
+    return ordered.flatMap(g => g.shots).find(s => s.container_id === containerId)
+      ?? containers.find(c => c.id === containerId);
+  };
+  const shotNo = (containerId: number | null) => shotOf(containerId)?.shoot_no;
+  const setShots = useMemo(() => {
+    const group = groups.find(g => g.set_id === setId);
+    return [...(group?.shots ?? []).map(s => ({ value: String(s.container_id), label: shotLabel(s) }))];
+  }, [groups, setId]);
+  const newViewShots = inSet ? [...setShots, { value: '', label: 'No shot' }] : shots;
+  const selected = shown?.views.find(view => view.id === viewId) ?? shown?.views[0] ?? null;
 
   /** One command; the guide it answers is what is shown, with "Saved". */
   const change = async (op: () => Promise<DimensionGuide>): Promise<DimensionGuide | null> => {
@@ -167,6 +250,30 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
       setError(message(cause));
       return null;
     }
+  };
+
+  /** IC2: one set command; the set's guide it answers is what is shown, with "Saved". */
+  const setChange = async (op: () => Promise<GuideSetView>): Promise<GuideSetView | null> => {
+    try {
+      const next = await op();
+      setSetView(next);
+      setSaved(true);
+      setError(null);
+      return next;
+    } catch (cause) {
+      setSaved(false);
+      setError(message(cause));
+      return null;
+    }
+  };
+  const applySet = (next: GuideSetView) => { setSetView(next); setSaved(true); setError(null); return next.guide; };
+  const lineOps: LineOps | undefined = setId === null ? undefined : {
+    set: async (view, dimension, spec) => applySet(await dimensionGuideSetLineSet(setId, view, dimension, spec)),
+    add: async (view, dimension) => applySet(await dimensionGuideSetLineAdd(setId, view, dimension)),
+    remove: async line => applySet(await dimensionGuideSetLeaveOut(setId, 'line', line.id)),
+    restore: async line => applySet(await dimensionGuideSetRestore(setId, 'line', line.id)),
+    markOf: id => markOf('line', id),
+    leftOut: setView?.left_out.lines ?? [],
   };
 
   const askRemove = async (dimension: GuideDimension) => {
@@ -187,11 +294,18 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
     void change(() => dimensionGuideDimensionsReorder(guide.item_type, ids));
   };
   const addView = async (name: string, containerId: number | null, detailOf: number | null) => {
-    if (!guide) return;
-    const before = new Set(guide.views.map(view => view.id));
-    const next = await change(() => dimensionGuideViewAdd(guide.item_type, name, containerId, detailOf));
+    if (!shown) return;
+    const before = new Set(shown.views.map(view => view.id));
+    const next = setId === null
+      ? await change(() => dimensionGuideViewAdd(shown.item_type, name, containerId, detailOf))
+      : (await setChange(() => dimensionGuideSetViewAdd(setId, name, containerId, detailOf)))?.guide ?? null;
     const added = next?.views.find(view => !before.has(view.id));
     if (added) setViewId(added.id);
+  };
+  const setViewShot = (view: GuideView, container: number | null) => {
+    if (container === view.container_id) return;
+    if (setId === null) void change(() => dimensionGuideViewUpdate(view.id, view.name, container));
+    else void setChange(() => dimensionGuideSetViewUpdate(setId, view.id, view.name, container));
   };
   const moveView = (view: GuideView, delta: number) => {
     if (!guide) return;
@@ -203,9 +317,10 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
     void change(() => dimensionGuideViewsReorder(guide.item_type, ids));
   };
 
-  const offered = fields.filter(field => !guide?.dimensions.some(d => d.attribute_key === field.key));
-  const root = selected ? guide?.views.find(view => view.id === (selected.detail_of ?? selected.id)) ?? selected : null;
-  const reference = selected ? guide?.references.find(r => r.view_id === selected.id) ?? null : null;
+  const offered = fields.filter(field => !shown?.dimensions.some(d => d.attribute_key === field.key));
+  const root = selected ? shown?.views.find(view => view.id === (selected.detail_of ?? selected.id)) ?? selected : null;
+  const reference = selected ? shown?.references.find(r => r.view_id === selected.id) ?? null : null;
+  const viewMark = selected ? markOf('view', selected.id) : null;
 
   return <div className="guide-editor">
     <div className="guide-head">
@@ -220,37 +335,50 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
         <button type="button" className="guide-link" onClick={onOpenTemplates}>Shooting templates</button>
       </p>
     )}
-    {guide && template && <>
+    {guide && template && hasSets && <GuideSetBar sets={sets} open={setId} onOpen={id => { setSetId(id); setViewId(null); setSaved(false); }} onOpenTemplates={onOpenTemplates} />}
+    {shown && template && <>
       <section aria-label="Dimensions list" className="guide-block">
         <h3 className="section-caps">Dimensions <small>· measuring order</small></h3>
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
-          <SortableContext items={guide.dimensions.map(d => d.id)} strategy={verticalListSortingStrategy}>
+        {setId !== null ? <ol className="guide-rows">
+          {shown.dimensions.map((dimension, index) => <SetDimensionRow key={dimension.id} dimension={dimension} index={index} fields={fields}
+            mark={markOf('dimension', dimension.id)} onLeaveOut={() => void setChange(() => dimensionGuideSetLeaveOut(setId, 'dimension', dimension.id))} />)}
+          {(setView?.left_out.dimensions ?? []).map(dimension => <SetDimensionRow key={`left-out-${dimension.id}`} dimension={dimension} index={null} fields={fields}
+            mark="left_out" onBringBack={() => void setChange(() => dimensionGuideSetRestore(setId, 'dimension', dimension.id))} />)}
+        </ol> : <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
+          <SortableContext items={shown.dimensions.map(d => d.id)} strategy={verticalListSortingStrategy}>
             <ol className="guide-rows">
-              {guide.dimensions.map((dimension, index) => <DimensionRow key={dimension.id} dimension={dimension} index={index} fields={fields}
+              {shown.dimensions.map((dimension, index) => <DimensionRow key={dimension.id} dimension={dimension} index={index} fields={fields}
                 onUpdate={(label, hint, required) => void change(() => dimensionGuideDimensionUpdate(dimension.id, label, hint, required))}
                 onRemove={() => void askRemove(dimension)} />)}
             </ol>
           </SortableContext>
-        </DndContext>
+        </DndContext>}
         {/* No value of its own: choosing a field adds it, and the list offers the next ones. */}
         <ChoiceSelect className="guide-add" aria-label="Add dimension" value="" disabled={offered.length === 0}
           placeholder={offered.length === 0 && fields.length > 0 ? 'Every dimension field is added' : '＋ Add dimension'}
           choices={offered.map(field => ({ value: field.key, label: field.label }))}
-          onValueChange={key => { if (key) void change(() => dimensionGuideDimensionAdd(guide.item_type, key)); }} />
+          onValueChange={key => {
+            if (!key) return;
+            if (setId === null) void change(() => dimensionGuideDimensionAdd(shown.item_type, key));
+            else void setChange(() => dimensionGuideSetDimensionAdd(setId, key));
+          }} />
       </section>
 
       <section aria-label="Views" className="guide-block">
         <div className="guide-views-head">
           <h3 className="section-caps">Views</h3>
           <div className="guide-segment" role="group" aria-label="Views">
-            {guide.views.map(view => <button key={view.id} type="button" aria-pressed={selected?.id === view.id} onClick={() => { setViewId(view.id); setNewView(null); }}>
-              {viewLabel(view, containers)}
-            </button>)}
+            {shown.views.map(view => {
+              const mark = markOf('view', view.id);
+              return <button key={view.id} type="button" aria-pressed={selected?.id === view.id} data-mark={mark ?? undefined} onClick={() => { setViewId(view.id); setNewView(null); }}>
+                {viewLabel(view, shotNo)}{mark && MARK_WORDS[mark] ? ` · ${MARK_WORDS[mark]}` : ''}
+              </button>;
+            })}
             <Popover open={menuOpen} onOpenChange={setMenuOpen}>
               <PopoverTrigger asChild><button type="button" aria-label="Add view"><Plus aria-hidden />＋</button></PopoverTrigger>
               <PopoverContent align="end" className="w-56">
                 <div className="guide-menu">
-                  <button type="button" onClick={() => { setMenuOpen(false); setNewView({ name: '', container: containers[0] ? String(containers[0].id) : '' }); }}>New view</button>
+                  <button type="button" onClick={() => { setMenuOpen(false); setNewView({ name: '', container: newViewShots[0]?.value ?? '' }); }}>New view</button>
                   {root && <button type="button" onClick={() => { setMenuOpen(false); void addView(`${root.name} · details`, root.container_id, root.id); }}>Detail view of {root.name}</button>}
                 </div>
               </PopoverContent>
@@ -266,33 +394,56 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
             void addView(form.name.trim(), form.container === '' ? null : Number(form.container), null);
           }}>
             <label>Name<Input aria-label="New view name" value={newView.name} placeholder="Front, Side, Back…" onChange={event => setNewView({ ...newView, name: event.target.value })} /></label>
-            <label>Shot<ChoiceSelect aria-label="New view shot" value={newView.container} choices={shots} onValueChange={container => setNewView({ ...newView, container })} /></label>
+            <label>Shot<ChoiceSelect aria-label="New view shot" value={newView.container} choices={newViewShots} onValueChange={container => setNewView({ ...newView, container })} /></label>
             <Button type="submit" size="sm" disabled={newView.name.trim() === ''}>Add view</Button>
             <Button type="button" size="sm" variant="outline" onClick={() => setNewView(null)}>Cancel</Button>
           </form>
         )}
-        {guide.views.length === 0 && !newView && <p className="health-detail">No view yet. A view is one drawing of the piece, made from one shot of the template.</p>}
+        {setId !== null && (setView?.left_out.views ?? []).length > 0 && <ul className="guide-rows" aria-label="Views left out">
+          {(setView?.left_out.views ?? []).map(view => <li key={view.id} className="guide-row guide-faded" data-testid={`guide-view-left-out-${view.id}`}>
+            <span className="guide-row-main"><b>{view.name}</b></span>
+            <MarkBadge mark="left_out" />
+            <Button type="button" variant="outline" size="sm" aria-label={`Bring back ${view.name}`}
+              onClick={() => void setChange(() => dimensionGuideSetRestore(setId, 'view', view.id))}>Bring back</Button>
+          </li>)}
+        </ul>}
+        {shown.views.length === 0 && !newView && <p className="health-detail">No view yet. A view is one drawing of the piece, made from one shot of the template.</p>}
         {selected && (
           <div className="guide-view" data-testid={`guide-view-${selected.id}`}>
             <div className="guide-view-settings" role="group" aria-label={`${selected.name} view`}>
+              {/* GS.3: in a set an Original view's name is the Original's; a view the set added is named here. */}
               <label>Name<Input key={`view-name-${selected.id}-${selected.name}`} aria-label="View name" defaultValue={selected.name} maxLength={60}
-                onBlur={event => { const name = event.target.value.trim(); if (name !== '' && name !== selected.name) void change(() => dimensionGuideViewUpdate(selected.id, name, selected.container_id)); }}
+                disabled={setId !== null && viewMark !== 'added'} title={setId !== null && viewMark !== 'added' ? "A view's name is changed in the Original" : undefined}
+                onBlur={event => {
+                  const name = event.target.value.trim();
+                  if (name === '' || name === selected.name) return;
+                  if (setId === null) void change(() => dimensionGuideViewUpdate(selected.id, name, selected.container_id));
+                  else void setChange(() => dimensionGuideSetViewUpdate(setId, selected.id, name, selected.container_id));
+                }}
                 onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></label>
-              <label>Shot<ChoiceSelect aria-label="View shot" value={selected.container_id === null ? '' : String(selected.container_id)} choices={shots}
-                onValueChange={value => { const container = value === '' ? null : Number(value); if (container !== selected.container_id) void change(() => dimensionGuideViewUpdate(selected.id, selected.name, container)); }} /></label>
-              <Button type="button" size="sm" variant="outline" disabled={guide.views[0]?.id === selected.id} onClick={() => moveView(selected, -1)}>Move earlier</Button>
-              <Button type="button" size="sm" variant="outline" disabled={guide.views[guide.views.length - 1]?.id === selected.id} onClick={() => moveView(selected, 1)}>Move later</Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => setRemovingView(selected)}>Remove view</Button>
+              {hasSets
+                ? <label>Shot<ShotPicker groups={groups} setId={setId} value={selected.container_id} onPick={container => setViewShot(selected, container)} /></label>
+                : <label>Shot<ChoiceSelect aria-label="View shot" value={selected.container_id === null ? '' : String(selected.container_id)} choices={shots}
+                  onValueChange={value => setViewShot(selected, value === '' ? null : Number(value))} /></label>}
+              {setId !== null && viewMark === 'changed' && <Button type="button" size="sm" variant="link" aria-label={`Use the Original's shot for ${selected.name}`}
+                onClick={() => void setChange(() => dimensionGuideSetRestore(setId, 'view', selected.id))}>Use the Original's</Button>}
+              {setId === null && <>
+                <Button type="button" size="sm" variant="outline" disabled={shown.views[0]?.id === selected.id} onClick={() => moveView(selected, -1)}>Move earlier</Button>
+                <Button type="button" size="sm" variant="outline" disabled={shown.views[shown.views.length - 1]?.id === selected.id} onClick={() => moveView(selected, 1)}>Move later</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setRemovingView(selected)}>Remove view</Button>
+              </>}
+              {setId !== null && <Button type="button" size="sm" variant="outline" onClick={() => { setViewId(null); void setChange(() => dimensionGuideSetLeaveOut(setId, 'view', selected.id)); }}>Leave out view</Button>}
             </div>
             <div className="guide-lineeditor">
-              <DimensionLineEditor guide={guide} view={selected}
-                shot={containers.find(c => c.id === selected.container_id)?.shoot_no ?? null}
-                examplePath={containers.find(c => c.id === selected.container_id)?.example_path ?? null}
+              <DimensionLineEditor guide={shown} view={selected}
+                shot={shotNo(selected.container_id) ?? null}
+                examplePath={shotOf(selected.container_id)?.example_path ?? null}
                 hasReference={reference !== null}
-                nameOf={id => { const dimension = guide.dimensions.find(d => d.id === id); return dimension ? dimensionName(dimension, fields) : 'Removed dimension'; }}
-                onSaved={next => { setGuide(next); setSaved(true); setError(null); }}
-                aside={<ReferenceDrawing view={selected} keptAt={reference?.kept_at ?? null} version={reference?.drawing_sha ?? null}
-                  onRemove={() => void change(() => dimensionGuideReferenceRemove(selected.id))} />} />
+                nameOf={id => { const dimension = shown.dimensions.find(d => d.id === id) ?? setView?.left_out.dimensions.find(d => d.id === id); return dimension ? dimensionName(dimension, fields) : 'Removed dimension'; }}
+                onSaved={next => { if (setId === null) setGuide(next); setSaved(true); setError(null); }}
+                ops={lineOps}
+                aside={setId === null ? <ReferenceDrawing view={selected} keptAt={reference?.kept_at ?? null} version={reference?.drawing_sha ?? null}
+                  onRemove={() => void change(() => dimensionGuideReferenceRemove(selected.id))} /> : undefined} />
             </div>
           </div>
         )}

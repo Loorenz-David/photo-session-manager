@@ -436,7 +436,7 @@ fn id2_c7a_defaults_field_by_field() {
     assert_eq!(
         d["models"],
         json!({
-            "style": {"model": "gpt-image-2", "quality": "medium"},
+            "style": {"model": "gpt-image-2", "quality": "low"},
             "check": {"model": "gpt-6.1-terra", "effort": "low"},
             "spots": {"model": "gpt-6.1-terra", "effort": "low"},
         })
@@ -450,7 +450,8 @@ fn id2_c7a_defaults_field_by_field() {
         ])
     );
     assert_eq!(d["max_corrections"], json!(5));
-    assert_eq!(d.as_object().unwrap().len(), 7);
+    assert_eq!(d["defaults_version"], json!(2));
+    assert_eq!(d.as_object().unwrap().len(), 8);
 }
 #[test]
 fn id2_c7b_tolerant_read_and_each_refusal_names_its_field() {
