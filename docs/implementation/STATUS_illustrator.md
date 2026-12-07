@@ -57,6 +57,15 @@ edited by this track. Wake prompt: `docs/process/prompts/wake_orchestrator_illus
     `backlog_illustrator/ID4_publish.md` (notably: the confirmation counts drawings as sent when the field is missing).
   - **All four milestones approved.** Next: closing gate on the host, then pull request to main.
 
+## Corrections after first use (2026-12-07, branch `feature/illustrator-corrections`)
+- Owner tried PR #35 (merged to main 9f27a4a1 with the corrections track) on sideboards: drawings nearly invisible on
+  white, swapped/doubled lines, large view traps the stage, shot picker ignores template sets. Owner chose the house look
+  from a sample (no ground shadow), "one guide, rule changes" for sets, low quality default. Book: 08D §16, E9 (4dc75d6d).
+- Local drawings + training parked by the owner (study on `research/local-illustrator`, page
+  https://claude.ai/artifact/7MQfaJhZxvQW9DRsqAhShL).
+- Planner r2 running (IC1_look_and_defects, IC2_guide_sets). Then each milestone with `run_phase.sh phase <id>`, PR to main,
+  signed zip for the work Mac.
+
 ## Run in flight
 - none
 

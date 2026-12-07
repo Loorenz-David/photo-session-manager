@@ -34,6 +34,15 @@ Totals computed from the plan files with `grep -cE '^\| ID<n>·C[0-9]+\([a-z]\)'
 criteria. The plan files win over this table if they disagree. Each milestone needs the one before approved (its
 `depends_on`; gate = the **Tracker** line of that plan file). Start each with `tools/pipeline/run_phase.sh phase <id>`.
 
+**Corrections after first use (added 2026-12-07, book 08D §16, changelog E9; branch `feature/illustrator-corrections`
+from `origin/main` 9f27a4a1):**
+| Id | Builds | Units | Criteria | Rows | Implementer | Difficulty | depends_on | Useful on its own |
+|---|---|---|---|---|---|---|---|---|
+| `IC1_look_and_defects` | house palette snap (HL), catalogue dimension lines and stacking (LS), the new style text, `low` quality, saved settings migrated (MIG); starting lines by meaning, `line_add`, `line_set` updating a line, the shared side and row refused (SL); the large view closes on a photo choice and shows its buttons | 4 | 11 | 41 | default | normal | ID4 | a Redraw gives the owner's catalogue look; the line editor places and moves lines as asked |
+| `IC2_guide_sets` | the guide's set differences (GS): storage, effective guide, set edits, cascades; the session's guide from the template's set in use; set shots as sources; redraws when the set changes; publishing in the effective order; Settings → Dimensions with a set switcher, marks and a shot picker by picture | 3 | 12 | 42 | default | high | IC1 | a Sideboards set with its own side shot and an extra dimension is drawn for wide sideboards |
+
+Counted the same way with `IC<n>`: **2 milestones, 7 units, 23 criteria, 83 rows**; every unit has at most 8 criteria.
+
 ## 3. Process deltas (flow §10 applies; these add to it)
 - **No mechanism-inventory session** (owner 2026-12-06, planning prompt). §5 stands in for it, as
   `master_plan_writer.md` §5 and `master_plan_live.md` §5 did: it deepens 08D's MC-DI1…MC-DI5 to contract grade and
@@ -72,6 +81,14 @@ criteria. The plan files win over this table if they disagree. Each milestone ne
   drawing, scaled masks) are made by the test at run time.
 - **Guide** (flow §7A): each milestone updates `docs/guide/` for what it changes, named in its plan's **Guide files**.
 - **Join:** after `ID4` is approved the orchestrator pushes `feature/illustrator` and opens the PR into `main`.
+- **Corrections IC1–IC2 (2026-12-07, E9; planning prompt `prompts/reviewer/illustrator_plan_r2.md`).** Same process:
+  milestones of units, Codex by default (Claude Opus if Codex runs out), projection off, one review, one fix budget,
+  one narrative each; `difficulty: high` for IC2 only. Trace cells cite 08D §16 items 1–6, E9 and the new contracts
+  HL, LS, SL, MIG, GS (§5). Engine rows on outlines and the palette use `crates/illustrate/fixtures/drawings_full/`
+  (full colour); the 15 `drawings/` stay for geometry and line rows. Rows of ID1–ID4 that pin the old look, the old
+  text, `medium` or the old line editor rules are **re-derived, never deleted** (list in the IC1 plan). Additive schema
+  only (`ensure`), never a numbered migration; an item type without sets behaves exactly as before. Join: after IC2
+  the orchestrator pushes the branch and opens the PR into `main`.
 
 ## 4. Names (registry; exact)
 
@@ -204,6 +221,9 @@ publish_items + frozen_illustrations TEXT                                       
   evidence spike §S4-prep and §Live test: $8 / 1M input image tokens, $30 / 1M output; text input charged at the image
   rate, an upper bound) · `max_corrections: 5`. The check and spots models are priced by research's own table
   (`gpt-6.1-terra` is in `DEFAULT_MODEL_PRICES`).
+  *Amended 2026-12-07 (E9, IC1):* `models.style.quality` default **`"low"`** (08D §16 item 3; evidence spike §Cheaper
+  style call: about $0.020 against $0.075); `style.instruction` default = the new `STYLE_INSTRUCTION` (HL.4); the slot
+  gains `defaults_version` (absent = written before E9; §5 MIG).
 - `psm_infra::settings_file::IntegrationSettings.dimension_illustrations_key: String` (serde default `""` = none; ID2
   stores it and the Settings DTO round-trips it; ID4 maps and publishes it). Refused when equal to
   `condition_photos_key` (`invalid_value`).
@@ -227,6 +247,16 @@ the rest of the app works). Registered in `specta_builder()`; bindings regenerat
 `apps/desktop/src/services/{illustrations.ts, dimensionGuide.ts}`; listener `onIllustrationsChanged` in
 `services/events.ts`. The asset protocol scope in `apps/desktop/src-tauri/src/lib.rs` gains `illustrations/`,
 `dimension_guide/` (the webview shows the WebP files).
+*Amended 2026-12-07 (E9):* IC1 adds `dimension_guide_line_add(view_id, dimension_id)` (SL.3). IC2 adds
+`dimension_guide_set_get(item_type, set_id)`, `dimension_guide_set_leave_out(set_id, entity, id)`,
+`dimension_guide_set_restore(set_id, entity, id)`, `dimension_guide_set_dimension_add(set_id, attribute_key)`,
+`dimension_guide_set_view_add(set_id, name, container_id, detail_of)`, `dimension_guide_set_view_update(set_id, view_id,
+name, container_id)`, `dimension_guide_set_line_add(set_id, view_id, dimension_id)`, `dimension_guide_set_line_set(set_id,
+view_id, dimension_id, spec)` (each returns the set's marked guide, `GuideSetViewDto`; `entity` = `"dimension"` |
+`"view"` | `"line"`) and `dimension_guide_shots(item_type) -> Vec<ShotGroupDto>` (`{set_id: Option<i64>, name,
+shots: [{container_id, shoot_no, name, example_path}]}`, Original first, then the sets in priority order; a set's
+group = its effective shots with its own photo where it replaced one, 10G §15). Frontend wrappers in
+`services/dimensionGuide.ts` (`dimensionGuideLineAdd`, `dimensionGuideSet*`, `dimensionGuideShots`).
 UI files: ID2 `apps/desktop/src/features/workspace/{DimensionsStrip.tsx, useIllustrations.ts}`; ID3
 `features/settings/{DimensionsSection.tsx, DimensionLineEditor.tsx, IllustratorSection.tsx}`,
 `features/workspace/{DimensionCard.tsx, DimensionStage.tsx, PlacePoints.tsx, SendBackPopover.tsx,
@@ -243,6 +273,59 @@ writes the whole guide of one item type through `DimensionGuideService` (§5 IS7
 `illustrator.stage run= stage=cutout|style|clear|backstop|check|spots|place|draw outcome=` ·
 `illustrator.delivered session= drawing= source=styled|code check= views=` · `illustrator.redrawn illustration=
 reason=values|points|other_attempt calls=0` · `illustrator.out_of_date session= view= photo=`.
+*Amended 2026-12-07 (E9, IC2):* `illustrator.redrawn … reason=lines calls=0` (GS.7).
+
+### 4.9 Corrections after first use (added 2026-12-07, book 08D §16, changelog E9) — IC1, IC2
+**Engine (IC1).** New `crates/illustrate/src/palette.rs`: `OUTLINE = [59, 52, 48]` (`#3B3430`), `WOOD = [239, 232,
+222]` (`#EFE8DE`), `FABRIC = [205, 195, 182]` (`#CDC3B6`), `METAL = [158, 150, 141]` (`#9E968D`), `WHITE = [255, 255,
+255]`, `HOUSE_PALETTE: [[u8; 3]; 8]` = [OUTLINE, WOOD, FABRIC, METAL, WHITE, OUTLINE/WOOD (149, 142, 135),
+OUTLINE/FABRIC (132, 123, 115), OUTLINE/METAL (108, 101, 94)], `snap_house(&RgbaImage) -> RgbaImage`. `layer.rs`:
+`LineStyle::{LINE = "#C8C1B9", TICK = "#3B3430", TEXT = "#5C5550", HALO = "#FFFFFF", HIGHLIGHT = "#B26B39"}` (`INK`
+goes; `TICK` takes its place in `encode::reduce_colours`'s forced colours), `Metrics {font, base, step, tick,
+line_width}` with `Metrics::for_drawing(width, height)`, `canvas_margin(width, height, lines: &[DrawnLine]) -> u32`,
+`stacked_rows(lines: &[DrawnLine]) -> Vec<u32>`; `lines::layout(ends, spec, outline, metrics: &Metrics)`. `ports.rs`:
+`STYLE_INSTRUCTION` (HL.4), `LEGACY_STYLE_INSTRUCTION` (= `prompt_v2.txt`, trimmed; the pre-E9 shipped text). Tests:
+`crates/illustrate/tests/engine/ic1_look.rs`.
+**Settings (IC1).** `crates/research/src/illustrator/config.rs`: `DEFAULTS_VERSION: u32 = 2`, `migrate_patch(stored:
+Option<&Json>, patch: &Json) -> Json` (MIG.4), called by `SettingsSetContext::prepare` (`crates/integrations/src/lib.rs`)
+for an `illustrator` patch.
+**Core (IC1).** New `crates/core/src/mechanisms/dimension_guide.rs`: `HEIGHT_WORDS = ["height", "höjd", "höhe",
+"hauteur", "altura"]`, `is_height(key: &str, label: Option<&str>) -> bool`, `starting_lines(dimensions:
+&[(i64, bool /*is height*/)]) -> Vec<(i64, LineSide)>`, `next_free_row(lines: &[GuideLineSpec], side: LineSide) ->
+u32`. `DimensionGuideService::line_add(view_id, dimension_id)`. `Error::LinePlaceTaken {side: String, row: u32,
+line_id: i64}` (code `line_place_taken`, data `side`, `row`, `line_id`). Tests: `crates/testkit/tests/suite/illustrator/
+{ic1_guide.rs, ic1_settings.rs}`, `crates/research/tests/engine/ic1_style.rs`, frontend `features/settings/__tests__/
+ic1_line_editor.test.tsx`, `features/workspace/__tests__/ic1_large_view.test.tsx`.
+**Core (IC2).** `crates/core/src/domain/dimension_guide.rs` gains `GuideMark {Original, Changed, Added, LeftOut}`
+(snake_case), `GuideSetChange {set_id, entity: GuideEntity, target_id, left_out: bool, container_id: Option<i64>,
+spec: Option<GuideLineSpec>}`, `GuideSetDiff {set_id, changes, dimensions: Vec<GuideDimension>, views: Vec<GuideView>,
+lines: Vec<GuideLine>}` (the added rows), `GuideSetView {set_id, set_name, guide: DimensionGuide /*effective*/,
+marks: Vec<(GuideEntity, i64, GuideMark)> /*incl. left-out Original entries*/, left_out: DimensionGuide /*the
+left-out Original entries*/}`. `mechanisms::dimension_guide`: `GUIDE_SET_ID_BASE: i64 = 1 << 40`, `effective(original:
+&DimensionGuide, diff: Option<&GuideSetDiff>) -> DimensionGuide`, `marked(original, diff) -> GuideSetView`.
+`DimensionGuideService::{for_session(session_id), set_get(item_type, set_id), set_leave_out(set_id, entity, id),
+set_restore(set_id, entity, id), set_dimension_add(set_id, attribute_key), set_view_add(set_id, name, container_id,
+detail_of), set_view_update(set_id, view_id, name, container_id), set_line_add(set_id, view_id, dimension_id),
+set_line_set(set_id, view_id, dimension_id, spec)}`. `domain/template.rs` `TemplateView.rule_id: Option<i64>`.
+**Storage (IC2).** `crates/infra/src/sqlite/ensure.rs` new fn `ensure_guide_set_tables`, called beside
+`ensure_illustrator_tables`:
+```
+dimension_guide_set_changes (set_id INTEGER NOT NULL, entity TEXT NOT NULL /* dimension|view|line */,
+  target_id INTEGER NOT NULL, left_out INTEGER NOT NULL DEFAULT 0, container_id INTEGER, spec TEXT,
+  PRIMARY KEY (set_id, entity, target_id))
+dimension_guide_set_dimensions (id INTEGER PRIMARY KEY AUTOINCREMENT, set_id INTEGER NOT NULL, position INTEGER NOT NULL,
+  attribute_key TEXT NOT NULL, label TEXT, hint TEXT, required INTEGER NOT NULL DEFAULT 1, UNIQUE(set_id, attribute_key))
+dimension_guide_set_views (id INTEGER PRIMARY KEY AUTOINCREMENT, set_id INTEGER NOT NULL, position INTEGER NOT NULL,
+  name TEXT NOT NULL, container_id INTEGER, detail_of INTEGER)
+dimension_guide_set_lines (id INTEGER PRIMARY KEY AUTOINCREMENT, set_id INTEGER NOT NULL, view_id INTEGER NOT NULL,
+  dimension_id INTEGER NOT NULL, position INTEGER NOT NULL, spec TEXT NOT NULL, UNIQUE(set_id, view_id, dimension_id))
+illustrations + lines_snapshot TEXT NOT NULL DEFAULT ''          -- ALTER TABLE … ADD COLUMN when missing
+```
+`set_id` = `template_rules.id`. The three `AUTOINCREMENT` tables' `sqlite_sequence` rows are seeded once at
+`GUIDE_SET_ID_BASE − 1` (as `ensure_template_rule_tables` seeds `template_rule_shots`), so an added row's id is never an
+Original row's id. `p01_storage_identity` lists the four tables. Tests: `crates/testkit/tests/suite/illustrator/
+ic2_sets.rs`, frontend `features/settings/__tests__/ic2_guide_sets.test.tsx`; UI `features/settings/{GuideSetBar.tsx,
+ShotPicker.tsx}`.
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -330,6 +413,8 @@ way, `expected.json` `_note`). Hence:
    parallel to `b − a` (angle equal within 0.5°), offset along the unit normal pointing **away from the outline box's
    centre** (dot product of (midpoint − centre) and normal ≥ 0); `flip` negates the normal; extension lines are
    perpendicular to the line; the label's rotation is the line's angle normalised into (−90°, 90°] (never upside down).
+   *Amended 2026-12-07 (E9, IC1; LS.5):* normalised into **[−90°, 90°)**, so a vertical number reads bottom to top
+   (08D §16 item 2).
 7. **Points precedence (HD3).** Per line: the photographer's points (both ends, normalised 0..1 of the drawing,
    origin `human`) if present; else the model's spots (origin `model`, `spots` lines only); else the rule (origin
    `rule`). `human` points are written only by `illustration_points_set` / removed only by `illustration_points_reset`
@@ -337,6 +422,8 @@ way, `expected.json` `_note`). Hence:
    them.
 8. **Rows.** A line's offset from the outline (straight: from the outline box edge on its side; aligned: from segment
    `a–b`) = `base + row × step` (delegated constants), so row 1 lies further out than row 0 on the same side.
+   *Amended 2026-12-07 (E9, IC1):* `base` and `step` come from `Metrics` (LS.4); the row drawn is the **stacked** row
+   (LS.7), never the stored one when two drawn lines share a side and row.
 9. **Geometry stored** (`illustrations.geometry`): `{"<line id>": {"a": [x, y], "b": [x, y], "origin": "rule"|"model"|
    "human", "unplaced": null | "<reason>"}}` in drawing pixels; line id = the guide line's id as text.
 
@@ -433,6 +520,8 @@ within 1 px of its silhouette (planner probe). The call cannot run (no key, offl
    no row, or "drawing" while a run for its source is queued/running), approved, reason, webp path, other attempt
    available, unplaced line names, corrections_today, max_corrections}`, plus `needs_approval`. Sessions with no view
    and no illustration → empty list (the strip is not shown).
+   *Amended 2026-12-07 (E9, IC2; GS.6):* "guide view" = a view of the session's **effective** guide (`for_session`), in
+   its order; an illustration of a view outside it is not listed.
 2. **Approve / Unapprove:** approve is allowed in `to_check` and `needs_check` (08D §7.1; a `needs_points` card offers
    Place points first), unapprove when approved; otherwise `IllustrationActionRefused`. Approve sets `approved` and
    leaves the state; it is the only way a `needs_check` drawing can ever be published (HD2). The API refuses only what
@@ -455,6 +544,10 @@ within 1 px of its silhouette (planner probe). The call cannot run (no key, offl
    **new view** starts with two lines: the first dimension on `extent` bottom row 0 and the second on `extent` right row
    0 (08D §5.3 "width (bottom) and height (right) only"), straight; a new `spots` line between two named spots defaults
    to `aligned`, one with a `floor` end to `straight`. Every mutation is one write and returns the whole guide.
+   *Amended 2026-12-07 (E9, IC1; 08D §16 item 4):* a new view's starting lines are chosen **by meaning**, not by list
+   position (SL.2); `line_add` (SL.3) places a new line; `line_set` on a dimension the view already has **updates** that
+   line (SL.4; it used to refuse, so the editor could never move a line); a side and row held by another line of the
+   view is refused `line_place_taken` (SL.4, SL.5). `dimension_already_in_view` stays for `line_add` and the import.
 7. **Guide import** (`guide-set`): replaces the item type's dimensions, views and lines in one transaction through the
    same validation; `shot` resolves to the container with that `shoot_no` in the item type's template; an unknown
    key/shot refuses the whole file with the reason.
@@ -479,6 +572,10 @@ within 1 px of its silhouette (planner probe). The call cannot run (no key, offl
    and (`approved` or (`!needs_approval` and state = `to_check`)). `not_checked` = state ∈ {`to_check`, `needs_check`,
    `needs_points`} and not sendable (a drawing with a missing line is never sent; 08D §10 "left out"). `drawing`,
    `out_of_date`, `failed`, `removed`, waiting: neither.
+   *Amended 2026-12-07 (E9, IC2; GS.6):* only illustrations of views in the session's **effective** guide count (an
+   illustration of a view the set in use leaves out is neither sendable nor not-checked); PB.3's "guide view order" is
+   the effective guide's view order (a set's added views included; the store read must not drop views outside
+   `dimension_guide_views`).
 2. **Mapping (M30 amended).** The definition whose key equals `integration.dimension_illustrations_key` and whose type
    is `list.file_reference` → core `media_list`, group `dimensions`, writable by access. At most one `media_list`
    definition per role; condition photos keep their key. Key set but not found / not a file list → health
@@ -503,6 +600,142 @@ within 1 px of its silhouette (planner probe). The call cannot run (no key, offl
    session change (kind `app`), so the row shows "Changed after publishing"; the next publish uploads the new file
    (new stem) and replaces the list.
 
+### HL — The house look (added 2026-12-07; 08D §16 item 1, E9) — IC1
+**Evidence that shaped it (planner probe 2026-12-07, scratch crate `/tmp/psm_plan_probe_r2/rprobe`, on the six
+`fixtures/drawings_full/` answers).** Today's `compose` keeps **0.000–0.001** of the source's dark (luminance < 100)
+pixels: `reduce_colours(.., 16 − k)` ranks colours by count, the off-white fill shades outnumber the thin outline, and
+the outline maps to fill (shaper's finding 1). Resizing then snapping to the palette below keeps **0.748–0.860** (dark
+pixels, scaled to the output), with no colour outside the palette; the cream share of the opaque pixels on
+`sideboard_front.v3` is 0.847.
+1. **Palette** (`palette::HOUSE_PALETTE`, §4.9): outline `#3B3430`, wood/frame/legs `#EFE8DE`, upholstery `#CDC3B6`,
+   metal `#9E968D`, white, and the outline's half-way blend with each fill, per channel `floor((outline + fill) / 2)`.
+   None of the fills is pure white (min channel 222 < `WHITE_MIN`), so CL never clears them.
+2. **Snap** (`snap_house`): alpha ≤ 127 → (0, 0, 0, 0); otherwise alpha 255 and the RGB of the nearest palette colour by
+   squared RGB distance (a tie goes to the earlier entry).
+3. **Where:** `compose` places the cleared drawing on the margin canvas, resizes it to the output size (Lanczos3, as
+   today), snaps it, then renders the line layer over it and maps each pixel the line layer changed to the nearest LS
+   colour in use or the snapped colour beneath (ID2·U0's separation stays). The drawing is never colour-reduced before
+   the snap. The result has ≤ 12 colours, so production's final `reduce_colours(.., 16)` leaves it unchanged. Applies to
+   every delivered drawing, styled or code; drawings and reference drawings stored as files are unchanged (the snap is
+   at render).
+4. **Shipped style text** (`ports::STYLE_INSTRUCTION`) = `tools/spikes/dimension_illustrator/prompt_v3.txt`, trimmed,
+   with the sentence `" One very soft, light grey ground shadow directly under the piece."` removed and `"No gradients,"`
+   replaced by `"No ground shadow, no gradients,"` (08D §16 item 1: no ground shadow). The pre-E9 text stays as
+   `LEGACY_STYLE_INSTRUCTION` (= `prompt_v2.txt`, trimmed) for MIG only.
+
+### LS — Dimension lines in the catalogue style (added 2026-12-07; 08D §16 items 2, 4, E9) — IC1
+Values from the owner-approved sample (`evidence/local_illustrator/house_look_sample.jpg`, drawn by
+`tools/spikes/dimension_illustrator/house_look.py`).
+1. **Colours** (`LineStyle`): dimension and extension lines `LINE` `#C8C1B9`; ticks `TICK` `#3B3430` (the house
+   outline); numbers `TEXT` `#5C5550` (the sample's "mid warm grey"); label halo `HALO` `#FFFFFF` (kept on every label,
+   as before); `HIGHLIGHT` `#B26B39` (unchanged).
+2. **Shape:** a straight (or aligned) dimension line between the two ends' projections, drawn as **two segments** that
+   leave a gap for the number; at each end one **slash tick**: a straight segment through the end at 45° to the line
+   (for a horizontal line from `(x − t, y + t)` to `(x + t, y − t)`), `t = Metrics.tick`; extension lines from just
+   off the outline to just beyond the dimension line, in `LINE`. No arrowheads.
+3. **Number:** centred on the line's midpoint, inside the gap (the gap is the number's width plus padding on each side;
+   no `LINE` pixel inside the number's box), font Inter Regular, colour `TEXT`.
+4. **Sizes** (`Metrics::for_drawing`, `D` = the cleared drawing's long edge in pixels): font `0.04 × D` (≈ 3 % of the
+   output's long edge with the usual margin); row-0 offset `base = 0.06 × D` from the outline box edge (straight) or
+   from segment `a–b` (aligned); `step = 0.06 × D` per row; `tick` 0.008–0.012 × D; line width 0.002–0.003 × D (at
+   least 1.5 px). `canvas_margin = max(0.16 × D, base + step × (outermost stacked row) + 0.05 × D)` on every side, so
+   every line and number lies inside the image.
+5. **Rotation:** a label's rotation is the line's angle normalised into **[−90°, 90°)**: a vertical number reads bottom
+   to top (`rotate(-90 …)`), an aligned one is never upside down (amends DI2.6).
+6. **Highlight:** a highlighted line draws its line, extension lines, ticks and number in `HIGHLIGHT`; an image with no
+   highlighted line has no `HIGHLIGHT` pixel.
+7. **Stacking** (`stacked_rows`; the drawing side of 08D §16 item 4): over the lines that are drawn (placed and with a
+   value), in the order given (the guide's line order), each line keeps its row unless an earlier drawn line on the
+   same side already holds it; then it takes the **smallest row ≥ its own that no earlier line on that side holds**.
+   Lines never move inward and specs are never changed (older guides keep their stored rows).
+
+### SL — Starting lines and the line editor (added 2026-12-07; 08D §16 item 4, §5.1, §5.3, E9) — IC1
+1. **Height by meaning** (`is_height`): a dimension is a height when its field key, or its label (the guide's label,
+   else the eligible field's label), contains one of `HEIGHT_WORDS` after Unicode lower-casing both.
+2. **Starting lines of a new view** (`view_add`; and `set_view_add` over the set's effective dimensions, GS.3): `H` =
+   the first height in the guide's order, `W` = the first dimension that is not a height. `W` → extent, bottom, row 0,
+   straight (position 0); `H` → extent, right, row 0, straight (next position). Either may be missing; with no
+   dimensions, no lines.
+3. **Add line** (`line_add(view_id, dimension_id)`): side `right` for a height, `bottom` otherwise; row = the smallest
+   row ≥ 0 that no line of the view holds on that side; rule extent, straight, no flip; appended to the view's lines. A
+   dimension the view already has → `dimension_already_in_view`.
+4. **Line edit** (`line_set(view_id, dimension_id, spec)`): when the view has a line for the dimension, that line's
+   spec is replaced (same id, same position); otherwise a new line is appended (direction defaults as IS6). Refused
+   `line_place_taken {side, row, line_id}` when another line of the view holds the spec's `(side, row)` **and** the edited
+   line's own `(side, row)` changes with this write (a new line always "changes"); so a line that already shared a
+   place in an older guide stays editable until it is moved. Code and data through `Error::code_and_data` (`side`,
+   `row` 0-based, `line_id`).
+5. **Import** (`replace`, `guide-set`): two lines of one view on the same `(side, row)` refuse the whole file
+   (`line_place_taken`, the message names the view, side and row).
+6. The editor's **Add line** calls `dimension_guide_line_add`; a `line_place_taken` refusal is shown under Side as
+   "<Side> row <row + 1> already has a line".
+
+### MIG — Saved illustrator settings after E9 (added 2026-12-07; 08D §16 items 1, 3) — IC1
+1. A stored `illustrator` slot is **pre-E9** when it has no `defaults_version` or one below `DEFAULTS_VERSION` (2).
+2. "Equal to the old default" is detected so: the instruction is the old one when `style.instruction.trim() ==
+   LEGACY_STYLE_INSTRUCTION`; the quality is the old default when `models.style.quality == "medium"` **in a pre-E9 slot**
+   (before E9 `medium` was the only default, and Settings → Illustrator saved it with every "Save models", so a deliberate
+   `medium` cannot be told apart; an owner who wants it chooses it again and it stays).
+3. **Read** (`from_slot`): in a pre-E9 slot, an old instruction reads as `STYLE_INSTRUCTION` and an old quality as
+   `"low"`; every other saved field as saved. A slot at version 2 is read as saved.
+4. **Save** (`migrate_patch(stored, patch)`, applied in `SettingsSetContext::prepare` to every `illustrator` patch):
+   when the stored slot is pre-E9, the returned patch also carries the stored `style` and `models` with MIG.3 applied
+   (unless the patch replaces them) and `defaults_version: 2`; a version-2 slot's patch passes unchanged. After the first
+   save the file holds no old default, and later choices (`medium` included) stay.
+5. Reset (Settings → Illustrator saves `style` without `instruction`) reads as `STYLE_INSTRUCTION` (unchanged rule).
+
+### GS — The guide follows the template's sets (added 2026-12-07; 08D §16 item 6, 10G §11–§12, §15, E9) — IC2
+1. **Storage** (§4.9): a set's differences only, keyed by the template set's id (`template_rules.id`). Changes to
+   Original rows (`dimension_guide_set_changes`: left out; a view's shot; a line's spec), and rows the set adds
+   (`dimension_guide_set_{dimensions, views, lines}`, ids from `GUIDE_SET_ID_BASE`). Nothing of the Original is copied.
+2. **Effective guide** (`effective(original, diff)`): dimensions = the Original's in order minus left-out, then the
+   set's added in their order; views = the Original's minus left-out, each with the changed shot where set, then the
+   added views; lines of each effective view = its Original lines minus left-out and minus lines whose dimension is not
+   effective, each with the changed spec where set, then the set's added lines of that view (whose dimension is
+   effective), in order; references = those of the effective views. A change whose target no longer exists is ignored;
+   `diff = None` → the Original unchanged. `marked` = the effective entries marked `changed` (a change row with a shot or
+   spec), `added` or `original`, plus the left-out Original entries marked `left_out` (a line hidden only because its
+   view or dimension is left out is not listed on its own).
+3. **Set edits** (each one write, returning `GuideSetView`): `set_leave_out` (an Original target → its change row's
+   `left_out` = 1; an added target → deleted with its lines, and an added view's illustrations deleted as `view_remove`
+   does); `set_restore` (the change row deleted: Bring back and "Use the Original's"); `set_dimension_add` (eligible
+   field, DI1.2, and not in the set's effective guide, else `not_a_dimension_field` / `invalid_value`; an Original
+   dimension left out in the set is brought back instead); `set_view_add` (starting lines SL.2); `set_view_update` (an
+   Original view: only its shot, equal to the Original's → the change cleared, a different name → `invalid_value`; an
+   added view: name and shot); `set_line_add` (SL.3 over the effective view); `set_line_set` (an Original line → its
+   spec change, equal to the Original's → cleared; else an added line upserted; SL.4's refusal over the effective view).
+   A set id whose template is not the item type's → `invalid_value`. Ordering inside a set is not offered.
+4. **Shot validity:** in the Original (`view_add`, `view_update`) a view's shot is a container of the item type's
+   template **or a shot one of its sets added** (`template_rule_shots.id`); in a set, a shot of that set's effective
+   template (`mechanisms::template::effective(base, Some(set))` containers). Else `view_source_invalid`.
+5. **The session's guide** (`for_session(session_id)`): `effective(Original of the item's type, diff of
+   session_view(..).rule_id)`; `TemplateView.rule_id` = the template's set in use (`template_rules::settle` chose it, 10G
+   §11 rules 3–4). No template, no set in use or no differences → the Original. The guide never chooses a set itself.
+6. **Readers:** every guide read of the illustrator (trigger scan, a run's views of a source, the card list, value and
+   line redraws, actions) and of publishing (PB.1, PB.3) goes through `for_session`. A view's source is the photo in the
+   effective template's container of its effective shot (DI5.2 unchanged; a set's added shot is a container there).
+7. **The set in use changes** (08D §16 item 6 last bullet), checked on every scan and value event: (a) a view whose
+   source photo now differs → DI5.6 (out of date, approval and human points cleared, auto redraw); (b) a view whose
+   effective lines (`lines_snapshot` = canonical JSON `[{line_id, dimension_id, spec}]` in order) differ from those of
+   its last compose → every line is placed again on the stored drawing (rule lines on its silhouette, as a `place` run
+   does; a `spots` line from its human points, else its stored ends of origin `model` when that line's spots are
+   unchanged) and the WebP recomposed with **no call**, `approved` kept, log `reason=lines calls=0`; only when a
+   `spots` line has neither is one `place` run queued (DI4's spots call), and `lines_snapshot` is written when it is
+   queued (a failed run is not queued again by the scan; Redraw is the way back, the R1-1 lesson). (c) A view not in
+   the effective guide keeps its illustration, unlisted and never sent. `lines_snapshot` `''` (written before IC2) counts
+   as equal and is filled at the next compose (no recompose, so no "changed after publishing").
+8. **Cascades:** Original `dimension_remove` / `view_remove` / `line_remove` delete the set rows on the removed row
+   (change rows targeting it, set lines on that view or dimension; a set view's `detail_of` on a removed view is
+   cleared); `TemplateRulesService::rule_delete` deletes every `dimension_guide_set_*` row of that set in the same
+   write, and the illustrations of its added views.
+9. **Screen:** Settings → Dimensions shows a set bar only when the item type's template has sets: the Original first,
+   then the sets in priority order (prev/next and a list, as Shooting templates), read-only (sets are made, named,
+   ordered and deleted in Shooting templates). In a set: "Editing set <name>: changes apply only to <sentence> ·
+   Original"; Changed / Added marks; left-out entries faded with **Bring back**; × = Leave out (no confirmation);
+   "Use the Original's" on a changed shot or line; dragging to reorder hidden. The shot picker: thumbnails with number
+   and name, grouped by set (Original first), a set's own photo where it replaced one; in the Original every group, in a
+   set only that set's group.
+
 ## 6. Delegated choices decided once (each is one sentence in a narrative's "Choices made for you")
 - **The fill problem** (CL): lines and the shape check use the drawing's silhouette; the delivered drawing is
   transparent wherever the model painted pure white, inside the piece too. On a white shop page it looks the same.
@@ -516,15 +749,18 @@ within 1 px of its silhouette (planner probe). The call cannot run (no key, offl
 - **Upload name** `<sku>-dim-<NN>-<12 hex>.webp`; a changed drawing is a new file.
 - **Line style** (stroke, colours, arrowheads, offsets, row step, label size, halo width, highlight colour): the
   implementer's, within the spike's `detail.py` look (ink `#262626`, label halo in the background colour); recorded.
+  *Superseded 2026-12-07 (E9) by §5 LS* (the owner chose the catalogue style); only line width, tick and gap padding
+  stay delegated within LS.4.
 - **Output size** 1600 px long edge, ≤ 16 colours before encoding; the size target ≤ 150 KB is measured and reported,
-  not a gate.
+  not a gate. *Amended 2026-12-07 (E9):* the drawing's colours are the house palette (HL), not a free reduction.
 - **Removing a view** deletes its illustrations in every session; removing a template container leaves the view
   without a source (never drawn).
 - **The `dimensions` group** is not a step in the product form; the strip is its editor (ID4).
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current: all four
-`NOT_STARTED` (2026-12-07).
+`NOT_STARTED` (2026-12-07). *Amended 2026-12-07 (E9):* ID1–ID4 APPROVED (their plan files); `IC1_look_and_defects` and
+`IC2_guide_sets` `NOT_STARTED`.
 
 ## 8. Environment (verified on this Mac, 2026-12-07, worktree `Photo-Session-Manager-illustrator`, cold at the start)
 | What | Command (repo root unless stated) | Measured |
@@ -552,7 +788,15 @@ ID2 uses ID1's crate and its fixtures; ID3 builds UI over ID2's commands (backen
 gap, recorded); ID4 needs ID3's Shop field and the strip. A night that stops after ID1 leaves the CLI; after ID2 a
 drawn, numbered illustration in the session (guide imported with the dev tool); after ID3 every screen; after ID4 the
 shop.
+*Amended 2026-12-07 (E9):* then `IC1_look_and_defects` → `IC2_guide_sets`, strictly (IC1 needs ID4 APPROVED, IC2 needs
+IC1 APPROVED). IC2 builds on IC1's `line_add`, `line_set` and SL rules for the set edits. A stop after IC1 leaves the new
+look and the fixed editor and large view.
 
 ## 10. Log
 - **v1 (2026-12-07, planner).** Created from 08D (RATIFIED E8) and the planning prompt
   `prompts/reviewer/illustrator_plan_r1.md`.
+- **v2 (2026-12-07, planner, round 2).** Corrections after first use, 08D §16 (E9), prompt
+  `prompts/reviewer/illustrator_plan_r2.md`: §2 IC1/IC2 rows; §3 corrections bullet; §4.5, §4.6, §4.8 amended; §4.9
+  added; §5 DI2.6, DI2.8, IS1, IS6, PB.1 amended and HL, LS, SL, MIG, GS added; §6 line style superseded; §7, §9
+  amended. Two planning findings beyond the shaper's: `line_set` refused every edit of an existing line (SL.4), and
+  `publish_illustrations` joins the Original's views only (GS.6, PB.1 amended).
