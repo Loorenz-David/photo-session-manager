@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC1 — Look and defects after first use
 
-**Tracker:** IMPLEMENTED (2026-12-07, codex fix 1: stacked label clearing, Place points arrow nudge, and C3(a)/C2(c)/C2(e) tests corrected; IC1 tests/UI tests and static checks passed; Apple Vision host model-load test remains environment-limited)
+**Tracker:** APPROVED (2026-12-07, opus re-review r2: all five round-1 findings resolved; checks green; 2 notes to the phase backlog)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -400,3 +400,15 @@ On the work Mac, with the signed build. A Redraw costs about $0.02 with low qual
   and the right line across all 15 fixtures. The 12 IC1 engine tests and 192 workspace tests pass; clippy, fmt and
   typecheck pass. `cargo test -p psm-illustrate` passed 70/71; the existing Vision cutout test could not load its
   Apple Neural Engine model in this sandbox, as the plan anticipates. No divergences.
+- 2026-12-07, opus re-review r2: **APPROVED_WITH_NOTES** (tree `342ce635`, clean; handoff
+  `handoffs/reviewer/handoff_IC1_look_and_defects_review_r2.md`). Perimeter: fix checkpoint `856c05d8` touched only
+  the files B1-1/B1-2/B2-1..3 allowed plus its handoff and this plan's tracker/log. Checks: `cargo test -p
+  psm-illustrate` 71 + 2 passed (Vision included, host) · vitest `src/features/workspace` 26 files / 192 passed ·
+  typecheck, `cargo clippy -p psm-illustrate --all-targets -D warnings`, `cargo fmt --check` clean. Resolved: B1-1
+  (`compose` clears at the `stacked_rows` row, only with numbers on; C3(a) checks the composed extent row outside its
+  own gap, where the old stored-row hole fell); B1-2 (`stopPropagation` in Place points' window-capture handler; the
+  workspace's window-bubble listener no longer sees a consumed nudge; `DimensionStage`'s capture listener ignores
+  arrows; new C11(b) test); B2-1 (offsets read from `d`), B2-2 (slash geometry, length, split, anchor in the bottom
+  gap), B2-3 (15 fixtures, end boxes, number, right line, zero highlight with none). Triage: nothing blocking left.
+  2 notes in `backlog_illustrator/IC1_look_and_defects.md` (C2(e) end-box measure met by the line alone — plan row
+  wording; C2(c) tick-at-end and vertical anchor not asserted).

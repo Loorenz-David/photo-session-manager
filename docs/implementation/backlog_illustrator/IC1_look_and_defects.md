@@ -23,3 +23,12 @@
   `sideboard_front.v2` through `compose` (the CLI's `draw` adds only `reduce_colours(.., 16)` and `webp_lossless`,
   both identity on this output by C1(c)): dark warm outlines, cream fills, light lines with slash ticks, the number in
   a gap. Plan lesson: name the CLI's view/values file format in Review mode, or say `compose` is enough.
+- **2026-12-07 r2 · C2(e)'s end-box measure is met by the highlighted line alone.** The row asks for ≥ 6 `HIGHLIGHT`
+  pixels in each end box (± `tick` + 2 px); the highlighted dimension line runs through that box and supplies them, so
+  ticks drawn in `TICK` on a highlighted line would stay green. Production is right (`line_svg` uses `HIGHLIGHT` for
+  ticks when highlighted, LS.6). The test follows the plan's row literally; plan lesson: count `HIGHLIGHT` pixels off
+  the line's own axis (the tick's arms), or read the tick path's stroke at `line_svg`.
+- **2026-12-07 r2 · C2(c) does not assert "through a line end" nor the vertical line's anchor in its gap.** The test
+  proves four straight slashes of the right length and two horizontal segments around the bottom number's x; it does
+  not check that each slash's midpoint is a line end, and for the right line only that it is split in two. Production
+  is right (r1 probe: tick midpoint at the line end; `line_svg` centres every gap on the label anchor). Low risk.
