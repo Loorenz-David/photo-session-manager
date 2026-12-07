@@ -9,7 +9,7 @@ blocked_on: none
 ---
 # ID3 — The illustrator's screens
 
-**Tracker:** IMPLEMENTED (2026-12-07, claude fable — implement r1: U1–U5 built, 86 rows tested, closing gate green; handoff `docs/implementation/handoffs/implementer/handoff_ID3_screens_implement_r1.md`)
+**Tracker:** CHANGES_REQUESTED (2026-12-07, opus — review r1: one B1, the needs-points words name the dimension instead of the spot (C17(c), C20(c)); everything else verified; handoff `docs/implementation/handoffs/reviewer/handoff_ID3_screens_review_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -396,3 +396,26 @@ Uses the real model key; each drawing about $0.07–0.08.
     `id3_c23_points_get_is_in_the_frame_points_set_takes`, `id3_c13b_style_example_stored_and_listed` (engine);
     `id3_c17b_first_drawing_is_cancelled_by_its_source_photo`, `id3_c18a_approve_is_not_offered_when_approval_is_off`
     (strip); the large view holds back the workspace's own keys (asserted inside `id3_c22a`).
+- 2026-12-07 review r1 (opus) — **CHANGES_REQUESTED**, one blocking finding:
+  - **R1-1 (B1, route production).** The `needs_points` words name the dimension, not the spot. `wordsOf`
+    (`DimensionCard.tsx`) builds `Show where "${card.unplaced[0]}" is`, but the card's `unplaced` carries the view's
+    **line names** (the dimension label: `line_name` in `illustrator/actions.rs`, api doc "the names of the view's lines
+    that could not be placed"); the spot name is only in `card.reason`, which the engine sets to exactly
+    `Show where "<spot>" is` (`place::show_where(first_missing_spot)`, proven by `id2_c19b_spot_not_found_needs_points`).
+    A chair's Side card says `Show where "Seat height" is` instead of `Show where "top of the seat at its front edge" is`,
+    on the card and in the large view. Authority: rows C17(c) and C20(c), "Carried from ID2" U4 bullet 2, 08D §7.1.
+    The row test passes only because its fixture puts a spot name in `unplaced`. Correction: for `needs_points` show
+    `card.reason` (fallback to the present generic text when it is null); in `id3_strip.test.tsx` give C17(c) and C20(c)
+    the DTO's real shape (`unplaced: ['Seat height']`, `reason: 'Show where "Seat top" is'`) and assert the spot text.
+    Files: `apps/desktop/src/features/workspace/DimensionCard.tsx`, `…/workspace/__tests__/id3_strip.test.tsx`
+    (and `id3_place_send_keep.test.tsx` only if a fixture there depends on it).
+  - **Verified correct:** committed paths = declared files (range `333aa7c1^..728771f3`); vitest settings+workspace
+    47 files / 333 tests green, typecheck clean, `cargo fmt --check` clean, `--test suite illustrator::` 24 passed,
+    `psm-research --test engine id2_after::` 26 passed, `psm-desktop --lib id2_c29c` passed. Every other row's code and
+    test read: card states/pills/actions match 08D §7.1 (Approve kept on needs-check with approval off, HD2); every
+    action maps to its §4.6 command; Place points sends normalised drawing-frame points and never a value; Send back
+    counter/limit/error; Keep as guide toast/dialog/no second call; Settings → Dimensions, line editor specs
+    (DI2.1 defaults, 1-based rows), Illustrator field-by-field saves with revert, drawings key on the integration patch
+    and its refusal on the field. Backend additions thin over services (H8), no external write (H1), no RAW touched
+    (H2). Assumptions 1–17: none contradicts 08D. Texts spot-checked against the design page.
+  - Notes → `docs/implementation/backlog_illustrator/ID3_screens.md`.
