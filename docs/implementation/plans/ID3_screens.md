@@ -9,7 +9,7 @@ blocked_on: none
 ---
 # ID3 — The illustrator's screens
 
-**Tracker:** IMPLEMENTED (2026-12-07, claude fable — fix 1: R1-1 resolved, the needs-points words are the engine's reason and name the spot (C17(c), C20(c)); vitest workspace 20 files / 154 tests, typecheck, clippy, fmt green; handoff `docs/implementation/handoffs/implementer/handoff_ID3_screens_fix_r2.md`)
+**Tracker:** APPROVED (2026-12-07, opus — re-review r2: APPROVED_WITH_NOTES; R1-1 resolved as written, perimeter exact, no remaining blocking item; r1 notes stay in `docs/implementation/backlog_illustrator/ID3_screens.md`; handoff `docs/implementation/handoffs/reviewer/handoff_ID3_screens_review_r2.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -433,3 +433,16 @@ Uses the real model key; each drawing about $0.07–0.08.
   - **Runs.** `npx vitest run src/features/workspace` 20 files / 154 tests passed; `npm run typecheck` clean;
     `cargo fmt --all -- --check` clean; `cargo clippy --workspace --all-targets -- -D warnings` exit 0. No Rust file
     and no shared code changed, so the Rust suite was not run again (implement r1's stamp stands for it).
+- 2026-12-07 reviewer (opus, re-review r2): **APPROVED_WITH_NOTES.**
+  - **Perimeter.** `git show --stat f2ec096f`: `DimensionCard.tsx`, `id3_strip.test.tsx`, this plan (Tracker line +
+    Review log entry), the fix handoff. Exactly the files R1-1 allowed; nothing else.
+  - **R1-1 resolved.** `wordsOf` returns `card.reason` for `needs_points` (fallback "Show where the line goes"); the
+    card and `DimensionStage` are its only callers. The engine's single `NeedsPoints` site
+    (`place.rs::view_outcome`) always sets a reason: `show_where(spot)` or "Place the points of a line" (plus
+    "; unknown unit" when DI1.5 applies), so the fallback is a guard only. C17(c) and C20(c) fixtures now carry the
+    DTO's shape (`unplaced` = line names, `reason` = spot text) and the old code would render `"Seat height"` — the
+    rows can fail on the wrong outcome.
+  - **Runs (once, tree `2342efdb`, clean).** vitest `id3_strip` + `id3_place_send_keep` 2 files / 40 tests passed;
+    `npm run typecheck` clean; `cargo fmt --all -- --check` exit 0; `cargo clippy --workspace --all-targets -- -D
+    warnings` exit 0. No Rust file changed, so no Rust test was re-run; implement r1's full-suite stamp stands.
+  - **Triage.** No blocking item remains; nothing to classify. No new notes; the six r1 notes stay in the backlog.
