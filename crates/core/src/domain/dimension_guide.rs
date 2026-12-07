@@ -304,6 +304,26 @@ pub struct GuideSetView {
     pub left_out: DimensionGuide,
 }
 
+/// GS.9 (§4.6 `dimension_guide_shots`): one shot a view can be drawn from, as the shot picker
+/// shows it: its number, its name and the example photo of its group (a set's own photo where
+/// the set replaced the Original's).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuideShot {
+    pub container_id: i64,
+    pub shoot_no: i64,
+    pub name: Option<String>,
+    pub example_path: Option<String>,
+}
+
+/// GS.9: the shots of the Original (`set_id` `None`) or of one template set (its effective
+/// shots, left-out ones not listed).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuideShotGroup {
+    pub set_id: Option<i64>,
+    pub name: String,
+    pub shots: Vec<GuideShot>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

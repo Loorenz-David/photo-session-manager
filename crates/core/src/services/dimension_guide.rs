@@ -3,7 +3,8 @@ use crate::{
     Error, Result,
     domain::dimension_guide::{
         DimensionGuide, EligibleDimensionField, GuideDimension, GuideEntity, GuideLine,
-        GuideLineSpec, GuideSetChange, GuideSetDiff, GuideSetView, GuideView, LineSide,
+        GuideLineSpec, GuideSetChange, GuideSetDiff, GuideSetView, GuideShot, GuideShotGroup,
+        GuideView, LineSide,
     },
     mechanisms::{
         dimension_guide::{
@@ -893,6 +894,49 @@ impl<'a> DimensionGuideService<'a> {
         self.store.dimension_guide_replace(guide)?;
         self.get(&guide.item_type)
     }
+}
+
+/// GS.9 (§4.6 `dimension_guide_shots`): the shots a view of `item_type` can be drawn from,
+/// grouped by set: the Original first (its shots in shooting order), then the template's sets in
+/// priority order, each with its effective shots (left-out ones not listed) and its own example
+/// photo where it replaced one (10G §15). No template → no group.
+pub fn shot_groups(
+    templates: &crate::services::templates::TemplatesService<'_>,
+    rules: &crate::services::template_rules::TemplateRulesService<'_>,
+    item_type: &str,
+) -> Result<Vec<GuideShotGroup>> {
+    use crate::domain::template::{Container, ShotMark};
+    let Some(template) = templates.get(item_type)? else {
+        return Ok(Vec::new());
+    };
+    let shot = |c: &Container| GuideShot {
+        container_id: c.id,
+        shoot_no: c.shoot_no,
+        name: c.name.clone(),
+        example_path: c.example_path.clone(),
+    };
+    let mut original: Vec<&Container> = template.containers.iter().collect();
+    original.sort_by_key(|c| (c.shoot_no, c.id));
+    let mut groups = vec![GuideShotGroup {
+        set_id: None,
+        name: "Original".into(),
+        shots: original.into_iter().map(shot).collect(),
+    }];
+    for rule in rules.rules(template.id)? {
+        let mut shots: Vec<GuideShot> = rule
+            .shots
+            .iter()
+            .filter(|s| s.mark != ShotMark::LeftOut)
+            .map(|s| shot(&s.container))
+            .collect();
+        shots.sort_by_key(|s| (s.shoot_no, s.container_id));
+        groups.push(GuideShotGroup {
+            set_id: Some(rule.id),
+            name: rule.display_name,
+            shots,
+        });
+    }
+    Ok(groups)
 }
 
 fn check_order(ids: &[i64], current: impl Iterator<Item = i64>) -> Result<()> {

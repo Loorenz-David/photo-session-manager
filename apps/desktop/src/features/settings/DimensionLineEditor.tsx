@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { ChoiceSelect } from '@/components/ui/select';
-import { dimensionGuideLineAdd, dimensionGuideLineRemove, dimensionGuideLineSet, type DimensionGuide } from '@/services/dimensionGuide';
+import { Button } from '@/components/ui/button';
+import { dimensionGuideLineAdd, dimensionGuideLineRemove, dimensionGuideLineSet, type DimensionGuide, type GuideMark } from '@/services/dimensionGuide';
 import { illustrationReferenceRender, illustrationUrl } from '@/services/illustrations';
 import { previewUrl } from '@/services/sessions';
 
@@ -25,6 +26,27 @@ export type LineSpec = {
   flip: boolean;
 };
 type EndDraft = { floor: boolean; name: string };
+
+/**
+ * IC2 GS.3, GS.9: how the editor writes. Without `ops` it edits the Original (the ID3 commands). In a set the parent
+ * passes the set's commands: × leaves a line out, a changed line offers "Use the Original's", a left-out one "Bring
+ * back"; each answers the set's effective guide.
+ */
+export type LineOps = {
+  set: (viewId: number, dimensionId: number, spec: LineSpec) => Promise<DimensionGuide>;
+  add: (viewId: number, dimensionId: number) => Promise<DimensionGuide>;
+  remove: (line: GuideLine) => Promise<DimensionGuide>;
+  restore?: (line: GuideLine) => Promise<DimensionGuide>;
+  markOf?: (lineId: number) => GuideMark | null;
+  /** The Original lines the set leaves out (every view; the editor shows this view's). */
+  leftOut?: readonly GuideLine[];
+};
+const ORIGINAL_OPS: LineOps = {
+  set: (viewId, dimensionId, spec) => dimensionGuideLineSet(viewId, dimensionId, spec),
+  add: (viewId, dimensionId) => dimensionGuideLineAdd(viewId, dimensionId),
+  remove: line => dimensionGuideLineRemove(line.id),
+};
+const MARK_WORDS: Partial<Record<GuideMark, string>> = { changed: 'Changed', added: 'Added', left_out: 'Left out' };
 type Field = 'rule' | 'gap' | 'ends' | 'side' | 'direction';
 
 const RULES: { id: LineSpec['rule']; label: string }[] = [
@@ -95,7 +117,7 @@ function schematic(spec: LineSpec): { x1: number; y1: number; x2: number; y2: nu
  * is what is shown. The example is the template shot's example photo, else the view's kept reference drawing (its
  * kept lines, no numbers), else a plain placeholder.
  */
-export function DimensionLineEditor({ guide, view, shot, examplePath, hasReference, nameOf, onSaved, aside }: {
+export function DimensionLineEditor({ guide, view, shot, examplePath, hasReference, nameOf, onSaved, aside, ops = ORIGINAL_OPS }: {
   guide: DimensionGuide;
   view: GuideView;
   /** The source shot's number in the template, or null when the view has no shot. */
@@ -105,7 +127,9 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
   nameOf: (dimensionId: number) => string;
   onSaved: (guide: DimensionGuide) => void;
   aside?: ReactNode;
+  ops?: LineOps;
 }) {
+  const inSet = ops !== ORIGINAL_OPS;
   const lines = guide.lines.filter(line => line.view_id === view.id);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const selected: GuideLine | null = lines.find(line => line.id === selectedId) ?? lines[0] ?? null;
@@ -140,7 +164,7 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
         ? { rule: 'gap', at: next.at ?? DEFAULT_GAP_AT, pick: next.pick ?? 'outermost', side: next.side, row: next.row, direction: 'straight', flip: false }
         : { rule: 'spots', a: next.a, b: next.b, side: next.side, row: next.row, direction: next.direction, flip: next.direction === 'aligned' ? next.flip : false };
     try {
-      const saved = await dimensionGuideLineSet(view.id, dimensionId, clean);
+      const saved = await ops.set(view.id, dimensionId, clean);
       setError(null);
       setDrafting(false);
       onSaved(saved);
@@ -208,13 +232,26 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
         <ul className="guide-rows">
           {lines.map(line => {
             const name = nameOf(line.dimension_id);
+            const mark = ops.markOf?.(line.id) ?? null;
             return <li key={line.id} className="guide-row" data-testid={`guide-line-${line.id}`} data-selected={line.id === selected?.id ? 'true' : 'false'}>
               <button type="button" className="guide-line-pick" aria-pressed={line.id === selected?.id} onClick={() => setSelectedId(line.id)}>
                 <b>{name}</b>
                 <span>{lineSummary(parseSpec(line.spec))}</span>
               </button>
-              <button type="button" className="template-icon-button" aria-label={`Remove line ${name}`}
-                onClick={() => { void dimensionGuideLineRemove(line.id).then(onSaved).catch(cause => setError({ field: 'rule', text: failure(cause) })); }}><X aria-hidden /></button>
+              {mark && MARK_WORDS[mark] && <span className="template-card-mark" data-mark={mark}>{MARK_WORDS[mark]}</span>}
+              {mark === 'changed' && ops.restore && <Button type="button" variant="link" size="sm" aria-label={`Use the Original's ${name} line`}
+                onClick={() => { void ops.restore!(line).then(onSaved).catch(cause => setError({ field: 'rule', text: failure(cause) })); }}>Use the Original's</Button>}
+              <button type="button" className="template-icon-button" aria-label={inSet ? `Leave out line ${name}` : `Remove line ${name}`}
+                onClick={() => { void ops.remove(line).then(onSaved).catch(cause => setError({ field: 'rule', text: failure(cause) })); }}><X aria-hidden /></button>
+            </li>;
+          })}
+          {(ops.leftOut ?? []).filter(line => line.view_id === view.id).map(line => {
+            const name = nameOf(line.dimension_id);
+            return <li key={`left-out-${line.id}`} className="guide-row guide-faded" data-testid={`guide-line-left-out-${line.id}`}>
+              <span className="guide-line-pick"><b>{name}</b><span>{lineSummary(parseSpec(line.spec))}</span></span>
+              <span className="template-card-mark" data-mark="left_out">Left out</span>
+              {ops.restore && <Button type="button" variant="outline" size="sm" aria-label={`Bring back line ${name}`}
+                onClick={() => { void ops.restore!(line).then(onSaved).catch(cause => setError({ field: 'rule', text: failure(cause) })); }}>Bring back</Button>}
             </li>;
           })}
         </ul>
@@ -224,7 +261,7 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
           onValueChange={value => {
             const dimensionId = Number(value);
             if (!dimensionId) return;
-            void dimensionGuideLineAdd(view.id, dimensionId).then(saved => {
+            void ops.add(view.id, dimensionId).then(saved => {
               setError(null);
               onSaved(saved);
               const added = saved?.lines.find(line => line.view_id === view.id && line.dimension_id === dimensionId);

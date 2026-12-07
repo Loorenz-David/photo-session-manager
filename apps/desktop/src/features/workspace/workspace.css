@@ -315,6 +315,19 @@ body > .dimension-stage { position: fixed; z-index: 40; }
 .guide-end { display: flex; align-items: center; gap: 8px; }
 .guide-floor { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); white-space: nowrap; }
 
+/* IC2 GS.9 — Settings → Dimensions with the template's sets (the set bar reuses Shooting templates' `set-bar`). */
+.guide-set-note { margin: 0; font-size: var(--text-sm); }
+.guide-faded { opacity: .55; border-style: dashed; }
+.guide-segment button[data-mark="changed"], .guide-segment button[data-mark="added"] { box-shadow: inset 0 -2px 0 var(--color-accent); }
+.shot-picker { display: flex; flex-direction: column; gap: 10px; max-height: 70vh; overflow: auto; }
+.shot-picker-group { display: flex; flex-direction: column; gap: 6px; }
+.shot-picker-group h4 { margin: 0; }
+.shot-picker-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.shot-picker-shot { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid var(--hair); border-radius: var(--r); background: transparent; text-align: left; cursor: pointer; }
+.shot-picker-shot[aria-pressed="true"] { outline: 2px solid var(--color-accent); }
+.shot-picker-shot:hover, .shot-picker-shot:focus-visible { background: var(--color-surface); }
+.shot-picker-name { font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ID3 U3 — Settings → Illustrator (design page §6). */
 .illustrator-settings { max-width: 720px; }
 .illustrator-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--border); }

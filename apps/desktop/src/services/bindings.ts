@@ -239,6 +239,25 @@ export const commands = {
 	dimensionGuideLineSet: (viewId: CommandId, dimensionId: CommandId, spec: string) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_set", { viewId, dimensionId, spec })),
 	dimensionGuideLineRemove: (id: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_remove", { id })),
 	dimensionGuideReferenceRemove: (viewId: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_reference_remove", { viewId })),
+	dimensionGuideSetGet: (itemType: string, setId: CommandId) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_get", { itemType, setId })),
+	/**
+	 *  Leave out (an Original entry) or delete (an entry the set added) in the set; `entity`
+	 *  `dimension` | `view` | `line`.
+	 */
+	dimensionGuideSetLeaveOut: (setId: CommandId, entity: string, id: CommandId) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_leave_out", { setId, entity, id })),
+	/**  Bring back / "Use the Original's": the set's change of the entry is cleared. */
+	dimensionGuideSetRestore: (setId: CommandId, entity: string, id: CommandId) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_restore", { setId, entity, id })),
+	dimensionGuideSetDimensionAdd: (setId: CommandId, attributeKey: string) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_dimension_add", { setId, attributeKey })),
+	dimensionGuideSetViewAdd: (setId: CommandId, name: string, containerId: CommandId | null, detailOf: CommandId | null) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_view_add", { setId, name, containerId, detailOf })),
+	dimensionGuideSetViewUpdate: (setId: CommandId, viewId: CommandId, name: string, containerId: CommandId | null) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_view_update", { setId, viewId, name, containerId })),
+	dimensionGuideSetLineAdd: (setId: CommandId, viewId: CommandId, dimensionId: CommandId) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_line_add", { setId, viewId, dimensionId })),
+	/**  `spec` is the line's rule (`GuideLineSpec`) as JSON text. */
+	dimensionGuideSetLineSet: (setId: CommandId, viewId: CommandId, dimensionId: CommandId, spec: string) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_line_set", { setId, viewId, dimensionId, spec })),
+	/**
+	 *  GS.9: the shots a view can be drawn from, grouped by set (Original first, then the sets in
+	 *  priority order).
+	 */
+	dimensionGuideShots: (itemType: string) => typedError<ShotGroupDto_Serialize[], CommandError>(__TAURI_INVOKE("dimension_guide_shots", { itemType })),
 	illustrationsList: (sessionId: CommandId) => typedError<IllustrationsViewDto_Serialize, CommandError>(__TAURI_INVOKE("illustrations_list", { sessionId })),
 	illustrationApprove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_approve", { id })),
 	illustrationUnapprove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_unapprove", { id })),
@@ -1575,6 +1594,65 @@ export type GuideLineDto = {
 	dimension_id: number,
 	/**  The line's rule (`GuideLineSpec`) as JSON text. */
 	spec: string,
+};
+
+/**
+ *  IC2 (GS.2, §4.6): one mark of a set's guide: `entity` `dimension` | `view` | `line`, `mark`
+ *  `original` | `changed` | `added` | `left_out`.
+ */
+export type GuideMarkDto = {
+	entity: string,
+	id: number,
+	mark: string,
+};
+
+/**
+ *  IC2 (GS.3, §4.6): a template set's guide: the effective guide, the marks (left-out Original
+ *  entries included) and the left-out Original entries themselves.
+ */
+export type GuideSetViewDto = GuideSetViewDto_Serialize | GuideSetViewDto_Deserialize;
+
+/**
+ *  IC2 (GS.3, §4.6): a template set's guide: the effective guide, the marks (left-out Original
+ *  entries included) and the left-out Original entries themselves.
+ */
+export type GuideSetViewDto_Deserialize = {
+	set_id: number,
+	set_name: string,
+	guide: DimensionGuideDto_Deserialize,
+	marks: GuideMarkDto[],
+	left_out: DimensionGuideDto_Deserialize,
+};
+
+/**
+ *  IC2 (GS.3, §4.6): a template set's guide: the effective guide, the marks (left-out Original
+ *  entries included) and the left-out Original entries themselves.
+ */
+export type GuideSetViewDto_Serialize = {
+	set_id: number,
+	set_name: string,
+	guide: DimensionGuideDto_Serialize,
+	marks: GuideMarkDto[],
+	left_out: DimensionGuideDto_Serialize,
+};
+
+/**  IC2 (GS.9): a shot of the shot picker. */
+export type GuideShotDto = GuideShotDto_Serialize | GuideShotDto_Deserialize;
+
+/**  IC2 (GS.9): a shot of the shot picker. */
+export type GuideShotDto_Deserialize = {
+	container_id: number,
+	shoot_no: number,
+	name?: string | null,
+	example_path?: string | null,
+};
+
+/**  IC2 (GS.9): a shot of the shot picker. */
+export type GuideShotDto_Serialize = {
+	container_id: number,
+	shoot_no: number,
+	name: string | null,
+	example_path: string | null,
 };
 
 export type GuideViewDto = GuideViewDto_Serialize | GuideViewDto_Deserialize;
@@ -3728,6 +3806,23 @@ export type ShotChangeInputDto_Serialize = {
 	shape: string | null,
 	zoom: number,
 	frame_position: FramePositionDto,
+};
+
+/**  IC2 (GS.9): the shots of the Original (`set_id` null) or of one template set. */
+export type ShotGroupDto = ShotGroupDto_Serialize | ShotGroupDto_Deserialize;
+
+/**  IC2 (GS.9): the shots of the Original (`set_id` null) or of one template set. */
+export type ShotGroupDto_Deserialize = {
+	set_id?: number | null,
+	name: string,
+	shots: GuideShotDto_Deserialize[],
+};
+
+/**  IC2 (GS.9): the shots of the Original (`set_id` null) or of one template set. */
+export type ShotGroupDto_Serialize = {
+	set_id: number | null,
+	name: string,
+	shots: GuideShotDto_Serialize[],
 };
 
 /**

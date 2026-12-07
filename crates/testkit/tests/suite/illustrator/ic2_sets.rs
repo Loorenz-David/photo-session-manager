@@ -1369,3 +1369,104 @@ mod u2 {
         );
     }
 }
+
+// ==== U3: the shot picker's groups (C9(a)); C9(b) is `id2_c29c` in the desktop crate =============
+
+fn photo_fixture(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../illustrate/fixtures/photos")
+        .join(name)
+}
+
+#[test]
+fn ic2_c9a_shot_groups_original_then_sets_with_their_own_photos() {
+    use psm_core::{
+        domain::dimension_guide::GuideShotGroup, services::dimension_guide::shot_groups,
+        services::template_rules::ShotChangeInput,
+    };
+    let f = fx();
+    let t = templates(&f.a);
+    t.container_example_set(f.shots[0], &photo_fixture("sideboard_front.jpg"))
+        .unwrap();
+    t.container_example_set(f.shots[1], &photo_fixture("sideboard_side.jpg"))
+        .unwrap();
+    let r = rules(&f.a);
+    r.rule_type_example_set(f.set, f.shots[0], &photo_fixture("chest_front.jpg"))
+        .unwrap();
+    let views = r
+        .rule_shot_add(f.set, Some(&photo_fixture("cabinet_side.jpg")))
+        .unwrap();
+    let wide = views[0]
+        .shots
+        .iter()
+        .find(|s| s.mark == psm_core::domain::template::ShotMark::Added)
+        .unwrap()
+        .container
+        .clone();
+    r.rule_shot_label_set(wide.id, "Side wide", "").unwrap();
+    let template = t.get(TYPE).unwrap().unwrap();
+    let path_of = |id: i64| {
+        template
+            .containers
+            .iter()
+            .find(|c| c.id == id)
+            .unwrap()
+            .example_path
+            .clone()
+    };
+    let groups: Vec<GuideShotGroup> = shot_groups(&t, &r, TYPE).unwrap();
+    let names: Vec<(Option<i64>, &str)> =
+        groups.iter().map(|g| (g.set_id, g.name.as_str())).collect();
+    assert_eq!(names.len(), 2);
+    assert_eq!(names[0], (None, "Original"));
+    assert_eq!(names[1].0, Some(f.set));
+    let shots = |g: &GuideShotGroup| {
+        g.shots
+            .iter()
+            .map(|s| (s.container_id, s.shoot_no, s.name.clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        shots(&groups[0]),
+        [(f.shots[0], 1, None), (f.shots[1], 2, None)]
+    );
+    assert_eq!(
+        groups[0]
+            .shots
+            .iter()
+            .map(|s| s.example_path.clone())
+            .collect::<Vec<_>>(),
+        [path_of(f.shots[0]), path_of(f.shots[1])]
+    );
+    assert_eq!(
+        shots(&groups[1]),
+        [
+            (f.shots[0], 1, None),
+            (f.shots[1], 2, None),
+            (wide.id, 3, Some("Side wide".to_owned()))
+        ]
+    );
+    // The set's replaced photo on shot 1, the Original's on shot 2, the added shot's own.
+    let set_front = groups[1].shots[0].example_path.clone().unwrap();
+    assert_ne!(Some(set_front.clone()), path_of(f.shots[0]));
+    assert!(std::path::Path::new(&set_front).is_file(), "{set_front}");
+    assert_eq!(groups[1].shots[1].example_path, path_of(f.shots[1]));
+    let added = groups[1].shots[2].example_path.clone().unwrap();
+    assert!(std::path::Path::new(&added).is_file(), "{added}");
+    // A shot the set leaves out is not in its group.
+    r.rule_shot_set(
+        f.set,
+        f.shots[1],
+        ShotChangeInput {
+            left_out: true,
+            presets: Default::default(),
+        },
+    )
+    .unwrap();
+    let groups = shot_groups(&t, &r, TYPE).unwrap();
+    assert!(
+        !groups[1].shots.iter().any(|s| s.container_id == f.shots[1]),
+        "left-out shot 2 is not offered in the set"
+    );
+    assert!(groups[0].shots.iter().any(|s| s.container_id == f.shots[1]));
+}

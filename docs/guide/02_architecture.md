@@ -161,6 +161,9 @@ wrapper `services/search.ts`. Saved pages:
 
 ## Runtime flows (step lists with the files involved)
 ### Shooting templates (book `10G`; T1–T4; contract `docs/implementation/master_plan_templates.md` §5 P1–P10)
+- **Second user of the sets (IC2).** The Dimension guide follows the set the template chose for a session
+  (`TemplateView.rule_id`; §Dimension illustrator "Guide sets"): a set's shots are view sources, and deleting a set
+  deletes its guide differences.
 - **Editor (T1).** Settings → Shooting templates (`features/settings/{SettingsNav.tsx, TemplatesSection.tsx,
   TemplateExample.tsx, PresetPreview.tsx}`) → `src/services/templates.ts` → eleven commands (incl.
   `template_container_label_set`: name + description, migration 016) → `TemplatesService`
@@ -1435,6 +1438,18 @@ recorded stage of one run, optionally with another model, effort or instructions
   `dimension_guide` chooses starting sides by meaning (height on the right, width and depth below) and the next free
   row. `line_add` creates a line; `line_set` updates the existing line for a dimension and refuses an occupied side and
   row. A view cannot hold two lines at the same side and row.
+- **Guide sets** (IC2; master plan illustrator §4.9, §5 GS): the guide follows the shooting template's sets (the
+  template's set choice is the only choice; the guide has no conditions). A set stores only its differences, keyed by
+  `template_rules.id`: `dimension_guide_set_changes` (an Original row left out, a view's shot, a line's spec) and the
+  rows it adds (`dimension_guide_set_dimensions`, `_views`, `_lines`; ids from `GUIDE_SET_ID_BASE` = 2^40, seeded by
+  `ensure_guide_set_tables`). `mechanisms::dimension_guide::effective(original, diff)` builds a set's guide (the
+  Original's entries minus left-out, changed where changed, then the added ones, positioned after the Original's) and
+  `marked` its Changed / Added / Left out marks. The set edits are `DimensionGuideService::set_*` (each one write,
+  answering `GuideSetView`); in the Original a view's shot may be a shot a set added, in a set only a shot of that set.
+  `for_session(session_id)` = `effective(Original, diff of session_view(..).rule_id)` (`TemplateView.rule_id`, chosen
+  by `template_rules::settle`): **every guide read of the illustrator and of publishing goes through it**.
+  `shot_groups` feeds the shot picker (`dimension_guide_shots`). Removing an Original dimension, view or line deletes
+  the set rows on it; `rule_delete` deletes the set's guide rows and its added views' illustrations in the same write.
 - **Illustrations** (research crate, `illustrator/`): tables `illustration_drawings` (one per (session, source photo):
   the drawing PNG and an other attempt, check outcome) and `illustrations` (one per (session, view): state, approved,
   geometry, human points, values snapshot, WebP), files under `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and
@@ -1443,6 +1458,12 @@ recorded stage of one run, optionally with another model, effort or instructions
   has its adjusted preview; `runs.rs` starts it first, tier 0, ignoring research prerequisites; `run.rs` commits the
   units cutout → style:n → check:n → code → spots → result through the call gateway; a fallback draws the code drawing).
   Illustrate runs never show in research lists or the overview.
+- **The set in use changes** (IC2 GS.7, `actions.rs::redraw_lines`): each illustration keeps `lines_snapshot` (its
+  view's effective lines at its last compose; `''` before IC2 = equal, filled at the next compose). On a scan, a view
+  whose shot changed goes out of date (DI5.6); a view whose lines changed has them placed again on the stored drawing
+  and recomposed with no call (`reason=lines`), unless a new named spot has no answer, then one `place` run is queued
+  (and the snapshot written, so it is not queued again). A view the set leaves out keeps its illustration, unlisted
+  and never published.
 - **After the run** (`actions.rs`): value redraws (no call), out of date on a source change, the card actions,
   corrections per local day, keep as guide, render. The wiring (`integrations/src/lib.rs`) notes a session on
   `PhotoAdded`, `PhotoChanged`, `SessionChanged`, `HistoryChanged` (a form save), `ResearchChanged`, and tells the
@@ -1462,8 +1483,11 @@ recorded stage of one run, optionally with another model, effort or instructions
     stored points do not) and maps the pointer with the pure `toNormalised`. `SendBackPopover.tsx` and
     `KeepAsGuideDialog.tsx` are the two remaining actions.
   - *Settings* (`features/settings/`): `DimensionsSection.tsx` (the guide per item type: dimensions, views, the
-    reference drawing), `DimensionLineEditor.tsx` (a view's lines; `parseSpec` / `lineSummary` read a
-    `GuideLineSpec`), `IllustratorSection.tsx` (the `illustrator` slot, one save per field; a patch's top-level
+    reference drawing; IC2: when the template has sets, `GuideSetBar.tsx` steps through the Original and the sets,
+    read-only, and `ShotPicker.tsx` picks a view's shot by its picture, grouped by set; in a set the screen shows the
+    set's effective guide with its marks, × leaves out, Bring back / "Use the Original's" restore, through the
+    `dimensionGuideSet*` wrappers; an item type without sets shows the ID3 screen), `DimensionLineEditor.tsx` (a
+    view's lines; `parseSpec` / `lineSummary` read a `GuideLineSpec`; its `ops` prop carries a set's commands), `IllustratorSection.tsx` (the `illustrator` slot, one save per field; a patch's top-level
     field replaces the stored one, so `style` and `models` travel whole). "Dimension drawings key" sits in the
     Shopify block of `SettingsPage.tsx`. Illustrator is hidden with Research.
   - Commands added for the screens: `illustration_cancel_source` (a view's first drawing has no illustration id),
