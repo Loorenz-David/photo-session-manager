@@ -1,6 +1,6 @@
 # 08D — Dimension illustrator and the Dimension guide
 
-**Status: RATIFIED** (owner David Loorenz, 2026-12-06: "the intention is ratified"; changelog E8). Shaped 2026-12-06 with owner answers, spike, live style test, detail views and aligned lines (E1–E7).
+**Status: RATIFIED** (owner David Loorenz, 2026-12-06: "the intention is ratified"; changelog E8). Amended after first use 2026-12-07 (§16, E9). Shaped 2026-12-06 with owner answers, spike, live style test, detail views and aligned lines (E1–E7).
 Shaper Claude. Branch `feature/illustrator` (from `origin/main` at `3428c78`). Owner: David Loorenz.
 Evidence: `evidence/dimension_illustrator_spike.md` (spike 2026-12-06). The fourth assistant beside research (08A),
 the writer (08C) and the mechanical shooting templates (10G). Amends 09A MC-24 (one more file-list field), 10G
@@ -361,7 +361,63 @@ Milestones (flow §10; ordered so a night that stops part-way still leaves somet
 the gateway, line-layer redraw, simple strip · **ID3** Settings section and line editor, Place points, Send back,
 Keep as guide · **ID4** publish role, M30 amendment, metafield setting. ID1 and ID2 may run in parallel worktrees.
 
+## 16. Corrections after first use (owner 2026-12-07, changelog E9)
+
+The owner tried the built illustrator (PR #35, build 9f27a4a1) on sideboards and sent screenshots. Decided:
+
+1. **The house look (owner's example image, sample `evidence/local_illustrator/house_look_sample.jpg`).** On a white
+   shop page today's drawings nearly vanish: the shipped style asks for an almost-white fill, and the colour reduction
+   (§6.3 stage 4) spends its colours on off-white shades and erases the thin outlines (shaper, reproduced on a live-test
+   drawing). From now on:
+   - The **shipped style instruction** asks for smooth even outlines in dark warm brown-grey `#3B3430`; flat fills —
+     wood, frame and legs light cream `#EFE8DE`, upholstery, cushions and fabric warm greige `#CDC3B6`, metal handles,
+     knobs and buttons mid warm grey `#9E968D`; **no ground shadow** (owner: it would make a later local model harder),
+     no gradients, texture, grain or reflections; pure white background; same viewpoint and every part as today.
+   - The delivered drawing is **snapped to that house palette** (the four colours, white, and the half-way blends of
+     the outline with each fill for smooth edges) instead of a free colour reduction, so an outline can never be lost.
+     Pure white is cleared as today; the house fills are never near-white.
+   - A saved style instruction equal to the old shipped text follows the new one; a text the owner edited is kept
+     (Settings → Illustrator → Reset gives the new text).
+2. **Dimension lines in the catalogue style (owner's example).** Thin light warm-grey dimension and extension lines;
+   short **slash ticks** in the outline colour at both ends instead of arrowheads; the number **centred in a gap** of
+   the line, mid warm grey, larger than today (about 3 % of the image's long side); vertical numbers read bottom to
+   top. The highlight colour for a selected line, the label halo for aligned lines and the rows outward stay.
+3. **Style quality `low` by default** (evidence `dimension_illustrator_spike.md` §Cheaper style call: $0.020 against
+   $0.075, half the time, the same judge findings). A saved `medium` from the old default becomes `low`; a quality the
+   owner chose stays.
+4. **Lines start on the right side (defects against §5.3).** A new view starts with the guide's **width** at the bottom
+   and **height** on the right, found by meaning, not by list position: a dimension whose field key or label names a
+   height (`height`, `höjd`, `höhe`, `hauteur`, `altura`) is a height; the first other one is the width; a guide with
+   neither gets no starting lines. **Add line** puts a height on the right and any other dimension at the bottom, on
+   the **next free row** of that side. Two lines never share a side and row: the editor refuses it, and the drawing
+   stacks any that do (older guides) outward instead of drawing them on top of each other.
+5. **The drawing's large view (defect).** Choosing a photo anywhere in the workspace (a tile, the arrow keys, the
+   phone following) closes the large view of a drawing and shows that photo; the large view's buttons are always fully
+   visible, whatever the window's height.
+6. **The guide follows the template's sets (10G §11–§12, §15).** One guide per item type; a **set** stores only its
+   differences, as a template set does:
+   - every view's shot can be any shot of the **Original** or of a **set**; the shot picker shows each shot's example
+     picture (the set's own photo where it replaced one, 10G §15), grouped by set, so the choice is made by eye;
+   - in the Dimensions section, a set switcher like the Shooting templates one (Original first, then the sets): in a
+     set the person can **add or leave out a dimension**, **add or leave out a view**, **change a view's shot** to one
+     of the set's shots, and **add, change or leave out lines**; everything the set does not change follows the
+     Original, including later edits; changed and added items are marked, left-out ones can be brought back;
+   - which set applies is the template's choice for the item (10G §11 rule 3: narrowest wins, chosen again when a
+     property changes). A session's drawings follow the guide of the set in use; when the set in use changes, a view
+     whose lines or shot change is redrawn by the existing rules (§6.5 value change redraws lines only; §6.6 a new
+     source photo marks it out of date).
+   The Dimension guide is the second user of the shared "choose by item properties" mechanism (10G §11 rule 7).
+
+Unchanged: approval, Send back, Place points, Keep as guide, publishing, the judge (drawing check) and its retry.
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E9 (2026-12-07, owner after first use).** §16: the house look from the owner's example (dark warm outlines,
+  cream wood, greige upholstery, grey metal, no ground shadow; the drawing snapped to that palette so outlines are never
+  lost); catalogue dimension lines (slash ticks, number in a gap, light lines); style quality low by default; new
+  views start with width at the bottom and height on the right by meaning, Add line uses the next free row, no two
+  lines share a side and row (defects against §5.3); choosing a photo closes a drawing's large view and its buttons
+  always show (defect); one guide per item type whose sets store differences only, with a shot picker by picture
+  grouped by set (10G §11–§12, §15). The local drawing study and model training are parked by the owner.
 - **E1 (2026-12-06, shaper).** First draft from the owner's description and the shaper's proposal the owner accepted
   ("I like the approach … specially on the correction where the photographer points on the image"). Shaper
   decisions: code draws every line and number (HD1); one Dimension guide per item type is the single home for

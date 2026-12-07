@@ -376,3 +376,7 @@ Decided:
    the person saw it is fitted to the photo as stored (the preview, the full photo, or a full photo of another size);
    the person never has to make the photo Normal and Split again. The refusal reason, the photo and both frames are
    logged when a framing is still refused.
+
+> **Note (2026-12-07, changelog E9).** The Dimension guide (08D §16 item 6) is the second user of the sets: a set can
+> add or leave out dimensions, views and lines, and change a view's shot to one of its own shots, stored as
+> differences like everything else in a set.

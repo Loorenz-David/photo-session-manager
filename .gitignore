@@ -37,3 +37,6 @@ CrSDK*
 
 # Design handoffs stay local (owner 2026-11-26); files already tracked are unaffected
 claude_design/
+
+# Python bytecode from R&D spikes
+__pycache__/

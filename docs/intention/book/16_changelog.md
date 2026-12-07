@@ -678,3 +678,11 @@ scope, no open cards, detail views and aligned lines. Amended with it: 09A (M30 
 dimension view's source), 14 (M-DI1…M-DI7); 10I's note stands. Owner for the build: the shaper orchestrates overnight;
 Codex implements, Claude Opus if Codex runs out; Fable implements the UI milestone. Next: planning on
 `feature/illustrator`.
+
+E9. **2026-12-07 — Owner: 08D corrections after first use** (§16). House look from the owner's example image (dark warm
+outlines, cream wood, greige upholstery, grey metal, no ground shadow; drawings snapped to the house palette, which
+also fixes outlines erased by the colour reduction); catalogue dimension lines (slash ticks, number in a gap); style
+quality low by default ($0.020 against $0.075, same judge findings); starting lines by meaning (width bottom, height
+right), next free row, no shared side and row; choosing a photo closes a drawing's large view; one guide per item type
+whose template sets store differences only, shot picker by picture grouped by set. Local drawings and model training
+parked (study on `research/local-illustrator`).
