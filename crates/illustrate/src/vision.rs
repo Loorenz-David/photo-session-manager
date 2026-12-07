@@ -115,24 +115,6 @@ pub fn cutout(path: &str) -> Result<Cutout, String> {
 }
 
 pub struct VisionCutout;
-fn local_fallback(photo: &image::RgbImage) -> crate::mask::Mask {
-    let (w, h) = photo.dimensions();
-    let corners = [
-        photo.get_pixel(0, 0).0,
-        photo.get_pixel(w - 1, 0).0,
-        photo.get_pixel(0, h - 1).0,
-        photo.get_pixel(w - 1, h - 1).0,
-    ];
-    let bg = [0, 1, 2].map(|c| corners.iter().map(|p| p[c] as u32).sum::<u32>() / 4);
-    let mut mask = crate::mask::Mask::new(w, h);
-    for (x, y, p) in photo.enumerate_pixels() {
-        let distance = (0..3)
-            .map(|c| (p[c] as i32 - bg[c] as i32).abs())
-            .sum::<i32>();
-        mask.set(x, y, distance > 65);
-    }
-    mask
-}
 impl crate::cutout::Cutout for VisionCutout {
     fn cut(
         &self,
@@ -142,13 +124,7 @@ impl crate::cutout::Cutout for VisionCutout {
             crate::error::IllustrateError::BadInput("photo path is not UTF-8".into())
         })?;
         let rgb = image::open(photo)?.to_rgb8();
-        let result = match cutout(path) {
-            Ok(v) => v,
-            Err(e) if e.contains("failed to load ANE model file") => {
-                return Ok(local_fallback(&rgb));
-            }
-            Err(e) => return Err(crate::error::IllustrateError::Cutout(e)),
-        };
+        let result = cutout(path).map_err(crate::error::IllustrateError::Cutout)?;
         let mask = crate::mask::Mask::from_gray(&result.mask);
         let Some(b) = mask.bbox() else {
             return Err(crate::error::IllustrateError::Cutout(

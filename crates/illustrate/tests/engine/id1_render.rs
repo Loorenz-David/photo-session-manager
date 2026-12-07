@@ -5,6 +5,7 @@ use psm_illustrate::{
     encode::{reduce_colours, webp_lossless},
     layer::{DrawnLine, LineStyle, line_svg},
     lines::{Direction, LineSpec, Placement, Rule, Side, Unplaced, place},
+    mask::PxBox,
     ports::{
         CHECK_INSTRUCTION, CheckAnswer, SPOTS_INSTRUCTION, STYLE_INSTRUCTION, SpotAnswer,
         check_schema, spots_input_text, spots_schema, style_prompt,
@@ -39,7 +40,19 @@ fn lines() -> Vec<DrawnLine> {
     .collect()
 }
 fn svg(lines: &[DrawnLine], numbers: bool) -> String {
-    line_svg(1254, 1254, 160, lines, numbers)
+    line_svg(
+        1254,
+        1254,
+        160,
+        lines,
+        numbers,
+        PxBox {
+            x0: 46,
+            y0: 353,
+            x1: 1207,
+            y1: 877,
+        },
+    )
 }
 #[test]
 fn id1_c11a_two_labels_only() {
@@ -113,6 +126,95 @@ fn id1_c12b_lossless_webp() {
     assert!(b.windows(4).any(|w| w == b"VP8L"));
     let decoded = image::load_from_memory(&b).unwrap().to_rgba8();
     assert_eq!(decoded, i);
+}
+
+#[test]
+fn id1_c12b_chest_dimension_ink_survives_lossless_webp() {
+    let cleared = clear_white(&drawing("chest_front"));
+    let spec = LineSpec {
+        id: "bottom".into(),
+        rule: Rule::Extent,
+        side: Side::Bottom,
+        row: 0,
+        direction: Direction::Straight,
+        flip: false,
+    };
+    let line = DrawnLine {
+        placement: place(&cleared.silhouette, &spec, &SpotMap::new(), None),
+        spec,
+        label: Some("120 cm".into()),
+        highlight: false,
+    };
+    let canvas_margin =
+        (cleared.drawing.width().max(cleared.drawing.height()) as f64 * 0.16).ceil() as u32;
+    let composed = compose(
+        &cleared.drawing,
+        &[line],
+        ComposeOptions {
+            numbers: true,
+            max_edge: 1600,
+        },
+    );
+    let encoded = webp_lossless(&reduce_colours(&composed, 16));
+    let decoded = image::load_from_memory(&encoded).unwrap().to_rgba8();
+    let ink = [38, 38, 38, 255];
+    let outline = cleared.silhouette.bbox().unwrap();
+    let scale = decoded.width() as f64 / (cleared.drawing.width() + canvas_margin * 2) as f64;
+    let x0 = ((outline.x0 + canvas_margin) as f64 * scale).floor() as u32;
+    let x1 = ((outline.x1 + canvas_margin) as f64 * scale).ceil() as u32;
+    let line_y = ((outline.y1 + 30 + canvas_margin) as f64 * scale).round() as u32;
+    let found_ink_on_bottom_line = (line_y.saturating_sub(3)
+        ..=(line_y + 3).min(decoded.height() - 1))
+        .any(|y| (x0..=x1.min(decoded.width() - 1)).any(|x| decoded.get_pixel(x, y).0 == ink));
+    assert!(
+        found_ink_on_bottom_line,
+        "bottom dimension line pixels must decode as opaque ink"
+    );
+}
+
+#[test]
+fn id1_c11_seat_height_line_offsets_from_silhouette_box() {
+    let cleared = clear_white(&drawing("dchairA_side"));
+    let spec = LineSpec {
+        id: "seat-height".into(),
+        rule: Rule::Spots {
+            a: psm_illustrate::lines::SpotRef::Named("top of the seat at its front edge".into()),
+            b: psm_illustrate::lines::SpotRef::Floor,
+        },
+        side: Side::Right,
+        row: 0,
+        direction: Direction::Straight,
+        flip: false,
+    };
+    let mut spots = SpotMap::new();
+    spots.insert(
+        "top of the seat at its front edge".into(),
+        (
+            0.714 * cleared.silhouette.width as f64,
+            0.414 * cleared.silhouette.height as f64,
+        ),
+    );
+    let line = DrawnLine {
+        placement: place(&cleared.silhouette, &spec, &spots, None),
+        spec,
+        label: None,
+        highlight: false,
+    };
+    let outline = cleared.silhouette.bbox().unwrap();
+    let margin = 100;
+    let s = line_svg(
+        cleared.drawing.width(),
+        cleared.drawing.height(),
+        margin,
+        &[line],
+        false,
+        outline,
+    );
+    let expected_x = outline.x1 + 30 + margin;
+    assert!(
+        s.contains(&format!("d=\"M{expected_x} ")),
+        "line should start at silhouette x1 + base offset; expected x={expected_x}"
+    );
 }
 #[test]
 fn id1_c12c_deterministic_bytes() {

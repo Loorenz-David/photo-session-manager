@@ -1,5 +1,5 @@
 use crate::{
-    lines::{LineSpec, Placement, Rule, layout},
+    lines::{LineSpec, Placement, layout},
     mask::PxBox,
 };
 use std::fmt::Write;
@@ -32,42 +32,13 @@ pub fn line_svg(
     margin: u32,
     lines: &[DrawnLine],
     numbers: bool,
+    outline: PxBox,
 ) -> String {
     let cw = width + margin * 2;
     let ch = height + margin * 2;
     let mut svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{cw}" height="{ch}" viewBox="0 0 {cw} {ch}">"#
     );
-    let mut bounds = None::<PxBox>;
-    for l in lines {
-        if matches!(l.spec.rule, Rule::Extent)
-            && let Placement::Placed(e) = &l.placement
-        {
-            for (x, y) in [e.a, e.b] {
-                let (x, y) = (x.max(0.0) as u32, y.max(0.0) as u32);
-                bounds = Some(match bounds {
-                    None => PxBox {
-                        x0: x,
-                        y0: y,
-                        x1: x,
-                        y1: y,
-                    },
-                    Some(b) => PxBox {
-                        x0: b.x0.min(x),
-                        y0: b.y0.min(y),
-                        x1: b.x1.max(x),
-                        y1: b.y1.max(y),
-                    },
-                });
-            }
-        }
-    }
-    let outline = bounds.unwrap_or(PxBox {
-        x0: 0,
-        y0: 0,
-        x1: width.saturating_sub(1),
-        y1: height.saturating_sub(1),
-    });
     for line in lines {
         let Placement::Placed(e) = &line.placement else {
             continue;

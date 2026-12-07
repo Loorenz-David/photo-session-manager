@@ -1,4 +1,7 @@
-use crate::layer::{DrawnLine, FONT_MEDIUM, FONT_REGULAR, line_svg};
+use crate::{
+    layer::{DrawnLine, FONT_MEDIUM, FONT_REGULAR, line_svg},
+    mask::PxBox,
+};
 use image::{Rgba, RgbaImage, imageops};
 #[derive(Debug, Clone, Copy)]
 pub struct ComposeOptions {
@@ -14,6 +17,31 @@ impl Default for ComposeOptions {
     }
 }
 pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -> RgbaImage {
+    let mut outline: Option<PxBox> = None;
+    for (x, y, pixel) in drawing.enumerate_pixels() {
+        if pixel[3] > 0 {
+            outline = Some(match outline {
+                None => PxBox {
+                    x0: x,
+                    y0: y,
+                    x1: x,
+                    y1: y,
+                },
+                Some(b) => PxBox {
+                    x0: b.x0.min(x),
+                    y0: b.y0.min(y),
+                    x1: b.x1.max(x),
+                    y1: b.y1.max(y),
+                },
+            });
+        }
+    }
+    let outline = outline.unwrap_or(PxBox {
+        x0: 0,
+        y0: 0,
+        x1: 0,
+        y1: 0,
+    });
     let margin = (drawing.width().max(drawing.height()) as f64 * 0.16).ceil() as u32;
     let (w, h) = (drawing.width() + margin * 2, drawing.height() + margin * 2);
     let svg = line_svg(
@@ -22,6 +50,7 @@ pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -
         margin,
         lines,
         opts.numbers,
+        outline,
     );
     let mut options = resvg::usvg::Options::default();
     options.fontdb_mut().load_font_data(FONT_REGULAR.to_vec());
