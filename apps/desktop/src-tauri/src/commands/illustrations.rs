@@ -445,3 +445,37 @@ pub async fn illustrator_settings_save(
     serde_json::to_string(&api.settings())
         .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))
 }
+
+/// ID4 (PB.2): what Settings → Shopify shows beside the dimension drawings key.
+#[derive(Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum DrawingsFieldStatusDto {
+    /// No key set: no pill.
+    Unset,
+    /// "Found".
+    Found,
+    /// "Not found in the shop".
+    Missing,
+    /// "Not a file list".
+    NotFileList,
+}
+
+/// ID4 (PB.2): the dimension drawings field's status from the shop's stored definitions (no
+/// request to the shop; `unset` without an integration or a key).
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_drawings_field_status(
+    state: State<'_, AppState>,
+) -> Result<DrawingsFieldStatusDto, CommandError> {
+    use psm_core::services::health::{DrawingsFieldStatus, dimension_drawings_field_status};
+    let handles = state.handles().map_err(CommandError::from)?;
+    let status =
+        dimension_drawings_field_status(handles.store.as_ref(), handles.commerce.as_deref())
+            .map_err(CommandError::from)?;
+    Ok(match status {
+        DrawingsFieldStatus::Unset => DrawingsFieldStatusDto::Unset,
+        DrawingsFieldStatus::Found => DrawingsFieldStatusDto::Found,
+        DrawingsFieldStatus::Missing => DrawingsFieldStatusDto::Missing,
+        DrawingsFieldStatus::NotFileList => DrawingsFieldStatusDto::NotFileList,
+    })
+}

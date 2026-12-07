@@ -77,16 +77,20 @@ impl CoreType {
     }
 }
 
-/// The three form steps (ch08 §Groups and presets).
+/// The three form steps (ch08 §Groups and presets), and the dimension drawings' group (08D §10,
+/// ID4): the drawings field is no step of the product form; the session's Dimensions strip is
+/// its editor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AttributeGroup {
     Details,
     Condition,
     Product,
+    Dimensions,
 }
 
 impl AttributeGroup {
+    /// The form's steps, in order. `Dimensions` is not one (its field is never in a layout).
     pub const ALL: [AttributeGroup; 3] = [Self::Details, Self::Condition, Self::Product];
 
     pub fn as_str(self) -> &'static str {
@@ -94,11 +98,15 @@ impl AttributeGroup {
             Self::Details => "details",
             Self::Condition => "condition",
             Self::Product => "product",
+            Self::Dimensions => "dimensions",
         }
     }
 
     pub fn parse(text: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|g| g.as_str() == text)
+        Self::ALL
+            .into_iter()
+            .chain([Self::Dimensions])
+            .find(|g| g.as_str() == text)
     }
 }
 

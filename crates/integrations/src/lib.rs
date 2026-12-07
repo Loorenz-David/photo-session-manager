@@ -1561,12 +1561,15 @@ pub fn commerce_from_settings(
         return Ok(None);
     }
     let transport = Arc::new(ReqwestTransport::new()?);
-    Ok(Some(Arc::new(ShopifyAdapter::new(
-        ShopifyConfig::from(&integration),
-        transport,
-        clock,
-        PollConfig::default(),
-    ))))
+    Ok(Some(Arc::new(
+        ShopifyAdapter::new(
+            ShopifyConfig::from(&integration),
+            transport,
+            clock,
+            PollConfig::default(),
+        )
+        .with_dimension_illustrations_key(&integration.dimension_illustrations_key),
+    )))
 }
 
 #[derive(Default)]

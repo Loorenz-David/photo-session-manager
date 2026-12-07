@@ -1,4 +1,4 @@
-use crate::domain::composition::OutputSlot;
+use crate::domain::{composition::OutputSlot, publish::UploadFormat};
 
 /// The upload stem of one output (07A MC-11, 07B MC-21, 10D MC-29 §Upload filename):
 /// `<folder_key>-<first 12 hex of uid>` (the stored folder key as is, the hex lowercase), then
@@ -27,15 +27,65 @@ pub fn stem(folder_key: &str, uid: &str, slot: OutputSlot, revision: i64) -> Str
 /// Match the upload name with or without Shopify's UUID uniquifier (MC-11), ignoring case (names
 /// uploaded before 10D were lowercased by the adapter; folder keys are unique ignoring case).
 pub fn matches(stem: &str, name: &str) -> bool {
+    matches_as(stem, UploadFormat::Jpeg, name)
+}
+
+/// `matches` for a file uploaded as `format` (ID4, PB.4): `<stem>.<extension>` or
+/// `<stem>_<uuid v4>.<extension>`, ignoring case; another extension never matches.
+pub fn matches_as(stem: &str, format: UploadFormat, name: &str) -> bool {
     let (stem, name) = (stem.to_lowercase(), name.to_lowercase());
-    if name == format!("{stem}.jpg") {
+    let extension = format!(".{}", format.extension());
+    if name == format!("{stem}{extension}") {
         return true;
     }
     let Some(suffix) = name
         .strip_prefix(&format!("{stem}_"))
-        .and_then(|s| s.strip_suffix(".jpg"))
+        .and_then(|s| s.strip_suffix(extension.as_str()))
     else {
         return false;
     };
     uuid::Uuid::parse_str(suffix).is_ok_and(|id| id.get_version_num() == 4)
+}
+
+/// The upload stem of one dimension drawing (ID4, PB.4; 08D §10): `<sku>-dim-<NN>-<first 12 hex
+/// of the WebP's SHA-256>`, `NN` = the view's 0-based guide position + 1, two digits at least.
+/// A new version of a drawing (another SHA) is another file.
+pub fn illustration_stem(sku: &str, view_position: usize, webp_sha: &str) -> String {
+    let hex: String = webp_sha.chars().take(12).collect::<String>().to_lowercase();
+    format!("{sku}-dim-{:02}-{hex}", view_position + 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// ID4·C3(c): the stem matches its WebP name, plain or uniquified, and never a `.jpg`.
+    #[test]
+    fn id4_c3c_matches_the_webp_extension() {
+        let stem = "S1-dim-01-abcdef012345";
+        assert!(matches_as(
+            stem,
+            UploadFormat::Webp,
+            "s1-dim-01-abcdef012345.webp"
+        ));
+        assert!(matches_as(
+            stem,
+            UploadFormat::Webp,
+            "s1-dim-01-abcdef012345_7c9e6679-7425-40de-944b-e07fc1f90ae7.webp"
+        ));
+        assert!(!matches_as(
+            stem,
+            UploadFormat::Webp,
+            "s1-dim-01-abcdef012345.jpg"
+        ));
+    }
+
+    /// ID4·C3(d): `<sku>-dim-<NN>-<12 hex>`.
+    #[test]
+    fn id4_c3d_illustration_stem() {
+        assert_eq!(
+            illustration_stem("VF-2310", 0, "abcdef0123456789aabbccddeeff"),
+            "VF-2310-dim-01-abcdef012345"
+        );
+    }
 }

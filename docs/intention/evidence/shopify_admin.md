@@ -329,3 +329,36 @@ product is allowed). API version **2026-10**. The step is not part of `all` and 
 Fixtures (sanitized with the probe's `Redactor`, each with a `source` line): `seo_read_unset.json`, `seo_update.json`,
 `seo_read_after_update.json`, `seo_update_long_title.json`. The `userErrors` refusal used by W5·C5(b) is a declared
 synthetic edit of `seo_update_long_title` (only the `userErrors` array changed), since Shopify did not refuse.
+
+## SV-8 — WebP dimension drawings into a file list (ID4·U1, 2026-12-07): **not captured in the session (environment) — orchestrator runs it on the host**
+
+**What happened.** `shopify_probe sv8` was run once from the ID4 implementer session with `~/.psm_shopify.env`. Its
+first request, the read of the test definition (`Sv8Definition`, `metafieldDefinitions(ownerType: PRODUCT, first: 5,
+namespace: "custom", key: "test_illustration_drawings")`), returned **no nodes**: the credentials name the real store
+(see "SEO search texts"), while `custom.test_illustration_drawings` was created by the 08D shaper in the other store
+08D §15 (4) names. The step stopped there by design ("the test definition is not a list.file_reference"),
+**before creating anything**: no product, no staged upload, no file, no metafield value. The ledger holds no entry for
+SV-8 and nothing needs cleaning up. The redacted capture of that read is `target/shopify_probe/captures/
+sv8_definition_read.json` (not committed). No definition was created, changed or deleted, on either store, and the
+owner's `custom.damage_report` was not used as a substitute.
+
+**What the step does (to run on the host with credentials for the store that holds the test field):**
+`cargo run -p psm-integrations --example shopify_probe -- sv8`. It is not part of `all`.
+1. Reads the definition above and stops unless it is `list.file_reference`.
+2. Makes the WebP with the engine itself (`psm_illustrate::cli` `draw` of `fixtures/drawings/sideboard_front.png`
+   with an empty view), named `psm-probe-dim-01-<12 hex of its SHA-256>.webp`.
+3. Creates a DRAFT product `PSM-PROBE (test, do not publish)` with `PRODUCT_SET` (ledgered at once).
+4. `stagedUploadsCreate` with `resource: IMAGE`, `mimeType: "image/webp"`, `httpMethod: PUT`, then the `PUT`.
+5. `fileCreate` in the adapter's shape (`contentType: IMAGE`, `alt` = the filename, `duplicateResolutionMode:
+   APPEND_UUID`), ledgered, polled to `READY`; records the CDN filename.
+6. `metafieldsSet` of the test key (`list.file_reference`, value `["<file id>"]`), then the readback through the
+   adapter's file-list read (`CONDITION_METAFIELD_READ`), compared with what was set.
+7. A second `fileCreate` with the same filename, to record the uniquifier form on `.webp`.
+8. Cleanup: `metafieldsDelete` of the value, `fileDelete` of both files, `productDelete`, then a re-read of the
+   definition to show it unchanged. It never touches a definition. It writes the note `sv8_summary`.
+
+**What this means for the build.** ID4 is built on the 08D assumption that SV-2/SV-3 carry over with the MIME type
+`image/webp` and the extension `.webp` (filename `<stem>.webp`, uniquifier `<stem>_<uuid v4>.webp`, `fileCreate`
+`contentType: IMAGE`, a `list.file_reference` value of `MediaImage` ids). Until the host run fills this section with
+the request/reply lines (stagedUploadsCreate image/webp, PUT 200, fileCreate IMAGE, READY, metafieldsSet accepted,
+readback equal, CDN filename form, uniquifier, cleanup lines), ID4·C5(a) is open.

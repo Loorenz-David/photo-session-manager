@@ -281,6 +281,20 @@ fn c1a_open_creates_all_domain_columns() {
                 "changed_at",
             ],
         ),
+        // ID4 (`ensure_illustrator_tables`): one row per uploaded drawing version.
+        (
+            "illustration_links",
+            &[
+                "illustration_id",
+                "integration",
+                "item_id",
+                "role",
+                "webp_sha",
+                "external_id",
+                "upload_state",
+                "updated_at",
+            ],
+        ),
         (
             "publish_runs",
             &[
@@ -317,6 +331,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "pending_conflicts",
                 "resolved_attributes",
                 "released_at",
+                // ID4 (`ensure_illustrator_tables`): the drawings a confirmed publish sends.
+                "frozen_illustrations",
             ],
         ),
         (

@@ -104,6 +104,20 @@ pub fn ensure_illustrator_tables(conn: &Connection) -> rusqlite::Result<()> {
             geometry TEXT NOT NULL DEFAULT '{}', human_points TEXT NOT NULL DEFAULT '{}',
             values_snapshot TEXT NOT NULL DEFAULT '{}', webp_sha TEXT, changed_at INTEGER NOT NULL,
             UNIQUE(session_id, view_id)
+        );
+        CREATE TABLE IF NOT EXISTS illustration_links (
+            illustration_id INTEGER NOT NULL, integration TEXT NOT NULL, item_id INTEGER NOT NULL,
+            role TEXT NOT NULL, webp_sha TEXT NOT NULL, external_id TEXT,
+            upload_state TEXT NOT NULL, updated_at INTEGER NOT NULL,
+            PRIMARY KEY(illustration_id, integration, webp_sha)
         );",
-    )
+    )?;
+    // ID4 (PB.3): the drawings a confirmed publish sends, `[{illustration_id, webp_sha}]`.
+    if !has_column(conn, "publish_items", "frozen_illustrations")? {
+        conn.execute(
+            "ALTER TABLE publish_items ADD COLUMN frozen_illustrations TEXT",
+            [],
+        )?;
+    }
+    Ok(())
 }

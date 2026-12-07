@@ -23,6 +23,7 @@ import { SETTINGS_SECTION_EVENT, SettingsNav, takeRequestedSection, type Setting
 import { TemplatesSection } from './TemplatesSection';
 import { DimensionsSection } from './DimensionsSection';
 import { IllustratorSection } from './IllustratorSection';
+import { DrawingsFieldPill } from './DrawingsFieldPill';
 
 const emptyIntegration: IntegrationSettings = {
   kind: 'shopify', shop_domain: '', api_version: '2026-10', client_id: '', client_secret: '', condition_photos_key: 'custom.damage_report', dimension_illustrations_key: '',
@@ -75,6 +76,8 @@ export function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   // ID3: the drawings field's own refusal, shown on that field.
   const [drawingsKeyError, setDrawingsKeyError] = useState<string | null>(null);
+  // ID4 (PB.2): bumped after each save, so the drawings field's status is read again.
+  const [savedVersion, setSavedVersion] = useState(0);
   const page = usePageData(getSettings);
   const loadedSecret = useRef('');
   // The settings as last loaded or saved: anything else in the form is an unsaved change (P63).
@@ -141,6 +144,7 @@ export function SettingsPage() {
     loadedSecret.current = saved.integration?.client_secret ?? '';
     setError(null);
     setDrawingsKeyError(null);
+    setSavedVersion(version => version + 1);
     toast.success('Settings saved');
     return true;
   }, e => (e as {code?: string; message?: string}).code === 'invalid_value' && String((e as {message?: string}).message ?? '').includes('dimension_illustrations_key')
@@ -226,9 +230,12 @@ export function SettingsPage() {
       {shop('Client ID', 'client_id')}
       {shop('Client secret', 'client_secret', 'password')}
       {shop('Condition photos key', 'condition_photos_key')}
-      {/* ID3 (08D §10): the shop field the approved dimension drawings go to; empty = none. Its status pill comes with publishing (ID4). */}
+      {/* ID3 (08D §10): the shop field the approved dimension drawings go to; empty = none. ID4: its status pill (the saved key). */}
       <div className="flex flex-col gap-1">
-        <label htmlFor="settings-dimension_illustrations_key">Dimension drawings key</label>
+        <div className="flex items-center gap-2">
+          <label htmlFor="settings-dimension_illustrations_key">Dimension drawings key</label>
+          <DrawingsFieldPill version={savedVersion} shown={(settings.integration?.dimension_illustrations_key ?? '') === (saved?.integration?.dimension_illustrations_key ?? '')} />
+        </div>
         <Input id="settings-dimension_illustrations_key" autoComplete="off" placeholder="custom.dimension_drawings" value={settings.integration?.dimension_illustrations_key ?? ''}
           aria-invalid={drawingsKeyError ? true : undefined} aria-describedby="settings-dimension_illustrations_key-help"
           onChange={e => { setDrawingsKeyError(null); editIntegration('dimension_illustrations_key', e.target.value.trim()); }} />

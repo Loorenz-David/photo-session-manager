@@ -9,7 +9,9 @@
 //!
 //! Usage: `cargo run -p psm-integrations --example shopify_probe -- <step>` where step is one of
 //! `all`, `sv0`, `sv1`, `sv7`, `sv6`, `sv2`, `sv3`, `sv4`, `sv5`, `cleanup`, `gql <file>`, `seo`
-//! (W5·U2: its own DRAFT test product, created and deleted by the step; not part of `all`).
+//! (W5·U2: its own DRAFT test product, created and deleted by the step; not part of `all`), `sv8`
+//! (ID4·U1: a WebP into the owner's test file-list field `custom.test_illustration_drawings`; its
+//! own DRAFT product and files, deleted by the step; reads the definition, never changes it).
 
 use psm_integrations::commerce::shopify::transport::{HttpReply, HttpTransport, ReqwestTransport};
 use serde_json::{Value as Json, json};
@@ -452,6 +454,8 @@ mod steps {
             // W5·U2: never in `all`, never followed by `cleanup` (the env may name the real
             // store; `cleanup` deletes every ledger product there).
             "seo" => seo(probe),
+            // ID4·U1 (rule 17): WebP into the owner's test file-list field; not in `all`.
+            "sv8" => sv8(probe),
             other => panic!("unknown step {other}"),
         }
     }
@@ -1393,6 +1397,243 @@ mod steps {
         probe.write_note("seo_summary", summary.clone());
         probe.say(&format!(
             "W5 seo summary: {}",
+            serde_json::to_string_pretty(&summary).unwrap()
+        ));
+    }
+
+    /// SV-8 (ID4·U1 task 1, 08D §10): does a file-list field take a WebP uploaded as an image?
+    /// Reads the owner's test definition `custom.test_illustration_drawings` (never creates,
+    /// changes or deletes a definition, orchestrator 2026-12-07), creates its own DRAFT product,
+    /// stages a WebP the engine made (`psm_illustrate::cli` `draw`, the delivered format) with
+    /// the adapter's own input shapes, PUTs it, `fileCreate` (IMAGE), polls READY, writes the
+    /// list, reads it back, reads the CDN name, creates a second file with the same name (the
+    /// uniquifier), then deletes the value, both files and the product (all on the ledger).
+    fn sv8(probe: &Probe) {
+        const NAMESPACE: &str = "custom";
+        const KEY: &str = "test_illustration_drawings";
+        const DEFINITION: &str = "query Sv8Definition($namespace: String!, $key: String!) { metafieldDefinitions(ownerType: PRODUCT, first: 5, namespace: $namespace, key: $key) { nodes { id namespace key name type { name } validations { name value } access { admin storefront } } } }";
+        const FILE_READ: &str = "query Sv8File($id: ID!) { node(id: $id) { id ... on File { fileStatus alt fileErrors { code message } } ... on MediaImage { mimeType image { url } originalSource { url fileSize } } } }";
+        const VALUE_DELETE: &str = "mutation Sv8ValueDelete($metafields: [MetafieldIdentifierInput!]!) { metafieldsDelete(metafields: $metafields) { deletedMetafields { key namespace ownerId } userErrors { field message } } }";
+        probe.say("SV-8: a WebP into the file-list field custom.test_illustration_drawings");
+
+        let defs = probe.gql(
+            Some("sv8_definition_read"),
+            DEFINITION,
+            json!({"namespace": NAMESPACE, "key": KEY}),
+        );
+        let definition = defs["data"]["metafieldDefinitions"]["nodes"][0].clone();
+        let definition_type = definition["type"]["name"].as_str().unwrap_or("").to_owned();
+        probe.say(&format!(
+            "  definition: type {definition_type:?}, validations {}",
+            definition["validations"]
+        ));
+        if definition_type != "list.file_reference" {
+            probe.write_note(
+                "sv8_summary",
+                json!({"definition": definition, "stopped": "the test definition is not a list.file_reference"}),
+            );
+            panic!("SV-8 stopped: custom.test_illustration_drawings is {definition_type:?}");
+        }
+
+        // The engine's delivered WebP (lossless, ≤ 16 colours) of a fixture drawing, no lines.
+        let work = tempfile::tempdir().unwrap();
+        let view = work.path().join("view.json");
+        fs::write(&view, r#"{"lines": []}"#).unwrap();
+        let out = work.path().join("probe.webp");
+        let drawing = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../illustrate/fixtures/drawings/sideboard_front.png");
+        psm_illustrate::cli::run(&[
+            "draw".to_owned(),
+            "--drawing".to_owned(),
+            drawing.to_string_lossy().into_owned(),
+            "--view".to_owned(),
+            view.to_string_lossy().into_owned(),
+            "--out".to_owned(),
+            out.to_string_lossy().into_owned(),
+        ])
+        .expect("the engine draws the WebP");
+        let bytes = fs::read(&out).unwrap();
+        assert_eq!(&bytes[0..4], b"RIFF");
+        assert_eq!(&bytes[8..12], b"WEBP");
+        let hex: String = {
+            use sha2::Digest;
+            sha2::Sha256::digest(&bytes)
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect()
+        };
+        let filename = format!("psm-probe-dim-01-{}.webp", &hex[..12]);
+        probe.say(&format!("  WebP {} bytes, name {filename}", bytes.len()));
+
+        let input = json!({
+            "title": "PSM-PROBE SV-8 (test, do not publish)",
+            "status": "DRAFT",
+            "productOptions": [{"name": "Title", "values": [{"name": "Default Title"}]}],
+            "variants": [{"optionValues": [{"optionName": "Title", "name": "Default Title"}]}],
+        });
+        let body = probe.gql(
+            Some("sv8_product_create"),
+            PRODUCT_SET,
+            json!({"input": input}),
+        );
+        let Some(product) = body["data"]["productSet"]["product"]["id"]
+            .as_str()
+            .map(str::to_owned)
+        else {
+            panic!("create failed: {}", probe.red.json(&body));
+        };
+        probe.ledger_add("products", &product);
+
+        // The adapter's staged-upload input with the WebP MIME type (PB.4).
+        let staged = probe.gql(
+            Some("sv8_staged"),
+            STAGED,
+            json!({"input": [{"resource": "IMAGE", "filename": filename, "mimeType": "image/webp", "httpMethod": "PUT", "fileSize": bytes.len().to_string()}]}),
+        );
+        let staged_errors = staged["data"]["stagedUploadsCreate"]["userErrors"].clone();
+        let target = &staged["data"]["stagedUploadsCreate"]["stagedTargets"][0];
+        let url = target["url"].as_str().expect("staged url").to_owned();
+        let resource = target["resourceUrl"]
+            .as_str()
+            .expect("resource url")
+            .to_owned();
+        let params: Vec<(String, String)> = target["parameters"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .map(|p| {
+                (
+                    p["name"].as_str().unwrap().to_owned(),
+                    p["value"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect();
+        let content_type = params
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("content_type"))
+            .map(|(_, v)| v.clone());
+        put(probe, "sv8_put", &url, &params, &bytes);
+
+        // The adapter's fileCreate input (`file_create_many`).
+        let create = |n: u32| -> (Json, Option<String>) {
+            let body = probe.gql(
+                Some(&format!("sv8_file_create_{n}")),
+                FILE_CREATE,
+                json!({"files": [{"originalSource": resource, "filename": filename, "alt": filename, "contentType": "IMAGE", "duplicateResolutionMode": "APPEND_UUID"}]}),
+            );
+            let id = body["data"]["fileCreate"]["files"][0]["id"]
+                .as_str()
+                .map(str::to_owned);
+            if let Some(id) = &id {
+                probe.ledger_add("files", id);
+            }
+            (body["data"]["fileCreate"]["userErrors"].clone(), id)
+        };
+        let ready = |n: u32, id: &str| -> Json {
+            for i in 0..60 {
+                let body = probe.gql(None, FILE_READ, json!({"id": id}));
+                let status = body["data"]["node"]["fileStatus"].as_str().unwrap_or("");
+                if status == "READY" || status == "FAILED" {
+                    let body = probe.gql(
+                        Some(&format!("sv8_file_ready_{n}")),
+                        FILE_READ,
+                        json!({"id": id}),
+                    );
+                    probe.say(&format!("  file {id} {status} after {} polls", i + 1));
+                    return body["data"]["node"].clone();
+                }
+                std::thread::sleep(Duration::from_secs(1));
+            }
+            panic!("file {id} never READY");
+        };
+        let cdn_name = |node: &Json| -> Option<String> {
+            node["image"]["url"]
+                .as_str()
+                .and_then(|u| u.split('?').next())
+                .and_then(|p| p.rsplit('/').next())
+                .map(str::to_owned)
+        };
+        let (first_errors, first) = create(1);
+        let first = first.unwrap_or_else(|| panic!("fileCreate refused: {first_errors}"));
+        let first_node = ready(1, &first);
+
+        let value = json!([first]).to_string();
+        let set = probe.gql(
+            Some("sv8_metafields_set"),
+            METAFIELDS_SET,
+            json!({"metafields": [{"ownerId": product, "namespace": NAMESPACE, "key": KEY, "type": "list.file_reference", "value": value}]}),
+        );
+        let readback = probe.gql(
+            Some("sv8_readback"),
+            psm_integrations::commerce::shopify::graphql::CONDITION_METAFIELD_READ,
+            json!({"id": product, "namespace": NAMESPACE, "key": KEY}),
+        );
+        let read_value = readback["data"]["product"]["metafield"]["value"]
+            .as_str()
+            .and_then(|v| serde_json::from_str::<Json>(v).ok());
+
+        let (second_errors, second) = create(2);
+        let second_node = second.as_deref().map(|id| ready(2, id));
+
+        // Cleanup: the value, both files, the product. Never the definition.
+        let value_deleted = probe.gql(
+            Some("sv8_value_delete"),
+            VALUE_DELETE,
+            json!({"metafields": [{"ownerId": product, "namespace": NAMESPACE, "key": KEY}]}),
+        );
+        let mut files_deleted = Vec::new();
+        for id in [Some(first.clone()), second.clone()].into_iter().flatten() {
+            let body = probe.gql(Some("sv8_file_delete"), FILE_DELETE, json!({"ids": [id]}));
+            let deleted = body["data"]["fileDelete"]["deletedFileIds"]
+                .as_array()
+                .is_some_and(|a| !a.is_empty());
+            if deleted {
+                probe.ledger_done("files", &id);
+            }
+            files_deleted.push(json!({"id": id, "deleted": deleted}));
+        }
+        let deleted = probe.gql(
+            Some("sv8_product_delete"),
+            PRODUCT_DELETE,
+            json!({"id": product}),
+        );
+        let product_deleted = deleted["data"]["productDelete"]["deletedProductId"].is_string();
+        if product_deleted {
+            probe.ledger_done("products", &product);
+        }
+        let after = probe.gql(
+            Some("sv8_definition_after"),
+            DEFINITION,
+            json!({"namespace": NAMESPACE, "key": KEY}),
+        );
+
+        let summary = json!({
+            "api_version": probe.version,
+            "definition": definition,
+            "webp_bytes": bytes.len(),
+            "filename_sent": filename,
+            "staged_user_errors": staged_errors,
+            "staged_content_type_parameter": content_type,
+            "file_create_user_errors": first_errors,
+            "file_ready": {"status": first_node["fileStatus"], "mime_type": first_node["mimeType"], "errors": first_node["fileErrors"], "original_size": first_node["originalSource"]["fileSize"]},
+            "cdn_filename": cdn_name(&first_node),
+            "metafields_set_user_errors": set["data"]["metafieldsSet"]["userErrors"],
+            "metafields_set_value": set["data"]["metafieldsSet"]["metafields"],
+            "readback_equal": read_value == Some(json!([first])),
+            "second_file_create_user_errors": second_errors,
+            "second_cdn_filename": second_node.as_ref().and_then(cdn_name),
+            "second_status": second_node.as_ref().map(|n| n["fileStatus"].clone()),
+            "cleanup": {
+                "value": value_deleted["data"]["metafieldsDelete"],
+                "files": files_deleted,
+                "product_deleted": product_deleted,
+                "definition_still_there": after["data"]["metafieldDefinitions"]["nodes"][0]["id"] == definition["id"],
+            },
+        });
+        probe.write_note("sv8_summary", summary.clone());
+        probe.say(&format!(
+            "SV-8 summary: {}",
             serde_json::to_string_pretty(&summary).unwrap()
         ));
     }

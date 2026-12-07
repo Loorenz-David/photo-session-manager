@@ -18,7 +18,7 @@ use psm_core::{
     domain::publish::{
         ConfirmedRun, DefinitionLink, MediaImage, MediaReadback, RemoteIdentity, RemoteItem,
         RemoteMedia, RemoteMediaStatus, RemoteValues, Seo, StagedTarget, StockChoice,
-        StockLocation, StockLocations, StockOutcome, WriteValue,
+        StockLocation, StockLocations, StockOutcome, UploadFormat, WriteValue,
     },
     domain::remote::CallBudget,
     mechanisms::{remote::URL_REFRESH_CHUNK, upload_name, values::canonical_decimal},
@@ -392,6 +392,8 @@ pub struct ShopifyAdapter {
     /// MC-H5.1: the newest `extensions.cost.throttleStatus` reading. Locked only to store or
     /// copy it, never across a request (uploads run in parallel, P64).
     throttle: Mutex<Option<ThrottleReading>>,
+    /// ID4 (08D §10, PB.2): `integration.dimension_illustrations_key`; `""` = none.
+    drawings_key: String,
 }
 
 /// One `throttleStatus` reading and when it was taken (monotonic; MC-H5.1).
@@ -476,7 +478,19 @@ impl ShopifyAdapter {
             auth,
             poll,
             throttle: Mutex::new(None),
+            drawings_key: String::new(),
         }
+    }
+
+    /// ID4 (PB.2): the dimension drawings field this adapter maps (`""` = none).
+    pub fn with_dimension_illustrations_key(mut self, key: &str) -> Self {
+        self.drawings_key = key.trim().to_owned();
+        self
+    }
+
+    /// Whether `key` is the configured dimension drawings field (never when none is set).
+    fn is_drawings_key(&self, key: &str) -> bool {
+        !self.drawings_key.is_empty() && key == self.drawings_key
     }
 
     pub fn config(&self) -> &ShopifyConfig {
@@ -630,7 +644,15 @@ impl ShopifyAdapter {
             core_type = CoreType::MediaList;
             writable = type_map::access_permits_write(&node.access);
         }
-        let group = if (node.namespace == "custom" && node.key.starts_with("condition_"))
+        // ID4 (M30 amended): the drawings key's file list is the second `media_list` role.
+        let drawings = self.is_drawings_key(&key) && platform_type == "list.file_reference";
+        if drawings {
+            core_type = CoreType::MediaList;
+            writable = type_map::access_permits_write(&node.access);
+        }
+        let group = if drawings {
+            AttributeGroup::Dimensions
+        } else if (node.namespace == "custom" && node.key.starts_with("condition_"))
             || key == self.config.condition_photos_key
             || key == "custom.condition_report"
         {
@@ -902,7 +924,7 @@ impl CommerceAdapter for ShopifyAdapter {
                 m["key"].as_str().unwrap_or_default(),
             );
             let full = format!("{namespace}.{key}");
-            if full == self.config.condition_photos_key {
+            if full == self.config.condition_photos_key || self.is_drawings_key(&full) {
                 continue;
             }
             let mut names: Vec<String> = m["reference"]["displayName"]
@@ -956,6 +978,9 @@ impl CommerceAdapter for ShopifyAdapter {
     }
     fn condition_photos_key(&self) -> &str {
         &self.config.condition_photos_key
+    }
+    fn dimension_illustrations_key(&self) -> String {
+        self.drawings_key.clone()
     }
     fn capabilities(&self) -> Vec<&'static str> {
         ALL_CAPABILITIES.to_vec()
@@ -1079,8 +1104,9 @@ impl CommerceAdapter for ShopifyAdapter {
         loop {
             for m in &page.nodes {
                 let key = format!("{}.{}", m.namespace, m.key);
-                // The condition-photos value is local (07A MC-14), as in `attributes_read`.
-                if key == self.config.condition_photos_key {
+                // The condition-photos value is local (07A MC-14), as in `attributes_read`; ID4:
+                // so is the drawings list.
+                if key == self.config.condition_photos_key || self.is_drawings_key(&key) {
                     continue;
                 }
                 let core_type = type_map::value_core_type(&m.type_);
@@ -1343,8 +1369,9 @@ impl CommerceAdapter for ShopifyAdapter {
             for m in &page.nodes {
                 let key = format!("{}.{}", m.namespace, m.key);
                 // The condition-photos value is local (exclusions, 07A MC-14); the remote file list
-                // is derived from it and is not read back as a core value.
-                if key == self.config.condition_photos_key {
+                // is derived from it and is not read back as a core value. ID4: so is the
+                // drawings list (derived from the session's illustrations).
+                if key == self.config.condition_photos_key || self.is_drawings_key(&key) {
                     continue;
                 }
                 let core_type = type_map::value_core_type(&m.type_);
@@ -1361,7 +1388,11 @@ impl CommerceAdapter for ShopifyAdapter {
     }
 
     fn condition_photos_readback(&self, external_id: &str) -> Result<Option<Json>> {
-        let (namespace, key) = split_key(&self.config.condition_photos_key)?;
+        self.file_list_readback(external_id, &self.config.condition_photos_key)
+    }
+
+    fn file_list_readback(&self, external_id: &str, key: &str) -> Result<Option<Json>> {
+        let (namespace, key) = split_key(key)?;
         let data = self.call(
             graphql::CONDITION_METAFIELD_READ,
             json!({ "id": external_id, "namespace": namespace, "key": key }),
@@ -1478,11 +1509,22 @@ impl CommerceAdapter for ShopifyAdapter {
         run: &ConfirmedRun,
         files: &[(String, u64)],
     ) -> Result<Vec<StagedTarget>> {
+        self.staged_uploads_create_as(run, files, UploadFormat::Jpeg)
+    }
+
+    /// ID4 (PB.4, SV-8): `<stem>.<extension>` with the format's MIME type, `resource: IMAGE`;
+    /// JPEG requests are byte-identical to before.
+    fn staged_uploads_create_as(
+        &self,
+        run: &ConfirmedRun,
+        files: &[(String, u64)],
+        format: UploadFormat,
+    ) -> Result<Vec<StagedTarget>> {
         let mut out = Vec::with_capacity(files.len());
         for chunk in files.chunks(STAGED_UPLOADS_LIMIT) {
             let filenames: Vec<String> = chunk
                 .iter()
-                .map(|(stem, _)| format!("{stem}.jpg"))
+                .map(|(stem, _)| format!("{stem}.{}", format.extension()))
                 .collect();
             let input: Vec<Json> = chunk
                 .iter()
@@ -1491,7 +1533,7 @@ impl CommerceAdapter for ShopifyAdapter {
                     json!({
                         "resource": "IMAGE",
                         "filename": filename,
-                        "mimeType": "image/jpeg",
+                        "mimeType": format.mime_type(),
                         "httpMethod": "PUT",
                         "fileSize": size.to_string(),
                     })
@@ -1872,6 +1914,7 @@ impl CommerceAdapter for ShopifyAdapter {
                     .as_deref()
                     .is_some_and(|name| name.starts_with(stem))
                     && alt != Some(format!("{stem}.jpg").as_str())
+                    && alt != Some(format!("{stem}.webp").as_str())
                 {
                     continue;
                 }

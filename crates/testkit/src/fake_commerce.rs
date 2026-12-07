@@ -5,7 +5,7 @@ use psm_core::{
         publish::{
             ConfirmedRun, DefinitionLink, MediaImage, MediaReadback, RemoteIdentity, RemoteItem,
             RemoteMedia, RemoteMediaStatus, RemoteValues, Seo, StagedTarget, StockChoice,
-            StockLocation, StockLocations, StockOutcome, WriteValue,
+            StockLocation, StockLocations, StockOutcome, UploadFormat, WriteValue,
         },
         remote::CallBudget,
     },
@@ -57,6 +57,8 @@ pub struct FakeShop {
     pub staged: HashMap<String, String>,
     /// Every staged-upload filename, in request order.
     pub staged_filenames: Vec<String>,
+    /// ID4: the MIME type each staged upload was declared with, in request order.
+    pub staged_mime_types: Vec<String>,
     /// SHA-256 (hex) of the bytes last uploaded under each filename.
     pub uploaded_sha: HashMap<String, String>,
     pub tags: HashMap<String, Vec<String>>,
@@ -144,6 +146,8 @@ pub fn fake_image_bytes(url: &str) -> Vec<u8> {
 pub struct FakeCommerce {
     pub state: Mutex<FakeShop>,
     pub condition_key: String,
+    /// ID4 (PB.2): the configured dimension drawings field (`""` = none; `set_drawings_key`).
+    drawings_key: Mutex<String>,
     clock: Arc<dyn Clock>,
     media_poll: (Mutex<MediaPollGate>, Condvar),
     hook: Mutex<Option<Arc<CallHook>>>,
@@ -179,6 +183,7 @@ impl FakeCommerce {
         Self {
             state: Mutex::new(FakeShop::default()),
             condition_key: key.into(),
+            drawings_key: Mutex::new(String::new()),
             clock,
             media_poll: (Mutex::new(MediaPollGate::default()), Condvar::new()),
             hook: Mutex::new(None),
@@ -189,6 +194,28 @@ impl FakeCommerce {
             max_fetches_in_flight: AtomicUsize::new(0),
             fetch_delay_ms: AtomicU64::new(0),
         }
+    }
+    /// ID4: the dimension drawings field the fake shop is configured with (`""` = none), as
+    /// `integration.dimension_illustrations_key` configures the real adapter.
+    pub fn set_drawings_key(&self, key: &str) {
+        *self.drawings_key.lock().unwrap() = key.into();
+    }
+    /// ID4: the file list the shop holds for `key` on the product, if any.
+    pub fn file_list(&self, id: &str, key: &str) -> Option<Json> {
+        self.state
+            .lock()
+            .unwrap()
+            .values
+            .get(id)
+            .and_then(|rows| rows.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()))
+    }
+    /// ID4: the MIME type of every staged upload, in request order.
+    pub fn staged_mime_types(&self) -> Vec<String> {
+        self.state.lock().unwrap().staged_mime_types.clone()
+    }
+    fn is_drawings_key(&self, key: &str) -> bool {
+        let drawings = self.drawings_key.lock().unwrap();
+        !drawings.is_empty() && *drawings == key
     }
     /// H2: every `fetch_image` takes `ms` (so parallel downloads overlap measurably).
     pub fn set_fetch_delay(&self, ms: u64) {
@@ -434,6 +461,9 @@ impl CommerceAdapter for FakeCommerce {
     fn condition_photos_key(&self) -> &str {
         &self.condition_key
     }
+    fn dimension_illustrations_key(&self) -> String {
+        self.drawings_key.lock().unwrap().clone()
+    }
     fn capabilities(&self) -> Vec<&'static str> {
         ALL_CAPABILITIES.to_vec()
     }
@@ -504,7 +534,7 @@ impl CommerceAdapter for FakeCommerce {
             .find(|p| p.external_id == id)
             .ok_or_else(|| Error::NotFound(id.into()))?;
         let mut attributes = s.values.get(id).cloned().unwrap_or_default();
-        attributes.retain(|(key, _)| key != &self.condition_key);
+        attributes.retain(|(key, _)| key != &self.condition_key && !self.is_drawings_key(key));
         let seo = shop_seo(&s, id);
         Ok(RemoteValues {
             title: product.title.clone(),
@@ -647,7 +677,7 @@ impl CommerceAdapter for FakeCommerce {
             .get(id)
             .cloned()
             .unwrap_or_default();
-        values.retain(|(key, _)| key != &self.condition_key);
+        values.retain(|(key, _)| key != &self.condition_key && !self.is_drawings_key(key));
         if let Some((key, value)) = &self.state.lock().unwrap().readback_override
             && let Some(row) = values.iter_mut().find(|(k, _)| k == key)
         {
@@ -667,6 +697,21 @@ impl CommerceAdapter for FakeCommerce {
             .values
             .get(id)
             .and_then(|values| values.iter().find(|(key, _)| key == &self.condition_key))
+            .map(|(_, value)| value.clone()))
+    }
+    /// ID4: one read op `file_list_readback`; `readback_override` for `key` answers instead.
+    fn file_list_readback(&self, id: &str, key: &str) -> Result<Option<Json>> {
+        self.read("file_list_readback")?;
+        let state = self.state.lock().unwrap();
+        if let Some((k, value)) = &state.readback_override
+            && k == key
+        {
+            return Ok(Some(value.clone()));
+        }
+        Ok(state
+            .values
+            .get(id)
+            .and_then(|values| values.iter().find(|(k, _)| k == key))
             .map(|(_, value)| value.clone()))
     }
     fn attributes_write(&self, run: &ConfirmedRun, id: &str, values: &[WriteValue]) -> Result<()> {
@@ -699,15 +744,25 @@ impl CommerceAdapter for FakeCommerce {
         run: &ConfirmedRun,
         files: &[(String, u64)],
     ) -> Result<Vec<StagedTarget>> {
+        self.staged_uploads_create_as(run, files, UploadFormat::Jpeg)
+    }
+    /// ID4: one `staged_uploads_create` mutation, each file `<stem>.<extension>`.
+    fn staged_uploads_create_as(
+        &self,
+        run: &ConfirmedRun,
+        files: &[(String, u64)],
+        format: UploadFormat,
+    ) -> Result<Vec<StagedTarget>> {
         self.before("staged_uploads_create")?;
         let mut s = self.state.lock().unwrap();
         let mut targets = Vec::new();
         for (stem, _) in files {
-            let filename = format!("{stem}.jpg");
+            let filename = format!("{stem}.{}", format.extension());
             s.next_id += 1;
             let resource_url = format!("staged-{}", s.next_id);
             s.staged.insert(resource_url.clone(), filename.clone());
             s.staged_filenames.push(filename.clone());
+            s.staged_mime_types.push(format.mime_type().to_owned());
             targets.push(StagedTarget {
                 filename,
                 url: resource_url.clone(),

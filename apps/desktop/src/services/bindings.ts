@@ -269,6 +269,11 @@ export const commands = {
 	illustratorExampleAdd: (path: string) => typedError<string, CommandError>(__TAURI_INVOKE("illustrator_example_add", { path })),
 	/**  ID3 (§4.5): the saved house-style examples with the file the screen shows. */
 	illustratorExamples: () => typedError<StyleExampleDto[], CommandError>(__TAURI_INVOKE("illustrator_examples")),
+	/**
+	 *  ID4 (PB.2): the dimension drawings field's status from the shop's stored definitions (no
+	 *  request to the shop; `unset` without an integration or a key).
+	 */
+	dimensionDrawingsFieldStatus: () => typedError<DrawingsFieldStatusDto, CommandError>(__TAURI_INVOKE("dimension_drawings_field_status")),
 	conversationsSettingsGet: () => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_settings_get")),
 	conversationsSettingsSave: (patch: ConversationsSettingsPatchDto_Deserialize) => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_settings_save", { patch })),
 	conversationsKeySet: (key: string) => typedError<ConversationsSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("conversations_key_set", { key })),
@@ -617,7 +622,9 @@ export type AttachmentDto_Serialize = {
 	url: string | null,
 };
 
-export type AttributeGroupDto = "details" | "condition" | "product";
+export type AttributeGroupDto = "details" | "condition" | "product" | 
+/**  ID4: the dimension drawings field's group (never a step of the form). */
+"dimensions";
 
 /**
  *  One stored value: `value` is canonical JSON text when `valid`, else the value as received.
@@ -1229,6 +1236,17 @@ export type DimensionGuideDto_Serialize = {
 	lines: GuideLineDto[],
 	references: ReferenceDrawingDto[],
 };
+
+/**  ID4 (PB.2): what Settings → Shopify shows beside the dimension drawings key. */
+export type DrawingsFieldStatusDto = 
+/**  No key set: no pill. */
+"unset" | 
+/**  "Found". */
+"found" | 
+/**  "Not found in the shop". */
+"missing" | 
+/**  "Not a file list". */
+"not_file_list";
 
 /**
  *  The styles Capture One lists for Settings → Style (P63): the photographer's own first, then the

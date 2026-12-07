@@ -22,6 +22,8 @@ pub enum AttributeGroupDto {
     Details,
     Condition,
     Product,
+    /// ID4: the dimension drawings field's group (never a step of the form).
+    Dimensions,
 }
 
 impl From<AttributeGroupDto> for AttributeGroup {
@@ -30,6 +32,7 @@ impl From<AttributeGroupDto> for AttributeGroup {
             AttributeGroupDto::Details => Self::Details,
             AttributeGroupDto::Condition => Self::Condition,
             AttributeGroupDto::Product => Self::Product,
+            AttributeGroupDto::Dimensions => Self::Dimensions,
         }
     }
 }
@@ -40,6 +43,7 @@ impl From<AttributeGroup> for AttributeGroupDto {
             AttributeGroup::Details => Self::Details,
             AttributeGroup::Condition => Self::Condition,
             AttributeGroup::Product => Self::Product,
+            AttributeGroup::Dimensions => Self::Dimensions,
         }
     }
 }

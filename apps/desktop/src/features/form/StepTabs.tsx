@@ -2,7 +2,12 @@ import { Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { FormGroup, Group } from '@/services/attributes';
 
-export const STEP_LABEL: Record<Group, string> = { details: 'Details', condition: 'Condition', product: 'Product' };
+export const STEP_LABEL: Record<Group, string> = { details: 'Details', condition: 'Condition', product: 'Product', dimensions: 'Dimensions' };
+
+/** ID4 (08D §10): the dimension drawings' group is no step of the form; the session's Dimensions strip is its editor. */
+export function isFormStep(group: Group): boolean {
+  return group !== 'dimensions';
+}
 
 /** A11 (owner 2026-11-18): the tab gathering every field with an AI suggestion to confirm. */
 export const REVIEW_STEP = 'review';
@@ -21,7 +26,7 @@ export function StepTabs({ groups, step, onStep, toReview }: StepTabsProps) {
   const reviewSelected = step === REVIEW_STEP;
   return (
     <div role="tablist" aria-label="Steps" className="flex gap-5 border-b px-5">
-      {groups.map((group, index) => {
+      {groups.filter(group => isFormStep(group.group)).map((group, index) => {
         const selected = group.group === step;
         return (
           <button

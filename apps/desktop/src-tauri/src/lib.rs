@@ -3364,6 +3364,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::illustrations::illustration_reference_render,
         commands::illustrations::illustrator_example_add,
         commands::illustrations::illustrator_examples,
+        commands::illustrations::dimension_drawings_field_status,
         commands::conversations::conversations_settings_get,
         commands::conversations::conversations_settings_save,
         commands::conversations::conversations_key_set,
@@ -5405,6 +5406,7 @@ mod w1_writer_command_tests {
                 commands::illustrations::illustration_reference_render,
                 commands::illustrations::illustrator_example_add,
                 commands::illustrations::illustrator_examples,
+                commands::illustrations::dimension_drawings_field_status,
                 commands::sessions::session_active,
             ])
             .build(mock_context(noop_assets()))

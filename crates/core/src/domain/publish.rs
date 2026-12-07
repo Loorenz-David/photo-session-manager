@@ -132,6 +132,31 @@ pub struct WriteValue {
     pub value: Json,
 }
 
+/// The image format of a staged upload (ID4, PB.4): photos are JPEG (`<stem>.jpg`, `image/jpeg`),
+/// dimension drawings lossless WebP (`<stem>.webp`, `image/webp`; evidence SV-8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UploadFormat {
+    Jpeg,
+    Webp,
+}
+
+impl UploadFormat {
+    /// The file name extension, without the dot.
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Jpeg => "jpg",
+            Self::Webp => "webp",
+        }
+    }
+    pub fn mime_type(self) -> &'static str {
+        match self {
+            Self::Jpeg => "image/jpeg",
+            Self::Webp => "image/webp",
+        }
+    }
+}
+
 /// A staged-upload target returned by the platform: where to PUT the bytes (`url`, with the
 /// `parameters` sent as request headers) and the `resource_url` to reference afterwards.
 #[derive(Debug, Clone, PartialEq, Eq)]

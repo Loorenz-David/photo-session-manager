@@ -1,11 +1,72 @@
 use crate::domain::{HealthItem, HealthReport};
 use crate::{
     Result,
-    domain::attribute::CoreType,
+    domain::attribute::{CoreType, Definition},
     ports::{clock::Clock, commerce::CommerceAdapter, store::Store},
     services::attributes::AttributesService,
 };
 use std::{sync::Mutex, time::Instant};
+
+/// ID4 (PB.2): health codes of the dimension drawings field.
+pub const DRAWINGS_FIELD_MISSING: &str = "dimension_drawings_field_missing";
+pub const DRAWINGS_FIELD_NOT_FILE_LIST: &str = "dimension_drawings_field_not_file_list";
+
+/// ID4 (PB.2, 08D §10): what the shop's stored definitions say about the drawings key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DrawingsFieldStatus {
+    /// No key is set.
+    Unset,
+    /// The key is a file list (core `media_list`).
+    Found,
+    /// No definition has the key.
+    Missing,
+    /// The key is defined with another type.
+    NotFileList,
+}
+
+/// The drawings field's status from the stored definitions (`key` empty = `Unset`).
+pub fn drawings_field_status(definitions: &[Definition], key: &str) -> DrawingsFieldStatus {
+    if key.trim().is_empty() {
+        return DrawingsFieldStatus::Unset;
+    }
+    match definitions.iter().find(|d| d.key == key) {
+        None => DrawingsFieldStatus::Missing,
+        Some(d) if d.core_type == CoreType::MediaList => DrawingsFieldStatus::Found,
+        Some(_) => DrawingsFieldStatus::NotFileList,
+    }
+}
+
+/// The health sentence (PB.2): "Dimension drawings field <key> not found in the shop" / "… is
+/// not a file list" (the key bare, as the condition-photos sentence writes it). The publish
+/// notification quotes it.
+pub fn drawings_field_sentence(key: &str, not_file_list: bool) -> String {
+    if not_file_list {
+        format!("Dimension drawings field {key} is not a file list")
+    } else {
+        format!("Dimension drawings field {key} not found in the shop")
+    }
+}
+
+/// ID4 (PB.2): the drawings field's status for Settings → Shopify, from the integration's stored
+/// definitions (`Unset` without an integration or a key).
+pub fn dimension_drawings_field_status(
+    store: &dyn Store,
+    commerce: Option<&dyn CommerceAdapter>,
+) -> Result<DrawingsFieldStatus> {
+    let Some(adapter) = commerce else {
+        return Ok(DrawingsFieldStatus::Unset);
+    };
+    let mut definitions = Vec::new();
+    store.transaction(&mut |tx| {
+        definitions = tx.attribute_definitions("shopify")?;
+        Ok(())
+    })?;
+    Ok(drawings_field_status(
+        &definitions,
+        &adapter.dimension_illustrations_key(),
+    ))
+}
 
 #[derive(Default)]
 pub struct HealthService {
@@ -25,6 +86,8 @@ impl HealthService {
         let Some(adapter) = commerce else {
             self.clear("integration_token_invalid");
             self.clear("condition_field_missing");
+            self.clear(DRAWINGS_FIELD_MISSING);
+            self.clear(DRAWINGS_FIELD_NOT_FILE_LIST);
             return Ok(());
         };
         match adapter.check_token() {
@@ -53,6 +116,22 @@ impl HealthService {
                 format!("Condition photos field {key} unknown: shop fields not read yet"),
             );
             return Ok(());
+        }
+        // ID4 (PB.2): the dimension drawings field, beside the condition-photos field; nothing at
+        // all without a key, and nothing while it is found as a file list.
+        self.clear(DRAWINGS_FIELD_MISSING);
+        self.clear(DRAWINGS_FIELD_NOT_FILE_LIST);
+        let drawings = adapter.dimension_illustrations_key();
+        match drawings_field_status(&definitions, &drawings) {
+            DrawingsFieldStatus::Missing => self.set(
+                DRAWINGS_FIELD_MISSING,
+                drawings_field_sentence(&drawings, false),
+            ),
+            DrawingsFieldStatus::NotFileList => self.set(
+                DRAWINGS_FIELD_NOT_FILE_LIST,
+                drawings_field_sentence(&drawings, true),
+            ),
+            DrawingsFieldStatus::Unset | DrawingsFieldStatus::Found => {}
         }
         match definitions.iter().find(|definition| definition.key == key) {
             None => self.set(
