@@ -6,3 +6,6 @@ colours and has lost its outlines, so it cannot test outline survival or the hou
   live test 2026-12-06.
 - `<name>.v3.webp` — low quality, `prompt_v3.txt` (the house look of 08D §16 item 1, with a ground shadow the owner then
   dropped from the shipped text), 2026-12-07.
+- `<name>.v4.webp` — low quality, `prompt_v4.txt` (the simpler two-colour house look of 08D §16 item 1 as amended by
+  E10: cream for everything, light greige `#DDD5CA` for fabric only, handles outline only), 2026-12-07; all three passed
+  the drawing check.
