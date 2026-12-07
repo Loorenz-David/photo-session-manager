@@ -290,6 +290,7 @@ fn a17_c6a_the_items_own_listing_is_no_evidence_in_the_wired_app() {
     let a = TestApp::with_research_using(
         Arc::new(adapter) as Arc<dyn CommerceAdapter>,
         Providers {
+            image: None,
             model: Some(model.clone()),
             search: Some(search),
             reader: Some(reader),

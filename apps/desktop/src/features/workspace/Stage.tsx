@@ -7,6 +7,7 @@ import { displayOrder } from './order';
 import { outputNumbers, outputTotal } from './outputs';
 import { PhotoMenuButton, type PhotoMenuAction } from './PhotoMenu';
 import { ReviewButtons } from './ReviewButtons';
+import { DIMENSION_STAGE_ROOT } from './DimensionStage';
 import { StageImage } from './StageImage';
 import { usePendingCompositions } from '@/features/compose/useCompositionSaves';
 import { SwipeLayer, type SwipeAction } from './SwipeLayer';
@@ -49,6 +50,7 @@ export function Stage({ photos, active, mode, onToggleMode, onStep, onAction, on
       <section className="stage stage-empty" aria-label="Stage">
         <h1>Ready for the first photo</h1>
         <p>Shoot with the camera, or drop files here to import them.</p>
+        <div id={DIMENSION_STAGE_ROOT} />
       </section>
     );
   }
@@ -109,6 +111,8 @@ export function Stage({ photos, active, mode, onToggleMode, onStep, onAction, on
           />
         </div>
       )}
+      {/* ID3: the Dimensions strip's large view mounts here, over the photo. */}
+      <div id={DIMENSION_STAGE_ROOT} />
     </section>
   );
 }

@@ -54,6 +54,7 @@ mod h3_jpeg_photos;
 mod h3_publish_after_bring_back;
 mod h4_details_only_publish;
 mod h4_remote_workspace;
+mod illustrator;
 mod l1_labels_access;
 mod l1_labels_markers;
 mod l2_labels_list;

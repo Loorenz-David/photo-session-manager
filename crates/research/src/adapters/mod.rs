@@ -20,7 +20,7 @@ use crate::{
     },
     files::ResearchFiles,
     gateway::Waiter,
-    ports::{ModelProvider, PageReader, Providers, VisualSearchProvider},
+    ports::{ImageEditProvider, ModelProvider, PageReader, Providers, VisualSearchProvider},
 };
 use http::{AddressGuard, ReqwestResearchHttp, ResearchHttp};
 
@@ -45,8 +45,17 @@ pub fn build(
         Arc::new(openai::OpenAiModel::new(
             client(timeouts.model, AddressGuard::Any),
             secrets.clone(),
-            files,
+            files.clone(),
         )) as Arc<dyn ModelProvider>
+    });
+    // The key is read at the call (and by the run's gate), never here: building runs at app open,
+    // which reads no Keychain secret (P50 C5(e)).
+    let image = (ids.model == DEFAULT_MODEL_PROVIDER).then(|| {
+        Arc::new(openai::OpenAiImages::new(
+            client(timeouts.model, AddressGuard::Any),
+            secrets.clone(),
+            files.clone(),
+        )) as Arc<dyn ImageEditProvider>
     });
     let search = (ids.visual_search == DEFAULT_VISUAL_SEARCH_PROVIDER).then(|| {
         Arc::new(visual_search::SerpApiLens::new(
@@ -63,6 +72,7 @@ pub fn build(
     });
     Providers {
         model,
+        image,
         search,
         reader,
     }

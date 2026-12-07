@@ -1,0 +1,223 @@
+//! Atomic guide storage. IDs are stable across edits so illustrations and references keep their view.
+use psm_core::{
+    Error, Result,
+    domain::dimension_guide::{
+        DimensionGuide, EligibleDimensionField, GuideDimension, GuideEntity, GuideLine,
+        GuideLineSpec, GuideView, ReferenceDrawing,
+    },
+};
+use rusqlite::{Connection, OptionalExtension, params};
+use std::collections::{HashMap, HashSet};
+
+fn db(error: rusqlite::Error) -> Error {
+    Error::InvalidData(error.to_string())
+}
+
+pub fn owner(conn: &Connection, entity: GuideEntity, id: i64) -> Result<Option<String>> {
+    let sql = match entity {
+        GuideEntity::Dimension => "SELECT item_type FROM dimension_guide_dimensions WHERE id=?1",
+        GuideEntity::View => "SELECT item_type FROM dimension_guide_views WHERE id=?1",
+        GuideEntity::Line => {
+            "SELECT v.item_type FROM dimension_guide_lines l JOIN dimension_guide_views v ON v.id=l.view_id WHERE l.id=?1"
+        }
+    };
+    conn.query_row(sql, [id], |r| r.get(0))
+        .optional()
+        .map_err(db)
+}
+
+pub fn read(conn: &Connection, item_type: &str) -> Result<DimensionGuide> {
+    let mut guide = DimensionGuide::empty(item_type);
+    let mut stmt = conn.prepare("SELECT id,position,attribute_key,label,hint,required FROM dimension_guide_dimensions WHERE item_type=?1 ORDER BY position,id").map_err(db)?;
+    guide.dimensions = stmt
+        .query_map([item_type], |r| {
+            Ok(GuideDimension {
+                id: r.get(0)?,
+                item_type: item_type.into(),
+                position: r.get(1)?,
+                attribute_key: r.get(2)?,
+                label: r.get(3)?,
+                hint: r.get(4)?,
+                required: r.get::<_, i64>(5)? != 0,
+                field_missing: false,
+            })
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(db)?;
+    let mut stmt = conn.prepare("SELECT id,position,name,container_id,detail_of FROM dimension_guide_views WHERE item_type=?1 ORDER BY position,id").map_err(db)?;
+    guide.views = stmt
+        .query_map([item_type], |r| {
+            Ok(GuideView {
+                id: r.get(0)?,
+                item_type: item_type.into(),
+                position: r.get(1)?,
+                name: r.get(2)?,
+                container_id: r.get(3)?,
+                detail_of: r.get(4)?,
+            })
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(db)?;
+    let mut stmt = conn.prepare("SELECT l.id,l.view_id,l.dimension_id,l.position,l.spec FROM dimension_guide_lines l JOIN dimension_guide_views v ON v.id=l.view_id WHERE v.item_type=?1 ORDER BY v.position,l.position,l.id").map_err(db)?;
+    let rows = stmt
+        .query_map([item_type], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, i64>(3)?,
+                r.get::<_, String>(4)?,
+            ))
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)?;
+    guide.lines = rows
+        .into_iter()
+        .map(|(id, view_id, dimension_id, position, spec)| {
+            Ok(GuideLine {
+                id,
+                view_id,
+                dimension_id,
+                position,
+                spec: serde_json::from_str::<GuideLineSpec>(&spec)
+                    .map_err(|e| Error::InvalidData(e.to_string()))?,
+            })
+        })
+        .collect::<Result<_>>()?;
+    let mut stmt = conn.prepare("SELECT r.view_id,r.drawing_sha,r.geometry,r.kept_at FROM dimension_guide_references r JOIN dimension_guide_views v ON v.id=r.view_id WHERE v.item_type=?1 ORDER BY v.position").map_err(db)?;
+    guide.references = stmt
+        .query_map([item_type], |r| {
+            Ok(ReferenceDrawing {
+                view_id: r.get(0)?,
+                drawing_sha: r.get(1)?,
+                geometry: r.get(2)?,
+                kept_at: r.get(3)?,
+            })
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(db)?;
+    Ok(guide)
+}
+
+pub fn fields(conn: &Connection) -> Result<Vec<EligibleDimensionField>> {
+    let mut stmt = conn.prepare("SELECT key,label,validations FROM attribute_definitions WHERE core_type='dimension' ORDER BY key").map_err(db)?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)?;
+    rows.into_iter()
+        .filter_map(|(key, label, raw)| {
+            let value: serde_json::Value = match serde_json::from_str(&raw) {
+                Ok(value) => value,
+                Err(error) => return Some(Err(Error::InvalidData(error.to_string()))),
+            };
+            value.get("unit_lengths_dmm")?;
+            Some(Ok(EligibleDimensionField {
+                key,
+                label,
+                unit_names: value
+                    .get("unit_names")
+                    .cloned()
+                    .unwrap_or(serde_json::Value::Null),
+            }))
+        })
+        .collect()
+}
+
+pub fn replace(conn: &mut Connection, guide: &DimensionGuide) -> Result<DimensionGuide> {
+    let tx = conn.transaction().map_err(db)?;
+    let old = read(&tx, &guide.item_type)?;
+    let retained_views: HashSet<_> = guide
+        .views
+        .iter()
+        .filter(|v| v.id > 0)
+        .map(|v| v.id)
+        .collect();
+    for view in &old.views {
+        tx.execute(
+            "DELETE FROM dimension_guide_references WHERE view_id=?1",
+            [view.id],
+        )
+        .map_err(db)?;
+        if !retained_views.contains(&view.id) {
+            tx.execute("DELETE FROM illustrations WHERE view_id=?1", [view.id])
+                .map_err(db)?;
+        }
+        tx.execute(
+            "DELETE FROM dimension_guide_lines WHERE view_id=?1",
+            [view.id],
+        )
+        .map_err(db)?;
+    }
+    tx.execute(
+        "DELETE FROM dimension_guide_dimensions WHERE item_type=?1",
+        [&guide.item_type],
+    )
+    .map_err(db)?;
+    tx.execute(
+        "DELETE FROM dimension_guide_views WHERE item_type=?1",
+        [&guide.item_type],
+    )
+    .map_err(db)?;
+    let mut dimension_ids = HashMap::new();
+    for dimension in &guide.dimensions {
+        tx.execute("INSERT INTO dimension_guide_dimensions(id,item_type,position,attribute_key,label,hint,required) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            params![if dimension.id > 0 {Some(dimension.id)} else {None},guide.item_type,dimension.position,dimension.attribute_key,dimension.label,dimension.hint,dimension.required]).map_err(db)?;
+        dimension_ids.insert(
+            dimension.id,
+            if dimension.id > 0 {
+                dimension.id
+            } else {
+                tx.last_insert_rowid()
+            },
+        );
+    }
+    let mut view_ids = HashMap::new();
+    for view in &guide.views {
+        tx.execute("INSERT INTO dimension_guide_views(id,item_type,position,name,container_id,detail_of) VALUES (?1,?2,?3,?4,?5,NULL)",
+            params![if view.id > 0 {Some(view.id)} else {None},guide.item_type,view.position,view.name,view.container_id]).map_err(db)?;
+        view_ids.insert(
+            view.id,
+            if view.id > 0 {
+                view.id
+            } else {
+                tx.last_insert_rowid()
+            },
+        );
+    }
+    for view in &guide.views {
+        if let Some(detail_of) = view.detail_of {
+            tx.execute(
+                "UPDATE dimension_guide_views SET detail_of=?1 WHERE id=?2",
+                params![view_ids.get(&detail_of), view_ids.get(&view.id)],
+            )
+            .map_err(db)?;
+        }
+    }
+    for line in &guide.lines {
+        let spec =
+            serde_json::to_string(&line.spec).map_err(|e| Error::InvalidData(e.to_string()))?;
+        tx.execute("INSERT INTO dimension_guide_lines(id,view_id,dimension_id,position,spec) VALUES (?1,?2,?3,?4,?5)",
+            params![if line.id > 0 {Some(line.id)} else {None},view_ids.get(&line.view_id),dimension_ids.get(&line.dimension_id),line.position,spec]).map_err(db)?;
+    }
+    for reference in &guide.references {
+        let view_id = view_ids
+            .get(&reference.view_id)
+            .ok_or_else(|| Error::InvalidData("reference view missing".into()))?;
+        tx.execute("INSERT INTO dimension_guide_references(view_id,drawing_sha,geometry,kept_at) VALUES (?1,?2,?3,?4) ON CONFLICT(view_id) DO UPDATE SET drawing_sha=excluded.drawing_sha,geometry=excluded.geometry,kept_at=excluded.kept_at",
+            params![view_id,reference.drawing_sha,reference.geometry,reference.kept_at]).map_err(db)?;
+    }
+    tx.commit().map_err(db)?;
+    read(conn, &guide.item_type)
+}

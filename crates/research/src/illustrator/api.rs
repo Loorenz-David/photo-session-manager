@@ -1,0 +1,124 @@
+//! `IllustratorApi`: what the app asks of the dimension illustrator (master plan illustrator
+//! §4.3, §5 IS, KG). Implemented for `ResearchService` in `api_impl.rs`; the wiring hands it out
+//! as `AppHandles::illustrator` (ID2·U5).
+
+use std::path::PathBuf;
+
+use psm_core::Result;
+use serde::{Deserialize, Serialize};
+
+use super::config::IllustratorSettings;
+
+/// One card of the strip (IS1): one per guide view of the session's item type, guide order.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IllustrationCard {
+    /// `None`: the view has no illustration row yet (`waiting`).
+    pub illustration_id: Option<i64>,
+    pub view_id: i64,
+    pub name: String,
+    /// The container's shooting number (`None`: the view has no container).
+    pub shot: Option<i64>,
+    pub detail_of: Option<i64>,
+    /// The stored state (snake_case), `waiting` when there is no row, or `drawing` while a run
+    /// for its source photo is queued or running.
+    pub state: String,
+    pub approved: bool,
+    pub reason: Option<String>,
+    pub webp_path: Option<PathBuf>,
+    /// "Use other attempt" is possible (the drawing kept a second attempt).
+    pub other_attempt: bool,
+    /// The names of the view's lines that could not be placed.
+    pub unplaced: Vec<String>,
+    pub corrections_today: u32,
+    pub max_corrections: u32,
+    /// ID3: the photo the view is (or will be) drawn from: the illustration's source photo,
+    /// else the photo in the view's container now.
+    pub source_photo_id: Option<i64>,
+    /// ID3: why the drawing was made by code instead of the style ("Drawn without style — …"),
+    /// `None` for a styled drawing.
+    pub style_note: Option<String>,
+}
+
+/// The strip of one session (IS1). No card: the strip is not shown.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IllustrationsView {
+    pub needs_approval: bool,
+    /// ID3: the session's item type (the guide's owner), for the "Kept as the … guide for …"
+    /// words; empty when the session has no item.
+    pub item_type: String,
+    pub cards: Vec<IllustrationCard>,
+}
+
+/// What "Keep as guide" did (KG.1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum KeepResult {
+    Kept {
+        kept_at: i64,
+    },
+    /// The view already has a reference kept at `kept_at`; nothing changed.
+    NeedsConfirm {
+        kept_at: i64,
+    },
+}
+
+/// ID3 (08D §7.2): one line of a view as Place points shows it. Ends are in the drawing's frame,
+/// 0..1 each way (what `points_set` takes); `None` while the line is unplaced.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlaceLine {
+    pub line_id: i64,
+    /// The dimension's label, else its field key. Never a value (HD1).
+    pub name: String,
+    /// `top`, `bottom`, `left`, `right`.
+    pub side: String,
+    /// `straight` or `aligned`.
+    pub direction: String,
+    pub a: Option<(f64, f64)>,
+    pub b: Option<(f64, f64)>,
+    /// `rule`, `model` or `human`; `None` while unplaced.
+    pub origin: Option<String>,
+}
+
+/// ID3 (08D §7.2): the drawing layer (no lines, no numbers) and the view's lines.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlaceView {
+    pub drawing_path: PathBuf,
+    pub width: u32,
+    pub height: u32,
+    pub lines: Vec<PlaceLine>,
+}
+
+/// ID3 (§4.5): one house-style example: its name in the research file store and a copy the
+/// screen can show.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StyleExample {
+    pub sha: String,
+    pub path: PathBuf,
+}
+
+pub trait IllustratorApi: Send + Sync {
+    fn list(&self, session_id: i64) -> Result<IllustrationsView>;
+    fn approve(&self, id: i64) -> Result<()>;
+    fn unapprove(&self, id: i64) -> Result<()>;
+    fn remove(&self, id: i64) -> Result<()>;
+    fn draw(&self, session_id: i64, view_id: i64) -> Result<()>;
+    fn redraw(&self, id: i64) -> Result<()>;
+    fn cancel(&self, id: i64) -> Result<()>;
+    /// ID3: cancel the run of a source photo whose view has no illustration yet.
+    fn cancel_source(&self, session_id: i64, photo_id: i64) -> Result<()>;
+    fn points_get(&self, id: i64) -> Result<PlaceView>;
+    /// ID3: store an image file as a house-style example; returns its name (SHA-256).
+    fn example_add(&self, path: &std::path::Path) -> Result<String>;
+    /// ID3: the saved examples with a file the screen can show.
+    fn examples(&self) -> Result<Vec<StyleExample>>;
+    fn use_other(&self, id: i64) -> Result<()>;
+    fn points_set(&self, id: i64, line_id: i64, a: (f64, f64), b: (f64, f64)) -> Result<()>;
+    fn points_reset(&self, id: i64, line_id: i64) -> Result<()>;
+    fn send_back(&self, id: i64, note: &str) -> Result<()>;
+    fn keep_as_guide(&self, id: i64, replace: bool) -> Result<KeepResult>;
+    fn render(&self, id: i64, highlight: Option<i64>, numbers: bool) -> Result<PathBuf>;
+    fn reference_render(&self, view_id: i64, highlight: Option<i64>) -> Result<PathBuf>;
+    /// A session's photos, values or placement may have changed (the wiring's value events).
+    fn noted(&self, session_id: i64);
+    fn settings(&self) -> IllustratorSettings;
+}

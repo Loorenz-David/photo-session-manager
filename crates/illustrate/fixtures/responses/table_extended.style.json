@@ -1,0 +1,27 @@
+{
+ "created": 1796596357,
+ "background": "opaque",
+ "data": [
+  {
+   "b64_json": "<stripped>",
+   "generation_id": "35bcd9f1-0fb8-4962-9810-57250765f50d"
+  }
+ ],
+ "output_format": "png",
+ "quality": "medium",
+ "safety_identifier": null,
+ "size": "1774x887",
+ "usage": {
+  "input_tokens": 1319,
+  "input_tokens_details": {
+   "image_tokens": 1152,
+   "text_tokens": 167
+  },
+  "output_tokens": 1030,
+  "output_tokens_details": {
+   "image_tokens": 1030,
+   "text_tokens": 0
+  },
+  "total_tokens": 2349
+ }
+}

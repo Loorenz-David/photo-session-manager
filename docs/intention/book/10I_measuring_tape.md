@@ -67,6 +67,10 @@ registry at planning.
    as typing would; publishing is unchanged.
 
 ## Measuring orders (no second taxonomy)
+> **Note (2026-12-06, 08D E1, pending 08D ratification):** the measuring order is the **Dimension guide**'s ordered
+> dimension list (08D §4); this chapter no longer owns its own order table. The panel may show the item's dimension
+> illustration or the guide's reference drawing with the current line highlighted (08D §8).
+
 - A measuring order belongs to an **item type** (`items.item_type`, the Shopify product Type, changelog 42), the
   same key Customize-fields presets use (chapter 08). No furniture taxonomy of its own, no metafield schema of
   its own.

@@ -205,6 +205,7 @@ impl StorageService {
                 return Ok(false);
             }
             let rows = self.store.delete_session_rows(session_id)?;
+            self.remove_illustration_files(&rows.illustration_files);
             outcome.photos = rows.photos;
             outcome.research_runs = rows.research_runs;
             Ok(true)

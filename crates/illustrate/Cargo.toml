@@ -1,0 +1,26 @@
+[package]
+name = "psm-illustrate"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+imageproc = "0.27"
+resvg = "0.50"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["std", "NSArray", "NSDictionary", "NSError", "NSString", "NSURL", "NSIndexSet", "NSValue", "NSGeometry"] }
+objc2-vision = "0.3.2"
+objc2-core-video = "0.3.2"
+
+[[bin]]
+name = "psm-illustrate"
+path = "src/bin/psm-illustrate.rs"
+
+[[test]]
+name = "engine"
+path = "tests/engine/main.rs"

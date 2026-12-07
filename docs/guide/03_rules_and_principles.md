@@ -198,7 +198,15 @@ The source-link write is triggered only by a click in the app's own search page.
   so open editors follow it. A shape or split is never refused because the frame changed; a refusal logs
   `composition.refused` with the photo and both frames.
 
+## Dimension illustrator rules (book `08D`; `docs/implementation/master_plan_illustrator.md` §5)
+- **Numbers come only from fields.** A drawing's numbers are the item's Dimension values at the time it is composed
+  (`values_snapshot`); the illustrator never reads a number from an image or a model answer and **never writes a value**
+  (`attribute_values` is read only to it). A changed value redraws the WebP without a call (DI5.7).
+- Every illustrator call goes through the call gateway (`CallGateway::call`), never a provider directly; no run writes or
+  removes `human` points (DI2.7); a needs-check drawing becomes sendable only by Approve.
+
 ## Stack and boundaries (`CLAUDE.md`; book `11`; master plan §6.1)
+- The reusable dimension illustrator engine (`crates/illustrate`) knows no Session Manager type and depends on no `psm-*` crate (HD7, book `08D`).
 - Rust is the backend. **No Python in the product** (`11` §Processes: a Python sidecar only for a
   demonstrated need; none exists). `python3` is used only by the pipeline runner's template rendering
   (`tools/pipeline/run_phase.sh`), never by a build or by the app.

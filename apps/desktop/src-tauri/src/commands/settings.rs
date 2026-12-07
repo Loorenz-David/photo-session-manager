@@ -13,6 +13,9 @@ pub struct IntegrationSettingsDto {
     pub client_id: String,
     pub client_secret: String,
     pub condition_photos_key: String,
+    /// ID3 (08D §10, §4.5): the shop field the dimension drawings go to; empty = none.
+    #[serde(default)]
+    pub dimension_illustrations_key: String,
 }
 
 /// The output setting (10D MC-28): the long edge in pixels (512–8192) and the JPEG quality

@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dimension Illustrator Design</title>
+<!-- Design authority for chapter 08D (book/08D_dimension_illustrator.md). Static prototype: every screen the
+     chapter names, in the app's tokens (apps/desktop/src/styles/tokens.css). Layout and wording are binding;
+     pixel values, icons and motion are the implementer's delegated choices. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --color-bg:#f3f2f2; --color-surface:#eae9e9; --color-text:#201e1d;
+  --muted:color-mix(in srgb,#201e1d 62%,transparent); --stage:#e4e2e0;
+  --hair:color-mix(in srgb,#201e1d 14%,transparent); --hair-strong:color-mix(in srgb,#201e1d 22%,transparent);
+  --accent:rgb(48,48,48); --accent-tint:rgb(228,228,228);
+  --danger:oklch(0.57 0.2 29); --ai:oklch(0.6 0.06 248); --ai-700:oklch(0.45 0.065 250); --ai-tint:oklch(0.94 0.012 245);
+  --ok:oklch(0.62 0.15 150); --warn:oklch(0.74 0.16 72);
+  --r-sm:5px; --r:8px; --r-lg:12px; --r-dialog:14px; --r-pill:999px;
+  --shadow-sm:0 1px 2px color-mix(in srgb,#2d2b2b 14%,transparent);
+  --shadow-md:0 3px 10px color-mix(in srgb,#2d2b2b 16%,transparent);
+  --shadow-lg:0 12px 32px color-mix(in srgb,#2d2b2b 22%,transparent);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#d9d7d5;color:var(--color-text);font:14px/1.4 Archivo,system-ui,sans-serif}
+.page{max-width:1180px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:20px;margin:0 0 4px} .lead{color:var(--muted);margin:0 0 24px;max-width:760px}
+.frame{background:var(--color-bg);border-radius:var(--r-dialog);box-shadow:var(--shadow-lg);overflow:hidden;margin:0 0 12px}
+.cap{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.note{font-size:12px;color:#3b3937;background:#fff8;border-left:3px solid var(--accent);padding:8px 12px;margin:0 0 40px;border-radius:0 var(--r) var(--r) 0}
+.note b{font-weight:700}
+.muted{color:var(--muted)} .sm{font-size:12px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--r);border:1px solid var(--hair-strong);background:#fff;font:600 13px Archivo,system-ui,sans-serif;color:var(--color-text);cursor:default;white-space:nowrap}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.danger{color:var(--danger)}
+.btn.ai{background:var(--ai-tint);color:var(--ai-700);border-color:transparent}
+.round{width:44px;height:44px;border-radius:50%;display:inline-grid;place-items:center;background:#fff;box-shadow:var(--shadow-sm);font-weight:700}
+.round.big{width:52px;height:52px;background:var(--accent);color:#fff}
+.pill{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:var(--r-pill);font-size:11px;font-weight:600;background:var(--accent-tint)}
+.pill.ai{background:var(--ai-tint);color:var(--ai-700)} .pill.ok{background:color-mix(in srgb,var(--ok) 18%,#fff);color:oklch(0.42 0.12 150)}
+.pill.warn{background:color-mix(in srgb,var(--warn) 25%,#fff);color:oklch(0.45 0.12 72)} .pill.bad{background:color-mix(in srgb,var(--danger) 14%,#fff);color:var(--danger)}
+/* header */
+.hdr{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;border-bottom:1px solid var(--hair)}
+.hdr .title{font-weight:700} .hdr .sku{color:var(--muted);font-size:12px} .sp{flex:1}
+/* workspace */
+.ws{display:grid;grid-template-columns:1fr 300px;min-height:600px}
+.stage{position:relative;background:var(--stage);display:flex;flex-direction:column}
+.stagebar{display:flex;align-items:center;gap:8px;padding:10px 16px}
+.stagebody{flex:1;display:grid;place-items:center;padding:8px 24px}
+.checker{background-color:#fff;background-image:linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%),linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%);background-size:16px 16px;background-position:0 0,8px 8px}
+.stagecard{border-radius:var(--r);box-shadow:var(--shadow-md);overflow:hidden}
+.actions{display:flex;justify-content:center;gap:12px;padding:14px}
+.panel{border-left:1px solid var(--hair);background:var(--color-bg);padding:12px 12px 24px;overflow:hidden}
+.sect{display:flex;align-items:baseline;gap:8px;margin:14px 0 8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{position:relative;aspect-ratio:4/3;border-radius:var(--r);background:var(--stage);overflow:hidden}
+.tile .n{position:absolute;left:6px;top:6px;background:#fff;border-radius:var(--r-sm);font-size:11px;font-weight:700;padding:1px 5px}
+.tile.sel{outline:2px solid var(--accent);outline-offset:1px}
+.photo{width:100%;height:100%;background:linear-gradient(160deg,#c9b9a3,#8d7a64)}
+.photo.b{background:linear-gradient(160deg,#b9c2c7,#6e7b82)} .photo.c{background:linear-gradient(160deg,#d8cbb8,#a38d72)}
+.dcard{position:relative;border-radius:var(--r);background:#fff;overflow:hidden;border:1px solid var(--hair)}
+.dcard .art{aspect-ratio:4/3;display:grid;place-items:center}
+.dcard .meta{display:flex;align-items:center;gap:6px;padding:6px 8px;border-top:1px solid var(--hair);font-size:12px;font-weight:600}
+.dcard.sel{outline:2px solid var(--accent);outline-offset:1px}
+.dcard.faded .art{opacity:.4}
+.dcard.empty{border-style:dashed;background:transparent}
+.dots{display:flex;gap:4px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--ai);opacity:.35;animation:p 1.2s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes p{50%{opacity:1}}
+/* popover / dialog */
+.pop{position:absolute;background:#fff;border-radius:var(--r-lg);box-shadow:var(--shadow-lg);padding:14px;width:320px}
+.dialog{background:#fff;border-radius:var(--r-dialog);box-shadow:var(--shadow-lg);padding:20px;width:400px}
+textarea,input[type=text],select{width:100%;font:14px Archivo,system-ui,sans-serif;border:1px solid var(--hair-strong);border-radius:var(--r);padding:8px 10px;background:var(--color-surface);color:var(--color-text)}
+textarea{height:76px;resize:none}
+.seg{display:inline-flex;background:var(--color-surface);border-radius:var(--r-pill);padding:2px}
+.seg span{padding:4px 12px;border-radius:var(--r-pill);font-size:12px;font-weight:600;color:var(--muted)}
+.seg span.on{background:#fff;color:var(--color-text);box-shadow:var(--shadow-sm)}
+/* settings */
+.set{display:grid;grid-template-columns:200px 1fr;min-height:640px}
+.drawer{border-right:1px solid var(--hair);padding:16px 8px}
+.drawer div{padding:7px 10px;border-radius:var(--r);font-size:13px;font-weight:500;color:var(--muted)}
+.drawer div.on{background:#fff;color:var(--color-text);font-weight:700;box-shadow:var(--shadow-sm)}
+.setbody{padding:20px 24px}
+.row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--hair);border-radius:var(--r);background:#fff;margin-bottom:6px}
+.grip{color:var(--muted);letter-spacing:-2px;font-weight:800}
+.lineeditor{display:grid;grid-template-columns:1fr 280px;gap:16px}
+.ex{align-self:start;border-radius:var(--r-lg);overflow:hidden;background:#fff;border:1px solid var(--hair)}
+.field{margin-bottom:12px}.field label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
+.toggle{width:34px;height:20px;border-radius:999px;background:var(--accent);position:relative;flex:none}
+.toggle::after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.toggle.off{background:var(--hair-strong)}.toggle.off::after{right:auto;left:2px}
+.kv{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--hair)}
+.kv .t{flex:1}.kv .t b{display:block;font-size:13px}.kv .t span{font-size:12px;color:var(--muted)}
+.handle{fill:#fff;stroke:var(--ai-700);stroke-width:2.5}
+@media (max-width:860px){.ws,.set,.lineeditor{grid-template-columns:1fr}.panel{border-left:0;border-top:1px solid var(--hair)}.drawer{display:none}}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>08D — Dimension illustrator: screens</h1>
+<p class="lead">Every screen chapter 08D names, in the app's tokens. The chapter is the authority on behaviour; this page is the authority on what is shown, where, and the words. Spacing, icons and motion are the implementer's choice within the tokens.</p>
+
+<!-- reusable drawing -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <g id="table">
+      <rect x="40" y="60" width="320" height="12" rx="2" fill="#fff" stroke="#2a2826" stroke-width="2.2"/>
+      <rect x="56" y="72" width="288" height="20" fill="#fff" stroke="#2a2826" stroke-width="2.2"/>
+      <path d="M62 92 L66 226 L78 226 L80 92 Z M320 92 L322 226 L334 226 L338 92 Z" fill="#fff" stroke="#2a2826" stroke-width="2.2" stroke-linejoin="round"/>
+    </g>
+    <g id="dims" font-family="Archivo, system-ui, sans-serif" font-size="12" font-weight="600" fill="#2a2826">
+      <g stroke="#2a2826" stroke-width="1">
+        <path d="M40 76 V270 M360 76 V270 M40 264 H360" />
+        <path d="M44 260 L40 264 L44 268 M356 260 L360 264 L356 268" fill="none"/>
+        <path d="M78 228 V240 M322 228 V240 M78 236 H322"/>
+        <path d="M82 232 L78 236 L82 240 M318 232 L322 236 L318 240" fill="none"/>
+        <path d="M364 60 H392 M338 226 H392 M386 60 V226"/>
+        <path d="M382 64 L386 60 L390 64 M382 222 L386 226 L390 222" fill="none"/>
+      </g>
+      <rect x="178" y="256" width="44" height="16" fill="#fff"/><text x="200" y="268" text-anchor="middle">180 cm</text>
+      <rect x="178" y="228" width="44" height="16" fill="#fff"/><text x="200" y="240" text-anchor="middle">152 cm</text>
+      <g transform="translate(386 143) rotate(-90)"><rect x="-22" y="-8" width="44" height="16" fill="#fff"/><text y="4" text-anchor="middle">75 cm</text></g>
+    </g>
+    <g id="chair">
+      <path d="M150 40 L162 40 L170 150 L250 150 L252 160 L172 160 L176 236 L166 236 L160 160 L156 160 Z" fill="#fff" stroke="#2a2826" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M244 160 L250 236 L240 236 L236 160 Z" fill="#fff" stroke="#2a2826" stroke-width="2.2" stroke-linejoin="round"/>
+    </g>
+  </defs>
+</svg>
+
+<!-- 1 WORKSPACE -->
+<div class="cap muted" style="margin-bottom:8px">1 · Workspace — Dimensions strip, a drawing selected</div>
+<div class="frame">
+  <div class="hdr"><span class="sm">← Sessions</span><span class="title">Dining Table</span><span class="sku">VF-2310</span><span class="sp"></span>
+    <span class="btn primary">Publish&nbsp; 6 + 2 + 1</span></div>
+  <div class="ws">
+    <div class="stage">
+      <div class="stagebar"><span class="cap">Dimensions</span><span class="sm muted">Front · 1 of 2</span><span class="pill ai">To check</span><span class="sp"></span>
+        <span class="seg"><span class="on">Drawing</span><span>Photo</span></span></div>
+      <div class="stagebody">
+        <div class="stagecard checker"><svg width="520" height="350" viewBox="0 0 420 284"><use href="#table"/><use href="#dims"/></svg></div>
+      </div>
+      <div class="actions">
+        <span class="btn">⌖ Place points</span><span class="btn">↩ Send back</span><span class="btn">⟳ Redraw</span><span class="btn">☆ Keep as guide</span><span class="btn danger">Remove</span>
+        <span class="btn primary">✓ Approve</span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="sect"><span class="cap">Main images</span><span class="sm">6</span></div>
+      <div class="grid2"><div class="tile"><div class="photo"></div><span class="n">01</span></div><div class="tile"><div class="photo b"></div><span class="n">02</span></div></div>
+      <div class="sect"><span class="cap">Condition</span><span class="sm">2</span></div>
+      <div class="grid2"><div class="tile"><div class="photo c"></div><span class="n">01</span></div><div class="tile"><div class="photo"></div><span class="n">02</span></div></div>
+      <div class="sect"><span class="cap">Dimensions</span><span class="sm">2</span><span class="sm muted">1 to check</span></div>
+      <div class="grid2">
+        <div class="dcard sel"><div class="art checker"><svg width="100%" viewBox="0 0 420 284"><use href="#table"/><use href="#dims"/></svg></div><div class="meta">Front<span class="sp"></span><span class="pill ai">To check</span></div></div>
+        <div class="dcard"><div class="art"><div class="dots"><i></i><i></i><i></i></div></div><div class="meta">Side<span class="sp"></span><span class="sm muted">Drawing…</span></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="note"><b>Strip.</b> DIMENSIONS sits under CONDITION, only for an item type with a view (or a session that already has drawings). One card per view, in the guide's view order, name bottom-left, state pill bottom-right. Clicking a card shows it on the stage on a light checkerboard (it is transparent). <b>Drawing / Photo</b> switches the stage to the source photo. Publish counts drawings as the third number. The primary action is the only dark button: <b>Approve</b> (or <b>Unapprove</b> when approved; hidden when approval is off in Settings).</p>
+
+<!-- 2 CARD STATES -->
+<div class="cap muted" style="margin-bottom:8px">2 · Card states</div>
+<div class="frame" style="padding:16px">
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">
+    <div class="dcard empty"><div class="art"><span class="sm muted" style="text-align:center">Front<br>waiting for shot 1</span></div><div class="meta">Front<span class="sp"></span><span class="btn ghost" style="height:20px;padding:0">Draw</span></div></div>
+    <div class="dcard"><div class="art"><div class="dots"><i></i><i></i><i></i></div></div><div class="meta">Side<span class="sp"></span><span class="sm muted">Drawing…</span></div></div>
+    <div class="dcard"><div class="art checker"><svg width="100%" viewBox="0 0 420 284"><use href="#chair"/><path d="M150 236 H260" stroke="var(--warn)" stroke-width="3" stroke-dasharray="5 4"/></svg></div><div class="meta">Side<span class="sp"></span><span class="pill warn">Needs points</span></div></div>
+    <div class="dcard"><div class="art checker" style="position:relative"><svg width="100%" viewBox="0 0 420 284"><use href="#table"/><use href="#dims"/><rect x="300" y="150" width="60" height="90" fill="none" stroke="var(--warn)" stroke-width="3" stroke-dasharray="6 4"/></svg></div><div class="meta">Front<span class="sp"></span><span class="pill warn">Needs check</span></div></div>
+    <div class="dcard"><div class="art checker"><svg width="100%" viewBox="0 0 420 284"><use href="#table"/><use href="#dims"/></svg></div><div class="meta">Front<span class="sp"></span><span class="pill ai">To check</span></div></div>
+    <div class="dcard"><div class="art checker"><svg width="100%" viewBox="0 0 420 284"><use href="#table"/><use href="#dims"/></svg></div><div class="meta">Front<span class="sp"></span><span class="pill ok">✓ Approved</span></div></div>
+    <div class="dcard faded"><div class="art checker"><svg width="100%" viewBox="0 0 420 284"><use href="#table"/></svg></div><div class="meta">Front<span class="sp"></span><span class="pill">Out of date</span></div></div>
+    <div class="dcard"><div class="art"><span class="sm" style="color:var(--danger);padding:8px;text-align:center">The piece could not be cut out of the photo</span></div><div class="meta">Front<span class="sp"></span><span class="pill bad">Failed</span></div></div>
+  </div>
+  <p class="sm muted" style="margin:12px 0 0">A drawing made without the style (overlap too low, no key, offline, day limit) carries a small line under the stage: <span class="pill">Drawn without style — the styled drawing did not match the photo</span></p>
+</div>
+<p class="note"><b>States</b> and their actions are the chapter's table (§7.1). <b>Needs check</b> (the drawing did not pass the check against the photo) outlines the differing band in amber and the stage says the reason ("One leg may be missing") with <b>Approve</b>, <b>Use other attempt</b>, <b>Send back</b>; it is never published without Approve, even with approval turned off. A removed drawing leaves the dashed empty card with <b>Draw</b>. "Needs points" highlights the unplaced line dashed in amber (the app's "needs review" colour) and the stage says <b>Show where "Seat top" is</b> with the Place points button primary.</p>
+
+<!-- 3 PLACE POINTS -->
+<div class="cap muted" style="margin-bottom:8px">3 · Place points — on the photo</div>
+<div class="frame">
+  <div class="stage" style="min-height:460px">
+    <div class="stagebar"><span class="cap">Place points</span><span class="sm muted">Side · Seat height</span><span class="sp"></span><span class="seg"><span class="on">Photo</span><span>Drawing</span></span></div>
+    <div class="stagebody">
+      <div class="stagecard" style="position:relative">
+        <svg width="460" height="320" viewBox="0 0 460 320" style="display:block;background:linear-gradient(170deg,#cfc6ba,#8f8273)">
+          <g transform="translate(20 20)" opacity=".85"><use href="#chair"/></g>
+          <path d="M120 256 H300" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 4" opacity=".8"/>
+          <path d="M210 256 V172" stroke="var(--ai-700)" stroke-width="2"/>
+          <circle class="handle" cx="210" cy="256" r="8"/><circle class="handle" cx="210" cy="172" r="8"/>
+          <rect x="222" y="200" width="98" height="24" rx="12" fill="#fff"/><text x="271" y="216" font-family="Archivo, system-ui, sans-serif" font-size="12" font-weight="700" text-anchor="middle" fill="#201e1d">Seat height</text>
+        </svg>
+      </div>
+    </div>
+    <div class="actions"><span class="sm muted" style="align-self:center">Drag the two ends, or click where each end goes.</span><span class="btn ghost">Reset points</span><span class="btn">Cancel</span><span class="btn primary">Done</span></div>
+  </div>
+</div>
+<p class="note"><b>Points</b> are placed <b>on the drawing</b> (the line is drawn there; chapter E6); <b>Photo</b> switches to the source photo for reference (the mock-up shows that state). The line follows its side's axis (Seat height stays vertical; only its length changes). <b>Done</b> stores the points as the photographer's and redraws only the lines. Several unplaced lines: a small list on the left of the stage bar ("1 of 2 · Seat height", next/previous). Values are never shown here, only names.</p>
+
+<!-- 4 SEND BACK + KEEP AS GUIDE -->
+<div class="cap muted" style="margin-bottom:8px">4 · Send back · Keep as guide (replace)</div>
+<div class="frame" style="padding:24px;display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;background:var(--stage)">
+  <div class="pop" style="position:static">
+    <div style="font-weight:700;margin-bottom:4px">Send back to the illustrator</div>
+    <div class="sm muted" style="margin-bottom:10px">Say what is wrong in the drawing. Numbers come from the fields and cannot be changed here.</div>
+    <textarea placeholder="e.g. the left armrest is missing">the stretcher between the legs is missing</textarea>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span class="sm muted">2 of 5 today</span><span class="sp"></span><span class="btn ghost">Cancel</span><span class="btn primary">Send back</span></div>
+  </div>
+  <div class="dialog">
+    <div style="font-weight:700;font-size:17px;margin-bottom:6px">Replace the reference drawing for Front?</div>
+    <div class="sm muted" style="margin-bottom:14px">Dining tables already keep a Front drawing. The measuring guide will use this one instead.</div>
+    <div style="display:flex;gap:10px;margin-bottom:16px">
+      <div style="flex:1"><div class="cap muted" style="margin-bottom:4px">Now</div><div class="dcard"><div class="art checker"><svg width="100%" viewBox="0 0 420 284" opacity=".7"><use href="#table"/></svg></div></div></div>
+      <div style="flex:1"><div class="cap muted" style="margin-bottom:4px">New</div><div class="dcard"><div class="art checker"><svg width="100%" viewBox="0 0 420 284"><use href="#table"/></svg></div></div></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><span class="btn">Keep current</span><span class="btn primary">Replace</span></div>
+  </div>
+</div>
+<p class="note"><b>Send back</b> is a popover from the button; the counter is the per-day limit. While it runs, the card shows the drawing faded with the dots. <b>Keep as guide</b> with no reference yet just confirms with a toast ("Kept as the Front guide for Dining tables"); with one, this dialog. Kept drawings carry no numbers.</p>
+
+<!-- 5 SETTINGS DIMENSIONS -->
+<div class="cap muted" style="margin-bottom:8px">5 · Settings → Dimensions (guide per item type, line editor)</div>
+<div class="frame">
+  <div class="set">
+    <div class="drawer"><div>Shop</div><div>Research</div><div>Writer</div><div>Shooting templates</div><div class="on">Dimensions</div><div>Illustrator</div><div>Camera</div></div>
+    <div class="setbody">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px"><div style="font-weight:700;font-size:17px">Dimensions</div><select style="width:200px"><option>Dining table</option></select><span class="sp"></span><span class="sm muted">Saved</span></div>
+      <div class="cap" style="margin-bottom:8px">Dimensions <span class="muted" style="letter-spacing:0;text-transform:none;font-weight:500">· measuring order</span></div>
+      <div class="row"><span class="grip">⋮⋮</span><b style="width:22px">1</b><span style="flex:1"><b>Width</b> <span class="sm muted">· Width Dimension</span></span><span class="sm muted">Across the top</span><span class="pill">Required</span><span class="muted">×</span></div>
+      <div class="row"><span class="grip">⋮⋮</span><b style="width:22px">2</b><span style="flex:1"><b>Depth</b> <span class="sm muted">· Depth Dimension</span></span><span class="sm muted">Front to back</span><span class="pill">Required</span><span class="muted">×</span></div>
+      <div class="row"><span class="grip">⋮⋮</span><b style="width:22px">3</b><span style="flex:1"><b>Height</b> <span class="sm muted">· Height Dimension</span></span><span class="sm muted">Floor to top</span><span class="pill">Required</span><span class="muted">×</span></div>
+      <div class="row"><span class="grip">⋮⋮</span><b style="width:22px">4</b><span style="flex:1"><b>Between legs</b> <span class="sm muted">· Leg clearance</span></span><span class="sm muted">Inside the legs, at knee height</span><span class="pill">Optional</span><span class="muted">×</span></div>
+      <div class="row" style="border-style:dashed;background:transparent;color:var(--muted)">＋ Add dimension</div>
+
+      <div style="display:flex;align-items:center;gap:8px;margin:22px 0 8px"><span class="cap">Views</span><span class="sp"></span>
+        <span class="seg"><span class="on">Front · shot 1</span><span>Side · shot 3</span><span>＋</span></span></div>
+      <div class="lineeditor">
+        <div class="ex"><svg width="100%" viewBox="0 0 420 284" style="display:block;filter:grayscale(1);background:linear-gradient(170deg,#d6d3d0,#a19d99)"><g opacity=".55"><use href="#table"/></g><use href="#dims"/></svg>
+          <div class="sm muted" style="padding:8px 10px;border-top:1px solid var(--hair)">The template's example for shot 1, in black and white. Drag a line to another side or further out.</div></div>
+        <div>
+          <div class="cap" style="margin-bottom:8px">Lines on Front</div>
+          <div class="row"><span style="flex:1"><b>Width</b><br><span class="sm muted">Outer edges · bottom · row 2</span></span><span class="muted">×</span></div>
+          <div class="row" style="outline:2px solid var(--accent)"><span style="flex:1"><b>Between legs</b><br><span class="sm muted">Gap at 10 % height · widest · bottom · row 1</span></span><span class="muted">×</span></div>
+          <div class="row"><span style="flex:1"><b>Height</b><br><span class="sm muted">Outer edges · right · row 1</span></span><span class="muted">×</span></div>
+          <div class="row" style="border-style:dashed;background:transparent;color:var(--muted)">＋ Add line</div>
+          <div style="margin-top:14px">
+            <div class="field"><label>Placed by</label><span class="seg"><span>Outer edges</span><span class="on">Gap</span><span>Named spot</span></span></div>
+            <div class="field"><label>Gap height</label><input type="text" value="10 % of the piece's height"></div>
+            <div class="field"><label>Side</label><span class="seg"><span>Top</span><span class="on">Bottom</span><span>Left</span><span>Right</span></span></div>
+          </div>
+          <div class="cap" style="margin:14px 0 8px">Reference drawing</div>
+          <div class="dcard" style="width:150px"><div class="art checker"><svg width="100%" viewBox="0 0 420 284"><use href="#table"/></svg></div><div class="meta">Kept 4 Dec<span class="sp"></span><span class="muted">×</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="note"><b>Dimensions</b> is a new section of the Settings drawer, after Shooting templates. The list order is the measuring order (the tape uses it later). A dimension's field picker lists only the fields the chapter allows (owner card 2). A view picks its source shot from the item type's template (the segment shows "Front · shot 1"); a type without a template shows "Make a shooting template first" with a link. The selected line is outlined in the list and on the example. <b>Direction</b> (Straight / Aligned, plus Flip for an aligned line) appears for Named spot lines; aligned is the default for widths, depths and lengths between two spots, straight for heights. <b>Named spot</b> shows two end fields, each a spot name ("top left corner of the backrest") or <b>Floor</b>, instead of Gap height. The views segment also lists detail views sharing a shot ("Front · details · shot 1"); <b>＋</b> offers "New view" or "Detail view of Front". Every change saves at once ("Saved").</p>
+
+<!-- 6 SETTINGS ILLUSTRATOR -->
+<div class="cap muted" style="margin-bottom:8px">6 · Settings → Illustrator · Shop field</div>
+<div class="frame">
+  <div class="set" style="min-height:520px">
+    <div class="drawer"><div>Shop</div><div>Research</div><div>Writer</div><div>Shooting templates</div><div>Dimensions</div><div class="on">Illustrator</div><div>Camera</div></div>
+    <div class="setbody" style="max-width:720px">
+      <div style="font-weight:700;font-size:17px;margin-bottom:8px">Illustrator</div>
+      <div class="kv"><div class="t"><b>Draw automatically</b><span>When the shot of a view arrives and its preview is ready.</span></div><span class="toggle"></span></div>
+      <div class="kv"><div class="t"><b>Approve before publishing</b><span>Drawings you have not approved are not sent to the shop.</span></div><span class="toggle"></span></div>
+      <div class="kv" style="align-items:flex-start"><div class="t"><b>House style</b><span>How every drawing should look. Changing it does not redraw existing drawings.</span>
+        <textarea style="margin-top:8px">Minimalist line drawing of the piece. Uniform dark stroke, no shading, no texture, no shadow, no background. Same pose and proportions as the photo.</textarea>
+        <div style="display:flex;gap:8px;margin-top:8px"><div class="dcard" style="width:90px"><div class="art checker"><svg width="100%" viewBox="0 0 420 284"><use href="#chair"/></svg></div></div><div class="dcard empty" style="width:90px"><div class="art"><span class="sm muted">＋ Example</span></div></div></div></div></div>
+      <div class="kv"><div class="t"><b>Numbers</b><span>Centimetres, plain number — "120 cm".</span></div><span class="sm muted">cm</span></div>
+      <div class="kv"><div class="t"><b>Corrections per drawing per day</b><span>Send back limit.</span></div><input type="text" value="5" style="width:64px"></div>
+      <div class="kv"><div class="t"><b>Models</b><span>Style · Spots — model, effort and price, like Research.</span></div><span class="btn">Edit</span></div>
+      <div style="font-weight:700;font-size:15px;margin:22px 0 4px">Shop → Dimension drawings field</div>
+      <div class="kv"><div class="t"><b>Metafield</b><span>A product file-list field that accepts images. Beside "Condition photos field".</span></div><input type="text" value="custom.dimension_drawings" style="width:240px"><span class="pill ok">Found</span></div>
+    </div>
+  </div>
+</div>
+<p class="note"><b>Illustrator</b> follows the Research/Writer section pattern. The shop field lives in the existing <b>Shop</b> section beside the condition-photos field; shown here for completeness. Status pill: <span class="pill ok">Found</span> · <span class="pill bad">Not found in the shop</span> · <span class="pill bad">Not a file list</span>.</p>
+
+<!-- 7 PUBLISH CONFIRM -->
+<div class="cap muted" style="margin-bottom:8px">7 · Publish confirmation — the drawings line</div>
+<div class="frame" style="padding:24px;background:var(--stage)">
+  <div class="pop" style="position:static;width:360px">
+    <div style="font-weight:700;margin-bottom:10px">Publish VF-2310</div>
+    <div class="kv" style="padding:8px 0"><div class="t"><b>Photos</b><span>6 main · 2 condition</span></div></div>
+    <div class="kv" style="padding:8px 0"><div class="t"><b>Dimension drawings</b><span>1 sent · <span style="color:oklch(0.45 0.12 72)">1 not checked, not sent</span></span></div><span class="btn ghost sm">Check</span></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><span class="btn">Cancel</span><span class="btn primary">Publish</span></div>
+  </div>
+</div>
+<p class="note"><b>Publish.</b> One line in the existing confirmation. Wording shown for owner card 1 (a). <b>Check</b> jumps to the first unchecked drawing.</p>
+</div>
+</body>
+</html>

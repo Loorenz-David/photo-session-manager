@@ -1,5 +1,19 @@
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("not_a_dimension_field: {0}")]
+    NotADimensionField(String),
+    #[error("view_source_invalid: {0}")]
+    ViewSourceInvalid(String),
+    #[error("dimension_already_in_view")]
+    DimensionAlreadyInView,
+    #[error("illustration_action_refused")]
+    IllustrationActionRefused,
+    #[error("correction_limit")]
+    CorrectionLimit,
+    #[error("reference_exists")]
+    ReferenceExists,
+    #[error("dimension_in_use")]
+    DimensionInUse,
     #[error("template_exists")]
     TemplateExists,
     #[error("The app could not read that file as an image. Use a JPEG, PNG or TIFF.")]
@@ -185,6 +199,13 @@ impl Error {
     pub fn code_and_data(&self) -> (&'static str, std::collections::BTreeMap<String, String>) {
         let mut data = std::collections::BTreeMap::new();
         let code = match self {
+            Error::NotADimensionField(_) => "not_a_dimension_field",
+            Error::ViewSourceInvalid(_) => "view_source_invalid",
+            Error::DimensionAlreadyInView => "dimension_already_in_view",
+            Error::IllustrationActionRefused => "illustration_action_refused",
+            Error::CorrectionLimit => "correction_limit",
+            Error::ReferenceExists => "reference_exists",
+            Error::DimensionInUse => "dimension_in_use",
             Error::TemplateExists => "template_exists",
             Error::TemplateImageUnreadable => "template_image_unreadable",
             Error::NoTemplate => "no_template",

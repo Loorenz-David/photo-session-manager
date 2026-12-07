@@ -1,16 +1,17 @@
 import { open } from '@tauri-apps/plugin-dialog';
 import {
   commands,
-  type IntegrationSettingsDto,
+  type IntegrationSettingsDto_Deserialize,
   type ResearchSettingsDto_Serialize,
   type SettingsDto_Serialize,
   type SettingsPatchDto_Deserialize,
 } from './bindings';
 import { unwrap } from './sessions';
 
-export type Settings = SettingsDto_Serialize;
+/** The `integration` block; `dimension_illustrations_key` (ID3, 08D §10) may be absent in a patch (= none). */
+export type IntegrationSettings = IntegrationSettingsDto_Deserialize;
+export type Settings = Omit<SettingsDto_Serialize, 'integration'> & { integration: IntegrationSettings | null };
 export type SettingsPatch = SettingsPatchDto_Deserialize;
-export type IntegrationSettings = IntegrationSettingsDto;
 /** Settings → Research: the `research` block, every field present on read (master_plan_research §6.6). */
 export type ResearchSettings = ResearchSettingsDto_Serialize;
 

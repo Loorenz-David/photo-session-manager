@@ -480,6 +480,7 @@ impl ResearchService {
             instructions: if answering { ASK_ANSWER } else { ASK }.to_owned(),
             input,
             images: Vec::new(),
+            drawings: Vec::new(),
             listing_images: Vec::new(),
         });
         tracing::info!(

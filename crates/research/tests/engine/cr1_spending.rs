@@ -23,6 +23,7 @@ fn model(stage: Stage, unit: &str) -> CallRequest {
         input: json!({}),
         images: vec![],
         listing_images: vec![],
+        drawings: Vec::new(),
     })
 }
 fn ledger(h: &Harness) -> Vec<(Option<i64>, i64, String, i64, i64)> {

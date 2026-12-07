@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 psm-research = { path = "../research" }
+psm-illustrate = { path = "../illustrate" }
 psm-core = { path = "../core" }
 psm-infra = { path = "../infra" }
 serde.workspace = true

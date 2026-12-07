@@ -63,6 +63,7 @@ fn model(stage: Stage, unit: &str) -> CallRequest {
         input: json!({}),
         images: vec![],
         listing_images: vec![],
+        drawings: Vec::new(),
     })
 }
 

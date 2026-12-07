@@ -641,3 +641,40 @@ seconds after Capture One's full photo replaced the preview, so a framing made o
 the photo as stored, never refused for that. A set condition on a measured field gets a unit picker (cm, not only mm),
 converting the typed numbers when the unit changes. The Sideboards set did not apply because its second condition
 (height under 70 cm) was false for a 76 cm sideboard: correct behaviour, explained to the owner.
+
+E1. **2026-12-06 — Shaper: chapter 08D Dimension illustrator drafted (COLLABORATING).** From the owner's description
+and the proposal the owner accepted. One Dimension guide per item type becomes the single home of "which dimensions,
+where" for the illustrator and the tape (10I's measuring order = the guide's order); code draws every line and
+number (HD1); illustrations are not photos; publish to a second file-list metafield (09A M30 to be amended at
+ratification). Branch `feature/illustrator`.
+
+E2. **2026-12-06 — Owner answers for 08D.** A style step is required (outline alone is not minimal) and will be
+retouched in use; a missing dimension does not block publishing; approval before publish with a setting to turn it
+off; centimetres, plain number; Keep as guide warns and asks before replacing; the shaper designs the screens in the
+app's current style; the owner provides photos and creates the metafield. Cards 1–2 of 08D open.
+
+E3. **2026-12-06 — Shaper: 08D spike folded in** (`evidence/dimension_illustrator_spike.md`). The cutout becomes a
+check and a crop (Vision fills the space between legs; the colour clean-up fails on light upholstery); lines are
+placed on the styled drawing's own outline; a row-profile check joins the overlap check (overlap alone missed an
+erased leg) and a failed check gives "needs check", never published without approval. Dependencies fixed. Live
+style test with the owner before ratification.
+
+E4. **2026-12-06 — Owner answers 08D cards 1–2.** An unapproved drawing is left out of a publish (the confirmation says
+so); a dimension may point only to a Shopify Dimension-type field. Owner photos given for the live style test and
+fixtures. Test metafields created in the store by the shaper with the owner's permission (`custom.test_illustration_*`).
+
+E5. **2026-12-06 — Shaper: 08D live style test** (15 owner photos, ≈ $1.05): white background cleared by code; drawing
+check by a model comparison replaces the cutout checks as the gate; 3/4 views allowed; colour reduction before WebP.
+
+E6. **2026-12-06 — Owner: 08D detail views.** Backrest width/height and seat lines for chairs in separate detail
+views that share the main drawing (no extra style call); `spots` rule; spots and Place points on the drawing. Tested
+on six chair views (21/21 spots).
+
+E7. **2026-12-06 — Owner: 08D aligned dimension lines.** A line between two named spots may follow their angle (3/4
+views), offset to the outer side with an upright rotated label; heights stay vertical by default.
+
+E8. **2026-12-06 — Owner: chapter 08D RATIFIED** ("the intention is ratified"), surface: outcome, ledger M-DI1…M-DI7,
+scope, no open cards, detail views and aligned lines. Amended with it: 09A (M30 per role), 10G (a container may be a
+dimension view's source), 14 (M-DI1…M-DI7); 10I's note stands. Owner for the build: the shaper orchestrates overnight;
+Codex implements, Claude Opus if Codex runs out; Fable implements the UI milestone. Next: planning on
+`feature/illustrator`.

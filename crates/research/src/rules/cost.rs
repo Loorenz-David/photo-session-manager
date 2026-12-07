@@ -105,7 +105,10 @@ pub enum NextCall {
 /// MC-A8 stop rule: stages 1–6 call iff `run_cost + reserve < cap`; Decide (and, W2·WC7, the
 /// writer's stage) calls iff `run_cost < cap`.
 pub fn next_call(run_cost: i64, cap: i64, reserve: i64, stage: Stage) -> NextCall {
-    if matches!(stage, Stage::Decide | Stage::Write) {
+    if matches!(
+        stage,
+        Stage::Decide | Stage::Write | Stage::Style | Stage::Check | Stage::Spots
+    ) {
         if run_cost < cap {
             NextCall::Call
         } else {

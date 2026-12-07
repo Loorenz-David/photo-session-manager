@@ -7,7 +7,7 @@ use crate::domain::attribute::Definition;
 use crate::domain::publish::{
     ConfirmedRun, DefinitionLink, MediaImage, MediaReadback, RemoteIdentity, RemoteItem,
     RemoteMedia, RemoteValues, Seo, StagedTarget, StockChoice, StockLocations, StockOutcome,
-    WriteValue,
+    UploadFormat, WriteValue,
 };
 use crate::domain::remote::CallBudget;
 use serde_json::Value as Json;
@@ -62,6 +62,10 @@ pub trait CommerceAdapter: Send + Sync {
     fn check_token(&self) -> Result<()>;
     fn capabilities(&self) -> Vec<&'static str>;
     fn condition_photos_key(&self) -> &str;
+    /// ID4 (08D §10, PB.2): the configured dimension drawings field (`namespace.key`); `""` = none.
+    fn dimension_illustrations_key(&self) -> String {
+        String::new()
+    }
 
     /// Items whose default variant SKU equals `sku` byte for byte after NFC (07A MC-11).
     fn item_search(&self, sku: &str) -> Result<Vec<RemoteItem>>;
@@ -134,6 +138,13 @@ pub trait CommerceAdapter: Send + Sync {
     fn attributes_read(&self, external_id: &str) -> Result<Vec<(String, Json)>>;
     /// Reads the configured condition-photo file ids for post-write verification.
     fn condition_photos_readback(&self, external_id: &str) -> Result<Option<Json>>;
+    /// ID4 (PB.5): the file ids of the file-list field `key` on the item, for post-write
+    /// verification of the dimension drawings; `None` when the item has no value.
+    fn file_list_readback(&self, _external_id: &str, _key: &str) -> Result<Option<Json>> {
+        Err(crate::Error::Provider(
+            "file lists are not supported by this platform".into(),
+        ))
+    }
     /// Writes the values, batched at the platform's limit.
     fn attributes_write(
         &self,
@@ -161,6 +172,21 @@ pub trait CommerceAdapter: Send + Sync {
             .iter()
             .map(|(stem, size)| self.staged_uploads_create(run, stem, *size))
             .collect()
+    }
+    /// ID4 (PB.4): like `staged_uploads_create_many`, each target named `<stem>.<extension>` and
+    /// declared with the format's MIME type. JPEG is exactly `staged_uploads_create_many`.
+    fn staged_uploads_create_as(
+        &self,
+        run: &ConfirmedRun,
+        files: &[(String, u64)],
+        format: UploadFormat,
+    ) -> Result<Vec<StagedTarget>> {
+        match format {
+            UploadFormat::Jpeg => self.staged_uploads_create_many(run, files),
+            UploadFormat::Webp => Err(crate::Error::Provider(
+                "WebP uploads are not supported by this platform".into(),
+            )),
+        }
     }
     /// Uploads the bytes to a reserved target. Called from several threads at once (P64: up to
     /// `mechanisms::publish::PARALLEL_UPLOADS` in flight).

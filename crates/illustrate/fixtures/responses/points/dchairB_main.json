@@ -1,0 +1,38 @@
+{
+ "names": [
+  "seat top (front edge of the seat)",
+  "floor under the front right leg"
+ ],
+ "answer": {
+  "points": [
+   {
+    "name": "seat top (front edge of the seat)",
+    "found": true,
+    "x": 0.39,
+    "y": 0.477
+   },
+   {
+    "name": "floor under the front right leg",
+    "found": true,
+    "x": 0.521,
+    "y": 0.859
+   }
+  ]
+ },
+ "usage": {
+  "input_tokens": 1379,
+  "input_tokens_details": {
+   "cache_write_tokens": 1376,
+   "cache_write_tokens_details": {
+    "ttl_12h_tokens": 0,
+    "ttl_30m_tokens": 1376
+   },
+   "cached_tokens": 0
+  },
+  "output_tokens": 92,
+  "output_tokens_details": {
+   "reasoning_tokens": 25
+  },
+  "total_tokens": 1471
+ }
+}

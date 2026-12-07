@@ -137,6 +137,7 @@ pub fn rebuild(
         instructions: instructions.clone(),
         input: recorded["input"].clone(),
         images: Vec::new(),
+        drawings: Vec::new(),
         listing_images: Vec::new(),
     };
     let schema = schema_for(&request);

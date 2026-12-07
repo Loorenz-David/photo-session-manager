@@ -249,8 +249,10 @@ impl ResearchService {
             let decision = request_decision(&RequestInput {
                 has_item: item.is_some(),
                 research_busy: runs.iter().any(|r| {
-                    !matches!(r.trigger, RunTrigger::Browse | RunTrigger::Write)
-                        && matches!(r.state, RunState::Queued | RunState::Running)
+                    !matches!(
+                        r.trigger,
+                        RunTrigger::Browse | RunTrigger::Write | RunTrigger::Illustrate
+                    ) && matches!(r.state, RunState::Queued | RunState::Running)
                 }),
                 block: block.clone(),
                 origin,
@@ -732,6 +734,7 @@ fn call(
         instructions: instructions.to_owned(),
         input: input.clone(),
         images: Vec::new(),
+        drawings: Vec::new(),
         listing_images: Vec::new(),
     });
     let (asked, _) = ctx.ask(Stage::Write, unit_key, request)?;

@@ -28,7 +28,9 @@ async function open() { render(<SettingsPage />); const navigation = await scree
 
 it('cr1_c8a_spending_nav_opens_and_shows_three_period_totals', async () => {
   await open();
-  expect(within(nav()).getAllByRole('button').map(button => button.textContent).slice(-3)).toEqual(['Writer', 'AI spending', 'Shooting templates']);
+  const labels = within(nav()).getAllByRole('button').map(button => button.textContent);
+  // AI spending sits between Writer and Shooting templates (Dimensions and Illustrator follow since 08D).
+  expect(labels.slice(labels.indexOf('AI spending') - 1, labels.indexOf('AI spending') + 2)).toEqual(['Writer', 'AI spending', 'Shooting templates']);
   expect(researchSpending).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('heading', { name: 'Today $0.12' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'This month $0.25' })).toBeInTheDocument();

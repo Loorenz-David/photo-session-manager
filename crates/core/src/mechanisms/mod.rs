@@ -10,6 +10,7 @@ pub mod conversation_rules;
 pub mod current_shot;
 pub mod hash;
 pub mod hook_payload;
+pub mod illustrations;
 pub mod labels;
 pub mod missing;
 pub mod name_key;

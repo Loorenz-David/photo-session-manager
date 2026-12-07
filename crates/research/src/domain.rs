@@ -76,6 +76,9 @@ pub enum Stage {
     Decide,
     /// W2 (WC7): the writer's call, units `texts` and `retry`, and its `result` unit.
     Write,
+    Style,
+    Check,
+    Spots,
 }
 
 impl Stage {
@@ -100,6 +103,9 @@ impl Stage {
             Self::Condition => 6,
             Self::Decide => 7,
             Self::Write => 8,
+            Self::Style => 9,
+            Self::Check => 10,
+            Self::Spots => 11,
         }
     }
 }
@@ -158,6 +164,9 @@ impl Stage {
             Self::Condition => "condition",
             Self::Decide => "decide",
             Self::Write => "write",
+            Self::Style => "style",
+            Self::Check => "check",
+            Self::Spots => "spots",
         }
     }
 
@@ -166,7 +175,7 @@ impl Stage {
     pub fn parse(text: &str) -> Option<Self> {
         Self::ALL
             .into_iter()
-            .chain([Self::Write])
+            .chain([Self::Write, Self::Style, Self::Check, Self::Spots])
             .find(|s| s.as_str() == text)
     }
 }
@@ -232,6 +241,10 @@ pub enum RunTrigger {
     /// W2 (WC3): a **writer** run: one text call (two with a rewrite), no photo. Not one of the
     /// session's research runs (WC1.9); started like `manual`, without the source wait.
     Write,
+    /// ID2 (DI5.1): an **illustrator** run for one source photo of a session (kind draw,
+    /// correct or place in its snapshot). Not one of the session's research runs; it shares the
+    /// research runner (one run at a time app-wide) and starts in tier 0.
+    Illustrate,
 }
 
 stored_names!(RunTrigger {
@@ -242,6 +255,7 @@ stored_names!(RunTrigger {
     Browse => "browse",
     Look => "look",
     Write => "write",
+    Illustrate => "illustrate",
 });
 
 impl RunTrigger {

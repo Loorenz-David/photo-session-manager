@@ -6,6 +6,10 @@ pub enum AppEvent {
     ResearchChanged {
         session_id: i64,
     },
+    /// ID2 (IS8): a session's illustrations changed (a run's result, an action, a value redraw).
+    IllustrationsChanged {
+        session_id: i64,
+    },
     HistoryChanged {
         session_id: i64,
         undo: Option<String>,

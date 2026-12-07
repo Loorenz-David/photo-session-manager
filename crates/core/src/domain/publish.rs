@@ -132,6 +132,31 @@ pub struct WriteValue {
     pub value: Json,
 }
 
+/// The image format of a staged upload (ID4, PB.4): photos are JPEG (`<stem>.jpg`, `image/jpeg`),
+/// dimension drawings lossless WebP (`<stem>.webp`, `image/webp`; evidence SV-8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UploadFormat {
+    Jpeg,
+    Webp,
+}
+
+impl UploadFormat {
+    /// The file name extension, without the dot.
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Jpeg => "jpg",
+            Self::Webp => "webp",
+        }
+    }
+    pub fn mime_type(self) -> &'static str {
+        match self {
+            Self::Jpeg => "image/jpeg",
+            Self::Webp => "image/webp",
+        }
+    }
+}
+
 /// A staged-upload target returned by the platform: where to PUT the bytes (`url`, with the
 /// `parameters` sent as request headers) and the `resource_url` to reference afterwards.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,6 +187,45 @@ pub struct PublishPreviewItem {
     pub conflicts: Vec<PreviewConflict>,
     /// H4 (MC-H3.6): a remote item publishes its details only (no photos, no media change).
     pub details_only: bool,
+    /// ID4 (PB.3): the session's dimension drawings this publish sends (PB.1 `sendable`), and
+    /// those left out because nobody checked them (`not_checked`). Both 0 without a mapped
+    /// drawings field.
+    pub drawings_sent: usize,
+    pub drawings_not_checked: usize,
+}
+
+/// One dimension drawing frozen at confirmation (ID4, PB.3): the illustration and the WebP
+/// version (SHA-256) that is sent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FrozenIllustration {
+    pub illustration_id: i64,
+    pub webp_sha: String,
+}
+
+/// One illustration as publishing reads it (ID4, PB.1/PB.4): its state, approval, WebP and the
+/// 0-based index of its view in the item type's guide order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PublishIllustration {
+    pub illustration_id: i64,
+    pub item_id: i64,
+    pub state: crate::domain::illustration::IllustrationState,
+    pub approved: bool,
+    pub webp_sha: Option<String>,
+    pub view_index: usize,
+}
+
+/// The upload record of one dimension drawing version (ID4, PB.4; table `illustration_links`),
+/// as `PhotoLink` is for a photo output: `upload_state` `pending` → `staged` → `uploaded` →
+/// `attached` → `ready`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IllustrationLink {
+    pub illustration_id: i64,
+    pub integration: String,
+    pub item_id: i64,
+    pub role: String,
+    pub webp_sha: String,
+    pub external_id: Option<String>,
+    pub upload_state: String,
 }
 
 /// One conflict as the confirmation shows it (MC-A10): the field, the previous value and where it
@@ -217,6 +281,9 @@ pub struct PublishItem {
     pub export_run_id: Option<i64>,
     /// H4 (MC-H3.6): decided at confirmation and never recomputed: the run touches no media.
     pub details_only: bool,
+    /// ID4 (PB.3): the sendable dimension drawings at confirmation, in guide view order.
+    #[serde(default)]
+    pub frozen_illustrations: Vec<FrozenIllustration>,
 }
 
 impl PublishItem {

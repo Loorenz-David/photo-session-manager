@@ -1,0 +1,39 @@
+pub use crate::spots::SpotAnswer;
+use serde::{Deserialize, Serialize};
+pub const STYLE_INSTRUCTION: &str = "Redraw only the furniture piece in this photo as a clean, minimalist technical product illustration, like the line drawings in a design catalogue. Thin uniform dark grey outlines (#262626), flat very light warm grey fill (#F1EEE9), no shading, no gradients, no texture, no wood grain, no fabric pattern, no reflections, no shadow. Leave out the wall, the skirting board and the floor completely: plain pure white background (#FFFFFF), nothing else in the image. Keep exactly the same viewpoint, perspective, proportions and silhouette as the photo, and every visible part: every leg, rail, stretcher, door, drawer, handle, cushion and gap. Do not add, remove, move or straighten any part. No text, no numbers, no dimension lines, no arrows.";
+pub const CHECK_INSTRUCTION: &str = "You check a product line drawing against the photo it was drawn from. The drawing is meant to be simplified: no colour, texture, grain, fabric, shadow or background. Ignore those. Report only structural differences a buyer would care about: a part visible in the photo that is missing in the drawing (a leg, rail, stretcher, door, drawer, handle, armrest, cushion, shelf), a part in the drawing that is not in the photo, or a clearly different shape or proportion. faithful = true only if there are none.";
+pub const SPOTS_INSTRUCTION: &str = "You locate named spots on a furniture line drawing. For each name give the exact spot as x, y in normalised image coordinates (0,0 top-left, 1,1 bottom-right), on the drawn outline of the piece. found=false (x=y=0) if the spot is not visible or you are unsure.";
+pub fn style_prompt(instruction: &str, correction: Option<&str>) -> String {
+    match correction {
+        None => instruction.to_owned(),
+        Some(note) => format!("{instruction}\n\nCorrections: {note}"),
+    }
+}
+pub fn spots_input_text(names: &[String]) -> String {
+    format!("Spots, answer in this order: {}", names.join("; "))
+}
+pub fn check_schema() -> serde_json::Value {
+    serde_json::json!({"type":"object","additionalProperties":false,"required":["faithful","missing_parts","extra_parts","shape_differences"],"properties":{"faithful":{"type":"boolean"},"missing_parts":{"type":"array","items":{"type":"string"}},"extra_parts":{"type":"array","items":{"type":"string"}},"shape_differences":{"type":"array","items":{"type":"string"}}}})
+}
+pub fn spots_schema() -> serde_json::Value {
+    serde_json::json!({"type":"object","additionalProperties":false,"required":["points"],"properties":{"points":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["name","found","x","y"],"properties":{"name":{"type":"string"},"found":{"type":"boolean"},"x":{"type":"number"},"y":{"type":"number"}}}}}})
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CheckAnswer {
+    pub faithful: bool,
+    pub missing_parts: Vec<String>,
+    pub extra_parts: Vec<String>,
+    pub shape_differences: Vec<String>,
+}
+impl CheckAnswer {
+    pub fn findings(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        out.extend(self.missing_parts.iter().cloned());
+        out.extend(self.extra_parts.iter().cloned());
+        out.extend(self.shape_differences.iter().cloned());
+        if !self.faithful && out.is_empty() {
+            out.push("The drawing does not match the photo".into());
+        }
+        out
+    }
+}

@@ -14,7 +14,7 @@ pub mod session_actions;
 pub mod session_delete;
 pub mod session_switch;
 
-use psm_research::{api::ResearchApi, writer::api::WriterApi};
+use psm_research::{api::ResearchApi, illustrator::api::IllustratorApi, writer::api::WriterApi};
 
 use camera::direct::StartOrder;
 use camera::runtime::{AppBinding, CameraRuntime};
@@ -122,6 +122,8 @@ pub struct App {
     pub research: Option<Arc<dyn ResearchApi>>,
     /// W1: the writer's surface, the same engine as `research` (`None` exactly when it is).
     pub writer: Option<Arc<dyn WriterApi>>,
+    /// ID2: the illustrator's surface, the same engine as `research` (`None` exactly when it is).
+    pub illustrator: Option<Arc<dyn IllustratorApi>>,
     /// R7·U1: the research runner (its own jobs, its own thread).
     pub research_runner: Option<Arc<ResearchWiring>>,
     pub jobs: Arc<JobRunner>,
@@ -184,6 +186,8 @@ pub struct AppHandles {
     pub research: Option<Arc<dyn ResearchApi>>,
     /// W1: the writer's surface (the same engine as `research`).
     pub writer: Option<Arc<dyn WriterApi>>,
+    /// ID2: the dimension illustrator's surface (the same engine as `research`).
+    pub illustrator: Option<Arc<dyn IllustratorApi>>,
     pub arrival: Arc<ArrivalService>,
     pub previews: Arc<PreviewService>,
     pub follow: Arc<CaptureOneFollow>,
@@ -248,6 +252,7 @@ impl SettingsSetContext {
             current.research = on_disk.research;
             // W3: so does the writer's.
             current.writer = on_disk.writer;
+            current.illustrator = on_disk.illustrator;
             // C1: and the conversations slot (written by its own commands).
             current.conversations = on_disk.conversations;
         }
@@ -264,6 +269,10 @@ impl SettingsSetContext {
         if let Some(writer) = patch.get("writer") {
             psm_research::writer::config::WriterSettings::validate(writer)
                 .map_err(psm_core::Error::InvalidData)?;
+        }
+        if let Some(illustrator) = patch.get("illustrator") {
+            psm_research::illustrator::config::IllustratorSettings::validate(illustrator)
+                .map_err(psm_core::Error::InvalidValue)?;
         }
         // C1: a `conversations` patch is validated first (an invalid server names `server`).
         if let Some(conversations) = patch.get("conversations") {
@@ -297,6 +306,13 @@ impl SettingsSetContext {
         let settings: Settings = serde_json::from_value(next.clone())
             .map_err(|e| psm_core::Error::InvalidValue(e.to_string()))?;
         if let Some(integration) = settings.integration_settings()? {
+            if !integration.dimension_illustrations_key.is_empty()
+                && integration.dimension_illustrations_key == integration.condition_photos_key
+            {
+                return Err(psm_core::Error::InvalidValue(
+                    "dimension_illustrations_key".into(),
+                ));
+            }
             psm_infra::logging::add_secret(&integration.client_secret);
         }
         Settings::set(&self.paths, &settings)?;
@@ -312,6 +328,7 @@ impl SettingsSetContext {
             "storage",
             "export",
             "writer",
+            "illustrator",
             "conversations",
         ] {
             a[key] = serde_json::Value::Null;
@@ -506,6 +523,7 @@ impl App {
             commerce: self.commerce.clone(),
             research: self.research.clone(),
             writer: self.writer.clone(),
+            illustrator: self.illustrator.clone(),
             arrival: self.arrival.clone(),
             previews: self.previews.clone(),
             follow: self.follow.clone(),
@@ -765,6 +783,10 @@ impl App {
             ));
             // Changelog 45 (P65): `commerce.inventory_default` in settings.json.
             service.set_stock_defaults(Arc::new(SettingsStockDefaults::new(paths.clone())));
+            // ID4 (PB.1, PB.4): the illustrator's approval setting and WebP files.
+            service.set_drawings(Arc::new(IllustratorPublishDrawings {
+                paths: paths.clone(),
+            }));
             service
         });
         let mut previews = PreviewService::new(
@@ -1115,6 +1137,7 @@ impl App {
                         preview_cache: paths.root.join("previews"),
                         masters: paths.root.join("masters"),
                         outputs: paths.root.join("outputs"),
+                        illustrations: paths.root.join("illustrations"),
                     },
                     // 10F §6: never while a capture, an upload, a render, a take-back, an export
                     // or a publish is running.
@@ -1345,6 +1368,9 @@ impl App {
             writer: research_wiring
                 .as_ref()
                 .map(|wiring| wiring.service.clone() as Arc<dyn WriterApi>),
+            illustrator: research_wiring
+                .as_ref()
+                .map(|wiring| wiring.service.clone() as Arc<dyn IllustratorApi>),
             research_runner: research_wiring,
             jobs,
             publish_jobs,
@@ -1562,12 +1588,15 @@ pub fn commerce_from_settings(
         return Ok(None);
     }
     let transport = Arc::new(ReqwestTransport::new()?);
-    Ok(Some(Arc::new(ShopifyAdapter::new(
-        ShopifyConfig::from(&integration),
-        transport,
-        clock,
-        PollConfig::default(),
-    ))))
+    Ok(Some(Arc::new(
+        ShopifyAdapter::new(
+            ShopifyConfig::from(&integration),
+            transport,
+            clock,
+            PollConfig::default(),
+        )
+        .with_dimension_illustrations_key(&integration.dimension_illustrations_key),
+    )))
 }
 
 pub struct EventHub {
@@ -1816,6 +1845,25 @@ struct PublishJob {
 
 /// Changelog 45 (P65): the stock default for new items, `commerce.inventory_default` in
 /// settings.json (read from the file each time; written in place, other keys unchanged).
+/// ID4 (PB.1, PB.4): the illustrator's side of publishing: `illustrator.needs_approval` read
+/// live from settings.json, and the WebP files under `<data>/illustrations/`.
+struct IllustratorPublishDrawings {
+    paths: AppPaths,
+}
+impl psm_core::services::publish::PublishDrawings for IllustratorPublishDrawings {
+    fn needs_approval(&self) -> bool {
+        let slot = Settings::open(&self.paths)
+            .ok()
+            .and_then(|settings| settings.illustrator);
+        psm_research::illustrator::config::IllustratorSettings::from_slot(slot.as_ref())
+            .needs_approval
+    }
+    fn webp_path(&self, webp_sha: &str) -> std::path::PathBuf {
+        psm_research::illustrator::files::IllustrationFiles::new(&self.paths.root)
+            .webp_path(webp_sha)
+    }
+}
+
 pub struct SettingsStockDefaults {
     paths: AppPaths,
     write: std::sync::Mutex<()>,
@@ -1899,6 +1947,12 @@ pub struct ResearchWiring {
     /// The last `change_seq` seen per session.
     seen: std::sync::Mutex<std::collections::HashMap<i64, i64>>,
     busy: std::sync::Mutex<()>,
+    /// ID2 (DI5.7): sessions whose photos, values or research answers may have changed; told to the
+    /// illustrator at the start of the next turn (never from inside an event: the engine may be
+    /// the one emitting it).
+    /// Session → when the first such change since the last turn was heard (ms).
+    illustrator_noted: std::sync::Mutex<std::collections::BTreeMap<i64, i64>>,
+    clock: Arc<dyn Clock>,
     /// When call records were last purged (MC-A11: at launch, then hourly; UTC ms).
     last_purge: std::sync::Mutex<i64>,
 }
@@ -1956,10 +2010,26 @@ impl ResearchWiring {
                 self.service.session_changed(session_id);
             }
         }
+        let noted = std::mem::take(
+            &mut *self
+                .illustrator_noted
+                .lock()
+                .map_err(|e| psm_core::Error::InvalidData(e.to_string()))?,
+        );
+        for (session_id, at_ms) in noted {
+            self.service.illustrator_noted_at(session_id, at_ms);
+        }
         self.purge_if_due(now_ms, false);
         self.service.tick()?;
         self.jobs.tick(now_ms)?;
         Ok(true)
+    }
+
+    fn note_illustrator(&self, session_id: i64) {
+        let now = self.clock.now_ms();
+        if let Ok(mut noted) = self.illustrator_noted.lock() {
+            noted.entry(session_id).or_insert(now);
+        }
     }
 
     fn note(&self, session_id: i64, photo_event: bool) {
@@ -1976,6 +2046,19 @@ struct ResearchObserver(std::sync::Weak<ResearchWiring>);
 
 impl EventSink for ResearchObserver {
     fn emit(&self, event: AppEvent) {
+        // ID2 (DI5.7): a value, a photo or the research's answers may change what a drawing shows;
+        // the illustrator looks at the session on the runner's next turn (no call is made).
+        if let (
+            AppEvent::PhotoAdded { session_id, .. }
+            | AppEvent::PhotoChanged { session_id, .. }
+            | AppEvent::SessionChanged { session_id }
+            | AppEvent::HistoryChanged { session_id, .. }
+            | AppEvent::ResearchChanged { session_id, .. },
+            Some(wiring),
+        ) = (&event, self.0.upgrade())
+        {
+            wiring.note_illustrator(*session_id);
+        }
         let (session_id, photo_event) = match event {
             AppEvent::PhotoAdded { session_id, .. }
             | AppEvent::PhotoChanged { session_id, .. }
@@ -1995,6 +2078,8 @@ impl EventSink for ResearchObserver {
 pub struct ResearchTestSeams {
     pub providers: psm_research::ports::Providers,
     pub wait: psm_research::gateway::Waiter,
+    /// ID2: the illustrator's subject cut-out (`None`: the real one, `VisionCutout`).
+    pub cutout: Option<Arc<dyn psm_illustrate::cutout::Cutout>>,
 }
 
 static RESEARCH_TEST_SEAMS: std::sync::OnceLock<
@@ -2132,6 +2217,19 @@ fn build_research(parts: ResearchParts<'_>) -> Result<Arc<ResearchWiring>> {
                     .and_then(|settings| settings.writer)
             })
         },
+        illustrator_settings: {
+            let paths = parts.paths.clone();
+            Arc::new(move || {
+                Settings::open(&paths)
+                    .ok()
+                    .and_then(|settings| settings.illustrator)
+            })
+        },
+        // ID2 (§4.4): Apple's Vision cut-out; a test puts its own in `ResearchTestSeams`.
+        cutout: seams
+            .as_ref()
+            .and_then(|seams| seams.cutout.clone())
+            .unwrap_or_else(|| Arc::new(psm_illustrate::vision::VisionCutout)),
         events: parts.events.clone(),
         wait,
     }));
@@ -2147,6 +2245,8 @@ fn build_research(parts: ResearchParts<'_>) -> Result<Arc<ResearchWiring>> {
         changed: Default::default(),
         seen: Default::default(),
         busy: std::sync::Mutex::new(()),
+        illustrator_noted: Default::default(),
+        clock: parts.clock.clone(),
         last_purge: std::sync::Mutex::new(parts.clock.now_ms()),
     });
     wiring.purge_if_due(parts.clock.now_ms(), true);

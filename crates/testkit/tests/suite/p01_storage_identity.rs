@@ -209,6 +209,94 @@ fn c1a_open_creates_all_domain_columns() {
             ],
         ),
         (
+            "dimension_guide_dimensions",
+            &[
+                "id",
+                "item_type",
+                "position",
+                "attribute_key",
+                "label",
+                "hint",
+                "required",
+            ],
+        ),
+        (
+            "dimension_guide_views",
+            &[
+                "id",
+                "item_type",
+                "position",
+                "name",
+                "container_id",
+                "detail_of",
+            ],
+        ),
+        (
+            "dimension_guide_lines",
+            &["id", "view_id", "dimension_id", "position", "spec"],
+        ),
+        (
+            "dimension_guide_references",
+            &[
+                "view_id",
+                "drawing_sha",
+                "geometry",
+                "kept_at",
+                "from_illustration_id",
+            ],
+        ),
+        (
+            "illustration_drawings",
+            &[
+                "id",
+                "session_id",
+                "item_id",
+                "source_photo_id",
+                "run_id",
+                "drawing_sha",
+                "other_sha",
+                "source",
+                "check_outcome",
+                "reason",
+                "findings",
+                "iou",
+                "created_at",
+            ],
+        ),
+        (
+            "illustrations",
+            &[
+                "id",
+                "session_id",
+                "item_id",
+                "view_id",
+                "drawing_id",
+                "source_photo_id",
+                "state",
+                "approved",
+                "reason",
+                "geometry",
+                "human_points",
+                "values_snapshot",
+                "webp_sha",
+                "changed_at",
+            ],
+        ),
+        // ID4 (`ensure_illustrator_tables`): one row per uploaded drawing version.
+        (
+            "illustration_links",
+            &[
+                "illustration_id",
+                "integration",
+                "item_id",
+                "role",
+                "webp_sha",
+                "external_id",
+                "upload_state",
+                "updated_at",
+            ],
+        ),
+        (
             "publish_runs",
             &[
                 "id",
@@ -244,6 +332,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "pending_conflicts",
                 "resolved_attributes",
                 "released_at",
+                // ID4 (`ensure_illustrator_tables`): the drawings a confirmed publish sends.
+                "frozen_illustrations",
             ],
         ),
         (

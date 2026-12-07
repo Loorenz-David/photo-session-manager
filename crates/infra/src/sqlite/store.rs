@@ -70,6 +70,7 @@ impl SqliteStore {
         super::ensure::ensure_quick_pictures(&conn)?;
         super::ensure::ensure_held_framings(&conn)?;
         super::ensure::ensure_view_indexes(&conn)?;
+        super::ensure::ensure_illustrator_tables(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
             default_shape: shape.to_string(),
@@ -1137,6 +1138,14 @@ fn publish_item(conn: &Connection, id: i64) -> Result<PublishItem> {
         "SELECT frozen_attribute_origin,pending_conflicts,resolved_attributes,released_at,details_only FROM publish_items WHERE id=?1", [id],
         |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)),
     ).map_err(db)?;
+    // ID4 (PB.3): absent on items confirmed before the column existed.
+    let frozen_illustrations: Option<String> = conn
+        .query_row(
+            "SELECT frozen_illustrations FROM publish_items WHERE id=?1",
+            [id],
+            |r| r.get(0),
+        )
+        .map_err(db)?;
     Ok(PublishItem {
         id: row.0,
         run_id: row.1,
@@ -1160,6 +1169,7 @@ fn publish_item(conn: &Connection, id: i64) -> Result<PublishItem> {
         error: row.14,
         export_run_id: row.15,
         details_only,
+        frozen_illustrations: from_json(frozen_illustrations.as_deref().unwrap_or("[]"))?,
     })
 }
 
@@ -2105,8 +2115,8 @@ impl StoreTx for SqliteTx<'_> {
         Ok(self.tx.last_insert_rowid())
     }
     fn insert_publish_item(&mut self, item: &PublishItem) -> Result<i64> {
-        self.tx.execute("INSERT INTO publish_items(run_id,session_id,create_item,title,frozen_main,frozen_condition,frozen_attributes,announced_removals,confirmed_change_seq,step,uploaded,total,frozen_item_type,frozen_attribute_origin,pending_conflicts,resolved_attributes,released_at,details_only) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,0,?11,?12,?13,?14,?15,?16,?17)",
-            params![item.run_id,item.session_id,item.create_item,item.title,to_json(&item.frozen_main)?,to_json(&item.frozen_condition)?,to_json(&item.frozen_attributes)?,to_json(&item.announced_removals)?,item.confirmed_change_seq,step_name(item.step),item.total,item.frozen_item_type,to_json(&item.frozen_attribute_origin)?,to_json(&item.pending_conflicts)?,to_json(&item.resolved_attributes)?,item.released_at,item.details_only]).map_err(db)?;
+        self.tx.execute("INSERT INTO publish_items(run_id,session_id,create_item,title,frozen_main,frozen_condition,frozen_attributes,announced_removals,confirmed_change_seq,step,uploaded,total,frozen_item_type,frozen_attribute_origin,pending_conflicts,resolved_attributes,released_at,details_only,frozen_illustrations) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,0,?11,?12,?13,?14,?15,?16,?17,?18)",
+            params![item.run_id,item.session_id,item.create_item,item.title,to_json(&item.frozen_main)?,to_json(&item.frozen_condition)?,to_json(&item.frozen_attributes)?,to_json(&item.announced_removals)?,item.confirmed_change_seq,step_name(item.step),item.total,item.frozen_item_type,to_json(&item.frozen_attribute_origin)?,to_json(&item.pending_conflicts)?,to_json(&item.resolved_attributes)?,item.released_at,item.details_only,to_json(&item.frozen_illustrations)?]).map_err(db)?;
         Ok(self.tx.last_insert_rowid())
     }
     fn attribute_definitions(&self, integration: &str) -> Result<Vec<Definition>> {
@@ -2748,6 +2758,46 @@ fn session_list_record(
 }
 
 impl Store for SqliteStore {
+    fn dimension_guide_get(
+        &self,
+        item_type: &str,
+    ) -> Result<psm_core::domain::dimension_guide::DimensionGuide> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        super::guide::read(&conn, item_type)
+    }
+    fn dimension_guide_replace(
+        &self,
+        guide: &psm_core::domain::dimension_guide::DimensionGuide,
+    ) -> Result<psm_core::domain::dimension_guide::DimensionGuide> {
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        super::guide::replace(&mut conn, guide)
+    }
+    fn eligible_dimension_fields(
+        &self,
+    ) -> Result<Vec<psm_core::domain::dimension_guide::EligibleDimensionField>> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        super::guide::fields(&conn)
+    }
+    fn dimension_guide_owner(
+        &self,
+        entity: psm_core::domain::dimension_guide::GuideEntity,
+        id: i64,
+    ) -> Result<Option<String>> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        super::guide::owner(&conn, entity, id)
+    }
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>> {
         let conn = self
             .conn
@@ -4855,6 +4905,116 @@ impl Store for SqliteStore {
         let deleted = super::session_delete::delete_session_rows(&tx, session_id)?;
         tx.commit().map_err(db)?;
         Ok(deleted)
+    }
+    fn clear_item_illustrations(&self, item_id: i64) -> Result<Vec<String>> {
+        let mut conn = self.locked()?;
+        let tx = conn.transaction().map_err(db)?;
+        let sessions: Vec<i64> = {
+            let mut stmt = tx
+                .prepare("SELECT id FROM sessions WHERE item_id=?1")
+                .map_err(db)?;
+            stmt.query_map([item_id], |r| r.get(0))
+                .map_err(db)?
+                .collect::<rusqlite::Result<_>>()
+                .map_err(db)?
+        };
+        let unused = super::session_delete::delete_illustration_rows(&tx, &sessions)?;
+        tx.commit().map_err(db)?;
+        Ok(unused)
+    }
+    fn publish_illustrations(
+        &self,
+        session_id: i64,
+    ) -> Result<Vec<psm_core::domain::publish::PublishIllustration>> {
+        let conn = self.locked()?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT i.id,i.item_id,i.state,i.approved,i.webp_sha,\
+                 (SELECT COUNT(*) FROM dimension_guide_views w WHERE w.item_type=v.item_type \
+                  AND (w.position<v.position OR (w.position=v.position AND w.id<v.id))) \
+                 FROM illustrations i JOIN dimension_guide_views v ON v.id=i.view_id \
+                 WHERE i.session_id=?1 ORDER BY v.position,v.id",
+            )
+            .map_err(db)?;
+        let rows = stmt
+            .query_map([session_id], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, bool>(3)?,
+                    r.get::<_, Option<String>>(4)?,
+                    r.get::<_, i64>(5)?,
+                ))
+            })
+            .map_err(db)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(db)?;
+        rows.into_iter()
+            .map(|(id, item_id, state, approved, webp_sha, index)| {
+                Ok(psm_core::domain::publish::PublishIllustration {
+                    illustration_id: id,
+                    item_id,
+                    state: serde_json::from_value(serde_json::Value::String(state))
+                        .map_err(|e| Error::InvalidData(e.to_string()))?,
+                    approved,
+                    webp_sha,
+                    view_index: index as usize,
+                })
+            })
+            .collect()
+    }
+    fn illustration_link(
+        &self,
+        illustration_id: i64,
+        integration: &str,
+        webp_sha: &str,
+    ) -> Result<Option<psm_core::domain::publish::IllustrationLink>> {
+        let conn = self.locked()?;
+        conn.query_row(
+            "SELECT illustration_id,integration,item_id,role,webp_sha,external_id,upload_state \
+             FROM illustration_links WHERE illustration_id=?1 AND integration=?2 AND webp_sha=?3",
+            params![illustration_id, integration, webp_sha],
+            |r| {
+                Ok(psm_core::domain::publish::IllustrationLink {
+                    illustration_id: r.get(0)?,
+                    integration: r.get(1)?,
+                    item_id: r.get(2)?,
+                    role: r.get(3)?,
+                    webp_sha: r.get(4)?,
+                    external_id: r.get(5)?,
+                    upload_state: r.get(6)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(db)
+    }
+    fn upsert_illustration_link(
+        &self,
+        link: &psm_core::domain::publish::IllustrationLink,
+        at: i64,
+    ) -> Result<()> {
+        let conn = self.locked()?;
+        conn.execute(
+            "INSERT INTO illustration_links(illustration_id,integration,item_id,role,webp_sha,\
+             external_id,upload_state,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8) \
+             ON CONFLICT(illustration_id,integration,webp_sha) DO UPDATE SET \
+             item_id=excluded.item_id,role=excluded.role,external_id=excluded.external_id,\
+             upload_state=excluded.upload_state,updated_at=excluded.updated_at",
+            params![
+                link.illustration_id,
+                link.integration,
+                link.item_id,
+                link.role,
+                link.webp_sha,
+                link.external_id,
+                link.upload_state,
+                at
+            ],
+        )
+        .map_err(db)?;
+        Ok(())
     }
 
     fn relocate_raw(&self, old: &str, new: &str, cache_dirs: &[(String, String)]) -> Result<()> {

@@ -34,8 +34,8 @@ CREATE TABLE IF NOT EXISTS research_runs (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS research_runs_one_running
     ON research_runs(session_id) WHERE state='running';
-CREATE UNIQUE INDEX IF NOT EXISTS research_runs_one_queued
-    ON research_runs(session_id) WHERE state='queued';
+CREATE UNIQUE INDEX IF NOT EXISTS research_runs_one_queued_v2
+    ON research_runs(session_id) WHERE state='queued' AND trigger<>'illustrate';
 CREATE TABLE IF NOT EXISTS research_steps (
     id INTEGER PRIMARY KEY,
     run_id INTEGER NOT NULL,
@@ -124,6 +124,11 @@ CREATE INDEX IF NOT EXISTS writer_findings_item ON writer_findings(item_id, iden
 ";
 
 pub fn create_tables(conn: &Connection) -> Result<()> {
+    // ID2 (DI5.1): `illustrate` runs are one per (item, photo), so several may wait for one
+    // session; the one-queued-per-session index of the earlier builds is replaced by one that
+    // leaves them out.
+    conn.execute_batch("DROP INDEX IF EXISTS research_runs_one_queued;")
+        .map_err(db)?;
     conn.execute_batch(TABLES).map_err(db)
 }
 
@@ -221,7 +226,7 @@ pub fn runs(conn: &Connection, session: Option<i64>) -> Result<Vec<RunRow>> {
     let mut stmt = conn
         .prepare(&format!(
             "SELECT {RUN_COLUMNS} FROM research_runs WHERE (?1 IS NULL OR session_id=?1) \
-             AND trigger NOT IN ('browse','look','write') ORDER BY id"
+             AND trigger NOT IN ('browse','look','write','illustrate') ORDER BY id"
         ))
         .map_err(db)?;
     let rows = stmt
@@ -857,5 +862,284 @@ pub fn folder_key(conn: &Connection, item_id: i64) -> Result<String> {
     conn.query_row("SELECT folder_key FROM items WHERE id=?1", [item_id], |r| {
         r.get(0)
     })
+    .map_err(db)
+}
+
+// ---------------------------------------------------------------------------------------------
+// ID2 (master plan illustrator §4.4): the session's illustrations and their drawings. The tables
+// are created by the app's store (`ensure_illustrator_tables`); the illustrator reads and writes
+// them inside `research_transaction`, so a run's result commits with its run row.
+
+use psm_core::domain::illustration::{
+    CheckOutcome, DrawingSource, Illustration, IllustrationDrawing, IllustrationState,
+};
+
+/// A stored snake_case name back to its enum.
+fn named<T: serde::de::DeserializeOwned>(text: &str) -> Result<T> {
+    serde_json::from_value(serde_json::Value::String(text.to_owned()))
+        .map_err(|e| Error::InvalidData(format!("{text}: {e}")))
+}
+
+/// An enum to its stored snake_case name.
+pub(crate) fn name_of<T: serde::Serialize>(value: &T) -> String {
+    serde_json::to_value(value)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+const ILLUSTRATION_COLUMNS: &str = "id,session_id,item_id,view_id,drawing_id,source_photo_id,state,\
+    approved,reason,geometry,human_points,values_snapshot,webp_sha,changed_at";
+
+fn illustration_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<(Illustration, String)> {
+    let state: String = r.get(6)?;
+    Ok((
+        Illustration {
+            id: r.get(0)?,
+            session_id: r.get(1)?,
+            item_id: r.get(2)?,
+            view_id: r.get(3)?,
+            drawing_id: r.get(4)?,
+            source_photo_id: r.get(5)?,
+            state: IllustrationState::Failed,
+            approved: r.get::<_, i64>(7)? != 0,
+            reason: r.get(8)?,
+            geometry: r.get(9)?,
+            human_points: r.get(10)?,
+            values_snapshot: r.get(11)?,
+            webp_sha: r.get(12)?,
+            changed_at: r.get(13)?,
+        },
+        state,
+    ))
+}
+
+fn illustrations_where(conn: &Connection, filter: &str, arg: i64) -> Result<Vec<Illustration>> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT {ILLUSTRATION_COLUMNS} FROM illustrations WHERE {filter} ORDER BY id"
+        ))
+        .map_err(db)?;
+    let rows = stmt
+        .query_map([arg], illustration_row)
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)?;
+    rows.into_iter()
+        .map(|(mut row, state)| {
+            row.state = named(&state)?;
+            Ok(row)
+        })
+        .collect()
+}
+
+/// The illustrations of a session, oldest first.
+pub fn illustrations(conn: &Connection, session_id: i64) -> Result<Vec<Illustration>> {
+    illustrations_where(conn, "session_id=?1", session_id)
+}
+
+pub fn illustration(conn: &Connection, id: i64) -> Result<Option<Illustration>> {
+    Ok(illustrations_where(conn, "id=?1", id)?.pop())
+}
+
+/// Inserts the (session, view) row or replaces every column of it; returns its id.
+///
+/// ID4 (PB.6): a new WebP version on a session that was published records one A10 session
+/// change (kind `app`), so the session shows "Changed after publishing".
+pub fn put_illustration(conn: &Connection, row: &Illustration) -> Result<i64> {
+    let before: Option<Option<String>> = conn
+        .query_row(
+            "SELECT webp_sha FROM illustrations WHERE session_id=?1 AND view_id=?2",
+            params![row.session_id, row.view_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    let new_version = row.webp_sha.is_some() && before.flatten() != row.webp_sha;
+    if new_version {
+        conn.execute(
+            "UPDATE sessions SET change_seq=change_seq+1,last_activity_at=?2 \
+             WHERE id=?1 AND published_at IS NOT NULL",
+            params![row.session_id, row.changed_at],
+        )
+        .map_err(db)?;
+        conn.execute(
+            "INSERT INTO session_changes(session_id,seq,kind,raw_path,at) \
+             SELECT id,change_seq,'app',NULL,?2 FROM sessions WHERE id=?1 AND published_at IS NOT NULL",
+            params![row.session_id, row.changed_at],
+        )
+        .map_err(db)?;
+    }
+    conn.execute(
+        "INSERT INTO illustrations(session_id,item_id,view_id,drawing_id,source_photo_id,state,\
+         approved,reason,geometry,human_points,values_snapshot,webp_sha,changed_at) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13) \
+         ON CONFLICT(session_id,view_id) DO UPDATE SET item_id=excluded.item_id,\
+         drawing_id=excluded.drawing_id,source_photo_id=excluded.source_photo_id,\
+         state=excluded.state,approved=excluded.approved,reason=excluded.reason,\
+         geometry=excluded.geometry,human_points=excluded.human_points,\
+         values_snapshot=excluded.values_snapshot,webp_sha=excluded.webp_sha,\
+         changed_at=excluded.changed_at",
+        params![
+            row.session_id,
+            row.item_id,
+            row.view_id,
+            row.drawing_id,
+            row.source_photo_id,
+            name_of(&row.state),
+            i64::from(row.approved),
+            row.reason,
+            row.geometry,
+            row.human_points,
+            row.values_snapshot,
+            row.webp_sha,
+            row.changed_at,
+        ],
+    )
+    .map_err(db)?;
+    conn.query_row(
+        "SELECT id FROM illustrations WHERE session_id=?1 AND view_id=?2",
+        params![row.session_id, row.view_id],
+        |r| r.get(0),
+    )
+    .map_err(db)
+}
+
+const DRAWING_COLUMNS: &str = "id,session_id,item_id,source_photo_id,run_id,drawing_sha,other_sha,\
+    source,check_outcome,reason,findings,iou,created_at";
+
+fn drawings_where(
+    conn: &Connection,
+    filter: &str,
+    args: &[&dyn rusqlite::ToSql],
+) -> Result<Vec<IllustrationDrawing>> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT {DRAWING_COLUMNS} FROM illustration_drawings WHERE {filter} ORDER BY id"
+        ))
+        .map_err(db)?;
+    let rows = stmt
+        .query_map(args, |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, i64>(3)?,
+                r.get::<_, Option<i64>>(4)?,
+                r.get::<_, String>(5)?,
+                r.get::<_, Option<String>>(6)?,
+                r.get::<_, String>(7)?,
+                r.get::<_, String>(8)?,
+                r.get::<_, Option<String>>(9)?,
+                r.get::<_, String>(10)?,
+                r.get::<_, Option<f64>>(11)?,
+                r.get::<_, i64>(12)?,
+            ))
+        })
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)?;
+    rows.into_iter()
+        .map(|row| {
+            Ok(IllustrationDrawing {
+                id: row.0,
+                session_id: row.1,
+                item_id: row.2,
+                source_photo_id: row.3,
+                run_id: row.4,
+                drawing_sha: row.5,
+                other_sha: row.6,
+                source: named::<DrawingSource>(&row.7)?,
+                check: named::<CheckOutcome>(&row.8)?,
+                reason: row.9,
+                findings: serde_json::from_str(&row.10).unwrap_or_default(),
+                iou: row.11,
+                created_at: row.12,
+            })
+        })
+        .collect()
+}
+
+pub fn drawing(conn: &Connection, id: i64) -> Result<Option<IllustrationDrawing>> {
+    Ok(drawings_where(conn, "id=?1", &[&id])?.pop())
+}
+
+/// The latest drawing of a session's photo.
+pub fn latest_drawing(
+    conn: &Connection,
+    session_id: i64,
+    photo_id: i64,
+) -> Result<Option<IllustrationDrawing>> {
+    Ok(drawings_where(
+        conn,
+        "session_id=?1 AND source_photo_id=?2",
+        &[&session_id, &photo_id],
+    )?
+    .pop())
+}
+
+pub fn insert_drawing(conn: &Connection, row: &IllustrationDrawing) -> Result<i64> {
+    conn.execute(
+        "INSERT INTO illustration_drawings(session_id,item_id,source_photo_id,run_id,drawing_sha,\
+         other_sha,source,check_outcome,reason,findings,iou,created_at) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+        params![
+            row.session_id,
+            row.item_id,
+            row.source_photo_id,
+            row.run_id,
+            row.drawing_sha,
+            row.other_sha,
+            name_of(&row.source),
+            name_of(&row.check),
+            row.reason,
+            serde_json::to_string(&row.findings).unwrap_or_else(|_| "[]".into()),
+            row.iou,
+            row.created_at,
+        ],
+    )
+    .map_err(db)?;
+    Ok(conn.last_insert_rowid())
+}
+
+/// "Use other attempt" (IS3): the two attempts of a drawing change places.
+pub fn swap_attempts(conn: &Connection, drawing_id: i64) -> Result<()> {
+    conn.execute(
+        "UPDATE illustration_drawings SET drawing_sha=other_sha, other_sha=drawing_sha \
+         WHERE id=?1 AND other_sha IS NOT NULL",
+        [drawing_id],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// The `illustrate` runs of a session in `states`, oldest first.
+pub fn illustrate_runs(conn: &Connection, session_id: Option<i64>) -> Result<Vec<RunRow>> {
+    Ok(all_runs(conn, session_id)?
+        .into_iter()
+        .filter(|r| r.trigger == RunTrigger::Illustrate)
+        .collect())
+}
+
+/// A run back to `running` after the gateway marked it failed inside an illustrator unit (DI5.4:
+/// a failed call is a fallback reason, not the run's end).
+pub fn resume_running(conn: &Connection, id: i64) -> Result<()> {
+    conn.execute(
+        "UPDATE research_runs SET state='running',error=NULL,finished_at=NULL \
+         WHERE id=?1 AND state='failed'",
+        [id],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// Whether any illustration or drawing row still names the file `sha` (WebP or drawing PNG).
+pub fn sha_in_use(conn: &Connection, sha: &str) -> Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM illustrations WHERE webp_sha=?1) \
+         OR EXISTS(SELECT 1 FROM illustration_drawings WHERE drawing_sha=?1 OR other_sha=?1)",
+        [sha],
+        |r| r.get(0),
+    )
     .map_err(db)
 }

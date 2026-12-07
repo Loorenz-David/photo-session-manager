@@ -38,6 +38,8 @@ pub const STARTED_AGAIN: &str = "research started again";
 #[derive(Debug, Default)]
 pub struct LiveState {
     pub last_change: HashMap<i64, Instant>,
+    /// ID2 (DI5.2): the illustrator's noted sessions and quiet timers.
+    pub illustrator: crate::illustrator::trigger::IllustratorLive,
 }
 
 /// The research photos of a session, as counted for start and snapshots.
@@ -274,6 +276,7 @@ impl ResearchService {
     /// research source became available. This only moves the source-wait clock.
     /// Never call it inside another service's transaction.
     pub fn session_changed(&self, session_id: i64) {
+        self.illustrator_noted(session_id);
         if let Err(error) = self.session_changed_inner(session_id) {
             tracing::warn!(session_id, %error, "research: session change not evaluated");
         }
@@ -440,6 +443,24 @@ impl ResearchService {
     }
 
     fn may_start_run(&self, run: &RunRow, settings: &ResearchSettings) -> Result<MayStart> {
+        let any_running = !self
+            .store
+            .research_transaction(|tx| store::runs_in_state(tx.conn(), RunState::Running))?
+            .is_empty();
+        // ID2 (DI5.3): an illustrate run ignores the research prerequisites and the day limit at
+        // start; its limits apply per call.
+        if run.trigger == RunTrigger::Illustrate {
+            return Ok(may_start(&StartInput {
+                trigger: run.trigger,
+                blocked: false,
+                any_running,
+                day_limit_reached: false,
+                since_change_ms: 0,
+                source_wait_ms: 0,
+                with_source: 0,
+                without_source: 0,
+            }));
+        }
         let input = self.prerequisite_input(run.item_id, settings)?;
         // W1: a look run needs only what its two photo looks call (WC1.8); W2: a writer run
         // what its call needs (WC3 "Start").
@@ -451,10 +472,6 @@ impl ResearchService {
         } else {
             first_failing(&input).is_some_and(|p| p.blocks_creation())
         };
-        let any_running = !self
-            .store
-            .research_transaction(|tx| store::runs_in_state(tx.conn(), RunState::Running))?
-            .is_empty();
         let photos = self.session_photos(run.session_id, run.item_id)?;
         Ok(may_start(&StartInput {
             trigger: run.trigger,
@@ -471,6 +488,10 @@ impl ResearchService {
     /// Starts the first startable queued run, if no run is running (MC-A6 start order). Returns
     /// the started run's id.
     pub fn tick(&self) -> Result<Option<i64>> {
+        // ID2 (DI5.2): the illustrator's scan runs on every runner turn; it never stops the turn.
+        if let Err(error) = self.illustrator_scan() {
+            tracing::warn!(target: "psm::illustrator", %error, "illustrator: scan failed");
+        }
         let (running, queued) = self.store.research_transaction(|tx| {
             Ok((
                 store::runs_in_state(tx.conn(), RunState::Running)?,
@@ -527,6 +548,9 @@ impl ResearchService {
     /// and one `jobs` row of kind `research` whose target is the run. Nothing is written when
     /// another run started first (returns `false`).
     fn start(&self, run: &RunRow, settings: &ResearchSettings) -> Result<bool> {
+        if run.trigger == RunTrigger::Illustrate {
+            return self.start_illustrate(run, settings);
+        }
         self.shop_read(run.id, run.item_id);
         let facts = match &self.shop {
             Some(shop) => shop.facts(self.external_id(run.item_id)?.as_deref())?,
@@ -603,6 +627,60 @@ impl ResearchService {
                     run.session_id
                 );
             }
+        }
+        Ok(started)
+    }
+
+    /// ID2 (DI5.3): an illustrate run's start: the research config without shop facts, the
+    /// illustrator's stages and prices, and the run's job; no form or input snapshot.
+    fn start_illustrate(&self, run: &RunRow, settings: &ResearchSettings) -> Result<bool> {
+        let Some(job) = crate::illustrator::trigger::job_of(run) else {
+            let now = self.clock.now_ms();
+            self.store.research_transaction(|tx| {
+                store::set_run_state(
+                    tx.conn(),
+                    run.id,
+                    RunState::Failed,
+                    Some("the run has no illustrator snapshot"),
+                    Some(now),
+                )
+            })?;
+            return Ok(false);
+        };
+        let mut config = ResearchConfig::from_settings(settings, &ShopFacts::default())
+            .with_illustrator(self.illustrator_settings());
+        config.illustrator = Some(job.clone());
+        let text = |value: serde_json::Result<String>| {
+            value.map_err(|e| Error::InvalidData(e.to_string()))
+        };
+        let config = text(serde_json::to_string(&config))?;
+        let form = text(serde_json::to_string(
+            &crate::service::FormSnapshot::default(),
+        ))?;
+        let now = self.clock.now_ms();
+        let started = self.store.research_transaction(|tx| {
+            if !store::start_run(tx.conn(), run.id, now, &config, &form, "{}")? {
+                return Ok(false);
+            }
+            tx.conn()
+                .execute(
+                    "INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,\
+                     created_at,updated_at) VALUES (?1,?2,'{}','queued',0,?3,?3,?3)",
+                    params![KIND, run.id.to_string(), now],
+                )
+                .map_err(store::db)?;
+            Ok(true)
+        })?;
+        if started {
+            self.changed(run.session_id);
+            tracing::info!(
+                target: "psm::illustrator",
+                "illustrator.started run={} session={} photo={} kind={}",
+                run.id,
+                run.session_id,
+                job.photo_id,
+                store::name_of(&job.kind)
+            );
         }
         Ok(started)
     }
@@ -779,7 +857,7 @@ impl ResearchService {
                         "SELECT r.session_id, r.item_id, r.state FROM research_runs r \
                          JOIN sessions s ON s.id=r.session_id \
                          WHERE r.id=(SELECT MAX(id) FROM research_runs WHERE session_id=r.session_id \
-                         AND trigger NOT IN ('browse','look','write')) \
+                         AND trigger NOT IN ('browse','look','write','illustrate')) \
                          AND s.published_at IS NULL AND (?1 IS NULL OR r.session_id=?1) \
                          ORDER BY r.session_id",
                     )
@@ -805,7 +883,7 @@ impl ResearchService {
                         "SELECT s.id, s.item_id FROM sessions s WHERE s.arranged_at IS NOT NULL \
                          AND s.item_id IS NOT NULL AND s.published_at IS NULL \
                          AND NOT EXISTS (SELECT 1 FROM research_runs r WHERE r.session_id=s.id \
-                         AND r.trigger NOT IN ('browse','look','write')) \
+                         AND r.trigger NOT IN ('browse','look','write','illustrate')) \
                          AND (?1 IS NULL OR s.id=?1) ORDER BY s.id",
                     )
                     .map_err(store::db)?;

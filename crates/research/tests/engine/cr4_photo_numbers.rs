@@ -151,6 +151,7 @@ fn observe_request(input: Json) -> ModelRequest {
         input,
         images: Vec::new(),
         listing_images: Vec::new(),
+        drawings: Vec::new(),
     }
 }
 

@@ -6,6 +6,7 @@ use crate::domain::{
         PendingUpdate, QuickPicture, QuickPictureState,
     },
     composition::{Composition, CompositionValues, Fingerprint, Origin},
+    dimension_guide::{DimensionGuide, EligibleDimensionField, GuideEntity},
     editing::Job,
     item::{Item, NewItem},
     photo::{Classification, Integrity, NewPhoto, Photo},
@@ -309,6 +310,11 @@ pub trait StoreTx {
 }
 
 pub trait Store: Send + Sync {
+    fn dimension_guide_get(&self, item_type: &str) -> Result<DimensionGuide>;
+    /// Replace one guide atomically. Non-positive ids denote new rows and are assigned here.
+    fn dimension_guide_replace(&self, guide: &DimensionGuide) -> Result<DimensionGuide>;
+    fn eligible_dimension_fields(&self) -> Result<Vec<EligibleDimensionField>>;
+    fn dimension_guide_owner(&self, entity: GuideEntity, id: i64) -> Result<Option<String>>;
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>>;
     fn template_list(&self) -> Result<Vec<TemplateSummary>>;
     fn template_get(&self, type_key: &str) -> Result<Option<Template>>;
@@ -692,6 +698,29 @@ pub trait Store: Send + Sync {
     /// other session uses. Capture-ledger rows keep their history without a session; the filing
     /// target is cleared when it was this session. The Unassigned session is refused.
     fn delete_session_rows(&self, session_id: i64) -> Result<DeletedRows>;
+    /// ID2 (KG.3): retention clears the illustrations and drawings of the item's sessions in one
+    /// transaction; returns the illustration files (SHA-256 names) no remaining row references.
+    /// The dimension guide and its references are never touched.
+    fn clear_item_illustrations(&self, item_id: i64) -> Result<Vec<String>>;
+    /// ID4 (PB.1, PB.3): the session's illustrations with their view's 0-based index in the
+    /// item type's guide order (`position`, then id), in that order.
+    fn publish_illustrations(
+        &self,
+        session_id: i64,
+    ) -> Result<Vec<crate::domain::publish::PublishIllustration>>;
+    /// ID4 (PB.4): the upload record of one drawing version.
+    fn illustration_link(
+        &self,
+        illustration_id: i64,
+        integration: &str,
+        webp_sha: &str,
+    ) -> Result<Option<crate::domain::publish::IllustrationLink>>;
+    /// ID4 (PB.4): inserts or replaces the record of (illustration, integration, sha).
+    fn upsert_illustration_link(
+        &self,
+        link: &crate::domain::publish::IllustrationLink,
+        at: i64,
+    ) -> Result<()>;
     /// A21: the RAW at `old` now lives at `new` (its files were moved into its session's folder):
     /// in one transaction every row naming the RAW by path follows (photos, `raw_state` with its
     /// path key, change reasons, jobs), and the photos' preview paths under each moved cache folder

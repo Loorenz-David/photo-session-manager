@@ -6,6 +6,7 @@ import type { Photo } from '@/services/photos';
 import { templateBack, templateShiftBack, type TemplateView } from '@/services/templates';
 import { displayOrder } from './order';
 import { ContainerGrid } from './ContainerGrid';
+import { DimensionsStrip } from './DimensionsStrip';
 import { PhotoGrid, type TileHandlers } from './PhotoGrid';
 import { TemplateDiffersContext } from './PhotoTile';
 import { TemplateInfoDialog } from './TemplateInfoDialog';
@@ -73,6 +74,7 @@ export function PhotoPanel({ photos, templateView, sessionId, onTemplateBack, on
           </h3>
           <PhotoGrid group="condition" photos={order.condition} variant="grid" incoming={templateView?.templated ? templateView.incoming.filter(entry => entry.container_id == null) : undefined} {...handlers} />
         </section>
+        {session !== undefined && <DimensionsStrip sessionId={session} photos={photos} />}
       </div>
       </TemplateDiffersContext.Provider>
       {templateView?.templated && <TemplateInfoDialog view={templateView} open={infoOpen} onOpenChange={setInfoOpen} />}

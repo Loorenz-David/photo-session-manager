@@ -30,6 +30,10 @@ arrives before shot 2; shot 3 gets split and zoom; after the last Main shot the 
 moves four condition photos to Main on purpose, sees the warning, ignores it. On the next chair the person
 mistakenly puts the split third photo in second place, sees the warning, taps Back to template, and it returns.
 
+> **Amended by 08D (ratified 2026-12-06):** a container may be the **source of dimension views** (08D §4–§5): the photo
+> that fills it is also drawn by the dimension illustrator. Placement, presets and the Main order are unchanged; its
+> template description carries "Dimension view — straight on gives the clearest lines".
+
 ## 2. Vocabulary
 
 - **Shooting template** — per item type (the session's `item_type`, 05 / changelog 42): an ordered list of

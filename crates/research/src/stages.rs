@@ -464,6 +464,7 @@ impl Ctx<'_> {
             instructions: instructions.to_owned(),
             input,
             images,
+            drawings: Vec::new(),
             listing_images,
         })
     }
@@ -691,6 +692,10 @@ pub(crate) fn execute(svc: &ResearchService, run_id: i64) -> Result<ExecuteOutco
         return Ok(ExecuteOutcome::NotRunning);
     }
     svc.gateway.close_open_calls(run.id)?;
+    // ID2 (DI5.4): an illustrate run has its own units.
+    if run.trigger == RunTrigger::Illustrate {
+        return crate::illustrator::run::execute(svc, run);
+    }
     // W2: a writer run has one call (two with a rewrite) and reuses nothing.
     let photo_labels = session_labels(svc, run.session_id)?;
     if run.trigger == RunTrigger::Write {

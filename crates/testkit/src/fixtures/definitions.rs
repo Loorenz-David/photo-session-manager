@@ -43,7 +43,11 @@ fn def(
 pub fn shop_definitions() -> Vec<Definition> {
     use CoreType as T;
     let none = || json!({});
-    let units = || json!({"units": ["cm", "mm", "in"]});
+    let units = || {
+        json!({"units": ["cm", "mm", "in"],
+        "unit_names": {"cm": "cm", "mm": "mm", "in": "in"},
+        "unit_lengths_dmm": {"cm": 100, "mm": 10, "in": 254}})
+    };
     let severity = |key: &str, label: &str| def(key, label, T::Choice, SEVERITY, json!({}));
     vec![
         def("custom.color_furniture", "Color", T::Text, &[], none()),

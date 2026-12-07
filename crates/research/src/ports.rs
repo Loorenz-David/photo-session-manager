@@ -33,6 +33,8 @@ pub struct ModelRequest {
     pub input: Json,
     /// Our photos, as research copies only.
     pub images: Vec<ResearchImage>,
+    /// Generated drawing JPEGs held by the research file store, by SHA-256.
+    pub drawings: Vec<String>,
     /// Third-party listing images, by the SHA-256 of their stored file (never our photos).
     pub listing_images: Vec<String>,
 }
@@ -43,6 +45,29 @@ pub struct ModelReply {
     pub output: Json,
     pub usage: Option<Vec<(String, i64)>>,
     pub exchange: Exchange,
+}
+
+#[derive(Debug, Clone)]
+pub struct ImageEditRequest {
+    /// The unit the call belongs to (`style:1`, `style:2`).
+    pub unit_key: String,
+    pub photo: ResearchImage,
+    pub examples: Vec<String>,
+    pub prompt: String,
+    pub model: String,
+    pub quality: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImageEditReply {
+    pub png: Vec<u8>,
+    pub usage: Option<Vec<(String, i64)>>,
+    pub exchange: Exchange,
+}
+
+pub trait ImageEditProvider: Send + Sync {
+    fn id(&self) -> String;
+    fn edit(&self, request: &ImageEditRequest) -> Result<ImageEditReply, CallFailure>;
 }
 
 /// One visual match: the page URL, its rank (1 best) and title.
@@ -101,6 +126,7 @@ pub trait PageReader: Send + Sync {
 #[derive(Clone, Default)]
 pub struct Providers {
     pub model: Option<Arc<dyn ModelProvider>>,
+    pub image: Option<Arc<dyn ImageEditProvider>>,
     pub search: Option<Arc<dyn VisualSearchProvider>>,
     pub reader: Option<Arc<dyn PageReader>>,
 }

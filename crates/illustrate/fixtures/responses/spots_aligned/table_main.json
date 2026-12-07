@@ -1,0 +1,43 @@
+{
+ "spots": [
+  "back right corner of the tabletop",
+  "front left corner of the tabletop",
+  "front right corner of the tabletop"
+ ],
+ "answer": [
+  {
+   "name": "back right corner of the tabletop",
+   "found": true,
+   "x": 0.974,
+   "y": 0.297
+  },
+  {
+   "name": "front left corner of the tabletop",
+   "found": true,
+   "x": 0.076,
+   "y": 0.292
+  },
+  {
+   "name": "front right corner of the tabletop",
+   "found": true,
+   "x": 0.693,
+   "y": 0.361
+  }
+ ],
+ "usage": {
+  "input_tokens": 1391,
+  "input_tokens_details": {
+   "cache_write_tokens": 1388,
+   "cache_write_tokens_details": {
+    "ttl_12h_tokens": 0,
+    "ttl_30m_tokens": 1388
+   },
+   "cached_tokens": 0
+  },
+  "output_tokens": 125,
+  "output_tokens_details": {
+   "reasoning_tokens": 36
+  },
+  "total_tokens": 1516
+ }
+}

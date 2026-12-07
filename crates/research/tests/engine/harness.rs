@@ -27,7 +27,7 @@ use psm_infra::{
 use psm_research::{
     config::{FallbackSnapshot, PriceSnapshot, ResearchConfig},
     domain::{RunState, RunTrigger},
-    fakes::{FakeModel, FakePageReader, FakeVisualSearch},
+    fakes::{FakeImageEdit, FakeModel, FakePageReader, FakeVisualSearch},
     files::ResearchFiles,
     gateway::{CallGateway, SecretValues, Waiter},
     images::ResearchImages,
@@ -76,15 +76,59 @@ pub fn save_research(paths: &psm_infra::paths::AppPaths, value: Json) {
 /// The harness's live `writer` settings slot (W2; the app wires the settings file in W3).
 pub type WriterSlot = Arc<std::sync::Mutex<Option<Json>>>;
 
+/// ID2: a cut-out the test can switch (it survives `relaunch` / `restart`).
+pub struct SwitchCutout(std::sync::Mutex<Arc<dyn psm_research::illustrate::cutout::Cutout>>);
+
+impl SwitchCutout {
+    pub fn set(&self, cutout: impl psm_research::illustrate::cutout::Cutout + 'static) {
+        *self.0.lock().unwrap() = Arc::new(cutout);
+    }
+}
+
+impl psm_research::illustrate::cutout::Cutout for SwitchCutout {
+    fn cut(
+        &self,
+        photo: &std::path::Path,
+    ) -> Result<
+        psm_research::illustrate::mask::Mask,
+        psm_research::illustrate::error::IllustrateError,
+    > {
+        let cutout = self.0.lock().unwrap().clone();
+        cutout.cut(photo)
+    }
+}
+
+/// ID2: the illustrator's seams: the image-edit fake, the live `illustrator` slot, the cut-out.
+#[derive(Clone)]
+pub struct IllustratorSeams {
+    pub image: Arc<FakeImageEdit>,
+    pub settings: WriterSlot,
+    pub cutout: Arc<SwitchCutout>,
+}
+
+impl Default for IllustratorSeams {
+    fn default() -> Self {
+        Self {
+            image: Arc::new(FakeImageEdit::default()),
+            settings: Arc::new(std::sync::Mutex::new(None)),
+            cutout: Arc::new(SwitchCutout(std::sync::Mutex::new(Arc::new(
+                psm_research::illustrate::cutout::FakeCutout::failing("not configured"),
+            )))),
+        }
+    }
+}
+
 fn build_service(
     app: &TestApp,
     model: &Arc<FakeModel>,
     search: &Arc<FakeVisualSearch>,
     reader: &Arc<FakePageReader>,
     writer: &WriterSlot,
+    ill: &IllustratorSeams,
     edit: impl FnOnce(&mut ResearchDeps),
 ) -> ResearchService {
     let writer = writer.clone();
+    let ill_settings = ill.settings.clone();
     let secrets = app.secrets.clone();
     let paths = app.app.paths.clone();
     let clock = app.clock.clone();
@@ -94,6 +138,7 @@ fn build_service(
         imaging: Arc::new(ImageOpsImpl),
         data_dir: app.app.paths.root.clone(),
         providers: Providers {
+            image: Some(ill.image.clone()),
             model: Some(model.clone()),
             search: Some(search.clone()),
             reader: Some(reader.clone()),
@@ -111,6 +156,8 @@ fn build_service(
         integration: Some(INTEGRATION.to_owned()),
         settings: Arc::new(move || Settings::open(&paths).ok().and_then(|s| s.research)),
         writer_settings: Arc::new(move || writer.lock().unwrap().clone()),
+        illustrator_settings: Arc::new(move || ill_settings.lock().unwrap().clone()),
+        cutout: ill.cutout.clone(),
         events: app.events.clone(),
         wait: Arc::new(move |ms| clock.advance(i64::try_from(ms).unwrap())),
     };
@@ -191,6 +238,8 @@ pub struct Harness {
     pub kill: Arc<KillSwitch>,
     /// The live `writer` settings slot (`None`: the defaults).
     pub writer: WriterSlot,
+    /// ID2: the illustrator's seams.
+    pub ill: IllustratorSeams,
     next_colour: AtomicU8,
 }
 
@@ -351,12 +400,14 @@ impl Harness {
         });
         let switch = kill.clone();
         let writer: WriterSlot = Arc::new(std::sync::Mutex::new(None));
+        let ill = IllustratorSeams::default();
         let service = Arc::new(build_service(
             &app,
             &model,
             &search,
             &reader,
             &writer,
+            &ill,
             |deps| deps.events = switch,
         ));
         let runner = runner_for(&app, &service);
@@ -372,6 +423,7 @@ impl Harness {
             runner,
             kill,
             writer,
+            ill,
             next_colour: AtomicU8::new(0),
         }
     }
@@ -398,6 +450,7 @@ impl Harness {
             &self.search,
             &self.reader,
             &self.writer,
+            &self.ill,
             |deps| deps.events = switch,
         ));
         self.runner = runner_for(&self.app, &self.service);
@@ -432,6 +485,7 @@ impl Harness {
         self.model.clear_before_call();
         self.search.clear_before_call();
         self.reader.clear_before_call();
+        self.ill.image.clear_before_call();
         *self.kill.when.lock().unwrap() = None;
         self.restart();
     }
@@ -477,6 +531,7 @@ impl Harness {
             &self.search,
             &self.reader,
             &self.writer,
+            &self.ill,
             edit,
         )
     }
@@ -696,6 +751,32 @@ impl Harness {
             .unwrap();
     }
 
+    /// ID2: gives the photo an adjusted preview (a new `adjusted_gen`) with these JPEG bytes.
+    pub fn give_preview_bytes(&self, photo_id: i64, jpeg: &[u8]) {
+        let photo = self.photo(photo_id);
+        self.app
+            .store()
+            .adjusted_event(&photo.raw_path, false)
+            .unwrap();
+        let generation = self.app.store().adjusted_gen(&photo.raw_path).unwrap();
+        let path = self
+            .app
+            .dir
+            .path()
+            .join(format!("adjusted-{photo_id}-g{generation}.jpg"));
+        std::fs::write(&path, jpeg).unwrap();
+        self.app
+            .store()
+            .complete_preview(
+                &photo.raw_path,
+                generation,
+                path.to_str().unwrap(),
+                None,
+                None,
+            )
+            .unwrap();
+    }
+
     pub fn add_photo_with_preview(&self, session: i64, class: Classification) -> i64 {
         let id = self.add_photo_without_preview(session, class);
         self.give_preview(id);
@@ -825,6 +906,7 @@ impl Harness {
     /// The providers: the crate's three fakes.
     pub fn providers(&self) -> Providers {
         Providers {
+            image: None,
             model: Some(self.model.clone()),
             search: Some(self.search.clone()),
             reader: Some(self.reader.clone()),

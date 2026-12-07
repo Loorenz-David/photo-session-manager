@@ -627,7 +627,7 @@ impl ResearchService {
             Ok(store::all_runs(tx.conn(), Some(session_id))?
                 .iter()
                 .any(|r| {
-                    r.trigger != RunTrigger::Browse
+                    !matches!(r.trigger, RunTrigger::Browse | RunTrigger::Illustrate)
                         && matches!(r.state, RunState::Queued | RunState::Running)
                 }))
         })?;

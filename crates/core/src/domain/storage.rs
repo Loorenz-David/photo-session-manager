@@ -113,7 +113,7 @@ pub struct PhotoDenial {
 }
 
 /// What "Delete session" removed from the database (owner correction A17).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeletedRows {
     /// The session's photo rows.
     pub photos: i64,
@@ -121,4 +121,7 @@ pub struct DeletedRows {
     pub item: bool,
     /// Research runs of the session (with their steps, calls, outbound and stage-output rows).
     pub research_runs: i64,
+    /// ID2 (KG.3): the illustration files (SHA-256 names) no remaining row references; the
+    /// caller removes them from `<data>/illustrations/`.
+    pub illustration_files: Vec<String>,
 }

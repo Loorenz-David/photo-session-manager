@@ -52,6 +52,7 @@ impl SettingsService {
                 "export",
                 "research",
                 "writer",
+                "illustrator",
                 "conversations",
                 "phone",
             ]
@@ -83,7 +84,11 @@ impl SettingsService {
                 next[key] = Value::Object(storage);
                 continue;
             }
-            if key == "research" || key == "writer" || key == "conversations" {
+            if key == "research"
+                || key == "writer"
+                || key == "conversations"
+                || key == "illustrator"
+            {
                 // R7·U1: the top-level fields given replace those stored; the others are kept.
                 // The research engine validates the patch before this runs (W3: the writer's
                 // slot likewise; C1: the conversations slot, validated by the caller first).

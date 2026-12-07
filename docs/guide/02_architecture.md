@@ -21,6 +21,9 @@ are thin and run off the app lock (`spawn_blocking`); business logic never depen
 The session header reads `session_row(id)` through `SessionsService::row`; it shares the list row builder and SQLite record reader with `sessions_list`. Its right action group reserves Details, arrange, output and menu slots from the first frame.
 
 ## Crates and their key modules
+### `crates/illustrate` (psm-illustrate)
+Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres. `layer`, `compose`, and `encode` draw the line layer over the illustration and produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring is in `psm-research::illustrator` (§Dimension illustrator).
+
 ### `crates/core` (psm-core)
 | Module | Holds |
 |---|---|
@@ -753,6 +756,25 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
    label is `Archived` has the status `Published` (MC-H3.7A, 09C §14.3; the private `row_status` in
    `services/sessions.rs`), so it counts and filters as Published in `list` and `page`; while a publish of
    it shows through, its status is `derive_status` as for any row.
+2b. **Dimension drawings (ID4, master plan illustrator §5 PB).** Only while
+   `integration.dimension_illustrations_key` is set (the adapter's `dimension_illustrations_key()`; the
+   wiring hands `PublishService::set_drawings` the illustrator's `needs_approval` and WebP folder).
+   The adapter maps that key, when it is a `list.file_reference`, to `media_list` in group
+   `dimensions` (no form step; the session's Dimensions strip is its editor); health says
+   `dimension_drawings_field_missing` / `_not_file_list` otherwise, and Settings → Shopify shows the
+   status pill (`dimension_drawings_field_status`). `preview` counts `drawings_sent` /
+   `drawings_not_checked` (`mechanisms/illustrations.rs` `sendable` / `not_checked`, PB.1); `confirm`
+   freezes `publish_items.frozen_illustrations` (`[{illustration_id, webp_sha}]`, guide view order). The
+   `upload` step, after the condition photos and also for a details-only item, sends each frozen drawing
+   without a `ready` link one after the other: `staged_uploads_create_as(.., Webp)` with
+   `upload_name::illustration_stem` (`<folder key>-dim-<NN>-<12 hex>.webp`), PUT, `file_create_many`,
+   `poll_file`; `illustration_links` rows (role `attribute:<key>`, one per illustration and WebP SHA) make it
+   resumable, and a staged/uploaded link is adopted by name (`matches_as`). `update_details` writes the
+   key's file list (link ids in frozen order) beside the damage report only when it differs from
+   `file_list_readback`, and verifies through that readback; an empty frozen list writes nothing. A key not
+   mapped in the shop skips the drawings and the done notification adds "Dimension drawings were not
+   published: <health sentence>". A new `webp_sha` on a published session records one A10 change (kind
+   `app`) in `research::store::put_illustration` (PB.6).
 3. Waiting: a Capture One "not ready" error (`mechanisms/backoff.rs::editor_wait`) requeues with
    backoff 1/2/4/8 s then 15 s, label "Waiting for Capture One…", gives up after 10 min with a plain
    sentence. `publish_cancel` stops after the request in flight; `publish_activity` feeds the popover.
@@ -1404,6 +1426,46 @@ the answer key; `report` summarises an export (or a benchmark recording); `repla
 recorded stage of one run, optionally with another model, effort or instructions file; `probe`,
 `bench-search`, `bench-models` are R1's benchmarks. Commands: `05_working.md` §Research tool.
 
+## Dimension illustrator (book `08D`; `docs/implementation/master_plan_illustrator.md` §4–§5; ID1–ID3)
+- **Guide** (core): `services/dimension_guide.rs` (`DimensionGuideService`) over the tables
+  `dimension_guide_dimensions`, `_views`, `_lines`, `_references` (`infra/sqlite/ensure.rs`, `guide.rs`). One guide per
+  item type: dimensions (each an eligible Dimension field), views (each on a template container = a shot, or a detail of
+  another view), lines (a `GuideLineSpec` rule per view and dimension), references (a kept drawing per view, files in
+  `<data>/dimension_guide/<sha[..2]>/<sha>.webp`, `GuideFiles`). Dev import: `psm-research guide-set`.
+- **Illustrations** (research crate, `illustrator/`): tables `illustration_drawings` (one per (session, source photo):
+  the drawing PNG and an other attempt, check outcome) and `illustrations` (one per (session, view): state, approved,
+  geometry, human points, values snapshot, WebP), files under `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and
+  renders in `<data>/illustrations/render/`.
+- **Runs**: a research run with trigger `illustrate` (`trigger.rs` queues it after the quiet time once the shot's photo
+  has its adjusted preview; `runs.rs` starts it first, tier 0, ignoring research prerequisites; `run.rs` commits the
+  units cutout → style:n → check:n → code → spots → result through the call gateway; a fallback draws the code drawing).
+  Illustrate runs never show in research lists or the overview.
+- **After the run** (`actions.rs`): value redraws (no call), out of date on a source change, the card actions,
+  corrections per local day, keep as guide, render. The wiring (`integrations/src/lib.rs`) notes a session on
+  `PhotoAdded`, `PhotoChanged`, `SessionChanged`, `HistoryChanged` (a form save), `ResearchChanged`, and tells the
+  engine at the runner's next turn with the time it heard it. Delete session and retention drop the session's
+  illustration rows and their unreferenced files (KG.3); references stay.
+- **App**: `AppHandles::illustrator` (`IllustratorApi`, `None` exactly when research is); commands in
+  `commands/dimension_guide.rs` and `commands/illustrations.rs` (all answer `research_unavailable` without the engine);
+  event `illustrations_changed {session_id}`; the cut-out is `VisionCutout` (tests: `ResearchTestSeams.cutout`).
+- **Screens** (ID3; words and layout from `docs/intention/evidence/design/08D_dimension_illustrator.html`):
+  - *Workspace* (`features/workspace/`): `DimensionsStrip.tsx` (+ `useIllustrations.ts`) below Condition holds the
+    list, the Remove dialog and which view is open. `DimensionCard.tsx` is one view's card and owns the per-state
+    tables (`pillOf`, `wordsOf`, `actionsOf`, `primaryOf`) that the large view reuses through `DimensionActions`.
+    `DimensionStage.tsx` is the large view, a portal into `#dimension-stage-root` (rendered by `Stage.tsx`, over the
+    photo); while open it holds back the workspace's own keys (A, C, ⌫, arrows, Space, F, I) and Esc closes it.
+    `PlacePoints.tsx` works on the drawing layer alone (`illustration_points_get`: the delivered WebP has a margin, the
+    stored points do not) and maps the pointer with the pure `toNormalised`. `SendBackPopover.tsx` and
+    `KeepAsGuideDialog.tsx` are the two remaining actions.
+  - *Settings* (`features/settings/`): `DimensionsSection.tsx` (the guide per item type: dimensions, views, the
+    reference drawing), `DimensionLineEditor.tsx` (a view's lines; `parseSpec` / `lineSummary` read a
+    `GuideLineSpec`), `IllustratorSection.tsx` (the `illustrator` slot, one save per field; a patch's top-level
+    field replaces the stored one, so `style` and `models` travel whole). "Dimension drawings key" sits in the
+    Shopify block of `SettingsPage.tsx`. Illustrator is hidden with Research.
+  - Commands added for the screens: `illustration_cancel_source` (a view's first drawing has no illustration id),
+    `illustration_points_get`, `illustration_reference_render`, `illustrator_example_add` / `illustrator_examples`
+    (example display copies in `<data>/dimension_guide/examples/`).
+
 ## Persistence
 | Where | What |
 |---|---|
@@ -1461,7 +1523,7 @@ adopted first (its local id is needed).
 `psm_core::events::AppEvent` → `EventHub` (integrations `lib.rs`) → `TauriEvents::emit` (desktop
 `lib.rs`) → Tauri event names: `session_changed`, `photo_added`, `photo_changed`, `publish_progress`,
 `export_progress`, `health_changed`, `camera_status_changed` (payload `CameraStatusResponse`),
-`camera_fingerprint_pending`, `history_changed`, `active_session_changed` (LV2, payload the session id or null), `research_changed`, `picture_ready {kind: 'cover' | 'search', session_id?, external_id?, path}` (H2; listener `onPictureReady`), `conversations_changed {toasts: [{conversation_id, text}], more}` (C1; built by `conversation_rules::notice_lines`, listener `onConversationsChanged`; C2: the same arm plays the chime and shows the Mac banners through `alerts.rs`); `labels_changed {product_ids, access}` (L1; listener `onLabelsChanged`); `phone_opened_session {session_id}` (CR23 MF1: a phone opened (`number`) or left (`null`) the active session; listener `onPhoneOpenedSession`, used by `usePhoneFollow`); plus `edit_menu` emitted by the menu handler. The UI
+`camera_fingerprint_pending`, `history_changed`, `active_session_changed` (LV2, payload the session id or null), `research_changed`, `picture_ready {kind: 'cover' | 'search', session_id?, external_id?, path}` (H2; listener `onPictureReady`), `conversations_changed {toasts: [{conversation_id, text}], more}` (C1; built by `conversation_rules::notice_lines`, listener `onConversationsChanged`; C2: the same arm plays the chime and shows the Mac banners through `alerts.rs`); `labels_changed {product_ids, access}` (L1; listener `onLabelsChanged`); `phone_opened_session {session_id}` (CR23 MF1: a phone opened (`number`) or left (`null`) the active session; listener `onPhoneOpenedSession`, used by `usePhoneFollow`); `illustrations_changed {session_id}` (ID2; listener `onIllustrationsChanged`, defined in `services/illustrations.ts`, re-exported by `events.ts`); plus `edit_menu` emitted by the menu handler. The UI
 subscribes in `apps/desktop/src/services/events.ts` (and `history.ts`). Events are **not** in the
 specta builder: adding one means a new `AppEvent` variant, a new match arm in `TauriEvents`, and a
 listener in `events.ts`.
@@ -1492,7 +1554,7 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   form; no `getForm` follows a decision. A refusal drops that decision only, toasts `<failure>: <message>` (IR3) and
   reads the form once. The page-local action queue is gone), `publish` (PublishPopover, PublishProgress,
   FailurePopover, NotificationsDrawer, `usePublish.ts`), `settings` (SettingsPage, CameraSection,
-  FingerprintBox, StorageSection, StockSection, ResearchSection, ShopFieldPicker, `cameraSteps.ts`; a drawer of sections: SettingsNav, TemplatesSection, TemplateExample), `health`, `history`, `pending`.
+  FingerprintBox, StorageSection, StockSection, ResearchSection, ShopFieldPicker, `cameraSteps.ts`; a drawer of sections: SettingsNav, TemplatesSection, TemplateExample; the Dimensions screens: see §Dimension illustrator), `health`, `history`, `pending`.
 - **What a photo shows on the Mac (CR14 QP4, QP8):** `Thumb` (`PhotoTile.tsx`) and `StageImage` take Capture One's
   thumbnail/adjusted preview, else `quick_preview_path` (the live frame, no EXIF orientation), else the embedded JPEG;
   while the quick picture shows, `PhotoWait` (`.photo-wait[data-over]`, `workspace.css`) runs the sweep over it with no
@@ -1528,7 +1590,7 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   protocol (`convertFileSrc`), scoped to the `previews/` folder in `lib.rs`.
 - Tests: vitest + jsdom + Testing Library, `features/<f>/__tests__/<phase>_<slug>.test.tsx`,
   services mocked with `vi.mock`; pure-TS mechanisms (`geometry.ts`, `machine.ts`, `refit.ts`,
-  `snapping.ts`, `workspace/outputs.ts`) have unit tests.
+  `snapping.ts`, `workspace/outputs.ts`, `workspace/PlacePoints.tsx` `toNormalised`) have unit tests.
 
 ## Logging
 `psm_infra::logging::init` (called by `open_logged` before `App::open`): one file per day,

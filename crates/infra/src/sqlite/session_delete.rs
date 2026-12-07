@@ -15,6 +15,8 @@
 //! no column names the deleted session, its runs or its calls, and A17's rule "nothing left
 //! pointing at a session that no longer exists" holds unchanged.
 
+use std::collections::BTreeSet;
+
 use psm_core::{Error, Result, domain::storage::DeletedRows};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
@@ -55,6 +57,66 @@ fn ids(conn: &Connection, sql: &str, id: i64) -> Result<Vec<i64>> {
 /// A JSON array of ids or texts, for `IN (SELECT value FROM json_each(?))`.
 fn json<T: serde::Serialize>(values: &[T]) -> Result<String> {
     serde_json::to_string(values).map_err(|e| Error::InvalidData(e.to_string()))
+}
+
+/// ID2 (KG.3): the `illustrations` and `illustration_drawings` rows of `sessions` go; returns
+/// the files (SHA-256 names) they named that no remaining row names. The dimension guide's rows
+/// and files are never touched.
+pub fn delete_illustration_rows(conn: &Connection, sessions: &[i64]) -> Result<Vec<String>> {
+    if !table_exists(conn, "illustrations")? || !table_exists(conn, "illustration_drawings")? {
+        return Ok(Vec::new());
+    }
+    let sessions = json(sessions)?;
+    let mut shas: BTreeSet<String> = BTreeSet::new();
+    {
+        let mut stmt = conn
+            .prepare(
+                "SELECT webp_sha FROM illustrations WHERE session_id IN \
+                 (SELECT value FROM json_each(?1)) AND webp_sha IS NOT NULL \
+                 UNION SELECT drawing_sha FROM illustration_drawings WHERE session_id IN \
+                 (SELECT value FROM json_each(?1)) \
+                 UNION SELECT other_sha FROM illustration_drawings WHERE session_id IN \
+                 (SELECT value FROM json_each(?1)) AND other_sha IS NOT NULL",
+            )
+            .map_err(db)?;
+        let rows = stmt
+            .query_map([&sessions], |r| r.get::<_, String>(0))
+            .map_err(db)?;
+        for sha in rows {
+            shas.insert(sha.map_err(db)?);
+        }
+    }
+    // ID4 (PB.4): the upload records of those illustrations go with them.
+    if table_exists(conn, "illustration_links")? {
+        conn.execute(
+            "DELETE FROM illustration_links WHERE illustration_id IN (SELECT id FROM \
+             illustrations WHERE session_id IN (SELECT value FROM json_each(?1)))",
+            [&sessions],
+        )
+        .map_err(db)?;
+    }
+    for table in ["illustrations", "illustration_drawings"] {
+        conn.execute(
+            &format!("DELETE FROM {table} WHERE session_id IN (SELECT value FROM json_each(?1))"),
+            [&sessions],
+        )
+        .map_err(db)?;
+    }
+    let mut unused = Vec::new();
+    for sha in shas {
+        let used: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM illustrations WHERE webp_sha=?1) \
+                 OR EXISTS(SELECT 1 FROM illustration_drawings WHERE drawing_sha=?1 OR other_sha=?1)",
+                [&sha],
+                |r| r.get(0),
+            )
+            .map_err(db)?;
+        if !used {
+            unused.push(sha);
+        }
+    }
+    Ok(unused)
 }
 
 pub fn research_running(conn: &Connection, session_id: i64) -> Result<bool> {
@@ -207,6 +269,8 @@ pub fn delete_session_rows(tx: &Transaction<'_>, session_id: i64) -> Result<Dele
         tx.execute("DELETE FROM research_feedback WHERE item_id=?1", [item_id])
             .map_err(db)?;
     }
+    // ID2 (KG.3): the session's illustrations and drawings.
+    let illustration_files = delete_illustration_rows(tx, &[session_id])?;
     // W2: the publication writer's findings and questions of the session.
     if table_exists(tx, "writer_findings")? {
         tx.execute(
@@ -317,5 +381,6 @@ pub fn delete_session_rows(tx: &Transaction<'_>, session_id: i64) -> Result<Dele
         photos: photo_count,
         item,
         research_runs: runs.len() as i64,
+        illustration_files,
     })
 }

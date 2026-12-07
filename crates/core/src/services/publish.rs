@@ -7,9 +7,9 @@ use crate::{
         output::slot_name,
         photo::{Classification, Integrity},
         publish::{
-            ConfirmedRun, Notification, PhotoLink, PreviewConflict, PublishActivity, PublishItem,
-            PublishPreview, PublishPreviewItem, Seo, ShownSuggestions, StockChoice, StockLocations,
-            StockOutcome,
+            ConfirmedRun, FrozenIllustration, IllustrationLink, Notification, PhotoLink,
+            PreviewConflict, PublishActivity, PublishItem, PublishPreview, PublishPreviewItem, Seo,
+            ShownSuggestions, StockChoice, StockLocations, StockOutcome, UploadFormat,
         },
         research::FeedbackAction,
         session::PublishStep,
@@ -19,6 +19,7 @@ use crate::{
         attribute_write::{merge_tags, write_set},
         backoff::{EDITOR_WAIT_EXPIRED, WAITING_FOR_EDITOR},
         hash::sha256_file,
+        illustrations::{not_checked, sendable},
         naming::{ExportGroup, folder_key, output_names, review_label},
         publish::{frozen_main, publish_summary, replacement_candidates, upload_waves},
         publish_partition::{Partition, partition},
@@ -36,15 +37,26 @@ use crate::{
     services::{
         attributes::{PRODUCT_SEO_DESCRIPTION, PRODUCT_SEO_TITLE, layout_keys},
         export::ExportService,
+        health::{DrawingsFieldStatus, drawings_field_sentence, drawings_field_status},
         integrity::IntegrityCheck,
     },
 };
 use serde_json::Value as Json;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
+
+/// ID4 (PB.1, PB.4): what publishing reads from the illustrator: its approval setting (read live)
+/// and where a delivered WebP version is stored. The wiring sets it; a service without it
+/// publishes no dimension drawings.
+pub trait PublishDrawings: Send + Sync {
+    /// `illustrator.needs_approval`.
+    fn needs_approval(&self) -> bool;
+    /// The stored WebP of that SHA-256.
+    fn webp_path(&self, webp_sha: &str) -> PathBuf;
+}
 
 /// One output of a photo list (10D MC-29): its group, photo, slot and staged file name.
 struct Output {
@@ -100,6 +112,8 @@ pub struct PublishService {
     /// H4 (MC-H3.6): the first-open read a preview runs for an `Unknown` item; `None` in bare
     /// services (an `Unknown` item is then previewed as before).
     remote: std::sync::OnceLock<Arc<crate::services::remote::RemoteItems>>,
+    /// ID4: the illustrator's side of publishing the dimension drawings.
+    drawings: std::sync::OnceLock<Arc<dyn PublishDrawings>>,
 }
 
 /// The integration whose links and stock this service writes.
@@ -258,7 +272,81 @@ impl PublishService {
             stock_defaults: Mutex::new(None),
             stock_locations: Mutex::new(None),
             remote: std::sync::OnceLock::new(),
+            drawings: std::sync::OnceLock::new(),
         }
+    }
+
+    /// ID4: where the illustrator's approval setting and WebP files are read.
+    pub fn set_drawings(&self, drawings: Arc<dyn PublishDrawings>) {
+        let _ = self.drawings.set(drawings);
+    }
+
+    /// ID4 (PB.2): the configured drawings key, `None` when it is empty (the feature is off).
+    fn drawings_key_set(&self) -> Option<String> {
+        let key = self.commerce.dimension_illustrations_key();
+        let key = key.trim();
+        (!key.is_empty() && self.drawings.get().is_some()).then(|| key.to_owned())
+    }
+
+    /// ID4 (PB.2): the drawings key when the shop maps it as a file list (`media_list`).
+    fn drawings_key(&self) -> Result<Option<String>> {
+        let Some(key) = self.drawings_key_set() else {
+            return Ok(None);
+        };
+        let mut found = false;
+        self.store.transaction(&mut |tx| {
+            found = tx
+                .attribute_definitions("shopify")?
+                .iter()
+                .any(|d| d.core_type == CoreType::MediaList && d.key == key);
+            Ok(())
+        })?;
+        Ok(found.then_some(key))
+    }
+
+    /// ID4 (PB.1, PB.3): the session's sendable drawings in guide view order and how many are
+    /// left out unchecked. Nothing while no drawings key is set.
+    fn drawing_partition(&self, session_id: i64) -> Result<(Vec<FrozenIllustration>, usize)> {
+        let (Some(_), Some(source)) = (self.drawings_key_set(), self.drawings.get()) else {
+            return Ok((Vec::new(), 0));
+        };
+        let needs_approval = source.needs_approval();
+        let mut sent = Vec::new();
+        let mut unchecked = 0;
+        for row in self.store.publish_illustrations(session_id)? {
+            let state = Some(row.state);
+            match row.webp_sha {
+                Some(webp_sha) if sendable(state, row.approved, needs_approval) => {
+                    sent.push(FrozenIllustration {
+                        illustration_id: row.illustration_id,
+                        webp_sha,
+                    });
+                }
+                // PB.1: a row without a WebP is never sent.
+                _ if not_checked(state, row.approved, needs_approval)
+                    || sendable(state, row.approved, needs_approval) =>
+                {
+                    unchecked += 1
+                }
+                _ => {}
+            }
+        }
+        Ok((sent, unchecked))
+    }
+
+    /// ID4 (PB.4): the item's frozen drawings with their view's guide index; a drawing whose
+    /// illustration no longer exists is left out.
+    fn frozen_drawings(&self, item: &PublishItem) -> Result<Vec<(FrozenIllustration, usize)>> {
+        let rows = self.store.publish_illustrations(item.session_id)?;
+        Ok(item
+            .frozen_illustrations
+            .iter()
+            .filter_map(|frozen| {
+                rows.iter()
+                    .find(|r| r.illustration_id == frozen.illustration_id)
+                    .map(|r| (frozen.clone(), r.view_index))
+            })
+            .collect())
     }
 
     /// H4 (MC-H3.6): the remote items whose first-open read a preview runs.
@@ -752,6 +840,7 @@ impl PublishService {
                         && attributes.contains_key(&d.key)
                 })
                 .count();
+            let (drawings, drawings_not_checked) = self.drawing_partition(session_id)?;
             let item = self.store.item(item_id)?;
             items.push(PublishPreviewItem {
                 session_id,
@@ -773,6 +862,8 @@ impl PublishService {
                 n_withheld: suggestions.withheld.len(),
                 conflicts: shown_conflicts(&suggestions, &all_definitions),
                 details_only,
+                drawings_sent: drawings.len(),
+                drawings_not_checked,
             });
         }
         let mut preview = PublishPreview {
@@ -811,6 +902,11 @@ impl PublishService {
             totals.insert(p.session_id, total);
         }
         let condition_key = self.condition_key()?;
+        // ID4 (PB.3): the sendable drawings, frozen in guide view order.
+        let mut drawings = HashMap::new();
+        for p in &preview.items {
+            drawings.insert(p.session_id, self.drawing_partition(p.session_id)?.0);
+        }
         // Changelog 45 (P65): the stock a new item is created with, frozen with the confirmation.
         let mut stocks = HashMap::new();
         for p in &preview.items {
@@ -929,6 +1025,7 @@ impl PublishService {
                     error: None,
                     export_run_id: None,
                     details_only: p.details_only,
+                    frozen_illustrations: drawings.get(&p.session_id).cloned().unwrap_or_default(),
                 };
                 let held = row.step == PublishStep::Held;
                 item_ids.push((tx.insert_publish_item(&row)?, p.session_id, held));
@@ -1070,6 +1167,11 @@ impl PublishService {
                         text.push_str(&format!(
                             ". Condition photos not published: field {} not found in the shop",
                             self.commerce.condition_photos_key()
+                        ));
+                    }
+                    if let Some(sentence) = self.drawings_not_published(&item)? {
+                        text.push_str(&format!(
+                            ". Dimension drawings were not published: {sentence}"
                         ));
                     }
                     self.store
@@ -1487,9 +1589,10 @@ impl PublishService {
     /// wave registered in one request and polled to ready. Every remote effect is recorded before
     /// the next request; a cancel stops before the next upload or mutation (changelog 44).
     fn upload(&self, item: &PublishItem, run: &ConfirmedRun) -> Result<bool> {
-        // MC-H3.6: nothing to upload for a details-only item (its total is 0).
+        // MC-H3.6: no photo is uploaded for a details-only item (its total is 0); its dimension
+        // drawings are (ID4, PB.4).
         if item.details_only {
-            return Ok(true);
+            return self.upload_drawings(item, run);
         }
         let local = self.store.item(
             self.store
@@ -1725,6 +1828,143 @@ impl PublishService {
                 }
             }
         }
+        // ID4 (PB.4): the dimension drawings, after the condition photos.
+        self.upload_drawings(item, run)
+    }
+
+    /// ID4 (PB.2): the health sentence when the item froze drawings but the shop has no file-list
+    /// field for the key (the drawings were skipped); `None` otherwise.
+    fn drawings_not_published(&self, item: &PublishItem) -> Result<Option<String>> {
+        let Some(key) = self.drawings_key_set() else {
+            return Ok(None);
+        };
+        if item.frozen_illustrations.is_empty() {
+            return Ok(None);
+        }
+        let mut definitions = Vec::new();
+        self.store.transaction(&mut |tx| {
+            definitions = tx.attribute_definitions("shopify")?;
+            Ok(())
+        })?;
+        Ok(match drawings_field_status(&definitions, &key) {
+            DrawingsFieldStatus::Missing => Some(drawings_field_sentence(&key, false)),
+            DrawingsFieldStatus::NotFileList => Some(drawings_field_sentence(&key, true)),
+            DrawingsFieldStatus::Found | DrawingsFieldStatus::Unset => None,
+        })
+    }
+
+    /// ID4 (PB.4): each frozen drawing without a `ready` link for its WebP is staged as
+    /// `<stem>.webp` (`image/webp`), uploaded, registered as a file and polled ready, one drawing
+    /// after the other; a link already holding a file (or a file found under its name after a
+    /// crash) is not uploaded again. Skipped while the key is not a file list in the shop.
+    fn upload_drawings(&self, item: &PublishItem, run: &ConfirmedRun) -> Result<bool> {
+        if item.frozen_illustrations.is_empty() {
+            return Ok(true);
+        }
+        let (Some(key), Some(source)) = (self.drawings_key()?, self.drawings.get().cloned()) else {
+            return Ok(true);
+        };
+        let local = self.store.item(
+            self.store
+                .session(item.session_id)?
+                .session
+                .item_id
+                .ok_or(Error::UploadIncomplete)?,
+        )?;
+        let role = format!("attribute:{key}");
+        let mut work: Vec<(IllustrationLink, String, PathBuf)> = Vec::new();
+        for (frozen, view_index) in self.frozen_drawings(item)? {
+            let link = self
+                .store
+                .illustration_link(frozen.illustration_id, INTEGRATION, &frozen.webp_sha)?
+                .unwrap_or_else(|| IllustrationLink {
+                    illustration_id: frozen.illustration_id,
+                    integration: INTEGRATION.into(),
+                    item_id: local.id,
+                    role: role.clone(),
+                    webp_sha: frozen.webp_sha.clone(),
+                    external_id: None,
+                    upload_state: "pending".into(),
+                });
+            if link.upload_state == "ready" {
+                continue;
+            }
+            let stem =
+                upload_name::illustration_stem(&local.folder_key, view_index, &frozen.webp_sha);
+            work.push((link, stem, source.webp_path(&frozen.webp_sha)));
+        }
+        let total = work.len();
+        for (done, (link, stem, path)) in work.iter_mut().enumerate() {
+            if self.cancel_requested(item.id) {
+                return Ok(false);
+            }
+            self.set_text(
+                item.id,
+                format!("Uploading dimension drawings {done} of {total}"),
+            );
+            if link.external_id.is_none()
+                && matches!(link.upload_state.as_str(), "staged" | "uploaded")
+            {
+                // MC-11 adoption: a file created before a crash recorded it is not uploaded again.
+                let files = self.commerce.list_files_by_name(stem)?;
+                if files.iter().any(Self::unnamed_processing) {
+                    return Ok(false);
+                }
+                if let Some(found) = files.iter().find(|m| {
+                    m.filename
+                        .as_deref()
+                        .is_some_and(|name| upload_name::matches_as(stem, UploadFormat::Webp, name))
+                }) {
+                    link.external_id = Some(found.id.clone());
+                    link.upload_state = "attached".into();
+                    self.store
+                        .upsert_illustration_link(link, self.clock.now_ms())?;
+                }
+            }
+            if link.external_id.is_none() {
+                let bytes = std::fs::read(&*path)?;
+                let targets = self.commerce.staged_uploads_create_as(
+                    run,
+                    &[(stem.clone(), bytes.len() as u64)],
+                    UploadFormat::Webp,
+                )?;
+                let [target] = targets.as_slice() else {
+                    return Err(Error::Provider(format!(
+                        "{} upload targets reserved for 1 file",
+                        targets.len()
+                    )));
+                };
+                link.upload_state = "staged".into();
+                self.store
+                    .upsert_illustration_link(link, self.clock.now_ms())?;
+                self.commerce.upload(run, target, &bytes)?;
+                link.upload_state = "uploaded".into();
+                self.store
+                    .upsert_illustration_link(link, self.clock.now_ms())?;
+                if self.cancel_requested(item.id) {
+                    return Ok(false);
+                }
+                let ids = self.commerce.file_create_many(
+                    run,
+                    &[(target.resource_url.clone(), target.filename.clone())],
+                )?;
+                let [id] = ids.as_slice() else {
+                    return Err(Error::Provider(format!(
+                        "{} files registered for 1 upload",
+                        ids.len()
+                    )));
+                };
+                link.external_id = Some(id.clone());
+                link.upload_state = "attached".into();
+                self.store
+                    .upsert_illustration_link(link, self.clock.now_ms())?;
+            }
+            let external = link.external_id.as_deref().ok_or(Error::UploadIncomplete)?;
+            self.commerce.poll_file(external)?;
+            link.upload_state = "ready".into();
+            self.store
+                .upsert_illustration_link(link, self.clock.now_ms())?;
+        }
         Ok(true)
     }
     /// A platform file still processing whose name is not readable yet (SV-2): wait for it.
@@ -1904,6 +2144,11 @@ impl PublishService {
                     .any(|d| &d.key == key && d.core_type == CoreType::MediaList)
             });
         }
+        // ID4 (PB.5): the drawings list is derived from the frozen drawings, never a form value.
+        let drawings_key = self.drawings_key()?;
+        if let Some(key) = &drawings_key {
+            attributes.remove(key);
+        }
         let mut changes = write_set(&attributes, &definitions, &remote_values);
         if let Some(key) = self.condition_key()?.filter(|_| !item.details_only) {
             let selected = self.selected(item.session_id, &item.frozen_condition)?;
@@ -1925,6 +2170,27 @@ impl PublishService {
                 let value = serde_json::json!(ids);
                 if !remote_values.iter().any(|(k, v)| k == &key && v == &value) {
                     changes.push((key, value));
+                }
+            }
+        }
+        // ID4 (PB.5): beside the damage report, the frozen drawings' files in frozen order;
+        // written only when the shop's list differs. An empty frozen list writes nothing.
+        if let Some(key) = drawings_key.as_ref() {
+            let mut ids = Vec::new();
+            for (frozen, _) in self.frozen_drawings(item)? {
+                let link = self
+                    .store
+                    .illustration_link(frozen.illustration_id, INTEGRATION, &frozen.webp_sha)?
+                    .ok_or(Error::UploadIncomplete)?;
+                if link.upload_state != "ready" {
+                    return Err(Error::UploadIncomplete);
+                }
+                ids.push(link.external_id.ok_or(Error::UploadIncomplete)?);
+            }
+            if !ids.is_empty() {
+                let value = serde_json::json!(ids);
+                if self.commerce.file_list_readback(&external, key)? != Some(value.clone()) {
+                    changes.push((key.clone(), value));
                 }
             }
         }
@@ -1953,18 +2219,28 @@ impl PublishService {
                 .into_iter()
                 .collect();
             let condition_readback = if writes.iter().any(|write| {
-                definitions.iter().any(|definition| {
-                    definition.key == write.key && definition.core_type == CoreType::MediaList
-                })
+                Some(&write.key) != drawings_key.as_ref()
+                    && definitions.iter().any(|definition| {
+                        definition.key == write.key && definition.core_type == CoreType::MediaList
+                    })
             }) {
                 self.commerce.condition_photos_readback(&external)?
             } else {
                 None
             };
+            // ID4 (PB.5): the drawings list is verified through its own file-list readback.
+            let drawings_readback = match drawings_key.as_ref() {
+                Some(key) if writes.iter().any(|write| &write.key == key) => {
+                    self.commerce.file_list_readback(&external, key)?
+                }
+                _ => None,
+            };
             let failed: Vec<_> = writes
                 .iter()
                 .filter(|write| {
-                    let actual = if definitions.iter().any(|definition| {
+                    let actual = if Some(&write.key) == drawings_key.as_ref() {
+                        drawings_readback.as_ref()
+                    } else if definitions.iter().any(|definition| {
                         definition.key == write.key && definition.core_type == CoreType::MediaList
                     }) {
                         condition_readback.as_ref()

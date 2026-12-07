@@ -356,8 +356,23 @@ fn c4i_dimension_units() {
     // R8·U3 task 6: dimension definitions also carry research's unit names.
     assert_eq!(
         d.validations,
-        json!({ "units": DIMENSION_UNITS, "unit_names": type_map::unit_names() })
+        json!({ "units": DIMENSION_UNITS, "unit_names": type_map::unit_names(),
+            "unit_lengths_dmm": {"MILLIMETERS":10,"CENTIMETERS":100,"METERS":10000,"INCHES":254,"FEET":3048,"YARDS":9144} })
     );
+}
+
+#[test]
+fn id2_c2a_only_length_definitions_declare_unit_lengths() {
+    let schema = schema_of(&shop());
+    let (length, _) = find(&schema, "beyo.fx_dimension");
+    let (volume, _) = find(&schema, "beyo.fx_volume");
+    let (weight, _) = find(&schema, "beyo.fx_weight");
+    assert_eq!(
+        length.validations["unit_lengths_dmm"],
+        json!({"MILLIMETERS":10,"CENTIMETERS":100,"METERS":10000,"INCHES":254,"FEET":3048,"YARDS":9144})
+    );
+    assert!(volume.validations.get("unit_lengths_dmm").is_none());
+    assert!(weight.validations.get("unit_lengths_dmm").is_none());
 }
 
 #[test]

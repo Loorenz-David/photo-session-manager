@@ -61,3 +61,9 @@ so. Gallery photos and other attributes publish normally.
 core type `media_list`, and its key equals `condition_photos_key`; condition photos are written
 only to that metafield; the access token and client secret never appear outside memory and the
 settings file.
+
+> **Amended by 08D (ratified 2026-12-06, changelog E8):** a second file-list field, `integration.dimension_illustrations_key`
+> (the dimension drawings), maps to core type `media_list`, group `dimensions`. **M30 now reads:** with the integration
+> configured, at most one integration definition per role (condition photos, dimension drawings) has core type
+> `media_list`, and its key equals that role's setting; condition photos are written only to `condition_photos_key`,
+> dimension drawings only to `dimension_illustrations_key`.

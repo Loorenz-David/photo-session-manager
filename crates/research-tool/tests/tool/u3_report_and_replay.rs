@@ -289,6 +289,7 @@ fn recorded_observe_call() -> Recorded {
         h.store().clone(),
         h.app.clock.clone(),
         Providers {
+            image: None,
             model: Some(Arc::new(model)),
             search: None,
             reader: None,
@@ -307,6 +308,7 @@ fn recorded_observe_call() -> Recorded {
         input: json!({"fields": [{"key": WOODS, "label": "Woods", "core_type": "multi_choice",
                                   "choices": ["Oak", "Teak"]}]}),
         images,
+        drawings: Vec::new(),
         listing_images: Vec::new(),
     };
     let called = gateway

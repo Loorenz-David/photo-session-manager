@@ -22,9 +22,12 @@ import { WriterSection } from './WriterSection';
 import { SpendingSection } from './SpendingSection';
 import { SETTINGS_SECTION_EVENT, SettingsNav, takeRequestedSection, type SettingsSection } from './SettingsNav';
 import { TemplatesSection } from './TemplatesSection';
+import { DimensionsSection } from './DimensionsSection';
+import { IllustratorSection } from './IllustratorSection';
+import { DrawingsFieldPill } from './DrawingsFieldPill';
 
 const emptyIntegration: IntegrationSettings = {
-  kind: 'shopify', shop_domain: '', api_version: '2026-10', client_id: '', client_secret: '', condition_photos_key: 'custom.damage_report',
+  kind: 'shopify', shop_domain: '', api_version: '2026-10', client_id: '', client_secret: '', condition_photos_key: 'custom.damage_report', dimension_illustrations_key: '',
 };
 
 const EMPTY_LOGIN: CameraLogin = { user: '', password: '' };
@@ -57,7 +60,10 @@ function StyleField({ value, styles, onChange }: { value: string; styles: Editor
     </Select>
   </div>;
 }
-type IntegrationKey = 'shop_domain' | 'client_id' | 'client_secret' | 'condition_photos_key';
+type IntegrationKey = 'shop_domain' | 'client_id' | 'client_secret' | 'condition_photos_key' | 'dimension_illustrations_key';
+
+/** The server's refusal of a drawings field equal to the condition photos field (master plan illustrator §4.5). */
+export const DRAWINGS_KEY_REFUSED = 'Invalid value: the drawings field cannot be the same as the condition photos field.';
 
 /** ch12 §Settings: a plain form over `settings.json` (undesigned in the handoff). The theme stays on the header toggle. */
 export function SettingsPage() {
@@ -69,6 +75,10 @@ export function SettingsPage() {
   }, []);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // ID3: the drawings field's own refusal, shown on that field.
+  const [drawingsKeyError, setDrawingsKeyError] = useState<string | null>(null);
+  // ID4 (PB.2): bumped after each save, so the drawings field's status is read again.
+  const [savedVersion, setSavedVersion] = useState(0);
   const page = usePageData(getSettings);
   const loadedSecret = useRef('');
   // The settings as last loaded or saved: anything else in the form is an unsaved change (P63).
@@ -134,9 +144,13 @@ export function SettingsPage() {
     setSaved(saved);
     loadedSecret.current = saved.integration?.client_secret ?? '';
     setError(null);
+    setDrawingsKeyError(null);
+    setSavedVersion(version => version + 1);
     toast.success('Settings saved');
     return true;
-  }, e => setError((e as {code?: string}).code === 'invalid_value' ? 'Ports must be 1024–65535, the passive range at least 2 ports and not containing the receiver port' : e instanceof Error ? e.message : (e as {message?: string}).message ?? String(e)));
+  }, e => (e as {code?: string; message?: string}).code === 'invalid_value' && String((e as {message?: string}).message ?? '').includes('dimension_illustrations_key')
+    ? (setError(null), setDrawingsKeyError(DRAWINGS_KEY_REFUSED))
+    : setError((e as {code?: string}).code === 'invalid_value' ? 'Ports must be 1024–65535, the passive range at least 2 ports and not containing the receiver port' : e instanceof Error ? e.message : (e as {message?: string}).message ?? String(e)));
 
   const header = <PageHeader title={<h1 className="health-title">Settings</h1>} escapeGoesBack>
     <ConversationsButton />
@@ -217,6 +231,19 @@ export function SettingsPage() {
       {shop('Client ID', 'client_id')}
       {shop('Client secret', 'client_secret', 'password')}
       {shop('Condition photos key', 'condition_photos_key')}
+      {/* ID3 (08D §10): the shop field the approved dimension drawings go to; empty = none. ID4: its status pill (the saved key). */}
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <label htmlFor="settings-dimension_illustrations_key">Dimension drawings key</label>
+          <DrawingsFieldPill version={savedVersion} shown={(settings.integration?.dimension_illustrations_key ?? '') === (saved?.integration?.dimension_illustrations_key ?? '')} />
+        </div>
+        <Input id="settings-dimension_illustrations_key" autoComplete="off" placeholder="custom.dimension_drawings" value={settings.integration?.dimension_illustrations_key ?? ''}
+          aria-invalid={drawingsKeyError ? true : undefined} aria-describedby="settings-dimension_illustrations_key-help"
+          onChange={e => { setDrawingsKeyError(null); editIntegration('dimension_illustrations_key', e.target.value.trim()); }} />
+        <p id="settings-dimension_illustrations_key-help" className="health-detail">
+          {drawingsKeyError ? <span role="alert">{drawingsKeyError}</span> : 'A product file-list field that accepts images. Leave it empty to send no drawings.'}
+        </p>
+      </div>
       {saved?.integration && <StockSection />}
       </section>
       {error && <p role="alert">{error}</p>}
@@ -257,6 +284,9 @@ export function SettingsPage() {
     {saved?.research && <section data-section="writer" data-active={section === 'writer'}><WriterSection research={saved.research} active={section === 'writer'} /></section>}
     {saved?.research && <section data-section="ai-spending" data-active={section === 'ai-spending'}><SpendingSection active={section === 'ai-spending'} /></section>}
     <section data-section="shooting-templates" data-active={section === 'shooting-templates'}><TemplatesSection active={section === 'shooting-templates'} /></section>
+    {saved?.research && <section data-section="illustrator" data-active={section === 'illustrator'}><IllustratorSection active={section === 'illustrator'} /></section>}
+    {/* ID3 (08D §5.1): the Dimension guide; like templates, every change saves by itself. */}
+    <section data-section="dimensions" data-active={section === 'dimensions'}><DimensionsSection active={section === 'dimensions'} onOpenTemplates={() => setSection('shooting-templates')} /></section>
     </div>
   </main></>;
 }

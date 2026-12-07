@@ -135,6 +135,8 @@ pub struct StorageLocations {
     pub masters: PathBuf,
     /// `<data>/outputs` (10D MC-28; P62 clears a cleared item's outputs).
     pub outputs: PathBuf,
+    /// ID2: `<data>/illustrations` (the delivered WebPs and drawing layers, KG.3).
+    pub illustrations: PathBuf,
 }
 
 /// Why clean-up waits now (`None` = it may run): a capture, an upload, a render, a take-back,
@@ -323,6 +325,23 @@ pub struct StorageService {
 }
 
 impl StorageService {
+    /// ID2 (KG.3): removes the illustration files named by `shas` (WebP and drawing PNG; gone is
+    /// fine). Only files no row references are passed in.
+    pub(crate) fn remove_illustration_files(&self, shas: &[String]) {
+        for sha in shas.iter().filter(|s| s.len() > 2) {
+            for ext in ["webp", "png"] {
+                let path = self
+                    .locations
+                    .illustrations
+                    .join(&sha[..2])
+                    .join(format!("{sha}.{ext}"));
+                if let Err(error) = self.fs.remove(&path) {
+                    tracing::warn!(%error, path = %path.display(), "storage: illustration file kept");
+                }
+            }
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         store: Arc<dyn Store>,
@@ -952,6 +971,9 @@ impl StorageService {
         }
         self.store
             .mark_item_cleared(item_id, self.clock.now_ms(), &images)?;
+        // ID2 (KG.3): the item's illustrations go with its files; the guide stays.
+        let illustration_files = self.store.clear_item_illustrations(item_id)?;
+        self.remove_illustration_files(&illustration_files);
         tracing::info!(
             "storage.item_cleared item={sku} rule={} images={}",
             rule.as_str(),

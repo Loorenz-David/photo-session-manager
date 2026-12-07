@@ -204,6 +204,7 @@ fn read_request(input: Json) -> ModelRequest {
         instructions: "read".into(),
         input,
         images: Vec::new(),
+        drawings: Vec::new(),
         listing_images: Vec::new(),
     }
 }
