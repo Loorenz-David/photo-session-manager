@@ -639,7 +639,20 @@ impl ShopifyAdapter {
             AttributeGroup::Details
         };
         let validations = if let Some(units) = type_map::units_for(platform_type) {
-            if matches!(platform_type, "dimension" | "weight") {
+            if platform_type == "dimension" {
+                json!({
+                    "units": units,
+                    "unit_names": type_map::unit_names(),
+                    "unit_lengths_dmm": {
+                        "MILLIMETERS": 10,
+                        "CENTIMETERS": 100,
+                        "METERS": 10000,
+                        "INCHES": 254,
+                        "FEET": 3048,
+                        "YARDS": 9144
+                    }
+                })
+            } else if platform_type == "weight" {
                 // R8·U3: research converts measurements by these names (08B MC-A2).
                 json!({ "units": units, "unit_names": type_map::unit_names() })
             } else {

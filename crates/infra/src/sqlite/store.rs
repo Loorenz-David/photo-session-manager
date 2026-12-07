@@ -59,6 +59,7 @@ impl SqliteStore {
         Migrations::new(Self::migrations()).to_latest(&mut conn)?;
         super::ensure::ensure_research_columns(&conn)?;
         super::ensure::ensure_live_columns(&conn)?;
+        super::ensure::ensure_illustrator_tables(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
             default_shape: shape.to_string(),
@@ -1765,6 +1766,46 @@ fn from_json<T: serde::de::DeserializeOwned>(text: &str) -> Result<T> {
 }
 
 impl Store for SqliteStore {
+    fn dimension_guide_get(
+        &self,
+        item_type: &str,
+    ) -> Result<psm_core::domain::dimension_guide::DimensionGuide> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        super::guide::read(&conn, item_type)
+    }
+    fn dimension_guide_replace(
+        &self,
+        guide: &psm_core::domain::dimension_guide::DimensionGuide,
+    ) -> Result<psm_core::domain::dimension_guide::DimensionGuide> {
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        super::guide::replace(&mut conn, guide)
+    }
+    fn eligible_dimension_fields(
+        &self,
+    ) -> Result<Vec<psm_core::domain::dimension_guide::EligibleDimensionField>> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        super::guide::fields(&conn)
+    }
+    fn dimension_guide_owner(
+        &self,
+        entity: psm_core::domain::dimension_guide::GuideEntity,
+        id: i64,
+    ) -> Result<Option<String>> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        super::guide::owner(&conn, entity, id)
+    }
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>> {
         let conn = self
             .conn

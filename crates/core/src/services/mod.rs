@@ -6,6 +6,7 @@ pub mod camera_ledger;
 pub mod composition;
 pub mod conversations;
 pub mod current_shot;
+pub mod dimension_guide;
 pub mod editing_events;
 pub mod editing_startup;
 pub mod export;

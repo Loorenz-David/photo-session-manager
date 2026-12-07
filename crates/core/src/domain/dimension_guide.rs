@@ -1,0 +1,280 @@
+//! The local guide shared by dimension illustrations and measuring orders.
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuideDimension {
+    pub id: i64,
+    pub item_type: String,
+    pub position: i64,
+    pub attribute_key: String,
+    pub label: Option<String>,
+    pub hint: Option<String>,
+    pub required: bool,
+    #[serde(default)]
+    pub field_missing: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuideView {
+    pub id: i64,
+    pub item_type: String,
+    pub position: i64,
+    pub name: String,
+    pub container_id: Option<i64>,
+    pub detail_of: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GuideLine {
+    pub id: i64,
+    pub view_id: i64,
+    pub dimension_id: i64,
+    pub position: i64,
+    pub spec: GuideLineSpec,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct GuideLineSpec {
+    #[serde(flatten)]
+    pub rule: LineRule,
+    pub side: LineSide,
+    #[serde(default)]
+    pub row: u32,
+    #[serde(default)]
+    pub direction: LineDirection,
+    #[serde(default)]
+    pub flip: bool,
+}
+
+impl<'de> Deserialize<'de> for GuideLineSpec {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Raw {
+            #[serde(flatten)]
+            rule: LineRule,
+            side: LineSide,
+            #[serde(default)]
+            row: u32,
+            direction: Option<LineDirection>,
+            #[serde(default)]
+            flip: bool,
+        }
+        let raw = Raw::deserialize(deserializer)?;
+        let direction = raw.direction.unwrap_or(match &raw.rule {
+            LineRule::Spots {
+                a: SpotEnd::Named(_),
+                b: SpotEnd::Named(_),
+            } => LineDirection::Aligned,
+            _ => LineDirection::Straight,
+        });
+        Ok(Self {
+            rule: raw.rule,
+            side: raw.side,
+            row: raw.row,
+            direction,
+            flip: raw.flip,
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "rule", rename_all = "snake_case")]
+pub enum LineRule {
+    Extent,
+    Gap { at: f64, pick: GapPick },
+    Spots { a: SpotEnd, b: SpotEnd },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum GapPick {
+    Outermost,
+    Widest,
+    Nth(u32),
+}
+impl Serialize for GapPick {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Outermost => serializer.serialize_str("outermost"),
+            Self::Widest => serializer.serialize_str("widest"),
+            Self::Nth(n) => serde_json::json!({"nth": n}).serialize(serializer),
+        }
+    }
+}
+impl<'de> Deserialize<'de> for GapPick {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        match value {
+            serde_json::Value::String(value) if value == "outermost" => Ok(Self::Outermost),
+            serde_json::Value::String(value) if value == "widest" => Ok(Self::Widest),
+            serde_json::Value::Object(object) if object.len() == 1 => object
+                .get("nth")
+                .and_then(serde_json::Value::as_u64)
+                .filter(|n| *n > 0 && *n <= u32::MAX as u64)
+                .map(|n| Self::Nth(n as u32))
+                .ok_or_else(|| serde::de::Error::custom("invalid gap pick")),
+            _ => Err(serde::de::Error::custom("invalid gap pick")),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum SpotEnd {
+    Named(String),
+    Floor,
+}
+impl Serialize for SpotEnd {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Floor => serializer.serialize_str("floor"),
+            Self::Named(name) => serde_json::json!({"spot": name}).serialize(serializer),
+        }
+    }
+}
+impl<'de> Deserialize<'de> for SpotEnd {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        match value {
+            serde_json::Value::String(value) if value == "floor" => Ok(Self::Floor),
+            serde_json::Value::Object(object) if object.len() == 1 => object
+                .get("spot")
+                .and_then(serde_json::Value::as_str)
+                .map(|name| Self::Named(name.to_owned()))
+                .ok_or_else(|| serde::de::Error::custom("invalid spot")),
+            _ => Err(serde::de::Error::custom("invalid spot")),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LineSide {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LineDirection {
+    #[default]
+    Straight,
+    Aligned,
+}
+
+impl GuideLineSpec {
+    pub fn extent(side: LineSide) -> Self {
+        Self {
+            rule: LineRule::Extent,
+            side,
+            row: 0,
+            direction: LineDirection::Straight,
+            flip: false,
+        }
+    }
+    pub fn validate(&self) -> Result<(), String> {
+        match &self.rule {
+            LineRule::Extent => {
+                if self.direction == LineDirection::Aligned {
+                    return Err("aligned requires two named spots".into());
+                }
+            }
+            LineRule::Gap { at, pick } => {
+                if !at.is_finite() || *at <= 0.0 || *at >= 1.0 {
+                    return Err("at must be between 0 and 1".into());
+                }
+                if matches!(pick, GapPick::Nth(0)) {
+                    return Err("nth must be at least 1".into());
+                }
+                if self.direction == LineDirection::Aligned {
+                    return Err("aligned requires two named spots".into());
+                }
+            }
+            LineRule::Spots { a, b } => {
+                if matches!((a, b), (SpotEnd::Floor, SpotEnd::Floor)) {
+                    return Err("two floor ends".into());
+                }
+                if self.direction == LineDirection::Aligned
+                    && (matches!(a, SpotEnd::Floor) || matches!(b, SpotEnd::Floor))
+                {
+                    return Err("aligned requires two named spots".into());
+                }
+                for end in [a, b] {
+                    if let SpotEnd::Named(name) = end
+                        && name.trim().is_empty()
+                    {
+                        return Err("spot is empty".into());
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReferenceDrawing {
+    pub view_id: i64,
+    pub drawing_sha: String,
+    pub geometry: String,
+    pub kept_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DimensionGuide {
+    pub item_type: String,
+    pub dimensions: Vec<GuideDimension>,
+    pub views: Vec<GuideView>,
+    pub lines: Vec<GuideLine>,
+    pub references: Vec<ReferenceDrawing>,
+}
+impl DimensionGuide {
+    pub fn empty(item_type: &str) -> Self {
+        Self {
+            item_type: item_type.into(),
+            dimensions: Vec::new(),
+            views: Vec::new(),
+            lines: Vec::new(),
+            references: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EligibleDimensionField {
+    pub key: String,
+    pub label: String,
+    pub unit_names: serde_json::Value,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GuideEntity {
+    Dimension,
+    View,
+    Line,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn dimension_guide_line_spec_validation() {
+        for value in [
+            json!({"rule":"extent","side":"bottom","direction":"aligned"}),
+            json!({"rule":"gap","at":1.5,"pick":"outermost","side":"bottom"}),
+            json!({"rule":"gap","at":0.1,"pick":{"nth":0},"side":"bottom"}),
+            json!({"rule":"spots","a":"floor","b":"floor","side":"right"}),
+        ] {
+            let parsed = serde_json::from_value::<GuideLineSpec>(value);
+            assert!(parsed.is_err() || parsed.unwrap().validate().is_err());
+        }
+        let valid: GuideLineSpec = serde_json::from_value(
+            json!({"rule":"spots","a":{"spot":"left"},"b":{"spot":"right"},"side":"bottom"}),
+        )
+        .unwrap();
+        assert_eq!(valid.direction, LineDirection::Aligned);
+        assert!(valid.validate().is_ok());
+    }
+}

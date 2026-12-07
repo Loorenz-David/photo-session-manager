@@ -1,5 +1,6 @@
 //! The tool crate's one test program. No test reaches the network: every request goes to `Stub`.
 
+mod id2_guide;
 mod u1_probes_and_search;
 mod u2_stage_models;
 mod u3_report_and_replay;

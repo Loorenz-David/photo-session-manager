@@ -1,5 +1,19 @@
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("not_a_dimension_field: {0}")]
+    NotADimensionField(String),
+    #[error("view_source_invalid: {0}")]
+    ViewSourceInvalid(String),
+    #[error("dimension_already_in_view")]
+    DimensionAlreadyInView,
+    #[error("illustration_action_refused")]
+    IllustrationActionRefused,
+    #[error("correction_limit")]
+    CorrectionLimit,
+    #[error("reference_exists")]
+    ReferenceExists,
+    #[error("dimension_in_use")]
+    DimensionInUse,
     #[error("template_exists")]
     TemplateExists,
     #[error("The app could not read that file as an image. Use a JPEG, PNG or TIFF.")]

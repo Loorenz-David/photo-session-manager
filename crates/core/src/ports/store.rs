@@ -3,6 +3,7 @@ use crate::domain::{
     attribute::{AttributeGroup, Definition, Preset, Value as AttributeValue},
     camera::{DeliveryRow, Exposure, ExposureStatus, NewDelivery, NewExposure, PendingUpdate},
     composition::{Composition, CompositionValues, Fingerprint, Origin},
+    dimension_guide::{DimensionGuide, EligibleDimensionField, GuideEntity},
     editing::Job,
     item::{Item, NewItem},
     photo::{Classification, Integrity, NewPhoto, Photo},
@@ -215,6 +216,11 @@ pub trait StoreTx {
 }
 
 pub trait Store: Send + Sync {
+    fn dimension_guide_get(&self, item_type: &str) -> Result<DimensionGuide>;
+    /// Replace one guide atomically. Non-positive ids denote new rows and are assigned here.
+    fn dimension_guide_replace(&self, guide: &DimensionGuide) -> Result<DimensionGuide>;
+    fn eligible_dimension_fields(&self) -> Result<Vec<EligibleDimensionField>>;
+    fn dimension_guide_owner(&self, entity: GuideEntity, id: i64) -> Result<Option<String>>;
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>>;
     fn template_list(&self) -> Result<Vec<TemplateSummary>>;
     fn template_get(&self, type_key: &str) -> Result<Option<Template>>;

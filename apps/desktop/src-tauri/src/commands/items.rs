@@ -48,6 +48,13 @@ impl From<Error> for CommandError {
     fn from(error: Error) -> Self {
         let mut data = BTreeMap::new();
         let code = match &error {
+            Error::NotADimensionField(_) => "not_a_dimension_field",
+            Error::ViewSourceInvalid(_) => "view_source_invalid",
+            Error::DimensionAlreadyInView => "dimension_already_in_view",
+            Error::IllustrationActionRefused => "illustration_action_refused",
+            Error::CorrectionLimit => "correction_limit",
+            Error::ReferenceExists => "reference_exists",
+            Error::DimensionInUse => "dimension_in_use",
             Error::TemplateExists => "template_exists",
             Error::TemplateImageUnreadable => "template_image_unreadable",
             Error::NoTemplate => "no_template",

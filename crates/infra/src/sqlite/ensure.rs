@@ -69,3 +69,41 @@ pub fn ensure_live_columns(conn: &Connection) -> rusqlite::Result<()> {
     )?;
     Ok(())
 }
+
+/// Dimension guides and delivered illustrations are app-owned tables on this branch. Keeping
+/// them in an idempotent ensure step avoids colliding with numbered migrations on main.
+pub fn ensure_illustrator_tables(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS dimension_guide_dimensions (
+            id INTEGER PRIMARY KEY, item_type TEXT NOT NULL, position INTEGER NOT NULL,
+            attribute_key TEXT NOT NULL, label TEXT, hint TEXT, required INTEGER NOT NULL DEFAULT 1,
+            UNIQUE(item_type, attribute_key)
+        );
+        CREATE TABLE IF NOT EXISTS dimension_guide_views (
+            id INTEGER PRIMARY KEY, item_type TEXT NOT NULL, position INTEGER NOT NULL,
+            name TEXT NOT NULL, container_id INTEGER, detail_of INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS dimension_guide_lines (
+            id INTEGER PRIMARY KEY, view_id INTEGER NOT NULL, dimension_id INTEGER NOT NULL,
+            position INTEGER NOT NULL, spec TEXT NOT NULL, UNIQUE(view_id, dimension_id)
+        );
+        CREATE TABLE IF NOT EXISTS dimension_guide_references (
+            view_id INTEGER PRIMARY KEY, drawing_sha TEXT NOT NULL, geometry TEXT NOT NULL,
+            kept_at INTEGER NOT NULL, from_illustration_id INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS illustration_drawings (
+            id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, item_id INTEGER NOT NULL,
+            source_photo_id INTEGER NOT NULL, run_id INTEGER, drawing_sha TEXT NOT NULL,
+            other_sha TEXT, source TEXT NOT NULL, check_outcome TEXT NOT NULL, reason TEXT,
+            findings TEXT NOT NULL DEFAULT '[]', iou REAL, created_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS illustrations (
+            id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, item_id INTEGER NOT NULL,
+            view_id INTEGER NOT NULL, drawing_id INTEGER, source_photo_id INTEGER,
+            state TEXT NOT NULL, approved INTEGER NOT NULL DEFAULT 0, reason TEXT,
+            geometry TEXT NOT NULL DEFAULT '{}', human_points TEXT NOT NULL DEFAULT '{}',
+            values_snapshot TEXT NOT NULL DEFAULT '{}', webp_sha TEXT, changed_at INTEGER NOT NULL,
+            UNIQUE(session_id, view_id)
+        );",
+    )
+}

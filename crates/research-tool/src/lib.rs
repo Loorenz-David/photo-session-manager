@@ -13,6 +13,7 @@ pub mod budget;
 pub mod cloud_vision;
 pub mod export_reader;
 pub mod fixtures;
+pub mod guide;
 pub mod http;
 pub mod openai;
 pub mod pages;
@@ -47,6 +48,8 @@ commands:
                   OPENAI_API_KEY, SERPAPI_API_KEY from the environment)
   score-accept    --data <scratch dir> [--pieces <file>]: score every exported run against the
                   key; writes <data>/scores.json
+  guide-set       --data-dir <dir> --item-type <type> --file <guide.json>
+  guide-show      --data-dir <dir> --item-type <type>
 options: --pieces <a-b>  --test-file <path>  --corrections <path>  --routes <r,…>  --models <a,b,c>  --stages <s,…>  --efforts <e,…>";
 
 /// Parsed command line.
@@ -168,6 +171,18 @@ pub fn run_with(
     env: &dyn Fn(&str) -> Option<String>,
     out: &mut dyn Write,
 ) -> i32 {
+    if matches!(
+        args.first().map(String::as_str),
+        Some("guide-set" | "guide-show")
+    ) {
+        return match guide::run(args, out) {
+            Ok(()) => 0,
+            Err(error) => {
+                let _ = writeln!(out, "psm-research: {error}");
+                1
+            }
+        };
+    }
     let result = match args.first().map(String::as_str) {
         Some("report" | "replay") => run_export_command(args, seam, env, out),
         Some("accept") => run_accept(args, seam, env, out),
