@@ -434,9 +434,8 @@ impl<'a> DimensionGuideService<'a> {
             if !seen_lines.insert((line.view_id, line.dimension_id)) {
                 return Err(Error::DimensionAlreadyInView);
             }
-            if seen_places
-                .insert((line.view_id, line.spec.side as u8, line.spec.row), line.id)
-                .is_some()
+            if let Some(line_id) =
+                seen_places.insert((line.view_id, line.spec.side as u8, line.spec.row), line.id)
             {
                 let view = guide
                     .views
@@ -444,10 +443,12 @@ impl<'a> DimensionGuideService<'a> {
                     .find(|v| v.id == line.view_id)
                     .map(|v| v.name.as_str())
                     .unwrap_or("view");
-                return Err(Error::InvalidValue(format!(
-                    "line_place_taken: {view} {:?} row {}",
-                    line.spec.side, line.spec.row
-                )));
+                return Err(Error::LinePlaceTakenInView {
+                    view: view.to_string(),
+                    side: format!("{:?}", line.spec.side),
+                    row: line.spec.row,
+                    line_id,
+                });
             }
         }
         self.store.dimension_guide_replace(guide)?;

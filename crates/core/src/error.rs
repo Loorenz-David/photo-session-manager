@@ -12,6 +12,13 @@ pub enum Error {
         row: u32,
         line_id: i64,
     },
+    #[error("line_place_taken: {view} {side} row {row}")]
+    LinePlaceTakenInView {
+        view: String,
+        side: String,
+        row: u32,
+        line_id: i64,
+    },
     #[error("illustration_action_refused")]
     IllustrationActionRefused,
     #[error("correction_limit")]
@@ -210,6 +217,14 @@ impl Error {
             Error::DimensionAlreadyInView => "dimension_already_in_view",
             Error::LinePlaceTaken { side, row, line_id } => {
                 data.insert("side".into(), side.clone());
+                data.insert("row".into(), row.to_string());
+                data.insert("line_id".into(), line_id.to_string());
+                "line_place_taken"
+            }
+            Error::LinePlaceTakenInView {
+                side, row, line_id, ..
+            } => {
+                data.insert("side".into(), side.to_lowercase());
                 data.insert("row".into(), row.to_string());
                 data.insert("line_id".into(), line_id.to_string());
                 "line_place_taken"

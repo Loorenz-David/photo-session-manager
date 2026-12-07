@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC1 — Look and defects after first use
 
-**Tracker:** NOT_STARTED (2026-12-07, planner — plan r2 written)
+**Tracker:** BLOCKED (2026-12-07, codex — four units implemented; C8(d)'s required tool-boundary test is outside Unit 3's file perimeter)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -366,3 +366,13 @@ On the work Mac, with the signed build. A Redraw costs about $0.02 with low qual
 5. Settings → Illustrator: the style text is the new one and Quality reads `low` (unless you had changed them).
 
 ## Review log
+- 2026-12-07, codex implement r1: Built the house palette and catalogue lines, migrated the default style and quality,
+  added meaning-based guide lines and occupied-place refusals, and closed the large view on every photo choice. The
+  four unit checkpoints are `b53194a6`, `99d402d6`, `79f14e36`, `b1ecb3c1`. Assumptions: a photo-choice counter
+  travels as a prop, Place points closes without asking, and the import's coded refusal carries the view name in a
+  dedicated error variant. Deviations: C8(d) names `psm_research_tool::run_with` as its test boundary, but Unit 3's
+  file perimeter excludes the research-tool test file and crate; the in-perimeter test covers `replace` and unchanged
+  storage, not the named CLI boundary. Unit 3 also re-derived the existing line-editor UI test. The full Rust gate
+  stopped at Apple Vision's model-load failure in `id1_clearing::id1_c2b_vision_cutout` (environmental under this plan);
+  build, clippy, fmt, typecheck, and 1,775 desktop tests passed. The tracker remains blocked pending a perimeter
+  correction and the C8(d) boundary test.

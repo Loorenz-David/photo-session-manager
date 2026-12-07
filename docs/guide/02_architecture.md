@@ -22,7 +22,7 @@ The session header reads `session_row(id)` through `SessionsService::row`; it sh
 
 ## Crates and their key modules
 ### `crates/illustrate` (psm-illustrate)
-Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres. `layer`, `compose`, and `encode` draw the line layer over the illustration and produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring is in `psm-research::illustrator` (§Dimension illustrator).
+Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `palette` snaps the drawing to the house colours before the dimension layer is added; the line-only colours stay on that layer. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres. `layer`, `compose`, and `encode` draw catalogue lines with slash ticks, gaps behind larger labels, outward row stacking, and a bottom-to-top height label, then produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring is in `psm-research::illustrator` (§Dimension illustrator).
 
 ### `crates/core` (psm-core)
 | Module | Holds |
@@ -1432,6 +1432,9 @@ recorded stage of one run, optionally with another model, effort or instructions
   item type: dimensions (each an eligible Dimension field), views (each on a template container = a shot, or a detail of
   another view), lines (a `GuideLineSpec` rule per view and dimension), references (a kept drawing per view, files in
   `<data>/dimension_guide/<sha[..2]>/<sha>.webp`, `GuideFiles`). Dev import: `psm-research guide-set`.
+  `dimension_guide` chooses starting sides by meaning (height on the right, width and depth below) and the next free
+  row. `line_add` creates a line; `line_set` updates the existing line for a dimension and refuses an occupied side and
+  row. A view cannot hold two lines at the same side and row.
 - **Illustrations** (research crate, `illustrator/`): tables `illustration_drawings` (one per (session, source photo):
   the drawing PNG and an other attempt, check outcome) and `illustrations` (one per (session, view): state, approved,
   geometry, human points, values snapshot, WebP), files under `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and
@@ -1453,7 +1456,8 @@ recorded stage of one run, optionally with another model, effort or instructions
     list, the Remove dialog and which view is open. `DimensionCard.tsx` is one view's card and owns the per-state
     tables (`pillOf`, `wordsOf`, `actionsOf`, `primaryOf`) that the large view reuses through `DimensionActions`.
     `DimensionStage.tsx` is the large view, a portal into `#dimension-stage-root` (rendered by `Stage.tsx`, over the
-    photo); while open it holds back the workspace's own keys (A, C, ⌫, arrows, Space, F, I) and Esc closes it.
+    photo); a photo choice closes it, including a choice of the current photo. Arrow keys reach the workspace and
+    change photos; while open it holds back the workspace's other keys (A, C, ⌫, Space, F, I) and Esc closes it.
     `PlacePoints.tsx` works on the drawing layer alone (`illustration_points_get`: the delivered WebP has a margin, the
     stored points do not) and maps the pointer with the pure `toNormalised`. `SendBackPopover.tsx` and
     `KeepAsGuideDialog.tsx` are the two remaining actions.

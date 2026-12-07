@@ -270,6 +270,14 @@ fn ic1_c8d_duplicate_import_content_refused_before_store() {
             spec: spec("bottom", 0, "extent"),
         });
     let error = service(&a).replace(&imported).unwrap_err();
+    let (code, data) = error.code_and_data();
+    assert_eq!(code, "line_place_taken");
+    assert_eq!(data.get("side").unwrap(), "bottom");
+    assert_eq!(data.get("row").unwrap(), "0");
+    assert_eq!(
+        data.get("line_id").unwrap(),
+        &before.lines[0].id.to_string()
+    );
     assert!(error.to_string().contains("Front"));
     assert!(error.to_string().contains("Bottom") && error.to_string().contains("row 0"));
     assert_eq!(service(&a).get(TYPE).unwrap(), before);
