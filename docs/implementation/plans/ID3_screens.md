@@ -9,7 +9,7 @@ blocked_on: none
 ---
 # ID3 — The illustrator's screens
 
-**Tracker:** NOT_STARTED (2026-12-07)
+**Tracker:** IMPLEMENTED (2026-12-07, claude fable — implement r1: U1–U5 built, 86 rows tested, closing gate green; handoff `docs/implementation/handoffs/implementer/handoff_ID3_screens_implement_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -373,3 +373,26 @@ Uses the real model key; each drawing about $0.07–0.08.
   ("failed to load ANE model"); it passes on the host. An implementer or fix session records that one failure as
   environmental in its stamp and **does not BLOCK** on it; the reviewer runs it on the host. A git `index.lock`
   refusal is also environmental: leave the changes uncommitted, say so, and finish with STATE: DONE.
+- 2026-12-07 implementer (claude fable, implement r1; the prompt names the actor `codex`, the session ran on Claude):
+  - **Built:** U1 Settings → Dimensions, U2 the line editor, U3 Settings → Illustrator and "Dimension drawings key",
+    U4 the full strip and the large view, U5 Place points, Send back, Keep as guide. One test per row (86), named
+    after the rows; the pointer map `toNormalised` is the one unit-tested mechanism. Closing gate green.
+  - **Deviation — backend additions (the plan expected the screens to sit on ID2's commands unchanged):**
+    `illustration_cancel_source` (a view's first drawing has no illustration id, so `illustration_cancel(id)` cannot
+    reach it), `illustration_points_get` (the delivered WebP has a 16 % margin, the stored points are in the drawing
+    layer's frame), `illustration_reference_render` (the kept drawing with its lines for Settings),
+    `illustrator_example_add` / `illustrator_examples` (a picked image must reach the file store and be showable),
+    card fields `source_photo_id` and `style_note`, view field `item_type`, settings field
+    `dimension_illustrations_key` on the integration DTO; and `illustration_use_other` now clears the approval of
+    every view sharing the drawing. Tests for these are appended to `crates/research/tests/engine/id2_after.rs`.
+  - **Assumptions:** see the handoff (17 listed). The ones a reviewer should look at first: Place points lists only
+    the unplaced lines while any is unplaced; a straight line's ends move freely and only the drawn line keeps its
+    axis; the `correction_limit` answer is shown as "No corrections left today for this drawing."; the needs-points
+    dashed amber line on a card is a mark, not at the line's real place (the list carries no geometry).
+  - **Not built (no row asks for it):** dragging a line on the example in the line editor (side and row are set with
+    the controls); the amber outline of the differing band on a needs-check drawing (the list carries no band); the
+    drawings field's status pill (ID4).
+  - **Candidate criteria:** `id3_c19c_use_other_attempt_clears_approval`, `id3_c17b_cancel_the_first_drawing_of_a_view`,
+    `id3_c23_points_get_is_in_the_frame_points_set_takes`, `id3_c13b_style_example_stored_and_listed` (engine);
+    `id3_c17b_first_drawing_is_cancelled_by_its_source_photo`, `id3_c18a_approve_is_not_offered_when_approval_is_off`
+    (strip); the large view holds back the workspace's own keys (asserted inside `id3_c22a`).
