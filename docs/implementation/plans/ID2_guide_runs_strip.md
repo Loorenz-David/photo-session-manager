@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # ID2 — Guide, runs and a simple strip
 
-**Tracker:** IMPLEMENTED (2026-12-07, codex — run on Claude Opus 5.5; C12(d) amended and applied by the orchestrator; handoff `docs/implementation/handoffs/implementer/handoff_ID2_guide_runs_strip_implement_r1.md`)
+**Tracker:** CHANGES_REQUESTED (2026-12-07, opus — review r1: one B1, a run that delivers nothing is re-queued by the trigger every runner turn; handoff `docs/implementation/handoffs/reviewer/handoff_ID2_guide_runs_strip_review_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -528,3 +528,32 @@ Settings screens for the guide come in ID3; until then the guide file is the way
   condition in `crates/research/src/adapters/mod.rs` and the C12(d) test applied by the orchestrator. Host runs:
   `psm-research` engine `id2_` 65/65, `adapter_openai` 15/15; `psm-testkit` 1696/1696 (incl. P50 C5(e)); fmt, clippy
   pass. Handoff set DONE; resumed to review.
+- 2026-12-07 reviewer r1 (opus): **CHANGES_REQUESTED**, one blocking finding.
+  - **Perimeter:** `git diff --stat f2378ef8^ 3f28582a` = 108 paths, equal to the handoff's Files changed; the
+    orchestrator's `cd595064` touched only `adapters/mod.rs`, the C12(d) test and docs. Tree clean at `b004e584`.
+  - **Checks (Review mode, reviewer run on `b004e584`):** `cargo test -p psm-research` 276 + 405 + 1 pass; suite
+    `illustrator:: p01_storage_identity:: a17_delete_session::` 52 pass; workspace vitest 18 files / 114 pass; clippy
+    `-D warnings` and fmt clean. The implementer's full-suite stamp plus the orchestrator's host re-run stand.
+  - **Verified correct by reading:** every illustrator call goes through `CallGateway::call` (the illustrator uses
+    `providers.*` only for `id()` in its gate; `edit`/`call` happen only in `gateway.rs`); the illustrator reads
+    `attribute_values` (`place::values_now`) and never writes them; human points are written only by
+    `illustration_points_set`/`_reset`, kept by every run on the same photo and dropped only by a source change
+    (DI2.7, HD3); `approved` is set only by `illustration_approve`, cleared by draw/correct runs, kept by value redraws
+    and `place` runs (DI3.7); the image-edit exchange replaces `data[0].b64_json` with `{"image_sha256"}` before it
+    reaches the record, and the request record carries shas only (IMG.5); the DI3.7 precedence, the DI5.5 gate order,
+    the retry note, the backstop, the code-drawing reasons, deletion (rows committed, then unreferenced files removed;
+    guide rows and files untouched) and the strip's per-state actions match the contracts. H1–H8 and HD6/HD7 hold.
+  - **R1-1 (B1, route production) — a run that delivers nothing is queued again on every runner turn.** Probe
+    (temporary test appended to `id2_commands.rs`, reverted, checksum-verified): cut-out failing and no key → 8 runner
+    turns gave 8 `failed` illustrate runs; with a key and a failing style call → 8 failed runs, 14 recorded style calls,
+    $0.10–$0.30 charged per run. Cause: `trigger.rs::scan_session` queues a ready photo with "no drawing"; a failed run
+    leaves no drawing and emits `ResearchChanged`, which the wiring forwards as a note. Authority: 08D §6.1 (a run is
+    queued when a photo fills a view's container), §7.1 (a failed card waits for **Redraw**), DI5.1/DI5.2, M-DI6/HD4
+    (the day budget). Correction: the scan does not auto-queue a photo that already had an `illustrate` run for
+    (item, photo) that ended (failed or cancelled), only Draw/Redraw/Send back queue it again; plus one test at the
+    trigger boundary (nothing delivered, ticks continue → still one run). Files: `crates/research/src/illustrator/
+    trigger.rs`, `crates/research/tests/engine/id2_runs.rs` (or `crates/testkit/tests/suite/illustrator/id2_commands.rs`).
+  - **Lesson for the plans:** master plan illustrator §5 DI5.2's "a ready source photo with **no drawing**" lets a
+    failed run re-trigger itself; fold to "no earlier `illustrate` run for (item, photo)" (or "no illustration row for
+    that photo").
+  - Notes: `docs/implementation/backlog_illustrator/ID2_guide_runs_strip.md` (5).
