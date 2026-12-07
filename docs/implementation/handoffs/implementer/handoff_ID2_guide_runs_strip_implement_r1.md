@@ -2,12 +2,17 @@
 plan: ID2_guide_runs_strip
 role: implement
 round: 1
-state: BLOCKED
+state: DONE
 date: 2026-12-07
 actor: codex (run on Claude Opus 5.5)
 ---
 
 # ID2 guide, runs and a simple strip — implement r1
+
+> **Orchestrator note (2026-12-07):** the C12(d) plan defect below was accepted as proposed. The plan row is
+> re-worded; `adapters::build` now gives `Some(OpenAiImages)` for the OpenAI model provider without reading the key,
+> and the C12(d) test checks that (and `None` for another provider). Host: research engine `id2_` 65/65,
+> `adapter_openai` 15/15, `psm-testkit` 1696/1696 (P50 C5(e) passes again), fmt and clippy pass. State set to DONE.
 
 ## Why BLOCKED (plan defect, ID2·C12(d))
 Every unit is built and checkpointed. The closing gate fails on one existing test because of a plan row.

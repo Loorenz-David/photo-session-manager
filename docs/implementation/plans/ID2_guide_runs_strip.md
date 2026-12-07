@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # ID2 — Guide, runs and a simple strip
 
-**Tracker:** IMPLEMENTED, closing gate BLOCKED by plan defect C12(d) (2026-12-07, codex — run on Claude Opus 5.5; handoff `docs/implementation/handoffs/implementer/handoff_ID2_guide_runs_strip_implement_r1.md`)
+**Tracker:** IMPLEMENTED (2026-12-07, codex — run on Claude Opus 5.5; C12(d) amended and applied by the orchestrator; handoff `docs/implementation/handoffs/implementer/handoff_ID2_guide_runs_strip_implement_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -234,7 +234,7 @@ App (testkit) for C7's save path. Costs in micro-USD (`rules::cost`).
 | ID2·C12(a) | research export | a finished run with a style, a check and a spots call | the export lists the three calls with stage, model, cost; no image bytes | MC-A9, 08D §5.5, M-DI6 |
 | ID2·C12(b) | `FakeImageEdit` | scripted `fault_for` the next call | the gateway records the failure and returns the run-failed outcome | DI3.5 (fault seam) |
 | ID2·C12(c) | `Stage::parse`, `Stage::ALL` | "style", "check", "spots" | parsed; none in `ALL` (research stage lists unchanged) | §4.3 |
-| ID2·C12(d) | `adapters::build` | a model key set; none | `Providers.image` is `Some(OpenAiImages)`; `None` | §4.3 |
+| ID2·C12(d) | `adapters::build` | model provider OpenAI (no key set); another provider | `Providers.image` is `Some(OpenAiImages)` and no secret is read; `None` — the key is read at the call (amended by the orchestrator 2026-12-07: building runs at app open, which reads no Keychain secret, P50 C5(e)) | §4.3 |
 
 ### Delegated choices
 The multipart part order beyond "photo first" · how `Answer::Image` carries the PNG (bytes or a stored sha).
@@ -523,4 +523,8 @@ Settings screens for the guide come in ID3; until then the guide file is the way
   "`Some(OpenAiImages)` whenever the model provider is OpenAI; `None` for another provider; the key is read at the call".
   The fix is one condition in `crates/research/src/adapters/mod.rs` plus the C12(d) test; left as the plan wrote it,
   pending the route. Also in the close: two price-label schema lists gained `dimension_guide_dimensions.label`.
-
+- 2026-12-07 orchestrator: C12(d) defect accepted as the implementer proposed (no semantic change: 08D never asks for
+  the key at build; the run's gate already turns "no key" into the code drawing, C18(a)). Row re-worded; the one
+  condition in `crates/research/src/adapters/mod.rs` and the C12(d) test applied by the orchestrator. Host runs:
+  `psm-research` engine `id2_` 65/65, `adapter_openai` 15/15; `psm-testkit` 1696/1696 (incl. P50 C5(e)); fmt, clippy
+  pass. Handoff set DONE; resumed to review.

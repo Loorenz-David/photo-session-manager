@@ -621,8 +621,13 @@ fn id2_c12a_export_lists_the_three_calls_without_image_bytes() {
     );
 }
 #[test]
-fn id2_c12d_build_gives_the_image_adapter_only_with_a_model_key() {
+fn id2_c12d_build_gives_the_image_adapter_for_openai_without_reading_the_key() {
     let h = Harness::new();
+    h.app
+        .secrets
+        .set(psm_research::service::MODEL_ACCOUNT, "")
+        .unwrap();
+    let reads = h.app.secrets.get_count();
     let settings = psm_research::config::ResearchSettings::default();
     let built = psm_research::adapters::build(
         &settings,
@@ -634,12 +639,11 @@ fn id2_c12d_build_gives_the_image_adapter_only_with_a_model_key() {
         built.image.as_ref().map(|p| p.id()),
         Some("openai".to_owned())
     );
-    h.app
-        .secrets
-        .set(psm_research::service::MODEL_ACCOUNT, "")
-        .unwrap();
+    assert_eq!(h.app.secrets.get_count(), reads, "build reads no secret");
+    let mut other = psm_research::config::ResearchSettings::default();
+    other.providers.model = "nope".into();
     let built = psm_research::adapters::build(
-        &settings,
+        &other,
         h.app.secrets.clone() as Arc<dyn SecretStore>,
         h.files(),
         h.waiter(),

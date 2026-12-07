@@ -48,13 +48,9 @@ pub fn build(
             files.clone(),
         )) as Arc<dyn ModelProvider>
     });
-    let image = (ids.model == DEFAULT_MODEL_PROVIDER
-        && secrets
-            .get(crate::service::MODEL_ACCOUNT)
-            .ok()
-            .flatten()
-            .is_some_and(|s| !s.trim().is_empty()))
-    .then(|| {
+    // The key is read at the call (and by the run's gate), never here: building runs at app open,
+    // which reads no Keychain secret (P50 C5(e)).
+    let image = (ids.model == DEFAULT_MODEL_PROVIDER).then(|| {
         Arc::new(openai::OpenAiImages::new(
             client(timeouts.model, AddressGuard::Any),
             secrets.clone(),
