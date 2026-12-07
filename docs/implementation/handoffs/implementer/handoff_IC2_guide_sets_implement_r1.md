@@ -137,7 +137,7 @@ outside this plan's perimeter, named under Stamp.
 1. U1 `44943711`
 2. U2 `173a1725`
 3. U3 `f1d1e45b`
-4. Close: see the final commit that adds this handoff (subject `CHECKPOINT (not approved): IC2 guide sets close`)
+4. Close `6410660d` (this handoff, tracker, review log, re-derived label lists)
 
 ## Stamp
 
