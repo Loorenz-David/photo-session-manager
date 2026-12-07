@@ -93,7 +93,14 @@ pub fn may_start(input: &StartInput) -> MayStart {
         input.trigger,
         RunTrigger::Manual | RunTrigger::Look | RunTrigger::Write
     );
-    if input.blocked {
+    if input.trigger == RunTrigger::Illustrate {
+        // ID2 (DI5.3): one run app-wide only; no prerequisite, day limit or source wait.
+        if input.any_running {
+            MayStart::OtherRunning
+        } else {
+            MayStart::Yes
+        }
+    } else if input.blocked {
         MayStart::Blocked
     } else if input.any_running {
         MayStart::OtherRunning
@@ -120,7 +127,7 @@ pub fn start_order(queued: &[(RunTrigger, i64, i64)]) -> Vec<i64> {
         (
             !matches!(
                 trigger,
-                RunTrigger::Manual | RunTrigger::Write | RunTrigger::Look
+                RunTrigger::Manual | RunTrigger::Write | RunTrigger::Look | RunTrigger::Illustrate
             ),
             *queued_at,
             *id,
@@ -306,6 +313,26 @@ mod tests {
             (RunTrigger::Look, 6, 4),
         ];
         assert_eq!(start_order(&queued), vec![2, 4, 3, 1]);
+    }
+
+    #[test]
+    fn id2_c14_illustrate_ignores_prerequisites_and_day_limit_waits_for_running() {
+        let mut input = ready(RunTrigger::Illustrate);
+        input.blocked = true;
+        input.day_limit_reached = true;
+        input.with_source = 0;
+        input.without_source = 2;
+        input.since_change_ms = 0;
+        assert_eq!(may_start(&input), MayStart::Yes);
+        input.any_running = true;
+        assert_eq!(may_start(&input), MayStart::OtherRunning);
+        let queued = vec![
+            (RunTrigger::Arranged, 1, 1),
+            (RunTrigger::Illustrate, 9, 2),
+            (RunTrigger::Auto, 2, 3),
+            (RunTrigger::Manual, 5, 4),
+        ];
+        assert_eq!(start_order(&queued), vec![4, 2, 1, 3]);
     }
 
     #[test]

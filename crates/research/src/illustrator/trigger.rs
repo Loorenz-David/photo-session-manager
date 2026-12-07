@@ -1,0 +1,307 @@
+//! When an `illustrate` run is queued (master plan illustrator §5 DI5.1, DI5.2): the scan of
+//! noted sessions on every runner turn, the source photo of each guide view's container, the
+//! quiet timer, and the one-run-per-(item, photo) insert.
+
+use std::collections::{BTreeSet, HashMap};
+
+use psm_core::{
+    Error, Result,
+    domain::dimension_guide::DimensionGuide,
+    ports::store::{Store, StoreTx},
+    services::template_placement::session_view_at,
+};
+use rusqlite::params;
+use serde_json::json;
+
+use super::{IllustratorJob, LOG, RunKind, SNAPSHOT_KEY};
+use crate::{
+    domain::{RunState, RunTrigger},
+    images::source,
+    service::ResearchService,
+    store::{self, NewRun, RunRow},
+};
+
+/// The illustrator's in-memory state (DI5.2): sessions noted since the last turn (with the
+/// instant they were noted) and the pending quiet timers per (session, source photo).
+#[derive(Debug, Default)]
+pub struct IllustratorLive {
+    pub noted: HashMap<i64, i64>,
+    pub quiet: HashMap<(i64, i64), i64>,
+    pub scanned_once: bool,
+}
+
+/// The job of a queued or running `illustrate` run, from its settings snapshot (queued: the job
+/// alone under `illustrator`; started: the whole config, whose `illustrator` is the job).
+pub fn job_of(run: &RunRow) -> Option<IllustratorJob> {
+    let text = run.settings_snapshot.as_deref()?;
+    let value: serde_json::Value = serde_json::from_str(text).ok()?;
+    serde_json::from_value(value.get(SNAPSHOT_KEY)?.clone()).ok()
+}
+
+/// The queued or running `illustrate` runs of a session (or app-wide).
+pub(crate) fn open_runs(conn: &rusqlite::Connection, session: Option<i64>) -> Result<Vec<RunRow>> {
+    Ok(store::illustrate_runs(conn, session)?
+        .into_iter()
+        .filter(|r| matches!(r.state, RunState::Queued | RunState::Running))
+        .collect())
+}
+
+impl ResearchService {
+    /// A session's photos, values or placement may have changed: the next runner turn scans it
+    /// (DI5.2, DI5.7). Never fails; cheap (in memory).
+    pub fn illustrator_noted(&self, session_id: i64) {
+        let now = self.clock.now_ms();
+        if let Ok(mut state) = self.state.lock() {
+            state.illustrator.noted.entry(session_id).or_insert(now);
+        }
+    }
+
+    pub(crate) fn item_type(&self, item_id: i64) -> Result<String> {
+        Ok(Store::item(self.store.as_ref(), item_id)?.item_type)
+    }
+
+    /// Each container of the session's template → the photo placed in it now (DI5.2: the
+    /// template view's `slot` = the container's `final_no`), or `None`.
+    pub(crate) fn container_sources(&self, session_id: i64) -> Result<HashMap<i64, Option<i64>>> {
+        let view = session_view_at(self.store.as_ref(), self.clock.now_ms(), session_id)?;
+        Ok(view
+            .containers
+            .iter()
+            .map(|c| {
+                let photo = view
+                    .photos
+                    .iter()
+                    .find(|p| p.slot == Some(c.final_no))
+                    .map(|p| p.photo_id);
+                (c.id, photo)
+            })
+            .collect())
+    }
+
+    /// DI5.1: queues one `illustrate` run, unless one is already queued or running for (item,
+    /// photo) (the check and the insert share one transaction). Returns the run's id, or `None`
+    /// when refused (logged).
+    pub(crate) fn queue_illustrate(
+        &self,
+        session_id: i64,
+        item_id: i64,
+        job: IllustratorJob,
+    ) -> Result<Option<i64>> {
+        let now = self.clock.now_ms();
+        let snapshot = json!({ SNAPSHOT_KEY: job }).to_string();
+        let id = self.store.research_transaction(|tx| {
+            let conn = tx.conn();
+            let busy = store::illustrate_runs(conn, None)?.into_iter().any(|r| {
+                r.item_id == item_id
+                    && matches!(r.state, RunState::Queued | RunState::Running)
+                    && job_of(&r).is_some_and(|j| j.photo_id == job.photo_id)
+            });
+            if busy {
+                return Ok(None);
+            }
+            let id = store::insert_run(
+                conn,
+                &NewRun {
+                    item_id,
+                    session_id,
+                    trigger: RunTrigger::Illustrate,
+                    state: RunState::Queued,
+                    queued_at: now,
+                    started_at: None,
+                    settings_snapshot: None,
+                    form_snapshot: None,
+                    input_snapshot: None,
+                },
+            )?;
+            conn.execute(
+                "UPDATE research_runs SET settings_snapshot=?1 WHERE id=?2",
+                params![snapshot, id],
+            )
+            .map_err(store::db)?;
+            Ok(Some(id))
+        })?;
+        let kind = store::name_of(&job.kind);
+        match id {
+            Some(id) => {
+                tracing::info!(
+                    target: LOG,
+                    "illustrator.queued run={id} session={session_id} photo={} kind={kind}",
+                    job.photo_id
+                );
+                self.changed(session_id);
+            }
+            None => tracing::info!(
+                target: LOG,
+                "illustrator.queue_refused session={session_id} photo={} kind={kind} reason=busy",
+                job.photo_id
+            ),
+        }
+        Ok(id)
+    }
+
+    /// DI5.2 (and DI5.6, DI5.7 from ID2·U4): one runner turn's scan of the noted sessions, the
+    /// sessions with a quiet timer, and on the first turn every session.
+    pub fn illustrator_scan(&self) -> Result<()> {
+        let now = self.clock.now_ms();
+        let (noted, timers, first) = {
+            let mut state = self
+                .state
+                .lock()
+                .map_err(|e| Error::InvalidData(e.to_string()))?;
+            let live = &mut state.illustrator;
+            let first = !live.scanned_once;
+            live.scanned_once = true;
+            let noted = std::mem::take(&mut live.noted);
+            let timers: BTreeSet<i64> = live.quiet.keys().map(|(s, _)| *s).collect();
+            (noted, timers, first)
+        };
+        let mut sessions: BTreeSet<i64> = noted.keys().copied().chain(timers).collect();
+        if first {
+            let all: Vec<i64> = self.store.research_transaction(|tx| {
+                let mut stmt = tx
+                    .conn()
+                    .prepare("SELECT id FROM sessions WHERE item_id IS NOT NULL ORDER BY id")
+                    .map_err(store::db)?;
+                let rows = stmt
+                    .query_map([], |r| r.get(0))
+                    .map_err(store::db)?
+                    .collect::<rusqlite::Result<Vec<i64>>>()
+                    .map_err(store::db)?;
+                Ok(rows)
+            })?;
+            sessions.extend(all);
+        }
+        for session_id in sessions {
+            let noted_at = noted.get(&session_id).copied().unwrap_or(now);
+            if let Err(error) = self.scan_session(session_id, noted_at, now) {
+                tracing::warn!(target: LOG, session_id, %error, "illustrator: session not scanned");
+            }
+        }
+        Ok(())
+    }
+
+    /// The session's guide, when its item type has a view with a container.
+    fn session_guide(&self, session_id: i64) -> Result<Option<(i64, DimensionGuide)>> {
+        let item = self
+            .store
+            .research_transaction(|tx| Ok(tx.session(session_id).ok().and_then(|s| s.item_id)))?;
+        let Some(item_id) = item else {
+            return Ok(None);
+        };
+        let guide = self.store.dimension_guide_get(&self.item_type(item_id)?)?;
+        if guide.views.iter().all(|v| v.container_id.is_none()) {
+            return Ok(None);
+        }
+        Ok(Some((item_id, guide)))
+    }
+
+    fn scan_session(&self, session_id: i64, noted_at: i64, now: i64) -> Result<()> {
+        let Some((item_id, guide)) = self.session_guide(session_id)? else {
+            self.clear_timers(session_id, &[])?;
+            return Ok(());
+        };
+        let sources = self.container_sources(session_id)?;
+        let settings = self.illustrator_settings();
+        let candidates = self.store.research_transaction(|tx| {
+            let conn = tx.conn();
+            let rows = store::illustrations(conn, session_id)?;
+            let open = open_runs(conn, Some(session_id))?;
+            let mut out: Vec<i64> = Vec::new();
+            for view in &guide.views {
+                let Some(container) = view.container_id else {
+                    continue;
+                };
+                let Some(photo) = sources.get(&container).copied().flatten() else {
+                    continue;
+                };
+                if out.contains(&photo) {
+                    continue;
+                }
+                // At least one view of that container not removed (no row: not removed).
+                let any_open = guide
+                    .views
+                    .iter()
+                    .filter(|v| v.container_id == Some(container))
+                    .any(|v| {
+                        rows.iter().find(|r| r.view_id == v.id).is_none_or(|r| {
+                            r.state != psm_core::domain::illustration::IllustrationState::Removed
+                        })
+                    });
+                let ready = source(tx, photo)?.is_some();
+                let drawn = store::latest_drawing(conn, session_id, photo)?.is_some();
+                let busy = open
+                    .iter()
+                    .any(|r| job_of(r).is_some_and(|j| j.photo_id == photo));
+                if any_open && ready && !drawn && !busy {
+                    out.push(photo);
+                }
+            }
+            Ok(out)
+        })?;
+        self.clear_timers(session_id, &candidates)?;
+        if !settings.auto {
+            return Ok(());
+        }
+        let quiet_ms = i64::from(settings.quiet_seconds).saturating_mul(1_000);
+        for photo in candidates {
+            let since = {
+                let mut state = self
+                    .state
+                    .lock()
+                    .map_err(|e| Error::InvalidData(e.to_string()))?;
+                *state
+                    .illustrator
+                    .quiet
+                    .entry((session_id, photo))
+                    .or_insert(noted_at)
+            };
+            if quiet_elapsed(since, now, quiet_ms) {
+                self.state
+                    .lock()
+                    .map_err(|e| Error::InvalidData(e.to_string()))?
+                    .illustrator
+                    .quiet
+                    .remove(&(session_id, photo));
+                self.queue_illustrate(
+                    session_id,
+                    item_id,
+                    IllustratorJob {
+                        photo_id: photo,
+                        kind: RunKind::Draw,
+                        note: None,
+                    },
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Drops the session's quiet timers whose photo is no longer a candidate.
+    fn clear_timers(&self, session_id: i64, keep: &[i64]) -> Result<()> {
+        self.state
+            .lock()
+            .map_err(|e| Error::InvalidData(e.to_string()))?
+            .illustrator
+            .quiet
+            .retain(|(s, p), _| *s != session_id || keep.contains(p));
+        Ok(())
+    }
+}
+
+/// DI5.2's quiet rule: a candidate queues once `quiet_ms` have passed since its timer started.
+pub fn quiet_elapsed(since_ms: i64, now_ms: i64, quiet_ms: i64) -> bool {
+    now_ms.saturating_sub(since_ms) >= quiet_ms
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quiet_timer_rule() {
+        assert!(!quiet_elapsed(1_000, 1_500, 1_000));
+        assert!(quiet_elapsed(1_000, 2_000, 1_000));
+        assert!(quiet_elapsed(1_000, 2_100, 1_000));
+        assert!(quiet_elapsed(1_000, 1_000, 0));
+    }
+}

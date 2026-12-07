@@ -298,8 +298,11 @@ impl SettingsSetContext {
             .map_err(|e| psm_core::Error::InvalidValue(e.to_string()))?;
         if let Some(integration) = settings.integration_settings()? {
             if !integration.dimension_illustrations_key.is_empty()
-                && integration.dimension_illustrations_key == integration.condition_photos_key {
-                return Err(psm_core::Error::InvalidValue("dimension_illustrations_key".into()));
+                && integration.dimension_illustrations_key == integration.condition_photos_key
+            {
+                return Err(psm_core::Error::InvalidValue(
+                    "dimension_illustrations_key".into(),
+                ));
             }
             psm_infra::logging::add_secret(&integration.client_secret);
         }
@@ -2064,7 +2067,11 @@ fn build_research(parts: ResearchParts<'_>) -> Result<Arc<ResearchWiring>> {
         },
         illustrator_settings: {
             let paths = parts.paths.clone();
-            Arc::new(move || Settings::open(&paths).ok().and_then(|settings| settings.illustrator))
+            Arc::new(move || {
+                Settings::open(&paths)
+                    .ok()
+                    .and_then(|settings| settings.illustrator)
+            })
         },
         cutout: Arc::new(psm_illustrate::vision::VisionCutout),
         events: parts.events.clone(),

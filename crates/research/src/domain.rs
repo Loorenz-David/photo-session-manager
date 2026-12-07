@@ -236,6 +236,10 @@ pub enum RunTrigger {
     /// W2 (WC3): a **writer** run: one text call (two with a rewrite), no photo. Not one of the
     /// session's research runs (WC1.9); started like `manual`, without the source wait.
     Write,
+    /// ID2 (DI5.1): an **illustrator** run for one source photo of a session (kind draw,
+    /// correct or place in its snapshot). Not one of the session's research runs; it shares the
+    /// research runner (one run at a time app-wide) and starts in tier 0.
+    Illustrate,
 }
 
 stored_names!(RunTrigger {
@@ -246,6 +250,7 @@ stored_names!(RunTrigger {
     Browse => "browse",
     Look => "look",
     Write => "write",
+    Illustrate => "illustrate",
 });
 
 impl RunTrigger {

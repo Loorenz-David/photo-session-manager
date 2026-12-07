@@ -12,8 +12,10 @@ fn research_handle(a: &TestApp) -> *const () {
 fn id2_c7c_illustrator_slot_is_patched_field_by_field_without_a_rebuild() {
     let mut a = TestApp::with_research().unwrap();
     let before = research_handle(&a);
-    a.settings_set(&json!({"illustrator": {"auto": false}})).unwrap();
-    a.settings_set(&json!({"illustrator": {"needs_approval": false}})).unwrap();
+    a.settings_set(&json!({"illustrator": {"auto": false}}))
+        .unwrap();
+    a.settings_set(&json!({"illustrator": {"needs_approval": false}}))
+        .unwrap();
     assert_eq!(
         Settings::open(&a.app.paths).unwrap().illustrator,
         Some(json!({"auto": false, "needs_approval": false}))
@@ -32,15 +34,24 @@ fn integration(drawings_key: &str) -> serde_json::Value {
 #[test]
 fn id2_c7d_drawings_key_is_stored_and_refused_when_equal_to_condition_photos() {
     let mut a = TestApp::new().unwrap();
-    a.settings_set(&integration("custom.test_illustration_drawings")).unwrap();
+    a.settings_set(&integration("custom.test_illustration_drawings"))
+        .unwrap();
     let read = a.app.settings_get().unwrap();
     assert_eq!(
         read["integration"]["dimension_illustrations_key"],
         json!("custom.test_illustration_drawings")
     );
-    let error = a.settings_set(&integration("custom.damage_report")).unwrap_err();
-    assert!(matches!(error, psm_core::Error::InvalidValue(_)), "{error:?}");
-    assert!(error.to_string().contains("dimension_illustrations_key"), "{error}");
+    let error = a
+        .settings_set(&integration("custom.damage_report"))
+        .unwrap_err();
+    assert!(
+        matches!(error, psm_core::Error::InvalidValue(_)),
+        "{error:?}"
+    );
+    assert!(
+        error.to_string().contains("dimension_illustrations_key"),
+        "{error}"
+    );
     assert_eq!(
         Settings::open(&a.app.paths).unwrap().integration.unwrap()["dimension_illustrations_key"],
         json!("custom.test_illustration_drawings")

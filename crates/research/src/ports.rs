@@ -49,6 +49,8 @@ pub struct ModelReply {
 
 #[derive(Debug, Clone)]
 pub struct ImageEditRequest {
+    /// The unit the call belongs to (`style:1`, `style:2`).
+    pub unit_key: String,
     pub photo: ResearchImage,
     pub examples: Vec<String>,
     pub prompt: String,

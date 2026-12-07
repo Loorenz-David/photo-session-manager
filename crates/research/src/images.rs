@@ -82,30 +82,56 @@ impl ResearchImage {
 
     /// A cropped, metadata-free copy of this research copy, stored by SHA. The box is normalised
     /// in the source image; the original photo identity stays attached for the outbound check.
-    #[allow(dead_code)] // ID2·U3: the illustrator's style input.
-    pub(crate) fn crop_of(&self, rect: Rect, files: &ResearchFiles, long_edge: u32) -> Result<Self> {
+    pub(crate) fn crop_of(
+        &self,
+        rect: Rect,
+        files: &ResearchFiles,
+        long_edge: u32,
+    ) -> Result<Self> {
         use image::{GenericImageView, ImageEncoder};
-        let source = image::open(&self.path).map_err(|e| psm_core::Error::InvalidData(e.to_string()))?;
-        let (w,h) = source.dimensions();
-        let x = (rect.x.clamp(0.0,1.0)*f64::from(w)).floor() as u32;
-        let y = (rect.y.clamp(0.0,1.0)*f64::from(h)).floor() as u32;
-        let cw = ((rect.w.clamp(0.0,1.0)*f64::from(w)).ceil() as u32).max(1).min(w.saturating_sub(x));
-        let ch = ((rect.h.clamp(0.0,1.0)*f64::from(h)).ceil() as u32).max(1).min(h.saturating_sub(y));
-        let crop = source.crop_imm(x,y,cw,ch);
+        let source =
+            image::open(&self.path).map_err(|e| psm_core::Error::InvalidData(e.to_string()))?;
+        let (w, h) = source.dimensions();
+        let x = (rect.x.clamp(0.0, 1.0) * f64::from(w)).floor() as u32;
+        let y = (rect.y.clamp(0.0, 1.0) * f64::from(h)).floor() as u32;
+        let cw = ((rect.w.clamp(0.0, 1.0) * f64::from(w)).ceil() as u32)
+            .max(1)
+            .min(w.saturating_sub(x));
+        let ch = ((rect.h.clamp(0.0, 1.0) * f64::from(h)).ceil() as u32)
+            .max(1)
+            .min(h.saturating_sub(y));
+        let crop = source.crop_imm(x, y, cw, ch);
         let edge = cw.max(ch);
         let crop = if edge > long_edge {
-            crop.resize((cw as u64 * long_edge as u64 / edge as u64) as u32,
-                (ch as u64 * long_edge as u64 / edge as u64) as u32, image::imageops::FilterType::Lanczos3)
-        } else { crop };
+            crop.resize(
+                (cw as u64 * long_edge as u64 / edge as u64) as u32,
+                (ch as u64 * long_edge as u64 / edge as u64) as u32,
+                image::imageops::FilterType::Lanczos3,
+            )
+        } else {
+            crop
+        };
         let rgb = crop.to_rgb8();
         let mut bytes = Vec::new();
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, 92)
-            .write_image(&rgb, rgb.width(), rgb.height(), image::ExtendedColorType::Rgb8)
+            .write_image(
+                &rgb,
+                rgb.width(),
+                rgb.height(),
+                image::ExtendedColorType::Rgb8,
+            )
             .map_err(|e| psm_core::Error::InvalidData(e.to_string()))?;
         let sha256 = files.put(&bytes)?;
         let path = files.path(&sha256);
-        Ok(Self { photo_id: self.photo_id, sha256, long_edge: crop.width().max(crop.height()), path,
-            bytes_len: bytes.len() as u64, source_gen: self.source_gen, composition_rev: self.composition_rev })
+        Ok(Self {
+            photo_id: self.photo_id,
+            sha256,
+            long_edge: crop.width().max(crop.height()),
+            path,
+            bytes_len: bytes.len() as u64,
+            source_gen: self.source_gen,
+            composition_rev: self.composition_rev,
+        })
     }
 }
 
@@ -217,11 +243,22 @@ impl ResearchImages {
         self.render_kind(photo_id, run_id, long_edge, false)
     }
 
-    pub fn render_whole(&self, photo_id: i64, run_id: i64, long_edge: u32) -> std::result::Result<ResearchImage, NoSource> {
+    pub fn render_whole(
+        &self,
+        photo_id: i64,
+        run_id: i64,
+        long_edge: u32,
+    ) -> std::result::Result<ResearchImage, NoSource> {
         self.render_kind(photo_id, run_id, long_edge, true)
     }
 
-    fn render_kind(&self, photo_id: i64, run_id: i64, long_edge: u32, whole: bool) -> std::result::Result<ResearchImage, NoSource> {
+    fn render_kind(
+        &self,
+        photo_id: i64,
+        run_id: i64,
+        long_edge: u32,
+        whole: bool,
+    ) -> std::result::Result<ResearchImage, NoSource> {
         let failed = |e: psm_core::Error| NoSource::Failed(e.to_string());
         let found = self
             .store
@@ -253,10 +290,27 @@ impl ResearchImages {
             return Ok(copy.clone());
         }
         let temp = self.files.temp_path().map_err(failed)?;
-        let values = if whole { CompositionValues { kind: CompositionKind::Normal, shape: Shape::Original,
-            orientation: Orientation::Named, quarter_turns: 0, flip: Flip::None, straighten: 0.0,
-            rect: Rect { x: 0.0, y: 0.0, w: 1.0, h: 1.0 } } } else { values_of(&composition) };
-        let rendered = self.imaging.render_research(&preview, &values, long_edge, &temp);
+        let values = if whole {
+            CompositionValues {
+                kind: CompositionKind::Normal,
+                shape: Shape::Original,
+                orientation: Orientation::Named,
+                quarter_turns: 0,
+                flip: Flip::None,
+                straighten: 0.0,
+                rect: Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    w: 1.0,
+                    h: 1.0,
+                },
+            }
+        } else {
+            values_of(&composition)
+        };
+        let rendered = self
+            .imaging
+            .render_research(&preview, &values, long_edge, &temp);
         if let Err(error) = rendered {
             let _ = std::fs::remove_file(&temp);
             return Err(failed(error));

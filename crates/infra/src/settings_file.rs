@@ -245,7 +245,10 @@ impl std::fmt::Debug for IntegrationSettings {
             .field("client_id", &self.client_id)
             .field("client_secret", &"<redacted>")
             .field("condition_photos_key", &self.condition_photos_key)
-            .field("dimension_illustrations_key", &self.dimension_illustrations_key)
+            .field(
+                "dimension_illustrations_key",
+                &self.dimension_illustrations_key,
+            )
             .finish()
     }
 }

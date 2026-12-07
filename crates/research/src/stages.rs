@@ -591,6 +591,10 @@ pub(crate) fn execute(svc: &ResearchService, run_id: i64) -> Result<ExecuteOutco
         return Ok(ExecuteOutcome::NotRunning);
     }
     svc.gateway.close_open_calls(run.id)?;
+    // ID2 (DI5.4): an illustrate run has its own units.
+    if run.trigger == RunTrigger::Illustrate {
+        return crate::illustrator::run::execute(svc, run);
+    }
     // W2: a writer run has one call (two with a rewrite) and reuses nothing.
     if run.trigger == RunTrigger::Write {
         let ctx = Ctx {

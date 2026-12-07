@@ -16,8 +16,8 @@ use crate::{
     domain::{CallFailure, FailureKind, Stage},
     images::ResearchImage,
     ports::{
-        Exchange, ImageEditProvider, ImageEditReply, ImageEditRequest, ModelProvider, ModelReply, ModelRequest, PageReader, PageReply, SearchCandidate,
-        SearchReply, VisualSearchProvider,
+        Exchange, ImageEditProvider, ImageEditReply, ImageEditRequest, ModelProvider, ModelReply,
+        ModelRequest, PageReader, PageReply, SearchCandidate, SearchReply, VisualSearchProvider,
     },
 };
 
@@ -627,35 +627,75 @@ pub struct FakeImageEdit {
     core: Core<ImageEditScript>,
 }
 impl Default for FakeImageEdit {
-    fn default() -> Self { Self { core: Core::new() } }
+    fn default() -> Self {
+        Self { core: Core::new() }
+    }
 }
 impl FakeImageEdit {
     pub const ID: &'static str = "fake-image-edit";
+    /// The reply of every unit that has none of its own.
     pub fn reply(&self, png: Vec<u8>, usage: Option<Vec<(String, i64)>>) {
-        self.core.reply("style".into(), ImageEditScript { png, usage });
+        self.core
+            .reply("style".into(), ImageEditScript { png, usage });
     }
-    pub fn fault(&self, failure: CallFailure) { self.core.fault(None, failure); }
-    pub fn fault_for(&self, failure: CallFailure) { self.fault(failure); }
-    pub fn requests(&self) -> Vec<FakeCall> { self.core.requests() }
+    /// The reply of one unit (`style:2`).
+    pub fn reply_for(&self, unit_key: &str, png: Vec<u8>, usage: Option<Vec<(String, i64)>>) {
+        self.core
+            .reply(unit_key.into(), ImageEditScript { png, usage });
+    }
+    /// A fault for the next call of any unit.
+    pub fn fault(&self, failure: CallFailure) {
+        self.core.fault(None, failure);
+    }
+    /// A fault for the next call (kept for the ID2·U2 tests: any unit).
+    pub fn fault_for(&self, failure: CallFailure) {
+        self.fault(failure);
+    }
+    /// A fault for the next call of one unit.
+    pub fn fault_unit(&self, unit_key: &str, failure: CallFailure) {
+        self.core.fault(Some(unit_key.into()), failure);
+    }
+    pub fn requests(&self) -> Vec<FakeCall> {
+        self.core.requests()
+    }
     pub fn before_call(&self, hook: impl FnMut(&FakeCall) + Send + 'static) {
         self.core.set_hook(Box::new(hook));
     }
+    pub fn clear_before_call(&self) {
+        self.core.clear_hook();
+    }
 }
 impl ImageEditProvider for FakeImageEdit {
-    fn id(&self) -> String { Self::ID.into() }
+    fn id(&self) -> String {
+        Self::ID.into()
+    }
     fn edit(&self, request: &ImageEditRequest) -> Result<ImageEditReply, CallFailure> {
         let call = FakeCall {
-            port: "image", stage: Some(Stage::Style), unit_key: "style".into(),
+            port: "image",
+            stage: Some(Stage::Style),
+            unit_key: request.unit_key.clone(),
             images: vec![(request.photo.sha256().into(), request.photo.long_edge())],
-            listing_images: request.examples.clone(), drawings: Vec::new(),
+            listing_images: request.examples.clone(),
+            drawings: Vec::new(),
             input: json!({ "prompt": request.prompt, "quality": request.quality }),
-            language: String::new(), model: request.model.clone(), url: None,
+            language: String::new(),
+            model: request.model.clone(),
+            url: None,
         };
-        let script = self.core.arrive(call, "style")?.ok_or_else(|| status(400, "no image-edit reply scripted"))?;
+        let script = self
+            .core
+            .arrive(call, &request.unit_key)?
+            .or_else(|| self.core.scripted("style"))
+            .ok_or_else(|| status(400, "no image-edit reply scripted"))?;
         let sha = crate::files::sha256_hex(&script.png);
-        Ok(ImageEditReply { png: script.png, usage: script.usage,
-            exchange: Exchange { request: json!({ "photo": { "image_sha256": request.photo.sha256() },
+        Ok(ImageEditReply {
+            png: script.png,
+            usage: script.usage,
+            exchange: Exchange {
+                request: json!({ "photo": { "image_sha256": request.photo.sha256() },
                 "examples": request.examples.iter().map(|s| json!({ "image_sha256": s })).collect::<Vec<_>>() }),
-                response: json!({ "image_sha256": sha }) } })
+                response: json!({ "image_sha256": sha }),
+            },
+        })
     }
 }

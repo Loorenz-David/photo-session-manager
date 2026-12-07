@@ -3061,6 +3061,12 @@ impl<R: tauri::Runtime> EventSink for TauriEvents<R> {
                     .app
                     .emit("research_changed", SessionChangedPayload { session_id });
             }
+            AppEvent::IllustrationsChanged { session_id } => {
+                let _ = self.app.emit(
+                    "illustrations_changed",
+                    SessionChangedPayload { session_id },
+                );
+            }
             AppEvent::CameraStatusChanged { status } => {
                 let link = self
                     .app

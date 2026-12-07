@@ -23,7 +23,10 @@ use crate::{
     domain::{CallFailure, CallState, ErrorClass, RunState, Stage},
     files::ResearchFiles,
     images::{ResearchImage, eligible},
-    ports::{ImageEditReply, ImageEditRequest, ModelReply, ModelRequest, PageReply, Providers, SearchReply},
+    ports::{
+        ImageEditReply, ImageEditRequest, ModelReply, ModelRequest, PageReply, Providers,
+        SearchReply,
+    },
     rules::{
         calls::{CallAction, Redacted, action, classify, redact},
         cost::{NextCall, call_cost, next_call},
@@ -200,8 +203,13 @@ impl CallGateway {
                 m.effort.clone(),
             ),
             CallRequest::ImageEdit(edit) => (
-                self.providers.image.as_ref().map(|p| p.id()).unwrap_or_default(),
-                edit.model.clone(), String::new(),
+                self.providers
+                    .image
+                    .as_ref()
+                    .map(|p| p.id())
+                    .unwrap_or_default(),
+                edit.model.clone(),
+                String::new(),
             ),
             CallRequest::Search(_) => (
                 self.providers

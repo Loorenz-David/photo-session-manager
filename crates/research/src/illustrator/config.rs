@@ -13,7 +13,10 @@ pub struct StyleSettings {
 }
 impl Default for StyleSettings {
     fn default() -> Self {
-        Self { instruction: psm_illustrate::ports::STYLE_INSTRUCTION.into(), examples: Vec::new() }
+        Self {
+            instruction: psm_illustrate::ports::STYLE_INSTRUCTION.into(),
+            examples: Vec::new(),
+        }
     }
 }
 
@@ -24,7 +27,12 @@ pub struct ImageModel {
     pub quality: String,
 }
 impl Default for ImageModel {
-    fn default() -> Self { Self { model: "gpt-image-2".into(), quality: "medium".into() } }
+    fn default() -> Self {
+        Self {
+            model: "gpt-image-2".into(),
+            quality: "medium".into(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,7 +42,12 @@ pub struct TextModel {
     pub effort: String,
 }
 impl Default for TextModel {
-    fn default() -> Self { Self { model: "gpt-6.1-terra".into(), effort: "low".into() } }
+    fn default() -> Self {
+        Self {
+            model: "gpt-6.1-terra".into(),
+            effort: "low".into(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,21 +72,33 @@ pub struct IllustratorSettings {
 impl Default for IllustratorSettings {
     fn default() -> Self {
         let price = |unit: Option<&str>, rate: Option<&str>, fallback: Option<&str>| PriceRow {
-            provider: "openai".into(), model: "gpt-image-2".into(),
-            unit: unit.map(str::to_owned), usd_per_million: rate.map(str::to_owned),
+            provider: "openai".into(),
+            model: "gpt-image-2".into(),
+            unit: unit.map(str::to_owned),
+            usd_per_million: rate.map(str::to_owned),
             fallback_call_usd: fallback.map(str::to_owned),
         };
-        Self { auto: true, needs_approval: true, quiet_seconds: 1,
-            style: StyleSettings::default(), models: IllustratorModels::default(),
-            prices: vec![price(Some("input_token"), Some("8.00"), None),
+        Self {
+            auto: true,
+            needs_approval: true,
+            quiet_seconds: 1,
+            style: StyleSettings::default(),
+            models: IllustratorModels::default(),
+            prices: vec![
+                price(Some("input_token"), Some("8.00"), None),
                 price(Some("output_token"), Some("30.00"), None),
-                price(None, None, Some("0.10"))], max_corrections: 5 }
+                price(None, None, Some("0.10")),
+            ],
+            max_corrections: 5,
+        }
     }
 }
 impl IllustratorSettings {
     /// A damaged field is ignored independently; the other saved fields survive.
     pub fn from_slot(slot: Option<&Json>) -> Self {
-        let Some(Json::Object(given)) = slot else { return Self::default() };
+        let Some(Json::Object(given)) = slot else {
+            return Self::default();
+        };
         let mut merged = serde_json::to_value(Self::default()).unwrap();
         for (key, value) in given {
             if key == "style" || key == "models" {
@@ -84,29 +109,42 @@ impl IllustratorSettings {
                                 for (part, leaf) in parts {
                                     let mut trial = merged.clone();
                                     trial[key][field][part] = leaf.clone();
-                                    if serde_json::from_value::<Self>(trial.clone()).is_ok() { merged = trial; }
+                                    if serde_json::from_value::<Self>(trial.clone()).is_ok() {
+                                        merged = trial;
+                                    }
                                 }
                             }
                         } else {
                             let mut trial = merged.clone();
                             trial[key][field] = child.clone();
-                            if serde_json::from_value::<Self>(trial.clone()).is_ok() { merged = trial; }
+                            if serde_json::from_value::<Self>(trial.clone()).is_ok() {
+                                merged = trial;
+                            }
                         }
                     }
                 }
             } else {
-                let mut trial = merged.clone(); trial[key] = value.clone();
-                if serde_json::from_value::<Self>(trial.clone()).is_ok() { merged = trial; }
+                let mut trial = merged.clone();
+                trial[key] = value.clone();
+                if serde_json::from_value::<Self>(trial.clone()).is_ok() {
+                    merged = trial;
+                }
             }
         }
         serde_json::from_value(merged).unwrap_or_default()
     }
     pub fn validate(patch: &Json) -> Result<(), String> {
-        let Some(obj) = patch.as_object() else { return Err("illustrator must be an object".into()) };
-        if let Some(v) = obj.get("quiet_seconds") && !v.as_u64().is_some_and(|x| x <= 600) {
+        let Some(obj) = patch.as_object() else {
+            return Err("illustrator must be an object".into());
+        };
+        if let Some(v) = obj.get("quiet_seconds")
+            && !v.as_u64().is_some_and(|x| x <= 600)
+        {
             return Err("quiet_seconds must be 0–600".into());
         }
-        if let Some(v) = obj.get("max_corrections") && !v.as_u64().is_some_and(|x| x <= 20) {
+        if let Some(v) = obj.get("max_corrections")
+            && !v.as_u64().is_some_and(|x| x <= 20)
+        {
             return Err("max_corrections must be 0–20".into());
         }
         if let Some(examples) = obj.get("style").and_then(|style| style.get("examples"))
@@ -119,24 +157,40 @@ impl IllustratorSettings {
         if let Some(models) = obj.get("models") {
             for name in ["style", "check", "spots"] {
                 if let Some(model) = models.get(name) {
-                    if let Some(v) = model.get("model") && !v.as_str().is_some_and(|s| !s.trim().is_empty()) {
+                    if let Some(v) = model.get("model")
+                        && !v.as_str().is_some_and(|s| !s.trim().is_empty())
+                    {
                         return Err(format!("models.{name}.model must not be blank"));
                     }
                     if name == "style" {
-                        if let Some(v) = model.get("quality") && !matches!(v.as_str(), Some("low" | "medium" | "high")) {
+                        if let Some(v) = model.get("quality")
+                            && !matches!(v.as_str(), Some("low" | "medium" | "high"))
+                        {
                             return Err("models.style.quality must be low, medium or high".into());
                         }
-                    } else if let Some(v) = model.get("effort") && !matches!(v.as_str(), Some("none" | "minimal" | "low" | "medium" | "high" | "xhigh")) {
+                    } else if let Some(v) = model.get("effort")
+                        && !matches!(
+                            v.as_str(),
+                            Some("none" | "minimal" | "low" | "medium" | "high" | "xhigh")
+                        )
+                    {
                         return Err(format!("models.{name}.effort is invalid"));
                     }
                 }
             }
         }
         if let Some(v) = obj.get("prices") {
-            let Some(rows) = v.as_array() else { return Err("prices must be a list".into()) };
+            let Some(rows) = v.as_array() else {
+                return Err("prices must be a list".into());
+            };
             for row in rows {
                 for name in ["usd_per_million", "fallback_call_usd"] {
-                    if let Some(amount) = row.get(name).filter(|v| !v.is_null()) && amount.as_str().and_then(crate::rules::cost::parse_micro_usd).is_none() {
+                    if let Some(amount) = row.get(name).filter(|v| !v.is_null())
+                        && amount
+                            .as_str()
+                            .and_then(crate::rules::cost::parse_micro_usd)
+                            .is_none()
+                    {
                         return Err(format!("prices.{name} is invalid"));
                     }
                 }
@@ -152,12 +206,23 @@ mod tests {
     #[test]
     fn defaults_tolerant_read_and_validation() {
         let d = IllustratorSettings::default();
-        assert_eq!((d.auto, d.needs_approval, d.quiet_seconds, d.max_corrections), (true,true,1,5));
+        assert_eq!(
+            (d.auto, d.needs_approval, d.quiet_seconds, d.max_corrections),
+            (true, true, 1, 5)
+        );
         assert_eq!(d.models.style.model, "gpt-image-2");
         assert_eq!(d.models.check.model, "gpt-6.1-terra");
-        let got = IllustratorSettings::from_slot(Some(&serde_json::json!({"auto":false,"max_corrections":"five"})));
-        assert!(!got.auto); assert_eq!(got.max_corrections, 5);
-        for bad in [serde_json::json!({"models":{"style":{"quality":"ultra"}}}), serde_json::json!({"max_corrections":21}), serde_json::json!({"style":{"examples":["a","b","c","d"]}}), serde_json::json!({"models":{"check":{"model":""}}})] {
+        let got = IllustratorSettings::from_slot(Some(
+            &serde_json::json!({"auto":false,"max_corrections":"five"}),
+        ));
+        assert!(!got.auto);
+        assert_eq!(got.max_corrections, 5);
+        for bad in [
+            serde_json::json!({"models":{"style":{"quality":"ultra"}}}),
+            serde_json::json!({"max_corrections":21}),
+            serde_json::json!({"style":{"examples":["a","b","c","d"]}}),
+            serde_json::json!({"models":{"check":{"model":""}}}),
+        ] {
             assert!(IllustratorSettings::validate(&bad).is_err());
         }
     }

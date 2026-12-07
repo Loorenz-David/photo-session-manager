@@ -49,10 +49,18 @@ pub fn build(
         )) as Arc<dyn ModelProvider>
     });
     let image = (ids.model == DEFAULT_MODEL_PROVIDER
-        && secrets.get(crate::service::MODEL_ACCOUNT).ok().flatten().is_some_and(|s| !s.trim().is_empty()))
-        .then(|| Arc::new(openai::OpenAiImages::new(
-            client(timeouts.model, AddressGuard::Any), secrets.clone(), files.clone(),
-        )) as Arc<dyn ImageEditProvider>);
+        && secrets
+            .get(crate::service::MODEL_ACCOUNT)
+            .ok()
+            .flatten()
+            .is_some_and(|s| !s.trim().is_empty()))
+    .then(|| {
+        Arc::new(openai::OpenAiImages::new(
+            client(timeouts.model, AddressGuard::Any),
+            secrets.clone(),
+            files.clone(),
+        )) as Arc<dyn ImageEditProvider>
+    });
     let search = (ids.visual_search == DEFAULT_VISUAL_SEARCH_PROVIDER).then(|| {
         Arc::new(visual_search::SerpApiLens::new(
             client(timeouts.other, AddressGuard::Any),

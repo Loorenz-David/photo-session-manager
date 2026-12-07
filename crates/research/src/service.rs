@@ -122,9 +122,10 @@ pub struct ResearchService {
     pub(crate) settings: SettingsSource,
     pub(crate) writer_settings: SettingsSource,
     pub(crate) illustrator_settings: SettingsSource,
-    #[allow(dead_code)] // ID2·U3: the illustrator run's cut-out.
     pub(crate) cutout: Arc<dyn psm_illustrate::cutout::Cutout>,
     pub(crate) events: Arc<dyn EventSink>,
+    /// The app's data folder (the illustrator's files live under it).
+    pub(crate) data_dir: PathBuf,
     /// The launch instant: the last change of every session until one is seen (MC-A6).
     pub(crate) launched: Instant,
     pub(crate) state: std::sync::Mutex<crate::runs::LiveState>,
@@ -158,6 +159,7 @@ impl ResearchService {
             illustrator_settings: deps.illustrator_settings,
             cutout: deps.cutout,
             events: deps.events,
+            data_dir: deps.data_dir,
             state: std::sync::Mutex::new(crate::runs::LiveState::default()),
         };
         if let Err(error) = service.cancel_legacy_queued() {
@@ -172,7 +174,9 @@ impl ResearchService {
     }
 
     pub fn illustrator_settings(&self) -> crate::illustrator::config::IllustratorSettings {
-        crate::illustrator::config::IllustratorSettings::from_slot((self.illustrator_settings)().as_ref())
+        crate::illustrator::config::IllustratorSettings::from_slot(
+            (self.illustrator_settings)().as_ref(),
+        )
     }
 
     pub fn gateway(&self) -> &CallGateway {

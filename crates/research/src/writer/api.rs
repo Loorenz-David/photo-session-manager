@@ -193,8 +193,10 @@ impl ResearchService {
             .store
             .research_transaction(|tx| store::all_runs(tx.conn(), Some(session_id)))?;
         let research_busy = runs.iter().any(|r| {
-            !matches!(r.trigger, RunTrigger::Browse | RunTrigger::Write)
-                && matches!(r.state, RunState::Queued | RunState::Running)
+            !matches!(
+                r.trigger,
+                RunTrigger::Browse | RunTrigger::Write | RunTrigger::Illustrate
+            ) && matches!(r.state, RunState::Queued | RunState::Running)
         });
         let block = match item {
             None => Some(WriterBlock::NothingToWrite),

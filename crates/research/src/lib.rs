@@ -9,8 +9,8 @@ pub mod export;
 pub mod fakes;
 pub mod files;
 pub mod gateway;
-pub mod images;
 pub mod illustrator;
+pub mod images;
 /// The engine crate, re-exported for the illustrator's callers and the shared test harness.
 pub use psm_illustrate as illustrate;
 pub mod job;

@@ -77,7 +77,9 @@ impl OpenAiModel {
         } else {
             let mut input = request.input.clone();
             match input.as_object_mut() {
-                Some(object) => { object.insert("language".into(), json!(request.language)); }
+                Some(object) => {
+                    object.insert("language".into(), json!(request.language));
+                }
                 None => input = json!({ "input": input, "language": request.language }),
             }
             input.to_string()
@@ -102,8 +104,12 @@ impl OpenAiModel {
         }
         for sha in &request.drawings {
             let bytes = std::fs::read(self.files.path(sha)).map_err(|e| CallFailure {
-                sent: false, status: None, kind: FailureKind::Status, quota: false,
-                text: format!("drawing {sha} could not be read: {e}"), usage: None,
+                sent: false,
+                status: None,
+                kind: FailureKind::Status,
+                quota: false,
+                text: format!("drawing {sha} could not be read: {e}"),
+                usage: None,
             })?;
             sent.push(image_part(json!(data_url(&bytes))));
             recorded.push(image_part(json!({ "image_sha256": sha })));
