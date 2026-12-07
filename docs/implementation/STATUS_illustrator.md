@@ -65,4 +65,4 @@ edited by this track. Wake prompt: `docs/process/prompts/wake_orchestrator_illus
   feature is proven; decide on the backlog notes (ID2, ID3, ID4) in `docs/implementation/backlog_illustrator/`.
 
 ## Next command
-- none for the build. After the owner reviews: merge the pull request; corrections go on a new branch.
+- Pull request #35 open (2026-12-07 ~06:05; host gate: cargo 2983 passed, vitest 1341 passed, clippy/fmt/types clean). After the owner reviews: merge it; corrections go on a new branch.
