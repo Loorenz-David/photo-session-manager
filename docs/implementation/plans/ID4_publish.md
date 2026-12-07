@@ -282,3 +282,9 @@ On a test product only. In Shopify admin, a file-list field for products named, 
   capture holds no token or shop domain. **C5(a) open:** SV-8 was not captured, and the host's `~/.psm_shopify.env`
   names another store than the one holding the test field, so a host rerun stops the same way → owner card. Notes:
   `docs/implementation/backlog_illustrator/ID4_publish.md` (7).
+- 2026-12-07 orchestrator: **owner card 1 answered "a"** under the owner's overnight delegation. The orchestrator ran
+  SV-8 through the owner's Shopify connector on the store that holds `custom.test_illustration_drawings` (steps 1–6
+  and 8; no definition touched; all test records deleted): WebP staged as `image/webp`, PUT 200, `fileCreate` IMAGE →
+  READY `image/webp`, file-list value accepted and read back, CDN keeps transparency (WebP and PNG). Evidence in
+  `docs/intention/evidence/shopify_admin.md` §SV-8. **ID4·C5(a) closed.** Lesson: never send the staged target's
+  `acl` as `x-goog-acl` (unsigned → 400).

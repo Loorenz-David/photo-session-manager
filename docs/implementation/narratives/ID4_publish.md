@@ -89,3 +89,16 @@ is to record that once from the real shop before relying on it.
 - **c)** Accept WebP without the recorded check, and treat step 4 of "Try it yourself" as the proof.
 
 *Recommendation:* **a**. It is one run, needs no new field, and cleans up after itself.
+
+## Orchestrator addendum (2026-12-07, 05:45) — card 1 answered
+Answered **a**, under your overnight delegation, without changing the credentials file. I ran the check myself
+through your Shopify connection on Beyo Vintage, the shop that holds `custom.test_illustration_drawings`:
+- the engine's WebP was uploaded and became a ready `image/webp` file;
+- it was attached to the test field on a hidden draft product and read back unchanged;
+- Shopify's file host keeps its transparent background, both as WebP and as the PNG it serves to older browsers;
+- then the product and the file were deleted. The field itself was not touched.
+
+The evidence is in `docs/intention/evidence/shopify_admin.md` §SV-8. **Shopify accepts the drawings, so nothing from
+this milestone needs you.** For step 4 of "Try it yourself", the app's credentials point to your test store
+(`test-item-position-scanner`). Create a file-list field there to try publishing, or point the app at Beyo Vintage,
+where the test field already exists.

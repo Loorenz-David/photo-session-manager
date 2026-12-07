@@ -49,12 +49,20 @@ edited by this track. Wake prompt: `docs/process/prompts/wake_orchestrator_illus
     points lists only unplaced lines; line editor has no drag; needs-check band outline; broken thumbnail on a missing
     example copy; large view not modal). ID4 got two notes: probe environment = not a block; DTO-field fixture lesson.
 
+  - **ID4 APPROVED** (05:40, APPROVED_WITH_NOTES; Codex out at 04:48 → Opus implemented 04:49–05:34; 32 of 33 rows at
+    first review). Card 1 (SV-8 live WebP check: app credentials name the test store
+    `test-item-position-scanner`, the test field lives in Beyo Vintage) **answered "a" by the orchestrator**: ran SV-8
+    through the owner's Shopify connector on Beyo Vintage (webp READY, file-list accepted and read back, transparency
+    kept on CDN; draft product and file deleted; definition untouched) → C5(a) closed. Seven backlog notes in
+    `backlog_illustrator/ID4_publish.md` (notably: the confirmation counts drawings as sent when the field is missing).
+  - **All four milestones approved.** Next: closing gate on the host, then pull request to main.
+
 ## Run in flight
-- `tools/pipeline/run_phase.sh phase ID4_publish` started 2026-12-07 ~04:52 (background)
+- none
 
 ## Needs the owner
-- nothing
+- nothing blocking. Optional: remove the test metafields `custom.test_illustration_*` from Beyo Vintage once the
+  feature is proven; decide on the backlog notes (ID2, ID3, ID4) in `docs/implementation/backlog_illustrator/`.
 
 ## Next command
-- planner: `claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/illustrator_plan_r1.md`
-- then each milestone in order: `tools/pipeline/run_phase.sh phase <ID>` (ids in `phases_illustrator.txt`)
+- none for the build. After the owner reviews: merge the pull request; corrections go on a new branch.

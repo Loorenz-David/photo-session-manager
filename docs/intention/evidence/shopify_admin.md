@@ -330,7 +330,7 @@ Fixtures (sanitized with the probe's `Redactor`, each with a `source` line): `se
 `seo_read_after_update.json`, `seo_update_long_title.json`. The `userErrors` refusal used by W5·C5(b) is a declared
 synthetic edit of `seo_update_long_title` (only the `userErrors` array changed), since Shopify did not refuse.
 
-## SV-8 — WebP dimension drawings into a file list (ID4·U1, 2026-12-07): **not captured in the session (environment) — orchestrator runs it on the host**
+## SV-8 — WebP dimension drawings into a file list (ID4·U1, 2026-12-07): **captured by the orchestrator 2026-12-07 (see below)**
 
 **What happened.** `shopify_probe sv8` was run once from the ID4 implementer session with `~/.psm_shopify.env`. Its
 first request, the read of the test definition (`Sv8Definition`, `metafieldDefinitions(ownerType: PRODUCT, first: 5,
@@ -356,6 +356,34 @@ owner's `custom.damage_report` was not used as a substitute.
 7. A second `fileCreate` with the same filename, to record the uniquifier form on `.webp`.
 8. Cleanup: `metafieldsDelete` of the value, `fileDelete` of both files, `productDelete`, then a re-read of the
    definition to show it unchanged. It never touches a definition. It writes the note `sv8_summary`.
+
+**Captured by the orchestrator, 2026-12-07 05:41–05:44 (owner card 1 of ID4 review r1, answered "a" under the
+owner's overnight delegation).** Run through the owner's connected Shopify Admin connector against the store that holds
+the test field (the shop of 08D §15 (4); not the app's credentials file, which names a separate test store). Same
+shapes as the probe's steps 1–6 and 8; step 7 (the uniquifier on a second `.webp`) was not run.
+1. Definition read: `custom.test_illustration_drawings`, type `list.file_reference` (id …5228618). Unchanged at the end.
+2. WebP made by the engine: `psm_illustrate` `draw --drawing fixtures/drawings/sideboard_front.png` with
+   `{"lines": []}` → 16 054 bytes, `RIFF…WEBPVP8L` (lossless), RGBA, alpha range 0–255, named
+   `psm-probe-dim-01-ac9f9833ac32.webp`.
+3. `stagedUploadsCreate` `{resource: IMAGE, mimeType: "image/webp", httpMethod: PUT, fileSize: "16054"}` → one target
+   on `shopify-staged-uploads.storage.googleapis.com`, parameters `content_type=image/webp`, `acl=private`, no
+   userErrors.
+4. `PUT` of the bytes: **200** with `Content-Type: image/webp`. Sending `x-goog-acl: private` as a header gives **400
+   MalformedSecurityHeader** ("Header must be signed"; the URL signs `host` only). The adapter's `put_bytes` sends the
+   parameters under their own names (`content_type`, `acl`), not `x-goog-acl`, the same as for the JPEGs of SV-2/SV-3.
+5. `fileCreate` `{contentType: IMAGE, alt: <filename>, duplicateResolutionMode: APPEND_UUID}` → `MediaImage`,
+   `UPLOADED` → read again: **`READY`, `mimeType: image/webp`, 1600×1600, no fileErrors**; CDN filename kept as
+   `files/psm-probe-dim-01-ac9f9833ac32.webp?v=…`.
+6. A DRAFT product `PSM-PROBE (test, do not publish)` created with the metafield
+   `custom.test_illustration_drawings = ["gid://shopify/MediaImage/…"]` (`list.file_reference`) → no userErrors.
+   Readback of the product's metafield: the same value; its reference is the `MediaImage`, `image/webp`, `READY`.
+7. CDN: with `Accept: image/webp` the file is served as `image/webp` (RGBA, alpha 0–255); without it Shopify serves
+   `image/png` (RGBA, alpha 0–255). **Transparency survives both ways.**
+8. Cleanup: `productDelete` (deleted), `fileDelete` (deleted); re-read: product null, file null, no product titled
+   `PSM-PROBE*`, the definition unchanged. Nothing left in the shop.
+
+**Result: a WebP drawing goes into a file-list field exactly like the JPEG condition photos, and keeps its
+transparency. ID4·C5(a) is closed by this capture.**
 
 **What this means for the build.** ID4 is built on the 08D assumption that SV-2/SV-3 carry over with the MIME type
 `image/webp` and the extension `.webp` (filename `<stem>.webp`, uniquifier `<stem>_<uuid v4>.webp`, `fileCreate`
