@@ -15,6 +15,7 @@ import {
 } from '@/services/dimensionGuide';
 import { illustrationReferenceRender, illustrationUrl } from '@/services/illustrations';
 import { getTemplate, listTemplates, type Template, type TemplateSummary } from '@/services/templates';
+import { DimensionLineEditor } from './DimensionLineEditor';
 import { moved } from './TemplatesSection';
 
 export type GuideDimension = DimensionGuide['dimensions'][number];
@@ -203,7 +204,6 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
   const offered = fields.filter(field => !guide?.dimensions.some(d => d.attribute_key === field.key));
   const root = selected ? guide?.views.find(view => view.id === (selected.detail_of ?? selected.id)) ?? selected : null;
   const reference = selected ? guide?.references.find(r => r.view_id === selected.id) ?? null : null;
-  const selectedLines = selected && guide ? guide.lines.filter(line => line.view_id === selected.id) : [];
 
   return <div className="guide-editor">
     <div className="guide-head">
@@ -288,17 +288,16 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
               <Button type="button" size="sm" variant="outline" disabled={guide.views[guide.views.length - 1]?.id === selected.id} onClick={() => moveView(selected, 1)}>Move later</Button>
               <Button type="button" size="sm" variant="outline" onClick={() => setRemovingView(selected)}>Remove view</Button>
             </div>
-            <section aria-label={`Lines on ${selected.name}`} className="guide-lines">
-              <h4 className="section-caps">Lines on {selected.name}</h4>
-              <ul className="guide-rows">
-                {selectedLines.map(line => {
-                  const dimension = guide.dimensions.find(d => d.id === line.dimension_id);
-                  return <li key={line.id} className="guide-row"><b>{dimension ? dimensionName(dimension, fields) : 'Removed dimension'}</b></li>;
-                })}
-              </ul>
-            </section>
-            <ReferenceDrawing view={selected} keptAt={reference?.kept_at ?? null} version={reference?.drawing_sha ?? null}
-              onRemove={() => void change(() => dimensionGuideReferenceRemove(selected.id))} />
+            <div className="guide-lineeditor">
+              <DimensionLineEditor guide={guide} view={selected}
+                shot={containers.find(c => c.id === selected.container_id)?.shoot_no ?? null}
+                examplePath={containers.find(c => c.id === selected.container_id)?.example_path ?? null}
+                hasReference={reference !== null}
+                nameOf={id => { const dimension = guide.dimensions.find(d => d.id === id); return dimension ? dimensionName(dimension, fields) : 'Removed dimension'; }}
+                onSaved={next => { setGuide(next); setSaved(true); setError(null); }}
+                aside={<ReferenceDrawing view={selected} keptAt={reference?.kept_at ?? null} version={reference?.drawing_sha ?? null}
+                  onRemove={() => void change(() => dimensionGuideReferenceRemove(selected.id))} />} />
+            </div>
           </div>
         )}
       </section>
