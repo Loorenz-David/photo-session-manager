@@ -32,8 +32,13 @@ edited by this track. Wake prompt: `docs/process/prompts/wake_orchestrator_illus
     pale on 5/15 after reduction) with a card; **card answered: defer to ID2** (two-fix limit kept); R3-1 is ID2·U0.
     Plans ID2–ID4 now say sandbox-only failures are not blocks. Branch pushed.
 
+  - **ID2 implemented** (01:29–03:30; Codex ran out at 02:04 → Claude Opus for the rest of the run, as the owner allowed).
+    All units U0–U5 checkpointed. Implementer BLOCKED on plan defect C12(d) (building the image adapter read the
+    Keychain at app open, breaking P50 C5(e) and hanging a desktop test). Orchestrator accepted the proposed wording,
+    applied the one-line fix and test (host: testkit 1696/1696, research `id2_` 65/65), handoff DONE (cd595064).
+
 ## Run in flight
-- `tools/pipeline/run_phase.sh phase ID2_guide_runs_strip` started 2026-12-07 01:27 (background)
+- `RESUME=1 tools/pipeline/run_phase.sh phase ID2_guide_runs_strip` (review) started 2026-12-07 ~03:45 (background)
 
 ## Needs the owner
 - nothing
