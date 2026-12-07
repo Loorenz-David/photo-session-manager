@@ -37,8 +37,14 @@ edited by this track. Wake prompt: `docs/process/prompts/wake_orchestrator_illus
     Keychain at app open, breaking P50 C5(e) and hanging a desktop test). Orchestrator accepted the proposed wording,
     applied the one-line fix and test (host: testkit 1696/1696, research `id2_` 65/65), handoff DONE (cd595064).
 
+  - **ID2 APPROVED** (03:56, APPROVED_WITH_NOTES): review r1 found that a run delivering nothing was queued again on
+    every runner turn (costly with a key) → fix r2 (Claude Opus; Codex out) → approved. Lessons folded: master plan
+    DI5.2 now reads "no earlier illustrate run for (item, photo)". Notes 1, 3, 5 carried into ID3 (cancel first
+    drawing, spot name in needs-points text, Use other attempt clears approval); 2, 4, 6, 7 left in
+    `backlog_illustrator/ID2_guide_runs_strip.md`.
+
 ## Run in flight
-- `RESUME=1 tools/pipeline/run_phase.sh phase ID2_guide_runs_strip` (review) started 2026-12-07 ~03:45 (background)
+- `tools/pipeline/run_phase.sh phase ID3_screens` (Fable) started 2026-12-07 ~04:00 (background)
 
 ## Needs the owner
 - nothing
