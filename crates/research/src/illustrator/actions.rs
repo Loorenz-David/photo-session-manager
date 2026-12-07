@@ -206,7 +206,8 @@ impl ResearchService {
     /// silhouette, a `spots` line from its human points or the spots already answered for the
     /// drawing) and its WebP recomposed with no call, approval kept. When a `spots` line has
     /// neither, one `place` run is queued (DI4's spots call) and the snapshot is written then, so
-    /// the scan never queues it again. Returns whether any illustration changed.
+    /// the scan never queues it again; with `illustrator.auto` off nothing is queued or written
+    /// (08D §5.2). Returns whether any illustration changed.
     pub(crate) fn redraw_lines(
         &self,
         session_id: i64,
@@ -244,6 +245,11 @@ impl ResearchService {
                 .into_iter()
                 .any(|name| !spots.contains_key(&name));
             if unanswered {
+                // 08D §5.2: with `auto` off only Draw starts a run; the illustration stays as
+                // it is (no run, no snapshot) until Draw or Redraw composes it.
+                if !self.illustrator_settings().auto {
+                    continue;
+                }
                 self.store.research_transaction(|tx| {
                     place::store_lines_snapshot(
                         tx.conn(),

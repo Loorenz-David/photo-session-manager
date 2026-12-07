@@ -1462,7 +1462,8 @@ recorded stage of one run, optionally with another model, effort or instructions
   view's effective lines at its last compose; `''` before IC2 = equal, filled at the next compose). On a scan, a view
   whose shot changed goes out of date (DI5.6); a view whose lines changed has them placed again on the stored drawing
   and recomposed with no call (`reason=lines`), unless a new named spot has no answer, then one `place` run is queued
-  (and the snapshot written, so it is not queued again). A view the set leaves out keeps its illustration, unlisted
+  (and the snapshot written, so it is not queued again); with `illustrator.auto` off nothing is queued or written
+  (08D §5.2) and Draw or Redraw composes it. A view the set leaves out keeps its illustration, unlisted
   and never published.
 - **After the run** (`actions.rs`): value redraws (no call), out of date on a source change, the card actions,
   corrections per local day, keep as guide, render. The wiring (`integrations/src/lib.rs`) notes a session on

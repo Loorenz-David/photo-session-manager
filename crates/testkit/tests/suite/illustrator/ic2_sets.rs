@@ -424,9 +424,34 @@ fn ic2_c4a_original_removals_cascade_to_set() {
     s.set_leave_out(f.set, GuideEntity::View, f.views[1])
         .unwrap();
     s.set_leave_out(f.set, GuideEntity::Line, width).unwrap();
+    // The stored rows of "Wide" that target the removed entries (review r1 B2-1: `set_get` is
+    // built from the Original alone, so only the tables can show a dangling row).
+    let conn = Connection::open(f.a.app.paths.db()).unwrap();
+    let on_removed = || -> (i64, i64) {
+        let changes = conn
+            .query_row(
+                "SELECT count(*) FROM dimension_guide_set_changes WHERE set_id=?1 AND \
+                 ((entity='dimension' AND target_id=?2) OR (entity='view' AND target_id=?3) \
+                 OR (entity='line' AND target_id=?4))",
+                [f.set, f.dims[2], f.views[1], width],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let lines = conn
+            .query_row(
+                "SELECT count(*) FROM dimension_guide_set_lines WHERE set_id=?1 AND \
+                 (dimension_id=?2 OR view_id=?3)",
+                [f.set, f.dims[2], f.views[1]],
+                |r| r.get(0),
+            )
+            .unwrap();
+        (changes, lines)
+    };
+    assert_eq!(on_removed().0, 3, "Wide holds a change on each");
     s.dimension_remove(f.dims[2]).unwrap();
     s.view_remove(f.views[1]).unwrap();
     s.line_remove(width).unwrap();
+    assert_eq!(on_removed(), (0, 0), "the set rows on them are gone");
     let view = s.set_get(TYPE, f.set).unwrap();
     assert!(
         !view
@@ -1161,9 +1186,10 @@ mod u2 {
 
     /// "Wide" keeps Side on shot 2 and adds a spots line on it (top of the back → floor); Side is
     /// delivered under the Original, then Width goes to 190 cm.
+    /// With `auto` false, automatic drawing is turned off before the change.
     /// Returns the fixture, Side's photo, Side's WebP and the style and check calls before.
-    fn spots_line_on_side(answer: Json) -> (S, i64, Option<String>, i64, i64) {
-        let s = sets("120");
+    fn spots_line_on_side(answer: Json, auto: bool) -> (S, i64, Option<String>, i64, i64) {
+        let mut s = sets("120");
         guide(&s.a)
             .set_restore(s.set, GuideEntity::View, s.side)
             .unwrap();
@@ -1188,6 +1214,10 @@ mod u2 {
         s.a.research_fakes()
             .model
             .reply(Stage::Spots, "spots", answer);
+        if !auto {
+            s.a.settings_set(&json!({"illustrator": {"auto": false}}))
+                .unwrap();
+        }
         s.change(W, "190");
         s.tick(0);
         (s, photo, before, style, check)
@@ -1214,7 +1244,7 @@ mod u2 {
     fn ic2_c7c_new_named_spot_one_place_run_one_spots_call() {
         let (x, y) = inside();
         let answer = json!({"points": [{"name": TOP_OF_BACK, "found": true, "x": x, "y": y}]});
-        let (s, photo, before, style, check) = spots_line_on_side(answer);
+        let (s, photo, before, style, check) = spots_line_on_side(answer, true);
         assert_eq!(s.runs()[1..], [("place".to_owned(), photo)]);
         assert_eq!(s.calls("spots"), 1, "one spots call");
         assert_eq!(
@@ -1231,7 +1261,7 @@ mod u2 {
     #[test]
     fn ic2_c7c_failed_spots_answer_needs_points_and_is_not_queued_again() {
         let answer = json!({"points": [{"name": TOP_OF_BACK, "found": false, "x": 0, "y": 0}]});
-        let (s, ..) = spots_line_on_side(answer);
+        let (s, ..) = spots_line_on_side(answer, true);
         assert_eq!(s.calls("spots"), 1);
         assert_eq!(s.row(s.side).0, "needs_points");
         let runs = s.runs().len();
@@ -1239,6 +1269,29 @@ mod u2 {
         s.tick(1_100);
         assert_eq!(s.runs().len(), runs, "the scan does not queue it again");
         assert_eq!(s.calls("spots"), 1);
+    }
+
+    /// Review r1 B1-1 (08D §5.2): with automatic drawing off, a new named spot queues no
+    /// `place` run and makes no spots call; Side stays as it was, its snapshot unwritten.
+    #[test]
+    fn ic2_c7c_auto_off_new_named_spot_queues_nothing() {
+        let (x, y) = inside();
+        let answer = json!({"points": [{"name": TOP_OF_BACK, "found": true, "x": x, "y": y}]});
+        let (s, photo, before, ..) = spots_line_on_side(answer, false);
+        assert_eq!(s.runs(), [("draw".to_owned(), photo)], "no place run");
+        assert_eq!(s.calls("spots"), 0, "no spots call");
+        let (state, _, after, _, _, lines) = s.row(s.side);
+        assert_eq!(
+            (state.as_str(), &after),
+            ("to_check", &before),
+            "Side unchanged"
+        );
+        let g = s.effective();
+        assert_ne!(
+            lines,
+            place::lines_snapshot(&place::view_lines(&g, s.side)),
+            "snapshot not written"
+        );
     }
 
     #[test]

@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC2 — The guide follows the template's sets
 
-**Tracker:** CHANGES_REQUESTED (2026-12-07, opus review r1: B1-1 place run ignores auto off, B2-1 C4(a) test cannot see the cascade, B4-1 pre-existing red id2_c27c; 1 owner card on guide edits redrawing existing drawings; 9 notes)
+**Tracker:** IMPLEMENTED (2026-12-07, opus fix 1: B1-1 GS.7 place run gated on auto, B2-1 C4(a) asserts the stored set rows, B4-1 id2_c27c counts TEXT pixels; ic2_sets 26/26, research 306+460+1, illustrator suite 88; clippy, fmt, typecheck green; owner card 1 still pending)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -335,3 +335,18 @@ On the work Mac, with the signed build. A drawing costs about $0.02 (low quality
 
   Owner card 1: Original guide edits now redraw existing drawings everywhere, published items included (GS.7 does not
   know why the lines changed; probe confirmed). 9 notes in `backlog_illustrator/IC2_guide_sets.md`.
+- 2026-12-07, opus fix 1 (round 2): **IMPLEMENTED**. Resolved the three blocking findings, nothing else:
+  - **B1-1** `redraw_lines` (`crates/research/src/illustrator/actions.rs`) skips the illustration when a new named spot
+    needs a `place` run and `illustrator.auto` is off: no run, no snapshot write; Draw or Redraw composes it. The
+    implement-r1 assumption "queued regardless of `auto`" is withdrawn. New test
+    `ic2_c7c_auto_off_new_named_spot_queues_nothing` (the C7(c) helper gained an `auto` flag; the two existing C7(c)
+    tests pass `true`, unchanged in substance).
+  - **B2-1** `ic2_c4a` now counts the set's `dimension_guide_set_changes` rows on the removed ids (3 before the
+    removals, 0 after) and its `dimension_guide_set_lines` rows on the removed view and dimension (0 after), by SQL.
+  - **B4-1** `id2_after::id2_c27c` counts pixels within ±8 per channel of TEXT `#5C5550` instead of `< 80`;
+    `numbered > plain` kept.
+
+  Runs: `ic2_sets` 26 passed; `cargo test -p psm-research` 306 + 460 + 1 passed (suite red item gone);
+  `--test suite illustrator::` 88 passed; clippy, fmt, `npm run typecheck` green. No full workspace run: no shared code
+  changed (flow.md §4A, fix). Owner card 1 (review r1) is unaffected and still pending. Handoff
+  `handoffs/implementer/handoff_IC2_guide_sets_fix_r2.md`.
