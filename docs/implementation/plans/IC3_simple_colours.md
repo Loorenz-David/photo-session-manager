@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC3 — Simpler house colours
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-07, codex: six-colour house palette, style text v4, MIG.6 with `DEFAULTS_VERSION` 3; closing gate green)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -189,3 +189,16 @@ On the work Mac, with the signed build. A Redraw costs about $0.02 (low quality)
    is what you last chose.
 
 ## Review log
+
+### 2026-12-07 — implement r1 (actor codex; Claude Opus 5.5 under the runner)
+- **Built:** `palette::HOUSE_PALETTE` is six colours (`METAL` and its blend removed, `FABRIC` = [221, 213, 202]);
+  `ports::STYLE_INSTRUCTION` = `prompt_v4.txt` trimmed, the E9 text kept as `ports::E9_STYLE_INSTRUCTION`;
+  `config::DEFAULTS_VERSION` = 3 with MIG.6 in `from_slot` and `migrate_patch` (instruction moves below 3 when it is
+  LEGACY or E9; `medium` → `low` only below 2). Tests `ic3_colours.rs` (C1(a)–(e), C2(a)), `ic3_style.rs` (C2(b), C2(c),
+  `migrate_patch` unit), `ic1_settings.rs::ic3_c2d_save_moves_e9_text_keeps_medium` (C2(d)); re-derivations as listed.
+- **Assumptions:** C2(b)/(c) in a new `crates/research/tests/engine/ic3_style.rs` (delegated; one `mod` line in that
+  crate's `tests/engine/main.rs`); C2(d) placed in `ic1_settings.rs` (the testkit file the perimeter names); IC1·C1(d)
+  (single fixture, no loop) now runs on `v3` and `v4`; the snap unit test gained one case: the old metal grey
+  [158, 150, 141] snaps to the OUTLINE/WOOD blend.
+- **Deviations:** none.
+- **Gate:** `cargo test --workspace` ok, clippy ok, fmt ok, typecheck ok, `npm test` 243 files / 1786 tests ok.

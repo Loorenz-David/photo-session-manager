@@ -76,7 +76,7 @@ fn path_points(d: &str) -> ((f64, f64), (f64, f64)) {
 #[test]
 fn ic1_c1a_outline_survives() {
     for name in ["sideboard_front", "dchairA_side", "easychair_main"] {
-        for version in ["v2", "v3"] {
+        for version in ["v2", "v3", "v4"] {
             let c = clear_white(&full(name, version));
             let src = c
                 .drawing
@@ -102,7 +102,7 @@ fn ic1_c1a_outline_survives() {
 #[test]
 fn ic1_c1b_palette_only() {
     for name in ["sideboard_front", "dchairA_side", "easychair_main"] {
-        for version in ["v2", "v3"] {
+        for version in ["v2", "v3", "v4"] {
             let c = clear_white(&full(name, version));
             let cases = if name == "sideboard_front" && version == "v2" {
                 vec![vec![], lines(&c, true)]
@@ -133,7 +133,7 @@ fn ic1_c1b_palette_only() {
 #[test]
 fn ic1_c1c_final_reduction_is_identity() {
     for name in ["sideboard_front", "dchairA_side", "easychair_main"] {
-        for version in ["v2", "v3"] {
+        for version in ["v2", "v3", "v4"] {
             let c = clear_white(&full(name, version));
             let cases = if name == "sideboard_front" && version == "v2" {
                 vec![vec![], lines(&c, true)]
@@ -155,22 +155,24 @@ fn ic1_c1c_final_reduction_is_identity() {
 }
 #[test]
 fn ic1_c1d_cream_fill_not_cleared() {
-    let c = clear_white(&full("sideboard_front", "v3"));
-    let out = compose(&c.drawing, &[], ComposeOptions::default());
-    for (x, y) in [
-        (0, 0),
-        (out.width() - 1, 0),
-        (0, out.height() - 1),
-        (out.width() - 1, out.height() - 1),
-    ] {
-        assert_eq!(out.get_pixel(x, y)[3], 0);
+    for version in ["v3", "v4"] {
+        let c = clear_white(&full("sideboard_front", version));
+        let out = compose(&c.drawing, &[], ComposeOptions::default());
+        for (x, y) in [
+            (0, 0),
+            (out.width() - 1, 0),
+            (0, out.height() - 1),
+            (out.width() - 1, out.height() - 1),
+        ] {
+            assert_eq!(out.get_pixel(x, y)[3], 0);
+        }
+        let opaque = out.pixels().filter(|p| p[3] > 0).count();
+        let wood = out
+            .pixels()
+            .filter(|p| p.0 == [WOOD[0], WOOD[1], WOOD[2], 255])
+            .count();
+        assert!(wood * 10 >= opaque, "{version}");
     }
-    let opaque = out.pixels().filter(|p| p[3] > 0).count();
-    let wood = out
-        .pixels()
-        .filter(|p| p.0 == [WOOD[0], WOOD[1], WOOD[2], 255])
-        .count();
-    assert!(wood * 10 >= opaque);
 }
 #[test]
 fn ic1_c2c_slash_ticks_and_gap() {

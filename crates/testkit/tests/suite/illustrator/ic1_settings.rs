@@ -1,5 +1,7 @@
 use psm_infra::settings_file::Settings;
-use psm_research::illustrate::ports::{LEGACY_STYLE_INSTRUCTION, STYLE_INSTRUCTION};
+use psm_research::illustrate::ports::{
+    E9_STYLE_INSTRUCTION, LEGACY_STYLE_INSTRUCTION, STYLE_INSTRUCTION,
+};
 use psm_research::illustrator::config::IllustratorSettings;
 use psm_testkit::TestApp;
 use serde_json::json;
@@ -16,7 +18,7 @@ fn ic1_c5c_save_migrates_existing_defaults() {
     a.settings_set(&json!({"illustrator":{"max_corrections":3}}))
         .unwrap();
     let slot = Settings::open(&a.app.paths).unwrap().illustrator.unwrap();
-    assert_eq!(slot["defaults_version"], 2);
+    assert_eq!(slot["defaults_version"], 3);
     assert_eq!(slot["max_corrections"], 3);
     assert_eq!(slot["style"]["instruction"], STYLE_INSTRUCTION);
     assert_eq!(slot["models"]["style"]["quality"], "low");
@@ -56,4 +58,25 @@ fn ic1_c5e_reset_reads_new_style() {
             .instruction,
         STYLE_INSTRUCTION
     );
+}
+#[test]
+fn ic3_c2d_save_moves_e9_text_keeps_medium() {
+    let mut a = TestApp::with_research().unwrap();
+    let mut disk = Settings::open(&a.app.paths).unwrap();
+    disk.illustrator = Some(json!({
+        "defaults_version": 2,
+        "style": {"instruction": E9_STYLE_INSTRUCTION},
+        "models": {"style": {"model": "gpt-image-2", "quality": "medium"}}
+    }));
+    Settings::set(&a.app.paths, &disk).unwrap();
+    a.settings_set(&json!({"illustrator":{"max_corrections":3}}))
+        .unwrap();
+    let slot = Settings::open(&a.app.paths).unwrap().illustrator.unwrap();
+    assert_eq!(slot["defaults_version"], 3);
+    assert_eq!(slot["max_corrections"], 3);
+    assert!(!slot.to_string().contains(E9_STYLE_INSTRUCTION));
+    assert_eq!(slot["models"]["style"]["quality"], "medium");
+    let read = IllustratorSettings::from_slot(Some(&slot));
+    assert_eq!(read.style.instruction, STYLE_INSTRUCTION);
+    assert_eq!(read.models.style.quality, "medium");
 }

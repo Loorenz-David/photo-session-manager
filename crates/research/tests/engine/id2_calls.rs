@@ -450,7 +450,7 @@ fn id2_c7a_defaults_field_by_field() {
         ])
     );
     assert_eq!(d["max_corrections"], json!(5));
-    assert_eq!(d["defaults_version"], json!(2));
+    assert_eq!(d["defaults_version"], json!(3));
     assert_eq!(d.as_object().unwrap().len(), 8);
 }
 #[test]

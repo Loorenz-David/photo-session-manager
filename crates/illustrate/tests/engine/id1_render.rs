@@ -421,7 +421,7 @@ fn ic1_c4a_shipped_style_matches_house_text() {
         )
         .replace("No gradients,", "No ground shadow, no gradients,");
     assert_eq!(psm_illustrate::ports::LEGACY_STYLE_INSTRUCTION, v2.trim());
-    assert_eq!(STYLE_INSTRUCTION, expected);
+    assert_eq!(psm_illustrate::ports::E9_STYLE_INSTRUCTION, expected);
 }
 use std::path::PathBuf;
 
