@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { ChoiceSelect } from '@/components/ui/select';
 import { dimensionGuideLineRemove, dimensionGuideLineSet, type DimensionGuide } from '@/services/dimensionGuide';
 import { illustrationReferenceRender, illustrationUrl } from '@/services/illustrations';
 import { previewUrl } from '@/services/sessions';
@@ -211,18 +212,17 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
             </li>;
           })}
         </ul>
-        <select className="guide-add" aria-label="Add line" value="" disabled={offered.length === 0}
-          onChange={event => {
-            const dimensionId = Number(event.target.value);
+        <ChoiceSelect className="guide-add" aria-label="Add line" value="" disabled={offered.length === 0}
+          placeholder={offered.length === 0 && guide.dimensions.length > 0 ? 'Every dimension has a line here' : '＋ Add line'}
+          choices={offered.map(dimension => ({ value: String(dimension.id), label: nameOf(dimension.id) }))}
+          onValueChange={value => {
+            const dimensionId = Number(value);
             if (!dimensionId) return;
             void save(dimensionId, { rule: 'extent', side: 'bottom', row: 0, direction: 'straight', flip: false }, 'rule').then(saved => {
               const added = saved?.lines.find(line => line.view_id === view.id && line.dimension_id === dimensionId);
               if (added) setSelectedId(added.id);
             });
-          }}>
-          <option value="">{offered.length === 0 && guide.dimensions.length > 0 ? 'Every dimension has a line here' : '＋ Add line'}</option>
-          {offered.map(dimension => <option key={dimension.id} value={dimension.id}>{nameOf(dimension.id)}</option>)}
-        </select>
+          }} />
         {selected && spec && (
           <form className="guide-line-form" aria-label={`Line ${nameOf(selected.dimension_id)}`} onSubmit={event => event.preventDefault()}>
             <div className="guide-field">
@@ -247,12 +247,9 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
                     onBlur={event => { const at = Number(event.target.value) / 100; if (at !== spec.at) patch({ at }, 'gap'); }}
                     onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
                   <span className="health-detail">% of the piece&apos;s height</span>
-                  <select aria-label="Which gap" value={pickValue(spec.pick)}
-                    onChange={event => { const value = event.target.value; patch({ pick: value.startsWith('nth:') ? { nth: Number(value.slice(4)) } : value as Pick }, 'gap'); }}>
-                    <option value="outermost">Outermost</option>
-                    <option value="widest">Widest</option>
-                    {NTH.map((label, index) => <option key={label} value={`nth:${index + 1}`}>{label}</option>)}
-                  </select>
+                  <ChoiceSelect aria-label="Which gap" value={pickValue(spec.pick)}
+                    choices={[{ value: 'outermost', label: 'Outermost' }, { value: 'widest', label: 'Widest' }, ...NTH.map((label, index) => ({ value: `nth:${index + 1}`, label }))]}
+                    onValueChange={value => { if (value !== pickValue(spec.pick)) patch({ pick: value.startsWith('nth:') ? { nth: Number(value.slice(4)) } : value as Pick }, 'gap'); }} />
                 </div>
                 {fieldError('gap')}
               </div>

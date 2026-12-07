@@ -3,6 +3,7 @@ import { Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ChoiceSelect } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import {
   illustrationUrl, illustratorExampleAdd, illustratorExamples, illustratorSettingsGet, illustratorSettingsSave, pickStyleExample,
@@ -166,9 +167,8 @@ export function IllustratorSection({ active }: { active: boolean }) {
               <tbody>
                 <tr><td>Style</td>
                   <td><Input aria-label="Style model" value={editing.models.style.model} onChange={event => editModel('style', { model: event.target.value })} /></td>
-                  <td><select aria-label="Style quality" value={editing.models.style.quality} onChange={event => editModel('style', { quality: event.target.value })}>
-                    {QUALITIES.map(quality => <option key={quality} value={quality}>{quality}</option>)}
-                  </select></td></tr>
+                  <td><ChoiceSelect aria-label="Style quality" value={editing.models.style.quality} choices={QUALITIES.map(quality => ({ value: quality, label: quality }))}
+                    onValueChange={quality => editModel('style', { quality })} /></td></tr>
                 {(['check', 'spots'] as const).map(name => <tr key={name}><td>{name === 'check' ? 'Check' : 'Spots'}</td>
                   <td><Input aria-label={`${name === 'check' ? 'Check' : 'Spots'} model`} value={editing.models[name].model} onChange={event => editModel(name, { model: event.target.value })} /></td>
                   <td><Input aria-label={`${name === 'check' ? 'Check' : 'Spots'} effort`} value={editing.models[name].effort} onChange={event => editModel(name, { effort: event.target.value })} /></td></tr>)}

@@ -26,6 +26,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import { toast } from 'sonner';
 import { illustratorExampleAdd, illustratorExamples, illustratorSettingsGet, illustratorSettingsSave, pickStyleExample } from '@/services/illustrations';
 import { getSettings, saveSettings } from '@/services/settings';
+import { chooseValue } from '@/test/select';
 import { IllustratorSection, type IllustratorSettings } from '../IllustratorSection';
 import { SettingsPage } from '../SettingsPage';
 
@@ -172,7 +173,7 @@ it('id3_c14b_models_and_prices_editable', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
   const models = within(screen.getByRole('group', { name: 'Models' }));
   expect(models.getByLabelText('Style model')).toHaveValue('gpt-image-2');
-  expect(models.getByLabelText('Style quality')).toHaveValue('medium');
+  expect(models.getByLabelText('Style quality')).toHaveTextContent('medium');
   expect(models.getByLabelText('Check model')).toHaveValue('gpt-5.4-mini');
   expect(models.getByLabelText('Check effort')).toHaveValue('low');
   expect(models.getByLabelText('Spots model')).toHaveValue('gpt-5.4-mini');
@@ -180,7 +181,7 @@ it('id3_c14b_models_and_prices_editable', async () => {
   expect(models.getByLabelText('Price 1 model')).toHaveValue('gpt-image-2');
   expect(models.getByLabelText('Price 1 USD per call')).toHaveValue('0.04');
 
-  fireEvent.change(models.getByLabelText('Style quality'), { target: { value: 'high' } });
+  await chooseValue(models.getByLabelText('Style quality'), 'high');
   fireEvent.change(models.getByLabelText('Spots effort'), { target: { value: 'medium' } });
   fireEvent.change(models.getByLabelText('Price 1 USD per call'), { target: { value: '0.17' } });
   fireEvent.click(models.getByRole('button', { name: 'Add price row' }));

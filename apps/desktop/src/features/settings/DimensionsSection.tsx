@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ChoiceSelect } from '@/components/ui/select';
 import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
 import {
   dimensionGuideDimensionAdd, dimensionGuideDimensionRemove, dimensionGuideDimensionUpdate, dimensionGuideDimensionUsage,
@@ -150,6 +151,7 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
   const choices = useMemo(() => Array.from(new Set([...summaries.map(s => s.item_type), ...(shopTypes.types ?? [])])), [shopTypes.types, summaries]);
   const hints = useMemo(() => Object.fromEntries(summaries.map(s => [s.item_type, 'has a template'])), [summaries]);
   const containers = useMemo(() => (template?.containers ?? []).slice().sort((a, b) => a.shoot_no - b.shoot_no), [template]);
+  const shots = useMemo(() => [...containers.map(c => ({ value: String(c.id), label: `Shot ${c.shoot_no}${c.name ? ` · ${c.name}` : ''}` })), { value: '', label: 'No shot' }], [containers]);
   const selected = guide?.views.find(view => view.id === viewId) ?? guide?.views[0] ?? null;
 
   /** One command; the guide it answers is what is shown, with "Saved". */
@@ -230,11 +232,11 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
             </ol>
           </SortableContext>
         </DndContext>
-        <select className="guide-add" aria-label="Add dimension" value="" disabled={offered.length === 0}
-          onChange={event => { const key = event.target.value; if (key) void change(() => dimensionGuideDimensionAdd(guide.item_type, key)); }}>
-          <option value="">{offered.length === 0 && fields.length > 0 ? 'Every dimension field is added' : '＋ Add dimension'}</option>
-          {offered.map(field => <option key={field.key} value={field.key}>{field.label}</option>)}
-        </select>
+        {/* No value of its own: choosing a field adds it, and the list offers the next ones. */}
+        <ChoiceSelect className="guide-add" aria-label="Add dimension" value="" disabled={offered.length === 0}
+          placeholder={offered.length === 0 && fields.length > 0 ? 'Every dimension field is added' : '＋ Add dimension'}
+          choices={offered.map(field => ({ value: field.key, label: field.label }))}
+          onValueChange={key => { if (key) void change(() => dimensionGuideDimensionAdd(guide.item_type, key)); }} />
       </section>
 
       <section aria-label="Views" className="guide-block">
@@ -264,10 +266,7 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
             void addView(form.name.trim(), form.container === '' ? null : Number(form.container), null);
           }}>
             <label>Name<Input aria-label="New view name" value={newView.name} placeholder="Front, Side, Back…" onChange={event => setNewView({ ...newView, name: event.target.value })} /></label>
-            <label>Shot<select aria-label="New view shot" value={newView.container} onChange={event => setNewView({ ...newView, container: event.target.value })}>
-              {containers.map(c => <option key={c.id} value={c.id}>Shot {c.shoot_no}{c.name ? ` · ${c.name}` : ''}</option>)}
-              <option value="">No shot</option>
-            </select></label>
+            <label>Shot<ChoiceSelect aria-label="New view shot" value={newView.container} choices={shots} onValueChange={container => setNewView({ ...newView, container })} /></label>
             <Button type="submit" size="sm" disabled={newView.name.trim() === ''}>Add view</Button>
             <Button type="button" size="sm" variant="outline" onClick={() => setNewView(null)}>Cancel</Button>
           </form>
@@ -279,11 +278,8 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
               <label>Name<Input key={`view-name-${selected.id}-${selected.name}`} aria-label="View name" defaultValue={selected.name} maxLength={60}
                 onBlur={event => { const name = event.target.value.trim(); if (name !== '' && name !== selected.name) void change(() => dimensionGuideViewUpdate(selected.id, name, selected.container_id)); }}
                 onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></label>
-              <label>Shot<select aria-label="View shot" value={selected.container_id ?? ''}
-                onChange={event => { const container = event.target.value === '' ? null : Number(event.target.value); void change(() => dimensionGuideViewUpdate(selected.id, selected.name, container)); }}>
-                {containers.map(c => <option key={c.id} value={c.id}>Shot {c.shoot_no}{c.name ? ` · ${c.name}` : ''}</option>)}
-                <option value="">No shot</option>
-              </select></label>
+              <label>Shot<ChoiceSelect aria-label="View shot" value={selected.container_id === null ? '' : String(selected.container_id)} choices={shots}
+                onValueChange={value => { const container = value === '' ? null : Number(value); if (container !== selected.container_id) void change(() => dimensionGuideViewUpdate(selected.id, selected.name, container)); }} /></label>
               <Button type="button" size="sm" variant="outline" disabled={guide.views[0]?.id === selected.id} onClick={() => moveView(selected, -1)}>Move earlier</Button>
               <Button type="button" size="sm" variant="outline" disabled={guide.views[guide.views.length - 1]?.id === selected.id} onClick={() => moveView(selected, 1)}>Move later</Button>
               <Button type="button" size="sm" variant="outline" onClick={() => setRemovingView(selected)}>Remove view</Button>

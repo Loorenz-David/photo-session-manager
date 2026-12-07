@@ -21,6 +21,7 @@ vi.mock('@/services/sessions', () => ({ previewUrl: (path: string) => `asset://$
 import { dimensionGuideFields, dimensionGuideGet, dimensionGuideLineRemove, dimensionGuideLineSet } from '@/services/dimensionGuide';
 import { illustrationReferenceRender } from '@/services/illustrations';
 import { getTemplate, listTemplates } from '@/services/templates';
+import { choose, chooseValue, optionsOf } from '@/test/select';
 import { DimensionsSection } from '../DimensionsSection';
 
 const TYPE = 'Dining chairs';
@@ -111,7 +112,7 @@ it('id3_c8b_gap_height_25_percent_and_widest', async () => {
   expect(lastSpec()).toEqual([1, 2, { ...GAP, at: 0.25 }]);
   await waitFor(() => expect(screen.getByRole('spinbutton', { name: 'Gap height' })).toHaveValue(25));
   answers({ gap: { ...GAP, at: 0.25, pick: 'widest' } });
-  fireEvent.change(screen.getByRole('combobox', { name: 'Which gap' }), { target: { value: 'widest' } });
+  await chooseValue(screen.getByRole('combobox', { name: 'Which gap' }), 'widest');
   await waitFor(() => expect(dimensionGuideLineSet).toHaveBeenCalledTimes(2));
   expect(lastSpec()).toEqual([1, 2, { ...GAP, at: 0.25, pick: 'widest' }]);
 });
@@ -120,8 +121,7 @@ it('id3_c8c_second_gap_is_nth_2', async () => {
   await show();
   pick(102);
   answers({ gap: { ...GAP, pick: { nth: 2 } } });
-  const which = screen.getByRole('combobox', { name: 'Which gap' });
-  fireEvent.change(which, { target: { value: within(which).getByRole('option', { name: '2nd gap' }).getAttribute('value') } });
+  await choose(screen.getByRole('combobox', { name: 'Which gap' }), '2nd gap');
   await waitFor(() => expect(dimensionGuideLineSet).toHaveBeenCalledTimes(1));
   expect(lastSpec()[2]).toEqual({ ...GAP, pick: { nth: 2 } });
 });
@@ -215,9 +215,10 @@ it('id3_c10c_direction_follows_the_segment_on_a_two_name_line', async () => {
 it('id3_c11a_add_line_offers_only_dimensions_not_in_the_view_and_adds_outer_edges_bottom', async () => {
   await show();
   const add = screen.getByRole('combobox', { name: 'Add line' });
-  expect(within(add).getAllByRole('option').map(option => option.textContent)).toEqual(['＋ Add line', 'Seat height']);
+  expect(add).toHaveTextContent('＋ Add line');
+  expect(await optionsOf(add)).toEqual(['Seat height']);
   vi.mocked(dimensionGuideLineSet).mockResolvedValueOnce({ ...guide(), lines: [...guide().lines, line(104, 4, EXTENT)] });
-  fireEvent.change(add, { target: { value: '4' } });
+  await chooseValue(add, '4');
   await waitFor(() => expect(dimensionGuideLineSet).toHaveBeenCalledTimes(1));
   expect(lastSpec()).toEqual([1, 4, { rule: 'extent', side: 'bottom', row: 0, direction: 'straight', flip: false }]);
   await waitFor(() => expect(lineRow(104)).toHaveAttribute('data-selected', 'true'));

@@ -55,6 +55,7 @@ import {
 import { illustrationReferenceRender } from '@/services/illustrations';
 import { getSettings } from '@/services/settings';
 import { getTemplate, listTemplates } from '@/services/templates';
+import { chooseValue, optionsOf } from '@/test/select';
 import { DimensionsSection } from '../DimensionsSection';
 import { SettingsPage } from '../SettingsPage';
 
@@ -148,7 +149,7 @@ it('id3_c2a_add_dimension_calls_the_command_and_shows_the_row_required_saved', a
   await show(guide());
   expect(screen.queryByText('Saved')).toBeNull();
   vi.mocked(dimensionGuideDimensionAdd).mockResolvedValue(guide({ dimensions: [WIDTH] }));
-  fireEvent.change(screen.getByRole('combobox', { name: 'Add dimension' }), { target: { value: 'custom.width' } });
+  await chooseValue(screen.getByRole('combobox', { name: 'Add dimension' }), 'custom.width');
   await waitFor(() => expect(rows()).toHaveLength(1));
   expect(dimensionGuideDimensionAdd).toHaveBeenCalledTimes(1);
   expect(dimensionGuideDimensionAdd).toHaveBeenCalledWith(TYPE, 'custom.width');
@@ -159,8 +160,9 @@ it('id3_c2a_add_dimension_calls_the_command_and_shows_the_row_required_saved', a
 
 it('id3_c2b_only_eligible_fields_not_yet_added_are_offered', async () => {
   await show(guide({ dimensions: [WIDTH] }));
-  const offered = within(screen.getByRole('combobox', { name: 'Add dimension' })).getAllByRole('option').map(option => option.textContent);
-  expect(offered).toEqual(['＋ Add dimension', 'Height Dimension', 'Seat height field']);
+  const add = screen.getByRole('combobox', { name: 'Add dimension' });
+  expect(add).toHaveTextContent('＋ Add dimension');
+  expect(await optionsOf(add)).toEqual(['Height Dimension', 'Seat height field']);
 });
 
 it('id3_c2c_label_hint_and_optional_are_saved_with_those_values', async () => {
@@ -244,7 +246,7 @@ it('id3_c4c_new_view_back_on_shot_3_is_added_and_shows_its_two_default_lines', a
   fireEvent.click(screen.getByRole('button', { name: 'Add view' }));
   fireEvent.click(await screen.findByRole('button', { name: 'New view' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'New view name' }), { target: { value: 'Back' } });
-  fireEvent.change(screen.getByRole('combobox', { name: 'New view shot' }), { target: { value: '13' } });
+  await chooseValue(screen.getByRole('combobox', { name: 'New view shot' }), '13');
   fireEvent.click(within(screen.getByRole('form', { name: 'New view' })).getByRole('button', { name: 'Add view' }));
   await waitFor(() => expect(dimensionGuideViewAdd).toHaveBeenCalledWith(TYPE, 'Back', 13, null));
   const lines = await screen.findByRole('region', { name: 'Lines on Back' });
@@ -273,7 +275,7 @@ it('id3_c5a_rename_change_shot_and_reorder_views', async () => {
   await waitFor(() => expect(dimensionGuideViewUpdate).toHaveBeenLastCalledWith(1, 'Front straight', 11));
   await waitFor(() => expect(segments()[0]).toHaveTextContent('Front straight · shot 1'));
   vi.mocked(dimensionGuideViewUpdate).mockResolvedValueOnce({ ...THREE_VIEWS, views: [{ ...renamed, container_id: 12 }, DETAILS, SIDE] });
-  fireEvent.change(screen.getByRole('combobox', { name: 'View shot' }), { target: { value: '12' } });
+  await chooseValue(screen.getByRole('combobox', { name: 'View shot' }), '12');
   await waitFor(() => expect(dimensionGuideViewUpdate).toHaveBeenLastCalledWith(1, 'Front straight', 12));
   await waitFor(() => expect(segments()[0]).toHaveTextContent('Front straight · shot 2'));
   vi.mocked(dimensionGuideViewsReorder).mockResolvedValue({ ...THREE_VIEWS, views: [DETAILS, { ...renamed, container_id: 12 }, SIDE] });
