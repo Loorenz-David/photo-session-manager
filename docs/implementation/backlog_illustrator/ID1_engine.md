@@ -25,3 +25,11 @@
   (Cargo takes one filter); write two commands.
 - **2026-12-07 r1 · lesson for the runner: Vision under the Codex sandbox.** The Codex sandbox cannot load Apple's ANE
   model; C2(b) fails there by environment. Fix sessions record it; the reviewer runs C2(b) outside the sandbox.
+- **2026-12-07 r2 · faint fringe forced opaque.** `reduce_colours` maps every pixel with alpha 1–127 to an entry with
+  alpha > 127, so Lanczos ringing and anti-alias fringe around lines and outlines become solid pixels (slightly bolder,
+  jaggier strokes). Matters: line finish on the shop image; revisit with R2-1's fix.
+- **2026-12-07 r2 · F1's test checks one pixel.** `id1_c12b_chest_dimension_ink_survives_lossless_webp` passes if any
+  single pixel in a 7-row band equals ink; a line half lost would still pass. It does fail on r1's defect.
+- **2026-12-07 r2 · lesson for the plans: no row guards the drawing's own colours.** C12(b) asserts ≤ 16 colours and a
+  lossless round trip only; a palette that recolours the furniture (R2-1) passes every row. A render row should
+  assert "no highlight-coloured pixel when nothing is highlighted" on more than one drawing.
