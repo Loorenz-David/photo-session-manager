@@ -32,6 +32,7 @@ fakes replay `crates/illustrate/fixtures/`; every test uses `FakeCutout` (Apple 
 
 | Unit | What it builds | Criteria | Rows | Changes app files |
 |---|---|---|---|---|
+| U0 | Engine carry-over: readable dimension lines after colour reduction (ID1 R3-1) | 1 | 3 | no (engine crate only) |
 | U1 | Guide and illustration storage, guide service, eligible fields, guide import | 6 | 18 | yes (core, infra, Shopify adapter, research-tool) |
 | U2 | Settings slot, image-edit port and adapter, check and spots calls, fakes, prices | 6 | 19 | yes (settings file, settings patch) |
 | U3 | The run: trigger, start, stages, fallbacks, spots, resume | 8 | 26 | no (research crate only) |
@@ -57,6 +58,37 @@ exact**) · book `08D` (all; §6 and §7 closely) · `08B` MC-A5, MC-A8, MC-A9, 
   exists).
 - **A value change redraws only the numbers, at no cost and without asking for approval again.**
 - **Until ID3 the guide is set from the dev tool** (`psm-research guide-set`) with a small file; ID3 brings the screen.
+
+## Unit 0 — Engine carry-over: readable lines after colour reduction (ID1 review r3, R3-1)
+
+**Unit id:** `ID2·U0` · **Rows:** ID2·C0 · **Changes app files:** no (crate `psm-illustrate` only)
+
+### Goal
+ID1 was approved by the orchestrator with one carried MUST (owner card 1 of ID1 review r3, answered by the orchestrator
+2026-12-07 under the owner's overnight delegation: **defer to ID2**, keeping flow §5's two-fix limit). On 5 of 15
+fixture drawings the dimension lines and numbers come out pale grey after `compose` resizes the canvas and
+`encode::reduce_colours` maps line pixels to drawing greys; a highlighted line loses its copper. Do this unit **first**;
+everything after renders through it. Authority: 08D §6.3 stage 4, §5.3 (labels readable), §5.4 / M-DI1, §8; the full
+finding and its correction are in `docs/implementation/handoffs/reviewer/handoff_ID1_engine_review_r3.md` §R3-1.
+
+### Ordered tasks
+1. Keep the two kinds of pixel apart by construction: resize and colour-reduce **the drawing alone** (to 16 − k colours,
+   k = line colours in use), then render the line layer at output scale over it (`resvg::render` with
+   `Transform::from_scale`), then map each pixel the line layer changed to the nearest line colour (ink, halo, highlight
+   when used) or the reduced drawing colour beneath it. F1 (ID1 review r1) and R2-1 (ID1 review r2) must stay fixed.
+2. Files: `crates/illustrate/src/{compose.rs, encode.rs}`, `layer.rs` only if the scale must pass through, `cli.rs`
+   call site only, `crates/illustrate/tests/engine/id1_render.rs`.
+
+### Criteria (1 criterion, 3 rows)
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| ID2·C0(a) | `compose` → reduce → lossless WebP → decode | each of the 15 fixture drawings, view: extent bottom 120 cm, extent right 45.5 cm, nothing highlighted | **every** pixel column along the bottom dimension line (between its arrow tips) holds a pixel of luminance < 160 and alpha > 127 within ±4 rows; the "120 cm" label's box holds ≥ 30 such pixels | M-DI1, 08D §5.3 |
+| ID2·C0(b) | same | same, nothing highlighted | zero pixels of the highlight colour in the whole image | ID1 R2-1 |
+| ID2·C0(c) | same | same, with the width line highlighted | every column along the bottom line holds a highlight-colour pixel within ±4 rows; the right (height) line still meets (a) | 08D §8 |
+
+### Unit test commands
+`cargo test -p psm-illustrate` (full crate; one Apple Vision test may fail inside the Codex sandbox only — environmental,
+not a block).
 
 ## Unit 1 — Guide and illustration storage, guide service, eligible fields, guide import
 
