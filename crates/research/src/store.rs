@@ -892,7 +892,33 @@ pub fn illustration(conn: &Connection, id: i64) -> Result<Option<Illustration>> 
 }
 
 /// Inserts the (session, view) row or replaces every column of it; returns its id.
+///
+/// ID4 (PB.6): a new WebP version on a session that was published records one A10 session
+/// change (kind `app`), so the session shows "Changed after publishing".
 pub fn put_illustration(conn: &Connection, row: &Illustration) -> Result<i64> {
+    let before: Option<Option<String>> = conn
+        .query_row(
+            "SELECT webp_sha FROM illustrations WHERE session_id=?1 AND view_id=?2",
+            params![row.session_id, row.view_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    let new_version = row.webp_sha.is_some() && before.flatten() != row.webp_sha;
+    if new_version {
+        conn.execute(
+            "UPDATE sessions SET change_seq=change_seq+1,last_activity_at=?2 \
+             WHERE id=?1 AND published_at IS NOT NULL",
+            params![row.session_id, row.changed_at],
+        )
+        .map_err(db)?;
+        conn.execute(
+            "INSERT INTO session_changes(session_id,seq,kind,raw_path,at) \
+             SELECT id,change_seq,'app',NULL,?2 FROM sessions WHERE id=?1 AND published_at IS NOT NULL",
+            params![row.session_id, row.changed_at],
+        )
+        .map_err(db)?;
+    }
     conn.execute(
         "INSERT INTO illustrations(session_id,item_id,view_id,drawing_id,source_photo_id,state,\
          approved,reason,geometry,human_points,values_snapshot,webp_sha,changed_at) \

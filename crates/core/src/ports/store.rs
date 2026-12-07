@@ -568,6 +568,25 @@ pub trait Store: Send + Sync {
     /// transaction; returns the illustration files (SHA-256 names) no remaining row references.
     /// The dimension guide and its references are never touched.
     fn clear_item_illustrations(&self, item_id: i64) -> Result<Vec<String>>;
+    /// ID4 (PB.1, PB.3): the session's illustrations with their view's 0-based index in the
+    /// item type's guide order (`position`, then id), in that order.
+    fn publish_illustrations(
+        &self,
+        session_id: i64,
+    ) -> Result<Vec<crate::domain::publish::PublishIllustration>>;
+    /// ID4 (PB.4): the upload record of one drawing version.
+    fn illustration_link(
+        &self,
+        illustration_id: i64,
+        integration: &str,
+        webp_sha: &str,
+    ) -> Result<Option<crate::domain::publish::IllustrationLink>>;
+    /// ID4 (PB.4): inserts or replaces the record of (illustration, integration, sha).
+    fn upsert_illustration_link(
+        &self,
+        link: &crate::domain::publish::IllustrationLink,
+        at: i64,
+    ) -> Result<()>;
     /// A21: the RAW at `old` now lives at `new` (its files were moved into its session's folder):
     /// in one transaction every row naming the RAW by path follows (photos, `raw_state` with its
     /// path key, change reasons, jobs), and the photos' preview paths under each moved cache folder

@@ -15,6 +15,20 @@ function publishFailureText(error: unknown): string {
   return (error as { code?: string }).code === 'needs_review' ? message : `Could not publish: ${message}`;
 }
 
+/** ID4 (08D §10): "Dimension drawings 1 sent · 1 not checked, not sent"; null without drawings. */
+function drawingsLine(item: PreviewDto['items'][number]): string | null {
+  const sent = item.drawings_sent ?? 0;
+  const unchecked = item.drawings_not_checked ?? 0;
+  if (sent === 0 && unchecked === 0) return null;
+  return unchecked > 0 ? `Dimension drawings ${sent} sent · ${unchecked} not checked, not sent` : `Dimension drawings ${sent} sent`;
+}
+
+/** H4 (MC-H3.6, projection r0 L21): `Publish details` only when every item publishes its details only. */
+function detailsOnlyLabel(preview: PreviewDto | null | undefined): string | null {
+  const detailsOnly = preview !== undefined && preview !== null && preview.items.length > 0 && preview.items.every(item => item.details_only === true);
+  return detailsOnly ? 'Publish details' : null;
+}
+
 /**
  * The publish confirmation surface (07A MC-10). `modal` renders it as a dialog of its own, for callers that sit inside
  * another modal (the batch queue's form dialog): mounted in that dialog's tree, it stacks as the top layer.
@@ -36,8 +50,11 @@ export function PublishPopover({ sessionIds, onClose, onConfirmed, modal = false
   const [changed, setChanged] = useState<string | null>(null);
   useEffect(() => { if (error) toast.error(`Could not preview publish: ${(error as Error).message}`); }, [error]);
   const count = preview?.items.reduce((n, item) => n + item.main.length + item.condition.length, 0) ?? 0;
-  // H4 (MC-H3.6, projection r0 L21): `Publish details` only when every item publishes its details only.
-  const detailsOnly = preview !== undefined && preview !== null && preview.items.length > 0 && preview.items.every(item => item.details_only === true);
+  // ID4 (08D §10): with dimension drawings the count reads main + condition + drawings ("6 + 2 + 1").
+  const mainCount = preview?.items.reduce((n, item) => n + item.main.length, 0) ?? 0;
+  const conditionCount = preview?.items.reduce((n, item) => n + item.condition.length, 0) ?? 0;
+  const drawingsCount = preview?.items.reduce((n, item) => n + (item.drawings_sent ?? 0), 0) ?? 0;
+  const publishLabel = detailsOnlyLabel(preview) ?? (drawingsCount > 0 ? `Publish ${mainCount} + ${conditionCount} + ${drawingsCount}` : `Publish ${count} images`);
   const confirm = useAction(async () => {
     if (!preview) return;
     try {
@@ -61,11 +78,12 @@ export function PublishPopover({ sessionIds, onClose, onConfirmed, modal = false
         {item.create_item && <p>A new product will be created</p>}
         {item.researching && <p>Research is still running for this item. Its suggestions are not in this publish unless you wait.</p>}
         {item.n_withheld > 0 && <p data-withheld>{withheldLine(item.n_withheld)}</p>}
+        {drawingsLine(item) && <p data-drawings className="flex items-center gap-2"><span>{drawingsLine(item)}</span>{(item.drawings_not_checked ?? 0) > 0 && <Button variant="outline" size="sm" onClick={() => { window.location.hash = `#/session/${item.session_id}`; onClose(); }}>Check</Button>}</p>}
         {item.conflicts.length > 0 && <ConflictList sessionId={item.session_id} conflicts={item.conflicts} onResolved={() => { setChanged(null); void reload(); }} />}
       </div>)}
       {changed && <p role="alert">{changed}</p>}
       <p data-testid="publish-summary">{preview.summary}</p>
-      <div className="flex justify-end gap-2 pt-3"><Button variant="outline" disabled={confirm.busy} onClick={onClose}>Cancel</Button><Button disabled={confirm.busy} aria-busy={confirm.busy ? 'true' : undefined} onClick={() => void confirm.run()}>{detailsOnly ? 'Publish details' : `Publish ${count} images`}{confirm.busy ? '…' : ''}</Button></div>
+      <div className="flex justify-end gap-2 pt-3"><Button variant="outline" disabled={confirm.busy} onClick={onClose}>Cancel</Button><Button disabled={confirm.busy} aria-busy={confirm.busy ? 'true' : undefined} onClick={() => void confirm.run()}>{publishLabel}{confirm.busy ? '…' : ''}</Button></div>
     </>;
   if (modal) return <Dialog open onOpenChange={open => !open && !confirm.busy && onClose()}>
     <DialogContent showCloseButton={false} className="max-h-[85vh] overflow-y-auto">

@@ -2446,6 +2446,12 @@ export type PreviewItemDto_Deserialize = {
 	 *  the shop. Left out when false.
 	 */
 	details_only?: boolean,
+	/**
+	 *  ID4 (PB.3): the dimension drawings this publish sends, and those left out unchecked.
+	 *  Left out when 0.
+	 */
+	drawings_sent?: number,
+	drawings_not_checked?: number,
 };
 
 export type PreviewItemDto_Serialize = {
@@ -2469,6 +2475,12 @@ export type PreviewItemDto_Serialize = {
 	 *  the shop. Left out when false.
 	 */
 	details_only?: boolean,
+	/**
+	 *  ID4 (PB.3): the dimension drawings this publish sends, and those left out unchecked.
+	 *  Left out when 0.
+	 */
+	drawings_sent?: number,
+	drawings_not_checked?: number,
 };
 
 /**  P64: what the publish progress popover shows (step in words, elapsed time, last error). */

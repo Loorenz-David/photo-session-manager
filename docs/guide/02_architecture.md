@@ -386,6 +386,25 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
    label is `Archived` has the status `Published` (MC-H3.7A, 09C §14.3; the private `row_status` in
    `services/sessions.rs`), so it counts and filters as Published in `list` and `page`; while a publish of
    it shows through, its status is `derive_status` as for any row.
+2b. **Dimension drawings (ID4, master plan illustrator §5 PB).** Only while
+   `integration.dimension_illustrations_key` is set (the adapter's `dimension_illustrations_key()`; the
+   wiring hands `PublishService::set_drawings` the illustrator's `needs_approval` and WebP folder).
+   The adapter maps that key, when it is a `list.file_reference`, to `media_list` in group
+   `dimensions` (no form step; the session's Dimensions strip is its editor); health says
+   `dimension_drawings_field_missing` / `_not_file_list` otherwise, and Settings → Shopify shows the
+   status pill (`dimension_drawings_field_status`). `preview` counts `drawings_sent` /
+   `drawings_not_checked` (`mechanisms/illustrations.rs` `sendable` / `not_checked`, PB.1); `confirm`
+   freezes `publish_items.frozen_illustrations` (`[{illustration_id, webp_sha}]`, guide view order). The
+   `upload` step, after the condition photos and also for a details-only item, sends each frozen drawing
+   without a `ready` link one after the other: `staged_uploads_create_as(.., Webp)` with
+   `upload_name::illustration_stem` (`<folder key>-dim-<NN>-<12 hex>.webp`), PUT, `file_create_many`,
+   `poll_file`; `illustration_links` rows (role `attribute:<key>`, one per illustration and WebP SHA) make it
+   resumable, and a staged/uploaded link is adopted by name (`matches_as`). `update_details` writes the
+   key's file list (link ids in frozen order) beside the damage report only when it differs from
+   `file_list_readback`, and verifies through that readback; an empty frozen list writes nothing. A key not
+   mapped in the shop skips the drawings and the done notification adds "Dimension drawings were not
+   published: <health sentence>". A new `webp_sha` on a published session records one A10 change (kind
+   `app`) in `research::store::put_illustration` (PB.6).
 3. Waiting: a Capture One "not ready" error (`mechanisms/backoff.rs::editor_wait`) requeues with
    backoff 1/2/4/8 s then 15 s, label "Waiting for Capture One…", gives up after 10 min with a plain
    sentence. `publish_cancel` stops after the request in flight; `publish_activity` feeds the popover.

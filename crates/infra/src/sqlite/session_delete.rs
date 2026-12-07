@@ -67,6 +67,15 @@ pub fn delete_illustration_rows(conn: &Connection, sessions: &[i64]) -> Result<V
             shas.insert(sha.map_err(db)?);
         }
     }
+    // ID4 (PB.4): the upload records of those illustrations go with them.
+    if table_exists(conn, "illustration_links")? {
+        conn.execute(
+            "DELETE FROM illustration_links WHERE illustration_id IN (SELECT id FROM \
+             illustrations WHERE session_id IN (SELECT value FROM json_each(?1)))",
+            [&sessions],
+        )
+        .map_err(db)?;
+    }
     for table in ["illustrations", "illustration_drawings"] {
         conn.execute(
             &format!("DELETE FROM {table} WHERE session_id IN (SELECT value FROM json_each(?1))"),
