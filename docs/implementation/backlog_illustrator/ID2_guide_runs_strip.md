@@ -19,3 +19,11 @@
 - **2026-12-07 r1 · strip's needs-points words name the dimension, not the spot.** The simple strip shows
   "Show where <dimension label> goes"; the stored reason (08D §7.1) is "Show where "<spot name>" is". ID3 replaces the
   strip; use the stored reason there.
+- **2026-12-07 r2 · the trigger reads every illustrate run app-wide on each scan.** The R1-1 fix loads
+  `store::illustrate_runs(conn, None)` (all sessions, all states, ever) and JSON-parses each snapshot (a started run's
+  is the whole config) for every scanned session on every runner turn. The history only grows. Photos belong to one
+  session, so `illustrate_runs(conn, Some(session_id))` gives the same answer. Matters little now; more after months of
+  sessions (→ ID3 or the next trigger change).
+- **2026-12-07 r2 · agent guide row for illustrate runs.** `docs/guide/02_architecture.md` "Runs" says the trigger
+  queues a run once the photo has its preview; it does not say a photo is auto-queued only once (after any run, ended
+  or not, only Draw / Redraw / Send back / Use other attempt queue it). flow §7A (→ orchestrator, with the DI5.2 fold).

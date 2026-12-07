@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # ID2 — Guide, runs and a simple strip
 
-**Tracker:** IMPLEMENTED (2026-12-07, fix 1 — R1-1: the trigger no longer re-queues a photo that already had an `illustrate` run; handoff `docs/implementation/handoffs/implementer/handoff_ID2_guide_runs_strip_fix_r2.md`)
+**Tracker:** APPROVED (2026-12-07, opus — re-review r2: APPROVED_WITH_NOTES; R1-1 resolved, no blocking item left, 7 open notes in `backlog_illustrator/ID2_guide_runs_strip.md`; handoff `docs/implementation/handoffs/reviewer/handoff_ID2_guide_runs_strip_review_r2.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the Tracker line of the plan named there.)
 
@@ -564,3 +564,19 @@ Settings screens for the guide come in ID3; until then the guide file is the way
   run, 8 noted ticks → one run; Redraw then Cancel, 8 ticks → [failed, cancelled]; Redraw → a third run queued. Runs:
   `cargo test -p psm-research` 276 + 406 + 1 pass; suite `illustrator::` 24 pass; clippy `-D warnings`, fmt,
   typecheck clean. No shared code changed, so no full suite.
+- 2026-12-07 reviewer r2 (opus): **APPROVED_WITH_NOTES.** No blocking item left; nothing to triage.
+  - **Gate / perimeter:** tracker `IMPLEMENTED` with the fix note; `3a009e4f` touches exactly `illustrator/trigger.rs`,
+    `tests/engine/id2_runs.rs` and this plan (Tracker line + Review log), all allowed by R1-1. `3a009e4f..c39cbbd7` adds
+    only the fix handoff and the r2 prompt. Tree clean at `c39cbbd7`.
+  - **Checks (run once on `c39cbbd7`, as the r2 prompt directs):** `cargo test -p psm-research` 276 + 406 + 1 pass
+    (incl. `id2_r1_1_…`); suite `illustrator::` 24 pass; clippy `-D warnings`, fmt, typecheck clean.
+  - **R1-1 resolved as its correction said.** `scan_session` skips a photo with any `illustrate` run of the item for that
+    photo, whatever its state; `job_of` reads the photo from every ended run (queued snapshot `{illustrator: job}`,
+    started snapshot = config with `illustrator` = job, `runs.rs:623`; cancel and fail keep the snapshot). Draw, Redraw,
+    Send back, Use other attempt still go through `queue_illustrate` (unchanged). A new photo has no run and still
+    triggers (C13, C22 green). The new test's assertions are exact counts/states with `auto` on and a 1 s quiet time
+    under 1.1 s ticks, so the old condition would fail it. Consistent with 08D §7.1 (failed waits for Redraw;
+    out of date offers Redraw) and M-DI4 ("exactly one run" per source shot).
+  - **Lesson (folds R1's):** DI5.2 should read "a ready source photo with no earlier `illustrate` run for (item,
+    photo)"; the trigger row should enumerate the run's end states (finished, failed, cancelled).
+  - Notes: 2 more in `docs/implementation/backlog_illustrator/ID2_guide_runs_strip.md` (7 open).
