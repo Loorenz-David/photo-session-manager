@@ -267,7 +267,7 @@ wrapper `services/search.ts`. Saved pages:
   the template's `ComparisonView`s in `(rule_id, container_id)` order) resolves both sides live: the Original's
   container, or the set's shot from `sequences` with its effective presets (a left-out one numbered 0), `example_path`
   as `TemplatesService` presents it, `other_set_name` "Original" or the set's name; a row whose card or compared shot no
-  longer resolves is skipped. Same item type → "compare with a shot of another item type"; a shot not in its set →
+  longer resolves is skipped. The card's own shot in its own set → "compare with another shot"; another shot of the same item type is allowed; a shot not in its set →
   `NotFound("container")`. The store deletes comparison rows in the deleting transaction (CP3): `template_delete`
   (either side's template), `template_rule_rows_delete` (either side's set), `template_rules_forget_container` (a removed
   type container on either side; rowids are reused) and `template_rule_save` (added shots it drops). Commands
@@ -278,8 +278,8 @@ wrapper `services/search.ts`. Saved pages:
   "Compare <title>" (not on a left-out card), `data-comparing`, `compare-own` (its own preview, crop drag unchanged) and
   `ComparedShot` (`compare-other`: a `PresetPreview` without `onPosition`, the caption `compare-caption`, × "Remove
   comparison"). `features/settings/ComparePicker.tsx` (`ComparePicker`) is the dialog "Compare with another shot": Item
-  type (`listTemplates()` minus the open type) → Set (`getTemplate` + `templateRulesList`: Original, then the sets) → Shot
-  (`TemplateExample` thumbnails "<final_no> · <title>", a set's left-out shots omitted), "Back" between steps. CSS
+  type (the open type first, then the others from `listTemplates()`) → Set (`getTemplate` + `templateRulesList`: Original, then the sets) → Shot
+  (`TemplateExample` thumbnails "<final_no> · <title>", a set's left-out shots and the card's own shot in its own set omitted), "Back" between steps. CSS
   `.template-card[data-comparing]` spans two grid columns, `.template-compare` puts the two previews side by side.
   **The crop previews together (CR12 CP5a; 10G §12 rule 6 amended).** `PresetPreview` takes `result` (default true) and
   `onShown` (`PresetShown`: the example's frame and the crop's position, a drag's draft included); the "Result" block is
@@ -1387,10 +1387,10 @@ Core: `domain/research.rs` (`Feedback`, `FeedbackAction`), `mechanisms/{name_key
 publish_partition.rs}`, `PublishStep::Held`, `RowLabel::WaitingForYou`, `AppEvent::ResearchChanged`,
 `Imaging::render_research` (implemented in `crates/infra/src/imaging/research.rs`),
 `CommerceAdapter::public_listing`. Commands: `apps/desktop/src-tauri/src/commands/research.rs`
-(`research_status`, `research_run`, `research_settings_reset`, `research_secrets_set`,
+(`research_status`, `research_run`, `research_run_many`, `research_settings_reset`, `research_secrets_set`,
 `research_secrets_state`, `research_site_add`, `research_site_remove`, `research_sites_reorder`,
 `research_export`; each answers `research_unavailable` when the engine could not be built, and the
-rest of the app works: HA4), `commands/writer.rs` (W1 `writer_note`, `writer_look_again`; W3 `writer_status`, `writer_request(session_id, origin)` with origins `next_to_review` / `all_checked` / `write_texts`, `writer_finding_answer`, `writer_finding_dismiss`; W4 `writer_settings_get`, `writer_settings_save(value)` (the whole slot; the versions rule `WriterSettings::saved_over` / `push_version`), `writer_instruction_reset(language)`, `writer_preview(language)` (built by `writer::run::request_of`, the function a run's call uses, over `writer::input::assemble`); same refusal), `session_arrange_next` in `commands/sessions.rs`, `ResearchSettingsDto`
+rest of the app works: HA4), `commands/writer.rs` (W1 `writer_note`, `writer_look_again`; W3 `writer_status`, `writer_request(session_id, origin)`, `writer_request_many(session_ids)` with origins `next_to_review` / `all_checked` / `write_texts`, `writer_finding_answer`, `writer_finding_dismiss`; W4 `writer_settings_get`, `writer_settings_save(value)` (the whole slot; the versions rule `WriterSettings::saved_over` / `push_version`), `writer_instruction_reset(language)`, `writer_preview(language)` (built by `writer::run::request_of`, the function a run's call uses, over `writer::input::assemble`); same refusal), `session_arrange_next` in `commands/sessions.rs`, `ResearchSettingsDto`
 in `commands/settings.rs`, `researching` / `n_withheld` / `conflicts` in `commands/publish.rs`.
 Frontend: wrapper `apps/desktop/src/services/research.ts` (W1: `services/writer.ts`; the note block
 `features/form/ProductNote.tsx` under the panel's steps, re-read with the panel's status; W3: `features/form/WriterBlock.tsx`

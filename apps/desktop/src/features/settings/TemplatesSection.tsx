@@ -604,7 +604,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
         </SortableContext>
       </DndContext>
     </>}
-    {template && <ComparePicker open={comparing !== null} itemType={template.item_type}
+    {template && <ComparePicker open={comparing !== null} itemType={template.item_type} ruleId={comparing?.ruleId ?? null} containerId={comparing?.containerId ?? 0}
       onOpenChange={next => { if (!next) setComparing(null); }}
       onChoose={(otherTemplateId, otherRuleId, otherContainerId) => {
         const card = comparing;
