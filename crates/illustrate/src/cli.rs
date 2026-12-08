@@ -174,8 +174,9 @@ pub fn run(args: &[String]) -> Result<(), IllustrateError> {
         "cutout" => {
             #[cfg(target_os = "macos")]
             {
-                let mask = crate::vision::VisionCutout.cut(path(&o, "--photo")?)?;
-                mask.to_gray().save(path(&o, "--out")?)?;
+                let cut = crate::vision::VisionCutout
+                    .cut(path(&o, "--photo")?, &crate::choose::CutHint::default())?;
+                cut.mask.to_gray().save(path(&o, "--out")?)?;
                 Ok(())
             }
             #[cfg(not(target_os = "macos"))]

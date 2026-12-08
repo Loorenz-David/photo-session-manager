@@ -2,6 +2,7 @@ use super::common::*;
 use image::{Rgb, RgbImage};
 use psm_illustrate::{
     backstop::iou_by_box,
+    choose::{ChosenBy, CutHint},
     clear::clear_white,
     code_drawing::code_drawing,
     cutout::{Cutout, FakeCutout},
@@ -79,21 +80,24 @@ fn id1_c2a_fake_cutout() {
             m.set(x, y, true);
         }
     }
-    assert_eq!(
-        FakeCutout::new(m.clone())
-            .cut(std::path::Path::new("anything"))
-            .unwrap(),
-        m
-    );
+    let cut = FakeCutout::new(m.clone())
+        .cut(std::path::Path::new("anything"), &CutHint::default())
+        .unwrap();
+    assert_eq!(cut.mask, m);
+    assert_eq!(cut.by, ChosenBy::Photo);
+    assert_eq!(cut.seen, 1);
     assert!(
-        matches!(FakeCutout::failing("no subject").cut(std::path::Path::new("anything")),Err(psm_illustrate::error::IllustrateError::Cutout(s)) if s=="no subject")
+        matches!(FakeCutout::failing("no subject").cut(std::path::Path::new("anything"), &CutHint::default()),Err(psm_illustrate::error::IllustrateError::Cutout(s)) if s=="no subject")
     );
 }
 #[cfg(target_os = "macos")]
 #[test]
 fn id1_c2b_vision_cutout() {
     let photo = fixture("photos/sideboard_front.jpg");
-    let m = psm_illustrate::vision::VisionCutout.cut(&photo).unwrap();
+    let cut = psm_illustrate::vision::VisionCutout
+        .cut(&photo, &CutHint::default())
+        .unwrap();
+    let m = cut.mask;
     let p = image::open(photo).unwrap();
     assert_eq!((m.width, m.height), (p.width(), p.height()));
     assert!(m.bbox().is_some());

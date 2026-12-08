@@ -33,6 +33,155 @@ pub fn turned_frame(frame: Frame, quarter_turns: u8) -> Frame {
         frame
     }
 }
+
+/// Axis-aligned extent of the framed output in the unturned source photo.
+pub fn source_box(values: &CompositionValues, frame: Frame) -> Rect {
+    let turned = turned_frame(frame, values.quarter_turns);
+    let (wt, ht, w0, h0) = (
+        turned.w as f64,
+        turned.h as f64,
+        frame.w as f64,
+        frame.h as f64,
+    );
+    let (sin, cos) = values.straighten.to_radians().sin_cos();
+    let mut bounds = (
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    );
+    for px in [values.rect.x * wt, (values.rect.x + values.rect.w) * wt] {
+        for py in [values.rect.y * ht, (values.rect.y + values.rect.h) * ht] {
+            let (dx, dy) = (px - wt / 2.0, py - ht / 2.0);
+            let u = (wt / 2.0 + cos * dx + sin * dy).clamp(0.0, wt);
+            let v = (ht / 2.0 - sin * dx + cos * dy).clamp(0.0, ht);
+            let u = if values.flip == crate::domain::composition::Flip::Horizontal {
+                wt - u
+            } else {
+                u
+            };
+            let (x, y) = match values.quarter_turns % 4 {
+                0 => (u, v),
+                1 => (v, h0 - u),
+                2 => (w0 - u, h0 - v),
+                _ => (w0 - v, u),
+            };
+            bounds.0 = bounds.0.min(x / w0);
+            bounds.1 = bounds.1.min(y / h0);
+            bounds.2 = bounds.2.max(x / w0);
+            bounds.3 = bounds.3.max(y / h0);
+        }
+    }
+    let x = bounds.0.clamp(0.0, 1.0);
+    let y = bounds.1.clamp(0.0, 1.0);
+    Rect {
+        x,
+        y,
+        w: bounds.2.clamp(0.0, 1.0) - x,
+        h: bounds.3.clamp(0.0, 1.0) - y,
+    }
+}
+
+#[cfg(test)]
+mod ic4_source_box_tests {
+    use super::*;
+    use crate::domain::composition::{Flip, Shape};
+    fn values(rect: Rect) -> CompositionValues {
+        CompositionValues {
+            kind: CompositionKind::Normal,
+            shape: Shape::Original,
+            orientation: Orientation::Named,
+            quarter_turns: 0,
+            flip: Flip::None,
+            straighten: 0.0,
+            rect,
+        }
+    }
+    fn assert_box(actual: Rect, expected: (f64, f64, f64, f64), tol: f64) {
+        for (a, e) in [
+            (actual.x, expected.0),
+            (actual.y, expected.1),
+            (actual.w, expected.2),
+            (actual.h, expected.3),
+        ] {
+            assert!((a - e).abs() <= tol, "{actual:?} expected {expected:?}");
+        }
+    }
+    #[test]
+    fn ic4_c3a_normal() {
+        assert_box(
+            source_box(
+                &values(Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    w: 0.5,
+                    h: 0.25,
+                }),
+                Frame { w: 400, h: 300 },
+            ),
+            (0.0, 0.0, 0.5, 0.25),
+            1e-9,
+        );
+    }
+    #[test]
+    fn ic4_c3b_turns() {
+        for (turn, expected) in [
+            (1, (0.0, 0.5, 0.25, 0.5)),
+            (2, (0.5, 0.75, 0.5, 0.25)),
+            (3, (0.75, 0.0, 0.25, 0.5)),
+        ] {
+            let mut v = values(Rect {
+                x: 0.0,
+                y: 0.0,
+                w: 0.5,
+                h: 0.25,
+            });
+            v.quarter_turns = turn;
+            assert_box(source_box(&v, Frame { w: 400, h: 300 }), expected, 1e-9);
+        }
+    }
+    #[test]
+    fn ic4_c3c_flip() {
+        let mut v = values(Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 0.5,
+            h: 0.25,
+        });
+        v.flip = Flip::Horizontal;
+        assert_box(
+            source_box(&v, Frame { w: 400, h: 300 }),
+            (0.5, 0.0, 0.5, 0.25),
+            1e-9,
+        );
+    }
+    #[test]
+    fn ic4_c3d_straighten_and_clamp() {
+        let mut v = values(Rect {
+            x: 0.5,
+            y: 0.5,
+            w: 0.25,
+            h: 0.25,
+        });
+        v.straighten = 10.0;
+        assert_box(
+            source_box(&v, Frame { w: 400, h: 300 }),
+            (0.5, 0.442117, 0.278761, 0.304085),
+            1e-5,
+        );
+        v.rect = Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 1.0,
+            h: 1.0,
+        };
+        assert_box(
+            source_box(&v, Frame { w: 400, h: 300 }),
+            (0.0, 0.0, 1.0, 1.0),
+            1e-9,
+        );
+    }
+}
 pub fn orientation_of(frame: Frame) -> &'static str {
     if frame.w > frame.h {
         "landscape"

@@ -1,4 +1,5 @@
 pub mod backstop;
+pub mod choose;
 pub mod clear;
 pub mod cli;
 pub mod code_drawing;

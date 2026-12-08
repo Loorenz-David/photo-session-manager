@@ -89,12 +89,13 @@ impl psm_research::illustrate::cutout::Cutout for SwitchCutout {
     fn cut(
         &self,
         photo: &std::path::Path,
+        hint: &psm_research::illustrate::choose::CutHint,
     ) -> Result<
-        psm_research::illustrate::mask::Mask,
+        psm_research::illustrate::cutout::Cut,
         psm_research::illustrate::error::IllustrateError,
     > {
         let cutout = self.0.lock().unwrap().clone();
-        cutout.cut(photo)
+        cutout.cut(photo, hint)
     }
 }
 

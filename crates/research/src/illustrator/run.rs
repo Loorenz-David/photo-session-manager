@@ -199,8 +199,11 @@ impl Runner<'_> {
                     .render_whole(self.job.photo_id, self.run_id(), 2048);
                 let output = match copy {
                     Err(error) => json!({"mask": null, "error": error.to_string()}),
-                    Ok(copy) => match svc.cutout.cut(copy.path()) {
-                        Ok(mask) => json!({"mask": svc.files.put(&mask_png(&mask)?)?}),
+                    Ok(copy) => match svc
+                        .cutout
+                        .cut(copy.path(), &psm_illustrate::choose::CutHint::default())
+                    {
+                        Ok(cut) => json!({"mask": svc.files.put(&mask_png(&cut.mask)?)?}),
                         Err(error) => json!({"mask": null, "error": error.to_string()}),
                     },
                 };
