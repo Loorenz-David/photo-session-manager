@@ -119,6 +119,24 @@ Decided:
 5. **Measured:** the log tells how long each action took in the background, so a slow one can be found and fixed.
 6. **Not faked:** work whose outcome the person must see happen (publishing to Shopify, a research run's progress,
    the camera taking a photo) keeps showing its real progress.
+7. **Screens open with what was last seen (owner 2026-12-08, changelog E14).** Owner: "every time I go back to the
+   session listing it reloads the items — why, when it already loaded them once? If something new changes it should
+   update"; "opening a session is slow on the images, and opening the Details tab is slow: can we implement the
+   optimistic principle here?" Today every screen starts empty and reads everything again each time it opens
+   (orchestrator's reading: `lib/pending.ts` `usePageData` keeps nothing between visits). Decided:
+   - **One place keeps the last answer of each screen** (the Sessions page per search, filter and page; an open
+     session's photos, drawings and header; an item's Details and its AI review), for the life of the app. Going back to
+     a screen shows that answer **at once**, and it is brought up to date in the background; only what changed moves.
+     The change messages that already exist (rule 4) update the kept answers, so a screen not on view is current when it
+     comes back. A screen seen for the first time loads as fast as it can and shows what it has as soon as it has it.
+   - **Pictures are ready before they are needed:** the photos of the session being opened (and the session's cover
+     pictures on the Sessions page) are loaded ahead and kept, so opening a session or going back to the list does not
+     show empty tiles filling in.
+   - **Details opens at once** with the item's last known form, values and suggestions; anything still loading shows
+     in place, never as an empty dialog.
+   - **Measured:** the log says how long each of these screens took to show its data (first visit and return), so a
+     slow one can be found; the work Mac's log is the evidence.
+   Nothing here changes what is stored or published; a kept answer is never used to write.
 
 ## Not in the MVP
 Signed or notarised installer, auto-update, licensing, multi-window, Python component.

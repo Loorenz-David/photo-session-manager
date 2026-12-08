@@ -720,3 +720,10 @@ stool; the Send back note could not reach the cut-out). (3) **Drawings open with
 (5) **Compare within the same item type** (10G §12 rule 6 amended). (6) **Page view**: two-column grid of the
 published Main photos, panel twice as wide, shortcut G, remembered (06 new section). No Claude Design (owner: "follow
 the minimalistic approach we have"). If Codex runs out, the build continues on Claude Opus.
+
+E14. **2026-12-08 — Owner: screens open with what was last seen** (11 "Instant actions, one standard", rule 7). Going
+back to the Sessions page re-reads every row; opening a session is slow on its pictures, and Details is slow to open.
+Each screen keeps its last answer for the life of the app, shows it at once on return and refreshes in the background,
+updated by the existing change messages; the session's photos and the list's cover pictures are loaded ahead; Details
+opens at once with the last known form; each screen's time to show its data is logged. Added to the E13 round as a
+fourth milestone after the page view.
