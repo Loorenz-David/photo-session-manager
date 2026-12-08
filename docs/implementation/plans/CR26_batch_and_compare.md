@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR26 — Batch actions and Compare within the item type (changelog E13 (1), (5); book 07 §Publish, 10G §12 rule 6)
 
-**Tracker:** CHANGES_REQUESTED — 2026-12-08, opus: review r1: F1 (B4) `h2_c9f_a` is red because of CR26 (3/3 pass on the parent `dc767747`, 3/3 fail on `cefca8d7`; a race in the test's mock, not a paging regression); F2 (B1) Review & publish opens the publishable ids in screen order, not selection order (BA6, BP v15). Everything else verified; 3 backlog notes.
+**Tracker:** IMPLEMENTED — 2026-12-08, codex: fix 1 resolves F1 (consistent shrunken-list mock and wait for the third page request) and F2 (Review & publish preserves selection order); sessions tests 95/95, clippy/fmt/typecheck green.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -290,6 +290,11 @@ On the work Mac (Shopify connected, the model key set).
    Sideboards set's shot (or another Original shot): it shows beside the card, as comparisons with other types did.
 
 ## Review log
+
+### Fix 1 — 2026-12-08 (codex)
+Resolved review r1 findings F1 and F2. F1 now keeps every post-clamp page response consistent with the 30-session, two-page result and waits for the third `sessionsPage` request before checking that Page 3 is absent. F2 derives the publishable ids by filtering the selected-id order; C5(a) now selects Lamp before Table and expects `[23, 22]`, which differs from screen order. No divergence or additional assumption.
+
+Checks: the two finding-named test files passed (22 tests); all Sessions feature tests passed (95 tests); `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all -- --check`, and `npm run typecheck` passed. No Rust production or test module changed, so the shared-code full-suite condition does not apply.
 
 ### Implement r1 — 2026-12-08 (codex)
 Built the two batch engine requests and Tauri/TypeScript commands, selection and menu actions in the sessions list, and comparison with another shot of the same item type. Re-derived `cr11_c14d` and `cr11_c18c`, and updated the agent guide. Unit checkpoints: `74ec5746` (U1), `ecb22e79` (U2), `cefca8d7` (U3).

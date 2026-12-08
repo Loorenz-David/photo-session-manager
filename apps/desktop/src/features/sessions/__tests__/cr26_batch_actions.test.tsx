@@ -66,10 +66,10 @@ it('cr26_c4c_published_row_drops_out_of_selection_on_refresh', async () => {
   expect(screen.getByRole('checkbox',{name:'Select Table'})).toBeChecked();
 });
 it('cr26_c5a_publish_counts_and_opens_only_publishable_selected_rows', async () => {
-  await open(); tick('Sofa','Table','Lamp');
+  await open(); tick('Lamp','Sofa','Table');
   fireEvent.click(screen.getByRole('button',{name:'Review & publish 2'}));
   expect(screen.getByTestId('publish-popover')).toBeInTheDocument();
-  expect(vi.mocked(PublishPopover).mock.calls.at(-1)?.[0]).toMatchObject({sessionIds:[22,23], modal:true});
+  expect(vi.mocked(PublishPopover).mock.calls.at(-1)?.[0]).toMatchObject({sessionIds:[23,22], modal:true});
 });
 it('cr26_c5b_zero_publishable_disables_publish', async () => {
   await open(); tick('Sofa','Desk'); const button=screen.getByRole('button',{name:'Review & publish 0'});

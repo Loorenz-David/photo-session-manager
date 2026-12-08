@@ -159,11 +159,19 @@ it('h2_c9e_sessions_changed_asks_for_the_page_shown', async () => {
 });
 
 it('h2_c9f_a_clamped_answer_is_the_current_page', async () => {
-  vi.mocked(sessionsPage).mockImplementation(async args => (args.page === 3 ? answer(twentyFive.slice(0, 5), 2, 2, 30) : answer(twentyFive, args.page, 3, 60)));
+  let clamped = false;
+  vi.mocked(sessionsPage).mockImplementation(async args => {
+    if (args.page === 3) {
+      clamped = true;
+      return answer(twentyFive.slice(0, 5), 2, 2, 30);
+    }
+    return clamped ? answer(twentyFive, args.page, 2, 30) : answer(twentyFive, args.page, 3, 60);
+  });
   render(<SessionsPage navigate={() => undefined} />);
   await screen.findByTestId('session-row-100');
   fireEvent.click(pageButton(3));
   await waitFor(() => expect(pageButton(2)).toHaveAttribute('aria-current', 'page'));
+  await waitFor(() => expect(sessionsPage).toHaveBeenCalledTimes(3));
   expect(screen.queryByRole('button', { name: 'Page 3' })).not.toBeInTheDocument();
 });
 

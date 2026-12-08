@@ -153,7 +153,13 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
   }
   const toReview = waiting.length;
   const selectable = useMemo(() => groups.flatMap(group => group.rows).filter(isSelectable).map(row => row.id), [groups]);
-  const publishable = useMemo(() => groups.flatMap(group => group.rows).filter(row => selected.has(row.id) && isPublishable(row)).map(row => row.id), [groups, selected]);
+  const publishable = useMemo(() => {
+    const rows = new Map(groups.flatMap(group => group.rows).map(row => [row.id, row]));
+    return [...selected].filter(id => {
+      const row = rows.get(id);
+      return row !== undefined && isPublishable(row);
+    });
+  }, [groups, selected]);
 
   function batchAction(label: string, call: (ids: number[]) => Promise<BatchQueued>) {
     const ids = [...selected];
