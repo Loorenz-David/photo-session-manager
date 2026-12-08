@@ -492,6 +492,13 @@ pub async fn sessions_page(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
+/// A screen reports when its first data-bearing render appeared. The report never delays it.
+#[tauri::command]
+#[specta::specta]
+pub async fn screen_shown(screen: String, id: Option<CommandId>, ms: u32, from: String) {
+    let _ = psm_integrations::views::screen_shown(&screen, id.map(|id| id.0), ms, &from);
+}
+
 /// The body of `sessions_page`: `psm_integrations::session_actions::session_page` (SX1, CR23).
 fn session_page(
     app: &psm_integrations::AppHandles,
@@ -502,7 +509,7 @@ fn session_page(
     page: u32,
 ) -> Result<SessionPageResponse, CommandError> {
     let only_ids: Option<Vec<i64>> = only_ids.map(|ids| ids.into_iter().map(|id| id.0).collect());
-    psm_integrations::session_actions::session_page(
+    psm_integrations::views::sessions_page(
         app,
         filter.into(),
         query,

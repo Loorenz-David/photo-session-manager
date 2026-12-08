@@ -15,6 +15,7 @@ import { publishRetry } from '@/services/publish';
 import { researchRunMany, type BatchQueued } from '@/services/research';
 import { writerRequestMany } from '@/services/writer';
 import { sessionsPage } from '@/services/sessions';
+import { screenShown } from '@/services/screens';
 import { BatchBar } from './BatchBar';
 import { Filters, type ListBox } from './Filters';
 import { GroupHeader } from './GroupHeader';
@@ -43,6 +44,8 @@ export const SEARCH_DEBOUNCE_MS = 250;
  * The Labels box's number is asked once when the page opens and after a label change outside the box (owner card 1).
  */
 export function SessionsPage({ navigate }: { navigate: (sessionId: number) => void }) {
+  const openedAt = useRef(performance.now());
+  const reported = useRef(false);
   const [filter, setFilter] = useState<SessionFilter>('open');
   const [box, setBox] = useState<ListBox>('open');
   const inLabels = box === 'labels';
@@ -72,6 +75,12 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
     () => sessionsPage({ filter, query: debouncedQuery || null, created_from: rangeStart(range), only_ids: onlyIds, page }),
     [question, page],
   );
+  useEffect(() => {
+    if (list && !reported.current) {
+      reported.current = true;
+      screenShown('sessions', null, performance.now() - openedAt.current, 'read');
+    }
+  }, [list]);
   // MC-H2.1: an answer clamped to the last page is the page shown.
   useEffect(() => {
     if (list && list.page !== page) setAsked({ question, page: list.page });

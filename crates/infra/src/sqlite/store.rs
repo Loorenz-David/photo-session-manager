@@ -108,10 +108,7 @@ impl SqliteStore {
     }
 
     pub fn event_rows(&self) -> Result<Vec<(String, String, String)>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let mut stmt = conn
             .prepare("SELECT source, hook, payload FROM capture_events ORDER BY id")
             .map_err(|e| Error::InvalidData(e.to_string()))?;
@@ -123,9 +120,7 @@ impl SqliteStore {
     }
 
     pub fn migration_version(&self) -> Result<i64> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(|e| Error::InvalidData(e.to_string()))
     }
@@ -136,10 +131,7 @@ impl SqliteStore {
         op: impl FnOnce(&mut SqliteTx<'_>) -> Result<T>,
     ) -> Result<T> {
         let (value, after) = {
-            let mut conn = self
-                .conn
-                .lock()
-                .map_err(|e| Error::InvalidData(e.to_string()))?;
+            let mut conn = self.locked()?;
             let tx = conn.transaction().map_err(db)?;
             let mut store_tx = SqliteTx {
                 tx,
@@ -585,10 +577,7 @@ fn template_tx<T>(
     store: &SqliteStore,
     op: impl FnOnce(&Transaction<'_>) -> Result<T>,
 ) -> Result<T> {
-    let mut conn = store
-        .conn
-        .lock()
-        .map_err(|e| Error::InvalidData(e.to_string()))?;
+    let mut conn = store.locked()?;
     let tx = conn.transaction().map_err(db)?;
     let result = op(&tx)?;
     tx.commit().map_err(db)?;
@@ -2764,29 +2753,20 @@ impl Store for SqliteStore {
         &self,
         item_type: &str,
     ) -> Result<psm_core::domain::dimension_guide::DimensionGuide> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        let conn = self.locked()?;
         super::guide::read(&conn, item_type)
     }
     fn dimension_guide_replace(
         &self,
         guide: &psm_core::domain::dimension_guide::DimensionGuide,
     ) -> Result<psm_core::domain::dimension_guide::DimensionGuide> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        let mut conn = self.locked()?;
         super::guide::replace(&mut conn, guide)
     }
     fn eligible_dimension_fields(
         &self,
     ) -> Result<Vec<psm_core::domain::dimension_guide::EligibleDimensionField>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        let conn = self.locked()?;
         super::guide::fields(&conn)
     }
     fn dimension_guide_owner(
@@ -2794,10 +2774,7 @@ impl Store for SqliteStore {
         entity: psm_core::domain::dimension_guide::GuideEntity,
         id: i64,
     ) -> Result<Option<String>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        let conn = self.locked()?;
         super::guide::owner(&conn, entity, id)
     }
     fn dimension_guide_set_get(
@@ -2805,10 +2782,7 @@ impl Store for SqliteStore {
         set_id: i64,
         item_type: &str,
     ) -> Result<psm_core::domain::dimension_guide::GuideSetDiff> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        let conn = self.locked()?;
         super::guide::set_read(&conn, set_id, item_type)
     }
     fn dimension_guide_set_replace(
@@ -2816,17 +2790,11 @@ impl Store for SqliteStore {
         diff: &psm_core::domain::dimension_guide::GuideSetDiff,
         item_type: &str,
     ) -> Result<psm_core::domain::dimension_guide::GuideSetDiff> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|error| Error::InvalidData(error.to_string()))?;
+        let mut conn = self.locked()?;
         super::guide::set_replace(&mut conn, diff, item_type)
     }
     fn photo_place_row(&self, photo_id: i64) -> Result<Option<PlaceRow>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         photo_place_read(&conn, photo_id)
     }
     fn template_list(&self) -> Result<Vec<TemplateSummary>> {
@@ -3041,38 +3009,23 @@ impl Store for SqliteStore {
         })
     }
     fn preview_states(&self) -> Result<Vec<RawPreviewState>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         preview_states_where(&conn, PreviewScope::All)
     }
     fn preview_states_live(&self) -> Result<Vec<RawPreviewState>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         preview_states_where(&conn, PreviewScope::Live)
     }
     fn preview_states_in_session(&self, session_id: i64) -> Result<Vec<RawPreviewState>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         preview_states_where(&conn, PreviewScope::Session(session_id))
     }
     fn preview_state(&self, raw: &str) -> Result<Option<RawPreviewState>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         raw_preview_state(&conn, raw)
     }
     fn ensure_initial_generation(&self, raw: &str) -> Result<Option<i64>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let changed = conn.execute("UPDATE raw_state SET adjusted_gen=MAX(adjusted_gen,1) WHERE raw_path=?1 AND EXISTS(SELECT 1 FROM photos WHERE raw_path=?1)", [raw]).map_err(db)?;
         if changed == 0 {
             return Ok(None);
@@ -3086,10 +3039,7 @@ impl Store for SqliteStore {
         .map_err(db)
     }
     fn adjusted_event(&self, raw: &str, retouch: bool) -> Result<Option<Vec<i64>>> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         let exists: bool = tx
             .query_row(
@@ -3140,10 +3090,7 @@ impl Store for SqliteStore {
         thumbnail: Option<&str>,
         observed: Option<Fingerprint>,
     ) -> Result<PreviewCommit> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         let prior: Option<String> = tx
             .query_row(
@@ -3197,17 +3144,11 @@ impl Store for SqliteStore {
         })
     }
     fn composition(&self, photo_id: i64) -> Result<Composition> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         composition(&conn, photo_id)
     }
     fn compositions_in_session(&self, session_id: i64) -> Result<Vec<Composition>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let mut stmt = conn.prepare(&format!("{COMPOSITION_SELECT} JOIN photos p ON p.id=c.photo_id WHERE p.session_id=?1 ORDER BY CASE p.classification WHEN 'main' THEN 0 WHEN 'condition' THEN 1 WHEN 'unreviewed' THEN 2 ELSE 3 END,p.position,p.captured_at,p.id")).map_err(db)?;
         stmt.query_map([session_id], composition_row)
             .map_err(db)?
@@ -3221,27 +3162,18 @@ impl Store for SqliteStore {
         origin: Origin,
         now_ms: i64,
     ) -> Result<(Composition, bool)> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         let saved = save_composition_in(&tx, photo_id, values, origin, now_ms)?;
         tx.commit().map_err(db)?;
         Ok(saved)
     }
     fn backfill_compositions(&self, default_shape: &str, now_ms: i64) -> Result<usize> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         conn.execute("INSERT INTO compositions(photo_id,kind,shape,updated_at) SELECT p.id,'normal',?1,?2 FROM photos p WHERE NOT EXISTS(SELECT 1 FROM compositions c WHERE c.photo_id=p.id)", params![default_shape,now_ms]).map_err(db)
     }
     fn repair_compositions(&self) -> Result<usize> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         let stored: Vec<Composition> = {
             let mut stmt = tx
@@ -3274,10 +3206,7 @@ impl Store for SqliteStore {
         Ok(repaired)
     }
     fn mark_previews_stale_once(&self, flag_key: &str, _now_ms: i64) -> Result<usize> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         let already: bool = tx
             .query_row(
@@ -3299,20 +3228,14 @@ impl Store for SqliteStore {
         Ok(count)
     }
     fn adopt_frame(&self, raw: &str, observed: Fingerprint) -> Result<FrameCommit> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         let commit = adopt_frame_tx(&tx, raw, &observed)?;
         tx.commit().map_err(db)?;
         Ok(commit)
     }
     fn adjusted_gen(&self, raw: &str) -> Result<i64> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         conn.query_row(
             "SELECT adjusted_gen FROM raw_state WHERE raw_path=?1",
             [raw],
@@ -3323,18 +3246,12 @@ impl Store for SqliteStore {
         .map(|g| g.unwrap_or(0))
     }
     fn enqueue_render_output(&self, raw: &str, payload: &str, now_ms: i64) -> Result<i64> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         conn.execute("INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,created_at,updated_at) VALUES ('render_output',?1,?2,'queued',0,?3,?3,?3)", params![raw,payload,now_ms]).map_err(db)?;
         Ok(conn.last_insert_rowid())
     }
     fn set_missing_preview_paths(&self, raw: &str, path: &str) -> Result<Vec<(i64, i64)>> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         let mut stmt = tx.prepare("SELECT id,session_id FROM photos WHERE raw_path=?1 AND adjusted_preview_path IS NULL ORDER BY id").map_err(db)?;
         let rows = stmt
@@ -3348,18 +3265,12 @@ impl Store for SqliteStore {
         Ok(rows)
     }
     fn new_render_job(&self, raw: &str, now_ms: i64) -> Result<i64> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         conn.execute("INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,created_at,updated_at) VALUES ('render_preview',?1,'{}','running',0,?2,?2,?2)", params![raw,now_ms]).map_err(db)?;
         Ok(conn.last_insert_rowid())
     }
     fn new_export_run(&self, session_id: i64, snapshot: &str, now_ms: i64) -> Result<i64> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         conn.execute("INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,created_at,updated_at) VALUES ('render_export',?1,?2,'running',0,?3,?3,?3)", params![format!("session:{session_id}"),snapshot,now_ms]).map_err(db)?;
         Ok(conn.last_insert_rowid())
     }
@@ -3371,19 +3282,14 @@ impl Store for SqliteStore {
         adjusted_gen: i64,
         now_ms: i64,
     ) -> Result<i64> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let payload = serde_json::json!({"run_id": run_id, "photo_id": photo_id, "adjusted_gen": adjusted_gen})
             .to_string();
         conn.execute("INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,created_at,updated_at) VALUES ('render_master',?1,?2,'running',0,?3,?3,?3)", params![raw,payload,now_ms]).map_err(db)?;
         Ok(conn.last_insert_rowid())
     }
     fn finish_render_job(&self, id: i64, error: Option<&str>, now_ms: i64) -> Result<()> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute(
                 "UPDATE jobs SET status=?1,error=?2,updated_at=?3 WHERE id=?4",
                 params![
@@ -3397,9 +3303,7 @@ impl Store for SqliteStore {
         Ok(())
     }
     fn active_session_id(&self) -> Result<Option<i64>> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .query_row(
                 "SELECT value FROM settings WHERE key='active_session_id'",
                 [],
@@ -3478,10 +3382,7 @@ impl Store for SqliteStore {
             .map_err(db)
     }
     fn set_active_session_id(&self, id: Option<i64>) -> Result<()> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         if let Some(id) = id {
             conn.execute("INSERT INTO settings(key,value) VALUES ('active_session_id',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [id.to_string()]).map_err(db)?;
         } else {
@@ -3498,10 +3399,7 @@ impl Store for SqliteStore {
     ) -> Result<Option<Job>> {
         let excluded =
             serde_json::to_string(excluded_kinds).map_err(|e| Error::InvalidData(e.to_string()))?;
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         let id: Option<i64> = tx.query_row(
             "SELECT id FROM jobs WHERE status='queued' AND next_attempt_at<=?1 AND (?2 IS NULL OR kind=?2) AND kind NOT IN (SELECT value FROM json_each(?3)) ORDER BY next_attempt_at,id LIMIT 1",
@@ -3522,9 +3420,7 @@ impl Store for SqliteStore {
         Ok(job)
     }
     fn job_done(&self, id: i64, now_ms: i64) -> Result<()> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute(
                 "UPDATE jobs SET status='done',error=NULL,updated_at=?1 WHERE id=?2",
                 params![now_ms, id],
@@ -3533,17 +3429,17 @@ impl Store for SqliteStore {
         Ok(())
     }
     fn job_retry(&self, id: i64, code: &str, next_attempt_at: i64, now_ms: i64) -> Result<()> {
-        self.conn.lock().map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute("UPDATE jobs SET status='queued',attempts=attempts+1,error=?1,next_attempt_at=?2,updated_at=?3 WHERE id=?4",params![code,next_attempt_at,now_ms,id]).map_err(db)?;
         Ok(())
     }
     fn job_fail(&self, id: i64, code: &str, now_ms: i64) -> Result<()> {
-        self.conn.lock().map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute("UPDATE jobs SET status='failed',attempts=attempts+1,error=?1,updated_at=?2 WHERE id=?3", params![code, now_ms, id]).map_err(db)?;
         Ok(())
     }
     fn count_jobs(&self, kind: &str, status: &str, exclude_error: Option<&str>) -> Result<i64> {
-        self.conn.lock().map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .query_row("SELECT COUNT(*) FROM jobs WHERE kind=?1 AND status=?2 AND (?3 IS NULL OR error IS NULL OR error<>?3)", params![kind,status,exclude_error], |r| r.get(0)).map_err(db)
     }
     fn requeue_failed_jobs(
@@ -3552,42 +3448,34 @@ impl Store for SqliteStore {
         exclude_error: Option<&str>,
         now_ms: i64,
     ) -> Result<usize> {
-        self.conn.lock().map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute("UPDATE jobs SET status='queued',attempts=0,error=NULL,next_attempt_at=?1,updated_at=?1 WHERE kind=?2 AND status='failed' AND (?3 IS NULL OR error IS NULL OR error<>?3)", params![now_ms,kind,exclude_error]).map_err(db)
     }
     fn requeue_running_jobs(&self) -> Result<()> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute("UPDATE jobs SET status='queued' WHERE status='running'", [])
             .map_err(db)?;
         Ok(())
     }
     fn set_settings_fingerprint(&self, raw_path: &str, fingerprint: &str) -> Result<()> {
-        self.conn.lock().map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute("INSERT INTO raw_state(raw_path,settings_fingerprint) VALUES (?1,?2) ON CONFLICT(raw_path) DO UPDATE SET settings_fingerprint=excluded.settings_fingerprint",params![raw_path,fingerprint]).map_err(db)?;
         Ok(())
     }
     fn mark_own_write(&self, raw_path: &str, now_ms: i64) -> Result<()> {
-        self.conn.lock().map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute("INSERT INTO raw_state(raw_path,last_own_write_at) VALUES (?1,?2) ON CONFLICT(raw_path) DO UPDATE SET last_own_write_at=excluded.last_own_write_at",params![raw_path,now_ms]).map_err(db)?;
         Ok(())
     }
     fn job(&self, id: i64) -> Result<Job> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         job(&conn, id)
     }
     fn transaction(&self, op: &mut dyn FnMut(&mut dyn StoreTx) -> Result<()>) -> Result<()> {
         // CR10 RU5: the queued closures run only once the commit succeeded (after the connection
         // is released); a failed operation or commit drops them unrun.
         let after = {
-            let mut conn = self
-                .conn
-                .lock()
-                .map_err(|e| Error::InvalidData(e.to_string()))?;
+            let mut conn = self.locked()?;
             let tx = conn.transaction().map_err(db)?;
             let mut store_tx = SqliteTx {
                 tx,
@@ -3606,35 +3494,23 @@ impl Store for SqliteStore {
     }
 
     fn item(&self, id: i64) -> Result<Item> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         item(&conn, id)
     }
 
     fn session(&self, id: i64) -> Result<SessionDto> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         session(&conn, id)
     }
 
     fn arrange_session_once(&self, id: i64, at: i64) -> Result<bool> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let changed = conn.execute("UPDATE sessions SET arranged_at=?1 WHERE id=?2 AND item_id IS NOT NULL AND arranged_at IS NULL", params![at, id]).map_err(db)?;
         Ok(changed != 0)
     }
 
     fn session_list_records(&self) -> Result<Vec<SessionListRecord>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let mut stmt = conn.prepare("SELECT s.id,i.sku,i.item_type,i.title,i.barcode FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.id<>1 ORDER BY s.id").map_err(db)?;
         let base = stmt
             .query_map([], |r| {
@@ -3660,10 +3536,7 @@ impl Store for SqliteStore {
         if id == 1 {
             return Ok(None);
         }
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let base = conn.query_row("SELECT i.sku,i.item_type,i.title,i.barcode FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional().map_err(db)?;
         base.map(|(sku, item_type, title, barcode)| {
             session_list_record(&conn, id, sku, item_type, title, barcode)
@@ -3675,19 +3548,13 @@ impl Store for SqliteStore {
         &self,
         session_id: i64,
     ) -> Result<Option<psm_core::domain::session::LatestPublish>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         latest_publish(&conn, session_id)
     }
 
     fn photo_insert_or_get(&self, mut new: NewPhoto) -> Result<Photo> {
         new.raw_path = canon(std::path::Path::new(&new.raw_path))?;
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         let old: Option<i64> = tx
             .query_row(
@@ -3728,10 +3595,7 @@ impl Store for SqliteStore {
         classification: Classification,
     ) -> Result<(Photo, bool)> {
         new.raw_path = canon(std::path::Path::new(&new.raw_path))?;
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         let existing: Option<i64> = if new.source == PhotoSource::Capture {
             tx.query_row(
@@ -3801,10 +3665,7 @@ impl Store for SqliteStore {
     }
 
     fn session_folders(&self) -> Result<Vec<(String, i64)>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let mut stmt = conn.prepare("SELECT i.folder_key,s.id FROM sessions s JOIN items i ON i.id=s.item_id ORDER BY s.id DESC").map_err(db)?;
         stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
             .map_err(db)?
@@ -3812,9 +3673,7 @@ impl Store for SqliteStore {
             .map_err(db)
     }
     fn session_for_item(&self, item_id: i64) -> Result<Option<i64>> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .query_row(
                 "SELECT id FROM sessions WHERE item_id=?1 ORDER BY id DESC LIMIT 1",
                 [item_id],
@@ -3824,10 +3683,7 @@ impl Store for SqliteStore {
             .map_err(db)
     }
     fn photos_in_session(&self, session_id: i64) -> Result<Vec<Photo>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let mut stmt = conn.prepare("SELECT id,uid,session_id,raw_path,raw_hash,integrity,provider_ref,original_preview_path,adjusted_preview_path,orientation,classification,position,captured_at,source,created_at,thumbnail_path FROM photos WHERE session_id=?1 ORDER BY CASE classification WHEN 'main' THEN 0 WHEN 'condition' THEN 1 WHEN 'unreviewed' THEN 2 ELSE 3 END,position,captured_at,id").map_err(db)?;
         stmt.query_map([session_id], photo_row)
             .map_err(db)?
@@ -3841,10 +3697,7 @@ impl Store for SqliteStore {
         at: i64,
         error: Option<&str>,
     ) -> Result<i64> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         conn.execute(
             "INSERT INTO capture_events(source,payload,received_at,error) VALUES (?1,?2,?3,?4)",
             params![source, payload, at, error],
@@ -3853,9 +3706,7 @@ impl Store for SqliteStore {
         Ok(conn.last_insert_rowid())
     }
     fn set_capture_event_error(&self, id: i64, error: &str) -> Result<()> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute(
                 "UPDATE capture_events SET error=?1 WHERE id=?2",
                 params![error, id],
@@ -3864,9 +3715,7 @@ impl Store for SqliteStore {
         Ok(())
     }
     fn set_raw_hash(&self, raw_path: &str, hash: &str) -> Result<()> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute(
                 "UPDATE photos SET raw_hash=?1 WHERE raw_path=?2 AND raw_hash IS NULL",
                 params![hash, raw_path],
@@ -3880,9 +3729,7 @@ impl Store for SqliteStore {
         path: Option<&str>,
         orientation: Option<i64>,
     ) -> Result<()> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute(
                 "UPDATE photos SET original_preview_path=?1,orientation=?2 WHERE raw_path=?3",
                 params![path, orientation, raw_path],
@@ -3892,10 +3739,7 @@ impl Store for SqliteStore {
     }
 
     fn photos_for_raw(&self, raw_path: &str) -> Result<Vec<Photo>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let mut stmt = conn.prepare("SELECT id,uid,session_id,raw_path,raw_hash,integrity,provider_ref,original_preview_path,adjusted_preview_path,orientation,classification,position,captured_at,source,created_at,thumbnail_path FROM photos WHERE raw_path=?1 ORDER BY id").map_err(db)?;
         stmt.query_map([raw_path], photo_row)
             .map_err(db)?
@@ -3904,17 +3748,12 @@ impl Store for SqliteStore {
     }
 
     fn photo(&self, id: i64) -> Result<Photo> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         photo(&conn, id)
     }
 
     fn set_photo_integrity(&self, id: i64, integrity: Integrity) -> Result<()> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute(
                 "UPDATE photos SET integrity=?1 WHERE id=?2",
                 params![integrity.as_str(), id],
@@ -3925,16 +3764,14 @@ impl Store for SqliteStore {
 
     fn upsert_raw_state(&self, raw_path: &str, path_key: Option<&str>) -> Result<()> {
         let raw_path = canon(std::path::Path::new(raw_path))?;
-        self.conn.lock().map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute("INSERT INTO raw_state(raw_path,path_key) VALUES (?1,?2) ON CONFLICT(raw_path) DO UPDATE SET path_key=excluded.path_key", params![raw_path,path_key]).map_err(db)?;
         Ok(())
     }
 
     fn style_applied_at(&self, raw_path: &str) -> Result<Option<i64>> {
         let raw_path = canon(std::path::Path::new(raw_path))?;
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .query_row(
                 "SELECT CASE WHEN style_applied_at=?2 THEN NULL ELSE style_applied_at END FROM raw_state WHERE raw_path=?1",
                 params![raw_path, STYLE_ELIGIBLE_PENDING],
@@ -3947,16 +3784,14 @@ impl Store for SqliteStore {
 
     fn mark_style_eligible(&self, raw_path: &str) -> Result<()> {
         let raw_path = canon(std::path::Path::new(raw_path))?;
-        self.conn.lock().map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute("INSERT INTO raw_state(raw_path,style_applied_at) VALUES (?1,?2) ON CONFLICT(raw_path) DO UPDATE SET style_applied_at=CASE WHEN style_applied_at IS NULL THEN excluded.style_applied_at ELSE style_applied_at END", params![raw_path, STYLE_ELIGIBLE_PENDING]).map_err(db)?;
         Ok(())
     }
 
     fn style_eligible_before_first_render(&self, raw_path: &str) -> Result<bool> {
         let raw_path = canon(std::path::Path::new(raw_path))?;
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .query_row(
                 "SELECT style_applied_at IS ?2 AND rendered_gen=0 FROM raw_state WHERE raw_path=?1",
                 params![raw_path, STYLE_ELIGIBLE_PENDING],
@@ -3969,16 +3804,14 @@ impl Store for SqliteStore {
 
     fn mark_style_applied(&self, raw_path: &str, now_ms: i64) -> Result<()> {
         let raw_path = canon(std::path::Path::new(raw_path))?;
-        self.conn.lock().map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute("INSERT INTO raw_state(raw_path,style_applied_at) VALUES (?1,?2) ON CONFLICT(raw_path) DO UPDATE SET style_applied_at=CASE WHEN style_applied_at IS NULL OR style_applied_at=?3 THEN excluded.style_applied_at ELSE style_applied_at END", params![raw_path,now_ms,STYLE_ELIGIBLE_PENDING]).map_err(db)?;
         Ok(())
     }
 
     fn confirmed_run(&self, run_id: i64) -> Result<Option<i64>> {
         let confirmed: Option<Option<i64>> = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+            .locked()?
             .query_row(
                 "SELECT confirmed_at FROM publish_runs WHERE id=?1",
                 [run_id],
@@ -3994,17 +3827,11 @@ impl Store for SqliteStore {
         item_id: i64,
         integration: &str,
     ) -> Result<Option<psm_core::domain::item::ItemLink>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         conn.query_row("SELECT item_id,integration,external_id,external_url,last_synced_at,create_pending,tags_base,item_type_base FROM item_links WHERE item_id=?1 AND integration=?2",params![item_id,integration],|r| Ok(psm_core::domain::item::ItemLink{item_id:r.get(0)?,integration:r.get(1)?,external_id:r.get(2)?,external_url:r.get(3)?,last_synced_at:r.get(4)?,create_pending:r.get(5)?,tags_base:r.get(6)?,item_type_base:r.get(7)?})).optional().map_err(db)
     }
     fn all_item_links(&self, integration: &str) -> Result<Vec<psm_core::domain::item::ItemLink>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let mut stmt=conn.prepare("SELECT item_id,integration,external_id,external_url,last_synced_at,create_pending,tags_base,item_type_base FROM item_links WHERE integration=?1 ORDER BY item_id").map_err(db)?;
         stmt.query_map([integration], |r| {
             Ok(psm_core::domain::item::ItemLink {
@@ -4023,9 +3850,7 @@ impl Store for SqliteStore {
         .map_err(db)
     }
     fn set_item_tags_base(&self, item_id: i64, integration: &str, tags: &[String]) -> Result<()> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute(
                 "UPDATE item_links SET tags_base=?3 WHERE item_id=?1 AND integration=?2",
                 params![item_id, integration, to_json(tags)?],
@@ -4034,9 +3859,7 @@ impl Store for SqliteStore {
         Ok(())
     }
     fn set_item_type_base(&self, item_id: i64, integration: &str, item_type: &str) -> Result<()> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute(
                 "UPDATE item_links SET item_type_base=?3 WHERE item_id=?1 AND integration=?2",
                 params![item_id, integration, item_type],
@@ -4045,10 +3868,7 @@ impl Store for SqliteStore {
         Ok(())
     }
     fn definition_links(&self, integration: &str) -> Result<Vec<(String, DefinitionLink)>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let mut stmt=conn.prepare("SELECT key,platform_type,platform_meta FROM attribute_definition_links WHERE integration=?1 ORDER BY rowid").map_err(db)?;
         let rows = stmt
             .query_map([integration], |r| {
@@ -4074,17 +3894,11 @@ impl Store for SqliteStore {
             .collect()
     }
     fn publish_item(&self, item_id: i64) -> Result<PublishItem> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         publish_item(&conn, item_id)
     }
     fn active_publish_items(&self) -> Result<Vec<i64>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let mut stmt=conn.prepare("SELECT id FROM publish_items WHERE step IN ('prepare','upload','update','describe') ORDER BY id").map_err(db)?;
         stmt.query_map([], |r| r.get(0))
             .map_err(db)?
@@ -4099,10 +3913,7 @@ impl Store for SqliteStore {
         error: Option<&str>,
         at: i64,
     ) -> Result<()> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         tx.execute(
             "UPDATE publish_items SET step=?1,failed_step=?2,error=?3 WHERE id=?4",
@@ -4116,9 +3927,7 @@ impl Store for SqliteStore {
         tx.commit().map_err(db)
     }
     fn set_publish_progress(&self, item_id: i64, uploaded: i64, total: i64) -> Result<()> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute(
                 "UPDATE publish_items SET uploaded=?1,total=?2 WHERE id=?3",
                 params![uploaded, total, item_id],
@@ -4127,10 +3936,7 @@ impl Store for SqliteStore {
         Ok(())
     }
     fn enqueue_publish_item(&self, item_id: i64, at: i64) -> Result<()> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let queued:bool=conn.query_row("SELECT EXISTS(SELECT 1 FROM jobs WHERE kind='publish_step' AND target=?1 AND status='queued')",[item_id.to_string()],|r|r.get(0)).map_err(db)?;
         if !queued {
             conn.execute("INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,created_at,updated_at) VALUES ('publish_step',?1,'{}','queued',0,?2,?2,?2)",params![item_id.to_string(),at]).map_err(db)?;
@@ -4138,9 +3944,7 @@ impl Store for SqliteStore {
         Ok(())
     }
     fn set_export_waiting(&self, export_run_id: i64, waiting: bool) -> Result<()> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute(
                 "UPDATE jobs SET error=?2 WHERE id=?1 AND kind='render_export' AND status='running'",
                 params![export_run_id, waiting.then_some("waiting_for_editor")],
@@ -4153,10 +3957,7 @@ impl Store for SqliteStore {
         item_id: i64,
         integration: &str,
     ) -> Result<Option<psm_core::domain::publish::StockChoice>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         conn.query_row(
             "SELECT location_id,location_name,quantity FROM item_stock WHERE item_id=?1 AND integration=?2",
             params![item_id, integration],
@@ -4177,10 +3978,7 @@ impl Store for SqliteStore {
         integration: &str,
         choice: Option<&psm_core::domain::publish::StockChoice>,
     ) -> Result<()> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         match choice {
             Some(c) => conn.execute(
                 "INSERT INTO item_stock(item_id,integration,location_id,location_name,quantity) VALUES (?1,?2,?3,?4,?5) ON CONFLICT(item_id,integration) DO UPDATE SET location_id=excluded.location_id,location_name=excluded.location_name,quantity=excluded.quantity",
@@ -4198,10 +3996,7 @@ impl Store for SqliteStore {
         &self,
         publish_item_id: i64,
     ) -> Result<Option<psm_core::domain::publish::StockChoice>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         conn.query_row(
             "SELECT location_id,location_name,quantity FROM publish_item_stock WHERE publish_item_id=?1",
             [publish_item_id],
@@ -4221,9 +4016,7 @@ impl Store for SqliteStore {
         publish_item_id: i64,
         c: &psm_core::domain::publish::StockChoice,
     ) -> Result<()> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute(
                 "INSERT OR REPLACE INTO publish_item_stock(publish_item_id,location_id,location_name,quantity) VALUES (?1,?2,?3,?4)",
                 params![publish_item_id, c.location_id, c.location_name, c.quantity],
@@ -4232,9 +4025,7 @@ impl Store for SqliteStore {
         Ok(())
     }
     fn set_publish_export(&self, item_id: i64, export_run_id: i64) -> Result<()> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .execute(
                 "INSERT INTO settings(key,value) VALUES (?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                 params![format!("publish_export:{item_id}"),export_run_id.to_string()],
@@ -4243,10 +4034,7 @@ impl Store for SqliteStore {
         Ok(())
     }
     fn export_retouch_gen(&self, export_run_id: i64, photo_id: i64) -> Result<Option<i64>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         conn.query_row("SELECT json_extract(payload,'$.retouch_gens.\"' || ?2 || '\"') FROM jobs WHERE id=?1 AND kind='render_export'", params![export_run_id,photo_id], |r| r.get(0)).optional().map_err(db).map(|value| value.flatten())
     }
     fn photo_link(
@@ -4256,10 +4044,7 @@ impl Store for SqliteStore {
         role: &str,
         slot: OutputSlot,
     ) -> Result<Option<PhotoLink>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         conn.query_row(
             &format!("SELECT {PHOTO_LINK_COLUMNS} FROM photo_links WHERE photo_id=?1 AND integration='shopify' AND item_id=?2 AND role=?3 AND slot=?4"),
             params![photo_id, item_id, role, slot_name(slot)],
@@ -4271,7 +4056,7 @@ impl Store for SqliteStore {
         .transpose()
     }
     fn upsert_photo_link(&self, link: &PhotoLink, at: i64) -> Result<()> {
-        self.conn.lock().map_err(|e| Error::InvalidData(e.to_string()))?.execute("INSERT INTO photo_links(photo_id,integration,item_id,role,slot,external_id,upload_state,export_sha256,superseded_ids,updated_at,revision,retouch_gen,composition_rev) VALUES (?1,'shopify',?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12) ON CONFLICT(photo_id,integration,item_id,role,slot) DO UPDATE SET external_id=excluded.external_id,upload_state=excluded.upload_state,export_sha256=excluded.export_sha256,superseded_ids=excluded.superseded_ids,updated_at=excluded.updated_at,revision=excluded.revision,retouch_gen=excluded.retouch_gen,composition_rev=excluded.composition_rev",params![link.photo_id,link.item_id,link.role,slot_name(link.slot),link.external_id,link.upload_state,link.export_sha256,to_json(&link.superseded_ids)?,at,link.revision,link.retouch_gen,link.composition_rev]).map_err(db)?;
+        self.locked()?.execute("INSERT INTO photo_links(photo_id,integration,item_id,role,slot,external_id,upload_state,export_sha256,superseded_ids,updated_at,revision,retouch_gen,composition_rev) VALUES (?1,'shopify',?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12) ON CONFLICT(photo_id,integration,item_id,role,slot) DO UPDATE SET external_id=excluded.external_id,upload_state=excluded.upload_state,export_sha256=excluded.export_sha256,superseded_ids=excluded.superseded_ids,updated_at=excluded.updated_at,revision=excluded.revision,retouch_gen=excluded.retouch_gen,composition_rev=excluded.composition_rev",params![link.photo_id,link.item_id,link.role,slot_name(link.slot),link.external_id,link.upload_state,link.export_sha256,to_json(&link.superseded_ids)?,at,link.revision,link.retouch_gen,link.composition_rev]).map_err(db)?;
         Ok(())
     }
     fn retire_photo_links(
@@ -4282,10 +4067,7 @@ impl Store for SqliteStore {
         keep: &[OutputSlot],
         at: i64,
     ) -> Result<Vec<PhotoLink>> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         let candidates = {
             let mut stmt = tx
@@ -4314,10 +4096,7 @@ impl Store for SqliteStore {
         Ok(retired)
     }
     fn photo_links_for_item(&self, item_id: i64) -> Result<Vec<PhotoLink>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let mut stmt = conn
             .prepare(&format!("SELECT {PHOTO_LINK_COLUMNS} FROM photo_links WHERE integration='shopify' AND item_id=?1 ORDER BY id"))
             .map_err(db)?;
@@ -4330,10 +4109,7 @@ impl Store for SqliteStore {
             .collect()
     }
     fn complete_publish_item(&self, item_id: i64, at: i64, text: &str) -> Result<()> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
         tx.execute("UPDATE publish_items SET step='done',failed_step=NULL,error=NULL,finished_at=?1 WHERE id=?2",params![at,item_id]).map_err(db)?;
         tx.execute("UPDATE sessions SET published_at=?1,published_seq=(SELECT confirmed_change_seq FROM publish_items WHERE id=?2),last_activity_at=?1 WHERE id=(SELECT session_id FROM publish_items WHERE id=?2)",params![at,item_id]).map_err(db)?;
@@ -4348,10 +4124,7 @@ impl Store for SqliteStore {
         tx.commit().map_err(db)
     }
     fn notifications(&self, session_id: Option<i64>) -> Result<Vec<Notification>> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let conn = self.locked()?;
         let mut stmt=conn.prepare("SELECT n.id,n.session_id,n.run_id,n.kind,n.text,n.created_at,pi.id FROM notifications n JOIN publish_items pi ON pi.run_id=n.run_id AND pi.session_id=n.session_id WHERE (?1 IS NULL OR n.session_id=?1) ORDER BY n.id DESC").map_err(db)?;
         stmt.query_map([session_id], |r| {
             Ok(Notification {
@@ -4370,9 +4143,7 @@ impl Store for SqliteStore {
     }
 
     fn mechanism_version(&self) -> Result<String> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?
+        self.locked()?
             .query_row(
                 "SELECT value FROM settings WHERE key='mechanisms_version'",
                 [],
@@ -4388,10 +4159,7 @@ impl Store for SqliteStore {
         payload: &str,
         received_at: i64,
     ) -> Result<()> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))?;
+        let mut conn = self.locked()?;
         let tx = conn
             .transaction()
             .map_err(|e| Error::InvalidData(e.to_string()))?;
@@ -5107,10 +4875,10 @@ fn denial_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<psm_core::domain::stora
 }
 
 impl SqliteStore {
-    fn locked(&self) -> Result<std::sync::MutexGuard<'_, Connection>> {
-        self.conn
-            .lock()
-            .map_err(|e| Error::InvalidData(e.to_string()))
+    #[track_caller]
+    fn locked(&self) -> Result<super::timing::StoreGuard<'_>> {
+        super::timing::StoreGuard::acquire(&self.conn, std::panic::Location::caller())
+            .map_err(Error::InvalidData)
     }
 }
 

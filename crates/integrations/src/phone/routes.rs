@@ -1185,17 +1185,27 @@ async fn sessions_open(
     RawQuery(q): RawQuery,
     Query(params): Params,
 ) -> Response {
+    let started = Instant::now();
     let page = params
         .get("page")
         .and_then(|p| p.parse::<u32>().ok())
         .unwrap_or(1);
-    api(
+    let answer = api(
         shared,
         "/api/phone/v1/sessions",
         token_of(&headers, q.as_deref()),
         move |h, _| session_actions::open_sessions(h, page),
     )
-    .await
+    .await;
+    if answer.status().is_success() {
+        let _ = crate::views::screen_shown(
+            "phone_sessions",
+            None,
+            started.elapsed().as_millis() as u32,
+            "read",
+        );
+    }
+    answer
 }
 
 /// SX2 `GET /sessions/search?q=`: `{rows}` (SKU, title or barcode; any status).
@@ -1240,8 +1250,9 @@ async fn session_open(
     RawQuery(q): RawQuery,
     UrlPath(session_id): UrlPath<i64>,
 ) -> Response {
+    let started = Instant::now();
     let route = "/api/phone/v1/sessions/{id}/open";
-    action_by(
+    let answer = action_by(
         shared,
         route,
         &headers,
@@ -1252,7 +1263,16 @@ async fn session_open(
             Ok(OK())
         },
     )
-    .await
+    .await;
+    if answer.status().is_success() {
+        let _ = crate::views::screen_shown(
+            "phone_session",
+            Some(session_id),
+            started.elapsed().as_millis() as u32,
+            "read",
+        );
+    }
+    answer
 }
 
 /// SX6 `POST /session/leave {session_id}` (guarded: the active session only).

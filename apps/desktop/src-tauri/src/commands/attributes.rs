@@ -547,7 +547,9 @@ pub async fn form_get(
 ) -> Result<FormDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<FormDto, CommandError> {
-        with_service(&app, |s| s.form_get(item_id.0)).map(Into::into)
+        psm_integrations::views::form(&app, item_id.0)
+            .map(Into::into)
+            .map_err(Into::into)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?

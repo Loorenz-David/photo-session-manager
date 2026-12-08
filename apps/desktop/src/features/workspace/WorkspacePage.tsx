@@ -14,6 +14,8 @@ import {
   type DropAnimation,
 } from '@dnd-kit/core';
 import { toast } from 'sonner';
+import { screenShown } from '@/services/screens';
+import { rememberedView } from '@/lib/instant/changes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SkeletonTiles } from '@/components/pending/SkeletonTiles';
 import { assignUnassigned, type Photo } from '@/services/photos';
@@ -153,6 +155,8 @@ function useDrop(state: WorkspaceState, templateView: TemplateView | null) {
 
 /** The session workspace (NOTES.md §Screens 4–5): stage, photo panel or strip, and in Unassigned the sessions panel. */
 export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detailsOpen = false, onDetailsOpenChange = () => undefined, detailsStep = null, detailsField = null, navigate, reviewQueue }: WorkspacePageProps) {
+  const open = useRef({ id: sessionId, at: performance.now(), reported: false, remembered: !!rememberedView(sessionId, 'session') });
+  if (open.current.id !== sessionId) open.current = { id: sessionId, at: performance.now(), reported: false, remembered: !!rememberedView(sessionId, 'session') };
   const unassigned = sessionId === UNASSIGNED_SESSION_ID;
   // H4 (10H §6, MC-H3.5): where the item's pictures are; the app shell's instance when it follows this session.
   const shared = useSharedRemoteItem(sessionId);
@@ -164,6 +168,12 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
   // details form: its damage-report picker would offer them).
   const shown = useMemo(() => (remote && remoteView ? remotePhotos(remoteView) : null), [remote, remoteView]);
   const workspace = useWorkspaceState(sessionId, shown);
+  useEffect(() => {
+    if (workspace.view?.session.id === sessionId && !open.current.reported) {
+      open.current.reported = true;
+      screenShown('session', sessionId, performance.now() - open.current.at, open.current.remembered ? 'kept' : 'read');
+    }
+  }, [workspace.view, sessionId]);
   // IC4 (DS1): the session's drawings are asked in the same step as its photos and view, not when the strip mounts.
   useEffect(() => {
     if (!unassigned) void requestIllustrations(sessionId);

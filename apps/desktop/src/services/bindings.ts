@@ -25,6 +25,8 @@ export const commands = {
 	 *  are requested and fetched in the background (a `picture_ready` per cover).
 	 */
 	sessionsPage: (filter: SessionFilter, query: string | null, createdFrom: CommandId | null, onlyIds: CommandId[] | null, page: number) => typedError<SessionPageResponse_Serialize, CommandError>(__TAURI_INVOKE("sessions_page", { filter, query, createdFrom, onlyIds, page })),
+	/**  A screen reports when its first data-bearing render appeared. The report never delays it. */
+	screenShown: (screen: string, id: CommandId | null, ms: number, from: string) => __TAURI_INVOKE<void>("screen_shown", { screen, id, ms, from }),
 	/**
 	 *  DF2 (CR12): returns once the filing target is stored when the camera does not shoot through
 	 *  Capture One; Capture One follows on its own thread (`psm_integrations::session_switch`).

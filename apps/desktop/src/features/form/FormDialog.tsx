@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ClipboardList, PenLine, SlidersHorizontal, Sparkles, Wand2, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { screenShown } from '@/services/screens';
 import { Button } from '@/components/ui/button';
 import { ActionButton } from '@/components/ui/action-button';
 import { SkeletonFields } from '@/components/pending/SkeletonFields';
@@ -169,6 +170,8 @@ type FormBodyProps = Omit<FormDialogProps, 'open' | 'onOpenChange'> & {
 };
 
 function FormBody({ item, photos, onItemChanged, close, registerClose, largePhotoId, onLargePhoto, dialogContent, remoteRead, position, onPosition, sessionId, reviewFirst = false, review, field = null }: FormBodyProps) {
+  const openedAt = useRef(performance.now());
+  const reported = useRef(false);
   const state = useFormState(item.id);
   // CR17 IR: the form shown is the stored form with the pending AI review decisions applied; everything reads it.
   // CR22: the decisions and the dialog's other writes go on the item's lane (`form:<item>`), which outlives the dialog.
@@ -178,6 +181,12 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
   const [step, setStep] = useState<Step>(position?.step ?? 'details');
   const linked = item.origin === 'linked';
   const [reading, setReading] = useState(linked);
+  useEffect(() => {
+    if (form && !reading && !reported.current) {
+      reported.current = true;
+      screenShown('details', item.id, performance.now() - openedAt.current, 'read');
+    }
+  }, [form, reading, item.id]);
   const [readFailed, setReadFailed] = useState(false);
   const fieldsSection = useRef<HTMLElement | null>(null);
   const restoredScroll = useRef(!position || position.scroll === 0);

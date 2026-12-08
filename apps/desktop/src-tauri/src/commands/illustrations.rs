@@ -227,7 +227,17 @@ pub async fn illustrations_list(
     state: State<'_, AppState>,
     session_id: CommandId,
 ) -> Result<IllustrationsViewDto, CommandError> {
-    blocking(&state, move |api| api.list(session_id.0).map(Into::into)).await
+    let app = state.handles().map_err(CommandError::from)?;
+    if app.illustrator.is_none() {
+        return Err(unavailable());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        psm_integrations::views::drawings(&app, session_id.0)
+            .map(Into::into)
+            .map_err(CommandError::from)
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
 #[tauri::command]

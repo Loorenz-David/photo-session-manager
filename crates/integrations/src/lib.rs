@@ -13,6 +13,7 @@ pub mod render_output;
 pub mod session_actions;
 pub mod session_delete;
 pub mod session_switch;
+pub mod views;
 
 use psm_research::{api::ResearchApi, illustrator::api::IllustratorApi, writer::api::WriterApi};
 
