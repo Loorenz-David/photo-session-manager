@@ -19,7 +19,9 @@ import { ResearchPill, WriterPill, useResearchOverview } from '@/features/sessio
 import { ChangedPill } from '@/features/sessions/ChangedPill';
 import { SessionActionsMenu } from '@/features/sessions/DeleteSession';
 import { requestTexts, showsNextToReview } from '@/features/sessions/reviewQueue';
-import { onSessionRevision, rememberedRow, revisionedLoad } from '@/lib/instant/changes';
+import { onSessionRevision, revisionedLoad } from '@/lib/instant/changes';
+import { windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
 import { laneOf, Lane } from '@/lib/instant/lane';
 import type { ArrangeOnLane, LaneAction } from '@/features/workspace/useWorkspaceState';
 import { ConversationsButton } from '@/features/conversations/ConversationsButton';
@@ -86,7 +88,7 @@ function useSessionIdentity(sessionId?: number): [SessionIdentity | null, () => 
   const [identity, setIdentity] = useState<SessionIdentity | null>(null);
   const [version, setVersion] = useState(0);
   useEffect(() => {
-    const listed = sessionId ? rememberedRow(sessionId) : undefined;
+    const listed = sessionId ? windowClient().getQueryData<SessionRow>(qk.sessionRow(sessionId)) : undefined;
     setIdentity(listed ? identityOf(listed) : null);
   }, [sessionId]);
   useEffect(() => {

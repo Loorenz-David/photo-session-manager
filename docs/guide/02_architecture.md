@@ -1616,6 +1616,22 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   opening a session activates it (`session_activate` switches Capture One's capture folder); back on
   the list deactivates (captures → Unassigned). `lib/routes.ts`: `goTo` + leave guard (Settings
   unsaved-changes prompt). `lib/keyboard.ts`, `lib/pending.ts` (`useAction` lock), `lib/format.ts`, `lib/instant/` (the instant standard shared by the Mac and the phone, §Review and history).
+- **`lib/query/` — the window's one TanStack Query client (CR29, `master_plan_corrections.md` §5 QC, KS; book 11
+  rule 7).** `client.ts`: `windowClient()` is the one client per webview (the main window; each search window has its
+  own), made and mounted at the first call, put in a `QueryClientProvider` by `main.tsx`; `resetWindowClient()` (tests,
+  through `forgetViews()`) replaces it. Its settings (QC1): `staleTime`/`gcTime` `Infinity` (kept for the life of the
+  app; a typed search's keys `SEARCH_GC_MS` = 10 min unobserved), `retry: false`, no refetch on focus or reconnect,
+  `networkMode: 'always'` (the window's reads are local commands). `useWindowQuery(options)` = `useQuery(options,
+  windowClient())` (no provider needed in tests) and starts the bridge. `keys.ts`: `qk`, one builder per read (§4.26).
+  `revisions.ts` (QC4): `keepNewer(key, answer)` (an older `rev` never replaces a newer one) and `revisioned(key,
+  load)` (the query function of a revisioned key). `bridge.ts` (QC3): `ensureWindowBridge()` subscribes to the change
+  messages once per window and updates the keys they affect, mounted or not (guide 04 "change messages ↔ query keys").
+  `shown.ts` (QC5): `publishShown(subject, value)` / `useShown(subject)` on `qk.shown(subject)`: a lane's owner writes
+  `fold(stored, pending)` there (the workspace for `session:<id>`); the stored keys hold only stored answers. CR22's
+  views (`qk.sessionView`, `qk.templateView`, with their `rev`), the rows a list showed (`qk.sessionRow`, which the
+  header shows first) and IC4's drawings (`qk.drawings`) are keys of the client, kept with **no bound** (the bound of
+  eight is gone). The workspace still decides when to read (`RevisionedRead`, `revisionOf`: a kept part is read again
+  only when a higher revision was signalled or its key was marked stale); its reads are `fetchQuery`s of the key.
 - `features/`: `shell` (Header, CameraDot/CameraCard, NotificationsBell, ArrivalToasts, ThemeToggle),
   `sessions` (list, filters, batch bar, NewSessionDialog), `workspace` (Stage, PhotoGrid, PhotoPanel,
   SessionsPanel, review buttons/keys/swipe, ArchivedView, `useWorkspaceState.ts`, `order.ts`,

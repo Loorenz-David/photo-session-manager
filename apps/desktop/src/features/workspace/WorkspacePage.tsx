@@ -15,7 +15,8 @@ import {
 } from '@dnd-kit/core';
 import { toast } from 'sonner';
 import { screenShown } from '@/services/screens';
-import { rememberedView } from '@/lib/instant/changes';
+import { windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SkeletonTiles } from '@/components/pending/SkeletonTiles';
 import { assignUnassigned, type Photo } from '@/services/photos';
@@ -155,8 +156,10 @@ function useDrop(state: WorkspaceState, templateView: TemplateView | null) {
 
 /** The session workspace (NOTES.md §Screens 4–5): stage, photo panel or strip, and in Unassigned the sessions panel. */
 export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detailsOpen = false, onDetailsOpenChange = () => undefined, detailsStep = null, detailsField = null, navigate, reviewQueue }: WorkspacePageProps) {
-  const open = useRef({ id: sessionId, at: performance.now(), reported: false, remembered: !!rememberedView(sessionId, 'session') });
-  if (open.current.id !== sessionId) open.current = { id: sessionId, at: performance.now(), reported: false, remembered: !!rememberedView(sessionId, 'session') };
+  // CR28 ML4, CR29 KS2: `from=kept` when the session's view came from what the window's client kept.
+  const keptView = () => windowClient().getQueryData(qk.sessionView(sessionId)) !== undefined;
+  const open = useRef({ id: sessionId, at: performance.now(), reported: false, remembered: keptView() });
+  if (open.current.id !== sessionId) open.current = { id: sessionId, at: performance.now(), reported: false, remembered: keptView() };
   const unassigned = sessionId === UNASSIGNED_SESSION_ID;
   // H4 (10H §6, MC-H3.5): where the item's pictures are; the app shell's instance when it follows this session.
   const shared = useSharedRemoteItem(sessionId);

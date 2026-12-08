@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { Search, X } from 'lucide-react';
 import { useDebounced } from '@/lib/keyboard';
-import { rememberRows, revisionedLoad } from '@/lib/instant/changes';
+import { revisionedLoad } from '@/lib/instant/changes';
+import { windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
 import { onSessionsChanged } from '@/services/events';
 import { listSessions } from '@/services/sessions';
 import { Thumb } from '@/features/sessions/HoverPreview';
@@ -56,7 +58,8 @@ export function SessionsPanel({ currentSessionId, onClose }: { currentSessionId:
     load.current = () => listSessions({ filter: 'all', query: debounced || null })
       .then(list => {
         if (!alive) return;
-        rememberRows(list.groups.flatMap(group => group.rows));
+        // CR29 (KS1): every list answer writes its rows to their keys (the header shows a session's row from there).
+        list.groups.flatMap(group => group.rows).forEach(row => windowClient().setQueryData(qk.sessionRow(row.id), row));
         setRows(list.groups.flatMap(group => group.rows).filter(row => row.id !== currentSessionId));
       })
       .catch(() => undefined);

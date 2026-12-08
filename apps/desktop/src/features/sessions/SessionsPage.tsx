@@ -7,7 +7,9 @@ import { rangeStart, type TimeRange } from '@/lib/format';
 import { useDebounced, useKeyboard } from '@/lib/keyboard';
 import { usePageData } from '@/lib/pending';
 import type { SessionFilter } from '@/services/bindings';
-import { rememberRows, revisionedLoad } from '@/lib/instant/changes';
+import { revisionedLoad } from '@/lib/instant/changes';
+import { windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
 import { onLabelsChanged, onSessionsChanged } from '@/services/events';
 import { labelsSummary } from '@/services/labels';
 import { PublishPopover } from '@/features/publish/PublishPopover';
@@ -112,7 +114,7 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
   const now = Date.now();
   const groups = useMemo(() => list?.groups ?? [], [list]);
   // CR22 (IA8): the rows shown are what the header shows of a session at once when it opens.
-  useEffect(() => { rememberRows(groups.flatMap(group => group.rows)); }, [groups]);
+  useEffect(() => { groups.flatMap(group => group.rows).forEach(row => windowClient().setQueryData(qk.sessionRow(row.id), row)); }, [groups]);
   // L1 (MC-L3.7): the page's label markers, asked after each page answer (never delaying the rows).
   const shownIds = useMemo(() => groups.flatMap(group => group.rows).map(row => row.id), [groups]);
   const labels = useSessionLabels(inLabels ? null : shownIds, inLabels ? box : list);
