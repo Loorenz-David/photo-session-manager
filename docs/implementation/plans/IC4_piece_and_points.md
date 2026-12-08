@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC4 — The piece, the session's drawings and Place points (changelog E13 (2)–(4); book 08D §17 items 1–3)
 
-**Tracker:** IMPLEMENTED — 2026-12-08, codex (U1, gpt-6-sol) + claude-opus (U1 corrections, U2, U3; the runner's fallback when Codex was out of usage): the cut-out keeps the object most inside the framing or the tapped one, taps stored per photo until the framing changes, the drawings asked with the session, remembered and preloaded, Place points lists every line by name; closing gate green except the known `p33_split_grid` C4(d) flake (backlog P33).
+**Tracker:** APPROVED (2026-12-08, opus review r1: APPROVED_WITH_NOTES; all 45 rows proved at their boundary; review-mode checks green; H1–H8 hold; 5 notes in `backlog_illustrator/IC4_piece_and_points.md`; narrative written)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the
 Tracker line of the plan named there.)
@@ -391,3 +391,44 @@ backstop and makes a second attempt).
 **Stamp.** `npm run build` ok · `cargo test --workspace` 3663 passed, 0 failed · clippy ok · fmt ok · typecheck ok ·
 `npm test` 1811/1812: `p33_split_grid.test.tsx` C4(d) failed (the known flake, backlog P33/P35/P41/P45), the file
 alone 6/6 green.
+
+### 2026-12-08 — review r1 (actor opus): **APPROVED_WITH_NOTES**
+- **Gate:** Tracker `IMPLEMENTED`; checkpoints `05175bca`, `ac978172`, `45668bee`, `425ea4a1` and the record `7c6f1089`
+  exist. Code tree reviewed = `425ea4a1` (later: the runner's record and review prompt only; tree clean).
+- **Perimeter:** `git diff --stat 05175bca^ 425ea4a1` = the handoff's declared list exactly (44 IC4 paths, incl. the
+  disclosed `trigger.rs`, `infra/sqlite/session_delete.rs`, `test/setup.ts`); the other 5 paths in that range are the
+  orchestrator's E14 planning commit `984b80d1` (CR28/CR29), not IC4's.
+- **Checks (review mode, run once, one at a time):** `cargo test -p psm-illustrate --lib choose` 9/9 ·
+  `cargo test -p psm-illustrate --test engine -- ic4_piece:: id1_clearing::` 15/15 (real Vision: C4(c), C4(d), id1_c2b)
+  · `cargo test -p psm-core --lib composition` 9/9 · `cargo test -p psm-testkit --test suite -- illustrator::
+  p01_storage_identity::` 123/123 · `npx vitest run src/features/workspace` 29 files / 204 · clippy `-D warnings` ok ·
+  fmt ok · typecheck ok. The implementer's full-suite stamp stands (not contradicted).
+- **Verified correct (by reading):** `choose` = PC1–PC3 (share by pixel centres in F with edges, share-0 excluded,
+  `TIE_SHARE` band then centroid distance in pixels, area, index; tap pixel `min(⌊x·W⌋, W−1)`, containing = distance 0,
+  then area, index; `seen` = nonempty instances; `Framing`/`Photo` by `hint.frame`). `FakeCutout`/`VisionCutout` go
+  through `choose`; `NothingInFrame` only with `seen > 0`; Vision loops every instance to `NSNotFound`, refines the
+  chosen hard mask. `source_box` = straighten about the turned centre → flip `wt − u` → turns as `Turned::source`
+  (continuous), box clamped; the only inverse of the renderer (no other caller re-derives it). The cut-out unit reads
+  the composition and the valid tap (stale deleted) before the unit; identity `{photo, framing: revision, tap
+  (millionths), rule: PIECE_RULE}`; hint frame = `source_box` over the whole copy's pixel size (`render_whole` =
+  unturned, unflipped, full rect); no rect → no frame → PC3's whole-photo path; output and the four summaries exact;
+  `style_call`/`style_rect` untouched (C5(a) proves the table's crop). `put_piece_tap` has one caller,
+  `illustration_tap_piece`, which refuses as Send back (removed, no drawing, the day's limit), clamps (NaN → 0), and
+  writes the tap and the `correct` run in one transaction. KG.3: `delete_illustration_rows` (session delete and
+  `clear_item`) deletes the taps. Command thin (H8); `piece_tap?` binding. Frontend: the open step reads through
+  `illustrationsCache` (shared in-flight read, 8 sessions, newest answer wins, preload once per path), the hook shows
+  the remembered list only for its own session; Place points lists every line, picks the first unplaced, draws others
+  plain, moves only the picked; tap mode, marker, limit and Send back's hand-over as TP4.
+- **Rows:** all 45 rows have a test at the row's boundary that fails on a wrong outcome (e.g. C1(c) second case fails if
+  the band widens; C5(d) fails if the identity drops the framing — the unit would be reused with the table; C7(b) fails
+  if a stale tap is honoured; C7(c) fails if taps are read per session, not per photo; C10(d) fails if the hook shows the
+  previous session's answer).
+- **Assumptions:** none contradicts 08D §17 or the master plan (the tap stored while a run is open = Send back's no-op;
+  Tap the piece wherever IS9 allows it; revision 0 without a framing = PC5; Cancel/Esc; the read in `WorkspacePage`).
+  Deviation (identity in millionths) is a representation of PC5's tap, forced by the fingerprint's no-float rule.
+- **H1–H8:** hold (no external write; no RAW touched; masks stay in the illustrator engine; the tap and its run in
+  one transaction; no UI automation; no commerce dependency; `source_box` is generic geometry in core; the command is
+  a thin wrapper). No secrets, no live services in tests.
+- **Notes (5, `backlog_illustrator/IC4_piece_and_points.md`):** tap-mode Photo layout unverified in WebKit (portrait
+  marker); a tap in the window before the strip shows `drawing` queues no correction; PC5/§4.10 should say millionths;
+  invisible tap mode without a photo preview; the plan's cargo commands need `--` before several filters.
