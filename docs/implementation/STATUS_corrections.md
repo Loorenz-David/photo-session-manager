@@ -266,6 +266,9 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
   view (2 columns, G, remembered, panel ×2). No Claude Design. Codex out → continue on Opus (owner).
 - Planning prompt `prompts/reviewer/corrections_e13_plan_r1.md` → CR26_batch_and_compare, IC4_piece_and_points,
   CR27_page_view (sequential).
+- Planner r1 DONE, 0 owner cards (CR26 3 units/8 criteria, IC4 3/12 high, CR27 2/5); plans committed 14a0d0f2.
+- Chain launched 2026-12-08 ~15:40: `run_phase.sh phase` CR26 → IC4 → CR27, stop at first non-zero; runner logs
+  `.pipeline/runs/e13_<id>.runner.log`. Don't use DRY_RUN in the real tree: it writes prompts and an APPROVED state file.
 
 ## Run in flight
 None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zip` = CR25 (build `2ecdf16c`, signed Session Manager Local Signing); CR24, CR22, CR19, CR17, CR14, CR11 zips kept.
