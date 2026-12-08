@@ -8,6 +8,7 @@ export const qk = {
   /** The Sessions page's answer per question and page (`range` the `TimeRange` token). */
   sessionsPage: (filter: string, query: string, range: string, onlyIds: readonly number[] | null, page: number) =>
     ['sessions', 'page', filter, query, range, onlyIds, page] as const,
+  /** The sessions list per filter and typed text (`''`: no text). */
   sessionsList: (filter: string, query: string) => ['sessions', 'list', filter, query] as const,
   /** A session's row as a list last answered it (the header shows it while the session's own row is on its way). */
   sessionRow: (sessionId: number) => ['session', sessionId, 'row'] as const,
@@ -31,6 +32,29 @@ export const qk = {
   covers: () => ['covers'] as const,
   /** The shop search results' pictures the bridge heard of (`picture_ready` kind `search`): external id → path. */
   searchPictures: () => ['pictures', 'search'] as const,
-  /** QC5: an action's shown result for a subject (`session:<id>`, `form:<item>`). */
+  /** QC5: an action's shown result for a subject (`session:<id>`, `form:<item>`, `template:<id>`). */
   shown: (subject: string) => ['shown', subject] as const,
+
+  // CR30·U1 — lists, rows, the active session, camera status, per-session reads.
+  /** The export / shop integration configured (`null`: none). */
+  integration: () => ['settings', 'integration'] as const,
+  cameraStatus: () => ['camera', 'status'] as const,
+  cameraFtpAddress: () => ['camera', 'ftp-address'] as const,
+  /** Why the camera cannot be taken back from Capture One now (`null`: it can). */
+  takeBack: () => ['camera', 'take-back'] as const,
+  history: (sessionId: number) => ['session', sessionId, 'history'] as const,
+  remote: (sessionId: number) => ['session', sessionId, 'remote'] as const,
+  /** A drawing's placed points (by its illustration id). */
+  points: (illustrationId: number) => ['illustration', illustrationId, 'points'] as const,
+  publishPage: (sessionId: number) => ['session', sessionId, 'publish-page'] as const,
+  /** The camera support (Sony's SDK) installed (`null`: none). */
+  cameraSupport: () => ['camera', 'support'] as const,
+  /** The camera transfer's stored FTP password (`null`: none yet). */
+  ftpPassword: () => ['camera', 'ftp-password'] as const,
+  /** The camera fingerprint waiting for confirmation (`null`: none). */
+  fingerprint: () => ['camera', 'fingerprint'] as const,
+
+  // CR30·U2 — conversations, labels, research spending, publish.
+  /** The publish history (the notifications drawer, the header's bell). */
+  notifications: () => ['publish', 'notifications'] as const,
 };

@@ -1,34 +1,26 @@
-import { useCallback, useEffect, useState } from 'react';
-import { listSessions, sessionRow } from '@/services/sessions';
-import { revisionedLoad } from '@/lib/instant/changes';
-import { onSessionsChanged } from '@/services/events';
-import { notificationsList, onPublishProgress, type NotificationDto } from '@/services/publish';
-import type { RowLabelResponse } from '@/services/bindings';
+import { useCallback, useMemo } from 'react';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { reads } from '@/lib/query/reads';
+import type { NotificationDto } from '@/services/publish';
 
-/** Refreshes backend-derived labels after either publish or session events. */
+const NO_NOTIFICATIONS: NotificationDto[] = [];
+
+/**
+ * The open session's publish label, the publish history and the failed count. CR30 (QC2, QC3): the session's row is the
+ * header's key, the count the sessions list's, the history `notifications()`; the bridge keeps them current at the
+ * sessions' changes and a publish's progress.
+ */
 export function usePublish(sessionId?: number) {
-  const [label, setLabel] = useState<RowLabelResponse | null>(null);
-  const [notifications, setNotifications] = useState<NotificationDto[]>([]);
-  const [failedCount, setFailedCount] = useState(0);
+  const rowFor = sessionId && sessionId !== 1 ? sessionId : null;
+  const row = useWindowQuery({ ...reads.sessionRow(rowFor ?? -1), enabled: rowFor !== null });
+  const list = useWindowQuery(reads.sessionsList('all', null)).data;
+  const notifications = useWindowQuery(reads.notifications()).data ?? NO_NOTIFICATIONS;
+  const failedCount = useMemo(() => list?.groups.flatMap(group => group.rows).filter(candidate => candidate.publish?.step === 'failed').length ?? 0, [list]);
   const refresh = useCallback(async () => {
-    let row: Promise<void> = Promise.resolve();
-    if (sessionId && sessionId !== 1) row = sessionRow(sessionId).then(found => setLabel(found?.label ?? null)).catch(() => setLabel(null));
-    else setLabel(null);
-    const [list, history] = await Promise.all([listSessions({ filter: 'all', query: null }), notificationsList(), row]);
-    setFailedCount(list.groups.flatMap(group => group.rows).filter(row => row.publish?.step === 'failed').length);
-    setNotifications(history);
-  }, [sessionId]);
-  useEffect(() => {
-    void refresh().catch(() => undefined);
-    if (!('__TAURI_INTERNALS__' in window)) return;
-    let alive = true;
-    let offSessions: (() => void) | undefined;
-    let offProgress: (() => void) | undefined;
-    // IA8: one read in flight at most and one more after it; a publish's progress always counts as wanted (IA10).
-    const follower = revisionedLoad(refresh);
-    void onSessionsChanged(rev => follower.offer(rev)).then(off => { if (alive) offSessions = off; else off(); }).catch(() => undefined);
-    void onPublishProgress(() => follower.offer()).then(off => { if (alive) offProgress = off; else off(); }).catch(() => undefined);
-    return () => { alive = false; follower.stop(); offSessions?.(); offProgress?.(); };
-  }, [refresh]);
-  return { label, notifications, failedCount, refresh };
+    // QC7: after the confirmation closed, what it may have changed is read again where shown.
+    await windowClient().invalidateQueries({ queryKey: qk.notifications(), refetchType: 'active' });
+    if (rowFor !== null) await windowClient().invalidateQueries({ queryKey: qk.sessionRow(rowFor), exact: true, refetchType: 'active' });
+  }, [rowFor]);
+  return { label: rowFor === null ? null : row.data?.label ?? null, notifications, failedCount, refresh };
 }

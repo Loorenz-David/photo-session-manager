@@ -9,6 +9,10 @@ if (typeof Element !== 'undefined') {
 // run (`forgetViews()` replaces the client and ends its event bridge). Imported when the
 // test ends, so the module is the one the test file loaded (with its own service mocks), never a fresh copy.
 import { afterEach } from 'vitest';
+// CR30: the window's client tells its screens of a change in a microtask in tests (TanStack's default is the next task,
+// `setTimeout(0)`): an answer or a message's write shows within the same `act` as a direct state update did.
+import { notifyManager } from '@tanstack/react-query';
+notifyManager.setScheduler(queueMicrotask);
 afterEach(async () => {
   const { forgetViews } = await import('@/lib/instant/changes');
   forgetViews();

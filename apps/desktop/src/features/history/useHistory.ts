@@ -1,7 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { ServiceError } from '@/services/sessions';
-import { editMenuSet, historyGet, historyRedo, historyUndo, onEditMenu, onHistoryChanged, type HistoryOutcome, type HistoryState } from '@/services/history';
+import { useWindowQuery } from '@/lib/query/client';
+import { reads } from '@/lib/query/reads';
+import { editMenuSet, historyRedo, historyUndo, onEditMenu, type HistoryOutcome, type HistoryState } from '@/services/history';
 
 type OpenHistory = HistoryState & { sessionId: number | null };
 let state: OpenHistory = { sessionId: null, undo: null, redo: null };
@@ -67,27 +69,24 @@ async function act(sessionId: number, direction: 'undo' | 'redo') {
 export const undo = (sessionId: number) => act(sessionId, 'undo');
 export const redo = (sessionId: number) => act(sessionId, 'redo');
 
-/** One history subscription for the open route; old requests and other sessions cannot replace its labels. */
+/**
+ * The open route's undo and redo labels. CR30 (QC2, QC3): the session's `history(s)` key, read when not kept and read
+ * again by the bridge at its `history_changed`; another session's labels never show for this one (the key is the
+ * session's). The Edit menu's undo and redo stay subscribed here: a menu's command, not data.
+ */
 export function useHistory(sessionId?: number) {
+  const labels = useWindowQuery({ ...reads.history(sessionId ?? -1), enabled: sessionId !== undefined }).data;
   useEffect(() => {
+    publish({ sessionId: sessionId ?? null, undo: labels?.undo ?? null, redo: labels?.redo ?? null });
+  }, [sessionId, labels]);
+  useEffect(() => {
+    if (sessionId === undefined) return;
     let alive = true;
-    let stopHistory: (() => void) | undefined;
     let stopMenu: (() => void) | undefined;
-    publish({ sessionId: sessionId ?? null, undo: null, redo: null });
-    if (sessionId === undefined) return () => { alive = false; };
-    let changed = false;
-    void historyGet(sessionId).then(labels => {
-      if (alive && !changed) publish({ sessionId, ...labels });
-    }).catch(() => undefined);
-    void onHistoryChanged(event => {
-      if (!alive || event.session_id !== sessionId) return;
-      changed = true;
-      publish({ sessionId, undo: event.undo, redo: event.redo });
-    }).then(stop => { if (alive) stopHistory = stop; else stop(); }).catch(() => undefined);
     void onEditMenu(event => {
       if (!alive) return;
       void (event.action === 'undo' ? undo(sessionId) : redo(sessionId));
     }).then(stop => { if (alive) stopMenu = stop; else stop(); }).catch(() => undefined);
-    return () => { alive = false; stopHistory?.(); stopMenu?.(); };
+    return () => { alive = false; stopMenu?.(); };
   }, [sessionId]);
 }

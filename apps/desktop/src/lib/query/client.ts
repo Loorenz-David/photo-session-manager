@@ -15,6 +15,8 @@ export const SEARCH_GC_MS = 600_000;
 /** QC1: the keys of a typed text (`sessionsPage` with a non-empty query, `itemSearch`). */
 function isSearchKey(key: QueryKey): boolean {
   if (key[0] === 'sessions' && key[1] === 'page') return typeof key[3] === 'string' && key[3] !== '';
+  // CR30: the sessions list asked with a typed text (the panel's and the pickers' search).
+  if (key[0] === 'sessions' && key[1] === 'list') return typeof key[3] === 'string' && key[3] !== '';
   return key[0] === 'items' && key[1] === 'search';
 }
 

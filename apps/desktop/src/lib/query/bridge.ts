@@ -12,10 +12,22 @@
  * | `picture_ready` | kind `cover` → `covers()`; kind `search` → `searchPictures()` | the map gains the path |
  * | `illustrations_changed {s}` | `drawings(s)` | marked stale; read again now (the newest read wins, DS1) while a strip shows it |
  * | `session_rev {s, rev}`, `research_changed {s}` | the kept `form` keys with `meta.session = s`, `researchStatus(s)`, `writerStatus(s)` | read again through one `revisionedLoad` per key (one read in flight, one after; the form has no revision of its own, so each change during a read asks one more after it) |
+ * | (CR30) any session's change | every kept `sessionsList` key, `activeSession()`, and each kept `sessionRow` shown now (the others marked stale: read when shown) | read again through one `revisionedLoad` per key |
+ * | (CR30) `session_rev {s, rev}` | the kept `publishPage(s)`, `remote(s)` | read again through one `revisionedLoad` per key |
+ * | (CR30) `picture_ready` kind `remote` | `remote(s)` | the kept view's picture gains the path |
+ * | (CR30) any session's change (`publish_progress` among them) | `notifications()` | read again through `revisionedLoad` |
+ * | (CR30) `camera_status_changed` | `cameraStatus()` | written (the message is the whole status) |
+ * | (CR30) `history_changed {s, undo, redo}` | `history(s)` when kept | written (the message is the session's whole undo/redo state) |
+ * | (CR30) `camera_fingerprint_pending {fingerprint, replace}` | `fingerprint()` | written (the message is the whole pending fingerprint) |
+ *
+ * A key is read again only when it was read before (it has its query function); a key only ever written is left as it is.
  */
 import type { QueryKey } from '@tanstack/react-query';
 import type { UnlistenFn } from '@tauri-apps/api/event';
-import { onConversationsChanged, onLabelsChanged, onPictureReady, onResearchChanged, onSessionsChanged, type LabelsChanged, type PictureReady } from '@/services/events';
+import { onCameraStatus, onFingerprintPending, onConversationsChanged, onLabelsChanged, onPictureReady, onResearchChanged, onSessionsChanged, type LabelsChanged, type PictureReady } from '@/services/events';
+import type { CameraStatus } from '@/services/camera';
+import { onHistoryChanged } from '@/services/history';
+import type { RemoteView } from '@/services/remote';
 import { onIllustrationsChanged } from '@/services/illustrations';
 import { labelsStatus, type LabelsStatus } from '@/services/labels';
 import { refreshIllustrations } from '@/features/workspace/illustrationsCache';
@@ -52,6 +64,49 @@ function observed(key: QueryKey): boolean {
 /** Reads `key` again with its own query function (a key never shown has none: nothing is read). */
 function refetch(key: QueryKey): Promise<void> {
   return windowClient().refetchQueries({ queryKey: key, exact: true });
+}
+
+/** Whether `key` is kept with a read of its own (a key only ever written, e.g. a row from a list, has no query function). */
+function readable(key: QueryKey): boolean {
+  const query = windowClient().getQueryCache().find({ queryKey: key, exact: true });
+  return query !== undefined && typeof query.options.queryFn === 'function';
+}
+
+/** CR30: a kept key read again (one read in flight, one after, IA8); nothing when it is not kept with a read. */
+function followKept(key: QueryKey): void {
+  if (readable(key)) follow(key);
+}
+
+/** CR30: a kept key read again now while shown, else marked stale (read when shown). */
+function refreshWhenShown(key: QueryKey): void {
+  if (observed(key) && readable(key)) follow(key);
+  else void windowClient().invalidateQueries({ queryKey: key, exact: true, refetchType: 'none' });
+}
+
+/** CR30 (QC3): any session's change: every kept sessions list, the active session, the rows shown now. */
+function listsChanged(): void {
+  const cache = windowClient().getQueryCache();
+  cache.findAll({ queryKey: ['sessions', 'list'] }).forEach(query => followKept(query.queryKey));
+  followKept(qk.activeSession());
+  // `publish_progress` is one of these changes; the history is read at each, as the publish state always was.
+  followKept(qk.notifications());
+}
+
+/** CR30 (QC3): `session_rev {s}`: the session's row, page view and remote view, when kept. */
+function sessionChanged(sessionId: number): void {
+  if (windowClient().getQueryCache().find({ queryKey: qk.sessionRow(sessionId), exact: true })) refreshWhenShown(qk.sessionRow(sessionId));
+  followKept(qk.publishPage(sessionId));
+  followKept(qk.remote(sessionId));
+}
+
+/**
+ * CR30: a message that carries the key's whole answer is written over it; a read of the key in flight (begun before the
+ * message) is cancelled first, so its older answer never replaces the message's.
+ */
+function writeOver<T>(key: QueryKey, value: T): void {
+  const client = windowClient();
+  void client.cancelQueries({ queryKey: key, exact: true });
+  client.setQueryData<T>(key, value);
 }
 
 /** KS4: the Sessions page records the key it shows; the bridge keeps it current while the page is away. */
@@ -124,6 +179,13 @@ function pictureReady(event: PictureReady): void {
   const client = windowClient();
   if (event.kind === 'cover') client.setQueryData<ReadonlyMap<number, string>>(qk.covers(), previous => new Map(previous ?? []).set(event.session_id, event.path));
   else if (event.kind === 'search') client.setQueryData<ReadonlyMap<string, string>>(qk.searchPictures(), previous => new Map(previous ?? []).set(event.external_id, event.path));
+  else if (event.kind === 'remote') {
+    // H4: the kept remote view's picture gains its path in place (no read).
+    client.setQueryData<RemoteView | null>(qk.remote(event.session_id), view => !view ? view : {
+      ...view,
+      pictures: view.pictures.map(picture => picture.role === event.role && picture.position === event.position ? { ...picture, path: event.path } : picture),
+    });
+  }
 }
 
 /** QC3: the window's one subscription to its change messages (idempotent; kept for the life of the window). */
@@ -142,13 +204,25 @@ export function ensureWindowBridge(): void {
     });
     page.offer(rev);
     overview.offer(rev);
+    listsChanged();
   }));
+  subscribe(() => onCameraStatus(status => writeOver<CameraStatus>(qk.cameraStatus(), status)));
+  // The message carries the session's whole undo/redo state (what `history_get` would answer): written when kept.
+  subscribe(() => onHistoryChanged(event => {
+    const key = qk.history(event.session_id);
+    if (windowClient().getQueryCache().find({ queryKey: key, exact: true })) writeOver(key, { undo: event.undo, redo: event.redo });
+  }));
+  // The message is the whole waiting fingerprint (what `camera_fingerprint_pending` read would answer): written.
+  subscribe(() => onFingerprintPending(pending => writeOver(qk.fingerprint(), pending)));
   subscribe(() => onConversationsChanged(() => void refetch(qk.conversationBadges())));
   subscribe(() => onLabelsChanged(labelsChanged));
   subscribe(() => onPictureReady(pictureReady));
   subscribe(() => onIllustrationsChanged(drawingsChanged));
   subscribe(() => onResearchChanged(detailsChanged));
-  stops.push(onAnyRevision(sessionId => detailsChanged(sessionId)));
+  stops.push(onAnyRevision(sessionId => {
+    detailsChanged(sessionId);
+    sessionChanged(sessionId);
+  }));
 }
 
 /** Tests only (through `forgetViews()`): ends the subscriptions, so the next test's first hook starts them again. */

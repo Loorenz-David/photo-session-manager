@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ComposedPicture } from '@/features/compose/ComposedPicture';
 import { composedLayout } from '@/features/compose/composed';
 import { pixelRect, splitHalves, turnedFrame } from '@/features/compose/geometry';
 import { valuesOf, type CompositionValues, type Frame } from '@/services/compositions';
 import type { Photo } from '@/services/photos';
-import { publishPagePhotos } from '@/services/publish';
+import { useWindowQuery } from '@/lib/query/client';
+import { reads } from '@/lib/query/reads';
 import { Thumb } from './PhotoTile';
 
 type PageViewProps = {
@@ -54,27 +55,17 @@ function CellPicture({ cell }: { cell: Cell }) {
   </ComposedPicture>;
 }
 
-/** What makes the published list change: a photo added, removed, classified or moved. */
-function orderSignature(photos: readonly Photo[]): string {
-  return photos.map(photo => `${photo.id}:${photo.classification}:${photo.position ?? ''}`).join(',');
-}
-
 /**
  * The page view (PV3, book 06 §Page view): the pictures the shop page's gallery will show, in publish order, two per
- * row, nothing but the pictures. The list is `publishPagePhotos` (PV1), read when shown and when the photos change.
+ * row, nothing but the pictures. The list is `publishPagePhotos` (PV1). CR30 (QC2, QC3): its `publishPage(s)` key,
+ * shown at once when kept (the page view shown again reads nothing) and read again by the bridge at the session's
+ * revisions (every stored change of the photos' order takes one, IA4).
  */
 export function PageView({ sessionId, photos, onOpen }: PageViewProps) {
-  const [ids, setIds] = useState<number[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const signature = orderSignature(photos);
-  useEffect(() => {
-    let current = true;
-    publishPagePhotos(sessionId).then(
-      answer => { if (current) { setIds(answer); setFailed(false); } },
-      () => { if (current) { setIds(null); setFailed(true); } },
-    );
-    return () => { current = false; };
-  }, [sessionId, signature]);
+  const query = useWindowQuery(reads.publishPage(sessionId));
+  // A rejected read says so (and shows no cells), as the page view always did.
+  const failed = query.isError;
+  const ids = failed ? null : query.data ?? null;
   const cells = useMemo(() => cellsOf(ids ?? [], photos), [ids, photos]);
   return (
     <div className="panel-scroll page-view-scroll">

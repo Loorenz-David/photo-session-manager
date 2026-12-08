@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
-import { illustrationPointsGet, illustrationPointsReset, illustrationPointsSet, illustrationUrl, type IllustrationCard, type PlaceLine, type PlaceView, type Point } from '@/services/illustrations';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { reads } from '@/lib/query/reads';
+import { illustrationPointsReset, illustrationPointsSet, illustrationUrl, type IllustrationCard, type PlaceLine, type PlaceView, type Point } from '@/services/illustrations';
 
 type Box = { left: number; top: number; width: number; height: number };
 type Ends = { a: Point | null; b: Point | null };
@@ -51,10 +54,12 @@ type PlacePointsProps = {
  */
 export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsProps) {
   const id = card.illustration_id!;
-  const [view, setView] = useState<PlaceView | null>(null);
+  // CR30 (QC2): the drawing's points key, shown at once when kept and read at each open (the engine moves them).
+  const pointsQuery = useWindowQuery({ ...reads.points(id), refetchOnMount: 'always' });
+  const view: PlaceView | null = pointsQuery.data ?? null;
   const [draft, setDraft] = useState<Record<number, Ends>>({});
   /** The picked line: on open the first unplaced line, else the first line (PP2). */
-  const [picked, setPicked] = useState<number | null>(null);
+  const [chosen, setPicked] = useState<number | null>(null);
   /** The end the next click places; until one is clicked, the line's first missing end. */
   const [clicked, setClicked] = useState<End | null>(null);
   const [showing, setShowing] = useState<'drawing' | 'photo'>('drawing');
@@ -64,16 +69,14 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
   const dragging = useRef<End | null>(null);
   const dragged = useRef(false);
 
-  const load = useCallback(async (keep: boolean) => {
-    try {
-      const loaded = await illustrationPointsGet(id);
-      setView(loaded);
-      if (!keep) setPicked((loaded.lines.find(line => !line.a || !line.b) ?? loaded.lines[0])?.line_id ?? null);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : (cause as { message?: string }).message ?? String(cause));
-    }
-  }, [id]);
-  useEffect(() => { void load(false); }, [load]);
+  // PP2: until a line is picked, the first unplaced line of the points as they first came (else the first line).
+  const firstView = useRef<PlaceView | null>(null);
+  if (firstView.current === null && view) firstView.current = view;
+  const picked = chosen ?? (firstView.current ? (firstView.current.lines.find(line => !line.a || !line.b) ?? firstView.current.lines[0])?.line_id ?? null : null);
+  const readError = pointsQuery.error;
+  useEffect(() => {
+    if (readError) setError(readError instanceof Error ? readError.message : (readError as { message?: string }).message ?? String(readError));
+  }, [readError]);
 
   const lines = view?.lines ?? [];
   const endsOf = (shown: PlaceLine): Ends => draft[shown.line_id] ?? { a: shown.a, b: shown.b };
@@ -137,6 +140,8 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
         if (!moved || !moved.a || !moved.b || (same(moved.a, stored.a) && same(moved.b, stored.b))) continue;
         await illustrationPointsSet(id, stored.line_id, moved.a, moved.b);
       }
+      // QC7: the stored points changed; the key is read at the next open.
+      void windowClient().invalidateQueries({ queryKey: qk.points(id), exact: true, refetchType: 'none' });
       onDone();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : (cause as { message?: string }).message ?? String(cause));
@@ -151,7 +156,8 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
       await illustrationPointsReset(id, line.line_id);
       setDraft(({ [line.line_id]: _gone, ...rest }) => rest);
       setClicked(null);
-      await load(true);
+      // QC7: the reset changed the stored points: read again now (shown).
+      await windowClient().invalidateQueries({ queryKey: qk.points(id), exact: true, refetchType: 'active' });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : (cause as { message?: string }).message ?? String(cause));
     } finally {

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { jsonText, priorOrigin } from '@/features/form/AiPopover';
 import { resolveConflict, type ConflictAction } from '@/services/attributes';
-import { getSessionView } from '@/services/photos';
+import { keptOrRead, reads } from '@/lib/query/reads';
 import { waitsLine, type PreviewConflict } from '@/services/publish';
 
 type ConflictListProps = {
@@ -28,7 +28,9 @@ export function ConflictList({ sessionId, conflicts, onResolved }: ConflictListP
   const resolve = async (key: string, action: ConflictAction, value?: unknown) => {
     setBusy(true);
     try {
-      const view = await getSessionView(sessionId);
+      // CR30 (QC2): the session's item, from the workspace's kept view of S (read when not kept; a session's item is
+      // the session's own, never changed by a kept answer being old).
+      const view = await keptOrRead(reads.sessionView(sessionId));
       const itemId = view.session.item_id ?? view.item?.id;
       if (itemId == null) throw new Error('This session has no item');
       await resolveConflict(itemId, key, action, value);
