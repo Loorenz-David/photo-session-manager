@@ -29,6 +29,7 @@ import { getSettings, saveSettings } from '@/services/settings';
 import { chooseValue } from '@/test/select';
 import { IllustratorSection, type IllustratorSettings } from '../IllustratorSection';
 import { SettingsPage } from '../SettingsPage';
+import { forgetViews } from '@/lib/instant/changes';
 
 const SHIPPED = 'Redraw only the furniture piece in this photo as a clean, minimalist technical product illustration.';
 const slot = (patch: Partial<IllustratorSettings> = {}): IllustratorSettings => ({
@@ -76,6 +77,8 @@ it('id3_c12a_illustrator_listed_after_writer_and_hidden_without_research', async
   expect(labels).toContain('Illustrator');
   expect(labels.indexOf('Illustrator')).toBeGreaterThan(labels.indexOf('Writer'));
   page.unmount();
+  // CR30 (re-derived): the settings are the window's kept answer; another app's settings need a fresh window (a reload).
+  forgetViews();
 
   vi.mocked(getSettings).mockResolvedValue({ ...shown, research: undefined } as Settings);
   render(<SettingsPage />);
@@ -140,6 +143,8 @@ it('id3_c13b_example_added_with_its_thumbnail_and_no_fourth', async () => {
   expect(saves()).toEqual([{ style: { instruction: SHIPPED, examples: ['abc123'] } }]);
   expect(group.getByRole('button', { name: '＋ Example' })).toBeEnabled();
   cleanup();
+  // CR30 (re-derived): the illustrator settings are the window's kept answer; other stored settings need a fresh window.
+  forgetViews();
 
   stored = slot({ style: { instruction: SHIPPED, examples: ['a1', 'b2', 'c3'] } });
   await open();

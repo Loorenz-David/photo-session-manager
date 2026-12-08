@@ -15,7 +15,6 @@ import {
   addSavedValue,
   clearAttribute,
   fillDefaults,
-  listDefinitions,
   readShopValues,
   removeSavedValue,
   resolveConflict,
@@ -29,6 +28,7 @@ import { setItemType, type Item } from '@/services/items';
 import type { Photo } from '@/services/photos';
 import { useWindowQuery, windowClient } from '@/lib/query/client';
 import { qk } from '@/lib/query/keys';
+import { keptOrRead, reads } from '@/lib/query/reads';
 import { researchStatus, runResearch, type ResearchStatus } from '@/services/research';
 import { writerRequest } from '@/services/writer';
 import { requestTexts } from '@/features/sessions/reviewQueue';
@@ -262,7 +262,8 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
 
   useEffect(() => {
     if (!customizing) return;
-    listDefinitions()
+    // CR30 (QC2): the window's kept definitions (shared with Settings → Writer and Research).
+    keptOrRead(reads.definitions())
       .then(setDefinitions)
       .catch(error => toast.error(`Could not load the fields: ${(error as Error).message}`));
   }, [customizing]);

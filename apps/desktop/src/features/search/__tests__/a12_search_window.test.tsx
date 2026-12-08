@@ -165,7 +165,9 @@ it('a12_consent_is_explained_and_results_stop_the_wait', async () => {
 });
 
 it('a12_saved_pages_are_tabs_to_add_open_and_remove', async () => {
-  vi.mocked(search.savedPages).mockResolvedValue([{ id: 1, url: 'https://e1.example/a', title: 'A', saved_at: 1 }]);
+  // CR30 (re-derived, QC7): the save's answer is one page, so the saved pages are read again; the Mac then lists both.
+  vi.mocked(search.savedPages).mockResolvedValueOnce([{ id: 1, url: 'https://e1.example/a', title: 'A', saved_at: 1 }])
+    .mockResolvedValue([{ id: 1, url: 'https://e1.example/a', title: 'A', saved_at: 1 }, { id: 2, url: 'https://e2.example/b', title: 'Kai K sideboard', saved_at: 2 }]);
   vi.mocked(search.savePage).mockResolvedValue({ id: 2, url: 'https://e2.example/b', title: 'Kai K sideboard', saved_at: 2 });
   await renderWindow();
   const tabs = await screen.findByLabelText('Saved pages');

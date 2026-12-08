@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { clearAttribute, getForm, setAttributeValue, type Form, type FormField } from '@/services/attributes';
+import { clearAttribute, setAttributeValue, type FormField } from '@/services/attributes';
 import { useWindowQuery, windowClient } from '@/lib/query/client';
 import { qk } from '@/lib/query/keys';
+import { readForm, reads } from '@/lib/query/reads';
 import { kindOf } from './kinds';
 
 /** Quiet time after the last keystroke before a field is written (delegated choice; ch08 "values save as typed"). */
@@ -26,23 +27,6 @@ export function storedValue(field: FormField): unknown {
   }
 }
 
-/** P67: the latest read of each item's form; an older read answers the newest one's form (the latest read wins). */
-const latestRead = new Map<number, { n: number; promise: Promise<Form> }>();
-
-/** One read of the item's form; whatever answers first, every read in flight answers the newest one's result. */
-export function readForm(itemId: number): Promise<Form> {
-  const n = (latestRead.get(itemId)?.n ?? 0) + 1;
-  const newest = (own: () => Promise<Form>) => {
-    const latest = latestRead.get(itemId);
-    return latest && latest.n !== n ? latest.promise : own();
-  };
-  const promise = Promise.resolve()
-    .then(() => getForm(itemId))
-    .then(form => newest(async () => form), error => newest(async () => { throw error; }));
-  latestRead.set(itemId, { n, promise });
-  return promise;
-}
-
 /**
  * The form of one item: `form_get`, local edits shown at once, each field written 300 ms after its last edit
  * (`attribute_values_set`), and the whole form re-fetched when a field loses focus (counts, provenance). CR29 (KS5, KS2,
@@ -51,8 +35,7 @@ export function readForm(itemId: number): Promise<Form> {
  * it; the window's bridge reads it again on its session's changes while Details is closed.
  */
 export function useFormState(itemId: number, sessionId?: number) {
-  const key = qk.form(itemId);
-  const query = useWindowQuery<Form>({ queryKey: key, queryFn: () => readForm(itemId), meta: { session: sessionId }, refetchOnMount: 'always' });
+  const query = useWindowQuery({ ...reads.form(itemId, sessionId), refetchOnMount: 'always' });
   const form = query.data ?? null;
   const [drafts, setDrafts] = useState<Record<string, unknown>>({});
   const [saveState, setSaveState] = useState<SaveState>('idle');

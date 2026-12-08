@@ -9,7 +9,7 @@ import { PhotoPanel } from '@/features/workspace/PhotoPanel';
 import { pickAndImport } from '@/features/workspace/ImportDropZone';
 import type { FramingEnds, ViewMode } from '@/features/workspace/useWorkspaceState';
 import { canCompose, resetExposureComposition, setExposureComposition, type Composition, type CompositionValues } from '@/services/compositions';
-import { getSettings } from '@/services/settings';
+import { keptOrRead, reads } from '@/lib/query';
 import { getTemplateView } from '@/services/templates';
 import type { Photo } from '@/services/photos';
 import { EditorToolbar } from './EditorToolbar';
@@ -90,7 +90,8 @@ function useDefaultShape(): string | null {
   useEffect(() => {
     let alive = true;
     try {
-      void getSettings().then(settings => { if (alive) setShape(settings.default_shape); }, () => undefined);
+      // CR30 (QC2): the window's kept settings (Settings' saves keep them current).
+      void keptOrRead(reads.settings()).then(settings => { if (alive) setShape(settings.default_shape); }, () => undefined);
     } catch {
       // No settings bridge (a test without one): Reset shows at its answer.
     }

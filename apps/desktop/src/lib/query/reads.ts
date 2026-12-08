@@ -6,7 +6,7 @@
  * Two parts of the window showing the same thing build the same options, so they share one key and one read.
  */
 import { queryOptions, type FetchQueryOptions, type QueryKey } from '@tanstack/react-query';
-import { cameraFingerprintPending, cameraFtpAddress, cameraFtpPasswordGet, cameraStatus, cameraSupportGet, cameraTakeBackAvailability, type CameraStatus } from '@/services/camera';
+import { cameraFingerprintPending, cameraFtpAddress, cameraHelperLog, cameraFtpPasswordGet, cameraStatus, cameraSupportGet, cameraTakeBackAvailability, type CameraStatus } from '@/services/camera';
 import type { SessionFilter } from '@/services/bindings';
 import { integrationKind } from '@/services/export';
 import { historyGet } from '@/services/history';
@@ -18,7 +18,22 @@ import { getRemote } from '@/services/remote';
 import { activeSession, listSessions, sessionRow, type SessionList } from '@/services/sessions';
 import { conversationAttachable, conversationsCounts, conversationsList, conversationsSettingsGet, conversationThread, type ConversationScope, type ConversationTab } from '@/services/conversations';
 import { labelsList, labelsSummary, type LabelFilter } from '@/services/labels';
-import { researchSpending } from '@/services/research';
+import { researchSecretsState, researchSpending } from '@/services/research';
+import { getSettings } from '@/services/settings';
+import { listStyles } from '@/services/styles';
+import { getStorage } from '@/services/storage';
+import { getRetentionDays } from '@/services/retention';
+import { getTemplate, listTemplates } from '@/services/templates';
+import { templateRuleFields, templateRuleKeys, templateRulesList } from '@/services/templateRules';
+import { templateComparisonsList } from '@/services/templateComparisons';
+import { dimensionGuideDimensionUsage, dimensionGuideFields, dimensionGuideGet, dimensionGuideSetGet, dimensionGuideShots } from '@/services/dimensionGuide';
+import { illustratorExamples, illustratorSettingsGet } from '@/services/illustrations';
+import { phonePairingsList, phoneServerStatus } from '@/services/phone';
+import { writerSettingsGet } from '@/services/writer';
+import { getForm, getPreset, listDefinitions, type Form, type Group } from '@/services/attributes';
+import { itemStockGet, stockDefaultGet, stockLocations } from '@/services/stock';
+import { getAppPaths, getHealth } from '@/services/health';
+import { lensResults, researchMatches, savedPages, sourceField } from '@/services/search';
 import { windowClient } from './client';
 import { qk } from './keys';
 import { revisioned } from './revisions';
@@ -33,7 +48,26 @@ function rememberRows(list: SessionList): SessionList {
   return list;
 }
 
+/** P67: the latest read of each item's form; an older read answers the newest one's form (the latest read wins). */
+const latestRead = new Map<number, { n: number; promise: Promise<Form> }>();
+
+/** One read of the item's form; whatever answers first, every read in flight answers the newest one's result. */
+export function readForm(itemId: number): Promise<Form> {
+  const n = (latestRead.get(itemId)?.n ?? 0) + 1;
+  const newest = (own: () => Promise<Form>) => {
+    const latest = latestRead.get(itemId);
+    return latest && latest.n !== n ? latest.promise : own();
+  };
+  const promise = Promise.resolve()
+    .then(() => getForm(itemId))
+    .then(form => newest(async () => form), error => newest(async () => { throw error; }));
+  latestRead.set(itemId, { n, promise });
+  return promise;
+}
+
 export const reads = {
+  /** An item's stored form (CR29: `meta.session` names the session it is shown in, for the bridge). */
+  form: (itemId: number, sessionId?: number) => queryOptions({ queryKey: qk.form(itemId), queryFn: () => readForm(itemId), meta: { session: sessionId } }),
   /** The sessions list (all groups) for a filter and a typed text (`null` / `''`: none). */
   sessionsList: (filter: SessionFilter, query: string | null) => queryOptions({
     queryKey: qk.sessionsList(filter, query ?? ''),
@@ -79,6 +113,41 @@ export const reads = {
   spending: () => queryOptions({ queryKey: qk.spending(), queryFn: () => researchSpending() }),
   publishPreview: (sessionIds: readonly number[]) => queryOptions({ queryKey: qk.publishPreview(sessionIds), queryFn: () => publishPreview([...sessionIds]) }),
   publishActivity: (sessionId: number) => queryOptions({ queryKey: qk.publishActivity(sessionId), queryFn: () => publishActivity(sessionId) }),
+  // CR30·U3 — settings, templates, health, the search window.
+  settings: () => queryOptions({ queryKey: qk.settings(), queryFn: () => getSettings() }),
+  styles: () => queryOptions({ queryKey: qk.styles(), queryFn: () => listStyles() }),
+  storage: () => queryOptions({ queryKey: qk.storage(), queryFn: () => getStorage() }),
+  retention: () => queryOptions({ queryKey: qk.retention(), queryFn: () => getRetentionDays() }),
+  templates: () => queryOptions({ queryKey: qk.templates(), queryFn: () => listTemplates() }),
+  template: (itemType: string) => queryOptions({ queryKey: qk.template(itemType), queryFn: () => getTemplate(itemType) }),
+  rules: (templateId: number) => queryOptions({ queryKey: qk.rules(templateId), queryFn: () => templateRulesList(templateId) }),
+  comparisons: (templateId: number) => queryOptions({ queryKey: qk.comparisons(templateId), queryFn: () => templateComparisonsList(templateId) }),
+  ruleFields: (itemType: string) => queryOptions({ queryKey: qk.ruleFields(itemType), queryFn: () => templateRuleFields(itemType) }),
+  ruleKeys: (itemType: string) => queryOptions({ queryKey: qk.ruleKeys(itemType), queryFn: () => templateRuleKeys(itemType) }),
+  dimensionGuide: (itemType: string) => queryOptions({ queryKey: qk.dimensionGuide(itemType), queryFn: () => dimensionGuideGet(itemType) }),
+  dimensionFields: () => queryOptions({ queryKey: qk.dimensionFields(), queryFn: () => dimensionGuideFields() }),
+  dimensionUsage: (dimensionId: number) => queryOptions({ queryKey: qk.dimensionUsage(dimensionId), queryFn: () => dimensionGuideDimensionUsage(dimensionId) }),
+  dimensionSet: (itemType: string, setId: number) => queryOptions({ queryKey: qk.dimensionSet(itemType, setId), queryFn: () => dimensionGuideSetGet(itemType, setId) }),
+  dimensionShots: (itemType: string) => queryOptions({ queryKey: qk.dimensionShots(itemType), queryFn: () => dimensionGuideShots(itemType) }),
+  illustratorSettings: () => queryOptions({ queryKey: qk.illustratorSettings(), queryFn: () => illustratorSettingsGet() }),
+  illustratorExamples: () => queryOptions({ queryKey: qk.illustratorExamples(), queryFn: () => illustratorExamples() }),
+  pairings: () => queryOptions({ queryKey: qk.pairings(), queryFn: () => phonePairingsList() }),
+  phoneServer: () => queryOptions({ queryKey: qk.phoneServer(), queryFn: () => phoneServerStatus() }),
+  writerSettings: () => queryOptions({ queryKey: qk.writerSettings(), queryFn: () => writerSettingsGet() }),
+  researchSecrets: () => queryOptions({ queryKey: qk.researchSecrets(), queryFn: () => researchSecretsState() }),
+  definitions: () => queryOptions({ queryKey: qk.definitions(), queryFn: () => listDefinitions() }),
+  preset: (itemType: string, group: Group) => queryOptions({ queryKey: qk.preset(itemType, group), queryFn: () => getPreset(itemType, group) }),
+  stockLocations: () => queryOptions({ queryKey: qk.stockLocations(), queryFn: () => stockLocations() }),
+  stockDefault: () => queryOptions({ queryKey: qk.stockDefault(), queryFn: () => stockDefaultGet() }),
+  itemStock: (itemId: number) => queryOptions({ queryKey: qk.itemStock(itemId), queryFn: () => itemStockGet(itemId) }),
+  /** KS2: Health shows its kept answer at once and reads again at each open (`refetchOnMount: 'always'`). */
+  health: () => queryOptions({ queryKey: qk.health(), queryFn: () => getHealth(), refetchOnMount: 'always' }),
+  appPaths: () => queryOptions({ queryKey: qk.appPaths(), queryFn: () => getAppPaths() }),
+  helperLog: () => queryOptions({ queryKey: qk.helperLog(), queryFn: () => cameraHelperLog() }),
+  savedPages: (itemId: number) => queryOptions({ queryKey: qk.savedPages(itemId), queryFn: () => savedPages(itemId) }),
+  sourceField: (sessionId: number) => queryOptions({ queryKey: qk.sourceField(sessionId), queryFn: () => sourceField(sessionId) }),
+  matches: (sessionId: number) => queryOptions({ queryKey: qk.matches(sessionId), queryFn: () => researchMatches(sessionId) }),
+  lens: (sessionId: number, tab: number) => queryOptions({ queryKey: qk.lens(sessionId, tab), queryFn: () => lensResults(sessionId, tab) }),
   /** A session's stored view (QC4: never lowered by an older answer); the workspace's kept part. */
   sessionView: (sessionId: number) => queryOptions({ queryKey: qk.sessionView(sessionId), queryFn: revisioned(qk.sessionView(sessionId), () => getSessionView(sessionId)) }),
 };
@@ -99,4 +168,26 @@ export function keptOrRead<T, K extends QueryKey>(options: FetchQueryOptions<T, 
 /** QC7: the window's own switch of the active session answered: the key holds it (no read). */
 export function activeSessionSwitched(sessionId: number | null): void {
   windowClient().setQueryData<ActiveSession>(qk.activeSession(), sessionId === null ? null : { id: sessionId });
+}
+
+/**
+ * QC7 (template edits announce no session change): a template write's answer is in; every kept session template view
+ * is marked stale (`refetchType: 'none'`), so a session opened next reads its template view (the workspace reads a part
+ * whose key is invalidated).
+ */
+export function templateWritten(): void {
+  void windowClient().invalidateQueries({ predicate: query => query.queryKey[0] === 'session' && query.queryKey[2] === 'template', refetchType: 'none' });
+}
+
+/** QC7: a write answered with the key's shape: its answer is the kept one (cancels a read of the key in flight). */
+export function writeAnswer<T>(key: QueryKey, answer: T): T {
+  const client = windowClient();
+  void client.cancelQueries({ queryKey: key, exact: true });
+  client.setQueryData(key, answer);
+  return answer;
+}
+
+/** QC7: a write whose answer is not the key's shape: the keys it changed are read again where shown (`'active'`). */
+export function writeChanged(key: QueryKey): Promise<void> {
+  return windowClient().invalidateQueries({ queryKey: key, refetchType: 'active' });
 }

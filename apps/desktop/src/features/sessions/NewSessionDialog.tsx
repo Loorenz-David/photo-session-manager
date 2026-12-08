@@ -5,11 +5,11 @@ import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useDebounced } from '@/lib/keyboard';
 import { useAction } from '@/lib/pending';
-import { adoptItem, createItem, refreshItem, nextSku, searchItems, searchItemsShop, type Item } from '@/services/items';
+import { adoptItem, createItem, refreshItem, nextSku, searchItemsShop, type Item } from '@/services/items';
+import { freshRead, reads } from '@/lib/query';
 import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
 import { createSession, ServiceError } from '@/services/sessions';
-import { getForm, type FormField } from '@/services/attributes';
-import { templateRuleKeys } from '@/services/templateRules';
+import type { FormField } from '@/services/attributes';
 import { ResultThumb } from './ResultThumb';
 import { SessionProperties } from './SessionProperties';
 import { usePictures } from './usePictures';
@@ -110,7 +110,8 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
       return;
     }
     let alive = true;
-    searchItems(debouncedTitle)
+    // CR30: the local search through the window's client, fresh (an item made since must be found).
+    freshRead(reads.itemSearch(debouncedTitle))
       .then(found => {
         if (!alive) return;
         setLocalResults(found);
@@ -147,7 +148,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
   useEffect(() => {
     if (!open || !creating || !debouncedSku) return;
     let alive = true;
-    Promise.all([searchItems(debouncedSku), searchItemsShop(debouncedSku)])
+    Promise.all([freshRead(reads.itemSearch(debouncedSku)), searchItemsShop(debouncedSku)])
       .then(([local, shop]) => alive && setSkuCheck({ sku: debouncedSku, conflict: [...local, ...shop].find(item => item.sku === debouncedSku) ?? null }))
       .catch(checkError => alive && setError(errorText(checkError)));
     return () => {
@@ -180,7 +181,8 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
     const current = refreshed ? await refreshed : item;
     let fields: FormField[] = [];
     try {
-      const all = (await getForm(current.id)).groups.flatMap(group => group.fields);
+      // CR30 (SH1): the form fresh after the item's refresh; it also refreshes the window's kept `qk.form(item)`.
+      const all = (await freshRead(reads.form(current.id))).groups.flatMap(group => group.fields);
       fields = (await keys).flatMap(key => all.filter(field => field.definition.key === key).slice(0, 1));
     } catch { fields = []; }
     if (fields.length === 0) { onOpened(sessionId); return; }
@@ -188,7 +190,7 @@ export function NewSessionDialog({ open, onOpenChange, onOpened }: NewSessionDia
   }
 
   /** The keys the item type's rules use (none on a failed read). */
-  const ruleKeysOf = (item: Item): Promise<string[]> => (item.item_type.trim() ? templateRuleKeys(item.item_type).catch(() => []) : Promise.resolve([]));
+  const ruleKeysOf = (item: Item): Promise<string[]> => (item.item_type.trim() ? freshRead(reads.ruleKeys(item.item_type)).catch(() => []) : Promise.resolve([]));
 
   const openAction = useAction(async (item: Item) => {
     if (item.id === 0 && item.external_id) {

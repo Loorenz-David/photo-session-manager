@@ -77,4 +77,53 @@ export const qk = {
   publishPreview: (sessionIds: readonly number[]) => ['publish', 'preview', sessionIds.join(',')] as const,
   /** What a session's publish is doing now (P64). */
   publishActivity: (sessionId: number) => ['publish', 'activity', sessionId] as const,
+
+  // CR30·U3 — settings, templates, health, the search window.
+  /** The app's settings (`settings.json`). */
+  settings: () => ['settings', 'app'] as const,
+  /** Capture One's styles (`null`: unreadable). */
+  styles: () => ['settings', 'styles'] as const,
+  storage: () => ['settings', 'storage'] as const,
+  retention: () => ['settings', 'retention'] as const,
+  /** Every template's summary (item type, container count). */
+  templates: () => ['templates', 'list'] as const,
+  /** An item type's template (`null`: none); the read takes the item type. */
+  template: (itemType: string) => ['templates', 'type', itemType] as const,
+  /** A template's sets (code: rules). */
+  rules: (templateId: number) => ['templates', 'rules', templateId] as const,
+  comparisons: (templateId: number) => ['templates', 'comparisons', templateId] as const,
+  /** The fields a set's conditions may use, per item type. */
+  ruleFields: (itemType: string) => ['templates', 'rule-fields', itemType] as const,
+  /** The attribute keys the type's sets test (the new-session properties step). */
+  ruleKeys: (itemType: string) => ['templates', 'rule-keys', itemType] as const,
+  dimensionGuide: (itemType: string) => ['dimensions', 'guide', itemType] as const,
+  dimensionFields: () => ['dimensions', 'fields'] as const,
+  dimensionUsage: (dimensionId: number) => ['dimensions', 'usage', dimensionId] as const,
+  dimensionSet: (itemType: string, setId: number) => ['dimensions', 'set', itemType, setId] as const,
+  dimensionShots: (itemType: string) => ['dimensions', 'shots', itemType] as const,
+  illustratorSettings: () => ['illustrator', 'settings'] as const,
+  illustratorExamples: () => ['illustrator', 'examples'] as const,
+  pairings: () => ['phone', 'pairings'] as const,
+  phoneServer: () => ['phone', 'server'] as const,
+  writerSettings: () => ['writer', 'settings'] as const,
+  /** Which research keys are saved (never the keys). */
+  researchSecrets: () => ['research', 'secrets'] as const,
+  /** Every attribute definition. */
+  definitions: () => ['attributes', 'definitions'] as const,
+  /** An item type's layout of one group of Details. */
+  preset: (itemType: string, group: string) => ['attributes', 'preset', itemType, group] as const,
+  stockLocations: () => ['stock', 'locations'] as const,
+  stockDefault: () => ['stock', 'default'] as const,
+  itemStock: (itemId: number) => ['stock', 'item', itemId] as const,
+  health: () => ['health', 'report'] as const,
+  appPaths: () => ['health', 'paths'] as const,
+  helperLog: () => ['camera', 'helper-log'] as const,
+  /** The search window: an item's saved pages. */
+  savedPages: (itemId: number) => ['search', 'pages', itemId] as const,
+  /** The search window: the field the session's text goes to. */
+  sourceField: (sessionId: number) => ['search', 'source-field', sessionId] as const,
+  /** The search window: the research's visual matches for the session. */
+  matches: (sessionId: number) => ['search', 'matches', sessionId] as const,
+  /** The search window: whether a tab's Lens results are there. */
+  lens: (sessionId: number, tab: number) => ['search', 'lens', sessionId, tab] as const,
 };

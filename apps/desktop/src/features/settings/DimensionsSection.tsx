@@ -10,16 +10,17 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ChoiceSelect } from '@/components/ui/select';
 import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
 import {
-  dimensionGuideDimensionAdd, dimensionGuideDimensionRemove, dimensionGuideDimensionUpdate, dimensionGuideDimensionUsage,
-  dimensionGuideDimensionsReorder, dimensionGuideFields, dimensionGuideGet, dimensionGuideReferenceRemove, dimensionGuideSetDimensionAdd,
-  dimensionGuideSetGet, dimensionGuideSetLeaveOut, dimensionGuideSetLineAdd, dimensionGuideSetLineSet, dimensionGuideSetRestore,
-  dimensionGuideSetViewAdd, dimensionGuideSetViewUpdate, dimensionGuideShots, dimensionGuideViewAdd, dimensionGuideViewRemove,
+  dimensionGuideDimensionAdd, dimensionGuideDimensionRemove, dimensionGuideDimensionUpdate,
+  dimensionGuideDimensionsReorder, dimensionGuideReferenceRemove, dimensionGuideSetDimensionAdd,
+  dimensionGuideSetLeaveOut, dimensionGuideSetLineAdd, dimensionGuideSetLineSet, dimensionGuideSetRestore,
+  dimensionGuideSetViewAdd, dimensionGuideSetViewUpdate, dimensionGuideViewAdd, dimensionGuideViewRemove,
   dimensionGuideViewUpdate, dimensionGuideViewsReorder, type DimensionField, type DimensionGuide, type GuideEntity, type GuideMark,
   type GuideSetView, type ShotGroup,
 } from '@/services/dimensionGuide';
 import { illustrationReferenceRender, illustrationUrl } from '@/services/illustrations';
-import { templateRulesList, type Rule } from '@/services/templateRules';
-import { getTemplate, listTemplates, type Template, type TemplateSummary } from '@/services/templates';
+import type { Rule } from '@/services/templateRules';
+import type { Template, TemplateSummary } from '@/services/templates';
+import { freshRead, keptOrRead, qk, reads, useWindowQuery, writeAnswer } from '@/lib/query';
 import { DimensionLineEditor, type LineOps } from './DimensionLineEditor';
 import { GuideSetBar } from './GuideSetBar';
 import { ShotPicker, shotLabel } from './ShotPicker';
@@ -142,7 +143,9 @@ function ReferenceDrawing({ view, keptAt, version, onRemove }: { view: GuideView
  */
 export function DimensionsSection({ active = true, onOpenTemplates }: { active?: boolean; onOpenTemplates?: () => void }) {
   const [itemType, setItemType] = useState('');
-  const [summaries, setSummaries] = useState<TemplateSummary[]>([]);
+  // CR30 (QC2): the window's kept template list (shared with Templates and the Compare picker).
+  const listRead = useWindowQuery({ ...reads.templates(), enabled: active });
+  const summaries: TemplateSummary[] = useMemo(() => listRead.data ?? [], [listRead.data]);
   const [template, setTemplate] = useState<Template | null | undefined>(undefined);
   const [guide, setGuide] = useState<DimensionGuide | null>(null);
   const [fields, setFields] = useState<DimensionField[]>([]);
@@ -164,7 +167,7 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  useEffect(() => { if (active) void listTemplates().then(setSummaries).catch(e => setError(message(e))); }, [active]);
+  useEffect(() => { if (listRead.error) setError(message(listRead.error)); }, [listRead.error]);
   useEffect(() => {
     let live = true;
     setTemplate(undefined);
@@ -180,18 +183,20 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
     setError(null);
     void (async () => {
       try {
-        const found = await getTemplate(itemType);
+        // CR30: the type's template and sets are kept (the template editor's writes keep them current); the guide, its
+        // fields and the shots are read fresh at each choice of a type (they follow the template).
+        const found = await keptOrRead(reads.template(itemType));
         if (!live) return;
         setTemplate(found);
         if (!found) return;
-        const [loaded, eligible] = await Promise.all([dimensionGuideGet(itemType), dimensionGuideFields()]);
+        const [loaded, eligible] = await Promise.all([freshRead(reads.dimensionGuide(itemType)), freshRead(reads.dimensionFields())]);
         if (!live) return;
         setGuide(loaded);
         setFields(eligible);
         // GS.9: the set bar and the shot picker only when the template has sets (an item type without sets is as before).
-        const foundSets = await templateRulesList(found.id).catch(() => [] as Rule[]);
+        const foundSets = await keptOrRead(reads.rules(found.id)).catch(() => [] as Rule[]);
         if (!live || foundSets.length === 0) return;
-        const shots = await dimensionGuideShots(itemType).catch(() => [] as ShotGroup[]);
+        const shots = await freshRead(reads.dimensionShots(itemType)).catch(() => [] as ShotGroup[]);
         if (!live) return;
         setSets(foundSets);
         setGroups(shots);
@@ -206,7 +211,7 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
     setSetView(null);
     setNewView(null);
     if (setId === null) return;
-    dimensionGuideSetGet(itemType, setId).then(view => { if (live) setSetView(view); }).catch(cause => { if (live) setError(message(cause)); });
+    freshRead(reads.dimensionSet(itemType, setId)).then(view => { if (live) setSetView(view); }).catch(cause => { if (live) setError(message(cause)); });
     return () => { live = false; };
     // The item type's own effect resets the set; a set is read again when another one is opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -241,6 +246,8 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
   const change = async (op: () => Promise<DimensionGuide>): Promise<DimensionGuide | null> => {
     try {
       const next = await op();
+      // QC7: the answered guide is the kept one.
+      writeAnswer(qk.dimensionGuide(next.item_type), next);
       setGuide(next);
       setSaved(true);
       setError(null);
@@ -278,7 +285,7 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
 
   const askRemove = async (dimension: GuideDimension) => {
     try {
-      const views = await dimensionGuideDimensionUsage(dimension.id);
+      const views = await freshRead(reads.dimensionUsage(dimension.id));
       if (views.length === 0) await change(() => dimensionGuideDimensionRemove(dimension.id));
       else setRemoving({ dimension, views });
     } catch (cause) {

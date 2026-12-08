@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { StockPicker, parseQuantity } from '@/features/form/StockFields';
-import { stockDefaultGet, stockDefaultSet, stockLocations, type StockLocationsDto } from '@/services/stock';
+import { stockDefaultSet, type StockLocationsDto } from '@/services/stock';
+import { freshRead, keptOrRead, qk, reads, writeAnswer } from '@/lib/query';
 
 /** Shown when the shop's locations cannot be read (the shop is unreachable). */
 export const LOCATIONS_UNREADABLE = "Couldn't read the shop's locations";
@@ -18,7 +19,9 @@ export function StockSection() {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let alive = true;
-    Promise.all([stockLocations(), stockDefaultGet()]).then(([found, stock]) => {
+    // CR30: the shop's locations are the window's kept answer (QC2, shared with Details' stock fields); the default is read
+    // fresh (the last create changes it).
+    Promise.all([keptOrRead(reads.stockLocations()), freshRead(reads.stockDefault())]).then(([found, stock]) => {
       if (!alive) return;
       setLocations(found);
       if (stock) setValue({ locationId: stock.location_id, quantity: String(stock.quantity) });
@@ -31,7 +34,7 @@ export function StockSection() {
     if (!location || quantity === null) { toast.error('Choose a location and a quantity of 0 or more'); return; }
     setBusy(true);
     try {
-      await stockDefaultSet({ location_id: location.id, location_name: location.name, quantity });
+      writeAnswer(qk.stockDefault(), await stockDefaultSet({ location_id: location.id, location_name: location.name, quantity }));
       toast.success(`New products start with ${quantity} at ${location.name}`);
     } catch (error) {
       toast.error(`Not saved: ${(error as Error).message ?? String(error)}`);

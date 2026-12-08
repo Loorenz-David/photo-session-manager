@@ -12,19 +12,20 @@ import { ChoiceSelect } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
 import { ANSWERED_WITHOUT_REV, Lane, registerLane } from '@/lib/instant/lane';
+import { freshRead, keptOrRead, publishShown, qk, reads, templateWritten, useWindowQuery, writeAnswer, writeChanged } from '@/lib/query';
 import type { Pending } from '@/lib/instant/pending';
 import {
-  addContainer, createTemplate, deleteTemplate, getTemplate, listTemplates, pickExampleFiles,
+  addContainer, createTemplate, deleteTemplate, pickExampleFiles,
   removeContainer, reorderContainers, setExample, setLabel, setPresets, setShootingOrder,
   type Presets, type Template, type TemplateSummary,
 } from '@/services/templates';
 import {
   templateRuleShotAdd, templateRuleShotExampleSet, templateRuleShotLabelSet, templateRuleShotPresetsSet, templateRuleShotRemove,
-  templateRuleOrderReset, templateRuleShotSet, templateRuleShotsOrderSet, templateRulesList, templateRuleTypeExampleReset,
+  templateRuleOrderReset, templateRuleShotSet, templateRuleShotsOrderSet, templateRuleTypeExampleReset,
   templateRuleTypeExampleSet, templateRuleTypeLabelSet, type Rule, type RuleShot,
 } from '@/services/templateRules';
 import {
-  templateComparisonRemove, templateComparisonSet, templateComparisonsList, type Comparison,
+  templateComparisonRemove, templateComparisonSet, type Comparison,
 } from '@/services/templateComparisons';
 import { ComparePicker } from './ComparePicker';
 import { INITIAL_FRAME, PresetPreview, PresetResult, SAVE_REST_MS, type PresetShown } from './PresetPreview';
@@ -80,6 +81,16 @@ const withShot = (rules: Rule[], ruleId: number | null, containerId: number, pat
 const samePresets = (a: Presets, b: Presets) => a.split === b.split && (a.shape ?? null) === (b.shape ?? null) && a.zoom === b.zoom
   && a.frame_position.x === b.frame_position.x && a.frame_position.y === b.frame_position.y;
 const textOrNull = (text: string) => (text.trim() === '' ? null : text);
+/** "Add without a photo" shown at the tap (CR30, QC5): a new last container with the default presets, until the answer. */
+let provisional = 0;
+const withNewContainer = (template: Template): Template => {
+  const next = template.containers.length + 1;
+  provisional -= 1;
+  return { ...template, containers: [...template.containers, {
+    id: provisional, final_no: next, shoot_no: next, example_file: null, example_path: null, name: null, description: null,
+    presets: { split: false, shape: null, zoom: 0, frame_position: { x: 50, y: 50 } },
+  }] };
+};
 
 /** The ids of `ids` with `active` moved to where `over` is (dnd-kit's sortable move). */
 export function moved(ids: number[], active: number, over: number): number[] | null {
@@ -288,14 +299,16 @@ function TemplateCardBody({ container, order, title, zoom, setZoom, replaceable,
 /** Templates are local database settings; each editor action commits its own change. */
 export function TemplatesSection({ active = true }: { active?: boolean }) {
   const [itemType, setItemType] = useState('');
-  const [summaries, setSummaries] = useState<TemplateSummary[]>([]);
+  // CR30 (QC2): the template list is the window's kept answer (shared with the Compare picker and Dimensions).
+  const listRead = useWindowQuery({ ...reads.templates(), enabled: active });
+  const summaries: TemplateSummary[] = useMemo(() => listRead.data ?? [], [listRead.data]);
   const [storedTemplate, setTemplate] = useState<Template | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<Order>('final');
   const [deleteOpen, setDeleteOpen] = useState(false);
   // CR9 RE3, CR10 RE5: the template's sets (code: rules; `null` until read), whether reading them failed, the open set
   // (`null` = the Original).
-  const [storedRules, setRules] = useState<Rule[] | null>(null);
+  const [storedRules, setStoredRules] = useState<Rule[] | null>(null);
   const [rulesFailed, setRulesFailed] = useState(false);
   const [selectedRule, setSelectedRule] = useState<number | null>(null);
   // CR11 CP5: the template's comparisons (a failed read = none, no alert) and the card whose Compare picker is open.
@@ -313,6 +326,17 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const itemTypeRef = useRef(itemType);
   itemTypeRef.current = itemType;
   const template = useMemo(() => shownPart<Template>(storedTemplate, pending, 'template'), [storedTemplate, pending]);
+  // CR30 (QC5): the editor's shown template (stored + pending) is in the client for every part that shows it.
+  useEffect(() => { if (template) publishShown(`template:${template.id}`, template); }, [template]);
+  /** QC7: a write's answered template is the kept one for its type, and every kept session template view is stale. */
+  const storeTemplate = (next: Template | null) => {
+    const type = itemTypeRef.current;
+    if (type.trim()) writeAnswer(qk.template(type), next);
+    templateWritten();
+    setTemplate(next);
+  };
+  /** A read of the type's template again (a refusal; a failed write), fresh. */
+  const readTemplateAgain = (type: string) => freshRead(reads.template(type));
   const rules = useMemo(() => shownPart<Rule[]>(storedRules, pending, 'rules'), [storedRules, pending]);
   const templateId = storedTemplate?.id;
   useEffect(() => {
@@ -323,11 +347,15 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
       send: async (write, requestId) => {
         if (write.part === 'template') {
           const answer = await write.send(requestId);
+          writeAnswer(qk.template(itemTypeRef.current), answer);
+          templateWritten();
           if (alive) { setTemplate(answer); setError(null); }
           write.done(answer);
         } else {
           const answer = await write.send(requestId);
-          if (alive) { setRules(answer); setError(null); }
+          writeAnswer(qk.rules(templateId), answer);
+          templateWritten();
+          if (alive) { setStoredRules(answer); setError(null); }
           write.done(answer);
         }
         return ANSWERED_WITHOUT_REV;
@@ -342,9 +370,9 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
           setError(failureText(cause));
           if (entry.action.part === 'template') {
             const type = itemTypeRef.current;
-            if (type.trim()) void getTemplate(type).then(found => { if (alive) setTemplate(found); }).catch(() => undefined);
+            if (type.trim()) void readTemplateAgain(type).then(found => { if (alive) setTemplate(found); }).catch(() => undefined);
           } else {
-            void templateRulesList(templateId).then(found => { if (alive) setRules(found); }).catch(() => undefined);
+            void freshRead(reads.rules(templateId)).then(found => { if (alive) setStoredRules(found); }).catch(() => undefined);
           }
         }
         return list.filter(other => other.request_id !== entry.request_id);
@@ -371,20 +399,21 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
       lane.add({ part, key: options.key, predict: options.predict, send, done: resolve } as unknown as TemplateWrite);
     });
 
-  useEffect(() => { if (active) void listTemplates().then(setSummaries).catch(e => setError(String(e))); }, [active]);
+  useEffect(() => { if (listRead.error) setError(String(listRead.error)); }, [listRead.error]);
+  // CR30 (QC2): the type's template, kept per item type (this editor's writes keep it current).
   useEffect(() => {
     let live = true;
     if (!active || itemType.trim() === '') { setTemplate(null); return; }
-    void getTemplate(itemType).then(found => { if (live) setTemplate(found); }).catch(e => { if (live) setError(String(e)); });
+    void keptOrRead(reads.template(itemType)).then(found => { if (live) setTemplate(found); }).catch(e => { if (live) setError(String(e)); });
     return () => { live = false; };
   }, [active, itemType]);
   // A rule's shots follow the type's template, so the rules are read again whenever the stored one changes.
   useEffect(() => {
     let live = true;
-    if (!storedTemplate) { setRules(null); setRulesFailed(false); setSelectedRule(null); return; }
-    void templateRulesList(storedTemplate.id)
-      .then(found => { if (live) { setRules(found); setRulesFailed(false); } })
-      .catch(() => { if (live) { setRules(null); setRulesFailed(true); } });
+    if (!storedTemplate) { setStoredRules(null); setRulesFailed(false); setSelectedRule(null); return; }
+    void freshRead(reads.rules(storedTemplate.id))
+      .then(found => { if (live) { setStoredRules(found); setRulesFailed(false); } })
+      .catch(() => { if (live) { setStoredRules(null); setRulesFailed(true); } });
     return () => { live = false; };
   }, [storedTemplate]);
   useEffect(() => { setSelectedRule(null); }, [template?.id]);
@@ -392,7 +421,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
     let live = true;
     setComparisons([]);
     if (template?.id === undefined) return;
-    void templateComparisonsList(template.id).then(found => { if (live) setComparisons(found); }).catch(() => { if (live) setComparisons([]); });
+    void keptOrRead(reads.comparisons(template.id)).then(found => { if (live) setComparisons(found); }).catch(() => { if (live) setComparisons([]); });
     return () => { live = false; };
   }, [template?.id]);
   // Types with a template come first, then the shop's other types.
@@ -403,11 +432,12 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const rule = rules?.find(r => r.id === selectedRule) ?? null;
   const ruleShots = rule?.shots.slice().sort((a, b) => order === 'shooting' ? a.shoot_index - b.shoot_index : a.final_index - b.final_index) ?? [];
   const shownIds = rule ? ruleShots.map(s => s.container.id) : ordered.map(c => c.id);
-  const refreshList = () => { void listTemplates().then(setSummaries).catch(e => setError(String(e))); };
+  /** QC7: a write changed the list (a container count, a new or deleted template): read it again where shown. */
+  const refreshList = () => { void writeChanged(qk.templates()); };
   const failure = async (cause: unknown) => {
     setError(cause instanceof Error ? cause.message : String(cause));
     if (itemType.trim()) {
-      try { setTemplate(await getTemplate(itemType)); } catch { /* keep the visible failure */ }
+      try { setTemplate(await readTemplateAgain(itemType)); } catch { /* keep the visible failure */ }
     }
   };
   /** CR22: a write of the template on its lane (shown at once when it has a prediction). */
@@ -429,7 +459,12 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
       return { ...shot, mark, container: { ...shot.container, presets: { ...presets } } };
     });
   const compareChange = async (op: () => Promise<Comparison[]>) => {
-    try { setComparisons(await op()); setError(null); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+    try {
+      const next = await op();
+      if (template) writeAnswer(qk.comparisons(template.id), next);
+      setComparisons(next);
+      setError(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
   };
   /** The card's comparison in the open set, and its Compare / × handlers. */
   const compareProps = (containerId: number) => ({
@@ -438,7 +473,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
     onUncompare: () => { if (template) void compareChange(() => templateComparisonRemove(template.id, selectedRule, containerId)); },
   });
   const create = async () => {
-    try { setTemplate(await createTemplate(itemType)); setError(null); refreshList(); } catch (cause) { await failure(cause); }
+    try { storeTemplate(await createTemplate(itemType)); setError(null); refreshList(); } catch (cause) { await failure(cause); }
   };
   const addPhotos = async () => {
     if (!template) return;
@@ -446,7 +481,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
       const paths = await pickExampleFiles();
       let latest: Template | null = null;
       for (const path of paths) latest = await addContainer(template.id, path);
-      if (latest) { setTemplate(latest); refreshList(); setError(null); }
+      if (latest) { storeTemplate(latest); refreshList(); setError(null); }
     } catch (cause) { await failure(cause); }
   };
   const dragEnd = (event: DragEndEvent) => {
@@ -540,7 +575,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const remove = (container: Container) => { void change(() => removeContainer(container.id).then(t => { refreshList(); return t; })); };
   const deleteCurrent = async () => {
     if (!template) return;
-    try { await deleteTemplate(template.id); setTemplate(null); setError(null); refreshList(); } catch (cause) { await failure(cause); }
+    try { await deleteTemplate(template.id); storeTemplate(null); setError(null); refreshList(); } catch (cause) { await failure(cause); }
   };
 
   return <div className="templates-editor">
@@ -597,7 +632,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
                 <Plus aria-hidden /><span>Add container</span><small>Choose one or more example photos</small>
               </button>
               <button type="button" className="template-add-empty"
-                onClick={() => void change(() => addContainer(template.id, null).then(t => { refreshList(); return t; }))}>Add without a photo</button>
+                onClick={() => void change(() => addContainer(template.id, null).then(t => { refreshList(); return t; }), { predict: withNewContainer })}>Add without a photo</button>
             </div>
             </>}
           </div>

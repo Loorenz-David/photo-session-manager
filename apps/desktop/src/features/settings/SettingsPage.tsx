@@ -5,12 +5,13 @@ import { Button } from '@/components/ui/button';
 import { SkeletonFields } from '@/components/pending/SkeletonFields';
 import { Input } from '@/components/ui/input';
 import { ChoiceSelect, SELECT_NONE, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useAction, usePageData } from '@/lib/pending';
-import { getSettings, pickFolder, pickSessionFile, saveSettings, type IntegrationSettings, type Settings } from '@/services/settings';
+import { useAction } from '@/lib/pending';
+import { qk, reads, useWindowQuery, writeAnswer } from '@/lib/query';
+import { pickFolder, pickSessionFile, saveSettings, type IntegrationSettings, type Settings } from '@/services/settings';
 import { PageHeader } from '@/features/shell/PageHeader';
 import { ConversationsButton } from '@/features/conversations/ConversationsButton';
 import { goTo, setLeaveGuard } from '@/lib/routes';
-import { listStyles, type EditorStyles } from '@/services/styles';
+import type { EditorStyles } from '@/services/styles';
 import { CameraSection, type CameraLogin } from './CameraSection';
 import { cameraSecretsSet } from '@/services/camera';
 import { StorageSection } from './StorageSection';
@@ -73,27 +74,34 @@ export function SettingsPage() {
     window.addEventListener(SETTINGS_SECTION_EVENT, follow);
     return () => window.removeEventListener(SETTINGS_SECTION_EVENT, follow);
   }, []);
-  const [settings, setSettings] = useState<Settings | null>(null);
+  // CR30 (QC2, rule 7 "settings"): the settings and Capture One's styles are the window's kept answers; Settings opened
+  // again shows them at the first render and reads nothing.
+  const page = useWindowQuery(reads.settings());
+  const stylesRead = useWindowQuery(reads.styles());
+  const [settings, setSettings] = useState<Settings | null>(() => page.data ?? null);
   const [error, setError] = useState<string | null>(null);
   // ID3: the drawings field's own refusal, shown on that field.
   const [drawingsKeyError, setDrawingsKeyError] = useState<string | null>(null);
   // ID4 (PB.2): bumped after each save, so the drawings field's status is read again.
   const [savedVersion, setSavedVersion] = useState(0);
-  const page = usePageData(getSettings);
-  const loadedSecret = useRef('');
+  const loadedSecret = useRef(page.data?.integration?.client_secret ?? '');
   // The settings as last loaded or saved: anything else in the form is an unsaved change (P63).
-  const [saved, setSaved] = useState<Settings | null>(null);
+  const [saved, setSaved] = useState<Settings | null>(() => page.data ?? null);
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
   // The way out the user asked for while the form had unsaved changes: run by Discard or Save (C4: never a hash write here).
   const [leaving, setLeaving] = useState<{ target: string; proceed: () => void } | null>(null);
-  const [styles, setStyles] = useState<EditorStyles | null | undefined>(undefined);
+  const styles: EditorStyles | null | undefined = stylesRead.isError ? null : stylesRead.data;
   // P68: the camera login typed here is saved by Save settings (to the Keychain, never settings.json).
   const [login, setLogin] = useState<CameraLogin>(EMPTY_LOGIN);
-  useEffect(() => { if (page.data) { setSettings(page.data); setSaved(page.data); } }, [page.data]);
+  // A newer kept answer (this form's save, another section's save) becomes the saved settings; the form takes it unless
+  // it holds unsaved changes.
   useEffect(() => {
-    let live = true;
-    void listStyles().then(list => { if (live) setStyles(list); });
-    return () => { live = false; };
-  }, []);
+    const data = page.data;
+    if (!data) return;
+    setSettings(current => current === null || savedRef.current === null || JSON.stringify(current) === JSON.stringify(savedRef.current) ? data : current);
+    setSaved(data);
+  }, [page.data]);
   const loginTyped = login.user !== '' || login.password !== '';
   const dirty = loginTyped || (settings !== null && saved !== null && JSON.stringify(settings) !== JSON.stringify(saved));
   useEffect(() => {
@@ -140,6 +148,8 @@ export function SettingsPage() {
       camera: { ...settings.camera, auto_take_back: settings.camera.auto_take_back ?? true },
       integration,
     });
+    // QC7: the save's answer is the kept settings.
+    writeAnswer(qk.settings(), saved);
     setSettings(saved);
     setSaved(saved);
     loadedSecret.current = saved.integration?.client_secret ?? '';

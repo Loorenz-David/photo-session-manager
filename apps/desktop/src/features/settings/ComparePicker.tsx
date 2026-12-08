@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { getTemplate, listTemplates, type Template, type TemplateSummary } from '@/services/templates';
-import { templateRulesList, type Rule } from '@/services/templateRules';
+import { keptOrRead, reads } from '@/lib/query';
+import type { Template, TemplateSummary } from '@/services/templates';
+import type { Rule } from '@/services/templateRules';
 import { TemplateExample } from './TemplateExample';
 
 // CR26 CP v15: pick another shot of this or another item type to show beside a card. Item type →
@@ -25,15 +26,16 @@ export function ComparePicker({ open, itemType, ruleId, containerId, onOpenChang
     if (!open) return;
     let live = true;
     setTypes(null); setChosen(null); setSet(undefined);
-    void listTemplates().then(found => { if (live) setTypes([...found.filter(t => t.item_type === itemType), ...found.filter(t => t.item_type !== itemType)]); })
+    // CR30 (QC2): the window's kept template list, types and sets (the editor's writes keep them current).
+    void keptOrRead(reads.templates()).then(found => { if (live) setTypes([...found.filter(t => t.item_type === itemType), ...found.filter(t => t.item_type !== itemType)]); })
       .catch(() => { if (live) setTypes([]); });
     return () => { live = false; };
   }, [open, itemType]);
 
   const chooseType = async (type: string) => {
-    const template = await getTemplate(type).catch(() => null);
+    const template = await keptOrRead(reads.template(type)).catch(() => null);
     if (!template) return;
-    const sets = await templateRulesList(template.id).catch(() => [] as Rule[]);
+    const sets = await keptOrRead(reads.rules(template.id)).catch(() => [] as Rule[]);
     setChosen({ template, sets });
     setSet(undefined);
   };
