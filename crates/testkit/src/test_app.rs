@@ -137,6 +137,7 @@ pub fn research_test_settings() -> serde_json::Value {
     serde_json::json!({
         "source_wait_seconds": 120,
         "trusted_sites": [],
+        "web_search": true,
         "max_pages": 10,
         "stages": stages,
         "fill_keys": crate::fixtures::definitions::shop_definitions().into_iter().map(|d| d.key).collect::<Vec<_>>(),

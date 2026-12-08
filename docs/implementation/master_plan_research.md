@@ -305,7 +305,7 @@ All `*_at` are UTC ms; money is `INTEGER` micro-USD; JSON is TEXT.
 - **Settings** (`settings.json` key `research`, a JSON slot in `psm_infra`; the shape is `psm_research::config::
   ResearchSettings`, R4·U4). **R11 removes `auto` and `quiet_seconds` and adds three settings, R12 one: §6.8.** `auto` (false; owner 2026-11-15, runs start from an explicit request, 08B changelog 13) ·
   `quiet_seconds` (1) · `source_wait_seconds` (120) · `attribution_keys` ([]: no field is attribution until the owner
-  points at the shop's designer and maker fields; owner 2026-11-15, R10) · `trusted_sites` ([]) · `max_pages` (10) ·
+  points at the shop's designer and maker fields; owner 2026-11-15, R10) · `trusted_sites` ([]) · `web_search` (false: stages 2–4 skipped; E12) · `max_pages` (10) ·
   `stages.<stage>.{model, effort, image_long_edge}` (R10, evidence "Owner pick of models" 2026-11-15: observe
   `gpt-6.1-sol` low · find no model (the visual search) · read `gpt-6-luna` low · compare `gpt-6.1-terra` low · labels
   `gpt-6.1-sol` low · condition `gpt-6.1-terra` high · decide `gpt-6.1-terra` low; long edge 1024 for observe, find,

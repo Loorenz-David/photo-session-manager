@@ -772,8 +772,12 @@ pub(crate) fn execute(svc: &ResearchService, run_id: i64) -> Result<ExecuteOutco
         .iter()
         .find(|p| p.classification == Classification::Main)
         .cloned();
+    // E12: with the web search off there is no search, so no page to read or compare.
     let mut found: Option<Committed> = None;
-    if !stopped && let Some(cover) = &cover {
+    if !stopped
+        && ctx.config.web_search
+        && let Some(cover) = &cover
+    {
         found = flow!(find(&ctx, cover)?);
     }
     used.extend(found.iter().cloned());

@@ -3065,6 +3065,8 @@ export type ResearchSettingsDto_Deserialize = {
 	extra_shop_hosts: string[],
 	detailed_condition: DetailedConditionDto_Deserialize,
 	trusted_sites: string[],
+	/**  E12: research searches the web by itself (off by default). */
+	web_search: boolean,
 	max_pages: number,
 	stages: { [key in string]: ResearchStageDto },
 	max_cost_per_run: string,
@@ -3089,6 +3091,8 @@ export type ResearchSettingsDto_Serialize = {
 	extra_shop_hosts: string[],
 	detailed_condition: DetailedConditionDto_Serialize,
 	trusted_sites: string[],
+	/**  E12: research searches the web by itself (off by default). */
+	web_search: boolean,
 	max_pages: number,
 	stages: { [key in string]: ResearchStageDto },
 	max_cost_per_run: string,

@@ -530,6 +530,13 @@ labels, condition and Decide as usual). A later run searches again: an `unavaila
 `transient` rate limit, so it is asked once. The "Search this photo" window shows the same text and is otherwise
 unchanged. Model and page-read failures keep the table above.
 
+**Amended (owner decision E12, 2026-12-08): the web search is a setting, off by default.** `research.web_search`
+(Settings → Research → Behaviour, "Search the web automatically"; part of the run's settings snapshot, a snapshot
+without it reads as off). Off: stages 2–4 do not run (no visual search, no page read or compared); stages 1, 5, 6
+and 7 run as before, so attribution comes only from markings on the photos and visible fields from the photo read
+(at most `medium`). The "Search this photo" window and its SerpApi fallback work either way. On: as specified
+above, with E11.
+
 **Invariant (MA16, part).** No call record, research log line or research setting contains a value held by the
 secrets port. **Amended (owner correction A7, 2026-11-17):** the values are the secrets the port holds (the three
 research keys, the camera's access and FTP passwords) and the shop's client secret; the camera's access **user

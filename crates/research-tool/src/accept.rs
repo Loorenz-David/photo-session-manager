@@ -381,6 +381,8 @@ pub fn scratch_settings(patch: Option<&Json>) -> Result<Json, String> {
     );
     settings["trusted_sites"] = json!(trusted_sites());
     settings["max_cost_per_day"] = json!(DAY_CAP_USD);
+    // E12: the tool measures the whole pipeline, the web search included (a patch may turn it off).
+    settings["web_search"] = json!(true);
     let search = psm_research::config::DEFAULT_VISUAL_SEARCH_PROVIDER;
     if let Some(prices) = settings["prices"].as_array_mut() {
         for row in prices.iter_mut().filter(|row| row["provider"] == search) {

@@ -115,6 +115,9 @@ impl ProviderIds {
 #[serde(default)]
 pub struct ResearchConfig {
     pub stages: BTreeMap<String, StageConfig>,
+    /// E12: whether stage 2 (the visual search) and the page stages run; a snapshot without it
+    /// (runs before E12) reads as off.
+    pub web_search: bool,
     pub max_pages: u32,
     pub observe_max_photos: u32,
     pub max_cost_per_run: i64,
@@ -161,6 +164,7 @@ impl Default for ResearchConfig {
             .collect();
         Self {
             stages,
+            web_search: false,
             max_pages: 10,
             observe_max_photos: DEFAULT_OBSERVE_MAX_PHOTOS,
             max_cost_per_run: 500_000,
@@ -325,6 +329,10 @@ pub struct ResearchSettings {
     pub extra_shop_hosts: Vec<String>,
     pub detailed_condition: DetailedCondition,
     pub trusted_sites: Vec<String>,
+    /// E12 (owner 2026-12-08): research searches the web by itself (Google Lens through SerpApi,
+    /// then pages read and compared). Off by default: the owner searches by hand in the "Search
+    /// this photo" window, which works either way.
+    pub web_search: bool,
     pub max_pages: u32,
     /// At most this many photos go to the one stage 1 call (Main photos first by position).
     pub observe_max_photos: u32,
@@ -465,6 +473,7 @@ impl Default for ResearchSettings {
             extra_shop_hosts: Vec::new(),
             detailed_condition: default_detailed_condition(),
             trusted_sites: Vec::new(),
+            web_search: false,
             max_pages: 10,
             observe_max_photos: DEFAULT_OBSERVE_MAX_PHOTOS,
             stages: default_stages(),
@@ -552,6 +561,7 @@ impl ResearchConfig {
         };
         Self {
             stages: settings.stages.clone(),
+            web_search: settings.web_search,
             max_pages: settings.max_pages,
             observe_max_photos: settings.observe_max_photos.max(1),
             max_cost_per_run: money(&settings.max_cost_per_run, &defaults.max_cost_per_run),
@@ -597,6 +607,9 @@ pub fn validate(value: &serde_json::Value) -> Result<(), String> {
         .is_some_and(|v| !v.is_string())
     {
         return Err("source_link_key must be text".to_owned());
+    }
+    if object.get("web_search").is_some_and(|v| !v.is_boolean()) {
+        return Err("web_search must be true or false".to_owned());
     }
     let money = |field: &str, value: &Json| -> Result<(), String> {
         match value.as_str().and_then(crate::rules::cost::parse_micro_usd) {

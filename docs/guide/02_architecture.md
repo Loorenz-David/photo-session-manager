@@ -1285,7 +1285,9 @@ listed in the research master plan §5 "Seams".
 4. **Stages** (`stages::execute`): 1 **observe** (one call over at most `observe_max_photos` photos,
    Main first) → 2 **find** (visual search on the cover, Main position 1) → 3 **read** (pages in
    reading order: shop, trusted, untrusted; until `max_pages` are obtained) → 4 **compare** (the cover
-   against each obtained page that has images and lists the same kind of piece) → 5 **labels** (one
+   against each obtained page that has images and lists the same kind of piece); stages 2–4 run only
+   with the research setting `web_search` on (off by default, E12), and a search that cannot be had
+   (out of credit, key refused) leaves 2 without candidates and the run goes on (E11) → 5 **labels** (one
    unit per photo stage 1 saw a marking on) → 6 **condition** (one unit over the Condition photos; no
    call when no condition field is chosen) → 7 **decide**. Each unit commits its output, its steps
    and the stage reached in one transaction, under a fingerprint; a committed unit never runs again

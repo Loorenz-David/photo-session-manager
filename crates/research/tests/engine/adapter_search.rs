@@ -307,3 +307,39 @@ fn e11_c2a_a_run_goes_on_without_the_search() {
         .count();
     assert_eq!(searched_again, 1, "the failed search is not reused");
 }
+
+/// E12 (owner 2026-12-08): the web search is off by default. A run then makes no search, reads
+/// and compares no page, and fills the form from the photos.
+#[test]
+fn e12_c1a_with_the_web_search_off_a_run_uses_the_photos_only() {
+    assert!(!psm_research::config::ResearchSettings::default().web_search);
+    assert!(
+        !psm_research::config::ResearchConfig::from_snapshot(Some("{}"))
+            .unwrap()
+            .web_search,
+        "a snapshot from before E12 reads as off"
+    );
+    let h = Harness::chair();
+    full_script(&h);
+    let mut config = h.stage_config();
+    config.web_search = false;
+    let run = h.start_run(&config);
+    h.execute(run);
+
+    assert_eq!(h.run_row(run).state, RunState::Finished);
+    let stages: Vec<String> = h.calls(run).into_iter().map(|c| c.stage).collect();
+    assert!(
+        stages
+            .iter()
+            .all(|s| !["find", "read", "compare"].contains(&s.as_str())),
+        "{stages:?}"
+    );
+    assert!(h.search.requests().is_empty(), "no search is made");
+    assert!(h.reader.requests().is_empty(), "no page is read");
+    let woods = h.row(WOODS).expect("woods from the photos");
+    assert_eq!(
+        serde_json::from_str::<Json>(&woods.value).unwrap(),
+        json!(["Teak"])
+    );
+    assert!(h.row(DESIGNER).is_none());
+}

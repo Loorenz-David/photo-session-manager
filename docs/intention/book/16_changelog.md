@@ -699,3 +699,12 @@ Find, though the owner could still search by hand in the "Search this photo" win
 shouldn't collapse because serpapi ran out of credit". A failed search now leaves Find without candidates, says so,
 and the run continues with the photos; the out-of-credit reply is a `quota` (asked once, not three times); a later
 run searches again.
+
+E12. **2026-12-08 — Owner: the automatic web search is muted** (08B MC-A9 amended, new setting `research.web_search`,
+off by default). From the work Mac's records (17 Nov–7 Dec, 117 searches): the web path (Lens, 1,160 pages read,
+1,006 comparisons) cost $16.35 against $9.53 for the photos, and its only unique gain was designer and maker, of
+which the owner cleared half (designer 30 of 60, maker 13 of 32); country, wood and years the photos already gave.
+The owner: vintage furniture has many replicas and small deviations that an untrained system does not see; he
+verifies by hand with Google Lens anyway, and the plan is a model trained on this product rather than SerpApi. The
+search stays available (free plan) for the "Search this photo" window and can be turned back on; out of credit it
+does not disturb the flow (E11).

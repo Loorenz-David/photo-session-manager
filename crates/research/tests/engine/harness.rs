@@ -303,6 +303,7 @@ pub fn test_settings() -> Json {
         "attribution_keys": [DESIGNER],
         "fill_keys": [MAKER, WOOD, DESIGNER, WOODS, WIDTH, SCRATCHES, SUBTITLE],
         "trusted_sites": [E1, E2],
+        "web_search": true,
         "max_pages": 10,
         "stages": stages,
         "max_cost_per_run": "0.50",
@@ -943,7 +944,11 @@ impl Harness {
     /// The test price table: `m1` at 1 micro-USD per input token and 2 per output token, every
     /// provider with a fallback of 1 000 micro-USD per call; cap 0.50 USD.
     pub fn config(&self) -> ResearchConfig {
-        let mut config = ResearchConfig::default();
+        // E12: the stage tests exercise the web search; the default (off) has its own tests.
+        let mut config = ResearchConfig {
+            web_search: true,
+            ..ResearchConfig::default()
+        };
         for stage in psm_research::domain::Stage::ALL {
             let entry = config.stages.get_mut(stage.as_str()).unwrap();
             entry.model = "m1".into();

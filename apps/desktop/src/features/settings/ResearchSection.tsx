@@ -360,6 +360,16 @@ export function ResearchSection({ research: loaded, shopDomain }: ResearchSectio
 
       <h3>Behaviour</h3>
       <div className="flex flex-col gap-1">
+        <label className="flex items-center gap-2">
+          <Checkbox aria-label="Search the web automatically" checked={research.web_search} onCheckedChange={value => edit({ web_search: value === true })} />
+          Search the web automatically
+        </label>
+        <p className="health-detail">
+          Google Lens through SerpApi, then the matching pages are read and compared. Off: research uses the photos only.
+          &quot;Search this photo&quot; works either way.
+        </p>
+      </div>
+      <div className="flex flex-col gap-1">
         <label htmlFor="research-language">Language</label>
         <Input id="research-language" value={research.language} onChange={e => edit({ language: e.target.value })} />
       </div>
