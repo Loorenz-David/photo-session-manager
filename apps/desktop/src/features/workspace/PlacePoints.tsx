@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { illustrationPointsGet, illustrationPointsReset, illustrationPointsSet, illustrationUrl, type IllustrationCard, type PlaceLine, type PlaceView, type Point } from '@/services/illustrations';
 
 type Box = { left: number; top: number; width: number; height: number };
@@ -46,14 +45,16 @@ type PlacePointsProps = {
 /**
  * ID3 (08D §7.2): show where a line's two ends are, on the drawing. Drag an end, or click where each end goes
  * (end 1, then end 2). Names only, never a value. Done stores each changed line as the photographer's points.
+ * IC4 (PP1–PP4; 08D §17 item 3): every line of the view is listed by its dimension's name ("· not placed" while it
+ * has no ends); the picked line is drawn highlighted and is the only one that moves; the other placed lines are drawn
+ * plain.
  */
 export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsProps) {
   const id = card.illustration_id!;
   const [view, setView] = useState<PlaceView | null>(null);
-  /** The lines listed: the unplaced ones while any is unplaced, else every line of the view. */
-  const [listed, setListed] = useState<number[]>([]);
   const [draft, setDraft] = useState<Record<number, Ends>>({});
-  const [index, setIndex] = useState(0);
+  /** The picked line: on open the first unplaced line, else the first line (PP2). */
+  const [picked, setPicked] = useState<number | null>(null);
   /** The end the next click places; until one is clicked, the line's first missing end. */
   const [clicked, setClicked] = useState<End | null>(null);
   const [showing, setShowing] = useState<'drawing' | 'photo'>('drawing');
@@ -67,19 +68,17 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
     try {
       const loaded = await illustrationPointsGet(id);
       setView(loaded);
-      if (!keep) {
-        const unplaced = loaded.lines.filter(line => !line.a || !line.b);
-        setListed((unplaced.length > 0 ? unplaced : loaded.lines).map(line => line.line_id));
-      }
+      if (!keep) setPicked((loaded.lines.find(line => !line.a || !line.b) ?? loaded.lines[0])?.line_id ?? null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : (cause as { message?: string }).message ?? String(cause));
     }
   }, [id]);
   useEffect(() => { void load(false); }, [load]);
 
-  const lines = view ? listed.map(lineId => view.lines.find(line => line.line_id === lineId)).filter((line): line is PlaceLine => line !== undefined) : [];
-  const line = lines[index] as PlaceLine | undefined;
-  const ends: Ends = line ? draft[line.line_id] ?? { a: line.a, b: line.b } : { a: null, b: null };
+  const lines = view?.lines ?? [];
+  const endsOf = (shown: PlaceLine): Ends => draft[shown.line_id] ?? { a: shown.a, b: shown.b };
+  const line = lines.find(shown => shown.line_id === picked);
+  const ends: Ends = line ? endsOf(line) : { a: null, b: null };
   const next: End = clicked ?? (ends.a && !ends.b ? 'b' : 'a');
   const state = useRef({ line, ends, view });
   state.current = { line, ends, view };
@@ -119,7 +118,7 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
     return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); window.removeEventListener('keydown', onKey, true); };
   }, [at, setEnd]);
 
-  const go = (to: number) => { setIndex(to); setClicked(null); };
+  const pick = (lineId: number) => { setPicked(lineId); setClicked(null); };
   const onSurfaceClick = (event: ReactMouseEvent) => {
     if (dragged.current) { dragged.current = false; return; }
     if ((event.target as HTMLElement).closest('.place-handle')) return;
@@ -165,11 +164,16 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
   return (
     <div className="place-points" role="group" aria-label="Place points">
       <div className="place-bar">
-        {lines.length > 1 && line && (
-          <span className="place-list">
-            <button type="button" className="stage-icon-button" aria-label="Previous line" disabled={index === 0} onClick={() => go(index - 1)}><ChevronLeft /></button>
-            <span>{index + 1} of {lines.length} · {line.name}</span>
-            <button type="button" className="stage-icon-button" aria-label="Next line" disabled={index === lines.length - 1} onClick={() => go(index + 1)}><ChevronRight /></button>
+        {lines.length > 0 && (
+          <span className="place-list" role="group" aria-label="Lines">
+            {lines.map(shown => {
+              const now = endsOf(shown);
+              return (
+                <button key={shown.line_id} type="button" aria-pressed={shown.line_id === picked} onClick={() => pick(shown.line_id)}>
+                  {now.a && now.b ? shown.name : `${shown.name} · not placed`}
+                </button>
+              );
+            })}
           </span>
         )}
         <strong className="place-title">Place points</strong>
@@ -186,7 +190,11 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
           <div ref={surface} className="place-surface" hidden={photo} style={{ aspectRatio: `${view.width} / ${view.height}` }} onClick={onSurfaceClick}>
             <img src={illustrationUrl(view.drawing_path)} alt={`${card.name} drawing`} draggable={false} />
             <svg className="place-lines" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
-              {segment && <line data-testid="place-line" x1={segment.x1} y1={segment.y1} x2={segment.x2} y2={segment.y2} />}
+              {lines.filter(shown => shown.line_id !== picked).map(shown => {
+                const other = drawn(shown, endsOf(shown));
+                return other && <line key={shown.line_id} className="place-line-other" data-testid="place-line-other" x1={other.x1} y1={other.y1} x2={other.x2} y2={other.y2} />;
+              })}
+              {segment && <line data-testid="place-line" data-picked x1={segment.x1} y1={segment.y1} x2={segment.x2} y2={segment.y2} />}
             </svg>
             {line && (['a', 'b'] as const).map((end, order) => {
               const point = ends[end];

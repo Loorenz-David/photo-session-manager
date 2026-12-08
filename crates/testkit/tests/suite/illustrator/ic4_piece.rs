@@ -792,3 +792,79 @@ fn ic4_c8b_taps_go_with_the_session_and_the_item() {
         .unwrap();
     assert_eq!((left, all), (0, 0));
 }
+
+// ---- C9: the list's log line (DS4) ----------------------------------------------------------
+
+#[derive(Clone, Default)]
+struct LogBytes(Arc<std::sync::Mutex<Vec<u8>>>);
+impl std::io::Write for LogBytes {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+/// Runs `f` with the log lines it writes on this thread collected.
+fn logged(f: impl FnOnce()) -> String {
+    let output = LogBytes::default();
+    let buffer = output.0.clone();
+    psm_testkit::logs::keep_log_sites_interested();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(move || output.clone())
+        .without_time()
+        .with_ansi(false)
+        .finish();
+    tracing::subscriber::with_default(subscriber, f);
+    String::from_utf8(buffer.lock().unwrap().clone()).unwrap()
+}
+/// The `illustrator.listed` lines of `log`: (target, session, cards, ms is an integer).
+fn listed(log: &str) -> Vec<(String, i64, usize, bool)> {
+    log.lines()
+        .filter(|l| l.contains("illustrator.listed"))
+        .map(|l| {
+            let target = l.split_whitespace().nth(1).unwrap().trim_end_matches(':');
+            let field = |name: &str| {
+                l.split_whitespace()
+                    .find_map(|w| w.strip_prefix(&format!("{name}=")))
+                    .unwrap()
+                    .to_owned()
+            };
+            (
+                target.to_owned(),
+                field("session").parse().unwrap(),
+                field("cards").parse().unwrap(),
+                field("ms").parse::<u64>().is_ok(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn ic4_c9a_the_list_logs_its_cards_and_time() {
+    let s = sideboards(5);
+    let log = logged(|| {
+        s.api().list(s.session).unwrap();
+        s.api().list(s.session).unwrap();
+    });
+    let line = ("psm::illustrator".to_owned(), s.session, 2, true);
+    assert_eq!(listed(&log), [line.clone(), line]);
+}
+
+#[test]
+fn ic4_c9b_a_session_without_a_guide_logs_no_cards() {
+    let s = sideboards(5);
+    let (_, lamp) =
+        s.a.items()
+            .create_local("LAMP-IC4", "Lamp", "Lamps", None)
+            .unwrap();
+    let session = lamp.session.id;
+    let log = logged(|| {
+        assert!(s.api().list(session).unwrap().cards.is_empty());
+    });
+    assert_eq!(
+        listed(&log),
+        [("psm::illustrator".to_owned(), session, 0, true)]
+    );
+}

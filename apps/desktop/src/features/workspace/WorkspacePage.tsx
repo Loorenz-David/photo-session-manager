@@ -51,6 +51,7 @@ import { useWorkspaceState, type FramingEnds, type WorkspaceState } from './useW
 import { dropAction } from './templateDrop';
 import type { TemplateView } from '@/services/templates';
 import type { IncomingShot } from './PhotoGrid';
+import { requestIllustrations } from './illustrationsCache';
 import './workspace.css';
 
 export const UNASSIGNED_SESSION_ID = 1;
@@ -162,6 +163,10 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
   // details form: its damage-report picker would offer them).
   const shown = useMemo(() => (remote && remoteView ? remotePhotos(remoteView) : null), [remote, remoteView]);
   const workspace = useWorkspaceState(sessionId, shown);
+  // IC4 (DS1): the session's drawings are asked in the same step as its photos and view, not when the strip mounts.
+  useEffect(() => {
+    if (!unassigned) void requestIllustrations(sessionId);
+  }, [sessionId, unassigned]);
   const sessionPhotos = workspace.view?.photos ?? [];
   // The edit gate: while the product is remote every photo-changing action asks to bring the photos back first and
   // calls no photo command (the pseudo-photos' negative ids never reach the backend).

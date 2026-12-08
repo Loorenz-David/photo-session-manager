@@ -225,7 +225,10 @@ body > .dimension-stage { position: fixed; z-index: 40; }
 .dimension-stage-actions button[data-primary] { background: var(--color-text); color: var(--color-bg); border-color: transparent; }
 .place-points { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .place-bar { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3) var(--space-2); font-size: var(--text-sm); }
-.place-list { display: inline-flex; align-items: center; gap: 4px; }
+.place-list { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* IC4 (PP1, PP2): every line by name; the picked one dark. */
+.place-list button { padding: 3px 9px; border: 1px solid var(--hair-strong); border-radius: 6px; background: transparent; font-size: var(--text-xs); }
+.place-list button[aria-pressed='true'] { background: var(--color-text); color: var(--color-bg); border-color: transparent; }
 .place-title { margin-left: auto; }
 .place-line-name { color: var(--muted); margin-right: auto; }
 .place-surface { position: relative; max-width: 100%; max-height: 100%; height: 100%; cursor: crosshair; }
@@ -233,6 +236,13 @@ body > .dimension-stage { position: fixed; z-index: 40; }
 .place-surface > img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; pointer-events: none; }
 .place-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .place-lines line { stroke: var(--warn); stroke-width: 2; vector-effect: non-scaling-stroke; }
+/* IC4 (PP3): the other placed lines, plain; only the picked line is in the highlight colour. */
+.place-lines line.place-line-other { stroke: var(--muted); stroke-width: 1.5; }
+/* IC4 (TP4): the piece the photographer tapped on the photo. */
+.tap-surface { position: relative; display: inline-block; max-width: 100%; max-height: 100%; }
+.tap-surface[data-tapping] { cursor: crosshair; }
+.tap-surface > img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.tap-marker { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid var(--color-bg); background: var(--warn); box-shadow: 0 0 0 1px var(--color-text); pointer-events: none; }
 .place-handle { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; padding: 0; border-radius: 50%; border: 2px solid var(--color-bg); background: var(--warn); box-shadow: 0 0 0 1px var(--color-text); cursor: grab; }
 .place-handle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .send-back { width: 320px; }

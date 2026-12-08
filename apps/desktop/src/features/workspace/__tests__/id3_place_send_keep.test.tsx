@@ -94,8 +94,10 @@ it('id3_c23a_place_points_opens_on_the_drawing_with_names_only', async () => {
   expect(within(group).getByText('Side · Seat height')).toBeInTheDocument();
   expect(within(group).getByText('Drag the two ends, or click where each end goes.')).toBeInTheDocument();
   expect(Array.from(group.querySelectorAll('.dimension-stage-actions button')).map(button => button.textContent)).toEqual(['Reset points', 'Cancel', 'Done']);
-  // Only the unplaced line is listed; its placed end is a handle, the other appears where it is put.
-  expect(within(group).queryByText(/Height$/, { selector: '.place-list span' })).toBeNull();
+  // IC4 (PP1, PP2; re-derived): every line is listed by name, the unplaced one picked; its placed end is a handle,
+  // the other appears where it is put.
+  expect(within(within(group).getByRole('group', { name: 'Lines' })).getAllByRole('button').map(button => button.textContent)).toEqual(['Height', 'Seat height · not placed']);
+  expect(within(group).getByRole('button', { name: 'Seat height · not placed' })).toHaveAttribute('aria-pressed', 'true');
   expect(position(handle(group, 1))).toEqual(['60%', '50%']);
   // A click fills the missing end; the placed one stays.
   fireEvent.click(surface(group), { clientX: 600, clientY: 900 });
@@ -187,20 +189,20 @@ it('id3_c24c_cancel_sends_nothing_and_the_ends_are_back', async () => {
   await waitFor(() => expect(position(handle(again, 1))).toEqual(['30%', '40%']));
 });
 
-it('id3_c25a_two_unplaced_lines_are_stepped_through_and_done_sends_both', async () => {
+// IC4 (PP1–PP4; re-derived): the lines are picked by name instead of stepped through with Previous / Next.
+it('id3_c25a_two_unplaced_lines_are_picked_by_name_and_done_sends_both', async () => {
   const group = await placing(card({ state: 'needs_points', unplaced: ['Seat height', 'Arm height'] }), [line({}), line({ line_id: 6, name: 'Arm height' })]);
-  expect(within(group).getByText('1 of 2 · Seat height')).toBeInTheDocument();
-  expect(within(group).getByRole('button', { name: 'Previous line' })).toBeDisabled();
+  expect(within(group).getByRole('button', { name: 'Seat height · not placed' })).toHaveAttribute('aria-pressed', 'true');
+  expect(within(group).queryByRole('button', { name: 'Previous line' })).toBeNull();
   fireEvent.click(surface(group), { clientX: 700, clientY: 410 });
   fireEvent.click(surface(group), { clientX: 700, clientY: 920 });
-  fireEvent.click(within(group).getByRole('button', { name: 'Next line' }));
-  expect(within(group).getByText('2 of 2 · Arm height')).toBeInTheDocument();
+  fireEvent.click(within(group).getByRole('button', { name: 'Arm height · not placed' }));
   expect(within(group).getByText('Side · Arm height')).toBeInTheDocument();
-  expect(within(group).getByRole('button', { name: 'Next line' })).toBeDisabled();
+  expect(within(group).getByRole('button', { name: 'Arm height · not placed' })).toHaveAttribute('aria-pressed', 'true');
   expect(group.querySelectorAll('.place-handle')).toHaveLength(0);
   fireEvent.click(surface(group), { clientX: 200, clientY: 300 });
   fireEvent.click(surface(group), { clientX: 200, clientY: 920 });
-  fireEvent.click(within(group).getByRole('button', { name: 'Previous line' }));
+  fireEvent.click(within(group).getByRole('button', { name: 'Seat height' }));
   expect(position(handle(group, 1))).toEqual(['70%', '41%']);
   fireEvent.click(within(group).getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(illustrationPointsSet).toHaveBeenCalledTimes(2));

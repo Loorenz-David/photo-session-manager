@@ -15,6 +15,8 @@ export type DimensionHandlers = {
   reload: () => void;
   onPlace: (card: IllustrationCard) => void;
   onKeep: (card: IllustrationCard) => void;
+  /** IC4 (TP4): Send back's "Tap the piece on the photo": the large view on Photo in tap mode, with the typed note. */
+  onTapPiece?: (card: IllustrationCard, note: string | null) => void;
 };
 
 export type DimensionAction = 'approve' | 'unapprove' | 'use_other' | 'place' | 'send_back' | 'redraw' | 'keep' | 'remove' | 'cancel' | 'draw';
@@ -96,7 +98,8 @@ export function DimensionActions({ card, handlers, primary = false, className }:
   const dark = primary ? primaryOf(card) : null;
   return <div className={className}>
     {actions.map(action => action === 'send_back'
-      ? <SendBackPopover key={action} card={card} disabled={handlers.busy} onSent={handlers.reload} />
+      ? <SendBackPopover key={action} card={card} disabled={handlers.busy} onSent={handlers.reload}
+          onTapPiece={handlers.onTapPiece ? note => handlers.onTapPiece!(card, note) : undefined} />
       : <button key={action} type="button" disabled={handlers.busy} data-primary={action === dark || undefined} onClick={() => press(action)}>{LABEL[action]}</button>)}
   </div>;
 }

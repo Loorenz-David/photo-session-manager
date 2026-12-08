@@ -378,7 +378,20 @@ impl ResearchService {
 
     // ---- IS1 ---------------------------------------------------------------------------------
 
+    /// IS1, with DS4's line: `illustrator.listed session= cards= ms=` once per call.
     pub fn illustrations_list(&self, session_id: i64) -> Result<IllustrationsView> {
+        let started = std::time::Instant::now();
+        let view = self.illustrations_list_of(session_id)?;
+        tracing::info!(
+            target: LOG,
+            "illustrator.listed session={session_id} cards={} ms={}",
+            view.cards.len(),
+            started.elapsed().as_millis()
+        );
+        Ok(view)
+    }
+
+    fn illustrations_list_of(&self, session_id: i64) -> Result<IllustrationsView> {
         let settings = self.illustrator_settings();
         let mut empty = IllustrationsView {
             needs_approval: settings.needs_approval,

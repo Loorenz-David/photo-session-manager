@@ -14,4 +14,7 @@ afterEach(async () => {
   // CR22: the lanes a view keeps beyond its life (the item's form lane) belong to that run too.
   const { forgetLanes } = await import('@/lib/instant/lane');
   forgetLanes();
+  // IC4 (DS2): the remembered drawings and their preloads last one app run too.
+  const { forgetIllustrations } = await import('@/features/workspace/illustrationsCache');
+  forgetIllustrations();
 });

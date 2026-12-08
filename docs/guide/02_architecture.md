@@ -1460,6 +1460,19 @@ recorded stage of one run, optionally with another model, effort or instructions
   has its adjusted preview; `runs.rs` starts it first, tier 0, ignoring research prerequisites; `run.rs` commits the
   units cutout → style:n → check:n → code → spots → result through the call gateway; a fallback draws the code drawing).
   Illustrate runs never show in research lists or the overview.
+- **The piece** (IC4; master plan illustrator §5 PC, TP; book 08D §17 item 1): the cut-out finds every object of the
+  whole photo (Vision: one scaled mask per instance, at the photo's size) and `psm_illustrate::choose` keeps one: a
+  **tap** keeps the object under it (else the nearest; the tap ignores the framing); otherwise the object with the
+  largest **share inside the framing** (shares within `TIE_SHARE` 0.05 tie; the tie goes to the object nearest the
+  framing's centre; an object wholly outside is never kept; no framing = the whole photo, so the object nearest the
+  photo's centre). The framing is mapped back to the unturned photo by `mechanisms::composition::source_box` — the only
+  inverse of the renderer's turn / flip / straighten (`infra/imaging/render.rs`). The `cutout` unit's identity is
+  `{photo, framing: composition revision, tap (millionths), rule: PIECE_RULE}`; its output `{mask, by, seen, error?}`
+  and its step "Cut out the piece: kept the object …" say which object and how many were seen. The style input stays
+  the whole photo cropped to the kept object (IMG.2). **The tap** (`illustration_tap_piece`, TP2) is stored in
+  `illustration_taps` (one per photo, with the photo's composition revision), queues a `correct` run (it counts toward
+  the day's corrections), is used by every later run of that photo while the revision is the same, and is deleted by
+  the next cut-out after a framing save; the card carries the valid tap as `piece_tap`.
 - **The set in use changes** (IC2 GS.7, `actions.rs::redraw_lines`): each illustration keeps `lines_snapshot` (its
   view's effective lines at its last compose; `''` before IC2 = equal, filled at the next compose). On a scan, a view
   whose shot changed goes out of date (DI5.6); a view whose lines changed has them placed again on the stored drawing
@@ -1485,7 +1498,14 @@ recorded stage of one run, optionally with another model, effort or instructions
     change photos; while open it holds back the workspace's other keys (A, C, ⌫, Space, F, I) and Esc closes it.
     `PlacePoints.tsx` works on the drawing layer alone (`illustration_points_get`: the delivered WebP has a margin, the
     stored points do not) and maps the pointer with the pure `toNormalised`. `SendBackPopover.tsx` and
-    `KeepAsGuideDialog.tsx` are the two remaining actions.
+    `KeepAsGuideDialog.tsx` are the two remaining actions. IC4: Place points lists every line of the view by name
+    ("· not placed" while it has no ends), the picked line highlighted and the only one that moves (PP); the large
+    view's Photo has "Tap the piece" → "Redraw from this piece", and Send back has "Tap the piece on the photo" (the
+    note goes with the tap; TP4). **The drawings travel with the session** (DS): `illustrationsCache.ts` asks the list
+    when `WorkspacePage` opens a session (not the Unassigned), shares a read already on its way with the strip,
+    remembers the last answer of up to eight sessions for this run (a session seen before shows its cards at once; a
+    session never seen shows none of another's) and loads each answer's WebPs ahead once per path; `useIllustrations`
+    reads it.
   - *Settings* (`features/settings/`): `DimensionsSection.tsx` (the guide per item type: dimensions, views, the
     reference drawing; IC2: when the template has sets, `GuideSetBar.tsx` steps through the Original and the sets,
     read-only, and `ShotPicker.tsx` picks a view's shot by its picture, grouped by set; in a set the screen shows the
