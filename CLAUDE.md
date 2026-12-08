@@ -21,7 +21,8 @@ The authority for product semantics is the **intention book**: start at `docs/in
 - **Boundaries:** frontend / core domain / application services / integrations / infrastructure.
   Tauri commands and events are thin; business logic never depends on Tauri. The phone remote
   (post-MVP) is an embedded HTTP + WebSocket server over the same services.
-- **Frontend:** React + TypeScript + Vite + shadcn/ui (+ dnd-kit, Motion, Sonner), typed bindings
+- **Frontend:** React + TypeScript + Vite + shadcn/ui (+ dnd-kit, Motion, Sonner, TanStack Query for the window's
+  kept data: E14, owner 2026-12-08), typed bindings
   generated from Rust commands. Design handoff in `claude_design/`; rules in
   `docs/intention/evidence/design_handoff.md`.
 - **Capture One:** Pro 16.8.6.25 on the dev Mac, driven only through its AppleScript dictionary

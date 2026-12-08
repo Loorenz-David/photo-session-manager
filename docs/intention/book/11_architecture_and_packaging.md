@@ -151,6 +151,12 @@ Decided:
    - **Measured:** the log says, per screen open (Sessions page, a session on the Mac, a session on the phone,
      Details), how long until its data showed, whether it came from what was kept, and for each read of the app's data
      how long it waited for the shared connection and how long it worked, so a slow one is found from the log.
+   - **The window keeps its answers with TanStack Query (owner 2026-12-08: "this sounds like a state machine issue,
+     where the frontend uses something like TanStack and Zustand to manage the obtained info, caching and keeping data
+     fast accessible while still being capable of updating any new incoming data from the backend").** The window's
+     kept answers (bullet 1, Details, the drawings) live in one TanStack Query client: shown at once, refreshed in the
+     background, updated or invalidated by the change messages, prefetched where a next screen is likely. The instant
+     layer of rules 1–3 (actions shown at the tap) stays as it is; Zustand is not added.
    Nothing here changes what is stored or published; a kept answer is never used to write.
 
 ## Not in the MVP

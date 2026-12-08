@@ -734,4 +734,7 @@ fourth milestone after the page view.
     the session shows at the tap from kept data and never waits for the open action, Capture One or the shop; every
     unpublished session (at most ~60 a week, owner) is kept ready from start-up, on the Mac and for the phone; reads log
     their wait for the shared connection.
+    *Amended again the same day (owner):* the window keeps its answers in **TanStack Query** (one query client: kept
+    answers, background refresh, change messages update or invalidate them, prefetch), not a homemade store; the instant
+    layer for actions is unchanged; no Zustand. Step CR29 is re-planned on it.
 
