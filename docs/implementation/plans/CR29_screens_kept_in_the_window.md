@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR29 — Screens kept in the window, on one query client (changelog E14 and its second and third amendments; book 11 "Instant actions, one standard" rule 7)
 
-**Tracker:** IMPLEMENTED (2026-12-08, codex: U1 `4df3015a`, U2 `f9a8d6e9`, U3 `8faf12e7`; 32 new CR29 vitests, build without devtools, cargo test/clippy/fmt, typecheck, npm test 1874 green)
+**Tracker:** APPROVED (2026-12-09, opus: review r1 APPROVED_WITH_NOTES; perimeter = declared paths `4df3015a^..5c25cce6`; review-mode vitest 795/796, the one red a pre-existing midnight-sensitive test, green under another TZ; typecheck clean; all 41 rows have a boundary test that fails on a wrong outcome; H1–H8 hold; 6 notes in `backlog_corrections/CR29_screens_kept_in_the_window.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -389,3 +389,31 @@ dropped; the hover read-ahead also preloads the pictures.
 `rememberedView`/`rememberRows`); `ResearchPill`'s per-session header follower kept (CR30's scope). Re-derived tests:
 `a19_review_queue` (KS4), `h2_list_pages_and_pictures` c9c/c9d/c9f (C6, KS1), `a11_ai_review_tab` a19 (C10(a), KS5),
 `p18_pending_state` C2(b) (C6, QC1: the client tells the page on its next tick).
+
+### 2026-12-09 — review r1 (opus): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `4df3015a`, `f9a8d6e9`, `8faf12e7`, close `5c25cce6` exist. `git diff --stat
+4df3015a^ 5c25cce6` = the handoff's declared files (42 paths, incl. the declared U1 deviation `WorkspacePage.tsx`,
+`SessionsPage.tsx`); no extra or missing path.
+**Checks (Review mode).** `npx vitest run src/lib src/features/sessions src/features/form src/features/workspace
+src/features/conversations src/features/labels src/features/shell` on clean `6ea72c14`: 795/796. The red is
+`p66_approve_on_arrival_ui` C3(a) (pre-existing, untouched by CR29): run at 00:00:03 CET, it expects sessions made
+`now − 2 min` under "Today"; the same file is 6/6 under `TZ=Asia/Tokyo` on the same tree. Not B4 (backlog note).
+`npm run typecheck` clean. Implementer's full-suite stamp stands.
+**Verified correct.** QC1 settings exactly as the contract (offline, focus, no retry, `gcTime` ∞, search keys
+`SEARCH_GC_MS` via `defaultQueryOptions`), one client per webview, provider in both `main.tsx` branches, no devtools in
+`package.json`/lock. QC4: every write to `sessionView`/`templateView` goes through `keepNewer` (workspace reads and
+prefetch via `revisioned`; `storeComposition`, `patchPhoto` via `keepNewer`); no other writer of those keys. QC3: one
+subscription set per window behind a module flag (`ensureWindowBridge`), none per mount; C8(c) proves it. KS2/KS1: the
+workspace reads the kept parts first and re-reads iff `revisionOf` is higher (CR22's rule unchanged); the bound of eight
+is gone (C3(a), C4(a)). KS4: per question and page keys holding the `range` token, `refetchOnMount: 'always'`, rows to
+`sessionRow`, covers ahead. KS5 (by reading): no save, decision, publish or batch action takes a kept answer as input —
+decisions send item id + key (C12(a)), field writes send the user's drafts, accept-all keys come from the shown fold as
+before; a decision's answer row is laid over the kept form (`storeAnswer`). QC5: `publishShown` for `session:<id>` and
+`form:<item>` (C5, C12). All 41 rows: each test observes the row's outcome at its boundary and would fail on the wrong
+one. Re-derived tests (`a19_review_queue`, `h2` c9c/c9d/c9f, `a11` a19, `p18` C2(b)) only wait a tick or count the call
+the new rule removes; none weakened. Assumptions 1–15: none contradicts the intention.
+**Findings.** None blocking.
+**Notes** (`backlog_corrections/CR29_screens_kept_in_the_window.md`): midnight-sensitive p66 test; covers map outlives
+the page and overrides a later row cover; two outcome-equivalent mechanism departures (drawings in-flight map, QC3
+drawings entry); C10(d) research button sub-check weak; header reads `sessionRow` once (unchanged); U1 file list missed
+two importers of removed exports (plan lesson).
