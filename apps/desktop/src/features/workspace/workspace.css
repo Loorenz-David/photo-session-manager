@@ -156,6 +156,13 @@
 .import-overlay { position: absolute; inset: 12px; z-index: 40; display: grid; place-items: center; border: 2px dashed var(--color-text); border-radius: var(--r-lg); background: color-mix(in srgb, var(--color-bg) 80%, transparent); font-size: var(--text-lg); font-weight: var(--weight-heavy); pointer-events: none; }
 
 @media (max-width: 1000px) { .workspace { --photo-panel-width: 280px; } .sessions-panel { width: 200px; } }
+/* CR27 PV4: the page view doubles the photo panel (340 → 680 px; under 1000 px, 280 → 560 px). */
+.workspace[data-photos-view='page'] { --photo-panel-width: 680px; }
+@media (max-width: 1000px) { .workspace[data-photos-view='page'] { --photo-panel-width: 560px; } }
+/* CR27 PV3: the page view, two pictures per row (the columns are the grid's inline style), nothing but the pictures. */
+.page-view { display: grid; gap: var(--space-2); }
+.page-cell { position: relative; aspect-ratio: 1 / 1; overflow: hidden; background: var(--stage); cursor: pointer; container-type: size; }
+.page-view-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--text-sm); }
 
 /* P62: a cleared item, shown from Shopify (read-only). */
 .keep-files { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }

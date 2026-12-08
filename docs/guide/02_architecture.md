@@ -732,6 +732,9 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
 1. `publish_preview` builds the confirmation (frozen main/condition lists, attribute diff, removals);
    `publish_confirm` writes `publish_runs` + `publish_items` (H1) and queues `publish_step` jobs on
    the **publish runner** (`App.publish_jobs`, own thread).
+1a. **The page view (CR27 PV1).** `publish_page_photos` → `PublishService::page_photos(session_id)` = the first
+   part of `split` (`frozen_main` over the session's local photos: Main in workspace order, then unreviewed; no
+   details-only short cut). It is the only rule for what the workspace's page view shows; none in TypeScript.
 2. `PublishService` (`services/publish.rs`) runs the steps `prepare` (create the product for a local
    item, with stock if chosen; export = masters + outputs) → `upload` (`staged_uploads_create_many`,
    4 uploads at a time, `product_create_media_many`, `file_create_many` for condition files, poll) →
@@ -1626,6 +1629,14 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   with `resetExposureComposition` (then reads the template view's framing back). When `state.photos` holds the photo whose
   `exposure_id` is the stand-in's, the workspace makes it the active photo and drops the stand-in: the editor switches
   to it (`SwitchPhoto`, its stored values) and saves go to `setComposition`.
+- **The page view (CR27 PV2–PV6).** `features/workspace/PageView.tsx` replaces the photo panel's sections while on:
+  `data-testid="page-view"`, two columns (inline `grid-template-columns`), one cell (`data-photo-id`) per picture of
+  `publishPagePhotos(session)` in its order, a split photo as two cells (`data-half` 1, 2: `splitHalves(pixelRect(…))`
+  back to fractions), each through `ComposedPicture` like the tile; read when shown and when the photos' ids,
+  classifications or positions change. A click makes the photo active; nothing else (no drag, no selection). The
+  choice is `usePhotosView.ts` (`localStorage` `photos.view` = `'page'`, absent = normal; every access in `try`);
+  toggled by the panel's "Page view" button and the key **G** (the D key's conditions), neither in Unassigned. While it
+  shows, `.workspace[data-photos-view="page"]` doubles `--photo-panel-width` (`workspace.css`: 680 px, 560 px under 1000 px).
 - `components/ui/` shadcn primitives; `components/pending/` skeletons; `styles/tokens.css` from the
   design handoff. **Drop-downs** are `components/ui/select.tsx` (Radix Select; `ChoiceSelect` for plain
   value/label lists, "" = none), never a native `<select>` (owner 2026-11-16). A typed field with

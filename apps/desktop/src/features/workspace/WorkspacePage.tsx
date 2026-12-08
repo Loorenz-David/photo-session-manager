@@ -47,6 +47,7 @@ import { SessionsPanel } from './SessionsPanel';
 import { Stage } from './Stage';
 import type { SwipeAction } from './SwipeLayer';
 import { useWorkspaceKeyboard } from './useKeyboard';
+import { usePhotosView } from './usePhotosView';
 import { useWorkspaceState, type FramingEnds, type WorkspaceState } from './useWorkspaceState';
 import { dropAction } from './templateDrop';
 import type { TemplateView } from '@/services/templates';
@@ -194,6 +195,9 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
   // IA2 (CR21): the template view as shown (the stored one with the lane's pending actions predicted on it).
   const templateView = workspace.template;
   const [folded, setFolded] = useState(false);
+  // PV2, PV5: the page view, remembered across sessions and restarts; none in the Unassigned session (no page there).
+  const photosView = usePhotosView();
+  const pageView = !unassigned && photosView.view === 'page';
   const [sessionsOpen, setSessionsOpen] = useState(unassigned);
   const [itemCardOpen, setItemCardOpen] = useState(false);
   const [picker, setPicker] = useState<Picker>(null);
@@ -411,6 +415,8 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
   useKeyboard({ d: () => onDetailsOpenChange(true) }, !dialogOpen && item !== null && !composing);
   // R opens Compose on the stage photo (10D); while composing the workspace keys are off and the editor owns the keyboard.
   useKeyboard({ r: () => { if (active) enterCompose(active); } }, !dialogOpen && !composing && active !== null && !bringBackOpen);
+  // G toggles the page view (PV2), on the D key's conditions.
+  useKeyboard({ g: photosView.toggle }, !dialogOpen && !composing && !unassigned);
   useWorkspaceKeyboard(
     {
       approve: () => review('approve'),
@@ -479,7 +485,7 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
   return (
     <PublishFailedContext.Provider value={failure !== null}>
     <DndContext sensors={sensors} collisionDetection={collisions} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={() => { setDraggingId(null); setOverId(null); }}>
-      <main className="workspace" data-folded={folded || undefined} data-composing={composing || undefined}>
+      <main className="workspace" data-folded={folded || undefined} data-composing={composing || undefined} data-photos-view={pageView && !folded && !composing ? 'page' : undefined}>
         {composing && subject && canCompose(subject) ? (
           // The editor owns its folded strip while composing; workspace folding is restored when it closes.
           <ComposeMode
@@ -518,7 +524,7 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
         {composing ? null : folded ? (
           <FoldedStrip photos={state.photos} onUnfold={() => setFolded(false)} sessionsOpen={sessionsOpen} onToggleSessions={() => setSessionsOpen(open => !open)} {...tileHandlers} />
         ) : (
-          <PhotoPanel photos={state.photos} photoChoice={state.photoChoice} templateView={templateView} sessionId={sessionId} onTemplateBack={state.templateBack} onTemplateShiftBack={state.templateShiftBack} onFold={() => setFolded(true)} onImport={() => pickAndImport()} sessionsOpen={sessionsOpen} onToggleSessions={() => setSessionsOpen(open => !open)} {...tileHandlers} />
+          <PhotoPanel photos={state.photos} photoChoice={state.photoChoice} templateView={templateView} sessionId={sessionId} onTemplateBack={state.templateBack} onTemplateShiftBack={state.templateShiftBack} onFold={() => setFolded(true)} onImport={() => pickAndImport()} sessionsOpen={sessionsOpen} onToggleSessions={() => setSessionsOpen(open => !open)} pageView={pageView} onTogglePageView={unassigned ? undefined : photosView.toggle} {...tileHandlers} />
         )}
         {sessionsOpen && <SessionsPanel currentSessionId={sessionId} onClose={() => setSessionsOpen(false)} />}
         <ImportDropZone />
