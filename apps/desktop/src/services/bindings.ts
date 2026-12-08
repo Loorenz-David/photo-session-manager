@@ -170,6 +170,7 @@ export const commands = {
 	/**  A6: the research state of every session that has one (or of `session_id` only), in one call. */
 	researchOverview: (sessionId: CommandId | null) => typedError<SessionResearchDto_Serialize[], CommandError>(__TAURI_INVOKE("research_overview", { sessionId })),
 	researchRun: (sessionId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("research_run", { sessionId })),
+	researchRunMany: (sessionIds: CommandId[]) => typedError<BatchQueuedDto, CommandError>(__TAURI_INVOKE("research_run_many", { sessionIds })),
 	researchSettingsReset: () => typedError<string, CommandError>(__TAURI_INVOKE("research_settings_reset")),
 	researchSecretsSet: (input: SecretsInputDto_Deserialize) => typedError<null, CommandError>(__TAURI_INVOKE("research_secrets_set", { input })),
 	researchSecretsState: () => typedError<SecretsStateDto, CommandError>(__TAURI_INVOKE("research_secrets_state")),
@@ -188,6 +189,7 @@ export const commands = {
 	 *  `all_checked` or `write_texts`.
 	 */
 	writerRequest: (sessionId: CommandId, origin: string) => typedError<RequestedDto_Serialize, CommandError>(__TAURI_INVOKE("writer_request", { sessionId, origin })),
+	writerRequestMany: (sessionIds: CommandId[]) => typedError<BatchQueuedDto, CommandError>(__TAURI_INVOKE("writer_request_many", { sessionIds })),
 	/**  W3 (WC6): answers an open writer question or finding; the texts are written again. */
 	writerFindingAnswer: (findingId: CommandId, answer: string) => typedError<RequestedDto_Serialize, CommandError>(__TAURI_INVOKE("writer_finding_answer", { findingId, answer })),
 	/**  W3 (WC6): dismisses an open writer note or question; nothing is written again. */
@@ -764,6 +766,16 @@ export type AttributeValueDto_Serialize = {
 export type AuthorDto = {
 	kind: string,
 	name: string,
+};
+
+export type BatchQueuedDto = {
+	queued: CommandId[],
+	skipped: BatchSkipDto[],
+};
+
+export type BatchSkipDto = {
+	session_id: CommandId,
+	reason: string,
 };
 
 /**  What a finished bring back did: the new photos, and whether Capture One listed the folder. */

@@ -1,14 +1,18 @@
 //! `impl ResearchApi for ResearchService` (the surface frozen in R2·U2): status with its derived
 //! counts, Run again, keys into the secrets port, trusted-site editing and settings validation.
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+};
 
 use psm_core::{Error, Result};
 use serde_json::Value as Json;
 
 use crate::{
     api::{
-        ExportSelection, ResearchApi, ResearchStatus, SecretsInput, SecretsState, SessionResearch,
+        BatchQueued, BatchSkip, ExportSelection, ResearchApi, ResearchStatus, SecretsInput,
+        SecretsState, SessionResearch,
     },
     config::{ResearchSettings, validate},
     rules::sites::TrustedSites,
@@ -77,6 +81,51 @@ impl ResearchApi for ResearchService {
 
     fn run(&self, session_id: i64) -> Result<()> {
         self.run_again(session_id)
+    }
+
+    fn run_many(&self, session_ids: &[i64]) -> Result<BatchQueued> {
+        use crate::{domain::RunState, store};
+        let mut answer = BatchQueued::default();
+        let mut seen = HashSet::new();
+        for &id in session_ids {
+            if !seen.insert(id) {
+                continue;
+            }
+            let item = match self.session_item(id) {
+                Ok(item) => item,
+                Err(Error::NotFound(_)) => None,
+                Err(err) => return Err(err),
+            };
+            let reason = if let Some(item_id) = item {
+                let runs = self
+                    .store
+                    .research_transaction(|tx| store::runs(tx.conn(), Some(id)))?;
+                if runs
+                    .iter()
+                    .any(|r| matches!(r.state, RunState::Queued | RunState::Running))
+                {
+                    Some("ResearchBusy".to_owned())
+                } else if self.session_photos(id, item_id)?.is_empty() {
+                    Some("NoPhotos".to_owned())
+                } else {
+                    self.first_failing(id)?
+                        .filter(|p| p.blocks_creation())
+                        .map(|p| p.code().to_owned())
+                }
+            } else {
+                Some("NoItem".to_owned())
+            };
+            if let Some(reason) = reason {
+                answer.skipped.push(BatchSkip {
+                    session_id: id,
+                    reason,
+                });
+            } else {
+                self.run_again(id)?;
+                answer.queued.push(id);
+            }
+        }
+        Ok(answer)
     }
 
     fn session_changed(&self, session_id: i64) {
@@ -204,6 +253,56 @@ impl crate::writer::api::WriterApi for ResearchService {
         origin: crate::writer::run::Origin,
     ) -> Result<crate::writer::api::Requested> {
         ResearchService::writer_request(self, session_id, origin)
+    }
+
+    fn request_many(&self, session_ids: &[i64]) -> Result<BatchQueued> {
+        use crate::{domain::RunState, store, writer::run::Origin};
+        let mut answer = BatchQueued::default();
+        let mut seen = HashSet::new();
+        for &id in session_ids {
+            if !seen.insert(id) {
+                continue;
+            }
+            let item = match self.session_item(id) {
+                Ok(item) => item,
+                Err(Error::NotFound(_)) => None,
+                Err(err) => return Err(err),
+            };
+            let reason = if item.is_none() {
+                Some("NoItem".to_owned())
+            } else {
+                let latest = self
+                    .store
+                    .research_transaction(|tx| Ok(store::runs(tx.conn(), Some(id))?.pop()))?;
+                if !latest
+                    .is_some_and(|r| matches!(r.state, RunState::Finished | RunState::StoppedAtCap))
+                {
+                    Some("ResearchNotFinished".to_owned())
+                } else {
+                    None
+                }
+            };
+            if let Some(reason) = reason {
+                answer.skipped.push(BatchSkip {
+                    session_id: id,
+                    reason,
+                });
+            } else {
+                let requested = self.writer_request(id, Origin::WriteTexts)?;
+                if requested.queued {
+                    answer.queued.push(id);
+                } else {
+                    answer.skipped.push(BatchSkip {
+                        session_id: id,
+                        reason: requested
+                            .reason
+                            .map(|r| r.code)
+                            .unwrap_or_else(|| "NothingToWrite".into()),
+                    });
+                }
+            }
+        }
+        Ok(answer)
     }
 
     fn answer(&self, finding_id: i64, answer: &str) -> Result<crate::writer::api::Requested> {

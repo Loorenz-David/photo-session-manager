@@ -1,4 +1,4 @@
-import { commands, type ExportSelectionDto, type ResearchStatusDto_Serialize, type SpendingDto_Serialize, type SecretsInputDto, type SecretsStateDto, type SessionResearchDto_Serialize, type StepViewDto_Serialize } from './bindings';
+import { commands, type BatchQueuedDto, type ExportSelectionDto, type ResearchStatusDto_Serialize, type SpendingDto_Serialize, type SecretsInputDto, type SecretsStateDto, type SessionResearchDto_Serialize, type StepViewDto_Serialize } from './bindings';
 import { unwrap } from './sessions';
 
 export type SpendingReport = SpendingDto_Serialize;
@@ -23,6 +23,10 @@ export async function researchOverview(sessionId: number | null = null): Promise
 }
 export async function runResearch(sessionId: number): Promise<void> {
   unwrap(await commands.researchRun(sessionId));
+}
+export type BatchQueued = BatchQueuedDto;
+export async function researchRunMany(sessionIds: number[]): Promise<BatchQueued> {
+  return unwrap(await commands.researchRunMany(sessionIds));
 }
 export async function setResearchSecrets(input: SecretsInputDto): Promise<void> {
   unwrap(await commands.researchSecretsSet(input));

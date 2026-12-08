@@ -3375,6 +3375,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::research::research_spending,
         commands::research::research_overview,
         commands::research::research_run,
+        commands::research::research_run_many,
         commands::research::research_settings_reset,
         commands::research::research_secrets_set,
         commands::research::research_secrets_state,
@@ -3386,6 +3387,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::writer::writer_look_again,
         commands::writer::writer_status,
         commands::writer::writer_request,
+        commands::writer::writer_request_many,
         commands::writer::writer_finding_answer,
         commands::writer::writer_finding_dismiss,
         commands::writer::writer_settings_get,
@@ -5921,6 +5923,48 @@ mod w1_writer_command_tests {
             "writer_finding_dismiss",
         ] {
             assert!(bindings.contains(name), "binding missing {name}");
+        }
+    }
+
+    #[test]
+    fn cr26_c3a_batch_commands_without_engine_answer_research_unavailable() {
+        let a = psm_testkit::TestApp::with_research().unwrap();
+        let psm_testkit::TestApp {
+            dir: _dir, mut app, ..
+        } = a;
+        app.research = None;
+        app.writer = None;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::research::research_run_many,
+                commands::writer::writer_request_many,
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        for cmd in ["research_run_many", "writer_request_many"] {
+            let error = call(&w, cmd, json!({"sessionIds": [2]})).unwrap_err();
+            assert_eq!(error["code"], "research_unavailable", "{cmd}: {error}");
+        }
+    }
+
+    #[test]
+    fn cr26_c3b_batch_bindings_have_numbers_and_skip_reason() {
+        let bindings = include_str!("../../src/services/bindings.ts");
+        for expected in [
+            "researchRunMany",
+            "writerRequestMany",
+            "sessionIds: CommandId[]",
+            "export type CommandId = number",
+            "export type BatchQueuedDto",
+            "queued: CommandId[]",
+            "session_id: CommandId",
+            "reason: string",
+        ] {
+            assert!(bindings.contains(expected), "missing {expected}");
         }
     }
 }

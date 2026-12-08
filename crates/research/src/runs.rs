@@ -44,7 +44,7 @@ pub struct LiveState {
 
 /// The research photos of a session, as counted for start and snapshots.
 #[derive(Debug, Clone)]
-struct SessionPhoto {
+pub(crate) struct SessionPhoto {
     id: i64,
     classification: Classification,
     position: Option<i64>,
@@ -65,7 +65,11 @@ impl ResearchService {
     }
 
     /// The session's eligible photos (`main`, `condition`, `unreviewed`) for a run of `item_id`.
-    fn session_photos(&self, session_id: i64, item_id: i64) -> Result<Vec<SessionPhoto>> {
+    pub(crate) fn session_photos(
+        &self,
+        session_id: i64,
+        item_id: i64,
+    ) -> Result<Vec<SessionPhoto>> {
         let probe = RunRow {
             id: 0,
             item_id,
