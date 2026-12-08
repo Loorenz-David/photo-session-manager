@@ -205,7 +205,7 @@ fn a16_photos_go_to_the_newly_opened_session_while_capture_one_is_still_switchin
             .expect("the claim waited behind the busy Capture One switch")
             .unwrap()
     };
-    assert!(claimed);
+    assert_eq!(claimed, psm_core::services::sessions::Claim::Claimed);
     assert_eq!(a.store().active_session_id().unwrap(), Some(t1));
 
     // A photo taken now goes to T1, not T4.
@@ -225,7 +225,9 @@ fn a16_photos_go_to_the_newly_opened_session_while_capture_one_is_still_switchin
     slow.join().unwrap();
     order
         .run(second, "open session T1", || {
-            a.sessions().with_target_claimed(claimed).activate(t1)
+            a.sessions()
+                .with_target_claimed(claimed == psm_core::services::sessions::Claim::Claimed)
+                .activate(t1)
         })
         .unwrap();
     assert_eq!(a.store().active_session_id().unwrap(), Some(t1));
@@ -233,7 +235,10 @@ fn a16_photos_go_to_the_newly_opened_session_while_capture_one_is_still_switchin
     // A claim a newer request has overtaken is skipped.
     let stale = order.ticket();
     let _newer = order.ticket();
-    assert!(!order.claim(stale, || Ok(true)).unwrap());
+    assert_eq!(
+        order.claim(stale, || Ok(true)).unwrap(),
+        psm_core::services::sessions::Claim::Overtaken
+    );
 }
 
 /// A10 queued the arrival's Capture One work for the background loop, and with it the style

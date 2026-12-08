@@ -111,6 +111,7 @@ impl GatedScripting {
     /// Runs `f` on this lane (one script at a time across both lanes, user first), counted as in
     /// flight for the take-back's drain.
     fn lane<T>(&self, f: impl FnOnce(&dyn CaptureOneScripting) -> Result<T>) -> Result<T> {
+        psm_infra::sqlite::timing::slow_step("capture_one");
         let (lock, cv) = &*self.gate;
         let mut state = lock.lock().map_err(|e| Error::InvalidData(e.to_string()))?;
         if matches!(self.lane, Lane::User) {

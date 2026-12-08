@@ -166,6 +166,18 @@ pub trait StoreTx {
     fn default_shape(&self) -> crate::domain::composition::Shape;
     fn enqueue_mirror_tag(&mut self, raw_path: &str, photo_id: i64, now_ms: i64) -> Result<()>;
     fn session(&self, id: i64) -> Result<Session>;
+    /// CR28: the screen's complete session row, in the caller's one transaction.
+    fn session_dto(&self, id: i64) -> Result<SessionDto>;
+    fn active_session_id(&self) -> Result<Option<i64>>;
+    fn latest_publish(&self, session_id: i64) -> Result<Option<LatestPublish>>;
+    fn remote_input(&self, session_id: i64) -> Result<RemoteInput>;
+    fn photo_link(
+        &self,
+        photo_id: i64,
+        item_id: i64,
+        role: &str,
+        slot: crate::domain::composition::OutputSlot,
+    ) -> Result<Option<PhotoLink>>;
     fn photo(&self, id: i64) -> Result<Photo>;
     fn photos(&self, session_id: i64) -> Result<Vec<Photo>>;
     fn set_photo_review(

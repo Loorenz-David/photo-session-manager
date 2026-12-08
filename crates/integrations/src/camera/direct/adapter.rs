@@ -1086,11 +1086,13 @@ impl CameraProvider for DirectCameraAdapter {
         &["arw"]
     }
     fn status(&self) -> Result<CameraStatus> {
+        psm_infra::sqlite::timing::slow_step("camera");
         Ok(derive_status(&locked(&self.state).inputs))
     }
     /// Sends `capture` and returns its id at once: `capture.acknowledged` and `capture.exposed`
     /// arrive as events, and neither means a file exists (C3).
     fn capture(&self) -> Result<CaptureId> {
+        psm_infra::sqlite::timing::slow_step("camera");
         {
             let state = locked(&self.state);
             if state.sdk_unavailable {
@@ -1130,6 +1132,7 @@ impl CameraProvider for DirectCameraAdapter {
         }
     }
     fn focus(&self, point: FocusPoint, autofocus: bool) -> Result<FocusId> {
+        psm_infra::sqlite::timing::slow_step("camera");
         {
             let state = locked(&self.state);
             if state.inputs.session.is_none() || !state.inputs.helper_running {
@@ -1157,6 +1160,7 @@ impl CameraProvider for DirectCameraAdapter {
     }
     /// R-I29: only on a Wi-Fi session (a reconnect on USB gives the camera to Capture One, V6).
     fn reconnect(&self) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("camera");
         let session = locked(&self.state).inputs.session.clone();
         match session {
             Some((_, Link::Wireless)) => {
@@ -1170,6 +1174,7 @@ impl CameraProvider for DirectCameraAdapter {
         }
     }
     fn request_ftp_status(&self) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("camera");
         self.runtime()?.send_command(Command::FtpStatus {
             cmd_id: String::new(),
         })?;

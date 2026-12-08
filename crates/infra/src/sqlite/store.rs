@@ -1920,6 +1920,39 @@ impl StoreTx for SqliteTx<'_> {
     fn session(&self, id: i64) -> Result<Session> {
         Ok(session(&self.tx, id)?.session)
     }
+    fn session_dto(&self, id: i64) -> Result<SessionDto> {
+        session(&self.tx, id)
+    }
+    fn active_session_id(&self) -> Result<Option<i64>> {
+        self.tx
+            .query_row(
+                "SELECT value FROM settings WHERE key='active_session_id'",
+                [],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(db)?
+            .map(|s| {
+                s.parse::<i64>()
+                    .map_err(|e| Error::InvalidData(e.to_string()))
+            })
+            .transpose()
+    }
+    fn latest_publish(&self, session_id: i64) -> Result<Option<LatestPublish>> {
+        latest_publish(&self.tx, session_id)
+    }
+    fn remote_input(&self, session_id: i64) -> Result<RemoteInput> {
+        remote_input_from(&self.tx, session_id)
+    }
+    fn photo_link(
+        &self,
+        photo_id: i64,
+        item_id: i64,
+        role: &str,
+        slot: OutputSlot,
+    ) -> Result<Option<PhotoLink>> {
+        photo_link_from(&self.tx, photo_id, item_id, role, slot)
+    }
     fn photo(&self, id: i64) -> Result<Photo> {
         photo(&self.tx, id)
     }
@@ -2746,6 +2779,47 @@ fn session_list_record(
         publish,
         waiting_for_editor,
     })
+}
+
+fn photo_link_from(
+    conn: &Connection,
+    photo_id: i64,
+    item_id: i64,
+    role: &str,
+    slot: OutputSlot,
+) -> Result<Option<PhotoLink>> {
+    conn.query_row(
+        &format!("SELECT {PHOTO_LINK_COLUMNS} FROM photo_links WHERE photo_id=?1 AND integration='shopify' AND item_id=?2 AND role=?3 AND slot=?4"),
+        params![photo_id, item_id, role, slot_name(slot)], photo_link_row,
+    ).optional().map_err(db)?.map(map_photo_link).transpose()
+}
+
+fn remote_input_from(conn: &Connection, session_id: i64) -> Result<RemoteInput> {
+    let input = conn
+        .query_row(
+            "SELECT r.cleared_at IS NOT NULL, \
+                EXISTS(SELECT 1 FROM item_links l WHERE l.item_id=i.id AND l.integration=?2), \
+                i.origin='linked', \
+                (SELECT COUNT(*) FROM photos p WHERE p.session_id=s.id), \
+                r.remote_checked_at IS NOT NULL, \
+                (SELECT COUNT(*) FROM archived_images a WHERE a.item_id=i.id) \
+         FROM sessions s JOIN items i ON i.id=s.item_id \
+         LEFT JOIN item_retention r ON r.item_id=i.id WHERE s.id=?1",
+            params![session_id, psm_core::services::retention::INTEGRATION],
+            |r| {
+                Ok(RemoteInput {
+                    cleared: r.get::<_, Option<bool>>(0)?.unwrap_or(false),
+                    linked: r.get(1)?,
+                    adopted: r.get(2)?,
+                    photo_rows: r.get::<_, i64>(3)? as usize,
+                    checked: r.get::<_, Option<bool>>(4)?.unwrap_or(false),
+                    pictures: r.get::<_, i64>(5)? as usize,
+                })
+            },
+        )
+        .optional()
+        .map_err(db)?;
+    Ok(input.unwrap_or_default())
 }
 
 impl Store for SqliteStore {
@@ -4045,15 +4119,7 @@ impl Store for SqliteStore {
         slot: OutputSlot,
     ) -> Result<Option<PhotoLink>> {
         let conn = self.locked()?;
-        conn.query_row(
-            &format!("SELECT {PHOTO_LINK_COLUMNS} FROM photo_links WHERE photo_id=?1 AND integration='shopify' AND item_id=?2 AND role=?3 AND slot=?4"),
-            params![photo_id, item_id, role, slot_name(slot)],
-            photo_link_row,
-        )
-        .optional()
-        .map_err(db)?
-        .map(map_photo_link)
-        .transpose()
+        photo_link_from(&conn, photo_id, item_id, role, slot)
     }
     fn upsert_photo_link(&self, link: &PhotoLink, at: i64) -> Result<()> {
         self.locked()?.execute("INSERT INTO photo_links(photo_id,integration,item_id,role,slot,external_id,upload_state,export_sha256,superseded_ids,updated_at,revision,retouch_gen,composition_rev) VALUES (?1,'shopify',?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12) ON CONFLICT(photo_id,integration,item_id,role,slot) DO UPDATE SET external_id=excluded.external_id,upload_state=excluded.upload_state,export_sha256=excluded.export_sha256,superseded_ids=excluded.superseded_ids,updated_at=excluded.updated_at,revision=excluded.revision,retouch_gen=excluded.retouch_gen,composition_rev=excluded.composition_rev",params![link.photo_id,link.item_id,link.role,slot_name(link.slot),link.external_id,link.upload_state,link.export_sha256,to_json(&link.superseded_ids)?,at,link.revision,link.retouch_gen,link.composition_rev]).map_err(db)?;
@@ -4577,31 +4643,7 @@ impl Store for SqliteStore {
     }
     fn remote_input(&self, session_id: i64) -> Result<RemoteInput> {
         let conn = self.locked()?;
-        let input = conn
-            .query_row(
-                "SELECT r.cleared_at IS NOT NULL, \
-                        EXISTS(SELECT 1 FROM item_links l WHERE l.item_id=i.id AND l.integration=?2), \
-                        i.origin='linked', \
-                        (SELECT COUNT(*) FROM photos p WHERE p.session_id=s.id), \
-                        r.remote_checked_at IS NOT NULL, \
-                        (SELECT COUNT(*) FROM archived_images a WHERE a.item_id=i.id) \
-                 FROM sessions s JOIN items i ON i.id=s.item_id \
-                 LEFT JOIN item_retention r ON r.item_id=i.id WHERE s.id=?1",
-                params![session_id, psm_core::services::retention::INTEGRATION],
-                |r| {
-                    Ok(RemoteInput {
-                        cleared: r.get::<_, Option<bool>>(0)?.unwrap_or(false),
-                        linked: r.get(1)?,
-                        adopted: r.get(2)?,
-                        photo_rows: r.get::<_, i64>(3)? as usize,
-                        checked: r.get::<_, Option<bool>>(4)?.unwrap_or(false),
-                        pictures: r.get::<_, i64>(5)? as usize,
-                    })
-                },
-            )
-            .optional()
-            .map_err(db)?;
-        Ok(input.unwrap_or_default())
+        remote_input_from(&conn, session_id)
     }
     fn remote_covers(&self) -> Result<Vec<psm_core::mechanisms::remote::RemoteCover>> {
         let conn = self.locked()?;

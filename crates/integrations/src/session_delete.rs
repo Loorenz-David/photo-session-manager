@@ -40,7 +40,8 @@ pub fn delete(app: &AppHandles, session_id: i64) -> Result<SessionDeleted> {
                 .with_events(app.events.as_ref())
         };
         let ticket = CAPTURE_TARGET_ORDER.ticket();
-        let claimed = CAPTURE_TARGET_ORDER.claim(ticket, || service().claim_target(None))?;
+        let claimed = CAPTURE_TARGET_ORDER.claim(ticket, || service().claim_target(None))?
+            == psm_core::services::sessions::Claim::Claimed;
         match CAPTURE_TARGET_ORDER.run(ticket, "leave deleted session", || {
             service().with_target_claimed(claimed).deactivate()
         }) {

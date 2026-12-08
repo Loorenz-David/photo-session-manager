@@ -426,24 +426,22 @@ pub fn session_view_with_current(
     now: i64,
     session_id: i64,
 ) -> Result<TemplateView> {
-    let mut view = session_view_at(store, now, session_id)?;
-    if view.templated {
-        view.next_shot = match shots.current(store, session_id, now)? {
-            Some(Current::Shot(id)) => view
-                .containers
-                .iter()
-                .find(|c| c.id == id)
-                .map(|c| c.shoot_no),
-            _ => None,
-        };
-    }
-    Ok(view)
+    session_view_at_inner(store, now, session_id, Some(shots))
 }
 
 /// The session's template view; "differs" uses the bindings placement would use at `now`, and
 /// `next_shot` is the session's default shot (CS4; [`session_view_with_current`] gives the active
 /// session's current shot).
 pub fn session_view_at(store: &dyn Store, now: i64, session_id: i64) -> Result<TemplateView> {
+    session_view_at_inner(store, now, session_id, None)
+}
+
+fn session_view_at_inner(
+    store: &dyn Store,
+    now: i64,
+    session_id: i64,
+    shots: Option<&CurrentShots>,
+) -> Result<TemplateView> {
     let mut result = TemplateView {
         templated: false,
         template_id: None,
@@ -521,7 +519,18 @@ pub fn session_view_at(store: &dyn Store, now: i64, session_id: i64) -> Result<T
             });
         }
         result.can_shift_back = !shift_plan(tx, session_id, &template, now)?.1.is_empty();
-        result.next_shot = match current_shot::default_shot(tx, session_id, now, &template)? {
+        let current = if let Some(shots) = shots {
+            shots.current_in(
+                tx,
+                session_id,
+                now,
+                &template,
+                tx.active_session_id()? == Some(session_id),
+            )?
+        } else {
+            current_shot::default_shot(tx, session_id, now, &template)?
+        };
+        result.next_shot = match current {
             Current::Shot(id) => template
                 .containers
                 .iter()

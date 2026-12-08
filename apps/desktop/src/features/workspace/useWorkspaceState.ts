@@ -25,6 +25,7 @@ import { getTemplateView, templateBack as templateBackCommand, templateDrop as t
 import { setPendingCompositions } from '@/features/compose/useCompositionSaves';
 import { placeOf, predictWorkspace, type PhotoPlace, type WorkspaceAction, type WorkspaceShown } from './instantWorkspace';
 import { displayOrder, displaySequence } from './order';
+import { preloadSession } from './preload';
 
 export type ViewMode = 'adjusted' | 'original';
 
@@ -178,6 +179,7 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     setView(rememberedSession?.view ?? null);
     setStoredTemplate(rememberedTemplate?.view ?? null);
     storedRef.current = { view: rememberedSession?.view ?? null, template: rememberedTemplate?.view ?? null };
+    if (rememberedSession?.view) preloadSession(rememberedSession.view);
     const sessionRead = new RevisionedRead<SessionView>({
       read: async () => {
         const remembered = rememberedSession;
@@ -190,6 +192,7 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
         const next = answer.session;
         if (!alive || !next) return;
         rememberView(sessionId, 'session', next, answer.rev);
+        preloadSession(next);
         storedRef.current = { ...storedRef.current, view: next };
         setView(next);
         setLoadError(null);

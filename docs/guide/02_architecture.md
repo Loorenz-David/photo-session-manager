@@ -510,6 +510,7 @@ wrapper `services/search.ts`. Saved pages:
 (`services/sessions.rs`, `SwitchOrder`) when called and run one at a time; a request a newer one
 has overtaken is skipped, so overlapping switches (opening sessions one after another) cannot end on
 a stale session. Each Capture One step logs `capture_one.switch_step`, each switch `capture_one.switch`.
+An overtaken request returns immediately from `claim`; a switch that did not claim a camera-independent target keeps the synchronous tethered path.
 
 **A switch from the phone (CR23 SX1, SX5–SX7).** `psm_integrations::session_actions` is the one set of session
 actions both sides call: the Mac's `sessions_page`, `session_activate` (`open(h, Mac, None, id)`) and
@@ -1522,6 +1523,8 @@ recorded stage of one run, optionally with another model, effort or instructions
     (example display copies in `<data>/dimension_guide/examples/`).
 
 ## Persistence
+The SQLite store has one shared connection. Every acquisition records wait and hold time through `StoreGuard`; `store.slow` names the caller and current scope when either takes at least 50 ms. Session and template screen views each use one acquisition. Provider calls to Capture One, the camera, the shop, Pricing and research mark `store.held_across` if a store transaction still holds the connection at their entry; move such calls between read and write transactions.
+
 | Where | What |
 |---|---|
 | `~/Library/Application Support/com.loorenz.sessionmanager/` (`PSM_DATA_DIR` overrides; `AppPaths`, master plan §6.3) | `session_manager.db` (SQLite, WAL) · `settings.json` (0600) · `previews/<pk[0..2]>/<pk>/{original.jpg, adjusted-<g>.jpg, thumb-<g>.jpg}` · `masters/…/master-<g>.tif` · `outputs/…` · `hooks/*.scpt` + `hooks/jxa/*.js` · `spool/`, `spool/bad/` · `logs/psm.<yyyy-mm-dd>.log` · `backup/session_manager-<stamp>.db` (last 30) · `camera/sony/<ver>/` (support package + sidecar copy) · `camera/fingerprints/` · `camera/staging/` · `research/images/<sha[0..2]>/<sha>.jpg` (research copies of photos, listing images) · `templates/<template id>/<uuid>.jpg` (shooting-template examples) · `quick/<exposure id>.jpg` (CR14: the live frame

@@ -574,6 +574,7 @@ impl FakeResearchHttp {
 
 impl crate::adapters::http::ResearchHttp for FakeResearchHttp {
     fn send(&self, request: &crate::adapters::http::HttpRequest) -> HttpScript {
+        psm_infra::sqlite::timing::slow_step("research_http");
         let mut state = self.state.lock().unwrap();
         state.log.push(request.clone());
         let found = state.rules.iter().position(|rule| {
