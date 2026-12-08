@@ -7,11 +7,10 @@ import { rangeStart, type TimeRange } from '@/lib/format';
 import { useDebounced, useKeyboard } from '@/lib/keyboard';
 import type { SessionFilter } from '@/services/bindings';
 import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { reads } from '@/lib/query/reads';
 import { qk } from '@/lib/query/keys';
 import { setShownLabels, setShownSessionsPage } from '@/lib/query/bridge';
 import { preloadCovers } from '@/lib/query/prefetch';
-import { onLabelsChanged } from '@/services/events';
-import { labelsSummary } from '@/services/labels';
 import { PublishPopover } from '@/features/publish/PublishPopover';
 import { publishRetry } from '@/services/publish';
 import { researchRunMany, type BatchQueued } from '@/services/research';
@@ -30,8 +29,7 @@ import { UnassignedCard } from './UnassignedCard';
 import { usePictures } from './usePictures';
 import { useSessionBadges } from '@/features/conversations/SessionBadge';
 import { useSessionLabels } from '@/features/labels/useSessionLabels';
-import { LabelsBox, useThrottled } from '@/features/labels/LabelsBox';
-import { LABELS_REFRESH_MS } from '@/features/labels/labelPages';
+import { LabelsBox } from '@/features/labels/LabelsBox';
 
 export const SEARCH_DEBOUNCE_MS = 250;
 
@@ -134,38 +132,14 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
   // KS3 (QC3): the markers the bridge keeps current while the page is away (none in the Labels box, L2).
   useEffect(() => { setShownLabels(inLabels ? [] : shownIds); }, [inLabels, shownIds]);
 
-  // L2 (MC-L1.6, owner card 1): the Labels box's number outside the box: asked when the page opens, after leaving the
-  // box and on a label change (throttled); inside the box it is the last list answer's.
-  function askSummary() {
-    try {
-      labelsSummary({ refresh: true }).then(got => setLabelsNumber(got.missing_price_tag), () => undefined);
-    } catch {
-      // No number.
-    }
-  }
-  const summaryOnChange = useThrottled(askSummary, LABELS_REFRESH_MS);
-  const inLabelsRef = useRef(inLabels);
-  inLabelsRef.current = inLabels;
+  // L2 (MC-L1.6, owner card 1): the Labels box's number outside the box: CR30 (QC2, QC3) the kept `labelsSummary()`,
+  // shown at once and asked when the page opens and after leaving the box (the key is read whenever it is shown again);
+  // the bridge asks on a label change (throttled) while it is shown. Inside the box it is the last list answer's.
+  const summary = useWindowQuery({ ...reads.labelsSummary(), enabled: !inLabels, refetchOnMount: 'always' });
+  const keptNumber = summary.data?.missing_price_tag;
   useEffect(() => {
-    askSummary();
-    let alive = true;
-    let unlisten: (() => void) | undefined;
-    try {
-      onLabelsChanged(() => {
-        if (!inLabelsRef.current) summaryOnChange();
-      })
-        .then(off => (alive ? (unlisten = off) : off()))
-        .catch(() => undefined);
-    } catch {
-      // No listener: the number follows the next visit.
-    }
-    return () => {
-      alive = false;
-      unlisten?.();
-    };
-    // Once per mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!inLabels && keptNumber !== undefined) setLabelsNumber(keptNumber);
+  }, [inLabels, keptNumber, summary.dataUpdatedAt]);
 
   function changeBox(next: ListBox) {
     if (next === box) return;
@@ -173,7 +147,8 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
       setBox('labels');
       return;
     }
-    if (inLabels) askSummary();
+    // Leaving the box asks the number again (the key is marked stale and read as it is shown again).
+    if (inLabels) void windowClient().invalidateQueries({ queryKey: qk.labelsSummary(), exact: true, refetchType: 'none' });
     setFilter(next);
     setBox(next);
   }

@@ -13,9 +13,12 @@ import { historyGet } from '@/services/history';
 import { illustrationPointsGet } from '@/services/illustrations';
 import { searchItems } from '@/services/items';
 import { getSessionView } from '@/services/photos';
-import { notificationsList, publishPagePhotos } from '@/services/publish';
+import { notificationsList, publishActivity, publishPagePhotos, publishPreview } from '@/services/publish';
 import { getRemote } from '@/services/remote';
 import { activeSession, listSessions, sessionRow, type SessionList } from '@/services/sessions';
+import { conversationAttachable, conversationsCounts, conversationsList, conversationsSettingsGet, conversationThread, type ConversationScope, type ConversationTab } from '@/services/conversations';
+import { labelsList, labelsSummary, type LabelFilter } from '@/services/labels';
+import { researchSpending } from '@/services/research';
 import { windowClient } from './client';
 import { qk } from './keys';
 import { revisioned } from './revisions';
@@ -59,6 +62,23 @@ export const reads = {
   /** The local items matching a typed text (a search key: kept `SEARCH_GC_MS` unobserved). */
   itemSearch: (query: string) => queryOptions({ queryKey: qk.itemSearch(query), queryFn: () => searchItems(query) }),
   notifications: () => queryOptions({ queryKey: qk.notifications(), queryFn: () => notificationsList() }),
+  conversations: (scope: ConversationScope, tab: ConversationTab) => queryOptions({
+    queryKey: qk.conversations(scope.kind === 'session' ? `session:${scope.session_id}` : 'all', tab),
+    queryFn: () => conversationsList(scope, tab),
+  }),
+  conversationCounts: (sessionId: number | null) => queryOptions({ queryKey: qk.conversationCounts(sessionId), queryFn: () => conversationsCounts(sessionId) }),
+  conversation: (id: string) => queryOptions({ queryKey: qk.conversation(id), queryFn: () => conversationThread(id) }),
+  attachable: (id: string) => queryOptions({ queryKey: qk.attachable(id), queryFn: () => conversationAttachable(id) }),
+  pricingSettings: () => queryOptions({ queryKey: qk.pricingSettings(), queryFn: () => conversationsSettingsGet() }),
+  labelsList: (filter: LabelFilter, query: string | null, cursor: string | null) => queryOptions({
+    queryKey: qk.labelsList(filter, query ?? '', cursor),
+    queryFn: () => labelsList({ filter, query: query || null, cursor }),
+  }),
+  /** MC-L1.6: the labels number, asked with `refresh` (the Mac keeps its count fresh for `COUNT_FRESH_MS`). */
+  labelsSummary: () => queryOptions({ queryKey: qk.labelsSummary(), queryFn: () => labelsSummary({ refresh: true }) }),
+  spending: () => queryOptions({ queryKey: qk.spending(), queryFn: () => researchSpending() }),
+  publishPreview: (sessionIds: readonly number[]) => queryOptions({ queryKey: qk.publishPreview(sessionIds), queryFn: () => publishPreview([...sessionIds]) }),
+  publishActivity: (sessionId: number) => queryOptions({ queryKey: qk.publishActivity(sessionId), queryFn: () => publishActivity(sessionId) }),
   /** A session's stored view (QC4: never lowered by an older answer); the workspace's kept part. */
   sessionView: (sessionId: number) => queryOptions({ queryKey: qk.sessionView(sessionId), queryFn: revisioned(qk.sessionView(sessionId), () => getSessionView(sessionId)) }),
 };

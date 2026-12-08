@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { reads } from '@/lib/query/reads';
 import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
-  conversationAttachable,
   conversationDiscard,
   conversationMarkRead,
   conversationRetry,
-  conversationThread,
   type ConversationAttachable,
   type ConversationMessage,
   type ConversationThread,
@@ -17,7 +18,7 @@ import {
 import { ServiceError } from '@/services/sessions';
 import { Composer, replyExcerpt, type ReplyTarget } from './Composer';
 import { MessageBubble, PendingBubble } from './MessageBubble';
-import { useConversationsChanged, useConversationsContext } from './useConversations';
+import { useConversationsContext } from './useConversations';
 
 /**
  * A30/A31 (09B §8): the question a reply goes to when the photographer has not picked a message to reply to: the newest
@@ -48,26 +49,24 @@ export function chatEntries(questions: View[]): ChatEntry[] {
   return entries.sort((a, b) => a.at - b.at || a.order - b.order).map(e => e.entry);
 }
 
-/** The product's thread, re-read on `conversations_changed`; `conversations_off` (the copy is hidden) leaves it. */
+/**
+ * The product's thread. CR30 (QC2, QC3): its `conversation(id)` key, shown at once when kept and read again by the
+ * bridge at `conversations_changed`; `conversations_off` (the copy is hidden) leaves it. `reload` reads it again (after
+ * a reply, a retry or a discard: QC7).
+ */
 function useThread(id: string, onOff: () => void) {
-  const [thread, setThread] = useState<ConversationThread | null>(null);
-  const latest = useRef(0);
+  const query = useWindowQuery(reads.conversation(id));
   const off = useRef(onOff);
   off.current = onOff;
-  const load = useCallback(() => {
-    const mine = ++latest.current;
-    Promise.resolve()
-      .then(() => conversationThread(id))
-      .then(next => {
-        if (mine === latest.current) setThread(next);
-      })
-      .catch(error => {
-        if (mine === latest.current && error instanceof ServiceError && error.code === 'conversations_off') off.current();
-      });
+  const error = query.error;
+  useEffect(() => {
+    if (error instanceof ServiceError && error.code === 'conversations_off') off.current();
+  }, [error]);
+  const reload = useCallback(() => {
+    void windowClient().invalidateQueries({ queryKey: qk.conversation(id), exact: true, refetchType: 'active' });
+    void windowClient().invalidateQueries({ queryKey: ['conversations', 'attachable'], refetchType: 'active' });
   }, [id]);
-  useEffect(load, [load]);
-  useConversationsChanged(load);
-  return { thread, reload: load };
+  return { thread: query.data ?? null, reload };
 }
 
 /**
@@ -96,21 +95,12 @@ function useReadMarks(questions: View[]) {
   }, [questions]);
 }
 
-/** The photos a reply may attach (the product's, through the targeted question), read again with every re-read. */
+/**
+ * The photos a reply may attach (the product's, through the targeted question). CR30 (QC2, QC3): its `attachable(id)`
+ * key, read once the thread is there and again by the bridge with the thread at `conversations_changed`.
+ */
 function useAttachable(id: string | undefined, thread: ConversationThread | null): ConversationAttachable | null {
-  const [attachable, setAttachable] = useState<ConversationAttachable | null>(null);
-  const latest = useRef(0);
-  useEffect(() => {
-    if (!thread || id === undefined) return;
-    const mine = ++latest.current;
-    Promise.resolve()
-      .then(() => conversationAttachable(id))
-      .then(next => {
-        if (mine === latest.current) setAttachable(next);
-      })
-      .catch(() => undefined);
-  }, [id, thread]);
-  return attachable;
+  return useWindowQuery({ ...reads.attachable(id ?? ''), enabled: thread !== null && id !== undefined }).data ?? null;
 }
 
 function failureMessage(error: unknown): string {

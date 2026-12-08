@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { CONNECT_PRICING, connectionLine } from '@/features/conversations/connectionLine';
-import { conversationsSettingsGet } from '@/services/conversations';
+import { keptOrRead, reads } from '@/lib/query/reads';
 import {
   labelsCheck,
   labelsDownload,
@@ -101,7 +101,8 @@ export function useLabelDialog(productIds: string[], onClose: (result: LabelRunR
         setState({ phase: 'error', failure, words: CONNECT_PRICING });
         if (failure.data?.reason === 'no_key') return;
         try {
-          conversationsSettingsGet().then(
+          // CR30 (QC2): Pricing's kept settings (read when not kept).
+          keptOrRead(reads.pricingSettings()).then(
             settings => alive && setState({ phase: 'error', failure, words: connectionLine(settings.connection) ?? CONNECT_PRICING }),
             () => undefined,
           );

@@ -35,6 +35,7 @@ import { ConversationsPanel } from '@/features/conversations/ConversationsPanel'
 import { cameraStatus, cameraSupportGet, cameraTestConnection } from '@/services/camera';
 import { conversationsList, conversationsSettingsGet, conversationsTest } from '@/services/conversations';
 import { getSettings } from '@/services/settings';
+import { forgetViews } from '@/lib/instant/changes';
 
 const SHOP = 'shop-a.myshopify.com';
 const DEFAULT_SERVER = 'https://pricing.beyoworkaroundtheclock.com';
@@ -152,6 +153,8 @@ it('A28(d) no Shopify connection: the panel says to connect Shopify first; no ke
   let panel = await openPanel();
   expect(await within(panel).findByText('Connect Shopify first; conversations are matched to its products.')).toBeInTheDocument();
   cleanup();
+  // CR30 (QC2): a second app run (the window's kept answers are forgotten); within one run the kept answer shows.
+  forgetViews();
   vi.mocked(conversationsList).mockResolvedValue(list({ state: 'no_key' }));
   vi.mocked(conversationsSettingsGet).mockResolvedValue(pricing({ state: 'no_key', store_name: null }));
   panel = await openPanel();

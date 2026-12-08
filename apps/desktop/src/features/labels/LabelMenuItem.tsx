@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
 import { DropdownMenu } from 'radix-ui';
 import { CONNECT_PRICING, connectionLine } from '@/features/conversations/connectionLine';
-import { conversationsSettingsGet } from '@/services/conversations';
+import { useWindowQuery } from '@/lib/query/client';
+import { reads } from '@/lib/query/reads';
 import type { LabelsAccess, SessionLabel } from '@/services/labels';
 import { DENIED_HINT, GENERATE_LABEL, PUBLISH_FIRST, REPRINT_LABEL } from './labelWords';
 
@@ -41,17 +41,9 @@ export function LabelMenuItem({ label, access, onGenerate }: {
 
 function useHint(label?: SessionLabel | null, access?: LabelsAccess | null): string | null {
   const readsConnection = !!label && label.product_id !== null && access?.state === 'off' && access.reason !== 'no_key';
-  const [offWords, setOffWords] = useState<string | null>(null);
-  useEffect(() => {
-    if (!readsConnection) return;
-    let alive = true;
-    conversationsSettingsGet()
-      .then(settings => alive && setOffWords(connectionLine(settings.connection)), () => alive && setOffWords(null))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [readsConnection]);
+  // CR30 (QC2): Pricing's kept settings (shared with Settings → Pricing and the Labels box), read only when needed.
+  const settings = useWindowQuery({ ...reads.pricingSettings(), enabled: readsConnection });
+  const offWords = settings.data?.connection && !settings.isError ? connectionLine(settings.data.connection) : null;
   if (!label || !access) return null;
   if (label.product_id === null) return PUBLISH_FIRST;
   if (access.state === 'off') return access.reason === 'no_key' ? CONNECT_PRICING : (offWords ?? CONNECT_PRICING);

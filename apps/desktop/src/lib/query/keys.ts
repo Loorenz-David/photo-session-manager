@@ -57,4 +57,24 @@ export const qk = {
   // CR30·U2 — conversations, labels, research spending, publish.
   /** The publish history (the notifications drawer, the header's bell). */
   notifications: () => ['publish', 'notifications'] as const,
+  /** The conversations panel's list per scope (a session's or all) and tab. */
+  conversations: (scope: string, tab: string) => ['conversations', 'list', scope, tab] as const,
+  /** The header's counts for the session on screen (`null`: every session). */
+  conversationCounts: (sessionId: number | null) => ['conversations', 'counts', sessionId] as const,
+  /** A product's thread (every question), by the conversation id it was opened at. */
+  conversation: (id: string) => ['conversations', 'thread', id] as const,
+  /** The photos a reply in that conversation may attach. */
+  attachable: (id: string) => ['conversations', 'attachable', id] as const,
+  /** Settings → Pricing: the conversations' sound, connection and labels access. */
+  pricingSettings: () => ['conversations', 'settings'] as const,
+  /** The Labels box's page per filter, typed text and cursor. */
+  labelsList: (filter: string, query: string, cursor: string | null) => ['labels', 'list', filter, query, cursor] as const,
+  /** The Sessions page's labels number (MC-L1.6). */
+  labelsSummary: () => ['labels', 'summary'] as const,
+  /** Settings → AI spending. */
+  spending: () => ['research', 'spending'] as const,
+  /** The publish confirmation's preview of the selected sessions. */
+  publishPreview: (sessionIds: readonly number[]) => ['publish', 'preview', sessionIds.join(',')] as const,
+  /** What a session's publish is doing now (P64). */
+  publishActivity: (sessionId: number) => ['publish', 'activity', sessionId] as const,
 };

@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { forgetViews } from '@/lib/instant/changes';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ConversationsChanged } from '@/services/events';
@@ -331,6 +332,8 @@ it('c3_c21d_a_resolved_question_takes_a_reply_quietly_and_off_disables_the_box',
   expect(within(resolved).queryByText('Replying re-opens it as answered')).toBeNull();
   expect(box()).toBeEnabled();
   cleanup();
+  // CR30 (QC2): a second app run (the window's kept answers are forgotten); within one run the kept answer shows.
+  forgetViews();
   const reason = 'Pricing refused the key: check Settings → Pricing';
   const off = await shown(view({ status: 'open', can_send: false, off_reason: reason }));
   expect(box()).toBeDisabled();

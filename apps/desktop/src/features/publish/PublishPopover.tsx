@@ -3,10 +3,12 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { SkeletonRows } from '@/components/pending/SkeletonRows';
-import { useAction, usePageData } from '@/lib/pending';
+import { useAction } from '@/lib/pending';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { reads } from '@/lib/query/reads';
 import { previewUrl } from '@/services/sessions';
-import { onResearchChanged } from '@/services/events';
-import { SUGGESTIONS_CHANGED, confirmedText, publishConfirm, publishPreview, shownOf, withheldLine, type PreviewDto } from '@/services/publish';
+import { SUGGESTIONS_CHANGED, confirmedText, publishConfirm, shownOf, withheldLine, type PreviewDto } from '@/services/publish';
 import { ConflictList } from './ConflictList';
 
 /** A refused confirmation: `needs_review` carries the backend's own naming of the photos ("Re-frame first: Main 02", MC-27 §Revisions); the popover stays open. */
@@ -34,18 +36,14 @@ function detailsOnlyLabel(preview: PreviewDto | null | undefined): string | null
  * a selection from the Sessions page.
  */
 export function PublishPopover({ sessionIds, onClose, onConfirmed, modal = false }: { sessionIds: number[]; onClose: () => void; onConfirmed?: () => void; modal?: boolean }) {
-  const key = sessionIds.join(',');
-  const { data: preview, error, reload } = usePageData<PreviewDto>(() => publishPreview(sessionIds), [key]);
-  useEffect(() => {
-    let alive = true;
-    let stop: (() => void) | undefined;
-    onResearchChanged(id => { if (sessionIds.includes(id)) void reload(); })
-      .then(unlisten => { if (alive) stop = unlisten; else unlisten(); })
-      .catch(() => undefined);
-    return () => { alive = false; stop?.(); };
-    // `key` is the selection identity; reload is stable in usePageData.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, reload]);
+  // CR30 (QC2, QC3): the selection's `publishPreview` key: shown at once when opened again (nothing read); the bridge
+  // reads it again at a revision or a research change of one of its sessions (now while shown, else when shown again).
+  const query = useWindowQuery(reads.publishPreview(sessionIds));
+  const preview = query.data ?? null;
+  const error = query.error;
+  const previewKey = qk.publishPreview(sessionIds);
+  // QC7: what changed the preview (a conflict resolved, the suggestions changed) is read again now.
+  const reload = () => windowClient().invalidateQueries({ queryKey: previewKey, exact: true, refetchType: 'active' });
   // MC-A10: the suggestions changed while the photographer was confirming; the popover says so and rebuilds.
   const [changed, setChanged] = useState<string | null>(null);
   useEffect(() => { if (error) toast.error(`Could not preview publish: ${(error as Error).message}`); }, [error]);

@@ -7,8 +7,9 @@
  * | Message | Keys | What |
  * |---|---|---|
  * | any session's change (`onSessionsChanged`: `session_rev`, `publish_progress`, `research_changed`) | the last shown `sessionsPage` key; `researchOverview(null)` | read again through one `revisionedLoad` per key (one read in flight, one after, IA8); every other `sessionsPage` key marked stale (read when shown) |
- * | `conversations_changed` | `conversationBadges()` | read again |
+ * | `conversations_changed` | `conversationBadges()`; (CR30) every kept conversations list, counts, thread and attachable key, and Pricing's settings (the message also carries a connection change) | read again through one `revisionedLoad` per key |
  * | `labels_changed {product_ids, access}` | the last shown page's `labelsStatus` key (without refresh while the page is away); every other shown `labelsStatus` key | read again (refresh = `access` while shown, MC-L3.7) |
+ * | (CR30) `labels_changed` | `labelsSummary()` (read now while the Sessions page shows the number, else marked stale); the `labelsList` page the Labels box shows (the other kept pages marked stale) | read again at once, then at most once more per `LABELS_REFRESH_MS` (MC-L1.6, MC-L1.9) |
  * | `picture_ready` | kind `cover` → `covers()`; kind `search` → `searchPictures()` | the map gains the path |
  * | `illustrations_changed {s}` | `drawings(s)` | marked stale; read again now (the newest read wins, DS1) while a strip shows it |
  * | `session_rev {s, rev}`, `research_changed {s}` | the kept `form` keys with `meta.session = s`, `researchStatus(s)`, `writerStatus(s)` | read again through one `revisionedLoad` per key (one read in flight, one after; the form has no revision of its own, so each change during a read asks one more after it) |
@@ -16,6 +17,9 @@
  * | (CR30) `session_rev {s, rev}` | the kept `publishPage(s)`, `remote(s)` | read again through one `revisionedLoad` per key |
  * | (CR30) `picture_ready` kind `remote` | `remote(s)` | the kept view's picture gains the path |
  * | (CR30) any session's change (`publish_progress` among them) | `notifications()` | read again through `revisionedLoad` |
+ * | (CR30) `research_changed {s}` | `spending()` | marked stale; read now while shown |
+ * | (CR30) `session_rev {s}`, `research_changed {s}` | the kept `publishPreview` keys holding s | read now while shown, else marked stale |
+ * | (CR30) `publish_progress {s}` | `publishActivity(s)` | read again through `revisionedLoad` |
  * | (CR30) `camera_status_changed` | `cameraStatus()` | written (the message is the whole status) |
  * | (CR30) `history_changed {s, undo, redo}` | `history(s)` when kept | written (the message is the session's whole undo/redo state) |
  * | (CR30) `camera_fingerprint_pending {fingerprint, replace}` | `fingerprint()` | written (the message is the whole pending fingerprint) |
@@ -27,10 +31,12 @@ import type { UnlistenFn } from '@tauri-apps/api/event';
 import { onCameraStatus, onFingerprintPending, onConversationsChanged, onLabelsChanged, onPictureReady, onResearchChanged, onSessionsChanged, type LabelsChanged, type PictureReady } from '@/services/events';
 import type { CameraStatus } from '@/services/camera';
 import { onHistoryChanged } from '@/services/history';
+import { onPublishProgress } from '@/services/publish';
 import type { RemoteView } from '@/services/remote';
 import { onIllustrationsChanged } from '@/services/illustrations';
 import { labelsStatus, type LabelsStatus } from '@/services/labels';
 import { refreshIllustrations } from '@/features/workspace/illustrationsCache';
+import { LABELS_REFRESH_MS } from '@/features/labels/labelPages';
 import { onAnyRevision, revisionedLoad } from '@/lib/instant/changes';
 import { windowClient } from './client';
 import { qk } from './keys';
@@ -66,6 +72,11 @@ function refetch(key: QueryKey): Promise<void> {
   return windowClient().refetchQueries({ queryKey: key, exact: true });
 }
 
+/** CR30: whether a part shown now reads `key` (an observer that is enabled). */
+function shownNow(key: QueryKey): boolean {
+  return windowClient().getQueryCache().find({ queryKey: key, exact: true })?.isActive() ?? false;
+}
+
 /** Whether `key` is kept with a read of its own (a key only ever written, e.g. a row from a list, has no query function). */
 function readable(key: QueryKey): boolean {
   const query = windowClient().getQueryCache().find({ queryKey: key, exact: true });
@@ -74,12 +85,12 @@ function readable(key: QueryKey): boolean {
 
 /** CR30: a kept key read again (one read in flight, one after, IA8); nothing when it is not kept with a read. */
 function followKept(key: QueryKey): void {
-  if (readable(key)) follow(key);
+  if (readable(key)) follow(key, readAgain);
 }
 
 /** CR30: a kept key read again now while shown, else marked stale (read when shown). */
 function refreshWhenShown(key: QueryKey): void {
-  if (observed(key) && readable(key)) follow(key);
+  if (shownNow(key) && readable(key)) follow(key, readAgain);
   else void windowClient().invalidateQueries({ queryKey: key, exact: true, refetchType: 'none' });
 }
 
@@ -97,6 +108,14 @@ function sessionChanged(sessionId: number): void {
   if (windowClient().getQueryCache().find({ queryKey: qk.sessionRow(sessionId), exact: true })) refreshWhenShown(qk.sessionRow(sessionId));
   followKept(qk.publishPage(sessionId));
   followKept(qk.remote(sessionId));
+  previewsChanged(sessionId);
+}
+
+/** CR30 (QC3): the kept publish confirmations holding session `s`: read now while shown, else when shown again. */
+function previewsChanged(sessionId: number): void {
+  windowClient().getQueryCache().findAll({ queryKey: ['publish', 'preview'] })
+    .filter(query => String(query.queryKey[2] ?? '').split(',').map(Number).includes(sessionId))
+    .forEach(query => refreshWhenShown(query.queryKey));
 }
 
 /**
@@ -142,6 +161,38 @@ function drawingsChanged(sessionId: number): void {
   if (observed(key)) void refreshIllustrations(sessionId);
 }
 
+/** MC-L1.6, MC-L1.9 (CR30): the labels' reads at `labels_changed`: at once, then at most once more per window. */
+let labelsTimer: ReturnType<typeof setTimeout> | null = null;
+let labelsPending = false;
+
+/** CR30 (QC3): the labels number (read now while the Sessions page shows it, else when it does) and every kept Labels box page. */
+function labelsDataChanged(): void {
+  if (labelsTimer !== null) {
+    labelsPending = true;
+    return;
+  }
+  readLabels();
+  const open = () => {
+    labelsTimer = setTimeout(() => {
+      labelsTimer = null;
+      if (!labelsPending) return;
+      labelsPending = false;
+      readLabels();
+      open();
+    }, LABELS_REFRESH_MS);
+  };
+  open();
+}
+
+function readLabels(): void {
+  if (windowClient().getQueryCache().find({ queryKey: qk.labelsSummary(), exact: true })) refreshWhenShown(qk.labelsSummary());
+  // The Labels box's page shown now is read again; every other kept page is marked stale (asked when shown again).
+  windowClient().getQueryCache().findAll({ queryKey: ['labels', 'list'] }).forEach(query => {
+    if (query.getObserversCount() > 0) followKept(query.queryKey);
+    else void windowClient().invalidateQueries({ queryKey: query.queryKey, exact: true, refetchType: 'none' });
+  });
+}
+
 /** `labels_changed`: the last shown page's markers (no Pricing call while it is away), and every other shown marker key. */
 function labelsChanged(event: LabelsChanged): void {
   const pageKey = shownLabels.length > 0 ? qk.labelsStatus(shownLabels) : null;
@@ -154,14 +205,24 @@ function labelsChanged(event: LabelsChanged): void {
 }
 
 /** IA8: the key's follower (made at its first change): one read in flight, one more after it. */
-function follow(key: QueryKey): void {
+function follow(key: QueryKey, read: (key: QueryKey) => Promise<void> = refetch): void {
   const hash = JSON.stringify(key);
   let follower = followers.get(hash);
   if (!follower) {
-    follower = revisionedLoad(() => refetch(key));
+    follower = revisionedLoad(() => read(key));
     followers.set(hash, follower);
   }
   follower.offer(undefined);
+}
+
+/**
+ * CR30: reads a kept key again with its own query function, whether a part shows it, keeps it without reading itself
+ * (the Labels box asks its pages itself) or nothing shows it.
+ */
+function readAgain(key: QueryKey): Promise<void> {
+  const query = windowClient().getQueryCache().find({ queryKey: key, exact: true });
+  if (!query || typeof query.options.queryFn !== 'function') return Promise.resolve();
+  return query.fetch().then(() => undefined, () => undefined);
 }
 
 /** KS3, KS5: a change of session `s` (its revision, or its research): its kept Details answers are read again. */
@@ -208,17 +269,31 @@ export function ensureWindowBridge(): void {
   }));
   subscribe(() => onCameraStatus(status => writeOver<CameraStatus>(qk.cameraStatus(), status)));
   // The message carries the session's whole undo/redo state (what `history_get` would answer): written when kept.
+  // CR30 (QC3, IA8): a publish's progress: its activity read again (one in flight, one after).
+  subscribe(() => onPublishProgress(event => followKept(qk.publishActivity(event.session_id))));
   subscribe(() => onHistoryChanged(event => {
     const key = qk.history(event.session_id);
     if (windowClient().getQueryCache().find({ queryKey: key, exact: true })) writeOver(key, { undo: event.undo, redo: event.redo });
   }));
   // The message is the whole waiting fingerprint (what `camera_fingerprint_pending` read would answer): written.
   subscribe(() => onFingerprintPending(pending => writeOver(qk.fingerprint(), pending)));
-  subscribe(() => onConversationsChanged(() => void refetch(qk.conversationBadges())));
-  subscribe(() => onLabelsChanged(labelsChanged));
+  // CR30: every kept key of the conversations (badges, lists, counts, threads, attachable photos, Pricing's settings:
+  // the message also says the Pricing connection changed), read again, one read in flight and one after per key.
+  subscribe(() => onConversationsChanged(() => {
+    windowClient().getQueryCache().findAll({ queryKey: ['conversations'] }).forEach(query => followKept(query.queryKey));
+  }));
+  subscribe(() => onLabelsChanged(event => {
+    labelsChanged(event);
+    labelsDataChanged();
+  }));
   subscribe(() => onPictureReady(pictureReady));
   subscribe(() => onIllustrationsChanged(drawingsChanged));
-  subscribe(() => onResearchChanged(detailsChanged));
+  subscribe(() => onResearchChanged(sessionId => {
+    detailsChanged(sessionId);
+    previewsChanged(sessionId);
+    // CR30 (QC3): AI spending: read now while shown, else when it is shown again.
+    void windowClient().invalidateQueries({ queryKey: qk.spending(), exact: true, refetchType: 'active' });
+  }));
   stops.push(onAnyRevision(sessionId => {
     detailsChanged(sessionId);
     sessionChanged(sessionId);
@@ -230,6 +305,9 @@ export function stopWindowBridge(): void {
   shownPage = null;
   shownLabels = [];
   labelsRefreshed = null;
+  if (labelsTimer !== null) clearTimeout(labelsTimer);
+  labelsTimer = null;
+  labelsPending = false;
   if (!started) return;
   started = false;
   const ending = subscriptions;
