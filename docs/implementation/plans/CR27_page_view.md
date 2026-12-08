@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR27 — The page view (changelog E13 (6); book 06 §Page view)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-08, codex: U1 and U2 checkpointed; 3 Rust CR27 tests, 15 UI CR27 tests and 219 workspace UI tests pass; full gate has three unrelated Vision model failures and one isolated UI flake)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -211,3 +211,5 @@ On the work Mac.
 4. Turn the page view on, quit the app and open it again: the page view is still on, in every session.
 
 ## Review log
+
+- 2026-12-08, codex implement r1: U1 `page_photos` reads the existing `split`/`frozen_main` derivation and exposes it through `publish_page_photos` and the generated TypeScript binding. U2 adds the remembered G/button toggle, two-column framed gallery cells (including split halves), doubled panel width, view-only stage click, and guide updates. Assumptions: `LayoutGrid` for the toggle; existing spacing token for cell gaps; CSS-composed halves derived from `splitHalves(pixelRect(...))`; a stored page preference is ignored while Unassigned is open and resumes in a normal session. No implementation deviations. Unit checkpoints `c384023a` (U1), `05779530` (U2). CR27 targeted tests and all 219 workspace UI tests pass. Closing gate: build, Clippy, fmt, typecheck pass. Full Rust suite stops in `psm-illustrate` at three Vision cutout tests because macOS cannot load its `/System/Library/Frameworks/Vision.framework` ANE model (the same errors on isolated reruns); `npm test` has one `cr15_quick_readers` failure under full load, then its file passes alone (2/2). No Capture One, camera, Shopify or network calls were made.
