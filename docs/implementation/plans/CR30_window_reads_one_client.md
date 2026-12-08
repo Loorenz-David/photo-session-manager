@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR30 — The window reads one client (changelog E14, third amendment; book 11 rule 7 "All of the window's data, one understanding")
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-09, codex: implement r1; checkpoints `b20614a4`, `b7afa6ae`, `8033ebbb`, `9f1fbffe`; closing gate green: build, cargo test, clippy, fmt, typecheck, vitest 264 files / 1914 tests; 39 rows each with a boundary test; handoff `handoffs/implementer/handoff_CR30_window_reads_one_client_implement_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -319,3 +319,39 @@ On the work Mac.
 5. The camera dot and Settings → Camera always agree.
 
 ## Review log
+
+### 2026-12-09 — implement r1 (Claude Opus, as the implementer)
+**Built.** U1 (`b20614a4`): `lib/query/reads.ts` (every read of the window as the query options of its key;
+`freshRead`, `keptOrRead`, `activeSessionSwitched`); the sessions lists, rows, active session, integration, camera
+status / FTP address / take-back / support / password / fingerprint, history, the remote item, a drawing's points, the
+page view read by key; the bridge gains lists + active session + notifications on any session change, `publishPage`,
+`remote`, previews on a revision, `camera_status_changed`, `history_changed`, `camera_fingerprint_pending`, `picture_ready`
+kind `remote`; activate/deactivate write `qk.activeSession()`; `ConflictList` reads the kept session view. U2
+(`b7afa6ae`): conversations (list, counts, thread, attachable, Pricing's settings) by key, `useConversationsChanged`
+became a bridge entry; the Labels box's pages and the Sessions page's labels number by key (MC-L1.6's throttle in the
+bridge, leading + one trailing); spending, the publish preview and activity by key. U3 (`8033ebbb`): settings, styles,
+storage, retention, health (`refetchOnMount: 'always'`), app paths, templates / template / sets / comparisons, the
+dimension guide family, illustrator, phone, writer, research keys, definitions, presets, stock, helper log and the
+search window's reads go through `lib/query`; a save's answer is written to its key (`writeAnswer`), a list it changed
+invalidated (`writeChanged`); template writes call `templateWritten()`; the template editor publishes
+`qk.shown('template:<id>')` ("Add without a photo" now predicted); `usePageData` removed. U4 (`9f1fbffe`):
+`lib/query/readGuard.ts` (`classify`, `readsAround`, `CLASSES`, `ALLOW`) and `cr30_read_guard.test.ts`; CR29's
+remaining direct reads (Sessions page, badges, research status/overview, writer status, item types, the workspace's
+views, the drawings field pill) and `ProductNote`'s moved into `reads.ts`; guide 02, 04, 05.
+**Assumptions.** Keys hold the read's own arguments: `qk.template(itemType)`, `qk.points(illustrationId)`,
+`qk.publishActivity(s)`, `qk.savedPages(item)`; `qk.activeSession()` holds `{ id } | null`. Reads the Mac changes
+without a message are kept per key but read fresh at each open (`freshRead`: writer settings, research keys, pairings,
+phone server, stock default and the item's stock, presets, the dimension guide, rule fields and keys, the helper log,
+typed searches). The polls stay polls (`refetchInterval`: take-back 1 s, FTP address, storage 5 s / 30 s, Pricing
+10 s, publish activity 1 s). C1(c) "the popover's label" = the header's publish label; C9(b) is Storage's own save
+(`setMinFreeGb` answers `Storage`); C10(c)'s write is a card's Split (`setPresets`). Settings' form takes a newer kept
+answer only while it holds no unsaved change.
+**Deviations.** `test/setup.ts`: TanStack's notifications flushed on a microtask (inside `act`). QC3:
+`history_changed` and `camera_fingerprint_pending` write their payload (the message is the whole answer) instead of a
+refetch. QC8: `writerNote` filed READ (a read the list missed) and read through `lib/query`; one `ALLOW` entry beside
+QC8's starting one: `illustrationsCache.ts illustrationsList` (the drawings key's own loader). Extra test files beside
+their parts' suites: `shell/cr30_active_session`, `workspace/cr30_page_view_kept`, `search/cr30_search_window_client`,
+`form/cr30_definitions_once`. CR29 files edited in U4 (listed above). Re-derived tests: `p51_camera_dot` (3 ×),
+`c3_composer` c21d, `c1_pricing_settings` c20e/c20g, `a28_test_feedback` A28(d), `cr1_spending` c8a/c8c,
+`id3_illustrator_section` c12a/c13b, `p18_pending_state` C2(a), `a12_search_window` saved pages.
+
