@@ -71,7 +71,8 @@ pub fn cutout(path: &str) -> Result<Vec<Instance>, String> {
         let all = unsafe { obs.allInstances() };
         let mut instances = Vec::new();
         let mut index = all.firstIndex();
-        while index != usize::MAX {
+        // NSIndexSet answers NSNotFound (NSIntegerMax) past the last index.
+        while index < isize::MAX as usize {
             let set = NSIndexSet::indexSetWithIndex(index);
             let scaled = unsafe {
                 obs.generateScaledMaskForImageForInstances_fromRequestHandler_error(&set, &handler)
@@ -133,7 +134,7 @@ impl crate::cutout::Cutout for VisionCutout {
                 "no foreground found".into(),
             ));
         };
-        let refined = crate::refine::refine(&rgb, &chosen.soft, b.width().max(b.height()));
+        let refined = crate::refine::refine(&rgb, &chosen.mask, b.width().max(b.height()));
         Ok(crate::cutout::Cut {
             mask: crate::mask::Mask::from_gray(&refined.mask),
             by: choice.by,

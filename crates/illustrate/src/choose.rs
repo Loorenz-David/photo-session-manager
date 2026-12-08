@@ -169,15 +169,18 @@ mod tests {
             b.set(x, 0, true);
         }
         assert_eq!(choose(&[a.clone(), b.clone()], &frame()).unwrap().index, 1);
-        for x in 4..12 {
+        // 81 inside of 90: share 0.90, outside the 0.05 band.
+        for x in 4..9 {
             b.set(x, 0, true);
         }
         assert_eq!(choose(&[a, b], &frame()).unwrap().index, 0);
     }
     #[test]
     fn ic4_c1d_outside_never_wins() {
+        // A: the largest, every pixel centre left of x = 0.30 (wholly outside).
+        // B: small, rows 60..64 of 60..69 inside (share 0.5, partly inside).
         let a = rect(0, 0, 29, 99);
-        let b = rect(40, 35, 60, 55);
+        let b = rect(30, 60, 39, 69);
         assert_eq!(choose(&[a.clone(), b], &frame()).unwrap().index, 1);
         assert_eq!(choose(&[a], &frame()), None);
     }
@@ -216,7 +219,7 @@ mod tests {
             frame: None,
         };
         assert_eq!(
-            choose(&[rect(20, 45, 41, 55), rect(55, 45, 65, 55)], &h)
+            choose(&[rect(20, 45, 42, 55), rect(55, 45, 65, 55)], &h)
                 .unwrap()
                 .index,
             1
