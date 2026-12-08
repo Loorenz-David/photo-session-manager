@@ -1143,3 +1143,90 @@ pub fn sha_in_use(conn: &Connection, sha: &str) -> Result<bool> {
     )
     .map_err(db)
 }
+
+// IC4 (master plan illustrator §5 TP1): the photographer's tap on the piece, one per photo.
+
+/// A stored tap: where on the photo (0..1 of the whole, unturned preview) and the composition
+/// revision it was made on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PieceTap {
+    pub x: f64,
+    pub y: f64,
+    pub composition_rev: i64,
+}
+
+/// The photo's stored tap, valid or not.
+pub fn piece_tap(conn: &Connection, photo_id: i64) -> Result<Option<PieceTap>> {
+    conn.query_row(
+        "SELECT x,y,composition_rev FROM illustration_taps WHERE photo_id=?1",
+        [photo_id],
+        |r| {
+            Ok(PieceTap {
+                x: r.get(0)?,
+                y: r.get(1)?,
+                composition_rev: r.get(2)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(db)
+}
+
+/// TP1/TP2: stores the photo's tap; a new tap replaces the earlier one.
+pub fn put_piece_tap(conn: &Connection, photo_id: i64, tap: PieceTap, now_ms: i64) -> Result<()> {
+    conn.execute(
+        "INSERT INTO illustration_taps(photo_id,x,y,composition_rev,tapped_at) \
+         VALUES (?1,?2,?3,?4,?5) ON CONFLICT(photo_id) DO UPDATE SET x=excluded.x, \
+         y=excluded.y, composition_rev=excluded.composition_rev, tapped_at=excluded.tapped_at",
+        params![photo_id, tap.x, tap.y, tap.composition_rev, now_ms],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// TP3: the photo's tap while its revision is `composition_rev`; a tap of another revision is
+/// stale and deleted here.
+pub fn valid_piece_tap(
+    conn: &Connection,
+    photo_id: i64,
+    composition_rev: i64,
+) -> Result<Option<PieceTap>> {
+    conn.execute(
+        "DELETE FROM illustration_taps WHERE photo_id=?1 AND composition_rev!=?2",
+        params![photo_id, composition_rev],
+    )
+    .map_err(db)?;
+    piece_tap(conn, photo_id)
+}
+
+/// The photo's composition revision (0 without a composition row).
+pub fn composition_rev(conn: &Connection, photo_id: i64) -> Result<i64> {
+    Ok(conn
+        .query_row(
+            "SELECT revision FROM compositions WHERE photo_id=?1",
+            [photo_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?
+        .unwrap_or(0))
+}
+
+/// TP3: the valid taps of a session's photos, by photo.
+pub fn session_piece_taps(
+    conn: &Connection,
+    session_id: i64,
+) -> Result<std::collections::HashMap<i64, (f64, f64)>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT t.photo_id,t.x,t.y FROM illustration_taps t \
+             JOIN photos p ON p.id=t.photo_id \
+             LEFT JOIN compositions c ON c.photo_id=t.photo_id \
+             WHERE p.session_id=?1 AND COALESCE(c.revision,0)=t.composition_rev",
+        )
+        .map_err(db)?;
+    let rows = stmt
+        .query_map([session_id], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))
+        .map_err(db)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(db)
+}

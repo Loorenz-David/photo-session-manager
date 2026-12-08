@@ -15,9 +15,14 @@ use psm_core::{
     },
     events::AppEvent,
 };
+use psm_core::{
+    domain::composition::Frame, mechanisms::composition::source_box, ports::store::StoreTx,
+};
 use psm_illustrate::{
     backstop::{IOU_MIN, iou_by_box},
+    choose::{ChosenBy, CutHint, NormBox},
     code_drawing::code_drawing,
+    error::IllustrateError,
     mask::Mask,
     ports::{
         CHECK_INSTRUCTION, CheckAnswer, SPOTS_INSTRUCTION, SpotAnswer, spots_input_text,
@@ -43,6 +48,9 @@ use crate::{
     stages::{Ctx, ExecuteOutcome, Flow, Work, step},
     store::{self, OutputRow, RunRow},
 };
+
+/// PC5: the version of the rule that chooses the piece; part of the cut-out unit's identity.
+pub const PIECE_RULE: u32 = 1;
 
 /// The `result` unit's key (stage `spots`).
 pub const RESULT_UNIT: &str = "result";
@@ -143,6 +151,12 @@ fn commit(output: Json, summary: &str, stage: Stage) -> Result<Work> {
     })
 }
 
+/// PC6: why the cut-out unit kept no object.
+enum NoCut {
+    NothingInFrame(u32),
+    Other(String),
+}
+
 /// One styled attempt's outputs.
 struct Attempt {
     png: Option<String>,
@@ -187,38 +201,94 @@ impl Runner<'_> {
         self.ctx.run.id
     }
 
+    /// PC4–PC6, TP3: the photo's framing (in whole-photo fractions) and its valid tap decide
+    /// which object is cut out; the unit's identity carries both and the rule, so a changed
+    /// framing or tap is never answered from an earlier run's choice.
     fn cutout(&self) -> Result<Option<Mask>> {
         let svc = self.ctx.svc;
-        let output = committed(self.ctx.unit(
-            Stage::Style,
-            "cutout",
-            json!({"photo": self.job.photo_id}),
-            |_| {
-                let copy = svc
-                    .images
-                    .render_whole(self.job.photo_id, self.run_id(), 2048);
-                let output = match copy {
-                    Err(error) => json!({"mask": null, "error": error.to_string()}),
-                    Ok(copy) => match svc
-                        .cutout
-                        .cut(copy.path(), &psm_illustrate::choose::CutHint::default())
-                    {
-                        Ok(cut) => json!({"mask": svc.files.put(&mask_png(&cut.mask)?)?}),
-                        Err(error) => json!({"mask": null, "error": error.to_string()}),
-                    },
-                };
-                log_stage(
-                    self.run_id(),
-                    "cutout",
-                    if output["mask"].is_null() {
-                        "failed"
-                    } else {
-                        "ok"
-                    },
-                );
-                commit(output, "cut out the piece", Stage::Style)
-            },
-        )?);
+        let photo_id = self.job.photo_id;
+        let (composition, tap) = svc.store.research_transaction(|tx| {
+            let composition = tx.composition(photo_id)?;
+            let tap = store::valid_piece_tap(tx.conn(), photo_id, composition.revision)?;
+            Ok((composition, tap))
+        })?;
+        let identity = json!({
+            "photo": photo_id,
+            "framing": composition.revision,
+            // A unit's identity holds no float (MA fingerprint rule): the tap in millionths.
+            "tap": tap.map(|t| [(t.x * 1e6).round() as i64, (t.y * 1e6).round() as i64]),
+            "rule": PIECE_RULE,
+        });
+        let output = committed(self.ctx.unit(Stage::Style, "cutout", identity, |_| {
+            let copy = svc.images.render_whole(photo_id, self.run_id(), 2048);
+            let cut = copy
+                .map_err(|e| NoCut::Other(e.to_string()))
+                .and_then(|copy| {
+                    let (w, h) = image::image_dimensions(copy.path())
+                        .map_err(|e| NoCut::Other(e.to_string()))?;
+                    let frame = composition.values().map(|values| {
+                        let b = source_box(
+                            &values,
+                            Frame {
+                                w: i64::from(w),
+                                h: i64::from(h),
+                            },
+                        );
+                        NormBox {
+                            x0: b.x,
+                            y0: b.y,
+                            x1: b.x + b.w,
+                            y1: b.y + b.h,
+                        }
+                    });
+                    let hint = CutHint {
+                        frame,
+                        tap: tap.map(|t| (t.x, t.y)),
+                    };
+                    svc.cutout
+                        .cut(copy.path(), &hint)
+                        .map_err(|error| match error {
+                            IllustrateError::NothingInFrame { seen } => NoCut::NothingInFrame(seen),
+                            other => NoCut::Other(other.to_string()),
+                        })
+                });
+            let (output, summary) = match cut {
+                Ok(cut) => {
+                    let by = store::name_of(&cut.by);
+                    let kept = match cut.by {
+                        ChosenBy::Framing => "kept the object inside the framing",
+                        ChosenBy::Photo => "kept the object nearest the photo's centre",
+                        ChosenBy::Tap => "kept the object you tapped",
+                    };
+                    (
+                        json!({"mask": svc.files.put(&mask_png(&cut.mask)?)?, "by": by,
+                               "seen": cut.seen}),
+                        format!("Cut out the piece: {kept} ({} seen)", cut.seen),
+                    )
+                }
+                Err(NoCut::NothingInFrame(seen)) => {
+                    let text = IllustrateError::NothingInFrame { seen }.to_string();
+                    (
+                        json!({"mask": null, "by": null, "seen": seen, "error": text}),
+                        format!("Cut out the piece: {text}"),
+                    )
+                }
+                Err(NoCut::Other(error)) => (
+                    json!({"mask": null, "by": null, "seen": 0, "error": error}),
+                    format!("Cut out the piece: {error}"),
+                ),
+            };
+            log_stage(
+                self.run_id(),
+                "cutout",
+                if output["mask"].is_null() {
+                    "failed"
+                } else {
+                    "ok"
+                },
+            );
+            commit(output, &summary, Stage::Style)
+        })?);
         match output["mask"].as_str() {
             Some(sha) => {
                 let bytes = std::fs::read(svc.files.path(sha))

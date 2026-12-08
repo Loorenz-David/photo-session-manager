@@ -37,6 +37,8 @@ pub struct IllustrationCard {
     /// ID3: why the drawing was made by code instead of the style ("Drawn without style — …"),
     /// `None` for a styled drawing.
     pub style_note: Option<String>,
+    /// IC4 (TP3): the valid tap on the source photo (0..1 of the whole, unturned preview).
+    pub piece_tap: Option<(f64, f64)>,
 }
 
 /// The strip of one session (IS1). No card: the strip is not shown.
@@ -115,6 +117,8 @@ pub trait IllustratorApi: Send + Sync {
     fn points_set(&self, id: i64, line_id: i64, a: (f64, f64), b: (f64, f64)) -> Result<()>;
     fn points_reset(&self, id: i64, line_id: i64) -> Result<()>;
     fn send_back(&self, id: i64, note: &str) -> Result<()>;
+    /// IC4 (TP2, IS9): redraw from the object at `(x, y)` on the source photo, as a correction.
+    fn tap_piece(&self, id: i64, x: f64, y: f64, note: Option<String>) -> Result<()>;
     fn keep_as_guide(&self, id: i64, replace: bool) -> Result<KeepResult>;
     fn render(&self, id: i64, highlight: Option<i64>, numbers: bool) -> Result<PathBuf>;
     fn reference_render(&self, view_id: i64, highlight: Option<i64>) -> Result<PathBuf>;

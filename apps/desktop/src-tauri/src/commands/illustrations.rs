@@ -73,6 +73,11 @@ pub struct IllustrationCardDto {
     pub source_photo_id: Option<i64>,
     /// ID3: "Drawn without style — …" for a code drawing, else `None`.
     pub style_note: Option<String>,
+    /// IC4 (TP3): the photographer's valid tap on the source photo (0..1 of the whole photo);
+    /// absent when there is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub piece_tap: Option<PointDto>,
 }
 
 impl From<IllustrationCard> for IllustrationCardDto {
@@ -93,6 +98,7 @@ impl From<IllustrationCard> for IllustrationCardDto {
             max_corrections: c.max_corrections,
             source_photo_id: c.source_photo_id,
             style_note: c.style_note,
+            piece_tap: c.piece_tap.map(|(x, y)| PointDto { x, y }),
         }
     }
 }
@@ -389,6 +395,20 @@ pub async fn illustration_send_back(
     note: String,
 ) -> Result<(), CommandError> {
     blocking(&state, move |api| api.send_back(id.0, &note)).await
+}
+
+/// IC4 (TP2): redraw from the object at `(x, y)` on the source photo (0..1 of the whole photo),
+/// as a correction; the note is optional.
+#[tauri::command]
+#[specta::specta]
+pub async fn illustration_tap_piece(
+    state: State<'_, AppState>,
+    id: CommandId,
+    x: f64,
+    y: f64,
+    note: Option<String>,
+) -> Result<(), CommandError> {
+    blocking(&state, move |api| api.tap_piece(id.0, x, y, note)).await
 }
 
 #[tauri::command]

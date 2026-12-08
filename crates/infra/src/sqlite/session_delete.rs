@@ -95,6 +95,15 @@ pub fn delete_illustration_rows(conn: &Connection, sessions: &[i64]) -> Result<V
         )
         .map_err(db)?;
     }
+    // IC4 (KG.3 amended, TP1): the photographer's taps on the sessions' photos go with them.
+    if table_exists(conn, "illustration_taps")? {
+        conn.execute(
+            "DELETE FROM illustration_taps WHERE photo_id IN (SELECT id FROM photos WHERE \
+             session_id IN (SELECT value FROM json_each(?1)))",
+            [&sessions],
+        )
+        .map_err(db)?;
+    }
     for table in ["illustrations", "illustration_drawings"] {
         conn.execute(
             &format!("DELETE FROM {table} WHERE session_id IN (SELECT value FROM json_each(?1))"),

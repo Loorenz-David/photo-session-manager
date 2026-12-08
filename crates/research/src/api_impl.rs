@@ -392,6 +392,10 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
         self.illustration_send_back(id, note)
     }
 
+    fn tap_piece(&self, id: i64, x: f64, y: f64, note: Option<String>) -> Result<()> {
+        self.illustration_tap_piece(id, x, y, note.as_deref())
+    }
+
     fn keep_as_guide(&self, id: i64, replace: bool) -> Result<crate::illustrator::api::KeepResult> {
         self.illustration_keep_as_guide(id, replace)
     }

@@ -90,10 +90,23 @@ impl ResearchService {
         item_id: i64,
         job: IllustratorJob,
     ) -> Result<Option<i64>> {
+        self.queue_illustrate_with(session_id, item_id, job, |_| Ok(()))
+    }
+
+    /// `queue_illustrate` with `also` written in the same transaction, whether or not the run
+    /// is queued (IC4 TP2: the tap is stored with its run).
+    pub(crate) fn queue_illustrate_with(
+        &self,
+        session_id: i64,
+        item_id: i64,
+        job: IllustratorJob,
+        also: impl FnOnce(&rusqlite::Connection) -> Result<()>,
+    ) -> Result<Option<i64>> {
         let now = self.clock.now_ms();
         let snapshot = json!({ SNAPSHOT_KEY: job }).to_string();
         let id = self.store.research_transaction(|tx| {
             let conn = tx.conn();
+            also(conn)?;
             let busy = store::illustrate_runs(conn, None)?.into_iter().any(|r| {
                 r.item_id == item_id
                     && matches!(r.state, RunState::Queued | RunState::Running)

@@ -3431,6 +3431,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::illustrations::illustration_points_set,
         commands::illustrations::illustration_points_reset,
         commands::illustrations::illustration_send_back,
+        commands::illustrations::illustration_tap_piece,
         commands::illustrations::illustration_keep_as_guide,
         commands::illustrations::illustration_render,
         commands::illustrations::illustrator_settings_get,
@@ -5709,6 +5710,7 @@ mod w1_writer_command_tests {
                 commands::illustrations::illustration_points_set,
                 commands::illustrations::illustration_points_reset,
                 commands::illustrations::illustration_send_back,
+                commands::illustrations::illustration_tap_piece,
                 commands::illustrations::illustration_keep_as_guide,
                 commands::illustrations::illustration_render,
                 commands::illustrations::illustrator_settings_get,
@@ -5963,6 +5965,42 @@ mod w1_writer_command_tests {
             "queued: CommandId[]",
             "session_id: CommandId",
             "reason: string",
+        ] {
+            assert!(bindings.contains(expected), "missing {expected}");
+        }
+    }
+
+    /// IC4·C8(c) (TP2, §4.6 E13, HD5): the tap command answers `research_unavailable` without
+    /// the engine; the bindings carry the command and the card's `piece_tap`.
+    #[test]
+    fn ic4_c8c_tap_piece_without_engine_and_bindings() {
+        let a = psm_testkit::TestApp::with_research().unwrap();
+        let psm_testkit::TestApp {
+            dir: _dir, mut app, ..
+        } = a;
+        app.research = None;
+        app.illustrator = None;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::illustrations::illustration_tap_piece,
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        let error = call(
+            &w,
+            "illustration_tap_piece",
+            json!({"id": 1, "x": 0.1, "y": 0.8, "note": null}),
+        )
+        .unwrap_err();
+        assert_eq!(error["code"], "research_unavailable", "{error}");
+        let bindings = include_str!("../../src/services/bindings.ts");
+        for expected in [
+            "illustrationTapPiece: (id: CommandId, x: number | null, y: number | null, note: string | null)",
+            "piece_tap?: PointDto | null",
         ] {
             assert!(bindings.contains(expected), "missing {expected}");
         }

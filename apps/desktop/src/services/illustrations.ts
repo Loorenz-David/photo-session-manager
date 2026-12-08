@@ -60,6 +60,10 @@ export async function illustrationPointsGet(id: number): Promise<PlaceView> {
 export async function illustrationSendBack(id: number, note: string): Promise<void> {
   unwrap(await commands.illustrationSendBack(id, note));
 }
+/** IC4 (TP2): redraw from the object at (x, y) of the whole photo (0..1), as a correction; the note is optional. */
+export async function illustrationTapPiece(id: number, x: number, y: number, note: string | null): Promise<void> {
+  unwrap(await commands.illustrationTapPiece(id, x, y, note));
+}
 export async function illustrationKeepAsGuide(id: number, replace: boolean): Promise<KeepResult> {
   return unwrap(await commands.illustrationKeepAsGuide(id, replace));
 }

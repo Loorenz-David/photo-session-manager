@@ -390,7 +390,7 @@ impl ResearchService {
         };
         let guide = self.guide_of_session(session_id)?;
         empty.item_type = guide.item_type.clone();
-        let (rows, open, drawings) = self.store.research_transaction(|tx| {
+        let (rows, open, drawings, taps) = self.store.research_transaction(|tx| {
             let conn = tx.conn();
             let rows = store::illustrations(conn, session_id)?;
             let mut drawings = HashMap::new();
@@ -401,7 +401,9 @@ impl ResearchService {
                     drawings.insert(id, d);
                 }
             }
-            Ok((rows, open_runs(conn, Some(session_id))?, drawings))
+            // TP3: the valid taps of the session's photos (a stale one is not shown).
+            let taps = store::session_piece_taps(conn, session_id)?;
+            Ok((rows, open_runs(conn, Some(session_id))?, drawings, taps))
         })?;
         if guide.views.is_empty() && rows.is_empty() {
             return Ok(empty);
@@ -470,6 +472,7 @@ impl ResearchService {
                 style_note: drawing
                     .filter(|d| d.source == DrawingSource::Code)
                     .and_then(|d| d.reason.clone()),
+                piece_tap: photo.and_then(|p| taps.get(&p).copied()),
             });
         }
         Ok(IllustrationsView {
@@ -859,6 +862,55 @@ impl ResearchService {
                 note: Some(note.to_owned()),
             },
         )?;
+        Ok(())
+    }
+
+    /// TP2 (IS9): refused as Send back is; stores the tap (clamped to 0..1) for the drawing's
+    /// source photo at its composition revision and queues a `correct` run with the note (blank
+    /// = none), in one transaction, under DI5.8's count.
+    pub fn illustration_tap_piece(
+        &self,
+        id: i64,
+        x: f64,
+        y: f64,
+        note: Option<&str>,
+    ) -> Result<()> {
+        let row = self.illustration_row(id)?;
+        if row.state == IllustrationState::Removed {
+            return Err(refused());
+        }
+        let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
+        let max = self.illustrator_settings().max_corrections;
+        if self.corrections_today(row.item_id, drawing.source_photo_id)? >= max {
+            return Err(Error::CorrectionLimit);
+        }
+        let photo = drawing.source_photo_id;
+        let clamp = |v: f64| if v.is_nan() { 0.0 } else { v.clamp(0.0, 1.0) };
+        let now = self.clock.now_ms();
+        let note = note.map(str::trim).filter(|n| !n.is_empty());
+        self.queue_illustrate_with(
+            row.session_id,
+            row.item_id,
+            IllustratorJob {
+                photo_id: photo,
+                kind: RunKind::Correct,
+                note: note.map(str::to_owned),
+            },
+            |conn| {
+                let composition_rev = store::composition_rev(conn, photo)?;
+                store::put_piece_tap(
+                    conn,
+                    photo,
+                    store::PieceTap {
+                        x: clamp(x),
+                        y: clamp(y),
+                        composition_rev,
+                    },
+                    now,
+                )
+            },
+        )?;
+        self.illustrations_changed(row.session_id);
         Ok(())
     }
 

@@ -342,6 +342,11 @@ fn c1a_open_creates_all_domain_columns() {
                 "updated_at",
             ],
         ),
+        // IC4 (`ensure_illustrator_tables`, TP1): the photographer's tap on the piece, per photo.
+        (
+            "illustration_taps",
+            &["photo_id", "x", "y", "composition_rev", "tapped_at"],
+        ),
         (
             "publish_runs",
             &[

@@ -271,6 +271,11 @@ export const commands = {
 	illustrationPointsSet: (id: CommandId, lineId: CommandId, a: PointDto, b: PointDto) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_set", { id, lineId, a, b })),
 	illustrationPointsReset: (id: CommandId, lineId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_reset", { id, lineId })),
 	illustrationSendBack: (id: CommandId, note: string) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_send_back", { id, note })),
+	/**
+	 *  IC4 (TP2): redraw from the object at `(x, y)` on the source photo (0..1 of the whole photo),
+	 *  as a correction; the note is optional.
+	 */
+	illustrationTapPiece: (id: CommandId, x: number | null, y: number | null, note: string | null) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_tap_piece", { id, x, y, note })),
 	illustrationKeepAsGuide: (id: CommandId, replace: boolean) => typedError<KeepResultDto, CommandError>(__TAURI_INVOKE("illustration_keep_as_guide", { id, replace })),
 	/**
 	 *  The drawing with its lines (the `highlight` line in the highlight colour, numbers only with
@@ -1766,6 +1771,11 @@ export type IllustrationCardDto_Deserialize = {
 	source_photo_id?: number | null,
 	/**  ID3: "Drawn without style — …" for a code drawing, else `None`. */
 	style_note?: string | null,
+	/**
+	 *  IC4 (TP3): the photographer's valid tap on the source photo (0..1 of the whole photo);
+	 *  absent when there is none.
+	 */
+	piece_tap?: PointDto | null,
 };
 
 /**  One card of the strip (IS1). */
@@ -1794,6 +1804,11 @@ export type IllustrationCardDto_Serialize = {
 	source_photo_id: number | null,
 	/**  ID3: "Drawn without style — …" for a code drawing, else `None`. */
 	style_note: string | null,
+	/**
+	 *  IC4 (TP3): the photographer's valid tap on the source photo (0..1 of the whole photo);
+	 *  absent when there is none.
+	 */
+	piece_tap?: PointDto,
 };
 
 /**  The strip of one session (IS1): no card, no strip. */

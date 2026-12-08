@@ -131,6 +131,10 @@ pub fn ensure_illustrator_tables(conn: &Connection) -> rusqlite::Result<()> {
             role TEXT NOT NULL, webp_sha TEXT NOT NULL, external_id TEXT,
             upload_state TEXT NOT NULL, updated_at INTEGER NOT NULL,
             PRIMARY KEY(illustration_id, integration, webp_sha)
+        );
+        CREATE TABLE IF NOT EXISTS illustration_taps (
+            photo_id INTEGER PRIMARY KEY, x REAL NOT NULL, y REAL NOT NULL,
+            composition_rev INTEGER NOT NULL, tapped_at INTEGER NOT NULL
         );",
     )?;
     // ID4 (PB.3): the drawings a confirmed publish sends, `[{illustration_id, webp_sha}]`.
