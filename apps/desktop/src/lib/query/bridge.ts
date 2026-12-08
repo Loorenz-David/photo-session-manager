@@ -11,14 +11,15 @@
  * | `labels_changed {product_ids, access}` | the last shown page's `labelsStatus` key (without refresh while the page is away); every other shown `labelsStatus` key | read again (refresh = `access` while shown, MC-L3.7) |
  * | `picture_ready` | kind `cover` → `covers()`; kind `search` → `searchPictures()` | the map gains the path |
  * | `illustrations_changed {s}` | `drawings(s)` | marked stale; read again now (the newest read wins, DS1) while a strip shows it |
+ * | `session_rev {s, rev}`, `research_changed {s}` | the kept `form` keys with `meta.session = s`, `researchStatus(s)`, `writerStatus(s)` | read again through one `revisionedLoad` per key (one read in flight, one after; the form has no revision of its own, so each change during a read asks one more after it) |
  */
 import type { QueryKey } from '@tanstack/react-query';
 import type { UnlistenFn } from '@tauri-apps/api/event';
-import { onConversationsChanged, onLabelsChanged, onPictureReady, onSessionsChanged, type LabelsChanged, type PictureReady } from '@/services/events';
+import { onConversationsChanged, onLabelsChanged, onPictureReady, onResearchChanged, onSessionsChanged, type LabelsChanged, type PictureReady } from '@/services/events';
 import { onIllustrationsChanged } from '@/services/illustrations';
 import { labelsStatus, type LabelsStatus } from '@/services/labels';
 import { refreshIllustrations } from '@/features/workspace/illustrationsCache';
-import { revisionedLoad } from '@/lib/instant/changes';
+import { onAnyRevision, revisionedLoad } from '@/lib/instant/changes';
 import { windowClient } from './client';
 import { qk } from './keys';
 
@@ -31,6 +32,8 @@ let shownPage: QueryKey | null = null;
 let shownLabels: readonly number[] = [];
 /** MC-L3.7: the ids of this window's last refreshing `labels_status` call. */
 let labelsRefreshed: string | null = null;
+/** IA8: one follower per kept key the bridge reads again (by the key's hash). */
+const followers = new Map<string, ReturnType<typeof revisionedLoad>>();
 
 /** One subscription; a window without the event (a test's mock without it) hears nothing of it. */
 function subscribe(start: () => Promise<UnlistenFn>): void {
@@ -95,6 +98,27 @@ function labelsChanged(event: LabelsChanged): void {
   }
 }
 
+/** IA8: the key's follower (made at its first change): one read in flight, one more after it. */
+function follow(key: QueryKey): void {
+  const hash = JSON.stringify(key);
+  let follower = followers.get(hash);
+  if (!follower) {
+    follower = revisionedLoad(() => refetch(key));
+    followers.set(hash, follower);
+  }
+  follower.offer(undefined);
+}
+
+/** KS3, KS5: a change of session `s` (its revision, or its research): its kept Details answers are read again. */
+function detailsChanged(sessionId: number): void {
+  const cache = windowClient().getQueryCache();
+  const kept = [
+    ...cache.findAll({ queryKey: ['form'] }).filter(query => (query.meta as { session?: number } | undefined)?.session === sessionId),
+    ...[qk.researchStatus(sessionId), qk.writerStatus(sessionId)].flatMap(key => cache.find({ queryKey: key, exact: true }) ?? []),
+  ];
+  kept.forEach(query => follow(query.queryKey));
+}
+
 /** `picture_ready`: the cover or the shop search result's picture joins its map. */
 function pictureReady(event: PictureReady): void {
   const client = windowClient();
@@ -123,6 +147,8 @@ export function ensureWindowBridge(): void {
   subscribe(() => onLabelsChanged(labelsChanged));
   subscribe(() => onPictureReady(pictureReady));
   subscribe(() => onIllustrationsChanged(drawingsChanged));
+  subscribe(() => onResearchChanged(detailsChanged));
+  stops.push(onAnyRevision(sessionId => detailsChanged(sessionId)));
 }
 
 /** Tests only (through `forgetViews()`): ends the subscriptions, so the next test's first hook starts them again. */
@@ -136,4 +162,6 @@ export function stopWindowBridge(): void {
   subscriptions = [];
   ending.forEach(subscription => void subscription.then(unlisten => unlisten?.()));
   stops.splice(0).forEach(stop => stop());
+  followers.forEach(follower => follower.stop());
+  followers.clear();
 }

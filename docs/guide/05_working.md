@@ -227,6 +227,11 @@ A new action the photographer makes follows the standard by default:
    leaves with what the prediction now refuses, and the subject is read again where the stored view may have moved.
 6. **A vitest with a never-resolving command**: the result shows at once, the call is made once with a request id,
    and a refusal puts the stored state back.
+7. **Reads and actions meet in the window's one client (CR29 KS2, QC5).** A screen reads its data with
+   `useWindowQuery` and a key of `lib/query/keys.ts` (`qk`), never its own cache; a change message refreshes that key
+   through `lib/query/bridge.ts` only. An action never writes the client from the UI: the lane's fold publishes the
+   shown result with `publishShown('<lane>', value)`, a part beside it reads it with `useShown('<lane>')`, and a
+   decision's answer lays itself over the kept read (`keepNewer` for a revisioned view).
 **Never instant (IA10):** publishing and its steps; export; research runs and their progress; the camera's capture
 (the phone keeps `taking` until the exposure; the Mac's "Take photo"); Capture One's own work (session switch, tags,
 renders, masters); the shop's reads and writes (SH1's read before the properties step); AI calls; deleting a session;

@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { skipToken } from '@tanstack/react-query';
+import { useWindowQuery } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
 import { MessageCircleQuestion, PenLine, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { ActionButton } from '@/components/ui/action-button';
@@ -8,27 +11,20 @@ import { MentionText, mentionPlainText } from '@/components/photo/PhotoMention';
 import { useFormPhotos } from './FormPhotos';
 
 /**
- * W3: the session's writer status (`writer_status`), re-read whenever `refresh` changes (the form passes its research
- * status, which it re-reads on `research_changed` for the session: every writer change emits it) and on demand. Null
- * while the writer is not available (no engine, no session): nothing about the writer is shown.
+ * W3: the session's writer status (`writer_status`), and on demand. Null while the writer is not available (no engine,
+ * no session): nothing about the writer is shown. CR29 (KS5, QC3): kept in the window's client (`qk.writerStatus`),
+ * shown at once and read again at each open; the window's bridge reads it again on `research_changed` (every writer
+ * change emits it) and the session's revision, Details open or not.
  */
-export function useWriterStatus(sessionId: number | undefined, refresh?: unknown) {
-  const [status, setStatus] = useState<WriterStatus | null>(null);
-  const latest = useRef(0);
-  const reload = useCallback(async () => {
-    if (sessionId === undefined) return;
-    const mine = ++latest.current;
-    try {
-      const next = await writerStatus(sessionId);
-      if (mine === latest.current) setStatus(next);
-    } catch {
-      if (mine === latest.current) setStatus(null);
-    }
-  }, [sessionId]);
-  useEffect(() => {
-    void reload();
-  }, [reload, refresh]);
-  return { status, reload };
+export function useWriterStatus(sessionId: number | undefined) {
+  const query = useWindowQuery<WriterStatus>({
+    queryKey: qk.writerStatus(sessionId ?? -1),
+    queryFn: sessionId === undefined ? skipToken : async () => writerStatus(sessionId),
+    refetchOnMount: 'always',
+  });
+  const refetch = query.refetch;
+  const reload = useCallback(async () => { await refetch(); }, [refetch]);
+  return { status: sessionId === undefined ? null : query.data ?? null, reload };
 }
 
 /** The latest writer run is waiting or writing. */

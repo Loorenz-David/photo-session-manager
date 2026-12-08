@@ -3,6 +3,9 @@ import { toast } from 'sonner';
 import { ANSWERED_WITHOUT_REV, Lane, laneOf, registerLane } from '@/lib/instant/lane';
 import type { Pending } from '@/lib/instant/pending';
 import type { AttributeValue, Form, FormField } from '@/services/attributes';
+import { windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { publishShown } from '@/lib/query/shown';
 
 /**
  * CR17 IR (book 08A §7 (a) amendment 2026-12-01), on the instant standard since CR22 (book 11 "Instant actions, one
@@ -95,7 +98,7 @@ type FormAction = {
 /** The dialog showing the item's form, while one is open: where the lane's news goes. */
 type Owner = {
   changed: (pending: readonly Pending<FormAction>[]) => void;
-  answered: (action: FormAction, answer: unknown) => void;
+  answered: (action: FormAction) => void;
   refused: (action: FormAction) => void;
 };
 type Slot = { lane: Lane<FormAction>; owner: Owner | null };
@@ -109,7 +112,9 @@ function slotOf(itemId: number): Slot {
   slot.lane = new Lane<FormAction>(`form:${itemId}`, {
     send: async (action, requestId) => {
       const answer = await action.call(requestId);
-      slot.owner?.answered(action, answer);
+      // IA5 (a) by answer, CR29 KS5 (QC7): a decision's answer row becomes the kept form's field (the dialog open or not).
+      if (action.kind !== 'write') storeAnswer(itemId, action, answer);
+      slot.owner?.answered(action);
       action.done?.();
       return ANSWERED_WITHOUT_REV;
     },
@@ -133,14 +138,32 @@ function slotOf(itemId: number): Slot {
 const isRow = (answer: unknown): answer is AttributeValue => typeof answer === 'object' && answer !== null && 'provenance' in answer;
 
 /** `form` with the answered fields laid over it (each key's value as its answer stored it). */
-function withAnswers(form: Form | null, answers: ReadonlyMap<string, AttributeValue | null>): Form | null {
-  if (!form || answers.size === 0) return form;
+function withAnswers(form: Form, answers: ReadonlyMap<string, AttributeValue | null>): Form {
+  if (answers.size === 0) return form;
   return {
     ...form,
     groups: form.groups.map(group => (group.fields.some(field => answers.has(field.definition.key))
       ? { ...group, fields: group.fields.map(field => (answers.has(field.definition.key) ? { ...field, value: answers.get(field.definition.key)! } : field)) }
       : group)),
   };
+}
+
+/**
+ * A decision's answer laid over the kept form: a row answered is stored as it is; Clear and Accept all answer none, so
+ * the field is as the decision leaves it.
+ */
+function storeAnswer(itemId: number, action: FormAction, answer: unknown): void {
+  windowClient().setQueryData<Form>(qk.form(itemId), form => {
+    if (!form) return form;
+    const fields = new Map(form.groups.flatMap(group => group.fields).map(field => [field.definition.key, field]));
+    const rows = new Map<string, AttributeValue | null>();
+    for (const key of action.keys) {
+      const field = fields.get(key);
+      if (isRow(answer) && action.keys.length === 1) rows.set(key, answer);
+      else if (field && action.kind !== 'write') rows.set(key, decided(field, action.kind).value);
+    }
+    return withAnswers(form, rows);
+  });
 }
 
 /**
@@ -151,31 +174,17 @@ function withAnswers(form: Form | null, answers: ReadonlyMap<string, AttributeVa
 export function useReviewDecisions(itemId: number, form: Form | null, reload: () => Promise<unknown>) {
   const slot = slotOf(itemId);
   const [pending, setPending] = useState<readonly Pending<FormAction>[]>(() => slot.lane.pending);
-  /** The answered rows, laid over the form they were answered on (a later read of the form holds them). */
-  const [answers, setAnswers] = useState<{ form: Form | null; rows: ReadonlyMap<string, AttributeValue | null> }>({ form: null, rows: new Map() });
-  const stored = useMemo(() => withAnswers(form, answers.form === form ? answers.rows : new Map()), [form, answers]);
-  const storedRef = useRef(stored);
-  storedRef.current = stored;
-  const formRef = useRef(form);
-  formRef.current = form;
+  // CR29 (KS5, IA2): the stored part the lane folds over is the kept form (a decision's answer row is written into it);
+  // read from the client at each render, so an answer written there and the lane's settle show in the same render.
+  const stored = windowClient().getQueryData<Form>(qk.form(itemId)) ?? form;
   const reloadRef = useRef(reload);
   reloadRef.current = reload;
 
   useEffect(() => {
     const owner: Owner = {
       changed: setPending,
-      answered: (action, answer) => {
-        if (action.kind === 'write') { void reloadRef.current(); return; }
-        const fields = new Map((storedRef.current?.groups ?? []).flatMap(group => group.fields).map(field => [field.definition.key, field]));
-        const rows = new Map<string, AttributeValue | null>();
-        for (const key of action.keys) {
-          const field = fields.get(key);
-          // A row answered is stored as it is; Clear and Accept all answer none: the field as the decision leaves it.
-          if (isRow(answer) && action.keys.length === 1) rows.set(key, answer);
-          else if (field) rows.set(key, decided(field, action.kind).value);
-        }
-        const base = formRef.current;
-        setAnswers(current => ({ form: base, rows: new Map([...(current.form === base ? current.rows : []), ...rows]) }));
+      answered: action => {
+        if (action.kind === 'write') void reloadRef.current();
       },
       refused: () => { void reloadRef.current(); },
     };
@@ -188,6 +197,10 @@ export function useReviewDecisions(itemId: number, form: Form | null, reload: ()
   const shown = useMemo(() => predictForm(stored, decisions), [stored, decisions]);
   const shownRef = useRef(shown);
   shownRef.current = shown;
+  // QC5: the lane's shown form is written into the window's client (`useShown('form:<item>')`).
+  useEffect(() => {
+    if (shown) publishShown(`form:${itemId}`, shown);
+  }, [shown, itemId]);
 
   const decide = useCallback((kind: DecisionKind, key: string | null, call: (requestId: string) => Promise<unknown>, failure: string): Promise<void> => {
     const keys = kind === 'accept_all' ? acceptAllKeys(shownRef.current) : key === null ? [] : [key];
