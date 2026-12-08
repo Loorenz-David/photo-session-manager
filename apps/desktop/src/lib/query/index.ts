@@ -7,3 +7,4 @@ export * from './keys';
 export * from './revisions';
 export * from './bridge';
 export * from './shown';
+export * from './prefetch';

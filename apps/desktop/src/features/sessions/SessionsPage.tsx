@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, Search, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Checkbox } from '@/components/ui/checkbox';
 import { SkeletonRows } from '@/components/pending/SkeletonRows';
 import { rangeStart, type TimeRange } from '@/lib/format';
 import { useDebounced, useKeyboard } from '@/lib/keyboard';
-import { usePageData } from '@/lib/pending';
 import type { SessionFilter } from '@/services/bindings';
-import { revisionedLoad } from '@/lib/instant/changes';
-import { windowClient } from '@/lib/query/client';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
 import { qk } from '@/lib/query/keys';
-import { onLabelsChanged, onSessionsChanged } from '@/services/events';
+import { setShownLabels, setShownSessionsPage } from '@/lib/query/bridge';
+import { preloadCovers } from '@/lib/query/prefetch';
+import { onLabelsChanged } from '@/services/events';
 import { labelsSummary } from '@/services/labels';
 import { PublishPopover } from '@/features/publish/PublishPopover';
 import { publishRetry } from '@/services/publish';
@@ -73,19 +73,51 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
   const question = JSON.stringify([filter, debouncedQuery, range, onlyIds]);
   const [asked, setAsked] = useState({ question, page: 1 });
   const page = asked.question === question ? asked.page : 1;
-  const { data: list, loading, error, reload: load } = usePageData(
-    () => sessionsPage({ filter, query: debouncedQuery || null, created_from: rangeStart(range), only_ids: onlyIds, page }),
-    [question, page],
-  );
+  // MC-H2.3, KS4: a question asked again (e.g. back to Open from Published) starts at page 1 too.
+  useEffect(() => { setAsked(previous => (previous.question === question ? previous : { question, page: 1 })); }, [question]);
+  // CR29 KS2, KS4 (QC1, QC2): the answer per question and page is kept in the window's client; a kept answer shows at
+  // the first render and is read again at each mount (`refetchOnMount: 'always'`); the loading state only when nothing
+  // is kept for the key. The key holds the time filter's token, never its timestamp.
+  const pageKey = qk.sessionsPage(filter, debouncedQuery, range, onlyIds, page);
+  const keptAtOpen = useRef<boolean | null>(null);
+  if (keptAtOpen.current === null) keptAtOpen.current = windowClient().getQueryData(pageKey) !== undefined;
+  const pageQuery = useWindowQuery({
+    queryKey: pageKey,
+    queryFn: async () => {
+      const answer = await sessionsPage({ filter, query: debouncedQuery || null, created_from: rangeStart(range), only_ids: onlyIds, page });
+      // KS1, KS4: every answer (shown or in the background) writes its rows to their keys and loads its covers ahead.
+      const rows = answer.groups.flatMap(group => group.rows);
+      rows.forEach(row => windowClient().setQueryData(qk.sessionRow(row.id), row));
+      preloadCovers(rows);
+      return answer;
+    },
+    refetchOnMount: 'always',
+  });
+  const list = pageQuery.data ?? null;
+  // The filter counts and the Unassigned card keep the last answer's while a question never asked loads (they do not
+  // belong to one question).
+  const lastAnswer = useRef<typeof list>(null);
+  if (list) lastAnswer.current = list;
+  const counts = (list ?? lastAnswer.current)?.counts ?? null;
+  const unassignedCount = (list ?? lastAnswer.current)?.unassigned_count ?? 0;
+  const error = pageQuery.error;
+  const loading = pageQuery.data === undefined && !error;
+  const refetchPage = pageQuery.refetch;
+  const load = useCallback(async () => { await refetchPage(); }, [refetchPage]);
+  // QC3: the bridge keeps the page shown last current while the page is away.
+  useEffect(() => { setShownSessionsPage(pageKey); }, [JSON.stringify(pageKey)]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (list && !reported.current) {
       reported.current = true;
-      screenShown('sessions', null, performance.now() - openedAt.current, 'read');
+      screenShown('sessions', null, performance.now() - openedAt.current, keptAtOpen.current ? 'kept' : 'read');
     }
   }, [list]);
-  // MC-H2.1: an answer clamped to the last page is the page shown.
+  // MC-H2.1: an answer clamped to the last page is the page shown (kept under its own page too).
   useEffect(() => {
-    if (list && list.page !== page) setAsked({ question, page: list.page });
+    if (list && list.page !== page) {
+      windowClient().setQueryData(qk.sessionsPage(filter, debouncedQuery, range, onlyIds, list.page), list);
+      setAsked({ question, page: list.page });
+    }
     // Only a new answer moves the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list]);
@@ -94,30 +126,13 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
   const conversationBadges = useSessionBadges();
   useEffect(() => { if (error) toast.error(`Could not load sessions: ${(error as Error).message}`); }, [error]);
 
-  const latestLoad = useRef(load);
-  latestLoad.current = load;
-  useEffect(() => {
-    let alive = true;
-    let unlisten: (() => void) | undefined;
-    // IA8: at most one read in flight and one more after it, however many sessions changed meanwhile.
-    const follower = revisionedLoad(() => latestLoad.current());
-    onSessionsChanged(rev => follower.offer(rev))
-      .then(off => (alive ? (unlisten = off) : off()))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-      follower.stop();
-      unlisten?.();
-    };
-  }, []);
-
   const now = Date.now();
   const groups = useMemo(() => list?.groups ?? [], [list]);
-  // CR22 (IA8): the rows shown are what the header shows of a session at once when it opens.
-  useEffect(() => { groups.flatMap(group => group.rows).forEach(row => windowClient().setQueryData(qk.sessionRow(row.id), row)); }, [groups]);
   // L1 (MC-L3.7): the page's label markers, asked after each page answer (never delaying the rows).
   const shownIds = useMemo(() => groups.flatMap(group => group.rows).map(row => row.id), [groups]);
-  const labels = useSessionLabels(inLabels ? null : shownIds, inLabels ? box : list);
+  const labels = useSessionLabels(inLabels ? null : shownIds, inLabels ? box : pageQuery.dataUpdatedAt);
+  // KS3 (QC3): the markers the bridge keeps current while the page is away (none in the Labels box, L2).
+  useEffect(() => { setShownLabels(inLabels ? [] : shownIds); }, [inLabels, shownIds]);
 
   // L2 (MC-L1.6, owner card 1): the Labels box's number outside the box: asked when the page opens, after leaving the
   // box and on a label change (throttled); inside the box it is the last list answer's.
@@ -225,7 +240,7 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
           )}
           {!inLabels && <TimeFilter value={range} onChange={setRange} />}
         </label>
-        <Filters value={box} counts={list?.counts ?? null} labelsCount={labelsNumber} onChange={changeBox} />
+        <Filters value={box} counts={counts} labelsCount={labelsNumber} onChange={changeBox} />
         {!inLabels && (toReview > 0 || reviewOnly) && (
           <button
             type="button"
@@ -250,7 +265,7 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
         />
       ) : (
         <>
-          <UnassignedCard count={list?.unassigned_count ?? 0} onOpen={() => navigate(1)} />
+          <UnassignedCard count={unassignedCount} onOpen={() => navigate(1)} />
 
           {loading ? <div className="session-table" role="table" aria-label="Sessions" aria-busy="true"><SkeletonRows n={6} /></div> : list && groups.length === 0 ? (
             <div className="empty-sessions">

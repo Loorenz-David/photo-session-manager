@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { skipToken } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useWindowQuery } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
 import { revisionedLoad } from '@/lib/instant/changes';
 import { onSessionsChanged } from '@/services/events';
 import { researchOverview, type SessionResearch } from '@/services/research';
@@ -128,28 +131,23 @@ export function WriterToasts() {
 
 /**
  * The research state of every session (or of one), read in one call and re-read whenever sessions or research change.
- * Empty while research is not available. `sessionId`: null = every session, undefined = nothing is read.
+ * Empty while research is not available. `sessionId`: null = every session, undefined = nothing is read. CR29 (KS4,
+ * QC3): kept in the window's client (`qk.researchOverview`); every session's overview is read again by the window's
+ * bridge, mounted or not; one session's (the header's, CR30) still follows the changes while it is shown.
  */
 export function useResearchOverview(sessionId: number | null | undefined): Map<number, SessionResearch> {
-  const [rows, setRows] = useState<Map<number, SessionResearch>>(() => new Map());
-  const latest = useRef(0);
+  const query = useWindowQuery({
+    queryKey: sessionId === undefined ? NO_OVERVIEW : qk.researchOverview(sessionId),
+    queryFn: sessionId === undefined ? skipToken : async () => researchOverview(sessionId),
+  });
+  const latest = useRef(query.refetch);
+  latest.current = query.refetch;
   useEffect(() => {
-    setRows(new Map());
-    if (sessionId === undefined) return;
+    if (typeof sessionId !== 'number') return;
     let alive = true;
     let off: (() => void) | undefined;
-    const load = async () => {
-      const mine = ++latest.current;
-      try {
-        const next = await researchOverview(sessionId);
-        if (alive && mine === latest.current) setRows(new Map(next.map(row => [row.session_id, row])));
-      } catch {
-        if (alive && mine === latest.current) setRows(new Map());
-      }
-    };
-    void load();
     // IA8: at most one read in flight and one more after it (a research change counts as wanted).
-    const follower = revisionedLoad(load);
+    const follower = revisionedLoad(() => latest.current());
     Promise.resolve()
       .then(() => onSessionsChanged(rev => follower.offer(rev)))
       .then(unlisten => (alive ? (off = unlisten) : unlisten()))
@@ -160,5 +158,8 @@ export function useResearchOverview(sessionId: number | null | undefined): Map<n
       off?.();
     };
   }, [sessionId]);
-  return rows;
+  const data = sessionId === undefined ? undefined : query.data;
+  return useMemo(() => new Map((data ?? []).map(row => [row.session_id, row])), [data]);
 }
+/** The key of "nothing is read" (no session): never written, never the overview of every session. */
+const NO_OVERVIEW = ['research', 'overview', 'none'] as const;
