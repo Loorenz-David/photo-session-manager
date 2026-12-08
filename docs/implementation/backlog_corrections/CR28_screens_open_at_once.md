@@ -19,3 +19,15 @@ change: plan it as its own correction with the PH1/SY5 contracts, and only if th
   from the serve branch), but the handoff's "as the row" was generous.
 - **`compositions` built from a map by photo order** in `SessionsService::view` (was `compositions_in_session`'s order).
   The orders are the same today (same ORDER BY); why it matters: a future change to one ORDER BY changes the other silently.
+
+## Re-review r2 notes (opus, 2026-12-08)
+- **Research's writes do not tell the kept set.** `ResearchRuns::shop_read` (`crates/research/src/runs.rs` :530, SH4)
+  runs `read_integration_values` at a run's start without `kept.item_changed`, and the research service announces only
+  `ResearchChanged`, which `KeptViews::heard` ignores. Why it matters: when the shop's product type or title changed
+  since the item was adopted, or a research result changes a value a property set tests, the kept session, template and
+  phone views keep the old item or set until the session's next change message. Not seen in a flow; same family as review
+  r1 B1-1 (the inverse table "write → announcement"). A fix is one call in the research wiring, or `heard` treating
+  `ResearchChanged` as a session change.
+- **`item_changed` on a failed read.** `item_pick::read_values` and `form_read_integration` mark the kept parts stale
+  also when the shop read failed (nothing written). Harmless (one extra rebuild); recorded so nobody "fixes" it into a
+  missed mark.

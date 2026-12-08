@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR28 — Screens open at once: measured, never waiting, kept ready (changelog E14; book 11 "Instant actions, one standard" rule 7)
 
-**Tracker:** IMPLEMENTED (2026-12-08, claude opus 5.5: fix 1 — B1-1 `KeptViews::item_changed` after every item / property write, new row C10(f); B2-1 C4(a) with the row's fixture and exact vectors; B2-2 C6(c) waits for each switch; suite 2208 passed, workspace rest green, clippy, fmt, typecheck, vitest 1833 passed)
+**Tracker:** APPROVED (2026-12-08, opus: re-review r2 APPROVED_WITH_NOTES — B1-1, B2-1, B2-2 resolved; named modules 27 passed, integrations lib 165, desktop lib 142, clippy, fmt, typecheck clean; two notes to the backlog)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -542,3 +542,34 @@ folder (the last Capture One step of each switch) before the next step and befor
 **Probes (applied and reverted, not committed).** `crates/integrations/src/session_actions.rs` (the announcement removed
 from `set_type`, then from `set_field`; restored from a copy each time), `crates/testkit/tests/suite/cr28_kept_views.rs`
 (two `eprintln!` lines to find why the second probe stayed green; restored from a copy).
+
+### 2026-12-08 — re-review r2 (Claude Opus 5.5, pipeline-reviewer) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED (fix 1); checkpoint `1a2d4ad4` in `git log` (parent `b31376cc`). **Perimeter.** `git show
+--stat 1a2d4ad4` = `crates/integrations/src/{kept.rs, session_actions.rs, item_pick.rs}`,
+`apps/desktop/src-tauri/src/commands/{items.rs, attributes.rs, search.rs}`, `cr28_kept_views.rs`,
+`cr28_open_never_waits.rs`, guide 04, this plan file: all inside r1's allowed files; later commits touch only
+`docs/implementation/{handoffs,prompts}`. **Checks (once each, tree `f3231cea` clean, code = `1a2d4ad4`).** `cargo test
+-p psm-testkit --test suite -- cr28_open_never_waits:: cr28_kept_views::` 27 passed · `cargo test -p psm-integrations
+--lib` 165 passed · `cargo test -p psm-desktop --lib` 142 passed · clippy `-D warnings`, `cargo fmt --all -- --check`,
+`npm run typecheck` clean. The fix's full-suite stamp (2208 passed) stands.
+**B1-1 resolved.** `KeptViews::item_changed` marks all four parts of every entry whose kept session view shows the item
+(and every entry not yet built), enqueues them and the pages; each `stale()` raises the part's generation, so a build in
+flight across the write is refused (`Part::offer`). Called after the write succeeded at every write site of r1's list
+(`grep` of `set_type` / `update_identity` / `read_integration_values` / `set_value` / `clear` / `fill_defaults` /
+`keep_link` in integrations and the desktop commands: all covered except research, note below), never inside a store
+transaction (`with_service` opens none), so no lock-order hazard with the kept thread. Moving `item_type_set`'s body to
+`session_actions::set_type` is a declared, sound divergence (same service call, the App's clock). C10(f) observes both
+halves at the row's boundary (kept answers = store builds; `Some(Tables)`, then the set's `rule_id`); its type half
+fails without the announcement (kept view stays `Chair` at the same revision).
+**B2-1 resolved.** C4(a) builds the row's S (24 Main incl. framed, split, `uploaded` link, two exposures, one quick
+picture file; 3 Condition; 3 unreviewed) and asserts `upload_states`, `quick_previews`, `exposures` element by element
+against per-photo expectations, compositions equal to `compositions_in_session` in view order, `locks=1`. All-`None`
+vectors or a misplaced fact now fail.
+**B2-2 resolved.** C6(c) waits after open S, open T and leave until the fake records `set_current_collection:…/<folder>`
+(the last Capture One call of `activate`/`deactivate` in camera-independent mode; `slow_step` counts at the funnel's
+entry, before the op is recorded); no fake op names `_Unassigned` before the leave, so the last wait is the leave's own.
+No open is overtaken.
+**Triage.** No blocking item remains; nothing to classify.
+**Notes** → `backlog_corrections/CR28_screens_open_at_once.md` "Re-review r2 notes": research's shop read and results
+do not tell the kept set; `item_changed` also on a failed shop read (harmless).
+**Probe declaration.** None: no file touched outside this session's documents.
