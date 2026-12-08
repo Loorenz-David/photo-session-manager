@@ -351,7 +351,7 @@ fixture), P published (`mark_published`), the Unassigned. "Held store" = a threa
 | CR28·C10(c) | a template write | desktop inline test: kept started and idle; `template_container_presets_set` on a card of U2's template (zoom changed); idle | `template_session_view(U2)` answers from kept with the new zoom on that card | KV5 |
 | CR28·C10(d) | drawings | idle; an illustration of U2 approved (`IllustrationsChanged`); idle | `views::drawings(h, U2)` from kept shows it approved | KV3 |
 | CR28·C10(e) | in and out | idle; U2 published (`mark_published`, then its `SessionChanged`); a new session N started (`session_actions::start`); U1 deleted (`session_delete`); idle | `instant::session_view(h, U2)` writes `from=store`; `instant::session_view(h, U1)` answers `not_found`; `instant::session_view(h, N)` writes `from=kept` | KV3 ("leaves … when it is published"), KV1 |
-| CR28·C11(a) | the phone's Sessions screen | idle; held store; `GET /api/phone/v1/sessions` | answers in < 300 ms, equal to `session_actions::open_sessions(h, 1)` read after the hold; `screen.shown screen=phone_sessions id=- … from=kept` | KV4, rule 7 ("the phone's Sessions screen … answer[s] from the same kept views") |
+| CR28·C11(a) | the phone's Sessions screen | idle; held store; `GET /api/phone/v1/sessions` | equal to `session_actions::open_sessions(h, 1)` read after the hold; `screen.shown screen=phone_sessions id=- … from=kept` (amended by the orchestrator 2026-12-08: the < 300 ms bound under a held store is dropped — the pairing check reads the store before any route body; see the Review log) | KV4, rule 7 ("the phone's Sessions screen … answer[s] from the same kept views") |
 | CR28·C11(b) | the phone's open | idle; S active; fake Capture One `call_delay_ms = 1_500`; `POST /api/phone/v1/sessions/{U2}/open` | the answer's `session` equals U2's kept phone view; `phone.request … view=kept`; `screen.shown screen=phone_session id=<U2> … from=kept`; answered in < 1 000 ms | KV4, rule 7 ("the phone opens a session as fast as the Mac") |
 | CR28·C11(c) | a time-bound phone view | U2 active with a shutter on its way (its build has `holds_until`); `GET /api/phone/v1/session` | `phone.request … view=built` | KV4, SA3 (b) |
 | CR28·C11(d) | the active session after a change | U2 active, idle; a photo of U2 classified Condition; idle; `GET /api/phone/v1/session` | `phone.request … view=kept`; the answer's `rev` = `of(U2)` and its session shows the photo in Condition | KV3, KV4, SA2 |
@@ -450,3 +450,13 @@ the answer takes 1.5 s whatever serves the page (measured 1.506 s; without the b
 the page equals `open_sessions(h, 1)` read after the hold and `screen.shown … from=kept`). A store-free pairing check
 is a security change (PH1 revocation, SY5's seen write) outside KV. The shipped test asserts everything but the bound.
 **C6 sites.** The suite's flows (C6(c)–(h)) reported no held-across site; no production site was changed for OW4.
+
+**Orchestrator decision (2026-12-08, on implement r1 BLOCKED).** C11(a) is amended to the outcome the shipped test
+asserts (kept page, equal to the store, `from=kept`); the < 300 ms bound while the store is held is dropped. Grounds:
+book 11 rule 7 asks that the phone answer from the kept views and that nothing hold the shared data across a slow step;
+the second is CR28's C4–C6 (OW4 found no such site in the suite's flows), so on the work Mac the store is not held for
+1.5 s and the pairing check is a short wait. A store-free pairing check is a change to the pairing's security
+(PH1 revocation, SY5's seen write) that no contract covers; it is not improvised. Backlog note
+`backlog_corrections/CR28_screens_open_at_once.md` "pairing check from memory": take it up only if the work Mac's log
+shows `screen.shown screen=phone_*` slow behind `store.slow`. The implement r1 handoff is set to DONE by this decision.
+

@@ -2,11 +2,14 @@
 plan: CR28_screens_open_at_once
 role: implement
 round: 1
-state: BLOCKED
+state: DONE
 date: 2026-12-08
 actor: codex gpt-6-sol (U1, U2) · claude opus 5.5 (U3, the closing gate, this handoff)
 ---
 # CR28 — Screens open at once: implement r1
+
+> **Orchestrator (2026-12-08):** state set to DONE after amending C11(a) (plan, Review log "Orchestrator decision");
+> the review reads C11(a) as amended. Was: BLOCKED on C11(a)'s bound under a held store.
 
 **Why BLOCKED.** One row cannot be met as written: **C11(a)** wants the phone's Sessions screen to answer in under
 300 ms while another thread holds the store. Every phone route checks its pairing in the store before its body runs
