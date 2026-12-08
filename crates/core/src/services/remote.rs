@@ -496,6 +496,11 @@ impl RemoteItems {
     }
 
     /// MC-H3.1: where the session's item's pictures are; `Local` without an integration (H6).
+    /// Whether a commerce integration is connected (without one every item is local, H6).
+    pub fn connected(&self) -> bool {
+        self.commerce.is_some()
+    }
+
     pub fn state(&self, session_id: i64) -> Result<RemoteState> {
         if self.commerce.is_none() {
             return Ok(RemoteState::Local);

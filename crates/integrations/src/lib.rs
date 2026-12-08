@@ -5,6 +5,7 @@ pub mod conversations;
 pub mod editing;
 pub mod instant;
 pub mod item_pick;
+pub mod kept;
 pub mod labels;
 pub mod phone;
 pub mod photo_files;
@@ -170,6 +171,8 @@ pub struct App {
     conversations_background: Option<thread::JoinHandle<()>>,
     /// H1: `RemoteItems::run_pending`, sleeping 250 ms when idle or waiting for the call budget.
     remote_background: Option<thread::JoinHandle<()>>,
+    /// KV1 (CR28): the views of every unpublished session, kept ready.
+    pub kept: Arc<kept::KeptViews>,
 }
 
 #[derive(Clone)]
@@ -206,6 +209,8 @@ pub struct AppHandles {
     pub remote: Arc<RemoteItems>,
     pub hooks_compiled: bool,
     pub nudge_running: bool,
+    /// KV1 (CR28): the kept views (read only by the serve points of KV4).
+    pub kept: Arc<kept::KeptViews>,
 }
 
 /// The Capture One scripting lanes and what guards them, created once per app process in
@@ -546,6 +551,7 @@ impl App {
             remote: self.remote.clone(),
             hooks_compiled: self.hooks_compiled,
             nudge_running: self.nudge_port() != 0,
+            kept: self.kept.clone(),
         }
     }
     pub fn open(paths: AppPaths) -> Result<Self> {
@@ -751,6 +757,9 @@ impl App {
         events.observe(Arc::new(CurrentShotObserver(
             camera_runtime.current_shots(),
         )));
+        // KV3 (CR28): the kept views hear every change (after CS7 forgot the current shot).
+        let kept = Arc::new(kept::KeptViews::default());
+        kept.observe(&events);
         let history = Arc::new(match history_store {
             Some(store) => History::with_store(store, events.clone()),
             None => History::new(events.clone()),
@@ -1357,7 +1366,7 @@ impl App {
                 .as_deref()
                 .is_some_and(|id| !id.is_empty()),
         });
-        Ok(Self {
+        let app = Self {
             paths,
             settings,
             provision,
@@ -1412,7 +1421,14 @@ impl App {
             research_background,
             conversations_background,
             remote_background,
-        })
+            kept,
+        };
+        // KV2 (CR28): production start-up and the App rebuilt after a settings save fill the kept
+        // views on their own thread, after the background loops; tests start them themselves.
+        if run_startup {
+            kept::start(&app.handles());
+        }
+        Ok(app)
     }
     /// One turn of the research runner (what its thread does; `false` while a turn is running).
     pub fn research_tick(&self, now_ms: i64) -> Result<bool> {
@@ -1482,6 +1498,7 @@ impl App {
     /// Stops the background workers (idempotent; also run on drop).
     pub fn shutdown(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
+        self.kept.stop();
         if let Some(bg) = self.background.take() {
             // P63 (backlog P62 r3): starting a macOS folder watcher can take tens of seconds; a
             // thread still inside it leaves on its own (it checks `stop` first), so shutdown does

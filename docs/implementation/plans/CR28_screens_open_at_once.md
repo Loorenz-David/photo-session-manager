@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR28 — Screens open at once: measured, never waiting, kept ready (changelog E14; book 11 "Instant actions, one standard" rule 7)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-08, codex U1–U2 + claude opus U3 and close: 46 rows; Rust cr28 suite 14+12+14 tests, core inline 2, desktop inline 1, vitest 3+3; full gate green after one U2 regression fixed; C11(a)'s "< 300 ms while the store is held" not met — plan defect, see the implement r1 handoff)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -410,3 +410,43 @@ On the work Mac, with the camera and the phone as usual.
    for how long). A `store.held_across` line is something to fix next.
 
 ## Review log
+
+### 2026-12-08 — implement r1 (Codex gpt-6-sol U1–U2, then Claude Opus U3 and the close; the runner switched when Codex ran out of usage)
+**Built.** U1 (`38daa661`): every acquisition of the store's connection timed (`timing.rs`, `StoreGuard`, `store.slow`),
+`view.read` per read that feeds a screen (`views.rs`, `instant`), `screen.shown` from the window's three screens
+(`screen_shown` command, `services/screens.ts`) and the phone's two routes. U2 (`14f14f0b`): the session and template
+views built under one acquisition, `Claim { Claimed, NotClaimed, Overtaken }` (an overtaken switch returns at once),
+`timing::slow_step` at every funnel of OW4 with `store.held_across` and `held_across_count()`, `preload.ts` wired where
+the workspace first applies a view. U3 (this checkpoint): `crates/integrations/src/kept.rs` — `KeptViews` on
+`AppHandles.kept` (session, template, drawings and phone parts per unpublished session with revision, fresh flag and a
+generation per part; the phone's open-sessions pages), the thread `kept-views` (`start`, `wait_idle`, `kept.ready`), the
+hub observer (KV3), the serve points (`instant::session_view` / `template_view`, `views::drawings`, the phone's
+`session_at` and `/sessions`, `from=kept … locks=0`, `view=kept`), KV5 in the 28 write commands of
+`commands/templates.rs`; started by `App::build` when `run_startup` is on.
+**Assumptions.** (1) A part is served only when its revision equals the session's revision now (besides KV4's
+conditions); a fresh part that is behind (an event bumped before its observer ran, or a rebuild carried an older
+counter) is marked stale and rebuilt. (2) Page 1 of the phone's open sessions is built at start with the sessions
+(KV1 says "per page asked"; without it the first ask after start reads the store). (3) The open-sessions pages are
+also marked stale on `ActiveSessionChanged { Some }` (a started session announces only that). (4) A re-announced active
+session (`previous == s`) has its template and phone parts marked stale (both KV3 bullets apply; the stale one wins).
+(5) Kept thread order: newest created first, the Unassigned last; changes in arrival order, each session once; pages after
+the queue. (6) The phone part is kept serialized (`serde_json::Value`, as SA2). (7) The drawings fixture of C8–C10 is the
+ID2 illustrator fixture (`TestApp::with_research_fakes_only`, a delivered Front drawing) — the IC2 fixture has a guide
+but no drawing; C11's fixture is `TestApp::with_camera()` with a templated U2 (C11(b) needs the open not to wait for
+Capture One, OW2), without drawings.
+**Deviations.** (a) `crates/integrations/src/session_delete.rs`: `kept.session_deleted(id)` after a delete — A17
+announces no change message for the deleted session, so C10(e)'s `not_found` needs it (KV3 "a rebuild that finds the
+session gone removes its entry" has nothing to trigger it). (b) `crates/core/src/services/sessions.rs` +
+`crates/core/src/services/remote.rs` (`RemoteItems::connected`): U2's one-transaction `SessionsService::view` dropped the
+`with_remote` path of `remote_state` (an archived item's photos showed again; the closing gate's
+`h4_c3a_the_session_view_of_an_archived_item_has_no_photos` was red); restored inside the one transaction. (c) U2's C7
+tests called `preloadSession` directly; rewritten to open the session through the App (the rows' boundary) —
+`cr28_open_and_preload.test.tsx`. (d) Guide 04: U2's "store holders ↔ slow steps" row sat above its table's header;
+moved into the table with the two KV rows. (e) `session_actions.rs` (listed for U3) needed no edit.
+**Plan defect (reported, not worked around).** C11(a) "answers in < 300 ms while the store is held": every phone route
+checks its pairing in the store before its body (`routes::verify` → `PhonePairings::verify` →
+`phone_pairing_seen`, an UPDATE + SELECT) and `ws::ensure_fed` reads `active_session_id()`; with the store held 1.5 s
+the answer takes 1.5 s whatever serves the page (measured 1.506 s; without the bound the row's other outcomes pass:
+the page equals `open_sessions(h, 1)` read after the hold and `screen.shown … from=kept`). A store-free pairing check
+is a security change (PH1 revocation, SY5's seen write) outside KV. The shipped test asserts everything but the bound.
+**C6 sites.** The suite's flows (C6(c)–(h)) reported no held-across site; no production site was changed for OW4.

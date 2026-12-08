@@ -405,7 +405,11 @@ impl<'a> SessionsService<'a> {
                 .map(|item_id| tx.item(item_id))
                 .transpose()?;
             // MC-H3.5: remote photo rows are not shown; their pictures come from RemoteItems.
-            let remote = self.commerce.is_some()
+            // Whether an item can be remote is `remote_state`'s rule: `with_remote`'s connection
+            // when attached, else the service's commerce integration.
+            let remote = self
+                .remote
+                .map_or(self.commerce.is_some(), |remote| remote.connected())
                 && matches!(
                     crate::mechanisms::remote::remote_state(tx.remote_input(id)?),
                     crate::domain::remote::RemoteState::Remote(_)

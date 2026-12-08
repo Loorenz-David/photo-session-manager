@@ -327,6 +327,27 @@ async fn run<T: Send + 'static>(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
+/// KV5 (CR28): a template write is announced to the kept views once it succeeded (every
+/// `Template` and `Phone` part is rebuilt).
+fn announce<T>(
+    kept: &psm_integrations::kept::KeptViews,
+    answer: std::result::Result<T, CommandError>,
+) -> std::result::Result<T, CommandError> {
+    if answer.is_ok() {
+        kept.templates_changed();
+    }
+    answer
+}
+
+/// [`run`] for a write (KV5).
+async fn write<T: Send + 'static>(
+    state: State<'_, AppState>,
+    op: impl FnOnce(&TemplatesService<'_>) -> Result<T> + Send + 'static,
+) -> std::result::Result<T, CommandError> {
+    let kept = state.handles().map_err(CommandError::from)?.kept;
+    announce(&kept, run(state, op).await)
+}
+
 /// IA1, IA3, IA9 (CR22): a predicted command of the template editor on its template's lane
 /// (`psm_integrations::instant::editor`): a request id and one `action.done` line; it answers the
 /// template (IA5 (a) by answer).
@@ -346,9 +367,11 @@ async fn editor_run(
             &imaging,
             app.paths.root.join("templates"),
         );
-        psm_integrations::instant::editor(&app, kind, target, request_id, || op(&service))
-            .map(|answered| answered.value.into())
-            .map_err(CommandError::from)
+        let answer =
+            psm_integrations::instant::editor(&app, kind, target, request_id, || op(&service))
+                .map(|answered| answered.value.into())
+                .map_err(CommandError::from);
+        announce(&app.kept, answer)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
@@ -378,7 +401,7 @@ pub async fn template_create(
     state: State<'_, AppState>,
     item_type: String,
 ) -> std::result::Result<TemplateDto, CommandError> {
-    run(state, move |s| s.create(&item_type).map(Into::into)).await
+    write(state, move |s| s.create(&item_type).map(Into::into)).await
 }
 #[tauri::command]
 #[specta::specta]
@@ -386,7 +409,7 @@ pub async fn template_delete(
     state: State<'_, AppState>,
     template_id: CommandId,
 ) -> std::result::Result<(), CommandError> {
-    run(state, move |s| s.delete(template_id.0)).await
+    write(state, move |s| s.delete(template_id.0)).await
 }
 #[tauri::command]
 #[specta::specta]
@@ -395,7 +418,7 @@ pub async fn template_container_add(
     template_id: CommandId,
     source: Option<String>,
 ) -> std::result::Result<TemplateDto, CommandError> {
-    run(state, move |s| {
+    write(state, move |s| {
         s.container_add(template_id.0, source.as_deref().map(std::path::Path::new))
             .map(Into::into)
     })
@@ -407,7 +430,7 @@ pub async fn template_container_remove(
     state: State<'_, AppState>,
     container_id: CommandId,
 ) -> std::result::Result<TemplateDto, CommandError> {
-    run(state, move |s| {
+    write(state, move |s| {
         s.container_remove(container_id.0).map(Into::into)
     })
     .await
@@ -419,7 +442,7 @@ pub async fn template_container_example_set(
     container_id: CommandId,
     source: String,
 ) -> std::result::Result<TemplateDto, CommandError> {
-    run(state, move |s| {
+    write(state, move |s| {
         s.container_example_set(container_id.0, std::path::Path::new(&source))
             .map(Into::into)
     })
@@ -729,6 +752,15 @@ async fn rules_run<T: Send + 'static>(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
+/// [`rules_run`] for a write (KV5).
+async fn rules_write<T: Send + 'static>(
+    state: State<'_, AppState>,
+    op: impl FnOnce(&TemplateRulesService<'_>) -> Result<T> + Send + 'static,
+) -> std::result::Result<T, CommandError> {
+    let kept = state.handles().map_err(CommandError::from)?.kept;
+    announce(&kept, rules_run(state, op).await)
+}
+
 /// IA1, IA3, IA9 (CR22): a predicted command of a set (rule) on its template's lane
 /// (`psm_integrations::instant::editor`); it answers the template's rules (IA5 (a) by answer).
 async fn rules_editor_run(
@@ -749,9 +781,11 @@ async fn rules_editor_run(
             app.paths.root.join("templates"),
             integration.as_deref(),
         );
-        psm_integrations::instant::editor(&app, kind, target, request_id, || op(&service))
-            .map(|answered| rule_dtos(answered.value))
-            .map_err(CommandError::from)
+        let answer =
+            psm_integrations::instant::editor(&app, kind, target, request_id, || op(&service))
+                .map(|answered| rule_dtos(answered.value))
+                .map_err(CommandError::from);
+        announce(&app.kept, answer)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
@@ -775,7 +809,7 @@ pub async fn template_rule_add(
     state: State<'_, AppState>,
     template_id: CommandId,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| s.rule_add(template_id.0).map(rule_dtos)).await
+    rules_write(state, move |s| s.rule_add(template_id.0).map(rule_dtos)).await
 }
 #[tauri::command]
 #[specta::specta]
@@ -783,7 +817,7 @@ pub async fn template_rule_delete(
     state: State<'_, AppState>,
     rule_id: CommandId,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| s.rule_delete(rule_id.0).map(rule_dtos)).await
+    rules_write(state, move |s| s.rule_delete(rule_id.0).map(rule_dtos)).await
 }
 #[tauri::command]
 #[specta::specta]
@@ -792,7 +826,7 @@ pub async fn template_rules_reorder(
     template_id: CommandId,
     ids: Vec<CommandId>,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
+    rules_write(state, move |s| {
         s.rules_reorder(template_id.0, &ids_of(&ids)).map(rule_dtos)
     })
     .await
@@ -804,7 +838,7 @@ pub async fn template_rule_name_set(
     rule_id: CommandId,
     name: String,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
+    rules_write(state, move |s| {
         s.rule_name_set(rule_id.0, &name).map(rule_dtos)
     })
     .await
@@ -816,7 +850,7 @@ pub async fn template_rule_conditions_set(
     rule_id: CommandId,
     conditions: Vec<ConditionInputDto>,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
+    rules_write(state, move |s| {
         let inputs = conditions
             .into_iter()
             .map(|c| {
@@ -847,7 +881,7 @@ pub async fn template_rule_condition_unit_set(
     condition: ConditionInputDto,
     from_unit: String,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
+    rules_write(state, move |s| {
         let input = ConditionInput {
             key: condition.key,
             test: TestKind::parse(&condition.test).ok_or_else(|| {
@@ -901,7 +935,7 @@ pub async fn template_rule_shot_add(
     rule_id: CommandId,
     source: Option<String>,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
+    rules_write(state, move |s| {
         s.rule_shot_add(rule_id.0, source.as_deref().map(std::path::Path::new))
             .map(rule_dtos)
     })
@@ -913,7 +947,7 @@ pub async fn template_rule_shot_remove(
     state: State<'_, AppState>,
     shot_id: CommandId,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| s.rule_shot_remove(shot_id.0).map(rule_dtos)).await
+    rules_write(state, move |s| s.rule_shot_remove(shot_id.0).map(rule_dtos)).await
 }
 #[tauri::command]
 #[specta::specta]
@@ -922,7 +956,7 @@ pub async fn template_rule_shot_example_set(
     shot_id: CommandId,
     source: String,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
+    rules_write(state, move |s| {
         s.rule_shot_example_set(shot_id.0, std::path::Path::new(&source))
             .map(rule_dtos)
     })
@@ -937,7 +971,7 @@ pub async fn template_rule_type_example_set(
     container_id: CommandId,
     path: String,
 ) -> std::result::Result<Vec<RuleDto>, CommandError> {
-    rules_run(state, move |s| {
+    rules_write(state, move |s| {
         s.rule_type_example_set(rule_id.0, container_id.0, std::path::Path::new(&path))
             .map(rule_dtos)
     })
@@ -1154,6 +1188,15 @@ async fn comparisons_run(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
+/// [`comparisons_run`] for a write (KV5).
+async fn comparisons_write(
+    state: State<'_, AppState>,
+    op: impl FnOnce(&TemplateComparisonsService<'_>) -> Result<Vec<ComparisonView>> + Send + 'static,
+) -> std::result::Result<Vec<ComparisonDto>, CommandError> {
+    let kept = state.handles().map_err(CommandError::from)?.kept;
+    announce(&kept, comparisons_run(state, op).await)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn template_comparisons_list(
@@ -1184,7 +1227,7 @@ pub async fn template_comparison_set(
         rule_id: other_rule_id.map(|id| id.0),
         container_id: other_container_id.0,
     };
-    comparisons_run(state, move |s| s.comparison_set(card, other)).await
+    comparisons_write(state, move |s| s.comparison_set(card, other)).await
 }
 #[tauri::command]
 #[specta::specta]
@@ -1199,5 +1242,5 @@ pub async fn template_comparison_remove(
         rule_id: rule_id.map(|id| id.0),
         container_id: container_id.0,
     };
-    comparisons_run(state, move |s| s.comparison_remove(card)).await
+    comparisons_write(state, move |s| s.comparison_remove(card)).await
 }

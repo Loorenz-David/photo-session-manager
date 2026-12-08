@@ -6386,3 +6386,112 @@ mod ic1_guide_error_test {
         assert_eq!(error.data.get("line_id").unwrap(), "17");
     }
 }
+
+#[cfg(test)]
+mod cr28_tests {
+    use super::*;
+    use serde_json::{Value, json};
+    use std::time::{Duration, Instant};
+    use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
+    use tauri::{
+        ipc::{CallbackFn, InvokeBody, InvokeResponseBody},
+        webview::InvokeRequest,
+    };
+
+    fn call(w: &tauri::WebviewWindow<tauri::test::MockRuntime>, cmd: &str, args: Value) -> Value {
+        let body = get_ipc_response(
+            w,
+            InvokeRequest {
+                cmd: cmd.into(),
+                callback: CallbackFn(0),
+                error: CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: InvokeBody::Json(args),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        )
+        .unwrap();
+        match body {
+            InvokeResponseBody::Json(s) => serde_json::from_str(&s).unwrap(),
+            InvokeResponseBody::Raw(_) => panic!("raw"),
+        }
+    }
+
+    /// CR28·C10(c) (KV5): a template write is announced to the kept views; the session's template
+    /// view is then answered from them (while the store is held) with the new zoom.
+    #[test]
+    fn cr28_c10c_a_template_write_keeps_the_template_view_current() {
+        use psm_core::services::templates::TemplatesService;
+        let a = psm_testkit::TestApp::new().unwrap();
+        let templates = TemplatesService::new(
+            a.store(),
+            a.clock.as_ref(),
+            &psm_infra::imaging::ImageOpsImpl,
+            a.app.paths.root.join("templates"),
+        );
+        let t = templates.create("Chair").unwrap();
+        let card = templates.container_add(t.id, None).unwrap().containers[0].id;
+        let u2 = a
+            .items()
+            .create_local("CR28-U2", "Chair", "Chair", None)
+            .unwrap()
+            .1
+            .session
+            .id;
+        let h = a.app.handles();
+        psm_integrations::kept::start(&h);
+        assert!(psm_integrations::kept::wait_idle(
+            &h,
+            Duration::from_secs(5)
+        ));
+        let psm_testkit::TestApp { dir: _dir, app, .. } = a;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::templates::template_container_presets_set,
+                commands::templates::template_session_view,
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        call(
+            &w,
+            "template_container_presets_set",
+            json!({"containerId": card, "presets": {"split": false, "shape": null, "zoom": 40,
+                   "frame_position": {"x": 50, "y": 50}}, "requestId": null}),
+        );
+        assert!(psm_integrations::kept::wait_idle(
+            &h,
+            Duration::from_secs(5)
+        ));
+        // The store held by another thread: only the kept view can answer in time.
+        let store = h.store.clone();
+        let (ready, wait) = std::sync::mpsc::channel();
+        let holder = std::thread::spawn(move || {
+            store
+                .research_transaction(|_| {
+                    ready.send(()).unwrap();
+                    std::thread::sleep(Duration::from_millis(1_500));
+                    Ok(())
+                })
+                .unwrap();
+        });
+        wait.recv().unwrap();
+        let started = Instant::now();
+        let view = call(&w, "template_session_view", json!({"sessionId": u2}));
+        let elapsed = started.elapsed();
+        holder.join().unwrap();
+        assert!(elapsed < Duration::from_millis(300), "{elapsed:?}");
+        let zoom = view["containers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == json!(card))
+            .unwrap()["presets"]["zoom"]
+            .clone();
+        assert_eq!(zoom, json!(40), "{view}");
+    }
+}

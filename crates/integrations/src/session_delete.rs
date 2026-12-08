@@ -58,6 +58,8 @@ pub fn delete(app: &AppHandles, session_id: i64) -> Result<SessionDeleted> {
     // row removal clears it without a word: that switch is announced too.
     let still_active = app.store.active_session_id()? == Some(session_id);
     let deleted = app.storage.delete_session(session_id, &capture_one)?;
+    // KV3 (CR28): no change message names a deleted session; the kept set forgets it here.
+    app.kept.session_deleted(session_id);
     if still_active && app.store.active_session_id()?.is_none() {
         app.events
             .emit(AppEvent::ActiveSessionChanged { session_id: None });

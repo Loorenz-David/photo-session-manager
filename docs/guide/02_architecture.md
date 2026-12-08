@@ -1525,6 +1525,17 @@ recorded stage of one run, optionally with another model, effort or instructions
 ## Persistence
 The SQLite store has one shared connection. Every acquisition records wait and hold time through `StoreGuard`; `store.slow` names the caller and current scope when either takes at least 50 ms. Session and template screen views each use one acquisition. Provider calls to Capture One, the camera, the shop, Pricing and research mark `store.held_across` if a store transaction still holds the connection at their entry; move such calls between read and write transactions.
 
+**The kept views (CR28 KV; `crates/integrations/src/kept.rs`).** `AppHandles.kept` (`KeptViews`) holds, for every
+session that exists and is not published (the Unassigned included), its session view, template view, drawings list and
+phone view, each with the revision it was read at, plus the phone's open-sessions pages (page 1 built at start, others
+as asked). The thread `kept-views` (started by `App::build` when `run_startup` is on: production start-up and the
+rebuild after a settings save; tests call `kept::start` and `kept::wait_idle`) builds them one session at a time with
+the commands' own builders, writes `kept.ready sessions=<n> ms=<n>` once, then rebuilds what the hub marks stale. A part
+is served (`session_get`, `template_session_view`, `illustrations_list`, the phone's `/sessions` and session view) only
+when fresh at the session's revision now, and never a template view with something on its way or a phone view with
+`holds_until`; otherwise the read is built from the store as before and offered back. Nothing writes from it (KV6):
+actions, saves, publish and export read the store. Views only, never image bytes.
+
 | Where | What |
 |---|---|
 | `~/Library/Application Support/com.loorenz.sessionmanager/` (`PSM_DATA_DIR` overrides; `AppPaths`, master plan §6.3) | `session_manager.db` (SQLite, WAL) · `settings.json` (0600) · `previews/<pk[0..2]>/<pk>/{original.jpg, adjusted-<g>.jpg, thumb-<g>.jpg}` · `masters/…/master-<g>.tif` · `outputs/…` · `hooks/*.scpt` + `hooks/jxa/*.js` · `spool/`, `spool/bad/` · `logs/psm.<yyyy-mm-dd>.log` · `backup/session_manager-<stamp>.db` (last 30) · `camera/sony/<ver>/` (support package + sidecar copy) · `camera/fingerprints/` · `camera/staging/` · `research/images/<sha[0..2]>/<sha>.jpg` (research copies of photos, listing images) · `templates/<template id>/<uuid>.jpg` (shooting-template examples) · `quick/<exposure id>.jpg` (CR14: the live frame
@@ -1541,6 +1552,13 @@ updated_at)`, QF1) (`SqliteStore::migrations()`); numbering is sequential, files
 | `settings` table | app state, not user config (`mechanisms_version`, `active_session_id`, spool dedupe keys) |
 
 ## Events: Rust → UI
+**The kept views observe the hub (CR28 KV3).** `SessionChanged`, `PhotoAdded`, `PhotoChanged` of a session make all
+its kept parts stale (and the open-sessions pages); `IllustrationsChanged` its drawings; `ActiveSessionChanged` gives the
+new active session's fresh parts its new revision (their content is what it shows after CS7) and makes the previous
+active session's template and phone views stale. Template edits emit no session message, so the 28 write commands of
+`commands/templates.rs` call `h.kept.templates_changed()`; a deleted session (A17, no message) is forgotten by
+`session_delete::delete` (`kept.session_deleted`). The observer only marks: it never touches the store.
+
 **The session revision (CR21 IA4).** One counter in core (`psm_core::services::revisions::Revisions`, seeded
 `max(1, now_ms) × 1000` at the App's build, carried by the `EventHub` across rebuilds with the request memory). The hub
 bumps it **before** its observers hear `SessionChanged`, `PhotoAdded`, `PhotoChanged` (their session) or
@@ -1668,6 +1686,8 @@ publish `publish.timing`; Capture One sync `capture_one.sync` / `capture_one.var
 The quit (CR18) logs `app.quit …` (target `psm::app`) and flushes the file (`logging::flush`, the guard is held
 process-wide because `tauri::App::run` never returns on macOS).
 The camera helper's own stderr is kept in memory for the Health page (`camera_helper_log`).
+CR28: targets `psm::store` (`store.slow`, `store.held_across`), `psm::views` (`view.read`, `kept.ready`) and
+`psm::screens` (`screen.shown`); `guide 05` says what each field means.
 
 ## Live camera frames (LV1; book 10J, master_plan_live §5 FC/HB)
 `camera-sidecar auto --frame-socket <path>` connects to a private Unix socket before the camera
@@ -1724,6 +1744,10 @@ exposure= container=`); its photo goes where CS3 puts a later photo of one bindi
 moves only at an exposure's binding (CS5) or the person's choice (CS7).
 
 ## The phone server (LV2; book 11 §Phone remote, 10J; `master_plan_live.md` §5 PH)
+- **Kept answers (CR28 KV4).** `GET /sessions` answers the kept page when fresh (`screen.shown … from=kept`), and
+  `session_at` (every answer that carries the session) asks the kept phone view first (`phone.request … view=kept`, then
+  put into SA2's one-entry cache), then the cache (`cached`), then builds (`built`, offered back to the kept set). The
+  pairing check (`verify` → `phone_pairing_seen`) and `ensure_fed` still read the store before every route body.
 - **Session routes (CR23 §4.22, SX2–SX6; feature `sessions`).** `GET /sessions?page=<n>` → `{rows, page, pages}` (the
   Mac's Sessions page with its Open filter, `PAGE_SIZE` 25), `GET /sessions/search?q=` → `{rows}` (SKU, title or the
   item's barcode, any status, newest created first, ≤ 25), `GET /sessions/{id}/cover?v=` (Main photo 1's

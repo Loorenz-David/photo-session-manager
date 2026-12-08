@@ -21,19 +21,31 @@ pub(crate) fn read<T>(
     from: &str,
     f: impl FnOnce() -> Result<T>,
 ) -> Result<T> {
-    let started = Instant::now();
-    let (answer, tally) = timing::measured(f);
-    tracing::info!(target: "psm::views", "view.read kind={kind} id={} from={from} ms={} wait_ms={} work_ms={} locks={}",
-        id.map_or("-".to_owned(), |id| id.to_string()), started.elapsed().as_millis(), tally.wait_us / 1000, tally.work_us / 1000, tally.locks);
-    answer
+    read_kept(kind, id, || f().map(|value| (value, from == "kept")))
 }
 
+/// ML3 with KV4: `f` answers its value and whether the kept set served it (`from=kept`, then no
+/// acquisition: `locks=0`); a failing read is logged `from=store`.
+pub(crate) fn read_kept<T>(
+    kind: &str,
+    id: Option<i64>,
+    f: impl FnOnce() -> Result<(T, bool)>,
+) -> Result<T> {
+    let started = Instant::now();
+    let (answer, tally) = timing::measured(f);
+    let from = match &answer {
+        Ok((_, true)) => "kept",
+        _ => "store",
+    };
+    tracing::info!(target: "psm::views", "view.read kind={kind} id={} from={from} ms={} wait_ms={} work_ms={} locks={}",
+        id.map_or("-".to_owned(), |id| id.to_string()), started.elapsed().as_millis(), tally.wait_us / 1000, tally.work_us / 1000, tally.locks);
+    answer.map(|(value, _)| value)
+}
+
+/// `illustrations_list`'s body; KV4 (CR28): the kept list when it is fresh.
 pub fn drawings(h: &AppHandles, session_id: i64) -> Result<IllustrationsView> {
-    read("drawings", Some(session_id), "store", || {
-        h.illustrator
-            .as_ref()
-            .ok_or_else(|| Error::InvalidData("research_unavailable".into()))?
-            .list(session_id)
+    read_kept("drawings", Some(session_id), || {
+        crate::kept::drawings(h, session_id)
     })
 }
 
