@@ -521,6 +521,15 @@ calls, 60 for the others.
 
 When the attempts run out, the run ends `failed`, naming the stage and the error. Values written earlier stay.
 
+**Amended (owner correction E11, 2026-12-08): the visual search does not stop a run.** The search is optional
+evidence; the photos are not. A search call (stage 2) that would fail the run (`key`, `quota`, `request`, or the
+attempts spent) instead leaves the `cover` unit with no candidates and `unavailable: true`; its step says "Search not
+available: went on with the photos only" with the provider's text, and the run goes on (no pages to read or compare;
+labels, condition and Decide as usual). A later run searches again: an `unavailable` search output is never reused
+(MC-A7). SerpApi's "run out of searches" / "searches for the month are exhausted" (HTTP 429) is `quota`, not the
+`transient` rate limit, so it is asked once. The "Search this photo" window shows the same text and is otherwise
+unchanged. Model and page-read failures keep the table above.
+
 **Invariant (MA16, part).** No call record, research log line or research setting contains a value held by the
 secrets port. **Amended (owner correction A7, 2026-11-17):** the values are the secrets the port holds (the three
 research keys, the camera's access and FTP passwords) and the shop's client secret; the camera's access **user

@@ -8,18 +8,19 @@ use std::sync::Arc;
 use psm_core::ports::secrets::SecretStore;
 use psm_research::{
     adapters::{http::HttpReply, visual_search::SerpApiLens},
-    domain::{ErrorClass, FailureKind},
+    domain::{ErrorClass, FailureKind, RunState},
     fakes::{FakeResearchHttp, reply_from_capture},
     files::sha256_hex,
     images::ResearchImage,
     ports::{SearchCandidate, VisualSearchProvider},
     rules::calls::classify,
+    stages::SEARCH_UNAVAILABLE,
 };
 use serde_json::{Value as Json, json};
 
 use crate::{
     adapter_openai::capture,
-    harness::{Harness, SEARCH_KEY},
+    harness::{DESIGNER, Harness, SEARCH_KEY, WOODS},
     stages::full_script,
 };
 
@@ -226,4 +227,83 @@ fn a16_c6a_full_run_reads_the_lens_results_in_site_order() {
         .map(|o| (o.call_id, o.photo_id))
         .collect();
     assert_eq!(outbound, vec![(search_call.id, mains[0])]);
+}
+
+/// E11: SerpApi's out-of-credit reply (HTTP 429, as seen on the work Mac 2026-12-05).
+fn out_of_searches() -> HttpReply {
+    HttpReply {
+        status: 429,
+        headers: Vec::new(),
+        body: serde_json::to_vec(&json!({"error": "Your account has run out of searches."}))
+            .unwrap(),
+    }
+}
+
+#[test]
+fn e11_c1a_out_of_searches_is_a_quota_not_a_rate_limit() {
+    let (h, image, http) = setup(out_of_searches());
+    let failure = adapter(&h, &http).search(&image).unwrap_err();
+    assert!(failure.quota, "{failure:?}");
+    assert_eq!(classify(&failure), ErrorClass::Quota);
+}
+
+/// E11 (owner 2026-12-08): with the search account out of credit, the run does not fail. It asks
+/// once, says the search is not available, goes on with the photos, and a later run searches
+/// again instead of copying the empty search.
+#[test]
+fn e11_c2a_a_run_goes_on_without_the_search() {
+    let h = Harness::chair();
+    full_script(&h);
+    let http = Arc::new(FakeResearchHttp::default());
+    http.always(
+        "POST",
+        UPLOAD,
+        Ok(reply_from_capture(&capture("serpapi_lens/upload.json"))),
+    );
+    http.always("GET", SEARCH, Ok(out_of_searches()));
+    let search = Arc::new(adapter(&h, &http));
+    let service = h.service_with(|deps| {
+        deps.providers.search = Some(search as Arc<dyn VisualSearchProvider>);
+    });
+    let config = h.stage_config();
+    let run = h.start_run(&config);
+    service.execute(run).unwrap();
+
+    let row = h.run_row(run);
+    assert_eq!(row.state, RunState::Finished, "{:?}", row.error);
+    let finds: Vec<_> = h
+        .calls(run)
+        .into_iter()
+        .filter(|c| c.stage == "find")
+        .collect();
+    assert_eq!(finds.len(), 1, "a quota is not retried");
+    assert_eq!(finds[0].error_class.as_deref(), Some("quota"));
+    let step = h
+        .steps(run)
+        .into_iter()
+        .find(|s| s.stage == "find")
+        .unwrap();
+    assert_eq!(step.summary, SEARCH_UNAVAILABLE);
+    assert!(
+        step.detail.contains("run out of searches"),
+        "{}",
+        step.detail
+    );
+    assert!(h.reader.requests().is_empty(), "no page is read");
+    // The photos still fill the form; the designer comes only from pages.
+    let woods = h.row(WOODS).expect("woods from the photos");
+    assert_eq!(
+        serde_json::from_str::<Json>(&woods.value).unwrap(),
+        json!(["Teak"])
+    );
+    assert!(h.row(DESIGNER).is_none());
+
+    let again = h.start_run(&config);
+    service.execute(again).unwrap();
+    let searched_again = h
+        .calls(again)
+        .into_iter()
+        .filter(|c| c.stage == "find")
+        .count();
+    assert_eq!(searched_again, 1, "the failed search is not reused");
 }
