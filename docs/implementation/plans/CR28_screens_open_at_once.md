@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR28 — Screens open at once: measured, never waiting, kept ready (changelog E14; book 11 "Instant actions, one standard" rule 7)
 
-**Tracker:** IMPLEMENTED (2026-12-08, codex U1–U2 + claude opus U3 and close: 46 rows; Rust cr28 suite 14+12+14 tests, core inline 2, desktop inline 1, vitest 3+3; full gate green after one U2 regression fixed; C11(a)'s "< 300 ms while the store is held" not met — plan defect, see the implement r1 handoff)
+**Tracker:** CHANGES_REQUESTED (2026-12-08, opus: review r1 — B1 kept views stay stale after an item / property write that announces no change (item type, SKU, title, attribute values, set fields; probe-confirmed); B2 C4(a) without the row's fixture, B2 C6(c) does not wait for the switches; checks green)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -460,3 +460,57 @@ the second is CR28's C4–C6 (OW4 found no such site in the suite's flows), so o
 `backlog_corrections/CR28_screens_open_at_once.md` "pairing check from memory": take it up only if the work Mac's log
 shows `screen.shown screen=phone_*` slow behind `store.slow`. The implement r1 handoff is set to DONE by this decision.
 
+
+### 2026-12-08 — review r1 (Claude Opus 5.5, pipeline-reviewer) — CHANGES_REQUESTED
+**Gate.** Tracker IMPLEMENTED; checkpoints `38daa661`, `14f14f0b`, `5a07422c` in `git log`. **Perimeter.** The three
+stats equal the declared files plus the declared deviations (U1 `WorkspacePage.tsx` for `useWorkspaceState.ts`; U2
+`session_delete.rs`, `a16_switch_cost_and_filing_target.rs`, guides; U3 `session_delete.rs`, `remote.rs`; U1 needed no
+`commands/templates.rs` edit). **Checks (once, tree `ebe4f131` clean, code = `5a07422c`).** `cargo test -p psm-testkit
+--test suite -- cr28_measured:: cr28_open_never_waits:: cr28_kept_views::` 37 passed · `cargo test -p psm-core --lib
+services::sessions::` 2 passed · `npx vitest run src/features/workspace src/features/sessions src/features/form` 474
+passed · typecheck, `cargo fmt --all -- --check`, clippy `-D warnings` clean. Implementer's full-suite stamp stands.
+**Verified correct.** No `conn.lock()` outside `locked()` (`#[track_caller]`; `transaction`/`research_transaction` go
+through it); `StoreGuard` wait/work/at/scope/thread, `store.slow` ≥ 50 ms, per-thread tally stack (ML1, ML2);
+`view.read` from the actual serve branch (`read_kept`), `screen_shown` validation, phone `from=` from the serve branch
+(`kept` flag / `ViewOf`); `SessionsService::view` under one transaction with the same facts as before (same helpers,
+same photo order, file checks after), `Claim` + overtaken return (OW3), `slow_step` at the funnels; `preload.ts` URLs
+= `PhotoTile` `Thumb`'s order, stage = `defaultActive` rule; KV: a part is served only fresh **and** at the revision now
+(stale between the hub's bump and the observer is impossible), generation tickets reject a build overtaken by an event,
+activation advances fresh parts, the 28 template writes announce through `write`/`editor_run`/`rules_*`/`comparisons_write`,
+KV6 holds (only `instant`, `views::drawings`, the phone's `session_at`/`/sessions` read the set), no image bytes kept.
+H1–H8 hold. Assumptions 1–8 consistent with the book (reported to the owner in plain words).
+**Findings.**
+- **B1-1 (route: production).** A kept part stays "fresh" after a write that changes what it shows but emits no change
+  message: `item_type_set`, `item_update_identity`, title edits, `attribute_values_set` / AI accept / conflict resolve /
+  clear, `session_actions::set_field` (Mac and phone; RU6 chooses the set anew), the search dialog's value writes. The
+  effective template is settled on read (`template_rules::settle`), which the kept read skips. Probe (scratch test,
+  reverted): kept started; `set_type(item, "Table")` + `update_identity(…, "PROBE-NEW")`; `instant::session_view` answers
+  `item_type=Chair sku=PROBE-1` at the unchanged revision and `instant::template_view` `template_id=None` while the store
+  answers `Some(1)`. Before CR28 the window's `reload()` after a Details edit (`FormDialog` `onItemChanged` →
+  `RevisionedRead.read`, equal `rev` applied) read the store; now it gets the kept, stale view, and the phone keeps it
+  past SA2's 2 s. Authority: Invariant KV ("a part served … equals what a build from the store would answer"); book 11
+  rule 7 ("kept current", "brought up to date"); C8(b). Correction: every write path that changes an item's type,
+  identity, title or attribute values marks that item's session's `Session`, `Template` and `Phone` parts and the pages
+  stale (e.g. `KeptViews::item_changed(item_id)` beside `templates_changed`, or the write emitting `SessionChanged`),
+  plus one row: after `item_type_set` and after a property write that changes the set in use, `session_get` and
+  `template_session_view` answer what the store answers. Files: `crates/integrations/src/{kept.rs, session_actions.rs,
+  item_pick.rs, phone/routes.rs}`, `apps/desktop/src-tauri/src/commands/{items.rs, attributes.rs, search.rs}`,
+  `crates/testkit/tests/suite/cr28_kept_views.rs`, `docs/guide/04_change_impact.md`.
+- **B2-1 (route: production).** `cr28_c4a_session_view_one_acquisition` lacks the row's fixture (one framed, one split, one
+  photo link `uploaded`, one quick picture file, one exposure) and checks `upload_states`, `quick_previews`, `exposures`
+  by length only: all-`None` vectors pass, and these are exactly the reads OW1 moved into the transaction. Authority:
+  C4(a), flow §5 B2. Correction: build the row's fixture and assert those vectors (and compositions) equal the stored
+  facts. Files: `crates/testkit/tests/suite/cr28_open_never_waits.rs`.
+- **B2-2 (route: production).** `cr28_c6c_open_and_leave_never_hold_across_capture_one` uses `TestApp::with_camera()`
+  (the Capture One part runs on the `capture-one-switch` thread) and reads `held_across_count()` right after `leave`
+  returns; open S and open T are overtaken by the next request and skip `activate`. The row's "(each waits for its switch
+  to finish)" is not done, so a held-across site in `activate`/`deactivate` would leave it green. Authority: C6(c), flow
+  §5 B2. Correction: after each open/leave wait for the fake's captures to show that switch (as `cr12_c12c`) before the
+  next step and before counting. Files: `crates/testkit/tests/suite/cr28_open_never_waits.rs`.
+**Lessons for the plans.** KV3 listed the change messages but not the writes that send none; planning found the
+template writes (KV5) and stopped there. A kept-view contract needs the inverse table: every write that changes a
+kept part → the message or announcement that marks it.
+**Notes** → `backlog_corrections/CR28_screens_open_at_once.md`.
+**Probe declaration.** `crates/testkit/tests/suite/zz_cr28_review_probe.rs` (created, deleted) and
+`crates/testkit/tests/suite/main.rs` (one `mod` line appended, restored from a copy; sha1 `c0429523…` before and after);
+`git status --porcelain` clean after.
