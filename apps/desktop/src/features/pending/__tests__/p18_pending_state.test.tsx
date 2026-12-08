@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ActionButton } from '@/components/ui/action-button';
 import { SkeletonRows } from '@/components/pending/SkeletonRows';
@@ -95,7 +95,8 @@ it('C2(b) sessions list shows rows only after the first list result', async () =
   expect(document.querySelectorAll('[data-testid^="session-row-"]')).toHaveLength(0);
   const row = (id: number, title: string) => ({ id, sku: `SKU-${id}`, item_type: '', title, main_count: 0, condition_count: 0, unreviewed_count: 0, status: 'in_progress', label: { kind: 'in_progress', value: 0 }, progress: null, last_activity_at: Date.now(), created_at: Date.now(), cover_preview_path: null, publish: null });
   await act(async () => pending.resolve({ groups: [{ label: 'Today', rows: [row(2, 'Oak chair'), row(3, 'Walnut desk')] }], counts: { open: 2, published: 0, all: 2 }, unassigned_count: 0 } as SessionList));
-  expect(document.querySelectorAll('[data-testid^="session-row-"]')).toHaveLength(2);
+  // CR29·C6 (KS1, QC1): the page reads through the window's client, which tells it of the answer on its next tick.
+  await waitFor(() => expect(document.querySelectorAll('[data-testid^="session-row-"]')).toHaveLength(2));
   expect(screen.getByText('Oak chair')).toBeInTheDocument();
   expect(screen.getByText('Walnut desk')).toBeInTheDocument();
   expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0);

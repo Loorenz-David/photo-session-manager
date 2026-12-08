@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR29 — Screens kept in the window, on one query client (changelog E14 and its second and third amendments; book 11 "Instant actions, one standard" rule 7)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-08, codex: U1 `4df3015a`, U2 `f9a8d6e9`, U3 `8faf12e7`; 32 new CR29 vitests, build without devtools, cargo test/clippy/fmt, typecheck, npm test 1874 green)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -365,3 +365,27 @@ On the work Mac.
 7. In the day's log, `screen.shown screen=sessions … from=kept` and `screen=details … from=kept` on the returns.
 
 ## Review log
+
+### 2026-12-08 — implement r1 (Claude Opus, as the implementer)
+**Built.** U1 (`4df3015a`): `@tanstack/react-query` 5.108.7 (no devtools); `lib/query/` — `windowClient()` (one per
+webview, QC1 settings, search keys collected after 10 min, mounted at creation), `qk` keys, `keepNewer`/`revisioned`
+(QC4), `publishShown`/`useShown` (QC5), `useWindowQuery`; the workspace's session and template views, the drawings and
+the session rows moved from `rememberView`/`rememberRows`/the drawings map into the client (the bound of eight gone);
+`forgetViews()` resets the client and the bridge. U2 (`f9a8d6e9`): the Sessions page and its side answers (covers,
+search pictures, research pills, badges, labels) read by key; `lib/query/bridge.ts` (once per window) routes
+`session_rev`, `conversations_changed`, `labels_changed`, `picture_ready`, `illustrations_changed` to the keys;
+`prefetchSession` on a row's hover/focus, `preloadCovers` per answer. U3 (`8faf12e7`): Details' form, research status,
+writer status and item types read by key; `research_changed` and a session revision bring the closed form up to date;
+a decision's answer lays itself over the kept form, the shown form is published as `form:<item>`; a first open shows
+title, type, the steps and "Loading the form…" without fields.
+**Assumptions.** `keepNewer` accepts `null`; a `searchPictures` key added to the registry; search keys' `gcTime` set by
+wrapping `defaultQueryOptions`; the drawings entry marks stale then re-reads only while observed (DS1, newest read
+wins); side answers are not re-read at mount, item types are; counts and the Unassigned card keep the last answer while
+a new question loads; MC-H2.3 — the asked page goes back to 1 when the question changes; a clamped answer is kept under
+its page's key; labels `refresh = access && observed`; form/research/writer followers offer no revision (the form has
+none, IA4); `PendingSteps` is a list, not tabs (tabs were clicked by existing tests); WriterBlock's refresh parameter
+dropped; the hover read-ahead also preloads the pictures.
+**Deviations.** `WorkspacePage.tsx` and `SessionsPage.tsx` edited in U1 (outside its file list: they read the removed
+`rememberedView`/`rememberRows`); `ResearchPill`'s per-session header follower kept (CR30's scope). Re-derived tests:
+`a19_review_queue` (KS4), `h2_list_pages_and_pictures` c9c/c9d/c9f (C6, KS1), `a11_ai_review_tab` a19 (C10(a), KS5),
+`p18_pending_state` C2(b) (C6, QC1: the client tells the page on its next tick).
