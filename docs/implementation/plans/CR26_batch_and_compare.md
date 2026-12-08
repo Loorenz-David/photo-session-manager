@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR26 — Batch actions and Compare within the item type (changelog E13 (1), (5); book 07 §Publish, 10G §12 rule 6)
 
-**Tracker:** IMPLEMENTED — 2026-12-08, codex: fix 1 resolves F1 (consistent shrunken-list mock and wait for the third page request) and F2 (Review & publish preserves selection order); sessions tests 95/95, clippy/fmt/typecheck green.
+**Tracker:** APPROVED — 2026-12-08, opus: re-review r2 APPROVED_WITH_NOTES. Fix 1 resolves F1 (h2_c9f_a green 3/3 runs) and F2 (Review & publish in selection order, C5(a) now discriminates); sessions+settings vitest 391/391, clippy/fmt/typecheck green; r1 notes N1–N3 carried in the backlog.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -364,3 +364,23 @@ handoff's Files changed (U1 12, U2 5, U3 9); `79422eab` adds only the plan and t
   environmental: no CR26 path is in that crate.
 
 **Notes** → `docs/implementation/backlog_corrections/CR26_batch_and_compare.md` (N1–N3).
+
+### 2026-12-08 — re-review r2 (Opus 5.5) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED with the fix note; fix checkpoint `53ca60ca` in `git log`; tree clean at `54278d8a`
+(the runner's prompt commit only). **Perimeter.** `git show --stat 53ca60ca` = 5 paths: `SessionsPage.tsx`,
+`cr26_batch_actions.test.tsx`, `h2_list_pages_and_pictures.test.tsx` (all three allowed by F1/F2), this plan (tracker +
+Review log) and the fix handoff. Nothing outside. **Checks (once each).** `npx vitest run src/features/sessions
+src/features/settings` 67/67 files, 391/391; the two finding-named files 22/22 on three consecutive runs (r1 saw
+`h2_c9f_a` fail 3/3); `npm run typecheck`, `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D
+warnings` green. No Rust file changed, so no cargo test (the implementer's full-suite stamp stands).
+- **F1 resolved as corrected.** The mock sets `clamped` on the page-3 answer and answers every later read with 2 pages /
+  30 sessions; the test waits for the third `sessionsPage` call (the MC-H2.1 re-read `[1, 3, 2]`) before asserting
+  "Page 3" is absent. The row's outcome (`aria-current` on Page 2, no Page 3) is unchanged; no production change.
+- **F2 resolved as corrected.** `publishable = [...selected].filter(id => row exists ∧ isPublishable(row))`; the count
+  and `setBatchIds` both use it. `selected` is a `Set` (insertion order = tick order); the prune effect and `toggle`
+  keep that order. C5(a) ticks Lamp, Sofa, Table and asserts `sessionIds [23, 22]` (screen order is `[22, 23]`), so the
+  row now fails on screen order. The batch ⋯ actions still send `[...selected]` (unchanged).
+- No divergence declared, none found. No new finding. **Triage:** no blocking item remains (empty table).
+- **Carry-forward.** r1 notes N1 (verification → a later research-batch phase), N2 (environment → orchestrator), N3
+  (process → orchestrator, implement prompt template) stay open in
+  `docs/implementation/backlog_corrections/CR26_batch_and_compare.md`.
