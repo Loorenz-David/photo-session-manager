@@ -157,6 +157,17 @@ Decided:
      kept answers (bullet 1, Details, the drawings) live in one TanStack Query client: shown at once, refreshed in the
      background, updated or invalidated by the change messages, prefetched where a next screen is likely. The instant
      layer of rules 1–3 (actions shown at the tap) stays as it is; Zustand is not added.
+   - **All of the window's data, one understanding (owner 2026-12-08: "shouldn't we treat the whole frontend with that?
+     the status pills, AI research, the AI illustrations, everything handled through frontend state, so that a new
+     window somewhere doesn't fetch data again but uses what is already brought, all having the same understanding,
+     nothing drifts apart, all fast and responsive").** Every read of the app's data in the window goes through the
+     one query client: sessions and their pills, an open session, research and AI review, drawings, labels, badges and
+     conversations, templates, settings, health, publish. Two parts of the window showing the same thing read the same
+     kept answer, so they never disagree; opening a panel or dialog that shows data already brought reads nothing
+     again. The change messages are listened to once for the whole window and update the kept answers. An action's
+     shown result (rules 1–3) is written into the same kept answers, so every part of the window shows it at once. A
+     check in the test suite refuses a screen that reads the app's data around the client. The phone's page does the
+     same with its own client (it cannot share the Mac window's memory; the Mac keeps both in step, bullet 3).
    Nothing here changes what is stored or published; a kept answer is never used to write.
 
 ## Not in the MVP

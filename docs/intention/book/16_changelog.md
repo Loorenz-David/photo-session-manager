@@ -737,4 +737,8 @@ fourth milestone after the page view.
     *Amended again the same day (owner):* the window keeps its answers in **TanStack Query** (one query client: kept
     answers, background refresh, change messages update or invalidate them, prefetch), not a homemade store; the instant
     layer for actions is unchanged; no Zustand. Step CR29 is re-planned on it.
+    *Amended a third time (owner):* not only the screens of rule 7 — **every read of the window's data** goes through
+    the one query client (pills, research, AI review, drawings, labels, conversations, templates, settings, health,
+    publish), action results are written into it, a suite check refuses reads around it, and the phone's page gets its
+    own client. Planned as CR29 (foundation and the screens of rule 7), CR30 (the rest of the window), CR31 (the phone).
 
