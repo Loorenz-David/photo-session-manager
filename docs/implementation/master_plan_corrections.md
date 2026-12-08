@@ -175,6 +175,21 @@ its amendment of the same day after the work Mac's log):
 Adds §4.25, §5 **ML, OW, KV, KS**, the v16 notes on **IA8, SA2, DS2, DF2**, and the CR28/CR29 rows of §1, §2, §3, §6, §7,
 §8, §10. **Contract first:** what is kept, when it is stale and when it is served (KV3–KV4, KS2–KS3), and where the
 connection may be held (OW4), are written here before any row uses them.
+**v17 (2026-12-08, planner Opus 5.5, plan round 17 (prompt `corrections_e14_plan_r4`); changelog E14, second and third
+amendments; book 11 rule 7 bullets "The window keeps its answers with TanStack Query" and "All of the window's data, one
+understanding"; `CLAUDE.md` Frontend line):** the window's kept answers live in **one TanStack Query client**
+(`@tanstack/react-query` v5), not a homemade `kept.ts`; every read of the window's data goes through it; the phone's page
+gets its own. CR28 is unchanged (§5 ML, OW, KV untouched). Three milestones, strictly after CR28:
+- `CR29_screens_kept_in_the_window` (re-planned, same id): the foundation (the client, its keys, the revision rule inside
+  it, the one event bridge, the action bridge, the test reset) and the screens of rule 7 (the Sessions page with its
+  pills, badges, labels and covers; a session's views and drawings; Details and its AI review).
+- `CR30_window_reads_one_client`: every other read of the window, `usePageData` retired, and the read guard.
+- `CR31_phone_reads_one_client`: the phone's page on its own client.
+
+Adds §4.26, §5 **QC** (QC1–QC9), rewrites §5 **KS** (v17), adds the v17 notes (IA8, DS2, ML4, KS1's bound), and the
+CR29–CR31 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:** the client's settings (QC1), the revision rule inside
+it (QC4), the bridge's table (QC3), what an action writes into it (QC5) and what the guard counts as a read (QC8) are
+written here before any row uses them.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -251,6 +266,14 @@ thread and hub observer, the serve points of `session_get`, `template_session_vi
 side reads, Details' reads and the workspace's pictures. What is stored, published or exported, the instant actions
 (IA), the phone's wire and screens, Capture One's switch steps (A10, A16), and Settings, Health and the publish
 confirmation stay as they are.
+**v17:** also E14's second and third amendments (book 11 rule 7, last two bullets): the window's kept answers in one
+TanStack Query client, its change messages listened to once, an action's shown result written into it, a hovered
+session read ahead (§5 QC, KS v17; milestone CR29); every other read of the window through it, `usePageData` retired, a
+suite check refusing reads around it (§5 QC; milestone CR30); the phone's page on its own client (§5 QC9; milestone
+CR31). E14 (v17) opens to this track `apps/desktop/package.json` (one dependency), `main.tsx`, a new `lib/query/`, every
+window file that reads a service (the inventory of the CR30 plan) and, in CR31, the phone's `main.tsx`, `PhoneApp.tsx`,
+`sync.ts`, `query.ts` and Sessions screen. What is stored, published or written, the instant layer's ordering, ids,
+undo and predictions (IA), the phone's wire and Rust stay as they are.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -270,7 +293,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes) |
+| What E14's second and third amendments decide (CR29 re-planned, CR30, CR31; v17) | changelog E14, second and third amendments (2026-12-08); book `11` rule 7 bullets "The window keeps its answers with TanStack Query" and "All of the window's data, one understanding"; `CLAUDE.md` Frontend line (TanStack Query, E14); §5 QC, KS (v17) and the v17 notes of this file; TanStack Query v5's public guides (Important Defaults, Network Mode, Query Invalidation, Updates from Mutation Responses) |
 | What E14 decides (CR28, CR29) | changelog E14 and its amendment (2026-12-08); book `11` "Instant actions, one standard" rule 7 (with rules 1–6 it extends: rule 4 "told once, read once", rule 5 "measured"); read with `10E` (A16: the filing target follows the request at once), `10J` LV-D26 (the phone's Sessions screen and open), `08D` §17 item 2 (drawings with the session); §5 ML, OW, KV, KS and the v16 notes of this file (IA8, SA2, DS2, DF2) |
 | What E13 decides (CR26, CR27) | changelog E13 (1), (5), (6); book `07` §Publish (the 2026-12-08 amendment: select every unpublished session, ⋯ Research again / Write texts again, exact counts, Publish N), `10G` §12 rule 6 (amended 2026-12-08: the same item type), `06` §Page view; read with `08B` "Run again" and its prerequisites, A19, `08C` (writer requests), `07A` MC-10 `frozen_main` and changelog 44 (1) (unreviewed photos published after the Main photos), `10D` ("every shortcut has a control"); §5 BA, PV, CP v15, BP v15 and the v15 notes of this file. E13 (2)–(4): `master_plan_illustrator.md` (IC4) |
 | What D33 decides (CR25) | changelog D33; book `10G` §16 (decisions 1–2; read with §11 rule 6, the editor's unit, and §15's last paragraph, a framing fitted, never refused), `10D` MC-27 (geometry and the 1 px rule, unchanged), `08B` MC-A1 (the unit factors, unchanged); §5 FM, CU and the v14 notes of this file (QF4, QF8, IA12, FR1, FR3, PH4b, RE1, RE3, PR6, NC3, NC7) |
@@ -286,7 +310,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -651,7 +675,8 @@ orchestrator folds them).
     for the Mac and the phone (KV1–KV6). 11 criteria, 46 rows (3/4/4). Measurement comes first so U2's detector and the
     owner's log both have numbers; U3's serve points write the lines U1 made.
   - `CR29_screens_kept_in_the_window`, two units: U1 the one place and the Sessions page (KS1–KS4) → U2 Details, its AI
-    review, and the views and drawings beyond eight (KS1, KS3, KS5). 7 criteria, 18 rows (4/3).
+    review, and the views and drawings beyond eight (KS1, KS3, KS5). 7 criteria, 18 rows (4/3). **(Re-planned in v17,
+    below: the CR29 lines of this bullet, its gates and its perimeter line are replaced by the v17 bullet.)**
   - Split where the contract is stable: CR28 is the Mac's data side (Rust, plus the window's three `screen.shown` calls,
     its wait-free open and its picture preload) and closes green with every read fast and kept; CR29 is the window's
     memory only (TypeScript) and uses CR28's reads unchanged. Recorded reason for more than 8 criteria per milestone
@@ -676,6 +701,41 @@ orchestrator folds them).
     `store.rs` becomes `locked()`; generated `bindings.ts` (`screen_shown`); CR29: tests that asserted the bound of eight
     (CR22's view cache, IC4's DS2) re-derived to the bound of 100. No file under `apps/desktop/src/phone/` changes in
     either milestone; `prediction_cases.json` and `mac_prediction_cases.json` stay as they are.
+- **CR29 (re-planned), CR30, CR31 (v17, 2026-12-08, changelog E14 second and third amendments).** Three milestones on
+  the same branch, after CR28, strictly in order: `CR28_screens_open_at_once` → `CR29_screens_kept_in_the_window` →
+  `CR30_window_reads_one_client` → `CR31_phone_reads_one_client`.
+  - `CR29_screens_kept_in_the_window`, three units: U1 the one client (QC1–QC5, KS1) → U2 the Sessions page (KS2–KS4,
+    QC3, QC6) → U3 Details and its AI review (KS5, QC3, QC5). 12 criteria, 41 rows (5/4/3).
+  - `CR30_window_reads_one_client`, four units: U1 lists, rows, the active session, camera status, per-session reads →
+    U2 conversations, labels, research spending, publish → U3 settings, templates, health, the search window,
+    `usePageData` retired → U4 the read guard (QC2, QC3, QC5, QC7, QC8). 14 criteria, 39 rows (4/4/4/2).
+  - `CR31_phone_reads_one_client`, two units: U1 the phone's client and session view → U2 the Sessions screen, searches,
+    a new item, the phone's guard (QC9, QC1, QC4, QC5, QC8). 7 criteria, 15 rows (4/3).
+  - **Split where the contract is stable:** CR29 closes green with the client, its bridge and the screens of rule 7;
+    CR30 moves the rest of the window onto it and only then turns the guard on (a guard before the moves would be
+    red); CR31 is the phone's page alone (its own client, no shared code path with the Mac window but the guard and
+    `lib/instant/`). Recorded reason for more than 8 criteria per milestone (charter): the planning prompt names the
+    three milestones; every unit stays ≤ 8 criteria.
+  - **Gates and settings.** CR29 `depends_on: [CR28_screens_open_at_once]` (unchanged: CR28's `screen_shown`,
+    `preloadSession` and kept reads); CR30 `depends_on: [CR29_screens_kept_in_the_window]` (the client, keys and
+    bridge); CR31 `depends_on: [CR30_window_reads_one_client]` (the guard it extends). CR29 **`difficulty: high`** (it
+    moves CR22's view cache under the workspace's lane and revision rule: a lowered revision or a stale part would show
+    silently); CR30, CR31 `difficulty: medium`. **Implementer:** the runner default (Codex; Claude Opus when Codex is
+    out); no `implementer:` key. **Projection off** for the three.
+  - **Why projection is off (rule 17).** The rows' externally owned shapes are TanStack Query v5's public contract:
+    `useQuery(options, queryClient)`, `setQueryData`, `fetchQuery` (a fetch of a key already fetching shares it),
+    `invalidateQueries({ refetchType })`, `refetchQueries({ type })`, `clear`, `removeQueries`, `gcTime` (an unobserved
+    query is removed after it; `Infinity` never), `networkMode` (`online`, the default, pauses while `onlineManager`
+    reports offline; `always` never does; `onlineManager` follows `window`'s `online`/`offline` events and starts online
+    in v5), `refetchOnWindowFocus` (`focusManager` follows `visibilitychange`). Planning could not open the installed
+    source (no network for files in this session; the package is not yet installed): the implementer's first task
+    installs it, and a row whose outcome contradicts the installed version is a stop-and-report (flow §6), not a
+    rewrite. Every other row's observable is this repo's own shape (services mocked at `@/services/*`, the phone's
+    `helpers.ts`).
+  - **Schema.** None. **Wire.** None. **Rust.** None (the closing gate still runs the Rust commands, §9).
+  - **Perimeter.** One dependency (`@tanstack/react-query`, lock file); `src/test/setup.ts` (the reset); tests that
+    asserted the bound of eight, a read at every mount, or an empty screen at a return, re-derived (each plan names its
+    expected ones). No devtools package.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -1536,7 +1596,8 @@ orchestrator folds them).
   value)`, `kept<T>(key)`, `useKept<T>({ key, load })` → `{ data, from: 'kept' | 'read' | null, loading, error, reload }`,
   `KEPT_PER_KIND = 100`; kinds and keys `sessions:<question>:<page>` (question = the page's JSON of `[filter, query,
   range, onlyIds]`), `overview`, `badges`, `labels:<ids>`, `covers`, `form:<item>`, `research:<session>`,
-  `writer:<session>`, `types`, `view:<session>:<session|template>`, `rows`, `drawings:<session>`.
+  `writer:<session>`, `types`, `view:<session>:<session|template>`, `rows`, `drawings:<session>`. **(v17: the
+  `kept.ts` names are withdrawn; CR29's names are §4.26's.)**
 - **Log lines** (each documented in guide 05):
   `store.slow at=<file>:<line> scope=<label>|- thread=<name>|- wait_ms=<int> work_ms=<int>` (target `psm::store`, info);
   `store.held_across step=<kind> scope=<label>|- thread=<name>|-` (`psm::store`, warn);
@@ -1549,7 +1610,43 @@ orchestrator folds them).
 - **Test stems:** `cr28_measured`, `cr28_open_never_waits`, `cr28_kept_views` (suite); `cr28_screen_lines.test.tsx`,
   `cr28_open_and_preload.test.tsx` (workspace); `cr29_kept.test.ts` (lib/instant), `cr29_sessions_kept.test.tsx`
   (sessions), `cr29_details_kept.test.tsx` (form), `cr29_beyond_eight.test.tsx` (workspace); desktop inline tests named
-  `cr28_*`.
+  `cr28_*`. **(v17: CR29's stems are §4.26's.)**
+
+### 4.26 CR29–CR31 — one query client for the window and one for the phone (v17, 2026-12-08, changelog E14 second and third amendments)
+- **Dependency:** `@tanstack/react-query` `^5.108.7` (npm `latest` on 2026-12-08) in `apps/desktop/package.json`
+  `dependencies`, with the lock file. No `@tanstack/react-query-devtools`.
+- **The window's client (CR29·U1):** `apps/desktop/src/lib/query/client.ts`: `createWindowClient(): QueryClient`,
+  `windowClient(): QueryClient` (the holder; one per webview), `resetWindowClient(): void` (clears and replaces it; called
+  by `forgetViews()`), `useWindowQuery<T>(options)` (= `useQuery(options, windowClient())`), `SEARCH_GC_MS = 600_000`.
+  `lib/query/keys.ts`: `qk` (the key builders below). `lib/query/revisions.ts`: `keepNewer<V extends { rev?: number |
+  null }>(key, answer: V): V` (writes and answers what is kept), `revisioned<V>(key, load: () => Promise<V>) => () =>
+  Promise<V>`. `lib/query/bridge.ts`: `ensureWindowBridge(): void`, `stopWindowBridge(): void`, `setShownSessionsPage(key)`.
+  `lib/query/shown.ts`: `publishShown<T>(subject: string, value: T): void`, `useShown<T>(subject: string): T |
+  undefined`. `lib/query/prefetch.ts` (CR29·U2): `prefetchSession(sessionId: number): void`, `preloadCovers(rows):
+  void`. `lib/query/index.ts` re-exports. `lib/query/readGuard.ts` (CR30·U4): `classify(services: SourceFile[]) →
+  findings`, `readsAround(files: SourceFile[], classes, allow) → findings` (`SourceFile = { path: string; text: string
+  }`); the classes `READ`, `ON_DEMAND`, `ACTION`, `HELPER`, `EVENT`; `ALLOW: { file, name, reason }[]`.
+- **Window keys (`qk`; arrays, first element the family):** `sessionsPage(filter, query, range, onlyIds, page)` →
+  `['sessions','page',filter,query,range,onlyIds,page]` (`range` the `TimeRange` token, never its timestamp);
+  `sessionsList(filter, query)` → `['sessions','list',filter,query]`; `sessionRow(s)` → `['session',s,'row']`;
+  `sessionView(s)` → `['session',s,'view']`; `templateView(s)` → `['session',s,'template']`; `drawings(s)` →
+  `['session',s,'drawings']`; `activeSession()` → `['session','active']`; `researchOverview(s|null)` →
+  `['research','overview',s]`; `researchStatus(s)` → `['research','status',s]`; `writerStatus(s)` →
+  `['writer','status',s]`; `form(item)` → `['form',item]` (query `meta: { session }`); `itemTypes(active)` →
+  `['items','types',active]`; `itemSearch(q)` → `['items','search',q]`; `conversationBadges()` →
+  `['conversations','badges']`; `labelsStatus(ids)` → `['labels','status',ids.join(',')]`; `covers()` → `['covers']`;
+  `shown(subject)` → `['shown',subject]`. CR30 adds, in the same form, the families its plan names (`conversations`,
+  `labels`, `publish`, `camera`, `settings`, `templates`, `health`, `search`, …), one builder per read of its inventory.
+- **The phone's client (CR31):** `apps/desktop/src/phone/query.ts`: `createPhoneClient()`, `phoneClient()`,
+  `resetPhoneClient()`, `usePhoneQuery`; keys `pk.session()` → `['phone','session']`, `pk.shown()` →
+  `['phone','shown']`, `pk.sessionsPage(n)` → `['phone','sessions',n]`, `pk.search(kind, q)` →
+  `['phone','search',kind,q]`, `pk.fields(s)` → `['phone','fields',s]`.
+- **Texts:** §6 v17.
+- **Test stems:** `cr29_client.test.tsx` (lib/query), `cr29_views_in_client.test.tsx` (workspace),
+  `cr29_sessions_kept.test.tsx` (sessions), `cr29_details_kept.test.tsx` (form); `cr30_lists_and_status.test.tsx`
+  (workspace), `cr30_conversations_labels_publish.test.tsx` (conversations), `cr30_settings_templates_health.test.tsx`
+  (settings), `cr30_read_guard.test.ts` (lib/query); `cr31_phone_client.test.tsx`, `cr31_sessions_kept.test.tsx`
+  (phone).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 

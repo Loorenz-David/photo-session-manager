@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR27 — The page view (changelog E13 (6); book 06 §Page view)
 
-**Tracker:** IMPLEMENTED (2026-12-08, codex: U1 and U2 checkpointed; 3 Rust CR27 tests, 15 UI CR27 tests and 219 workspace UI tests pass; full gate has three unrelated Vision model failures and one isolated UI flake)
+**Tracker:** APPROVED (2026-12-08, opus: review r1 APPROVED_WITH_NOTES; perimeter = the declared paths of `c384023a` and `05779530`; 3 Rust CR27 tests, 219 workspace UI tests, core/testkit/desktop crates in full, clippy, fmt, typecheck green; 4 backlog notes)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -213,3 +213,19 @@ On the work Mac.
 ## Review log
 
 - 2026-12-08, codex implement r1: U1 `page_photos` reads the existing `split`/`frozen_main` derivation and exposes it through `publish_page_photos` and the generated TypeScript binding. U2 adds the remembered G/button toggle, two-column framed gallery cells (including split halves), doubled panel width, view-only stage click, and guide updates. Assumptions: `LayoutGrid` for the toggle; existing spacing token for cell gaps; CSS-composed halves derived from `splitHalves(pixelRect(...))`; a stored page preference is ignored while Unassigned is open and resumes in a normal session. No implementation deviations. Unit checkpoints `c384023a` (U1), `05779530` (U2). CR27 targeted tests and all 219 workspace UI tests pass. Closing gate: build, Clippy, fmt, typecheck pass. Full Rust suite stops in `psm-illustrate` at three Vision cutout tests because macOS cannot load its `/System/Library/Frameworks/Vision.framework` ANE model (the same errors on isolated reruns); `npm test` has one `cr15_quick_readers` failure under full load, then its file passes alone (2/2). No Capture One, camera, Shopify or network calls were made.
+- 2026-12-08, opus review r1: **APPROVED_WITH_NOTES.** Perimeter: `c384023a` (7 paths) and `05779530` (8 paths) equal the
+  handoff's declared files; `51f4614e` holds only the plan line and the handoff. Reviewer runs, one at a time: `cargo test -p
+  psm-testkit --test suite cr27_page_view::` 3/3; `npx vitest run src/features/workspace` 30 files, 219/219 (no existing
+  workspace test changed); clippy, `cargo fmt --check`, `npm run typecheck` green; `export_bindings` regenerates
+  `bindings.ts` byte-identical (`publishPagePhotos(sessionId: CommandId) → CommandId[]`, `CommandId = number`). The
+  implementer's `cargo test --workspace` stopped at the three known `psm-illustrate` Vision failures (macOS model, CR26 N2)
+  before the app suite, so the reviewer ran `cargo test -p psm-core -p psm-testkit -p psm-desktop --no-fail-fast`: all
+  green. Verified by reading: `page_photos` = `split(..).0` (`frozen_main`), no second rule; `PageView` keeps the answer's
+  order and only filters/draws (no classification or position sort in TypeScript); split halves =
+  `splitHalves(pixelRect(rect, turned))` back to fractions (C3(d) values re-derived: 2414 × 1207 band → two 1207 squares);
+  CSS doubles both widths (680 px, 560 px under 1000 px) and the attribute drops while folded or composing (PV4); G uses
+  the generic `isTyping`/modifier guard on the D key's conditions; Unassigned has neither button nor key. All 19 rows have
+  a test at their boundary that fails on a wrong outcome. H1–H8 hold (read-only command over a core service; CSS-only
+  framing). Assumptions are inside the delegated choices and §8 v15. Notes (backlog_corrections/CR27_page_view.md): N1
+  without a shop the page view says "could not be read"; N2 the page read is outside the E14 query client (CR29); N3
+  C5(c)'s second answer equals the first; N4 the square cells letterbox non-square pictures (owner's try-out).
