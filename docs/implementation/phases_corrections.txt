@@ -52,3 +52,6 @@ CR25_split_frame_and_rule_units
 # Corrections of 8 December (changelog E13, branch feature/corrections-e13 from origin/main df9b7e0d, added 2026-12-08): the runner default (Codex; Claude Opus when Codex is out), no fable, projection off; difficulty: medium each. Order across tracks: CR26_batch_and_compare → IC4_piece_and_points (phases_illustrator.txt) → CR27_page_view; CR26 has no gate, CR27 needs IC4 approved (its depends_on). CR26 units U1 (batch requests in the engine) → U2 (the sessions list) → U3 (Compare within the item type); CR27 units U1 (the page's photos from the publish rule) → U2 (the page view).
 CR26_batch_and_compare
 CR27_page_view
+# Screens open with what was last seen (changelog E14, book 11 rule 7, same branch feature/corrections-e13, added 2026-12-08): the runner default (Codex; Claude Opus when Codex is out), no fable, projection off. CR28 needs CR27 approved, difficulty: high; units U1 (measured: store timing, read and screen lines) → U2 (the open never waits; nothing held across a slow step; pictures ahead) → U3 (every unpublished session kept ready for the Mac and the phone). CR29 needs CR28 approved, difficulty: medium; units U1 (the one place; the Sessions page kept) → U2 (Details and its AI review kept; beyond eight sessions).
+CR28_screens_open_at_once
+CR29_screens_kept_in_the_window

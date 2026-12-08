@@ -161,6 +161,20 @@ any row uses them.
 Adds §4.24, §5 **BA, PV**, the dated v15 amendments of **CP** and **BP**, the v15 notes, and the CR26/CR27 rows of §1, §2,
 §3, §6, §7, §8, §10. **Contract first:** the batch rules (BA2–BA3: what is skipped and why) and the page's photo list
 (PV1: the publish rule's own derivation) are written here before any row uses them.
+**v16 (2026-12-08, planner Opus 5.5, plan round 16; changelog E14):** two more milestones on `feature/corrections-e13`,
+after `CR27_page_view` (book 11 "Instant actions, one standard" **rule 7**, "Screens open with what was last seen", and
+its amendment of the same day after the work Mac's log):
+- `CR28_screens_open_at_once` (the Mac side): every acquisition of the store's one connection timed, a line per read that
+  feeds a screen and per screen open on the Mac and the phone (§5 **ML**); a session view built under one acquisition, the
+  window and an overtaken switch never waiting, nothing holding the connection across Capture One, the camera or the
+  network, the session's pictures loaded ahead (§5 **OW**); every unpublished session's views kept ready from start-up,
+  current by the change messages, answering the Mac's open and the phone's Sessions screen and open (§5 **KV**).
+- `CR29_screens_kept_in_the_window`: one place in the window keeps each screen's last answer (§5 **KS**): the Sessions
+  page per question and page, Details and its AI review, the session views and drawings without the bound of eight.
+
+Adds §4.25, §5 **ML, OW, KV, KS**, the v16 notes on **IA8, SA2, DS2, DF2**, and the CR28/CR29 rows of §1, §2, §3, §6, §7,
+§8, §10. **Contract first:** what is kept, when it is stale and when it is served (KV3–KV4, KS2–KS3), and where the
+connection may be held (OW4), are written here before any row uses them.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -226,6 +240,17 @@ existing per-session paths), `TemplateComparisonsService::comparison_set`'s refu
 `PublishService` and the workspace's photo panel. A single session's Run again, writer request and publish, the
 publish rule (`frozen_main`), comparison storage and display, and the panel's normal view stay as they are. E13 (2)–(4)
 are the illustrator's (`IC4`).
+**v16:** also E14 (book 11 rule 7 and its 2026-12-08 amendment): measured screens and store (§5 ML), the open that never
+waits (§5 OW), the kept views of every unpublished session for the Mac and the phone (§5 KV; milestone CR28), and the
+window's kept screens (§5 KS; milestone CR29). E14 opens to this track every acquisition of the store's connection
+(`SqliteStore::locked`), the session and template view builds (one transaction), `SwitchOrder::claim`'s answer, the
+slow-step funnels (Capture One's `GatedScripting::call`, the HTTP transports, the camera providers, their testkit fakes)
+and any code the detector finds holding the connection across them, a new kept set on `AppHandles` with its start-up
+thread and hub observer, the serve points of `session_get`, `template_session_view`, `illustrations_list` and the phone's
+`/sessions` and open, the template commands' announcement, and in the window `lib/instant/`, the Sessions page and its
+side reads, Details' reads and the workspace's pictures. What is stored, published or exported, the instant actions
+(IA), the phone's wire and screens, Capture One's switch steps (A10, A16), and Settings, Health and the publish
+confirmation stay as they are.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -245,7 +270,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes) |
+| What E14 decides (CR28, CR29) | changelog E14 and its amendment (2026-12-08); book `11` "Instant actions, one standard" rule 7 (with rules 1–6 it extends: rule 4 "told once, read once", rule 5 "measured"); read with `10E` (A16: the filing target follows the request at once), `10J` LV-D26 (the phone's Sessions screen and open), `08D` §17 item 2 (drawings with the session); §5 ML, OW, KV, KS and the v16 notes of this file (IA8, SA2, DS2, DF2) |
 | What E13 decides (CR26, CR27) | changelog E13 (1), (5), (6); book `07` §Publish (the 2026-12-08 amendment: select every unpublished session, ⋯ Research again / Write texts again, exact counts, Publish N), `10G` §12 rule 6 (amended 2026-12-08: the same item type), `06` §Page view; read with `08B` "Run again" and its prerequisites, A19, `08C` (writer requests), `07A` MC-10 `frozen_main` and changelog 44 (1) (unreviewed photos published after the Main photos), `10D` ("every shortcut has a control"); §5 BA, PV, CP v15, BP v15 and the v15 notes of this file. E13 (2)–(4): `master_plan_illustrator.md` (IC4) |
 | What D33 decides (CR25) | changelog D33; book `10G` §16 (decisions 1–2; read with §11 rule 6, the editor's unit, and §15's last paragraph, a framing fitted, never refused), `10D` MC-27 (geometry and the 1 px rule, unchanged), `08B` MC-A1 (the unit factors, unchanged); §5 FM, CU and the v14 notes of this file (QF4, QF8, IA12, FR1, FR3, PH4b, RE1, RE3, PR6, NC3, NC7) |
 | What D32 decides (CR23, CR24) | changelog D32; book `10J` LV-D26 (1)–(8) (amends LV-D18's phone screens; append-only wire), `11` "Instant actions, one standard" (the phone's one lane), `04` S-B / S-E (where captures go with no session), `10H` §6 (a remote item is never the capture folder), `09` amendment (the shop's values at pick); §5 SX, MF, PS and the v13 notes of this file (IA1, IA9, PH4, SY, SH1, LV-D18) |
@@ -260,7 +286,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -619,6 +645,37 @@ orchestrator folds them).
   - **Perimeter.** Generated `bindings.ts`; the re-derived rows each plan names (`cr11_c14d`, `cr11_c18c`;
     `cr1_batch_publish.test.tsx` only if it relies on in-progress rows having no checkbox). No file under
     `apps/desktop/src/phone/` changes.
+- **CR28, CR29 (v16, 2026-12-08, changelog E14).** Two milestones on the same branch, after CR27, strictly in order:
+  `CR27_page_view` → `CR28_screens_open_at_once` → `CR29_screens_kept_in_the_window`.
+  - `CR28_screens_open_at_once`, three units: U1 measured (ML1–ML4) → U2 the open never waits (OW1–OW5) → U3 kept ready
+    for the Mac and the phone (KV1–KV6). 11 criteria, 46 rows (3/4/4). Measurement comes first so U2's detector and the
+    owner's log both have numbers; U3's serve points write the lines U1 made.
+  - `CR29_screens_kept_in_the_window`, two units: U1 the one place and the Sessions page (KS1–KS4) → U2 Details, its AI
+    review, and the views and drawings beyond eight (KS1, KS3, KS5). 7 criteria, 18 rows (4/3).
+  - Split where the contract is stable: CR28 is the Mac's data side (Rust, plus the window's three `screen.shown` calls,
+    its wait-free open and its picture preload) and closes green with every read fast and kept; CR29 is the window's
+    memory only (TypeScript) and uses CR28's reads unchanged. Recorded reason for more than 8 criteria per milestone
+    (charter): the planning prompt asks for one milestone or two; every unit stays ≤ 8 criteria.
+  - **Gates and settings.** CR28 `depends_on: [CR27_page_view]` (the same branch and worktree; both edit the workspace's
+    tests and guide files); CR29 `depends_on: [CR28_screens_open_at_once]` (it relies on CR28's `screen_shown` and on
+    the kept reads). CR28 `difficulty: high` (a stale kept part served silently, a lock held across a step, a test that
+    times threads); CR29 `difficulty: medium`. **Implementer:** the runner default (Codex; Claude Opus when Codex is
+    out); no `implementer:` key, no `fable`. **Projection off.**
+  - **Why projection is off.** Every row's observable is this repo's own shape: our store and its guard, our log lines,
+    our hub events and revisions, our phone routes through `TestPhone`, our fakes (`FakeCaptureOneScripting` with
+    `call_delay_ms`, `FakeDirectProvider`, `FakeCommerce`, `FakeTransport`, `FakePricing`, the research fakes), the
+    window's services mocked at `@/services/*`. The externally owned facts the rows rely on are public contracts:
+    `std::sync::Mutex` blocks a second locker until the guard drops; `#[track_caller]` gives the caller's location, and
+    through a `dyn` call the impl's own line (no row asserts a line number); jsdom's `HTMLImageElement` records `src`
+    without fetching (the preload rows replace `globalThis.Image` with a recording stub anyway); `performance.now()` in
+    jsdom (rows assert "a number", never a value).
+  - **Schema.** **None.** **Wire.** **None** (the phone's routes answer the same shapes; `phone.request`'s existing
+    `view=` field gains the value `kept`, a log value). **Threads.** One more: `kept-views` (KV2), started only with
+    `run_startup` (production and the rebuild after a settings save); tests start it with `kept::start`.
+  - **Perimeter.** Expected construction-only edits: `AppHandles { … }` literals gain `kept`; every `conn.lock()` in
+    `store.rs` becomes `locked()`; generated `bindings.ts` (`screen_shown`); CR29: tests that asserted the bound of eight
+    (CR22's view cache, IC4's DS2) re-derived to the bound of 100. No file under `apps/desktop/src/phone/` changes in
+    either milestone; `prediction_cases.json` and `mac_prediction_cases.json` stay as they are.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -1454,6 +1511,45 @@ orchestrator folds them).
 - **Test stems:** `research/cr26_batch_actions` (suite), `cr26_compare_same_type` (suite, if a new file is made, else rows
   `cr26_c7*` in `cr11_comparisons`), `cr27_page_view` (suite); `cr26_batch_actions.test.tsx` (sessions),
   `cr26_compare_same_type.test.tsx` (settings), `cr27_page_view.test.tsx` (workspace).
+
+### 4.25 CR28–CR29 — measured, never waiting, kept (v16, 2026-12-08, changelog E14)
+- **Infra (CR28·U1–U2):** `crates/infra/src/sqlite/timing.rs` (re-exported as `psm_infra::sqlite::timing`):
+  `StoreGuard<'a>` (derefs to `rusqlite::Connection`), `STORE_SLOW_MS: u64 = 50`, `Tally { locks: u32, wait_us: u64,
+  work_us: u64 }`, `scope<T>(label: &'static str, f: impl FnOnce() -> T) -> T`, `measured<T>(f: impl FnOnce() -> T) ->
+  (T, Tally)`, `held_here() -> bool`, `slow_step(kind: &'static str)`, `held_across_count() -> u64`;
+  `SqliteStore::locked(&self) -> Result<StoreGuard<'_>>` (`#[track_caller]`; the only way to the connection).
+  Slow-step kinds: `capture_one`, `camera`, `shop`, `pricing`, `research_http`.
+- **Core (CR28·U2):** `psm_core::services::sessions::Claim { Claimed, NotClaimed, Overtaken }`; `SwitchOrder::claim(&self,
+  ticket: u64, claim: impl FnOnce() -> Result<bool>) -> Result<Claim>`. `StoreTx` gains the reads `SessionsService::view`
+  and `session_view_with_current` need (the `Store` names where they exist).
+- **Integrations (CR28):** `crates/integrations/src/views.rs` (`pub mod views;`): `drawings(h, session_id) ->
+  Result<IllustrationsView>`, `sessions_page(h, filter, query, created_from, only_ids, page) -> Result<SessionPage>`,
+  `form(h, item_id) -> Result<Form>` (the bodies of `illustrations_list`, `sessions_page`, `form_get`, moved),
+  `screen_shown(screen: &str, id: Option<i64>, ms: u32, from: &str) -> Result<()>`. `crates/integrations/src/kept.rs`
+  (`pub mod kept;`): `KeptViews` (`AppHandles.kept: Arc<KeptViews>`), `start(h: &AppHandles)`, `wait_idle(h, timeout:
+  Duration) -> bool`, `KeptViews::templates_changed(&self)`; parts `Session`, `Template`, `Drawings`, `Phone`; thread name
+  `kept-views`.
+- **Tauri (CR28·U1):** command `screen_shown(screen: String, id: Option<CommandId>, ms: u32, from: String) -> ()`;
+  TS `screenShown(screen: 'sessions' | 'session' | 'details', id: number | null, ms: number, from: 'kept' | 'read')`
+  (`services/screens.ts`; never throws).
+- **TypeScript (CR28·U2, CR29):** `features/workspace/preload.ts` `preloadSession(view)`; `lib/instant/kept.ts`: `keep(key,
+  value)`, `kept<T>(key)`, `useKept<T>({ key, load })` → `{ data, from: 'kept' | 'read' | null, loading, error, reload }`,
+  `KEPT_PER_KIND = 100`; kinds and keys `sessions:<question>:<page>` (question = the page's JSON of `[filter, query,
+  range, onlyIds]`), `overview`, `badges`, `labels:<ids>`, `covers`, `form:<item>`, `research:<session>`,
+  `writer:<session>`, `types`, `view:<session>:<session|template>`, `rows`, `drawings:<session>`.
+- **Log lines** (each documented in guide 05):
+  `store.slow at=<file>:<line> scope=<label>|- thread=<name>|- wait_ms=<int> work_ms=<int>` (target `psm::store`, info);
+  `store.held_across step=<kind> scope=<label>|- thread=<name>|-` (`psm::store`, warn);
+  `view.read kind=<session|template|drawings|sessions_page|form> id=<id>|- from=kept|store ms=<int> wait_ms=<int>
+  work_ms=<int> locks=<int>` (`psm::views`, info);
+  `screen.shown screen=<sessions|session|details|phone_sessions|phone_session> id=<id>|- ms=<int> from=kept|read`
+  (`psm::screens`, info); `kept.ready sessions=<int> ms=<int>` (`psm::views`, info, once per start).
+  `phone.request … view=` gains the value `kept`.
+- **Texts:** §6 v16.
+- **Test stems:** `cr28_measured`, `cr28_open_never_waits`, `cr28_kept_views` (suite); `cr28_screen_lines.test.tsx`,
+  `cr28_open_and_preload.test.tsx` (workspace); `cr29_kept.test.ts` (lib/instant), `cr29_sessions_kept.test.tsx`
+  (sessions), `cr29_details_kept.test.tsx` (form), `cr29_beyond_eight.test.tsx` (workspace); desktop inline tests named
+  `cr28_*`.
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -3834,6 +3930,155 @@ changes nothing.
   does (BA3 step 2).
 - **07A MC-10, changelog 44 (1).** Unchanged and read, not re-implemented: PV1 calls the same derivation.
 
+### ML — Measured (v16, 2026-12-08; book 11 rule 7 "Measured", changelog E14 and its amendment; CR28·U1)
+**ML1 The store's connection, timed.** Every acquisition of `SqliteStore`'s connection goes through
+`SqliteStore::locked()` (`#[track_caller]`), which returns a `StoreGuard`. The guard measures **wait** (from the call to
+the acquisition) and **work** (from the acquisition to the guard's drop) and knows **at** (the caller's location),
+**scope** (the label of the innermost `timing::scope` on this thread, else `-`) and **thread** (the thread's name, else
+`-`). When wait ≥ `STORE_SLOW_MS` or work ≥ `STORE_SLOW_MS`, the drop writes one `store.slow` line (§4.25). Below it, it
+writes nothing. The cost of a quick acquisition is two clock reads and a thread-local addition: no allocation, no line.
+The loops that use the store set a scope at their entry, at least the camera runtime's step, the arrival tick, the
+research runner's turn, the conversations sync, the labels refresh, each phone route (its route) and the kept thread.
+**ML2 Tally.** `timing::measured(f)` returns f's value with the sum of the acquisitions made **on this thread** while f
+ran: `locks`, `wait_us`, `work_us`. Nested `measured` scopes each count their own.
+**ML3 One line per read that feeds a screen.** `instant::session_view` (`session_get`), `instant::template_view`
+(`template_session_view`), `views::drawings` (`illustrations_list`), `views::sessions_page` (`sessions_page`) and
+`views::form` (`form_get`) each write one `view.read` line per call: `kind`, `id` (the session, or the item for `form`,
+`-` for the page), `from` (`kept` when KV4 served it, then `locks=0`; else `store`), `ms` (the body's time), and the
+tally's `wait_ms`, `work_ms` and `locks`. A failing read writes its line too.
+**ML4 One line per screen open.** `screen.shown` (§4.25). **The window's screens** (`sessions`, `session`, `details`)
+are measured in the window, from the screen's start to its first render that holds its data — the Sessions page from its
+mount to rows or its empty state; a session from the moment the route's session id became that session to the first
+render of its view's photos (or its empty state); Details from the dialog body's mount to its first render of fields —
+with `from=kept` when that data came from the window's kept answer (CR22's remembered view, CR29's `useKept`), else
+`read`; sent once per open through `screen_shown` (fire and forget; the screen never waits for it). `screen_shown`
+refuses an unknown `screen` or `from` with `invalid_value` and writes nothing. **The phone's screens** are logged by the
+Mac at their routes: `/api/phone/v1/sessions` → `phone_sessions` (id `-`), `/api/phone/v1/sessions/{id}/open` →
+`phone_session` (that id); `ms` is the route body's time, `from=kept` when KV4 served the page or the session view, else
+`read`. (The phone's own drawing time is not measured here; its `client_stats` stay as they are.)
+**Invariant ML.** Every screen open of rule 7 leaves one `screen.shown` line, every read that fed it a `view.read` line,
+and every acquisition that waited or worked 50 ms or more a `store.slow` line naming where, in which scope and on which
+thread.
+
+### OW — The open never waits (v16; book 11 rule 7 bullet 2 "A session opens without waiting for anything else"; CR28·U2)
+**OW1 One acquisition per view.** `SessionsService::view(id)` reads the session, its item, its remote input, its
+photos, its latest publish, each shown photo's composition, photo link and quick picture, the exposures and the
+compositions inside **one** `store.transaction`, then checks the quick pictures' files outside it.
+`template_placement::session_view_with_current` does the same for its reads and the current shot. Their answers are
+unchanged. (`view.read … locks=1` when built from the store.)
+**OW2 The window shows a session from its views, never from the open action.** The workspace reads `session_get` and
+`template_session_view` (or shows what it kept) when the session becomes the route's, whatever `activateSession` is doing;
+no screen waits for `activateSession`'s answer.
+**OW3 An overtaken switch returns at once.** `SwitchOrder::claim` answers `Claim::Overtaken` (the closure not called)
+when a newer ticket exists, `Claimed` / `NotClaimed` per the closure's `true` / `false`. `session_switch::switch`: on
+`Overtaken` it returns `Ok(())` without calling `run` (the newer request switches Capture One); on `NotClaimed` (a
+tethered camera, A16) it runs the Capture One part synchronously as today; on `Claimed`, on its thread as today.
+**OW4 Never across a slow step.** `timing::held_here()` is true while the current thread holds a `StoreGuard`.
+`timing::slow_step(kind)` is called at the entry of every **slow-step funnel**: `GatedScripting::call` (every Capture One
+script, `capture_one`); every method of the `HttpTransport` impls `ReqwestTransport` and `FakeTransport` (`shop`); of the
+`PricingHttp` impls `ReqwestPricing` and `FakePricing` (`pricing`); of the `ResearchHttp` impls `ReqwestResearchHttp`
+and `FakeResearchHttp` (`research_http`); every `CommerceAdapter` method of `FakeCommerce` (`shop`; the real adapter is
+covered by its transport); every `CameraProvider` method of `DirectCameraAdapter`, `CameraViaCaptureOne` and
+`FakeDirectProvider` that waits on the camera or Capture One (`camera`). When `held_here()`, it writes one
+`store.held_across` line and adds one to a process-wide count (`held_across_count()`). **No code may hold the
+connection across a slow step:** a site found (by the suite's flows or the work Mac's log) is fixed by reading what the
+step needs before it and writing its result after it, each in its own transaction; a step is never moved into a wider
+transaction.
+**OW5 Pictures ahead.** When the window first applies a session's view in this run (kept or read), it loads ahead
+(`new Image().src`) the picture each tile shows (`PhotoTile`'s `Thumb` URL: the 640 px `thumbnail_path`, or its
+existing fallbacks) in display order, then the stage's picture of the active photo and of the next photo in display
+order; each URL at most once per run. No new files, sizes or copies.
+**Invariant OW.** A session's view is answered without waiting for the open action, Capture One or the shop, and under
+at most one acquisition of the connection; no thread holds the connection while it waits on Capture One, the camera or
+the network.
+
+### KV — Kept views on the Mac (v16; book 11 rule 7 bullets 1–3 and "Nothing here changes what is stored…"; CR28·U3)
+**KV1 What is kept.** `KeptViews` (one per App, `AppHandles.kept`) holds, for every session that exists and is not
+published — the Unassigned included — four **parts**, each with the revision it was read at and a `fresh` flag:
+`Session` (`SessionsService::view`, as `session_get` answers it), `Template` (`session_view_with_current` with the
+examples' paths, as `template_session_view` answers it), `Drawings` (the illustrator's `list`, as `illustrations_list`
+answers it; absent without an illustrator) and `Phone` (`phone_view_build(…, Some(id), now)`'s serialized session and its
+`holds_until`); and the phone's open-sessions pages (`session_actions::open_sessions(h, page)` per page asked). Views
+only: paths, numbers and text, never image bytes. A published session is not kept (read on demand as today).
+**KV2 Filled at start.** `kept::start(h)` starts the thread `kept-views`, which queues every kept-eligible session (newest
+created first) and builds its parts with the same builders as the commands, one session at a time, each part under one
+acquisition (OW1), inside `timing::scope("kept")`; when the queue first empties it writes `kept.ready sessions=<n>
+ms=<n>` once. `App::open_with_adapter_bind` calls `kept::start` when `run_startup` is true (production start-up and the
+App rebuilt after a settings save); tests call it themselves. Without `start` the set stays empty and every read is built
+as today.
+**KV3 Kept current.** `KeptViews` observes the App's event hub (the hub has already bumped the revision when it calls the
+observer, IA4). The observer only marks parts and queues sessions: it never touches the store (an event may be emitted
+on a thread that holds the connection):
+- `SessionChanged`, `PhotoAdded`, `PhotoChanged` of s → every part of s stale; the open-sessions pages stale;
+- `IllustrationsChanged` of s → s's `Drawings` stale;
+- `ActiveSessionChanged { Some(s) }` → s's fresh parts **keep their content** and take `revisions.of(s)` as their revision
+  (CS7 forgets the current shot on every switch, so a part built while s was not active is what s shows right after it
+  becomes active); the previously active session's `Template` and `Phone` parts stale. `ActiveSessionChanged { None }`
+  → the previously active session's `Template` and `Phone` stale;
+- `KeptViews::templates_changed()` (KV5) → every `Template` and `Phone` part stale.
+A stale part is rebuilt by `kept-views` (each session queued once however many events; the revision read **before** the
+build, SY1's rule); its result is stored only if no event made that part stale again during the build (then it is built
+again). A rebuild that finds the session published or gone removes its entry; an event of a session not in the set adds
+it when it is kept-eligible. The pages are rebuilt after the sessions in the queue.
+**KV4 Served.** A part is served iff it is fresh and, for `Template`, its `incoming` is empty, and, for `Phone`, its
+`holds_until` is `None` (a shutter on its way ends by time without an event, SA3 (b)). Served parts answer with their own
+revision. Serve points: `instant::session_view` (`Session`), `instant::template_view` (`Template`), `views::drawings`
+(`Drawings`), the phone's `session_at` (`Phone`, before the one-entry cache of SA2; `phone.request … view=kept`; the
+served value is also put into that cache) and `/api/phone/v1/sessions` (the page). A served read writes its `view.read`
+/ `screen.shown` line with `from=kept` (`locks=0`). Otherwise the read is built from the store as today (OW1) and, for a
+kept-eligible session, stored as its fresh part when no event made it stale meanwhile.
+**KV5 Template writes announced.** Every command of `commands/templates.rs` that writes — all but `templates_list`,
+`template_get`, `template_session_view`, `template_rules_list`, `template_rule_fields`, `template_rule_keys`,
+`template_comparisons_list` (reads) and `template_drop`, `template_back`, `template_shift_back` (session actions, already
+announced): 28 of the 38 — calls `h.kept.templates_changed()` once it succeeded.
+**KV6 Never written from.** Only the serve points of KV4 read `KeptViews`. No action, save, publish, export, research or
+phone action reads it; their answers (revision, view, refusal) come from the store as today (IA).
+**Invariant KV.** A part served from the kept set equals what a build from the store would answer at the revision it
+carries; a published or deleted session is never served from it; nothing writes from it.
+
+### KS — Kept screens in the window (v16; book 11 rule 7 bullets 1 and 4; CR29)
+**KS1 One place.** `apps/desktop/src/lib/instant/kept.ts` keeps each screen's last answer under a key (§4.25) for the
+window's life (cleared only by a reload; `forgetViews()` clears it for tests). Per kind (the key's text before its first
+`:`) it keeps at most `KEPT_PER_KIND` = 100 keys, dropping the least recently kept (≥ the ~60 open sessions of a week,
+owner). CR22's view cache (`rememberView`, `rememberedView`, `rememberRows`, `rememberedRow`) and IC4's drawings cache
+(DS2) store there, with their APIs unchanged and the bound of eight gone.
+**KS2 Shown at once, then read.** `useKept({ key, load })` renders the kept answer at the first render (`from: 'kept'`)
+and starts one read at mount and at each key change; the answer replaces the shown one only when it differs
+(structurally), and is kept. With nothing kept it shows the screen's loading state of today (`from: null`) until the
+answer (`from: 'read'`). A failed read keeps what is shown and reports as the screen does today.
+**KS3 Current while away.** Followers live in `kept.ts`, started by the first `useKept` of their kind and kept for the
+window's life, and re-read through `revisionedLoad` (one read in flight, one after, IA8):
+- the **last shown** `sessions:` key, `overview` and `badges`: on `onSessionsChanged` (and `badges` on the
+  conversations' change), whether the Sessions page is mounted or not; other `sessions:` keys are read when shown (KS2);
+- `covers`: on `picture_ready`; `labels:<ids>` of the last shown page: on `labels_changed`, without `refresh` (no Pricing
+  call while away; a return asks as today);
+- `form:<item>`, `research:<session>`, `writer:<session>` of every kept item: on `research_changed` of that session and
+  on its session's revision signal;
+- `view:` and `drawings:` keys: as CR22 and IC4 already follow them (`session_rev`, `illustrations_changed`).
+**KS4 The Sessions page.** It starts with today's question (Open, no search, no time filter, no "To review") and page 1,
+and shows that question's kept answer; every question and page shows its own kept answer at once when asked. Its
+research pills, conversation badges, label markers and covers come from their kept answers too. When a `sessions:`
+answer arrives (shown or in the background), the covers of its rows not yet loaded this run are loaded ahead
+(`new Image().src`).
+**KS5 Details.** The form (`form:<item>`, the stored part the review lane folds over, IA2), the research status, the
+writer state and the item types show their kept answers at the first render; each stored answer (a read, a save's or a
+decision's answer) replaces the kept form. With no kept form, the dialog shows its title, item type and steps, and
+"Loading the form…" where the fields go, until the form arrives. A kept answer is never the input of a write: saves and
+decisions go on the lane over the stored form as today.
+**Invariant KS.** Going back to a screen shows its last answer at the first render and then the newest; a screen not on
+view is brought up to date by the change messages; nothing is written from a kept answer.
+
+### v16 notes on other contracts (2026-12-08, E14)
+- **IA8 (view cache).** "Up to eight sessions" becomes KS1's bound of 100 per kind (CR29); the reading rule (show the
+  remembered parts, read only when `revisionOf` holds a higher revision) is unchanged. The Mac's reads behind it are now
+  served from KV when fresh (CR28).
+- **SA2 (the phone's view cache).** Unchanged as a one-entry cache; `session_at` asks KV4 first (`view=kept`) and keeps
+  the served view in the entry. SA3's bounds are unchanged; KV4 never serves a `Phone` part with `holds_until`.
+- **DS2 (`master_plan_illustrator.md`, IC4).** "Up to 8 sessions" becomes KS1's bound (CR29); DS1, DS3–DS5 unchanged.
+  The orchestrator folds the line into `master_plan_illustrator.md` (this round does not edit it).
+- **DF2 (CR12).** Unchanged for a request that holds: the open returns once the target is stored; an overtaken request
+  now returns at once too (OW3), where it waited for the switch in progress only to be skipped.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -4025,6 +4270,9 @@ changes nothing.
   - Page view (PV): the button `aria-label` "Page view"; its `Hint` name "Page view", key "G", description "Shows the
     photos as the shop page will: two per row, in publish order"; "The page could not be read."; "Nothing will be
     published yet."
+- **v16 (2026-12-08, CR28–CR29, changelog E14).**
+  - Details (KS5): "Loading the form…" where the fields go on a first open. No other new text: the Sessions page keeps
+    its loading state and messages of today; the log lines are §4.25's.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -4045,6 +4293,8 @@ lines; `CR20_split_reframe_and_set_photos`, `CR21_instant_standard` and `CR22_in
 `NOT_STARTED`.)
 (2026-12-06, v14: CR1–CR24 APPROVED per their Tracker lines; `CR25_split_frame_and_rule_units` `NOT_STARTED`.)
 (2026-12-08, v15: CR1–CR25 APPROVED per their Tracker lines; `CR26_batch_and_compare` and `CR27_page_view` `NOT_STARTED`.)
+(2026-12-08, v16: `CR28_screens_open_at_once` and `CR29_screens_kept_in_the_window` `NOT_STARTED`; CR26–CR27 per their
+Tracker lines.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -4424,6 +4674,37 @@ lines; `CR20_split_reframe_and_set_photos`, `CR21_instant_standard` and `CR22_in
   (`tools.hidden`) and the theme: per Mac user and webview, across sessions and restarts; not a setting in the database.
 - **(v15) No page view in the Unassigned session** (nothing there is published).
 - **(v15) Schema:** none. **Wire:** none. **Book rows the code leads:** none.
+- **(v16) Two milestones, not one** (the planning prompt allowed the split): CR28 is the Mac's data side and closes
+  green with every read fast, measured and kept; CR29 is the window's memory and only uses CR28's reads.
+- **(v16) Two layers keep views, each for its reader:** the window keeps what it showed (first render on a return); the
+  Mac keeps every unpublished session's views (an answer in milliseconds for a session the window has not seen this run,
+  and for the phone). Both are refreshed by the same change messages; neither is written from.
+- **(v16) The Unassigned is kept** (it is never published, and the Mac opens it).
+- **(v16) Store timing logs only what is slow** (an acquisition that waited or worked 50 ms or more), plus one
+  `view.read` line per screen read and one `screen.shown` line per screen open; a line per acquisition would outnumber
+  the camera's lines that already fill the log.
+- **(v16) The phone's time to show is the Mac's route time**; the phone's own drawing time is not measured in this
+  round (its `client_stats` stay as they are), and the phone loads its pictures as today (no preload on the phone).
+- **(v16) "Find what holds the connection"** is two instruments: `store.slow` (who waited and who worked, where, on
+  which thread) and `store.held_across` (a lock held while Capture One, the camera or the network is asked). The suite's
+  flows must report no `held_across`; a site seen only on the work Mac is fixed in a follow-up from the owner's log.
+- **(v16) An overtaken open returns at once** (OW3): before, when two opens raced, the older one could wait for the
+  Capture One switch in progress only to be skipped.
+- **(v16) A template write refreshes every kept template view**, not only those of the template's sessions (at most ~60
+  quick rebuilds in the background; no store read to find which sessions use the template).
+- **(v16) A settings save refills the kept set** (the App is rebuilt): one more `kept.ready` line.
+- **(v16) The Sessions page opens on its starting question** (Open, no search, page 1), as today, and shows its kept
+  answer; another filter, search or page shows its own kept answer at once when chosen. It does not reopen on the last
+  filter used.
+- **(v16) Kept for the life of the window, 100 per kind** (KS1): more than a week's ~60 open sessions; the oldest is
+  dropped beyond it. A reload of the window forgets (the Mac's kept set does not).
+- **(v16) Labels in the background are asked without refresh** (no Pricing call while the Sessions page is away); a
+  return asks as today.
+- **(v16) Settings, Health and the publish confirmation still read on every visit** (rule 7 names the Sessions page, an
+  open session and Details).
+- **(v16) Other tracks' documents CR29 makes stale** (the orchestrator folds them; these milestones do not edit them):
+  `master_plan_illustrator.md` §5 DS2 (the bound of eight, v16 note).
+- **(v16) Schema:** none. **Wire:** none (the phone's answers keep their shapes). **Book rows the code leads:** none.
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -4478,12 +4759,14 @@ this table, the session updates it.
 | `CR25_split_frame_and_rule_units` (v14) | D33 / 10G §16: a framing made on the frame the person saw is fitted to the photo as stored, never refused for a frame change; the change announced and followed by the Mac's editor; the refusal logged with photo, reason and both frames; a unit picker, a default unit and the conversion in set conditions | 3 | 13 | 35 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR24 | a split photo reframes on both apps right after the full photo arrives; set conditions in cm; the Sideboards set applies to a 190 cm sideboard |
 | `CR26_batch_and_compare` (v15) | E13 (1), (5) / 07 §Publish amendment, 10G §12 rule 6 amended: every unpublished session can be ticked; Review & publish counts the publishable ones; ⋯ Research again / Write texts again for the selection with exact queued/skipped counts; Compare with shots of the same item type | 3 | 8 | 29 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | — (first of `feature/corrections-e13`) | stopped sessions are researched again in one go; a Sideboards shot is compared with another Sideboards set's shot |
 | `CR27_page_view` (v15) | E13 (6) / 06 §Page view: the photos the shop page will show, in publish order, framed, two columns, the panel twice as wide; G and a button switch; remembered across sessions and restarts; a click shows the photo | 2 | 5 | 19 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | IC4 (`master_plan_illustrator.md`) | the owner checks a session's page before publishing |
+| `CR28_screens_open_at_once` (v16) | E14 / book 11 rule 7 (the Mac side): the store's connection timed, a line per screen read and per screen open on the Mac and the phone; a session view under one acquisition, the open never waiting for the open action, Capture One or the shop, nothing held across a slow step, the session's pictures ahead; every unpublished session kept ready from start-up for the Mac and the phone | 3 | 11 | 46 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR27 | a session shows at the tap, before Capture One switches, on the Mac and from the phone; the log says which screen took how long and who held the app's data |
+| `CR29_screens_kept_in_the_window` (v16) | E14 / book 11 rule 7 (the window): one place keeps each screen's last answer; the Sessions page per question and page and Details with its AI review shown at once and brought up to date in the background, current while away; views and drawings beyond eight sessions | 2 | 7 | 18 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR28 | going back to the list and pressing D show what was there at once |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 27 milestones, 89 units, 352 criteria, 1,029 rows (v15; v14 was 25,
-84, 339, 981); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 29 milestones, 94 units, 370 criteria, 1,093 rows (v16; v15 was 27,
+89, 352, 1,029); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8
 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
 4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5, CR26
-3/3/2, CR27 1/4).
+3/3/2, CR27 1/4, CR28 3/4/4, CR29 4/3).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -4526,6 +4809,9 @@ routes and Sessions screen.
 `feature/corrections-e13`. **IC4** (`master_plan_illustrator.md`) needs CR26 APPROVED: the same branch and guide files.
 **CR27 (v15)** needs IC4 APPROVED: both edit `PhotoPanel.tsx`, `workspace.css` and the workspace's tests, and IC4·U3's
 read at open sits in the same session effect.
+**CR28 (v16)** needs CR27 APPROVED: the same branch, worktree and guide files; U2 edits the workspace's session effect
+and tests CR27 and IC4 changed. **CR29 (v16)** needs CR28 APPROVED: it uses CR28's `screen_shown` and kept reads, and
+stores IC4's drawings cache in `kept.ts`.
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -4544,6 +4830,11 @@ track), then `CR27_page_view`, with the runner's default implementer (Codex; Cla
 try-out is on the work Mac: several stopped sessions ticked → ⋯ → Research again, seen to queue; a Sideboards shot
 compared with another Sideboards set's shot. CR27's: G in a session shows the two-column page, G again the normal view;
 after a restart the choice is kept.
+Then (v16, E14) `CR28_screens_open_at_once`, then `CR29_screens_kept_in_the_window`, with the same default implementer.
+CR28's try-out is on the work Mac and the phone: a session opened from the list shows before Capture One switches, quick
+opens one after another, a session opened from the phone, and the day's log read for `screen.shown`, `view.read`,
+`store.slow` and `store.held_across`. CR29's: back to the Sessions page (and its other filters and pages) at once, D at
+once, the first of a dozen sessions opened again at once.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over
