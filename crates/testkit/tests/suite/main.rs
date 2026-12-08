@@ -38,6 +38,7 @@ mod cr23_session_actions;
 mod cr24_phone_start;
 mod cr25_frame_change;
 mod cr25_rule_units;
+mod cr27_page_view;
 mod cr2_source_link;
 mod cr5_live_measurements;
 mod cr6_live;

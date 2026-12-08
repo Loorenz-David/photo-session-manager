@@ -280,6 +280,27 @@ pub async fn publish_activity(
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
+/// PV1 (CR27): the photo ids the shop page's gallery will show, in publish order (the page view).
+#[tauri::command]
+#[specta::specta]
+pub async fn publish_page_photos(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+) -> Result<Vec<CommandId>, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<CommandId>, CommandError> {
+        Ok(app
+            .publish
+            .as_ref()
+            .ok_or(CommandError::from(Error::NoIntegration))?
+            .page_photos(session_id.0)?
+            .into_iter()
+            .map(CommandId)
+            .collect())
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
+}
 /// Changelog 44 (P64): Cancel publish, after the photographer confirmed it in the popover.
 #[tauri::command]
 #[specta::specta]

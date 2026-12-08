@@ -453,6 +453,8 @@ export const commands = {
 	publishConfirm: (sessionIds: CommandId[], summaryText: string, shown: ShownSuggestionsDto[]) => typedError<CommandId, CommandError>(__TAURI_INVOKE("publish_confirm", { sessionIds, summaryText, shown })),
 	publishRetry: (itemId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("publish_retry", { itemId })),
 	publishActivity: (sessionId: CommandId) => typedError<PublishActivityDto_Serialize | null, CommandError>(__TAURI_INVOKE("publish_activity", { sessionId })),
+	/**  PV1 (CR27): the photo ids the shop page's gallery will show, in publish order (the page view). */
+	publishPagePhotos: (sessionId: CommandId) => typedError<CommandId[], CommandError>(__TAURI_INVOKE("publish_page_photos", { sessionId })),
 	/**  Changelog 44 (P64): Cancel publish, after the photographer confirmed it in the popover. */
 	publishCancel: (itemId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("publish_cancel", { itemId })),
 	/**  P65: the shop's locations (read once per app run). */

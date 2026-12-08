@@ -55,6 +55,11 @@ export async function publishRetry(itemId: number): Promise<void> {
   unwrap(await commands.publishRetry(itemId));
 }
 
+/** PV1 (CR27): the photo ids the shop page's gallery will show, in publish order (the page view's only rule). */
+export async function publishPagePhotos(sessionId: number): Promise<number[]> {
+  return unwrap(await commands.publishPagePhotos(sessionId));
+}
+
 /** P64: the latest publish item's step in words, elapsed time and last error (null when never published). */
 export async function publishActivity(sessionId: number): Promise<PublishActivityDto | null> {
   return unwrap(await commands.publishActivity(sessionId));

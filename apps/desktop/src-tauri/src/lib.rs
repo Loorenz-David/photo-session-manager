@@ -3494,6 +3494,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::publish::publish_confirm,
         commands::publish::publish_retry,
         commands::publish::publish_activity,
+        commands::publish::publish_page_photos,
         commands::publish::publish_cancel,
         commands::publish::stock_locations,
         commands::publish::stock_default_get,

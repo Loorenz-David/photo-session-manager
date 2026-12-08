@@ -749,6 +749,12 @@ impl PublishService {
             unreviewed,
         ))
     }
+    /// PV1 (CR27): the photos the shop page's gallery will show, in publish order: the first
+    /// part of [`Self::split`] (`frozen_main` over the session's local photos), never a second
+    /// rule. Unlike `preview`, it does not take the details-only short cut of a remote session.
+    pub fn page_photos(&self, session_id: i64) -> Result<Vec<i64>> {
+        Ok(self.split(session_id)?.0)
+    }
     fn frozen_attributes(&self, item_id: i64) -> Result<BTreeMap<String, serde_json::Value>> {
         let mut out = BTreeMap::new();
         self.store.transaction(&mut |tx| {
