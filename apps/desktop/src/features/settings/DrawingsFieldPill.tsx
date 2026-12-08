@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { commands, type DrawingsFieldStatusDto } from '@/services/bindings';
-import { unwrap } from '@/services/sessions';
+import type { DrawingsFieldStatusDto } from '@/services/bindings';
+import { freshRead, reads } from '@/lib/query';
 
 /** ID4 (PB.2): the dimension drawings field's status in the shop, from the stored definitions. */
 export type DrawingsFieldStatus = DrawingsFieldStatusDto;
 
 export async function drawingsFieldStatus(): Promise<DrawingsFieldStatus> {
-  return unwrap(await commands.dimensionDrawingsFieldStatus());
+  // CR30: through the window's client (`qk.drawingsField()`), fresh after each save.
+  return freshRead(reads.drawingsField());
 }
 
 /** The pill text per status (08D §10 design); `null` = no pill (no key set, or the status is unknown). */

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { conversationsSessionBadges, type ConversationSessionBadge } from '@/services/conversations';
+import type { ConversationSessionBadge } from '@/services/conversations';
 import { useWindowQuery } from '@/lib/query/client';
-import { qk } from '@/lib/query/keys';
+import { reads } from '@/lib/query/reads';
 
 /** C2 (09B §6): a session's conversations badge: "N open", or amber "Pricing is waiting" when one is blocking. */
 export function SessionBadge({ badge }: { badge?: ConversationSessionBadge }) {
@@ -18,6 +18,6 @@ export function SessionBadge({ badge }: { badge?: ConversationSessionBadge }) {
  * read again by the window's bridge on `conversations_changed`, mounted or not.
  */
 export function useSessionBadges(): Map<number, ConversationSessionBadge> {
-  const { data } = useWindowQuery({ queryKey: qk.conversationBadges(), queryFn: async () => conversationsSessionBadges() });
+  const { data } = useWindowQuery(reads.conversationBadges());
   return useMemo(() => new Map((data ?? []).map(badge => [badge.session_id, badge])), [data]);
 }

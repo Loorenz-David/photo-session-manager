@@ -1615,7 +1615,7 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
 - `App.tsx`: hash routes `#/` (sessions), `#/session/:id` (workspace), `#/health`, `#/settings`;
   opening a session activates it (`session_activate` switches Capture One's capture folder); back on
   the list deactivates (captures → Unassigned). `lib/routes.ts`: `goTo` + leave guard (Settings
-  unsaved-changes prompt). `lib/keyboard.ts`, `lib/pending.ts` (`useAction` lock), `lib/format.ts`, `lib/instant/` (the instant standard shared by the Mac and the phone, §Review and history).
+  unsaved-changes prompt). `lib/keyboard.ts`, `lib/pending.ts` (`useAction` lock; CR30: `usePageData` is gone, a page's data is a key of the client), `lib/format.ts`, `lib/instant/` (the instant standard shared by the Mac and the phone, §Review and history).
 - **`lib/query/` — the window's one TanStack Query client (CR29, `master_plan_corrections.md` §5 QC, KS; book 11
   rule 7).** `client.ts`: `windowClient()` is the one client per webview (the main window; each search window has its
   own), made and mounted at the first call, put in a `QueryClientProvider` by `main.tsx`; `resetWindowClient()` (tests,
@@ -1632,6 +1632,19 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   header shows first) and IC4's drawings (`qk.drawings`) are keys of the client, kept with **no bound** (the bound of
   eight is gone). The workspace still decides when to read (`RevisionedRead`, `revisionOf`: a kept part is read again
   only when a higher revision was signalled or its key was marked stale); its reads are `fetchQuery`s of the key.
+  **CR30: every read of the window goes through `lib/query`.** `reads.ts` holds each read as the query options of its
+  key (`reads.settings()`, `reads.sessionsList(filter, q)`, `reads.conversations(scope, tab)`, `reads.template(type)`, …,
+  the key families of `master_plan_corrections.md` §4.26: sessions and rows, the active session, camera and phone
+  status, history, the remote item, the page view, conversations, labels, research spending, publish, settings,
+  templates, health, the search window's reads); a screen reads with `useWindowQuery(reads.x(…))` (shown at once when
+  kept), `keptOrRead(reads.x(…))` (the kept answer or a read) or `freshRead(reads.x(…))` (a read that must be fresh,
+  QC7), and never imports a data-reading service (`readGuard.ts`, `cr30_read_guard.test.ts`, QC8: every service export
+  classified READ / ON_DEMAND / ACTION / HELPER / EVENT; an exception needs an `ALLOW` entry with its reason). A write's
+  answer updates what it changed (QC7): `writeAnswer(key, answer)` when it has the key's shape (`saveSettings` →
+  `qk.settings()`), else `writeChanged(key)` (`invalidateQueries`, `refetchType: 'active'`); a template write also calls
+  `templateWritten()` (every kept `templateView(*)` stale, so the next open of a session reads it). The template
+  editor publishes its shown template to `qk.shown('template:<id>')` (QC5). The search window, which loads the same
+  bundle in its own webview, reads through its own `windowClient()`.
 - `features/`: `shell` (Header, CameraDot/CameraCard, NotificationsBell, ArrivalToasts, ThemeToggle),
   `sessions` (list, filters, batch bar, NewSessionDialog), `workspace` (Stage, PhotoGrid, PhotoPanel,
   SessionsPanel, review buttons/keys/swipe, ArchivedView, `useWorkspaceState.ts`, `order.ts`,

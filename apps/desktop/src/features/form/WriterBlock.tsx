@@ -1,12 +1,11 @@
 import { useCallback, useState } from 'react';
-import { skipToken } from '@tanstack/react-query';
 import { useWindowQuery } from '@/lib/query/client';
-import { qk } from '@/lib/query/keys';
+import { reads } from '@/lib/query/reads';
 import { MessageCircleQuestion, PenLine, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { ActionButton } from '@/components/ui/action-button';
 import { Input } from '@/components/ui/input';
-import { writerFindingAnswer, writerFindingDismiss, writerRequest, writerStatus, type WriterFinding, type WriterStatus } from '@/services/writer';
+import { writerFindingAnswer, writerFindingDismiss, writerRequest, type WriterFinding, type WriterStatus } from '@/services/writer';
 import { MentionText, mentionPlainText } from '@/components/photo/PhotoMention';
 import { useFormPhotos } from './FormPhotos';
 
@@ -17,11 +16,7 @@ import { useFormPhotos } from './FormPhotos';
  * change emits it) and the session's revision, Details open or not.
  */
 export function useWriterStatus(sessionId: number | undefined) {
-  const query = useWindowQuery<WriterStatus>({
-    queryKey: qk.writerStatus(sessionId ?? -1),
-    queryFn: sessionId === undefined ? skipToken : async () => writerStatus(sessionId),
-    refetchOnMount: 'always',
-  });
+  const query = useWindowQuery({ ...reads.writerStatus(sessionId), refetchOnMount: 'always' });
   const refetch = query.refetch;
   const reload = useCallback(async () => { await refetch(); }, [refetch]);
   return { status: sessionId === undefined ? null : query.data ?? null, reload };

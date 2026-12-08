@@ -126,4 +126,12 @@ export const qk = {
   matches: (sessionId: number) => ['search', 'matches', sessionId] as const,
   /** The search window: whether a tab's Lens results are there. */
   lens: (sessionId: number, tab: number) => ['search', 'lens', sessionId, tab] as const,
+
+  // CR30·U4 — the reads the guard found around the client.
+  /** Settings → Shopify: the dimension drawings field's status in the shop (ID4). */
+  drawingsField: () => ['settings', 'drawings-field'] as const,
+  /** "What research saw" for a session (W1). */
+  writerNote: (sessionId: number) => ['writer', 'note', sessionId] as const,
+  /** The research overview's key when no session is asked (nothing is read). */
+  noOverview: () => ['research', 'overview', 'none'] as const,
 };

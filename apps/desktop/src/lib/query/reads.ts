@@ -5,31 +5,32 @@
  * answers a person's step and must be fresh (QC7); it never calls a data-reading service itself (`cr30_read_guard`).
  * Two parts of the window showing the same thing build the same options, so they share one key and one read.
  */
-import { queryOptions, type FetchQueryOptions, type QueryKey } from '@tanstack/react-query';
+import { queryOptions, skipToken, type FetchQueryOptions, type QueryKey } from '@tanstack/react-query';
+import { commands } from '@/services/bindings';
 import { cameraFingerprintPending, cameraFtpAddress, cameraHelperLog, cameraFtpPasswordGet, cameraStatus, cameraSupportGet, cameraTakeBackAvailability, type CameraStatus } from '@/services/camera';
 import type { SessionFilter } from '@/services/bindings';
 import { integrationKind } from '@/services/export';
 import { historyGet } from '@/services/history';
 import { illustrationPointsGet } from '@/services/illustrations';
-import { searchItems } from '@/services/items';
+import { listItemTypes, searchItems } from '@/services/items';
 import { getSessionView } from '@/services/photos';
 import { notificationsList, publishActivity, publishPagePhotos, publishPreview } from '@/services/publish';
 import { getRemote } from '@/services/remote';
-import { activeSession, listSessions, sessionRow, type SessionList } from '@/services/sessions';
-import { conversationAttachable, conversationsCounts, conversationsList, conversationsSettingsGet, conversationThread, type ConversationScope, type ConversationTab } from '@/services/conversations';
+import { activeSession, listSessions, sessionRow, sessionsPage, unwrap, type SessionList, type SessionPage } from '@/services/sessions';
+import { conversationAttachable, conversationsCounts, conversationsList, conversationsSessionBadges, conversationsSettingsGet, conversationThread, type ConversationScope, type ConversationTab } from '@/services/conversations';
 import { labelsList, labelsSummary, type LabelFilter } from '@/services/labels';
-import { researchSecretsState, researchSpending } from '@/services/research';
+import { researchOverview, researchSecretsState, researchSpending, researchStatus } from '@/services/research';
 import { getSettings } from '@/services/settings';
 import { listStyles } from '@/services/styles';
 import { getStorage } from '@/services/storage';
 import { getRetentionDays } from '@/services/retention';
-import { getTemplate, listTemplates } from '@/services/templates';
+import { getTemplate, getTemplateView, listTemplates, type TemplateView } from '@/services/templates';
 import { templateRuleFields, templateRuleKeys, templateRulesList } from '@/services/templateRules';
 import { templateComparisonsList } from '@/services/templateComparisons';
 import { dimensionGuideDimensionUsage, dimensionGuideFields, dimensionGuideGet, dimensionGuideSetGet, dimensionGuideShots } from '@/services/dimensionGuide';
 import { illustratorExamples, illustratorSettingsGet } from '@/services/illustrations';
 import { phonePairingsList, phoneServerStatus } from '@/services/phone';
-import { writerSettingsGet } from '@/services/writer';
+import { writerNote, writerSettingsGet, writerStatus } from '@/services/writer';
 import { getForm, getPreset, listDefinitions, type Form, type Group } from '@/services/attributes';
 import { itemStockGet, stockDefaultGet, stockLocations } from '@/services/stock';
 import { getAppPaths, getHealth } from '@/services/health';
@@ -150,6 +151,50 @@ export const reads = {
   lens: (sessionId: number, tab: number) => queryOptions({ queryKey: qk.lens(sessionId, tab), queryFn: () => lensResults(sessionId, tab) }),
   /** A session's stored view (QC4: never lowered by an older answer); the workspace's kept part. */
   sessionView: (sessionId: number) => queryOptions({ queryKey: qk.sessionView(sessionId), queryFn: revisioned(qk.sessionView(sessionId), () => getSessionView(sessionId)) }),
+  /** A session's stored template view (QC4; `null`: none). */
+  templateView: (sessionId: number) => queryOptions({
+    queryKey: qk.templateView(sessionId),
+    queryFn: revisioned<TemplateView | null>(qk.templateView(sessionId), async () => (await getTemplateView(sessionId)) ?? null),
+  }),
+
+  // CR30·U4 — CR29's keys, their reads moved here (the guard: a screen imports no READ).
+  /**
+   * The Sessions page's answer per question and page (KS1, KS4): every answer writes its rows to their `sessionRow`
+   * keys and hands them to `onRows` (the covers loaded ahead). `range` is the time filter's token (the key), `createdFrom`
+   * its timestamp (the read).
+   */
+  sessionsPage: (question: { filter: SessionFilter; query: string; range: string; createdFrom: number | null; onlyIds: number[] | null; page: number }, onRows?: (rows: SessionPage['groups'][number]['rows']) => void) => queryOptions({
+    queryKey: qk.sessionsPage(question.filter, question.query, question.range, question.onlyIds, question.page),
+    queryFn: async () => {
+      const answer = await sessionsPage({ filter: question.filter, query: question.query || null, created_from: question.createdFrom, only_ids: question.onlyIds, page: question.page });
+      const rows = answer.groups.flatMap(group => group.rows);
+      rows.forEach(row => windowClient().setQueryData(qk.sessionRow(row.id), row));
+      onRows?.(rows);
+      return answer;
+    },
+  }),
+  conversationBadges: () => queryOptions({ queryKey: qk.conversationBadges(), queryFn: () => conversationsSessionBadges() }),
+  /** A session's research status (`undefined`: no session, nothing is read). */
+  researchStatus: (sessionId: number | undefined) => queryOptions({
+    queryKey: qk.researchStatus(sessionId ?? -1),
+    queryFn: sessionId === undefined ? skipToken : () => researchStatus(sessionId),
+  }),
+  /** A session's writer status (`undefined`: no session, nothing is read). */
+  writerStatus: (sessionId: number | undefined) => queryOptions({
+    queryKey: qk.writerStatus(sessionId ?? -1),
+    queryFn: sessionId === undefined ? skipToken : () => writerStatus(sessionId),
+  }),
+  /** "What research saw" for a session (W1). */
+  writerNote: (sessionId: number) => queryOptions({ queryKey: qk.writerNote(sessionId), queryFn: () => writerNote(sessionId) }),
+  /** The research overview of every session (`null`) or of one; `undefined`: nothing is read. */
+  researchOverview: (sessionId: number | null | undefined) => queryOptions({
+    queryKey: sessionId === undefined ? qk.noOverview() : qk.researchOverview(sessionId),
+    queryFn: sessionId === undefined ? skipToken : () => researchOverview(sessionId),
+  }),
+  /** The shop's item types (asked while `active`). */
+  itemTypes: (active: boolean) => queryOptions({ queryKey: qk.itemTypes(active), queryFn: () => listItemTypes() }),
+  /** ID4: the dimension drawings field's status in the shop. */
+  drawingsField: () => queryOptions({ queryKey: qk.drawingsField(), queryFn: async () => unwrap(await commands.dimensionDrawingsFieldStatus()) }),
 };
 
 /**

@@ -231,7 +231,19 @@ A new action the photographer makes follows the standard by default:
    `useWindowQuery` and a key of `lib/query/keys.ts` (`qk`), never its own cache; a change message refreshes that key
    through `lib/query/bridge.ts` only. An action never writes the client from the UI: the lane's fold publishes the
    shown result with `publishShown('<lane>', value)`, a part beside it reads it with `useShown('<lane>')`, and a
-   decision's answer lays itself over the kept read (`keepNewer` for a revisioned view).
+   decision's answer lays itself over the kept read (`keepNewer` for a revisioned view). The template editor (CR30,
+   `TemplatesSection.tsx`, lane `template:<id>`) publishes `fold(stored template, pending)` to
+   `qk.shown('template:<id>')` whenever either changes; a part that shows the template being edited reads
+   `useShown('template:<id>')` (an "Add without a photo" shows the new container there before its answer).
+
+**A screen reads through `lib/query`; `cr30_read_guard` refuses any other read (CR30, QC8).** A screen (any file of
+`apps/desktop/src` outside `lib/query/`, `services/`, `phone/`, `test/`, `__tests__/`) reads the app's data only through
+`lib/query` (`useWindowQuery(reads.x(…))`, `keptOrRead`, `freshRead`); it never imports a READ function of `services/`
+(named, aliased, through `import * as`, or an `import()`) nor `commands` from `services/bindings`. A new read is a key
+in `keys.ts`, its options in `reads.ts`, and its service function filed READ in `readGuard.ts`'s `CLASSES`; a new
+service export of any kind is filed in exactly one class (READ, ON_DEMAND, ACTION, HELPER, EVENT) or the guard fails.
+A real exception is an `ALLOW` entry `(file, name, reason)`; an entry with no reason, or whose import is gone, fails too.
+Check: `npx vitest run src/lib/query/__tests__/cr30_read_guard.test.ts`.
 **Never instant (IA10):** publishing and its steps; export; research runs and their progress; the camera's capture
 (the phone keeps `taking` until the exposure; the Mac's "Take photo"); Capture One's own work (session switch, tags,
 renders, masters); the shop's reads and writes (SH1's read before the properties step); AI calls; deleting a session;

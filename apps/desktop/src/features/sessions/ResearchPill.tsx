@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { skipToken } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useWindowQuery } from '@/lib/query/client';
-import { qk } from '@/lib/query/keys';
+import { reads } from '@/lib/query/reads';
 import { revisionedLoad } from '@/lib/instant/changes';
 import { onSessionsChanged } from '@/services/events';
-import { researchOverview, type SessionResearch } from '@/services/research';
+import type { SessionResearch } from '@/services/research';
 
 /** "1st", "2nd", "3rd", "4th"… */
 export function ordinal(n: number): string {
@@ -136,10 +135,7 @@ export function WriterToasts() {
  * bridge, mounted or not; one session's (the header's, CR30) still follows the changes while it is shown.
  */
 export function useResearchOverview(sessionId: number | null | undefined): Map<number, SessionResearch> {
-  const query = useWindowQuery({
-    queryKey: sessionId === undefined ? NO_OVERVIEW : qk.researchOverview(sessionId),
-    queryFn: sessionId === undefined ? skipToken : async () => researchOverview(sessionId),
-  });
+  const query = useWindowQuery(reads.researchOverview(sessionId));
   const latest = useRef(query.refetch);
   latest.current = query.refetch;
   useEffect(() => {
@@ -161,5 +157,3 @@ export function useResearchOverview(sessionId: number | null | undefined): Map<n
   const data = sessionId === undefined ? undefined : query.data;
   return useMemo(() => new Map((data ?? []).map(row => [row.session_id, row])), [data]);
 }
-/** The key of "nothing is read" (no session): never written, never the overview of every session. */
-const NO_OVERVIEW = ['research', 'overview', 'none'] as const;

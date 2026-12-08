@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { skipToken } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, ClipboardList, PenLine, SlidersHorizontal, Sparkles, Wand2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { screenShown } from '@/services/screens';
@@ -29,7 +28,7 @@ import type { Photo } from '@/services/photos';
 import { useWindowQuery, windowClient } from '@/lib/query/client';
 import { qk } from '@/lib/query/keys';
 import { keptOrRead, reads } from '@/lib/query/reads';
-import { researchStatus, runResearch, type ResearchStatus } from '@/services/research';
+import { runResearch } from '@/services/research';
 import { writerRequest } from '@/services/writer';
 import { requestTexts } from '@/features/sessions/reviewQueue';
 import { displayOrder } from '@/features/workspace/order';
@@ -107,11 +106,7 @@ export function toReview(fields: FormField[]): number {
  * `research_changed` and the session's revision, Details open or not.
  */
 function useResearchStatus(sessionId: number | undefined) {
-  const query = useWindowQuery<ResearchStatus>({
-    queryKey: qk.researchStatus(sessionId ?? -1),
-    queryFn: sessionId === undefined ? skipToken : async () => researchStatus(sessionId),
-    refetchOnMount: 'always',
-  });
+  const query = useWindowQuery({ ...reads.researchStatus(sessionId), refetchOnMount: 'always' });
   const refetch = query.refetch;
   const reload = useCallback(async () => { await refetch(); }, [refetch]);
   return { status: sessionId === undefined ? null : query.data ?? null, reload };

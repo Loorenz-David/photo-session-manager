@@ -6,8 +6,9 @@ import { announce, historyRefusalText, registerActivePhoto, registerUndo, undo a
 import { onSessionRevision, revisionOf } from '@/lib/instant/changes';
 import { windowClient } from '@/lib/query/client';
 import { qk } from '@/lib/query/keys';
-import { keepNewer, revisioned } from '@/lib/query/revisions';
+import { keepNewer } from '@/lib/query/revisions';
 import { publishShown } from '@/lib/query/shown';
+import { reads } from '@/lib/query/reads';
 import { Lane, registerLane } from '@/lib/instant/lane';
 import { dropWithDependants, fold, type Pending } from '@/lib/instant/pending';
 import { RevisionedRead } from '@/lib/instant/revisioned';
@@ -15,7 +16,6 @@ import {
   classifyPhoto,
   copyPhotos,
   deletePhoto,
-  getSessionView,
   movePhotos,
   reorderPhoto,
   type Classification,
@@ -25,7 +25,7 @@ import {
 } from '@/services/photos';
 import { applyComposition, resetComposition, setComposition, type Composition, type CompositionApplyItem, type CompositionValues, type Frame } from '@/services/compositions';
 import { arrangeNext, ServiceError } from '@/services/sessions';
-import { getTemplateView, templateBack as templateBackCommand, templateDrop as templateDropCommand, templateShiftBack as templateShiftBackCommand, type TemplateView } from '@/services/templates';
+import { templateBack as templateBackCommand, templateDrop as templateDropCommand, templateShiftBack as templateShiftBackCommand, type TemplateView } from '@/services/templates';
 import { setPendingCompositions } from '@/features/compose/useCompositionSaves';
 import { placeOf, predictWorkspace, type PhotoPlace, type WorkspaceAction, type WorkspaceShown } from './instantWorkspace';
 import { displayOrder, displaySequence } from './order';
@@ -199,7 +199,7 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
           return { session: keptSession, rev: keptSession.rev };
         }
         firstSession = false;
-        const next = await client.fetchQuery({ queryKey: sessionKey, queryFn: revisioned(sessionKey, () => getSessionView(sessionId)), staleTime: 0 });
+        const next = await client.fetchQuery({ ...reads.sessionView(sessionId), staleTime: 0 });
         return { session: next, rev: next?.rev };
       },
       apply: answer => {
@@ -231,7 +231,7 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
           return { session: keptTemplate, rev: keptTemplate?.rev };
         }
         firstTemplate = false;
-        const next = await client.fetchQuery({ queryKey: templateKey, queryFn: revisioned(templateKey, async () => (await getTemplateView(sessionId)) ?? null), staleTime: 0 });
+        const next = await client.fetchQuery({ ...reads.templateView(sessionId), staleTime: 0 });
         return { session: next ?? null, rev: next?.rev };
       },
       apply: answer => {

@@ -15,7 +15,6 @@ import { PublishPopover } from '@/features/publish/PublishPopover';
 import { publishRetry } from '@/services/publish';
 import { researchRunMany, type BatchQueued } from '@/services/research';
 import { writerRequestMany } from '@/services/writer';
-import { sessionsPage } from '@/services/sessions';
 import { screenShown } from '@/services/screens';
 import { BatchBar } from './BatchBar';
 import { Filters, type ListBox } from './Filters';
@@ -79,16 +78,9 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
   const pageKey = qk.sessionsPage(filter, debouncedQuery, range, onlyIds, page);
   const keptAtOpen = useRef<boolean | null>(null);
   if (keptAtOpen.current === null) keptAtOpen.current = windowClient().getQueryData(pageKey) !== undefined;
+  // KS1, KS4: every answer (shown or in the background) writes its rows to their keys and loads its covers ahead.
   const pageQuery = useWindowQuery({
-    queryKey: pageKey,
-    queryFn: async () => {
-      const answer = await sessionsPage({ filter, query: debouncedQuery || null, created_from: rangeStart(range), only_ids: onlyIds, page });
-      // KS1, KS4: every answer (shown or in the background) writes its rows to their keys and loads its covers ahead.
-      const rows = answer.groups.flatMap(group => group.rows);
-      rows.forEach(row => windowClient().setQueryData(qk.sessionRow(row.id), row));
-      preloadCovers(rows);
-      return answer;
-    },
+    ...reads.sessionsPage({ filter, query: debouncedQuery, range, createdFrom: rangeStart(range), onlyIds, page }, preloadCovers),
     refetchOnMount: 'always',
   });
   const list = pageQuery.data ?? null;
