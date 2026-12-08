@@ -39,6 +39,15 @@ attribute values. The export is also step one of every publish.
   "Review & publish N" → form queue → "Publish N confirmed".
   **Amended (owner 2026-11-28, changelog A35 (8)):** batch "Review & publish N" opens the confirmation popover for
   all N directly; there is no form queue.
+  **Amended (owner 2026-12-08, changelog E13): more batch actions.** Every unpublished session row can be ticked, not
+  only ready ones. The dark selection bar keeps **Review & publish N**, where N counts the selected sessions that can be
+  published (disabled at 0), and gains a white **⋯** button on its right that opens a small menu:
+  - **Research again (n)** — "Run again" (08B, a `manual` run) for each selected session that has photos and whose
+    research is not queued or running; the others are skipped and the toast says how many were queued and skipped.
+    This is how sessions whose research stopped (for example when a provider ran out of credit) are restarted together.
+  - **Write texts again (n)** — the publication writer (08C) again for each selected session whose research has
+    finished; the others are skipped, the toast says so.
+  Both follow the research prerequisites and the day limit as a single Run again does; nothing is published.
 - The popover is the **confirmation surface** (H1): main thumbnails in order, condition
   thumbnails, product-details fill count, the note "n unreviewed photos will not be published"
   (N2: unreviewed photos are excluded from every publish and export), the gallery-removal count

@@ -708,3 +708,15 @@ The owner: vintage furniture has many replicas and small deviations that an untr
 verifies by hand with Google Lens anyway, and the plan is a model trained on this product rather than SerpApi. The
 search stays available (free plan) for the "Search this photo" window and can be turned back on; out of credit it
 does not disturb the flow (E11).
+
+E13. **2026-12-08 — Owner: corrections after using research without the search, the illustrator and the templates.**
+(1) **Batch actions** (07 amended): every unpublished session can be ticked; a white ⋯ on the dark selection bar
+offers **Research again** and **Write texts again** for the selection (the 11 sessions stopped by SerpApi's credit,
+5–7 Dec, are restarted this way; a failed run still never restarts by itself, A19). (2) **The illustrator draws the
+piece** (08D §17 item 1): the piece is chosen inside the shot's framing, nearest its centre, and the photographer can
+tap it on the photo (defect: T1's foreground stool was larger than the table, so the model received and drew the
+stool; the Send back note could not reach the cut-out). (3) **Drawings open with the session** (08D §17 item 2).
+(4) **Place points picks the dimension** (08D §17 item 3); the automatic way stays the Named spot lines of the guide.
+(5) **Compare within the same item type** (10G §12 rule 6 amended). (6) **Page view**: two-column grid of the
+published Main photos, panel twice as wide, shortcut G, remembered (06 new section). No Claude Design (owner: "follow
+the minimalistic approach we have"). If Codex runs out, the build continues on Claude Opus.

@@ -419,7 +419,43 @@ The owner tried the built illustrator (PR #35, build 9f27a4a1) on sideboards and
 
 Unchanged: approval, Send back, Place points, Keep as guide, publishing, the judge (drawing check) and its retry.
 
+## 17. Corrections after the second use (owner 2026-12-08, changelog E13)
+
+The owner used the illustrator on real sessions (export `research-export-20261208-145629`, item T1-051226).
+
+1. **The drawing is of the piece, not of what is largest in the photo (defect).** Today the cut-out runs on the whole,
+   unframed photo and keeps the largest foreground object (Apple Vision instance mask), and the style call is cropped
+   to that object (`illustrator/images.rs` `style_rect`). On T1's wide shot (photo 3461) a photographer's stool and a
+   reflector in the foreground were larger than the table: the model received a picture of the stool only and drew
+   it, and the owner's Send back note ("the subject is a table, the object in the centre") could not help because the
+   table was no longer in the picture the model saw. From now on:
+   - **The framing decides.** The piece is the foreground object that lies most within the shot's framing (the crop
+     of 10D the photo is shown with), the one nearest the framing's centre on a tie; objects outside the framing are
+     never the piece. Without a framing, the whole photo is the frame.
+   - **Tap the piece.** In the drawing's large view (and from Send back) the photographer can show the photo and
+     **tap the piece**; the cut-out then keeps the object under the tap (the nearest one when the tap falls between
+     objects) and the drawing is made again from it, as a correction run (counts toward `max_corrections`). The tap is
+     kept for that photo, so later redraws of the same photo use it, until the photo's framing changes. A note is still
+     sent with it when typed.
+   - The step "cut out the piece" in the run's trace says which object was kept (by the framing, or by the tap) and how
+     many it saw.
+   Pointing at **parts** of the piece is the existing Place points (item 3); no new pointing is added for parts.
+2. **The drawings open with the session (owner: "after some seconds the illustrations appear").** Opening a session
+   shows its drawings together with its photos, not seconds later: the drawings are asked for at the same time as the
+   photos, the last drawings of a session already seen are shown at once while they refresh, and the drawing images
+   are loaded ahead so the strip does not pop in. A log line records how long the list took (session, ms, cards), so a
+   slow opening can be read from the log.
+3. **Place points says which dimension is moved.** Place points is the correction tool (the automatic way is the
+   guide's **Named spot** lines in Settings → Dimensions, §5.3); today it steps through lines with small arrows only
+   when there are several. It now lists **every line of the view by its dimension's name** (unplaced ones marked)
+   and the person picks the one to place; the picked line is highlighted on the drawing and is the only one a click or
+   drag changes. Done stores every line that changed, as today.
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E13 (2026-12-08, owner after the second use).** §17: the piece is chosen by the shot's framing (nearest its centre),
+  and the photographer can tap the piece on the photo to redraw from it (defect: a larger foreground stool was drawn
+  instead of the table); drawings open together with the session's photos; Place points lists the view's lines by
+  dimension name and moves only the one picked.
 - **E9 (2026-12-07, owner after first use).** §16: the house look from the owner's example (dark warm outlines,
   cream wood, greige upholstery, grey metal, no ground shadow; the drawing snapped to that palette so outlines are never
   lost); catalogue dimension lines (slash ticks, number in a gap, light lines); style quality low by default; new

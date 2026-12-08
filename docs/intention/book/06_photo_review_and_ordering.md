@@ -34,6 +34,19 @@ Main and Condition are separately ordered, 1-based, contiguous. Main 01 is the c
 drag in the grid or the folded strip; a photo moving between groups goes to the end of the target.
 Provider sort order is never used.
 
+## Page view (owner 2026-12-08, changelog E13)
+"I need a type of view where the containers are not separated nor have statuses … like it will be shown on the page,
+side by side 2 cols infinite rows grid … is it correctly aligned to one another, does it look good?" Beside today's
+photo panel (the default), a **page view** of the session:
+- only what the shop page will show: the **Main photos that will be published**, in publish order (Main 01 first),
+  each as it will be published (its framing), in a **grid of two columns** and as many rows as needed, with no
+  container headings, statuses, badges or buttons; condition photos (they go to the damage report) and photos that
+  will not be published are left out;
+- the right panel is **twice as wide** while the page view shows;
+- a toggle button on the panel and the shortcut **G** switch between the views (the button shows the key on hover,
+  10D "every shortcut has a control"); the choice is **remembered** across sessions and restarts;
+- it is a view only: clicking a photo shows it on the stage as today; reordering stays in the normal view.
+
 ## Original / Adjusted
 One toggle per session view (pill or Space): camera original or provider-adjusted. Crossfade
 700 ms. While processing, the pill shows a spinner and the original is shown; adjusted fades in
