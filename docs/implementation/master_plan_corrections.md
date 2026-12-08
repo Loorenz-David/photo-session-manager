@@ -4133,37 +4133,151 @@ phone action reads it; their answers (revision, view, refusal) come from the sto
 **Invariant KV.** A part served from the kept set equals what a build from the store would answer at the revision it
 carries; a published or deleted session is never served from it; nothing writes from it.
 
-### KS — Kept screens in the window (v16; book 11 rule 7 bullets 1 and 4; CR29)
-**KS1 One place.** `apps/desktop/src/lib/instant/kept.ts` keeps each screen's last answer under a key (§4.25) for the
-window's life (cleared only by a reload; `forgetViews()` clears it for tests). Per kind (the key's text before its first
-`:`) it keeps at most `KEPT_PER_KIND` = 100 keys, dropping the least recently kept (≥ the ~60 open sessions of a week,
-owner). CR22's view cache (`rememberView`, `rememberedView`, `rememberRows`, `rememberedRow`) and IC4's drawings cache
-(DS2) store there, with their APIs unchanged and the bound of eight gone.
-**KS2 Shown at once, then read.** `useKept({ key, load })` renders the kept answer at the first render (`from: 'kept'`)
-and starts one read at mount and at each key change; the answer replaces the shown one only when it differs
-(structurally), and is kept. With nothing kept it shows the screen's loading state of today (`from: null`) until the
-answer (`from: 'read'`). A failed read keeps what is shown and reports as the screen does today.
-**KS3 Current while away.** Followers live in `kept.ts`, started by the first `useKept` of their kind and kept for the
-window's life, and re-read through `revisionedLoad` (one read in flight, one after, IA8):
-- the **last shown** `sessions:` key, `overview` and `badges`: on `onSessionsChanged` (and `badges` on the
-  conversations' change), whether the Sessions page is mounted or not; other `sessions:` keys are read when shown (KS2);
-- `covers`: on `picture_ready`; `labels:<ids>` of the last shown page: on `labels_changed`, without `refresh` (no Pricing
-  call while away; a return asks as today);
-- `form:<item>`, `research:<session>`, `writer:<session>` of every kept item: on `research_changed` of that session and
-  on its session's revision signal;
-- `view:` and `drawings:` keys: as CR22 and IC4 already follow them (`session_rev`, `illustrations_changed`).
-**KS4 The Sessions page.** It starts with today's question (Open, no search, no time filter, no "To review") and page 1,
-and shows that question's kept answer; every question and page shows its own kept answer at once when asked. Its
-research pills, conversation badges, label markers and covers come from their kept answers too. When a `sessions:`
-answer arrives (shown or in the background), the covers of its rows not yet loaded this run are loaded ahead
-(`new Image().src`).
-**KS5 Details.** The form (`form:<item>`, the stored part the review lane folds over, IA2), the research status, the
-writer state and the item types show their kept answers at the first render; each stored answer (a read, a save's or a
-decision's answer) replaces the kept form. With no kept form, the dialog shows its title, item type and steps, and
-"Loading the form…" where the fields go, until the form arrives. A kept answer is never the input of a write: saves and
-decisions go on the lane over the stored form as today.
+### KS — Kept screens in the window (v16; **rewritten v17**, 2026-12-08, on the query client: changelog E14 second and third amendments; book 11 rule 7 bullets 1, 4, 5 and 6; CR29)
+(v16's `kept.ts`, `useKept`, followers and `KEPT_PER_KIND` are withdrawn; the client and its bridge are §5 QC.)
+**KS1 Kept for the life of the app.** The window's answers are kept in its query client (QC1) under their keys (QC2):
+nothing is dropped while the window lives (`gcTime: Infinity`), except a typed search's answers left unobserved for
+`SEARCH_GC_MS` (QC1); a reload of the window forgets (`forgetViews()` → `resetWindowClient()` in tests). CR22's view
+cache (the session view and template view with their `rev`), its remembered rows and IC4's drawings cache are keys of
+the client (`sessionView`, `templateView`, `sessionRow`, `drawings`); `VIEW_CACHE_SIZE`, `rememberView`, `rememberedView`,
+`rememberRows`, `rememberedRow` and DS2's eight go. (v16's bound of 100 per kind is dropped: §8 v17 says why.)
+**KS2 Shown at once, then read.** A screen of rule 7 shows its key's kept answer at the first render (`from=kept` in its
+`screen.shown`, ML4) and then: the Sessions page and Details read again at each mount (`refetchOnMount: 'always'`); a
+session's view and template view read iff nothing is kept, `revisionOf(s)` is higher than the kept part's `rev`, or the
+key is invalidated (CR22's rule, plus QC7); the drawings are read at each open (DS1). An answer replaces the kept one;
+TanStack's structural sharing keeps the unchanged parts the same objects, so only what changed moves. With nothing kept
+the screen shows its loading state of today (`from=read` when the answer comes). A failed read keeps what is shown and
+reports as the screen does today.
+**KS3 Current while away.** The bridge (QC3) keeps these screens' kept answers current whether the screen is mounted or
+not: the last shown Sessions page and the research overview on any session's change (one read in flight, one after);
+badges on the conversations' change; the last shown page's label markers on `labels_changed` without refresh (no Pricing
+call while away; a return asks as today, MC-L3.7); covers on `picture_ready`; a kept item's form, research status and
+writer status on `research_changed` of its session and on its session's revision; drawings on `illustrations_changed`;
+the session views by revision (KS2).
+**KS4 The Sessions page.** It starts with today's question (Open, no search, any time, not "To review") and page 1; every
+question and page shows its own kept answer at once when asked; its research pills, conversation badges, label markers
+and covers come from their keys. Each `sessionsPage` answer (shown or in the background) writes its rows to their
+`sessionRow` keys and loads the covers of its rows not yet loaded this run ahead (`new Image().src`). Hovering or
+focusing a row reads that session ahead (QC6).
+**KS5 Details.** The form (`form(item)`, the stored part the review lane folds over, IA2), the research status, the
+writer state and the item types show their kept answers at the first render; each stored answer (a read, a save's
+answer, a decision's answer row) replaces the kept form. With no kept form, the dialog shows its title, item type and
+steps, and "Loading the form…" where the fields go, until the form arrives. A kept answer is never the input of a write:
+saves and decisions go on the lane and commands over the stored form as today.
 **Invariant KS.** Going back to a screen shows its last answer at the first render and then the newest; a screen not on
 view is brought up to date by the change messages; nothing is written from a kept answer.
+
+### QC — The window's one query client (v17, 2026-12-08; book 11 rule 7 bullets "The window keeps its answers with TanStack Query" and "All of the window's data, one understanding"; changelog E14 second and third amendments; CR29 QC1–QC6, CR30 QC2–QC3, QC5, QC7–QC8, CR31 QC9)
+**QC1 One client per webview, its settings.** `createWindowClient()` sets `defaultOptions.queries` = `{ staleTime:
+Infinity, gcTime: Infinity, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, networkMode: 'always'
+}` and `defaultOptions.mutations` = `{ retry: false, networkMode: 'always' }` (no screen uses `useMutation`: writes stay
+on the commands, lanes and `useAction`). Why each: an answer changes only through the change messages and the window's
+own writes, which update the client (QC3, QC7), so it is never stale by age (keys that must be read again at a mount say
+so, KS2); the window's reads are local commands, so TanStack's default `online` mode must not pause them when macOS
+reports no network; a refused read is the Mac's answer, shown as today, never a fault worth retrying; the app has never
+read again on focus. **Search keys** (a typed text: `sessionsPage` with a non-empty query, `itemSearch`, CR30's search
+keys, the phone's `search`) set `gcTime: SEARCH_GC_MS` (10 min unobserved). The holder `windowClient()` gives one client
+per webview (the main window; each search window, which loads the same bundle, has its own); `main.tsx` wraps both
+branches in a `QueryClientProvider`; every hook of the client layer passes the client explicitly (`useQuery(options,
+windowClient())`), so components render without a provider in tests; `resetWindowClient()` (tests, through
+`forgetViews()`) clears it and makes a fresh one. No devtools in the bundle.
+**QC2 Keys.** One builder per read in `lib/query/keys.ts` (§4.26). A key holds exactly the read's arguments that change
+its answer, never a value computed from the clock (the Sessions page's `range` token, not `rangeStart(range)`). Two
+parts of the window that show the same thing use the same key, so they show the same answer and the second reads
+nothing ("opening a panel or dialog that shows data already brought reads nothing again").
+**QC3 The event bridge.** `lib/query/bridge.ts` subscribes to the window's change messages **once per window**
+(`ensureWindowBridge()`, called by the first hook of the client layer and kept; `stopWindowBridge()` only in tests); no
+screen subscribes to a message for its data any more. Each entry updates the keys it affects, mounted or not:
+
+| Message | Keys | What |
+|---|---|---|
+| any session's change (`onSessionsChanged`: `session_rev`, `publish_progress`, `research_changed`) | the last shown `sessionsPage` key; `researchOverview(null)`; (CR30) every kept `sessionsList` key, `activeSession()` | refetch through one `revisionedLoad` per key (one read in flight, one after, IA8); every other `sessionsPage` key `invalidateQueries({ refetchType: 'none' })` (read when shown) |
+| `session_rev {s, rev}` | the kept `form` keys with `meta.session = s`, `researchStatus(s)`, `writerStatus(s)`; (CR30) `publishPage(s)`, `remote(s)`, the kept `publishPreview` keys holding s | refetch through `revisionedLoad`. `sessionView(s)` / `templateView(s)`: no entry (the workspace's `RevisionedRead` and `revisionOf`, KS2) |
+| `research_changed {s}` | the kept `form` keys with `meta.session = s`, `researchStatus(s)`, `writerStatus(s)`; (CR30) `spending()` | refetch through `revisionedLoad` (`spending()`: `refetchType: 'active'`) |
+| `conversations_changed` | `conversationBadges()`; (CR30) every kept conversations, counts and thread key | refetch |
+| `labels_changed {product_ids, access}` | the last shown page's `labelsStatus` key, without refresh; (CR30) `labelsSummary()` (MC-L1.6's throttle), the kept `labelsList` keys | refetch |
+| `picture_ready` | kind `cover` → `covers()` (`setQueryData`: the map gains the path); kind `search` → the search pictures map; (CR30) kind `remote` → `remote(s)` | write / refetch |
+| `illustrations_changed {s}` | `drawings(s)` | `invalidateQueries({ refetchType: 'active' })` |
+| (CR30) `camera_status_changed` | `cameraStatus()` | `setQueryData` (the message is the whole status) |
+| (CR30) `history_changed {s}` | `history(s)` | refetch when kept |
+| (CR30) `camera_fingerprint_pending` | `fingerprint()` | refetch |
+| (CR30) `publish_progress` | `publishActivity()`, `notifications()` | refetch through `revisionedLoad` |
+
+**Stay at their consumers** (a notice, a progress stream or the revision channel itself, not a kept answer; each keeps a
+one-line comment saying so): `onCaptureNotTaken` (a toast), `onPhoneOpenedSession` (the route follows the phone, MF),
+`onPhotoAdded` and `onWorkspaceEvents`' `photo_added` (the arrival toast; the new capture becomes active),
+`onWorkspaceEvents`' `publish_progress` (the open session's publish state: a `RevisionedRead` message, IA10),
+`onFileDrop` (a drag on the window), `onBringBack` and `onExportProgress` (an action's progress, IA10), the publish
+progress bar (IA10; its data keys are the bridge's), `onEditMenu`, `onSearchEvents`, `onOpenAiReview` (menus,
+navigation, the search window's own stream), `onSessionRev` / `onSessionRevision` / `onAnyRevision` (`changes.ts`, the
+revision channel the bridge and the workspace read).
+**QC4 Revisions inside the client.** A key whose answer carries `rev` (`sessionView`, `templateView`; the phone's
+`session`) never holds an older answer after a newer one: `keepNewer(key, answer)` keeps `answer` iff nothing is kept,
+the kept value or the answer has no `rev`, or `answer.rev ≥ kept.rev` (SY3 rule 1, IA8), and returns what is kept; the
+query function of such a key is `revisioned(key, load)`, which returns `keepNewer`'s result (so TanStack's own write of
+the function's result never lowers the revision); every other write to such a key goes through `keepNewer`. Lists
+without a revision of their own follow IA8 through `revisionedLoad` (QC3). The workspace's `RevisionedRead` stays the
+rule of when to read (signals, actions in flight, IA8 rules 2–4); its reads are `fetchQuery`s of the key (a read already
+in flight for the key, e.g. a hover's, is shared).
+**QC5 An action's shown result in the client.** For each subject with a lane (`session:<id>`, `form:<item>`; CR30
+`template:<id>`; CR31 the phone's session), the lane's owner writes `fold(stored, pending)` (IA2: `foldShown`,
+`predictForm`, the editor's and the phone's folds) to `shown(subject)` whenever the stored part or the pending list
+changes, while its view is mounted; every part that shows the subject reads `useShown(subject)`. With nothing pending
+the value written is the stored one (the same object). A refusal leaves the lane as IA5 (b) says, and the new fold rolls
+back only that action and its dependants. Ordering, ids, undo, settling and predictions stay in `lib/instant/` (IA1–IA12);
+the stored keys hold only stored answers (QC4).
+**QC6 Read ahead.** Hovering or focusing a session row on the Sessions page calls `prefetchSession(id)`: its
+`sessionView`, `templateView` and `drawings` are fetched into their keys unless the view is kept and `revisionOf(id)` is
+not higher than its `rev` (then nothing is read). The covers of each `sessionsPage` answer are loaded ahead (KS4). CR28's
+kept set answers these reads on the Mac.
+**QC7 A write's answer.** A write never takes a kept answer as its input (KS5). When it answers, what it changed is
+updated in the client: its answer is written with `setQueryData` when it has the key's shape (`saveSettings` →
+`settings()`; a decision's answer row → `form(item)`; a framing's row → `sessionView(s)` through `keepNewer`), else the
+keys it changed are invalidated with `refetchType: 'active'` (a `reload()` after a write becomes that). A template write
+(every command KV5 counts) also invalidates every kept `templateView(*)` with `refetchType: 'none'`, and the workspace
+reads a part whose key is invalidated when its session opens (template edits announce no session change).
+**QC8 The read guard (CR30·U4; the phone in CR31).** `cr30_read_guard.test.ts` classifies every exported function of
+`apps/desktop/src/services/*.ts` (CR31: and of `phone/api.ts`) in exactly one of READ, ON_DEMAND, ACTION, HELPER, EVENT,
+and refuses, in any `.ts`/`.tsx` file under `apps/desktop/src` outside `lib/query/`, `services/`, `test/` and
+`__tests__/` (the Mac's list: also outside `phone/`; the phone's list: only inside `phone/`, outside `phone/query.ts`),
+an import of a READ function (named, aliased, through a namespace import or an `import()`), or of
+`commands` from `services/bindings`, unless `(file, name)` is in `ALLOW` with a non-empty reason; an `ALLOW` entry whose
+import no longer exists fails too. The scanner is proven on planted sources in the same test (a guard ships with proof
+that it can fail).
+- **READ (the Mac):** `getForm`, `listDefinitions`, `getPreset`, `cameraStatus`, `cameraTakeBackAvailability`,
+  `cameraSupportGet`, `cameraFtpPasswordGet`, `cameraFtpAddress`, `cameraFingerprintPending`, `cameraHelperLog`,
+  `integrationKind`, `dimensionGuideGet`, `dimensionGuideFields`, `dimensionGuideDimensionUsage`, `dimensionGuideSetGet`,
+  `dimensionGuideShots`, `searchItems`, `listItemTypes`, `conversationsSettingsGet`, `conversationsList`,
+  `conversationsCounts`, `conversationsSessionBadges`, `conversationGet`, `conversationThread`, `conversationAttachable`,
+  `illustrationsList`, `illustrationPointsGet`, `illustratorExamples`, `illustratorSettingsGet`, `getHealth`,
+  `getAppPaths`, `historyGet`, `getRetentionDays`, `getSessionView`, `phonePairingsList`, `phoneServerStatus`,
+  `labelsStatus`, `labelsList`, `labelsSummary`, `stockLocations`, `stockDefaultGet`, `itemStockGet`, `researchSpending`,
+  `researchStatus`, `researchOverview`, `researchSecretsState`, `getRemote`, `publishPreview`, `publishPagePhotos`,
+  `publishActivity`, `notificationsList`, `getSettings`, `templateRulesList`, `templateRuleFields`, `templateRuleKeys`,
+  `sessionRow`, `listSessions`, `sessionsPage`, `activeSession`, `templateComparisonsList`, `getStorage`, `listStyles`,
+  `writerStatus`, `writerSettingsGet`, `getTemplateView`, `listTemplates`, `getTemplate`, `savedPages`, `sourceField`,
+  `researchMatches`, `lensResults`. **READ (the phone, CR31):** `session`, `sessionsPage`, `searchSessions`,
+  `searchItems`, `sessionFields`.
+- **ON_DEMAND** (an answer to a person's request that only the asking dialog shows, or one that must be fresh each time;
+  never kept): `sessionDeletePreview`, `sessionFilesMisplaced`, `nextSku`, `searchItemsShop`, `readShopValues`,
+  `labelsCheck`, `labelsPreview`, `writerPreview`, `cameraTestConnection`, `conversationsTest`, `illustrationRender`,
+  `illustrationReferenceRender`; the phone's `hello`, `searchShop`, `newItem`. Every other export is ACTION, HELPER or
+  EVENT (the implementer files each; the test enforces completeness).
+- **ALLOW (starting entry):** `features/compose/ComposeMode.tsx` `getTemplateView` — the incoming framing is read as the
+  input of a framing save (QC7: a write never takes a kept answer). Every other entry carries its reason.
+**QC9 The phone's client (CR31).** `phone/query.ts`, QC1's settings (`networkMode: 'always'`: the phone reaches the Mac
+over a Wi-Fi often without internet), its holder reset per page load and per test. (a) The phone's session view is
+`pk.session()` under QC4, read by `SessionSync` through the client on the socket's `session` messages (SY3); (b) a socket
+open (`sync.opened()`, SY3 rule 5) removes the kept view before its read, so a relaunched Mac's lower revisions are
+taken; (c) the phone's shown session (its pending fold, PL, IA) is written to `pk.shown()` (QC5); (d) reads continue
+while the phone reports offline; (e) the Sessions screen reads `pk.sessionsPage(n)`, shown at once and read again at
+each open; (f) searches per text, kept `SEARCH_GC_MS`; (g) `hello`, `searchShop` and `newItem` are never kept (a kept
+`newItem` would give two new items one SKU). The Mac answers these reads from its kept views (KV, CR28); nothing changes
+on the wire.
+**Invariant QC.** Every read of the window's data goes through one client per webview (the phone's page: its own), keyed
+by what changes its answer; an answer that carries a revision is never replaced by an older one; the change messages are
+listened to once per window and update every kept answer they affect, shown or not; an action's shown result is in the
+client while it is pending; nothing is written from a kept answer.
 
 ### v16 notes on other contracts (2026-12-08, E14)
 - **IA8 (view cache).** "Up to eight sessions" becomes KS1's bound of 100 per kind (CR29); the reading rule (show the
@@ -4175,6 +4289,21 @@ view is brought up to date by the change messages; nothing is written from a kep
   The orchestrator folds the line into `master_plan_illustrator.md` (this round does not edit it).
 - **DF2 (CR12).** Unchanged for a request that holds: the open returns once the target is stored; an overtaken request
   now returns at once too (OW3), where it waited for the switch in progress only to be skipped.
+
+### v17 notes on other contracts (2026-12-08, E14 second and third amendments)
+- **IA8 (view cache; replaces the v16 note).** The view cache is the client's `sessionView` / `templateView` keys (KS1),
+  kept for the life of the window with no bound; the reading rule (show the kept parts, read only when `revisionOf`
+  holds a higher revision) is unchanged, and a part whose key was invalidated by a template write is read too (QC7). The
+  remembered rows are the `sessionRow` keys.
+- **DS2 (`master_plan_illustrator.md`, IC4; replaces the v16 note).** "Up to 8 sessions" becomes "kept for the life of
+  the window in the client (`drawings(s)`, KS1)"; DS1 (one read per open, shared by the open and the strip; the newest
+  read wins) and DS3 (drawings loaded ahead once per path) unchanged. The orchestrator folds the line into
+  `master_plan_illustrator.md` (this round does not edit it).
+- **ML4.** "CR29's `useKept`" reads "the window's query client" (`from=kept` when a screen's first data came from a key
+  the client kept, KS2). ML4 is otherwise unchanged (CR28 is not re-planned).
+- **IA2 / IA5.** Unchanged; QC5 adds only where the shown result is put (the client), not how it is made.
+- **SY3 (the phone).** Unchanged; QC9 (b) makes rule 5 (a socket open starts over) also forget the kept view's revision.
+- **MC-L3.7, MC-L1.6 (labels).** Unchanged rules; their reads go through the client (KS3, QC3).
 
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
@@ -4370,6 +4499,8 @@ view is brought up to date by the change messages; nothing is written from a kep
 - **v16 (2026-12-08, CR28–CR29, changelog E14).**
   - Details (KS5): "Loading the form…" where the fields go on a first open. No other new text: the Sessions page keeps
     its loading state and messages of today; the log lines are §4.25's.
+- **v17 (2026-12-08, CR29–CR31, changelog E14 second and third amendments).** No new text. Details' "Loading the form…"
+  (v16) stands; every other screen keeps its loading state, errors and toasts of today (shown only when nothing is kept).
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -4392,6 +4523,8 @@ lines; `CR20_split_reframe_and_set_photos`, `CR21_instant_standard` and `CR22_in
 (2026-12-08, v15: CR1–CR25 APPROVED per their Tracker lines; `CR26_batch_and_compare` and `CR27_page_view` `NOT_STARTED`.)
 (2026-12-08, v16: `CR28_screens_open_at_once` and `CR29_screens_kept_in_the_window` `NOT_STARTED`; CR26–CR27 per their
 Tracker lines.)
+(2026-12-08, v17: `CR29_screens_kept_in_the_window` (re-planned), `CR30_window_reads_one_client` and
+`CR31_phone_reads_one_client` `NOT_STARTED`; CR26–CR28 per their Tracker lines.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -4802,6 +4935,44 @@ Tracker lines.)
 - **(v16) Other tracks' documents CR29 makes stale** (the orchestrator folds them; these milestones do not edit them):
   `master_plan_illustrator.md` §5 DS2 (the bound of eight, v16 note).
 - **(v16) Schema:** none. **Wire:** none (the phone's answers keep their shapes). **Book rows the code leads:** none.
+- **(v17) The v16 points "Kept for the life of the window, 100 per kind" and "Settings, Health and the publish
+  confirmation still read on every visit" are replaced** by the two points below (E14's second and third amendments).
+- **(v17) Kept for the life of the app, without a count bound** (`gcTime: Infinity`), except typed searches (10 minutes
+  unobserved). Why: a working day's answers are small (≤ ~60 open sessions' views, a few dozen pages and forms, tens of
+  kilobytes each); a bound by count would drop a session the photographer comes back to, which rule 7 forbids; the only
+  answers that grow without end are one key per typed text, and those are rarely asked again.
+- **(v17) Every read of the window through the client, including Settings, Health and the publish confirmation**
+  (third amendment). `usePageData` is retired (CR30): an arbitrary loader is a read the guard cannot see. Health reads
+  again at each visit (its numbers move without a message) but shows the last answer at once; the others read nothing
+  again until a change message or a write marks them.
+- **(v17) An answer is never stale by age** (`staleTime: Infinity`): it changes only by a change message or the window's
+  own write, and both update the client. The rule-7 screens (Sessions page, Details) still read again at each visit, as
+  the owner asked ("brought up to date in the background"); a session reads again only when its revision moved (CR22).
+- **(v17) No refetch on focus or reconnect, no retry, reads never paused offline** (QC1): the app never re-read on focus;
+  a refused read is shown as today; the window's reads are local, and TanStack's default would stop them whenever macOS
+  reports no network.
+- **(v17) The action's shown result is a key of its own** (`shown(subject)`), next to the stored answer, not written over
+  it: writing a prediction over the stored answer would let a background read erase a pending action, and a refusal
+  could only roll back to a snapshot (dropping later actions too). The fold stays the one rule (IA2); every reader reads
+  the shown key, so all parts show the action at once and a refusal rolls back only it.
+- **(v17) No `useMutation`.** Writes stay on the commands, the instant layer's lanes and `useAction`; QC7 says what a
+  write's answer updates. Adopting TanStack's mutations would duplicate the lanes' ordering, ids and undo.
+- **(v17) No React provider needed in tests:** the client layer passes its client explicitly; the shared test setup
+  replaces it after each test. The app still puts the client in a `QueryClientProvider` (`main.tsx`).
+- **(v17) The search window and the phone each have their own client** (separate webviews / a separate page; they
+  cannot share the main window's memory). The Mac keeps all in step (change messages, KV).
+- **(v17) A template edit now refreshes a session's kept template view** (QC7): before, the window showed the old template
+  view after an edit until the session's revision moved (a pre-existing staleness the CR28 plan records).
+- **(v17) Hovering a session row reads it ahead** (QC6); a row already kept and current reads nothing.
+- **(v17) CR29 is `difficulty: high`** (the prompt allowed it): it moves CR22's view cache under the workspace's lane and
+  revision rule, where a lowered revision or a stale part would show silently.
+- **(v17) A new item's SKU and the phone's handshake are never kept** (QC9 (g)): a kept answer would give two items one SKU,
+  or hide a relaunched Mac.
+- **(v17) Planning could not read TanStack Query's installed source** (not installed yet; no file downloads in the
+  planning session). The rows rely on v5's public contract (§3 v17); the implementer installs `^5.108.7` first and
+  stops and reports a row the installed version contradicts.
+- **(v17) Schema:** none. **Wire:** none. **Rust:** none. **Book rows the code leads:** none. **Other tracks' documents
+  made stale:** `master_plan_illustrator.md` §5 DS2 (v17 note; the orchestrator folds it).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -4857,13 +5028,15 @@ this table, the session updates it.
 | `CR26_batch_and_compare` (v15) | E13 (1), (5) / 07 §Publish amendment, 10G §12 rule 6 amended: every unpublished session can be ticked; Review & publish counts the publishable ones; ⋯ Research again / Write texts again for the selection with exact queued/skipped counts; Compare with shots of the same item type | 3 | 8 | 29 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | — (first of `feature/corrections-e13`) | stopped sessions are researched again in one go; a Sideboards shot is compared with another Sideboards set's shot |
 | `CR27_page_view` (v15) | E13 (6) / 06 §Page view: the photos the shop page will show, in publish order, framed, two columns, the panel twice as wide; G and a button switch; remembered across sessions and restarts; a click shows the photo | 2 | 5 | 19 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | IC4 (`master_plan_illustrator.md`) | the owner checks a session's page before publishing |
 | `CR28_screens_open_at_once` (v16) | E14 / book 11 rule 7 (the Mac side): the store's connection timed, a line per screen read and per screen open on the Mac and the phone; a session view under one acquisition, the open never waiting for the open action, Capture One or the shop, nothing held across a slow step, the session's pictures ahead; every unpublished session kept ready from start-up for the Mac and the phone | 3 | 11 | 46 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR27 | a session shows at the tap, before Capture One switches, on the Mac and from the phone; the log says which screen took how long and who held the app's data |
-| `CR29_screens_kept_in_the_window` (v16) | E14 / book 11 rule 7 (the window): one place keeps each screen's last answer; the Sessions page per question and page and Details with its AI review shown at once and brought up to date in the background, current while away; views and drawings beyond eight sessions | 2 | 7 | 18 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR28 | going back to the list and pressing D show what was there at once |
+| `CR29_screens_kept_in_the_window` (v16; re-planned v17) | E14 / book 11 rule 7 (the window), second and third amendments: one TanStack Query client for the window (settings, keys, the revision rule, the one event bridge, an action's shown result in it); the Sessions page per question and page with its pills, badges, labels and covers, a session's views and drawings beyond eight, Details with its AI review, shown at once, current while away; a hovered row read ahead | 3 | 12 | 41 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR28 | going back to the list, to a session and pressing D show what was there at once |
+| `CR30_window_reads_one_client` (v17) | E14 third amendment: every other read of the window through the client (lists and rows, the active session, camera status, history, the remote item, the page view, conversations, labels, research spending, publish, settings, templates and the editor's shown result, health, the search window); writes update what they changed; `usePageData` retired; the read guard | 4 | 14 | 39 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR29 | panels and Settings open at once; two parts never disagree; a template edit shows in its sessions |
+| `CR31_phone_reads_one_client` (v17) | E14 third amendment: the phone's page on its own client (its session view under the revision rule, reset on reconnect; its shown result; the Sessions screen and searches kept; a new item's SKU never kept; the phone's guard) | 2 | 7 | 15 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR30 | the phone's Sessions screen and searches show at once |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 29 milestones, 94 units, 370 criteria, 1,093 rows (v16; v15 was 27,
-89, 352, 1,029); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8
-7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 31 milestones, 101 units, 396 criteria, 1,170 rows (v17; v16 was
+29, 94, 370, 1,093); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
+CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
 4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5, CR26
-3/3/2, CR27 1/4, CR28 3/4/4, CR29 4/3).
+3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -4908,7 +5081,9 @@ routes and Sessions screen.
 read at open sits in the same session effect.
 **CR28 (v16)** needs CR27 APPROVED: the same branch, worktree and guide files; U2 edits the workspace's session effect
 and tests CR27 and IC4 changed. **CR29 (v16)** needs CR28 APPROVED: it uses CR28's `screen_shown` and kept reads, and
-stores IC4's drawings cache in `kept.ts`.
+stores IC4's drawings cache in `kept.ts` (v17: in the query client). **CR30 (v17)** needs CR29 APPROVED: it moves the
+rest of the window onto CR29's client, keys and bridge, and its guard is green only once every read has moved. **CR31
+(v17)** needs CR30 APPROVED: it extends CR30's guard to the phone and reuses QC1/QC4's helpers.
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -4932,6 +5107,11 @@ CR28's try-out is on the work Mac and the phone: a session opened from the list 
 opens one after another, a session opened from the phone, and the day's log read for `screen.shown`, `view.read`,
 `store.slow` and `store.held_across`. CR29's: back to the Sessions page (and its other filters and pages) at once, D at
 once, the first of a dozen sessions opened again at once.
+Then (v17) `CR30_window_reads_one_client`, then `CR31_phone_reads_one_client`, with the same default implementer. CR29's
+try-out adds a hovered row opening at once and the Mac's Wi-Fi off; CR30's: Settings, the conversations panel and the
+page view at once on a return, a template edit seen in its session, the camera dot and Settings → Camera agreeing;
+CR31's: the phone's Sessions screen and a repeated search at once, two New items with two SKUs, the phone after the Mac
+is relaunched.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over

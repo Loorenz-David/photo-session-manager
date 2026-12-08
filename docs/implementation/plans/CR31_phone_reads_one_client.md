@@ -121,8 +121,8 @@ QC9 (e)–(g): the Sessions screen reads `pk.sessionsPage(n)` (shown at once, re
 `refetchOnMount: 'always'`); a search per text `pk.search(kind, q)` (`kind` = `sessions` | `items`; kept
 `SEARCH_GC_MS`; the `AbortSignal` passed through TanStack's `signal`); `searchShop`, `newItem` and `hello` are never kept
 (ON_DEMAND); the phone's read guard: no file of `phone/` outside `phone/query.ts` imports a phone READ (`session`,
-`sessionsPage`, `searchSessions`, `searchItems`, `sessionFields`) from `./api` / `../api` except `sync.ts`'s read through
-the client.
+`sessionsPage`, `searchSessions`, `searchItems`, `sessionFields`) from `./api` / `../api` (the query functions of
+`pk.*`, including `SessionSync`'s read of `pk.session()`, live in `phone/query.ts`).
 
 ### Files
 New: `phone/__tests__/cr31_sessions_kept.test.tsx`. Edited: `phone/components/SessionsScreen.tsx`, `phone/query.ts`,
