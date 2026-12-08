@@ -129,13 +129,28 @@ Decided:
      a screen shows that answer **at once**, and it is brought up to date in the background; only what changed moves.
      The change messages that already exist (rule 4) update the kept answers, so a screen not on view is current when it
      comes back. A screen seen for the first time loads as fast as it can and shows what it has as soon as it has it.
-   - **Pictures are ready before they are needed:** the photos of the session being opened (and the session's cover
-     pictures on the Sessions page) are loaded ahead and kept, so opening a session or going back to the list does not
-     show empty tiles filling in.
+   - **A session opens without waiting for anything else (defect, owner 2026-12-08: "capture one opens the session
+     after about one and a half second, then the session manager shows the session after about half more second — why
+     does session manager need to wait on capture one? can't it open the images first independently?").** By design
+     the Capture One switch runs in the background and the session's view is read from the app's own data, yet on the
+     work Mac (log of 2026-12-08, 51 opens) the open action takes ~0.9 s (median; up to 2.8 s) before Capture One is
+     even asked, and the window shows the session only after Capture One has switched. The app's data is one shared
+     connection, so a read waits behind any other work holding it (the switch's bookkeeping, the camera, the phone).
+     From now on the session shows at the tap from what is kept (below), is never held by the open action, the Capture
+     One switch or the shop, and a fresh read follows without queueing behind them; whatever holds the shared data
+     across a slow step (Capture One, the camera, the network) stops doing so.
+   - **Open sessions are kept ready (owner: "caching open sessions because they will 100 % be opened constantly until
+     resolved, and there are no more than 60 sessions open in a week").** Every unpublished session's view (photos,
+     template, drawings, header) is read once when the app starts and kept current by the change messages, on the Mac
+     and for the phone (the phone's Sessions screen and session open answer from the same kept views, so the phone
+     opens a session as fast as the Mac). Their small pictures (the existing 640 px thumbnails; the stage's picture of
+     the likely next photo) are loaded ahead. A session leaves the kept set when it is published; a published one is
+     read on demand as today.
    - **Details opens at once** with the item's last known form, values and suggestions; anything still loading shows
      in place, never as an empty dialog.
-   - **Measured:** the log says how long each of these screens took to show its data (first visit and return), so a
-     slow one can be found; the work Mac's log is the evidence.
+   - **Measured:** the log says, per screen open (Sessions page, a session on the Mac, a session on the phone,
+     Details), how long until its data showed, whether it came from what was kept, and for each read of the app's data
+     how long it waited for the shared connection and how long it worked, so a slow one is found from the log.
    Nothing here changes what is stored or published; a kept answer is never used to write.
 
 ## Not in the MVP

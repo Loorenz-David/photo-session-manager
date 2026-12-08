@@ -727,3 +727,11 @@ Each screen keeps its last answer for the life of the app, shows it at once on r
 updated by the existing change messages; the session's photos and the list's cover pictures are loaded ahead; Details
 opens at once with the last known form; each screen's time to show its data is logged. Added to the E13 round as a
 fourth milestone after the page view.
+    *Amended the same day (owner, after the orchestrator read the work Mac's log):* the tiles already use the 640 px
+    thumbnails (the full-size `original.jpg` is only a placeholder before Capture One's preview), so no new small copies.
+    The defect is that a session shows only after Capture One has switched, although by design neither waits for the
+    other (the app's data is one shared connection; the open action takes ~0.9 s before Capture One is asked). Decided:
+    the session shows at the tap from kept data and never waits for the open action, Capture One or the shop; every
+    unpublished session (at most ~60 a week, owner) is kept ready from start-up, on the Mac and for the phone; reads log
+    their wait for the shared connection.
+
