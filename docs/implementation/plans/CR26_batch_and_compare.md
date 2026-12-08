@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR26 — Batch actions and Compare within the item type (changelog E13 (1), (5); book 07 §Publish, 10G §12 rule 6)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED — 2026-12-08, codex: 29/29 rows exercised; phase tests green; closing gate has two unrelated failures named in handoff.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -290,3 +290,10 @@ On the work Mac (Shopify connected, the model key set).
    Sideboards set's shot (or another Original shot): it shows beside the card, as comparisons with other types did.
 
 ## Review log
+
+### Implement r1 — 2026-12-08 (codex)
+Built the two batch engine requests and Tauri/TypeScript commands, selection and menu actions in the sessions list, and comparison with another shot of the same item type. Re-derived `cr11_c14d` and `cr11_c18c`, and updated the agent guide. Unit checkpoints: `74ec5746` (U1), `ecb22e79` (U2), `cefca8d7` (U3).
+
+Assumptions: a missing session is `NoItem` (the same as Unassigned); the research photo check uses `session_photos`, including eligible photos still awaiting previews; repeated ids count at their first place; the item's own type has no visual mark in the picker. These are the smallest readings of BA1–BA3 and CP v15.
+
+Deviations: no production contract deviation. The U2 broad test run and closing `npm test` have one existing `h2_c9f_a_clamped_answer_is_the_current_page` failure: that test's page-2 mock answers 3 pages after its page-3 mock clamped to 2, so the button returns. Page/pagination code was not changed by CR26. The closing Rust suite has one unrelated `psm-illustrate` Vision test failure: macOS subject-lifting fails to load its ANE model; the isolated test repeats it. Build, clippy, fmt and typecheck pass. These failures are carried as named pre-existing/environmental failures, with no change outside this phase's perimeter.
