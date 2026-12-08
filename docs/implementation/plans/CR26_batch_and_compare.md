@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR26 — Batch actions and Compare within the item type (changelog E13 (1), (5); book 07 §Publish, 10G §12 rule 6)
 
-**Tracker:** IMPLEMENTED — 2026-12-08, codex: 29/29 rows exercised; phase tests green; closing gate has two unrelated failures named in handoff.
+**Tracker:** CHANGES_REQUESTED — 2026-12-08, opus: review r1: F1 (B4) `h2_c9f_a` is red because of CR26 (3/3 pass on the parent `dc767747`, 3/3 fail on `cefca8d7`; a race in the test's mock, not a paging regression); F2 (B1) Review & publish opens the publishable ids in screen order, not selection order (BA6, BP v15). Everything else verified; 3 backlog notes.
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -297,3 +297,65 @@ Built the two batch engine requests and Tauri/TypeScript commands, selection and
 Assumptions: a missing session is `NoItem` (the same as Unassigned); the research photo check uses `session_photos`, including eligible photos still awaiting previews; repeated ids count at their first place; the item's own type has no visual mark in the picker. These are the smallest readings of BA1–BA3 and CP v15.
 
 Deviations: no production contract deviation. The U2 broad test run and closing `npm test` have one existing `h2_c9f_a_clamped_answer_is_the_current_page` failure: that test's page-2 mock answers 3 pages after its page-3 mock clamped to 2, so the button returns. Page/pagination code was not changed by CR26. The closing Rust suite has one unrelated `psm-illustrate` Vision test failure: macOS subject-lifting fails to load its ANE model; the isolated test repeats it. Build, clippy, fmt and typecheck pass. These failures are carried as named pre-existing/environmental failures, with no change outside this phase's perimeter.
+
+### 2026-12-08 — review r1 (Opus 5.5) — CHANGES_REQUESTED
+**Gate.** Tracker IMPLEMENTED; checkpoints `74ec5746` (U1), `ecb22e79` (U2), `cefca8d7` (U3), record `79422eab` in
+`git log`; tree clean at `ec3a5536`. **Perimeter.** `git diff --stat 74ec5746^ cefca8d7` = 26 paths, equal to the
+handoff's Files changed (U1 12, U2 5, U3 9); `79422eab` adds only the plan and the handoff. `writer/run.rs` unchanged
+(the plan allowed it, not needed). **Checks (Review mode, once each).** `research::cr26_batch_actions::` 11 passed;
+`cr11_comparisons::` 13 passed; `cargo test -p psm-desktop cr26_c3` 2 passed; clippy, fmt, typecheck green;
+`npx vitest run src/features/sessions src/features/settings` **66/67 files, 390/391: `h2_c9f_a` red** (F1).
+
+**Findings (blocking).**
+- **F1 (B4, route: production → fix session). The UI suite is red because of this phase.** The handoff calls
+  `h2_list_pages_and_pictures.test.tsx` `h2_c9f_a_clamped_answer_is_the_current_page` pre-existing. It is not: on the
+  parent `dc767747` (scratch worktree, removed) the file passes 3/3; on `cefca8d7` it fails 3/3. The cause is a race in
+  the test, not a paging regression: after the clamped answer (page 3 → page 2 of 2) the page reads page 2 again
+  (MC-H2.1, unchanged; calls `[1, 3, 2]` on the parent too), and the test's mock answers that read with `pages: 3`, so
+  "Page 3" comes back. Before CR26 the assertion ran before that read landed; CR26 renders a checkbox on each of the 25
+  `in_progress` rows, and now the read lands first. On the parent, a 150 ms wait before the assertion makes it fail the
+  same way. Authority: flow.md §5 B4, §4 over-engineering test. **Correction:** make the test's mock consistent with a
+  shrunken list: once page 3 has been answered as clamped, every later answer reports 2 pages (30 sessions). Then wait
+  for the third `sessionsPage` call before asserting that "Page 3" is gone. The row's outcome stays the same. No
+  production change. **Files:** `apps/desktop/src/features/sessions/__tests__/h2_list_pages_and_pictures.test.tsx`
+  (this test only).
+- **F2 (B1, route: production → fix session). Review & publish opens the publishable ids in screen order, not
+  selection order.** `SessionsPage.tsx` builds `publishable` from `groups.flatMap(rows).filter(selected ∧
+  isPublishable)`, so `setBatchIds(publishable)` follows the list's order. BA6 and BP v15 say "in selection order", and
+  before CR26 the confirmation got `[...selected]`. `PublishService::preview` keeps the order of the ids it is given,
+  so the confirmation lists the sessions in a different order than ticked. The same sessions are published. C5(a)
+  ticks R1, R2, R3 in screen order, so it cannot tell the two orders apart. Authority: master_plan_corrections §5 BA6,
+  v15 note BP. **Correction:** derive the ids from the selection,
+  `[...selected].filter(id => <row of id> is publishable)` (count = its length). C5(a) may tick in a non-screen order
+  (e.g. Lamp, Table, Sofa → `[23, 22]`) so the row can tell the orders apart. **Files:**
+  `apps/desktop/src/features/sessions/SessionsPage.tsx`,
+  `apps/desktop/src/features/sessions/__tests__/cr26_batch_actions.test.tsx`.
+
+**Verified correct (by reading).**
+- BA2 `run_many`, in the contract's order: dedupe at first place; `session_item` NotFound or `None` → `NoItem`
+  (store errors propagate); `store::runs` (already excludes `browse`/`look`/`write`/`illustrate`) any `queued`/`running`
+  → `ResearchBusy` with nothing touched; `session_photos` empty → `NoPhotos`; `first_failing(..).filter(blocks_creation)`
+  → its `code()` (the same computation `run_again` refuses on, so `run_again` cannot `Err` on a prerequisite after it);
+  otherwise `run_again` itself. Day limit `"0"` = reached (`today_spend >= cap`), so C1(d) does test the right case.
+- BA3 `request_many`: `NoItem`; latest research run = `store::runs(..).pop()` (ordered by id, research triggers only)
+  must be `finished`/`stopped_at_cap`, else `ResearchNotFinished`; then the writer's own `writer_request(id,
+  WriteTexts)` unchanged, a refusal → its `WriterBlock` code, accepted (Insert or AlreadyQueued + A24 origin) → `queued`.
+- BA4: the commands are one engine call each, `research_unavailable` without the engine (C3(a) through the Tauri mock
+  runtime); the DTOs match §4.24; bindings and wrappers present.
+- BA5–BA7: `isSelectable` = not published, `isPublishable` = ready/failed; header label; bar disabled at 0; ⋯ is a Radix
+  `DropdownMenu` with class `photo-menu`, exactly two items with n = the selected count; one call with `[...selected]`;
+  toast texts §6 v15 verbatim; error toast; selection kept; nothing opens.
+- No research or writer rule in TypeScript (the toast counts are `queued.length`/`skipped.length` of the engine's
+  answer). `run_again`, `writer_request`, `request_decision`, the single-session publish (`publishId`) and the row ⋯ are
+  unchanged. Nothing in the ⋯ menu publishes (C2(e): no `publish_runs`/`publish_items`).
+- CP v15: `comparison_set` refuses only `other == card` (derived `CardRef` equality = template, set, shot; a `Some(0)` set names no set and is refused
+  earlier by `resolve`, so `None` ≡ 0 holds) with "compare with
+  another shot"; the picker lists the own type first, then the others in `listTemplates()` order, and leaves out the
+  card's own shot only in the card's own set (`set === ruleId`, Original = `null` on both sides); description §6 v15.
+- Each of the 29 rows has a test at its boundary that fails on a wrong outcome (F2 aside); `cr11_c14d` and `cr11_c18c`
+  re-derived under their names. Assumptions (missing id → `NoItem`; `session_photos` incl. pending previews; duplicates
+  at first place; no badge) are all within BA1–BA3 / CP v15 and the plan's default. H1–H8 hold. Guide rows updated (§7A).
+- The closing `cargo test --workspace` stop on `psm-illustrate` `id1_c2b_vision_cutout` (macOS Vision ANE model) is
+  environmental: no CR26 path is in that crate.
+
+**Notes** → `docs/implementation/backlog_corrections/CR26_batch_and_compare.md` (N1–N3).
