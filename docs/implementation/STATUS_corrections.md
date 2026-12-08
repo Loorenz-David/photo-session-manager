@@ -282,3 +282,9 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
    and CR6/CR7 in work; brings the log (per phone).
 2. Backlog for a small settings polish round if wanted: money typed values; Compare width; set-priority drag if it fails.
 3. PR #34 open (body to update for CR10/CR11); the owner merges.
+
+### Paused by the owner (2026-12-08 ~17:15)
+- **Approved:** CR26_batch_and_compare (5611fd17), IC4_piece_and_points (17:06; narrative `narratives/IC4_piece_and_points.md`, not yet relayed to the owner).
+- **CR27_page_view:** stopped mid-run. U1 (c384023a) and U2 (05779530) are `CHECKPOINT (not approved)` commits; the implementer (Opus fallback, Codex out of usage) was in its closing (guide/handoff) when stopped; no review yet. Resume: `tools/pipeline/run_phase.sh phase CR27_page_view` (the implementer continues from the checkpoints), then relay both narratives.
+- **E14 (book 11 rule 7, three amendments; changelog E14):** CR28_screens_open_at_once planned (984b80d1, unchanged). CR29 must be re-planned with CR30/CR31: run `claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_e14_plan_r4.md` (r3 and r4 were stopped before writing anything). Then CR28 → CR29 → CR30 → CR31.
+- After all: push `feature/corrections-e13`, PR to main, signed release zip (release.sh; step 4 workaround).
