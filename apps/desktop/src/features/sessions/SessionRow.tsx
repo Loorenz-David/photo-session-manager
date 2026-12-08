@@ -15,8 +15,13 @@ import { markerText } from '@/features/labels/labelWords';
 
 type Row = SessionList['groups'][number]['rows'][number];
 
-/** Sessions that a batch publish could take (P15): ready, or failed and waiting for a retry. */
+/** Every unpublished session can be selected for a batch action (BA5). */
 export function isSelectable(row: Row): boolean {
+  return row.status !== 'published';
+}
+
+/** The selected rows that can enter the publish confirmation (BA5). */
+export function isPublishable(row: Row): boolean {
   return row.status === 'ready' || row.status === 'failed';
 }
 

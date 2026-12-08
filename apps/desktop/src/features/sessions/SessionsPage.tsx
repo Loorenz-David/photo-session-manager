@@ -12,12 +12,14 @@ import { onLabelsChanged, onSessionsChanged } from '@/services/events';
 import { labelsSummary } from '@/services/labels';
 import { PublishPopover } from '@/features/publish/PublishPopover';
 import { publishRetry } from '@/services/publish';
+import { researchRunMany, type BatchQueued } from '@/services/research';
+import { writerRequestMany } from '@/services/writer';
 import { sessionsPage } from '@/services/sessions';
 import { BatchBar } from './BatchBar';
 import { Filters, type ListBox } from './Filters';
 import { GroupHeader } from './GroupHeader';
 import { Pagination } from './Pagination';
-import { SessionRow, isSelectable } from './SessionRow';
+import { SessionRow, isSelectable, isPublishable } from './SessionRow';
 import { useResearchOverview } from './ResearchPill';
 import { waitingForReview } from './reviewQueue';
 import { TimeFilter } from './TimeFilter';
@@ -151,6 +153,13 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
   }
   const toReview = waiting.length;
   const selectable = useMemo(() => groups.flatMap(group => group.rows).filter(isSelectable).map(row => row.id), [groups]);
+  const publishable = useMemo(() => groups.flatMap(group => group.rows).filter(row => selected.has(row.id) && isPublishable(row)).map(row => row.id), [groups, selected]);
+
+  function batchAction(label: string, call: (ids: number[]) => Promise<BatchQueued>) {
+    const ids = [...selected];
+    call(ids).then(result => toast(`${label}: ${result.queued.length} queued${result.skipped.length ? ` · ${result.skipped.length} skipped` : ''}`),
+      error => toast.error(`Could not queue: ${(error as Error).message}`));
+  }
 
   // Keep the selection to rows still visible and selectable.
   useEffect(() => {
@@ -260,7 +269,7 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
                     checked={headerState}
                     disabled={selectable.length === 0}
                     onCheckedChange={() => setSelected(allSelected ? new Set() : new Set(selectable))}
-                    aria-label="Select all publishable sessions"
+                    aria-label="Select all unpublished sessions"
                   />
                 </span>
                 <span>Item</span>
@@ -301,10 +310,13 @@ export function SessionsPage({ navigate }: { navigate: (sessionId: number) => vo
 
           <BatchBar
             count={selected.size}
+            publishable={publishable.length}
             selectableCount={selectable.length}
             onSelectAll={() => setSelected(new Set(selectable))}
             onClear={() => setSelected(new Set())}
-            onReview={() => setBatchIds([...selected])}
+            onReview={() => setBatchIds(publishable)}
+            onResearchAgain={() => batchAction('Research again', researchRunMany)}
+            onWriteAgain={() => batchAction('Write texts again', writerRequestMany)}
           />
         </>
       )}

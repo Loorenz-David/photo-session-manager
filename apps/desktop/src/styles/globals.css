@@ -345,6 +345,9 @@ button.research-pill { cursor: pointer; }
 .empty-sessions kbd { padding: 1px 6px; border: 1px solid var(--hair-strong); border-radius: var(--r-sm); font-family: inherit; font-size: var(--text-sm); }
 
 .batch-bar { position: fixed; left: 50%; bottom: var(--space-6); z-index: 25; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-3); padding: 6px 6px 6px var(--space-4); border-radius: var(--r-lg); background: var(--color-text); color: var(--color-bg); box-shadow: var(--shadow-lg); font-size: var(--text-md); }
+.batch-more { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--color-bg); cursor: pointer; }
+.batch-more:hover, .batch-more[data-state="open"] { background: rgba(255,255,255,.16); }
+.batch-more svg { width: 18px; height: 18px; }
 .batch-link, .batch-close { border: 0; background: none; color: inherit; cursor: pointer; }
 .batch-link { text-decoration: underline; opacity: .8; }
 .batch-close { display: grid; place-items: center; width: 28px; height: 28px; }
