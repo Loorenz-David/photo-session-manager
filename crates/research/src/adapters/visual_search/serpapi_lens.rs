@@ -46,10 +46,18 @@ fn status_failure(reply: &HttpReply) -> CallFailure {
         sent: true,
         status: Some(reply.status),
         kind: FailureKind::Status,
-        quota: false,
+        quota: out_of_searches(&text),
         text,
         usage: None,
     }
+}
+
+/// E11: SerpApi's out-of-credit texts (HTTP 429, the same status as its rate limit): "Your account
+/// has run out of searches." and "Your searches for the month are exhausted. …". A quota, not a
+/// rate limit: trying again cannot help.
+pub fn out_of_searches(text: &str) -> bool {
+    let text = text.to_lowercase();
+    text.contains("run out of searches") || text.contains("searches for the month are exhausted")
 }
 
 /// `visual_matches` in the reply's own order; a result without a page URL is dropped; ranks

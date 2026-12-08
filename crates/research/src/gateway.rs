@@ -381,7 +381,13 @@ impl CallGateway {
                 }
                 Err(failure) => {
                     let class = classify(&failure);
-                    let next = action(class, u32::try_from(plan.attempt).unwrap_or(u32::MAX));
+                    let mut next = action(class, u32::try_from(plan.attempt).unwrap_or(u32::MAX));
+                    // E11 (owner 2026-12-08): the visual search is optional evidence. A search
+                    // that cannot be had (out of searches, key refused, attempts spent) leaves the
+                    // unit "not determined" and the run goes on with the photos.
+                    if next == CallAction::FailRun && matches!(request, CallRequest::Search(_)) {
+                        next = CallAction::NotDetermined;
+                    }
                     let text = redact(&failure.text, &secrets);
                     if text.hit && !hit_logged {
                         hit_logged = true;

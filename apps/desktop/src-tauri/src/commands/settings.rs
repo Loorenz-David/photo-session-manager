@@ -100,6 +100,8 @@ pub struct ResearchSettingsDto {
     pub extra_shop_hosts: Vec<String>,
     pub detailed_condition: DetailedConditionDto,
     pub trusted_sites: Vec<String>,
+    /// E12: research searches the web by itself (off by default).
+    pub web_search: bool,
     pub max_pages: u32,
     pub stages: std::collections::BTreeMap<String, ResearchStageDto>,
     pub max_cost_per_run: String,

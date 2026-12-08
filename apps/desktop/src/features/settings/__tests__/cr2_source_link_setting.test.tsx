@@ -13,7 +13,7 @@ import { ResearchSection } from '../ResearchSection';
 import { listDefinitions } from '@/services/attributes';
 import { saveResearchSettings } from '@/services/settings';
 
-const research: ResearchSettings = { source_link_key: '', source_wait_seconds: 120, attribution_keys: [], fill_keys: [], extra_shop_hosts: [], detailed_condition: { key: '', levels: [] }, trusted_sites: [], max_pages: 10, stages: {}, max_cost_per_run: '0.50', max_cost_per_day: '15', prices: [], language: 'English', record_days: 30, call_timeout_seconds: { model: 180, other: 60 }, providers: { model: '', visual_search: '', page_reader: '' } };
+const research: ResearchSettings = { source_link_key: '', source_wait_seconds: 120, attribution_keys: [], fill_keys: [], extra_shop_hosts: [], detailed_condition: { key: '', levels: [] }, trusted_sites: [], web_search: false, max_pages: 10, stages: {}, max_cost_per_run: '0.50', max_cost_per_day: '15', prices: [], language: 'English', record_days: 30, call_timeout_seconds: { model: 180, other: 60 }, providers: { model: '', visual_search: '', page_reader: '' } };
 const field = (key: string, label: string, core_type = 'text', writable = true, integration = 'shopify'): Definition => ({ integration, key, label, core_type, choices: [], validations: '{}', group: 'details', description: null, writable });
 beforeEach(() => vi.mocked(listDefinitions).mockResolvedValue([field('custom.src_text', 'Src text'), field('custom.src_url', 'Src url', 'url'), field('custom.sources', 'Sources', 'tags'), field('custom.style', 'Style', 'choice'), field('custom.notes', 'Notes', 'textarea'), field('custom.locked', 'Locked', 'url', false), field('product.title', 'Title', 'text', true, 'core')]));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });

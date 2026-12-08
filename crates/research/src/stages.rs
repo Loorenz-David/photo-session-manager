@@ -549,6 +549,10 @@ impl Ctx<'_> {
             return Ok(None);
         };
         let output: Json = serde_json::from_str(&found.output).unwrap_or(Json::Null);
+        // E11: a search that could not be had is tried again, not copied as "no matches".
+        if stage == Stage::Find && output["unavailable"].as_bool() == Some(true) {
+            return Ok(None);
+        }
         // EK1A: a photo look is copied only from a run of the same instructions version (the
         // Condition identity holds none); a snapshot that cannot be read counts as another.
         if matches!(stage, Stage::Observe | Stage::Condition)
@@ -768,8 +772,12 @@ pub(crate) fn execute(svc: &ResearchService, run_id: i64) -> Result<ExecuteOutco
         .iter()
         .find(|p| p.classification == Classification::Main)
         .cloned();
+    // E12: with the web search off there is no search, so no page to read or compare.
     let mut found: Option<Committed> = None;
-    if !stopped && let Some(cover) = &cover {
+    if !stopped
+        && ctx.config.web_search
+        && let Some(cover) = &cover
+    {
         found = flow!(find(&ctx, cover)?);
     }
     used.extend(found.iter().cloned());
@@ -1094,16 +1102,22 @@ fn find(ctx: &Ctx<'_>, cover: &UsablePhoto) -> Result<Flow> {
             }
         };
         let (asked, _) = ctx.ask(stage, "cover", CallRequest::Search(image.clone()))?;
+        let mut unavailable = false;
         let candidates = match asked {
             Asked::Answer(Answer::Search(reply)) => reply.candidates,
             Asked::Answer(_) => Vec::new(),
             Asked::NotDetermined(text) => {
+                unavailable = true;
                 searched.detail = text;
                 Vec::new()
             }
             Asked::Work(work) => return Ok(work),
         };
-        searched.summary = format!("Found {} candidate pages", candidates.len());
+        searched.summary = if unavailable {
+            SEARCH_UNAVAILABLE.to_owned()
+        } else {
+            format!("Found {} candidate pages", candidates.len())
+        };
         let mut steps = vec![searched];
         let trusted = crate::rules::sites::TrustedSites::new(ctx.config.trusted_sites.clone());
         let order = reading_order(
@@ -1129,12 +1143,16 @@ fn find(ctx: &Ctx<'_>, cover: &UsablePhoto) -> Result<Flow> {
                 "composition_rev": cover.revision,
                 "image": image.sha256(),
                 "candidates": candidates,
+                "unavailable": unavailable,
                 "files": [image.sha256()],
             }),
             steps,
         })
     })
 }
+
+/// E11: the find step's summary when the visual search could not be had; the run goes on.
+pub const SEARCH_UNAVAILABLE: &str = "Search not available: went on with the photos only";
 
 /// The Read output says the page lists another kind of piece (`same_kind` answered `false`).
 fn another_kind(read: &Json) -> bool {
