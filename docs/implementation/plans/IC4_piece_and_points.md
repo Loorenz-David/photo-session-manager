@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # IC4 — The piece, the session's drawings and Place points (changelog E13 (2)–(4); book 08D §17 items 1–3)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED — 2026-12-08, codex (U1, gpt-6-sol) + claude-opus (U1 corrections, U2, U3; the runner's fallback when Codex was out of usage): the cut-out keeps the object most inside the framing or the tapped one, taps stored per photo until the framing changes, the drawings asked with the session, remembered and preloaded, Place points lists every line by name; closing gate green except the known `p33_split_grid` C4(d) flake (backlog P33).
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is the
 Tracker line of the plan named there.)
@@ -358,3 +358,36 @@ On the work Mac, with the signed build. A drawing costs about $0.02 (low quality
    Pick "Height", click or drag its two ends; only Height moves. Done.
 
 ## Review log
+
+### 2026-12-08 — implement r1 (codex gpt-6-sol for U1, then claude-opus)
+**Built.** U1 (`05175bca`, Codex; corrections `ac978172`): `psm_illustrate::choose` (PC1–PC3), the port
+`Cutout::cut(photo, hint) -> Cut`, `FakeCutout::{new, instances, failing}`, `VisionCutout` returning every instance's
+scaled mask then choosing, `NothingInFrame`, core `source_box` (PC4). The corrections: Vision's instance loop ended
+only at `usize::MAX` while `NSIndexSet` answers `NSNotFound` (= `NSIntegerMax`), so `IC4·C4(c)`/`(d)` aborted with an
+Objective-C exception — now bounded by `isize::MAX`; `refine` gets the chosen hard mask again (Codex had passed the
+soft mask, a change in the delivered cut-out); the inputs of C1(c) (share 0.90), C1(d) (B partly inside) and C2(b)
+(10 px from A) now match the rows. U2 (`45668bee`): `illustration_taps` (TP1), the cut-out unit's hint, identity and
+output with its step summary (PC4–PC6), the stale tap deleted when the unit reads it (TP3), `tap_piece` (TP2, IS9) in
+one transaction with its `correct` run, `IllustrationCard.piece_tap`, KG.3's deletion of taps, command
+`illustration_tap_piece`, DTO field, bindings, `illustrationTapPiece`. U3 (`425ea4a1`): `illustrator.listed` (DS4),
+`illustrationsCache.ts` (DS1–DS3) read at open by `WorkspacePage`, Place points' line list (PP1–PP4), the tap in the
+large view and from Send back (TP4), guide rows.
+**Measured (DS5, task 0; scratch test not shipped; debug build on the dev Mac, 20 calls each).** IC2-shaped fixture,
+two views, nothing drawn: list median 0.45 ms, slowest 1.19 ms; `for_session` (`guide_of_session`) median 0.17 ms
+(38 %), `session_view_at` median 0.11 ms (24 %). Three delivered drawings (Front and Top on shot 1, Side on shot 2):
+list median 1.18 ms, slowest 1.48 ms; `for_session` 0.24 ms (21 %), `session_view_at` 0.18 ms (15 %). Far below the
+30 ms threshold: no speed fix made (the template view is still computed twice).
+**Assumptions.** The tap is stored even when a run of that photo is already queued or running (the queue refuses a
+second run, as Send back's does); Tap the piece is offered on Photo for a card with a drawing that is not removed and
+not drawing; the cut-out identity's `framing` is the composition's revision as stored (0 for a photo never framed).
+**Deviations.** The unit identity holds the tap in millionths (`[100000, 800000]`), not floats: the research
+fingerprint refuses floats in an identity (MA rule), which left the tapped run stuck — found by `IC4·C6(a)`. Files
+outside the units' lists: `crates/research/src/illustrator/trigger.rs` (`queue_illustrate_with`, so the tap and its
+run are one transaction), `crates/infra/src/sqlite/session_delete.rs` (the KG.3 SQL lives there, not in
+`core/services/storage/session_delete.rs`), `apps/desktop/src/test/setup.ts` (the drawings cache is forgotten between
+tests as the view cache is). `IllustrationCardDto.piece_tap` is omitted when empty (`piece_tap?:`), so the existing
+card fixtures compile unchanged. The test fixture also scripts `check:2` (a run that keeps the stool fails the
+backstop and makes a second attempt).
+**Stamp.** `npm run build` ok · `cargo test --workspace` 3663 passed, 0 failed · clippy ok · fmt ok · typecheck ok ·
+`npm test` 1811/1812: `p33_split_grid.test.tsx` C4(d) failed (the known flake, backlog P33/P35/P41/P45), the file
+alone 6/6 green.
