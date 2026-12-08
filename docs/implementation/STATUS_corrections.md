@@ -256,6 +256,17 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR19_shutter_always_fires_and_number_conditions | tap focus held, retry with AF, advance only on exposure; greater/less/equal on numeric choices | APPROVED |
 | CR17_shop_values_review_and_writer | picked product brings shop values; research re-reads them; barcode search; instant AI review; publisher rules; template arrow keys | APPROVED |
 
+## Round E13 (2026-12-08, branch `feature/corrections-e13` from origin/main df9b7e0d, main checkout)
+- Before it: E11/E12 (PR #38, merged df9b7e0d): research goes on without SerpApi; automatic web search off by default.
+  Signed zip on Desktop = build df9b7e0db6e7 (release.sh step 4 still fails on the signed helper: checked with
+  `strings`, packed with `--package`; `npm ci` was needed in apps/desktop first).
+- Owner corrections (book E13: 07 batch actions, 08D §17, 10G §12 rule 6, 06 §Page view): batch ⋯ Research again /
+  Write texts again (11 sessions stopped 5–7 Dec by SerpApi credit); illustrator piece by framing + tap the piece
+  (T1-051226 stool); drawings open with the session; Place points picks the dimension; Compare same item type; page
+  view (2 columns, G, remembered, panel ×2). No Claude Design. Codex out → continue on Opus (owner).
+- Planning prompt `prompts/reviewer/corrections_e13_plan_r1.md` → CR26_batch_and_compare, IC4_piece_and_points,
+  CR27_page_view (sequential).
+
 ## Run in flight
 None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zip` = CR25 (build `2ecdf16c`, signed Session Manager Local Signing); CR24, CR22, CR19, CR17, CR14, CR11 zips kept.
 

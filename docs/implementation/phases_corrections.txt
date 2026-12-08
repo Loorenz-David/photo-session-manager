@@ -49,3 +49,6 @@ CR22_instant_everywhere
 CR23_phone_sessions
 CR24_phone_start_session
 CR25_split_frame_and_rule_units
+# Corrections of 8 December (changelog E13, branch feature/corrections-e13 from origin/main df9b7e0d, added 2026-12-08): the runner default (Codex; Claude Opus when Codex is out), no fable, projection off; difficulty: medium each. Order across tracks: CR26_batch_and_compare → IC4_piece_and_points (phases_illustrator.txt) → CR27_page_view; CR26 has no gate, CR27 needs IC4 approved (its depends_on). CR26 units U1 (batch requests in the engine) → U2 (the sessions list) → U3 (Compare within the item type); CR27 units U1 (the page's photos from the publish rule) → U2 (the page view).
+CR26_batch_and_compare
+CR27_page_view

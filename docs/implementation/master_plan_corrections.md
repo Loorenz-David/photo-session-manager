@@ -148,6 +148,19 @@ after Capture One's full photo replaced the preview; and a set condition could o
 Adds §4.23, §5 **FM, CU**, the dated v14 notes on **QF4, QF8, IA12, FR1, FR3, PH4b, RE1, RE3, PR6, NC3, NC7**, and the CR25 rows of
 §1, §2, §3, §6, §7, §8, §10. **Contract first:** the fit rule (FM2) and the unit rule (CU2–CU3) are written here before
 any row uses them.
+**v15 (2026-12-08, planner Opus 5.5, plan round 15; changelog E13):** two milestones of this track on branch
+`feature/corrections-e13` (from `origin/main` df9b7e0d), with the illustrator's `IC4_piece_and_points` between them
+(`master_plan_illustrator.md` v3):
+- `CR26_batch_and_compare` (E13 (1), (5); book 07 §Publish amendment, 10G §12 rule 6 amended 2026-12-08): every
+  unpublished session can be ticked, "Review & publish N" counts only the publishable ones, a ⋯ on the selection bar
+  queues Research again and Write texts again for the selection with exact queued/skipped counts (§5 **BA**, BP v15);
+  Compare also offers the shots of the same item type (§5 CP v15).
+- `CR27_page_view` (E13 (6); book 06 §Page view): the photo panel's page view — the photos the shop page will show, in
+  publish order, framed, two columns, the panel twice as wide; G and a button switch; remembered (§5 **PV**).
+
+Adds §4.24, §5 **BA, PV**, the dated v15 amendments of **CP** and **BP**, the v15 notes, and the CR26/CR27 rows of §1, §2,
+§3, §6, §7, §8, §10. **Contract first:** the batch rules (BA2–BA3: what is skipped and why) and the page's photo list
+(PV1: the publish rule's own derivation) are written here before any row uses them.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -205,6 +218,14 @@ with a default unit and conversion in set conditions (§5 CU; milestone CR25). D
 save path (`CompositionService::set_unrecorded` and its callers), the master sites of `ExportService`, the Mac's editor
 machine and framing saves, the phone's Reframe save, and the set editor's conditions. The 1 px tolerance, the quick
 picture's routes, resets and the phone's set-fields step stay as they are.
+**v15:** also E13 (1), (5), (6) (07 §Publish amendment, 10G §12 rule 6 amended, 06 §Page view): batch Research again and
+Write texts again on the sessions list and the selection of every unpublished session (§5 BA, BP v15), Compare within the
+item type (§5 CP v15; milestone CR26); the photo panel's page view (§5 PV; milestone CR27). E13 opens to this track the
+sessions list's selection and bar, two batch entries on the research engine (`run_many`, `request_many`, over the
+existing per-session paths), `TemplateComparisonsService::comparison_set`'s refusal and the Compare picker, one read on
+`PublishService` and the workspace's photo panel. A single session's Run again, writer request and publish, the
+publish rule (`frozen_main`), comparison storage and display, and the panel's normal view stay as they are. E13 (2)–(4)
+are the illustrator's (`IC4`).
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -224,7 +245,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes) |
+| What E13 decides (CR26, CR27) | changelog E13 (1), (5), (6); book `07` §Publish (the 2026-12-08 amendment: select every unpublished session, ⋯ Research again / Write texts again, exact counts, Publish N), `10G` §12 rule 6 (amended 2026-12-08: the same item type), `06` §Page view; read with `08B` "Run again" and its prerequisites, A19, `08C` (writer requests), `07A` MC-10 `frozen_main` and changelog 44 (1) (unreviewed photos published after the Main photos), `10D` ("every shortcut has a control"); §5 BA, PV, CP v15, BP v15 and the v15 notes of this file. E13 (2)–(4): `master_plan_illustrator.md` (IC4) |
 | What D33 decides (CR25) | changelog D33; book `10G` §16 (decisions 1–2; read with §11 rule 6, the editor's unit, and §15's last paragraph, a framing fitted, never refused), `10D` MC-27 (geometry and the 1 px rule, unchanged), `08B` MC-A1 (the unit factors, unchanged); §5 FM, CU and the v14 notes of this file (QF4, QF8, IA12, FR1, FR3, PH4b, RE1, RE3, PR6, NC3, NC7) |
 | What D32 decides (CR23, CR24) | changelog D32; book `10J` LV-D26 (1)–(8) (amends LV-D18's phone screens; append-only wire), `11` "Instant actions, one standard" (the phone's one lane), `04` S-B / S-E (where captures go with no session), `10H` §6 (a remote item is never the capture folder), `09` amendment (the shop's values at pick); §5 SX, MF, PS and the v13 notes of this file (IA1, IA9, PH4, SY, SH1, LV-D18) |
 | What D31 decides (CR20, CR21, CR22) | changelog D31; book `11_architecture_and_packaging.md` "Instant actions, one standard" (decisions 1–6), `06_photo_review_and_ordering.md` Classification amendment 2026-12-06, `10G` §15 (amends §11 rule 2, §12 rules 2–3); `10D` MC-27 (geometry, unchanged); §5 FR, OP, IA and the v12 amendments of this file (PL, RQ, SY1, IR, QF4 (d), QF5, ET1, ET2, RE1, RE4, SH1) |
@@ -238,7 +260,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -575,6 +597,28 @@ orchestrator folds them).
     `cr10_set_bar`, `cr11_picker`, `cr19_number_conditions` gain `default_unit: null`; generated `bindings.ts`. **No file
     under `apps/desktop/src/phone/__tests__/` changes except the new CR25 file and `lv10_save_and_guides.test.tsx`
     (`lv10_c14a`'s body gains `made_on`)**; `prediction_cases.json` and `mac_prediction_cases.json` stay as they are.
+- **CR26, CR27 (v15, 2026-12-08, changelog E13).** Two milestones on `feature/corrections-e13` (main checkout, from
+  `origin/main` df9b7e0d), with `IC4_piece_and_points` (illustrator track) between them, strictly in order:
+  `CR26_batch_and_compare` → `IC4_piece_and_points` → `CR27_page_view`.
+  - `CR26_batch_and_compare`, three units: U1 the batch entries in the engine (BA1–BA4) → U2 the sessions list (BA5–BA7,
+    BP v15) → U3 Compare within the item type (CP v15). 8 criteria, 29 rows (3/3/2). U2 needs U1's commands; U3 is
+    independent and comes last.
+  - `CR27_page_view`, two units: U1 the page's photos from the publish rule (PV1) → U2 the page view (PV2–PV6).
+    5 criteria, 19 rows (1/4).
+  - **Gates and settings.** CR26 `depends_on: []` (the first milestone of the branch; CR25 is APPROVED and merged);
+    CR27 `depends_on: [IC4_piece_and_points]` (one branch, one worktree; IC4·U3 and CR27·U2 both edit
+    `PhotoPanel.tsx` and `workspace.css`). `difficulty: medium` each. **Implementer:** the runner default (Codex; the
+    runner continues on Claude Opus when Codex is out, owner 2026-12-08); no `implementer:` key, no `fable`.
+    **Projection off.**
+  - **Why projection is off.** Every row's observable is this repo's own shape: the research engine's runs and the
+    writer's requests through `TestApp::with_research()` and its fakes; our sessions list, templates editor and
+    workspace mocked at `@/services/*` as their suites mock them; `PublishService`'s own preview. No row reads an
+    externally owned shape (no Shopify, model, search, Capture One, camera or phone payload).
+  - **Schema.** **None** (BA and PV read existing tables; CP v15 changes a refusal; the page view's choice is a
+    `localStorage` key). **Wire.** None (no phone change).
+  - **Perimeter.** Generated `bindings.ts`; the re-derived rows each plan names (`cr11_c14d`, `cr11_c18c`;
+    `cr1_batch_publish.test.tsx` only if it relies on in-progress rows having no checkbox). No file under
+    `apps/desktop/src/phone/` changes.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -1388,6 +1432,29 @@ orchestrator folds them).
 - **Test stems:** `cr25_frame_change`, `cr25_rule_units` (suite); `cr25_frame_follow.test.tsx` (compose),
   `cr25_made_on.test.tsx` (workspace), `cr25_reframe_made_on.test.tsx` (phone), `cr25_unit_picker.test.tsx` (settings).
 
+### 4.24 CR26–CR27 — batch actions, Compare within the type, the page view (v15, 2026-12-08, changelog E13)
+- **Research (CR26·U1):** `psm_research::BatchQueued { queued: Vec<i64>, skipped: Vec<BatchSkip> }`, `BatchSkip {
+  session_id: i64, reason: String }` (`reason` = a code of BA2/BA3); `ResearchApi::run_many(&self, session_ids: &[i64]) ->
+  Result<BatchQueued>`; `WriterApi::request_many(&self, session_ids: &[i64]) -> Result<BatchQueued>`. Skip codes added by
+  this track: `NoItem`, `NoPhotos`, `ResearchBusy`, `ResearchNotFinished`; the others are the existing
+  `Prerequisite::code` / `WriterBlock::code` values (PascalCase).
+- **Tauri (CR26·U1):** commands `research_run_many(session_ids: Vec<CommandId>) -> BatchQueuedDto`,
+  `writer_request_many(session_ids: Vec<CommandId>) -> BatchQueuedDto`; `BatchQueuedDto { queued: Vec<CommandId>,
+  skipped: Vec<BatchSkipDto> }`, `BatchSkipDto { session_id: CommandId, reason: String }`. TS `researchRunMany(sessionIds)`
+  (`services/research.ts`), `writerRequestMany(sessionIds)` (`services/writer.ts`).
+- **TypeScript (CR26·U2):** `isSelectable(row)` = `status !== 'published'`, `isPublishable(row)` = `ready` or `failed`
+  (`features/sessions/SessionRow.tsx`); `BatchBar` props `publishable: number`, `onResearchAgain()`, `onWriteAgain()`.
+- **Core (CR26·U3):** `TemplateComparisonsService::comparison_set` refusal text `"compare with another shot"`. TS
+  `ComparePicker` props gain `ruleId: number | null`, `containerId: number` (the card).
+- **Core (CR27·U1):** `PublishService::page_photos(session_id: i64) -> Result<Vec<i64>>`. **Tauri:** command
+  `publish_page_photos(session_id: CommandId) -> Vec<CommandId>`; TS `publishPagePhotos(sessionId)` (`services/publish.ts`).
+- **TypeScript (CR27·U2):** `features/workspace/PageView.tsx`, `features/workspace/usePhotosView.ts`
+  (`{view: 'normal' | 'page', toggle()}`); `localStorage` key `photos.view` (value `'page'`, absent = normal);
+  `.workspace[data-photos-view="page"]`; `data-testid="page-view"`, cells `data-photo-id`, split halves `data-half`.
+- **Test stems:** `research/cr26_batch_actions` (suite), `cr26_compare_same_type` (suite, if a new file is made, else rows
+  `cr26_c7*` in `cr11_comparisons`), `cr27_page_view` (suite); `cr26_batch_actions.test.tsx` (sessions),
+  `cr26_compare_same_type.test.tsx` (settings), `cr27_page_view.test.tsx` (workspace).
+
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
 ### HD — The session header does not move (A35 (9))
@@ -1423,6 +1490,8 @@ the dialog closes, the selection is cleared and the list reloads. **Cancel** (or
 and **keeps the selection**. The single-session Publish (header, row) is unchanged.
 **BP2 Heading.** Each preview item carries `name` (item type, else title) and `sku`; the popover heads each item block
 "<name> · <sku>" (`data-session=<id>` as today). Order of items = the order asked.
+**BP v15 (2026-12-08, changelog E13 (1)).** "Review & publish N" counts and opens only the publishable selected rows
+(BA5–BA6). See "v15 notes on other contracts".
 
 ### SP — AI spending (A35 (7); MC-A8, MC-A9, MC-A11)
 **Amended v2 (2026-11-29, changelog A35 follow-up (11) "paid AI cost stays counted"; CR4·U2):** SP1, SP2, SP4, SP5,
@@ -2503,6 +2572,8 @@ height. Neither `compare-own` nor `compare-other` holds a `.preset-result` then.
 (its result under its picture). The two columns are the same width: `.template-compare-other` loses its `padding-left:
 10px` and `border-left: 2px` (the "about 12 px narrower" of the CR11 backlog); the compared column is marked by its
 caption only. The crop of the own picture still drags (CP5); the compared one still does not.
+**CP v15 (2026-12-08, changelog E13 (5)).** CP2's refusal and CP5's Item type and Shot steps are amended: a shot of the
+same item type may be compared (the card's own shot excepted). See "v15 notes on other contracts".
 
 ### SY — Fewer trips between the phone and the Mac (v8, 2026-11-30; book 10J LV-D23 (4), changelog D27; CR12·U1–U2; amends `master_plan_live.md` PH4, PH5, PH6, PH7 in effect)
 **SY1 The session revision.** The phone server's existing counter `Feed.rev` (PH5's `rev`, `phone/ws.rs:103–159`) is the
@@ -3669,6 +3740,100 @@ within 0.00005 of the new unit otherwise; kept as typed where MC-A1 has no facto
 - **RE1, RE3.** CU1 (the picker replaces the unit text), CU2 (a new condition's unit), CU3 (the unit change command).
 - **PR6, NC3, NC7.** Unchanged: the text and completeness rules read the stored unit; CU4.
 
+### BA — Batch actions on the selected sessions (v15, 2026-12-08; book 07 §Publish amendment, changelog E13 (1); CR26·U1–U2)
+**BA1 Scope.** A batch only asks: it queues research or writer runs, or says why it did not; it never publishes, never
+starts a run itself (the existing ticks start queued runs, `may_start` unchanged) and touches no session it was not
+asked about (A19: a failed run never restarts by itself). Each asked session is decided on its own, in the asked order;
+one session's skip or refusal never stops the others; an id asked twice counts once (its first place). A **research
+run** of a session is a run whose trigger is not `browse`, `look`, `write` or `illustrate` (the runs `runs.rs::overview`
+counts as the session's research); its **latest** is the one with the highest id. The answer is `BatchQueued`
+(§4.24): `queued` and `skipped` each in the asked order.
+**BA2 `ResearchApi::run_many(session_ids)`.** For each session, the first that holds:
+1. the session does not exist, is the Unassigned session (1), or has no item → skip `NoItem`;
+2. a research run of the session is `queued` or `running` → skip `ResearchBusy` (nothing changes: a queued `auto` run
+   stays `auto`; this is the book's "research queued or running", which a single Run again does not refuse);
+3. the session has no research photo (`ResearchService::session_photos` empty) → skip `NoPhotos`;
+4. the first failing prerequisite that blocks creation (`first_failing`, `Prerequisite::blocks_creation`) → skip with
+   its `Prerequisite::code` (`NoIntegration`, `NoModelKey`, `NoSearchKey`, `PriceMissing`, `NothingToResearch`,
+   `NoFieldChosen`);
+5. otherwise exactly what a single Run again does (`run_again`): one `manual` research run `queued` → `queued`. The day
+   limit and offline do not skip: the run waits at start, as a single Run again's does (07 amendment).
+**BA3 `WriterApi::request_many(session_ids)`.** For each session, the first that holds:
+1. as BA2 step 1 → `NoItem`;
+2. the session's latest research run is not `finished` or `stopped_at_cap` (none, or `queued`, `running`, `failed`,
+   `stopped`, any other state) → skip `ResearchNotFinished` ("whose research has finished", 07 amendment);
+3. otherwise the writer's single request with origin `write_texts` (`writer_request`'s own path, `request_decision`
+   unchanged): a refusal → skip with its code (`ResearchBusy` or the `WriterBlock::code`: `NoIntegration`, `NoModelKey`,
+   `PriceMissing`, `NothingToWrite`, …); a request accepted (a new queued `write` run, or the queued one taking the
+   origin as a single deliberate request does, A24) → `queued`.
+**BA4 Commands.** `research_run_many`, `writer_request_many` (§4.24) call BA2 / BA3 through the research engine's
+handle, as `research_run` and `writer_request` do; without the engine each answers `research_unavailable` (HA4). The
+call fails as a whole only on a store error (the per-session outcomes are in the answer, never an `Err`).
+**BA5 Selection** (`SessionsPage`, `SessionRow`). A row can be ticked when its status is not `published`
+(`in_progress`, `ready`, `publishing`, `failed`); the header box "Select all unpublished sessions" ticks every visible
+selectable row, and clears them when all are ticked; the selection keeps only visible selectable rows when the page
+changes (today's rule, the new predicate). A row is **publishable** when its status is `ready` or `failed` (P15,
+unchanged).
+**BA6 The bar** (`BatchBar`, dark). "<n> selected" as today. "Review & publish <p>", p = the publishable selected rows,
+opens BP1's confirmation with those ids in selection order; disabled (no popover) at p = 0. A white ⋯ button
+(`aria-label` "More actions for the selected sessions") opens a menu (Radix `DropdownMenu`, class `photo-menu`, as the
+row's ⋯) with exactly two items: "Research again (<n>)" and "Write texts again (<n>)", n = the selected count (every
+selected row is asked; the engine says which it skipped).
+**BA7 Calls and toasts.** A menu item calls `researchRunMany` / `writerRequestMany` once with the selected ids in
+selection order; on the answer, `toast` "<action>: <q> queued · <s> skipped", or "<action>: <q> queued" when s = 0
+(<action> = "Research again" / "Write texts again"); on a rejection `toast.error` "Could not queue: <message>". The
+selection is kept either way; nothing opens. The rows' research pills follow through the existing overview reads and
+events (no new reading).
+**Invariant BA.** A batch queues for a session exactly what a single request would, skips exactly the sessions BA2–BA3
+name with their reason, and publishes nothing; the counts in the toast are the engine's.
+
+### PV — The page view (v15, 2026-12-08; book 06 §Page view, changelog E13 (6); CR27)
+**PV1 The page's photos.** `PublishService::page_photos(session_id)` = the first part of `split(session_id)`:
+`frozen_main` over the session's photos (the Main photos in the workspace's order — position, capture time, id — then
+the unreviewed ones in the same order; changelog 44 (1)); never condition, deleted or other photos. It reads the
+session's local photos (not the details-only short cut `preview` takes for a remote-only session); for a session with
+the same inputs it equals `preview`'s item `main`. No other rule computes it, in Rust or TypeScript. Command
+`publish_page_photos` (§4.24).
+**PV2 The toggle.** In the photo panel's tools (`panel-tools`, after "Import photos", before "Fold panel"): a button
+`aria-label` "Page view", `aria-pressed` = page view on, with `Hint` {name "Page view", key "G", description §6 v15}.
+The key **G** (no ⌘, Ctrl, Alt; not while typing in a field; not while a dialog is open or a framing is being made —
+the D key's conditions) toggles it. Neither is shown or active in the Unassigned session (no page there).
+**PV3 The grid.** In page view the panel shows only `data-testid="page-view"`: a grid with inline style
+`grid-template-columns: repeat(2, minmax(0, 1fr))` and one cell per published picture, in PV1's order, as many rows as
+needed; a split photo is two cells, its first half then its second (`data-half` "1", "2"), as the shop gets them. Each
+cell (`data-photo-id`) shows the picture as it will be published: a composed photo through the framed thumbnail
+(`ComposedPicture`, as `TileComposition`), a half through the same with that half's rect, else the plain thumbnail. No
+headings, numbers, "Cover", badges, statuses, marks, checkboxes, buttons or Dimensions strip. The list is read when the
+view is shown and again when the session's photos change; a rejected read shows "The page could not be read."; an
+empty list shows "Nothing will be published yet."
+**PV4 The width.** While the page view shows, `.workspace` carries `data-photos-view="page"` and the CSS doubles
+`--photo-panel-width` (340px → 680px; under 1000px, 280px → 560px). Folding the panel (F) works as today; unfolded, the
+remembered view returns.
+**PV5 Remembered.** `localStorage['photos.view']` = `'page'` while on, the key removed when off; read at the workspace's
+mount, so the choice holds across sessions and restarts. Every access is inside `try`: storage that throws means the
+normal view at start and a toggle that still works for this run, no error shown.
+**PV6 View only.** A click on a cell makes that photo the active photo (the stage shows it), as a click on its tile does.
+Nothing else: no drag, no ⌘-click selection, no menu; the keys (A, C, ⌫, arrows, Space, F, I, D, R) act as in the normal
+view. Reordering, classifying and framing stay in the normal view.
+**Invariant PV.** The page view shows exactly the pictures publishing would send to the gallery, in that order, and
+changes nothing.
+
+### v15 notes on other contracts (2026-12-08, E13)
+- **CP (v15; 10G §12 rule 6 amended 2026-12-08; CR26·U3).** CP2: `comparison_set`'s refusal "another item type" becomes
+  **`other == card`** (same template, same set — `None` ≡ 0 — and same shot) → `InvalidValue("compare with another
+  shot")`; any other shot of the same template, in the same or another set, is stored like a shot of another type.
+  CP5: the picker receives the card (`ruleId`, `containerId`); the Item type step lists the open template's item type
+  **first**, then the others in `listTemplates()` order (each once); the Shot step, in the card's own set of the open
+  type, leaves out the card's own shot; the description reads §6 v15. CP1, CP3, CP4, CP5a and Invariant CP are unchanged.
+- **BP (v15; 07 §Publish amendment; CR26·U2).** BP1's "the N selected session ids" becomes **the publishable selected
+  ids** (BA5), in selection order; the button counts only them and is disabled at 0. Everything else in BP1–BP2 is
+  unchanged (Cancel keeps the whole selection, publishable or not).
+- **MC-A6 / 08B Run again.** Unchanged for one session: `run_again` still makes a queued run `manual` or queues one beside
+  a running one; only the batch skips busy sessions (BA2 step 2).
+- **WC3 (`master_plan_writer.md`).** Unchanged: `request_decision` does not ask whether research finished; only the batch
+  does (BA3 step 2).
+- **07A MC-10, changelog 44 (1).** Unchanged and read, not re-implemented: PV1 calls the same derivation.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -3848,6 +4013,18 @@ within 0.00005 of the new unit otherwise; kept as typed where MC-A1 has no facto
     ("mm", "cm", "m", "in", "kg", "lb", "g"; a unit without a short name shows its code). No other new text: the set's
     title and sentence keep PR6 / NC7's words with the chosen unit.
   - Framing (FM): no new text; a refusal still reads "Not saved: <message>" (Mac) and the PL5 notice (phone).
+- **v15 (2026-12-08, CR26–CR27, changelog E13).**
+  - Sessions list (BA5–BA7): the header box's `aria-label` "Select all unpublished sessions" (was "Select all
+    publishable sessions"); the bar "Review & publish <p>"; the ⋯ `aria-label` "More actions for the selected
+    sessions"; menu items "Research again (<n>)", "Write texts again (<n>)"; toasts "Research again: <q> queued · <s>
+    skipped" / "Research again: <q> queued", "Write texts again: <q> queued · <s> skipped" / "Write texts again: <q>
+    queued"; `toast.error` "Could not queue: <message>".
+  - Compare (CP v15): the description "Show another shot beside this one, of this item type or another. It changes
+    neither template." The title "Compare with another shot", the steps and "Back" unchanged. The service's refusal
+    text "compare with another shot".
+  - Page view (PV): the button `aria-label` "Page view"; its `Hint` name "Page view", key "G", description "Shows the
+    photos as the shop page will: two per row, in publish order"; "The page could not be read."; "Nothing will be
+    published yet."
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -3867,6 +4044,7 @@ lines; `CR20_split_reframe_and_set_photos`, `CR21_instant_standard` and `CR22_in
 (2026-12-06, v13: CR1–CR22 APPROVED per their Tracker lines; `CR23_phone_sessions` and `CR24_phone_start_session`
 `NOT_STARTED`.)
 (2026-12-06, v14: CR1–CR24 APPROVED per their Tracker lines; `CR25_split_frame_and_rule_units` `NOT_STARTED`.)
+(2026-12-08, v15: CR1–CR25 APPROVED per their Tracker lines; `CR26_batch_and_compare` and `CR27_page_view` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -4223,6 +4401,29 @@ lines; `CR20_split_reframe_and_set_photos`, `CR21_instant_standard` and `CR22_in
   the orchestrator folds it if the owner agrees.
 - **(v14) Other tracks' documents CR25 makes stale** (the orchestrator folds them; this milestone does not edit them):
   `master_plan_live.md` PH4b (the optional `made_on`), §4.6 (the `composition.refused` line).
+- **(v15) One engine call per batch, not a loop in the UI** (the planning prompt left it open): a single Run again never
+  refuses a busy session (it makes a queued run `manual`, or queues one beside a running one), and the writer's request
+  never asks whether research finished; a UI loop could not report the skips the book names without copying those rules
+  into TypeScript. BA2–BA3 apply them once, in the engine, over the existing per-session paths.
+- **(v15) The planning prompt's "unreviewed photos excluded (N2)" is the older rule.** Changelog 44 (1) replaced it for
+  publishing: unreviewed photos are published after the Main photos, and `frozen_main` does that; so the page view shows
+  them after the Main photos (PV1), as the shop page will.
+- **(v15) "Research again (n)" and "Write texts again (n)" count every selected row**; the toast then says how many were
+  queued and skipped. Counting ahead would need the engine's rules in the UI.
+- **(v15) "Research has finished"** = the latest research run is `finished` or `stopped_at_cap` (a run that stopped at
+  its spending cap delivered its results); `failed`, `stopped` and never-researched sessions are skipped
+  (`ResearchNotFinished`). **Write texts again uses origin `write_texts`** (the session's own "Write texts" button), so
+  no new writer origin.
+- **(v15) The day limit and offline are not skips:** the queued run waits at start, as a single Run again's does (07
+  amendment's "the day limit as a single Run again does").
+- **(v15) Compare lists the own item type first, unmarked**; the card's own shot is left out only in its own set (the
+  same shot in another set can be compared: its presets may differ).
+- **(v15) The page view shows a split photo as two cells** (the shop gets two pictures) and hides the Dimensions strip
+  (book: "no headings, statuses, badges or buttons"); the drawings stay in the normal view.
+- **(v15) The page view's choice is kept in `localStorage`** (`photos.view`), the pattern of the Tools panel
+  (`tools.hidden`) and the theme: per Mac user and webview, across sessions and restarts; not a setting in the database.
+- **(v15) No page view in the Unassigned session** (nothing there is published).
+- **(v15) Schema:** none. **Wire:** none. **Book rows the code leads:** none.
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -4275,11 +4476,14 @@ this table, the session updates it.
 | `CR23_phone_sessions` (v13) | D32 / 10J LV-D26: one set of session actions for both apps; the Mac follows the phone; the phone's Sessions screen (search by SKU, title or barcode, open sessions with covers), ‹ SKU, Done after the last shot, the Menu's Arranged — next and Sessions | 4 | 16 | 51 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR22 | the owner finishes a session and opens the next one from the phone; the Mac window follows |
 | `CR24_phone_start_session` (v13) | D32 / 10J LV-D26: starting a session from the phone (a Mac item, a shop product, a New item), the set-fields step with "Set in use", the photo barcode scan; the Mac's item commands on the same actions | 2 | 11 | 27 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR23 | a new item's session is started at the item, from the phone, with its set chosen |
 | `CR25_split_frame_and_rule_units` (v14) | D33 / 10G §16: a framing made on the frame the person saw is fitted to the photo as stored, never refused for a frame change; the change announced and followed by the Mac's editor; the refusal logged with photo, reason and both frames; a unit picker, a default unit and the conversion in set conditions | 3 | 13 | 35 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR24 | a split photo reframes on both apps right after the full photo arrives; set conditions in cm; the Sideboards set applies to a 190 cm sideboard |
+| `CR26_batch_and_compare` (v15) | E13 (1), (5) / 07 §Publish amendment, 10G §12 rule 6 amended: every unpublished session can be ticked; Review & publish counts the publishable ones; ⋯ Research again / Write texts again for the selection with exact queued/skipped counts; Compare with shots of the same item type | 3 | 8 | 29 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | — (first of `feature/corrections-e13`) | stopped sessions are researched again in one go; a Sideboards shot is compared with another Sideboards set's shot |
+| `CR27_page_view` (v15) | E13 (6) / 06 §Page view: the photos the shop page will show, in publish order, framed, two columns, the panel twice as wide; G and a button switch; remembered across sessions and restarts; a click shows the photo | 2 | 5 | 19 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | IC4 (`master_plan_illustrator.md`) | the owner checks a session's page before publishing |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 25 milestones, 84 units, 339 criteria, 981 rows (v14; v13 was 24,
-81, 326, 946); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 27 milestones, 89 units, 352 criteria, 1,029 rows (v15; v14 was 25,
+84, 339, 981); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8
 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
-4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5).
+4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5, CR26
+3/3/2, CR27 1/4).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -4318,6 +4522,10 @@ module sits beside `instant`'s seam and memory. **CR24 (v13)** needs CR23 APPROV
 routes and Sessions screen.
 **CR25 (v14)** needs CR24 APPROVED: the same worktree and guide files (`02`, `04`, `05`); C12 drives CR24's
 `session_actions::start` and `fields`; U1 edits the composition paths CR20 and CR22 changed.
+**CR26 (v15)** has no gate inside the track (CR25 is APPROVED and merged to `main`); it opens branch
+`feature/corrections-e13`. **IC4** (`master_plan_illustrator.md`) needs CR26 APPROVED: the same branch and guide files.
+**CR27 (v15)** needs IC4 APPROVED: both edit `PhotoPanel.tsx`, `workspace.css` and the workspace's tests, and IC4·U3's
+read at open sits in the same session effect.
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -4331,6 +4539,11 @@ scanned, and the Mac's New session as before.
 Then CR25 (v14), also with `PSM_IMPLEMENTER=claude`. Its try-out is on the work Mac and the phone (Shopify connected):
 reframing a split shot on both apps right after the full photo arrives, a Sideboards set condition in cm, a unit switched
 from mm to cm, and the Sideboards set applying to a 190 cm sideboard.
+Then (v15, E13) `tools/pipeline/run_phase.sh phase CR26_batch_and_compare`, then `IC4_piece_and_points` (illustrator
+track), then `CR27_page_view`, with the runner's default implementer (Codex; Claude Opus when Codex is out). CR26's
+try-out is on the work Mac: several stopped sessions ticked → ⋯ → Research again, seen to queue; a Sideboards shot
+compared with another Sideboards set's shot. CR27's: G in a session shows the two-column page, G again the normal view;
+after a restart the choice is kept.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over
