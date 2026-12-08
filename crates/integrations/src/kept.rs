@@ -235,6 +235,39 @@ impl KeptViews {
         self.changed.notify_all();
     }
 
+    /// A write succeeded on an item's type, identity (SKU, barcode), title or attribute values
+    /// (they send no change message; CR28 review r1 B1-1): every part of that item's kept sessions
+    /// is stale (the item shows in the session view and the phone's; the set in use is settled on
+    /// read, RU6; the drawings follow the type's guide), and the pages. An entry whose session
+    /// view is not kept yet cannot be matched to its item: it is made stale too.
+    pub fn item_changed(&self, item_id: i64) {
+        if !self.started() {
+            return;
+        }
+        let mut state = self.state();
+        let ids: Vec<i64> = state
+            .entries
+            .iter()
+            .filter(|(_, entry)| {
+                entry
+                    .session
+                    .value
+                    .as_ref()
+                    .is_none_or(|view| view.session.session.item_id == Some(item_id))
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        for id in ids {
+            if let Some(entry) = state.entries.get_mut(&id) {
+                entry.all_stale();
+            }
+            state.enqueue(id);
+        }
+        state.pages_stale();
+        drop(state);
+        self.changed.notify_all();
+    }
+
     /// A deleted session (A17 announces no change message for it): its entry goes, the pages are
     /// stale.
     pub fn session_deleted(&self, session_id: i64) {

@@ -615,6 +615,117 @@ fn cr28_c10e_published_deleted_and_started_sessions() {
     assert_kept(&nl, "session", n);
 }
 
+/// CR28·C10(f) (review r1 B1-1): an item's type and its set fields send no change message.
+const SHOP: &str = "shopify";
+const EXT: &str = "custom.extensions";
+
+/// C10(f)'s fixture: the "Tables" template (one shot) with the set "Extensions is 2"; item I of
+/// type Chair (no template) and its session S; the handles with the shop's definitions active.
+/// Answers (app, handles, I, S, the Tables template, the set).
+fn item_writes() -> (TestApp, AppHandles, i64, i64, i64, i64) {
+    use psm_core::{
+        domain::property_rule::TestKind,
+        services::template_rules::{ConditionInput, TemplateRulesService},
+    };
+    let a = TestApp::new().unwrap();
+    a.attributes(Some(SHOP))
+        .import_definitions(
+            SHOP,
+            vec![Definition {
+                integration: SHOP.into(),
+                key: EXT.into(),
+                label: "Extensions".into(),
+                core_type: CoreType::Integer,
+                choices: vec![],
+                validations: json!({}),
+                group: AttributeGroup::Details,
+                description: None,
+                writable: true,
+            }],
+        )
+        .unwrap();
+    let t = templates(&a).create("Tables").unwrap().id;
+    templates(&a).container_add(t, None).unwrap();
+    let rules = TemplateRulesService::new(
+        a.store(),
+        a.clock.as_ref(),
+        &ImageOpsImpl,
+        a.app.paths.root.join("templates"),
+        Some(SHOP),
+    );
+    let set = rules.rule_add(t).unwrap().last().unwrap().id;
+    rules
+        .rule_conditions_set(
+            set,
+            vec![ConditionInput {
+                key: EXT.into(),
+                test: TestKind::Is,
+                values: vec!["2".into()],
+                unit: None,
+            }],
+        )
+        .unwrap();
+    let (item, session) = a
+        .items()
+        .create_local("CR28-I", "Oak table", "Chair", None)
+        .unwrap();
+    let mut h = a.app.handles();
+    h.settings.integration = Some(json!({"kind": SHOP}));
+    (a, h, item.id, session.session.id, t, set)
+}
+
+/// `session_get`'s and `template_session_view`'s answers for `s` equal a build from the store now.
+fn answers_equal_the_store(h: &AppHandles, s: i64) -> psm_core::domain::template::TemplateView {
+    let (session, _) = instant::session_view(h, s).unwrap();
+    assert_eq!(
+        session,
+        SessionsService::new(h.store.as_ref(), h.clock.as_ref())
+            .with_commerce(h.commerce.as_deref())
+            .view(s)
+            .unwrap()
+    );
+    let (template, _) = instant::template_view(h, s).unwrap();
+    assert_eq!(
+        template,
+        template_placement::session_view_with_current(
+            h.store.as_ref(),
+            h.camera_runtime.current_shots().as_ref(),
+            h.clock.now_ms(),
+            s,
+        )
+        .unwrap()
+    );
+    template
+}
+
+#[test]
+fn cr28_c10f_item_type_and_set_field_writes_keep_the_views_current() {
+    let (_a, h, item, s, t, set) = item_writes();
+    kept::start(&h);
+    assert!(kept::wait_idle(&h, Duration::from_secs(5)));
+    // What the kept set holds before the writes: S untemplated.
+    let before = h.kept.template(s, h.revisions().of(s)).expect("S kept");
+    assert_eq!(before.template_id, None);
+
+    session_actions::set_type(&h, item, "Tables").unwrap();
+    assert!(kept::wait_idle(&h, Duration::from_secs(5)));
+    let template = answers_equal_the_store(&h, s);
+    assert_eq!((template.template_id, template.rule_id), (Some(t), None));
+    let (session, _) = instant::session_view(&h, s).unwrap();
+    assert_eq!(session.item.unwrap().item_type, "Tables");
+
+    // A set field written as the Mac's properties step writes it: the set in use changes.
+    let written =
+        session_actions::set_field(&h, RequestOrigin::Mac, None, s, EXT, Some(json!(2))).unwrap();
+    assert_eq!(written.set_in_use.as_deref(), Some("Extensions is 2"));
+    assert!(kept::wait_idle(&h, Duration::from_secs(5)));
+    let template = answers_equal_the_store(&h, s);
+    assert_eq!(
+        (template.template_id, template.rule_id),
+        (Some(t), Some(set))
+    );
+}
+
 // ---------------------------------------------------------------- CR28·C11: the phone
 
 #[test]

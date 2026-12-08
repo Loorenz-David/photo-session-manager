@@ -240,6 +240,8 @@ pub async fn search_keep_link(
                 .source_link_key;
         with_service(&handles, |service| {
             let kept = service.keep_link(item_id, &key, &url)?;
+            // CR28 review r1 B1-1: the kept views of the item's session are stale.
+            handles.kept.item_changed(item_id);
             Ok(KeepLinkDto {
                 outcome: match kept.outcome {
                     None => "already",
@@ -757,6 +759,8 @@ async fn put(
                 .and_then(|f| f.value)
                 .map(|v| v.value);
             let stored = service.set_value(item_id, &key, value, Provenance::Human)?;
+            // CR28 review r1 B1-1: the kept views of the item's session are stale.
+            app.kept.item_changed(item_id);
             tracing::info!(
                 target: "psm::search",
                 "search_window.text_to_field session={sid} key={key} chars={chars} from={}",
@@ -806,6 +810,8 @@ pub async fn search_put_back(
                 }
                 None => service.clear(item_id, &key)?,
             }
+            // CR28 review r1 B1-1: the kept views of the item's session are stale.
+            app.kept.item_changed(item_id);
             tracing::info!(
                 target: "psm::search",
                 "search_window.text_to_field_undone session={sid} key={key}"

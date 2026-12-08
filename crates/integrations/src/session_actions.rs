@@ -492,6 +492,14 @@ pub fn create_item(
         .map(|(item, _)| item)
 }
 
+/// `item_type_set`'s body: the item's type, then its kept views are stale (CR28 review r1 B1-1:
+/// the write sends no change message; the set in use and the drawings follow the type).
+pub fn set_type(h: &AppHandles, item_id: i64, item_type: &str) -> Result<Item> {
+    let item = items(h).set_type(item_id, item_type)?;
+    h.kept.item_changed(item_id);
+    Ok(item)
+}
+
 /// SX8 (`session_create`'s body): the item's session (one per item: an existing one is reused).
 pub fn create_session(h: &AppHandles, item_id: i64) -> Result<SessionDto> {
     SessionsService::new(h.store.as_ref(), h.clock.as_ref()).create(item_id)
@@ -625,6 +633,8 @@ pub fn set_field(
             }
             _ => service.clear(item_id, key)?,
         }
+        // CR28 review r1 B1-1: the value (and the set in use) changed; no change message says so.
+        h.kept.item_changed(item_id);
         let after = fields(h, session_id)?;
         let field = after
             .fields

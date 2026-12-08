@@ -7,8 +7,12 @@ use std::{
 
 use psm_core::{
     domain::{
-        camera::{Delivery, Link},
+        camera::{CaptureId, Delivery, ExposureInitiator, ExposureObserved, Link, QuickPicture},
+        composition::{
+            CompositionKind, CompositionValues, Flip, Orientation, Origin, OutputSlot, Rect, Shape,
+        },
         photo::Classification,
+        publish::PhotoLink,
     },
     ports::{camera::CaptureSink, clock::Clock},
     services::{current_shot::Current, requests::RequestOrigin, templates::TemplatesService},
@@ -53,6 +57,27 @@ fn session(a: &TestApp, sku: &str) -> i64 {
         .id
 }
 
+/// Waits until the fake Capture One's current collection was set to `…/<folder>`: the last
+/// Capture One step of an open or a leave (every slow step of that switch has started).
+fn switched_to(a: &TestApp, folder: &str) {
+    let suffix = format!("/{folder}");
+    let end = Instant::now() + Duration::from_secs(10);
+    loop {
+        let ops = a.fake.state.lock().unwrap().ops.clone();
+        if ops.iter().any(|op| {
+            op.strip_prefix("set_current_collection:")
+                .is_some_and(|f| f.ends_with(&suffix))
+        }) {
+            return;
+        }
+        assert!(
+            Instant::now() < end,
+            "Capture One never followed to {folder}: {ops:?}"
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn cr28_c4a_session_view_one_acquisition() {
     in_own_process(
@@ -60,35 +85,193 @@ fn cr28_c4a_session_view_one_acquisition() {
         "cr28_c4a_session_view_one_acquisition",
         || {
             let log = global_log();
-            let a = TestApp::new().unwrap();
-            let s = session(&a, "CR28-V1");
-            let mut ids = Vec::new();
-            for n in 0..30 {
-                let p = a.add_photo(s, &format!("cr28-{n}.ARW")).unwrap();
-                ids.push(p.id);
-                if n < 24 {
-                    a.review()
-                        .classify(p.id, psm_core::domain::photo::Classification::Main)
-                        .unwrap();
-                } else if n < 27 {
-                    a.review()
-                        .classify(p.id, psm_core::domain::photo::Classification::Condition)
-                        .unwrap();
-                }
+            // The row's S (review r1 B2-1): 30 photos — 24 Main (one framed, one split, one
+            // with an `uploaded` gallery link, two shot through the camera: one with an exposure,
+            // one with an exposure and a quick picture file), 3 Condition, 3 unreviewed; a shop,
+            // so the Main photos' gallery links are read.
+            let a = TestApp::with_camera_and_shop().unwrap();
+            let (item, s) = {
+                let (item, dto) = a
+                    .items()
+                    .create_local("CR28-V1", "Chair", "Chair", None)
+                    .unwrap();
+                (item.id, dto.session.id)
+            };
+            a.sessions().activate(s).unwrap();
+            let classify = |p: i64, c: Classification| a.review().classify(p, c).unwrap();
+            let mut main = Vec::new();
+            for n in 0..22 {
+                let p = a.add_photo(s, &format!("cr28-main-{n}.ARW")).unwrap().id;
+                classify(p, Classification::Main);
+                main.push(p);
             }
+            for n in 0..3 {
+                let p = a.add_photo(s, &format!("cr28-cond-{n}.ARW")).unwrap().id;
+                classify(p, Classification::Condition);
+            }
+            for n in 0..3 {
+                a.add_photo(s, &format!("cr28-unrev-{n}.ARW")).unwrap();
+            }
+            // Two shots through the camera: each photo's delivery carries its exposure.
+            let shot = |n: u32| {
+                let exposure = a
+                    .ledger()
+                    .exposure_observed(ExposureObserved {
+                        capture_id: Some(CaptureId(format!("cr28-c4a-{n}"))),
+                        at: a.clock.now_ms(),
+                        initiated: ExposureInitiator::Camera,
+                        provisional: false,
+                        requested_at: None,
+                    })
+                    .unwrap();
+                let raw = a.file_photo(&format!("DSC{n:05}.ARW")).unwrap();
+                a.take_in_photo(&raw).unwrap();
+                let p = a
+                    .store()
+                    .photos_in_session(s)
+                    .unwrap()
+                    .into_iter()
+                    .find(|p| p.raw_path == raw)
+                    .unwrap()
+                    .id;
+                classify(p, Classification::Main);
+                (exposure, p)
+            };
+            let (e1, exposed) = shot(1);
+            let (e2, quick) = shot(2);
+            let quick_file = a.app.paths.root.join("quick").join(format!("{e2}.jpg"));
+            std::fs::create_dir_all(quick_file.parent().unwrap()).unwrap();
+            std::fs::write(&quick_file, b"cr28 quick picture").unwrap();
+            let quick_file = quick_file.to_string_lossy().into_owned();
+            a.store()
+                .insert_quick_picture(&QuickPicture {
+                    exposure_id: e2,
+                    file: quick_file.clone(),
+                    width: 1024,
+                    height: 680,
+                    seq: 1,
+                    age_ms: 0,
+                    created_at: a.clock.now_ms(),
+                })
+                .unwrap();
+            let values = |kind: CompositionKind, rect: Rect| CompositionValues {
+                kind,
+                shape: Shape::Square,
+                orientation: Orientation::Named,
+                quarter_turns: 0,
+                flip: Flip::None,
+                straighten: 0.0,
+                rect,
+            };
+            let (framed, split, linked) = (main[0], main[1], main[2]);
+            let framed_rect = Rect {
+                x: 0.1,
+                y: 0.2,
+                w: 0.5,
+                h: 0.5,
+            };
+            a.store()
+                .save_composition(
+                    framed,
+                    &values(CompositionKind::Normal, framed_rect),
+                    Origin::User,
+                    a.clock.now_ms(),
+                )
+                .unwrap();
+            a.store()
+                .save_composition(
+                    split,
+                    &values(
+                        CompositionKind::Split,
+                        Rect {
+                            x: 0.0,
+                            y: 0.25,
+                            w: 1.0,
+                            h: 0.5,
+                        },
+                    ),
+                    Origin::User,
+                    a.clock.now_ms(),
+                )
+                .unwrap();
+            a.store()
+                .upsert_photo_link(
+                    &PhotoLink {
+                        photo_id: linked,
+                        item_id: item,
+                        role: "gallery".into(),
+                        slot: OutputSlot::Single,
+                        external_id: Some("gid://shopify/MediaImage/2801".into()),
+                        upload_state: "uploaded".into(),
+                        export_sha256: None,
+                        superseded_ids: vec![],
+                        revision: 0,
+                        retouch_gen: 0,
+                        composition_rev: 0,
+                    },
+                    a.clock.now_ms(),
+                )
+                .unwrap();
+
             let (view, _) = instant::session_view(&a.app.handles(), s).unwrap();
-            assert_eq!(view.photos.iter().map(|p| p.id).collect::<Vec<_>>(), ids);
+
+            let count =
+                |c: Classification| view.photos.iter().filter(|p| p.classification == c).count();
+            assert_eq!(view.photos.len(), 30);
             assert_eq!(
                 (
-                    view.upload_states.len(),
-                    view.quick_previews.len(),
-                    view.exposures.len()
+                    count(Classification::Main),
+                    count(Classification::Condition),
+                    count(Classification::Unreviewed)
                 ),
-                (30, 30, 30)
+                (24, 3, 3)
             );
+            // Per photo, in the view's photo order: the stored facts.
+            let per_photo = |fact: &dyn Fn(i64) -> Option<String>| {
+                view.photos.iter().map(|p| fact(p.id)).collect::<Vec<_>>()
+            };
+            assert_eq!(
+                view.upload_states,
+                per_photo(&|p| (p == linked).then(|| "uploaded".to_owned()))
+            );
+            assert_eq!(
+                view.quick_previews,
+                per_photo(&|p| (p == quick).then(|| quick_file.clone()))
+            );
+            assert_eq!(
+                view.exposures,
+                view.photos
+                    .iter()
+                    .map(|p| match p.id {
+                        id if id == exposed => Some(e1),
+                        id if id == quick => Some(e2),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+            );
+            // The compositions: the stored rows, in the view's photo order; the framed and the
+            // split photo's as saved.
+            let rows = a.store().compositions_in_session(s).unwrap();
+            let stored: Vec<_> = view
+                .photos
+                .iter()
+                .filter_map(|p| rows.iter().find(|c| c.photo_id == p.id).cloned())
+                .collect();
+            assert_eq!(view.compositions, stored);
+            let of = |p: i64| {
+                view.compositions
+                    .iter()
+                    .find(|c| c.photo_id == p)
+                    .unwrap_or_else(|| panic!("no composition for {p}"))
+            };
+            assert_eq!(
+                (of(framed).kind, of(framed).rect),
+                (CompositionKind::Normal, Some(framed_rect))
+            );
+            assert_eq!(of(split).kind, CompositionKind::Split);
             let line = text(&log)
                 .lines()
-                .find(|line| line.contains(&format!("view.read kind=session id={s}")))
+                .rfind(|line| line.contains(&format!("view.read kind=session id={s} ")))
                 .unwrap()
                 .to_owned();
             assert!(line.contains("locks=1"), "{line}");
@@ -244,12 +427,21 @@ fn cr28_c6c_open_and_leave_never_hold_across_capture_one() {
         "cr28_c6c_open_and_leave_never_hold_across_capture_one",
         || {
             let a = TestApp::with_camera().unwrap();
-            let s = session(&a, "CR28-C6S");
-            let t = session(&a, "CR28-C6T");
+            let folder = |sku: &str| {
+                let (item, dto) = a.items().create_local(sku, "Chair", "Chair", None).unwrap();
+                (dto.session.id, item.folder_key)
+            };
+            let (s, s_key) = folder("CR28-C6S");
+            let (t, t_key) = folder("CR28-C6T");
             let before = timing::held_across_count();
+            // Review r1 B2-2: each switch runs to its end (Capture One shows its collection)
+            // before the next step and before counting, so none is overtaken.
             session_switch::open(&a.app.handles(), s).unwrap();
+            switched_to(&a, &s_key);
             session_switch::open(&a.app.handles(), t).unwrap();
+            switched_to(&a, &t_key);
             session_switch::leave(&a.app.handles()).unwrap();
+            switched_to(&a, "_Unassigned");
             assert_eq!(timing::held_across_count(), before);
         },
     );

@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR28 — Screens open at once: measured, never waiting, kept ready (changelog E14; book 11 "Instant actions, one standard" rule 7)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-08, opus: review r1 — B1 kept views stay stale after an item / property write that announces no change (item type, SKU, title, attribute values, set fields; probe-confirmed); B2 C4(a) without the row's fixture, B2 C6(c) does not wait for the switches; checks green)
+**Tracker:** IMPLEMENTED (2026-12-08, claude opus 5.5: fix 1 — B1-1 `KeptViews::item_changed` after every item / property write, new row C10(f); B2-1 C4(a) with the row's fixture and exact vectors; B2-2 C6(c) waits for each switch; suite 2208 passed, workspace rest green, clippy, fmt, typecheck, vitest 1833 passed)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -514,3 +514,31 @@ kept part → the message or announcement that marks it.
 **Probe declaration.** `crates/testkit/tests/suite/zz_cr28_review_probe.rs` (created, deleted) and
 `crates/testkit/tests/suite/main.rs` (one `mod` line appended, restored from a copy; sha1 `c0429523…` before and after);
 `git status --porcelain` clean after.
+
+### 2026-12-08 — fix 1 (Claude Opus 5.5, pipeline-implementer; review r1's three findings)
+**B1-1.** `KeptViews::item_changed(item_id)` (`kept.rs`): every part of the kept sessions whose kept session view
+shows that item (and any entry whose session view is not kept yet) goes stale and is queued; the pages go stale. Called
+after the write succeeded in: `session_actions::set_type` (new: `item_type_set`'s body, moved from the command so the
+suite reaches it), `item_update_identity`, `item_pick::read_values` (`item_adopt`, `item_refresh`, `start`'s shop read),
+`form_read_integration`, `attribute_values_set`, `attribute_fill_defaults`, the decision helper of `commands/attributes.rs`
+(accept, accept all, clear, conflict resolve), `session_actions::set_field` (Mac and phone), `search_put_text` /
+`search_put_value` (`put`), `search_put_back`, `search_keep_link`. New row **C10(f)**
+(`cr28_kept_views::cr28_c10f_item_type_and_set_field_writes_keep_the_views_current`): kept started and idle; S
+untemplated in the kept set; `session_actions::set_type(I, "Tables")`, idle → `instant::session_view` and
+`instant::template_view` equal the store's builds (template `Some(Tables)`); `session_actions::set_field(S, Extensions,
+2)`, idle → equal again, `rule_id` = the set. Checked to fail without the `set_type` announcement (kept view still
+`Chair`). **Found while fixing:** attribute writes through `AttributesService::act` with the history already announce
+`SessionChanged` (CR8 RU6, `attributes.rs` :670–675), so the set-field half also passes without the new call; the
+writes that announced nothing are `ItemsService::set_type` / `update_identity` and `read_integration_values` (type,
+title and values from the shop). The calls on the attribute paths are kept as the finding asks (cheap: one more stale
+mark of parts the event already marked). Drawings are marked too (the guide follows the item type).
+**B2-1.** C4(a) now builds the row's S under `TestApp::with_camera_and_shop()` (24 Main of which one framed, one split,
+one with an `uploaded` gallery link, two shot through the camera with their exposures, one of them with a quick picture
+file; 3 Condition; 3 unreviewed) and asserts `upload_states`, `quick_previews`, `exposures` element by element and the
+compositions equal to `compositions_in_session` in photo order (framed rect and split kind as saved).
+**B2-2.** C6(c) waits after open S, open T and leave until the fake's `set_current_collection:` op shows that switch's
+folder (the last Capture One step of each switch) before the next step and before counting.
+**Assumption.** The new row is numbered C10(f) (kept current; the plan's tables are not edited by sessions).
+**Probes (applied and reverted, not committed).** `crates/integrations/src/session_actions.rs` (the announcement removed
+from `set_type`, then from `set_field`; restored from a copy each time), `crates/testkit/tests/suite/cr28_kept_views.rs`
+(two `eprintln!` lines to find why the second probe stayed green; restored from a copy).
