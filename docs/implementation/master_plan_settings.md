@@ -229,7 +229,9 @@ Every command answers `research_unavailable` when the app has no illustrator (HD
 ### 4.7 Log lines (never a key)
 `view_setup.example view=<id> shot=<container> source=<style|reference|piece> state=<ready|failed> calls=<n>` ·
 `view_setup.asked draft=<id> state=<proposed|question|unplaced> calls=1` · `view_setup.confirmed view=<id> line=<id>
-rule=<extent|gap|parts|example|spots> changed=<true|false> ms_since_view=<n>` (M-VA1, M-VA3) ·
+rule=<extent|gap|parts|example|spots> proposed=<true|false> changed=<true|false>` (M-VA1: `changed` = the confirmed
+line differs from the assistant's last proposal; M-VA3 is read from a view's first `view_setup.example` and last
+`view_setup.confirmed` timestamps) ·
 `illustrator.example lines=<n> found=<k> illustration=<id>` (M-VA2) · `view_setup.tried view=<id> drawings=<n>
 calls=<n>`.
 
@@ -262,7 +264,11 @@ src/lib.rs`'s test module (as `id2_c29c`).
 - Assistant: header `✦ Assistant`; Views `emptyText` `Select a line to edit it. To add one, use + Add line, or just
   draw on the example.`; unavailable `Assistant is off · <reason>. Everything still works by hand.` with reasons
   `you're offline` · `no OpenAI key in Settings → Research` · `today's spending limit is reached` · `research is not
-  set up`; pill states `needs your answer` · `has a proposal` · `can't tell what it is`.
+  set up`; canvas hint when off `Assistant is off · <reason>. Draw a line, then pick what it measures.`; a paid button's
+  title when off `Assistant is off · <reason>`; pill states `needs your answer` · `has a proposal` · `can't tell what it
+  is`; card sentences: unplaced by hand `Pick what this line measures, then drag the dots onto its two ends on the
+  piece.`, can't tell `I can't tell what this line measures. Pick the measurement below, then drag the dots onto its two
+  ends.`; check note `The check noted: <reason>`.
 - Try on: `Try on recent pieces` ↔ `← Back to the drawing`; `Try on <n> drawings`; `Uses the assistant · about ½¢ per
   drawing`; `<line> landed wrong on <piece>`; `Fix on the example`; `No recent piece of this type has a drawing from
   this shot yet.`
@@ -451,8 +457,8 @@ this order: no research engine → `no_research`; no model key → `no_key`; `da
    centre by `NUMBER_GAP × font` perpendicular to the line toward that side (screen up = above, left = left).
 4. `trimmed()` drops `distance` 0 and keeps `ends` as given (rounded to 4 decimals).
 5. Research hands `distance` and `number_side` to the engine spec (`place::line_spec`). Until VA5a an `example` line is
-   **placed nowhere** on a piece: `Unplaced(SpotNotFound(<name>))`, so the card says `needs points` and Place points
-   places it; it is never named in the spots call (`spot_names` ignores it). From VA5a: XC.
+   **placed nowhere** on a piece: `Unplaced(SpotNotFound(<line id>))`, which research words `Show where "<line name>"
+   goes` (the card's `needs_points` reason, `DimensionCard.tsx` ~47), and Place points places it; it is never named in the spots call (`spot_names` ignores it). From VA5a: XC.
 
 ### OE — Lines on the example (VA-D7, VA-D19)
 `lines_on_example(view_id, set_id) -> [{line_id, dimension_id, name, rule, kind, ends: Option<{a, b}>, origin:
@@ -601,10 +607,26 @@ in either order.
   for that shot (EX.6, VA-D9).
 - Until drawing by example lands (VA5a), a line drawn by example asks for its points on new pieces (LX.5).
 - Try on shows the 12 newest drawings of the view (TO.1).
+- Moving a view, removing it and forgetting its kept drawing are in the Views page header's "⋯" menu (VA3b).
+- A number can sit on the line (today's), or beside it (LX.3).
+- A line drawn after arming a measurement still goes to the assistant when it is on (VA4b); asking clears ⌘Z's history
+  (paid), accepting is undoable (UD.5).
 
-## 7. Tracker
+## 7. Tracker and milestones
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current: all eight
-`NOT_STARTED` (2026-12-09).
+`NOT_STARTED` (2026-12-09). Counts derived from the plan files (`grep -cE '^\| VA[0-9ab]+·C[0-9]+\([a-z]\)'` for rows;
+distinct `VA…·C<n>` for criteria), 2026-12-09:
+| Id | Builds | Units | Criteria | Rows | Implementer | Difficulty | depends_on | Useful on its own |
+|---|---|---|---|---|---|---|---|---|
+| `VA1_kit_and_shell` | the kit, the shell with every category, the Assistant container, save/undo helpers | 3 | 17 | 42 | fable | normal | `CR36_lines_across_and_sums` | yes: the new Settings frame, every page as before |
+| `VA2_measurements` | Dimensions' Level 2, the Measurements page, always saved with ⌘Z, sets | 3 | 12 | 27 | fable | high | VA1 | yes: the Measurements page |
+| `VA3a_views_backend` | spec and engine additions, example drawings, reads on the example, drafts, commands | 4 | 21 | 56 | default | high | VA2 | no screen change |
+| `VA3b_views_by_hand` | the Views page by hand; the old section and editor removed | 5 | 20 | 46 | fable | high | VA3a | yes: Views on the example drawing |
+| `VA4a_setup_agent` | the setup call, its turns, availability, commands | 2 | 11 | 25 | default | high | VA3b | no screen change |
+| `VA4b_assistant_on_views` | proposals, questions, can't tell, pending, unavailable on screen | 2 | 7 | 17 | fable | normal | VA4a | yes: the assistant proposes and asks |
+| `VA5a_drawing_by_example` | the example call for new pieces; Try on's backend | 2 | 9 | 20 | default | high | VA4b (+ §9 fixtures) | yes: new pieces drawn by example |
+| `VA5b_try_on_pieces` | the Try on panel, marks, Fix on the example | 1 | 5 | 9 | fable | normal | VA5a | yes: Try on |
+| **Total** | | **22** | **102** | **242** | | | | |
 
 ## 8. Environment (verified on this Mac, 2026-12-09, main checkout, while CR36 builds in it)
 | What | Command (repo root unless stated) | Measured |
@@ -635,12 +657,18 @@ pieces drawn by example; after VA5b, Try on.
 
 **Before launching VA5a (orchestrator, paid ≈ $0.02, owner-approved class of the 2026-12-09 live test):** capture the
 example call's answers once, with the live test's script, into `crates/illustrate/fixtures/responses/example/` (new):
-`python3 tools/spikes/view_assistant/transfer.py <example> <target> "<names>" medium <out>` for the three pairs
+`python3 tools/spikes/view_assistant/transfer.py <example png> <target png> "<name>: <a words> to <b words>|…" medium
+<out>` (lines joined by `|`, as the script splits them; the words are the ones the example's lines were drawn between)
+for the three pairs
 (`table_main` → `table_extended`, `chest_front` → `sideboard_front`, `chest_front` → `cabinet_front`; the example images
 are the fixture drawings with their lines drawn by `cargo run -p psm-illustrate -- draw --drawing
 crates/illustrate/fixtures/drawings/<name>.png --view <view.json> --out <png>`, the view JSON of extent bottom
-("Width"), extent right ("Height") and gap at 0.10 ("Leg gap")); keep `<out>.json` (answer + usage) and add a README
-line. VA5a's rows replay these files; its plan gates on their presence.
+("Width"), extent right ("Height") and gap at 0.10 ("Leg gap")); keep, per pair `<example>__<target>`, the example
+input PNG (`.input.png`), `<out>.json` (the script's `{answer, usage}`) and `<out>.png` (its overlay), and add a line to
+`crates/illustrate/fixtures/README.md`. VA5a's rows replay these files; its plan gates on their presence.
+**The setup call (VA4a) has no live recording** (the 2026-12-09 test covered the example call only): its rows use
+answers built to our strict schema `setup_schema()` (a strict schema answer has exactly that shape), each named in the
+test; its first live answers come from the VA4b try-out (logged, `view_setup.asked`), and M-VA1 measures it.
 
 ## 10. Log
 - **v1 (2026-12-09, planner).** Created from 08E (RATIFIED E21) and the planning prompt

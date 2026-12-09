@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR36 — Lines across what they measure, extension lines that stop at the piece, sum lines (changelog E19; book `08D` §21 rules 1–4)
 
-**Tracker:** IMPLEMENTED (2026-12-09, codex: U1–U3 by Codex gpt-6-sol, U4–U5 by Claude Opus after Codex ran out of usage; 5 unit checkpoints, closing gate run once; handoff `handoffs/implementer/handoff_CR36_lines_across_and_sums_implement_r1.md`)
+**Tracker:** APPROVED (2026-12-09, opus: review r1 APPROVED_WITH_NOTES; perimeter = the 6 checkpoints' declared paths; Review-mode commands all green (engine 15, core 14, research 64, suite illustrator 118, settings UI 329); all 63 rows have a boundary test that fails on a wrong outcome; U1–U3 (Codex, no session notes) read in full; H1–H8 hold; 4 notes in `backlog_corrections/CR36_lines_across_and_sums.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -520,3 +520,63 @@ On the work Mac, with its real data, on the same table as the owner's screenshot
   calls commands through it). U1–U3's own session notes were lost when Codex stopped mid-run (no handoff); the U4–U5 session
   reviewed them only through their tests and the review-mode greps.
 
+
+### 2026-12-09 — review r1 (opus): APPROVED_WITH_NOTES
+- **Perimeter.** Checkpoints `b5a2d235` (U1), `901a0a71` (U2), `61977936` (U3), `d2614daa` (U4), `0e502094` (U5) and
+  `88b88ad3` (close) commit exactly the paths the handoff declares. That includes its declared extras: the
+  `id3_line_editor.test.tsx` re-derivations, `services/dimensionGuide.ts`, `readGuard.ts` and `workspace.css`. The book
+  commits interleaved in the range (`31211d51`, `2c9de2ad`, `5906e61f`) belong to the 08E settings track, not to this
+  phase.
+- **Checks (Review mode, run once).** `cargo test -p psm-illustrate --test engine cr36_` 15 passed;
+  `cargo test -p psm-core --lib dimension_guide` 14 passed; `cargo test -p psm-research --test engine -- cr36_ cr34_
+  cr35_` 64 passed; `cargo test -p psm-testkit --test suite -- illustrator::` 118 passed; `npx vitest run
+  src/features/settings` 329 passed. The implementer's full-suite, clippy, fmt and typecheck stamp stands.
+- **Review-mode greps.**
+  - `line_key(` remains only in `part_count` (a parts line's own field) and `drawn_lines` (a single line's value; a sum
+    is drawn from `sum_value`). Every value-reading caller (`shown_values`, `recomposed`, `values_of`, `illustrations_list`,
+    `run.rs` ×2, `actions.rs` ~1349) uses `line_keys`.
+  - No drawn total is left in `crates/research/src`.
+  - The switch writes nothing to `illustrations` except `lines_snapshot=''`, and nothing to `session_changes`.
+  - `redraw_shape` is still called only when the session is not published and no publish is under way (`trigger.rs`
+    ~268).
+  - `crates/illustrate/Cargo.toml` has no PSM dependency.
+- **Verified correct, by reading the code and its row's test.**
+  - C1–C5, engine: `drawn_layout`'s last-opaque-sample search plus `EXTENSION_GAP·tick`. The Across gap finds the
+    underside upward from the gap row at the opening's centre column, then
+    `y = round(floor − h·(floor − underside))`, then the inner edges at y. The fallback applies when the centre or the
+    y row is solid, and for human or model ends. `stacked_rows` and `canvas_margin` skip Across lines. `line_svg` with a
+    mask draws from the computed start, and with no mask from today's start. The plan's values (C2(a) 125, C2(b) 157)
+    were re-derived by hand on the P mask.
+  - C6, core: the `Raw` reader, `placement()` and `across_height()` defaults, `trimmed` and `validate`, including the
+    order of the refusals.
+  - C7, service: Across lines are skipped by `next_free_row` and by the taken-place check. Across → Outside on a taken
+    row stores the next free row. `replace`'s `seen_places` covers Outside lines only.
+  - C8, research: `line_spec` resolves the placement. The snapshot is unchanged for old specs.
+  - C9: GS.7 redraws a placement or height change with no call.
+  - C10: slots over the Original and every set, members in guide order, the duplicate check at add. `effective` keeps
+    a sum only while all its members exist. `dimension_remove`, `dimension_usage` and infra `replace` drop sums that
+    name a removed dimension.
+  - C11–C13: `sum_value` (a list or decimal by `entries_cm`, a Dimension by its unit length, unknown unit, missing);
+    `captions` ("A and B have no value"); `line_name` and `sum_name` in Place points and `unplaced`; LC4 (e)'s
+    `json_each` re-key.
+  - C14–C17, editor: the Placement group only for gap and spots lines; the slider; Side and Row hidden for an Across
+    gap; rule changes reset the placement; "Sum of…" and the set's `sumAdd`; no Repeated parts for a sum; the total
+    checkbox gone.
+  - C18–C19: the switch is one transaction behind its flag. The Original totals are converted first, and the left-out
+    rows for sets that did not show the total are written before the set changes are converted, so the order is right.
+    Set rows are computed over the set's effective view.
+  - C20–C21: `layout_version` is written with every composed WebP (run result, `store_redrawn`: the only two writers of
+    `webp_sha`). `redraw_shape` recomposes once with reason `layout`. `settled_placements` keeps the stored geometry
+    and its origin, so a stored rule gap is recomposed Across at mid-height, and only lines without geometry are placed
+    by the rule.
+- **Tests.** Every row's test observes its boundary's exact outcome and would fail on a wrong one. No test reads
+  internals. C5(a) reads the SVG text the engine produces; C11(c) reads the card reason "unknown unit", which is the
+  drawn result's `unknown_unit` as the card shows it.
+- **Assumptions (handoff 1–10).** None contradicts book `08D` §21. They are reported to the owner in the narrative.
+- **Hard constraints.** H1–H8 hold. The commands are thin (H8). No platform term was added to core (H7). The switch and
+  the recompose are idempotent (H4): the flag, and `layout_version`. No live service runs in the suite.
+- **Notes → `backlog_corrections/CR36_lines_across_and_sums.md`.**
+  - The switch's blank snapshot stops published converted views from redrawing on a later guide-line change.
+  - `captions` and `sum_value` disagree on a Dimension object without a string value.
+  - `line_set` on a sum slot allows a member set that duplicates another sum on the view.
+  - App start now parses every stored spec once, so one bad row stops the store from opening.
