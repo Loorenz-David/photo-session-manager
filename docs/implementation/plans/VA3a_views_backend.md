@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # VA3a — The Views backend (book `08E` VA-D7, VA-D9, VA-D12, VA-D14, VA-D19, MC-VA1, MC-VA4; §5 step 3, backend)
 
-**Tracker:** IMPLEMENTED (2026-12-09, codex gpt-6-sol U1–U3 and most of U4, then claude opus (Codex out of usage) finished U4 and the closing gate: 21 criteria / 56 rows, each with its test; closing gate green: workspace 1,666 + suite 2,313 Rust tests, clippy, fmt, typecheck, 283 UI files / 2,036 tests)
+**Tracker:** CHANGES_REQUESTED (2026-12-09, opus, review r1: 4 blocking findings — a drawn line on a side already used is refused (DR.4), As published numbers not the piece's label code (SV.2), a failed example's reason is a debug dump (EX.4), C7(b) cannot fail on the 1536 px bound; review-mode checks green; 12 notes in `backlog_settings/VA3a_views_backend.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -402,3 +402,64 @@ switched implementers, so the ones below are those visible in the code):
   -- va3a_` (31 passed), clippy clean.
 - Closing gate: `cargo test --workspace` ran as `cargo test --workspace --exclude psm-testkit`, then `cargo test -p
   psm-testkit`, one after the other: the session's command limit is 10 minutes per command. Together they run the same tests.
+
+### 2026-12-09 — review r1 (opus) — CHANGES_REQUESTED
+**Verified correct.** Perimeter `78c6f70f^..27615f70` = the handoff's 56 paths (declared additions and deviations
+included; no undeclared path). Review mode, one command at a time, tree `560425d6` (code = `27615f70`), clean: illustrate
+`va3a_` 7 passed; research `va3a_ id2_ cr36_ browse cr1_spending` 140 passed; testkit `illustrator::` 128 passed;
+`psm-desktop --lib` 143 passed; vitest `src/lib/query` 25 passed. Reading checks: only `view_example_make` calls
+`example_begin`/`example_finish` (EX.6); the `setup` run is inserted `finished`, session 0, item 0, costs through the
+gateway with stage `style`/`check` and source `research` (`Source::of` wildcard), runs lists skip `setup`; a piece's
+`run.rs` change is the `source: EditSource::Photo(photo)` line only; `spot_names` reads only `Spots` (C3(c)) and an
+`example` line on a piece is `Unplaced(SpotNotFound)` with `Show where "<name>" goes` and no spots call (C5(a)); no reader
+of the guide reads `dimension_line_drafts` (grep: only infra's draft SQL and the cascades); `crates/illustrate/Cargo.toml`
+has no PSM crate. Core spec: `Raw` reads the three keys, `validate` texts = §4.9, `trimmed` drops distance 0 and rounds
+ends to 4 decimals, old specs serialize byte-equal (C1). Engine: offset `base + step × (row + distance)`, label moved
+`NUMBER_GAP × font` toward the side, `Rule::Example` from `example:<id>:a|b` with human ends first, `across_height_of`
+the inverse of `drawn_layout`'s Across formula (underside/floor read the same way). SR.4 record `{"file": …}`, no
+outbound row, adapter reads either source. EX: begin's order (photo, key, day limit, offline), generating → failed
+`interrupted` at open, one style + one check (drawings `[photo, drawing on white]`, `images` empty), no retry; sources
+order and one-per-session window; use copies bytes, no run. Drafts: one SQLite transaction for line + draft delete,
+cascades on dimension/view/set removal. Commands: 13 registered, each `research_unavailable` without the engine;
+`view_example_make` answers `generating` and emits after `finish`. Window: keys, reads, read-guard classes, bridge
+invalidations; Rust event names/payloads match the listeners. Guide pages updated. H1–H8 hold. Assumptions: none
+contradicts 08E (the `draft_confirm` "refuses a taken Outside place" one is part of F1).
+
+**Findings (blocking, route production).**
+- **F1 (B1) — a drawn line on a side that already has one cannot be confirmed.** `draft_confirm` keeps the RC spec's
+  `row` 0 and refuses `LinePlaceTaken` when an Outside line holds that side's row 0. Probe (test file only, reverted
+  byte-identical): Width confirmed on the bottom; then a sum draft Width + Height → `Err(LinePlaceTaken{side:"bottom",
+  row:0})`, a Depth draft on the bottom → the same; `line_sum_add` on the same guide puts the sum at row 1. Authority:
+  §5 DR.4 ("the same validation as `line_set` / `line_sum_add`"; `line_add`, `line_sum_add`, `set_line_sum_add` give a
+  new line `next_free_row`), 08E VA-D10/VA-D12 (the line's state has a side and distance, no row), VA3b·C11(b). Fix: a
+  new Outside line (no `line_id`) takes `next_free_row` of its side among the view's effective lines; a revision keeps
+  its line's row (next free row on a side/placement change, as `line_set` does). C18's test gains a line already on the
+  side (sum and single). Files: `crates/core/src/services/dimension_guide.rs`, `crates/testkit/tests/suite/illustrator/
+  va3a_drafts.rs`.
+- **F2 (B1) — As published numbers are not the piece's label code.** `setup.rs` `published` formats `format!("{} cm",
+  f64)` and re-parses those strings to add sums: Width `30.7` + Extensions `[16.9]` → `47.599999999999994 cm` (a piece:
+  `47.6 cm`; 10 537 of 56 862 two-value one-decimal sums have such a tail); `126.85` → `126.85 cm` (piece `126.9 cm`); a
+  list value on a non-parts line draws one number per entry (piece: their sum, LC5(c)); units are a hardcoded list, not
+  the field's `unit_lengths_dmm`. Authority: §5 SV.2 ("through the same label code as a piece (`cm_label`, …)"), 08E
+  VA-D14. Fix: `place::label_for` (single), `cm_text` per entry (parts), `place::sum_value` + `cm_text` (sum; Missing →
+  the sum's name), lengths from `place::unit_lengths`; the name when no sample. C16 gains a sum whose float total has a
+  tail. Files: `crates/research/src/illustrator/setup.rs`, `crates/research/tests/engine/va3a_setup_reads.rs`.
+- **F3 (B1) — a failed example's reason is a debug dump.** `example_finish` stores `Error::InvalidData(format!("the
+  style call failed: {other:?}")).to_string()`: `invalid_data: the style call failed: <Debug of GatewayOutcome>`, shown
+  after `The example drawing could not be made: ` (§4.9). Authority: §5 EX.4 ("`failed` with the gateway's text"). Fix:
+  map the outcome as `run.rs` `refused` maps a piece's (NotDetermined → its text; RunFailed → its text without
+  `style failed: `; HoldOffline → `offline`; cost stops → `cost limit`), and store an error's message without the
+  `invalid_*: ` code. C7(d) asserts reason = `rate limited`. Files: `setup.rs`, `crates/research/tests/engine/
+  va3a_example.rs`.
+- **F4 (B2) — C7(b) cannot fail on the long-edge bound.** Its example photo is the 1024 × 1024 fixture, so the
+  downscale branch never runs; a `finish` that sent the photo full-size passes. Authority: VA3a·C7(b), EX.4, flow §5 B2.
+  Fix: derive the example photo at run time with a long edge > 1536 (e.g. the fixture scaled to 2048) and assert the
+  sent image's long edge is 1536. Files: `crates/research/tests/engine/va3a_example.rs`.
+
+**Notes** (12, `docs/implementation/backlog_settings/VA3a_views_backend.md`): `across_height_of` needs both drawn ends on
+one pixel row (hand-drawn Across gaps fall back to 0.5); OE leaves legacy `parts` lines `none`; `rule_for`/`line_move`
+use the Original's shot in a set; As published draws every line `Origin::Human` (legacy Across gaps at the measured
+row; a parts line's numbers stacked at one place); `view_line_move` renames a parts line's part and drops
+direction/flip; a refused Redraw replaces a ready drawing; drafts' `created_at` 0; C10(c)/C5(c)/C4(a) test gaps; C3(a)'s
+row gives normalised SpotMap values; `rule_for` without a ready example answers `NotFound` not §4.9's text; command-side
+logic in `view_line_move`.
