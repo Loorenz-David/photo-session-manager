@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR31 — The phone reads one client (changelog E14, third amendment; book 11 rule 7 "All of the window's data, one understanding": "The phone's page does the same with its own client")
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-09, codex (run on Claude Opus 5.5): U1 the phone's own client and its session view 2ee630ce, U2 Sessions screen and searches kept, new item never kept, the phone's read guard 5d672cf8; closing gate green; handoff `handoffs/implementer/handoff_CR31_phone_reads_one_client_implement_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -176,3 +176,27 @@ On the work Mac and the phone.
    when it reconnects.
 
 ## Review log
+
+### 2026-12-09 — implement r1 (implementer, Claude Opus 5.5 in the codex slot)
+- **Built.** U1: `phone/query.ts` (`createPhoneClient` with QC1's settings, `phoneClient`/`resetPhoneClient`,
+  `usePhoneQuery`, `pk`, `SEARCH_GC_MS`); `SessionSync` reads through `readPhoneSession` (a `fetchQuery` of
+  `pk.session()` with `staleTime: 0`, its function keeping through `keepNewerSession`); `SessionSync` is now a subclass
+  whose `opened()` calls `forgetPhoneSession()` before rule 5's read; `PhoneApp` publishes the reducer's fold to
+  `pk.shown()` at each render that changes it and uses the value read back as `view`; `main.tsx` adds the provider;
+  `helpers.ts` resets the client after each test. U2: the Sessions screen reads page 1 through
+  `usePhoneQuery(phoneReads.sessionsPage(token, 1))` with `refetchOnMount: 'always'` (SY3's "one more" kept for the
+  `session` stamp), "Show more" pages through `fetchQuery` of `pk.sessionsPage(n)`, the sessions and items searches
+  through `pk.search(kind, q)` after the 75 ms debounce; the shop search and `newItem` as before. `readGuard.ts`:
+  `PHONE_CLASSES`, `PHONE_ALLOW` (empty), `classifyPhone`, `phoneReadsAround`, `phoneWatched`. Guide 02 and 04.
+- **Assumptions.** (1) A search key is read again whenever its text is searched again (`staleTime: 0` on the search
+  hooks): the kept answer shows at once while the read is out (row C6(a) "with the read pending"). (2) A read cancelled
+  because a socket open forgot the kept view writes nothing and answers what the replacing read answers (no extra
+  read). (3) Pages after the first ("Show more") are fetched into their keys but appended in the screen's own state;
+  they are dropped when page 1's answer changes. (4) `phoneReads.fields` exists for `pk.fields(s)`, unused by a screen
+  (as `sessionFields` was). (5) The shown session is written to the client during `PhoneApp`'s render (idempotent; no
+  observer of `pk.shown()` exists, so no React update in render) rather than in an effect, so no screen lags one
+  render behind the reducer.
+- **Deviations.** None from the plan. No existing phone test needed re-deriving (the Sessions screen test that the plan
+  expected might need it still passes unchanged). The full Rust suite ran twice (a second invocation to list only
+  non-ok result lines), both green.
+
