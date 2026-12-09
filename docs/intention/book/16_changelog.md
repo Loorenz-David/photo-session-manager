@@ -789,3 +789,11 @@ or Across (gap lines Across by default, at the middle of the opening, existing g
 recomposed without a call); sum lines (two or more dimensions, e.g. Width + Extensions) replace the parts line's total
 (existing totals become a sum line of the list alone). The view-setup assistant the owner proposed is shaped as its
 own chapter. Added to the E13 round as CR36, after CR35.
+
+E20. **2026-12-09 — Owner: the view assistant and the Settings kit (draft)** (new chapter 08E). The owner proposed
+replacing the line editor's settings with an assistant: the owner draws lines on an example drawing, a setup agent
+works out what each measures, asks when unsure and writes the view's setup, which a drawing agent follows on new
+pieces. A live test (drawing by example, 24/24 lines found on four drawings, across item types) supported it. The owner
+designed it in Claude Design as the first page of a Settings redesign (full-window pages, a shared kit, an app-wide
+assistant); adaptations: shot pickers show the shot's photo, the canvas can show the selected shot. UI by Fable.
+DRAFT with three owner cards.
