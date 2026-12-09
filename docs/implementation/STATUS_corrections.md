@@ -293,3 +293,13 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
 - Resumed after the pause: CR27 APPROVED (4fa8730b); CR28 implement r1 BLOCKED on C11(a)'s bound under a held store → orchestrator amended the row (bound dropped; pairing check from memory → `backlog_corrections/CR28_…`), RESUME=1 → APPROVED (r2); CR29 APPROVED; CR30 re-review r2 MUST (test-only race CR30-R2-B4) → FIX2_AUTHORISED → APPROVED (r3); CR31 APPROVED (3ab1dcc4).
 - All seven E13/E14 milestones approved. Branch pushed; **PR #39** to main (not merged; waits for the owner). Signed release built for the work Mac (see the zip on the Desktop).
 - Narratives of IC4 and CR27 relayed in the conversation; CR28–CR31 relayed in the morning report.
+
+### E15/E16 (2026-12-09 morning)
+- **E15 (book 11 "The app's database stays fast as it grows"):** the jobs table had no index and was never cleared; three
+  job workers poll it every 50 ms under the store mutex (8 ms an ask at a year's 400k rows). CR32_database_stays_fast
+  APPROVED (76c65275; review r1 B1 → fix r2 → APPROVED_WITH_NOTES; notes in `backlog_corrections/CR32_…`).
+- **E16 (08D §18):** the work Mac's start-up (07:33 UTC) drew eight drawings for four older sessions of newly set-up
+  types; three published ones showed "changed after publishing · edited in the app" (T2-201126, T3-201126,
+  Ch9-011226). CR33_published_not_drawn APPROVED (fd8f90ff; r1 APPROVED_WITH_NOTES).
+- Zip `~/Desktop/Session Manager.zip` = build fd8f90ff5f6e (step 4 dyld workaround: build id via `strings`, codesign
+  verified, `--package`). Owner to try on the work Mac: `db.size` / `db.cleared` lines; `illustrator.skipped … reason=published`.
