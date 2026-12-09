@@ -752,3 +752,10 @@ read. Finding a photo by its file reads the whole photos table. Decided ("let's 
 migration and a suite check on every query's plan; finished and failed jobs cleared after two weeks, keeping those still
 needed; a render retry reuses its row; `PRAGMA optimize` and `synchronous=NORMAL`; the jobs table's size logged. Added to
 the E13 round as CR32, after CR31.
+
+E16. **2026-12-09 — Owner: published sessions are not drawn on their own** (08D §18). The work Mac's log showed the
+illustrator's start-up scan ordering eight drawings for four older sessions of types newly set up for drawings, three
+of them published; each delivered drawing marked its session "changed after publishing" and the note said only "edited
+in the app". Decided: the automatic trigger never starts a drawing for a published session (Draw, Redraw and Send back
+still do); the changed note names drawings in their own line ("New dimension drawing", "Dimension drawing redrawn").
+Added to the E13 round as CR33, after CR32.

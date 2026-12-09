@@ -451,7 +451,32 @@ The owner used the illustrator on real sessions (export `research-export-2026120
    and the person picks the one to place; the picked line is highlighted on the drawing and is the only one a click or
    drag changes. Done stores every line that changed, as today.
 
+## 18. Published sessions are not drawn on their own (owner 2026-12-09, changelog E16)
+
+Found on the work Mac (log 2026-12-09): the day after the owner set up drawings for tables and chairs, the app's start
+(first scan, §6 step 1, DI5.2 "on the first turn every session") ordered eight new drawings for four older sessions of
+those types that had never been drawn (T1, T2, T3 of 20 Nov, Ch9 of 1 Dec), three of them already published. Each
+delivered drawing marked its published session "changed after publishing" (§10, last bullet), and the session's note
+said only "edited in the app", so the owner could not tell what had changed. Decided:
+
+1. **The automatic trigger never starts a drawing for a published session.** A session that has been published (its
+   last publish confirmed, whatever changed since) gets no automatic run: not at a photo's arrival, not at the start-up
+   scan, not after its quiet time. The automatic line and value redraws of a drawing it already has (no call, §6) go on
+   as today. The photographer can still press **Draw**, **Redraw** or **Send back** on a published session; those runs
+   are theirs, and their delivered drawing marks the session changed after publishing as today (§10).
+2. **The note names the drawing.** A session changed after publishing because of its drawings says so in its own line,
+   **"New dimension drawing"** (or "n new dimension drawings"), next to the existing lines for new photos, Capture One
+   edits and edits in the app; a drawing no longer counts as "edited in the app". A value change that redraws a
+   published drawing says "Dimension drawing redrawn".
+
+Nothing here changes what is published, nor the drawings already delivered: the sessions marked by the start-up of
+2026-12-09 keep their mark until they are published again, and their note keeps saying "edited in the app" (those
+records do not say they came from a drawing).
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E16 (2026-12-09, owner after a start-up drew published sessions).** §18: the automatic trigger never starts a
+  drawing for a published session (Draw, Redraw and Send back still do); a session changed after publishing by its
+  drawings says "New dimension drawing" in its own line instead of "edited in the app".
 - **E13 (2026-12-08, owner after the second use).** §17: the piece is chosen by the shot's framing (nearest its centre),
   and the photographer can tap the piece on the photo to redraw from it (defect: a larger foreground stool was drawn
   instead of the table); drawings open together with the session's photos; Place points lists the view's lines by
