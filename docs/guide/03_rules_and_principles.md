@@ -183,9 +183,36 @@ The source-link write is triggered only by a click in the app's own search page.
   writes): one action at a time per subject, in the order made, each with its request id; never awaited by the UI. A
   newer action replacing an unsent older one on the same thing (a photo's framing, a card's presets, a label, an
   order) withdraws it (IA12). A new photographer action follows `05_working.md` "How to make an action instant".
-- **Opening a session reads only what changed (CR22 IA8).** A session read before in this run shows its remembered
-  views at once and is read only when a higher revision was signalled for it; starting a session awaits only local
-  steps (a linked item's shop read only where the properties step needs it, SH1).
+- **Opening a session reads only what changed (CR22 IA8; since CR29 through the window's client).** A session read
+  before in this run shows its kept views at once and is read only when a higher revision was signalled for it;
+  starting a session awaits only local steps (a linked item's shop read only where the properties step needs it, SH1).
+
+## Fast data, one understanding (book `11` "Instant actions, one standard" rule 7; changelog E14; `master_plan_corrections.md` §5 ML, OW, KV, KS, QC; CR28–CR31)
+Reads are the other half of the instant standard: actions show at the tap (above), data shows at once.
+- **The window reads only through `apps/desktop/src/lib/query`** (`useWindowQuery(reads.x(…))`, `keptOrRead`,
+  `freshRead`); the phone page only through `phone/query.ts`. No screen keeps its own copy of the app's data, calls a
+  READ service in a `useEffect`, or uses `usePageData` (retired). Two parts showing the same thing read the same key, so
+  they cannot disagree. `cr30_read_guard` (and its phone half) fails the suite otherwise; an exception is an `ALLOW`
+  entry with its reason.
+- **A change reaches the screens only through the change messages** (`AppEvent` → `lib/query/bridge.ts`, subscribed
+  once per window): a new piece of data that can change has a message (or rides a session's revision) and a bridge
+  entry for its keys. A screen never polls for something the Mac can announce; what the Mac cannot announce (listed in
+  `bridge.ts`) is read again when its screen opens.
+- **An older answer never replaces a newer one** (`lib/query/revisions.ts`: `keepNewer`, `revisioned`); the phone starts
+  over on a reconnect to a relaunched Mac (QC9).
+- **An action's shown result is published, never written over a kept answer** (`publishShown` / `useShown`, QC5);
+  a write's own answer updates its keys (`writeAnswer`) or invalidates them (`writeChanged`). Nothing read from the
+  client is used to write (KS5).
+- **Never hold the app's data across a slow step** (Capture One, the camera, the shop, the network, an AI call): read
+  what you need, release the connection, then do the slow step. `store.held_across` in the log is a defect (OW4); a
+  screen's view is built under one connection use (OW1).
+- **Every unpublished session is kept ready in Rust** (`crates/integrations/src/kept.rs`, `AppHandles.kept`): the Mac's
+  open and the phone answer from it; a new per-session view the screens open on joins it (KV) and is marked stale by
+  the hub's change messages. Nothing kept is used to write (KV6).
+- **Measured:** a new screen writes `screen.shown` and its reads `view.read` (`05_working.md` log table), so a slow one is
+  found from the log, not guessed.
+- Never instant (IA10) still holds: publishing, research runs, the capture, Capture One's own work, the shop, AI calls
+  keep showing their real progress.
 - **One set of actions for the Mac and the phone (book 10J LV-D26 (7), changelog D32; CR23–CR24).** An action both
   screens offer lives once, Tauri-free, in `psm_integrations` (sessions: `session_actions` — search, open, leave,
   finish, start); the Mac's Tauri command and the phone's route are thin callers of the same function, with the same

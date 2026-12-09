@@ -249,6 +249,35 @@ Check: `npx vitest run src/lib/query/__tests__/cr30_read_guard.test.ts`.
 renders, masters); the shop's reads and writes (SH1's read before the properties step); AI calls; deleting a session;
 Settings saves other than the template editor. They keep showing their real progress.
 
+### How to add a capability on the fast system (E14; CR28–CR31; rules: `03_rules_and_principles.md` §Fast data)
+A new screen, panel or piece of data uses the same system; do not build a cache, a poll or a store of its own.
+1. **Rust — the read.** A command (`apps/desktop/src-tauri/src/commands/`, thin, `spawn_blocking`) over a service in
+   `psm_integrations` / `psm_core`. Build the answer under **one** connection use (a store transaction, OW1); never call
+   Capture One, the camera, the shop, the network or an AI while holding it (OW4). Log it through `views.rs`
+   (`view.read kind=<new kind>`) if a screen opens on it.
+2. **Rust — the change.** Whatever changes the data emits an `AppEvent` (or raises the session's revision, IA4) that
+   `TauriEvents` forwards; per-session data the screens open on joins the kept views (`kept.rs`, marked stale by the
+   hub; KV), so the Mac and the phone answer from memory.
+3. **Bindings:** `cargo test -p psm-desktop export_bindings`; the service function in `apps/desktop/src/services/<area>.ts`.
+4. **Client — key and read:** a builder in `lib/query/keys.ts` (`qk.<name>(…)`), its query options in `lib/query/reads.ts`
+   (`reads.<name>(…)`: a revisioned view uses `revisioned`), and the service function filed `READ` in
+   `lib/query/readGuard.ts` `CLASSES` (every new service export gets exactly one class).
+5. **Client — the change:** one entry in `lib/query/bridge.ts` mapping the message to the keys it refreshes
+   (`setQueryData` when the message carries the data, else invalidate). If the Mac cannot announce it, say so in
+   `bridge.ts` and read again when the screen opens.
+6. **The screen:** `const { data } = useWindowQuery(reads.<name>(…))` — shows the kept answer at once and refreshes
+   in the background; `keptOrRead` / `freshRead` outside React; `prefetchSession`-style prefetch where the next screen is
+   likely. First visit: show what you have in place ("Loading …"), never an empty dialog.
+7. **Writes:** a photographer action goes through its lane and the instant layer (§How to make an action instant),
+   publishing its shown result with `publishShown`; a save's answer goes in with `writeAnswer(key, answer)` or
+   `writeChanged(key)`.
+8. **The screen's time:** report `screen.shown` (command `screen_shown`) when its data shows.
+9. **Tests (vitest):** each test gets a fresh client (`resetWindowClient()` through the shared setup); assert the kept
+   answer shows before a new read, and that the change message updates a screen not on view. Run
+   `npx vitest run src/lib/query/__tests__/cr30_read_guard.test.ts`.
+On the phone: the same steps with `phone/query.ts` (its keys, its reads, its guard list `PHONE_CLASSES`) and the phone's
+change channel; never keep what must be fresh per request (a new item's SKU).
+
 ### How to read a freeze (CR12 DF4)
 Every hop reports, per 10-s window, its longest gap between two frames and how many gaps were ≥ 400 ms. A gap counts in
 the window of the frame that ends it (the frame before may be in the previous window), so a freeze across two windows
