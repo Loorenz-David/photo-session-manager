@@ -132,6 +132,7 @@ fn condition_of(input: ConditionInput, definition: &Definition) -> Result<Condit
         }
         CoreType::Integer
         | CoreType::Decimal
+        | CoreType::DecimalList
         | CoreType::Rating
         | CoreType::Dimension
         | CoreType::Weight

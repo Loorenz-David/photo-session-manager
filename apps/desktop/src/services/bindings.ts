@@ -1335,10 +1335,10 @@ export type ConversationsSettingsPatchDto_Serialize = {
 	banner: boolean | null,
 };
 
-/**  One definition. `core_type` is one of the 18 core types (ch08); `validations` is JSON text. */
+/**  One definition. `core_type` is one of the 19 core types (ch08); `validations` is JSON text. */
 export type DefinitionDto = DefinitionDto_Serialize | DefinitionDto_Deserialize;
 
-/**  One definition. `core_type` is one of the 18 core types (ch08); `validations` is JSON text. */
+/**  One definition. `core_type` is one of the 19 core types (ch08); `validations` is JSON text. */
 export type DefinitionDto_Deserialize = {
 	integration: string,
 	key: string,
@@ -1351,7 +1351,7 @@ export type DefinitionDto_Deserialize = {
 	writable: boolean,
 };
 
-/**  One definition. `core_type` is one of the 18 core types (ch08); `validations` is JSON text. */
+/**  One definition. `core_type` is one of the 19 core types (ch08); `validations` is JSON text. */
 export type DefinitionDto_Serialize = {
 	integration: string,
 	key: string,

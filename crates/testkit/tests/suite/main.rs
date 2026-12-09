@@ -47,6 +47,7 @@ mod cr32_clearing;
 mod cr32_housekeeping;
 mod cr32_indexes;
 mod cr32_query_plans;
+mod cr34_decimal_list;
 mod cr5_live_measurements;
 mod cr6_live;
 mod cr7_frame_position;

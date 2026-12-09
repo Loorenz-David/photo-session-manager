@@ -5,7 +5,10 @@ use std::collections::BTreeSet;
 use serde_json::Value as Json;
 
 use crate::domain::attribute::{CoreType, Definition};
-use crate::mechanisms::{name_key::name_key, values::canonical_json};
+use crate::mechanisms::{
+    name_key::name_key,
+    values::{canonical_decimal, canonical_json},
+};
 
 pub fn same(definition: &Definition, a: &Json, b: &Json) -> bool {
     match definition.core_type {
@@ -34,6 +37,20 @@ pub fn same(definition: &Definition, a: &Json, b: &Json) -> bool {
             }
         }
         CoreType::Dimension | CoreType::Weight => same_measurement(definition, a, b),
+        // LC1 (g): the same entries as decimals, in the same order and count.
+        CoreType::DecimalList => {
+            let entries = |value: &Json| -> Option<Vec<String>> {
+                value
+                    .as_array()?
+                    .iter()
+                    .map(|v| canonical_decimal(v.as_str()?))
+                    .collect()
+            };
+            match (entries(a), entries(b)) {
+                (Some(a), Some(b)) => a == b,
+                _ => false,
+            }
+        }
         _ => canonical_json(a) == canonical_json(b),
     }
 }

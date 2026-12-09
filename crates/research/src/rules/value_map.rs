@@ -265,9 +265,14 @@ pub fn map_output(definition: &Definition, output: &Json) -> Mapped {
             Some(text) => stored(definition, Json::from(text.trim()), Vec::new()),
             None => fail("the answer is not text"),
         },
-        T::Tags | T::RichText | T::Money | T::Rating | T::MediaList | T::Reference => {
-            fail("research does not fill this kind of field")
-        }
+        // LC1 (k): a list of decimals is never filled by AI.
+        T::Tags
+        | T::RichText
+        | T::Money
+        | T::Rating
+        | T::MediaList
+        | T::Reference
+        | T::DecimalList => fail("research does not fill this kind of field"),
     }
 }
 

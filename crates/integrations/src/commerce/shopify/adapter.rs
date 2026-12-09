@@ -688,6 +688,17 @@ impl ShopifyAdapter {
                     .unwrap_or(Json::Null)
             };
             json!({ "min": bound("scale_min"), "max": bound("scale_max") })
+        } else if core_type == CoreType::DecimalList {
+            // LC1 (c): the shop's per-entry `min` / `max`, each only when the shop has it.
+            let mut bounds = serde_json::Map::new();
+            for name in ["min", "max"] {
+                if let Some(bound) =
+                    type_map::validation(&node.validations, name).and_then(canonical_decimal)
+                {
+                    bounds.insert(name.to_owned(), Json::from(bound));
+                }
+            }
+            Json::Object(bounds)
         } else {
             json!({})
         };

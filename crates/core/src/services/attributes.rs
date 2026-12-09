@@ -381,11 +381,11 @@ fn is_empty_json(value: &Json) -> bool {
 }
 
 /// Kinds that never take a default or a saved value: the damage report is per session, a
-/// reference is never written (MC-9).
+/// reference is never written (MC-9), a list of decimals is per piece (LC1 (i)).
 fn takes_no_default(definition: &Definition) -> bool {
     matches!(
         definition.core_type,
-        CoreType::MediaList | CoreType::Reference
+        CoreType::MediaList | CoreType::Reference | CoreType::DecimalList
     ) || definition.key == PRODUCT_TITLE
 }
 

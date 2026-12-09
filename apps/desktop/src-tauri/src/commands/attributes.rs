@@ -51,7 +51,7 @@ impl From<AttributeGroup> for AttributeGroupDto {
     }
 }
 
-/// One definition. `core_type` is one of the 18 core types (ch08); `validations` is JSON text.
+/// One definition. `core_type` is one of the 19 core types (ch08); `validations` is JSON text.
 #[derive(Serialize, Type)]
 pub struct DefinitionDto {
     pub integration: String,

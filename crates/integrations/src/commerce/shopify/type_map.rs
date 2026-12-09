@@ -99,6 +99,8 @@ pub fn to_core(platform_type: &str, validations: &Json, access: &Json) -> (CoreT
         "rich_text_field" => CoreType::RichText,
         "number_integer" => CoreType::Integer,
         "number_decimal" => CoreType::Decimal,
+        // LC1 (b): the one list of numbers the app edits; other `list.*` stay references.
+        "list.number_decimal" => CoreType::DecimalList,
         "dimension" | "volume" => CoreType::Dimension,
         "weight" => CoreType::Weight,
         "boolean" => CoreType::Boolean,
@@ -232,6 +234,21 @@ pub fn from_platform_string(core_type: CoreType, platform_type: &str, s: &str) -
             Some(list @ Json::Array(_)) => list,
             _ => json!({ "verbatim": s }),
         },
+        // LC1 (d): strings kept as they are, numbers as their decimal text; anything else (or
+        // not an array) is the whole value verbatim.
+        CoreType::DecimalList => match parsed() {
+            Some(Json::Array(items)) => items
+                .iter()
+                .map(|item| match item {
+                    Json::String(text) => Some(Json::from(text.clone())),
+                    Json::Number(n) => Some(Json::from(n.to_string())),
+                    _ => None,
+                })
+                .collect::<Option<Vec<Json>>>()
+                .map(Json::Array)
+                .unwrap_or_else(|| json!({ "verbatim": s })),
+            _ => json!({ "verbatim": s }),
+        },
     }
 }
 
@@ -282,7 +299,10 @@ pub fn to_platform_string(core_type: CoreType, canonical: &Json) -> String {
             "currency_code": canonical.get("currency").map(str_of).unwrap_or_default(),
         })
         .to_string(),
-        CoreType::Tags | CoreType::MultiChoice | CoreType::MediaList => canonical.to_string(),
+        // LC1 (f): a JSON array of decimal strings, in order, duplicates kept.
+        CoreType::Tags | CoreType::MultiChoice | CoreType::MediaList | CoreType::DecimalList => {
+            canonical.to_string()
+        }
     }
 }
 
@@ -458,5 +478,98 @@ mod tests {
             to_platform_string(CoreType::RichText, &json!("a\n\nb")),
             r#"{"children":[{"children":[{"type":"text","value":"a"}],"type":"paragraph"},{"children":[{"type":"text","value":"b"}],"type":"paragraph"}],"type":"root"}"#
         );
+    }
+
+    // ---------------------------------------------------------------- CR34 LC1: list.number_decimal
+
+    const MIN_ZERO: &str = r#"[{"name":"min","value":"0.0"}]"#;
+
+    #[test]
+    fn cr34_c1a_list_number_decimal_is_a_writable_decimal_list() {
+        assert_eq!(
+            to_core("list.number_decimal", &access(MIN_ZERO), &access(RW)),
+            (CoreType::DecimalList, true)
+        );
+    }
+
+    #[test]
+    fn cr34_c1b_access_decides_writability() {
+        assert_eq!(
+            to_core(
+                "list.number_decimal",
+                &access(MIN_ZERO),
+                &access(r#"{"admin":"MERCHANT_READ_WRITE"}"#)
+            ),
+            (CoreType::DecimalList, false)
+        );
+    }
+
+    #[test]
+    fn cr34_c1c_other_number_lists_stay_references() {
+        for t in ["list.number_integer", "list.dimension"] {
+            assert_eq!(
+                to_core(t, &json!([]), &access(RW)),
+                (CoreType::Reference, false),
+                "{t}"
+            );
+        }
+    }
+
+    #[test]
+    fn cr34_c1d_from_the_shop() {
+        let read = |s: &str| from_platform_string(CoreType::DecimalList, "list.number_decimal", s);
+        assert_eq!(
+            read(r#"["25.0","25.0","25.0"]"#),
+            json!(["25.0", "25.0", "25.0"])
+        );
+        assert_eq!(read("[25.5,30]"), json!(["25.5", "30"]));
+        assert_eq!(read("oops"), json!({"verbatim": "oops"}));
+    }
+
+    #[test]
+    fn cr34_c1e_to_the_shop() {
+        assert_eq!(
+            to_platform_string(CoreType::DecimalList, &json!(["25", "25"])),
+            r#"["25","25"]"#
+        );
+    }
+
+    #[test]
+    fn cr34_c2e_round_trip_is_the_identity() {
+        use psm_core::domain::attribute::{AttributeGroup, Definition};
+        use psm_core::mechanisms::values::canonicalize;
+        let definition = Definition {
+            integration: "shopify".into(),
+            key: "measurements.extensions".into(),
+            label: "Extensions".into(),
+            core_type: CoreType::DecimalList,
+            choices: vec![],
+            validations: json!({"min": "0"}),
+            group: AttributeGroup::Details,
+            description: None,
+            writable: true,
+        };
+        let canon = |raw: Json| {
+            canonicalize(CoreType::DecimalList, &definition, raw)
+                .expect("canonical")
+                .0
+        };
+        let first = canon(from_platform_string(
+            CoreType::DecimalList,
+            "list.number_decimal",
+            r#"["25.0","25.0"]"#,
+        ));
+        assert_eq!(first, r#"["25","25"]"#);
+        let sent = to_platform_string(
+            CoreType::DecimalList,
+            &serde_json::from_str(&first).expect("json"),
+        );
+        assert_eq!(sent, r#"["25","25"]"#);
+        let second = canon(from_platform_string(
+            CoreType::DecimalList,
+            "list.number_decimal",
+            &sent,
+        ));
+        assert_eq!(second, first);
     }
 }
