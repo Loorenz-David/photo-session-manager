@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR33 — Published sessions are not drawn on their own (changelog E16; book `08D` §18 rules 1–2)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-09, codex: implement r1 run on Claude Opus; U1 68daa2ce, U2 5ca8383a; closing gate green; handoff `handoffs/implementer/handoff_CR33_published_not_drawn_implement_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -263,3 +263,30 @@ On the work Mac, with its real data.
 4. On an unpublished session, a new photo in a view's shot is drawn on its own as before.
 
 ## Review log
+
+### 2026-12-09 — implement r1 (actor: codex runner; session run by Claude Opus)
+**Built.** U1 (68daa2ce): `SESSION_CHANGE_DRAWING` / `SESSION_CHANGE_DRAWING_REDRAWN` and `PublishedChanges.{new_drawings,
+drawings_redrawn}` (core); `research::store::DrawingChange { Delivered, Redrawn }` as a required argument of
+`put_illustration`, the kind bound as `?3` (run result → `Delivered`; `store_redrawn`, `mark_out_of_date`,
+`set_approved`, `illustration_remove`, Use other attempt's approval clear → `Redrawn`); `published_changes` counts
+`drawing` and sees `drawing_redrawn` (`kind=?3 AND seq>?2`, constants as parameters); `session_published`,
+`IllustratorLive.skipped_published`, `redraw_lines(…, may_queue) -> (changed, withheld)`; `scan_session` reads
+publishing once after `session_guide`, passes `auto && !published`, and for a published session drops its timers,
+queues nothing, and logs `illustrator.skipped session=<id> reason=published` once per service life when a candidate or a
+place run was withheld (nothing with `auto` off). Tests: `engine/cr33_published.rs` (C1, C2(a), C2(c), C3, C4) and
+`cr33_c2b_published_line_change_withholds_the_place_run` in `ic2_sets.rs`; `id4_c12a` re-derived (counts
+`drawing_redrawn`). U2 (5ca8383a): `PublishedChangesResponse` fields + `From`; `bindings.ts` regenerated; `changeReasons`
+words (§6 v19, in order); `cr33_drawing_reasons.test.tsx` (C5, C6); `a10_changed_after_publish`'s `none` constant;
+guides 01–05.
+**Assumptions.** (1) `illustrator_settings()` is read once at the top of `scan_session` (was read after the redraws and
+again inside `redraw_lines`); same values within a turn. (2) The skip line needs `auto` on: with `auto` off the
+candidates are not queued anyway, so nothing is withheld for being published (PD1 (f)).
+**Deviations.** (1) C3(b): the style fake answers `tampered()` (Front with a leg erased) instead of `tweaked(…)`: the
+tweaked pixel (0,0) is cleared as background, so the WebP was byte-identical and no change was recorded. (2) C4(d): the
+fixture's photo arrival and drop already write `arrival` and `app` rows (A10 records them on any session), so the row
+asserts no row was added by the delivery and the redraw (rows equal to those before the delivery, none of kind
+`drawing`/`drawing_redrawn`), with `change_seq` and `changes = None` as written. (3) C2(b): in ic2's fixture the line
+change's recompose is byte-identical (the only new line is the unanswered spot, left unplaced), so PD2 (a) correctly
+writes no row; the test keeps every other assertion on the line change and asserts `drawings_redrawn` after the next
+value change (Depth 42 → 60, the step of `ic2_c7c_auto_off_…`), still with no run and no spots call.
+
