@@ -12,6 +12,7 @@ mod cr17_shop_read;
 mod cr17_writer_rules;
 mod cr1_spending;
 mod cr33_published;
+mod cr34_lengths;
 mod cr3_evidence;
 mod cr3_mentions;
 mod cr4_ledger;

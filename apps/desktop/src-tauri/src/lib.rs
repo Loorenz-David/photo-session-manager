@@ -3401,6 +3401,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::dimension_guide::dimension_guide_fields,
         commands::dimension_guide::dimension_guide_dimension_add,
         commands::dimension_guide::dimension_guide_dimension_update,
+        commands::dimension_guide::dimension_guide_dimension_field,
+        commands::dimension_guide::dimension_guide_set_dimension_field,
         commands::dimension_guide::dimension_guide_dimension_usage,
         commands::dimension_guide::dimension_guide_dimension_remove,
         commands::dimension_guide::dimension_guide_dimensions_reorder,

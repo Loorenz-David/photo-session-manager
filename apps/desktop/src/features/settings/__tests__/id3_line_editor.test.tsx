@@ -26,10 +26,10 @@ import { DimensionsSection } from '../DimensionsSection';
 
 const TYPE = 'Dining chairs';
 const FIELDS = [
-  { key: 'custom.width', label: 'Width', unit_names: '{}' },
-  { key: 'custom.leg_gap', label: 'Leg gap', unit_names: '{}' },
-  { key: 'custom.seat_width', label: 'Seat width', unit_names: '{}' },
-  { key: 'custom.seat_height', label: 'Seat height', unit_names: '{}' },
+  { key: 'custom.width', label: 'Width', unit_names: '{}', core_type: 'dimension' },
+  { key: 'custom.leg_gap', label: 'Leg gap', unit_names: '{}', core_type: 'dimension' },
+  { key: 'custom.seat_width', label: 'Seat width', unit_names: '{}', core_type: 'dimension' },
+  { key: 'custom.seat_height', label: 'Seat height', unit_names: '{}', core_type: 'dimension' },
 ];
 const container = (id: number, shoot_no: number, example_path: string | null = null) => ({
   id, final_no: shoot_no, shoot_no, example_file: example_path ? 'x.jpg' : null, example_path,

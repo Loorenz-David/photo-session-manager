@@ -61,9 +61,9 @@ import { SettingsPage } from '../SettingsPage';
 
 const TYPE = 'Dining tables';
 const FIELDS = [
-  { key: 'custom.width', label: 'Width Dimension', unit_names: '{}' },
-  { key: 'custom.height', label: 'Height Dimension', unit_names: '{}' },
-  { key: 'custom.seat_height', label: 'Seat height field', unit_names: '{}' },
+  { key: 'custom.width', label: 'Width Dimension', unit_names: '{}', core_type: 'dimension' },
+  { key: 'custom.height', label: 'Height Dimension', unit_names: '{}', core_type: 'dimension' },
+  { key: 'custom.seat_height', label: 'Seat height field', unit_names: '{}', core_type: 'dimension' },
 ];
 const container = (id: number, shoot_no: number) => ({
   id, final_no: shoot_no, shoot_no, example_file: null, example_path: null,

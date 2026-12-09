@@ -229,6 +229,13 @@ export const commands = {
 	dimensionGuideFields: () => typedError<DimensionFieldDto[], CommandError>(__TAURI_INVOKE("dimension_guide_fields")),
 	dimensionGuideDimensionAdd: (itemType: string, attributeKey: string) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_dimension_add", { itemType, attributeKey })),
 	dimensionGuideDimensionUpdate: (id: CommandId, label: string | null, hint: string | null, required: boolean) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_dimension_update", { id, label, hint, required })),
+	/**
+	 *  LC4 (CR34): the dimension shows another field; everything else of it stays, no drawing is
+	 *  redrawn by the change itself.
+	 */
+	dimensionGuideDimensionField: (id: CommandId, attributeKey: string) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_dimension_field", { id, attributeKey })),
+	/**  LC4 (CR34): a set's own dimension shows another field. */
+	dimensionGuideSetDimensionField: (setId: CommandId, id: CommandId, attributeKey: string) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_dimension_field", { setId, id, attributeKey })),
 	/**  The names of the views whose lines use the dimension. */
 	dimensionGuideDimensionUsage: (id: CommandId) => typedError<string[], CommandError>(__TAURI_INVOKE("dimension_guide_dimension_usage", { id })),
 	dimensionGuideDimensionRemove: (id: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_dimension_remove", { id })),
@@ -1381,6 +1388,8 @@ export type DimensionFieldDto = {
 	label: string,
 	/**  The field's unit names (JSON text). */
 	unit_names: string,
+	/**  LC3 (a): `dimension`, `decimal` or `decimal_list`. */
+	core_type: string,
 };
 
 export type DimensionGuideDto = DimensionGuideDto_Serialize | DimensionGuideDto_Deserialize;

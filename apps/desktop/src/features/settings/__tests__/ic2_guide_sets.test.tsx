@@ -40,10 +40,10 @@ import { DimensionsSection } from '../DimensionsSection';
 const TYPE = 'Sideboards';
 const BASE = 2 ** 40;
 const FIELDS = [
-  { key: 'custom.height_dimension', label: 'Height Dimension', unit_names: '{}' },
-  { key: 'custom.width_dimension', label: 'Width Dimension', unit_names: '{}' },
-  { key: 'custom.depth_dimension', label: 'Depth Dimension', unit_names: '{}' },
-  { key: 'custom.extension_dimension', label: 'Extension Dimension', unit_names: '{}' },
+  { key: 'custom.height_dimension', label: 'Height Dimension', unit_names: '{}', core_type: 'dimension' },
+  { key: 'custom.width_dimension', label: 'Width Dimension', unit_names: '{}', core_type: 'dimension' },
+  { key: 'custom.depth_dimension', label: 'Depth Dimension', unit_names: '{}', core_type: 'dimension' },
+  { key: 'custom.extension_dimension', label: 'Extension Dimension', unit_names: '{}', core_type: 'dimension' },
 ];
 const container = (id: number, shoot_no: number) => ({
   id, final_no: shoot_no, shoot_no, example_file: null, example_path: `/t/ex${shoot_no}.jpg`,

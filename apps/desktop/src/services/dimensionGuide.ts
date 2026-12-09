@@ -24,6 +24,10 @@ export async function dimensionGuideDimensionAdd(itemType: string, attributeKey:
 export async function dimensionGuideDimensionUpdate(id: number, label: string | null, hint: string | null, required: boolean): Promise<DimensionGuide> {
   return unwrap(await commands.dimensionGuideDimensionUpdate(id, label, hint, required));
 }
+/** LC4 (CR34): the dimension shows another field; its lines, hint, required and order stay. */
+export async function dimensionGuideDimensionField(id: number, attributeKey: string): Promise<DimensionGuide> {
+  return unwrap(await commands.dimensionGuideDimensionField(id, attributeKey));
+}
 /** The names of the views whose lines use the dimension. */
 export async function dimensionGuideDimensionUsage(id: number): Promise<string[]> {
   return unwrap(await commands.dimensionGuideDimensionUsage(id));
@@ -75,6 +79,10 @@ export async function dimensionGuideSetRestore(setId: number, entity: GuideEntit
 }
 export async function dimensionGuideSetDimensionAdd(setId: number, attributeKey: string): Promise<GuideSetView> {
   return unwrap(await commands.dimensionGuideSetDimensionAdd(setId, attributeKey));
+}
+/** LC4 (CR34): a set's own dimension shows another field. */
+export async function dimensionGuideSetDimensionField(setId: number, id: number, attributeKey: string): Promise<GuideSetView> {
+  return unwrap(await commands.dimensionGuideSetDimensionField(setId, id, attributeKey));
 }
 export async function dimensionGuideSetViewAdd(setId: number, name: string, containerId: number | null, detailOf: number | null): Promise<GuideSetView> {
   return unwrap(await commands.dimensionGuideSetViewAdd(setId, name, containerId, detailOf));

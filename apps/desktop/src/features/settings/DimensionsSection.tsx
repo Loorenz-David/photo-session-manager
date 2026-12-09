@@ -10,8 +10,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ChoiceSelect } from '@/components/ui/select';
 import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
 import {
-  dimensionGuideDimensionAdd, dimensionGuideDimensionRemove, dimensionGuideDimensionUpdate,
-  dimensionGuideDimensionsReorder, dimensionGuideReferenceRemove, dimensionGuideSetDimensionAdd,
+  dimensionGuideDimensionAdd, dimensionGuideDimensionField, dimensionGuideDimensionRemove, dimensionGuideDimensionUpdate,
+  dimensionGuideDimensionsReorder, dimensionGuideReferenceRemove, dimensionGuideSetDimensionAdd, dimensionGuideSetDimensionField,
   dimensionGuideSetLeaveOut, dimensionGuideSetLineAdd, dimensionGuideSetLineSet, dimensionGuideSetRestore,
   dimensionGuideSetViewAdd, dimensionGuideSetViewUpdate, dimensionGuideViewAdd, dimensionGuideViewRemove,
   dimensionGuideViewUpdate, dimensionGuideViewsReorder, type DimensionField, type DimensionGuide, type GuideEntity, type GuideMark,
@@ -38,6 +38,27 @@ export function dimensionName(dimension: GuideDimension, fields: readonly Dimens
   return dimension.label?.trim() || fields.find(field => field.key === dimension.attribute_key)?.label || dimension.attribute_key;
 }
 
+/**
+ * LC8 (a) (CR34): the choices of a dimension's "Field" select: its current field and every eligible field no other
+ * dimension of the guide shows, in the fields' order (a current field the shop no longer has is listed by its key).
+ */
+export function fieldChoices(dimension: GuideDimension, others: readonly GuideDimension[], fields: readonly DimensionField[]) {
+  const taken = new Set(others.filter(d => d.id !== dimension.id).map(d => d.attribute_key));
+  const choices = fields.filter(f => f.key === dimension.attribute_key || !taken.has(f.key)).map(f => ({ value: f.key, label: f.label }));
+  return choices.some(c => c.value === dimension.attribute_key)
+    ? choices
+    : [{ value: dimension.attribute_key, label: dimension.attribute_key }, ...choices];
+}
+
+/** LC8 (a): the select that changes the field a dimension shows (its lines and everything else stay). */
+function FieldSelect({ dimension, name, others, fields, onField }: {
+  dimension: GuideDimension; name: string; others: readonly GuideDimension[]; fields: readonly DimensionField[]; onField: (key: string) => void;
+}) {
+  return <ChoiceSelect className="guide-row-field-select" aria-label={`Field of ${name}`} value={dimension.attribute_key}
+    choices={fieldChoices(dimension, others, fields)}
+    onValueChange={key => { if (key && key !== dimension.attribute_key) onField(key); }} />;
+}
+
 /** "Kept 4 Dec": the app's short date. */
 export function keptOn(ms: number): string {
   return `Kept ${new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
@@ -61,9 +82,9 @@ function MarkBadge({ mark }: { mark: GuideMark | null }) {
  * IC2 GS.9: a dimension of a set's guide. Its label and hint are the Original's (edited in the Original); × leaves it
  * out of the set (no confirmation), a left-out one is faded with Bring back.
  */
-function SetDimensionRow({ dimension, index, fields, mark, onLeaveOut, onBringBack }: {
+function SetDimensionRow({ dimension, index, fields, mark, onLeaveOut, onBringBack, others = [], onField }: {
   dimension: GuideDimension; index: number | null; fields: readonly DimensionField[]; mark: GuideMark | null;
-  onLeaveOut?: () => void; onBringBack?: () => void;
+  onLeaveOut?: () => void; onBringBack?: () => void; others?: readonly GuideDimension[]; onField?: (key: string) => void;
 }) {
   const name = dimensionName(dimension, fields);
   const field = fields.find(f => f.key === dimension.attribute_key);
@@ -75,6 +96,7 @@ function SetDimensionRow({ dimension, index, fields, mark, onLeaveOut, onBringBa
       <span className="guide-row-field">· {field?.label ?? dimension.attribute_key}</span>
       {dimension.field_missing && <span className="guide-row-missing" role="note">This field is not in the shop</span>}
     </span>
+    {onField && mark === 'added' && <FieldSelect dimension={dimension} name={name} others={others} fields={fields} onField={onField} />}
     <MarkBadge mark={mark} />
     {leftOut
       ? <Button type="button" variant="outline" size="sm" aria-label={`Bring back ${name}`} onClick={onBringBack}>Bring back</Button>
@@ -82,9 +104,9 @@ function SetDimensionRow({ dimension, index, fields, mark, onLeaveOut, onBringBa
   </li>;
 }
 
-function DimensionRow({ dimension, index, fields, onUpdate, onRemove }: {
-  dimension: GuideDimension; index: number; fields: readonly DimensionField[];
-  onUpdate: (label: string | null, hint: string | null, required: boolean) => void; onRemove: () => void;
+function DimensionRow({ dimension, index, fields, others, onUpdate, onField, onRemove }: {
+  dimension: GuideDimension; index: number; fields: readonly DimensionField[]; others: readonly GuideDimension[];
+  onUpdate: (label: string | null, hint: string | null, required: boolean) => void; onField: (key: string) => void; onRemove: () => void;
 }) {
   const sortable = useSortable({ id: dimension.id });
   const name = dimensionName(dimension, fields);
@@ -102,6 +124,7 @@ function DimensionRow({ dimension, index, fields, onUpdate, onRemove }: {
       <span className="guide-row-field">· {field?.label ?? dimension.attribute_key}</span>
       {dimension.field_missing && <span className="guide-row-missing" role="note">This field is not in the shop</span>}
     </span>
+    <FieldSelect dimension={dimension} name={name} others={others} fields={fields} onField={onField} />
     <Input key={`hint-${dimension.id}-${dimension.hint ?? ''}`} className="guide-row-hint" aria-label={`Hint of ${name}`} defaultValue={dimension.hint ?? ''}
       placeholder="How to measure it" maxLength={120}
       onBlur={event => { if (text(event.target.value) !== (dimension.hint ?? null)) onUpdate(dimension.label ?? null, text(event.target.value), dimension.required); }}
@@ -348,14 +371,17 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
         <h3 className="section-caps">Dimensions <small>· measuring order</small></h3>
         {setId !== null ? <ol className="guide-rows">
           {shown.dimensions.map((dimension, index) => <SetDimensionRow key={dimension.id} dimension={dimension} index={index} fields={fields}
-            mark={markOf('dimension', dimension.id)} onLeaveOut={() => void setChange(() => dimensionGuideSetLeaveOut(setId, 'dimension', dimension.id))} />)}
+            mark={markOf('dimension', dimension.id)} onLeaveOut={() => void setChange(() => dimensionGuideSetLeaveOut(setId, 'dimension', dimension.id))}
+            others={shown.dimensions} onField={key => void setChange(() => dimensionGuideSetDimensionField(setId, dimension.id, key))} />)}
           {(setView?.left_out.dimensions ?? []).map(dimension => <SetDimensionRow key={`left-out-${dimension.id}`} dimension={dimension} index={null} fields={fields}
             mark="left_out" onBringBack={() => void setChange(() => dimensionGuideSetRestore(setId, 'dimension', dimension.id))} />)}
         </ol> : <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
           <SortableContext items={shown.dimensions.map(d => d.id)} strategy={verticalListSortingStrategy}>
             <ol className="guide-rows">
               {shown.dimensions.map((dimension, index) => <DimensionRow key={dimension.id} dimension={dimension} index={index} fields={fields}
+                others={shown.dimensions}
                 onUpdate={(label, hint, required) => void change(() => dimensionGuideDimensionUpdate(dimension.id, label, hint, required))}
+                onField={key => void change(() => dimensionGuideDimensionField(dimension.id, key))}
                 onRemove={() => void askRemove(dimension)} />)}
             </ol>
           </SortableContext>

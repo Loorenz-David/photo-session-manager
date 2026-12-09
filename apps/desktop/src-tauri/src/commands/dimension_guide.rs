@@ -87,6 +87,8 @@ pub struct DimensionFieldDto {
     pub label: String,
     /// The field's unit names (JSON text).
     pub unit_names: String,
+    /// LC3 (a): `dimension`, `decimal` or `decimal_list`.
+    pub core_type: String,
 }
 
 impl From<GuideDimension> for GuideDimensionDto {
@@ -152,6 +154,7 @@ impl From<EligibleDimensionField> for DimensionFieldDto {
             key: f.key,
             label: f.label,
             unit_names: f.unit_names.to_string(),
+            core_type: f.core_type.as_str().to_owned(),
         }
     }
 }
@@ -327,6 +330,37 @@ pub async fn dimension_guide_dimension_update(
 ) -> Result<DimensionGuideDto, CommandError> {
     guide(&state, move |s| {
         s.dimension_update(id.0, label, hint, required)
+            .map(Into::into)
+    })
+    .await
+}
+
+/// LC4 (CR34): the dimension shows another field; everything else of it stays, no drawing is
+/// redrawn by the change itself.
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_dimension_field(
+    state: State<'_, AppState>,
+    id: CommandId,
+    attribute_key: String,
+) -> Result<DimensionGuideDto, CommandError> {
+    guide(&state, move |s| {
+        s.dimension_field(id.0, &attribute_key).map(Into::into)
+    })
+    .await
+}
+
+/// LC4 (CR34): a set's own dimension shows another field.
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_set_dimension_field(
+    state: State<'_, AppState>,
+    set_id: CommandId,
+    id: CommandId,
+    attribute_key: String,
+) -> Result<GuideSetViewDto, CommandError> {
+    guide(&state, move |s| {
+        s.set_dimension_field(set_id.0, id.0, &attribute_key)
             .map(Into::into)
     })
     .await

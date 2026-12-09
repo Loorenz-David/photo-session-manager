@@ -560,6 +560,84 @@ impl<'a> DimensionGuideService<'a> {
         })
     }
 
+    /// LC4 (CR34; book `08D` §19 rule 2): the Original dimension `id` shows `attribute_key` from now
+    /// on; its id, position, hint, required flag and every line keyed by it stay, its label
+    /// follows the new field only when it was the old field's own name, and no delivered drawing
+    /// is redrawn by the change itself (the store re-keys their snapshots). Refused, nothing
+    /// changed: a key not eligible (`NotADimensionField`), a key another dimension of the guide
+    /// shows (`duplicate dimension <key>`). The same key: no change.
+    pub fn dimension_field(&self, id: i64, attribute_key: &str) -> Result<DimensionGuide> {
+        let item_type = self.owner(GuideEntity::Dimension, id)?;
+        let guide = self.get(&item_type)?;
+        let dimension = guide
+            .dimensions
+            .iter()
+            .find(|d| d.id == id)
+            .ok_or_else(|| Error::NotFound("dimension".into()))?;
+        if dimension.attribute_key == attribute_key {
+            return Ok(guide);
+        }
+        self.field_change_allowed(&guide, id, attribute_key)?;
+        self.store.guide_dimension_field(id, attribute_key)?;
+        self.get(&item_type)
+    }
+
+    /// LC4: the same for a set's own dimension `id` (one the set added); the duplicate check reads
+    /// the set's effective guide.
+    pub fn set_dimension_field(
+        &self,
+        set_id: i64,
+        id: i64,
+        attribute_key: &str,
+    ) -> Result<GuideSetView> {
+        let (template, rule) = self.set_context(set_id)?;
+        let original = self.get(&template.item_type)?;
+        let diff = self
+            .store
+            .dimension_guide_set_get(set_id, &template.item_type)?;
+        let dimension = diff
+            .dimensions
+            .iter()
+            .find(|d| d.id == id)
+            .ok_or_else(|| Error::NotFound("dimension".into()))?;
+        if dimension.attribute_key != attribute_key {
+            let guide = effective_guide(&original, Some(&diff));
+            self.field_change_allowed(&guide, id, attribute_key)?;
+            self.store
+                .guide_set_dimension_field(set_id, id, attribute_key)?;
+        }
+        let diff = self
+            .store
+            .dimension_guide_set_get(set_id, &template.item_type)?;
+        self.set_view_of(
+            &template.item_type,
+            rule.name.as_deref().unwrap_or(&rule.auto_name),
+            &diff,
+        )
+    }
+
+    /// LC4 (d): the new key is eligible (LC3 (a)) and no other dimension of `guide` shows it.
+    fn field_change_allowed(
+        &self,
+        guide: &DimensionGuide,
+        id: i64,
+        attribute_key: &str,
+    ) -> Result<()> {
+        if !self.fields()?.iter().any(|f| f.key == attribute_key) {
+            return Err(Error::NotADimensionField(attribute_key.into()));
+        }
+        if guide
+            .dimensions
+            .iter()
+            .any(|d| d.id != id && d.attribute_key == attribute_key)
+        {
+            return Err(Error::InvalidValue(format!(
+                "duplicate dimension {attribute_key}"
+            )));
+        }
+        Ok(())
+    }
+
     pub fn dimension_usage(&self, id: i64) -> Result<Vec<String>> {
         let item_type = self.owner(GuideEntity::Dimension, id)?;
         let guide = self.get(&item_type)?;

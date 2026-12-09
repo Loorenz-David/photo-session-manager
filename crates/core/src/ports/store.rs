@@ -338,6 +338,15 @@ pub trait Store: Send + Sync {
     /// Replace one guide atomically. Non-positive ids denote new rows and are assigned here.
     fn dimension_guide_replace(&self, guide: &DimensionGuide) -> Result<DimensionGuide>;
     fn eligible_dimension_fields(&self) -> Result<Vec<EligibleDimensionField>>;
+    /// LC3 (b): the keys of the `decimal` and `decimal_list` fields some guide's dimension uses
+    /// (any item type, the Original or a set's own dimension).
+    fn guide_length_keys(&self) -> Result<std::collections::BTreeSet<String>>;
+    /// LC4 (a)–(c), (e): the Original dimension `id` shows `attribute_key` from now on (its label
+    /// cleared when it was the old field's own name), and every drawing of a view with a line of
+    /// it has its values snapshot re-keyed, in one transaction. The caller has checked the key.
+    fn guide_dimension_field(&self, id: i64, attribute_key: &str) -> Result<()>;
+    /// LC4: the same for the set `set_id`'s own dimension `id`.
+    fn guide_set_dimension_field(&self, set_id: i64, id: i64, attribute_key: &str) -> Result<()>;
     fn dimension_guide_owner(&self, entity: GuideEntity, id: i64) -> Result<Option<String>>;
     fn dimension_guide_set_get(&self, set_id: i64, item_type: &str) -> Result<GuideSetDiff>;
     fn dimension_guide_set_replace(

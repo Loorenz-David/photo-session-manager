@@ -245,6 +245,8 @@ pub struct EligibleDimensionField {
     pub key: String,
     pub label: String,
     pub unit_names: serde_json::Value,
+    /// LC3 (a): `dimension`, `decimal` or `decimal_list`.
+    pub core_type: crate::domain::attribute::CoreType,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

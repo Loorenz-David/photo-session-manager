@@ -215,6 +215,12 @@ impl Definition {
             .and_then(|u| u.as_array())
             .map(|units| units.iter().filter_map(|u| u.as_str()).collect())
     }
+
+    /// LC3 (c): a guide length (a decimal or decimal-list field some Dimensions guide uses), as
+    /// `form_get` marks it in `validations["length_cm"]` (never stored).
+    pub fn is_length_cm(&self) -> bool {
+        self.validations.get("length_cm") == Some(&serde_json::Value::Bool(true))
+    }
 }
 
 /// One stored value (table `attribute_values`). `value` is canonical JSON text (MC-9) when `valid`,

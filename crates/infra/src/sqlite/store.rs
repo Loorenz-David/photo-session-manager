@@ -3049,6 +3049,18 @@ impl Store for SqliteStore {
         let conn = self.locked()?;
         super::guide::fields(&conn)
     }
+    fn guide_length_keys(&self) -> Result<std::collections::BTreeSet<String>> {
+        let conn = self.locked()?;
+        super::guide::length_keys(&conn)
+    }
+    fn guide_dimension_field(&self, id: i64, attribute_key: &str) -> Result<()> {
+        let mut conn = self.locked()?;
+        super::guide::dimension_field(&mut conn, None, id, attribute_key)
+    }
+    fn guide_set_dimension_field(&self, set_id: i64, id: i64, attribute_key: &str) -> Result<()> {
+        let mut conn = self.locked()?;
+        super::guide::dimension_field(&mut conn, Some(set_id), id, attribute_key)
+    }
     fn dimension_guide_owner(
         &self,
         entity: psm_core::domain::dimension_guide::GuideEntity,

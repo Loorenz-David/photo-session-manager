@@ -1,13 +1,15 @@
 //! Atomic guide storage. IDs are stable across edits so illustrations and references keep their view.
 use psm_core::{
     Error, Result,
+    domain::attribute::CoreType,
     domain::dimension_guide::{
         DimensionGuide, EligibleDimensionField, GuideDimension, GuideEntity, GuideLine,
         GuideLineSpec, GuideSetChange, GuideSetDiff, GuideView, ReferenceDrawing,
     },
+    mechanisms::lengths,
 };
 use rusqlite::{Connection, OptionalExtension, params};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 fn db(error: rusqlite::Error) -> Error {
     Error::InvalidData(error.to_string())
@@ -103,26 +105,32 @@ pub fn read(conn: &Connection, item_type: &str) -> Result<DimensionGuide> {
     Ok(guide)
 }
 
+/// LC3 (a): the fields a guide line can show: Dimension fields with unit lengths (as before), and
+/// every decimal and list-of-decimals field (a length in centimetres), ordered by key.
 pub fn fields(conn: &Connection) -> Result<Vec<EligibleDimensionField>> {
-    let mut stmt = conn.prepare("SELECT key,label,validations FROM attribute_definitions WHERE core_type='dimension' ORDER BY key").map_err(db)?;
+    let mut stmt = conn.prepare("SELECT key,label,validations,core_type FROM attribute_definitions WHERE core_type IN ('dimension','decimal','decimal_list') ORDER BY key").map_err(db)?;
     let rows = stmt
         .query_map([], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
                 r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
             ))
         })
         .map_err(db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
     rows.into_iter()
-        .filter_map(|(key, label, raw)| {
+        .filter_map(|(key, label, raw, kind)| {
+            let core_type = CoreType::parse(&kind)?;
             let value: serde_json::Value = match serde_json::from_str(&raw) {
                 Ok(value) => value,
                 Err(error) => return Some(Err(Error::InvalidData(error.to_string()))),
             };
-            value.get("unit_lengths_dmm")?;
+            if core_type == CoreType::Dimension {
+                value.get("unit_lengths_dmm")?;
+            }
             Some(Ok(EligibleDimensionField {
                 key,
                 label,
@@ -130,9 +138,142 @@ pub fn fields(conn: &Connection) -> Result<Vec<EligibleDimensionField>> {
                     .get("unit_names")
                     .cloned()
                     .unwrap_or(serde_json::Value::Null),
+                core_type,
             }))
         })
         .collect()
+}
+
+/// LC3 (b): the keys of decimal and decimal-list fields used by a dimension of any guide.
+pub fn length_keys(conn: &Connection) -> Result<BTreeSet<String>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT DISTINCT key FROM attribute_definitions WHERE core_type IN ('decimal','decimal_list') \
+             AND (key IN (SELECT attribute_key FROM dimension_guide_dimensions) OR key IN (SELECT attribute_key FROM dimension_guide_set_dimensions))",
+        )
+        .map_err(db)?;
+    stmt.query_map([], |r| r.get::<_, String>(0))
+        .map_err(db)?
+        .collect::<rusqlite::Result<BTreeSet<_>>>()
+        .map_err(db)
+}
+
+/// LC4 (a)–(c), (e): the dimension `id` (an Original one, or `set_id`'s own one) shows
+/// `attribute_key`; its label becomes `None` when it was `None` or the old field's own label; every
+/// drawing of a view with a line of this dimension has its values snapshot re-keyed (the old key
+/// removed, the new field's current value under the new key) so no redraw follows by itself.
+/// Nothing else of a drawing changes; no session change is recorded. One transaction.
+pub fn dimension_field(
+    conn: &mut Connection,
+    set_id: Option<i64>,
+    id: i64,
+    attribute_key: &str,
+) -> Result<()> {
+    let tx = conn.transaction().map_err(db)?;
+    let old: Option<(String, Option<String>)> = match set_id {
+        None => tx
+            .query_row(
+                "SELECT attribute_key,label FROM dimension_guide_dimensions WHERE id=?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional(),
+        Some(set_id) => tx
+            .query_row(
+                "SELECT attribute_key,label FROM dimension_guide_set_dimensions WHERE set_id=?1 AND id=?2",
+                params![set_id, id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional(),
+    }
+    .map_err(db)?;
+    let (old_key, label) = old.ok_or_else(|| Error::NotFound("dimension".into()))?;
+    if old_key == attribute_key {
+        return Ok(());
+    }
+    let field_label = |key: &str| -> Result<Option<String>> {
+        tx.query_row(
+            "SELECT label FROM attribute_definitions WHERE key=?1 ORDER BY integration LIMIT 1",
+            [key],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)
+    };
+    let label = match label {
+        Some(label) if Some(&label) != field_label(&old_key)?.as_ref() => Some(label),
+        _ => None,
+    };
+    match set_id {
+        None => tx.execute(
+            "UPDATE dimension_guide_dimensions SET attribute_key=?2,label=?3 WHERE id=?1",
+            params![id, attribute_key, label],
+        ),
+        Some(set_id) => tx.execute(
+            "UPDATE dimension_guide_set_dimensions SET attribute_key=?3,label=?4 WHERE set_id=?1 AND id=?2",
+            params![set_id, id, attribute_key, label],
+        ),
+    }
+    .map_err(db)?;
+    let core_type: Option<String> = tx
+        .query_row(
+            "SELECT core_type FROM attribute_definitions WHERE key=?1 ORDER BY integration LIMIT 1",
+            [attribute_key],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    let core_type = core_type.as_deref().and_then(CoreType::parse);
+    let mut views: Vec<i64> = tx
+        .prepare(
+            "SELECT view_id FROM dimension_guide_lines WHERE dimension_id=?1 \
+             UNION SELECT view_id FROM dimension_guide_set_lines WHERE dimension_id=?1",
+        )
+        .map_err(db)?
+        .query_map([id], |r| r.get(0))
+        .map_err(db)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(db)?;
+    views.sort_unstable();
+    for view_id in views {
+        let rows: Vec<(i64, i64, String)> = tx
+            .prepare("SELECT id,item_id,values_snapshot FROM illustrations WHERE view_id=?1")
+            .map_err(db)?
+            .query_map([view_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .map_err(db)?
+            .collect::<rusqlite::Result<_>>()
+            .map_err(db)?;
+        for (illustration_id, item_id, snapshot) in rows {
+            let mut snapshot: serde_json::Map<String, serde_json::Value> =
+                serde_json::from_str(&snapshot).unwrap_or_default();
+            snapshot.remove(&old_key);
+            let current: Option<(String, bool, Option<String>)> = tx
+                .query_row(
+                    "SELECT value,valid,ai_status FROM attribute_values WHERE item_id=?1 AND key=?2",
+                    params![item_id, attribute_key],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .optional()
+                .map_err(db)?;
+            let entry = current
+                .filter(|(_, valid, status)| *valid && status.as_deref() != Some("cleared"))
+                .and_then(|(value, _, _)| serde_json::from_str::<serde_json::Value>(&value).ok())
+                .zip(core_type)
+                .and_then(|(value, core_type)| lengths::snapshot_value(core_type, &value));
+            if let Some(entry) = entry {
+                snapshot.insert(attribute_key.to_owned(), entry);
+            }
+            tx.execute(
+                "UPDATE illustrations SET values_snapshot=?2 WHERE id=?1",
+                params![
+                    illustration_id,
+                    serde_json::Value::Object(snapshot).to_string()
+                ],
+            )
+            .map_err(db)?;
+        }
+    }
+    tx.commit().map_err(db)
 }
 
 pub fn replace(conn: &mut Connection, guide: &DimensionGuide) -> Result<DimensionGuide> {

@@ -380,6 +380,28 @@ fn is_empty_json(value: &Json) -> bool {
     }
 }
 
+/// LC3 (c): the definition with `validations["length_cm"] = true` when it is a guide length (a
+/// `decimal` or `decimal_list` field whose key a guide's dimension shows); otherwise unchanged.
+fn marked_length(
+    definition: &Definition,
+    length_keys: &std::collections::BTreeSet<String>,
+) -> Definition {
+    let mut definition = definition.clone();
+    if matches!(
+        definition.core_type,
+        CoreType::Decimal | CoreType::DecimalList
+    ) && length_keys.contains(&definition.key)
+    {
+        if !definition.validations.is_object() {
+            definition.validations = Json::Object(serde_json::Map::new());
+        }
+        if let Some(map) = definition.validations.as_object_mut() {
+            map.insert("length_cm".into(), Json::Bool(true));
+        }
+    }
+    definition
+}
+
 /// Kinds that never take a default or a saved value: the damage report is per session, a
 /// reference is never written (MC-9), a list of decimals is per piece (LC1 (i)).
 fn takes_no_default(definition: &Definition) -> bool {
@@ -1663,6 +1685,8 @@ impl<'a> AttributesService<'a> {
             None => Vec::new(),
         };
         let link = self.store.item_link(item_id, LINK_INTEGRATION)?;
+        // LC3 (c): the guide lengths are marked on the definitions this form returns.
+        let length_keys = self.store.guide_length_keys()?;
         let mut groups = Vec::new();
         let mut item_type_from_integration = false;
         self.store.transaction(&mut |tx| {
@@ -1749,7 +1773,7 @@ impl<'a> AttributesService<'a> {
                                 .is_some_and(|v| v.provenance == Provenance::Default),
                             is_severity: definition.core_type == CoreType::Choice
                                 && is_severity_set(&definition.choices),
-                            definition: definition.clone(),
+                            definition: marked_length(definition, &length_keys),
                             value,
                             selected,
                             default: default.filter(|_| !takes_no_default(definition)),

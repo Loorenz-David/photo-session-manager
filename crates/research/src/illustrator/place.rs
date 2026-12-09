@@ -8,10 +8,11 @@ use std::collections::{BTreeMap, HashMap};
 use psm_core::{
     Error, Result,
     domain::{
-        attribute::AiStatus,
+        attribute::{AiStatus, CoreType},
         dimension_guide::{DimensionGuide, GuideLine},
         illustration::{CheckOutcome, DrawingSource, IllustrationDrawing, IllustrationState},
     },
+    mechanisms::lengths,
     ports::store::StoreTx,
 };
 use psm_illustrate::{
@@ -248,11 +249,31 @@ fn first_missing_spot(placed: &[(LineSpec, Placement)]) -> Option<String> {
     })
 }
 
-/// The values the drawing shows: per field key, `{"value", "unit"}` (DI1.3), absent when the
-/// item has no value for it (no row, a cleared row, an invalid row).
+/// The values the drawing shows: per field key, a Dimension's `{"value", "unit"}` (DI1.3), a
+/// decimal's canonical string or a list's canonical array (LC5 (a)), absent when the item has no
+/// value for it (no row, a cleared row, an invalid row, an empty list).
 pub type ValuesSnapshot = BTreeMap<String, Json>;
 
-/// DI1.3: the current values of `keys` for the item.
+/// The core type of a field key (the definition's, first integration); `None` when unknown.
+fn core_type_of(
+    tx: &psm_infra::sqlite::store::SqliteTx<'_>,
+    key: &str,
+) -> Result<Option<CoreType>> {
+    let kind: Option<String> = tx
+        .conn()
+        .query_row(
+            "SELECT core_type FROM attribute_definitions WHERE key=?1 ORDER BY integration LIMIT 1",
+            [key],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    Ok(kind.as_deref().and_then(CoreType::parse))
+}
+
+/// DI1.3, LC5 (b): the current values of `keys` for the item, each in its snapshot shape
+/// (`lengths::snapshot_value`; a key whose definition is unknown is read as a Dimension, as
+/// before).
 pub fn values_now(
     tx: &psm_infra::sqlite::store::SqliteTx<'_>,
     item_id: i64,
@@ -268,11 +289,9 @@ pub fn values_now(
             continue;
         }
         let Some(value) = row.json() else { continue };
-        if value["value"].is_string() && value["unit"].is_string() {
-            out.insert(
-                key.clone(),
-                json!({"value": value["value"], "unit": value["unit"]}),
-            );
+        let core_type = core_type_of(tx, key)?.unwrap_or(CoreType::Dimension);
+        if let Some(shown) = lengths::snapshot_value(core_type, &value) {
+            out.insert(key.clone(), shown);
         }
     }
     Ok(out)
@@ -312,11 +331,24 @@ pub enum LineLabel {
     Label(String),
 }
 
-/// DI1.4–DI1.5.
+/// A length in centimetres as the drawing writes it (08D §5.4: one decimal, `.0` dropped).
+pub fn cm_text(cm: f64) -> Option<String> {
+    cm_label(&format!("{cm}"), 100)
+}
+
+/// DI1.4–DI1.5; LC5 (c), (d): a decimal is centimetres (no unit looked up); a list on a line that
+/// is not a parts line shows the sum of its entries.
 pub fn label_for(value: Option<&Json>, lengths: &Json) -> LineLabel {
     let Some(value) = value else {
         return LineLabel::NoValue;
     };
+    if value.is_string() || value.is_array() {
+        let entries = lengths::entries_cm(value);
+        if entries.is_empty() {
+            return LineLabel::NoValue;
+        }
+        return cm_text(entries.iter().sum()).map_or(LineLabel::NoValue, LineLabel::Label);
+    }
     let (Some(text), Some(unit)) = (value["value"].as_str(), value["unit"].as_str()) else {
         return LineLabel::NoValue;
     };
