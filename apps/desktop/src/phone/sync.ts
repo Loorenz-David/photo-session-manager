@@ -19,6 +19,7 @@
  */
 import { RevisionedRead, type RevisionedAnswer, type RevisionedHost, type RevisionedView } from '@/lib/instant/revisioned';
 import type { PhoneSession } from './api';
+import { forgetPhoneSession } from './query';
 
 /** A session as the Mac sends it: from `GET /session`, or inside an action's answer. */
 export type SyncView = RevisionedView<PhoneSession>;
@@ -27,6 +28,14 @@ export type ActionAnswer = RevisionedAnswer<PhoneSession>;
 /** What the sync stands on: the Mac's read (`GET /session`), and where an applied view goes. */
 export type SyncHost = RevisionedHost<PhoneSession>;
 
-/** IA8: the phone's reading rules are `RevisionedRead` (`lib/instant/revisioned.ts`), moved there unchanged. */
-export const SessionSync = RevisionedRead<PhoneSession>;
-export type SessionSync = RevisionedRead<PhoneSession>;
+/**
+ * IA8: the phone's reading rules are `RevisionedRead` (`lib/instant/revisioned.ts`), moved there unchanged. CR31 QC9 (b):
+ * the phone's reads are `fetchQuery`s of `pk.session()` (`readPhoneSession`), and a socket open (rule 5) also forgets the
+ * kept view before its read, so a relaunched Mac's lower revisions are kept too.
+ */
+export class SessionSync extends RevisionedRead<PhoneSession> {
+  override opened(): Promise<boolean> {
+    forgetPhoneSession();
+    return super.opened();
+  }
+}

@@ -1,0 +1,129 @@
+/**
+ * QC9 (`master_plan_corrections.md` §5 QC9, QC1, QC4, QC5; book 11 rule 7 "All of the window's data, one understanding":
+ * "The phone's page does the same with its own client"): the phone's one query client. The phone's page is a separate
+ * page in Safari (it cannot share the Mac window's memory), so it has its own client with the window's settings (QC1):
+ * answers kept for the life of the page (`gcTime: Infinity`), never stale by age (they change through the socket's
+ * `session` messages and the phone's own actions), never retried (a refusal is the Mac's answer), never re-read on focus
+ * or reconnect, and **never paused when the phone reports offline** (`networkMode: 'always'`: the phone reaches the Mac
+ * over a Wi-Fi often without internet). A typed search's answers are dropped after `SEARCH_GC_MS` unobserved. A page
+ * load forgets (memory only).
+ *
+ * Every phone READ of `./api` (`session`, `sessionsPage`, `searchSessions`, `searchItems`, `sessionFields`) is called
+ * only here, as the query function of its key (`pk`); the read guard (`lib/query/readGuard.ts`, CR31·C7) refuses an
+ * import of one anywhere else under `phone/`.
+ */
+import { isCancelledError, QueryClient, useQuery, type DefaultError, type QueryKey, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query';
+import { type PhoneSession, type PhoneSessionView, session } from './api';
+
+/** QC1: a typed search's answers are dropped after this long unobserved (10 min, the window's `SEARCH_GC_MS`). */
+export const SEARCH_GC_MS = 600_000;
+
+/** §4.26: the phone's keys (arrays, first element `phone`). */
+export const pk = {
+  /** The phone's session view (`GET /session`), kept under the revision rule (QC4). */
+  session: () => ['phone', 'session'] as const,
+  /** The shown session: the stored view with the person's pending actions folded in (QC5). */
+  shown: () => ['phone', 'shown'] as const,
+  /** The Sessions screen's page `n` (from 1). */
+  sessionsPage: (n: number) => ['phone', 'sessions', n] as const,
+  /** A typed search: `kind` `sessions` (the sessions found) or `items` (the Mac's items to start a session for). */
+  search: (kind: 'sessions' | 'items', q: string) => ['phone', 'search', kind, q] as const,
+  /** A session's set fields and the set in use. */
+  fields: (s: number) => ['phone', 'fields', s] as const,
+};
+
+/** QC9: a new client with QC1's settings. */
+export function createPhoneClient(): QueryClient {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { staleTime: Infinity, gcTime: Infinity, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, networkMode: 'always' },
+      mutations: { retry: false, networkMode: 'always' },
+    },
+  });
+  // QC5: the shown session is written as the reducer folded it (the same object), never merged into the last one.
+  client.setQueryDefaults(pk.shown(), { structuralSharing: false });
+  // QC1: every query of a search key (`pk.search`) gets `SEARCH_GC_MS`, whichever path builds it.
+  client.setQueryDefaults(['phone', 'search'], { gcTime: SEARCH_GC_MS });
+  return client;
+}
+
+let current: QueryClient | null = null;
+
+/** QC9: the page's one client (made at the first call, mounted for the life of the page). */
+export function phoneClient(): QueryClient {
+  if (!current) {
+    current = createPhoneClient();
+    current.mount();
+  }
+  return current;
+}
+
+/** QC9 (tests; a page load does the same): clears the page's client; the next call makes a fresh one. */
+export function resetPhoneClient(): void {
+  const old = current;
+  current = null;
+  if (!old) return;
+  old.clear();
+  old.unmount();
+}
+
+/** QC9: `useQuery(options, phoneClient())` (the client passed explicitly, so a screen renders without a provider). */
+export function usePhoneQuery<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey>(
+  options: UseQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
+): UseQueryResult<TData, TError> {
+  return useQuery(options, phoneClient());
+}
+
+// ---- QC4, QC9 (a), (b): the session view under the revision rule ----
+
+/** QC4 on the phone's client: keeps `answer` unless the kept view and the answer both carry `rev` and the answer's is lower. */
+export function keepNewerSession(answer: PhoneSessionView): PhoneSessionView {
+  const client = phoneClient();
+  const kept = client.getQueryData<PhoneSessionView>(pk.session());
+  if (kept !== undefined && typeof kept.rev === 'number' && typeof answer.rev === 'number' && answer.rev < kept.rev) return kept;
+  return client.setQueryData<PhoneSessionView>(pk.session(), answer) as PhoneSessionView;
+}
+
+/**
+ * QC9 (a): one read of the session view (`SessionSync`'s read), a `fetchQuery` of `pk.session()` whose function keeps
+ * the answer through `keepNewerSession` (so TanStack's own write never lowers the revision). A read already in flight is
+ * shared. A read whose kept view was forgotten meanwhile (a socket open, QC9 (b)) writes nothing and answers what the
+ * read that replaced it answers.
+ */
+export async function readPhoneSession(token: string): Promise<PhoneSessionView> {
+  const client = phoneClient();
+  const fetchOnce = () => client.fetchQuery({
+    queryKey: pk.session(),
+    queryFn: async ({ signal }) => {
+      const answer = await session(token);
+      // Forgotten while it was asked (its query removed): what the old connection answered is not kept.
+      return signal.aborted ? answer : keepNewerSession(answer);
+    },
+    staleTime: 0,
+  });
+  try {
+    return await fetchOnce();
+  } catch (error) {
+    if (!isCancelledError(error)) throw error;
+    // The read in flight now, or what it kept.
+    return client.fetchQuery({ queryKey: pk.session(), queryFn: () => session(token).then(keepNewerSession), staleTime: Infinity });
+  }
+}
+
+/** QC9 (b), SY3 rule 5: a socket open forgets the kept view, so a relaunched Mac's lower revisions are taken. */
+export function forgetPhoneSession(): void {
+  phoneClient().removeQueries({ queryKey: pk.session(), exact: true });
+}
+
+// ---- QC5, QC9 (c): the shown session ----
+
+/**
+ * QC9 (c): writes the shown session (the reducer's fold; with nothing pending the stored view itself) and answers it as
+ * the client holds it (the same object: no structural sharing on this key). `undefined` (no view yet) writes nothing.
+ */
+export function publishPhoneShown(view: PhoneSession | null | undefined): PhoneSession | null | undefined {
+  if (view === undefined) return undefined;
+  const client = phoneClient();
+  if (client.getQueryData(pk.shown()) !== view) client.setQueryData(pk.shown(), view);
+  return client.getQueryData<PhoneSession | null>(pk.shown());
+}
