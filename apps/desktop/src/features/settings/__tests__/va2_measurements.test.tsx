@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { DimensionGuide, ShotGroup } from '@/services/dimensionGuide';
 import type { Settings } from '@/services/settings';
@@ -45,7 +45,8 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { Assistant, AssistantProvider } from '@/components/settings-kit';
 import {
-  dimensionGuideDimensionAdd, dimensionGuideFields, dimensionGuideGet, dimensionGuideShots,
+  dimensionGuideDimensionAdd, dimensionGuideDimensionField, dimensionGuideDimensionRemove, dimensionGuideDimensionUpdate,
+  dimensionGuideDimensionUsage, dimensionGuideDimensionsReorder, dimensionGuideFields, dimensionGuideGet, dimensionGuideShots,
 } from '@/services/dimensionGuide';
 import { getSettings } from '@/services/settings';
 import { templateRulesList } from '@/services/templateRules';
@@ -102,7 +103,7 @@ beforeEach(() => {
   vi.mocked(dimensionGuideGet).mockImplementation(async type => (type === 'Chests' ? CHESTS : tables));
   vi.mocked(dimensionGuideShots).mockImplementation(async type => SHOTS[type] ?? []);
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
 
 /** A click as the pointer makes it: Radix menus open on the press (jsdom has no PointerEvent). */
 function press(element: HTMLElement) {
@@ -237,4 +238,262 @@ it('va2_c4b_order_controls', async () => {
   expect(move('Height', 'down')).toBeEnabled();
   expect(move('Extensions', 'up')).toBeEnabled();
   expect(move('Extensions', 'down')).toBeDisabled();
+});
+
+// ── U2: always saved, with undo (UD.1–UD.6, MC-VA6) ─────────────────────────────────────────────────────
+
+/** The commands answer as the Mac does: the guide after the change (`tables`). A new measurement gets `nextId`. */
+function serve(nextId = 9) {
+  const answer = (dimensions: Dimension[]) => (tables = { ...tables, dimensions });
+  vi.mocked(dimensionGuideDimensionUpdate).mockImplementation(async (id, label, hint, required) =>
+    answer(tables.dimensions.map(d => (d.id === id ? { ...d, label, hint, required } : d))));
+  vi.mocked(dimensionGuideDimensionField).mockImplementation(async (id, attribute_key) =>
+    answer(tables.dimensions.map(d => (d.id === id ? { ...d, attribute_key } : d))));
+  vi.mocked(dimensionGuideDimensionsReorder).mockImplementation(async (_type, ids) => answer(ids.map(id => tables.dimensions.find(d => d.id === id)!)));
+  vi.mocked(dimensionGuideDimensionRemove).mockImplementation(async id => answer(tables.dimensions.filter(d => d.id !== id)));
+  vi.mocked(dimensionGuideDimensionAdd).mockImplementation(async (_type, key) => answer([...tables.dimensions, dim(nextId, key, { required: true })]));
+  vi.mocked(dimensionGuideDimensionUsage).mockResolvedValue([]);
+}
+/** Lets a change that was asked for reach its command (several turns: the page's changes run one after the other). */
+const settle = () => act(async () => { for (let turn = 0; turn < 8; turn += 1) await Promise.resolve(); });
+const status = () => screen.getByRole('status').textContent;
+const undoButton = () => screen.getByRole('button', { name: 'Undo' });
+/** ⌘Z on the page (not in a field). */
+const commandZ = () => fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+const nameField = () => screen.getByRole('textbox', { name: 'Name' });
+/** The rows' titles: each row's text without its sub line (the shop field and its kind). */
+const titles = () => rows().map(text => text!.replace(/(Width|Height|Depth|Extensions|Floor clearance) · (Dimension|Decimal|List of decimals)$/, ''));
+/** Selects a row and answers its Name field. */
+async function select(title: string) {
+  fireEvent.click(row(title));
+  return screen.findByRole('textbox', { name: 'Name' });
+}
+/** C5(a): Width renamed to "Top width" with Enter. */
+async function renameWidth() {
+  const name = await select('Width');
+  fireEvent.change(name, { target: { value: 'Top width' } });
+  fireEvent.keyDown(name, { key: 'Enter' });
+  await waitFor(() => expect(status()).toBe('Saved'));
+}
+/** C6(a): Height moved up. */
+async function moveHeightUp() {
+  fireEvent.click(screen.getByRole('button', { name: 'Move Height up' }));
+  await waitFor(() => expect(status()).toBe('Saved'));
+}
+
+it('va2_c5a_a_name_saves_by_itself', async () => {
+  serve();
+  await showPage();
+  expect(status()).toBe('');
+  await renameWidth();
+  expect(vi.mocked(dimensionGuideDimensionUpdate).mock.calls).toEqual([[1, 'Top width', null, true]]);
+  expect(rows()[0]).toBe('Top widthWidth · Dimension');
+  // Leaving the field after Enter saves nothing more.
+  fireEvent.blur(nameField());
+  await waitFor(() => expect(status()).toBe('Saved'));
+  expect(dimensionGuideDimensionUpdate).toHaveBeenCalledTimes(1);
+});
+
+it('va2_c5b_unchanged_and_empty', async () => {
+  serve();
+  await showPage(guide({ dimensions: [{ ...WIDTH, label: 'Top width' }, HEIGHT, EXTENSIONS] }));
+  const name = await select('Top width');
+  expect(name).toHaveValue('Top width');
+  fireEvent.focus(name);
+  fireEvent.blur(name);
+  await settle();
+  expect(dimensionGuideDimensionUpdate).not.toHaveBeenCalled();
+  fireEvent.change(name, { target: { value: '' } });
+  fireEvent.blur(name);
+  await waitFor(() => expect(status()).toBe('Saved'));
+  expect(vi.mocked(dimensionGuideDimensionUpdate).mock.calls).toEqual([[1, null, null, true]]);
+  expect(rows()[0]).toBe('WidthWidth · Dimension');
+});
+
+it('va2_c5c_required_and_field', async () => {
+  serve();
+  await showPage();
+  await select('Width');
+  fireEvent.click(screen.getByRole('switch', { name: 'Required' }));
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'Required' })).toHaveAttribute('aria-checked', 'false'));
+  expect(vi.mocked(dimensionGuideDimensionUpdate).mock.calls).toEqual([[1, null, null, false]]);
+  await select('Height');
+  await chooseValue(screen.getByRole('combobox', { name: 'Field' }), 'depth');
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Field' })).toHaveTextContent('Depth'));
+  expect(vi.mocked(dimensionGuideDimensionField).mock.calls).toEqual([[2, 'depth']]);
+  expect(dimensionGuideDimensionUpdate).toHaveBeenCalledTimes(1);
+});
+
+it('va2_c5d_candidate_a_name_saves_after_a_pause_in_typing', async () => {
+  serve();
+  await showPage();
+  const name = await select('Width');
+  vi.useFakeTimers();
+  fireEvent.change(name, { target: { value: 'Top' } });
+  await act(async () => { vi.advanceTimersByTime(599); await Promise.resolve(); });
+  expect(dimensionGuideDimensionUpdate).not.toHaveBeenCalled();
+  await act(async () => { vi.advanceTimersByTime(1); await Promise.resolve(); await Promise.resolve(); });
+  expect(vi.mocked(dimensionGuideDimensionUpdate).mock.calls).toEqual([[1, 'Top', null, true]]);
+});
+
+it('va2_c6a_order', async () => {
+  serve();
+  await showPage();
+  let answer!: (next: DimensionGuide) => void;
+  vi.mocked(dimensionGuideDimensionsReorder).mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move Height up' }));
+  // The new order shows at once, before the Mac answers.
+  await waitFor(() => expect(titles()).toEqual(['Height', 'Width', 'Extensions']));
+  expect(status()).toBe('Saving…');
+  expect(vi.mocked(dimensionGuideDimensionsReorder).mock.calls).toEqual([[TYPE, [2, 1, 3]]]);
+  await act(async () => { answer((tables = guide({ dimensions: [HEIGHT, WIDTH, EXTENSIONS] }))); });
+  await waitFor(() => expect(status()).toBe('Saved'));
+  expect(titles()).toEqual(['Height', 'Width', 'Extensions']);
+  expect(dimensionGuideDimensionsReorder).toHaveBeenCalledTimes(1);
+});
+
+it('va2_c7a_remove_an_unused_one', async () => {
+  serve();
+  await showPage();
+  expect(undoButton()).toBeDisabled();
+  await select('Extensions');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove measurement' }));
+  await waitFor(() => expect(titles()).toEqual(['Width', 'Height']));
+  expect(vi.mocked(dimensionGuideDimensionUsage).mock.calls).toEqual([[3]]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(vi.mocked(dimensionGuideDimensionRemove).mock.calls).toEqual([[3]]);
+  expect(undoButton()).toBeEnabled();
+});
+
+it('va2_c7b_remove_a_used_one', async () => {
+  serve();
+  vi.mocked(dimensionGuideDimensionUsage).mockResolvedValue(['Front', 'Side']);
+  await showPage();
+  await moveHeightUp();
+  expect(undoButton()).toBeEnabled();
+  await select('Width');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove measurement' }));
+  let dialog = await screen.findByRole('dialog', { name: 'Remove Width?' });
+  expect(vi.mocked(dimensionGuideDimensionUsage).mock.calls).toEqual([[1]]);
+  expect(within(dialog).getByText('Its lines on Front, Side go too.')).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(dimensionGuideDimensionRemove).not.toHaveBeenCalled();
+  expect(undoButton()).toBeEnabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove measurement' }));
+  dialog = await screen.findByRole('dialog', { name: 'Remove Width?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+  await waitFor(() => expect(titles()).toEqual(['Height', 'Extensions']));
+  expect(vi.mocked(dimensionGuideDimensionRemove).mock.calls).toEqual([[1]]);
+  expect(undoButton()).toBeDisabled();
+});
+
+it('va2_c8a_undo_a_rename', async () => {
+  serve();
+  await showPage();
+  await renameWidth();
+  commandZ();
+  await waitFor(() => expect(status()).toBe('Undone'));
+  expect(vi.mocked(dimensionGuideDimensionUpdate).mock.calls).toEqual([[1, 'Top width', null, true], [1, null, null, true]]);
+  expect(rows()[0]).toBe('WidthWidth · Dimension');
+});
+
+it('va2_c8b_undo_the_order', async () => {
+  serve();
+  await showPage();
+  await moveHeightUp();
+  fireEvent.click(undoButton());
+  await waitFor(() => expect(status()).toBe('Undone'));
+  expect(vi.mocked(dimensionGuideDimensionsReorder).mock.calls).toEqual([[TYPE, [2, 1, 3]], [TYPE, [1, 2, 3]]]);
+  expect(titles()).toEqual(['Width', 'Height', 'Extensions']);
+});
+
+it('va2_c8c_undo_a_field_change', async () => {
+  serve();
+  await showPage();
+  await select('Height');
+  await chooseValue(screen.getByRole('combobox', { name: 'Field' }), 'depth');
+  await waitFor(() => expect(status()).toBe('Saved'));
+  fireEvent.click(undoButton());
+  await waitFor(() => expect(status()).toBe('Undone'));
+  expect(vi.mocked(dimensionGuideDimensionField).mock.calls).toEqual([[2, 'depth'], [2, 'height']]);
+});
+
+it('va2_c8d_undo_an_add', async () => {
+  serve(9);
+  await showPage();
+  fireEvent.click(within(await addMenu()).getByRole('menuitem', { name: 'Depth' }));
+  await waitFor(() => expect(titles()).toEqual(['Width', 'Height', 'Extensions', 'Depth']));
+  fireEvent.click(undoButton());
+  await waitFor(() => expect(status()).toBe('Undone'));
+  expect(vi.mocked(dimensionGuideDimensionRemove).mock.calls).toEqual([[9]]);
+  expect(titles()).toEqual(['Width', 'Height', 'Extensions']);
+});
+
+it('va2_c8e_undo_a_removal', async () => {
+  serve(12);
+  await showPage(guide({ dimensions: [WIDTH, HEIGHT, { ...EXTENSIONS, label: 'Leaves', hint: 'Each leaf' }] }));
+  await select('Leaves');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove measurement' }));
+  await waitFor(() => expect(titles()).toEqual(['Width', 'Height']));
+  fireEvent.click(undoButton());
+  await waitFor(() => expect(status()).toBe('Undone'));
+  expect(vi.mocked(dimensionGuideDimensionAdd).mock.calls).toEqual([[TYPE, 'extensions']]);
+  expect(vi.mocked(dimensionGuideDimensionUpdate).mock.calls).toEqual([[12, 'Leaves', 'Each leaf', false]]);
+  expect(vi.mocked(dimensionGuideDimensionsReorder).mock.calls).toEqual([[TYPE, [1, 2, 12]]]);
+  const order = [dimensionGuideDimensionAdd, dimensionGuideDimensionUpdate, dimensionGuideDimensionsReorder].map(command => vi.mocked(command).mock.invocationCallOrder[0]);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(rows()).toEqual(['WidthWidth · Dimension', 'HeightHeight · Decimal', 'LeavesExtensions · List of decimals']);
+});
+
+it('va2_c9a_a_failed_save', async () => {
+  serve();
+  vi.mocked(dimensionGuideDimensionUpdate).mockRejectedValueOnce(new Error('database is locked'));
+  await showPage();
+  const name = await select('Width');
+  fireEvent.change(name, { target: { value: 'Top' } });
+  fireEvent.keyDown(name, { key: 'Enter' });
+  await waitFor(() => expect(status()).toBe('Not saved'));
+  expect(nameField()).toHaveValue('Top');
+  expect(undoButton()).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(status()).toBe('Saved'));
+  expect(vi.mocked(dimensionGuideDimensionUpdate).mock.calls).toEqual([[1, 'Top', null, true], [1, 'Top', null, true]]);
+  expect(nameField()).toHaveValue('Top');
+  expect(rows()[0]).toBe('TopWidth · Dimension');
+});
+
+it('va2_c9b_another_item_type_clears_undo', async () => {
+  serve();
+  await openDimensions();
+  await screen.findByText('Measurements · 3');
+  fireEvent.click(screen.getByRole('button', { name: 'Move Height up' }));
+  await waitFor(() => expect(undoButton()).toBeEnabled());
+  await chooseValue(within(nav()).getByRole('combobox', { name: 'Item type' }), 'Chests');
+  await screen.findByText('Measurements · 2');
+  expect(undoButton()).toBeDisabled();
+  commandZ();
+  await settle();
+  expect(vi.mocked(dimensionGuideDimensionsReorder).mock.calls).toEqual([[TYPE, [2, 1, 3]]]);
+});
+
+// Task 6 (master_plan_settings.md §5 UD.2; VA1 reviewer note 5): ⌘Z does nothing while a dialog is open.
+it('va2_task6_command_z_does_nothing_while_a_dialog_is_open', async () => {
+  serve();
+  vi.mocked(dimensionGuideDimensionUsage).mockResolvedValue(['Front']);
+  await showPage();
+  await moveHeightUp();
+  await select('Width');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove measurement' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Remove Width?' });
+  commandZ();
+  await settle();
+  expect(dimensionGuideDimensionsReorder).toHaveBeenCalledTimes(1);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  // The change is still there to undo once the dialog is closed.
+  expect(undoButton()).toBeEnabled();
+  commandZ();
+  await waitFor(() => expect(vi.mocked(dimensionGuideDimensionsReorder).mock.calls).toEqual([[TYPE, [2, 1, 3]], [TYPE, [1, 2, 3]]]));
 });

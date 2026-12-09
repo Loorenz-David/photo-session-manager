@@ -18,9 +18,14 @@ function inField(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null;
 }
 
+/** A dialog is open: ⌘Z belongs to what is behind it only once it is closed (UD.2; as the Assistant's Esc waits). */
+function dialogOpen(): boolean {
+  return document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
+}
+
 /** UD.2 (MC-VA6, VA-D3): the undo stack of one always-saved page. An entry is the inverse command(s) of one change
  *  (UD.3). `undo()` pops the newest and runs it through the page's save status (`Undone`, or `Not saved` when it
- *  fails; a failed undo is not put back). ⌘Z on the page runs it, except from a field. */
+ *  fails; a failed undo is not put back). ⌘Z on the page runs it, except from a field or while a dialog is open. */
 export function useUndoStack(save?: Pick<SaveStatusHandle, 'track'>): UndoStack {
   const entries = useRef<UndoEntry[]>([]);
   const [count, setCount] = useState(0);
@@ -50,7 +55,7 @@ export function useUndoStack(save?: Pick<SaveStatusHandle, 'track'>): UndoStack 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (!event.metaKey || event.shiftKey || event.key.toLowerCase() !== 'z') return;
-      if (inField(event.target) || entries.current.length === 0) return;
+      if (inField(event.target) || dialogOpen() || entries.current.length === 0) return;
       event.preventDefault();
       undo();
     }
