@@ -1,3 +1,4 @@
+mod cr36_guide_lines;
 mod ic1_guide;
 mod ic1_settings;
 mod ic2_sets;

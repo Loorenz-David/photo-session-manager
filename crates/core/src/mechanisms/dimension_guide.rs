@@ -203,10 +203,11 @@ pub fn starting_lines(dimensions: &[(i64, bool)]) -> Vec<(i64, LineSide)> {
 
 pub fn next_free_row(lines: &[GuideLineSpec], side: LineSide) -> u32 {
     let mut row = 0;
-    while lines
-        .iter()
-        .any(|line| line.side == side && line.row == row)
-    {
+    while lines.iter().any(|line| {
+        line.side == side
+            && line.row == row
+            && line.placement() == crate::domain::dimension_guide::LinePlacement::Outside
+    }) {
         row += 1;
     }
     row

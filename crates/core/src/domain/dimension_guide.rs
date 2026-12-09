@@ -44,6 +44,10 @@ pub struct GuideLineSpec {
     pub direction: LineDirection,
     #[serde(default)]
     pub flip: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub placement: Option<LinePlacement>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub across_height: Option<f64>,
 }
 
 impl<'de> Deserialize<'de> for GuideLineSpec {
@@ -58,6 +62,8 @@ impl<'de> Deserialize<'de> for GuideLineSpec {
             direction: Option<LineDirection>,
             #[serde(default)]
             flip: bool,
+            placement: Option<LinePlacement>,
+            across_height: Option<f64>,
         }
         let raw = Raw::deserialize(deserializer)?;
         let direction = raw.direction.unwrap_or(match &raw.rule {
@@ -73,6 +79,8 @@ impl<'de> Deserialize<'de> for GuideLineSpec {
             row: raw.row,
             direction,
             flip: raw.flip,
+            placement: raw.placement,
+            across_height: raw.across_height,
         })
     }
 }
@@ -174,7 +182,25 @@ pub enum LineDirection {
     Aligned,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LinePlacement {
+    Outside,
+    Across,
+}
+
 impl GuideLineSpec {
+    pub fn placement(&self) -> LinePlacement {
+        self.placement
+            .unwrap_or(if matches!(self.rule, LineRule::Gap { .. }) {
+                LinePlacement::Across
+            } else {
+                LinePlacement::Outside
+            })
+    }
+    pub fn across_height(&self) -> f64 {
+        self.across_height.unwrap_or(0.5)
+    }
     pub fn extent(side: LineSide) -> Self {
         Self {
             rule: LineRule::Extent,
@@ -182,9 +208,21 @@ impl GuideLineSpec {
             row: 0,
             direction: LineDirection::Straight,
             flip: false,
+            placement: None,
+            across_height: None,
         }
     }
     pub fn validate(&self) -> Result<(), String> {
+        if let Some(h) = self.across_height
+            && (!h.is_finite() || h <= 0.0 || h >= 1.0)
+        {
+            return Err("the height in the opening must be between 0 and 1".into());
+        }
+        if matches!(self.rule, LineRule::Extent | LineRule::Parts { .. })
+            && self.placement() == LinePlacement::Across
+        {
+            return Err("extent and repeated parts lines are drawn outside".into());
+        }
         match &self.rule {
             LineRule::Extent => {
                 if self.direction == LineDirection::Aligned {
@@ -237,6 +275,25 @@ impl GuideLineSpec {
 
     /// LC6 (a): the spec as stored (a part name trimmed).
     pub fn trimmed(mut self) -> Self {
+        if self.placement
+            == Some(if matches!(self.rule, LineRule::Gap { .. }) {
+                LinePlacement::Across
+            } else {
+                LinePlacement::Outside
+            })
+        {
+            self.placement = None;
+        }
+        if !matches!(self.rule, LineRule::Gap { .. })
+            || self.placement() != LinePlacement::Across
+            || self.across_height == Some(0.5)
+        {
+            self.across_height = None;
+        }
+        if matches!(self.rule, LineRule::Parts { .. }) {
+            self.placement = None;
+            self.across_height = None;
+        }
         if let LineRule::Parts { part, .. } = &mut self.rule {
             *part = part.trim().to_owned();
         }
@@ -362,6 +419,105 @@ pub struct GuideShotGroup {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn cr36_c6a_old_specs_read_defaults() {
+        for (value, placement) in [
+            (
+                json!({"rule":"gap","at":0.1,"pick":"outermost","side":"bottom","row":0}),
+                LinePlacement::Across,
+            ),
+            (
+                json!({"rule":"extent","side":"top","row":0}),
+                LinePlacement::Outside,
+            ),
+            (
+                json!({"rule":"spots","a":{"spot":"x"},"b":"floor","side":"left","row":0}),
+                LinePlacement::Outside,
+            ),
+        ] {
+            let spec: GuideLineSpec = serde_json::from_value(value).unwrap();
+            assert_eq!(spec.placement(), placement);
+            assert_eq!(spec.across_height(), 0.5);
+            let written = serde_json::to_value(spec).unwrap();
+            for key in ["placement", "across_height", "sum_of"] {
+                assert!(written.get(key).is_none());
+            }
+        }
+    }
+    #[test]
+    fn cr36_c6b_chosen_values_kept() {
+        for (value, expected) in [
+            (
+                json!({"rule":"gap","at":0.1,"pick":"outermost","side":"bottom","placement":"outside"}),
+                LinePlacement::Outside,
+            ),
+            (
+                json!({"rule":"spots","a":{"spot":"x"},"b":"floor","side":"left","placement":"across"}),
+                LinePlacement::Across,
+            ),
+            (
+                json!({"rule":"gap","at":0.1,"pick":"outermost","side":"bottom","across_height":0.3}),
+                LinePlacement::Across,
+            ),
+        ] {
+            let spec: GuideLineSpec = serde_json::from_value(value.clone()).unwrap();
+            assert_eq!(spec.placement(), expected);
+            if value.get("across_height").is_some() {
+                assert_eq!(spec.across_height(), 0.3);
+            }
+            let written = serde_json::to_value(spec).unwrap();
+            for key in ["placement", "across_height"] {
+                assert_eq!(written.get(key), value.get(key));
+            }
+        }
+    }
+    #[test]
+    fn cr36_c6c_trimmed_defaults_absent() {
+        for (value, expected) in [
+            (
+                json!({"rule":"gap","at":0.1,"pick":"outermost","side":"bottom","placement":"across","across_height":0.5}),
+                json!({}),
+            ),
+            (
+                json!({"rule":"extent","side":"top","placement":"outside"}),
+                json!({}),
+            ),
+            (
+                json!({"rule":"gap","at":0.1,"pick":"outermost","side":"bottom","placement":"outside","across_height":0.3}),
+                json!({"placement":"outside"}),
+            ),
+        ] {
+            let spec: GuideLineSpec = serde_json::from_value(value).unwrap();
+            let written = serde_json::to_value(spec.trimmed()).unwrap();
+            assert_eq!(written.get("placement"), expected.get("placement"));
+            assert_eq!(written.get("across_height"), expected.get("across_height"));
+        }
+    }
+    #[test]
+    fn cr36_c6d_invalid_placement_and_height() {
+        for (value, error) in [
+            (
+                json!({"rule":"gap","at":0.1,"pick":"outermost","side":"bottom","across_height":0}),
+                "the height in the opening must be between 0 and 1",
+            ),
+            (
+                json!({"rule":"gap","at":0.1,"pick":"outermost","side":"bottom","across_height":1}),
+                "the height in the opening must be between 0 and 1",
+            ),
+            (
+                json!({"rule":"extent","side":"top","placement":"across"}),
+                "extent and repeated parts lines are drawn outside",
+            ),
+            (
+                json!({"rule":"parts","part":"leaf","total":false,"side":"top","placement":"across"}),
+                "extent and repeated parts lines are drawn outside",
+            ),
+        ] {
+            let spec: GuideLineSpec = serde_json::from_value(value).unwrap();
+            assert_eq!(spec.validate(), Err(error.into()));
+        }
+    }
 
     #[test]
     fn dimension_guide_line_spec_validation() {

@@ -399,21 +399,43 @@ impl<'a> DimensionGuideService<'a> {
                 &spec,
                 existing.map(|l| &l.spec),
             )?;
-            let changed_place =
-                existing.is_none_or(|l| l.spec.side != spec.side || l.spec.row != spec.row);
+            let mut spec = spec.clone();
+            let changed_place = existing.is_none_or(|l| {
+                l.spec.side != spec.side
+                    || l.spec.row != spec.row
+                    || l.spec.placement() != spec.placement()
+            });
             if changed_place
+                && spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside
                 && let Some(taken) = guide.lines.iter().find(|l| {
                     l.view_id == view_id
                         && l.dimension_id != dimension_id
+                        && l.spec.placement()
+                            == crate::domain::dimension_guide::LinePlacement::Outside
                         && l.spec.side == spec.side
                         && l.spec.row == spec.row
                 })
             {
-                return Err(Error::LinePlaceTaken {
-                    side: format!("{:?}", spec.side).to_lowercase(),
-                    row: spec.row,
-                    line_id: taken.id,
-                });
+                if existing.is_some_and(|l| {
+                    l.spec.placement() == crate::domain::dimension_guide::LinePlacement::Across
+                }) {
+                    while guide.lines.iter().any(|l| {
+                        l.view_id == view_id
+                            && l.dimension_id != dimension_id
+                            && l.spec.placement()
+                                == crate::domain::dimension_guide::LinePlacement::Outside
+                            && l.spec.side == spec.side
+                            && l.spec.row == spec.row
+                    }) {
+                        spec.row += 1;
+                    }
+                } else {
+                    return Err(Error::LinePlaceTaken {
+                        side: format!("{:?}", spec.side).to_lowercase(),
+                        row: spec.row,
+                        line_id: taken.id,
+                    });
+                }
             }
             if let Some(line) = diff
                 .lines
@@ -818,22 +840,44 @@ impl<'a> DimensionGuideService<'a> {
                 .iter()
                 .position(|line| line.view_id == view_id && line.dimension_id == dimension_id);
             rule_allowed(&fields, &key, &spec, existing.map(|i| &guide.lines[i].spec))?;
+            let mut spec = spec.clone();
             let changed_place = existing.is_none_or(|i| {
-                guide.lines[i].spec.side != spec.side || guide.lines[i].spec.row != spec.row
+                guide.lines[i].spec.side != spec.side
+                    || guide.lines[i].spec.row != spec.row
+                    || guide.lines[i].spec.placement() != spec.placement()
             });
             if changed_place
+                && spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside
                 && let Some(taken) = guide.lines.iter().find(|line| {
                     line.view_id == view_id
                         && Some(line.dimension_id) != existing.map(|_| dimension_id)
+                        && line.spec.placement()
+                            == crate::domain::dimension_guide::LinePlacement::Outside
                         && line.spec.side == spec.side
                         && line.spec.row == spec.row
                 })
             {
-                return Err(Error::LinePlaceTaken {
-                    side: format!("{:?}", spec.side).to_lowercase(),
-                    row: spec.row,
-                    line_id: taken.id,
-                });
+                if existing.is_some_and(|i| {
+                    guide.lines[i].spec.placement()
+                        == crate::domain::dimension_guide::LinePlacement::Across
+                }) {
+                    while guide.lines.iter().any(|line| {
+                        line.view_id == view_id
+                            && line.dimension_id != dimension_id
+                            && line.spec.placement()
+                                == crate::domain::dimension_guide::LinePlacement::Outside
+                            && line.spec.side == spec.side
+                            && line.spec.row == spec.row
+                    }) {
+                        spec.row += 1;
+                    }
+                } else {
+                    return Err(Error::LinePlaceTaken {
+                        side: format!("{:?}", spec.side).to_lowercase(),
+                        row: spec.row,
+                        line_id: taken.id,
+                    });
+                }
             }
             if let Some(index) = existing {
                 guide.lines[index].spec = spec;

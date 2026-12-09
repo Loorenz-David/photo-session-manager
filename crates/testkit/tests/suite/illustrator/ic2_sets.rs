@@ -1212,6 +1212,8 @@ mod u2 {
             row: 1,
             direction: LineDirection::Straight,
             flip: false,
+            placement: None,
+            across_height: None,
         };
         guide(&s.a)
             .set_line_set(s.set, s.side, s.dims[3], spec)

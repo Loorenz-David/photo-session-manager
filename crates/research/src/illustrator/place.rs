@@ -60,7 +60,7 @@ pub fn line_spec(line: &GuideLine) -> LineSpec {
     if let Some(object) = value.as_object_mut() {
         object.insert("id".into(), json!(line.id.to_string()));
     }
-    serde_json::from_value(value).unwrap_or(LineSpec {
+    let mut spec = serde_json::from_value(value).unwrap_or(LineSpec {
         id: line.id.to_string(),
         rule: Rule::Extent,
         side: psm_illustrate::lines::Side::Bottom,
@@ -69,7 +69,17 @@ pub fn line_spec(line: &GuideLine) -> LineSpec {
         flip: false,
         placement: psm_illustrate::lines::LinePlacement::Outside,
         across_height: 0.5,
-    })
+    });
+    spec.placement = match line.spec.placement() {
+        psm_core::domain::dimension_guide::LinePlacement::Outside => {
+            psm_illustrate::lines::LinePlacement::Outside
+        }
+        psm_core::domain::dimension_guide::LinePlacement::Across => {
+            psm_illustrate::lines::LinePlacement::Across
+        }
+    };
+    spec.across_height = line.spec.across_height();
+    spec
 }
 
 /// The lines of one view, in guide order.
