@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR30 — The window reads one client (changelog E14, third amendment; book 11 rule 7 "All of the window's data, one understanding")
 
-**Tracker:** IMPLEMENTED (2026-12-09, codex: implement r1; checkpoints `b20614a4`, `b7afa6ae`, `8033ebbb`, `9f1fbffe`; closing gate green: build, cargo test, clippy, fmt, typecheck, vitest 264 files / 1914 tests; 39 rows each with a boundary test; handoff `handoffs/implementer/handoff_CR30_window_reads_one_client_implement_r1.md`)
+**Tracker:** CHANGES_REQUESTED (2026-12-09, opus: review r1; one B1 — the template editor keeps a write's answer under the item type picked when it answers, not the template's own type, so after a switch mid-write one type's kept template is another's for the life of the app; 39 rows otherwise hold; handoff `handoffs/reviewer/handoff_CR30_window_reads_one_client_review_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -355,3 +355,31 @@ their parts' suites: `shell/cr30_active_session`, `workspace/cr30_page_view_kept
 `c3_composer` c21d, `c1_pricing_settings` c20e/c20g, `a28_test_feedback` A28(d), `cr1_spending` c8a/c8c,
 `id3_illustrator_section` c12a/c13b, `p18_pending_state` C2(a), `a12_search_window` saved pages.
 
+
+### 2026-12-09 — review r1 (opus): CHANGES_REQUESTED
+**Verified correct.** Gate (Tracker IMPLEMENTED; checkpoints `b20614a4`, `b7afa6ae`, `8033ebbb`, `9f1fbffe`, close
+`87dd7d25` exist). Perimeter: `git diff --stat b20614a4^ 9f1fbffe` = the handoff's 82 declared paths exactly, the close
+commit = handoff + plan. Review mode on clean `da1558b6`: `npx vitest run src/lib src/features` 217 files / 1446 tests
+green; `npm run typecheck` clean; full-suite stamp stands (no Rust changed). Every row read against its production code
+and test: C1–C14 observe their outcomes at the named boundaries and would fail on a wrong outcome (C10(c) depends on
+`templateWritten()`: without it the kept template view is used and `getTemplateView` is called 0 times). Read guard:
+`classify`/`readsAround` parse with the TS compiler API, cover named, aliased, namespace, `import()`, `commands` and
+type-only imports, check the allow-list both ways; QC8's READ list is copied verbatim plus `writerNote`; both `ALLOW`
+reasons are true of their files (ComposeMode's framing read is a save's input; `illustrationsCache` is the drawings
+key's loader). No notice listener became a key (capture-not-taken, arrival, file drop, bring back, export progress,
+edit menu, search events, open AI review, phone follow stay at their consumers). Bridge entries match QC3 (history and
+fingerprint write their whole-answer payloads: equivalent outcome, declared). H1–H8 hold (frontend only, no new write
+to a platform). No assumption contradicts the book.
+**Findings.**
+- **CR30-R1-B1 (B1, route: production).** `TemplatesSection.tsx` writes a template write's answer to
+  `qk.template(itemTypeRef.current)` (lane `send`, `storeTemplate`), i.e. under the item type picked *when the answer
+  arrives*, not the template's own `item_type`. Probe (scratch test, deleted): Armchairs picked, "Add container" with
+  `addContainer` pending, switch to Tables, answer arrives → `qk.template('Tables')` holds the Armchairs template (3
+  containers), `qk.template('Armchairs')` keeps 2; picking Armchairs and then Tables again shows Armchairs' cards under
+  Tables and never the added container, with no new read (`keptOrRead`), for the life of the window; Dimensions and the
+  Compare picker read the same keys. Authority: QC2 (a key holds exactly the read's arguments), book 11 rule 7 ("one
+  understanding"). Correction: key every answer by the answer's own `item_type` (delete: the deleted template's type),
+  and let the editor take an answer as its shown template only when that type is the one picked. Files:
+  `apps/desktop/src/features/settings/TemplatesSection.tsx`, one boundary test in
+  `features/settings/__tests__/cr30_settings_templates_health.test.tsx`.
+**Notes** → `backlog_corrections/CR30_window_reads_one_client.md` (4).
