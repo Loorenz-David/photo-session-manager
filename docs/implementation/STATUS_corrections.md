@@ -322,3 +322,13 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
 - Owner's next request (not yet decided): gap lines placed across the opening, extension lines that never cross the
   piece, sum lines (Width + Extensions) — proposed as E19 — and a view-setup assistant (the owner draws on the example,
   an agent asks and builds the view's setup; drawing by example) as a new chapter, with a live test first.
+
+### E19 and E20–E21 (2026-12-09 evening)
+- **E19 (08D §21):** gap lines Across at the middle of the opening, extension lines that stop at the piece, sum lines
+  replacing the parts total. CR36_lines_across_and_sums planned (v22), built on Codex then Claude Opus (Codex out of
+  usage at 18:19), APPROVED r1 (a7268bea, APPROVED_WITH_NOTES; four notes in `backlog_corrections/CR36_…`).
+- Zip `~/Desktop/Session Manager.zip` = build a7268bea9e35 (step 4 dyld workaround again).
+- **E20–E21:** chapter 08E (view assistant and Settings kit, from the owner's Claude Design) RATIFIED; planned as track
+  `settings` (master_plan_settings.md, phases_settings.txt: VA1 … VA5b), to run on `feature/settings-kit`.
+- Drive: 23 GB free, 72 GB of `target/debug`. Runner now tidies before each phase (`tidy_space`); dev profile debug
+  info reduced (line tables only for our crates, none for dependencies).

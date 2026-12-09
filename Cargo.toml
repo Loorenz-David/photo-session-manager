@@ -18,3 +18,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"
 # workspace's own crates stay unoptimised so they rebuild fast. Release builds are unaffected.
 [profile.dev.package."*"]
 opt-level = 2
+debug = false
+
+# Owner 2026-12-09 (the drive filled with 72 GB of debug build): our own crates keep only line tables, so panics and
+# backtraces still name file and line; third-party crates carry no debug info. Release builds are unaffected.
+[profile.dev]
+debug = "line-tables-only"
