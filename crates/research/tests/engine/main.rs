@@ -45,4 +45,5 @@ mod writes;
 
 mod cr35_shape;
 mod cr36_lines;
+mod va3a_example;
 mod va3a_setup_reads;

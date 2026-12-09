@@ -3,8 +3,9 @@ use psm_core::{
     Error, Result,
     domain::attribute::CoreType,
     domain::dimension_guide::{
-        DimensionGuide, EligibleDimensionField, GuideDimension, GuideEntity, GuideLine,
-        GuideLineSpec, GuideSetChange, GuideSetDiff, GuideView, ReferenceDrawing,
+        DimensionGuide, EligibleDimensionField, ExampleSource, ExampleState, GuideDimension,
+        GuideEntity, GuideLine, GuideLineSpec, GuideSetChange, GuideSetDiff, GuideView,
+        ReferenceDrawing, ViewExample,
     },
     mechanisms::lengths,
 };
@@ -13,6 +14,59 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 fn db(error: rusqlite::Error) -> Error {
     Error::InvalidData(error.to_string())
+}
+
+pub fn view_example_get(
+    conn: &Connection,
+    view_id: i64,
+    container_id: i64,
+) -> Result<Option<ViewExample>> {
+    let row: Option<(String, Option<String>, Option<String>, Option<String>, Option<i64>, i64)> = conn
+        .query_row("SELECT state,drawing_sha,source,reason,run_id,updated_at FROM dimension_view_examples WHERE view_id=?1 AND container_id=?2",
+            params![view_id, container_id], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?)))
+        .optional().map_err(db)?;
+    row.map(|(state, drawing_sha, source, reason, run_id, updated_at)| {
+        let state = match state.as_str() {
+            "generating" => ExampleState::Generating,
+            "ready" => ExampleState::Ready,
+            "failed" => ExampleState::Failed,
+            _ => return Err(Error::InvalidData("unknown example state".into())),
+        };
+        let source = match source.as_deref() {
+            Some("style") => Some(ExampleSource::Style),
+            Some("reference") => Some(ExampleSource::Reference),
+            Some("piece") => Some(ExampleSource::Piece),
+            None => None,
+            _ => return Err(Error::InvalidData("unknown example source".into())),
+        };
+        Ok(ViewExample {
+            view_id,
+            container_id,
+            state,
+            drawing_sha,
+            source,
+            reason,
+            run_id,
+            updated_at,
+        })
+    })
+    .transpose()
+}
+
+pub fn view_example_set(conn: &Connection, row: &ViewExample) -> Result<()> {
+    let state = match row.state {
+        ExampleState::Generating => "generating",
+        ExampleState::Ready => "ready",
+        ExampleState::Failed => "failed",
+    };
+    let source = row.source.map(|s| match s {
+        ExampleSource::Style => "style",
+        ExampleSource::Reference => "reference",
+        ExampleSource::Piece => "piece",
+    });
+    conn.execute("INSERT INTO dimension_view_examples(view_id,container_id,state,drawing_sha,source,reason,run_id,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8) ON CONFLICT(view_id,container_id) DO UPDATE SET state=excluded.state,drawing_sha=excluded.drawing_sha,source=excluded.source,reason=excluded.reason,run_id=excluded.run_id,updated_at=excluded.updated_at",
+        params![row.view_id,row.container_id,state,row.drawing_sha,source,row.reason,row.run_id,row.updated_at]).map_err(db)?;
+    Ok(())
 }
 
 pub fn owner(conn: &Connection, entity: GuideEntity, id: i64) -> Result<Option<String>> {
@@ -313,6 +367,11 @@ pub fn replace(conn: &mut Connection, guide: &DimensionGuide) -> Result<Dimensio
     }
     for view in &old.views {
         if !retained_views.contains(&view.id) {
+            tx.execute(
+                "DELETE FROM dimension_view_examples WHERE view_id=?1",
+                [view.id],
+            )
+            .map_err(db)?;
             tx.execute(
                 "DELETE FROM dimension_guide_set_changes WHERE entity='view' AND target_id=?1",
                 [view.id],

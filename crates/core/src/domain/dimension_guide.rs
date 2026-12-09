@@ -419,6 +419,34 @@ pub struct ReferenceDrawing {
     pub kept_at: i64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExampleState {
+    Generating,
+    Ready,
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExampleSource {
+    Style,
+    Reference,
+    Piece,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ViewExample {
+    pub view_id: i64,
+    pub container_id: i64,
+    pub state: ExampleState,
+    pub drawing_sha: Option<String>,
+    pub source: Option<ExampleSource>,
+    pub reason: Option<String>,
+    pub run_id: Option<i64>,
+    pub updated_at: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DimensionGuide {
     pub item_type: String,

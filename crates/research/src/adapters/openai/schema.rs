@@ -167,7 +167,7 @@ pub fn schema_for(request: &ModelRequest) -> Json {
     match request.stage {
         Stage::Check => psm_illustrate::ports::check_schema(),
         Stage::Spots => psm_illustrate::ports::spots_schema(),
-        Stage::Style => object(Vec::new()),
+        Stage::Style | Stage::Setup | Stage::Example => object(Vec::new()),
         Stage::Observe if request.input.get("photos").is_some() => object(vec![
             reads_naming_photos(),
             (

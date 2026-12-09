@@ -342,7 +342,7 @@ impl Runner<'_> {
             model: stage.model,
             quality: self.settings.models.style.quality.clone(),
             prompt: style_prompt(&self.settings.style.instruction, note),
-            photo,
+            source: crate::ports::EditSource::Photo(photo),
             examples: self.settings.style.examples.clone(),
         };
         let called = svc.gateway.call(

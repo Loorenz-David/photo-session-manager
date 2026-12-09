@@ -47,7 +47,9 @@ fn styled_reply() -> (Vec<u8>, HttpReply) {
 fn image_request(h: &Harness, run: i64, photo: i64) -> ImageEditRequest {
     ImageEditRequest {
         unit_key: "style:1".into(),
-        photo: h.images.render_whole(photo, run, 1024).unwrap(),
+        source: psm_research::ports::EditSource::Photo(
+            h.images.render_whole(photo, run, 1024).unwrap(),
+        ),
         examples: vec![],
         prompt: psm_illustrate::ports::style_prompt(psm_illustrate::ports::STYLE_INSTRUCTION, None),
         model: "gpt-image-2".into(),
@@ -123,7 +125,10 @@ fn id2_c8a_multipart_photo_before_example() {
             .count(),
         2
     );
-    assert_eq!(parts[0].data, req.photo.bytes().unwrap());
+    let psm_research::ports::EditSource::Photo(photo) = &req.source else {
+        panic!("session photo")
+    };
+    assert_eq!(parts[0].data, photo.bytes().unwrap());
     assert_eq!(parts[1].data, example);
     for (name, value) in [
         ("model", "gpt-image-2"),
@@ -340,7 +345,10 @@ fn id2_c10a_image_call_records_before_send_and_cost() {
     assert_eq!(h.outbound(run).len(), 1);
     assert_eq!(h.outbound(run)[0].photo_id, photo);
     assert_eq!(h.calls(run)[0].cost_micro_usd, 75244);
-    assert!(h.calls(run)[0].request.contains(req.photo.sha256()));
+    let psm_research::ports::EditSource::Photo(photo) = &req.source else {
+        panic!("session photo")
+    };
+    assert!(h.calls(run)[0].request.contains(photo.sha256()));
 }
 #[test]
 fn id2_c10c_deleted_photo_refused_before_send() {

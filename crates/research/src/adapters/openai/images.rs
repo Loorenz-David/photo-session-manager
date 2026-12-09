@@ -71,10 +71,11 @@ impl ImageEditProvider for OpenAiImages {
             .ok()
             .flatten()
             .unwrap_or_default();
-        let photo = request
-            .photo
-            .bytes()
-            .map_err(|e| local_error(format!("research copy could not be read: {e}")))?;
+        let photo = match &request.source {
+            crate::ports::EditSource::Photo(photo) => photo.bytes(),
+            crate::ports::EditSource::File(sha) => std::fs::read(self.files.path(sha)),
+        }
+        .map_err(|e| local_error(format!("research copy could not be read: {e}")))?;
         let mut parts = vec![image_part(photo, "photo.jpg")];
         for (index, sha) in request.examples.iter().enumerate() {
             let bytes = std::fs::read(self.files.path(sha))
@@ -96,7 +97,10 @@ impl ImageEditProvider for OpenAiImages {
             json!({
                 "model": request.model, "prompt": request.prompt, "quality": request.quality,
                 "output_format": "png", "size": "auto", "n": "1",
-                "images": std::iter::once(request.photo.sha256().to_owned()).chain(request.examples.iter().cloned())
+                "images": std::iter::once(match &request.source {
+                    crate::ports::EditSource::Photo(photo) => photo.sha256().to_owned(),
+                    crate::ports::EditSource::File(sha) => sha.clone(),
+                }).chain(request.examples.iter().cloned())
                     .map(|sha| json!({ "image_sha256": sha })).collect::<Vec<_>>(),
             }),
         );

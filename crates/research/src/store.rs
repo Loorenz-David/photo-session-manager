@@ -237,11 +237,11 @@ pub fn run(conn: &Connection, id: i64) -> Result<Option<RunRow>> {
 pub fn runs(conn: &Connection, session: Option<i64>) -> Result<Vec<RunRow>> {
     let sql = if session.is_some() {
         format!(
-            "SELECT {RUN_COLUMNS} FROM research_runs WHERE session_id=?1 AND trigger NOT IN ('browse','look','write','illustrate') ORDER BY id"
+            "SELECT {RUN_COLUMNS} FROM research_runs WHERE session_id=?1 AND trigger NOT IN ('browse','look','write','illustrate','setup') ORDER BY id"
         )
     } else {
         format!(
-            "SELECT {RUN_COLUMNS} FROM research_runs WHERE trigger NOT IN ('browse','look','write','illustrate') ORDER BY id"
+            "SELECT {RUN_COLUMNS} FROM research_runs WHERE trigger NOT IN ('browse','look','write','illustrate','setup') ORDER BY id"
         )
     };
     let mut stmt = conn.prepare(&sql).map_err(db)?;

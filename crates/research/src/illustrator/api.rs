@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use psm_core::Result;
 use serde::{Deserialize, Serialize};
 
-use super::config::IllustratorSettings;
+use super::{config::IllustratorSettings, setup::ExampleSourceOption};
+use psm_core::domain::dimension_guide::ViewExample;
 
 /// One card of the strip (IS1): one per guide view of the session's item type, guide order.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -104,6 +105,21 @@ pub struct StyleExample {
 }
 
 pub trait IllustratorApi: Send + Sync {
+    fn example_get(&self, view_id: i64, container_id: i64) -> Result<Option<ViewExample>>;
+    fn example_sources(
+        &self,
+        item_type: &str,
+        view_id: Option<i64>,
+        container_id: i64,
+    ) -> Result<Vec<ExampleSourceOption>>;
+    fn example_begin(&self, view_id: i64, container_id: i64) -> Result<ViewExample>;
+    fn example_finish(&self, view_id: i64, container_id: i64) -> Result<ViewExample>;
+    fn example_use(
+        &self,
+        view_id: i64,
+        container_id: i64,
+        source: &ExampleSourceOption,
+    ) -> Result<ViewExample>;
     fn list(&self, session_id: i64) -> Result<IllustrationsView>;
     fn approve(&self, id: i64) -> Result<()>;
     fn unapprove(&self, id: i64) -> Result<()>;

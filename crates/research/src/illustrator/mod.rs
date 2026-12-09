@@ -10,6 +10,7 @@ pub mod files;
 pub mod images;
 pub mod place;
 pub mod run;
+pub mod setup;
 pub mod trigger;
 
 use serde::{Deserialize, Serialize};

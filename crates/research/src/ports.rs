@@ -51,11 +51,18 @@ pub struct ModelReply {
 pub struct ImageEditRequest {
     /// The unit the call belongs to (`style:1`, `style:2`).
     pub unit_key: String,
-    pub photo: ResearchImage,
+    pub source: EditSource,
     pub examples: Vec<String>,
     pub prompt: String,
     pub model: String,
     pub quality: String,
+}
+
+#[derive(Debug, Clone)]
+pub enum EditSource {
+    Photo(ResearchImage),
+    /// SHA-256 of an owner-supplied JPEG in ResearchFiles.
+    File(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -332,6 +332,43 @@ impl crate::writer::api::WriterApi for ResearchService {
 
 /// ID2: the illustrator's surface, on the same service (master plan illustrator §4.3).
 impl crate::illustrator::api::IllustratorApi for ResearchService {
+    fn example_get(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<Option<psm_core::domain::dimension_guide::ViewExample>> {
+        ResearchService::example_get(self, view_id, container_id)
+    }
+    fn example_sources(
+        &self,
+        item_type: &str,
+        view_id: Option<i64>,
+        container_id: i64,
+    ) -> Result<Vec<crate::illustrator::setup::ExampleSourceOption>> {
+        ResearchService::example_sources(self, item_type, view_id, container_id)
+    }
+    fn example_begin(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<psm_core::domain::dimension_guide::ViewExample> {
+        ResearchService::example_begin(self, view_id, container_id)
+    }
+    fn example_finish(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<psm_core::domain::dimension_guide::ViewExample> {
+        ResearchService::example_finish(self, view_id, container_id)
+    }
+    fn example_use(
+        &self,
+        view_id: i64,
+        container_id: i64,
+        source: &crate::illustrator::setup::ExampleSourceOption,
+    ) -> Result<psm_core::domain::dimension_guide::ViewExample> {
+        ResearchService::example_use(self, view_id, container_id, source)
+    }
     fn list(&self, session_id: i64) -> Result<crate::illustrator::api::IllustrationsView> {
         self.illustrations_list(session_id)
     }

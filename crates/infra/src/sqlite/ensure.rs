@@ -210,6 +210,21 @@ pub fn ensure_guide_set_tables(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+pub fn ensure_view_setup_tables(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS dimension_view_examples (
+      view_id INTEGER NOT NULL, container_id INTEGER NOT NULL, state TEXT NOT NULL, drawing_sha TEXT,
+      source TEXT, reason TEXT, run_id INTEGER, updated_at INTEGER NOT NULL, PRIMARY KEY(view_id, container_id));
+    CREATE TABLE IF NOT EXISTS dimension_line_drafts (
+      id INTEGER PRIMARY KEY, view_id INTEGER NOT NULL, set_id INTEGER, line_id INTEGER, dimension_id INTEGER,
+      sum_of TEXT NOT NULL DEFAULT '[]', kind TEXT NOT NULL, placement TEXT NOT NULL, side TEXT NOT NULL,
+      a_x REAL NOT NULL, a_y REAL NOT NULL, b_x REAL NOT NULL, b_y REAL NOT NULL, a_words TEXT, b_words TEXT,
+      state TEXT NOT NULL, sentence TEXT, question TEXT, add_field TEXT, part TEXT, reason TEXT,
+      history TEXT NOT NULL DEFAULT '[]', created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS dimension_line_drafts_view ON dimension_line_drafts(view_id);")?;
+    conn.execute("UPDATE dimension_view_examples SET state='failed', reason='interrupted' WHERE state='generating'", [])?;
+    Ok(())
+}
+
 /// LA6 (d): the flag of the once-only switch below.
 const LINES_SWITCHED_FLAG: &str = "guide_lines_e19";
 
