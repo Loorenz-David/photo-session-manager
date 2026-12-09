@@ -340,5 +340,10 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
   Folded before VA2 (master plan v2, b57032ed): SH.1 shell is a frame (state in `SettingsPage`); UD.1/UD.2 built
   signatures; ⌘Z inside a dialog → VA2 task 6; Assistant registration loop and Esc order → VA3b tasks 1 and 4.
 - Zip `~/Desktop/Session Manager.zip` = build b57032eda731 (VA1 + folds; step 4 dyld workaround again).
+- **VA2_measurements:** built by Fable, APPROVED r1 (aef00220, APPROVED_WITH_NOTES; seven notes in
+  `backlog_settings/VA2_measurements.md`). Folded (master plan v3, 20a94f3a): UD.4 set row; candidate tests accepted;
+  notes 3, 4, 6, 7 → VA3b "Carried from VA2". **For the owner:** in a set, leaving out a measurement the set added and
+  its lines draw deletes those lines without a question (as before); say "ask first in a set too" to change it.
+- Zip `~/Desktop/Session Manager.zip` = build 20a94f3af561 (VA2; step 4 dyld workaround).
 - Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
   before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.
