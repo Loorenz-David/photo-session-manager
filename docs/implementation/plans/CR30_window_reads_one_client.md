@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR30 — The window reads one client (changelog E14, third amendment; book 11 rule 7 "All of the window's data, one understanding")
 
-**Tracker:** IMPLEMENTED (2026-12-09, opus: fix 1 — CR30-R1-B1 fixed: a template write's answer is kept under its own item type and shown only while that type is picked; handoff `handoffs/implementer/handoff_CR30_window_reads_one_client_fix_r2.md`)
+**Tracker:** CHANGES_REQUESTED (2026-12-09, opus: re-review r2; CR30-R1-B1 resolved; one MUST left — `cr15_quick_readers` c2b fails in about half of full `npm test` runs since U3 moved the search window's read into the client (0/5 before CR30, 5/9 after); test-only correction; the orchestrator decides on fix 2; handoff `handoffs/reviewer/handoff_CR30_window_reads_one_client_review_r2.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -396,3 +396,38 @@ answer, or a failure's fresh read, as its shown template only while that type is
 `cargo clippy --workspace --all-targets -D warnings` green. `cargo test --workspace` was not run: no Rust and no shared
 code changed (flow §4A, fix). `cr15_quick_readers` c2b failed in 2 of 4 full UI runs and passed alone (3/3) and in the
 last full run. It is a timing flake under load and is unrelated to templates.
+
+### 2026-12-09 — re-review r2 (opus): CHANGES_REQUESTED (one MUST, after fix 1)
+**Perimeter.** `git show --stat f6564bf7` = `TemplatesSection.tsx`, `cr30_settings_templates_health.test.tsx` (the
+finding's two files) + this plan (Tracker, Review log). Commits after it: the fix handoff and the re-review prompt only.
+**Checks** (tree `f972285d`, clean): `npx vitest run src/features/settings` 50 files / 306 tests green; `npm run
+typecheck` clean; `cargo fmt --all -- --check` clean; `cargo clippy --workspace --all-targets -- -D warnings` clean.
+**CR30-R1-B1 resolved.** `keepTemplate(type, answer, picked)` writes `qk.template(<the template's own item_type>)` at
+every write site (lane `send`: `answer.item_type`; create: `made.item_type`; add photos: `latest.item_type`; delete: the
+deleted template's `item_type` captured before the call, kept as `null`). The editor takes the answer only when that
+type is the picked one by `type_key`. `failure` re-reads the click-time type and shows it only while it is still
+picked. The lane's `refused` path re-reads the picked type, which is that read's own key (correct). The new `it.each`
+bites on the r1 code: the kept-Armchairs assertion fails, and for "Add container" the shown-cards assertion fails too
+(r1 `storeTemplate` showed the Armchairs answer under Tables). Declared judgment call (same type in another spelling
+also written under the picked spelling): sound; it stops a regression against r1 and stays inside the finding's files.
+**Finding (seen in passing, B4).**
+- **CR30-R2-B4 (MUST, route: production/test re-derivation).** `components/photo/__tests__/cr15_quick_readers.test.tsx`
+  › `cr15_c2b_the_pinned_photo_shows_the_quick_picture_then_the_adjusted_preview` fails in about half of the full
+  `npm test` runs on this phase's tree. The fix handoff saw 2/4; this review saw 3/5 on `f972285d`. The failure is at
+  `:111`: `getByRole('img')` finds nothing inside `pinned-photo`.
+  - The same suite on the pre-CR30 tree (`git archive 0e3b20e3 apps/desktop` into /tmp, same `node_modules`) ran 5/5
+    with this test green. That run's only failure was a copy artifact: `geometry.test.ts` imports
+    `crates/core/…/composition_cases.json`, which the copy did not include.
+  - Cause: `SearchWindow.tsx:605` renders `data-testid="pinned-photo"` empty until the view arrives. The test waits only
+    for that container, then asserts the image at once.
+  - U3 moved the search window's view read from a direct `getSessionView` call to `freshRead(reads.sessionView)`
+    (TanStack `fetchQuery` + `revisioned`). This lengthens the async chain, so under parallel load the view often lands
+    after the first `waitFor` check. The test was not re-derived with the other timing-coupled tests (implement r1,
+    Deviation 1).
+  - The product is unchanged: the window shows an empty frame, then the photo, as before. The suite is red about half
+    the time, which is B4 and a triage MUST (red suite).
+  - Correction (test only): in both renders, wait for the image with its expected `src` (`await waitFor(() =>
+    expect(within(screen.getByTestId('pinned-photo')).getByRole('img')).toHaveAttribute('src', …))`).
+  - File: `apps/desktop/src/components/photo/__tests__/cr15_quick_readers.test.tsx`.
+  - Done when: the test passes in at least 3 consecutive full `npm test` runs.
+**Notes** → `backlog_corrections/CR30_window_reads_one_client.md` (3 more).
