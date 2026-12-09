@@ -340,6 +340,18 @@ DimensionLineEditor.tsx, GuideSetBar.tsx, ShotPicker.tsx}` and the declared test
 5. **UD.4 set row** (VA2 note 1): lines and views in a set follow the v3 row; add a row: leave out a measurement the set
    added and the set's lines draw → the lines go, `UndoButton` disabled.
 
+## Carried from VA3a review (master plan v4; small backend fixes, each with one test)
+1. **Tilted Across ends** (RC.4): `illustrate::lines::across_height_of` (or `setup::rule_for`) uses the mean y of the
+   two drawn ends when they differ; test: ends at y 0.50 and 0.52 → `across_height` 0.51.
+2. **Refused Redraw** (EX.4): `example_begin` refused (`no_key` / `day_limit` / `offline`) with a `ready` row for the
+   key keeps that row; test: ready, then a refused begin → the read still answers `ready`.
+3. **Moving a parts line's ends** (`commands/view_setup.rs` `view_line_move`): carry `part`, `direction`, `flip` like
+   `row`, and move the rule choice into the service (the reviewer's note: no business logic in the command); test: a
+   flipped parts line moved stays flipped with its part's name.
+4. **As published, legacy Across gap**: drawn at its across height (rule path), as a piece draws it; test on
+   `example_render`.
+5. **Rule choice in a set** (VA3a note 3): pass the set to `rule_for`, so a set's shot is used.
+
 ## Closing gate (once, after the last unit; master_plan_settings.md §3)
 One command after the other, never in the background, never piped into `head`: `cd apps/desktop && npm run build` ·
 `npm run typecheck` · `npm test`.

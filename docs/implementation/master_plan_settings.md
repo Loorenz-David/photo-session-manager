@@ -694,3 +694,11 @@ test; its first live answers come from the VA4b try-out (logged, `view_setup.ask
   VA2's three candidate tests (`va2_c5d…` UD.6 pause, `va2_c10d…` add in a set, `va2_task6…` ⌘Z in a dialog) are
   accepted as VA2 rows retroactively: each guards a contract line (note 5). Notes 3, 4, 6, 7 → VA3b "Carried from VA2".
   Note 2 (a set's own measurement drawn by the set's lines goes without a question) is the owner's, in VA2's narrative.
+- **v4 (2026-12-10, orchestrator, after VA3a review r2).** Decisions on the reviewer's orchestrator routes
+  (`backlog_settings/VA3a_views_backend.md`): RC.4 — an Across gap's two drawn ends that differ in y take their mean y
+  for `across_height` (as RC.2 (c) does for `at`); EX.4 — a refusal before any call (`no_key`, `day_limit`, `offline`)
+  leaves a `ready` row for the key as it is (the refusal is reported, not stored over it); `view_line_move` keeps the
+  line's `part`, `direction` and `flip` like `row`; As published draws a legacy Across gap line through the rule path
+  (its across height). Deferred to VA5a planning: a legacy `parts` line's place on the example (OE (2) "its outline
+  segment" is not defined; until then it opens as "Place it on the drawing") and splitting a parts line per part on As
+  published. All carried as VA3b "Carried from VA3a".
