@@ -9,7 +9,7 @@ implementer: fable
 ---
 # VA1 — The Settings kit and shell (book `08E` VA-D1–VA-D4, MC-VA5, MC-VA6; §5 step 1)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-09, codex: implement r1 on Claude Fable (`implementer: fable`); U1–U3 built, 42 rows → 42 tests in 4 files; closing gate green: build, typecheck, `npm test` 281 files / 2018 tests)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -291,3 +291,66 @@ On the work Mac, with its real data (no cost).
 5. Change a Shopify value, then click Health: the "unsaved changes" question still appears.
 
 ## Review log
+
+### 2026-12-09 — implement r1 (Claude Fable, `implementer: fable`; tracker actor written `codex` as the prompt asks)
+- **Built.** U1 (`b3e388da`): the kit's controls in `components/settings-kit/` — `QuietButton`, `PrimaryButton`,
+  `DangerTextButton`, `QuietSelect`, `FieldSelect`, `Segmented`, `Switch`, `Menu`, `Disclosure`, `Dialog`, `FormGrid`,
+  `kit.css`, `index.ts`. U2 (`0c7c8484`): `PageHeader` (+ `.Divider`), `SaveStatus`, `UndoButton`, `useSaveStatus`,
+  `useUndoStack`, `ItemList`, `CanvasStage`. U3 (this checkpoint): the kit's `SettingsNav` (two levels) and
+  `SettingsShell`; `features/settings/{categories.tsx, LegacyPages.tsx}`; `SettingsPage` renders the shell with every
+  category's old page in the slot; the old `SettingsNav` component deleted (helpers kept); `AssistantProvider`,
+  `registerAssistant`, `useAssistantRegistration`, `useAssistant`, `Assistant`, mounted once in `App.tsx`
+  `withConversations`; the Toaster 80 px from the bottom on every route; `.settings-nav` rules removed; the guide.
+- **Tests.** 42 rows → 42 tests: `va1_controls` (13), `va1_containers` (14), `va1_shell` (7), `va1_assistant` (8).
+  Unit command: 81 files, 584 tests green. Closing gate, once: `npm run build` ok · `npm run typecheck` ok · `npm test`
+  281 files, 2018 tests, all passed. No Rust file changed.
+- **Declared re-derivations.** `c1_pricing_settings.test.tsx` (`c1_c20a`) and `w4_writer_settings.test.tsx` (`w4_c6a`)
+  render the kit's `SettingsNav` with `items={levelOne(…)}` and `detail={null}`; same assertions. No test read a class
+  name of the old nav.
+- **Assumptions (each the smallest option; say the word to change one).**
+  1. *The shell's props win over SH.1's "owns the routing state".* The plan's task 3 gives `SettingsShell {header, nav,
+     children}` and task 4 keeps the section state in `SettingsPage`; the shell is the frame only. `subPage` and
+     `params` arrive with the first Level 2 (VA2).
+  2. *`LegacyPages` owns the old form's state* (settings, saved, Save, the camera login, the leave guard and its
+     dialog), moved with the form unchanged; `SettingsPage` keeps the section state, the `SETTINGS_SECTION_EVENT`
+     listener and `takeRequestedSection`, and reads the same kept settings answer for the loading state and the
+     research flag (`page.data.research`, the value `saved.research` was set from). `STYLES_UNREADABLE` and
+     `DRAWINGS_KEY_REFUSED` are re-exported from `SettingsPage` (tests import them there).
+  3. *`useUndoStack(save)` takes the page's save status* (UD.2 "runs it through `track`"); `track` has a third
+     argument (`'saved' | 'undone'`) for the word shown after it answers. A failed undo shows `Not saved` with no
+     `Retry` (the entry is dropped, UD.2); `Retry` shows only for a failed save that gave a `retry`.
+  4. *Overlapping saves are one batch:* `Saving…` until the last answers, `Not saved` if any of them failed (Retry =
+     the last failed one's); a save started after that begins a new batch.
+  5. *`SaveStatus` takes `save` (the hook's result), `UndoButton` takes `stack`.* `PageHeader` has a `source` slot
+     (the left-hand quiet select of the design) besides `children` (the right-hand group); the title's field is named
+     `Name`. A title shows what was last saved from it at once and follows the `title` prop when the page changes it.
+  6. *`Switch`'s `label` is optional* (inside a `FormGrid` row the row's label names it, through `id`); selects and
+     `Segmented` accept an `id` for the same reason. `Menu` also takes `caption`, `disabled`, `align`.
+  7. *`ItemList`: the ghost flag is on the row's button* (`data-ghost`), the action is a sibling button (a button
+     cannot hold a button). Reorder arrows and `×` of the design are not in the plan's row shape and are not built.
+  8. *`CanvasStage` shows `children` and `tools` only when `ready`*, the hint when `ready` or `empty`; the reason is
+     shown as given (the page words it, §4.9). The 1080 px wide variant is a CSS variable (`--sk-canvas-max`), no prop.
+  9. *The Assistant's state is one per window* (a module-level store the provider hands down), so `registerAssistant`
+     works from outside React as MC-VA5 writes it; `useAssistantRegistration(page, null)` registers nothing (for a
+     page whose assistant is not built yet). An update keeps a page's place; "most recently registered" is by mount.
+  10. *First sight of a page opens nothing* (AS.5 "changes to"): a page that mounts with a selection does not open the
+      card; the circle opens it too (C16(e)); when the last page unregisters the card is folded for the next one.
+  11. *Esc folds the open card before anything behind it* (capture phase, stopped there) unless a menu, a select's
+      list or a dialog is open; the card is a `region` named `Assistant`, the minimise button is named `Minimise`
+      (text `–`).
+  12. *The pill shows whenever the Assistant is folded and something waits* (not only at the moment a job finishes).
+  13. *Dark theme:* the design gives light values only; `kit.css` adds dark values for the kit's fills (`--sk-*`).
+  14. *The legacy slot* keeps the old pages' own widths (the form's `max-w-xl`) with a 32 px side padding; the old
+      centred 900 px column and `.settings-layout` are gone (dead with the old nav, removed with `.settings-nav`).
+  15. *Toasts sit 80 px from the bottom on every route*, also while no Assistant shows (plan task 6).
+  16. *The Level 2 title is a heading* (`h2`), the back row a button named `Settings` with the `‹` hidden from names.
+- **Deviations.** None from the file perimeter. `QuietSelect.tsx` also exports the shared `KitSelect` that
+  `FieldSelect.tsx` wraps (one select, two looks; no extra module). `.settings-layout` and the old nav's media query
+  were removed together with the `.settings-nav` rules (same block, dead). `features/settings/SettingsNav.tsx` lost its
+  `sections` list (it moved to `CATEGORIES`).
+- **For the reviewer.** (a) jsdom has no `PointerEvent`: the Menu tests press the trigger with a `MouseEvent` of type
+  `pointerdown` (Radix opens a menu on the press). (b) A select option with a leading image is named by the image's
+  `alt` plus its label (`Shot 2 Shot 2 · Side`); callers that want the label alone give the image an empty `alt`.
+  (c) **Nothing was looked at in a real window by this session** (no browser runner; the Tauri app was not started):
+  the CSS of LY, the slide, the dark values and the Assistant's look are unverified by eye — the try-out is the check.
+  (d) While the Assistant's card is open, Esc folds it first; a second Esc goes back as before.

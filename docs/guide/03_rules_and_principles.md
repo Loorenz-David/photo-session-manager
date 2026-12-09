@@ -334,3 +334,19 @@ Field kinds, timings (undo toast 4.5 s, crossfade 700 ms), keyboard map, compone
 come from the handoff; `styles/tokens.css` is copied from `claude_design/tokens/tokens.css`. Owner
 2026-11-04/05: frontend implementation is not run on Fable; the Tools panel is a left collapsible
 panel, the browser stays on the right (`10D`).
+
+**The Settings kit (VA1; book `08E` VA-D1–VA-D4; `claude_design/settings_views/…/SETTINGS_KIT.md`;
+`master_plan_settings.md` §5 KT, AS, UD).**
+- A Settings page **composes the kit** (`components/settings-kit/`) and defines no variant of its parts: no second
+  button, select, list row, floating card, segmented control, switch or menu in a page module. A new need extends the
+  kit part.
+- **One primary per context:** a page or a card shows at most one `PrimaryButton` at a time.
+- **Redesigned pages have no Save button:** every change saves by itself, `SaveStatus` says so, ⌘Z undoes the last
+  change (`useSaveStatus`, `useUndoStack`; a failed save stays on screen with Retry). Pages not redesigned yet
+  (`LegacyPages`) keep their behaviour, including the shared form's Save footer and the leave guard.
+- **The Assistant is mounted once** (`App.tsx`) and only pages that register show it; it never opens because
+  something waits (badge and pill instead). Slate blue (`--ai*`) only for what the assistant did or asks; red only
+  for failure.
+- A navigation row's `›` is CSS, so the row's name is the category's label (tests and screen readers read it).
+- Nothing overflows sideways at 924 × 640: the nav is `clamp(190px, 17vw, 230px)`, the page column
+  `flex: 1; min-width: 0`, the page header wraps (LY; checked by reading the CSS and by hand, jsdom has no layout).

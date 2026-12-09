@@ -1688,7 +1688,34 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   form; no `getForm` follows a decision. A refusal drops that decision only, toasts `<failure>: <message>` (IR3) and
   reads the form once. The page-local action queue is gone), `publish` (PublishPopover, PublishProgress,
   FailurePopover, NotificationsDrawer, `usePublish.ts`), `settings` (SettingsPage, CameraSection,
-  FingerprintBox, StorageSection, StockSection, ResearchSection, ShopFieldPicker, `cameraSteps.ts`; a drawer of sections: SettingsNav, TemplatesSection, TemplateExample; the Dimensions screens: see §Dimension illustrator), `health`, `history`, `pending`.
+  FingerprintBox, StorageSection, StockSection, ResearchSection, ShopFieldPicker, `cameraSteps.ts`; the shell and drawer: see "Settings kit and shell" below (`categories.tsx`, `LegacyPages.tsx`; `SettingsNav.tsx` keeps the helpers); TemplatesSection, TemplateExample; the Dimensions screens: see §Dimension illustrator), `health`, `history`, `pending`.
+- **Settings kit and shell (VA1; book `08E` VA-D1–VA-D4, MC-VA5, MC-VA6; `docs/implementation/master_plan_settings.md`
+  §4.1, §5 KT, SH, LY, AS, UD).** `components/settings-kit/` is the one set of parts every Settings page is composed
+  from, re-exported by its `index.ts` (which imports `kit.css` once; every class starts with `sk-`, values from
+  `tokens.css`): `SettingsShell`, `SettingsNav`, `PageHeader` (+ `PageHeader.Divider`; not the app's header
+  `features/shell/PageHeader`, imported as `AppHeader` where both are needed), `UndoButton`, `SaveStatus`, `QuietButton`,
+  `PrimaryButton`, `DangerTextButton`, `QuietSelect`, `FieldSelect`, `Segmented`, `Switch`, `Menu`, `Disclosure`,
+  `FormGrid`, `ItemList`, `CanvasStage`, `Dialog`, `Assistant`. They wrap `components/ui/*` or Radix (`radix-ui`).
+  `features/settings/SettingsPage.tsx` renders the app header, then `SettingsShell` with the kit's `SettingsNav`:
+  **Level 1** = `levelOne(showResearch)` from `features/settings/categories.tsx` (`CATEGORIES`, the 13 in order;
+  Research, Writer, AI spending and Illustrator only when research is set up); **Level 2** = `levelTwo(category, ctx)`,
+  a small config (`{title, onBack, scope?, items: link | group | rich | add}`) the drawer slides to; it is `null` for
+  every category until Dimensions gets the first (VA2). A category without a Level 2 shows its old page in the slot:
+  `features/settings/LegacyPages.tsx` holds the old sections unchanged, all mounted, the active one shown by
+  `data-active` (`.settings-panes [data-active="false"]`, `globals.css`), with the shared form over `settings.json`,
+  its Save footer (Capture One, Camera, Export and previews, Shopify) and the unsaved-changes leave guard.
+  `features/settings/SettingsNav.tsx` keeps only `openSettingsSection`, `SETTINGS_SECTION_EVENT`,
+  `takeRequestedSection` and the type `SettingsSection` (its old component is gone).
+  **The Assistant** is mounted once per window: `App.tsx` `withConversations` wraps each route in `AssistantProvider`
+  and renders `<Assistant />` (fixed bottom right, z-index 40: above pages, below dialogs and toasts; the Toaster's
+  `offset` keeps toasts above its circle). It renders nothing until a page registers with
+  `useAssistantRegistration(page, registration)` (or `registerAssistant`; `Registration = {contextLabel, emptyText,
+  unavailable, pending, selection, select, renderSubject, renderBody}`); folded it shows the circle, the badge (all
+  waiting items) and the pill (the newest); the card opens when the shown page's selection changes or the pill/circle
+  is clicked, never because something waits. No page registers yet (the first is the Views page, VA4b).
+  **Always saved:** `useSaveStatus()` (`track(promise, retry)` → Saving… / Saved / Undone / Not saved + Retry) and
+  `useUndoStack(save)` (entries are inverse commands, at most 40, ⌘Z outside fields) are the helpers of redesigned
+  pages; their first caller is the Measurements page (VA2).
 - **What a photo shows on the Mac (CR14 QP4, QP8):** `Thumb` (`PhotoTile.tsx`) and `StageImage` take Capture One's
   thumbnail/adjusted preview, else `quick_preview_path` (the live frame, no EXIF orientation), else the embedded JPEG;
   while the quick picture shows, `PhotoWait` (`.photo-wait[data-over]`, `workspace.css`) runs the sweep over it with no

@@ -13,7 +13,8 @@ vi.mock('@/services/events', () => ({ onConversationsChanged: vi.fn().mockResolv
 
 import { PricingSection } from '@/features/settings/PricingSection';
 import { forgetViews } from '@/lib/instant/changes';
-import { SettingsNav } from '@/features/settings/SettingsNav';
+import { SettingsNav } from '@/components/settings-kit';
+import { levelOne } from '@/features/settings/categories';
 import { conversationsKeySet, conversationsSettingsGet, conversationsSettingsSave, conversationsTest } from '@/services/conversations';
 
 const DEFAULT_SERVER = 'https://pricing.beyoworkaroundtheclock.com';
@@ -37,7 +38,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 it('c1_c20a_a_pricing_entry_after_shopify_and_the_defaults', async () => {
   for (const showResearch of [true, false]) {
-    const { unmount } = render(<SettingsNav active="capture-one" showResearch={showResearch} onSelect={() => undefined} />);
+    const { unmount } = render(<SettingsNav items={levelOne(showResearch)} active="capture-one" onSelect={() => undefined} detail={null} />);
     const labels = within(screen.getByRole('navigation', { name: 'Settings sections' })).getAllByRole('button').map(b => b.textContent);
     expect(labels.indexOf('Pricing')).toBe(labels.indexOf('Shopify') + 1);
     unmount();

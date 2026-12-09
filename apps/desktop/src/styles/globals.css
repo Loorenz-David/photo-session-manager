@@ -48,14 +48,9 @@ button { font: inherit; }
 .health-checked { color: var(--muted); font-size: var(--text-sm); }
 .health-title { font-family: var(--font-heading); font-size: 28px; letter-spacing: -0.04em; margin: 0; }
 .health-section { margin-top: 42px; }
-.settings-layout { max-width: 1120px; display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 36px; }
-.settings-nav { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding-top: 42px; }
-.settings-nav button { text-align: left; padding: 10px 12px; border-radius: 8px; color: var(--color-text); opacity: .78; font-weight: 500; }
-.settings-nav button:hover { opacity: 1; background: color-mix(in srgb, var(--color-surface) 55%, transparent); }
-.settings-nav button[aria-current="page"] { color: var(--color-text); opacity: 1; background: var(--color-surface); font-weight: 700; }
+/* VA1: the Settings frame and its drawer are the kit's (components/settings-kit/kit.css); these are the old pages' panes. */
 .settings-panes { min-width: 0; }
 .settings-panes [data-active="false"] { display: none; }
-@media (max-width: 650px) { .settings-layout { display: block; } .settings-nav { flex-direction: row; overflow-x: auto; padding-top: 0; } .settings-nav button { flex: none; } }
 .templates-editor { display: flex; flex-direction: column; gap: 16px; }
 /* The item type field (owner 2026-11-16): looks and opens like the app's drop-downs. */
 .type-picker { display: flex; align-items: center; min-width: 200px; height: 36px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--color-bg); box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / .05)); }

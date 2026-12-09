@@ -19,3 +19,7 @@ export { useSaveStatus, type SaveState, type SaveStatusHandle } from './useSaveS
 export { useUndoStack, type UndoEntry, type UndoStack } from './useUndoStack';
 export { ItemList, type ItemDot, type ItemRow } from './ItemList';
 export { CanvasStage } from './CanvasStage';
+export { SettingsNav, type Level2, type Level2Item, type NavItem } from './SettingsNav';
+export { SettingsShell } from './SettingsShell';
+export { Assistant } from './Assistant';
+export { AssistantProvider, registerAssistant, useAssistant, useAssistantRegistration, type AssistantItem, type Registration } from './AssistantProvider';

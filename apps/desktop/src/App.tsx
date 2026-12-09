@@ -27,6 +27,7 @@ import { ConversationsContext, useConversations } from './features/conversations
 import { ConversationsPanel } from './features/conversations/ConversationsPanel';
 import { ConversationToasts } from './features/conversations/ConversationToasts';
 import { VisitBar } from './features/conversations/VisitBar';
+import { Assistant, AssistantProvider } from './components/settings-kit';
 import { RemoteItemContext, activatable, useRemoteItem } from './features/workspace/remote/useRemoteItem';
 import {
   captureTarget,
@@ -185,6 +186,9 @@ function useResumeActiveSession(navigate: (sessionId?: number) => void) {
   }, [navigate]);
 }
 
+/** VA1 (AS.1): toasts stay above the Assistant's 48 px circle (fixed at the bottom right) on every route. */
+const TOAST_OFFSET = { bottom: 80 };
+
 export default function App() {
   const { state: nav, navigate, openSession, visitBack, shootHere } = useNav();
   const sessionId = routeSession(nav.route);
@@ -233,7 +237,11 @@ export default function App() {
   const withConversations = (page: ReactNode) => (
     <ConversationsContext.Provider value={conversations}>
       <RemoteItemContext.Provider value={screenRemote}>
-        {page}
+        {/* VA1 (AS.1, MC-VA5): one Assistant for the window; it shows only while a page below has registered. */}
+        <AssistantProvider>
+          {page}
+          <Assistant />
+        </AssistantProvider>
         <ConversationsPanel />
         <ConversationToasts />
       </RemoteItemContext.Provider>
@@ -256,8 +264,8 @@ export default function App() {
   }, [changeDetailsOpen, navigate, nextToReview]);
 
   // Health (ch12) and settings screens: plain pages reached from the header gear.
-  if (health) return withConversations(<><HealthPage /><Toaster theme={theme} position="bottom-right" visibleToasts={3} closeButton /></>);
-  if (settings) return withConversations(<><SettingsPage /><Toaster theme={theme} position="bottom-right" visibleToasts={3} closeButton /></>);
+  if (health) return withConversations(<><HealthPage /><Toaster theme={theme} position="bottom-right" offset={TOAST_OFFSET} visibleToasts={3} closeButton /></>);
+  if (settings) return withConversations(<><SettingsPage /><Toaster theme={theme} position="bottom-right" offset={TOAST_OFFSET} visibleToasts={3} closeButton /></>);
 
   return withConversations(
     <>
@@ -299,7 +307,7 @@ export default function App() {
           navigate(id);
         }}
       />
-      <Toaster theme={theme} position="bottom-right" visibleToasts={3} closeButton />
+      <Toaster theme={theme} position="bottom-right" offset={TOAST_OFFSET} visibleToasts={3} closeButton />
     </>
   );
 }
