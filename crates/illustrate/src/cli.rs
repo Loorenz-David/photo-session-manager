@@ -149,6 +149,7 @@ fn draw(o: &HashMap<String, String>) -> Result<(), IllustrateError> {
         ComposeOptions {
             numbers: !o.contains_key("--no-numbers"),
             max_edge: 1600,
+            frame: crate::compose::Frame::AsDrawn,
         },
     );
     let reduced = reduce_colours(&output, MAX_COLOURS);

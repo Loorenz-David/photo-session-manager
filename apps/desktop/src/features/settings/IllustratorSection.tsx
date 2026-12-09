@@ -21,8 +21,9 @@ export type IllustratorSettings = {
   models: Models;
   prices: PriceRow[];
   max_corrections: number;
+  export: { shape: string };
 };
-type ErrorAt = 'auto' | 'needs_approval' | 'style' | 'examples' | 'max_corrections' | 'models';
+type ErrorAt = 'auto' | 'needs_approval' | 'style' | 'examples' | 'max_corrections' | 'models' | 'export';
 
 const MAX_EXAMPLES = 3;
 const QUALITIES = ['low', 'medium', 'high'];
@@ -150,6 +151,16 @@ export function IllustratorSection({ active }: { active: boolean }) {
     <div className="illustrator-row">
       <div className="illustrator-row-text"><b>Numbers</b><span>Centimetres, plain number — &quot;120 cm&quot;.</span></div>
       <span className="health-detail">cm</span>
+    </div>
+
+    <div className="illustrator-row">
+      <div className="illustrator-row-text"><b>Exported shape</b><span>The drawing&apos;s frame in the shop. The whole drawing fits inside it; the space is transparent.</span>{errorAt('export')}</div>
+      <ChoiceSelect aria-label="Exported shape" value={settings.export?.shape ?? '1:1'} choices={[
+        { value: '1:1', label: 'Square (1:1)' }, { value: '4:5', label: 'Portrait (4:5)' },
+        { value: '3:4', label: 'Portrait (3:4)' }, { value: '2:3', label: 'Portrait (2:3)' },
+        { value: '4:3', label: 'Landscape (4:3)' }, { value: '3:2', label: 'Landscape (3:2)' },
+        { value: 'as_drawn', label: 'As drawn' },
+      ]} onValueChange={shape => void save({ export: { shape } }, 'export')} />
     </div>
 
     <div className="illustrator-row">

@@ -17,7 +17,7 @@ use psm_core::{
 };
 use psm_illustrate::{
     clear::{Cleared, clear_white},
-    compose::{ComposeOptions, compose},
+    compose::{ComposeOptions, Frame, compose},
     encode::{MAX_COLOURS, reduce_colours, webp_lossless},
     label::cm_label,
     layer::{DrawnLine, stacked_rows},
@@ -122,6 +122,38 @@ pub fn store_lines_snapshot(
     conn.execute(
         "UPDATE illustrations SET lines_snapshot=?3 WHERE session_id=?1 AND view_id=?2",
         rusqlite::params![session_id, view_id, snapshot],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+pub fn stored_export_shape(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+) -> Result<Option<super::config::ExportShape>> {
+    let name: Option<String> = conn
+        .query_row(
+            "SELECT export_shape FROM illustrations WHERE session_id=?1 AND view_id=?2",
+            rusqlite::params![session_id, view_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    Ok(name.map(|name| {
+        super::config::ExportShape::from_name(&name).unwrap_or(super::config::ExportShape::AsDrawn)
+    }))
+}
+
+pub fn store_export_shape(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+    shape: super::config::ExportShape,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE illustrations SET export_shape=?3 WHERE session_id=?1 AND view_id=?2",
+        rusqlite::params![session_id, view_id, shape.as_str()],
     )
     .map_err(db)?;
     Ok(())
@@ -745,13 +777,19 @@ pub fn drawn_view(
 }
 
 /// Drawing + lines → reduced colours → lossless WebP (the engine's pipeline, ID1 §4.1).
-pub fn webp(drawing: &image::RgbaImage, lines: &[DrawnLine], numbers: bool) -> Vec<u8> {
+pub fn webp(
+    drawing: &image::RgbaImage,
+    lines: &[DrawnLine],
+    numbers: bool,
+    frame: Frame,
+) -> Vec<u8> {
     let composed = compose(
         drawing,
         lines,
         ComposeOptions {
             numbers,
             max_edge: 1600,
+            frame,
         },
     );
     webp_lossless(&reduce_colours(&composed, MAX_COLOURS))
@@ -816,6 +854,7 @@ pub struct Composed {
     pub geometry: String,
     pub values_snapshot: String,
     pub webp: Vec<u8>,
+    pub shape: super::config::ExportShape,
 }
 
 pub fn compose_view(
@@ -826,6 +865,7 @@ pub fn compose_view(
     placed: &[(LineSpec, Placed)],
     values: &ValuesSnapshot,
     lengths: &HashMap<String, Json>,
+    shape: super::config::ExportShape,
 ) -> Composed {
     let shown = shown_values(guide, lines, values);
     let unknown_unit = drawn_lines(guide, lines, placed, &shown, lengths, None).unknown_unit;
@@ -837,7 +877,7 @@ pub fn compose_view(
         &json!(shown),
         &json!(lengths),
     );
-    let webp = webp(&cleared.drawing, &drawn, true);
+    let webp = webp(&cleared.drawing, &drawn, true, shape.frame());
     let (state, reason) = view_outcome(Some(drawing), placed, unknown_unit);
     Composed {
         state,
@@ -845,6 +885,7 @@ pub fn compose_view(
         geometry,
         values_snapshot: serde_json::to_string(&shown).unwrap_or_default(),
         webp,
+        shape,
     }
 }
 

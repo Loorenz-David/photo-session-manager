@@ -105,6 +105,7 @@ fn render() -> image::RgbaImage {
         ComposeOptions {
             numbers: true,
             max_edge: 1600,
+            frame: psm_illustrate::compose::Frame::AsDrawn,
         },
     )
 }
@@ -157,6 +158,7 @@ fn id1_c12b_chest_dimension_ink_survives_lossless_webp() {
         ComposeOptions {
             numbers: true,
             max_edge: 1600,
+            frame: psm_illustrate::compose::Frame::AsDrawn,
         },
     );
     let encoded = webp_lossless(&reduce_colours(&composed, 16));
@@ -191,6 +193,7 @@ fn id1_c12d_line_colours_do_not_recolour_drawings() {
             ComposeOptions {
                 numbers: true,
                 max_edge: 1600,
+                frame: psm_illustrate::compose::Frame::AsDrawn,
             },
         );
         let plain = image::load_from_memory(&webp_lossless(&reduce_colours(&plain, 16)))
@@ -228,6 +231,7 @@ fn id1_c12d_line_colours_do_not_recolour_drawings() {
             ComposeOptions {
                 numbers: true,
                 max_edge: 1600,
+                frame: psm_illustrate::compose::Frame::AsDrawn,
             },
         );
         let decoded = image::load_from_memory(&webp_lossless(&reduce_colours(&composed, 16)))

@@ -1,0 +1,16 @@
+import '@testing-library/jest-dom/vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { chooseValue } from '@/test/select';
+import { forgetViews } from '@/lib/instant/changes';
+vi.mock('@/services/illustrations', () => ({ illustratorSettingsGet: vi.fn(), illustratorSettingsSave: vi.fn(), illustratorExamples: vi.fn().mockResolvedValue([]), illustrationUrl: (p: string) => p }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+import { illustratorSettingsGet, illustratorSettingsSave } from '@/services/illustrations';
+import { toast } from 'sonner';
+import { IllustratorSection, type IllustratorSettings } from '../IllustratorSection';
+const base: IllustratorSettings = { auto:true, needs_approval:true, style:{ instruction:'House', examples:[] }, models:{ style:{model:'gpt-image-2',quality:'low'}, check:{model:'gpt-6.1-terra',effort:'low'}, spots:{model:'gpt-6.1-terra',effort:'low'} }, prices:[], max_corrections:5, export:{shape:'1:1'} };
+beforeEach(() => { forgetViews(); vi.mocked(illustratorSettingsGet).mockResolvedValue(base); vi.mocked(illustratorSettingsSave).mockImplementation(async patch => ({...base,...patch})); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+it('cr35_c6a_shows_shapes_in_order', async () => { render(<IllustratorSection active />); const select=await screen.findByRole('combobox',{name:'Exported shape'}); expect(select).toHaveTextContent('Square (1:1)'); await select.click(); expect(screen.getAllByRole('option').map(x=>x.textContent)).toEqual(['Square (1:1)','Portrait (4:5)','Portrait (3:4)','Portrait (2:3)','Landscape (4:3)','Landscape (3:2)','As drawn']); });
+it('cr35_c6b_saves_selected_shape', async () => { render(<IllustratorSection active />); await screen.findByRole('combobox',{name:'Exported shape'}); await chooseValue(screen.getByRole('combobox',{name:'Exported shape'}),'4:5'); await waitFor(()=>expect(illustratorSettingsSave).toHaveBeenCalledWith({export:{shape:'4:5'}})); expect(screen.getByRole('combobox',{name:'Exported shape'})).toHaveTextContent('Portrait (4:5)'); });
+it('cr35_c6c_refusal_restores_shape', async () => { vi.mocked(illustratorSettingsSave).mockRejectedValue(new Error('export.shape must be one of 1:1, 4:5, 2:3, 3:4, 4:3, 3:2, as_drawn')); render(<IllustratorSection active />); await screen.findByRole('combobox',{name:'Exported shape'}); await chooseValue(screen.getByRole('combobox',{name:'Exported shape'}),'3:2'); await waitFor(()=>expect(toast.error).toHaveBeenCalledWith('Not saved: export.shape must be one of 1:1, 4:5, 2:3, 3:4, 4:3, 3:2, as_drawn')); expect(screen.getByRole('combobox',{name:'Exported shape'})).toHaveTextContent('Square (1:1)'); });

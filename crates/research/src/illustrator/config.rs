@@ -4,7 +4,86 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
 use crate::config::PriceRow;
+use psm_illustrate::compose::Frame;
 use psm_illustrate::ports::{E9_STYLE_INSTRUCTION, LEGACY_STYLE_INSTRUCTION, STYLE_INSTRUCTION};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum ExportShape {
+    #[serde(rename = "1:1")]
+    #[default]
+    OneOne,
+    #[serde(rename = "4:5")]
+    FourFive,
+    #[serde(rename = "2:3")]
+    TwoThree,
+    #[serde(rename = "3:4")]
+    ThreeFour,
+    #[serde(rename = "4:3")]
+    FourThree,
+    #[serde(rename = "3:2")]
+    ThreeTwo,
+    #[serde(rename = "as_drawn")]
+    AsDrawn,
+}
+impl ExportShape {
+    pub const ALL: [Self; 7] = [
+        Self::OneOne,
+        Self::FourFive,
+        Self::TwoThree,
+        Self::ThreeFour,
+        Self::FourThree,
+        Self::ThreeTwo,
+        Self::AsDrawn,
+    ];
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::OneOne => "1:1",
+            Self::FourFive => "4:5",
+            Self::TwoThree => "2:3",
+            Self::ThreeFour => "3:4",
+            Self::FourThree => "4:3",
+            Self::ThreeTwo => "3:2",
+            Self::AsDrawn => "as_drawn",
+        }
+    }
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|shape| shape.as_str() == name)
+    }
+    pub fn frame(self) -> Frame {
+        match self {
+            Self::OneOne => Frame::Ratio {
+                width: 1,
+                height: 1,
+            },
+            Self::FourFive => Frame::Ratio {
+                width: 4,
+                height: 5,
+            },
+            Self::TwoThree => Frame::Ratio {
+                width: 2,
+                height: 3,
+            },
+            Self::ThreeFour => Frame::Ratio {
+                width: 3,
+                height: 4,
+            },
+            Self::FourThree => Frame::Ratio {
+                width: 4,
+                height: 3,
+            },
+            Self::ThreeTwo => Frame::Ratio {
+                width: 3,
+                height: 2,
+            },
+            Self::AsDrawn => Frame::AsDrawn,
+        }
+    }
+}
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExportSettings {
+    pub shape: ExportShape,
+}
 
 pub const DEFAULTS_VERSION: u32 = 3;
 
@@ -128,6 +207,7 @@ pub struct IllustratorSettings {
     pub models: IllustratorModels,
     pub prices: Vec<PriceRow>,
     pub max_corrections: u32,
+    pub export: ExportSettings,
 }
 impl Default for IllustratorSettings {
     fn default() -> Self {
@@ -151,6 +231,7 @@ impl Default for IllustratorSettings {
                 price(None, None, Some("0.10")),
             ],
             max_corrections: 5,
+            export: ExportSettings::default(),
         }
     }
 }
@@ -162,7 +243,7 @@ impl IllustratorSettings {
         };
         let mut merged = serde_json::to_value(Self::default()).unwrap();
         for (key, value) in given {
-            if key == "style" || key == "models" {
+            if key == "style" || key == "models" || key == "export" {
                 if let Some(fields) = value.as_object() {
                     for (field, child) in fields {
                         if key == "models" {
@@ -233,6 +314,18 @@ impl IllustratorSettings {
         {
             return Err("max_corrections must be 0–20".into());
         }
+        if let Some(export) = obj.get("export") {
+            let Some(export) = export.as_object() else {
+                return Err("export must be an object".into());
+            };
+            if let Some(shape) = export.get("shape")
+                && !shape.as_str().and_then(ExportShape::from_name).is_some()
+            {
+                return Err(
+                    "export.shape must be one of 1:1, 4:5, 2:3, 3:4, 4:3, 3:2, as_drawn".into(),
+                );
+            }
+        }
         if let Some(examples) = obj.get("style").and_then(|style| style.get("examples"))
             && !examples
                 .as_array()
@@ -289,6 +382,51 @@ impl IllustratorSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cr35_c3a_default_shape() {
+        assert_eq!(IllustratorSettings::default().export.shape.as_str(), "1:1");
+        assert_eq!(
+            IllustratorSettings::from_slot(Some(&serde_json::json!({"auto":false})))
+                .export
+                .shape
+                .as_str(),
+            "1:1"
+        );
+    }
+    #[test]
+    fn cr35_c3b_all_shapes_round_trip() {
+        for shape in ExportShape::ALL {
+            let name = shape.as_str();
+            let slot = serde_json::json!({"export":{"shape":name}});
+            assert_eq!(IllustratorSettings::validate(&slot), Ok(()));
+            assert_eq!(
+                IllustratorSettings::from_slot(Some(&slot))
+                    .export
+                    .shape
+                    .as_str(),
+                name
+            );
+        }
+    }
+    #[test]
+    fn cr35_c3c_invalid_shape_refused() {
+        assert_eq!(
+            IllustratorSettings::validate(&serde_json::json!({"export":{"shape":"16:9"}})),
+            Err("export.shape must be one of 1:1, 4:5, 2:3, 3:4, 4:3, 3:2, as_drawn".into())
+        );
+        assert_eq!(
+            IllustratorSettings::validate(&serde_json::json!({"export":"1:1"})),
+            Err("export must be an object".into())
+        );
+    }
+    #[test]
+    fn cr35_c3d_damaged_shape_keeps_other_field() {
+        let got = IllustratorSettings::from_slot(Some(
+            &serde_json::json!({"export":{"shape":"16:9"},"max_corrections":3}),
+        ));
+        assert_eq!(got.export.shape.as_str(), "1:1");
+        assert_eq!(got.max_corrections, 3);
+    }
     #[test]
     fn defaults_tolerant_read_and_validation() {
         let d = IllustratorSettings::default();

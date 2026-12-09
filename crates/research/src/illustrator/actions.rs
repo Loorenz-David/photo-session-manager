@@ -31,6 +31,7 @@ use rusqlite::{OptionalExtension, params};
 use super::{
     IllustratorJob, LOG, RunKind,
     api::{IllustrationCard, IllustrationsView, KeepResult, PlaceLine, PlaceView, StyleExample},
+    config::ExportShape,
     files::{GuideFiles, IllustrationFiles},
     place,
     trigger::{job_of, open_runs},
@@ -112,6 +113,7 @@ impl ResearchService {
         &self,
         row: &Illustration,
         lines: &[GuideLine],
+        shape: ExportShape,
         old_webp: Option<String>,
         reason: &str,
     ) -> Result<()> {
@@ -123,7 +125,8 @@ impl ResearchService {
                 row.session_id,
                 row.view_id,
                 &place::lines_snapshot(lines),
-            )
+            )?;
+            place::store_export_shape(tx.conn(), row.session_id, row.view_id, shape)
         })?;
         if let Some(old) = old_webp.filter(|old| row.webp_sha.as_deref() != Some(old.as_str())) {
             self.forget_files(&[old])?;
@@ -207,7 +210,8 @@ impl ResearchService {
         drawing: &IllustrationDrawing,
         cleared: &Cleared,
         placed: &[(LineSpec, place::Placed)],
-    ) -> Result<Illustration> {
+    ) -> Result<(Illustration, ExportShape)> {
+        let shape = self.illustrator_settings().export.shape;
         let keys: Vec<String> = lines
             .iter()
             .filter_map(|l| place::line_key(guide, l))
@@ -218,8 +222,9 @@ impl ResearchService {
                 place::unit_lengths(tx, &keys)?,
             ))
         })?;
-        let composed =
-            place::compose_view(guide, lines, drawing, cleared, placed, &values, &lengths);
+        let composed = place::compose_view(
+            guide, lines, drawing, cleared, placed, &values, &lengths, shape,
+        );
         let mut out = row.clone();
         out.state = composed.state;
         out.reason = composed.reason;
@@ -227,7 +232,7 @@ impl ResearchService {
         out.values_snapshot = composed.values_snapshot;
         out.webp_sha = Some(self.illustration_files().put_webp(&composed.webp)?);
         out.changed_at = self.clock.now_ms();
-        Ok(out)
+        Ok((out, shape))
     }
 
     /// GS.7: whether the view's effective lines differ from those of the illustration's last
@@ -336,8 +341,9 @@ impl ResearchService {
                 &human,
                 &values,
             );
-            let redrawn = self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
-            self.store_redrawn(&redrawn, &lines, row.webp_sha.clone(), "lines")?;
+            let (redrawn, shape) =
+                self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
+            self.store_redrawn(&redrawn, &lines, shape, row.webp_sha.clone(), "lines")?;
             changed = true;
         }
         Ok((changed, withheld))
@@ -470,11 +476,79 @@ impl ResearchService {
                     };
                 }
             }
-            let redrawn = self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
-            self.store_redrawn(&redrawn, &lines, row.webp_sha.clone(), "values")?;
+            let (redrawn, shape) =
+                self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
+            self.store_redrawn(&redrawn, &lines, shape, row.webp_sha.clone(), "values")?;
             changed = true;
         }
         Ok((changed, withheld))
+    }
+
+    /// Reframe settled, unpublished drawings from their saved geometry without a model call.
+    pub(crate) fn redraw_shape(
+        &self,
+        session_id: i64,
+        guide: &DimensionGuide,
+        shape: ExportShape,
+    ) -> Result<bool> {
+        let (rows, open) = self.store.research_transaction(|tx| {
+            Ok((
+                store::illustrations(tx.conn(), session_id)?,
+                open_runs(tx.conn(), Some(session_id))?,
+            ))
+        })?;
+        let busy: HashSet<i64> = open
+            .iter()
+            .filter_map(|r| job_of(r).map(|j| j.photo_id))
+            .collect();
+        let mut changed = false;
+        for row in rows {
+            if row.webp_sha.is_none()
+                || !matches!(
+                    row.state,
+                    IllustrationState::ToCheck
+                        | IllustrationState::NeedsCheck
+                        | IllustrationState::NeedsPoints
+                )
+            {
+                continue;
+            }
+            if !guide.views.iter().any(|v| v.id == row.view_id) {
+                continue;
+            }
+            let Some(drawing) = self.drawing_row(&row)? else {
+                continue;
+            };
+            if busy.contains(&drawing.source_photo_id) {
+                continue;
+            }
+            let lines = place::view_lines(guide, row.view_id);
+            if self.lines_differ(&row, &lines)? {
+                continue;
+            }
+            let stored = self.store.research_transaction(|tx| {
+                place::stored_export_shape(tx.conn(), session_id, row.view_id)
+            })?;
+            if stored == Some(shape) {
+                continue;
+            }
+            let attempt = (|| {
+                let cleared = place::cleared_drawing(
+                    &self.illustration_files().png_path(&drawing.drawing_sha),
+                )?;
+                let placed = place::placements_from_geometry(&row.geometry, &lines);
+                let (redrawn, actual) =
+                    self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
+                self.store_redrawn(&redrawn, &lines, actual, row.webp_sha.clone(), "shape")
+            })();
+            match attempt {
+                Ok(()) => changed = true,
+                Err(error) => {
+                    tracing::warn!(target: LOG, "illustrator.reshape_skipped illustration={} error={error}", row.id)
+                }
+            }
+        }
+        Ok(changed)
     }
 
     /// DI5.6: views whose container's source photo is no longer the photo of their drawing →
@@ -913,8 +987,9 @@ impl ResearchService {
         let mut with_points = row.clone();
         with_points.human_points =
             serde_json::to_string(&human).map_err(|e| Error::InvalidData(e.to_string()))?;
-        let redrawn = self.recomposed(&with_points, &guide, &lines, &drawing, &cleared, &placed)?;
-        self.store_redrawn(&redrawn, &lines, row.webp_sha.clone(), "points")?;
+        let (redrawn, shape) =
+            self.recomposed(&with_points, &guide, &lines, &drawing, &cleared, &placed)?;
+        self.store_redrawn(&redrawn, &lines, shape, row.webp_sha.clone(), "points")?;
         self.illustrations_changed(row.session_id);
         Ok(())
     }
@@ -1240,7 +1315,12 @@ impl ResearchService {
             place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
         let placed = place::placements_from_geometry(&row.geometry, &lines);
         let drawn = place::drawn_lines(&guide, &lines, &placed, &values, &lengths, highlight);
-        self.render_to_file(&place::webp(&cleared.drawing, &drawn.lines, numbers))
+        self.render_to_file(&place::webp(
+            &cleared.drawing,
+            &drawn.lines,
+            numbers,
+            psm_illustrate::compose::Frame::AsDrawn,
+        ))
     }
 
     /// KG.2 for a kept reference: its drawing and every placed line, no numbers.
@@ -1288,7 +1368,12 @@ impl ResearchService {
                 });
             }
         }
-        self.render_to_file(&place::webp(&drawing, &drawn, false))
+        self.render_to_file(&place::webp(
+            &drawing,
+            &drawn,
+            false,
+            psm_illustrate::compose::Frame::AsDrawn,
+        ))
     }
 }
 

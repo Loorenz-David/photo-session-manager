@@ -783,6 +783,7 @@ impl Runner<'_> {
                 place::unit_lengths(tx, &keys)?,
             ))
         })?;
+        let shape = svc.illustrator_settings().export.shape;
         let mut planned: Vec<Illustration> = Vec::new();
         for view in views {
             let previous = rows.iter().find(|r| r.view_id == view.id);
@@ -822,7 +823,7 @@ impl Runner<'_> {
                         &values,
                     );
                     let composed = place::compose_view(
-                        guide, &lines, drawing, cleared, &placed, &values, &lengths,
+                        guide, &lines, drawing, cleared, &placed, &values, &lengths, shape,
                     );
                     row.state = composed.state;
                     row.reason = composed.reason;
@@ -864,6 +865,7 @@ impl Runner<'_> {
                         row.view_id,
                         &place::lines_snapshot(&place::view_lines(guide, row.view_id)),
                     )?;
+                    place::store_export_shape(conn, row.session_id, row.view_id, shape)?;
                 }
             }
             store::insert_output(

@@ -188,6 +188,12 @@ pub fn ensure_guide_set_tables(conn: &Connection) -> rusqlite::Result<()> {
             [],
         )?;
     }
+    if !has_column(conn, "illustrations", "export_shape")? {
+        conn.execute(
+            "ALTER TABLE illustrations ADD COLUMN export_shape TEXT NOT NULL DEFAULT 'as_drawn'",
+            [],
+        )?;
+    }
     Ok(())
 }
 

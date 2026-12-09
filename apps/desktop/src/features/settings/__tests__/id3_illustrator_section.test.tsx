@@ -34,6 +34,7 @@ import { forgetViews } from '@/lib/instant/changes';
 const SHIPPED = 'Redraw only the furniture piece in this photo as a clean, minimalist technical product illustration.';
 const slot = (patch: Partial<IllustratorSettings> = {}): IllustratorSettings => ({
   auto: true, needs_approval: true, max_corrections: 5,
+  export: { shape: '1:1' },
   style: { instruction: SHIPPED, examples: [] },
   models: { style: { model: 'gpt-image-2', quality: 'medium' }, check: { model: 'gpt-5.4-mini', effort: 'low' }, spots: { model: 'gpt-5.4-mini', effort: 'low' } },
   prices: [{ provider: 'openai', model: 'gpt-image-2', unit: 'image', usd_per_million: null, fallback_call_usd: '0.04' }],
