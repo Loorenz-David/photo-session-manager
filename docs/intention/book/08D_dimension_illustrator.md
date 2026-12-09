@@ -74,7 +74,7 @@ package reusable in other apps.
 
 ### 5.1 Dimensions section (new section of the Settings drawer)
 Per item type (same list as Shooting templates):
-- **Dimensions list:** add a dimension by picking a field — only fields of the shop's **Dimension** type (Shopify `dimension`, core type `Dimension`; owner card 2 = a, 2026-12-06), edit label and hint,
+- **Dimensions list:** add a dimension by picking a field — only fields of the shop's **Dimension** type (Shopify `dimension`, core type `Dimension`; owner card 2 = a, 2026-12-06; *E17 §19: also decimal fields and lists of decimals, read as centimetres, and a dimension's field can be changed*), edit label and hint,
   required/optional, drag to order. Removing one that a view's line uses asks first and removes those lines.
 - **Views:** add a view, name it, pick its source container from the item type's template (shows the container's
   black-and-white example). A container may be the source of several views (a main view and its detail views); the drawing is made once per source photo and shared.
@@ -108,6 +108,9 @@ Per item type (same list as Shooting templates):
 | `gap` (`at` = height above the floor as a share of the piece's height, default 0.10; `pick` = **outermost** (default: the span between the first and last solid part's inner edges), widest, or nth) | the inner edges of the two solid parts around the chosen empty span on that row. Clearance between legs. |
 
 | `spots` (two ends, each a **named spot** such as "top left corner of the backrest", or **floor** = the outline's bottom below the other end) | spots that cannot be found from the outline alone: backrest width and height, seat width, seat height, seat depth, armrest height. The spots call (MC-DI4) proposes them on the drawing; when it cannot, the illustration waits for the photographer's points. Live test 2026-12-06: 21 of 21 spots found on six chair drawings, by eye on target. |
+
+*E17 (§19 rule 4): a fourth rule, `parts`, for a list dimension: one segment per entry, the ends of each part found by
+the spots call along the side's axis, all on one row, with an optional total.*
 
 **Direction (owner 2026-12-06: "why can't that line be rotated to match that angle?").** Each line has a direction:
 - **straight** — horizontal on the top or bottom side, vertical on the left or right side (extent and gap lines; heights);
@@ -276,7 +279,8 @@ The commerce adapter declares in each length definition's `validations` the leng
 a millimetre (Shopify: `mm` 10, `cm` 100, `m` 10000, `in` 254, `ft` 3048, `yd` 9144; 10I MC-MT3 uses the same
 declaration). `cm(value, unit) = decimal(value) × unit_dmm ÷ 100`, exact decimal arithmetic, rounded half away
 from zero to one decimal, written per §5.4. A unit code without a declaration → the line is drawn without a number
-and the card says "unknown unit". Text fields are never read (owner card 2 = a).
+and the card says "unknown unit". Text fields are never read (owner card 2 = a). *E17 (§19 rule 1): a decimal field (or a list of decimals) is read as centimetres, `cm(value) = value`, rounded
+and written the same way; no unit is looked up for it.*
 
 ### MC-DI2 — Line placement
 Input: the drawing's alpha outline (binary, threshold 50 %), the line spec, the points. Output per line: two end
@@ -473,7 +477,90 @@ Nothing here changes what is published, nor the drawings already delivered: the 
 2026-12-09 keep their mark until they are published again, and their note keeps saying "edited in the app" (those
 records do not say they came from a drawing).
 
+## 19. Lengths are decimal fields in centimetres; extensions are a list (owner 2026-12-09, changelog E17)
+
+The owner moved every measurement in the shop from Shopify's Dimension type to plain decimal fields, all in
+centimetres ("in real life the value inputed is in cm and that is granted"): the namespace `measurements` (`width`,
+`depth`, `height`, `seat_height`, `seat_width`, `seat_depth`, `armrest_height`, `armrest_depth`, `floor_clearance`,
+`upper_height`, `upper_width`, `upper_depth`, `shelf_height`, `leg_gap`, `extended_leg_gap`, `end_leg_gap`), each
+`number_decimal` with a minimum of 0, and `measurements.extensions`, a **list of decimals** with one entry per
+extension in order, because one table's extensions may differ (`["42.0","42.0","50.0"]`). The owner moved every
+product's values in the shop; the old `custom.*_dimension` fields are marked deprecated there. Read in the shop on
+2026-12-09: 1 294 products have extensions (one entry: 169, two: 1 050, three: 39, four: 35, six: 1); where
+`custom.extensions_quantity` (integer) is set it equals the list's length; `custom.extension_type` is "Inside
+Extension" (leaves placed in the middle) or "Outside Extension" (pulled out at the ends). Today the app cannot use
+them: the Dimensions guide offers only Dimension fields (§5.1, card 2 of E4), and a list of decimals falls to
+`reference` (07A type map): shown, never edited or sent, tested in conditions only as text, never drawn. Decided:
+
+1. **A decimal field in a Dimensions guide is a length in centimetres.** Settings → Dimensions offers decimal fields
+   and lists of decimals beside Dimension fields (which keep working as before). The number on a line is the field's
+   value read as centimetres and written per §5.4 (`120 cm`, `45.5 cm`); no unit is looked up, so "unknown unit" never
+   applies to it (amends MC-DI1). On the form, a decimal field that is a length in its item type's guide shows `cm`
+   beside its input. A decimal field that no guide uses stays an ordinary number.
+2. **A dimension's field can be changed.** In Settings → Dimensions a dimension's field can be changed (Width from
+   `custom.width_dimension` to `measurements.width`) and everything else of it stays: its lines in every view and every
+   set (§16 item 6), its hint, required and order; its label follows the new field only when it was the old field's
+   own name. Changing the field never redraws a delivered drawing by itself (like the style, §5.2): a drawing shows the
+   new field's number the next time it is redrawn (a value change, Redraw, a new drawing). The picker offers only
+   fields a line can show (Dimension, decimal, list of decimals).
+3. **A list of decimals is a field of its own** (Shopify `list.number_decimal`, core type `decimal_list`; amends 05A
+   MC-9 and the 07A type map). Other list number types (`list.number_integer`, `list.dimension`…) stay `reference`.
+   - **Form:** the entries in order, each a number (a comma or a dot as the decimal sign, 10G); add an entry at the
+     end, remove any one; `cm` beside each when the field is a guide length. Duplicates are kept (two leaves of 50 cm
+     are two entries). The shop's minimum is checked per entry. Removing every entry clears the field the way
+     clearing a tags field does today. Required (in a guide or a template) means at least one entry.
+   - **Conditions** (shooting templates and field rules, 10G): the number tests (is, at least, at most, between, more
+     than, less than) hold when **any entry** passes; a field with no entries passes none. ("Show the Extended shot
+     when Extensions Quantity is more than 0" already works with the integer field.)
+   - **Shop:** published as a JSON array of decimal strings, read back the same; a round trip is the identity (M20).
+   - **AI:** never filled by research or Lens (08A, like tags in the search window); never a template default value
+     (like references); given to the description writer as facts, with `cm` when it is a guide length
+     ("Extensions: 50 cm, 50 cm").
+   - Everywhere a field's value is shown (the phone's session, the Dimensions strip §7.1), the entries are shown in
+     order.
+4. **Repeated parts: one line set up once, one segment per entry** (owner 2026-12-09: "something more flexible and
+   general so that it can be used for other case scenarios"; the proposal below accepted: "perfect, i like that").
+   Many pieces have several parts of one kind, each with its own size: a table's extensions, a chest's drawers, a
+   bookcase's shelves, a sofa's modules, a sideboard's compartments. Each is a list-of-decimals field, one entry per
+   part in order. A view's line of a list dimension uses the new rule **`parts`** (amends §5.3, and "a dimension
+   appears at most once per view" of §5.1 still holds: the one line covers every entry):
+   - **What the part is called:** a word the owner types ("extension", "drawer", "shelf", "module"), used by the
+     spots call to find each part, and in Place points.
+   - **Side and order:** top or bottom → a horizontal row of segments counted **left to right**; left or right → a
+     vertical column counted **top to bottom**. The line is always straight.
+   - **All segments sit on one row** of their side: parts that touch make a continuous chain (leaves in the middle of
+     an Inside extension), parts apart get separate segments on the same row (pull-outs at both ends of an Outside
+     extension). Each segment shows its entry's number (§5.4).
+   - **Ends:** the spots call (MC-DI4) is asked for the start and the end of each part along the side's axis, in that
+     order; entry n's value is drawn on the n-th part found. When the number of parts found differs from the number
+     of entries, nothing is guessed: the view waits for points (as an unplaced line does) and the card says "found n
+     extensions, the field has m". Place points lists each part's two ends by name ("Extension 2 · start", "Extension
+     2 · end", §17 item 3); the photographer's points win (MC-DI2 precedence).
+   - **Total (option, off by default):** a further straight line on the next row of the same side, from the first
+     part's start to the last part's end, showing the **sum** of the entries.
+   - An empty list draws no line (§5.4); a change of any entry redraws the numbers without a call, like any value
+     (§6); a change in the number of entries asks the spots call again (the ends are no longer known).
+   - The line editor shows the line on the view's example picture as a row of segments; the Dimensions strip (§7.1)
+     lists the entries in order.
+   The owner shoots tables with extensions **extended** (owner 2026-12-09: "yes i will take a shot of the table with
+   the extensions"), as a shot of the Tables template (leaves in for Inside, pulled out for Outside) that the
+   photographer skips for tables without; a view takes it as its source like any view. Drawers, shelves or modules
+   need their own list fields in the shop when the owner wants them; nothing else is needed in the app.
+5. **Research reads a guide length as centimetres.** A decimal field that is a length in a guide is a measurement for
+   research (08B, field class "measured", like Dimension and Weight): a size found in inches or millimetres is
+   converted to centimetres before it is proposed, never copied as found.
+
+Not tested before the build: whether the spots call finds the parts' edges on a drawing (extensions of an extended
+table, drawers, shelves; chairs gave 21 of 21 spots, §5.3). The owner tries it on the first extended shots; where it
+misses, Place points is the correction. The measuring tape (10I, parked) reads lengths by the same rule when it is built.
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E17 (2026-12-09, owner moved the shop's measurements to decimal fields in cm).** §19: a decimal field in a
+  Dimensions guide is a length in cm; a guide dimension's field can be changed keeping its lines; a list of decimals
+  (`list.number_decimal`) becomes an editable field (form, any-entry number tests, publish, writer facts; not filled by
+  AI); a list dimension is drawn by one `parts` line set up once (part name, side, order), one segment per entry on
+  one row, with an optional total, on a view made from the new extended-table shot (also drawers, shelves, modules);
+  research converts a guide length found in other units to cm. Supersedes card 2's "Dimension fields only".
 - **E16 (2026-12-09, owner after a start-up drew published sessions).** §18: the automatic trigger never starts a
   drawing for a published session (Draw, Redraw and Send back still do); a session changed after publishing by its
   drawings says "New dimension drawing" in its own line instead of "edited in the app".
@@ -533,4 +620,5 @@ records do not say they came from a drawing).
 ## ⚠ OWNER DECISIONS REQUIRED (0)
 
 None open. Card 1 (an unapproved drawing at publish) → (a) left out, confirmation says so. Card 2 (field kinds) → (a)
-Shopify Dimension fields only. Both owner 2026-12-06, changelog E4.
+Shopify Dimension fields only. Both owner 2026-12-06, changelog E4. Card 2 is widened by E17 (§19, owner 2026-12-09): decimal fields
+and lists of decimals, in centimetres, too.

@@ -160,6 +160,7 @@ each blank-line-separated paragraph becomes `<p>…</p>` with `& < > "` escaped.
 | `rich_text_field` | `rich_text` | JSON `root` → `paragraph` → `text` nodes; a remote value with any other node or mark makes the field read-only |
 | `number_integer` | `integer` | decimal digits |
 | `number_decimal` | `decimal` | the decimal string |
+| `list.number_decimal` | `decimal_list` | JSON array of decimal strings, in order, duplicates kept (E17, 08D §19) |
 | `dimension`, `weight`, `volume` | `dimension` / `weight` / `dimension` | JSON `{"value": number, "unit": code}` |
 | `boolean` | `boolean` | `true` / `false` |
 | `date` | `date` | `YYYY-MM-DD` |
@@ -174,6 +175,8 @@ each blank-line-separated paragraph becomes `<p>…</p>` with `& < > "` escaped.
 
 (Row `list.url` added 2026-11-28, changelog A35, from the CR2 build: Shopify accepts a JSON array of strings for it,
 so it is writable as tags instead of falling to `reference`.)
+(Row `list.number_decimal` added 2026-12-09, changelog E17 (08D §19): the shop's table extensions, one entry per
+extension; before, it fell to `reference`. Other list number types stay `reference`.)
 
 **Invariant (M20).** A publish writes only keys whose confirmed local value differs from the
 platform value; it never clears or overwrites a key the photographer has no local value for; a

@@ -759,3 +759,16 @@ of them published; each delivered drawing marked its session "changed after publ
 in the app". Decided: the automatic trigger never starts a drawing for a published session (Draw, Redraw and Send back
 still do); the changed note names drawings in their own line ("New dimension drawing", "Dimension drawing redrawn").
 Added to the E13 round as CR33, after CR32.
+
+E17. **2026-12-09 — Owner: lengths are decimal fields in centimetres; extensions are a list** (08D §19; amends 05A
+MC-9, the 07A type map, 08D §5.1 and MC-DI1). The owner moved every measurement in the shop from Shopify's Dimension
+type to plain decimal fields in centimetres (`measurements.*`, values moved by the owner) and keeps a table's
+extensions as a list of decimals (`measurements.extensions`, one entry per extension; 1 294 products, up to six
+entries). The app could neither draw a decimal field (the guide took Dimension fields only) nor edit a list of
+decimals (it fell to `reference`). Decided: a decimal field in a Dimensions guide is a length in cm (number as typed,
+`cm` beside it on the form); a guide dimension's field can be changed keeping its lines; `list.number_decimal` becomes
+the editable core type `decimal_list` (form list, any-entry number tests, published as a JSON array, writer facts,
+never filled by AI); a list dimension is drawn by a general **repeated parts** line (rule `parts`: set up once with
+the part's name and a side, one segment per entry on one row, touching or apart, optional total; for extensions,
+drawers, shelves, modules) on a view made from a new extended shot the owner will take; research converts a guide length found in other units to cm. Added to the E13 round as CR34,
+after CR33.
