@@ -25,7 +25,8 @@ use psm_core::{
         publish::{DefinitionLink, Notification, PhotoLink, PublishItem},
         research::{Feedback, FeedbackAction},
         session::{
-            LatestPublish, PublishStep, PublishedChanges, Session, SessionDto, SessionListRecord,
+            LatestPublish, PublishStep, PublishedChanges, SESSION_CHANGE_DRAWING,
+            SESSION_CHANGE_DRAWING_REDRAWN, Session, SessionDto, SessionListRecord,
         },
         storage::{ArchivedImage, ItemRetention, RetentionBlock},
         template::{
@@ -1069,6 +1070,21 @@ fn published_changes(conn: &Connection, s: &Session) -> Result<PublishedChanges>
     let new_photos: i64 = conn.query_row("SELECT COUNT(*) FROM photos WHERE session_id=?1 AND classification<>'deleted' AND created_at>?2", params![s.id, published_at], |r| r.get(0)).map_err(db)?;
     let editor_edits: i64 = conn.query_row("SELECT COUNT(DISTINCT c.raw_path) FROM session_changes c WHERE c.session_id=?1 AND c.kind='editor' AND c.seq>?2 AND EXISTS(SELECT 1 FROM photos p WHERE p.session_id=?1 AND p.raw_path=c.raw_path AND p.classification IN ('main','condition'))", params![s.id, s.published_seq], |r| r.get(0)).map_err(db)?;
     let app_edits: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM session_changes WHERE session_id=?1 AND kind='app' AND seq>?2)", params![s.id, s.published_seq], |r| r.get(0)).map_err(db)?;
+    // PD3: the dimension drawings delivered and redrawn since the publish.
+    let new_drawings: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM session_changes WHERE session_id=?1 AND kind=?3 AND seq>?2",
+            params![s.id, s.published_seq, SESSION_CHANGE_DRAWING],
+            |r| r.get(0),
+        )
+        .map_err(db)?;
+    let drawings_redrawn: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM session_changes WHERE session_id=?1 AND kind=?3 AND seq>?2)",
+            params![s.id, s.published_seq, SESSION_CHANGE_DRAWING_REDRAWN],
+            |r| r.get(0),
+        )
+        .map_err(db)?;
     let recorded: bool = conn
         .query_row(
             "SELECT EXISTS(SELECT 1 FROM session_changes WHERE session_id=?1 AND seq>?2)",
@@ -1079,6 +1095,8 @@ fn published_changes(conn: &Connection, s: &Session) -> Result<PublishedChanges>
     Ok(PublishedChanges {
         new_photos,
         editor_edits,
+        new_drawings,
+        drawings_redrawn,
         app_edits,
         // Changes counted before this version kept no reason.
         unrecorded: new_photos == 0 && !recorded,

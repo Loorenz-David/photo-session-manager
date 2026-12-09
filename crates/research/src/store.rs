@@ -966,11 +966,36 @@ pub fn illustration(conn: &Connection, id: i64) -> Result<Option<Illustration>> 
     Ok(illustrations_where(conn, "id=?1", id)?.pop())
 }
 
+/// PD2 (CR33): what kind of session change a new WebP on a published session is. The write
+/// path decides it (never inferred from the row); a writer that never writes a new WebP passes
+/// `Redrawn`, which then writes nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrawingChange {
+    /// A run delivered the drawing (`draw`, `correct`, `place`): kind `drawing`.
+    Delivered,
+    /// The drawing was recomposed without a call (values, lines, points): kind `drawing_redrawn`.
+    Redrawn,
+}
+
+impl DrawingChange {
+    fn kind(self) -> &'static str {
+        match self {
+            Self::Delivered => psm_core::domain::session::SESSION_CHANGE_DRAWING,
+            Self::Redrawn => psm_core::domain::session::SESSION_CHANGE_DRAWING_REDRAWN,
+        }
+    }
+}
+
 /// Inserts the (session, view) row or replaces every column of it; returns its id.
 ///
-/// ID4 (PB.6): a new WebP version on a session that was published records one A10 session
-/// change (kind `app`), so the session shows "Changed after publishing".
-pub fn put_illustration(conn: &Connection, row: &Illustration) -> Result<i64> {
+/// ID4 (PB.6, PD2): a new WebP version on a session that was published records one A10 session
+/// change of `change`'s kind (`drawing` / `drawing_redrawn`), so the session shows "Changed after
+/// publishing" with the drawing's own reason.
+pub fn put_illustration(
+    conn: &Connection,
+    row: &Illustration,
+    change: DrawingChange,
+) -> Result<i64> {
     let before: Option<Option<String>> = conn
         .query_row(
             "SELECT webp_sha FROM illustrations WHERE session_id=?1 AND view_id=?2",
@@ -989,8 +1014,8 @@ pub fn put_illustration(conn: &Connection, row: &Illustration) -> Result<i64> {
         .map_err(db)?;
         conn.execute(
             "INSERT INTO session_changes(session_id,seq,kind,raw_path,at) \
-             SELECT id,change_seq,'app',NULL,?2 FROM sessions WHERE id=?1 AND published_at IS NOT NULL",
-            params![row.session_id, row.changed_at],
+             SELECT id,change_seq,?3,NULL,?2 FROM sessions WHERE id=?1 AND published_at IS NOT NULL",
+            params![row.session_id, row.changed_at, change.kind()],
         )
         .map_err(db)?;
     }

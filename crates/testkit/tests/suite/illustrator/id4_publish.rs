@@ -436,11 +436,12 @@ impl Pub {
             .expect("a notification")
             .text
     }
-    fn app_changes(&self) -> i64 {
+    /// CR33 (PD2): the session's changes of kind `drawing_redrawn` (a no-call redraw).
+    fn redrawn_changes(&self) -> i64 {
         rusqlite::Connection::open(self.a.app.paths.db())
             .unwrap()
             .query_row(
-                "SELECT COUNT(*) FROM session_changes WHERE session_id=?1 AND kind='app'",
+                "SELECT COUNT(*) FROM session_changes WHERE session_id=?1 AND kind='drawing_redrawn'",
                 [self.session],
                 |r| r.get(0),
             )
@@ -794,11 +795,15 @@ fn id4_c11b_no_key_no_drawing_no_message() {
 fn id4_c12a_redraw_after_publish_marks_the_session_changed() {
     let p = published_three_views();
     assert!(!p.a.store().session(p.session).unwrap().dirty);
-    let before = p.app_changes();
+    let before = p.redrawn_changes();
     let front = p.webp_sha(0);
     p.set_width("200");
     assert_ne!(p.webp_sha(0), front, "Front redrawn");
-    assert_eq!(p.app_changes() - before, 1, "one A10 change, kind app");
+    assert_eq!(
+        p.redrawn_changes() - before,
+        1,
+        "one A10 change, kind drawing_redrawn (CR33 PD2)"
+    );
     let session = p.a.store().session(p.session).unwrap();
     assert!(session.dirty, "Changed after publishing");
 }

@@ -29,6 +29,8 @@ pub struct IllustratorLive {
     pub noted: HashMap<i64, i64>,
     pub quiet: HashMap<(i64, i64), i64>,
     pub scanned_once: bool,
+    /// PD1 (f): the published sessions whose skip was logged in this service's life.
+    pub skipped_published: BTreeSet<i64>,
 }
 
 /// The job of a queued or running `illustrate` run, from its settings snapshot (queued: the job
@@ -218,21 +220,31 @@ impl ResearchService {
         Ok(Some((item_id, guide)))
     }
 
+    /// PD1 (a): whether the session is published (its last publish confirmed, whatever changed
+    /// since): the automatic trigger never starts a run for it.
+    pub(crate) fn session_published(&self, session_id: i64) -> Result<bool> {
+        self.store
+            .research_transaction(|tx| Ok(tx.session(session_id)?.published_at.is_some()))
+    }
+
     fn scan_session(&self, session_id: i64, noted_at: i64, now: i64) -> Result<()> {
         let Some((item_id, guide)) = self.session_guide(session_id)? else {
             self.clear_timers(session_id, &[])?;
             return Ok(());
         };
+        // PD1 (a): read once per scan; only a person's action starts a run for it.
+        let published = self.session_published(session_id)?;
+        let settings = self.illustrator_settings();
         let sources = self.container_sources(session_id)?;
         // DI5.6, GS.7, DI5.7: the source change and the line and value redraws need no call.
         let out_of_date = self.mark_out_of_date(session_id, &guide, &sources)?;
-        let lines = self.redraw_lines(session_id, item_id, &guide)?;
+        let (lines, withheld) =
+            self.redraw_lines(session_id, item_id, &guide, settings.auto && !published)?;
         let redrawn = self.redraw_values(session_id, &guide)?;
         if out_of_date || lines || redrawn {
             self.events
                 .emit(psm_core::events::AppEvent::IllustrationsChanged { session_id });
         }
-        let settings = self.illustrator_settings();
         let candidates = self.store.research_transaction(|tx| {
             let conn = tx.conn();
             let rows = store::illustrations(conn, session_id)?;
@@ -272,10 +284,31 @@ impl ResearchService {
             }
             Ok(out)
         })?;
-        self.clear_timers(session_id, &candidates)?;
         if !settings.auto {
+            self.clear_timers(session_id, &candidates)?;
             return Ok(());
         }
+        if published {
+            // PD1 (b): nothing queued and no timer kept; PD1 (f): logged once per service life.
+            self.clear_timers(session_id, &[])?;
+            if !candidates.is_empty() || withheld {
+                let first = self
+                    .state
+                    .lock()
+                    .map_err(|e| Error::InvalidData(e.to_string()))?
+                    .illustrator
+                    .skipped_published
+                    .insert(session_id);
+                if first {
+                    tracing::info!(
+                        target: LOG,
+                        "illustrator.skipped session={session_id} reason=published"
+                    );
+                }
+            }
+            return Ok(());
+        }
+        self.clear_timers(session_id, &candidates)?;
         let quiet_ms = i64::from(settings.quiet_seconds).saturating_mul(1_000);
         for photo in candidates {
             let since = {

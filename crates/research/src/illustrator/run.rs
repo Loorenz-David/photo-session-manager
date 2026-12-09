@@ -818,7 +818,7 @@ impl Runner<'_> {
             for row in &planned {
                 let mut row = row.clone();
                 row.drawing_id = drawing_id;
-                store::put_illustration(conn, &row)?;
+                store::put_illustration(conn, &row, store::DrawingChange::Delivered)?;
                 // GS.7: the lines this compose drew.
                 if row.webp_sha.is_some() {
                     place::store_lines_snapshot(

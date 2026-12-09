@@ -38,7 +38,7 @@ use super::{
 use crate::{
     domain::{RunState, Stage},
     service::ResearchService,
-    store::{self, db},
+    store::{self, DrawingChange, db},
 };
 
 /// DI5.8: how many of `started` (ms) fall on the local calendar date of `now_ms` in `tz`.
@@ -116,7 +116,7 @@ impl ResearchService {
         reason: &str,
     ) -> Result<()> {
         self.store.research_transaction(|tx| {
-            store::put_illustration(tx.conn(), row)?;
+            store::put_illustration(tx.conn(), row, DrawingChange::Redrawn)?;
             // GS.7: the lines this compose drew.
             place::store_lines_snapshot(
                 tx.conn(),
@@ -208,17 +208,21 @@ impl ResearchService {
     /// neither, one `place` run is queued (DI4's spots call) and the snapshot is written then, so
     /// the scan never queues it again. With `illustrator.auto` off nothing is queued (08D §5.2):
     /// the view is recomposed with that spot unplaced (`needs_points`) and its snapshot written.
-    /// Returns whether any illustration changed.
+    /// PD1 (c): the `place` run needs `may_queue` (`auto` on and the session not published);
+    /// without it the view is handled as with `auto` off. Returns (whether any illustration
+    /// changed, whether a `place` run was withheld only because the session is published).
     pub(crate) fn redraw_lines(
         &self,
         session_id: i64,
         item_id: i64,
         guide: &DimensionGuide,
-    ) -> Result<bool> {
+        may_queue: bool,
+    ) -> Result<(bool, bool)> {
         let rows = self
             .store
             .research_transaction(|tx| store::illustrations(tx.conn(), session_id))?;
         let mut changed = false;
+        let mut withheld = false;
         for row in rows {
             if row.webp_sha.is_none()
                 || !matches!(
@@ -248,7 +252,11 @@ impl ResearchService {
             // 08D §5.2: with `auto` off nothing starts a run; the view is recomposed below with
             // no call, the unanswered spot left unplaced (`needs_points` "Show where …", Place
             // points on the card), and its snapshot written so value redraws (DI5.7) go on.
-            if unanswered && self.illustrator_settings().auto {
+            // PD1 (c): a published session is handled the same way (no automatic run).
+            if unanswered && !may_queue && self.illustrator_settings().auto {
+                withheld = true;
+            }
+            if unanswered && may_queue {
                 self.store.research_transaction(|tx| {
                     place::store_lines_snapshot(
                         tx.conn(),
@@ -273,7 +281,7 @@ impl ResearchService {
             self.store_redrawn(&redrawn, &lines, row.webp_sha.clone(), "lines")?;
             changed = true;
         }
-        Ok(changed)
+        Ok((changed, withheld))
     }
 
     /// DI5.7: every delivered illustration of the session whose shown values changed is
@@ -361,7 +369,7 @@ impl ResearchService {
                 row.approved = false;
                 row.human_points = "{}".into();
                 row.changed_at = now;
-                store::put_illustration(conn, &row)?;
+                store::put_illustration(conn, &row, DrawingChange::Redrawn)?;
                 marked.push((row.view_id, current));
             }
             Ok(marked)
@@ -531,8 +539,9 @@ impl ResearchService {
         }
         row.approved = approved;
         row.changed_at = self.clock.now_ms();
-        self.store
-            .research_transaction(|tx| store::put_illustration(tx.conn(), &row).map(|_| ()))?;
+        self.store.research_transaction(|tx| {
+            store::put_illustration(tx.conn(), &row, DrawingChange::Redrawn).map(|_| ())
+        })?;
         self.illustrations_changed(row.session_id);
         Ok(())
     }
@@ -554,8 +563,9 @@ impl ResearchService {
         row.state = IllustrationState::Removed;
         row.approved = false;
         row.changed_at = self.clock.now_ms();
-        self.store
-            .research_transaction(|tx| store::put_illustration(tx.conn(), &row).map(|_| ()))?;
+        self.store.research_transaction(|tx| {
+            store::put_illustration(tx.conn(), &row, DrawingChange::Redrawn).map(|_| ())
+        })?;
         if let Some(old) = old {
             self.forget_files(&[old])?;
         }
@@ -669,7 +679,7 @@ impl ResearchService {
                 if view.drawing_id == Some(drawing.id) && view.approved {
                     view.approved = false;
                     view.changed_at = now;
-                    store::put_illustration(conn, &view)?;
+                    store::put_illustration(conn, &view, DrawingChange::Redrawn)?;
                 }
             }
             Ok(())
