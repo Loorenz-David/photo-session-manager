@@ -22,7 +22,7 @@ import { dimensionGuideFields, dimensionGuideGet, dimensionGuideLineAdd, dimensi
 import { illustrationReferenceRender } from '@/services/illustrations';
 import { getTemplate, listTemplates } from '@/services/templates';
 import { choose, chooseValue, optionsOf } from '@/test/select';
-import { DimensionsSection } from '../DimensionsSection';
+import { OldViewsPage } from '../DimensionsSection';
 
 const TYPE = 'Dining chairs';
 const FIELDS = [
@@ -61,8 +61,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 async function show(loaded: DimensionGuide = guide()) {
   vi.mocked(dimensionGuideGet).mockResolvedValue(loaded);
-  render(<DimensionsSection />);
-  fireEvent.change(screen.getByRole('combobox', { name: 'Item type' }), { target: { value: TYPE } });
+  render(<OldViewsPage itemType={TYPE} />);
   await screen.findByRole('region', { name: 'Lines on Front' });
 }
 const lineRow = (id: number) => screen.getByTestId(`guide-line-${id}`);

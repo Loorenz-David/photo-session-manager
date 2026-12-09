@@ -37,7 +37,7 @@ import {
 import { templateRulesList } from '@/services/templateRules';
 import { getTemplate, listTemplates } from '@/services/templates';
 import { chooseValue } from '@/test/select';
-import { DimensionsSection } from '../DimensionsSection';
+import { OldViewsPage } from '../DimensionsSection';
 
 const TYPE = 'Tables';
 const SLOT = 2 ** 50;
@@ -89,8 +89,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 async function show(loaded: DimensionGuide = guide()) {
   current = loaded;
   vi.mocked(dimensionGuideGet).mockResolvedValue(loaded);
-  render(<DimensionsSection />);
-  fireEvent.change(screen.getByRole('combobox', { name: 'Item type' }), { target: { value: TYPE } });
+  render(<OldViewsPage itemType={TYPE} />);
   await screen.findByRole('region', { name: 'Lines on Front' });
 }
 /** Picks a line in the list and answers its form. */

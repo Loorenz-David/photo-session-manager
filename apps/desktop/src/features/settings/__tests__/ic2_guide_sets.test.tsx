@@ -7,6 +7,10 @@ import type { Template } from '@/services/templates';
 
 // IC2·U3 (plan IC2_guide_sets C10–C12; master plan illustrator §5 GS.3, GS.4, GS.9): Settings → Dimensions with the
 // template's sets. The services are mocked at `services/dimensionGuide.ts` and `services/templateRules.ts`.
+// VA2 re-derived these on `OldViewsPage` (the views editor; its item type comes from the shell). A set's measurements
+// are on the Measurements page now: `va2_measurements_sets.test.tsx` covers what was retired here (ic2_c11a →
+// VA2·C10(c); ic2_c11b → VA2·C7(b); the measurement parts of ic2_c11c → VA2·C10(b), C10(d); of ic2_c10c → VA2·C10(a);
+// the drag of ic2_c10b → VA2·C6(a)).
 
 vi.mock('@/services/dimensionGuide', () => ({
   dimensionGuideGet: vi.fn(), dimensionGuideFields: vi.fn(), dimensionGuideDimensionAdd: vi.fn(), dimensionGuideDimensionUpdate: vi.fn(),
@@ -27,15 +31,14 @@ vi.mock('@/services/items', () => ({ listItemTypes: vi.fn().mockResolvedValue([]
 vi.mock('@/services/sessions', () => ({ previewUrl: (path: string) => `asset://${path}` }));
 
 import {
-  dimensionGuideDimensionAdd, dimensionGuideDimensionRemove, dimensionGuideDimensionUsage, dimensionGuideFields, dimensionGuideGet,
-  dimensionGuideLineAdd, dimensionGuideLineSet, dimensionGuideSetDimensionAdd, dimensionGuideSetGet, dimensionGuideSetLeaveOut,
+  dimensionGuideDimensionAdd, dimensionGuideFields, dimensionGuideGet, dimensionGuideLineAdd, dimensionGuideLineSet, dimensionGuideSetGet,
   dimensionGuideSetLineAdd, dimensionGuideSetLineSet, dimensionGuideSetRestore, dimensionGuideSetViewUpdate, dimensionGuideShots,
   dimensionGuideViewUpdate,
 } from '@/services/dimensionGuide';
 import { templateRulesList } from '@/services/templateRules';
 import { getTemplate, listTemplates } from '@/services/templates';
 import { chooseValue } from '@/test/select';
-import { DimensionsSection } from '../DimensionsSection';
+import { OldViewsPage } from '../DimensionsSection';
 
 const TYPE = 'Sideboards';
 const BASE = 2 ** 40;
@@ -109,9 +112,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 async function show() {
-  render(<DimensionsSection />);
-  fireEvent.change(screen.getByRole('combobox', { name: 'Item type' }), { target: { value: TYPE } });
-  await screen.findByRole('region', { name: 'Dimensions list' });
+  render(<OldViewsPage itemType={TYPE} />);
+  await screen.findByRole('region', { name: 'Views' });
 }
 const bar = () => screen.getByRole('region', { name: 'Guide sets' });
 /** Opens the set's guide through the bar's list. */
@@ -121,7 +123,6 @@ async function openSet(name: string, loaded: GuideSetView) {
   fireEvent.click(within(await screen.findByRole('list', { name: 'Sets' })).getByRole('button', { name }));
   await screen.findByTestId('guide-set-note');
 }
-const dimensionRow = (id: number) => screen.getByTestId(`guide-dimension-${id}`);
 const lineRow = (id: number) => screen.getByTestId(`guide-line-${id}`);
 const markIn = (element: HTMLElement) => element.querySelector('.template-card-mark')?.textContent ?? null;
 const segment = (name: RegExp) => within(screen.getByRole('group', { name: 'Views' })).getByRole('button', { name });
@@ -152,8 +153,7 @@ it('ic2_c10b_no_sets_no_bar_and_the_id3_screen', async () => {
   await show();
   expect(screen.queryByRole('region', { name: 'Guide sets' })).toBeNull();
   expect(dimensionGuideShots).not.toHaveBeenCalled();
-  // As in ID3: the dimensions can be dragged and the view's shot is the plain list.
-  expect(within(dimensionRow(2)).getByRole('button', { name: 'Drag Width Dimension' })).toBeInTheDocument();
+  // As in ID3: the view's shot is the plain list.
   expect(screen.getByRole('combobox', { name: 'View shot' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Move later' })).toBeInTheDocument();
 });
@@ -161,21 +161,13 @@ it('ic2_c10b_no_sets_no_bar_and_the_id3_screen', async () => {
 it('ic2_c10c_marks_changed_added_and_left_out_with_bring_back', async () => {
   await show();
   await openSet('Wide', WIDE_MARKED);
-  await screen.findByTestId(`guide-dimension-${EXT.id}`);
-  expect(markIn(screen.getByTestId(`guide-dimension-${EXT.id}`))).toBe('Added');
+  await screen.findByTestId('guide-line-10');
   expect(markIn(lineRow(10))).toBe('Changed');
   expect(markIn(lineRow(EXT_LINE.id))).toBe('Added');
-  const depth = screen.getByTestId('guide-dimension-left-out-3');
-  expect(depth).toHaveClass('guide-faded');
-  expect(markIn(depth)).toBe('Left out');
-  expect(within(depth).getByRole('button', { name: 'Bring back Depth Dimension' })).toBeInTheDocument();
   const height = screen.getByTestId('guide-line-left-out-11');
   expect(height).toHaveClass('guide-faded');
   expect(markIn(height)).toBe('Left out');
   expect(within(height).getByRole('button', { name: 'Bring back line Height Dimension' })).toBeInTheDocument();
-  // Unmarked entries carry no mark.
-  expect(markIn(dimensionRow(1))).toBeNull();
-  expect(markIn(dimensionRow(2))).toBeNull();
   expect(segment(/^Front/)).toHaveTextContent('Front · shot 1');
   expect(segment(/^Side/)).toHaveTextContent('Side · shot 2');
   // Ordering inside a set is not offered.
@@ -183,49 +175,13 @@ it('ic2_c10c_marks_changed_added_and_left_out_with_bring_back', async () => {
   expect(screen.queryByRole('button', { name: 'Move later' })).toBeNull();
 });
 
-// ---- C11: Leave out, Bring back, add and change in a set -----------------------------------------
-
-it('ic2_c11a_leave_out_and_bring_back_without_confirmation', async () => {
-  await show();
-  await openSet('Wide', { ...WIDE_PLAIN, guide: guide({ ...ORIGINAL, dimensions: [HEIGHT, WIDTH, DEPTH, EXT] }), marks: [...WIDE_PLAIN.marks, ...marks([['dimension', EXT.id, 'added']])] });
-  const depthOut: GuideSetView = {
-    ...WIDE_PLAIN, guide: guide({ ...ORIGINAL, dimensions: [HEIGHT, WIDTH, EXT] }), left_out: guide({ dimensions: [DEPTH] }),
-    marks: marks([['dimension', 3, 'left_out'], ['dimension', EXT.id, 'added']]),
-  };
-  vi.mocked(dimensionGuideSetLeaveOut).mockResolvedValueOnce(depthOut);
-  fireEvent.click(await within(await screen.findByTestId('guide-dimension-3')).findByRole('button', { name: 'Leave out dimension Depth Dimension' }));
-  await waitFor(() => expect(dimensionGuideSetLeaveOut).toHaveBeenCalledWith(40, 'dimension', 3));
-  expect(screen.queryByRole('dialog')).toBeNull();
-  vi.mocked(dimensionGuideSetRestore).mockResolvedValueOnce({ ...depthOut, guide: guide({ ...ORIGINAL, dimensions: [HEIGHT, WIDTH, DEPTH, EXT] }), left_out: guide() });
-  fireEvent.click(await screen.findByRole('button', { name: 'Bring back Depth Dimension' }));
-  await waitFor(() => expect(dimensionGuideSetRestore).toHaveBeenCalledWith(40, 'dimension', 3));
-  vi.mocked(dimensionGuideSetLeaveOut).mockResolvedValueOnce(WIDE_PLAIN);
-  fireEvent.click(await within(await screen.findByTestId(`guide-dimension-${EXT.id}`)).findByRole('button', { name: 'Leave out dimension Extension Dimension' }));
-  await waitFor(() => expect(dimensionGuideSetLeaveOut).toHaveBeenLastCalledWith(40, 'dimension', EXT.id));
-  expect(dimensionGuideDimensionRemove).not.toHaveBeenCalled();
-});
-
-it('ic2_c11b_original_remove_asks_first_as_in_id3', async () => {
-  await show();
-  vi.mocked(dimensionGuideDimensionUsage).mockResolvedValue(['Front']);
-  vi.mocked(dimensionGuideDimensionRemove).mockResolvedValue(guide({ ...ORIGINAL, dimensions: [HEIGHT, DEPTH] }));
-  fireEvent.click(within(dimensionRow(2)).getByRole('button', { name: 'Remove dimension Width Dimension' }));
-  await waitFor(() => expect(dimensionGuideDimensionUsage).toHaveBeenCalledWith(2));
-  const dialog = await screen.findByRole('dialog');
-  expect(dimensionGuideDimensionRemove).not.toHaveBeenCalled();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
-  await waitFor(() => expect(dimensionGuideDimensionRemove).toHaveBeenCalledWith(2));
-  expect(dimensionGuideSetLeaveOut).not.toHaveBeenCalled();
-});
+// ---- C11: add and change a line in a set -----------------------------------------------------------
 
 it('ic2_c11c_add_and_change_in_a_set_use_the_set_commands', async () => {
   await show();
-  await openSet('Wide', WIDE_PLAIN);
+  // The set already has the measurement it added (adding it is on Measurements: VA2·C10(d)).
   const withExt: GuideSetView = { ...WIDE_PLAIN, guide: guide({ ...ORIGINAL, dimensions: [HEIGHT, WIDTH, DEPTH, EXT] }), marks: [...WIDE_PLAIN.marks, ...marks([['dimension', EXT.id, 'added']])] };
-  vi.mocked(dimensionGuideSetDimensionAdd).mockResolvedValue(withExt);
-  await chooseValue(screen.getByRole('combobox', { name: 'Add dimension' }), 'custom.extension_dimension');
-  await waitFor(() => expect(dimensionGuideSetDimensionAdd).toHaveBeenCalledWith(40, 'custom.extension_dimension'));
-  await screen.findByTestId(`guide-dimension-${EXT.id}`);
+  await openSet('Wide', withExt);
   vi.mocked(dimensionGuideSetLineAdd).mockResolvedValue({ ...withExt, guide: guide({ ...withExt.guide, lines: [...ORIGINAL.lines, EXT_LINE] }) });
   await chooseValue(screen.getByRole('combobox', { name: 'Add line' }), String(EXT.id));
   await waitFor(() => expect(dimensionGuideSetLineAdd).toHaveBeenCalledWith(40, 1, EXT.id));

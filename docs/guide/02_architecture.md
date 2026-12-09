@@ -1514,11 +1514,14 @@ recorded stage of one run, optionally with another model, effort or instructions
     remembers the last answer of up to eight sessions for this run (a session seen before shows its cards at once; a
     session never seen shows none of another's) and loads each answer's WebPs ahead once per path; `useIllustrations`
     reads it.
-  - *Settings* (`features/settings/`): `DimensionsSection.tsx` (the guide per item type: dimensions, views, the
-    reference drawing; IC2: when the template has sets, `GuideSetBar.tsx` steps through the Original and the sets,
-    read-only, and `ShotPicker.tsx` picks a view's shot by its picture, grouped by set; in a set the screen shows the
-    set's effective guide with its marks, × leaves out, Bring back / "Use the Original's" restore, through the
-    `dimensionGuideSet*` wrappers; an item type without sets shows the ID3 screen), `DimensionLineEditor.tsx` (a
+  - *Settings* (`features/settings/`): the Dimensions category lives in the Settings shell (VA2; see "Settings kit and
+    shell" below): `dimensions/MeasurementsPage.tsx` (what an item type is measured for; with sets, the header's "Set"
+    select) and, until VA3b's Views page, `DimensionsSection.tsx`, which now exports only `OldViewsPage` (the views
+    of the type the drawer chose, each view's lines and its reference drawing; IC2: when the template has sets,
+    `GuideSetBar.tsx` steps through the Original and the sets, read-only, and `ShotPicker.tsx` picks a view's shot by
+    its picture, grouped by set; in a set it shows the set's views and lines with their marks, Leave out view,
+    Bring back / "Use the Original's" restore, through the `dimensionGuideSet*` wrappers) plus the helpers
+    `dimensionName`, `fieldChoices`, `keptOn`; `DimensionLineEditor.tsx` (a
     view's lines; `parseSpec` / `lineSummary` read a `GuideLineSpec`; its `ops` prop carries a set's commands), `IllustratorSection.tsx` (the `illustrator` slot, one save per field; a patch's top-level
     field replaces the stored one, so `style` and `models` travel whole). "Dimension drawings key" sits in the
     Shopify block of `SettingsPage.tsx`. Illustrator is hidden with Research.
@@ -1699,13 +1702,34 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   `features/settings/SettingsPage.tsx` renders the app header, then `SettingsShell` with the kit's `SettingsNav`:
   **Level 1** = `levelOne(showResearch)` from `features/settings/categories.tsx` (`CATEGORIES`, the 13 in order;
   Research, Writer, AI spending and Illustrator only when research is set up); **Level 2** = `levelTwo(category, ctx)`,
-  a small config (`{title, onBack, scope?, items: link | group | rich | add}`) the drawer slides to; it is `null` for
-  every category until Dimensions gets the first (VA2). A category without a Level 2 shows its old page in the slot:
+  a small config (`{title, onBack, scope?, items: link | group | rich | add}`) the drawer slides to; Dimensions has
+  the first (VA2, below), every other category has `null`. A category without a Level 2 shows its old page in the slot:
   `features/settings/LegacyPages.tsx` holds the old sections unchanged, all mounted, the active one shown by
   `data-active` (`.settings-panes [data-active="false"]`, `globals.css`), with the shared form over `settings.json`,
   its Save footer (Capture One, Camera, Export and previews, Shopify) and the unsaved-changes leave guard.
   `features/settings/SettingsNav.tsx` keeps only `openSettingsSection`, `SETTINGS_SECTION_EVENT`,
   `takeRequestedSection` and the type `SettingsSection` (its old component is gone).
+  **The Dimensions category (VA2; book `08E` VA-D3, VA-D5, VA-D6; master plan settings §5 SH.3, SH.6, UD).**
+  `SettingsPage` holds where Dimensions is (SH.1: `{itemType, subPage: 'measurements' | 'views', viewId, setId}`) and
+  hides `LegacyPages` while Dimensions is shown (`LegacyPages` has no dimensions section any more).
+  `features/settings/dimensions/useDimensionsNav.ts` builds the Level 2: the `Item type` scope (the types with a
+  shooting template, from the kept template list; the first one when none is chosen), `Measurements` with the
+  guide's count, the `Views` group (one row per view, "Shot n · name") and `+ New view`; it reads the guide and the
+  shots again at each choice of a type (`staleTime: 0`) and follows the page's writes through the kept guide
+  (`writeAnswer(qk.dimensionGuide(type), …)`). A Views row or `+ New view` shows `OldViewsPage` in the slot.
+  `dimensions/MeasurementsPage.tsx` is the first redesigned page: only kit parts (`PageHeader`, `ItemList` with its
+  ↑/↓ `order`, `Menu` "+ Add from the shop", `FormGrid`, `Switch`, `FieldSelect`, `Dialog`), a 560 px column
+  (`.sk-page-column`), **always saved**: each change is one existing guide command run in turn (a queue, built from
+  the guide the Mac last answered) and tracked by `useSaveStatus`; texts save on Enter, on leaving the field and
+  600 ms after the last keystroke (UD.6). **Undo** (`useUndoStack`, ⌘Z, not while a dialog is open): each change
+  pushes its inverse from `dimensions/guideUndo.ts` (`inverseOf` for the Original, `inverseOfSet` for a set): the
+  inverse is the existing commands computed from the guide before the change, measurements addressed by their field
+  key and resolved to ids when the undo runs (an undone removal re-adds under a new id). The stack is cleared by a
+  removal confirmed in the dialog (its lines cannot come back), by another item type and by another set (UD.5). With
+  sets, the page's "Set" select (`reads.rules` of the type's template) shows a set's guide (`reads.dimensionSet`):
+  rows marked "Added in this set" / "Changed in this set", the left-out ones faded with Restore; in a set only the
+  set's commands run (add, the field of a measurement it added, leave out, restore) and name, hint, Required and
+  the order are the Original's.
   **The Assistant** is mounted once per window: `App.tsx` `withConversations` wraps each route in `AssistantProvider`
   and renders `<Assistant />` (fixed bottom right, z-index 40: above pages, below dialogs and toasts; the Toaster's
   `offset` keeps toasts above its circle). It renders nothing until a page registers with

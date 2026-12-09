@@ -1,23 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { createElement, type ComponentProps } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { DimensionGuide } from '@/services/dimensionGuide';
 import type { Settings } from '@/services/settings';
 import type { Template } from '@/services/templates';
 
-/** The list's drag end, captured from the real DndContext so a keyboard drop can be played without geometry (as T1 does). */
-const drag = vi.hoisted(() => ({ end: null as null | ((event: unknown) => void) }));
-vi.mock('@dnd-kit/core', async importOriginal => {
-  const real = await importOriginal<typeof import('@dnd-kit/core')>();
-  return {
-    ...real,
-    DndContext: (props: ComponentProps<typeof real.DndContext>) => {
-      drag.end = props.onDragEnd as (event: unknown) => void;
-      return createElement(real.DndContext, props);
-    },
-  };
-});
 vi.mock('@/services/dimensionGuide', () => ({
   dimensionGuideGet: vi.fn(), dimensionGuideFields: vi.fn(), dimensionGuideDimensionAdd: vi.fn(), dimensionGuideDimensionUpdate: vi.fn(),
   dimensionGuideDimensionUsage: vi.fn(), dimensionGuideDimensionRemove: vi.fn(), dimensionGuideDimensionsReorder: vi.fn(),
@@ -48,15 +35,14 @@ vi.mock('@/features/conversations/ConversationsButton', () => ({ ConversationsBu
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import {
-  dimensionGuideDimensionAdd, dimensionGuideDimensionRemove, dimensionGuideDimensionUpdate, dimensionGuideDimensionUsage,
-  dimensionGuideDimensionsReorder, dimensionGuideFields, dimensionGuideGet, dimensionGuideReferenceRemove, dimensionGuideViewAdd,
-  dimensionGuideViewRemove, dimensionGuideViewUpdate, dimensionGuideViewsReorder,
+  dimensionGuideFields, dimensionGuideGet, dimensionGuideReferenceRemove, dimensionGuideViewAdd, dimensionGuideViewRemove,
+  dimensionGuideViewUpdate, dimensionGuideViewsReorder,
 } from '@/services/dimensionGuide';
 import { illustrationReferenceRender } from '@/services/illustrations';
 import { getSettings } from '@/services/settings';
 import { getTemplate, listTemplates } from '@/services/templates';
-import { chooseValue, optionsOf } from '@/test/select';
-import { DimensionsSection } from '../DimensionsSection';
+import { chooseValue } from '@/test/select';
+import { OldViewsPage } from '../DimensionsSection';
 
 const TYPE = 'Dining tables';
 const FIELDS = [
@@ -98,105 +84,18 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-/** The section with `loaded` as the guide of "Dining tables". */
+/** The views editor with `loaded` as the guide of "Dining tables" (VA2: the item type comes from the shell). */
 async function show(loaded: DimensionGuide = guide()) {
   vi.mocked(dimensionGuideGet).mockResolvedValue(loaded);
-  render(<DimensionsSection />);
-  fireEvent.change(screen.getByRole('combobox', { name: 'Item type' }), { target: { value: TYPE } });
-  await screen.findByRole('region', { name: 'Dimensions list' });
+  render(<OldViewsPage itemType={TYPE} />);
+  await screen.findByRole('region', { name: 'Views' });
 }
-const rows = () => within(screen.getByRole('region', { name: 'Dimensions list' })).queryAllByRole('listitem');
-const row = (id: number) => screen.getByTestId(`guide-dimension-${id}`);
 const segments = () => within(screen.getByRole('group', { name: 'Views' })).getAllByRole('button').filter(b => b.hasAttribute('aria-pressed'));
 
-// id3_c1a and id3_c1b (the old section in the shell) are retired by VA2: VA2·C1(a), C12(a) and VA2·C1(c) cover them.
-
-it('id3_c1c_template_and_empty_guide_empty_list_with_add_and_no_views', async () => {
-  await show(guide());
-  expect(dimensionGuideGet).toHaveBeenCalledWith(TYPE);
-  expect(rows()).toHaveLength(0);
-  expect(screen.getByRole('combobox', { name: 'Add dimension' })).toBeEnabled();
-  expect(segments()).toHaveLength(0);
-  expect(screen.getByRole('button', { name: 'Add view' })).toBeInTheDocument();
-});
-
-it('id3_c2a_add_dimension_calls_the_command_and_shows_the_row_required_saved', async () => {
-  await show(guide());
-  expect(screen.queryByText('Saved')).toBeNull();
-  vi.mocked(dimensionGuideDimensionAdd).mockResolvedValue(guide({ dimensions: [WIDTH] }));
-  await chooseValue(screen.getByRole('combobox', { name: 'Add dimension' }), 'custom.width');
-  await waitFor(() => expect(rows()).toHaveLength(1));
-  expect(dimensionGuideDimensionAdd).toHaveBeenCalledTimes(1);
-  expect(dimensionGuideDimensionAdd).toHaveBeenCalledWith(TYPE, 'custom.width');
-  expect(within(row(1)).getByText('· Width Dimension')).toBeInTheDocument();
-  expect(within(row(1)).getByRole('button', { name: 'Required' })).toBeInTheDocument();
-  expect(screen.getByText('Saved')).toHaveAttribute('role', 'status');
-});
-
-it('id3_c2b_only_eligible_fields_not_yet_added_are_offered', async () => {
-  await show(guide({ dimensions: [WIDTH] }));
-  const add = screen.getByRole('combobox', { name: 'Add dimension' });
-  expect(add).toHaveTextContent('＋ Add dimension');
-  expect(await optionsOf(add)).toEqual(['Height Dimension', 'Seat height field']);
-});
-
-it('id3_c2c_label_hint_and_optional_are_saved_with_those_values', async () => {
-  const seat = dim(3, 'custom.seat_height');
-  await show(guide({ dimensions: [seat] }));
-  vi.mocked(dimensionGuideDimensionUpdate).mockResolvedValueOnce(guide({ dimensions: [{ ...seat, label: 'Seat height' }] }));
-  const label = within(row(3)).getByRole('textbox', { name: 'Label of Seat height field' });
-  fireEvent.change(label, { target: { value: 'Seat height' } });
-  fireEvent.blur(label);
-  await waitFor(() => expect(dimensionGuideDimensionUpdate).toHaveBeenLastCalledWith(3, 'Seat height', null, true));
-  vi.mocked(dimensionGuideDimensionUpdate).mockResolvedValueOnce(guide({ dimensions: [{ ...seat, label: 'Seat height', hint: 'Floor to seat top' }] }));
-  const hint = await within(row(3)).findByRole('textbox', { name: 'Hint of Seat height' });
-  fireEvent.change(hint, { target: { value: 'Floor to seat top' } });
-  fireEvent.blur(hint);
-  await waitFor(() => expect(dimensionGuideDimensionUpdate).toHaveBeenLastCalledWith(3, 'Seat height', 'Floor to seat top', true));
-  vi.mocked(dimensionGuideDimensionUpdate).mockResolvedValueOnce(guide({ dimensions: [{ ...seat, label: 'Seat height', hint: 'Floor to seat top', required: false }] }));
-  await waitFor(() => expect(within(row(3)).getByRole('textbox', { name: 'Hint of Seat height' })).toHaveValue('Floor to seat top'));
-  fireEvent.click(within(row(3)).getByRole('button', { name: 'Required' }));
-  await waitFor(() => expect(dimensionGuideDimensionUpdate).toHaveBeenLastCalledWith(3, 'Seat height', 'Floor to seat top', false));
-  expect(await within(row(3)).findByRole('button', { name: 'Optional' })).toBeInTheDocument();
-  expect(dimensionGuideDimensionUpdate).toHaveBeenCalledTimes(3);
-});
-
-it('id3_c2d_dropping_the_second_row_above_the_first_reorders', async () => {
-  await show(guide({ dimensions: [WIDTH, HEIGHT] }));
-  // The grip is a keyboard-reachable button (dnd-kit's keyboard sensor); the drop itself is played.
-  expect(within(row(2)).getByRole('button', { name: 'Drag Height Dimension' })).toBeInTheDocument();
-  vi.mocked(dimensionGuideDimensionsReorder).mockResolvedValue(guide({ dimensions: [HEIGHT, WIDTH] }));
-  await act(async () => { drag.end?.({ active: { id: 2 }, over: { id: 1 } }); });
-  expect(dimensionGuideDimensionsReorder).toHaveBeenCalledTimes(1);
-  expect(dimensionGuideDimensionsReorder).toHaveBeenCalledWith(TYPE, [2, 1]);
-  await waitFor(() => expect(rows().map(item => item.getAttribute('data-testid'))).toEqual(['guide-dimension-2', 'guide-dimension-1']));
-});
-
-it('id3_c3a_removing_a_used_dimension_names_both_views_first', async () => {
-  await show(guide({ dimensions: [WIDTH, HEIGHT], views: [FRONT, SIDE] }));
-  vi.mocked(dimensionGuideDimensionUsage).mockResolvedValue(['Front', 'Side']);
-  vi.mocked(dimensionGuideDimensionRemove).mockResolvedValue(guide({ dimensions: [HEIGHT], views: [FRONT, SIDE] }));
-  fireEvent.click(within(row(1)).getByRole('button', { name: 'Remove dimension Width Dimension' }));
-  let dialog = await screen.findByRole('dialog', { name: 'Remove Width Dimension?' });
-  expect(dimensionGuideDimensionUsage).toHaveBeenCalledWith(1);
-  expect(dialog).toHaveTextContent('Front and Side');
-
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Keep' }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Remove Width Dimension?' })).toBeNull());
-  expect(dimensionGuideDimensionRemove).not.toHaveBeenCalled();
-  fireEvent.click(within(row(1)).getByRole('button', { name: 'Remove dimension Width Dimension' }));
-  dialog = await screen.findByRole('dialog', { name: 'Remove Width Dimension?' });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
-  await waitFor(() => expect(dimensionGuideDimensionRemove).toHaveBeenCalledWith(1));
-  expect(dimensionGuideDimensionRemove).toHaveBeenCalledTimes(1);
-  await waitFor(() => expect(rows()).toHaveLength(1));
-});
-
-it('id3_c3b_a_missing_field_is_said_on_its_row', async () => {
-  await show(guide({ dimensions: [WIDTH, dim(2, 'custom.gone', { field_missing: true })] }));
-  expect(within(row(2)).getByText('This field is not in the shop')).toBeInTheDocument();
-  expect(within(row(1)).queryByText('This field is not in the shop')).toBeNull();
-});
+// Retired by VA2 (the dimensions list moved to the Measurements page; `va2_measurements.test.tsx` and
+// `va2_measurements_sets.test.tsx` cover each): id3_c1a → VA2·C1(a), C12(a); id3_c1b → VA2·C1(c); id3_c1c → VA2·C2(a),
+// C1(a); id3_c2a, id3_c2b → VA2·C3(a); id3_c2c → VA2·C5(a), C5(c); id3_c2d → VA2·C6(a); id3_c3a → VA2·C7(b);
+// id3_c3b → VA2·C2(a). The views part below is re-derived on `OldViewsPage` (render only).
 
 it('id3_c4a_views_segment_names_each_view_with_its_shot_in_guide_order', async () => {
   await show(THREE_VIEWS);

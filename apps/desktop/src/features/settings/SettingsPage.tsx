@@ -32,12 +32,15 @@ export function SettingsPage() {
   // CR30 (QC2, rule 7 "settings"): the settings are the window's kept answer; Settings opened again shows them at the
   // first render and reads nothing. `LegacyPages` reads the same kept answer for its form.
   const page = useWindowQuery(reads.settings());
-  // Dimensions (SH.1): its item type, sub-page and view; `newView` counts the drawer's "+ New view" clicks.
-  const [dimensions, setDimensions] = useState<DimensionsParams & { newView: number }>({ itemType: '', subPage: 'measurements', viewId: null, newView: 0 });
+  // Dimensions (SH.1): its item type, sub-page and view; `setId` is the set Measurements shows (`null`: the Original;
+  // another item type starts at the Original); `newView` counts the drawer's "+ New view" clicks.
+  const [dimensions, setDimensions] = useState<DimensionsParams & { setId: number | null; newView: number }>({ itemType: '', subPage: 'measurements', viewId: null, setId: null, newView: 0 });
   const go = useCallback((move: DimensionsMove) => setDimensions(current => {
     const { newView, ...params } = move;
-    return { ...current, ...params, newView: current.newView + (newView ? 1 : 0) };
+    const setId = params.itemType !== undefined && params.itemType !== current.itemType ? null : current.setId;
+    return { ...current, ...params, setId, newView: current.newView + (newView ? 1 : 0) };
   }), []);
+  const openSet = useCallback((setId: number | null) => setDimensions(current => ({ ...current, setId })), []);
   const back = useCallback(() => setAtLevelOne(true), []);
   const onDimensions = section === 'dimensions';
   const dimensionsNav = useDimensionsNav({ itemType: dimensions.itemType, subPage: dimensions.subPage, viewId: dimensions.viewId, go, onBack: back }, onDimensions && Boolean(page.data));
@@ -57,6 +60,6 @@ export function SettingsPage() {
     {onDimensions && dimensionsNav.ready && (dimensions.subPage === 'views' && itemType !== ''
       ? <div className="sk-legacy-page"><OldViewsPage itemType={itemType} viewId={dimensions.viewId} newView={dimensions.newView}
         onView={viewId => go({ viewId })} onOpenTemplates={() => open('shooting-templates')} /></div>
-      : <MeasurementsPage itemType={itemType} setId={null} onOpenTemplates={() => open('shooting-templates')} />)}
+      : <MeasurementsPage itemType={itemType} setId={dimensions.setId} onSet={openSet} onOpenTemplates={() => open('shooting-templates')} />)}
   </SettingsShell>;
 }

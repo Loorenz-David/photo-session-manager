@@ -26,7 +26,7 @@ vi.mock('@/services/sessions', () => ({ previewUrl: (path: string) => `asset://$
 
 import { dimensionGuideFields, dimensionGuideGet, dimensionGuideLineSet } from '@/services/dimensionGuide';
 import { getTemplate, listTemplates } from '@/services/templates';
-import { DimensionsSection } from '../DimensionsSection';
+import { OldViewsPage } from '../DimensionsSection';
 
 const TYPE = 'Tables';
 const FIELDS = [
@@ -61,8 +61,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 /** The section open on Tables with Extensions' line picked. */
 async function editing(loaded: DimensionGuide = guide()) {
   vi.mocked(dimensionGuideGet).mockResolvedValue(loaded);
-  render(<DimensionsSection />);
-  fireEvent.change(screen.getByRole('combobox', { name: 'Item type' }), { target: { value: TYPE } });
+  render(<OldViewsPage itemType={TYPE} />);
   await screen.findByRole('region', { name: 'Lines on Front' });
   fireEvent.click(within(screen.getByTestId('guide-line-102')).getByRole('button', { name: /·/ }));
   return screen.findByRole('form', { name: 'Line Extensions' });

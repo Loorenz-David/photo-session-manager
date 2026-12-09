@@ -56,12 +56,12 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), succe
 import { HealthPage } from '@/features/health/HealthPage';
 import { StockFields } from '@/features/form/StockFields';
 import { ComparePicker } from '../ComparePicker';
-import { DimensionsSection } from '../DimensionsSection';
 import { SettingsPage } from '../SettingsPage';
 import { StockSection } from '../StockSection';
 import { TemplatesSection } from '../TemplatesSection';
 import { useWorkspaceState } from '@/features/workspace/useWorkspaceState';
 import { qk, useShown, windowClient } from '@/lib/query';
+import { dimensionGuideGet } from '@/services/dimensionGuide';
 import { getAppPaths, getHealth } from '@/services/health';
 import { getSessionView } from '@/services/photos';
 import { getSettings } from '@/services/settings';
@@ -190,7 +190,11 @@ describe('CR30·C10 templates', () => {
     const picker = render(<ComparePicker open itemType="Armchairs" ruleId={null} containerId={1} onOpenChange={() => undefined} onChoose={() => undefined} />);
     expect(await screen.findByRole('button', { name: 'Armchairs' })).toBeInTheDocument();
     picker.unmount();
-    render(<DimensionsSection />);
+    // VA2: Dimensions is in the Settings shell; its drawer and its Measurements page read the same kept list.
+    vi.mocked(dimensionGuideGet).mockResolvedValue({ item_type: 'Armchairs', dimensions: [], views: [], lines: [], references: [] });
+    render(<SettingsPage />);
+    fireEvent.click(within(await screen.findByRole('navigation', { name: 'Settings sections' })).getByRole('button', { name: 'Dimensions' }));
+    expect(await screen.findByRole('combobox', { name: 'Item type' })).toHaveTextContent('Armchairs');
     await settle();
     expect(listTemplates).toHaveBeenCalledTimes(1);
   });
