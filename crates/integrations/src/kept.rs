@@ -205,6 +205,12 @@ impl KeptViews {
         self.started.load(Ordering::SeqCst)
     }
 
+    /// DB4 (b): `true` once `kept.ready` was written (the housekeeping thread's first pass waits
+    /// for it).
+    pub fn is_ready(&self) -> bool {
+        self.state().ready
+    }
+
     /// Registers the observer on `hub` (once per App, at its build).
     pub(crate) fn observe(self: &Arc<Self>, hub: &Arc<EventHub>) {
         let _ = self.hub.set(Arc::downgrade(hub));

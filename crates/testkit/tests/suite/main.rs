@@ -44,6 +44,7 @@ mod cr28_measured;
 mod cr28_open_never_waits;
 mod cr2_source_link;
 mod cr32_clearing;
+mod cr32_housekeeping;
 mod cr32_indexes;
 mod cr32_query_plans;
 mod cr5_live_measurements;

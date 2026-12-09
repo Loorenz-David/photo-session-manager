@@ -3,6 +3,7 @@ pub mod camera;
 pub mod commerce;
 pub mod conversations;
 pub mod editing;
+pub mod housekeeping;
 pub mod instant;
 pub mod item_pick;
 pub mod kept;
@@ -173,6 +174,8 @@ pub struct App {
     remote_background: Option<thread::JoinHandle<()>>,
     /// KV1 (CR28): the views of every unpublished session, kept ready.
     pub kept: Arc<kept::KeptViews>,
+    /// DB4 (CR32): `db-housekeeping`, started after the kept views when `run_startup`.
+    housekeeping_background: Option<thread::JoinHandle<()>>,
 }
 
 #[derive(Clone)]
@@ -1366,7 +1369,7 @@ impl App {
                 .as_deref()
                 .is_some_and(|id| !id.is_empty()),
         });
-        let app = Self {
+        let mut app = Self {
             paths,
             settings,
             provision,
@@ -1422,11 +1425,25 @@ impl App {
             conversations_background,
             remote_background,
             kept,
+            housekeeping_background: None,
         };
         // KV2 (CR28): production start-up and the App rebuilt after a settings save fill the kept
         // views on their own thread, after the background loops; tests start them themselves.
         if run_startup {
             kept::start(&app.handles());
+            // DB4 (b): the database's housekeeping, its first pass once the kept views are ready.
+            let kept = app.kept.clone();
+            match housekeeping::start(
+                app.store.clone(),
+                app.clock.clone(),
+                app.stop.clone(),
+                Box::new(move || kept.is_ready()),
+            ) {
+                Ok(handle) => app.housekeeping_background = Some(handle),
+                Err(error) => {
+                    tracing::warn!(target: "psm::store", "db.housekeeping_failed error={error}")
+                }
+            }
         }
         Ok(app)
     }
@@ -1526,6 +1543,10 @@ impl App {
             }
         }
         if let Some(bg) = self.camera_background.take() {
+            let _ = bg.join();
+        }
+        // DB4 (b): it looks at `stop` every `HOUSEKEEPING_POLL` and between clearing batches.
+        if let Some(bg) = self.housekeeping_background.take() {
             let _ = bg.join();
         }
         if let Some(bg) = self.publish_background.take() {

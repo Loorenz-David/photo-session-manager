@@ -74,7 +74,10 @@ Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yy
 (or `<PSM_DATA_DIR>/logs/`). Secrets are redacted. Useful greps:
 | Line | Meaning |
 |---|---|
-| `store.slow at=<file>:<line> scope=<label> thread=<name> wait_ms=<n> work_ms=<n>` (`psm::store`) | A store connection acquisition waited or held the one connection for at least 50 ms. `at` names its caller. |
+| `store.slow at=<file>:<line> scope=<label> thread=<name> wait_ms=<n> work_ms=<n>` (`psm::store`) | A store connection acquisition waited or held the one connection for at least 50 ms. `at` names its caller. With `scope=job_claim` (CR32 DB5): a job worker's claim of its next job **worked** 5 ms or more (`timing::scope_slow`; its wait keeps 50 ms) — the jobs table has grown or lost its index (`cr32_query_plans`). |
+| `db.size jobs=<n> photos=<n>` (`psm::store`, CR32 DB4) | The housekeeping pass's start (first after `kept.ready`, then daily): the rows of the jobs and photos tables before the clearing. |
+| `db.cleared jobs=<n> capture_events=<n> ms=<n>` (`psm::store`, CR32 DB4) | What the pass removed (finished/failed jobs and hook-log rows older than two weeks, minus the kept ones) and how long the clearing took, in batches of 500 rows. |
+| `db.housekeeping_failed error=<text>` (`psm::store`, warn) | A step of the pass failed (or its thread did not start); the next pass is a day later. |
 | `store.held_across step=<kind> scope=<label> thread=<name>` (`psm::store`) | A slow provider call began while this thread held the store connection. The `step` names Capture One, camera, shop, Pricing or research; this site needs a transaction split. |
 | `view.read kind=<kind> id=<id> from=store\|kept ms=<n> wait_ms=<n> work_ms=<n> locks=<n>` (`psm::views`) | A read feeding a screen ended, including failed reads. `locks` counts connection acquisitions made by that read on its thread. `from=kept` means no store read. |
 | `screen.shown screen=<screen> id=<id> ms=<n> from=read\|kept` (`psm::screens`) | A Mac or phone screen first showed its data. `from=kept` means its first data was remembered. The phone measurement ends at the route response. |
@@ -255,6 +258,10 @@ A new screen, panel or piece of data uses the same system; do not build a cache,
    `psm_integrations` / `psm_core`. Build the answer under **one** connection use (a store transaction, OW1); never call
    Capture One, the camera, the shop, the network or an AI while holding it (OW4). Log it through `views.rs`
    (`view.read kind=<new kind>`) if a screen opens on it.
+   **Index the read** (CR32 DB1): its statement must pass the plan check (`cargo test -p psm-testkit --test suite --
+   --nocapture cr32_query_plans::`); a missing index goes in the next numbered migration (023's successor) when a
+   numbered migration made the table, else in the ensure step that makes it (named `<table>_<column>`); the check names
+   the statement that reads a whole growing table.
 2. **Rust — the change.** Whatever changes the data emits an `AppEvent` (or raises the session's revision, IA4) that
    `TauriEvents` forwards; per-session data the screens open on joins the kept views (`kept.rs`, marked stale by the
    hub; KV), so the Mac and the phone answer from memory.

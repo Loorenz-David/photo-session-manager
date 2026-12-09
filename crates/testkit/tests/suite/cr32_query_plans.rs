@@ -166,7 +166,6 @@ pub enum AllowKind {
     /// Runs once per start, or once ever behind a flag.
     Start,
     /// DB4's size line and DB2's own walk, in the housekeeping thread.
-    #[allow(dead_code)] // its statements arrive with CR32·U2–U3
     Housekeeping,
     /// A total over every row shown on purpose.
     Report,
@@ -227,6 +226,12 @@ pub const ALLOWED: &[(&str, &str, AllowKind, &str)] = &[
         "SELECT s.id,i.sku,i.item_type,i.title,i.barcode FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.id<>1 ORDER BY s.id",
         AllowKind::List,
         "Sessions page: every session",
+    ),
+    (
+        "crates/infra/src/sqlite/store.rs",
+        "SELECT (SELECT COUNT(*) FROM jobs),(SELECT COUNT(*) FROM photos)",
+        AllowKind::Housekeeping,
+        "DB4's db.size line: the housekeeping pass counts the jobs and photos (once a day)",
     ),
     (
         "crates/infra/src/sqlite/store.rs",

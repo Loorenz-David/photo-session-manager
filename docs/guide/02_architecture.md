@@ -1536,6 +1536,16 @@ when fresh at the session's revision now, and never a template view with somethi
 `holds_until`; otherwise the read is built from the store as before and offered back. Nothing writes from it (KV6):
 actions, saves, publish and export read the store. Views only, never image bytes.
 
+**The database's housekeeping (CR32 DB4; `crates/integrations/src/housekeeping.rs`).** The thread `db-housekeeping`
+(started by `App::build` right after `kept::start` when `run_startup` is on; joined by `App::shutdown`) runs its first
+pass once `KeptViews::is_ready` (after `kept.ready`) or two minutes after its start, then one a day while the app runs
+(`HOUSEKEEPING_EVERY_MS`, by the App's clock; it looks at the App's stop flag every `HOUSEKEEPING_POLL`). A pass writes
+`db.size`, runs `SqliteStore::clear_finished` (finished and failed jobs and hook-log rows older than two weeks, keep
+rules K1–K4, batches of 500 rows examined, one acquisition each, stopping between batches when the App stops), runs
+`PRAGMA optimize` and writes `db.cleared`. The store opens with `synchronous=NORMAL` and, after the migrations and
+ensure steps, `PRAGMA analysis_limit=1000; PRAGMA optimize=0x10002`. The job claim (`Store::job_due`, two statements
+served by `jobs_kind_due` / `jobs_due`) runs inside `timing::scope_slow("job_claim", 5 ms)`.
+
 | Where | What |
 |---|---|
 | `~/Library/Application Support/com.loorenz.sessionmanager/` (`PSM_DATA_DIR` overrides; `AppPaths`, master plan §6.3) | `session_manager.db` (SQLite, WAL) · `settings.json` (0600) · `previews/<pk[0..2]>/<pk>/{original.jpg, adjusted-<g>.jpg, thumb-<g>.jpg}` · `masters/…/master-<g>.tif` · `outputs/…` · `hooks/*.scpt` + `hooks/jxa/*.js` · `spool/`, `spool/bad/` · `logs/psm.<yyyy-mm-dd>.log` · `backup/session_manager-<stamp>.db` (last 30) · `camera/sony/<ver>/` (support package + sidecar copy) · `camera/fingerprints/` · `camera/staging/` · `research/images/<sha[0..2]>/<sha>.jpg` (research copies of photos, listing images) · `templates/<template id>/<uuid>.jpg` (shooting-template examples) · `quick/<exposure id>.jpg` (CR14: the live frame

@@ -56,6 +56,13 @@ pub const CLEAR_AFTER_MS: i64 = 14 * 86_400_000;
 /// DB2 (d): rows examined per acquisition of the connection.
 pub const CLEAR_BATCH: i64 = 500;
 
+/// DB4 (c): the size line's counts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DbSize {
+    pub jobs: i64,
+    pub photos: i64,
+}
+
 /// DB2 (d): what one clearing removed, and in how many acquisitions.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Cleared {
@@ -94,6 +101,8 @@ impl SqliteStore {
     ) -> rusqlite_migration::Result<Self> {
         let mut conn = Connection::open(paths.db())?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
+        // DB4 (a): SQLite's usual setting for WAL (the file stays intact if the app stops).
+        conn.pragma_update(None, "synchronous", "NORMAL")?;
         Migrations::new(Self::migrations()).to_latest(&mut conn)?;
         super::ensure::ensure_research_columns(&conn)?;
         super::ensure::ensure_live_columns(&conn)?;
@@ -104,6 +113,10 @@ impl SqliteStore {
         super::ensure::ensure_held_framings(&conn)?;
         super::ensure::ensure_illustrator_tables(&conn)?;
         super::ensure::ensure_guide_set_tables(&conn)?;
+        // DB4 (a): SQLite's advice for a connection that lives long (`0x10002` needs ≥ 3.46).
+        if rusqlite::version_number() >= 3_046_000 {
+            conn.execute_batch("PRAGMA analysis_limit=1000; PRAGMA optimize=0x10002;")?;
+        }
         Ok(Self {
             conn: Mutex::new(conn),
             default_shape: shape.to_string(),
@@ -204,6 +217,73 @@ impl SqliteStore {
             }
         }
         Ok(cleared)
+    }
+
+    /// The job claim's one acquisition (`Store::job_due`, DB1 (c)): the due job of the form
+    /// asked becomes `running` in the same transaction.
+    fn claim(
+        &self,
+        now_ms: i64,
+        only_kind: Option<&str>,
+        excluded_kinds: &[&str],
+    ) -> Result<Option<Job>> {
+        let mut conn = self.locked()?;
+        let tx = conn.transaction().map_err(db)?;
+        let id: Option<i64> = if let Some(kind) = only_kind {
+            tx.query_row(
+                "SELECT id FROM jobs WHERE kind=?2 AND status='queued' AND next_attempt_at<=?1 ORDER BY next_attempt_at,id LIMIT 1",
+                params![now_ms, kind],
+                |r| r.get(0),
+            ).optional().map_err(db)?
+        } else {
+            let excluded = serde_json::to_string(excluded_kinds)
+                .map_err(|e| Error::InvalidData(e.to_string()))?;
+            tx.query_row(
+                "SELECT id FROM jobs WHERE status='queued' AND next_attempt_at<=?1 AND kind NOT IN (SELECT value FROM json_each(?2)) ORDER BY next_attempt_at,id LIMIT 1",
+                params![now_ms, excluded],
+                |r| r.get(0),
+            ).optional().map_err(db)?
+        };
+        let job = if let Some(id) = id {
+            tx.execute(
+                "UPDATE jobs SET status='running',updated_at=?1 WHERE id=?2",
+                params![now_ms, id],
+            )
+            .map_err(db)?;
+            Some(job(&tx, id)?)
+        } else {
+            None
+        };
+        tx.commit().map_err(db)?;
+        Ok(job)
+    }
+
+    /// DB4 (c): the rows of the jobs and photos tables (the housekeeping pass's `db.size`).
+    pub fn db_size(&self) -> Result<DbSize> {
+        self.locked()?
+            .query_row(
+                "SELECT (SELECT COUNT(*) FROM jobs),(SELECT COUNT(*) FROM photos)",
+                [],
+                |r| {
+                    Ok(DbSize {
+                        jobs: r.get(0)?,
+                        photos: r.get(1)?,
+                    })
+                },
+            )
+            .map_err(db)
+    }
+
+    /// DB4 (c): `PRAGMA optimize` (SQLite refreshes what it knows about the tables it needs to).
+    pub fn optimize(&self) -> Result<()> {
+        self.locked()?.execute_batch("PRAGMA optimize").map_err(db)
+    }
+
+    /// DB4 (a): the connection's `PRAGMA synchronous` (1 = NORMAL).
+    pub fn synchronous(&self) -> Result<i64> {
+        self.locked()?
+            .query_row("PRAGMA synchronous", [], |r| r.get(0))
+            .map_err(db)
     }
 
     pub fn migration_version(&self) -> Result<i64> {
@@ -3607,35 +3687,10 @@ impl Store for SqliteStore {
         if only_kind.is_some_and(|kind| excluded_kinds.contains(&kind)) {
             return Ok(None);
         }
-        let mut conn = self.locked()?;
-        let tx = conn.transaction().map_err(db)?;
-        let id: Option<i64> = if let Some(kind) = only_kind {
-            tx.query_row(
-                "SELECT id FROM jobs WHERE kind=?2 AND status='queued' AND next_attempt_at<=?1 ORDER BY next_attempt_at,id LIMIT 1",
-                params![now_ms, kind],
-                |r| r.get(0),
-            ).optional().map_err(db)?
-        } else {
-            let excluded = serde_json::to_string(excluded_kinds)
-                .map_err(|e| Error::InvalidData(e.to_string()))?;
-            tx.query_row(
-                "SELECT id FROM jobs WHERE status='queued' AND next_attempt_at<=?1 AND kind NOT IN (SELECT value FROM json_each(?2)) ORDER BY next_attempt_at,id LIMIT 1",
-                params![now_ms, excluded],
-                |r| r.get(0),
-            ).optional().map_err(db)?
-        };
-        let job = if let Some(id) = id {
-            tx.execute(
-                "UPDATE jobs SET status='running',updated_at=?1 WHERE id=?2",
-                params![now_ms, id],
-            )
-            .map_err(db)?;
-            Some(job(&tx, id)?)
-        } else {
-            None
-        };
-        tx.commit().map_err(db)?;
-        Ok(job)
+        // DB5 (b): a claim that works `JOB_CLAIM_SLOW_MS` or more is a `store.slow` line.
+        super::timing::scope_slow("job_claim", super::timing::JOB_CLAIM_SLOW_MS, || {
+            self.claim(now_ms, only_kind, excluded_kinds)
+        })
     }
     fn job_done(&self, id: i64, now_ms: i64) -> Result<()> {
         self.locked()?
