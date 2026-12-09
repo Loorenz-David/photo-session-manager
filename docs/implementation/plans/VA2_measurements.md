@@ -9,7 +9,7 @@ implementer: fable
 ---
 # VA2 — Measurements (book `08E` VA-D3, VA-D5, VA-D6, MC-VA6; §5 step 2)
 
-**Tracker:** IMPLEMENTED (2026-12-09, fable: U1 `0d86bd45`, U2 `1c0cdf94`, U3 `517797cf`; 27 rows → 27 tests, plus 2 candidate rows and 1 task test, in `va2_measurements.test.tsx` and `va2_measurements_sets.test.tsx`; unit command 60 files / 387 tests green; closing gate once: `npm run build` ok · `npm run typecheck` ok · `npm test` 282 files / 2034 tests, all passed; no Rust file changed; not looked at in a real window)
+**Tracker:** APPROVED (2026-12-09, opus: review r1 APPROVED_WITH_NOTES; perimeter = the 27 declared paths over `85884e06..fd1609f4`; review mode `npx vitest run src/features/settings src/components/settings-kit src/lib/query` 62 files / 410 tests green, typecheck clean, implementer's full stamp stands; all 27 rows have a boundary test that fails on a wrong outcome; retired tests = the declared ones; H1–H8 hold; 7 notes in `backlog_settings/VA2_measurements.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -361,3 +361,37 @@ On the work Mac, with its real data (no cost).
   - `DimensionsSection.tsx`, `GuideSetBar.tsx`, `ShotPicker.tsx` and `DimensionLineEditor.tsx` stay until VA3b; old
     CSS rules only the removed rows used (`.guide-row-label`, `.guide-row-hint`, `.guide-no-template` in
     `workspace.css`) are now unused and were left in place for VA3b's deletion.
+
+### 2026-12-09 — review r1 (opus) — APPROVED_WITH_NOTES
+- **Gate.** Tracker IMPLEMENTED; checkpoints `0d86bd45`, `1c0cdf94`, `517797cf` and the close `fd1609f4` in `git log`.
+- **Perimeter.** `git diff --name-status 0d86bd45^ fd1609f4` = 27 paths, equal to the handoff's Files changed (new 5 +
+  handoff; edited 4 settings, 4 kit, 9 tests, 2 guide, the plan; deleted `cr34_guide_fields.test.tsx`). No Rust file.
+- **Checks (Review mode, once).** `cd apps/desktop && npx vitest run src/features/settings src/components/settings-kit
+  src/lib/query`: 62 files / 410 tests, all passed · `npm run typecheck`: clean. Implementer's closing gate (build,
+  typecheck, `npm test` 282 / 2034) stands; tree unchanged since (`fd1609f4` only adds docs).
+- **Verified correct.** All 27 rows read against `MeasurementsPage.tsx`, `useDimensionsNav.ts`, `guideUndo.ts`,
+  `SettingsPage.tsx`, `categories.tsx` and their tests: each test observes the row's outcome at `<SettingsPage />` or
+  `<MeasurementsPage />` with the commands mocked at `services/dimensionGuide.ts`, asserts exact call arguments (and,
+  C8(e), their order) and the rendered text, and would fail on a wrong outcome (C2(b) mounts the real `Assistant`, so a
+  registration would show its button; C7(b) and C9(b) push a reorder first, so the disabled `UndoButton` is
+  discriminating; C9(a) asserts both the failed and the retried call). Review-mode reading checks: every write goes
+  through `perform` → `save.track` and pushes `inverseOf`/`inverseOfSet`, except the dialog-confirmed removal
+  (`'clear'`), a change of type or set (effect on `[itemType, setId]` → `clear()`), and a set's own measurement drawn
+  by the set's lines (`'clear'`; see notes); reads are `reads.*` through `useWindowQuery`/`freshRead` (read guard
+  green in `src/lib/query`); retired tests are exactly the declared ones (`id3_c1a`–`id3_c3b`, `cr34_c12a`–`c` with
+  the file, `ic2_c11a`, `ic2_c11b`, the measurement parts of `ic2_c10c`/`ic2_c11c`), each mapped to a covering row;
+  LY: `.sk-page`, `.sk-page-body` `min-width: 0`, `.sk-page-column` `max-width: 560px; min-width: 0`, nothing fixed
+  wider, no `overflow-x: scroll`. KT.1: no `<button` or `role="switch"` in `features/settings/dimensions/`. UD.4
+  inverses match the table (rename, field, order, add, removal without lines as add → update → reorder, ids resolved
+  by key at undo time). The implementer's upstream claim on `set_leave_out` / `set_restore` confirmed in
+  `crates/core/src/services/dimension_guide.rs` ~283–339.
+- **Assumptions.** None contradicts 08E (VA-D3, VA-D5, VA-D6, MC-VA6) or the plan; all twelve go to the narrative.
+  Assumption 8 (a set's own measurement drawn by its lines goes, with them, without a question) keeps IC2's behaviour
+  and the plan's "no dialog in a set"; surfaced to the owner as a choice.
+- **H1–H8.** Hold: frontend only, existing guide commands, no external write, no file or pixel work, no Tauri in logic.
+- **Findings.** None blocking.
+- **Notes** (`backlog_settings/VA2_measurements.md`, 7): UD.4's set row for a set-added measurement and the Review-mode
+  sentence need folding (candidate `VA2·C10(e)`); a set's own measurement with lines goes without a question; a queued
+  change dropped by a scope switch still reports "Saved"; the add menu is blank with no shop field; three candidate
+  tests to fold or refuse; `va1_shell` / `ic2_c10b` edits outside the declared list (disclosed, Perimeter rule); old
+  CSS left for VA3b.
