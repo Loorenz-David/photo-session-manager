@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR32 — The app's database stays fast as it grows (changelog E15; book 11 "The app's database stays fast as it grows", rules 1–5)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-09, codex: 3 units, 59/59 rows, 023 with 25 indexes + ensure-step indexes, clearing/housekeeping/slow claim; full gate green)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -313,3 +313,75 @@ On the work Mac, with its real data (the backup at start is the safety net).
 4. A held or failed publish from before still resumes (its export is kept); "Export" of an open session still works.
 
 ## Review log
+
+### 2026-12-09 — implement r1 (actor: codex runner; session run by Claude Opus)
+**Built.** U1 (c6eda978): migration `023_query_indexes.sql` (25 `CREATE INDEX IF NOT EXISTS` lines, nothing else); the
+ensure-step indexes for the tables those steps make; the job claim split into its two forms (`job_due`); the plan check
+`cr32_query_plans` (syn collector over the five roots, the year seed, the judge, the `GROWING` / `SETTLED` / `ALLOWED` /
+`UNEXPLAINED` lists) and `cr32_indexes`. U2 (9f70e8e1): `SqliteStore::clear_finished(now, keep_going)` (jobs, then
+`capture_events`, by id, batches of `CLEAR_BATCH`=500 rows examined, one locked transaction each, `keep_going` asked
+before each batch, keep rules K1–K4 in one `DELETE`); the hash question reads `queued`/`running` hash jobs only (the
+past reads the photo's hash); `new_render_job` reuses the newest finished `render_preview` row of its file. U3
+(03fd2899): `integrations::housekeeping` (thread `db-housekeeping`: first pass when `kept` is ready or 2 min after start,
+then every 24 h; `db.size`, `db.cleared`, `db.housekeeping_failed` on `psm::store`), started only with `run_startup`
+after `kept::start`, joined in `shutdown`; `synchronous=NORMAL`; `PRAGMA analysis_limit=1000; PRAGMA optimize=0x10002`
+at open and in each pass; `timing::scope_slow` and `job_due` under it with `JOB_CLAIM_SLOW_MS`=5. Guides 01–05 updated.
+59 tests, one per row (`cr32_c<n><row>_…`).
+
+**Indexes added (every one named).** 023, from §4.27: `jobs_due(status,next_attempt_at)`,
+`jobs_kind_due(kind,status,next_attempt_at)`, `jobs_target(target,kind)`, `photos_raw_path`, `sessions_item`,
+`publish_items_session`, `publish_items_step`, `photo_links_item`, `notifications_session`, `attribute_values_key`,
+`camera_exposures_session(session_id,exposed_at)`, `camera_deliveries_exposure` (the last two moved from the retired
+`ensure_view_indexes`, which is deleted). 023, beyond §4.27 (each named by the check): `camera_deliveries_session`,
+`camera_deliveries_state_completed(state,completed_at)`, `photo_denials_files_deleted_at(files_deleted_at,denied_at)`,
+`item_retention_cleared_at(cleared_at,item_id)`, `template_containers_template_id`,
+`attribute_values_provenance_status_item(provenance,ai_status,item_id)`, `item_links_integration_item`,
+`items_folder_key`, `sessions_unpublished(published_at,id)`, `jobs_payload_photo_id` (expression:
+`CASE WHEN json_valid(payload) THEN json_extract(payload,'$.photo_id') END`), `conversation_outbox_state(state,created_at)`,
+`items_sku_lower` (expression `lower(sku)`). Ensure steps: `research_feedback_step`, `illustrations_view`,
+`illustrations_webp`, `illustration_drawings_session`, `illustration_drawings_sha`, `illustration_drawings_other_sha`,
+`held_framings_updated_at`. Research store (its own `TABLES` batch): `research_runs_session(session_id,id)`,
+`research_runs_state(state,id)`, `writer_findings_session`, `writer_findings_state_type`,
+`research_stage_outputs_reused_from_run_id`, `research_outbound_call_id`, `research_call_costs_run_id`,
+`research_call_costs_started_at`, `research_call_costs_session`, `research_calls_started_at`, `research_outbound_run_id`.
+
+**Queries rewritten so an index serves them (same results).** `session_delete`'s jobs `DELETE` with ORs → 5 statements;
+`Option` filters (`?1 IS NULL OR col=?1`) split into two statements (research runs/all_runs/calls/outbound, the run
+overview, notifications, the camera ledger's exposures + `exposure(id)`); `session_folder_candidates` by `folder_key`
+with `LIMIT 2`; `session_for_sku`; the conversation outbox read by state (`outbox_pending` for flush and the view);
+`today_spend` reads costs since now − 2 days (`ledger_costs_since`); item `next_sku`, the SKU collision and shop-picture
+search read by an `items` range (`items_by_sku_range`, `items_colliding`) instead of every item; the Rust predicates
+after the read are unchanged.
+
+**Assumptions.** (1) "Settled" = `published_at IS NOT NULL AND change_seq<=published_seq` (§5 DB2, as the publish screen
+reads it). (2) K4 keeps only the newest row of a (kind,target) whose target is a photo file of an unsettled session; older
+rows of that pair go. (3) The 14 days compare `jobs.updated_at` and `capture_events.received_at`. (4) A batch that examines
+fewer than 500 rows ends the table's walk. (5) The first housekeeping pass waits for `kept.ready` up to 2 min
+(`HOUSEKEEPING_READY_WAIT_MS`), the smallest option that never blocks startup. (6) `optimize=0x10002` is guarded by
+`version_number() >= 3.46` (bundled is 3.53.2). (7) `scope_slow` changes only the work threshold; the wait threshold stays
+`STORE_SLOW_MS`. (8) The C2(c) probe that must give `AUTOMATIC` is
+`WITH m AS MATERIALIZED (SELECT provider_ref AS r FROM photos WHERE session_id=?1) SELECT j.id FROM jobs j JOIN m ON m.r=j.payload WHERE j.target=?2`
+(a `json_each` shape gave no automatic index on 3.53.2).
+
+**Deviations.** (1) This session (Claude Opus; the runner's actor stays `codex`) continued Codex's uncommitted work
+in the tree: its query splits were kept after reading; its `ALLOWED` entries were audited against DB1 (g), and three
+questions asked during work were rewritten (`ledger_costs`, the outbox, `items()` in collision/next_sku/shop search) instead
+of allowed; `quick_picture_states` was restored to the original. (2) `items()` stays `ALLOWED` (kind List) only for the local
+substring search. (3) No existing test needed re-deriving; `p06`, `p17`, `p56` pass unchanged. (4) Closing gate `npm test`:
+`p33_split_grid` C4(d) failed once under the full parallel run (frontend, no CR32 file touched); re-run alone 3× → 7/7
+green.
+
+**Inventory: readers of rows `clear_finished` removes (done/failed jobs older than 14 days; hook-log rows).**
+- `publish.rs:1367` (`store.job(export_id).status`) and `publish.rs:1471/1474` (a failed export's reason) and
+  `store.rs` export `retouch_gens` read (`json_extract … WHERE id=?1 AND kind='render_export'`): kept by K1 (the export of
+  an unsettled session) and K2 (an export named by `publish_export:<item>`).
+- Publish resume (`publish_step` rows): kept by K3 while the publish item is not done or cancelled.
+- `previews.rs:585/606` (`store.job(id)` of the render just made) and `new_render_job`'s reuse: read the newest
+  `render_preview` row of a file, which K4 keeps for unsettled sessions; the row read is a just-made one in any case.
+- The hash question (`arrival_insert`): now reads only `queued`/`running` rows — never a cleared one.
+- Readers of `queued`/`running` rows only (never cleared): the claim (`job_due`), `mirror_tag` queue, `publish_step`
+  queued checks, `waiting_for_editor`, `count_jobs(…,"running")` (take-back), `requeue_running_jobs`.
+- `requeue_failed_jobs` / `count_jobs(…,"failed")`: no app caller (tests only); a failed job older than 14 days is no
+  longer retried by them — book 11 rule 2 clears it.
+- `session_delete` and the target rename (`UPDATE jobs SET target`): write paths; a missing row is harmless.
+- `capture_events`: `event_rows` (diagnostics/tests) and the hook insert/update; nothing reads an old hook row in work.
