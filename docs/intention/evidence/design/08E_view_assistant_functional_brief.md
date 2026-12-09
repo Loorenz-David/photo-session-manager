@@ -35,9 +35,14 @@ style on purpose: those are the design's to decide.
 
 1. **Create a view.**
    - Name it and choose its source shot.
-   - The app first makes an **example drawing** of that shot in the house style. This takes a few seconds and costs
-     a few cents, so show that it is being made, then ready, or failed with a way to try again.
-   - The example drawing can be made again later.
+   - Choosing the shot makes the **example drawing** by itself (owner 2026-12-09), from the shot's black-and-white
+     example photo, in the house style. This takes a few seconds and costs a few cents, so show that it is being
+     made, then ready, or failed with a way to try again.
+   - When a drawing of that shot already exists, the app offers it instead of making a new one: the view's kept
+     reference drawing, or a real drawing from a recent piece of this type. This is free.
+   - The example drawing can be made again later, or swapped for another existing drawing. Changing the shot's
+     example photo does not remake it by itself: the view offers to make it again, because the lines drawn on it may
+     need moving.
    - Several views may come from the same shot, for example a main view and a "details" view, so the main drawing
      isn't crowded.
 
