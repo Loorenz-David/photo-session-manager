@@ -92,6 +92,21 @@ const withNewContainer = (template: Template): Template => {
   }] };
 };
 
+/** One item type in two spellings (the service's `type_key`: trimmed, lower case) names one template. */
+const sameType = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/**
+ * CR30 (QC2, QC7; review r1 B1): a template write's answer is kept under its own item type (`type`: the answer's, or the
+ * deleted template's), never under the type picked when the answer arrives; the picked spelling of that same type is kept
+ * too. Every kept session template view is stale. True when `type` is still the picked one (the editor may show it).
+ */
+function keepTemplate(type: string, answer: Template | null, picked: string): boolean {
+  writeAnswer(qk.template(type), answer);
+  const shown = sameType(picked, type);
+  if (shown && picked !== type) writeAnswer(qk.template(picked), answer);
+  templateWritten();
+  return shown;
+}
+
 /** The ids of `ids` with `active` moved to where `over` is (dnd-kit's sortable move). */
 export function moved(ids: number[], active: number, over: number): number[] | null {
   const from = ids.indexOf(active);
@@ -328,12 +343,9 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const template = useMemo(() => shownPart<Template>(storedTemplate, pending, 'template'), [storedTemplate, pending]);
   // CR30 (QC5): the editor's shown template (stored + pending) is in the client for every part that shows it.
   useEffect(() => { if (template) publishShown(`template:${template.id}`, template); }, [template]);
-  /** QC7: a write's answered template is the kept one for its type, and every kept session template view is stale. */
-  const storeTemplate = (next: Template | null) => {
-    const type = itemTypeRef.current;
-    if (type.trim()) writeAnswer(qk.template(type), next);
-    templateWritten();
-    setTemplate(next);
+  /** QC7: a write's answered template is kept under `type` (its own) and shown only while `type` is the picked one. */
+  const storeTemplate = (type: string, next: Template | null) => {
+    if (keepTemplate(type, next, itemTypeRef.current)) setTemplate(next);
   };
   /** A read of the type's template again (a refusal; a failed write), fresh. */
   const readTemplateAgain = (type: string) => freshRead(reads.template(type));
@@ -347,9 +359,8 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
       send: async (write, requestId) => {
         if (write.part === 'template') {
           const answer = await write.send(requestId);
-          writeAnswer(qk.template(itemTypeRef.current), answer);
-          templateWritten();
-          if (alive) { setTemplate(answer); setError(null); }
+          const shown = keepTemplate(answer.item_type, answer, itemTypeRef.current);
+          if (alive && shown) { setTemplate(answer); setError(null); }
           write.done(answer);
         } else {
           const answer = await write.send(requestId);
@@ -436,8 +447,10 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const refreshList = () => { void writeChanged(qk.templates()); };
   const failure = async (cause: unknown) => {
     setError(cause instanceof Error ? cause.message : String(cause));
-    if (itemType.trim()) {
-      try { setTemplate(await readTemplateAgain(itemType)); } catch { /* keep the visible failure */ }
+    const type = itemType;
+    if (type.trim()) {
+      // Shown only while that type is still the picked one (review r1 B1).
+      try { const found = await readTemplateAgain(type); if (sameType(itemTypeRef.current, type)) setTemplate(found); } catch { /* keep the visible failure */ }
     }
   };
   /** CR22: a write of the template on its lane (shown at once when it has a prediction). */
@@ -473,7 +486,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
     onUncompare: () => { if (template) void compareChange(() => templateComparisonRemove(template.id, selectedRule, containerId)); },
   });
   const create = async () => {
-    try { storeTemplate(await createTemplate(itemType)); setError(null); refreshList(); } catch (cause) { await failure(cause); }
+    try { const made = await createTemplate(itemType); storeTemplate(made.item_type, made); setError(null); refreshList(); } catch (cause) { await failure(cause); }
   };
   const addPhotos = async () => {
     if (!template) return;
@@ -481,7 +494,7 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
       const paths = await pickExampleFiles();
       let latest: Template | null = null;
       for (const path of paths) latest = await addContainer(template.id, path);
-      if (latest) { storeTemplate(latest); refreshList(); setError(null); }
+      if (latest) { storeTemplate(latest.item_type, latest); refreshList(); setError(null); }
     } catch (cause) { await failure(cause); }
   };
   const dragEnd = (event: DragEndEvent) => {
@@ -575,7 +588,8 @@ export function TemplatesSection({ active = true }: { active?: boolean }) {
   const remove = (container: Container) => { void change(() => removeContainer(container.id).then(t => { refreshList(); return t; })); };
   const deleteCurrent = async () => {
     if (!template) return;
-    try { await deleteTemplate(template.id); storeTemplate(null); setError(null); refreshList(); } catch (cause) { await failure(cause); }
+    const type = template.item_type;
+    try { await deleteTemplate(template.id); storeTemplate(type, null); setError(null); refreshList(); } catch (cause) { await failure(cause); }
   };
 
   return <div className="templates-editor">

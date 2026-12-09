@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR30 — The window reads one client (changelog E14, third amendment; book 11 rule 7 "All of the window's data, one understanding")
 
-**Tracker:** CHANGES_REQUESTED (2026-12-09, opus: review r1; one B1 — the template editor keeps a write's answer under the item type picked when it answers, not the template's own type, so after a switch mid-write one type's kept template is another's for the life of the app; 39 rows otherwise hold; handoff `handoffs/reviewer/handoff_CR30_window_reads_one_client_review_r1.md`)
+**Tracker:** IMPLEMENTED (2026-12-09, opus: fix 1 — CR30-R1-B1 fixed: a template write's answer is kept under its own item type and shown only while that type is picked; handoff `handoffs/implementer/handoff_CR30_window_reads_one_client_fix_r2.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -383,3 +383,16 @@ to a platform). No assumption contradicts the book.
   `apps/desktop/src/features/settings/TemplatesSection.tsx`, one boundary test in
   `features/settings/__tests__/cr30_settings_templates_health.test.tsx`.
 **Notes** → `backlog_corrections/CR30_window_reads_one_client.md` (4).
+
+### 2026-12-09 — fix r2 (Claude Opus, fix 1)
+**Fixed.** CR30-R1-B1: `TemplatesSection.tsx` keeps a template write's answer under its own type (`keepTemplate`):
+the answer's `item_type` in the lane's `send`, create and add photos; the deleted template's `item_type` for a delete.
+The picked spelling of the same type (the service's `type_key`: trimmed, lower case) is kept too. The editor takes the
+answer, or a failure's fresh read, as its shown template only while that type is still the picked one. Test:
+`cr30_c10_add…_answered_after_switching_types_leaves_each_types_kept_template_its_own` (two cases: "Add container" and
+"Add without a photo") in `cr30_settings_templates_health.test.tsx`. Both cases fail on the r1 code ([1,2,3] instead of
+[1,2,3,4]) and pass on the fix.
+**Checks.** `npm run build`, `npm run typecheck`, `npm test` 264 files / 1916 tests green; `cargo fmt --check`,
+`cargo clippy --workspace --all-targets -D warnings` green. `cargo test --workspace` was not run: no Rust and no shared
+code changed (flow §4A, fix). `cr15_quick_readers` c2b failed in 2 of 4 full UI runs and passed alone (3/3) and in the
+last full run. It is a timing flake under load and is unrelated to templates.

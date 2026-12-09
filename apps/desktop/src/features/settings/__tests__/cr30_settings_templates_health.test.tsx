@@ -67,7 +67,7 @@ import { getSessionView } from '@/services/photos';
 import { getSettings } from '@/services/settings';
 import { itemStockGet, stockLocations } from '@/services/stock';
 import { getStorage, setMinFreeGb, type Storage } from '@/services/storage';
-import { addContainer, getTemplate, getTemplateView, listTemplates, setPresets } from '@/services/templates';
+import { addContainer, getTemplate, getTemplateView, listTemplates, pickExampleFiles, setPresets } from '@/services/templates';
 
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -237,6 +237,40 @@ describe('CR30·C10 templates', () => {
     await act(async () => { answer.resolve(templateViewOf(3, 'After the edit')); });
     await waitFor(() => expect(screen.getByTestId('rule')).toHaveTextContent('After the edit'));
     expect(getTemplateView).toHaveBeenCalledTimes(1);
+  });
+
+  // Review r1 B1: a write answered after the picked type changed is kept under its own template's type.
+  it.each([
+    ['Add container', 'cr30_c10_add_answered_after_switching_types_leaves_each_types_kept_template_its_own'],
+    ['Add without a photo', 'cr30_c10_add_without_a_photo_answered_after_switching_types_leaves_each_types_kept_template_its_own'],
+  ])('%s: %s', async button => {
+    const TABLES = (): Template => ({ id: 9, item_type: 'Tables', containers: [container(11, 'Top'), container(12, 'Leg')] });
+    vi.mocked(listTemplates).mockResolvedValue([...SUMMARIES, { id: 9, item_type: 'Tables', container_count: 2 }]);
+    vi.mocked(getTemplate).mockImplementation(async type => (type === 'Tables' ? TABLES() : ARMCHAIRS()));
+    vi.mocked(pickExampleFiles).mockResolvedValue(['/tmp/4.jpg']);
+    const answer = deferred<Template>();
+    vi.mocked(addContainer).mockImplementation(() => answer.promise);
+    await openArmchairs();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${button}`) }));
+    await waitFor(() => expect(addContainer).toHaveBeenCalledTimes(1));
+    // Tables picked while Armchairs' add is pending; then Armchairs' answer arrives.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Item type' }), { target: { value: 'Tables' } });
+    await screen.findByTestId('template-card-11');
+    await act(async () => { answer.resolve({ ...ARMCHAIRS(), containers: [...ARMCHAIRS().containers, container(4, 'Back')] }); });
+    await settle();
+    const kept = (type: string) => windowClient().getQueryData<Template>(qk.template(type));
+    expect(kept('Armchairs')?.containers.map(c => c.id)).toEqual([1, 2, 3, 4]);
+    expect(kept('Tables')?.containers.map(c => c.id)).toEqual([11, 12]);
+    // The editor still shows Tables' cards, not the answer.
+    expect(screen.getByTestId('template-card-11')).toBeInTheDocument();
+    expect(screen.queryByTestId('template-card-1')).toBeNull();
+    // Each type picked again shows its own template, the added container included.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Item type' }), { target: { value: 'Armchairs' } });
+    await screen.findByTestId('template-card-4');
+    expect(screen.queryByTestId('template-card-11')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Item type' }), { target: { value: 'Tables' } });
+    await screen.findByTestId('template-card-11');
+    expect(screen.queryByTestId('template-card-1')).toBeNull();
   });
 });
 
