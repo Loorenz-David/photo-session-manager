@@ -243,7 +243,11 @@ None.
 
 ### Ordered tasks
 1. `useAssistantRegistration('views', {contextLabel, emptyText, unavailable: null, pending: [], selection, select,
-   renderSubject, renderBody})` (pending and unavailable become real in VA4b).
+   renderSubject, renderBody})` (pending and unavailable become real in VA4b). VA1 reviewer note 1 (master plan v2):
+   `useAssistantRegistration` calls `update` after every render and `update` publishes on any new object, so a page
+   that registers inline and also reads `useAssistant()` re-renders without end. Fix it in the kit (`update` publishes
+   only when a field changed, or the hook keeps the last registration and compares) and test it: a page that registers
+   inline and reads `useAssistant()` renders a bounded number of times.
 2. `LineCard` for an unplaced draft: the sentence `Pick what this line measures, then drag the dots onto its two ends on
    the piece.`; Measures → `viewDraftUpdate(id, {dimension_id})` then `viewDraftConfirm(id)`; `Add from shop: <field>` →
    `…DimensionAdd(type, key)` (set: `…SetDimensionAdd`) first.
@@ -255,7 +259,10 @@ None.
    Number `Segmented` (`On line` / `Above` / `Below`, or `On line` / `Left` / `Right`), Drawn at (`range` 5…95, only for
    a gap drawn Across → `across_height = value / 100`); each a `…LineSet`; `Delete line` (set: `Leave out of this set`).
 4. Keys: ⌫ / Delete with a line selected and focus outside a field → delete; Esc → the topmost of: an open menu, the
-   armed measurement, the selection.
+   armed measurement, the selection. VA1 reviewer note 2 (master plan v2): the kit's `Assistant` takes every Esc in the
+   capture phase while its card is open, so the page's Esc (armed add, a field's revert, the selection) never arrives.
+   Fix it in the kit: the Assistant does not take an Esc whose target is a field, and the registration can say the page
+   has a layer above the card (an armed add, a selection); C16(c) must pass with the card open.
 5. Tests (C12–C16).
 
 ### Criteria (5 criteria, 11 rows)

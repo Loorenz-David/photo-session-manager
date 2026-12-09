@@ -166,7 +166,10 @@ New: `apps/desktop/src/features/settings/dimensions/guideUndo.ts`. Edited: `Meas
    update label/hint/required, reorder to the previous order); views → `Dialog` `Remove <name>?` with the text `Its
    lines on <view>, <view> go too.` and `DangerTextButton` `Remove`; confirmed → remove and `clear()` the stack.
 5. A change of item type clears the stack (UD.5).
-6. Tests (C5–C9).
+6. Kit fix (VA1 reviewer note 5, master plan v2): `useUndoStack`'s ⌘Z does nothing while a `[role="dialog"]` is open
+   (the removal `Dialog` of task 4), as the Assistant's Esc already does; one test in the kit's `va1_shell` /
+   `va1_assistant` suite or `va2_*`: ⌘Z with the dialog open calls no inverse.
+7. Tests (C5–C9).
 
 ### Criteria (5 criteria, 13 rows)
 | Row | Boundary | Input | Exact outcome | Trace |

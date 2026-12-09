@@ -298,8 +298,10 @@ src/lib.rs`'s test module (as `id2_c29c`).
 
 ### SH — The Settings shell (VA-D2; design README §1–§2)
 1. `SettingsShell` = the app header row (`features/shell/PageHeader.tsx`, title `Settings`, `Health` and the
-   conversations button as today) + `SettingsNav` + page slot; owns `{category, subPage, params}`
-   (`params`: `itemType`, `viewId`, `setId` for Dimensions). The hash route stays `#/settings` (`lib/routes.ts`).
+   conversations button as today) + `SettingsNav` + page slot. As built (VA1): `SettingsShell({header, nav, children})`
+   is a frame only; the state `{category, subPage, params}` (`params`: `itemType`, `viewId`, `setId` for Dimensions)
+   lives in `features/settings/SettingsPage.tsx`, which builds the nav's `detail` and the page slot from it (v2 fold).
+   The hash route stays `#/settings` (`lib/routes.ts`).
 2. Level 1 = the 13 categories in today's order (`SettingsNav.tsx` `sections`, the design's list too): Capture One, Camera, Phone, Export and previews, Shopify, Pricing,
    Storage, Research, Writer, AI spending, Shooting templates, Dimensions, Illustrator; Research, Writer, AI spending
    and Illustrator are listed only when research is set up (today's rule, `SettingsNav.tsx` ~44). `<nav aria-label=
@@ -354,11 +356,15 @@ checks them at the smallest window.
    forces itself open"). Esc folds the card when it is the topmost layer (VA-D18).
 
 ### UD — Always saved, ⌘Z (MC-VA6, VA-D3)
-1. `useSaveStatus()` → `{status: 'idle'|'saving'|'saved'|'undone'|'failed', track(promise, retry)}`: `saving` while any
+1. `useSaveStatus()` → `{status: 'idle'|'saving'|'saved'|'undone'|'failed', track(promise, retry?, outcome?), retry}`
+   (as built, VA1: `outcome` is `'saved'` by default, `'undone'` for an undo's commands; `retry` is the failed save's
+   retry or null; `SaveStatus {save}` takes this handle, `UndoButton {stack}` the stack below, `PageHeader {title,
+   onRename?, source?, children}`): `saving` while any
    tracked save is pending; `saved` when the last pending one answers; `undone` after an undo's commands answer;
    `failed` when a save is refused or fails: `SaveStatus` shows `Not saved` and `Retry` (calls the failed save's
    `retry`); the edited value stays on screen (the page does not roll back on failure).
-2. `useUndoStack()` → `{push(entry), undo(), canUndo, clear()}`; `entry = {label: string, undo: () => Promise<void>}`;
+2. `useUndoStack(save)` → `{push(entry), undo(), canUndo, clear()}` (as built: pass the page's `useSaveStatus()`
+   handle so an undo shows `Undone` / `Not saved`; ⌘Z is skipped while a `[role="dialog"]` is open, VA2 task 6); `entry = {label: string, undo: () => Promise<void>}`;
    at most **40** entries (the 41st push drops the oldest; VA-D3 "≥ 40"). `undo()` pops the newest and runs it through
    `track`; a failed undo shows `failed` and the entry is **not** pushed back. ⌘Z (`metaKey && key === 'z'`, no shift) on
    the page runs `undo()` unless focus is in an `input`, `textarea`, `select` or `[contenteditable]` (the field's own
@@ -678,3 +684,7 @@ test; its first live answers come from the VA4b try-out (logged, `view_setup.ask
   `dimension_guide_lines` (`UNIQUE(view_id, dimension_id)`, DR drafts); the engine draws no number beside the line and
   no extra distance (LX.2–LX.3); legacy `spots` lines have no ends on a new example (OE (3)–(4)); jsdom cannot check the
   924 × 640 layout (§3); the live test's answers are not in the repository (§9 capture).
+- **v2 (2026-12-09, orchestrator, after VA1 review r1).** SH.1: the shell is a frame; the category / sub-page / params
+  state lives in `SettingsPage` (reviewer note 3). UD.1, UD.2: the built signatures (note 4). ⌘Z while a dialog is open
+  → VA2 task 6 (note 5). The Assistant registration's render loop and Esc order → VA3b tasks 1 and 4, the first page
+  that registers (notes 1–2; the reviewer routed them to VA4b, but VA3b registers first and tests the Esc order, C16(c)).
