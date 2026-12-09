@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
-import { coverUrl, type ItemHit, type NewItem, newItem, searchItems, searchSessions, searchShop, type SessionRow, sessionsPage, type StartFrom } from '../api';
+import { coverUrl, type ItemHit, type NewItem, newItem, searchShop, type SessionRow, type StartFrom } from '../api';
 import { loadDecoder } from '../barcode';
+import { phoneClient, phoneReads, pk, usePhoneQuery } from '../query';
 import { newItemHeading, TEXT } from '../state';
 import { NewItemSheet } from './NewItemSheet';
 
@@ -71,9 +72,8 @@ function Row({ token, row, onOpen }: { token: string; row: SessionRow; onOpen: (
  */
 export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = false, onStart, onNotice }: Props) {
   const [text, setText] = useState('');
-  const [open, setOpen] = useState<OpenList | null>(null);
-  const [found, setFound] = useState<Found | null>(null);
-  const [items, setItems] = useState<Hits | null>(null);
+  /** The pages after the first that "Show more" brought (dropped when page 1 is answered again). */
+  const [more, setMore] = useState<OpenList | null>(null);
   const [shop, setShop] = useState<Shop | null>(null);
   const [fresh, setFresh] = useState<NewItem | null>(null);
   const [sheet, setSheet] = useState(false);
@@ -83,95 +83,92 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
   textNow.current = text;
   const failed = useRef(onError);
   failed.current = onError;
-
-  // SY3's rule for the list: one read in flight, at most one more.
-  const reading = useRef({ inFlight: false, again: false, done: false });
-  const readOpen = useCallback(() => {
-    const r = reading.current;
-    if (r.inFlight) {
-      r.again = true;
-      return;
-    }
-    r.inFlight = true;
-    sessionsPage(token, 1)
-      .then(answer => {
-        if (alive.current) setOpen({ rows: answer.rows ?? [], page: answer.page ?? 1, pages: answer.pages ?? 1 });
-      })
-      .catch(error => failed.current(error))
-      .finally(() => {
-        r.inFlight = false;
-        if (r.again && alive.current) {
-          r.again = false;
-          readOpen();
-        }
-      });
-  }, [token]);
-
-  // Once per showing.
   useEffect(() => {
     alive.current = true;
-    if (!reading.current.done) {
-      reading.current.done = true;
-      readOpen();
-    }
     return () => {
       alive.current = false;
     };
-  }, [readOpen]);
+  }, []);
 
-  // Once more per new `rev` told while this shows.
+  // CR31 QC9 (e): page 1 is kept in the phone's client (`pk.sessionsPage(1)`): shown at once when the screen opens again,
+  // and read again at each opening (`refetchOnMount: 'always'`).
+  const first = usePhoneQuery({ ...phoneReads.sessionsPage(token, 1), refetchOnMount: 'always' });
+  const firstAnswer = first.data;
+  useEffect(() => {
+    setMore(null);
+  }, [firstAnswer]);
+  useEffect(() => {
+    if (first.error) failed.current(first.error);
+  }, [first.error]);
+  // SY3's rule for the list, once more per new `rev` told while this shows: one read in flight, at most one more.
+  const again = useRef(false);
+  const readFirst = useCallback(() => {
+    const client = phoneClient();
+    if (client.getQueryState(pk.sessionsPage(1))?.fetchStatus === 'fetching') {
+      again.current = true;
+      return;
+    }
+    void client.refetchQueries({ queryKey: pk.sessionsPage(1), exact: true });
+  }, []);
   const firstStamp = useRef(stamp);
   useEffect(() => {
-    if (stamp !== firstStamp.current) readOpen();
-  }, [stamp, readOpen]);
+    if (stamp !== firstStamp.current) readFirst();
+  }, [stamp, readFirst]);
+  useEffect(() => {
+    if (!first.isFetching && again.current) {
+      again.current = false;
+      readFirst();
+    }
+  }, [first.isFetching, readFirst]);
+  const open: OpenList | null = more ?? (firstAnswer ? { rows: firstAnswer.rows ?? [], page: firstAnswer.page ?? 1, pages: firstAnswer.pages ?? 1 } : null);
 
-  const more = () => {
+  const showMore = () => {
     if (!open) return;
     const next = open.page + 1;
-    sessionsPage(token, next)
+    phoneClient().fetchQuery({ ...phoneReads.sessionsPage(token, next), staleTime: 0 })
       .then(answer => {
         if (!alive.current) return;
-        setOpen(now => (now && now.page === next - 1
-          ? { rows: [...now.rows, ...(answer.rows ?? [])], page: answer.page ?? next, pages: answer.pages ?? now.pages }
-          : now));
+        setMore(now => {
+          const base = now ?? open;
+          return base.page === next - 1
+            ? { rows: [...base.rows, ...(answer.rows ?? [])], page: answer.page ?? next, pages: answer.pages ?? base.pages }
+            : now;
+        });
       })
       .catch(error => failed.current(error));
   };
 
-  // The search: 75 ms after the last change (CR24: the Mac's items with it, the shop's at 300 ms), each request before
-  // aborted; a stale answer dropped.
+  // The search: 75 ms after the last change (PS5). CR31 QC9 (f): each text's answers are kept in the phone's client
+  // (`pk.search(kind, q)`, dropped `SEARCH_GC_MS` unobserved): a text searched before shows its answers at once and is
+  // read again; the request of a text the box no longer holds is aborted (TanStack's `signal`).
+  const q = text.trim();
+  const [searched, setSearched] = useState('');
   useEffect(() => {
-    const q = text.trim();
     if (q === '') {
-      setFound(null);
-      setItems(null);
+      setSearched('');
+      return;
+    }
+    const timer = setTimeout(() => setSearched(q), SEARCH_MS);
+    return () => clearTimeout(timer);
+  }, [q]);
+  const sessionsFound = usePhoneQuery({ ...phoneReads.searchSessions(token, searched), enabled: searched !== '', staleTime: 0 });
+  const itemsFound = usePhoneQuery({ ...phoneReads.searchItems(token, searched), enabled: starting && searched !== '', staleTime: 0 });
+  useEffect(() => {
+    if (sessionsFound.error) failed.current(sessionsFound.error);
+  }, [sessionsFound.error]);
+  useEffect(() => {
+    if (itemsFound.error) failed.current(itemsFound.error);
+  }, [itemsFound.error]);
+
+  // CR24: the shop's search at 300 ms, never kept (QC9 (g)): each request before aborted; a stale answer dropped.
+  useEffect(() => {
+    if (q === '' || !starting) {
       setShop(null);
       return;
     }
     const controller = new AbortController();
     const stale = () => controller.signal.aborted || !alive.current || textNow.current.trim() !== q;
-    const timer = setTimeout(() => {
-      searchSessions(token, q, controller.signal)
-        .then(answer => {
-          if (alive.current && textNow.current.trim() === q) setFound({ q, rows: answer.rows ?? [] });
-        })
-        .catch(error => {
-          if (stale()) return;
-          setFound({ q, rows: [] });
-          failed.current(error);
-        });
-      if (!starting) return;
-      searchItems(token, q, controller.signal)
-        .then(answer => {
-          if (alive.current && textNow.current.trim() === q) setItems({ q, hits: answer.items ?? [] });
-        })
-        .catch(error => {
-          if (stale()) return;
-          setItems({ q, hits: [] });
-          failed.current(error);
-        });
-    }, SEARCH_MS);
-    const shopTimer = starting ? setTimeout(() => {
+    const shopTimer = setTimeout(() => {
       searchShop(token, q, controller.signal)
         .then(answer => {
           if (alive.current && textNow.current.trim() === q) setShop({ q, hits: answer.items ?? [], failed: false });
@@ -181,13 +178,12 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
           setShop({ q, hits: [], failed: true });
           failed.current(error);
         });
-    }, SHOP_SEARCH_MS) : null;
+    }, SHOP_SEARCH_MS);
     return () => {
-      clearTimeout(timer);
-      if (shopTimer !== null) clearTimeout(shopTimer);
+      clearTimeout(shopTimer);
       controller.abort();
     };
-  }, [text, token, starting]);
+  }, [q, token, starting]);
 
   // CR24 PS9: the New item facts, read once per showing when the box first has text.
   const freshRead = useRef(false);
@@ -222,9 +218,9 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
     else if (hit.kind === 'shop' && hit.external_id !== undefined) onStart({ kind: 'shop', external_id: hit.external_id }, hit.sku, hit.title);
   };
 
-  const q = text.trim();
-  const answered = found !== null && found.q === q ? found : null;
-  const itemsNow = items !== null && items.q === q ? items : null;
+  const current = searched === q && q !== '';
+  const answered: Found | null = !current ? null : sessionsFound.data ? { q, rows: sessionsFound.data } : sessionsFound.error ? { q, rows: [] } : null;
+  const itemsNow: Hits | null = !current || !starting ? null : itemsFound.data ? { q, hits: itemsFound.data } : itemsFound.error ? { q, hits: [] } : null;
   const shopNow = shop !== null && shop.q === q ? shop : null;
   const nothingAnswered = answered === null && (!starting || itemsNow === null);
   const hits = [...(itemsNow?.hits ?? []), ...(shopNow?.hits ?? [])];
@@ -257,7 +253,7 @@ export function SessionsScreen({ token, stamp, box, onOpen, onError, starting = 
         {open && open.rows.length > 0 && <ul className="ph-sessions-rows">
           {open.rows.map(row => <Row key={row.id} token={token} row={row} onOpen={onOpen} />)}
         </ul>}
-        {open && open.page < open.pages && <button type="button" className="ph-button ph-sessions-more" onClick={more}>{TEXT.showMore}</button>}
+        {open && open.page < open.pages && <button type="button" className="ph-button ph-sessions-more" onClick={showMore}>{TEXT.showMore}</button>}
       </> : nothingAnswered ? <p className="ph-sessions-empty">{TEXT.searching}</p>
         : <>
           {empty && <p className="ph-sessions-empty">{TEXT.nothingFound}</p>}

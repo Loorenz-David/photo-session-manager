@@ -1645,6 +1645,21 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   `templateWritten()` (every kept `templateView(*)` stale, so the next open of a session reads it). The template
   editor publishes its shown template to `qk.shown('template:<id>')` (QC5). The search window, which loads the same
   bundle in its own webview, reads through its own `windowClient()`.
+- **`phone/query.ts` — the phone's own TanStack Query client (CR31, `master_plan_corrections.md` §5 QC9).** The
+  phone's page runs in Safari and cannot share the Mac window's memory; it has its own client with QC1's settings
+  (`networkMode: 'always'` matters here: the phone reaches the Mac over a Wi-Fi often without internet, and TanStack's
+  default would pause reads while the phone reports offline). `phoneClient()` (made per page load; `main.tsx` puts it
+  in a `QueryClientProvider`), `resetPhoneClient()` (tests, `__tests__/helpers.ts` after each test), `usePhoneQuery`.
+  Keys `pk`: `pk.session()` (the session view, kept under QC4: `readPhoneSession` is `SessionSync`'s read, a
+  `fetchQuery` whose answer goes through `keepNewerSession`; `SessionSync.opened()` first calls `forgetPhoneSession()`,
+  so a relaunched Mac's lower revisions are kept), `pk.shown()` (the reducer's fold of the view and the pending actions,
+  written by `PhoneApp` at each change and read back as the one `view` the screens get, QC5), `pk.sessionsPage(n)` (the
+  Sessions screen's page, shown at once and read again at each opening), `pk.search(kind, q)` (`sessions` / `items`,
+  kept `SEARCH_GC_MS` unobserved, read again when typed again), `pk.fields(s)`. `phoneReads` holds the query options.
+  `hello`, `searchShop` and `newItem` are never kept (a kept `newItem` would give two new items one SKU). The read guard
+  (`lib/query/readGuard.ts` `PHONE_CLASSES`, `phoneReadsAround`, `classifyPhone`) refuses an import of a phone READ
+  of `phone/api.ts` in any `phone/` file but `phone/query.ts`. The Mac keeps both clients' answers in step through its
+  kept views (KV) and the change messages; nothing changed on the wire.
 - `features/`: `shell` (Header, CameraDot/CameraCard, NotificationsBell, ArrivalToasts, ThemeToggle),
   `sessions` (list, filters, batch bar, NewSessionDialog), `workspace` (Stage, PhotoGrid, PhotoPanel,
   SessionsPanel, review buttons/keys/swipe, ArchivedView, `useWorkspaceState.ts`, `order.ts`,

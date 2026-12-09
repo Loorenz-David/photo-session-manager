@@ -6,7 +6,9 @@
  * namespace import or an `import()`), or of `commands` from `services/bindings`, in a file of the window outside
  * `lib/query/`, `services/`, `phone/`, `test/` and `__tests__/`, unless `(file, name)` is in `ALLOW` with a reason; an
  * `ALLOW` entry with no reason, or whose import no longer exists, is a finding too. `cr30_read_guard.test.ts` runs it over
- * the repository and over planted sources (rule 15: a guard ships with proof that it can fail).
+ * the repository and over planted sources (rule 15: a guard ships with proof that it can fail). CR31: the phone's page
+ * has its own list (`PHONE_CLASSES`, the exports of `phone/api.ts`) and scope (`phone/` outside `phone/query.ts`):
+ * `phoneReadsAround`, `classifyPhone`.
  */
 import ts from 'typescript';
 
@@ -169,8 +171,8 @@ export function watched(path: string): boolean {
   return !/(^|\/)__tests__\//.test(path);
 }
 
-/** The module an import specifier names, when it is a service (`@/services/x`, or a relative path into `src/services/`). */
-function importedService(from: string, specifier: string): string | null {
+/** The path (relative to `src`, without extension) an import specifier names; `null` for a package. */
+function importedPath(from: string, specifier: string): string | null {
   let target: string;
   if (specifier.startsWith('@/')) target = specifier.slice(2);
   else if (specifier.startsWith('.')) {
@@ -182,15 +184,25 @@ function importedService(from: string, specifier: string): string | null {
     }
     target = parts.join('/');
   } else return null;
-  target = target.replace(/\.(ts|tsx|js)$/, '');
-  const match = /^services\/([^/]+)$/.exec(target);
+  return target.replace(/\.(ts|tsx|js)$/, '');
+}
+
+/** The module an import specifier names, when it is a service (`@/services/x`, or a relative path into `src/services/`). */
+function importedService(from: string, specifier: string): string | null {
+  const target = importedPath(from, specifier);
+  const match = target === null ? null : /^services\/([^/]+)$/.exec(target);
   return match ? `services/${match[1]}` : null;
+}
+
+/** CR31: the phone's API module (`phone/api`), when the specifier names it (`./api`, `../api`, `@/phone/api`). */
+function importedPhoneApi(from: string, specifier: string): string | null {
+  return importedPath(from, specifier) === PHONE_API ? PHONE_API : null;
 }
 
 type Imported = { file: string; name: string };
 
 /** Every import of a READ function, of `commands` (`services/bindings`), or a namespace / `import()` of a module with a READ. */
-function readImports(source: Source, readsOf: Map<string, Set<string>>): Imported[] {
+function readImports(source: Source, readsOf: Map<string, Set<string>>, moduleOf: (from: string, specifier: string) => string | null = importedService): Imported[] {
   const found: Imported[] = [];
   const file = source.path;
   const whole = (module: string) => {
@@ -198,7 +210,7 @@ function readImports(source: Source, readsOf: Map<string, Set<string>>): Importe
   };
   const visit = (node: ts.Node) => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && !node.importClause?.isTypeOnly) {
-      const module = importedService(file, node.moduleSpecifier.text);
+      const module = moduleOf(file, node.moduleSpecifier.text);
       const bindings = node.importClause?.namedBindings;
       if (module && bindings) {
         if (ts.isNamespaceImport(bindings)) whole(module);
@@ -214,7 +226,7 @@ function readImports(source: Source, readsOf: Map<string, Set<string>>): Importe
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       const [argument] = node.arguments;
       if (argument && ts.isStringLiteralLike(argument)) {
-        const module = importedService(file, argument.text);
+        const module = moduleOf(file, argument.text);
         if (module) whole(module);
       }
     }
@@ -233,6 +245,66 @@ export function readsAround(sources: readonly Source[], table: ClassTable = CLAS
   const readsOf = new Map<string, Set<string>>();
   for (const [module, names] of serviceExports(sources)) readsOf.set(module, new Set(names.filter(name => read.has(name))));
   const imports = sources.filter(source => watched(source.path)).flatMap(source => readImports(source, readsOf));
+  const allowed = (entry: Imported) => allow.some(a => a.file === entry.file && a.name === entry.name);
+  const findings = imports.filter(entry => !allowed(entry)).map(entry => `${entry.file} ${entry.name}`);
+  for (const entry of allow) {
+    if (entry.reason.trim() === '') findings.push(`ALLOW ${entry.file} ${entry.name}: no reason`);
+    if (!imports.some(found => found.file === entry.file && found.name === entry.name)) findings.push(`ALLOW ${entry.file} ${entry.name}: no such import`);
+  }
+  return [...new Set(findings)];
+}
+
+// ---- CR31 (QC8, QC9): the phone's page and its own client ----
+
+/** The phone's API module (`phone/api.ts`), as `importedPath` names it. */
+export const PHONE_API = 'phone/api';
+
+/**
+ * QC8 (the phone, CR31): every exported function of `phone/api.ts`, in exactly one class. READ: a read of the Mac's data
+ * the page keeps (through `phone/query.ts` only). ON_DEMAND: never kept (`hello` is the handshake, read at each socket
+ * open; the shop's search is answered only to the asking box; a new item's SKU must be fresh each time, QC9 (g)).
+ */
+export const PHONE_CLASSES: ClassTable = {
+  READ: ['session', 'sessionsPage', 'searchSessions', 'searchItems', 'sessionFields'],
+  ON_DEMAND: [
+    'hello', // the handshake (the Mac's start), asked again at each socket open
+    'searchShop', // the shop's search, answered only to the asking box
+    'newItem', // a new item's SKU must be fresh each time (two new items never share one)
+  ],
+  ACTION: [
+    'capture', 'focus', 'focusClear', 'setCurrent', 'retake', 'movePhoto', 'classifyPhoto', 'deletePhoto', 'saveComposition',
+    'resetComposition', 'exposureCompositionSave', 'exposureCompositionReset', 'openSession', 'leaveSession', 'finishSession',
+    'startSession', 'setField',
+  ],
+  HELPER: ['takeToken', 'forgetToken', 'coverUrl', 'previewUrl', 'exampleUrl', 'quickUrl', 'waitingUrl', 'socketUrl'],
+  EVENT: [],
+};
+
+/** The phone's files allowed to import a READ of `phone/api.ts` (none: every read is a query function of `phone/query.ts`). */
+export const PHONE_ALLOW: readonly Allowed[] = [];
+
+/** QC8 (the phone): every export of `phone/api.ts` in exactly one class. Findings as `classify`'s. */
+export function classifyPhone(sources: readonly Source[], table: ClassTable = PHONE_CLASSES): string[] {
+  const api = sources.find(source => source.path === `${PHONE_API}.ts`);
+  const findings: string[] = [];
+  const classesOf = new Map<string, ReadClass[]>();
+  (Object.keys(table) as ReadClass[]).forEach(kind => table[kind].forEach(name => classesOf.set(name, [...(classesOf.get(name) ?? []), kind])));
+  for (const [name, kinds] of classesOf) if (kinds.length > 1) findings.push(`${name} twice (${kinds.join(', ')})`);
+  for (const name of api ? exportedFunctions(api) : []) if (!classesOf.has(name)) findings.push(`${name} unclassified`);
+  return findings;
+}
+
+/** Whether `path` is a file of the phone's page the guard watches (QC8: inside `phone/`, outside `phone/query.ts` and `__tests__/`). */
+export function phoneWatched(path: string): boolean {
+  if (!/\.(ts|tsx)$/.test(path) || path.endsWith('.d.ts')) return false;
+  if (!path.startsWith('phone/') || path === 'phone/query.ts') return false;
+  return !/(^|\/)__tests__\//.test(path);
+}
+
+/** QC8 (the phone, CR31·C7): the phone's reads around its client. Findings as `readsAround`'s (a namespace import: `phone/api`). */
+export function phoneReadsAround(sources: readonly Source[], table: ClassTable = PHONE_CLASSES, allow: readonly Allowed[] = PHONE_ALLOW): string[] {
+  const readsOf = new Map([[PHONE_API, new Set(table.READ)]]);
+  const imports = sources.filter(source => phoneWatched(source.path)).flatMap(source => readImports(source, readsOf, importedPhoneApi));
   const allowed = (entry: Imported) => allow.some(a => a.file === entry.file && a.name === entry.name);
   const findings = imports.filter(entry => !allowed(entry)).map(entry => `${entry.file} ${entry.name}`);
   for (const entry of allow) {

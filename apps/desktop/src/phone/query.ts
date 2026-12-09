@@ -13,7 +13,7 @@
  * import of one anywhere else under `phone/`.
  */
 import { isCancelledError, QueryClient, useQuery, type DefaultError, type QueryKey, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query';
-import { type PhoneSession, type PhoneSessionView, session } from './api';
+import { type ItemHit, type PhoneSession, type PhoneSessionView, searchItems, searchSessions, session, sessionFields, type SessionRow, sessionsPage } from './api';
 
 /** QC1: a typed search's answers are dropped after this long unobserved (10 min, the window's `SEARCH_GC_MS`). */
 export const SEARCH_GC_MS = 600_000;
@@ -127,3 +127,32 @@ export function publishPhoneShown(view: PhoneSession | null | undefined): PhoneS
   if (client.getQueryData(pk.shown()) !== view) client.setQueryData(pk.shown(), view);
   return client.getQueryData<PhoneSession | null>(pk.shown());
 }
+
+// ---- QC9 (e), (f): the Sessions screen's reads ----
+
+/** A typed search: the sessions found, or the Mac's items to start a session for. */
+export type SearchKind = 'sessions' | 'items';
+
+/**
+ * QC9 (e), (f): the query options of the Sessions screen's reads (key and query function; the screen adds when to read).
+ * A page is read without an abort signal (an answer that comes after the screen closed is still kept); a search passes
+ * TanStack's `signal`, so the request of a text the box no longer holds is aborted.
+ */
+export const phoneReads = {
+  sessionsPage: (token: string, n: number) => ({
+    queryKey: pk.sessionsPage(n),
+    queryFn: () => sessionsPage(token, n),
+  }),
+  searchSessions: (token: string, q: string) => ({
+    queryKey: pk.search('sessions', q),
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<SessionRow[]> => (await searchSessions(token, q, signal)).rows ?? [],
+  }),
+  searchItems: (token: string, q: string) => ({
+    queryKey: pk.search('items', q),
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<ItemHit[]> => (await searchItems(token, q, signal)).items ?? [],
+  }),
+  fields: (token: string, s: number) => ({
+    queryKey: pk.fields(s),
+    queryFn: () => sessionFields(token, s),
+  }),
+};

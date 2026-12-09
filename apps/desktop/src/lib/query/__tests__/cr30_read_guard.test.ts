@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error The frontend tsconfig omits Node types; Vitest runs this test in Node.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { ALLOW, CLASSES, classify, readsAround, type ClassTable, type Source } from '../readGuard';
+import { ALLOW, CLASSES, classify, classifyPhone, PHONE_CLASSES, phoneReadsAround, readsAround, type ClassTable, type Source } from '../readGuard';
 
 /** Every `.ts` / `.tsx` file under `src`, with its path relative to `src`. */
 function repository(): Source[] {
@@ -80,5 +80,39 @@ describe('CR30·C14 every service export classified once', () => {
   it('cr30_c14c_a_function_in_two_classes_is_found', () => {
     const table: ClassTable = { ...CLASSES, ACTION: [...CLASSES.ACTION, 'getForm'] };
     expect(classify(REPO, table)).toEqual(['getForm twice (READ, ACTION)']);
+  });
+});
+
+// CR31·U2 — the phone's read guard (`plans/CR31_phone_reads_one_client.md` rows CR31·C7; `master_plan_corrections.md` §5
+// QC8, QC9): no file of `phone/` outside `phone/query.ts` imports a phone READ of `phone/api.ts`.
+describe('CR31·C7 the phone reads only through its client', () => {
+  it('cr31_c7a_the_phone_as_built_reads_only_through_its_client', () => {
+    expect(REPO.some(source => source.path === 'phone/query.ts')).toBe(true);
+    expect(REPO.filter(source => source.path.startsWith('phone/components/')).length).toBeGreaterThan(10);
+    expect(phoneReadsAround(REPO)).toEqual([]);
+  });
+
+  it('cr31_c7b_a_planted_phone_read_is_found', () => {
+    expect(phoneReadsAround(planted('phone/components/X.tsx', "import { sessionsPage } from '../api';\n"))).toEqual(['phone/components/X.tsx sessionsPage']);
+  });
+
+  it('cr31_c7b_an_aliased_or_namespace_phone_read_is_found_and_query_ts_may_read', () => {
+    expect(phoneReadsAround(planted('phone/Y.tsx', "import { session as read } from './api';\nimport * as api from './api';\n")))
+      .toEqual(['phone/Y.tsx session', 'phone/Y.tsx phone/api']);
+    // The phone's client reads; an action or an on-demand read anywhere is not a finding.
+    expect(phoneReadsAround(planted('phone/Z.tsx', "import { newItem, searchShop, hello, capture } from './api';\n"))).toEqual([]);
+    expect(REPO.find(source => source.path === 'phone/query.ts')!.text).toMatch(/from '\.\/api'/);
+  });
+
+  it('cr31_c7c_every_phone_api_export_is_in_exactly_one_class', () => {
+    expect(classifyPhone(REPO)).toEqual([]);
+    expect(PHONE_CLASSES.READ).toEqual(['session', 'sessionsPage', 'searchSessions', 'searchItems', 'sessionFields']);
+    expect(PHONE_CLASSES.ON_DEMAND).toEqual(['hello', 'searchShop', 'newItem']);
+  });
+
+  it('cr31_c7c_a_new_phone_export_is_unclassified', () => {
+    const api = REPO.find(source => source.path === 'phone/api.ts')!;
+    const sources = [...REPO.filter(source => source !== api), { path: api.path, text: `${api.text}\nexport const sessionsCount = (token: string) => token;\n` }];
+    expect(classifyPhone(sources)).toEqual(['sessionsCount unclassified']);
   });
 });
