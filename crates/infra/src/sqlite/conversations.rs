@@ -327,18 +327,32 @@ fn outbox_write(conn: &Connection, m: &OutboxMessage, now: i64) -> Result<()> {
     Ok(())
 }
 
-/// The outbox rows (or the one named), oldest first; rows of the same millisecond in the order
-/// they were accepted.
-fn outbox_read(conn: &Connection, only: Option<&str>) -> Result<Vec<OutboxMessage>> {
-    let mut stmt = conn
-        .prepare(
-            "SELECT client_mutation_id,conversation_id,text,reply_to,attachment_media_ids,\
-             state,failure,server_message_id,created_at FROM conversation_outbox \
-             WHERE ?1 IS NULL OR client_mutation_id=?1 ORDER BY created_at, rowid",
-        )
-        .map_err(db)?;
+const OUTBOX_COLUMNS: &str = "client_mutation_id,conversation_id,text,reply_to,\
+     attachment_media_ids,state,failure,server_message_id,created_at";
+
+/// The outbox row named (CR32: its own statement, answered by the primary key).
+fn outbox_one(conn: &Connection, client_mutation_id: &str) -> Result<Option<OutboxMessage>> {
+    let sql =
+        format!("SELECT {OUTBOX_COLUMNS} FROM conversation_outbox WHERE client_mutation_id=?1");
+    Ok(outbox_rows(conn, &sql, client_mutation_id)?.pop())
+}
+
+/// The outbox rows in one of `states`, oldest first; rows of the same millisecond in the order
+/// they were accepted (CR32: answered by `conversation_outbox_state`).
+fn outbox_read(conn: &Connection, states: &[OutboxState]) -> Result<Vec<OutboxMessage>> {
+    let states: Vec<&str> = states.iter().map(|s| outbox_state_text(*s)).collect();
+    let states = serde_json::to_string(&states).map_err(|e| Error::InvalidData(e.to_string()))?;
+    let sql = format!(
+        "SELECT {OUTBOX_COLUMNS} FROM conversation_outbox \
+         WHERE state IN (SELECT value FROM json_each(?1)) ORDER BY created_at, rowid"
+    );
+    outbox_rows(conn, &sql, &states)
+}
+
+fn outbox_rows(conn: &Connection, sql: &str, param: &str) -> Result<Vec<OutboxMessage>> {
+    let mut stmt = conn.prepare(sql).map_err(db)?;
     let rows = stmt
-        .query_map([only], |r| {
+        .query_map([param], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
@@ -559,13 +573,24 @@ impl ConversationStore for SqliteStore {
     }
 
     fn outbox(&self) -> Result<Vec<OutboxMessage>> {
-        self.research_transaction(|tx| outbox_read(tx.conn(), None))
+        self.research_transaction(|tx| {
+            outbox_read(
+                tx.conn(),
+                &[OutboxState::Sending, OutboxState::Sent, OutboxState::Failed],
+            )
+        })
+    }
+
+    fn outbox_pending(&self) -> Result<Vec<OutboxMessage>> {
+        self.research_transaction(|tx| {
+            outbox_read(tx.conn(), &[OutboxState::Sending, OutboxState::Failed])
+        })
     }
 
     fn outbox_accept(&self, m: &OutboxMessage, now: i64) -> Result<(OutboxMessage, bool)> {
         self.research_transaction(|tx| {
             let conn = tx.conn();
-            if let Some(existing) = outbox_read(conn, Some(&m.client_mutation_id))?.pop() {
+            if let Some(existing) = outbox_one(conn, &m.client_mutation_id)? {
                 return Ok((existing, false));
             }
             outbox_write(conn, m, now)?;
@@ -574,7 +599,7 @@ impl ConversationStore for SqliteStore {
     }
 
     fn outbox_row(&self, client_mutation_id: &str) -> Result<Option<OutboxMessage>> {
-        self.research_transaction(|tx| Ok(outbox_read(tx.conn(), Some(client_mutation_id))?.pop()))
+        self.research_transaction(|tx| outbox_one(tx.conn(), client_mutation_id))
     }
 
     fn outbox_sent(&self, client_mutation_id: &str, message: &Message, now: i64) -> Result<()> {
@@ -742,6 +767,19 @@ impl ConversationStore for SqliteStore {
                 .into_iter()
                 .filter_map(|(sku, session)| session.map(|s| (sku, s)))
                 .collect())
+        })
+    }
+
+    fn session_for_sku(&self, sku: &str) -> Result<Option<i64>> {
+        self.research_transaction(|tx| {
+            tx.conn()
+                .query_row(
+                    "SELECT s.id FROM items i JOIN sessions s ON s.item_id=i.id WHERE i.sku=?1 ORDER BY s.id DESC LIMIT 1",
+                    [sku],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(db)
         })
     }
 

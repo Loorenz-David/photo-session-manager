@@ -1149,7 +1149,7 @@ impl ConversationsService {
     fn flush(&self, store_id: &str, now: i64) -> Result<()> {
         let rows: Vec<OutboxMessage> = self
             .store
-            .outbox()?
+            .outbox_pending()?
             .into_iter()
             .filter(|r| r.state == OutboxState::Sending)
             .collect();
@@ -1307,12 +1307,7 @@ impl ConversationsService {
         let Some(sku) = &conversation.sku else {
             return Ok(None);
         };
-        Ok(self
-            .store
-            .item_sessions()?
-            .into_iter()
-            .find(|(item_sku, _)| item_sku == sku)
-            .map(|(_, session)| session))
+        self.store.session_for_sku(sku)
     }
 
     /// The preview of each media id this Mac holds a link for, in `session_id`.
@@ -1371,7 +1366,7 @@ impl ConversationsService {
         let previews = self.previews(session_id)?;
         let pending = self
             .store
-            .outbox()?
+            .outbox_pending()?
             .into_iter()
             .filter(|r| r.conversation_id == c.id && r.state != OutboxState::Sent)
             .map(|r| Self::pending_view(r, &previews))

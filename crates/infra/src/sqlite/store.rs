@@ -69,7 +69,6 @@ impl SqliteStore {
         super::ensure::ensure_retention_columns(&conn)?;
         super::ensure::ensure_quick_pictures(&conn)?;
         super::ensure::ensure_held_framings(&conn)?;
-        super::ensure::ensure_view_indexes(&conn)?;
         super::ensure::ensure_illustrator_tables(&conn)?;
         super::ensure::ensure_guide_set_tables(&conn)?;
         Ok(Self {
@@ -104,6 +103,7 @@ impl SqliteStore {
             M::up(include_str!("migrations/020_remote_items.sql")),
             M::up(include_str!("migrations/021_publish_details_only.sql")),
             M::up(include_str!("migrations/022_labels_access.sql")),
+            M::up(include_str!("migrations/023_query_indexes.sql")),
         ]
     }
 
@@ -649,10 +649,10 @@ fn composition_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
         updated_at: r.get(19)?,
     })
 }
-const COMPOSITION_SELECT: &str = "SELECT c.photo_id,c.kind,c.shape,c.orientation,c.quarter_turns,c.flip,c.straighten,c.x,c.y,c.w,c.h,c.frame_w,c.frame_h,c.frame_source,c.geometry,c.origin,c.revision,c.state,c.review_reason,c.updated_at FROM compositions c";
+const COMPOSITION_SELECT: &str = "c.photo_id,c.kind,c.shape,c.orientation,c.quarter_turns,c.flip,c.straighten,c.x,c.y,c.w,c.h,c.frame_w,c.frame_h,c.frame_source,c.geometry,c.origin,c.revision,c.state,c.review_reason,c.updated_at FROM compositions c";
 fn composition(conn: &Connection, photo_id: i64) -> Result<Composition> {
     conn.query_row(
-        &format!("{COMPOSITION_SELECT} WHERE c.photo_id=?1"),
+        &format!("SELECT {COMPOSITION_SELECT} WHERE c.photo_id=?1"),
         [photo_id],
         composition_row,
     )
@@ -1766,7 +1766,7 @@ impl StoreTx for SqliteTx<'_> {
         let mut stmt = self
             .tx
             .prepare(&format!(
-                "{COMPOSITION_SELECT} JOIN photos p ON p.id=c.photo_id WHERE p.session_id=?1"
+                "SELECT {COMPOSITION_SELECT} JOIN photos p ON p.id=c.photo_id WHERE p.session_id=?1"
             ))
             .map_err(db)?;
         let rows = stmt.query_map([session_id], composition_row).map_err(db)?;
@@ -2058,6 +2058,27 @@ impl StoreTx for SqliteTx<'_> {
     fn items(&self) -> Result<Vec<Item>> {
         let mut stmt = self.tx.prepare("SELECT id,sku,folder_key,barcode,item_type,title,origin,created_at,updated_at FROM items ORDER BY id").map_err(db)?;
         let rows = stmt.query_map([], item_row).map_err(db)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
+    }
+    fn items_by_sku_range(&self, from: &str, to: &str) -> Result<Vec<Item>> {
+        let mut stmt = self.tx.prepare("SELECT id,sku,folder_key,barcode,item_type,title,origin,created_at,updated_at FROM items WHERE sku>=?1 AND sku<?2 ORDER BY id").map_err(db)?;
+        let rows = stmt.query_map([from, to], item_row).map_err(db)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
+    }
+    fn items_colliding(
+        &self,
+        sku: &str,
+        key: &str,
+        lower_from: &str,
+        lower_to: &str,
+    ) -> Result<Vec<Item>> {
+        let mut stmt = self.tx.prepare("SELECT id,sku,folder_key,barcode,item_type,title,origin,created_at,updated_at FROM items WHERE sku=?1 OR folder_key_ci=?2 OR (lower(sku)>=?3 AND lower(sku)<?4) ORDER BY id").map_err(db)?;
+        let rows = stmt
+            .query_map(
+                params![sku, key.to_ascii_lowercase(), lower_from, lower_to],
+                item_row,
+            )
+            .map_err(db)?;
         rows.collect::<rusqlite::Result<Vec<_>>>().map_err(db)
     }
     fn item(&self, id: i64) -> Result<Item> {
@@ -3223,7 +3244,7 @@ impl Store for SqliteStore {
     }
     fn compositions_in_session(&self, session_id: i64) -> Result<Vec<Composition>> {
         let conn = self.locked()?;
-        let mut stmt = conn.prepare(&format!("{COMPOSITION_SELECT} JOIN photos p ON p.id=c.photo_id WHERE p.session_id=?1 ORDER BY CASE p.classification WHEN 'main' THEN 0 WHEN 'condition' THEN 1 WHEN 'unreviewed' THEN 2 ELSE 3 END,p.position,p.captured_at,p.id")).map_err(db)?;
+        let mut stmt = conn.prepare(&format!("SELECT {COMPOSITION_SELECT} JOIN photos p ON p.id=c.photo_id WHERE p.session_id=?1 ORDER BY CASE p.classification WHEN 'main' THEN 0 WHEN 'condition' THEN 1 WHEN 'unreviewed' THEN 2 ELSE 3 END,p.position,p.captured_at,p.id")).map_err(db)?;
         stmt.query_map([session_id], composition_row)
             .map_err(db)?
             .collect::<rusqlite::Result<_>>()
@@ -3252,7 +3273,7 @@ impl Store for SqliteStore {
         let stored: Vec<Composition> = {
             let mut stmt = tx
                 .prepare(&format!(
-                    "{COMPOSITION_SELECT} WHERE c.state='ok' AND c.frame_w IS NOT NULL AND c.frame_h IS NOT NULL AND c.x IS NOT NULL"
+                    "SELECT {COMPOSITION_SELECT} WHERE c.state='ok' AND c.frame_w IS NOT NULL AND c.frame_h IS NOT NULL AND c.x IS NOT NULL"
                 ))
                 .map_err(db)?;
             stmt.query_map([], composition_row)
@@ -3471,15 +3492,26 @@ impl Store for SqliteStore {
         only_kind: Option<&str>,
         excluded_kinds: &[&str],
     ) -> Result<Option<Job>> {
-        let excluded =
-            serde_json::to_string(excluded_kinds).map_err(|e| Error::InvalidData(e.to_string()))?;
+        if only_kind.is_some_and(|kind| excluded_kinds.contains(&kind)) {
+            return Ok(None);
+        }
         let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
-        let id: Option<i64> = tx.query_row(
-            "SELECT id FROM jobs WHERE status='queued' AND next_attempt_at<=?1 AND (?2 IS NULL OR kind=?2) AND kind NOT IN (SELECT value FROM json_each(?3)) ORDER BY next_attempt_at,id LIMIT 1",
-            rusqlite::params![now_ms, only_kind, excluded],
-            |r| r.get(0),
-        ).optional().map_err(db)?;
+        let id: Option<i64> = if let Some(kind) = only_kind {
+            tx.query_row(
+                "SELECT id FROM jobs WHERE kind=?2 AND status='queued' AND next_attempt_at<=?1 ORDER BY next_attempt_at,id LIMIT 1",
+                params![now_ms, kind],
+                |r| r.get(0),
+            ).optional().map_err(db)?
+        } else {
+            let excluded = serde_json::to_string(excluded_kinds)
+                .map_err(|e| Error::InvalidData(e.to_string()))?;
+            tx.query_row(
+                "SELECT id FROM jobs WHERE status='queued' AND next_attempt_at<=?1 AND kind NOT IN (SELECT value FROM json_each(?2)) ORDER BY next_attempt_at,id LIMIT 1",
+                params![now_ms, excluded],
+                |r| r.get(0),
+            ).optional().map_err(db)?
+        };
         let job = if let Some(id) = id {
             tx.execute(
                 "UPDATE jobs SET status='running',updated_at=?1 WHERE id=?2",
@@ -3738,10 +3770,10 @@ impl Store for SqliteStore {
         Ok((photo(&conn, id)?, true))
     }
 
-    fn session_folders(&self) -> Result<Vec<(String, i64)>> {
+    fn session_folder_candidates(&self, folder_key: &str) -> Result<Vec<(String, i64)>> {
         let conn = self.locked()?;
-        let mut stmt = conn.prepare("SELECT i.folder_key,s.id FROM sessions s JOIN items i ON i.id=s.item_id ORDER BY s.id DESC").map_err(db)?;
-        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        let mut stmt = conn.prepare("SELECT i.folder_key,s.id FROM items i JOIN sessions s ON s.item_id=i.id WHERE i.folder_key=?1 ORDER BY s.id DESC LIMIT 2").map_err(db)?;
+        stmt.query_map([folder_key], |r| Ok((r.get(0)?, r.get(1)?)))
             .map_err(db)?
             .collect::<rusqlite::Result<_>>()
             .map_err(db)
@@ -4191,8 +4223,13 @@ impl Store for SqliteStore {
     }
     fn notifications(&self, session_id: Option<i64>) -> Result<Vec<Notification>> {
         let conn = self.locked()?;
-        let mut stmt=conn.prepare("SELECT n.id,n.session_id,n.run_id,n.kind,n.text,n.created_at,pi.id FROM notifications n JOIN publish_items pi ON pi.run_id=n.run_id AND pi.session_id=n.session_id WHERE (?1 IS NULL OR n.session_id=?1) ORDER BY n.id DESC").map_err(db)?;
-        stmt.query_map([session_id], |r| {
+        let sql = if session_id.is_some() {
+            "SELECT n.id,n.session_id,n.run_id,n.kind,n.text,n.created_at,pi.id FROM notifications n JOIN publish_items pi ON pi.run_id=n.run_id AND pi.session_id=n.session_id WHERE n.session_id=?1 ORDER BY n.id DESC"
+        } else {
+            "SELECT n.id,n.session_id,n.run_id,n.kind,n.text,n.created_at,pi.id FROM notifications n JOIN publish_items pi ON pi.run_id=n.run_id AND pi.session_id=n.session_id ORDER BY n.id DESC"
+        };
+        let mut stmt = conn.prepare(sql).map_err(db)?;
+        stmt.query_map(rusqlite::params_from_iter(session_id), |r| {
             Ok(Notification {
                 id: r.get(0)?,
                 item_id: r.get(6)?,
@@ -4267,6 +4304,9 @@ impl Store for SqliteStore {
     }
     fn exposures(&self, status: Option<ExposureStatus>) -> Result<Vec<Exposure>> {
         self.ledger_exposures(status)
+    }
+    fn exposure(&self, id: i64) -> Result<Option<Exposure>> {
+        self.ledger_exposure(id)
     }
     fn set_delivery_done(&self, id: i64) -> Result<()> {
         self.locked()?
@@ -4932,12 +4972,24 @@ impl SqliteStore {
     }
     fn ledger_exposures(&self, status: Option<ExposureStatus>) -> Result<Vec<Exposure>> {
         let conn = self.locked()?;
-        let mut stmt = conn
-            .prepare("SELECT id,capture_id,exposed_at,initiated,session_id,status,expected_files,created_at,shot_bound,shot_container_id FROM camera_exposures WHERE ?1 IS NULL OR status=?1 ORDER BY exposed_at,id")
-            .map_err(db)?;
-        stmt.query_map([status.map(ExposureStatus::as_str)], exposure_row)
-            .map_err(db)?
-            .collect::<rusqlite::Result<_>>()
+        let sql = if status.is_some() {
+            "SELECT id,capture_id,exposed_at,initiated,session_id,status,expected_files,created_at,shot_bound,shot_container_id FROM camera_exposures WHERE status=?1 ORDER BY exposed_at,id"
+        } else {
+            "SELECT id,capture_id,exposed_at,initiated,session_id,status,expected_files,created_at,shot_bound,shot_container_id FROM camera_exposures ORDER BY exposed_at,id"
+        };
+        let mut stmt = conn.prepare(sql).map_err(db)?;
+        stmt.query_map(
+            rusqlite::params_from_iter(status.map(ExposureStatus::as_str)),
+            exposure_row,
+        )
+        .map_err(db)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(db)
+    }
+    fn ledger_exposure(&self, id: i64) -> Result<Option<Exposure>> {
+        self.locked()?
+            .query_row("SELECT id,capture_id,exposed_at,initiated,session_id,status,expected_files,created_at,shot_bound,shot_container_id FROM camera_exposures WHERE id=?1", [id], exposure_row)
+            .optional()
             .map_err(db)
     }
     fn ledger_completed_names_since(&self, since_ms: i64) -> Result<Vec<(String, u64, i64)>> {

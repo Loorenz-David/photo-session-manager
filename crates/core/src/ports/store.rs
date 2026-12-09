@@ -207,6 +207,18 @@ pub trait StoreTx {
     /// "Keep as published" (A10): the session's current changes count as published.
     fn set_published_seq(&mut self, session_id: i64, seq: i64) -> Result<()>;
     fn items(&self) -> Result<Vec<Item>>;
+    /// CR32: the items whose SKU lies in `[from, to)` (byte order), e.g. one SKU prefix.
+    fn items_by_sku_range(&self, from: &str, to: &str) -> Result<Vec<Item>>;
+    /// CR32: the items that may collide with `sku` and the folder key `key`: the same SKU, a
+    /// `folder_key` equal to `key` ignoring ASCII case, or an ASCII-lower-cased SKU in
+    /// `[lower_from, lower_to)`. A superset; the caller decides.
+    fn items_colliding(
+        &self,
+        sku: &str,
+        key: &str,
+        lower_from: &str,
+        lower_to: &str,
+    ) -> Result<Vec<Item>>;
     fn item(&self, id: i64) -> Result<Item>;
     fn insert_item(&mut self, item: NewItem<'_>) -> Result<i64>;
     fn update_item_identity(
@@ -485,7 +497,7 @@ pub trait Store: Send + Sync {
         path_key: &str,
         classification: Classification,
     ) -> Result<(Photo, bool)>;
-    fn session_folders(&self) -> Result<Vec<(String, i64)>>;
+    fn session_folder_candidates(&self, folder_key: &str) -> Result<Vec<(String, i64)>>;
     fn session_for_item(&self, item_id: i64) -> Result<Option<i64>>;
     fn photos_in_session(&self, session_id: i64) -> Result<Vec<Photo>>;
     fn record_arrival_event(
@@ -602,6 +614,7 @@ pub trait Store: Send + Sync {
     -> Result<usize>;
     /// Exposures with that status (all when `None`), oldest `exposed_at` first, then id.
     fn exposures(&self, status: Option<ExposureStatus>) -> Result<Vec<Exposure>>;
+    fn exposure(&self, id: i64) -> Result<Option<Exposure>>;
     fn set_delivery_done(&self, id: i64) -> Result<()>;
     /// Delivery rows (any state) whose `file_key` equals `file_key`, in id order.
     fn deliveries_by_key(&self, file_key: &str) -> Result<Vec<DeliveryRow>>;

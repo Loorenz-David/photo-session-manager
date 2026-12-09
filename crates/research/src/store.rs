@@ -36,6 +36,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS research_runs_one_running
     ON research_runs(session_id) WHERE state='running';
 CREATE UNIQUE INDEX IF NOT EXISTS research_runs_one_queued_v2
     ON research_runs(session_id) WHERE state='queued' AND trigger<>'illustrate';
+CREATE INDEX IF NOT EXISTS research_runs_session ON research_runs(session_id, id);
+CREATE INDEX IF NOT EXISTS research_runs_state ON research_runs(state, id);
 CREATE TABLE IF NOT EXISTS research_steps (
     id INTEGER PRIMARY KEY,
     run_id INTEGER NOT NULL,
@@ -121,6 +123,15 @@ CREATE TABLE IF NOT EXISTS writer_findings (
     resolved_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS writer_findings_item ON writer_findings(item_id, identity);
+CREATE INDEX IF NOT EXISTS writer_findings_session ON writer_findings(session_id);
+CREATE INDEX IF NOT EXISTS writer_findings_state_type ON writer_findings(state, type);
+CREATE INDEX IF NOT EXISTS research_stage_outputs_reused_from_run_id ON research_stage_outputs(reused_from_run_id);
+CREATE INDEX IF NOT EXISTS research_outbound_call_id ON research_outbound(call_id);
+CREATE INDEX IF NOT EXISTS research_call_costs_run_id ON research_call_costs(run_id);
+CREATE INDEX IF NOT EXISTS research_call_costs_started_at ON research_call_costs(started_at);
+CREATE INDEX IF NOT EXISTS research_call_costs_session ON research_call_costs(session_id);
+CREATE INDEX IF NOT EXISTS research_calls_started_at ON research_calls(started_at);
+CREATE INDEX IF NOT EXISTS research_outbound_run_id ON research_outbound(run_id);
 ";
 
 pub fn create_tables(conn: &Connection) -> Result<()> {
@@ -223,14 +234,18 @@ pub fn run(conn: &Connection, id: i64) -> Result<Option<RunRow>> {
 /// call from the "Search this photo" window), look runs (W1) and writer runs (W2) are not
 /// research runs and are left out; see [`all_runs`].
 pub fn runs(conn: &Connection, session: Option<i64>) -> Result<Vec<RunRow>> {
-    let mut stmt = conn
-        .prepare(&format!(
-            "SELECT {RUN_COLUMNS} FROM research_runs WHERE (?1 IS NULL OR session_id=?1) \
-             AND trigger NOT IN ('browse','look','write','illustrate') ORDER BY id"
-        ))
-        .map_err(db)?;
+    let sql = if session.is_some() {
+        format!(
+            "SELECT {RUN_COLUMNS} FROM research_runs WHERE session_id=?1 AND trigger NOT IN ('browse','look','write','illustrate') ORDER BY id"
+        )
+    } else {
+        format!(
+            "SELECT {RUN_COLUMNS} FROM research_runs WHERE trigger NOT IN ('browse','look','write','illustrate') ORDER BY id"
+        )
+    };
+    let mut stmt = conn.prepare(&sql).map_err(db)?;
     let rows = stmt
-        .query_map([session], run_row)
+        .query_map(rusqlite::params_from_iter(session), run_row)
         .map_err(db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
@@ -239,13 +254,14 @@ pub fn runs(conn: &Connection, session: Option<i64>) -> Result<Vec<RunRow>> {
 
 /// Every run, browse runs included (the export), oldest first.
 pub fn all_runs(conn: &Connection, session: Option<i64>) -> Result<Vec<RunRow>> {
-    let mut stmt = conn
-        .prepare(&format!(
-            "SELECT {RUN_COLUMNS} FROM research_runs WHERE (?1 IS NULL OR session_id=?1) ORDER BY id"
-        ))
-        .map_err(db)?;
+    let sql = if session.is_some() {
+        format!("SELECT {RUN_COLUMNS} FROM research_runs WHERE session_id=?1 ORDER BY id")
+    } else {
+        format!("SELECT {RUN_COLUMNS} FROM research_runs ORDER BY id")
+    };
+    let mut stmt = conn.prepare(&sql).map_err(db)?;
     let rows = stmt
-        .query_map([session], run_row)
+        .query_map(rusqlite::params_from_iter(session), run_row)
         .map_err(db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
@@ -422,13 +438,14 @@ fn call_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<CallRow> {
 
 /// The calls of a run (every run when `None`), in insert order.
 pub fn calls(conn: &Connection, run_id: Option<i64>) -> Result<Vec<CallRow>> {
-    let mut stmt = conn
-        .prepare(&format!(
-            "SELECT {CALL_COLUMNS} FROM research_calls WHERE (?1 IS NULL OR run_id=?1) ORDER BY id"
-        ))
-        .map_err(db)?;
+    let sql = if run_id.is_some() {
+        format!("SELECT {CALL_COLUMNS} FROM research_calls WHERE run_id=?1 ORDER BY id")
+    } else {
+        format!("SELECT {CALL_COLUMNS} FROM research_calls ORDER BY id")
+    };
+    let mut stmt = conn.prepare(&sql).map_err(db)?;
     let rows = stmt
-        .query_map([run_id], call_row)
+        .query_map(rusqlite::params_from_iter(run_id), call_row)
         .map_err(db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
@@ -534,11 +551,17 @@ pub fn open_calls(conn: &Connection, run_id: i64) -> Result<Vec<CallRow>> {
 /// `(started_at, cost)` of every ledger row (detached included), for today's spend (MC-A8, SP4
 /// v2: the rows the spending report reads).
 pub fn ledger_costs(conn: &Connection) -> Result<Vec<(i64, i64)>> {
+    ledger_costs_since(conn, i64::MIN)
+}
+
+/// `(started_at, cost)` of the ledger rows started at or after `since_ms` (CR32: today's spend
+/// reads only the last days, answered by `research_call_costs_started_at`).
+pub fn ledger_costs_since(conn: &Connection, since_ms: i64) -> Result<Vec<(i64, i64)>> {
     let mut stmt = conn
-        .prepare("SELECT started_at,cost_micro_usd FROM research_call_costs")
+        .prepare("SELECT started_at,cost_micro_usd FROM research_call_costs WHERE started_at>=?1")
         .map_err(db)?;
     let rows = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_map([since_ms], |r| Ok((r.get(0)?, r.get(1)?)))
         .map_err(db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
@@ -583,14 +606,14 @@ pub fn delete_outbound(conn: &Connection, call_id: i64) -> Result<()> {
 }
 
 pub fn outbound(conn: &Connection, run_id: Option<i64>) -> Result<Vec<OutboundRow>> {
-    let mut stmt = conn
-        .prepare(
-            "SELECT id,run_id,call_id,photo_id,provider,sent_at,sha256 FROM research_outbound \
-             WHERE (?1 IS NULL OR run_id=?1) ORDER BY id",
-        )
-        .map_err(db)?;
+    let sql = if run_id.is_some() {
+        "SELECT id,run_id,call_id,photo_id,provider,sent_at,sha256 FROM research_outbound WHERE run_id=?1 ORDER BY id"
+    } else {
+        "SELECT id,run_id,call_id,photo_id,provider,sent_at,sha256 FROM research_outbound ORDER BY id"
+    };
+    let mut stmt = conn.prepare(sql).map_err(db)?;
     let rows = stmt
-        .query_map([run_id], |r| {
+        .query_map(rusqlite::params_from_iter(run_id), |r| {
             Ok(OutboundRow {
                 id: r.get(0)?,
                 run_id: r.get(1)?,
@@ -786,7 +809,7 @@ pub fn outputs(conn: &Connection, run_id: i64) -> Result<Vec<OutputRow>> {
 pub fn calls_started_by(conn: &Connection, cutoff: i64) -> Result<Vec<CallRow>> {
     let mut stmt = conn
         .prepare(&format!(
-            "SELECT {CALL_COLUMNS} FROM research_calls WHERE started_at<=?1 ORDER BY id"
+            "SELECT {CALL_COLUMNS} FROM research_calls WHERE started_at<=?1 ORDER BY started_at,id"
         ))
         .map_err(db)?;
     stmt.query_map([cutoff], call_row)

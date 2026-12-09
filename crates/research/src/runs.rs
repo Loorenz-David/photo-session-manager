@@ -33,6 +33,9 @@ use crate::{
 
 /// The error of a queued look or writer run cancelled by Research / Run again (WC1.9).
 pub const STARTED_AGAIN: &str = "research started again";
+/// CR32: how far back today's spend reads the ledger (any local day starts less than two days
+/// before now, whatever the time zone).
+const TODAY_LOOKBACK_MS: i64 = 2 * 86_400_000;
 
 /// The instant of each session's last change, used for the missing-source wait.
 #[derive(Debug, Default)]
@@ -159,10 +162,12 @@ impl ResearchService {
     /// MC-A8's today's spend over the ledger (SP4 v2): the rows the spending report reads, so a
     /// deleted session or an expired call never lowers it.
     fn today_spend(&self) -> Result<i64> {
-        let calls = self
-            .store
-            .research_transaction(|tx| store::ledger_costs(tx.conn()))?;
-        Ok(day_spend(&calls, self.clock.now_ms(), &chrono::Local))
+        let now = self.clock.now_ms();
+        // CR32: a call started two days ago or earlier is never in today's local day.
+        let calls = self.store.research_transaction(|tx| {
+            store::ledger_costs_since(tx.conn(), now.saturating_sub(TODAY_LOOKBACK_MS))
+        })?;
+        Ok(day_spend(&calls, now, &chrono::Local))
     }
 
     pub(crate) fn day_limit_reached(&self, settings: &ResearchSettings) -> Result<bool> {
@@ -856,18 +861,16 @@ impl ResearchService {
         let (latest, suggested, unrun): (Vec<Latest>, Suggested, Unrun) =
             self.store.research_transaction(|tx| {
                 let conn = tx.conn();
+                let latest_sql = if session.is_some() {
+                    "SELECT r.session_id, r.item_id, r.state FROM sessions s JOIN research_runs r ON r.session_id=s.id WHERE s.id=?1 AND s.published_at IS NULL AND r.id=(SELECT MAX(id) FROM research_runs WHERE session_id=r.session_id AND trigger NOT IN ('browse','look','write','illustrate')) ORDER BY r.session_id"
+                } else {
+                    "SELECT r.session_id, r.item_id, r.state FROM sessions s JOIN research_runs r ON r.session_id=s.id WHERE s.published_at IS NULL AND r.id=(SELECT MAX(id) FROM research_runs WHERE session_id=r.session_id AND trigger NOT IN ('browse','look','write','illustrate')) ORDER BY r.session_id"
+                };
                 let mut stmt = conn
-                    .prepare(
-                        "SELECT r.session_id, r.item_id, r.state FROM research_runs r \
-                         JOIN sessions s ON s.id=r.session_id \
-                         WHERE r.id=(SELECT MAX(id) FROM research_runs WHERE session_id=r.session_id \
-                         AND trigger NOT IN ('browse','look','write','illustrate')) \
-                         AND s.published_at IS NULL AND (?1 IS NULL OR r.session_id=?1) \
-                         ORDER BY r.session_id",
-                    )
+                    .prepare(latest_sql)
                     .map_err(store::db)?;
                 let latest = stmt
-                    .query_map([session], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                    .query_map(rusqlite::params_from_iter(session), |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
                     .map_err(store::db)?
                     .collect::<rusqlite::Result<Vec<Latest>>>()
                     .map_err(store::db)?;
@@ -882,17 +885,16 @@ impl ResearchService {
                     .map_err(store::db)?
                     .collect::<rusqlite::Result<HashMap<i64, i64>>>()
                     .map_err(store::db)?;
+                let unrun_sql = if session.is_some() {
+                    "SELECT s.id, s.item_id FROM sessions s WHERE s.id=?1 AND s.arranged_at IS NOT NULL AND s.item_id IS NOT NULL AND s.published_at IS NULL AND NOT EXISTS (SELECT 1 FROM research_runs r WHERE r.session_id=s.id AND r.trigger NOT IN ('browse','look','write','illustrate')) ORDER BY s.id"
+                } else {
+                    "SELECT s.id, s.item_id FROM sessions s WHERE s.arranged_at IS NOT NULL AND s.item_id IS NOT NULL AND s.published_at IS NULL AND NOT EXISTS (SELECT 1 FROM research_runs r WHERE r.session_id=s.id AND r.trigger NOT IN ('browse','look','write','illustrate')) ORDER BY s.id"
+                };
                 let mut stmt = conn
-                    .prepare(
-                        "SELECT s.id, s.item_id FROM sessions s WHERE s.arranged_at IS NOT NULL \
-                         AND s.item_id IS NOT NULL AND s.published_at IS NULL \
-                         AND NOT EXISTS (SELECT 1 FROM research_runs r WHERE r.session_id=s.id \
-                         AND r.trigger NOT IN ('browse','look','write','illustrate')) \
-                         AND (?1 IS NULL OR s.id=?1) ORDER BY s.id",
-                    )
+                    .prepare(unrun_sql)
                     .map_err(store::db)?;
                 let unrun = stmt
-                    .query_map([session], |r| Ok((r.get(0)?, r.get(1)?)))
+                    .query_map(rusqlite::params_from_iter(session), |r| Ok((r.get(0)?, r.get(1)?)))
                     .map_err(store::db)?
                     .collect::<rusqlite::Result<Vec<(i64, i64)>>>()
                     .map_err(store::db)?;
@@ -900,18 +902,17 @@ impl ResearchService {
             })?;
         // A24: each session's latest writer run, as its state and its item's SKU.
         let writers: HashMap<i64, WriterOverview> = self.store.research_transaction(|tx| {
+            let writer_sql = if session.is_some() {
+                "SELECT r.session_id, r.state, i.sku FROM sessions s JOIN research_runs r ON r.session_id=s.id JOIN items i ON i.id=r.item_id WHERE s.id=?1 AND r.id=(SELECT MAX(id) FROM research_runs WHERE session_id=r.session_id AND trigger='write') AND s.published_at IS NULL"
+            } else {
+                "SELECT r.session_id, r.state, i.sku FROM sessions s JOIN research_runs r ON r.session_id=s.id JOIN items i ON i.id=r.item_id WHERE r.id=(SELECT MAX(id) FROM research_runs WHERE session_id=r.session_id AND trigger='write') AND s.published_at IS NULL"
+            };
             let mut stmt = tx
                 .conn()
-                .prepare(
-                    "SELECT r.session_id, r.state, i.sku FROM research_runs r \
-                     JOIN sessions s ON s.id=r.session_id JOIN items i ON i.id=r.item_id \
-                     WHERE r.id=(SELECT MAX(id) FROM research_runs WHERE session_id=r.session_id \
-                     AND trigger='write') \
-                     AND s.published_at IS NULL AND (?1 IS NULL OR r.session_id=?1)",
-                )
+                .prepare(writer_sql)
                 .map_err(store::db)?;
             let rows = stmt
-                .query_map([session], |r| {
+                .query_map(rusqlite::params_from_iter(session), |r| {
                     Ok((
                         r.get::<_, i64>(0)?,
                         r.get::<_, String>(1)?,

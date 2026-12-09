@@ -43,6 +43,8 @@ mod cr28_kept_views;
 mod cr28_measured;
 mod cr28_open_never_waits;
 mod cr2_source_link;
+mod cr32_indexes;
+mod cr32_query_plans;
 mod cr5_live_measurements;
 mod cr6_live;
 mod cr7_frame_position;

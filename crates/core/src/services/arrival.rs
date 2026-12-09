@@ -325,12 +325,17 @@ impl ArrivalService {
         } else if source == PhotoSource::Import {
             self.store.active_session_id()?.unwrap_or(1)
         } else {
-            attribute(
-                &parent,
-                &root,
-                &self.store.session_folders()?,
-                self.store.active_session_id()?,
-            )
+            let candidates = if let Ok(relative) = parent.strip_prefix(&root) {
+                if relative.components().count() == 1 {
+                    self.store
+                        .session_folder_candidates(&relative.to_string_lossy())?
+                } else {
+                    Vec::new()
+                }
+            } else {
+                Vec::new()
+            };
+            attribute(&parent, &root, &candidates, self.store.active_session_id()?)
         };
         // A cleared item is read-only (10F Q3): what arrives while it is active, or in its folder,
         // is not added to it. It goes to Unassigned, so retention never takes a file nobody

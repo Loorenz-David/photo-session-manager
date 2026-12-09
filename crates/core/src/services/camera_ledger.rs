@@ -446,9 +446,7 @@ impl LedgerService {
     pub fn complete_for(&self, exposure_id: i64) -> Result<bool> {
         let expected = self
             .store
-            .exposures(None)?
-            .into_iter()
-            .find(|e| e.id == exposure_id)
+            .exposure(exposure_id)?
             .and_then(|e| e.expected_files);
         let count = self
             .store

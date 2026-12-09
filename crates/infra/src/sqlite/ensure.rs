@@ -43,7 +43,8 @@ pub fn ensure_research_columns(conn: &Connection) -> rusqlite::Result<()> {
         at INTEGER NOT NULL,
         step_token TEXT
     );
-    CREATE INDEX IF NOT EXISTS research_feedback_item_key ON research_feedback(item_id, key);",
+    CREATE INDEX IF NOT EXISTS research_feedback_item_key ON research_feedback(item_id, key);
+    CREATE INDEX IF NOT EXISTS research_feedback_step ON research_feedback(step_token);",
     )?;
     Ok(())
 }
@@ -135,7 +136,12 @@ pub fn ensure_illustrator_tables(conn: &Connection) -> rusqlite::Result<()> {
         CREATE TABLE IF NOT EXISTS illustration_taps (
             photo_id INTEGER PRIMARY KEY, x REAL NOT NULL, y REAL NOT NULL,
             composition_rev INTEGER NOT NULL, tapped_at INTEGER NOT NULL
-        );",
+        );
+        CREATE INDEX IF NOT EXISTS illustrations_view ON illustrations(view_id);
+        CREATE INDEX IF NOT EXISTS illustrations_webp ON illustrations(webp_sha);
+        CREATE INDEX IF NOT EXISTS illustration_drawings_session ON illustration_drawings(session_id);
+        CREATE INDEX IF NOT EXISTS illustration_drawings_sha ON illustration_drawings(drawing_sha);
+        CREATE INDEX IF NOT EXISTS illustration_drawings_other_sha ON illustration_drawings(other_sha);",
     )?;
     // ID4 (PB.3): the drawings a confirmed publish sends, `[{illustration_id, webp_sha}]`.
     if !has_column(conn, "publish_items", "frozen_illustrations")? {
@@ -335,15 +341,7 @@ pub fn ensure_held_framings(conn: &Connection) -> rusqlite::Result<()> {
         photo_id INTEGER,
         photo_revision INTEGER,
         updated_at INTEGER NOT NULL
-    )",
-    )
-}
-
-/// SA4 (CR15): indexes for the phone view's reads that grow with every session ever shot: the
-/// session's exposures (CS4a's "on the way", `hold_times`) and a delivery by its exposure.
-pub fn ensure_view_indexes(conn: &Connection) -> rusqlite::Result<()> {
-    conn.execute_batch(
-        "CREATE INDEX IF NOT EXISTS camera_exposures_session ON camera_exposures(session_id, exposed_at);
-         CREATE INDEX IF NOT EXISTS camera_deliveries_exposure ON camera_deliveries(exposure_id);",
+    );
+    CREATE INDEX IF NOT EXISTS held_framings_updated_at ON held_framings(updated_at);",
     )
 }
