@@ -345,5 +345,10 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
   notes 3, 4, 6, 7 → VA3b "Carried from VA2". **For the owner:** in a set, leaving out a measurement the set added and
   its lines draw deletes those lines without a question (as before); say "ask first in a set too" to change it.
 - Zip `~/Desktop/Session Manager.zip` = build 20a94f3af561 (VA2; step 4 dyld workaround).
+- **VA3a_views_backend:** Codex at capacity then out of usage (23:04) → built by Claude Opus; r1 CHANGES (F1: a drawn
+  line on a side that already has one could not be confirmed) → fix r2 → APPROVED (eea2286c, APPROVED_WITH_NOTES;
+  twelve notes in `backlog_settings/VA3a_views_backend.md`). Folded (master plan v4, 866b4f0d): five small fixes →
+  VA3b "Carried from VA3a"; a legacy `parts` line's place on the example deferred to VA5a planning (until then it opens
+  as "Place it on the drawing"). No zip: nothing visible until VA3b.
 - Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
   before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.
