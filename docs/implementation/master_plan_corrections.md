@@ -203,6 +203,18 @@ app's database stays fast as it grows", rules 1–5):** one more milestone on `f
 Adds §4.27, §5 **DB** (DB1–DB5) and the v18 notes, and the CR32 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
 what the plan check counts as a finding and what it may allow (DB1 (d)–(g)), the clearing's keep rules (DB2 (c)) and
 which render row a retry reuses (DB3) are written here before any row uses them.
+**v19 (2026-12-09, planner Opus 5.5, plan round 19 (prompt `corrections_e16_plan_r1`); changelog E16; book `08D` §18
+rules 1–2):** one more milestone on `feature/corrections-e13`, after `CR32_database_stays_fast`:
+- `CR33_published_not_drawn`: the illustrator's automatic trigger (the start-up scan, a photo's arrival, the quiet
+  timer, the `place` run of a line change) never starts a run for a session whose `published_at` is set, and says so once
+  per session in the log; the no-call line and value redraws go on; a person's Draw, Redraw, Send back still run (§5
+  **PD1**). A drawing's session change gets its own kinds, `drawing` (a run's delivery) and `drawing_redrawn` (a no-call
+  redraw), in place of `app` (**PD2**), counted in `PublishedChanges` and named in the "Changed after publishing" note
+  (**PD3**, §6 v19).
+
+Adds §4.28, §5 **PD** (PD1–PD3) and the v19 notes, and the CR33 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
+what counts as published and which paths are automatic (PD1 (a)–(d)), and which write path gives which kind (PD2) are
+written here before any row uses them.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -295,6 +307,11 @@ index lines (research's `TABLES`, the illustrator's tables, `research_feedback`)
 `new_render_job`, `arrival_insert`'s hash question, `timing.rs` (a per-scope work threshold), a new housekeeping thread on
 the App, `KeptViews::is_ready`, and the suite's new check (with `syn` as a test dependency). What the app shows, stores
 for an item or publishes, the job runners, the kept views' content and every screen stay as they are.
+**v19:** also E16 (book `08D` §18 rules 1–2): no automatic drawing run for a published session (§5 PD1) and the drawing's
+own reasons in "Changed after publishing" (PD2, PD3; milestone CR33). E16 opens to this track the illustrator's trigger
+(`scan_session`, `redraw_lines`' place run, `IllustratorLive`), `research::store::put_illustration` and its callers,
+`published_changes`, `PublishedChanges` and its response, and `changeReasons`. What is published, the person's illustrator
+actions, the drawings and `app` rows already written, the phone and the Sessions page's reads stay as they are.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -314,7 +331,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes) |
+| What E16 decides (CR33; v19) | changelog E16 (2026-12-09); book `08D` §18 (rules 1–2 and its last paragraph), read with §6 steps 1, 5, 6 and §10's last bullet, and book `07` "Dirty" (A10: `ChangedPill`, `published_changes`); `master_plan_illustrator.md` §5 DI5.2, DI5.6, DI5.7, PB.6 (as amended by the v19 notes); §5 PD and the v19 notes of this file |
 | What E15 decides (CR32; v18) | changelog E15 (2026-12-09); book `11` "The app's database stays fast as it grows" (rules 1–5; with rule 7's "the app's data is one shared connection" and "Measured"); guide `03` §Persistence rules, §Fast data, one understanding; §5 DB and the v18 notes of this file; SQLite's public documentation for `EXPLAIN QUERY PLAN` (eqp.html), `PRAGMA optimize` / `analysis_limit` / `synchronous` (pragma.html) and WAL (wal.html) |
 | What E14's second and third amendments decide (CR29 re-planned, CR30, CR31; v17) | changelog E14, second and third amendments (2026-12-08); book `11` rule 7 bullets "The window keeps its answers with TanStack Query" and "All of the window's data, one understanding"; `CLAUDE.md` Frontend line (TanStack Query, E14); §5 QC, KS (v17) and the v17 notes of this file; TanStack Query v5's public guides (Important Defaults, Network Mode, Query Invalidation, Updates from Mutation Responses) |
 | What E14 decides (CR28, CR29) | changelog E14 and its amendment (2026-12-08); book `11` "Instant actions, one standard" rule 7 (with rules 1–6 it extends: rule 4 "told once, read once", rule 5 "measured"); read with `10E` (A16: the filing target follows the request at once), `10J` LV-D26 (the phone's Sessions screen and open), `08D` §17 item 2 (drawings with the session); §5 ML, OW, KV, KS and the v16 notes of this file (IA8, SA2, DS2, DF2) |
@@ -332,7 +350,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -787,6 +805,25 @@ orchestrator folds them).
   - **Perimeter.** Expected beyond the plan's files: statements rewritten or indexes added because the check found them
     (each named in the handoff, §4.27's naming rule); `crates/testkit/Cargo.toml` (two dev-dependencies already in
     `Cargo.lock`). No file under `apps/desktop/src/` changes.
+- **CR33 (v19, 2026-12-09, changelog E16).** One milestone on the same branch, after CR32: `CR33_published_not_drawn`,
+  two units: U1 the trigger's skip, the log line, the drawing kinds written and counted (PD1–PD3; Rust) → U2 the
+  response, bindings, the note's texts and the guide (PD3, §6 v19; window). 6 criteria, 16 rows (4/2).
+  - **Split where the contract is stable:** U1 closes green on its own (the core fields are added and counted; the
+    desktop response does not have to map them yet); U2 maps them, regenerates `bindings.ts` and changes the window, so
+    the window's typecheck and tests move once.
+  - **Gates and settings.** `depends_on: [CR32_database_stays_fast]` (CR32 edits `crates/research/src/store.rs` and
+    `crates/infra/src/sqlite/store.rs` in the same tree, and its plan check judges CR33's new statements). **`difficulty:
+    medium`** (the prompt allowed low or medium): a missed automatic path fails silently (a published session is drawn
+    again at the next start), and the kind is written in one crate and read in another. **Implementer:** the runner
+    default (Codex; Claude Opus when Codex is out); no `implementer:` key. **Projection off.**
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the trigger, the runs, the
+    `session_changes` rows, `PublishedChanges`, the log line (`tracing`'s formatter prints our own text, captured as
+    `id2_after.rs`'s `logged` already captures it) and `changeReasons` are all ours; the illustrator's providers are the
+    harness's fakes.
+  - **Schema.** None (new values in `session_changes.kind`, a free text column, `017_session_changes.sql`). **Wire.**
+    None (the phone shows no reasons). **Texts.** §6 v19. **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files: none. The re-derived tests are named in the plan (`id4_c12a`; the
+    `none` constant of `a10_changed_after_publish.test.tsx`).
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -1746,6 +1783,28 @@ orchestrator folds them).
   Report }`; the report line `query_plans collected=<n> explained=<n> allowed=<n> unexplained=<n> findings=<n>` (stdout).
   Test dev-dependencies of `psm-testkit`: `syn = { version = "2", features = ["full", "visit"] }`, `proc-macro2 = "1"`.
 - **Test stems:** `cr32_query_plans`, `cr32_indexes`, `cr32_clearing`, `cr32_housekeeping` (suite; one `mod` line each).
+
+### 4.28 CR33 — published sessions are not drawn on their own (v19, 2026-12-09, changelog E16)
+- **Core (CR33·U1):** in `crates/core/src/domain/session.rs`: `pub const SESSION_CHANGE_DRAWING: &str = "drawing";`
+  `pub const SESSION_CHANGE_DRAWING_REDRAWN: &str = "drawing_redrawn";`; `PublishedChanges` gains `pub new_drawings:
+  i64` (drawings a run delivered since the publish) and `pub drawings_redrawn: bool` (a drawing redrawn without a call
+  since the publish), after `editor_edits`.
+- **Research store (CR33·U1):** `pub enum DrawingChange { Delivered, Redrawn }` and `pub fn put_illustration(conn:
+  &Connection, row: &Illustration, change: DrawingChange) -> Result<i64>` (in `psm_research::store`; `Delivered` →
+  kind `drawing`, `Redrawn` → `drawing_redrawn`).
+- **Illustrator (CR33·U1):** `IllustratorLive` gains `pub skipped_published: BTreeSet<i64>`;
+  `ResearchService::session_published(&self, session_id: i64) -> Result<bool>` (`pub(crate)`, in `trigger.rs`);
+  `redraw_lines(&self, session_id: i64, item_id: i64, guide: &DimensionGuide, may_queue: bool) -> Result<(bool, bool)>`
+  (changed, withheld: a `place` run it would have queued with `may_queue`).
+- **Log line (CR33·U1):** `illustrator.skipped session=<id> reason=published` (target `psm::illustrator`, info; PD1 (f));
+  documented in `docs/guide/05_working.md` §Where the logs are.
+- **Desktop (CR33·U2):** `PublishedChangesResponse` gains `new_drawings: i64` (`#[specta(type =
+  specta_typescript::Number)]`) and `drawings_redrawn: bool`; TS `new_drawings: number`, `drawings_redrawn: boolean`
+  (regenerated `bindings.ts`).
+- **Tests:** `crates/research/tests/engine/cr33_published.rs` (`mod cr33_published;` in `engine/main.rs`; C1, C2(a),
+  C2(c), C3, C4); the C2(b) test `cr33_c2b_…` in `crates/testkit/tests/suite/illustrator/ic2_sets.rs` (beside
+  `ic2_c7c_auto_off_new_named_spot_queues_nothing`); `apps/desktop/src/features/sessions/__tests__/
+  cr33_drawing_reasons.test.tsx` (C5, C6).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -4524,6 +4583,72 @@ line's format is ML1's.
 - **`master_plan_research.md` (research tables) and `master_plan_illustrator.md` (its tables).** Each gains the
   ensure-step indexes of §4.27; the orchestrator folds the lines (this round does not edit them).
 
+### PD — Published sessions are not drawn on their own (v19, 2026-12-09; book `08D` §18 rules 1–2; changelog E16; CR33)
+**PD1 The automatic trigger skips a published session (rule 1; CR33·U1).**
+(a) **Published** = the session's `published_at IS NOT NULL` (its last publish confirmed, whatever changed since; the only
+writer is the publish's completion, `crates/infra/src/sqlite/store.rs` `SET published_at=…`). `scan_session` reads it
+once per scan of the session (`session_published`: `StoreTx::session(id).published_at.is_some()`), after
+`session_guide` and before the redraws.
+(b) **Automatic** = what the scan does without a person's request: the `draw` run of a candidate (DI5.2) whatever
+brought the session into the scan (noted after an arrival or a change, a pending quiet timer, or the first turn of a
+service, which scans every session with an item: the start-up scan), and the `place` run `redraw_lines` queues for a
+changed spots line (GS.7 (b)). These are the only two automatic `queue_illustrate` callers (inventory: CR33 plan "What
+planning found"). For a published session: no candidate is queued; its quiet timers are dropped
+(`clear_timers(session_id, &[])`), so a timer started before the publish never fires; nothing is kept for later (a
+session that is published stays published).
+(c) `redraw_lines` gets `may_queue` = `illustrator.auto` **and** not published. Without it, a spots line with no answer
+is handled exactly as with `auto` off today (08D §5.2): no `place` run, no spots call, the view recomposed with that line
+unplaced (`needs_points`, "Show where …"), its lines snapshot written. It returns `withheld` = true when `auto` was on and
+only publishing stopped the run.
+(d) **A person's request is never stopped by PD1:** `illustration_draw`, `illustration_redraw`,
+`illustration_use_other`, `illustration_send_back`, `illustration_tap_piece` queue as today on a published session,
+and their runs deliver as today.
+(e) **The no-call paths run as today on a published session:** `mark_out_of_date` (a view whose source photo changed
+becomes `out_of_date` and, being automatic, is not redrawn: it waits for Redraw), `redraw_lines` without a run,
+`redraw_values`, and Place points.
+(f) **Logged once.** The first time in a service's life (`IllustratorLive.skipped_published`, in memory; an app run, or
+until a settings save rebuilds the service) that a scan of a published session finds at least one candidate, or
+`redraw_lines` returns `withheld`, one line `illustrator.skipped session=<id> reason=published` is written. Later scans of
+that session write nothing. `auto` off writes nothing (nothing is withheld for being published).
+**Invariant PD1.** No `illustrate` run is ever inserted for a session with `published_at` set except by one of (d)'s
+actions; the no-call redraws of (e) are unchanged.
+
+**PD2 A drawing's session change has its own kind (rule 2; CR33·U1).**
+(a) `put_illustration(conn, row, change)` writes, exactly when today's condition holds (the row's `webp_sha` is a new
+`Some` and the session's `published_at IS NOT NULL`), `change_seq+1` and one `session_changes` row whose kind is
+`drawing` for `DrawingChange::Delivered` and `drawing_redrawn` for `DrawingChange::Redrawn` (the constants of §4.28,
+bound as parameters), `raw_path` NULL, `at` = the row's `changed_at`. It never writes `app` any more.
+(b) **The write path decides the kind, never an inference:** the result unit of a run (`run.rs`: `draw`, `correct`,
+`place`, so Use other attempt and Draw on a drawn photo are new drawings too) passes `Delivered`; `store_redrawn` (the
+value, line and points redraws, no call) passes `Redrawn`; the four callers that never write a new WebP
+(`set_approved`, `illustration_remove`, `mark_out_of_date`, `illustration_use_other`'s approval clear) pass `Redrawn`,
+which writes nothing for them. The argument is required so a future WebP writer must choose (fail closed: no default).
+(c) Unpublished sessions: unchanged (no row, no `change_seq` change).
+(d) Existing rows are never rewritten: `app` rows written by earlier builds (the three sessions of 2026-12-09) keep
+saying "edited in the app" until their session is published again (book §18 last paragraph).
+**Invariant PD2.** A drawing written to a published session leaves exactly one row of kind `drawing` or
+`drawing_redrawn`, never `app`; `app` rows are written only by `record_change`'s app edits.
+
+**PD3 The reasons counted (rule 2; CR33·U1–U2).** `published_changes` adds, over the rows with `seq > published_seq`:
+`new_drawings` = `COUNT(*)` of kind `drawing`; `drawings_redrawn` = `EXISTS` of kind `drawing_redrawn`. `app_edits`
+reads only `app` rows (unchanged), so a drawing no longer sets it; `unrecorded` unchanged (any row past the publish is a
+recorded reason). Both reads are served by `session_changes_session (session_id, seq)`. `PublishedChangesResponse` carries
+both fields; `changeReasons` words them (§6 v19).
+**Invariant PD3.** A published session changed only by drawings shows only the drawing reasons; one changed by an
+earlier build's drawing `app` row still shows "edited in the app".
+
+### v19 notes on other contracts (2026-12-09, E16)
+- **`master_plan_illustrator.md` DI5.2** (trigger): "and the session is not published (PD1)" joins the conditions of
+  the `draw` run; the scan of a published session drops its quiet timers. **DI5.6:** "with `auto` the new photo follows
+  DI5.2" — so not for a published session (it stays `out_of_date` until Redraw). **GS.7 (b):** the `place` run needs
+  `auto` and an unpublished session. **PB.6:** the kind is `drawing` / `drawing_redrawn` (PD2), not `app`. **§4.8:** the
+  line `illustrator.skipped session=<id> reason=published`. The orchestrator folds these lines (this round does not edit
+  that file).
+- **A10 (book `07` "Dirty"; guide 01's Session row).** Two more reasons beside new photos, Capture One edits and app
+  edits; "Keep as published" and the republish are unchanged (they remove rows by `seq`, whatever the kind).
+- **DB1 (CR32's plan check).** `session_changes` stays `SETTLED`; PD3's two reads use its existing index. Nothing is
+  added to the check's lists.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -4721,6 +4846,12 @@ line's format is ML1's.
 - **v17 (2026-12-08, CR29–CR31, changelog E14 second and third amendments).** No new text. Details' "Loading the form…"
   (v16) stands; every other screen keeps its loading state, errors and toasts of today (shown only when nothing is kept).
 - **v18 (2026-12-09, CR32, changelog E15).** None. No screen, setting or message changes; the log lines are §4.27's.
+- **v19 (2026-12-09, CR33, changelog E16).** "Changed after publishing" reasons (`changeReasons`, PD3), words as book
+  `08D` §18 rule 2 writes them: `new_drawings` = 1 → "New dimension drawing"; `new_drawings` = n ≥ 2 → "<n> new
+  dimension drawings"; `drawings_redrawn` → "Dimension drawing redrawn". Order of the reasons: new photos · Capture One
+  edits · new dimension drawings · Dimension drawing redrawn · "edited in the app"; the fallback ("changed before this
+  version noted why" / "changed") only when there is no reason. The pill reads "Changed after publishing · <reasons
+  joined by ' · '>" as today. No other text; the log line is §4.28's.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -4746,6 +4877,7 @@ Tracker lines.)
 (2026-12-08, v17: `CR29_screens_kept_in_the_window` (re-planned), `CR30_window_reads_one_client` and
 `CR31_phone_reads_one_client` `NOT_STARTED`; CR26–CR28 per their Tracker lines.)
 (2026-12-09, v18: CR26–CR31 APPROVED per their Tracker lines; `CR32_database_stays_fast` `NOT_STARTED`.)
+(2026-12-09, v19: `CR33_published_not_drawn` `NOT_STARTED`; CR32 per its Tracker line.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -5245,6 +5377,36 @@ Tracker lines.)
 - **(v18) Schema:** one migration (indexes only) and ensure-step indexes. **Wire:** none. **Texts:** none. **Book rows the
   code leads:** the hook log (above). **Other tracks' documents made stale:** `master_plan_research.md` and
   `master_plan_illustrator.md` (their tables' indexes; v18 notes; the orchestrator folds them).
+- **(v19) One milestone of two units** (Rust, then the window), `difficulty: medium`, projection off (§3 CR33).
+- **(v19) Two kinds, not one kind plus a flag:** `drawing` (a run delivered a drawing) and `drawing_redrawn` (a drawing
+  redrawn without a call). The kind column already is the reason; a flag would need a new column.
+- **(v19) The write path decides the kind** (PD2 (b)), passed to `put_illustration` as a required argument. It cannot be
+  inferred from the stored row: Use other attempt keeps the drawing's id and changes its picture.
+- **(v19) A run's delivery is a "New dimension drawing" whatever the run** (`draw`, `correct`, `place`): the buyer sees
+  another picture. Value, line and points redraws are "Dimension drawing redrawn": the same drawing with other lines.
+- **(v19) "n new dimension drawings" counts deliveries since the publish:** a view drawn, then redrawn by a person before
+  the next publish, counts twice (`session_changes` has no view column; counting views would need one). The start-up
+  case of 2026-12-09 (two views per session) reads "2 new dimension drawings".
+- **(v19) "Dimension drawing redrawn" is a flag, not a count** (the book gives one text; a width typed in steps would
+  count each step).
+- **(v19) The words are the book's, with its capitals** ("New dimension drawing", "Dimension drawing redrawn") beside the
+  existing lower-case reasons ("1 new photo", "edited in the app"). Order: after Capture One edits, before "edited in the
+  app".
+- **(v19) Published = `published_at` set** (book: "its last publish confirmed, whatever changed since"); a session changed
+  after publishing is still published, so it is not drawn on its own either.
+- **(v19) A run queued before the publish is not cancelled by it.** The book's rule is about starting a run; a run already
+  queued while the session was unpublished runs, and its drawing reads "New dimension drawing". (The job does not record
+  who queued it; a publish takes minutes and drawing runs seconds, so this is rare.)
+- **(v19) An out-of-date drawing of a published session waits for Redraw** (PD1 (e)): §6 step 6's "with `auto` redrawn" is
+  an automatic run.
+- **(v19) The skip is logged once per session per service life** (in memory); a settings save rebuilds the service, so a
+  published session may be logged again after one. No line when `auto` is off.
+- **(v19) The first turn still visits published sessions** (their no-call redraws run as today); only the queueing is
+  skipped, so the start-up stays as quick as today.
+- **(v19) The phone is unchanged:** it shows no reasons (nothing under `apps/desktop/src/phone/` reads `changes`).
+- **(v19) Schema:** none (new values in a free-text column). **Wire:** none. **Book rows the code leads:** none (book §18
+  is the authority). **Other tracks' documents made stale:** `master_plan_illustrator.md` DI5.2, DI5.6, GS.7 (b), PB.6,
+  §4.8 (v19 notes; the orchestrator folds them).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -5304,12 +5466,13 @@ this table, the session updates it.
 | `CR30_window_reads_one_client` (v17) | E14 third amendment: every other read of the window through the client (lists and rows, the active session, camera status, history, the remote item, the page view, conversations, labels, research spending, publish, settings, templates and the editor's shown result, health, the search window); writes update what they changed; `usePageData` retired; the read guard | 4 | 14 | 39 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR29 | panels and Settings open at once; two parts never disagree; a template edit shows in its sessions |
 | `CR31_phone_reads_one_client` (v17) | E14 third amendment: the phone's page on its own client (its session view under the revision rule, reset on reconnect; its shown result; the Sessions screen and searches kept; a new item's SKU never kept; the phone's guard) | 2 | 7 | 15 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR30 | the phone's Sessions screen and searches show at once |
 | `CR32_database_stays_fast` (v18) | E15 / book 11 "The app's database stays fast as it grows" rules 1–5: the missing indexes (023 and the ensure steps), the claim in two forms, a suite check on every query's plan at a year's size; finished jobs and the hook log cleared after two weeks in small batches keeping what is still needed, the hash question on the result, a render retry reusing its row; `synchronous=NORMAL`, `PRAGMA optimize`, the housekeeping thread; `db.size`, `db.cleared` and a slow claim logged | 3 | 13 | 59 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR31 | a year of work answers as fast as today; the log says how big the jobs table is and what was cleared |
+| `CR33_published_not_drawn` (v19) | E16 / book `08D` §18 rules 1–2: the illustrator's automatic trigger (start-up scan, arrival, quiet timer, a line change's place run) skips a published session, logged once; the no-call redraws go on; a drawing's session change of kind `drawing` / `drawing_redrawn`, counted and named "New dimension drawing", "n new dimension drawings", "Dimension drawing redrawn" | 2 | 6 | 16 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR32 | opening the app no longer draws published sessions; a drawing made on a published session says so in its own words |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 32 milestones, 104 units, 409 criteria, 1,229 rows (v18; v17 was
-31, 101, 396, 1,170); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 33 milestones, 106 units, 415 criteria, 1,245 rows (v19; v18 was
+32, 104, 409, 1,229); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
 CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
 4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5, CR26
-3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3).
+3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3, CR33 4/2).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -5360,6 +5523,9 @@ rest of the window onto CR29's client, keys and bridge, and its guard is green o
 **CR32 (v18)** needs CR31 APPROVED: no shared code, but the same branch, worktree and guide files (`01`–`05`); its
 housekeeping thread waits on CR28's kept views (`KeptViews::is_ready`) and its slow-claim line extends CR28's
 `store.slow`.
+**CR33 (v19)** needs CR32 APPROVED: both edit `crates/research/src/store.rs` and `crates/infra/src/sqlite/store.rs` in the
+same worktree (CR32 rewrites research's run reads and indexes the illustrator's tables), CR32's plan check judges CR33's
+new statements, and the same guide files (`01`–`05`).
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -5392,6 +5558,11 @@ Then (v18, E15) `CR32_database_stays_fast`, with the same default implementer. I
 real data: the app opens (the migration runs) and shows the Sessions page as before; the log then has `db.size` and
 `db.cleared`; a working session with previews and a publish leaves no `store.slow … scope=job_claim` line; a held or
 failed publish from before still resumes.
+Then (v19, E16) `CR33_published_not_drawn`, with the same default implementer. Its try-out is on the work Mac with its
+real data: a restart leaves published sessions undrawn (one `illustrator.skipped … reason=published` line each, no new
+"Changed after publishing" mark); Draw on a published session's card gives "Changed after publishing · New dimension
+drawing"; a width changed on a published drawing gives "Dimension drawing redrawn"; an unpublished session is drawn on
+its own as before.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over
