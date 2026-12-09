@@ -233,6 +233,10 @@ Reads are the other half of the instant standard: actions show at the tap (above
   removes `human` points (DI2.7); a needs-check drawing becomes sendable only by Approve.
 - Two lines of a view never share a side and row; the drawing stacks older rows outward. A move onto an occupied
   place is refused instead of replacing either line.
+- **A published session is never drawn on its own** (E16, book `08D` §18 rule 1; CR33 PD1): automatic illustrator work
+  (the start-up scan, a photo's arrival, the quiet timer, a line change's `place` run) never starts a run for a session
+  with `published_at` set; only a person's Draw, Redraw, Send back, tap the piece or Use other attempt does. The no-call
+  line and value redraws (and Place points) go on.
 
 ## Stack and boundaries (`CLAUDE.md`; book `11`; master plan §6.1)
 - The reusable dimension illustrator engine (`crates/illustrate`) knows no Session Manager type and depends on no `psm-*` crate (HD7, book `08D`).

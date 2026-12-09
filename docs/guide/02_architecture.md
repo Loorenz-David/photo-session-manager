@@ -780,8 +780,9 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
    key's file list (link ids in frozen order) beside the damage report only when it differs from
    `file_list_readback`, and verifies through that readback; an empty frozen list writes nothing. A key not
    mapped in the shop skips the drawings and the done notification adds "Dimension drawings were not
-   published: <health sentence>". A new `webp_sha` on a published session records one A10 change (kind
-   `app`) in `research::store::put_illustration` (PB.6).
+   published: <health sentence>". A new `webp_sha` on a published session records one A10 change in
+   `research::store::put_illustration` (PB.6, CR33 PD2): kind `drawing` for a run's delivery
+   (`DrawingChange::Delivered`), `drawing_redrawn` for a no-call redraw (`DrawingChange::Redrawn`); never `app`.
 3. Waiting: a Capture One "not ready" error (`mechanisms/backoff.rs::editor_wait`) requeues with
    backoff 1/2/4/8 s then 15 s, label "Waiting for Capture One…", gives up after 10 min with a plain
    sentence. `publish_cancel` stops after the request in flight; `publish_activity` feeds the popover.

@@ -13,7 +13,7 @@ import { keepPublished } from '@/services/sessions';
 
 afterEach(cleanup);
 
-const none = { new_photos: 0, editor_edits: 0, app_edits: false, unrecorded: false };
+const none = { new_photos: 0, editor_edits: 0, new_drawings: 0, drawings_redrawn: false, app_edits: false, unrecorded: false };
 
 describe('A10: a published session that changed since says why', () => {
   it('names each reason in words', () => {

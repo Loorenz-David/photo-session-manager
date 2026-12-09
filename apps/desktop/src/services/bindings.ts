@@ -2863,6 +2863,10 @@ export type PublishActivityDto_Serialize = {
 export type PublishedChangesResponse = {
 	new_photos: number,
 	editor_edits: number,
+	/**  PD3 (CR33): dimension drawings a run delivered since the publish. */
+	new_drawings: number,
+	/**  PD3 (CR33): a dimension drawing was redrawn without a call since the publish. */
+	drawings_redrawn: boolean,
 	app_edits: boolean,
 	unrecorded: boolean,
 };

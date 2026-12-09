@@ -9,6 +9,11 @@ export function changeReasons(changes: PublishedChanges): string[] {
   if (changes.editor_edits > 0) {
     reasons.push(changes.editor_edits === 1 ? '1 photo edited in Capture One' : `${changes.editor_edits} photos edited in Capture One`);
   }
+  // PD3 (CR33): a drawing's own reasons, before "edited in the app" (book 08D §18 rule 2).
+  if (changes.new_drawings > 0) {
+    reasons.push(changes.new_drawings === 1 ? 'New dimension drawing' : `${changes.new_drawings} new dimension drawings`);
+  }
+  if (changes.drawings_redrawn) reasons.push('Dimension drawing redrawn');
   if (changes.app_edits) reasons.push('edited in the app');
   if (reasons.length === 0) reasons.push(changes.unrecorded ? 'changed before this version noted why' : 'changed');
   return reasons;
