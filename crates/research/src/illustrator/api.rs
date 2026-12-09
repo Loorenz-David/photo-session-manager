@@ -39,6 +39,9 @@ pub struct IllustrationCard {
     pub style_note: Option<String>,
     /// IC4 (TP3): the valid tap on the source photo (0..1 of the whole, unturned preview).
     pub piece_tap: Option<(f64, f64)>,
+    /// LC7 (e): one text per repeated-parts line of the view whose list has entries,
+    /// `<dimension name>: 50 cm, 50 cm` (entries in order); none otherwise.
+    pub captions: Vec<String>,
 }
 
 /// The strip of one session (IS1). No card: the strip is not shown.

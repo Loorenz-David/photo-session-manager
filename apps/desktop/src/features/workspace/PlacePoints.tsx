@@ -33,6 +33,8 @@ function drawn(line: PlaceLine, ends: Ends): { x1: number; y1: number; x2: numbe
     ? { x1: ends.a.x, y1: ends.a.y, x2: ends.a.x, y2: ends.b.y }
     : { x1: ends.a.x, y1: ends.a.y, x2: ends.b.x, y2: ends.a.y };
 }
+/** One entry of the list: a line, or one part of a repeated-parts line (LC7 (b)). */
+const keyOf = (line: PlaceLine) => (line.part ? `${line.line_id}:${line.part}` : String(line.line_id));
 const same = (one: Point | null, other: Point | null) => one === other || (one !== null && other !== null && one.x === other.x && one.y === other.y);
 const NUDGE: Record<string, [number, number]> = { ArrowLeft: [-0.005, 0], ArrowRight: [0.005, 0], ArrowUp: [0, -0.005], ArrowDown: [0, 0.005] };
 
@@ -57,9 +59,9 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
   // CR30 (QC2): the drawing's points key, shown at once when kept and read at each open (the engine moves them).
   const pointsQuery = useWindowQuery({ ...reads.points(id), refetchOnMount: 'always' });
   const view: PlaceView | null = pointsQuery.data ?? null;
-  const [draft, setDraft] = useState<Record<number, Ends>>({});
-  /** The picked line: on open the first unplaced line, else the first line (PP2). */
-  const [chosen, setPicked] = useState<number | null>(null);
+  const [draft, setDraft] = useState<Record<string, Ends>>({});
+  /** The picked line (or part): on open the first unplaced line, else the first line (PP2). */
+  const [chosen, setPicked] = useState<string | null>(null);
   /** The end the next click places; until one is clicked, the line's first missing end. */
   const [clicked, setClicked] = useState<End | null>(null);
   const [showing, setShowing] = useState<'drawing' | 'photo'>('drawing');
@@ -72,15 +74,16 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
   // PP2: until a line is picked, the first unplaced line of the points as they first came (else the first line).
   const firstView = useRef<PlaceView | null>(null);
   if (firstView.current === null && view) firstView.current = view;
-  const picked = chosen ?? (firstView.current ? (firstView.current.lines.find(line => !line.a || !line.b) ?? firstView.current.lines[0])?.line_id ?? null : null);
+  const first = firstView.current ? (firstView.current.lines.find(line => !line.a || !line.b) ?? firstView.current.lines[0]) : undefined;
+  const picked = chosen ?? (first ? keyOf(first) : null);
   const readError = pointsQuery.error;
   useEffect(() => {
     if (readError) setError(readError instanceof Error ? readError.message : (readError as { message?: string }).message ?? String(readError));
   }, [readError]);
 
   const lines = view?.lines ?? [];
-  const endsOf = (shown: PlaceLine): Ends => draft[shown.line_id] ?? { a: shown.a, b: shown.b };
-  const line = lines.find(shown => shown.line_id === picked);
+  const endsOf = (shown: PlaceLine): Ends => draft[keyOf(shown)] ?? { a: shown.a, b: shown.b };
+  const line = lines.find(shown => keyOf(shown) === picked);
   const ends: Ends = line ? endsOf(line) : { a: null, b: null };
   const next: End = clicked ?? (ends.a && !ends.b ? 'b' : 'a');
   const state = useRef({ line, ends, view });
@@ -89,7 +92,8 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
   const setEnd = useCallback((end: End, point: Point) => {
     const { line: current, ends: now } = state.current;
     if (!current) return;
-    setDraft(all => ({ ...all, [current.line_id]: { ...now, ...all[current.line_id], [end]: point } }));
+    const key = keyOf(current);
+    setDraft(all => ({ ...all, [key]: { ...now, ...all[key], [end]: point } }));
   }, []);
   const at = useCallback((clientX: number, clientY: number): Point | null => {
     const node = surface.current;
@@ -121,7 +125,7 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
     return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); window.removeEventListener('keydown', onKey, true); };
   }, [at, setEnd]);
 
-  const pick = (lineId: number) => { setPicked(lineId); setClicked(null); };
+  const pick = (key: string) => { setPicked(key); setClicked(null); };
   const onSurfaceClick = (event: ReactMouseEvent) => {
     if (dragged.current) { dragged.current = false; return; }
     if ((event.target as HTMLElement).closest('.place-handle')) return;
@@ -136,9 +140,11 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
     setError(null);
     try {
       for (const stored of view.lines) {
-        const moved = draft[stored.line_id];
+        const moved = draft[keyOf(stored)];
         if (!moved || !moved.a || !moved.b || (same(moved.a, stored.a) && same(moved.b, stored.b))) continue;
-        await illustrationPointsSet(id, stored.line_id, moved.a, moved.b);
+        // LC8 (c): a part's points name the part.
+        if (stored.part) await illustrationPointsSet(id, stored.line_id, stored.part, moved.a, moved.b);
+        else await illustrationPointsSet(id, stored.line_id, moved.a, moved.b);
       }
       // QC7: the stored points changed; the key is read at the next open.
       void windowClient().invalidateQueries({ queryKey: qk.points(id), exact: true, refetchType: 'none' });
@@ -153,8 +159,10 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
     setBusy(true);
     setError(null);
     try {
-      await illustrationPointsReset(id, line.line_id);
-      setDraft(({ [line.line_id]: _gone, ...rest }) => rest);
+      if (line.part) await illustrationPointsReset(id, line.line_id, line.part);
+      else await illustrationPointsReset(id, line.line_id);
+      const key = keyOf(line);
+      setDraft(({ [key]: _gone, ...rest }) => rest);
       setClicked(null);
       // QC7: the reset changed the stored points: read again now (shown).
       await windowClient().invalidateQueries({ queryKey: qk.points(id), exact: true, refetchType: 'active' });
@@ -175,7 +183,7 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
             {lines.map(shown => {
               const now = endsOf(shown);
               return (
-                <button key={shown.line_id} type="button" aria-pressed={shown.line_id === picked} onClick={() => pick(shown.line_id)}>
+                <button key={keyOf(shown)} type="button" aria-pressed={keyOf(shown) === picked} onClick={() => pick(keyOf(shown))}>
                   {now.a && now.b ? shown.name : `${shown.name} · not placed`}
                 </button>
               );
@@ -196,16 +204,16 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
           <div ref={surface} className="place-surface" hidden={photo} style={{ aspectRatio: `${view.width} / ${view.height}` }} onClick={onSurfaceClick}>
             <img src={illustrationUrl(view.drawing_path)} alt={`${card.name} drawing`} draggable={false} />
             <svg className="place-lines" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
-              {lines.filter(shown => shown.line_id !== picked).map(shown => {
+              {lines.filter(shown => keyOf(shown) !== picked).map(shown => {
                 const other = drawn(shown, endsOf(shown));
-                return other && <line key={shown.line_id} className="place-line-other" data-testid="place-line-other" x1={other.x1} y1={other.y1} x2={other.x2} y2={other.y2} />;
+                return other && <line key={keyOf(shown)} className="place-line-other" data-testid="place-line-other" x1={other.x1} y1={other.y1} x2={other.x2} y2={other.y2} />;
               })}
               {segment && <line data-testid="place-line" data-picked x1={segment.x1} y1={segment.y1} x2={segment.x2} y2={segment.y2} />}
             </svg>
             {line && (['a', 'b'] as const).map((end, order) => {
               const point = ends[end];
               return point && (
-                <button key={end} type="button" className="place-handle" data-end={end} data-next={next === end || undefined} aria-label={`End ${order + 1} of ${line.name}`}
+                <button key={end} type="button" className="place-handle" data-end={end} data-next={next === end || undefined} aria-label={line.part ? `${line.name} · ${order === 0 ? 'start' : 'end'}` : `End ${order + 1} of ${line.name}`}
                   style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }}
                   onMouseDown={event => { event.preventDefault(); event.currentTarget.focus(); dragging.current = end; dragged.current = false; }} />
               );

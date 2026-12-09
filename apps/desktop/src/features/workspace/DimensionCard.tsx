@@ -131,6 +131,8 @@ export function DimensionCard({ card, handlers, onOpen }: { card: IllustrationCa
           </svg>
         )}
       </button>
+      {/* LC7 (e): a repeated-parts line's entries, in order, under the drawing. */}
+      {(card.captions ?? []).map(caption => <p key={caption} className="dimension-card-caption">{caption}</p>)}
       <header className="dimension-card-head">
         <strong>{card.name}</strong>
         <DimensionPill card={card} />

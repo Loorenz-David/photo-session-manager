@@ -575,6 +575,21 @@ impl ResearchService {
             .filter_map(|r| job_of(r).map(|j| j.photo_id))
             .collect();
         let files = self.illustration_files();
+        // LC7 (e): the values of now of every line's field, and each field's label.
+        let keys: Vec<String> = guide
+            .lines
+            .iter()
+            .filter_map(|l| place::line_key(&guide, l))
+            .collect();
+        let values = self
+            .store
+            .research_transaction(|tx| place::values_now(tx, item_id, &keys))?;
+        let labels: HashMap<String, String> =
+            psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref())
+                .fields()?
+                .into_iter()
+                .map(|f| (f.key, f.label))
+                .collect();
         let mut cards = Vec::new();
         for view in &guide.views {
             let container = view
@@ -634,6 +649,7 @@ impl ResearchService {
                     .filter(|d| d.source == DrawingSource::Code)
                     .and_then(|d| d.reason.clone()),
                 piece_tap: photo.and_then(|p| taps.get(&p).copied()),
+                captions: captions(&guide, &lines, &values, &labels),
             });
         }
         Ok(IllustrationsView {
@@ -1274,6 +1290,39 @@ impl ResearchService {
         }
         self.render_to_file(&place::webp(&drawing, &drawn, false))
     }
+}
+
+/// LC7 (e): the strip's caption of each parts line of a view whose list has entries: the
+/// dimension's shown name (its label, else its field's), then each entry in centimetres.
+fn captions(
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    values: &place::ValuesSnapshot,
+    labels: &HashMap<String, String>,
+) -> Vec<String> {
+    lines
+        .iter()
+        .filter(|l| matches!(place::line_spec(l).rule, Rule::Parts { .. }))
+        .filter_map(|line| {
+            let dimension = guide
+                .dimensions
+                .iter()
+                .find(|d| d.id == line.dimension_id)?;
+            let entries =
+                psm_core::mechanisms::lengths::entries_cm(values.get(&dimension.attribute_key)?);
+            if entries.is_empty() {
+                return None;
+            }
+            let name = dimension.label.clone().unwrap_or_else(|| {
+                labels
+                    .get(&dimension.attribute_key)
+                    .cloned()
+                    .unwrap_or_else(|| dimension.attribute_key.clone())
+            });
+            let shown: Vec<String> = entries.iter().filter_map(|e| place::cm_text(*e)).collect();
+            Some(format!("{name}: {}", shown.join(", ")))
+        })
+        .collect()
 }
 
 /// A line's name on the card: the dimension's label, else its field key.

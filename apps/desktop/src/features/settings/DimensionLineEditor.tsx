@@ -15,11 +15,14 @@ type Pick = 'outermost' | 'widest' | { nth: number };
 type SpotEnd = { spot: string } | 'floor';
 /** A line's rule as the guide stores it (master plan illustrator §5 DI2.1). */
 export type LineSpec = {
-  rule: 'extent' | 'gap' | 'spots';
+  rule: 'extent' | 'gap' | 'spots' | 'parts';
   at?: number;
   pick?: Pick;
   a?: SpotEnd;
   b?: SpotEnd;
+  /** LC6 (a): a repeated-parts line's part name and whether its total is drawn. */
+  part?: string;
+  total?: boolean;
   side: Side;
   row: number;
   direction: Direction;
@@ -47,13 +50,21 @@ const ORIGINAL_OPS: LineOps = {
   remove: line => dimensionGuideLineRemove(line.id),
 };
 const MARK_WORDS: Partial<Record<GuideMark, string>> = { changed: 'Changed', added: 'Added', left_out: 'Left out' };
-type Field = 'rule' | 'gap' | 'ends' | 'side' | 'direction';
+type Field = 'rule' | 'gap' | 'ends' | 'side' | 'direction' | 'part';
 
 const RULES: { id: LineSpec['rule']; label: string }[] = [
   { id: 'extent', label: 'Outer edges' },
   { id: 'gap', label: 'Gap' },
   { id: 'spots', label: 'Named spot' },
 ];
+/** LC8 (b): a list field's one rule. */
+const PARTS_RULES: { id: LineSpec['rule']; label: string }[] = [{ id: 'parts', label: 'Repeated parts' }];
+
+/** LC6 (b): a list dimension's part name from its shown name: lower-cased, one trailing "s" dropped. */
+export function partNameOf(name: string): string {
+  const lower = name.trim().toLowerCase();
+  return (lower.endsWith('s') ? lower.slice(0, -1) : lower).slice(0, 40);
+}
 const SIDES: { id: Side; label: string }[] = [
   { id: 'top', label: 'Top' }, { id: 'bottom', label: 'Bottom' }, { id: 'left', label: 'Left' }, { id: 'right', label: 'Right' },
 ];
@@ -76,6 +87,7 @@ export function parseSpec(text: string): LineSpec {
 /** What the list says under a line's name: "Outer edges · bottom · row 1" (rows shown from 1). */
 export function lineSummary(spec: LineSpec): string {
   if (spec.rule === 'spots') return `Named spot · ${spec.direction}`;
+  if (spec.rule === 'parts') return `Repeated parts · ${spec.part ?? ''} · ${spec.side} · row ${spec.row + 1}${spec.total ? ' · total' : ''}`;
   return `${spec.rule === 'gap' ? 'Gap' : 'Outer edges'} · ${spec.side} · row ${spec.row + 1}`;
 }
 
@@ -97,11 +109,13 @@ function failure(error: unknown): string {
   return (error as { code?: string }).code === 'invalid_value' ? `Invalid value: ${text}` : text;
 }
 
+type Segment = { x1: number; y1: number; x2: number; y2: number };
+
 /** Where a rule sits on the example's box, schematically (the editor shows rules, not measurements). */
-function schematic(spec: LineSpec): { x1: number; y1: number; x2: number; y2: number } {
+function schematic(spec: LineSpec, span?: [number, number]): Segment {
   const out = 84 + spec.row * 5;
   const near = 16 - spec.row * 5;
-  const [from, to] = spec.rule === 'gap' ? [32, 68] : spec.rule === 'spots' ? [28, 72] : [20, 80];
+  const [from, to] = span ?? (spec.rule === 'gap' ? [32, 68] : spec.rule === 'spots' ? [28, 72] : [20, 80]);
   const tilt = spec.rule === 'spots' && spec.direction === 'aligned' ? 5 : 0;
   switch (spec.side) {
     case 'top': return { x1: from, y1: near + tilt, x2: to, y2: near - tilt };
@@ -111,13 +125,22 @@ function schematic(spec: LineSpec): { x1: number; y1: number; x2: number; y2: nu
   }
 }
 
+/** LC8 (b): a repeated-parts line drawn as three segments on its side, and its total one row further out when on. */
+function partsSchematic(spec: LineSpec): { segments: Segment[]; total: Segment | null } {
+  const spans: [number, number][] = [[20, 38], [41, 59], [62, 80]];
+  return {
+    segments: spans.map(span => schematic(spec, span)),
+    total: spec.total ? schematic({ ...spec, row: spec.row + 1 }, [20, 80]) : null,
+  };
+}
+
 /**
  * The line editor of one view (08D §5.1, §5.3; design page §5): the example picture with the view's lines, the list
  * of lines, and the form of the selected line. Each change is one `dimension_guide_line_set` and the guide it answers
  * is what is shown. The example is the template shot's example photo, else the view's kept reference drawing (its
  * kept lines, no numbers), else a plain placeholder.
  */
-export function DimensionLineEditor({ guide, view, shot, examplePath, hasReference, nameOf, onSaved, aside, ops = ORIGINAL_OPS }: {
+export function DimensionLineEditor({ guide, view, shot, examplePath, hasReference, nameOf, isList = () => false, onSaved, aside, ops = ORIGINAL_OPS }: {
   guide: DimensionGuide;
   view: GuideView;
   /** The source shot's number in the template, or null when the view has no shot. */
@@ -125,6 +148,8 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
   examplePath: string | null;
   hasReference: boolean;
   nameOf: (dimensionId: number) => string;
+  /** LC8 (b): whether the dimension shows a list field (its lines are repeated parts). */
+  isList?: (dimensionId: number) => boolean;
   onSaved: (guide: DimensionGuide) => void;
   aside?: ReactNode;
   ops?: LineOps;
@@ -158,7 +183,9 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
   }, [showReference, view.id, selected?.id]);
 
   const save = async (dimensionId: number, next: LineSpec, field: Field): Promise<DimensionGuide | null> => {
-    const clean: LineSpec = next.rule === 'extent'
+    const clean: LineSpec = next.rule === 'parts'
+      ? { rule: 'parts', part: next.part ?? '', total: next.total ?? false, side: next.side, row: next.row, direction: 'straight', flip: false }
+      : next.rule === 'extent'
       ? { rule: 'extent', side: next.side, row: next.row, direction: 'straight', flip: false }
       : next.rule === 'gap'
         ? { rule: 'gap', at: next.at ?? DEFAULT_GAP_AT, pick: next.pick ?? 'outermost', side: next.side, row: next.row, direction: 'straight', flip: false }
@@ -217,8 +244,17 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
         {!showReference && (
           <svg className="guide-example-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
             {lines.map(line => {
-              const at = schematic(parseSpec(line.spec));
-              return <line key={line.id} data-testid={`example-line-${line.id}`} data-selected={line.id === selected?.id ? 'true' : 'false'} vectorEffect="non-scaling-stroke" {...at} />;
+              const shownSpec = parseSpec(line.spec);
+              const chosen = line.id === selected?.id ? 'true' : 'false';
+              if (shownSpec.rule === 'parts') {
+                const { segments, total } = partsSchematic(shownSpec);
+                return <g key={line.id} data-testid={`example-line-${line.id}`} data-selected={chosen}>
+                  {segments.map((at, index) => <line key={index} data-testid="guide-part-segment" vectorEffect="non-scaling-stroke" {...at} />)}
+                  {total && <line data-testid="guide-part-total" vectorEffect="non-scaling-stroke" {...total} />}
+                </g>;
+              }
+              const at = schematic(shownSpec);
+              return <line key={line.id} data-testid={`example-line-${line.id}`} data-selected={chosen} vectorEffect="non-scaling-stroke" {...at} />;
             })}
           </svg>
         )}
@@ -273,7 +309,11 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
             <div className="guide-field">
               <label id="guide-placed-by">Placed by</label>
               <div className="guide-segment" role="group" aria-labelledby="guide-placed-by">
-                {RULES.map(rule => <button key={rule.id} type="button" aria-pressed={shownRule === rule.id} onClick={() => {
+                {(isList(selected.dimension_id) ? PARTS_RULES : RULES).map(rule => <button key={rule.id} type="button" aria-pressed={shownRule === rule.id} onClick={() => {
+                  if (rule.id === 'parts') {
+                    if (spec.rule !== 'parts') patch({ rule: 'parts', part: partNameOf(nameOf(selected.dimension_id)), total: false }, 'rule');
+                    return;
+                  }
                   if (rule.id === 'spots') {
                     if (spec.rule !== 'spots') { setDrafting(true); setEnds({ a: endDraft(undefined), b: endDraft(undefined) }); setError(null); }
                     return;
@@ -284,6 +324,17 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
               </div>
               {fieldError('rule')}
             </div>
+            {shownRule === 'parts' && <>
+              <div className="guide-field">
+                <label htmlFor="guide-part-name">Part name</label>
+                <Input id="guide-part-name" key={`part-${selected.id}-${spec.part}`} maxLength={40} defaultValue={spec.part ?? ''}
+                  onBlur={event => { const part = event.target.value.trim(); if (part !== spec.part) patch({ part }, 'part'); }}
+                  onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+                <label className="guide-floor"><input type="checkbox" aria-label="Show the total" checked={spec.total ?? false}
+                  onChange={event => patch({ total: event.target.checked }, 'part')} /> Show the total</label>
+                {fieldError('part')}
+              </div>
+            </>}
             {shownRule === 'gap' && (
               <div className="guide-field">
                 <label htmlFor="guide-gap-height">Gap height</label>

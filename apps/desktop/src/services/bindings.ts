@@ -1789,6 +1789,11 @@ export type IllustrationCardDto_Deserialize = {
 	 *  absent when there is none.
 	 */
 	piece_tap?: PointDto | null,
+	/**
+	 *  LC7 (e): `Extensions: 50 cm, 50 cm` per repeated-parts line with entries, in order;
+	 *  absent when there is none.
+	 */
+	captions?: string[],
 };
 
 /**  One card of the strip (IS1). */
@@ -1822,6 +1827,11 @@ export type IllustrationCardDto_Serialize = {
 	 *  absent when there is none.
 	 */
 	piece_tap?: PointDto,
+	/**
+	 *  LC7 (e): `Extensions: 50 cm, 50 cm` per repeated-parts line with entries, in order;
+	 *  absent when there is none.
+	 */
+	captions?: string[],
 };
 
 /**  The strip of one session (IS1): no card, no strip. */

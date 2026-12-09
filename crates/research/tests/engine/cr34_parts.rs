@@ -633,3 +633,28 @@ fn cr34_c18d_a_count_change_on_a_published_session_is_skipped() {
         "{log}"
     );
 }
+
+// ---- C21 (CR34·U4): the strip's captions -----------------------------------------------------
+
+fn captions(s: &Ill, view: i64) -> Vec<String> {
+    s.h.service
+        .illustrations_list(s.h.session_id)
+        .unwrap()
+        .cards
+        .into_iter()
+        .find(|c| c.view_id == view)
+        .unwrap()
+        .captions
+}
+
+#[test]
+fn cr34_c21a_the_cards_captions() {
+    let s = tables(json!(["50", "50"]), false, Some(parts(2)));
+    assert_eq!(captions(&s, s.front), ["Extensions: 50 cm, 50 cm"]);
+    assert!(
+        captions(&s, s.side).is_empty(),
+        "a view without a parts line"
+    );
+    let s = tables(json!([]), false, Some(parts(2)));
+    assert!(captions(&s, s.front).is_empty(), "no entries");
+}

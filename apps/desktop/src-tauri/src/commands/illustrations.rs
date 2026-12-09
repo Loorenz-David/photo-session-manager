@@ -78,6 +78,11 @@ pub struct IllustrationCardDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub piece_tap: Option<PointDto>,
+    /// LC7 (e): `Extensions: 50 cm, 50 cm` per repeated-parts line with entries, in order;
+    /// absent when there is none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[specta(optional)]
+    pub captions: Vec<String>,
 }
 
 impl From<IllustrationCard> for IllustrationCardDto {
@@ -99,6 +104,7 @@ impl From<IllustrationCard> for IllustrationCardDto {
             source_photo_id: c.source_photo_id,
             style_note: c.style_note,
             piece_tap: c.piece_tap.map(|(x, y)| PointDto { x, y }),
+            captions: c.captions,
         }
     }
 }

@@ -473,6 +473,7 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
                 examplePath={shotOf(selected.container_id)?.example_path ?? null}
                 hasReference={reference !== null}
                 nameOf={id => { const dimension = shown.dimensions.find(d => d.id === id) ?? setView?.left_out.dimensions.find(d => d.id === id); return dimension ? dimensionName(dimension, fields) : 'Removed dimension'; }}
+                isList={id => { const dimension = shown.dimensions.find(d => d.id === id); return fields.find(field => field.key === dimension?.attribute_key)?.core_type === 'decimal_list'; }}
                 onSaved={next => { if (setId === null) setGuide(next); setSaved(true); setError(null); }}
                 ops={lineOps}
                 aside={setId === null ? <ReferenceDrawing view={selected} keptAt={reference?.kept_at ?? null} version={reference?.drawing_sha ?? null}

@@ -45,12 +45,15 @@ export async function illustrationCancelSource(sessionId: number, photoId: numbe
 export async function illustrationUseOther(id: number): Promise<void> {
   unwrap(await commands.illustrationUseOther(id));
 }
-/** LC7 (a): `part` (1-based) names one part of a repeated-parts line; `null` for any other line. */
-export async function illustrationPointsSet(id: number, lineId: number, a: Point, b: Point, part: number | null = null): Promise<void> {
-  unwrap(await commands.illustrationPointsSet(id, lineId, part, a, b));
+/** The photographer's points of a line; LC7 (a), LC8 (c): of part `part` (1-based) of a repeated-parts line. */
+export async function illustrationPointsSet(id: number, lineId: number, part: number, a: Point, b: Point): Promise<void>;
+export async function illustrationPointsSet(id: number, lineId: number, a: Point, b: Point): Promise<void>;
+export async function illustrationPointsSet(id: number, lineId: number, first: number | Point, second: Point, third?: Point): Promise<void> {
+  if (typeof first === 'number') unwrap(await commands.illustrationPointsSet(id, lineId, first, second, third!));
+  else unwrap(await commands.illustrationPointsSet(id, lineId, null, first, second));
 }
-export async function illustrationPointsReset(id: number, lineId: number, part: number | null = null): Promise<void> {
-  unwrap(await commands.illustrationPointsReset(id, lineId, part));
+export async function illustrationPointsReset(id: number, lineId: number, part?: number): Promise<void> {
+  unwrap(await commands.illustrationPointsReset(id, lineId, part ?? null));
 }
 /** ID3 (08D §7.2): the drawing layer alone and the view's lines, in the frame `illustrationPointsSet` takes. */
 export async function illustrationPointsGet(id: number): Promise<PlaceView> {
