@@ -126,7 +126,14 @@ impl ResearchService {
                 row.view_id,
                 &place::lines_snapshot(lines),
             )?;
-            place::store_export_shape(tx.conn(), row.session_id, row.view_id, shape)
+            place::store_export_shape(tx.conn(), row.session_id, row.view_id, shape)?;
+            // LA6 (f): the layout this WebP was composed with.
+            place::store_layout_version(
+                tx.conn(),
+                row.session_id,
+                row.view_id,
+                place::LAYOUT_VERSION,
+            )
         })?;
         if let Some(old) = old_webp.filter(|old| row.webp_sha.as_deref() != Some(old.as_str())) {
             self.forget_files(&[old])?;
@@ -435,7 +442,15 @@ impl ResearchService {
                 .collect();
             let cleared =
                 place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
-            let mut placed = place::placements_from_geometry(&row.geometry, &lines);
+            // LA6 (g): a line without stored geometry (a sum line the update added) by its rule.
+            let mut placed = place::settled_placements(
+                &row.geometry,
+                &cleared.silhouette,
+                guide,
+                &lines,
+                &human,
+                &now,
+            );
             if !recounted.is_empty() {
                 let ask = recounted.iter().any(|l| {
                     let m = place::part_count(guide, l, &now);
@@ -526,20 +541,37 @@ impl ResearchService {
             if self.lines_differ(&row, &lines)? {
                 continue;
             }
-            let stored = self.store.research_transaction(|tx| {
-                place::stored_export_shape(tx.conn(), session_id, row.view_id)
+            let (stored, layout) = self.store.research_transaction(|tx| {
+                Ok((
+                    place::stored_export_shape(tx.conn(), session_id, row.view_id)?,
+                    place::stored_layout_version(tx.conn(), session_id, row.view_id)?,
+                ))
             })?;
-            if stored == Some(shape) {
+            // LA6 (g)-(h): also a drawing composed in an older layout, once.
+            let reason = if stored != Some(shape) {
+                "shape"
+            } else if layout.unwrap_or(0) < place::LAYOUT_VERSION {
+                "layout"
+            } else {
                 continue;
-            }
+            };
             let attempt = (|| {
                 let cleared = place::cleared_drawing(
                     &self.illustration_files().png_path(&drawing.drawing_sha),
                 )?;
-                let placed = place::placements_from_geometry(&row.geometry, &lines);
+                let human = place::human_points(&row.human_points);
+                let values = self.values_of(&row, guide, &lines)?;
+                let placed = place::settled_placements(
+                    &row.geometry,
+                    &cleared.silhouette,
+                    guide,
+                    &lines,
+                    &human,
+                    &values,
+                );
                 let (redrawn, actual) =
                     self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
-                self.store_redrawn(&redrawn, &lines, actual, row.webp_sha.clone(), "shape")
+                self.store_redrawn(&redrawn, &lines, actual, row.webp_sha.clone(), reason)
             })();
             match attempt {
                 Ok(()) => changed = true,
@@ -1052,8 +1084,16 @@ impl ResearchService {
                 (y / f64::from(height.max(1))).clamp(0.0, 1.0),
             )
         };
-        let placed = place::placements_from_geometry(&row.geometry, &lines);
         let values = self.values_of(&row, &guide, &lines)?;
+        // LA6 (g): a line without stored geometry is shown where its rule puts it (no call).
+        let placed = place::settled_placements(
+            &row.geometry,
+            &cleared.silhouette,
+            &guide,
+            &lines,
+            &place::human_points(&row.human_points),
+            &values,
+        );
         let labels: HashMap<String, String> =
             psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref())
                 .fields()?

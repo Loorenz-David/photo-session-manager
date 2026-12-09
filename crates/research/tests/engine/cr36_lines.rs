@@ -391,3 +391,216 @@ fn cr36_c13b_unplaced_sum_name() {
     s.draw();
     assert!(card(&s).unplaced.contains(&"Width + Height".to_string()));
 }
+
+// ---- CR36·U5 (C20–C21): the one recompose of unpublished drawings (LA6 (f)-(h)) ----------------
+
+mod recompose {
+    use crate::{
+        cr34_lengths::{guides, put_json},
+        cr34_parts::{MX, all_calls, drawn, labels, line_of, logged, parts, tables, value_event},
+        id2_runs::{Ill, TYPE},
+    };
+    use psm_core::{
+        domain::illustration::IllustrationState, mechanisms::dimension_guide::SUM_SLOT_BASE,
+    };
+    use psm_research::illustrator::place;
+    use rusqlite::params;
+    use serde_json::json;
+
+    fn publish(s: &Ill) {
+        let (session, now) = (s.h.session_id, s.h.now());
+        s.h.query(|c| {
+            c.execute(
+                "UPDATE sessions SET published_at=?2, published_seq=change_seq WHERE id=?1",
+                params![session, now],
+            )
+            .unwrap()
+        });
+    }
+    fn seq(s: &Ill) -> (i64, i64) {
+        let session = s.h.app.store().session(s.h.session_id).unwrap().session;
+        (session.change_seq, session.published_seq)
+    }
+    fn changes_past(s: &Ill, from: i64) -> Vec<String> {
+        s.h.query(|c| {
+            c.prepare(
+                "SELECT kind FROM session_changes WHERE session_id=?1 AND seq>?2 ORDER BY seq",
+            )
+            .unwrap()
+            .query_map(params![s.h.session_id, from], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+        })
+    }
+    fn all_changes(s: &Ill) -> i64 {
+        s.h.query(|c| {
+            c.query_row(
+                "SELECT COUNT(*) FROM session_changes WHERE session_id=?1",
+                [s.h.session_id],
+                |r| r.get(0),
+            )
+            .unwrap()
+        })
+    }
+    fn layout_version(s: &Ill) -> Option<i64> {
+        let (session, view) = (s.h.session_id, s.front);
+        s.h.query(|c| place::stored_layout_version(c, session, view).unwrap())
+    }
+    /// "Composed before CR36": the row's layout version back to 0, and its WebP one the old layout
+    /// made (the fixture's drawing is composed by today's engine, so a stand-in file of other bytes
+    /// takes the old WebP's place; a recompose then shows as a new `webp_sha`).
+    fn old_layout(s: &Ill) {
+        let (session, view) = (s.h.session_id, s.front);
+        let old = psm_research::illustrator::files::IllustrationFiles::new(&s.h.app.app.paths.root)
+            .put_webp(b"a WebP composed in the layout before CR36")
+            .unwrap();
+        s.h.query(|c| {
+            c.execute(
+                "UPDATE illustrations SET layout_version=0, webp_sha=?3 WHERE session_id=?1 AND view_id=?2",
+                params![session, view, old],
+            )
+            .unwrap()
+        });
+    }
+    /// "Before the update": Extensions' Front line shows its total and the switch's flag is gone.
+    fn old_total(s: &Ill) {
+        let l = line_of(s, MX);
+        s.h.query(|c| {
+            c.execute(
+                "UPDATE dimension_guide_lines SET spec=json_set(spec,'$.total',json('true')) WHERE id=?1",
+                [l],
+            )
+            .unwrap();
+            c.execute("DELETE FROM settings WHERE key='guide_lines_e19'", [])
+                .unwrap()
+        });
+    }
+    /// Front delivered from `tables(["42","50"])` and approved.
+    fn delivered() -> Ill {
+        let s = tables(json!(["42", "50"]), false, Some(parts(2)));
+        let row = s.view(s.front);
+        s.h.service.illustration_approve(row.id).unwrap();
+        assert!(s.view(s.front).approved);
+        s
+    }
+    fn sum_drawn(s: &Ill) -> Option<psm_research::illustrate::layer::DrawnLine> {
+        let id = guides(s)
+            .get(TYPE)
+            .unwrap()
+            .lines
+            .into_iter()
+            .find(|l| l.view_id == s.front && l.dimension_id >= SUM_SLOT_BASE)?
+            .id;
+        drawn(s).into_iter().find(|l| l.spec.id == id.to_string())
+    }
+
+    #[test]
+    fn cr36_c20a_an_unpublished_drawing_is_recomposed_once_with_no_call() {
+        let mut s = delivered();
+        old_layout(&s);
+        let row = s.view(s.front);
+        let (calls, runs, changes, (change_seq, _)) =
+            (all_calls(&s), s.runs().len(), all_changes(&s), seq(&s));
+        let log = logged(|| {
+            s.h.restart();
+            s.h.tick(1_100);
+        });
+        let after = s.view(s.front);
+        assert_ne!(after.webp_sha, row.webp_sha);
+        assert!(after.approved);
+        assert_eq!(after.state, IllustrationState::ToCheck);
+        assert_eq!(s.runs().len(), runs);
+        assert_eq!(all_calls(&s), calls);
+        assert_eq!(all_changes(&s), changes);
+        assert_eq!(seq(&s).0, change_seq);
+        assert_eq!(
+            log.matches(&format!(
+                "illustrator.redrawn illustration={} reason=layout calls=0",
+                row.id
+            ))
+            .count(),
+            1,
+            "{log}"
+        );
+        assert_eq!(layout_version(&s), Some(place::LAYOUT_VERSION));
+        assert_eq!(place::LAYOUT_VERSION, 1);
+    }
+
+    #[test]
+    fn cr36_c20b_a_published_drawing_is_kept() {
+        let mut s = delivered();
+        publish(&s);
+        old_layout(&s);
+        let row = s.view(s.front);
+        let published_seq = seq(&s).1;
+        s.h.restart();
+        s.h.tick(1_100);
+        s.h.tick(1_100);
+        assert_eq!(s.view(s.front).webp_sha, row.webp_sha);
+        assert!(changes_past(&s, published_seq).is_empty());
+    }
+
+    #[test]
+    fn cr36_c20c_idempotent() {
+        let mut s = delivered();
+        old_layout(&s);
+        s.h.restart();
+        s.h.tick(1_100);
+        let sha = s.view(s.front).webp_sha;
+        let log = logged(|| {
+            s.h.restart();
+            s.h.tick(1_100);
+            s.h.tick(1_100);
+        });
+        assert_eq!(s.view(s.front).webp_sha, sha);
+        assert!(!log.contains("reason=layout"), "{log}");
+    }
+
+    #[test]
+    fn cr36_c21a_a_converted_total_is_drawn_as_a_sum_with_no_call() {
+        let mut s = delivered();
+        old_total(&s);
+        old_layout(&s);
+        let (calls, runs, changes) = (all_calls(&s), s.runs().len(), all_changes(&s));
+        s.h.restart();
+        s.h.tick(1_100);
+        let all = drawn(&s);
+        let text = labels(&all);
+        for label in ["42 cm", "50 cm", "92 cm"] {
+            assert!(text.contains(&label.to_string()), "{text:?}");
+        }
+        let sum = sum_drawn(&s).expect("the new sum line is drawn");
+        assert_eq!(sum.label.as_deref(), Some("92 cm"));
+        let ext = line_of(&s, MX).to_string();
+        let segment = all
+            .iter()
+            .find(|l| l.group.as_deref() == Some(ext.as_str()))
+            .unwrap();
+        assert!(sum.spec.row > segment.spec.row);
+        assert!(s.view(s.front).approved);
+        assert_eq!(s.runs().len(), runs);
+        assert_eq!(all_calls(&s), calls);
+        assert_eq!(all_changes(&s), changes);
+    }
+
+    #[test]
+    fn cr36_c21b_a_published_converted_view_then_a_value_change() {
+        let mut s = delivered();
+        publish(&s);
+        old_total(&s);
+        old_layout(&s);
+        let row = s.view(s.front);
+        let calls = all_calls(&s);
+        let published_seq = seq(&s).1;
+        s.h.restart();
+        s.h.tick(1_100);
+        assert_eq!(s.view(s.front).webp_sha, row.webp_sha);
+        put_json(&s, MX, json!(["45", "50"]));
+        value_event(&s);
+        assert!(labels(&drawn(&s)).contains(&"95 cm".to_string()));
+        assert_eq!(sum_drawn(&s).unwrap().label.as_deref(), Some("95 cm"));
+        assert_eq!(all_calls(&s), calls);
+        assert_eq!(changes_past(&s, published_seq), ["drawing_redrawn"]);
+    }
+}

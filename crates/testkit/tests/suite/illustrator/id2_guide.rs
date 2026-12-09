@@ -170,7 +170,8 @@ fn id2_c1a_fresh_and_second_open_keep_six_tables() {
                 "webp_sha",
                 "changed_at",
                 "lines_snapshot",
-                "export_shape"
+                "export_shape",
+                "layout_version"
             ],
         ]
     );

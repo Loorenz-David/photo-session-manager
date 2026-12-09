@@ -327,6 +327,7 @@ fn c1a_open_creates_all_domain_columns() {
                 "changed_at",
                 "lines_snapshot",
                 "export_shape",
+                "layout_version",
             ],
         ),
         // ID4 (`ensure_illustrator_tables`): one row per uploaded drawing version.

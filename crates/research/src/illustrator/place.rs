@@ -171,6 +171,81 @@ pub fn store_export_shape(
     Ok(())
 }
 
+/// LA6 (f) (CR36): the drawn layout a WebP composed now has. Raise it when a change to the drawn
+/// layout must reach unpublished drawings: `redraw_shape` then recomposes each settled drawing of
+/// an unpublished session once, with no call.
+pub const LAYOUT_VERSION: i64 = 1;
+
+/// LA6 (f): the layout version the view's stored WebP was composed with (rows from before read 0).
+pub fn stored_layout_version(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+) -> Result<Option<i64>> {
+    conn.query_row(
+        "SELECT layout_version FROM illustrations WHERE session_id=?1 AND view_id=?2",
+        rusqlite::params![session_id, view_id],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(db)
+}
+
+/// LA6 (f): written with every composed WebP, in the same transaction.
+pub fn store_layout_version(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+    version: i64,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE illustrations SET layout_version=?3 WHERE session_id=?1 AND view_id=?2",
+        rusqlite::params![session_id, view_id, version],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// LA6 (g) (CR36): the placements of a settled drawing with no call: the stored geometry for the
+/// lines that have an entry in it, and the rule (`place_lines` with no model answer, the human
+/// points kept) for the others (a sum line the update added has none).
+pub fn settled_placements(
+    geometry: &str,
+    silhouette: &Mask,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> Vec<(LineSpec, Placed)> {
+    let stored: Json = serde_json::from_str(geometry).unwrap_or(Json::Null);
+    let kept = placements_from(&stored, lines);
+    if lines
+        .iter()
+        .all(|line| !stored[&line_spec(line).id].is_null())
+    {
+        return kept;
+    }
+    let fresh = place_lines(
+        silhouette,
+        guide,
+        lines,
+        &SpotMap::new(),
+        &ModelParts::new(),
+        human,
+        values,
+    );
+    kept.into_iter()
+        .zip(fresh)
+        .map(|(kept, fresh)| {
+            if stored[&kept.0.id].is_null() {
+                fresh
+            } else {
+                kept
+            }
+        })
+        .collect()
+}
+
 /// The field key a line shows.
 pub fn line_key(guide: &DimensionGuide, line: &GuideLine) -> Option<String> {
     guide

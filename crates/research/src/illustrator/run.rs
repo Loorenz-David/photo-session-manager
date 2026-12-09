@@ -866,6 +866,13 @@ impl Runner<'_> {
                         &place::lines_snapshot(&place::view_lines(guide, row.view_id)),
                     )?;
                     place::store_export_shape(conn, row.session_id, row.view_id, shape)?;
+                    // LA6 (f): the layout this WebP was composed with.
+                    place::store_layout_version(
+                        conn,
+                        row.session_id,
+                        row.view_id,
+                        place::LAYOUT_VERSION,
+                    )?;
                 }
             }
             store::insert_output(

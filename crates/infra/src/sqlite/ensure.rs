@@ -1,6 +1,12 @@
 //! App-owned research columns, installed after the numbered migrations on every open.
 
-use rusqlite::Connection;
+use std::collections::BTreeSet;
+
+use psm_core::{
+    domain::dimension_guide::{GuideLineSpec, LinePlacement, LineRule},
+    mechanisms::dimension_guide::SUM_SLOT_BASE,
+};
+use rusqlite::{Connection, OptionalExtension, params};
 
 fn has_column(conn: &Connection, table: &str, column: &str) -> rusqlite::Result<bool> {
     let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
@@ -194,6 +200,301 @@ pub fn ensure_guide_set_tables(conn: &Connection) -> rusqlite::Result<()> {
             [],
         )?;
     }
+    // LA6 (f) (CR36): the layout a stored WebP was composed with; rows from before read 0.
+    if !has_column(conn, "illustrations", "layout_version")? {
+        conn.execute(
+            "ALTER TABLE illustrations ADD COLUMN layout_version INTEGER NOT NULL DEFAULT 0",
+            [],
+        )?;
+    }
+    Ok(())
+}
+
+/// LA6 (d): the flag of the once-only switch below.
+const LINES_SWITCHED_FLAG: &str = "guide_lines_e19";
+
+fn parsed_spec(text: &str) -> rusqlite::Result<GuideLineSpec> {
+    serde_json::from_str(text).map_err(|e| {
+        rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e))
+    })
+}
+
+fn spec_text(spec: &GuideLineSpec) -> rusqlite::Result<String> {
+    serde_json::to_string(spec).map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))
+}
+
+fn shows_total(spec: &GuideLineSpec) -> bool {
+    matches!(spec.rule, LineRule::Parts { total: true, .. })
+}
+
+/// LA3 (a): the next sum slot of a view, over the Original and every set (`SUM_SLOT_BASE` first).
+fn next_sum_slot(tx: &Connection, view_id: i64) -> rusqlite::Result<i64> {
+    let largest: Option<i64> = tx.query_row(
+        "SELECT MAX(dimension_id) FROM (
+            SELECT dimension_id FROM dimension_guide_lines WHERE view_id=?1 AND dimension_id>=?2
+            UNION ALL
+            SELECT dimension_id FROM dimension_guide_set_lines WHERE view_id=?1 AND dimension_id>=?2)",
+        params![view_id, SUM_SLOT_BASE],
+        |r| r.get(0),
+    )?;
+    Ok(largest.map_or(SUM_SLOT_BASE, |slot| slot + 1))
+}
+
+/// The specs of a view's lines: the Original's, or a set's effective ones (`set_id`): the
+/// Original's it does not leave out (its line changes applied) and its own.
+fn view_specs(
+    tx: &Connection,
+    set_id: Option<i64>,
+    view_id: i64,
+) -> rusqlite::Result<Vec<GuideLineSpec>> {
+    let mut stmt =
+        tx.prepare("SELECT id,dimension_id,spec FROM dimension_guide_lines WHERE view_id=?1")?;
+    let originals = stmt
+        .query_map([view_id], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let Some(set_id) = set_id else {
+        return originals.iter().map(|(_, _, s)| parsed_spec(s)).collect();
+    };
+    let left_out = |entity: &str, id: i64| -> rusqlite::Result<bool> {
+        tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM dimension_guide_set_changes WHERE set_id=?1 AND entity=?2 AND target_id=?3 AND left_out=1)",
+            params![set_id, entity, id],
+            |r| r.get(0),
+        )
+    };
+    let mut out = Vec::new();
+    if !left_out("view", view_id)? {
+        for (id, dimension_id, spec) in originals {
+            if left_out("line", id)?
+                || (dimension_id < SUM_SLOT_BASE && left_out("dimension", dimension_id)?)
+            {
+                continue;
+            }
+            let changed: Option<String> = tx
+                .query_row(
+                    "SELECT spec FROM dimension_guide_set_changes WHERE set_id=?1 AND entity='line' AND target_id=?2 AND spec IS NOT NULL",
+                    params![set_id, id],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            out.push(parsed_spec(changed.as_deref().unwrap_or(&spec))?);
+        }
+    }
+    let mut stmt =
+        tx.prepare("SELECT spec FROM dimension_guide_set_lines WHERE set_id=?1 AND view_id=?2")?;
+    for spec in stmt.query_map(params![set_id, view_id], |r| r.get::<_, String>(0))? {
+        out.push(parsed_spec(&spec?)?);
+    }
+    Ok(out)
+}
+
+/// LA6 (a), rule 4: a sum line of one list alone, extent, Outside, on the parts line's side, at
+/// the smallest row past it no Outside line of the view (the set's effective view) holds.
+fn total_sum_spec(
+    tx: &Connection,
+    set_id: Option<i64>,
+    view_id: i64,
+    parts: &GuideLineSpec,
+    dimension_id: i64,
+) -> rusqlite::Result<GuideLineSpec> {
+    let held = view_specs(tx, set_id, view_id)?;
+    let mut row = parts.row + 1;
+    while held
+        .iter()
+        .any(|s| s.side == parts.side && s.row == row && s.placement() == LinePlacement::Outside)
+    {
+        row += 1;
+    }
+    let mut spec = GuideLineSpec::extent(parts.side);
+    spec.row = row;
+    spec.sum_of = vec![dimension_id];
+    Ok(spec)
+}
+
+/// LA6 (a)-(e) (CR36, book 08D §21 rules 2 and 4): once ever, at a store open, every parts line
+/// that shows its total (the Original's, a set's change of one, a set's own) has `total` set false
+/// and a sum line of that list alone beside it, so every guide shows what it showed; a set that did
+/// not show the Original's total leaves the new sum line out. Gap lines are not written (an absent
+/// placement reads Across). The views it changed have their lines snapshot blanked (GS.7 reads `''`
+/// as equal), so only the layout version (`redraw_shape`) recomposes their drawings.
+pub fn ensure_lines_across_and_sums(conn: &Connection) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    let done: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM settings WHERE key=?1)",
+        [LINES_SWITCHED_FLAG],
+        |r| r.get(0),
+    )?;
+    if done {
+        return Ok(());
+    }
+    let mut sums = 0usize;
+    let mut views = BTreeSet::new();
+
+    // The Original's parts lines as they were before the switch.
+    let mut stmt = tx.prepare(
+        "SELECT id,view_id,dimension_id,spec FROM dimension_guide_lines WHERE dimension_id<?1 ORDER BY id",
+    )?;
+    let originals = stmt
+        .query_map([SUM_SLOT_BASE], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, String>(3)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?
+        .into_iter()
+        .map(|(id, view, dimension, spec)| Ok((id, view, dimension, parsed_spec(&spec)?)))
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    drop(stmt);
+
+    // (1) Each Original total: `total` false and an Original sum line; the sets that did not show
+    // it (their change turned it off, or they leave the line, its dimension or its view out) leave
+    // the sum line out.
+    for (id, view_id, dimension_id, spec) in originals.iter().filter(|o| shows_total(&o.3)) {
+        tx.execute(
+            "UPDATE dimension_guide_lines SET spec=json_set(spec,'$.total',json('false')) WHERE id=?1",
+            [id],
+        )?;
+        let sum = total_sum_spec(&tx, None, *view_id, spec, *dimension_id)?;
+        let slot = next_sum_slot(&tx, *view_id)?;
+        let position: i64 = tx.query_row(
+            "SELECT COALESCE(MAX(position),-1)+1 FROM dimension_guide_lines WHERE view_id=?1",
+            [view_id],
+            |r| r.get(0),
+        )?;
+        tx.execute(
+            "INSERT INTO dimension_guide_lines(view_id,dimension_id,position,spec) VALUES (?1,?2,?3,?4)",
+            params![view_id, slot, position, spec_text(&sum)?],
+        )?;
+        let sum_id = tx.last_insert_rowid();
+        tx.execute(
+            "INSERT OR IGNORE INTO dimension_guide_set_changes(set_id,entity,target_id,left_out)
+             SELECT DISTINCT set_id,'line',?1,1 FROM dimension_guide_set_changes
+             WHERE (entity='line' AND target_id=?2 AND (left_out=1 OR json_extract(spec,'$.total')=0))
+                OR (entity='dimension' AND target_id=?3 AND left_out=1)
+                OR (entity='view' AND target_id=?4 AND left_out=1)",
+            params![sum_id, id, dimension_id, view_id],
+        )?;
+        sums += 1;
+        views.insert(*view_id);
+    }
+
+    // (2) Each set change of an Original parts line that shows the total: `total` false; when the
+    // Original did not show it, the set gets its own sum line.
+    let mut stmt = tx.prepare(
+        "SELECT set_id,target_id,spec FROM dimension_guide_set_changes
+         WHERE entity='line' AND spec IS NOT NULL ORDER BY set_id,target_id",
+    )?;
+    let changes = stmt
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    drop(stmt);
+    for (set_id, target_id, text) in changes {
+        let spec = parsed_spec(&text)?;
+        if !shows_total(&spec) {
+            continue;
+        }
+        tx.execute(
+            "UPDATE dimension_guide_set_changes SET spec=json_set(spec,'$.total',json('false')) WHERE set_id=?1 AND entity='line' AND target_id=?2",
+            params![set_id, target_id],
+        )?;
+        let Some((_, view_id, dimension_id, original)) =
+            originals.iter().find(|o| o.0 == target_id)
+        else {
+            continue;
+        };
+        views.insert(*view_id);
+        if shows_total(original) {
+            continue;
+        }
+        let sum = total_sum_spec(&tx, Some(set_id), *view_id, &spec, *dimension_id)?;
+        insert_set_sum(&tx, set_id, *view_id, &sum)?;
+        sums += 1;
+    }
+
+    // (3) Each set's own parts line that shows the total: `total` false and a set sum line.
+    let mut stmt = tx.prepare(
+        "SELECT id,set_id,view_id,dimension_id,spec FROM dimension_guide_set_lines WHERE dimension_id<?1 ORDER BY id",
+    )?;
+    let own = stmt
+        .query_map([SUM_SLOT_BASE], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, i64>(3)?,
+                r.get::<_, String>(4)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    drop(stmt);
+    for (id, set_id, view_id, dimension_id, text) in own {
+        let spec = parsed_spec(&text)?;
+        if !shows_total(&spec) {
+            continue;
+        }
+        tx.execute(
+            "UPDATE dimension_guide_set_lines SET spec=json_set(spec,'$.total',json('false')) WHERE id=?1",
+            [id],
+        )?;
+        let sum = total_sum_spec(&tx, Some(set_id), view_id, &spec, dimension_id)?;
+        insert_set_sum(&tx, set_id, view_id, &sum)?;
+        sums += 1;
+        views.insert(view_id);
+    }
+
+    // (c) GS.7 reads a blank snapshot as equal: the switch alone redraws nothing.
+    for view_id in &views {
+        tx.execute(
+            "UPDATE illustrations SET lines_snapshot='' WHERE view_id=?1",
+            [view_id],
+        )?;
+    }
+    tx.execute(
+        "INSERT INTO settings(key,value) VALUES (?1,'done')",
+        [LINES_SWITCHED_FLAG],
+    )?;
+    tx.commit()?;
+    if sums > 0 || !views.is_empty() {
+        tracing::info!(
+            target: "psm::guide",
+            "guide.lines_switched sums={sums} views={}",
+            views.len()
+        );
+    }
+    Ok(())
+}
+
+fn insert_set_sum(
+    tx: &Connection,
+    set_id: i64,
+    view_id: i64,
+    spec: &GuideLineSpec,
+) -> rusqlite::Result<()> {
+    let slot = next_sum_slot(tx, view_id)?;
+    let position: i64 = tx.query_row(
+        "SELECT COALESCE(MAX(position),-1)+1 FROM dimension_guide_set_lines WHERE set_id=?1 AND view_id=?2",
+        params![set_id, view_id],
+        |r| r.get(0),
+    )?;
+    tx.execute(
+        "INSERT INTO dimension_guide_set_lines(set_id,view_id,dimension_id,position,spec) VALUES (?1,?2,?3,?4,?5)",
+        params![set_id, view_id, slot, position, spec_text(spec)?],
+    )?;
     Ok(())
 }
 
