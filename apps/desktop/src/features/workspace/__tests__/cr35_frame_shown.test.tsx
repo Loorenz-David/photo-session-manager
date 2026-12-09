@@ -1,0 +1,12 @@
+import '@testing-library/jest-dom/vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { IllustrationCard } from '@/services/illustrations';
+vi.mock('@/services/illustrations', () => ({ illustrationUrl: (path: string) => path }));
+import { DimensionCard, type DimensionHandlers } from '../DimensionCard';
+import { DimensionStage } from '../DimensionStage';
+const card: IllustrationCard = { illustration_id: 21, view_id: 1, name: 'Front', shot: 1, detail_of: null, state: 'to_check', approved: false, reason: null, webp_path: '/drawing.webp', other_attempt: false, unplaced: [], corrections_today: 0, max_corrections: 5, source_photo_id: 11, style_note: null, captions: [] };
+const handlers: DimensionHandlers = { sessionId: 7, needsApproval: true, busy: false, run: () => undefined, onRemove: () => undefined, reload: () => undefined, onPlace: () => undefined, onKeep: () => undefined };
+afterEach(cleanup);
+it('cr35_c10a_card_image_owns_checker', () => { render(<DimensionCard card={card} handlers={handlers} onOpen={() => undefined} />); expect(screen.getByAltText('Front drawing')).toHaveClass('checker'); expect(screen.getByRole('button',{name:'Open Front'})).not.toHaveClass('checker'); });
+it('cr35_c10b_large_image_owns_checker', () => { render(<DimensionStage card={card} index={0} total={1} photoUrl={null} handlers={handlers} placing={false} onPlacing={() => undefined} onClose={() => undefined} />); const image=screen.getByAltText('Front drawing, large'); expect(image).toHaveClass('checker'); expect(image.parentElement).not.toHaveClass('checker'); });

@@ -188,11 +188,11 @@
 .dimensions-to-check { margin-left: auto; font-style: normal; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); }
 .dimension-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--hair-strong); border-radius: 8px; min-width: 0; }
 .dimension-card[data-state='removed'], .dimension-card[data-state='waiting'] { border-style: dashed; }
-.dimension-card-open { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 4px; overflow: hidden; cursor: pointer; }
+.dimension-card-open { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 4px; overflow: hidden; cursor: pointer; background: transparent; }
 .dimension-card-open:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .dimension-card[data-state='removed'] .dimension-card-open, .dimension-card[data-state='waiting'] .dimension-card-open { background: transparent; }
 .dimension-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--text-xs); }
-.dimension-card-image { width: 100%; height: 100%; object-fit: contain; }
+.dimension-card-image { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
 .dimension-card-image[data-faded], .dimension-stage-body img[data-faded] { opacity: 0.45; }
 .dimension-unplaced { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .dimension-unplaced line { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }

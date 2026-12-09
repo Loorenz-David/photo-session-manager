@@ -123,14 +123,14 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
       {placing && card.illustration_id !== null
         ? <PlacePoints card={card} photoUrl={photoUrl} onCancel={() => onPlacing(false)} onDone={() => { onPlacing(false); handlers.reload(); }} />
         : <>
-      <div className={`dimension-stage-body${photo ? '' : ' checker'}`}>
+      <div className="dimension-stage-body">
         {photo
           ? <div className="tap-surface" data-tapping={tapping || undefined} onClick={onPhotoClick}>
               <img ref={photoImage} src={photoUrl} alt={`${card.name} photo`} draggable={false} />
               {marker && <span className="tap-marker" role="img" aria-label="The piece you tapped" style={{ left: `${marker.x * 100}%`, top: `${marker.y * 100}%` }} />}
             </div>
           : drawn
-            ? <img src={illustrationUrl(card.webp_path!)} alt={`${card.name} drawing, large`} data-faded={card.state === 'out_of_date' || card.state === 'drawing' || undefined} />
+            ? <img className="checker" src={illustrationUrl(card.webp_path!)} alt={`${card.name} drawing, large`} data-faded={card.state === 'out_of_date' || card.state === 'drawing' || undefined} />
             : <p className="dimension-stage-empty">{card.state === 'removed' ? 'No drawing' : words}{card.state === 'drawing' && <ProgressDots />}</p>}
       </div>
       <div className="dimension-stage-notes">

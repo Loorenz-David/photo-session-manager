@@ -7,14 +7,14 @@ use std::collections::{BTreeSet, HashMap};
 
 use psm_core::{
     Error, Result,
-    domain::dimension_guide::DimensionGuide,
+    domain::{dimension_guide::DimensionGuide, session::PublishStep},
     ports::store::StoreTx,
     services::{dimension_guide::DimensionGuideService, template_placement::session_view_at},
 };
 use rusqlite::params;
 use serde_json::json;
 
-use super::{IllustratorJob, LOG, RunKind, SNAPSHOT_KEY};
+use super::{IllustratorJob, LOG, RunKind, SNAPSHOT_KEY, config::ExportShape};
 use crate::{
     domain::{RunState, RunTrigger},
     images::source,
@@ -29,6 +29,7 @@ pub struct IllustratorLive {
     pub noted: HashMap<i64, i64>,
     pub quiet: HashMap<(i64, i64), i64>,
     pub scanned_once: bool,
+    pub shape_seen: Option<ExportShape>,
     /// PD1 (f): the published sessions whose skip was logged in this service's life.
     pub skipped_published: BTreeSet<i64>,
 }
@@ -162,13 +163,20 @@ impl ResearchService {
     /// sessions with a quiet timer, and on the first turn every session.
     pub fn illustrator_scan(&self) -> Result<()> {
         let now = self.clock.now_ms();
+        let shape = self.illustrator_settings().export.shape;
         let (noted, timers, first) = {
             let mut state = self
                 .state
                 .lock()
                 .map_err(|e| Error::InvalidData(e.to_string()))?;
             let live = &mut state.illustrator;
-            let first = !live.scanned_once;
+            let first = !live.scanned_once || live.shape_seen != Some(shape);
+            if let Some(old) = live.shape_seen
+                && old != shape
+            {
+                tracing::info!(target: LOG, "illustrator.shape_changed shape={}", shape.as_str());
+            }
+            live.shape_seen = Some(shape);
             live.scanned_once = true;
             let noted = std::mem::take(&mut live.noted);
             let timers: BTreeSet<i64> = live.quiet.keys().map(|(s, _)| *s).collect();
@@ -227,6 +235,21 @@ impl ResearchService {
             .research_transaction(|tx| Ok(tx.session(session_id)?.published_at.is_some()))
     }
 
+    pub(crate) fn publish_under_way(&self, session_id: i64) -> Result<bool> {
+        self.store.research_transaction(|tx| {
+            Ok(tx.latest_publish(session_id)?.is_some_and(|p| {
+                matches!(
+                    p.step,
+                    PublishStep::Held
+                        | PublishStep::Prepare
+                        | PublishStep::Upload
+                        | PublishStep::Update
+                        | PublishStep::Describe
+                )
+            }))
+        })
+    }
+
     fn scan_session(&self, session_id: i64, noted_at: i64, now: i64) -> Result<()> {
         let Some((item_id, guide)) = self.session_guide(session_id)? else {
             self.clear_timers(session_id, &[])?;
@@ -242,8 +265,13 @@ impl ResearchService {
             self.redraw_lines(session_id, item_id, &guide, settings.auto && !published)?;
         let (redrawn, withheld_values) =
             self.redraw_values(session_id, item_id, &guide, settings.auto && !published)?;
+        let reshaped = if !published && !self.publish_under_way(session_id)? {
+            self.redraw_shape(session_id, &guide, settings.export.shape)?
+        } else {
+            false
+        };
         let withheld = withheld || withheld_values;
-        if out_of_date || lines || redrawn {
+        if out_of_date || lines || redrawn || reshaped {
             self.events
                 .emit(psm_core::events::AppEvent::IllustrationsChanged { session_id });
         }

@@ -123,8 +123,8 @@ export function DimensionCard({ card, handlers, onOpen }: { card: IllustrationCa
   const shown = card.webp_path !== null && card.state !== 'removed';
   return (
     <article className="dimension-card" aria-label={card.name} data-state={card.state} data-approved={card.approved || undefined}>
-      <button type="button" className="dimension-card-open checker" aria-label={`Open ${card.name}`} onClick={() => onOpen(card)}>
-        {shown && <img className="dimension-card-image" src={illustrationUrl(card.webp_path!)} alt={`${card.name} drawing`} data-faded={card.state === 'out_of_date' || card.state === 'drawing' || undefined} />}
+      <button type="button" className="dimension-card-open" aria-label={`Open ${card.name}`} onClick={() => onOpen(card)}>
+        {shown && <img className="dimension-card-image checker" src={illustrationUrl(card.webp_path!)} alt={`${card.name} drawing`} data-faded={card.state === 'out_of_date' || card.state === 'drawing' || undefined} />}
         {card.state === 'needs_points' && (
           <svg className="dimension-unplaced" data-testid="unplaced-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
             <line x1="82" y1="22" x2="82" y2="78" />

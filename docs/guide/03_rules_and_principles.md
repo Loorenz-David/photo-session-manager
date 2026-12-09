@@ -226,6 +226,7 @@ Reads are the other half of the instant standard: actions show at the tap (above
   `composition.refused` with the photo and both frames.
 
 ## Dimension illustrator rules (book `08D`; `docs/implementation/master_plan_illustrator.md` §5)
+- A delivered WebP fits the whole composed drawing in the Exported shape setting, centred with transparent space and never cropped. A change recomposes unpublished drawings without a call; published sessions and sessions being published are left alone. Reference drawings and the highlight and reference renders stay as drawn.
 - **Numbers come only from fields.** A drawing's numbers are the item's Dimension values at the time it is composed
   (`values_snapshot`); the illustrator never reads a number from an image or a model answer and **never writes a value**
   (`attribute_values` is read only to it). A changed value redraws the WebP without a call (DI5.7).

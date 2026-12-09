@@ -124,6 +124,7 @@ fn cr35_c4d_as_drawn_reaches_app() {
 fn cr35_c4b_value_redraw_uses_live_shape() {
     let s = delivered("1:1", true);
     let before = calls(&s);
+    let runs_before = s.runs().len();
     let old_changes = changes(&s);
     shape(&s, "3:2");
     s.h.put(&Value {
@@ -145,6 +146,7 @@ fn cr35_c4b_value_redraw_uses_live_shape() {
     assert_eq!(size(&s), (1600, 1067));
     assert_eq!(stored(&s), "3:2");
     assert_eq!(calls(&s), before);
+    assert_eq!(s.runs().len(), runs_before);
     assert_eq!(changes(&s), old_changes + 1);
 }
 #[test]
@@ -202,6 +204,7 @@ fn cr35_c7a_unpublished_change_recomposes_and_keeps_approval() {
     let row = s.view(s.front);
     s.h.service.illustration_approve(row.id).unwrap();
     let before = calls(&s);
+    let runs_before = s.runs().len();
     let before_changes = changes(&s);
     let before_seq =
         s.h.app
@@ -229,6 +232,7 @@ fn cr35_c7a_unpublished_change_recomposes_and_keeps_approval() {
     assert!(s.view(s.front).approved);
     assert_eq!(s.view(s.front).state, IllustrationState::ToCheck);
     assert_eq!(calls(&s), before);
+    assert_eq!(s.runs().len(), runs_before);
     assert_eq!(changes(&s), before_changes);
     assert_eq!(
         s.h.app
@@ -259,6 +263,7 @@ fn cr35_c7b_recompose_once_across_restart() {
 #[test]
 fn cr35_c7c_published_unchanged() {
     let s = delivered("1:1", true);
+    publish(&s);
     let row = s.view(s.front);
     let old = changes(&s);
     shape(&s, "4:5");
@@ -266,6 +271,14 @@ fn cr35_c7c_published_unchanged() {
     s.h.tick(1_100);
     assert_eq!(s.view(s.front).webp_sha, row.webp_sha);
     assert_eq!(changes(&s), old);
+    assert!(
+        s.h.app
+            .store()
+            .session(s.h.session_id)
+            .unwrap()
+            .changes
+            .is_none()
+    );
 }
 #[test]
 fn cr35_c8a_missing_slot_uses_square() {
@@ -273,11 +286,15 @@ fn cr35_c8a_missing_slot_uses_square() {
     let (w, h) = size(&s);
     assert_eq!(w, 1600);
     assert!(h < 1600);
+    let calls_before = calls(&s);
+    let runs_before = s.runs().len();
     *s.h.ill.settings.lock().unwrap() = Some(json!({"quiet_seconds":1,"prices":prices()}));
     s.h.relaunch();
     s.h.tick(1_100);
     assert_eq!(size(&s), (1600, 1600));
     assert_eq!(stored(&s), "1:1");
+    assert_eq!(calls(&s), calls_before);
+    assert_eq!(s.runs().len(), runs_before);
 }
 #[test]
 fn cr35_c9a_publish_under_way_waits() {
