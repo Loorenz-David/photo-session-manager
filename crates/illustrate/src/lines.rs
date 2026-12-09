@@ -107,7 +107,22 @@ pub struct LineSpec {
     pub direction: Direction,
     #[serde(default)]
     pub flip: bool,
+    #[serde(default)]
+    pub placement: LinePlacement,
+    #[serde(default = "half")]
+    pub across_height: f64,
 }
+fn half() -> f64 {
+    0.5
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LinePlacement {
+    #[default]
+    Outside,
+    Across,
+}
+pub const EXTENSION_GAP: f64 = 0.25;
 fn default_direction() -> Direction {
     Direction::Straight
 }
@@ -163,6 +178,118 @@ pub struct LineLayout {
     pub extensions: [((f64, f64), (f64, f64)); 2],
     pub label_at: (f64, f64),
     pub label_deg: f64,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawnLayout {
+    pub line: ((f64, f64), (f64, f64)),
+    pub extensions: Vec<((f64, f64), (f64, f64))>,
+    pub label_at: (f64, f64),
+    pub label_deg: f64,
+}
+
+/// Layout of the visible strokes. Measured ends remain those of `layout`.
+pub fn drawn_layout(
+    ends: &Ends,
+    spec: &LineSpec,
+    outline: PxBox,
+    metrics: &crate::layer::Metrics,
+    mask: Option<&Mask>,
+) -> DrawnLayout {
+    if spec.placement == LinePlacement::Across {
+        let (a, b) = match (&spec.rule, ends.origin, mask) {
+            (Rule::Gap { .. }, Origin::Rule, Some(mask)) => {
+                let xm = ((ends.a.0 + ends.b.0) / 2.0).round() as i64;
+                let yg = ends.a.1.round() as i64;
+                let inside = |x: i64, y: i64| -> bool {
+                    x >= 0
+                        && y >= 0
+                        && x < mask.width as i64
+                        && y < mask.height as i64
+                        && mask.get(x as u32, y as u32)
+                };
+                if inside(xm, yg) {
+                    (ends.a, ends.b)
+                } else {
+                    let underside = ((outline.y0 as i64)..yg)
+                        .rev()
+                        .find(|&y| inside(xm, y))
+                        .map_or(outline.y0 as i64, |y| y + 1);
+                    let floor = outline.y1 as f64;
+                    let y =
+                        (floor - spec.across_height * (floor - underside as f64)).round() as i64;
+                    if inside(xm, y) {
+                        (ends.a, ends.b)
+                    } else {
+                        let left = (outline.x0 as i64..xm).rev().find(|&x| inside(x, y));
+                        let right = (xm + 1..=outline.x1 as i64).find(|&x| inside(x, y));
+                        match (left, right) {
+                            (Some(l), Some(r)) if l + 1 < r => {
+                                (((l + 1) as f64, y as f64), ((r - 1) as f64, y as f64))
+                            }
+                            _ => (ends.a, ends.b),
+                        }
+                    }
+                }
+            }
+            _ => (ends.a, ends.b),
+        };
+        let mut angle = (b.1 - a.1).atan2(b.0 - a.0).to_degrees();
+        if angle < -90.0 {
+            angle += 180.0;
+        }
+        if angle >= 90.0 {
+            angle -= 180.0;
+        }
+        return DrawnLayout {
+            line: (a, b),
+            extensions: Vec::new(),
+            label_at: ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0),
+            label_deg: angle,
+        };
+    }
+    let l = layout(ends, spec, outline, metrics);
+    if mask.is_none() {
+        return DrawnLayout {
+            line: l.line,
+            extensions: l.extensions.to_vec(),
+            label_at: l.label_at,
+            label_deg: l.label_deg,
+        };
+    }
+    let mut extensions = Vec::new();
+    for (from, to) in l.extensions {
+        let dx = to.0 - from.0;
+        let dy = to.1 - from.1;
+        let len = dx.hypot(dy);
+        if len <= 0.0 {
+            continue;
+        }
+        let dir = (dx / len, dy / len);
+        let last = mask.and_then(|m| {
+            (0..=len.floor() as i64)
+                .filter(|&s| {
+                    let x = (from.0 + s as f64 * dir.0).round() as i64;
+                    let y = (from.1 + s as f64 * dir.1).round() as i64;
+                    x >= 0
+                        && y >= 0
+                        && x < m.width as i64
+                        && y < m.height as i64
+                        && m.get(x as u32, y as u32)
+                })
+                .last()
+        });
+        let distance = last.map_or(0.0, |s| s as f64) + EXTENSION_GAP * metrics.tick;
+        if distance >= len {
+            continue;
+        }
+        extensions.push(((from.0 + dir.0 * distance, from.1 + dir.1 * distance), to));
+    }
+    DrawnLayout {
+        line: l.line,
+        extensions,
+        label_at: l.label_at,
+        label_deg: l.label_deg,
+    }
 }
 
 pub fn place(mask: &Mask, spec: &LineSpec, model: &SpotMap, human: Option<NormEnds>) -> Placement {

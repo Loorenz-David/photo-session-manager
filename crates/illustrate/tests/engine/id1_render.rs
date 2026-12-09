@@ -28,6 +28,8 @@ fn lines() -> Vec<DrawnLine> {
             row: 0,
             direction: Direction::Straight,
             flip: false,
+            placement: psm_illustrate::lines::LinePlacement::Outside,
+            across_height: 0.5,
         };
         let placement = place(&m, &spec, &SpotMap::new(), None);
         DrawnLine {
@@ -54,6 +56,7 @@ fn svg(lines: &[DrawnLine], numbers: bool) -> String {
             x1: 1207,
             y1: 877,
         },
+        None,
     )
 }
 #[test]
@@ -141,6 +144,8 @@ fn id1_c12b_chest_dimension_ink_survives_lossless_webp() {
         row: 0,
         direction: Direction::Straight,
         flip: false,
+        placement: psm_illustrate::lines::LinePlacement::Outside,
+        across_height: 0.5,
     };
     let line = DrawnLine {
         placement: place(&cleared.silhouette, &spec, &SpotMap::new(), None),
@@ -211,6 +216,8 @@ fn id1_c12d_line_colours_do_not_recolour_drawings() {
             row: 0,
             direction: Direction::Straight,
             flip: false,
+            placement: psm_illustrate::lines::LinePlacement::Outside,
+            across_height: 0.5,
         };
         let line = DrawnLine {
             placement: place(&cleared.silhouette, &spec, &SpotMap::new(), None),
@@ -283,6 +290,8 @@ fn id1_c11_seat_height_line_offsets_from_silhouette_box() {
         row: 0,
         direction: Direction::Straight,
         flip: false,
+        placement: psm_illustrate::lines::LinePlacement::Outside,
+        across_height: 0.5,
     };
     let mut spots = SpotMap::new();
     spots.insert(
@@ -309,6 +318,7 @@ fn id1_c11_seat_height_line_offsets_from_silhouette_box() {
         &[line],
         false,
         outline,
+        None,
     );
     let expected_x = outline.x1 as f64
         + Metrics::for_drawing(cleared.drawing.width(), cleared.drawing.height()).base
@@ -469,6 +479,8 @@ fn dimension_render(name: &str, highlighted: bool) -> (image::RgbaImage, u32, u3
             row: 0,
             direction: Direction::Straight,
             flip: false,
+            placement: psm_illustrate::lines::LinePlacement::Outside,
+            across_height: 0.5,
         };
         DrawnLine {
             placement: place(&cleared.silhouette, &spec, &SpotMap::new(), None),

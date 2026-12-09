@@ -1,6 +1,6 @@
 use crate::{
-    lines::{LineSpec, Placement, layout},
-    mask::PxBox,
+    lines::{LinePlacement, LineSpec, Placement, drawn_layout},
+    mask::{Mask, PxBox},
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -61,7 +61,7 @@ pub fn stacked_rows(lines: &[DrawnLine]) -> Vec<u32> {
         .iter()
         .map(|line| {
             let mut row = line.spec.row;
-            if !drawn(line) {
+            if !drawn(line) || line.spec.placement == LinePlacement::Across {
                 return row;
             }
             let group = line.group.as_deref();
@@ -88,7 +88,13 @@ pub fn stacked_rows(lines: &[DrawnLine]) -> Vec<u32> {
 pub fn canvas_margin(width: u32, height: u32, lines: &[DrawnLine]) -> u32 {
     let d = width.max(height) as f64;
     let metrics = Metrics::for_drawing(width, height);
-    let row = stacked_rows(lines).into_iter().max().unwrap_or(0);
+    let row = lines
+        .iter()
+        .zip(stacked_rows(lines))
+        .filter(|(line, _)| drawn(line) && line.spec.placement == LinePlacement::Outside)
+        .map(|(_, row)| row)
+        .max()
+        .unwrap_or(0);
     (d * 0.16)
         .max(metrics.base + metrics.step * row as f64 + d * 0.05)
         .ceil() as u32
@@ -124,6 +130,7 @@ pub fn line_svg(
     lines: &[DrawnLine],
     numbers: bool,
     outline: PxBox,
+    mask: Option<&Mask>,
 ) -> String {
     let cw = width + margin * 2;
     let ch = height + margin * 2;
@@ -138,7 +145,7 @@ pub fn line_svg(
         };
         let mut spec = line.spec.clone();
         spec.row = row;
-        let l = layout(e, &spec, outline, &metrics);
+        let l = drawn_layout(e, &spec, outline, &metrics, mask);
         let highlight = line.highlight;
         let line_colour = if highlight {
             LineStyle::HIGHLIGHT
@@ -156,14 +163,18 @@ pub fn line_svg(
             LineStyle::TEXT
         };
         let m = margin as f64;
-        for (from, to) in l.extensions {
-            let dx = to.0 - from.0;
-            let dy = to.1 - from.1;
+        for (start, to) in l.extensions {
+            let dx = to.0 - start.0;
+            let dy = to.1 - start.1;
             let len = dx.hypot(dy).max(1.0);
-            let start = (
-                from.0 + dx / len * metrics.tick * 0.25,
-                from.1 + dy / len * metrics.tick * 0.25,
-            );
+            let start = if mask.is_none() {
+                (
+                    start.0 + dx / len * metrics.tick * 0.25,
+                    start.1 + dy / len * metrics.tick * 0.25,
+                )
+            } else {
+                start
+            };
             let end = (
                 to.0 + dx / len * metrics.tick * 0.4,
                 to.1 + dy / len * metrics.tick * 0.4,
@@ -252,6 +263,8 @@ mod tests {
                 row,
                 direction: Direction::Straight,
                 flip: false,
+                placement: LinePlacement::Outside,
+                across_height: 0.5,
             },
             placement: Placement::Placed(crate::lines::Ends {
                 a: (0.0, 0.0),

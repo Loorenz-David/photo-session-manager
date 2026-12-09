@@ -1,4 +1,4 @@
-use image::{GrayImage, Luma};
+use image::{GrayImage, Luma, RgbaImage};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PxBox {
@@ -22,6 +22,13 @@ pub struct Mask {
     pub bits: Vec<bool>,
 }
 impl Mask {
+    pub fn from_alpha(image: &RgbaImage) -> Self {
+        let mut out = Self::new(image.width(), image.height());
+        for (x, y, pixel) in image.enumerate_pixels() {
+            out.set(x, y, pixel[3] > 0);
+        }
+        out
+    }
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             width,

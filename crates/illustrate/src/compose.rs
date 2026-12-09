@@ -1,7 +1,7 @@
 use crate::{
     layer::{DrawnLine, FONT_MEDIUM, FONT_REGULAR, Metrics, canvas_margin, line_svg},
-    lines::{Placement, layout},
-    mask::PxBox,
+    lines::{Placement, drawn_layout},
+    mask::{Mask, PxBox},
     palette::snap_house,
 };
 use image::{Rgba, RgbaImage, imageops};
@@ -68,26 +68,8 @@ pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -
         );
         return framed;
     }
-    let mut outline: Option<PxBox> = None;
-    for (x, y, pixel) in drawing.enumerate_pixels() {
-        if pixel[3] > 0 {
-            outline = Some(match outline {
-                None => PxBox {
-                    x0: x,
-                    y0: y,
-                    x1: x,
-                    y1: y,
-                },
-                Some(b) => PxBox {
-                    x0: b.x0.min(x),
-                    y0: b.y0.min(y),
-                    x1: b.x1.max(x),
-                    y1: b.y1.max(y),
-                },
-            });
-        }
-    }
-    let outline = outline.unwrap_or(PxBox {
+    let mask = Mask::from_alpha(drawing);
+    let outline = mask.bbox().unwrap_or(PxBox {
         x0: 0,
         y0: 0,
         x1: 0,
@@ -102,6 +84,7 @@ pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -
         lines,
         opts.numbers,
         outline,
+        Some(&mask),
     );
     let mut options = resvg::usvg::Options::default();
     options.fontdb_mut().load_font_data(FONT_REGULAR.to_vec());
@@ -161,7 +144,7 @@ pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -
                 };
                 let mut spec = line.spec.clone();
                 spec.row = row;
-                let l = layout(ends, &spec, outline, &metrics);
+                let l = drawn_layout(ends, &spec, outline, &metrics, Some(&mask));
                 let cx = (l.label_at.0 + margin as f64) * scale_x as f64;
                 let cy = (l.label_at.1 + margin as f64) * scale_y as f64;
                 let half_width = (label.chars().count() as f64 * metrics.font * 0.42

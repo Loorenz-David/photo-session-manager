@@ -67,6 +67,8 @@ pub fn line_spec(line: &GuideLine) -> LineSpec {
         row: 0,
         direction: psm_illustrate::lines::Direction::Straight,
         flip: false,
+        placement: psm_illustrate::lines::LinePlacement::Outside,
+        across_height: 0.5,
     })
 }
 

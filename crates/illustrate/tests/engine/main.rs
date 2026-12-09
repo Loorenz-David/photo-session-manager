@@ -8,3 +8,4 @@ mod id1_lines;
 mod id1_render;
 
 mod cr35_frame;
+mod cr36_lines;
