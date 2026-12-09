@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR31 — The phone reads one client (changelog E14, third amendment; book 11 rule 7 "All of the window's data, one understanding": "The phone's page does the same with its own client")
 
-**Tracker:** IMPLEMENTED (2026-12-09, codex (run on Claude Opus 5.5): U1 the phone's own client and its session view 2ee630ce, U2 Sessions screen and searches kept, new item never kept, the phone's read guard 5d672cf8; closing gate green; handoff `handoffs/implementer/handoff_CR31_phone_reads_one_client_implement_r1.md`)
+**Tracker:** APPROVED (2026-12-09, opus: review r1 APPROVED_WITH_NOTES; perimeter = the 12 declared paths (2ee630ce^..5d672cf8); `npx vitest run src/phone src/lib` 50 files / 490 tests and typecheck green on 778455be; all 15 rows observed at `PhoneApp` / the Sessions screen / the guard and able to fail; H1–H8 hold; 4 notes (3 code, 1 process) in `backlog_corrections/CR31_phone_reads_one_client.md`; handoff `handoffs/reviewer/handoff_CR31_phone_reads_one_client_review_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -200,3 +200,29 @@ On the work Mac and the phone.
   expected might need it still passes unchanged). The full Rust suite ran twice (a second invocation to list only
   non-ok result lines), both green.
 
+
+### 2026-12-09 — review r1 (reviewer, opus) — APPROVED_WITH_NOTES
+- **Perimeter.** `git diff --stat 2ee630ce^ 5d672cf8` = the 12 paths the handoff declares (U1 6, U2 7, `query.ts` in
+  both); the close commit 93fa5a5a holds only this plan file and the implementer handoff. No Rust, wire, route,
+  capture-lane or live-picture file.
+- **Checks (Review mode, once, tree 778455be clean):** `npx vitest run src/phone src/lib` 50 files / 490 tests green;
+  `npm run typecheck` green. The implementer's closing-gate stamp stands.
+- **Verified correct.** `createPhoneClient` carries QC1's defaults verbatim, search keys get `SEARCH_GC_MS` through
+  `setQueryDefaults(['phone','search'])`; `main.tsx` provider; hooks pass `phoneClient()`. `SessionSync.opened()`
+  removes `pk.session()` before rule 5's read; a read in flight at that moment is cancelled (TanStack 5.108.7
+  `removeQueries` → `destroy` → silent cancel + abort), its answer is not kept, and `readPhoneSession`'s catch shares the
+  replacing read. `pk.shown()` holds the reducer's fold (no structural sharing; same object with nothing pending).
+  Sessions screen: page 1 on `pk.sessionsPage(1)` with `refetchOnMount: 'always'`, SY3's one-more on `stamp` kept;
+  searches on `pk.search(kind, q)` after the 75 ms debounce with TanStack's `signal` (an abandoned text's request is
+  aborted on observer removal). `newItem`, `hello`, `searchShop` are called as before and never kept. Guard:
+  `PHONE_CLASSES` covers every export of `phone/api.ts` once; scope `phone/` minus `query.ts` and `__tests__/`; named,
+  aliased, namespace and `import()` forms are found (planted sources). Each row's test reads the outcome at its
+  boundary and fails on the wrong outcome: C2(a) keeps rev 50 without the forget; C3 reads the client's `pk.shown()`;
+  C4(a) pauses under TanStack's default `online` mode (jsdom `offline` event → `onlineManager`); C6(b) shows the first
+  SKU if `newItem` were kept.
+- **Assumptions.** None contradicts the book or §5 QC9; all six go to the narrative.
+- **Notes** (backlog file): `keepNewerSession` never decides in a reachable case (C1(b) is held by the cancellation);
+  `pk.shown()` written during render is safe only while nothing observes the key; `pk.session()` is not advanced by an
+  action's carried view. Process: the closing gate ran the full Rust suite twice (handoff, declared).
+- **Lesson for plans.** The review prompt names `docs/implementation/backlog.md`, the plan names
+  `backlog_corrections/<phase>.md`; the plan's file was used (as CR30).
