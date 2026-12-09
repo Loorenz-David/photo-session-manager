@@ -1,0 +1,13 @@
+# Settings kit and view assistant (book 08E, RATIFIED 2026-12-09, E20–E21; branch feature/settings-kit, cut after CR36_lines_across_and_sums is approved). One runner phase per milestone, units inside (flow.md §10; master_plan_settings.md §2–§3).
+# Not read by `run_phase.sh all` (that reads phases.txt). Start each with `tools/pipeline/run_phase.sh phase <id>`.
+# Each needs the one before it approved (the Tracker line of its plan file); VA1 needs CR36_lines_across_and_sums approved and a green cr30_read_guard test. No projection, no inventory session (master_plan_settings.md §3, §5 stands in).
+# The ladder of 08E §5 split into a backend and a screen milestone where both mix (owner 2026-12-09): VA1, VA2, VA3b, VA4b, VA5b carry `implementer: fable`; VA3a, VA4a, VA5a use the runner's default (Codex; Claude Opus when Codex is out).
+# Before VA5a the orchestrator records the example call's answers (paid ≈ $0.02, master_plan_settings.md §9); VA5a's plan gates on them.
+VA1_kit_and_shell
+VA2_measurements
+VA3a_views_backend
+VA3b_views_by_hand
+VA4a_setup_agent
+VA4b_assistant_on_views
+VA5a_drawing_by_example
+VA5b_try_on_pieces
