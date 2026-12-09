@@ -9,7 +9,7 @@ implementer: fable
 ---
 # VA2 — Measurements (book `08E` VA-D3, VA-D5, VA-D6, MC-VA6; §5 step 2)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-09, fable: U1 `0d86bd45`, U2 `1c0cdf94`, U3 `517797cf`; 27 rows → 27 tests, plus 2 candidate rows and 1 task test, in `va2_measurements.test.tsx` and `va2_measurements_sets.test.tsx`; unit command 60 files / 387 tests green; closing gate once: `npm run build` ok · `npm run typecheck` ok · `npm test` 282 files / 2034 tests, all passed; no Rust file changed; not looked at in a real window)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -265,3 +265,99 @@ On the work Mac, with its real data (no cost).
 7. Smallest window: nothing cut off at the right.
 
 ## Review log
+
+### 2026-12-09 — implement r1 (Claude Fable, `implementer: fable`; the tracker actor is written `fable`, as the plan's frontmatter names it, where the prompt's template says `codex`)
+- **Built.** U1 (`0d86bd45`): `features/settings/dimensions/useDimensionsNav.ts` (Dimensions' Level 2: the `Item type`
+  scope, `Measurements` with its count, the `Views` group, `+ New view`), `categories.tsx` `levelTwo(category, ctx)`,
+  `SettingsPage` holding Dimensions' `{itemType, subPage, viewId}` (SH.1) and showing `MeasurementsPage` or the old
+  views editor in the slot, `LegacyPages` without its dimensions section, `MeasurementsPage.tsx` reading the guide (the
+  list, "+ Add from the shop", the selected measurement's form). U2 (`1c0cdf94`): the page's writes, always saved
+  (`useSaveStatus`), with undo (`useUndoStack`; `dimensions/guideUndo.ts` `inverseOf`), the removal dialog, and ⌘Z
+  held back while a dialog is open (`useUndoStack.ts`, task 6). U3 (`517797cf`): the header's `Set` select and a set's
+  page (marks, left-out rows with `Restore`, the set's commands, `inverseOfSet`), `setId` in `SettingsPage`,
+  `DimensionsSection.tsx` reduced to `OldViewsPage` (its helpers `dimensionName`, `fieldChoices`, `keptOn` kept), the
+  declared tests retired and re-derived, the guide (`02_architecture.md`, `04_change_impact.md`).
+- **Tests.** 27 rows → 27 tests, one per row, at `<SettingsPage />` opened on Dimensions or `<MeasurementsPage />`,
+  commands mocked at `services/dimensionGuide.ts`: `va2_measurements.test.tsx` (C1–C9: 22 rows) and
+  `va2_measurements_sets.test.tsx` (C10–C12: 5 rows). Three more tests, named below. Red baselines before the
+  production code: U1 the file did not import (no page yet); U2 15 failed / 9 passed; U3 5 failed / 1 passed
+  (`va2_c12a` already held: U1 removed the old section). Unit command after U3 (`npx vitest run src/features/settings
+  src/components/settings-kit`): 60 files, 387 tests green; `npm run typecheck` clean. Closing gate, once:
+  `npm run build` ok · `npm run typecheck` ok · `npm test` 282 files / 2034 tests, all passed. No Rust file changed.
+  **Nothing was looked at in a real window** (jsdom has no layout; the app was not started).
+- **Candidate criteria (tests written, rows not in the plan; the coordinator decides whether they become rows).**
+  1. `va2_c5d_candidate_a_name_saves_after_a_pause_in_typing` (UD.6's 600 ms: nothing at 599 ms, one save at
+     600 ms). No VA2 row asserts the pause.
+  2. `va2_c10d_candidate_add_in_a_set_uses_the_sets_command` (in a set, "+ Add from the shop" lists the fields the set
+     does not show, a left-out Original one included, and calls `…SetDimensionAdd(7, 'depth')`, never
+     `…DimensionAdd`). The measurement part of the retired `ic2_c11c` had no VA2 row.
+  3. `va2_task6_command_z_does_nothing_while_a_dialog_is_open` (task 6 of U2 has no row).
+- **Retired and re-derived tests (each with the row that covers it).** Retired: `id3_dimensions_section.test.tsx`
+  `id3_c1a` → C1(a), C12(a); `id3_c1b` → C1(c); `id3_c1c` → C2(a), C1(a); `id3_c2a`, `id3_c2b` → C3(a); `id3_c2c` →
+  C5(a), C5(c); `id3_c2d` → C6(a); `id3_c3a` → C7(b); `id3_c3b` → C2(a). `cr34_guide_fields.test.tsx` (file deleted)
+  `cr34_c12a` → C3(a), C2(a); `cr34_c12b` → C5(c); `cr34_c12c` → C4(a). `ic2_guide_sets.test.tsx` `ic2_c11a` → C10(c);
+  `ic2_c11b` → C7(b); the measurement part of `ic2_c11c` → C10(b) and candidate C10(d) (its line parts stay, starting
+  from a set that already has the added measurement); the measurement marks of `ic2_c10c` → C10(a). Re-derived, render
+  only (`render(<OldViewsPage itemType="…" />)`, waiting on the `Views` region): `id3_c4a`–`id3_c6c`, `ic2_c10a`,
+  `ic2_c10b`, `ic2_c10c`, `ic2_c12a`–`ic2_c12d`, the helpers of `id3_line_editor`, `cr34_parts_editor`,
+  `cr36_line_editor`. Re-derived: `cr30_c10a` (renders `<SettingsPage />`, opens Dimensions; still one templates
+  read); `id3_illustrator_section`, `id4_drawings_field` and `va1_shell` mock `OldViewsPage` and
+  `dimensions/MeasurementsPage`.
+- **Assumptions (each the smallest option; say the word to change one).**
+  1. *Where Dimensions' state lives.* `SettingsPage` holds `{itemType, subPage, viewId, setId}` (SH.1); the hook gets
+     its two callbacks (`go`, `onBack`) in its params. With no type chosen, the first type of the template list is
+     shown. Another item type starts at the Original (the set is reset).
+  2. *No row is selected when the page opens* (the form shows after a click); an added measurement is selected.
+  3. *The drawer's count and Views rows are the Original's*, also while Measurements shows a set.
+  4. *`+ New view` opens the old views editor with its New view form* (a counter prop); a Views row opens it on that
+     view. Both until VA3b.
+  5. *Reads.* The guide, the shop's fields, the shots and a set's guide are read again at each open and each choice
+     (`staleTime: 0`, as the old section's fresh reads); the template list and a template's sets stay kept. The page
+     finds the template's id in the kept template list (no extra template read) for `reads.rules`.
+  6. *Changes run one after the other*, each built from the guide the Mac last answered, so two quick changes never
+     send each other's old label, hint or required. A change answered after another item type or set was chosen
+     pushes nothing on the new stack.
+  7. *What shows while a save is pending or failed.* Only the order (↑/↓) and typed text show at once; a switch, a
+     field choice, an add and a removal show when the Mac answers. A failed save shows `Not saved` with `Retry`, the
+     reason in an alert line under the lead, and the typed text stays in its field (C9(a)).
+  8. *A set whose own measurement is taken out* (below, "Upstream"): undo adds it again; when lines of the set draw
+     it, they go with it and the undo stack is cleared, without a question (the plan: no dialog in a set).
+  9. *A set deleted in Shooting templates while it is open on Measurements:* the page goes back to the Original.
+  10. *A left-out row is not selectable;* its only action is `Restore`. In a set the list's count is the set's
+      measurements (left-out ones not counted).
+  11. *The old views editor's intro sentence* now reads "Where each line goes on a view's drawing. What a kind of
+      piece is measured for is on Measurements." (the old one described the list that moved); its `Dimensions`
+      heading, set bar and everything else are unchanged. It no longer says "Make a shooting template first": the
+      drawer offers only types that have a template, and Measurements says it when there is none.
+  12. *Texts not in §4.9:* the lead "What <type> are measured for, in measuring order."; the undo labels; the menu's
+      "All shop fields are added." comes from the design.
+- **Deviations.**
+  1. *Kit files outside the units' Files lists* (KT.1: a page never defines a variant; the need extends the kit):
+     `ItemList.tsx` (`order` ↑/↓ per row; the list is named by its title), `kit.css` (the ↑/↓ buttons, the one-column
+     page `.sk-page*`, `.sk-legacy-slot`), `Switch.tsx` (`title`).
+  2. *`ic2_c10b` lost one assertion* (the drag grip of a dimension row; the list is gone; VA2·C6(a) covers the
+     order). The plan lists it as render only.
+  3. *`va1_shell.test.tsx`* (`va1_c13b`: 12 old sections instead of 13; `va1_c13c` switches to Storage instead of
+     Dimensions): the old Dimensions section no longer exists. Not in the plan's declared list.
+  4. *The tracker actor* is `fable` (the plan's `implementer`), not the prompt template's `codex`.
+- **Upstream (for the coordinator; nothing here needs the owner).**
+  - **UD.4, set rows.** `master_plan_settings.md` §5 UD.4 gives "leave out → `…SetRestore`". For a measurement the
+    **set added**, `set_leave_out` deletes it (and the set's lines on it) and `set_restore` then does nothing
+    (`crates/core/src/services/dimension_guide.rs` ~283–339): the listed inverse would show "Undone" while nothing
+    came back. Built instead: inverse `…SetDimensionAdd(set, key)` when no line of the set draws it, else the stack is
+    cleared. UD.4 should name this case. No row covers it (a candidate for a row `VA2·C10(e)`).
+  - **Review mode's sentence** "every write … pushes an inverse, except the dialog-confirmed removal and a set's
+    change" has one more exception: the case above with lines.
+  - **Baseline for the reviewer.** This plan's review-mode command (`src/features/settings src/components/settings-kit
+    src/lib/query`) gave 61 files / 394 tests, all green, at `85884e06` (before VA2). After VA2 it was not run as one
+    command by this session: the first two folders give 60 files / 387 tests, and `src/lib/query` is unchanged and
+    green in the full suite.
+- **Observations.**
+  - An undone removal re-adds the measurement under a new id; its lines do not come back (that is why a removal with
+    lines asks first and clears the stack). An undone removal in a set restores the measurement at the end of the
+    set's own ones.
+  - A set cannot be reordered and has no name, hint or required of its own (no command for them); the disabled
+    controls carry the title `A measurement's name is changed in the Original`.
+  - `DimensionsSection.tsx`, `GuideSetBar.tsx`, `ShotPicker.tsx` and `DimensionLineEditor.tsx` stay until VA3b; old
+    CSS rules only the removed rows used (`.guide-row-label`, `.guide-row-hint`, `.guide-no-template` in
+    `workspace.css`) are now unused and were left in place for VA3b's deletion.
