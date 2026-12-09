@@ -45,11 +45,12 @@ export async function illustrationCancelSource(sessionId: number, photoId: numbe
 export async function illustrationUseOther(id: number): Promise<void> {
   unwrap(await commands.illustrationUseOther(id));
 }
-export async function illustrationPointsSet(id: number, lineId: number, a: Point, b: Point): Promise<void> {
-  unwrap(await commands.illustrationPointsSet(id, lineId, a, b));
+/** LC7 (a): `part` (1-based) names one part of a repeated-parts line; `null` for any other line. */
+export async function illustrationPointsSet(id: number, lineId: number, a: Point, b: Point, part: number | null = null): Promise<void> {
+  unwrap(await commands.illustrationPointsSet(id, lineId, part, a, b));
 }
-export async function illustrationPointsReset(id: number, lineId: number): Promise<void> {
-  unwrap(await commands.illustrationPointsReset(id, lineId));
+export async function illustrationPointsReset(id: number, lineId: number, part: number | null = null): Promise<void> {
+  unwrap(await commands.illustrationPointsReset(id, lineId, part));
 }
 /** ID3 (08D §7.2): the drawing layer alone and the view's lines, in the frame `illustrationPointsSet` takes. */
 export async function illustrationPointsGet(id: number): Promise<PlaceView> {

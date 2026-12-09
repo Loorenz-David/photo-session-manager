@@ -35,6 +35,8 @@ fn lines(c: &psm_illustrate::clear::Cleared, highlight: bool) -> Vec<DrawnLine> 
             spec,
             label: Some(label.into()),
             highlight,
+            group: None,
+            total: false,
         }
     })
     .collect()
@@ -599,6 +601,8 @@ fn ic1_c3c_three_rows_fit_output() {
             spec,
             label: Some("120 cm".into()),
             highlight: false,
+            group: None,
+            total: false,
         });
     }
     let img = encoded(&compose(&c.drawing, &ls, ComposeOptions::default()));

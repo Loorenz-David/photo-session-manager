@@ -983,7 +983,7 @@ fn id2_c19a_spots_place_the_line() {
     assert_eq!(spots.len(), 1);
     assert_eq!(
         spots[0].input,
-        json!(spots_input_text(&[SEAT_SPOT.to_owned()]))
+        json!(spots_input_text(&[SEAT_SPOT.to_owned()], &[]))
     );
     let side = s.view(s.side);
     assert_eq!(side.state, IllustrationState::ToCheck);

@@ -277,8 +277,8 @@ export const commands = {
 	illustrationRedraw: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_redraw", { id })),
 	illustrationCancel: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_cancel", { id })),
 	illustrationUseOther: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_use_other", { id })),
-	illustrationPointsSet: (id: CommandId, lineId: CommandId, a: PointDto, b: PointDto) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_set", { id, lineId, a, b })),
-	illustrationPointsReset: (id: CommandId, lineId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_reset", { id, lineId })),
+	illustrationPointsSet: (id: CommandId, lineId: CommandId, part: number | null, a: PointDto, b: PointDto) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_set", { id, lineId, part, a, b })),
+	illustrationPointsReset: (id: CommandId, lineId: CommandId, part: number | null) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_reset", { id, lineId, part })),
 	illustrationSendBack: (id: CommandId, note: string) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_send_back", { id, note })),
 	/**
 	 *  IC4 (TP2): redraw from the object at `(x, y)` on the source photo (0..1 of the whole photo),
@@ -2597,6 +2597,8 @@ export type PlaceLineDto_Deserialize = {
 	b?: PointDto | null,
 	/**  `rule`, `model`, `human`; `null` while unplaced. */
 	origin?: string | null,
+	/**  LC7 (b): the part (1-based) of a repeated-parts line; `null` for any other line. */
+	part?: number | null,
 };
 
 /**  ID3 (08D §7.2): one line of a view for Place points; `a`/`b` are `null` while unplaced. */
@@ -2612,6 +2614,8 @@ export type PlaceLineDto_Serialize = {
 	b: PointDto | null,
 	/**  `rule`, `model`, `human`; `null` while unplaced. */
 	origin: string | null,
+	/**  LC7 (b): the part (1-based) of a repeated-parts line; `null` for any other line. */
+	part: number | null,
 };
 
 /**  ID3 (08D §7.2): the drawing layer alone (the frame points are normalised to) and the lines. */

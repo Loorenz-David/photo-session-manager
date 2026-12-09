@@ -2,7 +2,10 @@ use crate::{
     lines::{LineSpec, Placement, layout},
     mask::PxBox,
 };
-use std::{collections::HashSet, fmt::Write};
+use std::{
+    collections::{HashMap, HashSet},
+    fmt::Write,
+};
 
 pub const FONT_REGULAR: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
 pub const FONT_MEDIUM: &[u8] = include_bytes!("../assets/fonts/Inter-Medium.ttf");
@@ -40,21 +43,43 @@ pub struct DrawnLine {
     pub placement: Placement,
     pub label: Option<String>,
     pub highlight: bool,
+    /// LC6 (g): the parts line a segment (or its total) belongs to; `None` for any other line.
+    pub group: Option<String>,
+    /// LC6 (g): the sum of a parts line, drawn one row past its segments.
+    pub total: bool,
 }
 fn drawn(line: &DrawnLine) -> bool {
     matches!(line.placement, Placement::Placed(_)) && line.label.is_some()
 }
+/// LS.7: two drawn lines sharing a side and row move apart. A group (one parts line) counts as
+/// one line: its segments share the row its first segment takes; its total takes the next row
+/// out from there.
 pub fn stacked_rows(lines: &[DrawnLine]) -> Vec<u32> {
     let mut occupied = HashSet::new();
+    let mut groups = HashMap::<&str, u32>::new();
     lines
         .iter()
         .map(|line| {
             let mut row = line.spec.row;
-            if drawn(line) {
-                while occupied.contains(&(line.spec.side, row)) {
-                    row += 1;
+            if !drawn(line) {
+                return row;
+            }
+            let group = line.group.as_deref();
+            if let Some(g) = group {
+                match (groups.get(g), line.total) {
+                    (Some(taken), false) => return *taken,
+                    (Some(taken), true) => row = taken + 1,
+                    (None, _) => {}
                 }
-                occupied.insert((line.spec.side, row));
+            }
+            while occupied.contains(&(line.spec.side, row)) {
+                row += 1;
+            }
+            occupied.insert((line.spec.side, row));
+            if let Some(g) = group
+                && !line.total
+            {
+                groups.insert(g, row);
             }
             row
         })
@@ -235,6 +260,8 @@ mod tests {
             }),
             label: Some("1 cm".into()),
             highlight: false,
+            group: None,
+            total: false,
         }
     }
     #[test]

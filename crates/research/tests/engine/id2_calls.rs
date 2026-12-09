@@ -208,9 +208,10 @@ fn model_req(h: &Harness, run: i64, photo: i64, stage: Stage) -> ModelRequest {
         language: "English".into(),
         instructions: "test".into(),
         input: if stage == Stage::Spots {
-            json!(psm_illustrate::ports::spots_input_text(&[
-                "seat front".into()
-            ]))
+            json!(psm_illustrate::ports::spots_input_text(
+                &["seat front".into()],
+                &[]
+            ))
         } else {
             json!({})
         },

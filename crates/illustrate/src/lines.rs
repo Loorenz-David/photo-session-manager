@@ -80,8 +80,20 @@ impl<'de> Deserialize<'de> for SpotRef {
 #[serde(tag = "rule", rename_all = "snake_case")]
 pub enum Rule {
     Extent,
-    Gap { at: f64, pick: GapPick },
-    Spots { a: SpotRef, b: SpotRef },
+    Gap {
+        at: f64,
+        pick: GapPick,
+    },
+    Spots {
+        a: SpotRef,
+        b: SpotRef,
+    },
+    /// LC6: one segment per entry of a list field, each part found by the spots call or
+    /// placed by hand (`place_parts`); `place` never places it.
+    Parts {
+        part: String,
+        total: bool,
+    },
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LineSpec {
@@ -128,6 +140,23 @@ pub struct NormEnds {
     pub a: (f64, f64),
     pub b: (f64, f64),
 }
+/// LC6 (e): one part the spots call found, normalised, its start before its end along the side.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PartEnds {
+    pub start: (f64, f64),
+    pub end: (f64, f64),
+}
+#[derive(Debug, Clone, PartialEq)]
+pub enum PartsUnplaced {
+    Count { found: usize, wanted: usize },
+    NotFound,
+    NoOutline,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub enum PartsPlacement {
+    Placed(Vec<Ends>),
+    Unplaced(PartsUnplaced),
+}
 #[derive(Debug, Clone, PartialEq)]
 pub struct LineLayout {
     pub line: ((f64, f64), (f64, f64)),
@@ -148,6 +177,7 @@ pub fn place(mask: &Mask, spec: &LineSpec, model: &SpotMap, human: Option<NormEn
         });
     }
     let points = match &spec.rule {
+        Rule::Parts { .. } => return Placement::Unplaced(Unplaced::NoOutline),
         Rule::Extent => match spec.side {
             Side::Top => ((b.x0 as f64, b.y0 as f64), (b.x1 as f64, b.y0 as f64)),
             Side::Bottom => ((b.x0 as f64, b.y1 as f64), (b.x1 as f64, b.y1 as f64)),
@@ -230,6 +260,57 @@ pub fn place(mask: &Mask, spec: &LineSpec, model: &SpotMap, human: Option<NormEn
             Origin::Rule
         },
     })
+}
+
+/// LC6 (f): the `count` segments of a parts line. Human points for every part win outright;
+/// otherwise the model's sorted parts must number exactly `count` (a part with human points
+/// still takes them); none found, or the call could not run → `NotFound`. Each segment runs from
+/// the part's start to its end; `layout` puts it on the line's side at its row.
+pub fn place_parts(
+    mask: &Mask,
+    spec: &LineSpec,
+    model: Option<&[PartEnds]>,
+    human: &[Option<NormEnds>],
+    count: usize,
+) -> PartsPlacement {
+    let _ = spec;
+    if mask.bbox().is_none() {
+        return PartsPlacement::Unplaced(PartsUnplaced::NoOutline);
+    }
+    let (w, h) = (mask.width as f64, mask.height as f64);
+    let human_at = |i: usize| human.get(i).copied().flatten();
+    let from_human = |n: NormEnds| Ends {
+        a: (n.a.0 * w, n.a.1 * h),
+        b: (n.b.0 * w, n.b.1 * h),
+        origin: Origin::Human,
+    };
+    if (0..count).all(|i| human_at(i).is_some()) {
+        return PartsPlacement::Placed((0..count).filter_map(human_at).map(from_human).collect());
+    }
+    let parts = match model {
+        Some(parts) if !parts.is_empty() => parts,
+        _ => return PartsPlacement::Unplaced(PartsUnplaced::NotFound),
+    };
+    if parts.len() != count {
+        return PartsPlacement::Unplaced(PartsUnplaced::Count {
+            found: parts.len(),
+            wanted: count,
+        });
+    }
+    PartsPlacement::Placed(
+        parts
+            .iter()
+            .enumerate()
+            .map(|(i, part)| match human_at(i) {
+                Some(n) => from_human(n),
+                None => Ends {
+                    a: (part.start.0 * w, part.start.1 * h),
+                    b: (part.end.0 * w, part.end.1 * h),
+                    origin: Origin::Model,
+                },
+            })
+            .collect(),
+    )
 }
 
 pub fn layout(

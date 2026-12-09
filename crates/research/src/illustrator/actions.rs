@@ -23,8 +23,8 @@ use psm_illustrate::{
     clear::Cleared,
     encode::webp_lossless,
     layer::DrawnLine,
-    lines::{LineSpec, NormEnds, Placement},
-    spots::{SpotAnswer, SpotMap, accept},
+    lines::{Ends, LineSpec, NormEnds, PartsPlacement, Placement, Rule, place_parts},
+    spots::{PartsAnswer, SpotAnswer, SpotMap, accept, accept_parts},
 };
 use rusqlite::{OptionalExtension, params};
 
@@ -136,28 +136,66 @@ impl ResearchService {
         Ok(())
     }
 
-    /// The model's accepted spots for the photo's drawing: the latest `spots` answer of an
-    /// `illustrate` run of (session, photo).
-    fn latest_spots(&self, session_id: i64, photo_id: i64, cleared: &Cleared) -> Result<SpotMap> {
-        let answers: Vec<SpotAnswer> = self.store.research_transaction(|tx| {
+    /// The model's accepted spots and parts for the photo's drawing: the latest `spots` answer
+    /// of an `illustrate` run of (session, photo) that has any (each kind on its own).
+    fn latest_spots(
+        &self,
+        session_id: i64,
+        photo_id: i64,
+        cleared: &Cleared,
+    ) -> Result<(SpotMap, place::FoundParts)> {
+        let (answers, parts) = self.store.research_transaction(|tx| {
             let conn = tx.conn();
             let mut runs = store::illustrate_runs(conn, Some(session_id))?;
             runs.retain(|r| job_of(r).is_some_and(|j| j.photo_id == photo_id));
             runs.sort_by_key(|r| std::cmp::Reverse(r.id));
+            let mut answers: Vec<SpotAnswer> = Vec::new();
+            let mut parts: Vec<PartsAnswer> = Vec::new();
             for run in runs {
                 if let Some(output) = store::output(conn, run.id, Stage::Spots.as_str(), "spots")? {
                     let value: serde_json::Value =
                         serde_json::from_str(&output.output).unwrap_or_default();
-                    let answers: Vec<SpotAnswer> =
-                        serde_json::from_value(value["answers"].clone()).unwrap_or_default();
-                    if !answers.is_empty() {
-                        return Ok(answers);
+                    if answers.is_empty() {
+                        answers =
+                            serde_json::from_value(value["answers"].clone()).unwrap_or_default();
+                    }
+                    if parts.is_empty() {
+                        parts = serde_json::from_value(value["parts"].clone()).unwrap_or_default();
+                    }
+                    if !answers.is_empty() && !parts.is_empty() {
+                        break;
                     }
                 }
             }
-            Ok(Vec::new())
+            Ok((answers, parts))
         })?;
-        Ok(accept(&cleared.silhouette, &answers))
+        Ok((
+            accept(&cleared.silhouette, &answers),
+            accept_parts(&cleared.silhouette, &parts),
+        ))
+    }
+
+    /// The model parts to place a view's parts lines with on a recompose: the ones the stored
+    /// geometry keeps (LC7 (c): dropped ones stay dropped), else the latest answer's for the
+    /// line's `(part, side)`.
+    fn model_parts(
+        row: &Illustration,
+        lines: &[GuideLine],
+        found: &place::FoundParts,
+    ) -> place::ModelParts {
+        let stored = place::stored_model_parts(&row.geometry);
+        let mut out = place::model_parts_of(lines, found);
+        for (id, parts) in stored {
+            match parts {
+                Some(parts) => {
+                    out.insert(id, parts);
+                }
+                None => {
+                    out.remove(&id);
+                }
+            }
+        }
+        out
     }
 
     /// The row recomposed from its drawing with `placed` and the values of now.
@@ -168,7 +206,7 @@ impl ResearchService {
         lines: &[GuideLine],
         drawing: &IllustrationDrawing,
         cleared: &Cleared,
-        placed: &[(LineSpec, Placement)],
+        placed: &[(LineSpec, place::Placed)],
     ) -> Result<Illustration> {
         let keys: Vec<String> = lines
             .iter()
@@ -244,11 +282,24 @@ impl ResearchService {
             };
             let cleared =
                 place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
-            let spots = self.latest_spots(session_id, drawing.source_photo_id, &cleared)?;
+            let (spots, found) =
+                self.latest_spots(session_id, drawing.source_photo_id, &cleared)?;
             let human = place::human_points(&row.human_points);
+            let parts = Self::model_parts(&row, &lines, &found);
+            let values = self.values_of(&row, guide, &lines)?;
             let unanswered = place::needed_spots(&lines, &human)
                 .into_iter()
-                .any(|name| !spots.contains_key(&name));
+                .any(|name| !spots.contains_key(&name))
+                || place::parts_questions(guide, &lines, &human, &values)
+                    .iter()
+                    .any(|q| {
+                        lines.iter().any(|l| {
+                            let spec = place::line_spec(l);
+                            matches!(&spec.rule, Rule::Parts { part, .. } if *part == q.name)
+                                && spec.side == q.side
+                                && !parts.contains_key(&spec.id)
+                        })
+                    });
             // 08D §5.2: with `auto` off nothing starts a run; the view is recomposed below with
             // no call, the unanswered spot left unplaced (`needs_points` "Show where …", Place
             // points on the card), and its snapshot written so value redraws (DI5.7) go on.
@@ -276,7 +327,15 @@ impl ResearchService {
                 )?;
                 continue;
             }
-            let placed = place::place_lines(&cleared.silhouette, &lines, &spots, &human);
+            let placed = place::place_lines(
+                &cleared.silhouette,
+                guide,
+                &lines,
+                &spots,
+                &parts,
+                &human,
+                &values,
+            );
             let redrawn = self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
             self.store_redrawn(&redrawn, &lines, row.webp_sha.clone(), "lines")?;
             changed = true;
@@ -284,13 +343,48 @@ impl ResearchService {
         Ok((changed, withheld))
     }
 
+    /// The values of now of a view's lines.
+    fn values_of(
+        &self,
+        row: &Illustration,
+        guide: &DimensionGuide,
+        lines: &[GuideLine],
+    ) -> Result<place::ValuesSnapshot> {
+        let keys: Vec<String> = lines
+            .iter()
+            .filter_map(|l| place::line_key(guide, l))
+            .collect();
+        self.store
+            .research_transaction(|tx| place::values_now(tx, row.item_id, &keys))
+    }
+
     /// DI5.7: every delivered illustration of the session whose shown values changed is
-    /// recomposed from its stored drawing and geometry (no call). Returns whether any changed.
-    pub(crate) fn redraw_values(&self, session_id: i64, guide: &DimensionGuide) -> Result<bool> {
-        let rows = self
-            .store
-            .research_transaction(|tx| store::illustrations(tx.conn(), session_id))?;
+    /// recomposed from its stored drawing and geometry (no call). LC7 (c): when the number of
+    /// entries of a parts line changed, that line's stored model parts are dropped and, if
+    /// `may_queue` (`auto` on and the session not published) and some part has no human points,
+    /// one `place` run is queued (the spots call with the parts question); otherwise the view is
+    /// recomposed with that line placed from human points or left unplaced. Returns (whether any
+    /// illustration changed, whether a `place` run was withheld only because the session is
+    /// published).
+    pub(crate) fn redraw_values(
+        &self,
+        session_id: i64,
+        item_id: i64,
+        guide: &DimensionGuide,
+        may_queue: bool,
+    ) -> Result<(bool, bool)> {
+        let (rows, open) = self.store.research_transaction(|tx| {
+            Ok((
+                store::illustrations(tx.conn(), session_id)?,
+                open_runs(tx.conn(), Some(session_id))?,
+            ))
+        })?;
+        let busy: HashSet<i64> = open
+            .iter()
+            .filter_map(|r| job_of(r).map(|j| j.photo_id))
+            .collect();
         let mut changed = false;
+        let mut withheld = false;
         for row in rows {
             if row.webp_sha.is_none()
                 || !matches!(
@@ -314,27 +408,73 @@ impl ResearchService {
             if self.lines_differ(&row, &lines)? {
                 continue;
             }
-            let keys: Vec<String> = lines
-                .iter()
-                .filter_map(|l| place::line_key(guide, l))
-                .collect();
-            let now = self
-                .store
-                .research_transaction(|tx| place::values_now(tx, row.item_id, &keys))?;
+            let now = self.values_of(&row, guide, &lines)?;
             let shown = place::shown_values(guide, &lines, &now);
             let stored: place::ValuesSnapshot =
                 serde_json::from_str(&row.values_snapshot).unwrap_or_default();
             if shown == stored {
                 continue;
             }
+            // A run of this drawing's photo is on its way; it composes the values of then.
+            if busy.contains(&drawing.source_photo_id) {
+                continue;
+            }
+            let human = place::human_points(&row.human_points);
+            let recounted: Vec<&GuideLine> = lines
+                .iter()
+                .filter(|l| matches!(place::line_spec(l).rule, Rule::Parts { .. }))
+                .filter(|l| {
+                    place::part_count(guide, l, &now) != place::part_count(guide, l, &stored)
+                })
+                .collect();
             let cleared =
                 place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
-            let placed = place::placements_from_geometry(&row.geometry, &lines);
+            let mut placed = place::placements_from_geometry(&row.geometry, &lines);
+            if !recounted.is_empty() {
+                let ask = recounted.iter().any(|l| {
+                    let m = place::part_count(guide, l, &now);
+                    place::part_humans(&human, &l.id.to_string(), m)
+                        .iter()
+                        .any(Option::is_none)
+                });
+                if ask && may_queue {
+                    self.queue_illustrate(
+                        session_id,
+                        item_id,
+                        IllustratorJob {
+                            photo_id: drawing.source_photo_id,
+                            kind: RunKind::Place,
+                            note: None,
+                        },
+                    )?;
+                    continue;
+                }
+                if ask && self.illustrator_settings().auto {
+                    withheld = true;
+                }
+                // LC7 (c), invariant LC7: no model part of the old count is kept.
+                for (line, (spec, slot)) in lines.iter().zip(placed.iter_mut()) {
+                    if !recounted.iter().any(|l| l.id == line.id) {
+                        continue;
+                    }
+                    let m = place::part_count(guide, line, &now);
+                    *slot = place::Placed::Parts {
+                        placement: place_parts(
+                            &cleared.silhouette,
+                            spec,
+                            None,
+                            &place::part_humans(&human, &spec.id, m),
+                            m,
+                        ),
+                        model: None,
+                    };
+                }
+            }
             let redrawn = self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
             self.store_redrawn(&redrawn, &lines, row.webp_sha.clone(), "values")?;
             changed = true;
         }
-        Ok(changed)
+        Ok((changed, withheld))
     }
 
     /// DI5.6: views whose container's source photo is no longer the photo of their drawing →
@@ -465,7 +605,7 @@ impl ResearchService {
                     place::placements_from_geometry(&r.geometry, &lines)
                         .into_iter()
                         .zip(&lines)
-                        .filter(|((_, p), _)| matches!(p, Placement::Unplaced(_)))
+                        .filter(|((_, p), _)| !p.is_placed())
                         .map(|(_, line)| line_name(&guide, line))
                         .collect()
                 })
@@ -699,7 +839,15 @@ impl ResearchService {
 
     // ---- IS5 ---------------------------------------------------------------------------------
 
-    fn replace_points(&self, id: i64, line_id: i64, ends: Option<NormEnds>) -> Result<()> {
+    /// LC7 (a): a parts line's points are keyed `"<line_id>:<i>"` (`part` = `Some(i)`, 1..=m);
+    /// any other line's `"<line_id>"` (`part` = `None`).
+    fn replace_points(
+        &self,
+        id: i64,
+        line_id: i64,
+        part: Option<u32>,
+        ends: Option<NormEnds>,
+    ) -> Result<()> {
         let row = self.illustration_row(id)?;
         if row.state == IllustrationState::Removed {
             return Err(refused());
@@ -707,24 +855,45 @@ impl ResearchService {
         let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
         let guide = self.guide_of_session(row.session_id)?;
         let lines = place::view_lines(&guide, row.view_id);
-        if !lines.iter().any(|l| l.id == line_id) {
+        let Some(line) = lines.iter().find(|l| l.id == line_id) else {
             return Err(Error::NotFound(format!("line {line_id}")));
-        }
+        };
+        let values = self.values_of(&row, &guide, &lines)?;
+        let parts_line = matches!(place::line_spec(line).rule, Rule::Parts { .. });
+        let key = match (parts_line, part) {
+            (false, None) => line_id.to_string(),
+            (true, Some(i))
+                if i >= 1 && (i as usize) <= place::part_count(&guide, line, &values) =>
+            {
+                place::part_key(&line_id.to_string(), i as usize)
+            }
+            _ => return Err(Error::InvalidValue(format!("part of line {line_id}"))),
+        };
         let mut human = place::human_points(&row.human_points);
         match ends {
             Some(ends) => {
-                human.insert(line_id.to_string(), ends);
+                human.insert(key, ends);
             }
             None => {
-                if human.remove(&line_id.to_string()).is_none() {
+                if human.remove(&key).is_none() {
                     return Err(refused());
                 }
             }
         }
         let cleared =
             place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
-        let spots = self.latest_spots(row.session_id, drawing.source_photo_id, &cleared)?;
-        let placed = place::place_lines(&cleared.silhouette, &lines, &spots, &human);
+        let (spots, found) =
+            self.latest_spots(row.session_id, drawing.source_photo_id, &cleared)?;
+        let parts = Self::model_parts(&row, &lines, &found);
+        let placed = place::place_lines(
+            &cleared.silhouette,
+            &guide,
+            &lines,
+            &spots,
+            &parts,
+            &human,
+            &values,
+        );
         let mut with_points = row.clone();
         with_points.human_points =
             serde_json::to_string(&human).map_err(|e| Error::InvalidData(e.to_string()))?;
@@ -738,6 +907,7 @@ impl ResearchService {
         &self,
         id: i64,
         line_id: i64,
+        part: Option<u32>,
         a: (f64, f64),
         b: (f64, f64),
     ) -> Result<()> {
@@ -754,6 +924,7 @@ impl ResearchService {
         self.replace_points(
             id,
             line_id,
+            part,
             Some(NormEnds {
                 a: clamp(a),
                 b: clamp(b),
@@ -761,8 +932,13 @@ impl ResearchService {
         )
     }
 
-    pub fn illustration_points_reset(&self, id: i64, line_id: i64) -> Result<()> {
-        self.replace_points(id, line_id, None)
+    pub fn illustration_points_reset(
+        &self,
+        id: i64,
+        line_id: i64,
+        part: Option<u32>,
+    ) -> Result<()> {
+        self.replace_points(id, line_id, part, None)
     }
 
     /// ID3 (08D §7.2): what Place points shows: the drawing layer alone (the frame the points
@@ -786,25 +962,52 @@ impl ResearchService {
             )
         };
         let placed = place::placements_from_geometry(&row.geometry, &lines);
-        let lines = lines
-            .iter()
-            .zip(&placed)
-            .map(|(line, (spec, placement))| {
-                let ends = match placement {
-                    Placement::Placed(ends) => Some(ends),
-                    Placement::Unplaced(_) => None,
-                };
-                PlaceLine {
-                    line_id: line.id,
-                    name: line_name(&guide, line),
-                    side: store::name_of(&spec.side),
-                    direction: store::name_of(&spec.direction),
-                    a: ends.map(|e| norm(e.a)),
-                    b: ends.map(|e| norm(e.b)),
-                    origin: ends.map(|e| store::name_of(&e.origin)),
+        let values = self.values_of(&row, &guide, &lines)?;
+        let mut listed = Vec::new();
+        for (line, (spec, placed)) in lines.iter().zip(&placed) {
+            let place_line = |name: String, part: Option<u32>, ends: Option<&Ends>| PlaceLine {
+                line_id: line.id,
+                name,
+                side: store::name_of(&spec.side),
+                direction: store::name_of(&spec.direction),
+                a: ends.map(|e| norm(e.a)),
+                b: ends.map(|e| norm(e.b)),
+                origin: ends.map(|e| store::name_of(&e.origin)),
+                part,
+            };
+            match placed {
+                place::Placed::One(placement) => {
+                    let ends = match placement {
+                        Placement::Placed(ends) => Some(ends),
+                        Placement::Unplaced(_) => None,
+                    };
+                    listed.push(place_line(line_name(&guide, line), None, ends));
                 }
-            })
-            .collect();
+                // LC7 (b): one entry per part, `<Part> <i>`.
+                place::Placed::Parts { placement, .. } => {
+                    let Rule::Parts { part, .. } = &spec.rule else {
+                        continue;
+                    };
+                    let mut chars = part.chars();
+                    let title: String = chars
+                        .next()
+                        .map(|c| c.to_uppercase().chain(chars).collect())
+                        .unwrap_or_default();
+                    let segments = match placement {
+                        PartsPlacement::Placed(segments) => segments.as_slice(),
+                        PartsPlacement::Unplaced(_) => &[],
+                    };
+                    for i in 1..=place::part_count(&guide, line, &values) {
+                        listed.push(place_line(
+                            format!("{title} {i}"),
+                            Some(i as u32),
+                            segments.get(i - 1),
+                        ));
+                    }
+                }
+            }
+        }
+        let lines = listed;
         Ok(PlaceView {
             drawing_path: self.render_to_file(&webp_lossless(&cleared.drawing))?,
             width,
@@ -1045,17 +1248,30 @@ impl ResearchService {
             .map_err(|e| Error::InvalidData(e.to_string()))?
             .to_rgba8();
         let lines = place::view_lines(&guide, view_id);
-        let drawn: Vec<DrawnLine> = place::placements_from_geometry(&reference.geometry, &lines)
+        let mut drawn: Vec<DrawnLine> = Vec::new();
+        for ((spec, placed), line) in place::placements_from_geometry(&reference.geometry, &lines)
             .into_iter()
             .zip(&lines)
-            .filter(|((_, p), _)| matches!(p, Placement::Placed(_)))
-            .map(|((spec, placement), line)| DrawnLine {
-                spec,
-                placement,
-                label: None,
-                highlight: highlight == Some(line.id),
-            })
-            .collect();
+        {
+            let (segments, group) = match placed {
+                place::Placed::One(Placement::Placed(ends)) => (vec![ends], None),
+                place::Placed::Parts {
+                    placement: PartsPlacement::Placed(segments),
+                    ..
+                } => (segments, Some(spec.id.clone())),
+                _ => continue,
+            };
+            for ends in segments {
+                drawn.push(DrawnLine {
+                    spec: spec.clone(),
+                    placement: Placement::Placed(ends),
+                    label: None,
+                    highlight: highlight == Some(line.id),
+                    group: group.clone(),
+                    total: false,
+                });
+            }
+        }
         self.render_to_file(&place::webp(&drawing, &drawn, false))
     }
 }

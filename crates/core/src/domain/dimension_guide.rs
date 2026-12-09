@@ -81,8 +81,20 @@ impl<'de> Deserialize<'de> for GuideLineSpec {
 #[serde(tag = "rule", rename_all = "snake_case")]
 pub enum LineRule {
     Extent,
-    Gap { at: f64, pick: GapPick },
-    Spots { a: SpotEnd, b: SpotEnd },
+    Gap {
+        at: f64,
+        pick: GapPick,
+    },
+    Spots {
+        a: SpotEnd,
+        b: SpotEnd,
+    },
+    /// LC6 (a): one segment per entry of a `decimal_list` field, named `part`, with the sum
+    /// drawn as one more line when `total` is on.
+    Parts {
+        part: String,
+        total: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -207,8 +219,28 @@ impl GuideLineSpec {
                     }
                 }
             }
+            LineRule::Parts { part, .. } => {
+                let part = part.trim();
+                if part.is_empty() {
+                    return Err("a part needs a name".into());
+                }
+                if part.chars().count() > 40 {
+                    return Err("a part name is at most 40 characters".into());
+                }
+                if self.direction != LineDirection::Straight {
+                    return Err("repeated parts are straight".into());
+                }
+            }
         }
         Ok(())
+    }
+
+    /// LC6 (a): the spec as stored (a part name trimmed).
+    pub fn trimmed(mut self) -> Self {
+        if let LineRule::Parts { part, .. } = &mut self.rule {
+            *part = part.trim().to_owned();
+        }
+        self
     }
 }
 

@@ -168,6 +168,8 @@ pub struct PlaceLineDto {
     pub b: Option<PointDto>,
     /// `rule`, `model`, `human`; `null` while unplaced.
     pub origin: Option<String>,
+    /// LC7 (b): the part (1-based) of a repeated-parts line; `null` for any other line.
+    pub part: Option<u32>,
 }
 
 impl From<PlaceLine> for PlaceLineDto {
@@ -181,6 +183,7 @@ impl From<PlaceLine> for PlaceLineDto {
             a: l.a.map(point),
             b: l.b.map(point),
             origin: l.origin,
+            part: l.part,
         }
     }
 }
@@ -378,11 +381,12 @@ pub async fn illustration_points_set(
     state: State<'_, AppState>,
     id: CommandId,
     line_id: CommandId,
+    part: Option<u32>,
     a: PointDto,
     b: PointDto,
 ) -> Result<(), CommandError> {
     blocking(&state, move |api| {
-        api.points_set(id.0, line_id.0, (a.x, a.y), (b.x, b.y))
+        api.points_set(id.0, line_id.0, part, (a.x, a.y), (b.x, b.y))
     })
     .await
 }
@@ -393,8 +397,9 @@ pub async fn illustration_points_reset(
     state: State<'_, AppState>,
     id: CommandId,
     line_id: CommandId,
+    part: Option<u32>,
 ) -> Result<(), CommandError> {
-    blocking(&state, move |api| api.points_reset(id.0, line_id.0)).await
+    blocking(&state, move |api| api.points_reset(id.0, line_id.0, part)).await
 }
 
 #[tauri::command]

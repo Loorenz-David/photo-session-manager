@@ -35,6 +35,8 @@ fn lines() -> Vec<DrawnLine> {
             placement,
             label: label.map(str::to_owned),
             highlight: false,
+            group: None,
+            total: false,
         }
     })
     .collect()
@@ -144,6 +146,8 @@ fn id1_c12b_chest_dimension_ink_survives_lossless_webp() {
         spec,
         label: Some("120 cm".into()),
         highlight: false,
+        group: None,
+        total: false,
     };
     let canvas_margin =
         (cleared.drawing.width().max(cleared.drawing.height()) as f64 * 0.16).ceil() as u32;
@@ -210,6 +214,8 @@ fn id1_c12d_line_colours_do_not_recolour_drawings() {
             spec,
             label: Some("120 cm".into()),
             highlight: true,
+            group: None,
+            total: false,
         };
         let margin = canvas_margin(
             cleared.drawing.width(),
@@ -287,6 +293,8 @@ fn id1_c11_seat_height_line_offsets_from_silhouette_box() {
         spec,
         label: None,
         highlight: false,
+        group: None,
+        total: false,
     };
     let outline = cleared.silhouette.bbox().unwrap();
     let margin = 100;
@@ -354,11 +362,11 @@ fn id1_c13b_check_request_shape() {
 }
 #[test]
 fn id1_c13c_spots_request_shape() {
-    let expected = json!({"type":"object","additionalProperties":false,"required":["points"],"properties":{"points":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["name","found","x","y"],"properties":{"name":{"type":"string"},"found":{"type":"boolean"},"x":{"type":"number"},"y":{"type":"number"}}}}}});
+    let expected = json!({"type":"object","additionalProperties":false,"required":["points","parts"],"properties":{"points":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["name","found","x","y"],"properties":{"name":{"type":"string"},"found":{"type":"boolean"},"x":{"type":"number"},"y":{"type":"number"}}}},"parts":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["name","side","found"],"properties":{"name":{"type":"string"},"side":{"type":"string"},"found":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["start_x","start_y","end_x","end_y"],"properties":{"start_x":{"type":"number"},"start_y":{"type":"number"},"end_x":{"type":"number"},"end_y":{"type":"number"}}}}}}}}});
     assert_eq!(spots_schema(), expected);
     assert_eq!(
         SPOTS_INSTRUCTION,
-        "You locate named spots on a furniture line drawing. For each name give the exact spot as x, y in normalised image coordinates (0,0 top-left, 1,1 bottom-right), on the drawn outline of the piece. found=false (x=y=0) if the spot is not visible or you are unsure."
+        "You locate named spots on a furniture line drawing. For each name give the exact spot as x, y in normalised image coordinates (0,0 top-left, 1,1 bottom-right), on the drawn outline of the piece. found=false (x=y=0) if the spot is not visible or you are unsure. For each Parts line, find every separate <part> of the piece along the named side and give where each one starts and ends, in the order given. Return none if you cannot see them."
     );
     let dirs = ["spots", "spots_aligned"];
     let mut count = 0;
@@ -383,10 +391,13 @@ fn id1_c13c_spots_request_shape() {
     }
     assert_eq!(count, 46);
     assert_eq!(
-        spots_input_text(&[
-            "back of the seat top where it meets the backrest".into(),
-            "top of the seat at its front edge".into()
-        ]),
+        spots_input_text(
+            &[
+                "back of the seat top where it meets the backrest".into(),
+                "top of the seat at its front edge".into()
+            ],
+            &[]
+        ),
         "Spots, answer in this order: back of the seat top where it meets the backrest; top of the seat at its front edge"
     );
 }
@@ -460,6 +471,8 @@ fn dimension_render(name: &str, highlighted: bool) -> (image::RgbaImage, u32, u3
             spec,
             label: Some(label.into()),
             highlight,
+            group: None,
+            total: false,
         }
     };
     let lines = [

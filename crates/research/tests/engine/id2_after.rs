@@ -254,7 +254,7 @@ fn id2_c22a_replaced_photo_out_of_date_then_drawn_again() {
     svc(&s).illustration_approve(front).unwrap();
     let width = line_id(W, s.front)(&s);
     svc(&s)
-        .illustration_points_set(front, width, (0.1, 0.9), (0.9, 0.9))
+        .illustration_points_set(front, width, None, (0.1, 0.9), (0.9, 0.9))
         .unwrap();
     let old = s.view(s.front).webp_sha.unwrap();
     let second = s.shoot(1, "sideboard_front");
@@ -370,7 +370,7 @@ fn id2_c23c_redraw_then_cancel_keeps_points_and_webp() {
     let row = s.view(s.side);
     let seat = line_id(SEAT, s.side)(&s);
     svc(&s)
-        .illustration_points_set(row.id, seat, (0.7, 0.41), (0.7, 0.92))
+        .illustration_points_set(row.id, seat, None, (0.7, 0.41), (0.7, 0.92))
         .unwrap();
     let before = s.view(s.side);
     svc(&s).illustration_redraw(row.id).unwrap();
@@ -407,7 +407,7 @@ fn id2_c24a_points_set_places_the_line() {
     let seat = line_id(SEAT, s.side)(&s);
     let log = logged(|| {
         svc(&s)
-            .illustration_points_set(row.id, seat, (0.7, 0.41), (0.7, 0.92))
+            .illustration_points_set(row.id, seat, None, (0.7, 0.41), (0.7, 0.92))
             .unwrap()
     });
     let after = s.view(s.side);
@@ -430,7 +430,7 @@ fn id2_c24b_human_points_survive_values_redraw_and_correction() {
     let id = s.view(s.side).id;
     let seat = line_id(SEAT, s.side)(&s);
     svc(&s)
-        .illustration_points_set(id, seat, (0.7, 0.41), (0.7, 0.92))
+        .illustration_points_set(id, seat, None, (0.7, 0.41), (0.7, 0.92))
         .unwrap();
     let ends = seat_line(&s);
     let same = |s: &Ill| {
@@ -462,10 +462,10 @@ fn id2_c24c_points_reset_back_to_the_model() {
     assert_eq!(model["origin"], "model");
     let seat = line_id(SEAT, s.side)(&s);
     svc(&s)
-        .illustration_points_set(id, seat, (0.5, 0.3), (0.5, 0.9))
+        .illustration_points_set(id, seat, None, (0.5, 0.3), (0.5, 0.9))
         .unwrap();
     assert_eq!(seat_line(&s)["origin"], "human");
-    svc(&s).illustration_points_reset(id, seat).unwrap();
+    svc(&s).illustration_points_reset(id, seat, None).unwrap();
     let reset = seat_line(&s);
     assert_eq!(reset["origin"], "model");
     assert_eq!((&reset["a"], &reset["b"]), (&model["a"], &model["b"]));
@@ -779,7 +779,7 @@ fn id3_c23_points_get_is_in_the_frame_points_set_takes() {
     let (w, h) = image::image_dimensions(&before.drawing_path).unwrap();
     assert_eq!((w, h), (before.width, before.height));
     svc(&s)
-        .illustration_points_set(row.id, seat, (0.7, 0.41), (0.7, 0.92))
+        .illustration_points_set(row.id, seat, None, (0.7, 0.41), (0.7, 0.92))
         .unwrap();
     let after = svc(&s).illustration_points_get(row.id).unwrap();
     let line = after.lines.iter().find(|l| l.line_id == seat).unwrap();

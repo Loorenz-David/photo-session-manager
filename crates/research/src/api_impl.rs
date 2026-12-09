@@ -380,12 +380,19 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
         self.illustrator_examples()
     }
 
-    fn points_set(&self, id: i64, line_id: i64, a: (f64, f64), b: (f64, f64)) -> Result<()> {
-        self.illustration_points_set(id, line_id, a, b)
+    fn points_set(
+        &self,
+        id: i64,
+        line_id: i64,
+        part: Option<u32>,
+        a: (f64, f64),
+        b: (f64, f64),
+    ) -> Result<()> {
+        self.illustration_points_set(id, line_id, part, a, b)
     }
 
-    fn points_reset(&self, id: i64, line_id: i64) -> Result<()> {
-        self.illustration_points_reset(id, line_id)
+    fn points_reset(&self, id: i64, line_id: i64, part: Option<u32>) -> Result<()> {
+        self.illustration_points_reset(id, line_id, part)
     }
 
     fn send_back(&self, id: i64, note: &str) -> Result<()> {

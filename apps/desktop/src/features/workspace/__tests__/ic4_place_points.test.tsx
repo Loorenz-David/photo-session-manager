@@ -40,9 +40,9 @@ const front: IllustrationCard = {
   illustration_id: 21, view_id: 1, name: 'Front', shot: 1, detail_of: null, state: 'to_check', approved: false, reason: null, webp_path: '/data/illustrations/ab/ab12.webp',
   other_attempt: false, unplaced: [], corrections_today: 0, max_corrections: 5, source_photo_id: 11, style_note: null,
 };
-const width = (partial: Partial<PlaceLine> = {}): PlaceLine => ({ line_id: 1, name: 'Width', side: 'bottom', direction: 'straight', a: { x: 0.1, y: 0.9 }, b: { x: 0.9, y: 0.9 }, origin: 'rule', ...partial });
-const height = (partial: Partial<PlaceLine> = {}): PlaceLine => ({ line_id: 2, name: 'Height', side: 'right', direction: 'straight', a: null, b: null, origin: null, ...partial });
-const depth = (partial: Partial<PlaceLine> = {}): PlaceLine => ({ line_id: 3, name: 'Depth', side: 'left', direction: 'straight', a: { x: 0.05, y: 0.2 }, b: { x: 0.05, y: 0.8 }, origin: 'human', ...partial });
+const width = (partial: Partial<PlaceLine> = {}): PlaceLine => ({ line_id: 1, name: 'Width', side: 'bottom', direction: 'straight', a: { x: 0.1, y: 0.9 }, b: { x: 0.9, y: 0.9 }, origin: 'rule', part: null, ...partial });
+const height = (partial: Partial<PlaceLine> = {}): PlaceLine => ({ line_id: 2, name: 'Height', side: 'right', direction: 'straight', a: null, b: null, origin: null, part: null, ...partial });
+const depth = (partial: Partial<PlaceLine> = {}): PlaceLine => ({ line_id: 3, name: 'Depth', side: 'left', direction: 'straight', a: { x: 0.05, y: 0.2 }, b: { x: 0.05, y: 0.8 }, origin: 'human', part: null, ...partial });
 
 function photo(id: number): Photo {
   return {

@@ -79,6 +79,8 @@ pub struct PlaceLine {
     pub b: Option<(f64, f64)>,
     /// `rule`, `model` or `human`; `None` while unplaced.
     pub origin: Option<String>,
+    /// LC7 (b): the part (1-based) of a parts line, listed once per part; `None` otherwise.
+    pub part: Option<u32>,
 }
 
 /// ID3 (08D §7.2): the drawing layer (no lines, no numbers) and the view's lines.
@@ -114,8 +116,15 @@ pub trait IllustratorApi: Send + Sync {
     /// ID3: the saved examples with a file the screen can show.
     fn examples(&self) -> Result<Vec<StyleExample>>;
     fn use_other(&self, id: i64) -> Result<()>;
-    fn points_set(&self, id: i64, line_id: i64, a: (f64, f64), b: (f64, f64)) -> Result<()>;
-    fn points_reset(&self, id: i64, line_id: i64) -> Result<()>;
+    fn points_set(
+        &self,
+        id: i64,
+        line_id: i64,
+        part: Option<u32>,
+        a: (f64, f64),
+        b: (f64, f64),
+    ) -> Result<()>;
+    fn points_reset(&self, id: i64, line_id: i64, part: Option<u32>) -> Result<()>;
     fn send_back(&self, id: i64, note: &str) -> Result<()>;
     /// IC4 (TP2, IS9): redraw from the object at `(x, y)` on the source photo, as a correction.
     fn tap_piece(&self, id: i64, x: f64, y: f64, note: Option<String>) -> Result<()>;

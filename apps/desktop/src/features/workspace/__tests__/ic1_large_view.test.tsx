@@ -300,7 +300,7 @@ it('ic1_c11b_photo_review_keys_stay_held_by_large_view',async()=>{
 it('ic1_c11b_place_points_arrow_nudge_keeps_large_view_and_photo',async()=>{
   vi.mocked(illustrationPointsGet).mockResolvedValue({
     drawing_path:'/drawings/front.webp',width:100,height:100,
-    lines:[{line_id:1,name:'Width',side:'bottom',direction:'straight',a:{x:0.2,y:0.8},b:{x:0.8,y:0.8},origin:'human'}],
+    lines:[{line_id:1,name:'Width',side:'bottom',direction:'straight',a:{x:0.2,y:0.8},b:{x:0.8,y:0.8},origin:'human',part:null}],
   });
   const cards=illustrations();
   cards.cards[0].illustration_id=21;

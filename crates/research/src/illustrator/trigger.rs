@@ -240,7 +240,9 @@ impl ResearchService {
         let out_of_date = self.mark_out_of_date(session_id, &guide, &sources)?;
         let (lines, withheld) =
             self.redraw_lines(session_id, item_id, &guide, settings.auto && !published)?;
-        let redrawn = self.redraw_values(session_id, &guide)?;
+        let (redrawn, withheld_values) =
+            self.redraw_values(session_id, item_id, &guide, settings.auto && !published)?;
+        let withheld = withheld || withheld_values;
         if out_of_date || lines || redrawn {
             self.events
                 .emit(psm_core::events::AppEvent::IllustrationsChanged { session_id });

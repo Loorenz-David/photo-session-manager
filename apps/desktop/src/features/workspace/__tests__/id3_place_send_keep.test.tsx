@@ -45,7 +45,7 @@ function card(partial: Partial<IllustrationCard>): IllustrationCard {
 }
 const front = (partial: Partial<IllustrationCard> = {}) => card({ illustration_id: 21, view_id: 1, name: 'Front', shot: 1, webp_path: '/data/illustrations/ab/ab12.webp', source_photo_id: 11, ...partial });
 const strip = (cards: IllustrationCard[]): IllustrationsView => ({ needs_approval: true, item_type: 'Dining tables', cards });
-const line = (partial: Partial<PlaceLine>): PlaceLine => ({ line_id: 5, name: 'Seat height', side: 'right', direction: 'straight', a: null, b: null, origin: null, ...partial });
+const line = (partial: Partial<PlaceLine>): PlaceLine => ({ line_id: 5, name: 'Seat height', side: 'right', direction: 'straight', a: null, b: null, origin: null, part: null, ...partial });
 const place = (lines: PlaceLine[]): PlaceView => ({ drawing_path: '/data/illustrations/render/layer-22.webp', width: 1000, height: 1000, lines });
 
 function photo(id: number): Photo {

@@ -28,7 +28,7 @@ use psm_illustrate::{
         CHECK_INSTRUCTION, CheckAnswer, SPOTS_INSTRUCTION, SpotAnswer, spots_input_text,
         style_prompt,
     },
-    spots::accept,
+    spots::{PartsAnswer, PartsQuestion, accept, accept_parts},
 };
 use serde_json::{Value as Json, json};
 
@@ -480,58 +480,75 @@ impl Runner<'_> {
         Ok(output["png"].as_str().map(str::to_owned))
     }
 
-    fn spots(&self, png: &str, names: &[String]) -> Result<Vec<SpotAnswer>> {
+    /// DI4, LC6 (d): one spots call per drawing, made when there are spot names or parts
+    /// questions; the committed unit keeps `{"answers", "parts"}` (a unit without `parts` reads
+    /// as no parts found).
+    fn spots(
+        &self,
+        png: &str,
+        names: &[String],
+        parts: &[PartsQuestion],
+    ) -> Result<(Vec<SpotAnswer>, Vec<PartsAnswer>)> {
         let svc = self.ctx.svc;
-        let output = committed(self.ctx.unit(
-            Stage::Spots,
-            "spots",
-            json!({"png": png, "names": names}),
-            |ctx| {
-                if names.is_empty() {
-                    return commit(json!({"answers": []}), "no spots to find", Stage::Spots);
-                }
-                let output = match gate(ctx, Stage::Spots) {
-                    Some(why) => json!({"answers": [], "not_run": why}),
-                    None => {
-                        let cleared = place::cleared_drawing(&self.files.png_path(png))?;
-                        let drawing =
-                            DrawingImage::on_white(&svc.files, &cleared.drawing, 1024, 88)?;
-                        let stage = ctx.config.stage(Stage::Spots);
-                        let request = ModelRequest {
-                            stage: Stage::Spots,
-                            unit_key: "spots".into(),
-                            model: stage.model,
-                            effort: stage.effort,
-                            language: ctx.config.language.clone(),
-                            instructions: SPOTS_INSTRUCTION.to_owned(),
-                            input: json!(spots_input_text(names)),
-                            images: Vec::new(),
-                            drawings: vec![drawing.sha256().to_owned()],
-                            listing_images: Vec::new(),
-                        };
-                        let called = svc.gateway.call(
-                            self.run_id(),
-                            Stage::Spots,
-                            "spots",
-                            CallRequest::Model(request),
-                        )?;
-                        match called.outcome {
-                            GatewayOutcome::Answered(Answer::Model(reply)) => {
-                                json!({"answers": reply.output["points"].clone()})
-                            }
-                            other => json!({"answers": [], "not_run": refused(ctx, Stage::Spots, other)?}),
+        let mut identity = json!({"png": png, "names": names});
+        if !parts.is_empty() {
+            identity["parts"] = Json::Array(
+                parts
+                    .iter()
+                    .map(|q| json!({"name": q.name, "side": place::side_name(q.side)}))
+                    .collect(),
+            );
+        }
+        let output = committed(self.ctx.unit(Stage::Spots, "spots", identity, |ctx| {
+            if names.is_empty() && parts.is_empty() {
+                return commit(json!({"answers": []}), "no spots to find", Stage::Spots);
+            }
+            let output = match gate(ctx, Stage::Spots) {
+                Some(why) => json!({"answers": [], "not_run": why}),
+                None => {
+                    let cleared = place::cleared_drawing(&self.files.png_path(png))?;
+                    let drawing = DrawingImage::on_white(&svc.files, &cleared.drawing, 1024, 88)?;
+                    let stage = ctx.config.stage(Stage::Spots);
+                    let request = ModelRequest {
+                        stage: Stage::Spots,
+                        unit_key: "spots".into(),
+                        model: stage.model,
+                        effort: stage.effort,
+                        language: ctx.config.language.clone(),
+                        instructions: SPOTS_INSTRUCTION.to_owned(),
+                        input: json!(spots_input_text(names, parts)),
+                        images: Vec::new(),
+                        drawings: vec![drawing.sha256().to_owned()],
+                        listing_images: Vec::new(),
+                    };
+                    let called = svc.gateway.call(
+                        self.run_id(),
+                        Stage::Spots,
+                        "spots",
+                        CallRequest::Model(request),
+                    )?;
+                    match called.outcome {
+                        GatewayOutcome::Answered(Answer::Model(reply)) => {
+                            json!({"answers": reply.output["points"].clone(),
+                                       "parts": reply.output["parts"].clone()})
+                        }
+                        other => {
+                            json!({"answers": [], "not_run": refused(ctx, Stage::Spots, other)?})
                         }
                     }
-                };
-                log_stage(
-                    self.run_id(),
-                    "spots",
-                    output["not_run"].as_str().unwrap_or("ok"),
-                );
-                commit(output, "found the named spots", Stage::Spots)
-            },
-        )?);
-        Ok(serde_json::from_value(output["answers"].clone()).unwrap_or_default())
+                }
+            };
+            log_stage(
+                self.run_id(),
+                "spots",
+                output["not_run"].as_str().unwrap_or("ok"),
+            );
+            commit(output, "found the named spots", Stage::Spots)
+        })?);
+        Ok((
+            serde_json::from_value(output["answers"].clone()).unwrap_or_default(),
+            serde_json::from_value(output["parts"].clone()).unwrap_or_default(),
+        ))
     }
 }
 
@@ -611,22 +628,34 @@ impl Runner<'_> {
                 .map(|r| place::human_points(&r.human_points))
                 .unwrap_or_default()
         };
-        let answers = match &delivery.drawing {
+        let keys: Vec<String> = views
+            .iter()
+            .flat_map(|v| place::view_lines(&guide, v.id))
+            .filter_map(|l| place::line_key(&guide, &l))
+            .collect();
+        let values = svc
+            .store
+            .research_transaction(|tx| place::values_now(tx, self.ctx.run.item_id, &keys))?;
+        let (answers, parts) = match &delivery.drawing {
             Some(drawing) => {
                 let mut names: Vec<String> = Vec::new();
+                let mut questions: Vec<PartsQuestion> = Vec::new();
                 for view in &views {
-                    names.extend(place::needed_spots(
-                        &place::view_lines(&guide, view.id),
-                        &human(view),
-                    ));
+                    let lines = place::view_lines(&guide, view.id);
+                    names.extend(place::needed_spots(&lines, &human(view)));
+                    for question in place::parts_questions(&guide, &lines, &human(view), &values) {
+                        if !questions.contains(&question) {
+                            questions.push(question);
+                        }
+                    }
                 }
                 names.sort();
                 names.dedup();
-                self.spots(&drawing.drawing_sha, &names)?
+                self.spots(&drawing.drawing_sha, &names, &questions)?
             }
-            None => Vec::new(),
+            None => (Vec::new(), Vec::new()),
         };
-        self.result(&delivery, &guide, &views, &rows, &answers)
+        self.result(&delivery, &guide, &views, &rows, &answers, &parts)
     }
 
     /// Cut-out, styled attempts with their checks, or the code drawing (DI3).
@@ -724,6 +753,7 @@ impl Runner<'_> {
         views: &[GuideView],
         rows: &[Illustration],
         answers: &[SpotAnswer],
+        parts: &[PartsAnswer],
     ) -> Result<ExecuteOutcome> {
         let svc = self.ctx.svc;
         let run = &self.ctx.run;
@@ -737,6 +767,10 @@ impl Runner<'_> {
         let spots = cleared
             .as_ref()
             .map(|c| accept(&c.silhouette, answers))
+            .unwrap_or_default();
+        let found = cleared
+            .as_ref()
+            .map(|c| accept_parts(&c.silhouette, parts))
             .unwrap_or_default();
         let keys: Vec<String> = views
             .iter()
@@ -780,9 +814,12 @@ impl Runner<'_> {
                 (Some(drawing), Some(cleared)) => {
                     let placed = place::place_lines(
                         &cleared.silhouette,
+                        guide,
                         &lines,
                         &spots,
+                        &place::model_parts_of(&lines, &found),
                         &place::human_points(&human_text),
+                        &values,
                     );
                     let composed = place::compose_view(
                         guide, &lines, drawing, cleared, &placed, &values, &lengths,

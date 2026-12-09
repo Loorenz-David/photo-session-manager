@@ -343,7 +343,7 @@ fn cr33_c4b_place_points_on_a_published_drawing_is_a_redraw() {
         .id;
     let front = s.view(s.front).id;
     s.h.service
-        .illustration_points_set(front, line, (0.2, 0.9), (0.8, 0.9))
+        .illustration_points_set(front, line, None, (0.2, 0.9), (0.8, 0.9))
         .unwrap();
     let changes = changes(&s).expect("changed after publishing");
     assert!(changes.drawings_redrawn, "{changes:?}");

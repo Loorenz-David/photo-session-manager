@@ -1,10 +1,11 @@
 //! Validated, whole-guide edits. Each public mutation commits one replacement transaction.
 use crate::{
     Error, Result,
+    domain::attribute::CoreType,
     domain::dimension_guide::{
         DimensionGuide, EligibleDimensionField, GuideDimension, GuideEntity, GuideLine,
         GuideLineSpec, GuideSetChange, GuideSetDiff, GuideSetView, GuideShot, GuideShotGroup,
-        GuideView, LineSide,
+        GuideView, LineRule, LineSide,
     },
     mechanisms::{
         dimension_guide::{
@@ -300,6 +301,7 @@ impl<'a> DimensionGuideService<'a> {
                 &guide
                     .dimensions
                     .iter()
+                    .filter(|d| !is_list(&fields, &d.attribute_key))
                     .map(|d| {
                         let label = d.label.as_deref().or_else(|| {
                             fields
@@ -375,18 +377,28 @@ impl<'a> DimensionGuideService<'a> {
         spec: GuideLineSpec,
     ) -> Result<GuideSetView> {
         spec.validate().map_err(Error::InvalidValue)?;
+        let spec = spec.trimmed();
+        let fields = self.fields()?;
         self.mutate_set(set_id, |original, diff, _, _| {
             let guide = effective_guide(original, Some(diff));
             if !guide.views.iter().any(|v| v.id == view_id) {
                 return Err(Error::NotFound("view".into()));
             }
-            if !guide.dimensions.iter().any(|d| d.id == dimension_id) {
-                return Err(Error::NotFound("dimension".into()));
-            }
+            let dimension = guide
+                .dimensions
+                .iter()
+                .find(|d| d.id == dimension_id)
+                .ok_or_else(|| Error::NotFound("dimension".into()))?;
             let existing = guide
                 .lines
                 .iter()
                 .find(|l| l.view_id == view_id && l.dimension_id == dimension_id);
+            rule_allowed(
+                &fields,
+                &dimension.attribute_key,
+                &spec,
+                existing.map(|l| &l.spec),
+            )?;
             let changed_place =
                 existing.is_none_or(|l| l.spec.side != spec.side || l.spec.row != spec.row);
             if changed_place
@@ -472,12 +484,7 @@ impl<'a> DimensionGuideService<'a> {
                 .find(|f| f.key == dimension.attribute_key)
                 .map(|f| f.label.as_str())
         });
-        let side = if is_height(&dimension.attribute_key, label) {
-            LineSide::Right
-        } else {
-            LineSide::Bottom
-        };
-        let mut spec = GuideLineSpec::extent(side);
+        let mut spec = new_line_spec(&fields, &dimension.attribute_key, label);
         spec.row = next_free_row(
             &guide
                 .lines
@@ -485,7 +492,7 @@ impl<'a> DimensionGuideService<'a> {
                 .filter(|l| l.view_id == view_id)
                 .map(|l| l.spec.clone())
                 .collect::<Vec<_>>(),
-            side,
+            spec.side,
         );
         self.set_line_set(set_id, view_id, dimension_id, spec)
     }
@@ -711,6 +718,7 @@ impl<'a> DimensionGuideService<'a> {
                 &guide
                     .dimensions
                     .iter()
+                    .filter(|d| !is_list(&fields, &d.attribute_key))
                     .map(|d| {
                         let label = d.label.as_deref().or_else(|| {
                             fields
@@ -795,14 +803,21 @@ impl<'a> DimensionGuideService<'a> {
     ) -> Result<DimensionGuide> {
         let item_type = self.owner(GuideEntity::View, view_id)?;
         spec.validate().map_err(Error::InvalidValue)?;
+        let spec = spec.trimmed();
+        let fields = self.fields()?;
         self.mutate(&item_type, |guide| {
-            if !guide.dimensions.iter().any(|d| d.id == dimension_id) {
-                return Err(Error::NotFound("dimension".into()));
-            }
+            let key = guide
+                .dimensions
+                .iter()
+                .find(|d| d.id == dimension_id)
+                .ok_or_else(|| Error::NotFound("dimension".into()))?
+                .attribute_key
+                .clone();
             let existing = guide
                 .lines
                 .iter()
                 .position(|line| line.view_id == view_id && line.dimension_id == dimension_id);
+            rule_allowed(&fields, &key, &spec, existing.map(|i| &guide.lines[i].spec))?;
             let changed_place = existing.is_none_or(|i| {
                 guide.lines[i].spec.side != spec.side || guide.lines[i].spec.row != spec.row
             });
@@ -862,12 +877,7 @@ impl<'a> DimensionGuideService<'a> {
                     .find(|f| f.key == dimension.attribute_key)
                     .map(|f| f.label.as_str())
             });
-            let side = if is_height(&dimension.attribute_key, label) {
-                LineSide::Right
-            } else {
-                LineSide::Bottom
-            };
-            let mut spec = GuideLineSpec::extent(side);
+            let mut spec = new_line_spec(&fields, &dimension.attribute_key, label);
             spec.row = next_free_row(
                 &guide
                     .lines
@@ -875,7 +885,7 @@ impl<'a> DimensionGuideService<'a> {
                     .filter(|l| l.view_id == view_id)
                     .map(|l| l.spec.clone())
                     .collect::<Vec<_>>(),
-                side,
+                spec.side,
             );
             let position = guide.lines.iter().filter(|l| l.view_id == view_id).count() as i64;
             guide.lines.push(GuideLine {
@@ -972,6 +982,64 @@ impl<'a> DimensionGuideService<'a> {
         self.store.dimension_guide_replace(guide)?;
         self.get(&guide.item_type)
     }
+}
+
+/// LC6 (b): is `key` a `decimal_list` field (drawn as repeated parts)?
+fn is_list(fields: &[EligibleDimensionField], key: &str) -> bool {
+    fields
+        .iter()
+        .any(|f| f.key == key && f.core_type == CoreType::DecimalList)
+}
+
+/// LC6 (b): `parts` only on a list field; a list field's new line or changed spec is `parts`.
+/// A line that exists and keeps its spec is never refused.
+fn rule_allowed(
+    fields: &[EligibleDimensionField],
+    key: &str,
+    spec: &GuideLineSpec,
+    existing: Option<&GuideLineSpec>,
+) -> Result<()> {
+    let list = is_list(fields, key);
+    let parts = matches!(spec.rule, LineRule::Parts { .. });
+    if parts && !list {
+        return Err(Error::InvalidValue(
+            "repeated parts need a list field".into(),
+        ));
+    }
+    if list && !parts && existing != Some(spec) {
+        return Err(Error::InvalidValue(
+            "a list field is drawn as repeated parts".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// The spec `line_add` starts a line with: a list field → `parts` named after the dimension
+/// (lower-cased, one trailing `s` dropped) along the top (LC6 (b)); otherwise an `extent` at the
+/// bottom, or on the right for a height. The caller picks the row.
+fn new_line_spec(
+    fields: &[EligibleDimensionField],
+    key: &str,
+    label: Option<&str>,
+) -> GuideLineSpec {
+    if is_list(fields, key) {
+        let name = label.unwrap_or(key).trim().to_lowercase();
+        let part: String = name
+            .strip_suffix('s')
+            .unwrap_or(&name)
+            .chars()
+            .take(40)
+            .collect();
+        return GuideLineSpec {
+            rule: LineRule::Parts { part, total: false },
+            ..GuideLineSpec::extent(LineSide::Top)
+        };
+    }
+    GuideLineSpec::extent(if is_height(key, label) {
+        LineSide::Right
+    } else {
+        LineSide::Bottom
+    })
 }
 
 /// GS.9 (§4.6 `dimension_guide_shots`): the shots a view of `item_type` can be drawn from,

@@ -381,3 +381,120 @@ fn cr34_c10e_a_taken_or_ineligible_key_is_refused_and_nothing_changes() {
     ));
     assert_eq!(s.get(CHAIRS).unwrap(), before);
 }
+
+// ---------------------------------------------------------------------------------------------
+// C13 (CR34·U3): which dimensions take the `parts` rule
+
+/// A Tables guide with Width (decimal) and Extensions (list) and a view Front: (guide, Front,
+/// Width's dimension, Extensions' dimension). Front's starting lines hold Width at the bottom.
+fn tables_guide(a: &TestApp) -> (DimensionGuide, i64, i64, i64) {
+    let g = guide(a);
+    g.dimension_add(TABLES, WIDTH).unwrap();
+    let got = g.dimension_add(TABLES, EXTENSIONS).unwrap();
+    let width = got
+        .dimensions
+        .iter()
+        .find(|d| d.attribute_key == WIDTH)
+        .unwrap()
+        .id;
+    let ext = got
+        .dimensions
+        .iter()
+        .find(|d| d.attribute_key == EXTENSIONS)
+        .unwrap()
+        .id;
+    let got = g.view_add(TABLES, "Front", None, None).unwrap();
+    let front = got.views[0].id;
+    (got, front, width, ext)
+}
+
+#[test]
+fn cr34_c13a_a_list_dimension_takes_the_parts_rule() {
+    let a = app();
+    let (_, front, _, ext) = tables_guide(&a);
+    let got = guide(&a)
+        .line_set(
+            front,
+            ext,
+            spec(json!({"rule":"parts","part":"extension","total":false,"side":"top","row":0})),
+        )
+        .unwrap();
+    let line = got
+        .lines
+        .iter()
+        .find(|l| l.view_id == front && l.dimension_id == ext)
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(&line.spec).unwrap(),
+        json!({"rule":"parts","part":"extension","total":false,"side":"top","row":0,
+               "direction":"straight","flip":false})
+    );
+}
+
+#[test]
+fn cr34_c13b_refused_specs() {
+    let a = app();
+    let (_, front, width, ext) = tables_guide(&a);
+    let g = guide(&a);
+    let refused = |dimension: i64, value: Json| match g.line_set(front, dimension, spec(value)) {
+        Err(Error::InvalidValue(text)) => text,
+        other => panic!("expected a refusal, got {other:?}"),
+    };
+    assert_eq!(
+        refused(
+            width,
+            json!({"rule":"parts","part":"extension","total":false,"side":"top","row":1})
+        ),
+        "repeated parts need a list field"
+    );
+    assert_eq!(
+        refused(ext, json!({"rule":"extent","side":"top","row":0})),
+        "a list field is drawn as repeated parts"
+    );
+    assert_eq!(
+        refused(
+            ext,
+            json!({"rule":"parts","part":"  ","total":false,"side":"top","row":0})
+        ),
+        "a part needs a name"
+    );
+    assert_eq!(
+        refused(
+            ext,
+            json!({"rule":"parts","part":"extension","total":false,"side":"top","row":0,
+                   "direction":"aligned"})
+        ),
+        "repeated parts are straight"
+    );
+}
+
+#[test]
+fn cr34_c13c_adding_a_list_dimension_makes_a_parts_line() {
+    let a = app();
+    let (got, front, width, ext) = tables_guide(&a);
+    assert!(
+        got.lines.iter().any(|l| l.view_id == front
+            && l.dimension_id == width
+            && l.spec.side == LineSide::Bottom),
+        "a width line at the bottom"
+    );
+    assert!(
+        got.dimensions
+            .iter()
+            .find(|d| d.id == ext)
+            .unwrap()
+            .label
+            .is_none()
+    );
+    let got = guide(&a).line_add(front, ext).unwrap();
+    let line = got
+        .lines
+        .iter()
+        .find(|l| l.view_id == front && l.dimension_id == ext)
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(&line.spec).unwrap(),
+        json!({"rule":"parts","part":"extension","total":false,"side":"top","row":0,
+               "direction":"straight","flip":false})
+    );
+}

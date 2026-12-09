@@ -138,6 +138,8 @@ fn draw(o: &HashMap<String, String>) -> Result<(), IllustrateError> {
                 spec,
                 placement,
                 label,
+                group: None,
+                total: false,
             });
         }
     }
