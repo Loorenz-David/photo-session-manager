@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR30 — The window reads one client (changelog E14, third amendment; book 11 rule 7 "All of the window's data, one understanding")
 
-**Tracker:** CHANGES_REQUESTED (2026-12-09, opus: re-review r2; CR30-R1-B1 resolved; one MUST left — `cr15_quick_readers` c2b fails in about half of full `npm test` runs since U3 moved the search window's read into the client (0/5 before CR30, 5/9 after); test-only correction; the orchestrator decides on fix 2; handoff `handoffs/reviewer/handoff_CR30_window_reads_one_client_review_r2.md`)
+**Tracker:** IMPLEMENTED (2026-12-09, Claude Opus: fix 2; CR30-R2-B4 resolved test-only — `cr15_quick_readers` c2b waits for the expected image in both renders; c2b green in 4 consecutive full `npm test` runs; handoff `handoffs/implementer/handoff_CR30_window_reads_one_client_fix_r3.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -433,3 +433,14 @@ also written under the picked spelling): sound; it stops a regression against r1
 **Notes** → `backlog_corrections/CR30_window_reads_one_client.md` (3 more).
 
 FIX2_AUTHORISED: orchestrator 2026-12-09 — CR30-R2-B4 is test-only (cr15_quick_readers c2b waits for the image instead of asserting at once, as the re-review r2 correction says; file `apps/desktop/src/components/photo/__tests__/cr15_quick_readers.test.tsx` only); done when the file passes alone and c2b passes in 3 consecutive full `npm test` runs. Product unchanged.
+
+### 2026-12-09 — fix 2 (Claude Opus, as the implementer; round 3)
+**CR30-R2-B4 resolved as its correction says.** `components/photo/__tests__/cr15_quick_readers.test.tsx` › c2b: in
+both renders the wait for the bare `pinned-photo` container plus the immediate image assertion became one
+`waitFor` on `within(pinned-photo).getByRole('img')` having `src` `asset:/q/51.jpg` (first render) and `asset:/a.jpg`
+(second render). The row's meaning is unchanged; no production file touched.
+**Checks** (one after the other): the file alone 2/2 green; full `npm test` four times in a row — c2b green in all four;
+runs 1, 2 and 4 264 files / 1916 tests green; run 3 failed only `p33_split_grid` C4(d) (the known flake, re-review r2
+note 3, since 2026-11-05), which passed alone right after (7/7). `npm run typecheck`, `cargo fmt --all -- --check`,
+`cargo clippy --workspace --all-targets -- -D warnings` clean. `cargo test --workspace` not run: no Rust and no shared
+code changed (flow §4A, fix).
