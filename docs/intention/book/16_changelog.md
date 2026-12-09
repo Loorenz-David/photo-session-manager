@@ -742,3 +742,13 @@ fourth milestone after the page view.
     publish), action results are written into it, a suite check refuses reads around it, and the phone's page gets its
     own client. Planned as CR29 (foundation and the screens of rule 7), CR30 (the rest of the window), CR31 (the phone).
 
+
+E15. **2026-12-09 — Owner: the app's database stays fast as it grows** (11 "The app's database stays fast as it
+grows", rules 1–5). The orchestrator checked the plan of every query the app runs and timed the frequent ones on a copy
+the size of a year's work (3,000 sessions, 60,000 photos, 400,000 job rows). Opening a session is indexed and fast. The
+background job table has no index and is never cleared, and three job workers ask it for their next job every 50 ms
+while holding the shared connection: 8 ms an ask at a year's size, about half of every second during which no screen can
+read. Finding a photo by its file reads the whole photos table. Decided ("let's fix it"): the missing indexes in one
+migration and a suite check on every query's plan; finished and failed jobs cleared after two weeks, keeping those still
+needed; a render retry reuses its row; `PRAGMA optimize` and `synchronous=NORMAL`; the jobs table's size logged. Added to
+the E13 round as CR32, after CR31.

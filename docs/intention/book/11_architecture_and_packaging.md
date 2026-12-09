@@ -170,5 +170,37 @@ Decided:
      same with its own client (it cannot share the Mac window's memory; the Mac keeps both in step, bullet 3).
    Nothing here changes what is stored or published; a kept answer is never used to write.
 
+## The app's database stays fast as it grows (owner 2026-12-09, changelog E15)
+
+The app's data is one SQLite file on the Mac (WAL mode, one shared connection: every read and write takes turns,
+rule 7). A year of work is about 3,000 sessions, 60,000 photos and several hundred thousand background-job rows
+(~60 sessions a week, owner). Measured by the orchestrator on a copy of that size (2026-12-09): opening a session is
+fast because its questions are indexed, but the background job table has no index and is never cleared, and three
+job workers each ask it for their next job every 50 ms. Each ask reads the whole table while holding the shared
+connection: 0.13 ms at today's 6,000 rows, 8 ms at a year's 400,000 rows, about half of every second during which no
+screen can read. Finding a photo by its file (each arrival, render, hash) reads the whole photos table too. The owner
+decided ("let's fix it"):
+
+1. **Every question the app asks often is answered by an index.** No query the app runs during work reads a whole
+   table that grows with work (jobs, photos, sessions, items, links, publish, notifications, research, drawings). A
+   check in the test suite asks SQLite for the plan of every query the app runs, on a database the size of a year's
+   work, and fails on such a read. A list shown on purpose (all sessions, all templates) is allowed with a written
+   reason.
+2. **Background jobs are kept only as long as they are useful.** Waiting and running jobs are never cleared.
+   Finished and failed jobs are cleared after two weeks, except a job still needed: the export of a session not yet
+   published, a publish step not yet confirmed, and the last job of each kind for a photo of a session not yet
+   published, so "retry failed renders" still finds it. A question that asked "was this ever done?" (has this file
+   been hashed) reads the result itself (the photo's hash, the preview's file), never an old job row. Clearing runs
+   in small batches in the background, never in one long hold of the connection.
+3. **A retry does not add a row.** Rendering a preview again for the same file reuses its job row, so a file that
+   keeps failing does not grow the table (one test photo had 1,131 rows).
+4. **SQLite is kept in shape.** It refreshes what it knows about the tables (`PRAGMA optimize`) at start-up and after
+   clearing. Writes use SQLite's usual setting for WAL mode (`synchronous=NORMAL`), which keeps the file intact
+   if the app stops. A Mac power cut can lose at most the last moments of writes.
+5. **Measured.** At start-up the log states the size of the jobs table and how many rows were cleared. A job worker's
+   ask that takes longer than a few milliseconds is logged like any slow store call (`store.slow`).
+
+Nothing here changes what the app shows, stores for an item or publishes.
+
 ## Not in the MVP
 Signed or notarised installer, auto-update, licensing, multi-window, Python component.
