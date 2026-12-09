@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR34 — Lengths in centimetres; extensions are a list (changelog E17; book `08D` §19 rules 1–5)
 
-**Tracker:** IMPLEMENTED (2026-12-09, codex: implement r1, U1 d98fc80c · U2 7d93ace9 · U3 35a80651 · U4 b0d273d5 · U5 6d9c4470 · U6 205b3c6d; closing gate green; handoff `handoffs/implementer/handoff_CR34_lengths_in_cm_implement_r1.md`)
+**Tracker:** APPROVED (2026-12-09, opus: review r1, APPROVED_WITH_NOTES; U1–U6 d98fc80c…205b3c6d + close 447b2d3e match the declared files; Review mode green (engine cr34_ 32, suite 20, core mechanisms 275, type_map 11, vitest 165 files / 1199); LC1–LC9 verified by reading, all 94 rows' tests can fail; CR33 `may_queue` holds; no blocking item; notes in `backlog_corrections/CR34_lengths_in_cm.md`; handoff `handoffs/reviewer/handoff_CR34_lengths_in_cm_review_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -578,3 +578,54 @@ On the work Mac, with its real data and the shop connected.
 the `part` arguments, `core_type` in 3 settings fixtures, `part: null` in 3 workspace fixtures, and the two new guide
 services added to `readGuard.ts`'s ACTION class (found by the closing gate). Production follows
 LC1–LC9. Handoff: `handoffs/implementer/handoff_CR34_lengths_in_cm_implement_r1.md`.
+
+### 2026-12-09 — review r1 (actor: opus) — APPROVED_WITH_NOTES
+**Perimeter.** `git show --stat` of d98fc80c (U1, 17 paths), 7d93ace9 (U2, 24), 35a80651 (U3, 28), b0d273d5 (U4, 13),
+6d9c4470 (U5, 17), 205b3c6d (U6, 11) and 447b2d3e (close: `readGuard.ts`, plan, handoff) equal the handoff's declared
+files. Extra paths beyond the plan's lists are each declared there: `api_impl.rs`, `browse.rs`, `write_table.rs`,
+`workspace.css`, `phone.css`, `cr34_put_fields.test.tsx`, the fixture edits and `readGuard.ts`. No schema file changed.
+**Checks (Review mode, once each).** `cargo test -p psm-research --test engine -- cr34_`: 32 passed ·
+`cargo test -p psm-testkit --test suite -- cr34_decimal_list:: cr34_guide_fields::`: 20 passed ·
+`cargo test -p psm-core --lib mechanisms::`: 275 passed · `npx vitest run src/features/form src/features/settings
+src/features/workspace src/phone`: 165 files / 1199 passed. Also `type_map::` (11) and `cr34_put_fields` (1). The
+implementer's full closing gate stands.
+**Verified correct (by reading).**
+- LC1: `to_core` maps `list.number_decimal` to `DecimalList`, writable through the shared access rule; other `list.*`
+  stay `Reference`. `from_platform_string` keeps strings, turns numbers into text, and makes anything else verbatim.
+  `canonicalize` takes only an array of decimal strings; bounds are inclusive and compared exactly
+  (`decimal_order`, with overflow counted as out of bounds). `core_definition` writes only the bounds the shop has,
+  canonical. `sameness` compares canonical entries. `takes_no_default` includes `DecimalList`. `map_output` fails it.
+  Every `CoreType` match has a deliberate arm or a wildcard whose behaviour LC names (`source_link`, `writer::input`'s
+  text and visible filters, `value_from_text` → `map_output`).
+- LC2: `fits` / `holds` per entry, `any_of` numeric; `template_rules` and `numeric_keys` treat it as a number without a
+  unit; TS `NUMBER_KINDS`.
+- LC3: `guide::fields` adds `decimal` and `decimal_list`; `length_keys` reads both guide tables, uses the IN form, and
+  passes CR32. `form_get` marks only `decimal`/`decimal_list` and never stores the mark. "Put in" reads stored
+  definitions, so a bare number still works there.
+- LC4: the service refuses with `NotADimensionField` before the duplicate check, and the same key is a no-op. The store
+  updates only `attribute_key`/`label` and re-keys `values_snapshot` in one transaction. It writes no `session_changes`
+  row, no `change_seq` and queues nothing.
+- LC5: `snapshot_value` shapes; `label_for` treats strings and arrays as cm (sum for a non-parts line) and never reads
+  unit lengths for them.
+- LC6/LC7: `rule_allowed` and `new_line_spec`. `place_parts`: humans for every part → placed; otherwise the model count
+  must equal `m`; humans win per part; `m` = 0 → placed with no segments. `accept_parts` drops a part with a rejected
+  point, swaps reversed ends and sorts. `stacked_rows` keeps a group on one row and puts the total one row out. The spots
+  input has one `Parts:` line per open line and never sends the count. A spots unit without `parts` reads as none. The
+  geometry entry and reasons match. Part keys `<line>:<i>` are refused outside 1..=m. `redraw_values` drops model parts
+  on a recount and queues only under `may_queue`. **HD1:** every segment and total label comes from the field's entries;
+  the model gives only positions.
+- CR33: `grep queue_illustrate crates/research/src`: the automatic callers are `scan_session` (trigger.rs),
+  `redraw_lines` and `redraw_values`, each behind `auto && !published`; the rest are person actions.
+- LC8/LC9: `DecimalListInput`, `cm` on `DecimalInput`, `NO_DEFAULT`/`takesPresets`/`NOT_FILLABLE`/`researchFillable`,
+  phone `kind_of` and `StartStep`; `field_class`, `descriptor` (other descriptors unchanged), `value_schema`, `length_cm`
+  conversion through the shared `tenths_in`, the writer's `fact_text`.
+- Rows: every one of the 94 rows has a named test at its boundary that asserts the exact outcome. The C11 tests compare
+  `changed_at` and the WebP, so a redraw would fail them. The C16 tests assert the exact reason texts. C18(b) checks the
+  run kind and one spots call. C18(d) checks the single log line. The UI rows check the exact service calls.
+- H1–H8: no external write outside publish's `write_set`, no RAW/pixel change, no shop name in core (comments and test
+  fixtures only), Tauri commands stay thin. Guide files 01–04 carry the plan's rows.
+- Assumptions 1–20 fit the intention. None contradicts LC or the book; they are told in the narrative.
+**Notes** (backlog `backlog_corrections/CR34_lengths_in_cm.md`): a field change recomposes once, with the same picture,
+for a session whose set leaves the line out; LC4 (d) does not check a set's own dimensions on an Original change; the
+try-out's "a Repeated parts line appears" needs a line added; the phone list sends `1e3` and below-minimum entries; a
+displaced doc comment in `writer/input.rs`.
