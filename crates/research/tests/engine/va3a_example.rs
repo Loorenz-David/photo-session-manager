@@ -56,6 +56,31 @@ fn ready(s: &Ill) -> psm_core::domain::dimension_guide::ViewExample {
         .example_finish(s.front, s.containers[0])
         .unwrap()
 }
+#[derive(Clone, Default)]
+struct Lines(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+impl std::io::Write for Lines {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(b);
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+/// What `f` logged (the `view_setup.example` line of §4.7).
+fn logged<T>(f: impl FnOnce() -> T) -> (T, String) {
+    psm_testkit::logs::keep_log_sites_interested();
+    let lines = Lines::default();
+    let writer = lines.clone();
+    let sub = tracing_subscriber::fmt()
+        .with_ansi(false)
+        .with_max_level(tracing::Level::TRACE)
+        .with_writer(move || writer.clone())
+        .finish();
+    let out = tracing::subscriber::with_default(sub, f);
+    let bytes = lines.0.lock().unwrap().clone();
+    (out, String::from_utf8(bytes).unwrap())
+}
 fn setup_runs(s: &Ill) -> Vec<(i64, String, i64, i64, String)> {
     s.h.query(|c| {
         let mut stmt = c.prepare("SELECT id,trigger,session_id,item_id,state FROM research_runs WHERE trigger='setup' ORDER BY id").unwrap();
@@ -100,7 +125,12 @@ fn va3a_c6a_owner_file_has_no_outbound_photo() {
 #[test]
 fn va3a_c7a_ready_is_style_then_check_in_finished_setup_run() {
     let s = with_photo();
-    let row = ready(&s);
+    let (row, log) = logged(|| ready(&s));
+    let line = format!(
+        "view_setup.example view={} shot={} source=style state=ready calls=2",
+        s.front, s.containers[0]
+    );
+    assert!(log.contains(&line), "{log}");
     assert_eq!(row.state, ExampleState::Ready, "{row:?}");
     assert_eq!(
         row.source,
@@ -372,6 +402,20 @@ fn va3a_c11a_setup_cost_counts_but_session_zero_is_not_listed() {
             .iter()
             .all(|session| session.session_id != Some(0))
     );
+    // `day_limit_reached` counts them: a day cap equal to their cost is reached, one micro-dollar more is not.
+    for (cap, expected) in [
+        (cost, ExampleState::Failed),
+        (cost + 1, ExampleState::Generating),
+    ] {
+        let mut settings = test_settings();
+        settings["max_cost_per_day"] = json!(format!("{}.{:06}", cap / 1_000_000, cap % 1_000_000));
+        save_research(&s.h.app.app.paths, settings);
+        let next = s.h.service.example_begin(s.front, s.containers[0]).unwrap();
+        assert_eq!(next.state, expected, "cap {cap}");
+        if expected == ExampleState::Failed {
+            assert_eq!(next.reason.as_deref(), Some("day_limit"));
+        }
+    }
 }
 
 fn sources_fixture() -> (Ill, Vec<(i64, String)>) {
@@ -447,10 +491,16 @@ fn va3a_c9b_reuse_piece_is_free_and_keeps_sha() {
         sku: Some(ids[3].1.clone()),
         label: "latest".into(),
     };
-    let row =
+    let (row, log) = logged(|| {
         s.h.service
             .example_use(s.front, s.containers[0], &source)
-            .unwrap();
+            .unwrap()
+    });
+    let line = format!(
+        "view_setup.example view={} shot={} source=piece state=ready calls=0",
+        s.front, s.containers[0]
+    );
+    assert!(log.contains(&line), "{log}");
     let stored: String=s.h.query(|c|c.query_row("SELECT drawing_sha FROM illustration_drawings d JOIN illustrations i ON i.drawing_id=d.id WHERE i.id=?1",[ids[3].0],|r|r.get(0)).unwrap());
     assert_eq!(row.state, ExampleState::Ready);
     assert_eq!(row.source, Some(ExampleSource::Piece));

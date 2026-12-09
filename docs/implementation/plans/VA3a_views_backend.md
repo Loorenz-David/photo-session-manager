@@ -396,5 +396,9 @@ switched implementers, so the ones below are those visible in the code):
   check, the same logic.
 - Compiler-required by the new `Stage` variants: `research/src/rules/cost.rs`, `adapters/openai/schema.rs` (U2); the
   research runs lists skip `setup` runs (`research/src/store.rs`).
+- Tests checked against their rows before handoff: C7(a) and C9(b) now also assert their `view_setup.example` log line,
+  and C11(a) asserts that `day_limit_reached` counts the setup run (a day cap equal to its cost refuses the next
+  `example_begin` with `day_limit`; one micro-dollar more does not). Re-run: `cargo test -p psm-research --test engine
+  -- va3a_` (31 passed), clippy clean.
 - Closing gate: `cargo test --workspace` ran as `cargo test --workspace --exclude psm-testkit`, then `cargo test -p
   psm-testkit`, one after the other: the session's command limit is 10 minutes per command. Together they run the same tests.
