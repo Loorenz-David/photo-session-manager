@@ -13,6 +13,7 @@ export type Kind =
   | 'tags'
   | 'int'
   | 'decimal'
+  | 'decimal_list'
   | 'money'
   | 'dimension'
   | 'weight'
@@ -42,6 +43,7 @@ const DIRECT: Record<string, Kind> = {
   rich_text: 'textarea',
   integer: 'int',
   decimal: 'decimal',
+  decimal_list: 'decimal_list',
   money: 'money',
   dimension: 'dimension',
   weight: 'weight',

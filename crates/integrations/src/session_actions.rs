@@ -534,6 +534,7 @@ fn kind_of(definition: &Definition) -> &'static str {
         CoreType::Boolean => "boolean",
         CoreType::Integer => "integer",
         CoreType::Decimal => "decimal",
+        CoreType::DecimalList => "decimal_list",
         _ => "other",
     }
 }

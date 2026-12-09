@@ -29,7 +29,7 @@ export const NO_ATTRIBUTION_FIELD = 'No designer or maker field is chosen: resea
 export const RESET_KEEPS = ['Trusted sites', 'Designer and maker fields', 'Fields research fills', 'Extra shop addresses', 'The detailed-condition table', 'Language'];
 export const DETAILED_CONDITION_UNSET = 'Not set: Detailed condition is filled like any other field.';
 const researchFillable = (definition: Definition) => definition.group !== 'product' && definition.writable
-  && !['media_list', 'reference', 'rich_text', 'money', 'rating'].includes(definition.core_type);
+  && !['media_list', 'reference', 'rich_text', 'money', 'rating', 'decimal_list'].includes(definition.core_type);
 /** Select values of a detailed-condition row that are not a choice of the field. */
 const UNSET = '__unset__';
 const COUNTS_FOR_NOTHING = '__nothing__';

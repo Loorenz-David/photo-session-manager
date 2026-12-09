@@ -36,6 +36,18 @@ function typedValue(kind: string, text: string): unknown {
   return trimmed;
 }
 
+/** A list field's stored entries, as box texts. */
+function listEntries(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(entry => String(entry)) : [];
+}
+
+/** CR34 LC8 (i): a list's boxes as the value sent (comma as dot, blanks dropped; none → `null`), or `undefined` when a box is not a number. */
+function listValue(entries: string[]): string[] | null | undefined {
+  const kept = entries.map(entry => entry.trim().replace(',', '.')).filter(entry => entry !== '');
+  if (kept.some(entry => !Number.isFinite(Number(entry)))) return undefined;
+  return kept.length === 0 ? null : kept;
+}
+
 /** The value of a field the step cannot edit, as text. */
 function readOnly(value: unknown): string {
   if (value === null || value === undefined) return '—';
@@ -49,12 +61,28 @@ function readOnly(value: unknown): string {
 /**
  * CR24 PS10 (book 10J LV-D26 (4)): the set-fields step, after a start the Mac did not open because the item's type has
  * set fields. The item's SKU and title; each field by kind (choice → a picker, choices → toggles, boolean → a switch,
- * integer / decimal → a number box, text → a text box, other → its value read-only and "Change this on the Mac");
+ * integer / decimal → a number box, text → a text box, decimal_list → a number box per entry with Add and remove (CR34),
+ * other → its value read-only and "Change this on the Mac");
  * "Set in use: <name>"; Start shooting.
  */
 export function StartStep({ sku, title, fields, setInUse, onField, onStart, onBack }: Props) {
   const [texts, setTexts] = useState<Record<string, string>>({});
   const dirty = useRef(new Set<string>());
+  // A list's boxes as edited, kept while the stored value they started from is unchanged.
+  const [lists, setLists] = useState<Record<string, { base: string; entries: string[] }>>({});
+  const listsDirty = useRef(new Set<string>());
+
+  const entriesOf = (field: FieldView): string[] => {
+    const draft = lists[field.key];
+    return draft && draft.base === JSON.stringify(field.value ?? null) ? draft.entries : listEntries(field.value);
+  };
+  const editList = (field: FieldView, entries: string[]) =>
+    setLists(now => ({ ...now, [field.key]: { base: JSON.stringify(field.value ?? null), entries } }));
+  const sendList = (field: FieldView, entries: string[]) => {
+    listsDirty.current.delete(field.key);
+    const value = listValue(entries);
+    if (value !== undefined) onField(field.key, value);
+  };
 
   const commit = (field: FieldView) => {
     if (!dirty.current.has(field.key)) return;
@@ -70,6 +98,7 @@ export function StartStep({ sku, title, fields, setInUse, onField, onStart, onBa
   const start = () => {
     // A value typed but not yet left is sent before the session opens.
     for (const field of fields) if (TYPED.includes(field.kind)) commit(field);
+    for (const field of fields) if (field.kind === 'decimal_list' && listsDirty.current.has(field.key)) sendList(field, entriesOf(field));
     onStart();
   };
 
@@ -113,6 +142,27 @@ export function StartStep({ sku, title, fields, setInUse, onField, onStart, onBa
                     setTexts(now => ({ ...now, [field.key]: text }));
                   }}
                   onBlur={() => commit(field)} />
+                  : field.kind === 'decimal_list' ? <div id={id} className="ph-step-list" role="group" aria-label={field.label}>
+                    {entriesOf(field).map((entry, index) => <div key={index} className="ph-step-entry">
+                      <input className="ph-step-input" type="text" autoComplete="off" spellCheck={false} inputMode="decimal"
+                        aria-label={`${field.label} entry ${index + 1}`} value={entry}
+                        onChange={event => {
+                          const next = [...entriesOf(field)];
+                          next[index] = event.target.value;
+                          listsDirty.current.add(field.key);
+                          editList(field, next);
+                        }}
+                        onBlur={() => { if (listsDirty.current.has(field.key)) sendList(field, entriesOf(field)); }} />
+                      <button type="button" className="ph-step-remove" aria-label={`Remove entry ${index + 1} of ${field.label}`}
+                        onClick={() => {
+                          const next = entriesOf(field).filter((_, at) => at !== index);
+                          editList(field, next);
+                          sendList(field, next);
+                        }}>×</button>
+                    </div>)}
+                    <button type="button" className="ph-step-toggle" aria-label={`Add an entry to ${field.label}`}
+                      onClick={() => editList(field, [...entriesOf(field), ''])}>Add</button>
+                  </div>
                   : <p id={id} className="ph-step-readonly">{readOnly(field.value)} <span className="ph-step-mac">{TEXT.changeOnMac}</span></p>}
           {field.unit && field.kind !== 'other' && <span className="ph-step-unit">{field.unit}</span>}
         </div>;

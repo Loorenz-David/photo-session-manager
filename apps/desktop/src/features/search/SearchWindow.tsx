@@ -98,7 +98,7 @@ export function hostOf(url: string): string {
   }
 }
 
-const NOT_FILLABLE = new Set(['media_list', 'reference', 'rich_text', 'money', 'rating', 'tags']);
+const NOT_FILLABLE = new Set(['media_list', 'reference', 'rich_text', 'money', 'rating', 'tags', 'decimal_list']);
 const FIRST = /manufactur|designer|maker|brand|producer/i;
 
 /** The fields "Put in" offers: writable fields that take text, Manufacturer and Designer (and the like) first. */

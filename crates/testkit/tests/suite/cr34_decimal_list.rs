@@ -280,3 +280,37 @@ fn cr34_c5f_a_set_on_a_list_applies_while_any_entry_passes() {
     set(&a, i, json!(["42"]));
     assert_eq!(view(&a, session).rule_id, None);
 }
+
+#[test]
+fn cr34_c25a_the_phone_sees_the_list_field_with_its_entries() {
+    let a = app();
+    let s = templates(&a);
+    let t = s.create("Tables").unwrap();
+    s.container_add(t.id, None).unwrap();
+    let set_id = rules(&a).rule_add(t.id).unwrap().last().unwrap().id;
+    rules(&a)
+        .rule_conditions_set(
+            set_id,
+            vec![ConditionInput {
+                key: EXTENSIONS.into(),
+                test: TestKind::GreaterThan,
+                values: vec!["45".into()],
+                unit: None,
+            }],
+        )
+        .unwrap();
+    let (i, session) = item(&a, "C25A");
+    set(&a, i, json!(["42", "50"]));
+    let mut h = a.app.handles();
+    h.settings.integration = Some(json!({"kind": SHOP}));
+    let fields = psm_integrations::session_actions::fields(&h, session).unwrap();
+    let f = fields
+        .fields
+        .iter()
+        .find(|f| f.key == EXTENSIONS)
+        .expect("the extensions field on the phone");
+    assert_eq!(
+        (f.kind.as_str(), &f.value, f.unit.as_deref()),
+        ("decimal_list", &Some(json!(["42", "50"])), None)
+    );
+}

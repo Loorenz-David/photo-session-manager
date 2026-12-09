@@ -16,8 +16,8 @@ import { isEmptyValue } from './useFormState';
 import { STEP_LABEL } from './StepTabs';
 import { freshRead, reads } from '@/lib/query';
 
-/** Kinds without a default value: the damage report is per session, references are never written. */
-const NO_DEFAULT = new Set(['files', 'unsupported']);
+/** Kinds without a default value: the damage report is per session, references are never written, a list is per item (LC8 (f)). */
+const NO_DEFAULT = new Set(['files', 'unsupported', 'decimal_list']);
 
 type RowProps = {
   entry: PresetEntry;

@@ -9,7 +9,7 @@ import { isEmptyValue, storedValue } from '@/features/form/useFormState';
 // use, prefilled from the item and saved to it as the item form saves them.
 
 /** Kinds typed into a box: saved when the box is left (or on Open session); the others save on change. */
-const TYPED: Kind[] = ['text', 'textarea', 'int', 'decimal', 'money', 'dimension', 'weight', 'url', 'date', 'color', 'tags'];
+const TYPED: Kind[] = ['text', 'textarea', 'int', 'decimal', 'decimal_list', 'money', 'dimension', 'weight', 'url', 'date', 'color', 'tags'];
 
 export function SessionProperties({ itemId, title, itemType, fields, onOpen }:
   { itemId: number; title: string; itemType: string; fields: FormField[]; onOpen: () => void }) {

@@ -1551,6 +1551,25 @@ body,
   color: var(--ph-secondary);
   font-size: 15px;
 }
+.ph-step-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+.ph-step-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ph-step-remove {
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: none;
+  color: var(--ph-secondary);
+  font-size: 20px;
+}
 .ph-step-toggles {
   display: flex;
   flex-wrap: wrap;

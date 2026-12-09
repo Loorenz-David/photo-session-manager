@@ -8,6 +8,7 @@ import { ChoicePills } from './inputs/ChoicePills';
 import { ColorInput } from './inputs/ColorInput';
 import { DateInput } from './inputs/DateInput';
 import { DecimalInput } from './inputs/DecimalInput';
+import { DecimalListInput } from './inputs/DecimalListInput';
 import { DimensionInput } from './inputs/DimensionInput';
 import { FilesPicker } from './inputs/FilesPicker';
 import { IntInput } from './inputs/IntInput';
@@ -62,6 +63,7 @@ export const INPUTS: Record<Kind, ComponentType<FieldInputProps>> = {
   tags: TagsInput,
   int: IntInput,
   decimal: DecimalInput,
+  decimal_list: DecimalListInput,
   money: DecimalInput,
   dimension: DimensionInput,
   weight: DimensionInput,
@@ -102,10 +104,18 @@ export function valueText(value: unknown): string {
   return String(value);
 }
 
-/** P67: kinds without defaults or saved values (the damage report is per session, references are never written) and the title (per item). */
+/**
+ * P67: kinds without defaults or saved values (the damage report is per session, references are never written, a list
+ * of lengths is per item: LC8 (f)) and the title (per item).
+ */
 export function takesPresets(field: FormField): boolean {
   const kind = field.definition.writable ? kindOf(field.definition) : 'unsupported';
-  return field.definition.key !== PRODUCT_TITLE && kind !== 'files' && kind !== 'unsupported';
+  return field.definition.key !== PRODUCT_TITLE && kind !== 'files' && kind !== 'unsupported' && kind !== 'decimal_list';
+}
+
+/** LC3 (c), LC8 (d)–(e): the form's mark of a guide length, shown in centimetres. */
+export function isLengthCm(definition: Definition): boolean {
+  return validationsOf(definition).length_cm === true;
 }
 
 /** P67 (changelog 46 (4)): what a field can do with its defaults and saved values. */
