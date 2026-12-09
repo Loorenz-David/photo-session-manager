@@ -136,6 +136,52 @@ fn tenths_text(tenths: i128) -> String {
     format!("{sign}{}.{}", magnitude / 10, magnitude % 10)
 }
 
+/// CR34 LC9 (c): a guide length takes only a measurement (mm, cm, m, in), converted to cm in
+/// tenths, half-even, then `canonical_decimal`; anything else fails.
+fn length_cm(definition: &Definition, raw: &Json) -> Mapped {
+    let unit = raw.get("unit").and_then(Json::as_str).map(str::trim);
+    let Some(source) = unit.and_then(|u| factor(CoreType::Dimension, u)) else {
+        return fail("expected a measurement");
+    };
+    let Some((numerator, scale)) = raw
+        .get("value")
+        .and_then(decimal_text)
+        .and_then(|d| exact(&d))
+    else {
+        return fail("the measurement's value is not a number");
+    };
+    match tenths_in(numerator, scale, source, (10, 1)) {
+        Ok(value) => stored(definition, Json::from(value), Vec::new()),
+        Err(reason) => fail(reason),
+    }
+}
+
+/// `numerator / 10^scale` in the source unit as the target unit, in tenths, half-even, as
+/// canonical decimal text.
+fn tenths_in(
+    numerator: i128,
+    scale: u32,
+    source: (i128, i128),
+    target: (i128, i128),
+) -> Result<String, &'static str> {
+    // value × source / target, in tenths: n × 10 × s_num × t_den / (10^scale × s_den × t_num).
+    let Some(power) = 10_i128.checked_pow(scale) else {
+        return Err("the measurement's value is too long");
+    };
+    let top = numerator
+        .checked_mul(10)
+        .and_then(|v| v.checked_mul(source.0))
+        .and_then(|v| v.checked_mul(target.1));
+    let bottom = power
+        .checked_mul(source.1)
+        .and_then(|v| v.checked_mul(target.0));
+    let (Some(top), Some(bottom)) = (top, bottom) else {
+        return Err("the measurement's value is too large");
+    };
+    canonical_decimal(&tenths_text(round_half_even(top, bottom)))
+        .ok_or("the measurement's value is not a number")
+}
+
 fn measurement(definition: &Definition, raw: &Json) -> Mapped {
     let Some(object) = raw.as_object() else {
         return fail("a measurement needs a value and a unit");
@@ -164,23 +210,9 @@ fn measurement(definition: &Definition, raw: &Json) -> Mapped {
     let Some(target) = target.and_then(|n| factor(definition.core_type, n)) else {
         return fail("the field's unit has no known name");
     };
-    // value × source / target, in tenths: n × 10 × s_num × t_den / (10^scale × s_den × t_num).
-    let Some(power) = 10_i128.checked_pow(scale) else {
-        return fail("the measurement's value is too long");
-    };
-    let top = numerator
-        .checked_mul(10)
-        .and_then(|v| v.checked_mul(source.0))
-        .and_then(|v| v.checked_mul(target.1));
-    let bottom = power
-        .checked_mul(source.1)
-        .and_then(|v| v.checked_mul(target.0));
-    let (Some(top), Some(bottom)) = (top, bottom) else {
-        return fail("the measurement's value is too large");
-    };
-    let tenths = round_half_even(top, bottom);
-    let Some(value) = canonical_decimal(&tenths_text(tenths)) else {
-        return fail("the measurement's value is not a number");
+    let value = match tenths_in(numerator, scale, source, target) {
+        Ok(value) => value,
+        Err(reason) => return fail(reason),
     };
     stored(
         definition,
@@ -252,6 +284,7 @@ pub fn map_output(definition: &Definition, output: &Json) -> Mapped {
                 None => fail("the answer is not a whole number"),
             }
         }
+        T::Decimal if definition.is_length_cm() => length_cm(definition, output),
         T::Decimal => match decimal_text(output) {
             Some(text) => stored(definition, Json::from(text), Vec::new()),
             None => fail("the answer is not a number"),

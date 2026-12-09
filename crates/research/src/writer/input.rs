@@ -197,6 +197,22 @@ fn listings(conn: &rusqlite::Connection, session_id: i64) -> Result<Vec<Json>> {
 }
 
 /// `writer::input::build` (WC2 "Input"), as a free function.
+/// A field's value as the writer reads it: `display`, with `cm` after a guide length and after
+/// each entry of a guide-length list (CR34 LC9 (e)).
+fn fact_text(value: &Json, length_cm: bool) -> String {
+    if !length_cm {
+        return display(value);
+    }
+    match value {
+        Json::Array(items) => items
+            .iter()
+            .map(|entry| format!("{} cm", display(entry)))
+            .collect::<Vec<_>>()
+            .join(", "),
+        other => format!("{} cm", display(other)),
+    }
+}
+
 pub fn build(svc: &ResearchService, session_id: i64, settings: &WriterSettings) -> Result<Json> {
     svc.writer_input(session_id, settings)
 }
@@ -225,6 +241,12 @@ impl ResearchService {
                 .map(|f| f.definition.label.clone())
                 .unwrap_or_else(|| key.to_owned())
         };
+        // CR34 LC9 (e): a guide length's value (and each entry of a guide-length list) with `cm`.
+        let in_cm = |key: &str| -> bool {
+            form.fields
+                .iter()
+                .any(|f| f.definition.key == key && f.definition.is_length_cm())
+        };
         let (fields, rejected, listings, answers, item) =
             self.store.research_transaction(|tx| {
                 let rows = tx.attribute_values(item_id)?;
@@ -237,7 +259,7 @@ impl ResearchService {
                         Decision::Empty | Decision::Dismissed => Json::Null,
                         _ => row
                             .and_then(|r| r.json())
-                            .map(|v| Json::String(display(&v)))
+                            .map(|v| Json::String(fact_text(&v, in_cm(key))))
                             .unwrap_or(Json::Null),
                     };
                     fields.push(json!({

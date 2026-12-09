@@ -58,7 +58,10 @@ pub fn field_class(
         FieldClass::Condition
     } else if attribution_keys.contains(&definition.key) {
         FieldClass::Attribution
-    } else if matches!(definition.core_type, CoreType::Dimension | CoreType::Weight) {
+    } else if matches!(definition.core_type, CoreType::Dimension | CoreType::Weight)
+        || (definition.core_type == CoreType::Decimal && definition.is_length_cm())
+    {
+        // CR34 LC9 (a): a guide length (a decimal in cm) is measured.
         FieldClass::Measured
     } else {
         FieldClass::Visible

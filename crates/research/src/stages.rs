@@ -193,13 +193,18 @@ pub(crate) fn step(stage: Stage, kind: StepKind, summary: impl Into<String>) -> 
 
 /// A field as a request describes it.
 pub(crate) fn descriptor(definition: &Definition) -> Json {
-    json!({
+    let mut descriptor = json!({
         "key": definition.key,
         "label": definition.label,
         "core_type": definition.core_type,
         "choices": definition.choices,
         "description": definition.description,
-    })
+    });
+    // CR34 LC9 (b): only a guide length gains the mark, so other descriptors stay as before.
+    if definition.is_length_cm() {
+        descriptor["length_cm"] = Json::Bool(true);
+    }
+    descriptor
 }
 
 /// The layout fields of one class, in layout order.
@@ -1570,6 +1575,54 @@ fn condition(ctx: &Ctx<'_>, photos: &[&UsablePhoto]) -> Result<Flow> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// CR34·C26(b)–(c) (LC9 (b)): only a guide length's descriptor gains `length_cm`, and the
+    /// request schema answers it as a measurement in mm, cm, m or in.
+    #[test]
+    fn cr34_c26bc_a_guide_length_is_asked_as_a_measurement() {
+        use psm_core::domain::attribute::{AttributeGroup, CoreType};
+        let decimal = |key: &str, validations: Json| Definition {
+            integration: "shop".into(),
+            key: key.into(),
+            label: key.into(),
+            core_type: CoreType::Decimal,
+            choices: vec![],
+            validations,
+            group: AttributeGroup::Details,
+            description: None,
+            writable: true,
+        };
+        let width = decimal("measurements.width", json!({"length_cm": true}));
+        let plain = decimal("custom.fx", json!({}));
+        let (w, p) = (descriptor(&width), descriptor(&plain));
+        assert_eq!((&w["length_cm"], p.get("length_cm")), (&json!(true), None));
+        assert_eq!(
+            p,
+            json!({"key": "custom.fx", "label": "custom.fx", "core_type": "decimal",
+                   "choices": [], "description": null})
+        );
+        let schema = crate::adapters::openai::schema::schema_for(&crate::ports::ModelRequest {
+            stage: Stage::Observe,
+            unit_key: "observe".into(),
+            model: "m".into(),
+            effort: "low".into(),
+            language: "English".into(),
+            instructions: String::new(),
+            input: json!({"fields": [w, p]}),
+            images: Vec::new(),
+            listing_images: Vec::new(),
+            drawings: Vec::new(),
+        });
+        let value = |key: &str| {
+            schema["properties"]["reads"]["properties"][key]["properties"]["value"]["anyOf"][0]
+                .clone()
+        };
+        assert_eq!(
+            value("measurements.width")["properties"]["unit"]["enum"],
+            json!(["mm", "cm", "m", "in"])
+        );
+        assert_eq!(value("custom.fx"), json!({"type": "number"}));
+    }
 
     /// The note parser's rules in one table (W1·C3(a)–(d), C4(b)–(c) at the function).
     #[test]

@@ -62,6 +62,10 @@ fn value_schema(field: &Json) -> Json {
         Some("choice") => choice(),
         Some("multi_choice") => json!({ "type": "array", "items": choice() }),
         Some("integer") => json!({ "type": "integer" }),
+        // CR34 LC9 (b): a guide length is answered as a measurement, as a Dimension is.
+        Some("decimal") if field["length_cm"] == Json::Bool(true) => {
+            measurement(&["mm", "cm", "m", "in"])
+        }
         Some("decimal") => json!({ "type": "number" }),
         Some("dimension") => measurement(&["mm", "cm", "m", "in"]),
         Some("weight") => measurement(&["g", "kg", "lb"]),

@@ -237,6 +237,10 @@ Reads are the other half of the instant standard: actions show at the tap (above
   (the start-up scan, a photo's arrival, the quiet timer, a line change's `place` run) never starts a run for a session
   with `published_at` set; only a person's Draw, Redraw, Send back, tap the piece or Use other attempt does. The no-call
   line and value redraws (and Place points) go on.
+- **Lengths are centimetres** (E17, book `08D` §19): a `decimal` or `decimal_list` field in a Dimensions guide is a
+  length in cm (no unit is looked up); research converts a found length to cm, never stores it as found. A list is
+  drawn by one repeated-parts line whose part count must match the entries; a count is never guessed (a mismatch asks
+  for points), and AI never fills a list.
 
 ## Stack and boundaries (`CLAUDE.md`; book `11`; master plan §6.1)
 - The reusable dimension illustrator engine (`crates/illustrate`) knows no Session Manager type and depends on no `psm-*` crate (HD7, book `08D`).

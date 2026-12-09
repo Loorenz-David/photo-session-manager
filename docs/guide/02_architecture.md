@@ -1464,6 +1464,9 @@ recorded stage of one run, optionally with another model, effort or instructions
 - **Runs**: a research run with trigger `illustrate` (`trigger.rs` queues it after the quiet time once the shot's photo
   has its adjusted preview; `runs.rs` starts it first, tier 0, ignoring research prerequisites; `run.rs` commits the
   units cutout → style:n → check:n → code → spots → result through the call gateway; a fallback draws the code drawing).
+  The spots call also asks for every **Repeated parts** line's parts (CR34: `Parts: <name> — along the <side>`); the
+  geometry keeps such a line as `{line_id, rule: "parts", parts: [{a, b, origin}], model_parts, unplaced}`, and a
+  changed entry count drops `model_parts` and asks again (only when `may_queue`).
   Illustrate runs never show in research lists or the overview.
 - **The piece** (IC4; master plan illustrator §5 PC, TP; book 08D §17 item 1): the cut-out finds every object of the
   whole photo (Vision: one scaled mask per instance, at the photo's size) and `psm_illustrate::choose` keeps one: a
