@@ -9,7 +9,7 @@ implementer: fable
 ---
 # VA1 — The Settings kit and shell (book `08E` VA-D1–VA-D4, MC-VA5, MC-VA6; §5 step 1)
 
-**Tracker:** IMPLEMENTED (2026-12-09, codex: implement r1 on Claude Fable (`implementer: fable`); U1–U3 built, 42 rows → 42 tests in 4 files; closing gate green: build, typecheck, `npm test` 281 files / 2018 tests)
+**Tracker:** APPROVED (2026-12-09, opus: review r1 APPROVED_WITH_NOTES; perimeter = the declared paths over `b3e388da`…`43f8854b`; review-mode vitest 83 files / 607 tests + typecheck green (reviewer run, clean tree `7179cde6`); all 42 rows have a boundary test that fails on a wrong outcome; LY/KT/AS CSS read; legacy form, footer rule and leave guard moved unchanged; no assumption contradicts 08E; H1–H8 hold; 5 notes in `backlog_settings/VA1_kit_and_shell.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -354,3 +354,47 @@ On the work Mac, with its real data (no cost).
   (c) **Nothing was looked at in a real window by this session** (no browser runner; the Tauri app was not started):
   the CSS of LY, the slide, the dark values and the Assistant's look are unverified by eye — the try-out is the check.
   (d) While the Assistant's card is open, Esc folds it first; a second Esc goes back as before.
+
+### 2026-12-09 — review r1 (opus, `pipeline-reviewer`): APPROVED_WITH_NOTES
+- **Gate.** Tracker `IMPLEMENTED`; checkpoints `b3e388da` (U1), `0c7c8484` (U2), `3c6bf70a` (U3), `43f8854b` (close) in
+  `git log` on `feature/settings-kit`.
+- **Perimeter.** `git show --stat` per checkpoint = the handoff's Files changed exactly (U1 12, U2 10, U3 20 paths,
+  close = the handoff). The two declared re-derivations (`c1_c20a`, `w4_c6a`) change only the render line and the
+  import (same assertions). Disclosed: `KitSelect` in `QuietSelect.tsx`; `.settings-layout` and the old nav's media
+  query removed with `.settings-nav` (dead once the old nav is gone; `.settings-panes` kept).
+- **Checks (Review mode, once, clean tree `7179cde6`).** `npx vitest run src/components/settings-kit src/features/settings
+  src/features/labels src/features/conversations src/lib/query` 83 files / 607 tests passed · `npm run typecheck` ok.
+  The implementer's closing stamp (build, typecheck, `npm test` 281 / 2018 on `3c6bf70a`'s code) stands.
+- **Verified correct (production read, then its test).** C1 `Segmented` (`role=group`, `aria-pressed`, own value calls
+  nothing) · C2 Radix `Switch` named by its label · C3 Radix `DropdownMenu`, footnote, Esc, disabled item · C4
+  `Collapsible` · C5 one `KitSelect` behind both selects, `leading` in trigger and options · C6 `ui/dialog` restyled,
+  Esc → `onOpenChange(false)`; native buttons, disabled not called · C7 `FormGrid` `htmlFor`; the kit's exports · C8
+  title: Enter / 600 ms pause / blur save once (`savedRef` stops the blur re-save), Esc and blank revert · C9 one batch
+  per overlap, `Saving…` until the last answers, `Not saved` + `Retry` re-tracks · C10 40-entry bound (shift drops the
+  oldest), newest first, failed undo not pushed back, ⌘Z skips fields and shift, `clear` · C11 rows as buttons,
+  `aria-current`, `data-ghost`, the action a sibling button · C12 the four states · C13 `SettingsPage` → `SettingsShell` +
+  kit `SettingsNav` (`levelOne(page.data.research)`, 13/9 in today's order, CSS `›`), `LegacyPages` = the old form,
+  sections, footer list, leave guard and dialog moved verbatim (diffed against `b3e388da^`), the section event and
+  `takeRequestedSection` kept · C14 Level 2 config (`data-level`, back, title, scope `QuietSelect`, link / group / rich /
+  add), Level 1 `inert` + `aria-hidden` while out of view (React 19) · C15–C17 one module store per window, badge = sum
+  of `pending`, pill = greatest `at`, pill click opens and calls its page's `select`, opens only on a changed non-null
+  selection of the shown (newest) page, `unavailable ?? emptyText` above `renderBody(null)`, unregister on unmount, card
+  folded when the last page leaves. Each test observes its row's outcome at the rendered component and would fail on a
+  wrong outcome; none asserts internals.
+- **Read, not rows.** LY: `.sk-shell-nav` `clamp(190px, 17vw, 230px)`, `.sk-shell-page` `flex: 1; min-width: 0;
+  overflow-x: hidden`, `.sk-page-header` `flex-wrap: wrap`, no `overflow-x: scroll`, no fixed width above LY (dialog 560 and
+  card 340 capped by `max-width`); the legacy slot is full width. SH.3 slide `--dur-slow` (420 ms) `--ease-out`. AS.1
+  `position: fixed; right/bottom 16px; z-index 40` (dialogs 50, toasts above). `App.tsx`: one `AssistantProvider`, one
+  `<Assistant />`, inside `withConversations` (every route); `TOAST_OFFSET` on all three Toasters. KT.1: no new button /
+  switch style in `features/settings/`. KT.2 values are tokens or the README's literals. Guide 02/03/04 updated.
+- **Assumptions.** 1–16 read against 08E VA-D1–VA-D4, VA-D18, MC-VA5, MC-VA6: none contradicts the book. Assumption 1
+  departs from master plan SH.1 ("the shell owns the routing state"), a plan-level fold (note 3).
+- **H1–H8.** Hold: frontend only, no Rust file, no external write, no live service.
+- **Notes (`backlog_settings/VA1_kit_and_shell.md`, 5).** (1) a page that registers and also reads `useAssistant()`
+  re-renders without end (`update` on every render, identity compare) → VA4b; (2) the open card takes every Esc in the
+  capture phase, before an armed add, a field or the selection → VA4b; (3) SH.1's routing state lives in `SettingsPage`
+  → orchestrator before VA2; (4) fold the built signatures (`track(…, retry?, outcome?)`, `useUndoStack(save?)`,
+  `PageHeader.source`, `useAssistantRegistration(page, null)`) into master plan §4.1/§5 UD → orchestrator; (5) ⌘Z
+  undoes the page behind an open dialog → VA2.
+- **Carry-forward.** Notes 1–2 → `VA4b_assistant_on_views`; note 5 → `VA2_measurements`; notes 3–4 → orchestrator
+  (master plan fold before VA2 is dispatched).
