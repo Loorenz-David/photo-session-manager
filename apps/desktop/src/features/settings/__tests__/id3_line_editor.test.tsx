@@ -76,7 +76,7 @@ it('id3_c7a_line_list_names_rule_side_and_row_from_1', async () => {
   await show();
   const rows = within(screen.getByRole('region', { name: 'Lines on Front' })).getAllByRole('listitem');
   expect(rows.map(row => within(row).getByRole('button', { name: /·/ }).textContent)).toEqual([
-    'WidthOuter edges · bottom · row 1', 'Leg gapGap · bottom · row 2', 'Seat widthNamed spot · aligned',
+    'WidthOuter edges · bottom · row 1', 'Leg gapGap · across · 50 %', 'Seat widthNamed spot · aligned', // CR36 (§6 v22): a gap reads Across
   ]);
 });
 
@@ -97,7 +97,7 @@ it('id3_c8a_placed_by_gap_saves_the_gap_defaults', async () => {
   fireEvent.click(within(group('Placed by')).getByRole('button', { name: 'Gap' }));
   await waitFor(() => expect(dimensionGuideLineSet).toHaveBeenCalledTimes(1));
   expect(lastSpec()).toEqual([1, 1, { rule: 'gap', at: 0.10, pick: 'outermost', side: 'bottom', row: 0, direction: 'straight', flip: false }]);
-  await waitFor(() => expect(lineRow(101)).toHaveTextContent('Gap · bottom · row 1'));
+  await waitFor(() => expect(lineRow(101)).toHaveTextContent('Gap · across · 50 %')); // CR36: a new gap is Across
 });
 
 it('id3_c8b_gap_height_25_percent_and_widest', async () => {
@@ -168,7 +168,7 @@ it('id3_c9c_invalid_value_is_shown_next_to_the_field_and_the_list_keeps_the_save
   const alert = await screen.findByRole('alert');
   expect(alert).toHaveTextContent('Invalid value: at must be between 0 and 1');
   expect(within(alert.parentElement!).getByRole('spinbutton', { name: 'Gap height' })).toBeInTheDocument();
-  expect(lineRow(102)).toHaveTextContent('Gap · bottom · row 2');
+  expect(lineRow(102)).toHaveTextContent('Gap · across · 50 %'); // CR36: a gap reads Across
 });
 
 it('id3_c10a_side_right_and_row_2_are_saved_as_right_and_row_1', async () => {
@@ -216,7 +216,7 @@ it('id3_c11a_add_line_offers_only_dimensions_not_in_the_view_and_uses_guide_plac
   await show();
   const add = screen.getByRole('combobox', { name: 'Add line' });
   expect(add).toHaveTextContent('＋ Add line');
-  expect(await optionsOf(add)).toEqual(['Seat height']);
+  expect(await optionsOf(add)).toEqual(['Seat height', 'Sum of…']); // CR36 (LA5 (e)): Sum of… comes last
   vi.mocked(dimensionGuideLineAdd).mockResolvedValueOnce({ ...guide(), lines: [...guide().lines, line(104, 4, { ...EXTENT, side: 'right' })] });
   await chooseValue(add, '4');
   await waitFor(() => expect(dimensionGuideLineAdd).toHaveBeenCalledTimes(1));

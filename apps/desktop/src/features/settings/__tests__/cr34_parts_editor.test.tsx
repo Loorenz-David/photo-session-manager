@@ -6,7 +6,8 @@ import type { Template } from '@/services/templates';
 
 /**
  * CR34·C19 (master_plan_corrections §5 LC8 (b), §6 v20; book 08D §19 rule 4): a list dimension's line is placed by
- * "Repeated parts" only, with "Part name", "Side" and "Show the total"; the preview draws three segments and the total.
+ * "Repeated parts" only, with "Part name" and "Side"; the preview draws three segments. Re-derived by CR36 (LA4, LA5 (g):
+ * the total is a sum line now, so "Show the total" is gone).
  */
 vi.mock('@/services/dimensionGuide', () => ({
   dimensionGuideGet: vi.fn(), dimensionGuideFields: vi.fn(), dimensionGuideDimensionAdd: vi.fn(), dimensionGuideDimensionUpdate: vi.fn(),
@@ -74,7 +75,7 @@ it('cr34_c19a_a_list_dimension_offers_repeated_parts_only', async () => {
   expect(rules[0]).toHaveAttribute('aria-pressed', 'true');
   expect(within(form).getByLabelText('Part name')).toHaveValue('extension');
   expect(within(form).getByRole('group', { name: 'Side' })).toBeInTheDocument();
-  expect(within(form).getByRole('checkbox', { name: 'Show the total' })).not.toBeChecked();
+  expect(within(form).queryByRole('checkbox', { name: 'Show the total' })).toBeNull();
   expect(within(form).queryByRole('group', { name: 'Direction' })).toBeNull();
   expect(within(form).queryByRole('button', { name: 'Flip' })).toBeNull();
 });
@@ -85,22 +86,17 @@ it('cr34_c19b_saving_the_parts_line', async () => {
   fireEvent.change(name, { target: { value: 'drawer' } });
   fireEvent.blur(name);
   await waitFor(() => expect(dimensionGuideLineSet).toHaveBeenCalledTimes(1));
-  fireEvent.click(within(await screen.findByRole('form', { name: 'Line Extensions' })).getByRole('checkbox', { name: 'Show the total' }));
-  await waitFor(() => expect(dimensionGuideLineSet).toHaveBeenCalledTimes(2));
   const side = within(await screen.findByRole('form', { name: 'Line Extensions' })).getByRole('group', { name: 'Side' });
   fireEvent.click(within(side).getByRole('button', { name: 'Bottom' }));
-  await waitFor(() => expect(dimensionGuideLineSet).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(dimensionGuideLineSet).toHaveBeenCalledTimes(2));
   expect(vi.mocked(dimensionGuideLineSet).mock.calls.at(-1)).toEqual([1, 2,
-    { rule: 'parts', part: 'drawer', total: true, side: 'bottom', row: 0, direction: 'straight', flip: false }]);
+    { rule: 'parts', part: 'drawer', total: false, side: 'bottom', row: 0, direction: 'straight', flip: false }]);
   await waitFor(() => expect(within(screen.getByTestId('guide-line-102')).getByRole('button', { name: /·/ }))
-    .toHaveTextContent('Repeated parts · drawer · bottom · row 1 · total'));
+    .toHaveTextContent('Repeated parts · drawer · bottom · row 1'));
 });
 
 it('cr34_c19c_the_preview_draws_segments_and_the_total', async () => {
-  await editing(guide({ ...PARTS, total: true }));
-  expect(screen.getAllByTestId('guide-part-segment')).toHaveLength(3);
-  expect(screen.getAllByTestId('guide-part-total')).toHaveLength(1);
-  cleanup();
+  // CR36 (LA4): only the second half stays: three segments, and no total is drawn.
   await editing(guide());
   expect(screen.getAllByTestId('guide-part-segment')).toHaveLength(3);
   expect(screen.queryByTestId('guide-part-total')).toBeNull();

@@ -12,7 +12,7 @@ import { ItemTypePicker, useItemTypes } from '@/features/form/ItemTypePicker';
 import {
   dimensionGuideDimensionAdd, dimensionGuideDimensionField, dimensionGuideDimensionRemove, dimensionGuideDimensionUpdate,
   dimensionGuideDimensionsReorder, dimensionGuideReferenceRemove, dimensionGuideSetDimensionAdd, dimensionGuideSetDimensionField,
-  dimensionGuideSetLeaveOut, dimensionGuideSetLineAdd, dimensionGuideSetLineSet, dimensionGuideSetRestore,
+  dimensionGuideSetLeaveOut, dimensionGuideSetLineAdd, dimensionGuideSetLineSet, dimensionGuideSetLineSumAdd, dimensionGuideSetRestore,
   dimensionGuideSetViewAdd, dimensionGuideSetViewUpdate, dimensionGuideViewAdd, dimensionGuideViewRemove,
   dimensionGuideViewUpdate, dimensionGuideViewsReorder, type DimensionField, type DimensionGuide, type GuideEntity, type GuideMark,
   type GuideSetView, type ShotGroup,
@@ -300,6 +300,7 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
   const lineOps: LineOps | undefined = setId === null ? undefined : {
     set: async (view, dimension, spec) => applySet(await dimensionGuideSetLineSet(setId, view, dimension, spec)),
     add: async (view, dimension) => applySet(await dimensionGuideSetLineAdd(setId, view, dimension)),
+    sumAdd: async (view, dimensions) => applySet(await dimensionGuideSetLineSumAdd(setId, view, dimensions)),
     remove: async line => applySet(await dimensionGuideSetLeaveOut(setId, 'line', line.id)),
     restore: async line => applySet(await dimensionGuideSetRestore(setId, 'line', line.id)),
     markOf: id => markOf('line', id),

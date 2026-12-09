@@ -58,6 +58,10 @@ export async function dimensionGuideLineAdd(viewId: number, dimensionId: number)
 export async function dimensionGuideLineSet(viewId: number, dimensionId: number, spec: Record<string, unknown>): Promise<DimensionGuide> {
   return unwrap(await commands.dimensionGuideLineSet(viewId, dimensionId, JSON.stringify(spec)));
 }
+/** LA3 (CR36): adds a sum line of two or more of the guide's dimensions to the view (its own slot). */
+export async function dimensionGuideLineSumAdd(viewId: number, dimensionIds: number[]): Promise<DimensionGuide> {
+  return unwrap(await commands.dimensionGuideLineSumAdd(viewId, dimensionIds));
+}
 export async function dimensionGuideLineRemove(id: number): Promise<DimensionGuide> {
   return unwrap(await commands.dimensionGuideLineRemove(id));
 }
@@ -95,6 +99,10 @@ export async function dimensionGuideSetLineAdd(setId: number, viewId: number, di
 }
 export async function dimensionGuideSetLineSet(setId: number, viewId: number, dimensionId: number, spec: Record<string, unknown>): Promise<GuideSetView> {
   return unwrap(await commands.dimensionGuideSetLineSet(setId, viewId, dimensionId, JSON.stringify(spec)));
+}
+/** LA3 (CR36): a sum line the set adds to the view. */
+export async function dimensionGuideSetLineSumAdd(setId: number, viewId: number, dimensionIds: number[]): Promise<GuideSetView> {
+  return unwrap(await commands.dimensionGuideSetLineSumAdd(setId, viewId, dimensionIds));
 }
 export async function dimensionGuideShots(itemType: string): Promise<ShotGroup[]> {
   return unwrap(await commands.dimensionGuideShots(itemType));

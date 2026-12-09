@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { ChoiceSelect } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { dimensionGuideLineAdd, dimensionGuideLineRemove, dimensionGuideLineSet, type DimensionGuide, type GuideMark } from '@/services/dimensionGuide';
+import { dimensionGuideLineAdd, dimensionGuideLineRemove, dimensionGuideLineSet, dimensionGuideLineSumAdd, type DimensionGuide, type GuideMark } from '@/services/dimensionGuide';
 import { illustrationReferenceRender, illustrationUrl } from '@/services/illustrations';
 import { previewUrl } from '@/services/sessions';
 
@@ -20,14 +20,31 @@ export type LineSpec = {
   pick?: Pick;
   a?: SpotEnd;
   b?: SpotEnd;
-  /** LC6 (a): a repeated-parts line's part name and whether its total is drawn. */
+  /** LC6 (a): a repeated-parts line's part name; `total` is always false since LA4 (a sum line replaces it). */
   part?: string;
   total?: boolean;
   side: Side;
   row: number;
   direction: Direction;
   flip: boolean;
+  /** LA2 (CR36): Outside or Across; absent = the rule's default (`placementOf`). */
+  placement?: Placement;
+  /** LA2 (d): an Across gap's height in the opening, a share measured up from the floor (absent = 0.5). */
+  across_height?: number;
+  /** LA3: a sum line's member dimensions (guide order). */
+  sum_of?: number[];
 };
+type Placement = 'outside' | 'across';
+const DEFAULT_ACROSS_HEIGHT = 0.5;
+
+/** LA2 (a): a line's placement, the rule's default when the spec has none (a gap is Across, every other rule Outside). */
+export function placementOf(spec: LineSpec): Placement {
+  if (spec.rule === 'extent' || spec.rule === 'parts') return 'outside';
+  return spec.placement ?? (spec.rule === 'gap' ? 'across' : 'outside');
+}
+function isSum(spec: LineSpec): boolean {
+  return (spec.sum_of?.length ?? 0) > 0;
+}
 type EndDraft = { floor: boolean; name: string };
 
 /**
@@ -38,6 +55,8 @@ type EndDraft = { floor: boolean; name: string };
 export type LineOps = {
   set: (viewId: number, dimensionId: number, spec: LineSpec) => Promise<DimensionGuide>;
   add: (viewId: number, dimensionId: number) => Promise<DimensionGuide>;
+  /** LA5 (e): adds a sum line of these dimensions (the Original's or the set's command). */
+  sumAdd: (viewId: number, dimensionIds: number[]) => Promise<DimensionGuide>;
   remove: (line: GuideLine) => Promise<DimensionGuide>;
   restore?: (line: GuideLine) => Promise<DimensionGuide>;
   markOf?: (lineId: number) => GuideMark | null;
@@ -47,10 +66,13 @@ export type LineOps = {
 const ORIGINAL_OPS: LineOps = {
   set: (viewId, dimensionId, spec) => dimensionGuideLineSet(viewId, dimensionId, spec),
   add: (viewId, dimensionId) => dimensionGuideLineAdd(viewId, dimensionId),
+  sumAdd: (viewId, dimensionIds) => dimensionGuideLineSumAdd(viewId, dimensionIds),
   remove: line => dimensionGuideLineRemove(line.id),
 };
 const MARK_WORDS: Partial<Record<GuideMark, string>> = { changed: 'Changed', added: 'Added', left_out: 'Left out' };
-type Field = 'rule' | 'gap' | 'ends' | 'side' | 'direction' | 'part';
+type Field = 'rule' | 'gap' | 'ends' | 'side' | 'direction' | 'part' | 'placement' | 'sum';
+/** The "Add line" choice that opens the sum's checklist (dimension ids are numbers, so it never meets one). */
+const SUM_CHOICE = 'sum';
 
 const RULES: { id: LineSpec['rule']; label: string }[] = [
   { id: 'extent', label: 'Outer edges' },
@@ -86,9 +108,15 @@ export function parseSpec(text: string): LineSpec {
 
 /** What the list says under a line's name: "Outer edges · bottom · row 1" (rows shown from 1). */
 export function lineSummary(spec: LineSpec): string {
-  if (spec.rule === 'spots') return `Named spot · ${spec.direction}`;
-  if (spec.rule === 'parts') return `Repeated parts · ${spec.part ?? ''} · ${spec.side} · row ${spec.row + 1}${spec.total ? ' · total' : ''}`;
+  const across = placementOf(spec) === 'across';
+  if (spec.rule === 'spots') return across ? 'Named spot · across' : `Named spot · ${spec.direction}`;
+  if (spec.rule === 'parts') return `Repeated parts · ${spec.part ?? ''} · ${spec.side} · row ${spec.row + 1}`;
+  if (spec.rule === 'gap' && across) return `Gap · across · ${percentOf(spec)} %`;
   return `${spec.rule === 'gap' ? 'Gap' : 'Outer edges'} · ${spec.side} · row ${spec.row + 1}`;
+}
+/** LA5 (c): an Across gap's height in the opening as the slider shows it (5–95). */
+function percentOf(spec: LineSpec): number {
+  return Math.round((spec.across_height ?? DEFAULT_ACROSS_HEIGHT) * 100);
 }
 
 function endDraft(end: SpotEnd | undefined): EndDraft {
@@ -125,13 +153,62 @@ function schematic(spec: LineSpec, span?: [number, number]): Segment {
   }
 }
 
-/** LC8 (b): a repeated-parts line drawn as three segments on its side, and its total one row further out when on. */
-function partsSchematic(spec: LineSpec): { segments: Segment[]; total: Segment | null } {
+/** LC8 (b): a repeated-parts line drawn as three segments on its side (LA4: no total). */
+function partsSchematic(spec: LineSpec): Segment[] {
   const spans: [number, number][] = [[20, 38], [41, 59], [62, 80]];
-  return {
-    segments: spans.map(span => schematic(spec, span)),
-    total: spec.total ? schematic({ ...spec, row: spec.row + 1 }, [20, 80]) : null,
+  return spans.map(span => schematic(spec, span));
+}
+
+/** LA5 (d): an Across line on the example: a gap across the opening at its height (from the floor up), a spot line between its ends. */
+function acrossSchematic(spec: LineSpec): Segment {
+  if (spec.rule === 'gap') {
+    const y = 80 - (spec.across_height ?? DEFAULT_ACROSS_HEIGHT) * 50;
+    return { x1: 32, y1: y, x2: 68, y2: y };
+  }
+  const tilt = spec.direction === 'aligned' ? 5 : 0;
+  return { x1: 28, y1: 50 + tilt, x2: 72, y2: 50 - tilt };
+}
+
+/** LA5 (d): an Outside line's two extension strokes, from the example box's edge to just past the line's ends. */
+function extensionStrokes(spec: LineSpec, at: Segment): Segment[] {
+  const ends: [number, number][] = [[at.x1, at.y1], [at.x2, at.y2]];
+  switch (spec.side) {
+    case 'top': return ends.map(([x, y]) => ({ x1: x, y1: 20, x2: x, y2: y - 2 }));
+    case 'left': return ends.map(([x, y]) => ({ x1: 20, y1: y, x2: x - 2, y2: y }));
+    case 'right': return ends.map(([x, y]) => ({ x1: 80, y1: y, x2: x + 2, y2: y }));
+    default: return ends.map(([x, y]) => ({ x1: x, y1: 80, x2: x, y2: y + 2 }));
+  }
+}
+
+const HEIGHT_MIN = 5;
+const HEIGHT_MAX = 95;
+const HEIGHT_STEP = 5;
+
+/**
+ * LA5 (c): "Height in the opening", 5–95 % in steps of 5. Arrow keys move it by a step and save at once; a drag shows
+ * the value as it goes and saves when let go. A value equal to the saved one saves nothing.
+ */
+function HeightSlider({ value, labelledBy, onCommit }: { value: number; labelledBy: string; onCommit: (value: number) => void }) {
+  const [draft, setDraft] = useState(value);
+  const commit = (next: number) => {
+    const clamped = Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, Math.round(next / HEIGHT_STEP) * HEIGHT_STEP));
+    setDraft(clamped);
+    if (clamped !== value) onCommit(clamped);
   };
+  return <div className="guide-inline">
+    <input type="range" className="guide-height-slider" aria-labelledby={labelledBy} min={HEIGHT_MIN} max={HEIGHT_MAX} step={HEIGHT_STEP}
+      value={draft} aria-valuenow={draft} aria-valuemin={HEIGHT_MIN} aria-valuemax={HEIGHT_MAX} aria-valuetext={`${draft} %`}
+      onChange={event => setDraft(Number(event.target.value))}
+      onPointerUp={() => commit(draft)}
+      onBlur={() => { if (draft !== value) commit(draft); }}
+      onKeyDown={event => {
+        const delta = event.key === 'ArrowUp' || event.key === 'ArrowRight' ? HEIGHT_STEP : event.key === 'ArrowDown' || event.key === 'ArrowLeft' ? -HEIGHT_STEP : 0;
+        if (delta === 0) return;
+        event.preventDefault();
+        commit(draft + delta);
+      }} />
+    <span className="health-detail">{draft} %</span>
+  </div>;
 }
 
 /**
@@ -164,6 +241,9 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
   const [ends, setEnds] = useState<{ a: EndDraft; b: EndDraft }>({ a: endDraft(undefined), b: endDraft(undefined) });
   const [error, setError] = useState<{ field: Field; text: string } | null>(null);
   const [referenceUrl, setReferenceUrl] = useState<string | null>(null);
+  // LA5 (e): "Sum of…" chosen in Add line: the dimensions ticked so far (null = the panel is closed).
+  const [summing, setSumming] = useState<number[] | null>(null);
+  useEffect(() => { setSumming(null); }, [view.id]);
 
   useEffect(() => {
     setDrafting(false);
@@ -183,13 +263,17 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
   }, [showReference, view.id, selected?.id]);
 
   const save = async (dimensionId: number, next: LineSpec, field: Field): Promise<DimensionGuide | null> => {
+    // LA2 (b), LA3: the placement and the height only when chosen (the service drops a default), a sum's members always.
+    const placed = next.placement !== undefined ? { placement: next.placement } : {};
+    const height = next.across_height !== undefined ? { across_height: next.across_height } : {};
+    const summed = next.sum_of && next.sum_of.length > 0 ? { sum_of: next.sum_of } : {};
     const clean: LineSpec = next.rule === 'parts'
-      ? { rule: 'parts', part: next.part ?? '', total: next.total ?? false, side: next.side, row: next.row, direction: 'straight', flip: false }
+      ? { rule: 'parts', part: next.part ?? '', total: false, side: next.side, row: next.row, direction: 'straight', flip: false }
       : next.rule === 'extent'
-      ? { rule: 'extent', side: next.side, row: next.row, direction: 'straight', flip: false }
+      ? { rule: 'extent', side: next.side, row: next.row, direction: 'straight', flip: false, ...summed }
       : next.rule === 'gap'
-        ? { rule: 'gap', at: next.at ?? DEFAULT_GAP_AT, pick: next.pick ?? 'outermost', side: next.side, row: next.row, direction: 'straight', flip: false }
-        : { rule: 'spots', a: next.a, b: next.b, side: next.side, row: next.row, direction: next.direction, flip: next.direction === 'aligned' ? next.flip : false };
+        ? { rule: 'gap', at: next.at ?? DEFAULT_GAP_AT, pick: next.pick ?? 'outermost', side: next.side, row: next.row, direction: 'straight', flip: false, ...placed, ...height, ...summed }
+        : { rule: 'spots', a: next.a, b: next.b, side: next.side, row: next.row, direction: next.direction, flip: next.direction === 'aligned' ? next.flip : false, ...placed, ...summed };
     try {
       const saved = await ops.set(view.id, dimensionId, clean);
       setError(null);
@@ -213,7 +297,9 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
     const anyFloor = next.a.floor || next.b.floor;
     const wasTwoNames = spec.rule === 'spots' && spec.a !== 'floor' && spec.b !== 'floor';
     const nextDirection: Direction = anyFloor ? 'straight' : direction ?? (wasTwoNames ? spec.direction : 'aligned');
-    const wanted: LineSpec = { ...spec, rule: 'spots', a: end(next.a), b: end(next.b), direction: nextDirection, flip: nextDirection === 'aligned' ? flip ?? spec.flip : false };
+    // LA5 (h): a rule change drops the placement and the height (the new rule's default applies).
+    const kept = spec.rule === 'spots' ? {} : { placement: undefined, across_height: undefined };
+    const wanted: LineSpec = { ...spec, ...kept, rule: 'spots', a: end(next.a), b: end(next.b), direction: nextDirection, flip: nextDirection === 'aligned' ? flip ?? spec.flip : false };
     // Leaving a field without changing anything saves nothing.
     if (spec.rule === 'spots' && JSON.stringify([spec.a, spec.b, spec.direction, spec.flip]) === JSON.stringify([wanted.a, wanted.b, wanted.direction, wanted.flip])) return;
     void save(selected.dimension_id, wanted, direction ? 'direction' : 'ends');
@@ -223,6 +309,33 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
   const anyFloor = ends.a.floor || ends.b.floor;
   const shownDirection: Direction = anyFloor ? 'straight' : drafting ? 'aligned' : spec?.direction ?? 'straight';
   const offered = guide.dimensions.filter(dimension => !lines.some(line => line.dimension_id === dimension.id));
+  /** LA5 (f): a sum line goes by its members' names joined " + ", any other line by its dimension's. */
+  const lineName = (line: GuideLine): string => {
+    const members = parseSpec(line.spec).sum_of ?? [];
+    return members.length > 0 ? members.map(nameOf).join(' + ') : nameOf(line.dimension_id);
+  };
+  const shownPlacement: Placement | null = !spec || drafting || (spec.rule !== 'gap' && spec.rule !== 'spots') ? null : placementOf(spec);
+  const sumSpec = spec && isSum(spec);
+  const addSum = () => {
+    const ids = guide.dimensions.map(dimension => dimension.id).filter(id => summing?.includes(id));
+    const before = new Set(lines.map(line => line.id));
+    void ops.sumAdd(view.id, ids).then(saved => {
+      setError(null);
+      setSumming(null);
+      onSaved(saved);
+      const added = saved?.lines.find(line => line.view_id === view.id && !before.has(line.id));
+      if (added) setSelectedId(added.id);
+    }).catch(cause => setError({ field: 'sum', text: failure(cause) }));
+  };
+  /** LA5 (f): ticking or unticking a member of a sum line saves its members in guide order. */
+  const toggleMember = (dimensionId: number, on: boolean) => {
+    if (!spec) return;
+    const current = spec.sum_of ?? [];
+    const next = guide.dimensions.map(dimension => dimension.id)
+      .filter(id => (id === dimensionId ? on : current.includes(id)));
+    if (next.length === 0) return;
+    patch({ sum_of: next }, 'sum');
+  };
   const fieldError = (field: Field) => error?.field === field && <p role="alert" className="guide-field-error">{error.text}</p>;
   const endField = (key: 'a' | 'b', label: string) => (
     <div className="guide-end">
@@ -247,14 +360,22 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
               const shownSpec = parseSpec(line.spec);
               const chosen = line.id === selected?.id ? 'true' : 'false';
               if (shownSpec.rule === 'parts') {
-                const { segments, total } = partsSchematic(shownSpec);
                 return <g key={line.id} data-testid={`example-line-${line.id}`} data-selected={chosen}>
-                  {segments.map((at, index) => <line key={index} data-testid="guide-part-segment" vectorEffect="non-scaling-stroke" {...at} />)}
-                  {total && <line data-testid="guide-part-total" vectorEffect="non-scaling-stroke" {...total} />}
+                  {partsSchematic(shownSpec).map((at, index) => <line key={index} data-testid="guide-part-segment" data-selected={chosen} vectorEffect="non-scaling-stroke" {...at} />)}
+                </g>;
+              }
+              if (placementOf(shownSpec) === 'across') {
+                // LA5 (d): on what it measures, no extension strokes.
+                const at = acrossSchematic(shownSpec);
+                return <g key={line.id} data-testid={`example-line-${line.id}`} data-selected={chosen}>
+                  <line data-testid={shownSpec.rule === 'gap' ? 'guide-across-line' : undefined} data-selected={chosen} vectorEffect="non-scaling-stroke" {...at} />
                 </g>;
               }
               const at = schematic(shownSpec);
-              return <line key={line.id} data-testid={`example-line-${line.id}`} data-selected={chosen} vectorEffect="non-scaling-stroke" {...at} />;
+              return <g key={line.id} data-testid={`example-line-${line.id}`} data-selected={chosen}>
+                <line data-selected={chosen} vectorEffect="non-scaling-stroke" {...at} />
+                {extensionStrokes(shownSpec, at).map((stroke, index) => <line key={index} className="guide-extension-stroke" data-testid="guide-extension" vectorEffect="non-scaling-stroke" {...stroke} />)}
+              </g>;
             })}
           </svg>
         )}
@@ -267,7 +388,7 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
         <h4 className="section-caps">Lines on {view.name}</h4>
         <ul className="guide-rows">
           {lines.map(line => {
-            const name = nameOf(line.dimension_id);
+            const name = lineName(line);
             const mark = ops.markOf?.(line.id) ?? null;
             return <li key={line.id} className="guide-row" data-testid={`guide-line-${line.id}`} data-selected={line.id === selected?.id ? 'true' : 'false'}>
               <button type="button" className="guide-line-pick" aria-pressed={line.id === selected?.id} onClick={() => setSelectedId(line.id)}>
@@ -282,7 +403,7 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
             </li>;
           })}
           {(ops.leftOut ?? []).filter(line => line.view_id === view.id).map(line => {
-            const name = nameOf(line.dimension_id);
+            const name = lineName(line);
             return <li key={`left-out-${line.id}`} className="guide-row guide-faded" data-testid={`guide-line-left-out-${line.id}`}>
               <span className="guide-line-pick"><b>{name}</b><span>{lineSummary(parseSpec(line.spec))}</span></span>
               <span className="template-card-mark" data-mark="left_out">Left out</span>
@@ -291,10 +412,14 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
             </li>;
           })}
         </ul>
-        <ChoiceSelect className="guide-add" aria-label="Add line" value="" disabled={offered.length === 0}
+        <ChoiceSelect className="guide-add" aria-label="Add line" value="" disabled={offered.length === 0 && guide.dimensions.length < 2}
           placeholder={offered.length === 0 && guide.dimensions.length > 0 ? 'Every dimension has a line here' : '＋ Add line'}
-          choices={offered.map(dimension => ({ value: String(dimension.id), label: nameOf(dimension.id) }))}
+          choices={[
+            ...offered.map(dimension => ({ value: String(dimension.id), label: nameOf(dimension.id) })),
+            ...(guide.dimensions.length >= 2 ? [{ value: SUM_CHOICE, label: 'Sum of…' }] : []),
+          ]}
           onValueChange={value => {
+            if (value === SUM_CHOICE) { setSumming([]); setError(null); return; }
             const dimensionId = Number(value);
             if (!dimensionId) return;
             void ops.add(view.id, dimensionId).then(saved => {
@@ -304,34 +429,86 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
               if (added) setSelectedId(added.id);
             }).catch(cause => setError({ field: 'side', text: failure(cause) }));
           }} />
-        {selected && spec && (
-          <form className="guide-line-form" aria-label={`Line ${nameOf(selected.dimension_id)}`} onSubmit={event => event.preventDefault()}>
+        {summing !== null && (
+          <div className="guide-line-form guide-sum-panel">
+            <div className="guide-field">
+              <label id="guide-sum-new">Sum of</label>
+              <div className="guide-sum-members" role="group" aria-labelledby="guide-sum-new">
+                {guide.dimensions.map(dimension => <label key={dimension.id} className="guide-floor">
+                  <input type="checkbox" aria-label={nameOf(dimension.id)} checked={summing.includes(dimension.id)}
+                    onChange={event => setSumming(event.target.checked ? [...summing, dimension.id] : summing.filter(id => id !== dimension.id))} /> {nameOf(dimension.id)}
+                </label>)}
+              </div>
+              {fieldError('sum')}
+            </div>
+            <div className="guide-inline">
+              <Button type="button" size="sm" disabled={summing.length < 2} onClick={addSum}>Add sum line</Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => { setSumming(null); setError(null); }}>Cancel</Button>
+            </div>
+          </div>
+        )}
+        {summing === null && selected && spec && (
+          <form className="guide-line-form" aria-label={`Line ${lineName(selected)}`} onSubmit={event => event.preventDefault()}>
             <div className="guide-field">
               <label id="guide-placed-by">Placed by</label>
               <div className="guide-segment" role="group" aria-labelledby="guide-placed-by">
-                {(isList(selected.dimension_id) ? PARTS_RULES : RULES).map(rule => <button key={rule.id} type="button" aria-pressed={shownRule === rule.id} onClick={() => {
+                {(isList(selected.dimension_id) && !sumSpec ? PARTS_RULES : RULES).map(rule => <button key={rule.id} type="button" aria-pressed={shownRule === rule.id} onClick={() => {
+                  // LA5 (h): a rule change drops the placement and the height.
+                  const reset = { placement: undefined, across_height: undefined };
                   if (rule.id === 'parts') {
-                    if (spec.rule !== 'parts') patch({ rule: 'parts', part: partNameOf(nameOf(selected.dimension_id)), total: false }, 'rule');
+                    if (spec.rule !== 'parts') patch({ ...reset, rule: 'parts', part: partNameOf(nameOf(selected.dimension_id)), total: false }, 'rule');
                     return;
                   }
                   if (rule.id === 'spots') {
                     if (spec.rule !== 'spots') { setDrafting(true); setEnds({ a: endDraft(undefined), b: endDraft(undefined) }); setError(null); }
                     return;
                   }
-                  if (rule.id === 'gap') patch({ rule: 'gap', at: spec.rule === 'gap' ? spec.at : DEFAULT_GAP_AT, pick: spec.rule === 'gap' ? spec.pick : 'outermost' }, 'rule');
-                  else patch({ rule: 'extent' }, 'rule');
+                  if (rule.id === 'gap') patch(spec.rule === 'gap' ? { rule: 'gap' } : { ...reset, rule: 'gap', at: DEFAULT_GAP_AT, pick: 'outermost' }, 'rule');
+                  else patch(spec.rule === 'extent' ? { rule: 'extent' } : { ...reset, rule: 'extent' }, 'rule');
                 }}>{rule.label}</button>)}
               </div>
               {fieldError('rule')}
             </div>
+            {sumSpec && (
+              <div className="guide-field">
+                <label id="guide-sum-of">Sum of</label>
+                <div className="guide-sum-members" role="group" aria-labelledby="guide-sum-of">
+                  {guide.dimensions.map(dimension => {
+                    const ticked = spec.sum_of?.includes(dimension.id) ?? false;
+                    const last = ticked && (spec.sum_of?.length ?? 0) <= 1;
+                    return <label key={dimension.id} className="guide-floor">
+                      <input type="checkbox" aria-label={nameOf(dimension.id)} checked={ticked} disabled={last}
+                        onChange={event => toggleMember(dimension.id, event.target.checked)} /> {nameOf(dimension.id)}
+                    </label>;
+                  })}
+                </div>
+                {fieldError('sum')}
+              </div>
+            )}
+            {shownPlacement && (
+              <div className="guide-field">
+                <label id="guide-placement">Placement</label>
+                <div className="guide-segment" role="group" aria-labelledby="guide-placement">
+                  {(['outside', 'across'] as const).map(choice => <button key={choice} type="button" aria-pressed={shownPlacement === choice}
+                    onClick={() => { if (choice !== shownPlacement) patch({ placement: choice }, 'placement'); }}>
+                    {choice === 'outside' ? 'Outside' : 'Across'}
+                  </button>)}
+                </div>
+                {shownPlacement === 'across' && spec.rule === 'gap' && <>
+                  <label id="guide-across-height">Height in the opening</label>
+                  <HeightSlider key={`height-${selected.id}-${spec.across_height ?? ''}`} labelledBy="guide-across-height" value={percentOf(spec)}
+                    onCommit={value => patch({ across_height: value / 100 }, 'placement')} />
+                  <p className="health-detail">From the floor up; 50 % is the middle of the opening.</p>
+                </>}
+                {fieldError('placement')}
+              </div>
+            )}
             {shownRule === 'parts' && <>
               <div className="guide-field">
                 <label htmlFor="guide-part-name">Part name</label>
                 <Input id="guide-part-name" key={`part-${selected.id}-${spec.part}`} maxLength={40} defaultValue={spec.part ?? ''}
                   onBlur={event => { const part = event.target.value.trim(); if (part !== spec.part) patch({ part }, 'part'); }}
                   onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
-                <label className="guide-floor"><input type="checkbox" aria-label="Show the total" checked={spec.total ?? false}
-                  onChange={event => patch({ total: event.target.checked }, 'part')} /> Show the total</label>
                 {fieldError('part')}
               </div>
             </>}
@@ -372,7 +549,7 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
                 {fieldError('direction')}
               </div>
             </>}
-            <div className="guide-field">
+            {shownPlacement !== 'across' && <div className="guide-field">
               <label id="guide-side">Side</label>
               <div className="guide-inline">
                 <div className="guide-segment" role="group" aria-labelledby="guide-side">
@@ -384,7 +561,7 @@ export function DimensionLineEditor({ guide, view, shot, examplePath, hasReferen
                   onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
               </div>
               {fieldError('side')}
-            </div>
+            </div>}
           </form>
         )}
       </section>

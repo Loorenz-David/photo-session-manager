@@ -320,6 +320,10 @@ body > .dimension-stage { position: fixed; z-index: 40; }
 .guide-example-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .guide-example-lines line { stroke: #2a2826; stroke-width: 1.5; }
 .guide-example-lines line[data-selected="true"] { stroke: var(--ai-700); stroke-width: 3; }
+.guide-example-lines line.guide-extension-stroke { stroke-width: 1; opacity: .7; }
+.guide-example-lines g[data-selected="true"] line.guide-extension-stroke { stroke: var(--ai-700); }
+.guide-sum-members { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.guide-height-slider { flex: 1; min-width: 120px; accent-color: var(--ai-700); }
 .guide-example figcaption { padding: 8px 10px; border-top: 1px solid var(--hair); font-size: var(--text-sm); color: color-mix(in srgb, #201e1d 62%, transparent); }
 .guide-lines-column { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .guide-line-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0; border: 0; background: transparent; padding: 0; text-align: left; color: inherit; cursor: pointer; }
