@@ -338,6 +338,13 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
     ) -> Result<Option<crate::illustrator::setup::ExampleOutline>> {
         ResearchService::example_outline(self, view_id)
     }
+    fn example_outline_for(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<Option<crate::illustrator::setup::ExampleOutline>> {
+        ResearchService::example_outline_for(self, view_id, container_id)
+    }
     fn lines_on_example(
         &self,
         view_id: i64,

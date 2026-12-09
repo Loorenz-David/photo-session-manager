@@ -3032,6 +3032,55 @@ fn remote_input_from(conn: &Connection, session_id: i64) -> Result<RemoteInput> 
 }
 
 impl Store for SqliteStore {
+    fn guide_drafts(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<Vec<psm_core::domain::dimension_guide::LineDraft>> {
+        let conn = self.locked()?;
+        super::guide::drafts(&conn, view_id, set_id)
+    }
+    fn guide_draft_get(
+        &self,
+        id: i64,
+    ) -> Result<Option<psm_core::domain::dimension_guide::LineDraft>> {
+        let conn = self.locked()?;
+        super::guide::draft_get(&conn, id)
+    }
+    fn guide_draft_put(
+        &self,
+        draft: &psm_core::domain::dimension_guide::LineDraft,
+    ) -> Result<psm_core::domain::dimension_guide::LineDraft> {
+        let conn = self.locked()?;
+        super::guide::draft_put(&conn, draft)
+    }
+    fn guide_draft_remove(&self, id: i64) -> Result<()> {
+        let conn = self.locked()?;
+        super::guide::draft_remove(&conn, id)
+    }
+    fn guide_draft_commit(
+        &self,
+        draft: &psm_core::domain::dimension_guide::LineDraft,
+        spec: &psm_core::domain::dimension_guide::GuideLineSpec,
+    ) -> Result<i64> {
+        let mut conn = self.locked()?;
+        super::guide::draft_commit(&mut conn, draft, spec)
+    }
+    fn view_example_get(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<Option<psm_core::domain::dimension_guide::ViewExample>> {
+        let conn = self.locked()?;
+        super::guide::view_example_get(&conn, view_id, container_id)
+    }
+    fn view_example_set(
+        &self,
+        example: &psm_core::domain::dimension_guide::ViewExample,
+    ) -> Result<()> {
+        let conn = self.locked()?;
+        super::guide::view_example_set(&conn, example)
+    }
     fn dimension_guide_get(
         &self,
         item_type: &str,

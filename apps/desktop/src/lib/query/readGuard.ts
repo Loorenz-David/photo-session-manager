@@ -25,6 +25,7 @@ export type Allowed = { file: string; name: string; reason: string };
  */
 export const CLASSES: ClassTable = {
   READ: [
+    'viewExampleGet', 'viewExampleSources', 'viewExampleOutline', 'viewLinesOnExample', 'viewDrafts',
     'getForm', 'listDefinitions', 'getPreset', 'cameraStatus', 'cameraTakeBackAvailability', 'cameraSupportGet', 'cameraFtpPasswordGet',
     'cameraFtpAddress', 'cameraFingerprintPending', 'cameraHelperLog', 'integrationKind', 'dimensionGuideGet', 'dimensionGuideFields',
     'dimensionGuideDimensionUsage', 'dimensionGuideSetGet', 'dimensionGuideShots', 'searchItems', 'listItemTypes', 'conversationsSettingsGet',
@@ -40,6 +41,7 @@ export const CLASSES: ClassTable = {
     'writerNote',
   ],
   ON_DEMAND: [
+    'viewExampleRender',
     'sessionDeletePreview', // what a delete would remove, shown only in the asking dialog
     'sessionFilesMisplaced', // checked fresh each time the session's menu asks
     'nextSku', // a new SKU must be fresh each time (two dialogs never share one)
@@ -54,6 +56,7 @@ export const CLASSES: ClassTable = {
     'illustrationReferenceRender', // a reference drawing rendered for the asking view
   ],
   ACTION: [
+    'viewExampleMake', 'viewExampleUse', 'viewDraftAdd', 'viewDraftUpdate', 'viewDraftRemove', 'viewDraftConfirm', 'viewLineMove',
     'setAttributeValue', 'clearAttribute', 'acceptSuggestion', 'resolveConflict', 'acceptAllSuggestions', 'setPreset', 'updateIdentity',
     'setFieldDefault', 'addSavedValue', 'removeSavedValue', 'fillDefaults',
     'cameraRetry', 'cameraCapture', 'cameraReconnect', 'cameraFilesNotReceivedDismiss', 'cameraTakeBack', 'cameraSupportInstall', 'cameraSecretsSet',
@@ -102,6 +105,7 @@ export const CLASSES: ClassTable = {
     'unwrap', 'previewUrl', 'illustrationUrl', 'isRemote', 'withheldLine', 'waitsLine', 'confirmedText', 'shownOf', 'valuesOf', 'canCompose',
   ],
   EVENT: [
+    'onGuideExampleChanged', 'onGuideDraftsChanged',
     'onSessionsChanged', 'onSessionRev', 'onResearchChanged', 'onCameraStatus', 'onCaptureNotTaken', 'onPhoneOpenedSession', 'onFingerprintPending',
     'onWorkspaceEvents', 'onPhotoAdded', 'onFileDrop', 'onConversationsChanged', 'onLabelsChanged', 'onPictureReady', 'onBringBack',
     'onExportProgress', 'onHistoryChanged', 'onEditMenu', 'onIllustrationsChanged', 'onPublishProgress', 'onOpenAiReview', 'onSearchEvents',

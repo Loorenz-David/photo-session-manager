@@ -4,7 +4,7 @@ use psm_core::{
     domain::attribute::CoreType,
     domain::dimension_guide::{
         DimensionGuide, EligibleDimensionField, ExampleSource, ExampleState, GuideDimension,
-        GuideEntity, GuideLine, GuideLineSpec, GuideSetChange, GuideSetDiff, GuideView,
+        GuideEntity, GuideLine, GuideLineSpec, GuideSetChange, GuideSetDiff, GuideView, LineDraft,
         ReferenceDrawing, ViewExample,
     },
     mechanisms::lengths,
@@ -14,6 +14,180 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 fn db(error: rusqlite::Error) -> Error {
     Error::InvalidData(error.to_string())
+}
+
+const DRAFT_JSON: &str = "json_object('id',id,'view_id',view_id,'set_id',set_id,'line_id',line_id,'dimension_id',dimension_id,'sum_of',json(sum_of),'kind',kind,'placement',placement,'side',side,'a',json_object('x',a_x,'y',a_y,'words',a_words),'b',json_object('x',b_x,'y',b_y,'words',b_words),'state',state,'sentence',sentence,'question',json(question),'add_field',add_field,'part',part,'reason',reason,'history',json(history),'created_at',created_at)";
+
+fn draft_from_json(text: String) -> Result<LineDraft> {
+    serde_json::from_str(&text).map_err(|e| Error::InvalidData(e.to_string()))
+}
+fn enum_text<T: serde::Serialize>(value: &T) -> Result<String> {
+    serde_json::to_value(value)
+        .map_err(|e| Error::InvalidData(e.to_string()))?
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| Error::InvalidData("draft enum".into()))
+}
+pub fn draft_get(conn: &Connection, id: i64) -> Result<Option<LineDraft>> {
+    conn.query_row(
+        &format!("SELECT {DRAFT_JSON} FROM dimension_line_drafts WHERE id=?1"),
+        [id],
+        |r| r.get::<_, String>(0),
+    )
+    .optional()
+    .map_err(db)?
+    .map(draft_from_json)
+    .transpose()
+}
+pub fn drafts(conn: &Connection, view_id: i64, set_id: Option<i64>) -> Result<Vec<LineDraft>> {
+    let mut stmt=conn.prepare(&format!("SELECT {DRAFT_JSON} FROM dimension_line_drafts WHERE view_id=?1 AND set_id IS ?2 ORDER BY created_at,id")).map_err(db)?;
+    stmt.query_map(params![view_id, set_id], |r| r.get::<_, String>(0))
+        .map_err(db)?
+        .map(|r| draft_from_json(r.map_err(db)?))
+        .collect()
+}
+pub fn draft_put(conn: &Connection, d: &LineDraft) -> Result<LineDraft> {
+    let sum_of = serde_json::to_string(&d.sum_of).map_err(|e| Error::InvalidData(e.to_string()))?;
+    let question = d
+        .question
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(|e| Error::InvalidData(e.to_string()))?;
+    let history =
+        serde_json::to_string(&d.history).map_err(|e| Error::InvalidData(e.to_string()))?;
+    conn.execute("INSERT INTO dimension_line_drafts(id,view_id,set_id,line_id,dimension_id,sum_of,kind,placement,side,a_x,a_y,b_x,b_y,a_words,b_words,state,sentence,question,add_field,part,reason,history,created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23) ON CONFLICT(id) DO UPDATE SET view_id=excluded.view_id,set_id=excluded.set_id,line_id=excluded.line_id,dimension_id=excluded.dimension_id,sum_of=excluded.sum_of,kind=excluded.kind,placement=excluded.placement,side=excluded.side,a_x=excluded.a_x,a_y=excluded.a_y,b_x=excluded.b_x,b_y=excluded.b_y,a_words=excluded.a_words,b_words=excluded.b_words,state=excluded.state,sentence=excluded.sentence,question=excluded.question,add_field=excluded.add_field,part=excluded.part,reason=excluded.reason,history=excluded.history,created_at=excluded.created_at",
+        params![(d.id>0).then_some(d.id),d.view_id,d.set_id,d.line_id,d.dimension_id,sum_of,enum_text(&d.kind)?,enum_text(&d.placement)?,enum_text(&d.side)?,d.a.x,d.a.y,d.b.x,d.b.y,d.a.words,d.b.words,enum_text(&d.state)?,d.sentence,question,d.add_field,d.part,d.reason,history,d.created_at]).map_err(db)?;
+    draft_get(
+        conn,
+        if d.id > 0 {
+            d.id
+        } else {
+            conn.last_insert_rowid()
+        },
+    )?
+    .ok_or_else(|| Error::NotFound("draft".into()))
+}
+pub fn draft_remove(conn: &Connection, id: i64) -> Result<()> {
+    conn.execute("DELETE FROM dimension_line_drafts WHERE id=?1", [id])
+        .map_err(db)?;
+    Ok(())
+}
+
+/// A prevalidated guide line and the draft removal are committed together.
+pub fn draft_commit(conn: &mut Connection, d: &LineDraft, spec: &GuideLineSpec) -> Result<i64> {
+    let tx = conn.transaction().map_err(db)?;
+    if draft_get(&tx, d.id)?.is_none() {
+        return Err(Error::NotFound("draft".into()));
+    }
+    let spec_text = serde_json::to_string(spec).map_err(|e| Error::InvalidData(e.to_string()))?;
+    let dimension = if let Some(dimension) = d.dimension_id {
+        dimension
+    } else {
+        use psm_core::mechanisms::dimension_guide::SUM_SLOT_BASE;
+        let largest:Option<i64>=tx.query_row("SELECT MAX(dimension_id) FROM (SELECT dimension_id FROM dimension_guide_lines WHERE view_id=?1 AND dimension_id>=?2 UNION ALL SELECT dimension_id FROM dimension_guide_set_lines WHERE view_id=?1 AND dimension_id>=?2)",params![d.view_id,SUM_SLOT_BASE],|r|r.get(0)).map_err(db)?;
+        largest.map_or(SUM_SLOT_BASE, |id| id + 1)
+    };
+    let id = if let Some(set_id) = d.set_id {
+        let set_line = d.line_id.and_then(|id| {
+            tx.query_row(
+                "SELECT id FROM dimension_guide_set_lines WHERE id=?1 AND set_id=?2",
+                params![id, set_id],
+                |r| r.get::<_, i64>(0),
+            )
+            .optional()
+            .ok()
+            .flatten()
+        });
+        if let Some(old) = set_line {
+            let old_dim: i64 = tx
+                .query_row(
+                    "SELECT dimension_id FROM dimension_guide_set_lines WHERE id=?1",
+                    [old],
+                    |r| r.get(0),
+                )
+                .map_err(db)?;
+            if old_dim == dimension {
+                tx.execute(
+                    "UPDATE dimension_guide_set_lines SET spec=?2 WHERE id=?1",
+                    params![old, spec_text],
+                )
+                .map_err(db)?;
+                old
+            } else {
+                let id = insert_set_line(&tx, set_id, d.view_id, dimension, &spec_text)?;
+                tx.execute("DELETE FROM dimension_guide_set_lines WHERE id=?1", [old])
+                    .map_err(db)?;
+                id
+            }
+        } else {
+            if let Some(old) = d.line_id {
+                let old_dim: Option<i64> = tx
+                    .query_row(
+                        "SELECT dimension_id FROM dimension_guide_lines WHERE id=?1",
+                        [old],
+                        |r| r.get(0),
+                    )
+                    .optional()
+                    .map_err(db)?;
+                if old_dim == Some(dimension) {
+                    tx.execute("INSERT INTO dimension_guide_set_changes(set_id,entity,target_id,left_out,spec) VALUES (?1,'line',?2,0,?3) ON CONFLICT(set_id,entity,target_id) DO UPDATE SET left_out=0,spec=excluded.spec",params![set_id,old,spec_text]).map_err(db)?;
+                    old
+                } else {
+                    tx.execute("INSERT INTO dimension_guide_set_changes(set_id,entity,target_id,left_out) VALUES (?1,'line',?2,1) ON CONFLICT(set_id,entity,target_id) DO UPDATE SET left_out=1,spec=NULL",params![set_id,old]).map_err(db)?;
+                    insert_set_line(&tx, set_id, d.view_id, dimension, &spec_text)?
+                }
+            } else {
+                insert_set_line(&tx, set_id, d.view_id, dimension, &spec_text)?
+            }
+        }
+    } else if let Some(old) = d.line_id {
+        let old_dim: i64 = tx
+            .query_row(
+                "SELECT dimension_id FROM dimension_guide_lines WHERE id=?1",
+                [old],
+                |r| r.get(0),
+            )
+            .map_err(db)?;
+        if old_dim == dimension {
+            tx.execute(
+                "UPDATE dimension_guide_lines SET spec=?2 WHERE id=?1",
+                params![old, spec_text],
+            )
+            .map_err(db)?;
+            old
+        } else {
+            let id = insert_line(&tx, d.view_id, dimension, &spec_text)?;
+            tx.execute("DELETE FROM dimension_guide_lines WHERE id=?1", [old])
+                .map_err(db)?;
+            // As `replace` does for a removed line: its set changes go with it.
+            tx.execute(
+                "DELETE FROM dimension_guide_set_changes WHERE entity='line' AND target_id=?1",
+                [old],
+            )
+            .map_err(db)?;
+            id
+        }
+    } else {
+        insert_line(&tx, d.view_id, dimension, &spec_text)?
+    };
+    draft_remove(&tx, d.id)?;
+    tx.commit().map_err(db)?;
+    Ok(id)
+}
+fn insert_line(conn: &Connection, view: i64, dimension: i64, spec: &str) -> Result<i64> {
+    conn.execute("INSERT INTO dimension_guide_lines(view_id,dimension_id,position,spec) VALUES (?1,?2,(SELECT COALESCE(MAX(position),-1)+1 FROM dimension_guide_lines WHERE view_id=?1),?3)",params![view,dimension,spec]).map_err(db)?;
+    Ok(conn.last_insert_rowid())
+}
+fn insert_set_line(
+    conn: &Connection,
+    set: i64,
+    view: i64,
+    dimension: i64,
+    spec: &str,
+) -> Result<i64> {
+    conn.execute("INSERT INTO dimension_guide_set_lines(set_id,view_id,dimension_id,position,spec) VALUES (?1,?2,?3,(SELECT COALESCE(MAX(position),-1)+1 FROM dimension_guide_set_lines WHERE set_id=?1 AND view_id=?2),?4)",params![set,view,dimension,spec]).map_err(db)?;
+    Ok(conn.last_insert_rowid())
 }
 
 pub fn view_example_get(
@@ -343,6 +517,7 @@ pub fn replace(conn: &mut Connection, guide: &DimensionGuide) -> Result<Dimensio
     let retained_lines: HashSet<_> = guide.lines.iter().map(|l| l.id).collect();
     for dimension in &old.dimensions {
         if !retained_dimensions.contains(&dimension.id) {
+            tx.execute("DELETE FROM dimension_line_drafts WHERE dimension_id=?1 OR EXISTS (SELECT 1 FROM json_each(dimension_line_drafts.sum_of) WHERE value=?1)",[dimension.id]).map_err(db)?;
             tx.execute("DELETE FROM dimension_guide_set_lines WHERE EXISTS (SELECT 1 FROM json_each(spec,'$.sum_of') WHERE value=?1)", [dimension.id]).map_err(db)?;
             tx.execute(
                 "DELETE FROM dimension_guide_set_changes WHERE entity='dimension' AND target_id=?1",
@@ -367,6 +542,11 @@ pub fn replace(conn: &mut Connection, guide: &DimensionGuide) -> Result<Dimensio
     }
     for view in &old.views {
         if !retained_views.contains(&view.id) {
+            tx.execute(
+                "DELETE FROM dimension_line_drafts WHERE view_id=?1",
+                [view.id],
+            )
+            .map_err(db)?;
             tx.execute(
                 "DELETE FROM dimension_view_examples WHERE view_id=?1",
                 [view.id],
@@ -640,6 +820,11 @@ pub fn set_replace(
 }
 
 pub fn set_delete(conn: &Connection, set_id: i64) -> Result<()> {
+    conn.execute(
+        "DELETE FROM dimension_line_drafts WHERE set_id=?1",
+        [set_id],
+    )
+    .map_err(db)?;
     conn.execute("DELETE FROM illustrations WHERE view_id IN (SELECT id FROM dimension_guide_set_views WHERE set_id=?1)", [set_id]).map_err(db)?;
     for table in [
         "dimension_guide_set_changes",

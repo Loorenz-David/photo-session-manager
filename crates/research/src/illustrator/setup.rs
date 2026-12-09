@@ -11,7 +11,6 @@ use psm_core::ports::store::Store;
 use psm_core::{
     Error, Result,
     domain::dimension_guide::{ExampleSource, ExampleState, ViewExample},
-    events::AppEvent,
 };
 use psm_illustrate::{
     clear::clear_white,
@@ -211,6 +210,35 @@ fn png(image: &image::RgbaImage) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+fn outline_of(mask: &Mask) -> ExampleOutline {
+    let edge = mask.width.max(mask.height).max(1);
+    let width = (512.0 * mask.width as f64 / edge as f64).round().max(1.0) as u32;
+    let height = (512.0 * mask.height as f64 / edge as f64).round().max(1.0) as u32;
+    let mask = mask.resized(width, height);
+    let mut rows = Vec::new();
+    for y in 0..height {
+        let mut spans = Vec::new();
+        let mut start = None;
+        for x in 0..=width {
+            let solid = x < width && mask.get(x, y);
+            match (solid, start) {
+                (true, None) => start = Some(x),
+                (false, Some(a)) => {
+                    spans.push([a, x - 1]);
+                    start = None
+                }
+                _ => {}
+            }
+        }
+        rows.push(spans);
+    }
+    ExampleOutline {
+        width,
+        height,
+        rows,
+    }
+}
+
 impl ResearchService {
     fn example_drawing(&self, view_id: i64, container_id: i64) -> Result<Option<image::RgbaImage>> {
         let Some(row) = self.example_get(view_id, container_id)? else {
@@ -267,32 +295,17 @@ impl ResearchService {
         let Some(mask) = self.example_view_mask(view_id)? else {
             return Ok(None);
         };
-        let edge = mask.width.max(mask.height).max(1);
-        let width = (512.0 * mask.width as f64 / edge as f64).round().max(1.0) as u32;
-        let height = (512.0 * mask.height as f64 / edge as f64).round().max(1.0) as u32;
-        let mask = mask.resized(width, height);
-        let mut rows = Vec::new();
-        for y in 0..height {
-            let mut spans = Vec::new();
-            let mut start = None;
-            for x in 0..=width {
-                let solid = x < width && mask.get(x, y);
-                match (solid, start) {
-                    (true, None) => start = Some(x),
-                    (false, Some(a)) => {
-                        spans.push([a, x - 1]);
-                        start = None
-                    }
-                    _ => {}
-                }
-            }
-            rows.push(spans);
-        }
-        Ok(Some(ExampleOutline {
-            width,
-            height,
-            rows,
-        }))
+        Ok(Some(outline_of(&mask)))
+    }
+
+    pub fn example_outline_for(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<Option<ExampleOutline>> {
+        Ok(self
+            .example_drawing(view_id, container_id)?
+            .map(|image| outline_of(&Mask::from_alpha(&image))))
     }
 
     pub fn lines_on_example(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<ExampleLine>> {
@@ -312,7 +325,12 @@ impl ResearchService {
             .as_ref()
             .is_some_and(|e| e.state == ExampleState::Ready)
         {
-            self.example_view_mask(view_id)?
+            if let Some(shot) = view.container_id {
+                self.example_drawing(view_id, shot)?
+                    .map(|image| Mask::from_alpha(&image))
+            } else {
+                None
+            }
         } else {
             None
         };
@@ -394,7 +412,6 @@ impl ResearchService {
         }
         Ok(out)
     }
-
     pub fn rule_for(&self, view_id: i64, draft: &RuleDraft) -> Result<GuideLineSpec> {
         let mask = self
             .example_view_mask(view_id)?
@@ -585,14 +602,10 @@ impl ResearchService {
         }))
     }
 
+    /// The row only; `GuideExampleChanged` is emitted by the command once the change is over (EX.5).
     fn example_write(&self, row: &ViewExample) -> Result<()> {
         self.store
-            .research_transaction(|tx| guide::view_example_set(tx.conn(), row))?;
-        self.events.emit(AppEvent::GuideExampleChanged {
-            view_id: row.view_id,
-            container_id: row.container_id,
-        });
-        Ok(())
+            .research_transaction(|tx| guide::view_example_set(tx.conn(), row))
     }
 
     /// Refusals happen before a run. A missing shot photo is an error and writes nothing.

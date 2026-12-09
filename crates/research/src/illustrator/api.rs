@@ -109,6 +109,11 @@ pub struct StyleExample {
 
 pub trait IllustratorApi: Send + Sync {
     fn example_outline(&self, view_id: i64) -> Result<Option<ExampleOutline>>;
+    fn example_outline_for(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<Option<ExampleOutline>>;
     fn lines_on_example(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<ExampleLine>>;
     fn rule_for(
         &self,

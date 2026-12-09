@@ -243,6 +243,7 @@ Reads are the other half of the instant standard: actions show at the tap (above
   length in cm (no unit is looked up); research converts a found length to cm, never stores it as found. A list is
   drawn by one repeated-parts line whose part count must match the entries; a count is never guessed (a mismatch asks
   for points), and AI never fills a list.
+- **View setup (VA3a, `master_plan_settings.md` §5 EX, SR, DR).** A view's example drawing is made only when the owner starts it (`view_example_make`: New view's Create, the shot change, Redraw example, Make the example drawing, Try again); changing a shot's example photo, a set or a guide line never makes or remakes one, and a made one is never retried by itself (the check's findings are kept as its reason). Settings' AI calls are `setup` runs of session 0, finished, through the gateway: they count in the day's, the month's and the total spending and in the day limit, and are never listed among the costliest sessions. The example's input is the owner's file (`EditSource::File`, no `research_outbound` row). Line drafts are never read by research, publish, sets or `illustrations_list`; only `draft_confirm` turns one into a guide line.
 
 ## Stack and boundaries (`CLAUDE.md`; book `11`; master plan §6.1)
 - The reusable dimension illustrator engine (`crates/illustrate`) knows no Session Manager type and depends on no `psm-*` crate (HD7, book `08D`).

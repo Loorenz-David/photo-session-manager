@@ -34,6 +34,7 @@ import { onHistoryChanged } from '@/services/history';
 import { onPublishProgress } from '@/services/publish';
 import type { RemoteView } from '@/services/remote';
 import { onIllustrationsChanged } from '@/services/illustrations';
+import { onGuideExampleChanged, onGuideDraftsChanged } from '@/services/viewSetup';
 import { labelsStatus, type LabelsStatus } from '@/services/labels';
 import { refreshIllustrations } from '@/features/workspace/illustrationsCache';
 import { LABELS_REFRESH_MS } from '@/features/labels/labelPages';
@@ -116,6 +117,26 @@ function previewsChanged(sessionId: number): void {
   windowClient().getQueryCache().findAll({ queryKey: ['publish', 'preview'] })
     .filter(query => String(query.queryKey[2] ?? '').split(',').map(Number).includes(sessionId))
     .forEach(query => refreshWhenShown(query.queryKey));
+}
+
+/** A saved example changes the drawing and every source picker for its shot. */
+export async function guideExampleChanged(viewId: number, containerId: number): Promise<void> {
+  const client = windowClient();
+  await Promise.all([
+    client.invalidateQueries({ queryKey: qk.viewExample(viewId, containerId), exact: true }),
+    client.invalidateQueries({ queryKey: qk.viewOutline(viewId, containerId), exact: true }),
+    client.invalidateQueries({ predicate: query => query.queryKey[0] === 'view' && query.queryKey[1] === 'sources' && query.queryKey[4] === containerId }),
+    client.invalidateQueries({ predicate: query => query.queryKey[0] === 'view' && query.queryKey[1] === 'lines' && query.queryKey[2] === viewId }),
+  ]);
+}
+
+/** Draft edits can change the view's line list and its rendered preview. */
+export async function guideDraftsChanged(viewId: number): Promise<void> {
+  const client = windowClient();
+  await Promise.all([
+    client.invalidateQueries({ predicate: query => query.queryKey[0] === 'view' && query.queryKey[1] === 'drafts' && query.queryKey[2] === viewId }),
+    client.invalidateQueries({ predicate: query => query.queryKey[0] === 'view' && query.queryKey[1] === 'lines' && query.queryKey[2] === viewId }),
+  ]);
 }
 
 /**
@@ -288,6 +309,8 @@ export function ensureWindowBridge(): void {
   }));
   subscribe(() => onPictureReady(pictureReady));
   subscribe(() => onIllustrationsChanged(drawingsChanged));
+  subscribe(() => onGuideExampleChanged((viewId, containerId) => { void guideExampleChanged(viewId, containerId); }));
+  subscribe(() => onGuideDraftsChanged(viewId => { void guideDraftsChanged(viewId); }));
   subscribe(() => onResearchChanged(sessionId => {
     detailsChanged(sessionId);
     previewsChanged(sessionId);

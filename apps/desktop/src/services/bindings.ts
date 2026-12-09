@@ -271,6 +271,19 @@ export const commands = {
 	 *  priority order).
 	 */
 	dimensionGuideShots: (itemType: string) => typedError<ShotGroupDto_Serialize[], CommandError>(__TAURI_INVOKE("dimension_guide_shots", { itemType })),
+	viewExampleGet: (viewId: CommandId, containerId: CommandId) => typedError<ViewExampleDto_Serialize | null, CommandError>(__TAURI_INVOKE("view_example_get", { viewId, containerId })),
+	viewExampleSources: (itemType: string, viewId: CommandId | null, containerId: CommandId) => typedError<ExampleSourceDto_Serialize[], CommandError>(__TAURI_INVOKE("view_example_sources", { itemType, viewId, containerId })),
+	viewExampleMake: (viewId: CommandId, containerId: CommandId) => typedError<ViewExampleDto_Serialize, CommandError>(__TAURI_INVOKE("view_example_make", { viewId, containerId })),
+	viewExampleUse: (viewId: CommandId, containerId: CommandId, source: ExampleSourceDto_Deserialize) => typedError<ViewExampleDto_Serialize, CommandError>(__TAURI_INVOKE("view_example_use", { viewId, containerId, source })),
+	viewExampleOutline: (viewId: CommandId, containerId: CommandId) => typedError<OutlineDto, CommandError>(__TAURI_INVOKE("view_example_outline", { viewId, containerId })),
+	viewLinesOnExample: (viewId: CommandId, setId: CommandId | null) => typedError<ExampleLineDto_Serialize[], CommandError>(__TAURI_INVOKE("view_lines_on_example", { viewId, setId })),
+	viewExampleRender: (viewId: CommandId, setId: CommandId | null, highlight: CommandId | null) => typedError<string, CommandError>(__TAURI_INVOKE("view_example_render", { viewId, setId, highlight })),
+	viewDrafts: (viewId: CommandId, setId: CommandId | null) => typedError<LineDraftDto_Serialize[], CommandError>(__TAURI_INVOKE("view_drafts", { viewId, setId })),
+	viewDraftAdd: (viewId: CommandId, setId: CommandId | null, draft: NewDraftDto_Deserialize) => typedError<LineDraftDto_Serialize, CommandError>(__TAURI_INVOKE("view_draft_add", { viewId, setId, draft })),
+	viewDraftUpdate: (id: CommandId, patch: DraftPatchDto_Deserialize) => typedError<LineDraftDto_Serialize, CommandError>(__TAURI_INVOKE("view_draft_update", { id, patch })),
+	viewDraftRemove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("view_draft_remove", { id })),
+	viewDraftConfirm: (id: CommandId) => typedError<ConfirmedDto_Serialize, CommandError>(__TAURI_INVOKE("view_draft_confirm", { id })),
+	viewLineMove: (viewId: CommandId, setId: CommandId | null, dimensionId: CommandId, a: EndDto_Deserialize, b: EndDto_Deserialize) => typedError<ConfirmedDto_Serialize, CommandError>(__TAURI_INVOKE("view_line_move", { viewId, setId, dimensionId, a, b })),
 	illustrationsList: (sessionId: CommandId) => typedError<IllustrationsViewDto_Serialize, CommandError>(__TAURI_INVOKE("illustrations_list", { sessionId })),
 	illustrationApprove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_approve", { id })),
 	illustrationUnapprove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_unapprove", { id })),
@@ -1053,6 +1066,20 @@ export type ConditionLevelDto_Serialize = {
 	choice: string | null,
 };
 
+export type ConfirmedDto = ConfirmedDto_Serialize | ConfirmedDto_Deserialize;
+
+export type ConfirmedDto_Deserialize = {
+	guide: DimensionGuideDto_Deserialize,
+	set_view?: GuideSetViewDto_Deserialize | null,
+	line_id: number,
+};
+
+export type ConfirmedDto_Serialize = {
+	guide: DimensionGuideDto_Serialize,
+	set_view: GuideSetViewDto_Serialize | null,
+	line_id: number,
+};
+
 /**  The three actions on a conflict (MC-A10, MC-A12). */
 export type ConflictActionDto = "keep_previous" | "use_suggestion" | "edit";
 
@@ -1412,6 +1439,32 @@ export type DimensionGuideDto_Serialize = {
 	references: ReferenceDrawingDto[],
 };
 
+export type DraftPatchDto = DraftPatchDto_Serialize | DraftPatchDto_Deserialize;
+
+export type DraftPatchDto_Deserialize = {
+	dimension_id?: number | null,
+	sum_of?: number[] | null,
+	kind?: string | null,
+	placement?: string | null,
+	side?: string | null,
+	a?: EndDto_Deserialize | null,
+	b?: EndDto_Deserialize | null,
+	state?: string | null,
+	part?: string | null,
+};
+
+export type DraftPatchDto_Serialize = {
+	dimension_id: number | null,
+	sum_of: number[] | null,
+	kind: string | null,
+	placement: string | null,
+	side: string | null,
+	a: EndDto_Serialize | null,
+	b: EndDto_Serialize | null,
+	state: string | null,
+	part: string | null,
+};
+
 /**  ID4 (PB.2): what Settings → Shopify shows beside the dimension drawings key. */
 export type DrawingsFieldStatusDto = 
 /**  No key set: no pill. */
@@ -1430,6 +1483,70 @@ export type DrawingsFieldStatusDto =
 export type EditorStylesDto = {
 	user: string[],
 	built_in: string[],
+};
+
+export type EndDto = EndDto_Serialize | EndDto_Deserialize;
+
+export type EndDto_Deserialize = {
+	x: number | null,
+	y: number | null,
+	words?: string | null,
+};
+
+export type EndDto_Serialize = {
+	x: number | null,
+	y: number | null,
+	words: string | null,
+};
+
+export type EndsDto = EndsDto_Serialize | EndsDto_Deserialize;
+
+export type EndsDto_Deserialize = {
+	a: EndDto_Deserialize,
+	b: EndDto_Deserialize,
+};
+
+export type EndsDto_Serialize = {
+	a: EndDto_Serialize,
+	b: EndDto_Serialize,
+};
+
+export type ExampleLineDto = ExampleLineDto_Serialize | ExampleLineDto_Deserialize;
+
+export type ExampleLineDto_Deserialize = {
+	line_id: number,
+	dimension_id: number,
+	name: string,
+	rule: string,
+	kind: string,
+	ends?: EndsDto_Deserialize | null,
+	origin: string,
+};
+
+export type ExampleLineDto_Serialize = {
+	line_id: number,
+	dimension_id: number,
+	name: string,
+	rule: string,
+	kind: string,
+	ends: EndsDto_Serialize | null,
+	origin: string,
+};
+
+export type ExampleSourceDto = ExampleSourceDto_Serialize | ExampleSourceDto_Deserialize;
+
+export type ExampleSourceDto_Deserialize = {
+	kind: string,
+	illustration_id?: number | null,
+	sku?: string | null,
+	label: string,
+};
+
+export type ExampleSourceDto_Serialize = {
+	kind: string,
+	illustration_id: number | null,
+	sku: string | null,
+	label: string,
 };
 
 export type ExportRunResponse = {
@@ -2282,6 +2399,52 @@ export type LatestPublishResponse_Serialize = {
 	total: number,
 };
 
+export type LineDraftDto = LineDraftDto_Serialize | LineDraftDto_Deserialize;
+
+export type LineDraftDto_Deserialize = {
+	id: number,
+	view_id: number,
+	set_id?: number | null,
+	line_id?: number | null,
+	dimension_id?: number | null,
+	sum_of: number[],
+	kind: string,
+	placement: string,
+	side: string,
+	a: EndDto_Deserialize,
+	b: EndDto_Deserialize,
+	state: string,
+	sentence?: string | null,
+	question?: string | null,
+	add_field?: string | null,
+	part?: string | null,
+	reason?: string | null,
+	history: string,
+	created_at: number,
+};
+
+export type LineDraftDto_Serialize = {
+	id: number,
+	view_id: number,
+	set_id: number | null,
+	line_id: number | null,
+	dimension_id: number | null,
+	sum_of: number[],
+	kind: string,
+	placement: string,
+	side: string,
+	a: EndDto_Serialize,
+	b: EndDto_Serialize,
+	state: string,
+	sentence: string | null,
+	question: string | null,
+	add_field: string | null,
+	part: string | null,
+	reason: string | null,
+	history: string,
+	created_at: number,
+};
+
 export type MessageDto = MessageDto_Serialize | MessageDto_Deserialize;
 
 export type MessageDto_Deserialize = {
@@ -2309,6 +2472,32 @@ export type MessageDto_Serialize = {
 /**  A21: photos of the session whose files are in another folder. */
 export type MisplacedFilesResponse = {
 	photos: number,
+};
+
+export type NewDraftDto = NewDraftDto_Serialize | NewDraftDto_Deserialize;
+
+export type NewDraftDto_Deserialize = {
+	line_id?: number | null,
+	dimension_id?: number | null,
+	sum_of: number[],
+	kind: string,
+	placement: string,
+	side: string,
+	a: EndDto_Deserialize,
+	b: EndDto_Deserialize,
+	part?: string | null,
+};
+
+export type NewDraftDto_Serialize = {
+	line_id: number | null,
+	dimension_id: number | null,
+	sum_of: number[],
+	kind: string,
+	placement: string,
+	side: string,
+	a: EndDto_Serialize,
+	b: EndDto_Serialize,
+	part: string | null,
 };
 
 /**  What research saw on the session's photos, and whether the photos changed since. */
@@ -2388,6 +2577,12 @@ export type ObservationDto_Serialize = {
 	owner: boolean,
 	decisions: KeyDecisionDto[],
 	in_writer_input: boolean,
+};
+
+export type OutlineDto = {
+	width: number,
+	height: number,
+	rows: (([number, number])[])[],
 };
 
 /**
@@ -4172,6 +4367,30 @@ export type UnresolvedDto_Serialize = {
 	product_id: string | null,
 	sku: string | null,
 	message: string,
+};
+
+export type ViewExampleDto = ViewExampleDto_Serialize | ViewExampleDto_Deserialize;
+
+export type ViewExampleDto_Deserialize = {
+	view_id: number,
+	container_id: number,
+	state: string,
+	drawing_sha?: string | null,
+	source?: string | null,
+	reason?: string | null,
+	run_id?: number | null,
+	updated_at: number,
+};
+
+export type ViewExampleDto_Serialize = {
+	view_id: number,
+	container_id: number,
+	state: string,
+	drawing_sha: string | null,
+	source: string | null,
+	reason: string | null,
+	run_id: number | null,
+	updated_at: number,
 };
 
 export type VisualMatchDto = VisualMatchDto_Serialize | VisualMatchDto_Deserialize;

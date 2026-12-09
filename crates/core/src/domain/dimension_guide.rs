@@ -447,6 +447,104 @@ pub struct ViewExample {
     pub updated_at: i64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DraftKind {
+    Single,
+    Repeat,
+    Sum,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DraftState {
+    Thinking,
+    Proposed,
+    Question,
+    Unplaced,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraftQuestion {
+    pub text: String,
+    pub choices: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DraftTurnKind {
+    Proposal,
+    Question,
+    Answer,
+    ByHand,
+    LandedWrong,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraftTurn {
+    pub kind: DraftTurnKind,
+    pub text: String,
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LineDraft {
+    pub id: i64,
+    pub view_id: i64,
+    pub set_id: Option<i64>,
+    pub line_id: Option<i64>,
+    pub dimension_id: Option<i64>,
+    pub sum_of: Vec<i64>,
+    pub kind: DraftKind,
+    pub placement: LinePlacement,
+    pub side: LineSide,
+    pub a: SetupEnd,
+    pub b: SetupEnd,
+    pub state: DraftState,
+    pub sentence: Option<String>,
+    pub question: Option<DraftQuestion>,
+    pub add_field: Option<String>,
+    pub part: Option<String>,
+    pub reason: Option<String>,
+    pub history: Vec<DraftTurn>,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NewDraft {
+    pub view_id: i64,
+    pub set_id: Option<i64>,
+    pub line_id: Option<i64>,
+    pub dimension_id: Option<i64>,
+    pub sum_of: Vec<i64>,
+    pub kind: DraftKind,
+    pub placement: LinePlacement,
+    pub side: LineSide,
+    pub a: SetupEnd,
+    pub b: SetupEnd,
+    pub part: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct DraftPatch {
+    pub dimension_id: Option<Option<i64>>,
+    pub sum_of: Option<Vec<i64>>,
+    pub kind: Option<DraftKind>,
+    pub placement: Option<LinePlacement>,
+    pub side: Option<LineSide>,
+    pub a: Option<SetupEnd>,
+    pub b: Option<SetupEnd>,
+    pub state: Option<DraftState>,
+    pub part: Option<Option<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Confirmed {
+    pub guide: DimensionGuide,
+    pub set_view: Option<GuideSetView>,
+    pub line_id: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DimensionGuide {
     pub item_type: String,

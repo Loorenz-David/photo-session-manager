@@ -334,6 +334,30 @@ pub trait StoreTx {
 }
 
 pub trait Store: Send + Sync {
+    fn guide_drafts(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<Vec<crate::domain::dimension_guide::LineDraft>>;
+    fn guide_draft_get(&self, id: i64)
+    -> Result<Option<crate::domain::dimension_guide::LineDraft>>;
+    fn guide_draft_put(
+        &self,
+        draft: &crate::domain::dimension_guide::LineDraft,
+    ) -> Result<crate::domain::dimension_guide::LineDraft>;
+    fn guide_draft_remove(&self, id: i64) -> Result<()>;
+    fn guide_draft_commit(
+        &self,
+        draft: &crate::domain::dimension_guide::LineDraft,
+        spec: &crate::domain::dimension_guide::GuideLineSpec,
+    ) -> Result<i64>;
+    fn view_example_get(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<Option<crate::domain::dimension_guide::ViewExample>>;
+    fn view_example_set(&self, example: &crate::domain::dimension_guide::ViewExample)
+    -> Result<()>;
     fn dimension_guide_get(&self, item_type: &str) -> Result<DimensionGuide>;
     /// Replace one guide atomically. Non-positive ids denote new rows and are assigned here.
     fn dimension_guide_replace(&self, guide: &DimensionGuide) -> Result<DimensionGuide>;
