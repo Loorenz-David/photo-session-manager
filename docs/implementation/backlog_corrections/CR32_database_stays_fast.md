@@ -18,3 +18,9 @@
   callers.** `all_runs(None)` is the export's legitimate Report and the illustrator's during-work read (review r1 B1).
   When a plan asks the reviewer to check each entry's kind and reason, it should ask for the reason to hold for every
   caller of the function that holds the statement: `grep` the function, not the statement.
+
+## Re-review r2 notes (opus, 2026-12-09)
+- **The illustrator backlog item "the trigger reads every illustrate run app-wide on each scan" is now resolved.**
+  `backlog_illustrator/ID2_guide_runs_strip.md` (2026-12-07 r2) asked for a narrower read than
+  `illustrate_runs(conn, None)`. CR32's fix replaced it with `illustrate_runs_of_item` (indexed by
+  `research_runs_item`). Why it matters: the orchestrator can close that item, so no later phase does the work again.

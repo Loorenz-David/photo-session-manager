@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR32 — The app's database stays fast as it grows (changelog E15; book 11 "The app's database stays fast as it grows", rules 1–5)
 
-**Tracker:** IMPLEMENTED (2026-12-09, fix 1: CR32-R1-B1 resolved — the illustrator's item-scoped reads use `illustrate_runs_of_item` backed by `research_runs_item(item_id, id)`; the check explains it, `findings=0`)
+**Tracker:** APPROVED (2026-12-09, opus: re-review r2, APPROVED_WITH_NOTES; CR32-R1-B1 resolved as corrected (`illustrate_runs_of_item` + `research_runs_item(item_id, id)`, explained not allowed: `collected=541 explained=498 allowed=22 findings=0`); fix perimeter = 4 allowed code paths + plan (0c2ab338); no blocking item left; open notes in `backlog_corrections/CR32_database_stays_fast.md`; handoff `handoffs/reviewer/handoff_CR32_database_stays_fast_review_r2.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -437,3 +437,25 @@ is now true: `all_runs(conn, None)` has one production caller, `export.rs`. `cr3
 unexplained=21 findings=0` (r1: 540/497; the new statement is counted explained). `cargo test -p psm-research` (lib 306,
 engine 466, 1) green; `--test suite illustrator:: research::` 249 passed; clippy `-D warnings`, `fmt --check`, `npm run
 typecheck` green. Full suite not run: no shared app code changed (the research crate's store only).
+
+### 2026-12-09 — re-review r2 (opus): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED with the fix note; fix checkpoint `0c2ab338` exists. **Perimeter.** `git show --stat
+0c2ab338` = `crates/research/src/store.rs`, `crates/research/src/illustrator/{trigger.rs, actions.rs}`,
+`crates/testkit/tests/suite/cr32_indexes.rs` (all on the finding's list) + this plan (Tracker, Review log); after it only
+the runner's fix handoff and re-review prompt. Working tree clean. **Checks** (one at a time, on `855c8424`):
+`--test suite -- --nocapture cr32_query_plans:: cr32_indexes::` 29 passed, tree report `collected=541 explained=498
+allowed=22 unexplained=21 findings=0` (r1 540/497: the new statement is explained, not allowed); `cargo test -p
+psm-research` lib 306 + engine 466 + doc 1 green; `--test suite -- illustrator::` 103 passed; clippy `--workspace
+--all-targets -D warnings`, `fmt --check`, `npm run typecheck` green.
+**CR32-R1-B1 → resolved as corrected.** `illustrate_runs_of_item` = `SELECT {RUN_COLUMNS} FROM research_runs WHERE
+item_id=?1 AND trigger='illustrate' ORDER BY id` (`RunTrigger::Illustrate` stores `"illustrate"`, `domain.rs:258`), the same
+rows in the same order as the old `illustrate_runs(None)` + `item_id` filter; the busy check, `scan_session` and
+`corrections_today` keep their other filters unchanged, in the same transaction. `research_runs_item(item_id, id)` is in
+`TABLES` (`IF NOT EXISTS`, so an existing database gets it at open) and C5(c) lists it. `all_runs(conn, None)` now has one
+production caller (`export.rs:147`), so the export's `ALLOWED` Report reason holds for every caller; `illustrate_runs`
+keeps only `Some(session)` production callers (`open_runs` ×2 via `actions.rs:419/636`, `actions.rs:144`). The tests
+covering the moved filter exist and ran green: `id2_c26b_correction_limit_per_local_day`, `id2_runs` "not queued
+again" (R1-1), the busy check. No new finding.
+**Triage.** No blocking item remains; nothing to classify.
+**Notes** → `backlog_corrections/CR32_database_stays_fast.md` (1 added: the illustrator backlog's "trigger reads every
+illustrate run app-wide" item is now resolved by this fix).
