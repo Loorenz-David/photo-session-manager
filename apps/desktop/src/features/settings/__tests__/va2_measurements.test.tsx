@@ -1,0 +1,240 @@
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { DimensionGuide, ShotGroup } from '@/services/dimensionGuide';
+import type { Settings } from '@/services/settings';
+import type { Template } from '@/services/templates';
+
+// VA2 (plan VA2_measurements; book 08E VA-D3, VA-D5, VA-D6, MC-VA6; master_plan_settings.md §5 SH, UD): Dimensions'
+// Level 2 and the Measurements page. Rows VA2·C1–C9, at `<SettingsPage />` opened on Dimensions or at
+// `<MeasurementsPage itemType="Tables" setId={null} />`; the commands are mocked at `services/dimensionGuide.ts`.
+
+vi.mock('@/services/dimensionGuide', () => ({
+  dimensionGuideGet: vi.fn(), dimensionGuideFields: vi.fn(), dimensionGuideDimensionAdd: vi.fn(), dimensionGuideDimensionUpdate: vi.fn(),
+  dimensionGuideDimensionField: vi.fn(), dimensionGuideDimensionUsage: vi.fn(), dimensionGuideDimensionRemove: vi.fn(),
+  dimensionGuideDimensionsReorder: vi.fn(), dimensionGuideViewAdd: vi.fn(), dimensionGuideViewUpdate: vi.fn(), dimensionGuideViewRemove: vi.fn(),
+  dimensionGuideViewsReorder: vi.fn(), dimensionGuideLineAdd: vi.fn(), dimensionGuideLineSet: vi.fn(), dimensionGuideLineSumAdd: vi.fn(),
+  dimensionGuideLineRemove: vi.fn(), dimensionGuideReferenceRemove: vi.fn(), dimensionGuideSetGet: vi.fn(), dimensionGuideSetLeaveOut: vi.fn(),
+  dimensionGuideSetRestore: vi.fn(), dimensionGuideSetDimensionAdd: vi.fn(), dimensionGuideSetDimensionField: vi.fn(), dimensionGuideSetViewAdd: vi.fn(),
+  dimensionGuideSetViewUpdate: vi.fn(), dimensionGuideSetLineAdd: vi.fn(), dimensionGuideSetLineSet: vi.fn(), dimensionGuideSetLineSumAdd: vi.fn(),
+  dimensionGuideShots: vi.fn(),
+}));
+vi.mock('@/services/templateRules', () => ({ templateRulesList: vi.fn() }));
+vi.mock('@/services/templates', () => ({ getTemplate: vi.fn(), listTemplates: vi.fn() }));
+vi.mock('@/services/illustrations', () => ({
+  illustrationReferenceRender: vi.fn(async (viewId: number) => `/data/illustrations/render/ref-${viewId}.webp`),
+  illustrationUrl: (path: string) => `asset://${path}`,
+}));
+vi.mock('@/services/items', () => ({ listItemTypes: vi.fn().mockResolvedValue([]) }));
+vi.mock('@/services/sessions', () => ({ previewUrl: (path: string) => `asset://${path}` }));
+vi.mock('@/services/settings', () => ({ getSettings: vi.fn(), saveSettings: vi.fn(), pickFolder: vi.fn(), pickSessionFile: vi.fn() }));
+vi.mock('@/services/styles', () => ({ listStyles: vi.fn().mockResolvedValue({ user: [], built_in: [] }) }));
+vi.mock('@/features/conversations/ConversationsButton', () => ({ ConversationsButton: () => null }));
+vi.mock('../CameraSection', () => ({ CameraSection: () => <h2>Camera</h2> }));
+vi.mock('../StockSection', () => ({ StockSection: () => <p>Stock for new products</p> }));
+vi.mock('../DrawingsFieldPill', () => ({ DrawingsFieldPill: () => null }));
+vi.mock('../StorageSection', () => ({ StorageSection: () => <h2>Storage</h2> }));
+vi.mock('../PhoneSection', () => ({ PhoneSection: () => <h2>Phone</h2> }));
+vi.mock('../PricingSection', () => ({ PricingSection: () => <h2>Pricing</h2> }));
+vi.mock('../ResearchSection', () => ({ ResearchSection: () => <h2>Research</h2> }));
+vi.mock('../WriterSection', () => ({ WriterSection: () => <h2>Writer</h2> }));
+vi.mock('../SpendingSection', () => ({ SpendingSection: () => <h2>AI spending</h2> }));
+vi.mock('../TemplatesSection', () => ({ TemplatesSection: () => <h2>Shooting templates</h2>, moved: () => null }));
+vi.mock('../IllustratorSection', () => ({ IllustratorSection: () => <h2>Illustrator</h2> }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+import { Assistant, AssistantProvider } from '@/components/settings-kit';
+import {
+  dimensionGuideDimensionAdd, dimensionGuideFields, dimensionGuideGet, dimensionGuideShots,
+} from '@/services/dimensionGuide';
+import { getSettings } from '@/services/settings';
+import { templateRulesList } from '@/services/templateRules';
+import { getTemplate, listTemplates } from '@/services/templates';
+import { chooseValue, optionsOf } from '@/test/select';
+import { MeasurementsPage } from '../dimensions/MeasurementsPage';
+import { SettingsPage } from '../SettingsPage';
+
+const TYPE = 'Tables';
+/** The shop's eligible fields, in the fields' order. */
+const FIELDS = [
+  { key: 'width', label: 'Width', unit_names: '{}', core_type: 'dimension' },
+  { key: 'height', label: 'Height', unit_names: 'null', core_type: 'decimal' },
+  { key: 'depth', label: 'Depth', unit_names: 'null', core_type: 'decimal' },
+  { key: 'extensions', label: 'Extensions', unit_names: 'null', core_type: 'decimal_list' },
+  { key: 'floor_clearance', label: 'Floor clearance', unit_names: 'null', core_type: 'decimal' },
+];
+type Dimension = DimensionGuide['dimensions'][number];
+const dim = (id: number, attribute_key: string, extra: Partial<Dimension> = {}): Dimension =>
+  ({ id, attribute_key, label: null, hint: null, required: false, field_missing: false, ...extra });
+const WIDTH = dim(1, 'width', { required: true });
+const HEIGHT = dim(2, 'height');
+const EXTENSIONS = dim(3, 'extensions');
+const view = (id: number, name: string, container_id: number | null) => ({ id, name, container_id, detail_of: null });
+const guide = (partial: Partial<DimensionGuide> = {}): DimensionGuide =>
+  ({ item_type: TYPE, dimensions: [WIDTH, HEIGHT, EXTENSIONS], views: [view(1, 'Front', 11), view(2, 'Side', 12)], lines: [], references: [], ...partial });
+const CHESTS: DimensionGuide = { item_type: 'Chests', dimensions: [dim(21, 'width'), dim(22, 'depth')], views: [view(31, 'Top', 41)], lines: [], references: [] };
+const shot = (container_id: number, shoot_no: number, name: string | null) => ({ container_id, shoot_no, name, example_path: null });
+const SHOTS: Record<string, ShotGroup[]> = {
+  Tables: [{ set_id: null, name: 'Original', shots: [shot(11, 1, 'Front'), shot(12, 2, 'Side')] }],
+  Chests: [{ set_id: null, name: 'Original', shots: [shot(41, 1, 'Lid')] }],
+};
+const TEMPLATES: Record<string, Template> = {
+  Tables: { id: 8, item_type: 'Tables', containers: [] },
+  Chests: { id: 9, item_type: 'Chests', containers: [] },
+};
+const settings = {
+  camera: { receiver_port: 2121, passive_port_start: 50000, passive_port_end: 50009 },
+  document_id: null, effective_document_id: '/tmp/doc', default_document_id: '/tmp/doc',
+  preview_recipe: 'PSM Preview', master_recipe: 'PSM Master', style_name: '', default_shape: '1:1',
+  output_format: { long_edge: 2048, quality: 90 }, export_folder: '/tmp/export', preview_delay_s: 15,
+  effective_preview_delay_s: 15, theme: 'light', sku_prefix: null, integration: null, research: {},
+} as unknown as Settings;
+
+/** The Tables guide the mocked read answers; a test replaces it before the page opens. */
+let tables: DimensionGuide;
+beforeEach(() => {
+  tables = guide();
+  vi.mocked(getSettings).mockResolvedValue(settings);
+  vi.mocked(listTemplates).mockResolvedValue([{ id: 8, item_type: 'Tables', container_count: 2 }, { id: 9, item_type: 'Chests', container_count: 1 }]);
+  vi.mocked(getTemplate).mockImplementation(async type => TEMPLATES[type] ?? null);
+  vi.mocked(templateRulesList).mockResolvedValue([]);
+  vi.mocked(dimensionGuideFields).mockResolvedValue(FIELDS);
+  vi.mocked(dimensionGuideGet).mockImplementation(async type => (type === 'Chests' ? CHESTS : tables));
+  vi.mocked(dimensionGuideShots).mockImplementation(async type => SHOTS[type] ?? []);
+});
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+/** A click as the pointer makes it: Radix menus open on the press (jsdom has no PointerEvent). */
+function press(element: HTMLElement) {
+  fireEvent(element, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+  fireEvent.click(element);
+}
+const nav = () => screen.getByRole('navigation', { name: 'Settings sections' });
+const slot = () => screen.getByRole('main');
+/** Settings opened on Dimensions (the shell, its nav and the page slot). */
+async function openDimensions() {
+  render(<SettingsPage />);
+  await screen.findByRole('navigation', { name: 'Settings sections' });
+  fireEvent.click(within(nav()).getByRole('button', { name: 'Dimensions' }));
+}
+/** The Measurements page of Tables alone, under the window's Assistant as `App` mounts it. */
+async function showPage(loaded: DimensionGuide = guide()) {
+  tables = loaded;
+  render(<AssistantProvider><MeasurementsPage itemType={TYPE} setId={null} /><Assistant /></AssistantProvider>);
+  await screen.findByText(`Measurements · ${loaded.dimensions.length}`);
+}
+/** The list's rows, in order: each row's title then its sub line. */
+const rows = () => within(screen.getByRole('list', { name: 'Measurements' })).getAllByRole('listitem').map(item => within(item).getAllByRole('button')[0].textContent);
+const row = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}`) });
+const addMenu = async () => { press(screen.getByRole('button', { name: '+ Add from the shop' })); return screen.findByRole('menu'); };
+
+// ── C1: Dimensions' Level 2 (SH.3, SH.6, VA-D5) ─────────────────────────────────────────────────────────
+
+it('va2_c1a_dimensions_opens_its_level_two', async () => {
+  await openDimensions();
+  expect(nav()).toHaveAttribute('data-level', '2');
+  await waitFor(() => expect(within(nav()).getByRole('combobox', { name: 'Item type' })).toHaveTextContent('Tables'));
+  const measurements = await within(nav()).findByRole('button', { name: 'Measurements 3' });
+  expect(within(measurements).getByText('3')).toBeInTheDocument();
+  expect(within(nav()).getByText('Views').closest('button')).toBeNull();
+  const front = within(nav()).getByRole('button', { name: /^Front/ });
+  expect(within(front).getByText('Front')).toBeInTheDocument();
+  expect(within(front).getByText('Shot 1 · Front')).toBeInTheDocument();
+  const side = within(nav()).getByRole('button', { name: /^Side/ });
+  expect(within(side).getByText('Side')).toBeInTheDocument();
+  expect(within(side).getByText('Shot 2 · Side')).toBeInTheDocument();
+  expect(within(nav()).getByRole('button', { name: '+ New view' })).toBeInTheDocument();
+  expect(within(slot()).getByRole('heading', { name: 'Measurements' })).toBeInTheDocument();
+});
+
+it('va2_c1b_another_item_type', async () => {
+  await openDimensions();
+  await within(nav()).findByRole('button', { name: 'Measurements 3' });
+  await chooseValue(within(nav()).getByRole('combobox', { name: 'Item type' }), 'Chests');
+  await waitFor(() => expect(dimensionGuideGet).toHaveBeenCalledWith('Chests'));
+  expect(await within(nav()).findByRole('button', { name: 'Measurements 2' })).toBeInTheDocument();
+  const top = within(nav()).getByRole('button', { name: /^Top/ });
+  expect(within(top).getByText('Shot 1 · Lid')).toBeInTheDocument();
+  expect(within(nav()).queryByRole('button', { name: /^Front/ })).toBeNull();
+  expect(within(nav()).queryByRole('button', { name: /^Side/ })).toBeNull();
+});
+
+it('va2_c1c_no_template_yet', async () => {
+  vi.mocked(listTemplates).mockResolvedValue([]);
+  await openDimensions();
+  expect(await within(slot()).findByText('Make a shooting template first.')).toBeInTheDocument();
+  expect(dimensionGuideGet).not.toHaveBeenCalled();
+  fireEvent.click(within(slot()).getByRole('button', { name: 'Shooting templates' }));
+  expect(within(nav()).getByRole('button', { name: 'Shooting templates' })).toHaveAttribute('aria-current', 'page');
+  expect(within(nav()).getByRole('button', { name: 'Dimensions' })).not.toHaveAttribute('aria-current');
+});
+
+// ── C2: the list (VA-D6, 08D §19) ───────────────────────────────────────────────────────────────────────
+
+it('va2_c2a_the_list', async () => {
+  await showPage();
+  expect(screen.getByText('Measurements · 3')).toBeInTheDocument();
+  expect(rows()).toEqual(['WidthWidth · Dimension', 'HeightHeight · Decimal', 'ExtensionsExtensions · List of decimals']);
+  expect(screen.queryByText(/This field is not in the shop/)).toBeNull();
+  cleanup();
+
+  await showPage(guide({ dimensions: [WIDTH, dim(4, 'gone', { field_missing: true })] }));
+  expect(rows()).toEqual(['WidthWidth · Dimension', 'goneThis field is not in the shop']);
+});
+
+it('va2_c2b_nothing_to_save_by_hand_and_no_assistant', async () => {
+  await showPage();
+  fireEvent.click(row('Height'));
+  await screen.findByRole('textbox', { name: 'Name' });
+  expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Assistant' })).toBeNull();
+});
+
+// ── C3: add from the shop (VA-D6, LC8 (a)) ──────────────────────────────────────────────────────────────
+
+it('va2_c3a_add_from_the_shop', async () => {
+  await showPage();
+  expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+  const menu = await addMenu();
+  expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Depth', 'Floor clearance']);
+  vi.mocked(dimensionGuideDimensionAdd).mockResolvedValue(guide({ dimensions: [WIDTH, HEIGHT, EXTENSIONS, dim(9, 'depth', { required: true })] }));
+  fireEvent.click(within(menu).getByRole('menuitem', { name: 'Depth' }));
+  await waitFor(() => expect(dimensionGuideDimensionAdd).toHaveBeenCalledTimes(1));
+  expect(dimensionGuideDimensionAdd).toHaveBeenCalledWith(TYPE, 'depth');
+  await waitFor(() => expect(row('Depth')).toHaveAttribute('aria-current', 'true'));
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAttribute('placeholder', 'Depth');
+});
+
+it('va2_c3b_nothing_left_to_add', async () => {
+  await showPage(guide({ dimensions: [WIDTH, HEIGHT, EXTENSIONS, dim(4, 'depth'), dim(5, 'floor_clearance')] }));
+  const menu = await addMenu();
+  expect(within(menu).getByText('All shop fields are added.')).toBeInTheDocument();
+  expect(within(menu).queryByRole('menuitem')).toBeNull();
+});
+
+// ── C4: the selected measurement's form and the order controls (VA-D6, LC8 (a), KT.4) ───────────────────
+
+it('va2_c4a_the_selected_measurements_form', async () => {
+  await showPage();
+  fireEvent.click(row('Height'));
+  const name = await screen.findByRole('textbox', { name: 'Name' });
+  expect(name).toHaveValue('');
+  expect(name).toHaveAttribute('placeholder', 'Height');
+  const field = screen.getByRole('combobox', { name: 'Field' });
+  expect(field).toHaveTextContent('Height');
+  expect(await optionsOf(field)).toEqual(['Height', 'Depth', 'Floor clearance']);
+  expect(screen.getByRole('textbox', { name: 'Hint' })).toHaveValue('');
+  expect(screen.getByRole('switch', { name: 'Required' })).toHaveAttribute('aria-checked', 'false');
+  expect(screen.getByRole('button', { name: 'Remove measurement' })).toBeInTheDocument();
+});
+
+it('va2_c4b_order_controls', async () => {
+  await showPage();
+  const move = (title: string, way: 'up' | 'down') => screen.getByRole('button', { name: `Move ${title} ${way}` });
+  expect(move('Width', 'up')).toBeDisabled();
+  expect(move('Width', 'down')).toBeEnabled();
+  expect(move('Height', 'up')).toBeEnabled();
+  expect(move('Height', 'down')).toBeEnabled();
+  expect(move('Extensions', 'up')).toBeEnabled();
+  expect(move('Extensions', 'down')).toBeDisabled();
+});

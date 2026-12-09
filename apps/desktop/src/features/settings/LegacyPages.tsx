@@ -20,7 +20,6 @@ import { WriterSection } from './WriterSection';
 import { SpendingSection } from './SpendingSection';
 import type { SettingsSection } from './SettingsNav';
 import { TemplatesSection } from './TemplatesSection';
-import { DimensionsSection } from './DimensionsSection';
 import { IllustratorSection } from './IllustratorSection';
 import { DrawingsFieldPill } from './DrawingsFieldPill';
 
@@ -66,8 +65,8 @@ export const DRAWINGS_KEY_REFUSED = 'Invalid value: the drawings field cannot be
 /** The categories not redesigned yet (VA1, SH.4; book 08E VA-D2), moved unchanged from `SettingsPage`: every section
  *  stays mounted, the active one shown by `data-active`; Capture One, Camera, Export and previews and Shopify share
  *  the one form over `settings.json` with its Save footer and the unsaved-changes leave guard; the others save by
- *  themselves. Rendered once the settings are read. */
-export function LegacyPages({ section, onSection }: { section: SettingsSection; onSection: (section: SettingsSection) => void }) {
+ *  themselves. Rendered once the settings are read. Dimensions is not here (VA2: its pages are in `dimensions/`). */
+export function LegacyPages({ section }: { section: SettingsSection }) {
   // CR30 (QC2, rule 7 "settings"): the settings and Capture One's styles are the window's kept answers; Settings opened
   // again shows them at the first render and reads nothing.
   const page = useWindowQuery(reads.settings());
@@ -283,7 +282,5 @@ export function LegacyPages({ section, onSection }: { section: SettingsSection; 
     {saved?.research && <section data-section="ai-spending" data-active={section === 'ai-spending'}><SpendingSection active={section === 'ai-spending'} /></section>}
     <section data-section="shooting-templates" data-active={section === 'shooting-templates'}><TemplatesSection active={section === 'shooting-templates'} /></section>
     {saved?.research && <section data-section="illustrator" data-active={section === 'illustrator'}><IllustratorSection active={section === 'illustrator'} /></section>}
-    {/* ID3 (08D §5.1): the Dimension guide; like templates, every change saves by itself. */}
-    <section data-section="dimensions" data-active={section === 'dimensions'}><DimensionsSection active={section === 'dimensions'} onOpenTemplates={() => onSection('shooting-templates')} /></section>
   </div>;
 }

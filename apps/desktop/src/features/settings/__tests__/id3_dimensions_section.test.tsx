@@ -57,7 +57,6 @@ import { getSettings } from '@/services/settings';
 import { getTemplate, listTemplates } from '@/services/templates';
 import { chooseValue, optionsOf } from '@/test/select';
 import { DimensionsSection } from '../DimensionsSection';
-import { SettingsPage } from '../SettingsPage';
 
 const TYPE = 'Dining tables';
 const FIELDS = [
@@ -109,32 +108,8 @@ async function show(loaded: DimensionGuide = guide()) {
 const rows = () => within(screen.getByRole('region', { name: 'Dimensions list' })).queryAllByRole('listitem');
 const row = (id: number) => screen.getByTestId(`guide-dimension-${id}`);
 const segments = () => within(screen.getByRole('group', { name: 'Views' })).getAllByRole('button').filter(b => b.hasAttribute('aria-pressed'));
-const nav = () => screen.getByRole('navigation', { name: 'Settings sections' });
-const pane = () => document.querySelector('[data-section="dimensions"]') as HTMLElement;
 
-it('id3_c1a_dimensions_listed_right_after_shooting_templates_and_opens', async () => {
-  render(<SettingsPage />);
-  await screen.findByLabelText('Preview recipe');
-  const labels = within(nav()).getAllByRole('button').map(button => button.textContent);
-  expect(labels.indexOf('Dimensions')).toBe(labels.indexOf('Shooting templates') + 1);
-  expect(pane()).toHaveAttribute('data-active', 'false');
-  fireEvent.click(within(nav()).getByRole('button', { name: 'Dimensions' }));
-  expect(pane()).toHaveAttribute('data-active', 'true');
-  expect(within(pane()).getByRole('heading', { name: 'Dimensions' })).toBeInTheDocument();
-});
-
-it('id3_c1b_no_template_says_make_one_first_with_a_link_to_shooting_templates', async () => {
-  vi.mocked(getTemplate).mockResolvedValue(null);
-  render(<SettingsPage />);
-  await screen.findByLabelText('Preview recipe');
-  fireEvent.click(within(nav()).getByRole('button', { name: 'Dimensions' }));
-  fireEvent.change(within(pane()).getByRole('combobox', { name: 'Item type' }), { target: { value: 'Sideboards' } });
-  expect(await within(pane()).findByText(/Make a shooting template first/)).toBeInTheDocument();
-  expect(dimensionGuideGet).not.toHaveBeenCalled();
-  fireEvent.click(within(pane()).getByRole('button', { name: 'Shooting templates' }));
-  expect(within(nav()).getByRole('button', { name: 'Shooting templates' })).toHaveAttribute('aria-current', 'page');
-  expect(pane()).toHaveAttribute('data-active', 'false');
-});
+// id3_c1a and id3_c1b (the old section in the shell) are retired by VA2: VA2·C1(a), C12(a) and VA2·C1(c) cover them.
 
 it('id3_c1c_template_and_empty_guide_empty_list_with_add_and_no_views', async () => {
   await show(guide());

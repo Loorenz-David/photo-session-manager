@@ -19,7 +19,8 @@ vi.mock('@/features/settings/ResearchSection', () => ({ ResearchSection: () => <
 vi.mock('@/features/settings/WriterSection', () => ({ WriterSection: () => <h2>Writer</h2> }));
 vi.mock('@/features/settings/SpendingSection', () => ({ SpendingSection: () => <h2>AI spending</h2> }));
 vi.mock('@/features/settings/TemplatesSection', () => ({ TemplatesSection: () => <h2>Shooting templates</h2> }));
-vi.mock('@/features/settings/DimensionsSection', () => ({ DimensionsSection: () => <h2>Dimensions</h2> }));
+vi.mock('@/features/settings/DimensionsSection', () => ({ OldViewsPage: () => <h2>Views</h2> }));
+vi.mock('@/features/settings/dimensions/MeasurementsPage', () => ({ MeasurementsPage: () => <h2>Measurements</h2> }));
 vi.mock('@/features/settings/IllustratorSection', () => ({ IllustratorSection: () => <h2>Illustrator</h2> }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -72,12 +73,13 @@ it('va1_c13a_level_one_lists_every_category', async () => {
 it('va1_c13b_an_old_page_in_the_slot', async () => {
   render(<SettingsPage />);
   await opened();
-  expect(sections()).toHaveLength(13);
+  // VA2: Dimensions has its own pages (no old section); the twelve others stay mounted.
+  expect(sections()).toHaveLength(12);
   expect(activeSections()).toEqual(['capture-one']);
   fireEvent.click(navButton('Shopify'));
   expect(navButton('Shopify')).toHaveAttribute('aria-current', 'page');
   expect(activeSections()).toEqual(['shopify']);
-  expect(sections().filter(section => section.getAttribute('data-active') === 'false')).toHaveLength(12);
+  expect(sections().filter(section => section.getAttribute('data-active') === 'false')).toHaveLength(11);
   expect(screen.getByLabelText('Shop domain').closest('[data-section]')).toHaveAttribute('data-section', 'shopify');
   expect(screen.getByTestId('settings-footer')).toHaveAttribute('data-active', 'true');
   fireEvent.click(navButton('Pricing'));
@@ -92,10 +94,11 @@ it('va1_c13c_opened_on_a_section', async () => {
   await opened();
   expect(navButton('Pricing')).toHaveAttribute('aria-current', 'page');
   expect(activeSections()).toEqual(['pricing']);
-  act(() => openSettingsSection('dimensions'));
-  expect(navButton('Dimensions')).toHaveAttribute('aria-current', 'page');
+  // VA2: Dimensions drills down to its Level 2 now (VA2·C12(a)); a category that is one page shows the switch.
+  act(() => openSettingsSection('storage'));
+  expect(navButton('Storage')).toHaveAttribute('aria-current', 'page');
   expect(navButton('Pricing')).not.toHaveAttribute('aria-current');
-  expect(activeSections()).toEqual(['dimensions']);
+  expect(activeSections()).toEqual(['storage']);
 });
 
 // ── The kit's SettingsNav with a Level 2 (SH.3, SH.6) ───────────────────────────────────────────────────

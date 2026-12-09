@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { GripVertical, Plus, X } from 'lucide-react';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -164,8 +164,20 @@ function ReferenceDrawing({ view, keptAt, version, onRemove }: { view: GuideView
  * order, the views with their source shot, each view's lines and its reference drawing. Every change is one command
  * and saves at once ("Saved").
  */
-export function DimensionsSection({ active = true, onOpenTemplates }: { active?: boolean; onOpenTemplates?: () => void }) {
-  const [itemType, setItemType] = useState('');
+export function DimensionsSection({ active = true, onOpenTemplates, itemType: shellType, viewId: askedView = null, newView: newViewAsked = 0, onView }: {
+  active?: boolean;
+  onOpenTemplates?: () => void;
+  /** VA2: the item type from the Settings drawer's scope picker (no picker here then). */
+  itemType?: string;
+  /** VA2: the view the drawer's row asked for. */
+  viewId?: number | null;
+  /** VA2: counts the drawer's "+ New view" clicks; each one opens the New view form. */
+  newView?: number;
+  /** VA2: the view shown here changed (the drawer marks its row). */
+  onView?: (viewId: number) => void;
+}) {
+  const [typedType, setItemType] = useState('');
+  const itemType = shellType ?? typedType;
   // CR30 (QC2): the window's kept template list (shared with Templates and the Compare picker).
   const listRead = useWindowQuery({ ...reads.templates(), enabled: active });
   const summaries: TemplateSummary[] = useMemo(() => listRead.data ?? [], [listRead.data]);
@@ -239,6 +251,15 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
     // The item type's own effect resets the set; a set is read again when another one is opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setId]);
+  // VA2: the drawer's Views rows and "+ New view" (after the item type's reset above).
+  useEffect(() => { if (askedView !== null) { setViewId(askedView); setNewView(null); } }, [askedView, itemType]);
+  const askedNewView = useRef(newViewAsked);
+  const [newViewDue, setNewViewDue] = useState(false);
+  useEffect(() => {
+    if (newViewAsked === askedNewView.current) return;
+    askedNewView.current = newViewAsked;
+    setNewViewDue(true);
+  }, [newViewAsked]);
 
   const choices = useMemo(() => Array.from(new Set([...summaries.map(s => s.item_type), ...(shopTypes.types ?? [])])), [shopTypes.types, summaries]);
   const hints = useMemo(() => Object.fromEntries(summaries.map(s => [s.item_type, 'has a template'])), [summaries]);
@@ -263,6 +284,13 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
     return [...(group?.shots ?? []).map(s => ({ value: String(s.container_id), label: shotLabel(s) }))];
   }, [groups, setId]);
   const newViewShots = inSet ? [...setShots, { value: '', label: 'No shot' }] : shots;
+  // The drawer's "+ New view": the form opens once the guide is shown.
+  useEffect(() => {
+    if (!newViewDue || !shown) return;
+    setNewViewDue(false);
+    setNewView({ name: '', container: newViewShots[0]?.value ?? '' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newViewDue, shown]);
   const selected = shown?.views.find(view => view.id === viewId) ?? shown?.views[0] ?? null;
 
   /** One command; the guide it answers is what is shown, with "Saved". */
@@ -359,7 +387,7 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
       <span className="guide-saved" role="status">{saved ? 'Saved' : ''}</span>
     </div>
     <p className="health-detail">Which dimensions a kind of piece has, and where each line goes on its drawing. The list order is the measuring order.</p>
-    <ItemTypePicker id="guide-item-type" value={itemType} onChange={setItemType} types={choices} failed={shopTypes.failed} hints={hints} />
+    {shellType === undefined && <ItemTypePicker id="guide-item-type" value={itemType} onChange={setItemType} types={choices} failed={shopTypes.failed} hints={hints} />}
     {error && <p role="alert">{error}</p>}
     {itemType.trim() !== '' && template === null && (
       <p className="guide-no-template">Make a shooting template first.{' '}
@@ -404,7 +432,7 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
           <div className="guide-segment" role="group" aria-label="Views">
             {shown.views.map(view => {
               const mark = markOf('view', view.id);
-              return <button key={view.id} type="button" aria-pressed={selected?.id === view.id} data-mark={mark ?? undefined} onClick={() => { setViewId(view.id); setNewView(null); }}>
+              return <button key={view.id} type="button" aria-pressed={selected?.id === view.id} data-mark={mark ?? undefined} onClick={() => { setViewId(view.id); setNewView(null); onView?.(view.id); }}>
                 {viewLabel(view, shotNo)}{mark && MARK_WORDS[mark] ? ` · ${MARK_WORDS[mark]}` : ''}
               </button>;
             })}
@@ -509,3 +537,6 @@ export function DimensionsSection({ active = true, onOpenTemplates }: { active?:
     </Dialog>
   </div>;
 }
+
+/** VA2: the views part in the Settings shell, its item type from the drawer (until VA3b's Views page). */
+export { DimensionsSection as OldViewsPage };

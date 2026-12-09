@@ -133,6 +133,10 @@ button.sk-page-title:hover { background: var(--sk-fill); }
 .sk-item-title { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sk-item-sub { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sk-item-action { flex: none; font-size: 12px; margin-right: 4px; }
+.sk-item-order { flex: none; display: inline-flex; gap: 1px; margin-right: 4px; }
+.sk-item-move { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 12px; line-height: 1; cursor: pointer; }
+.sk-item-move:hover:not(:disabled) { background: var(--sk-fill); color: var(--color-text); }
+.sk-item-move:disabled { opacity: .3; cursor: default; }
 
 /* ── CanvasStage (LY: the drawing is always fully visible) ───────────────────────────────────────────── */
 .sk-canvas-stage { position: relative; flex: 1; min-width: 0; min-height: 0; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 12px; overflow: hidden; container-type: size;
@@ -156,6 +160,21 @@ button.sk-page-title:hover { background: var(--sk-fill); }
 .sk-shell-page { flex: 1; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; }
 /* A category not redesigned yet: its old content, full width in the page slot (SH.4). */
 .sk-legacy-page { padding: 8px 32px 40px; min-width: 0; }
+.sk-legacy-slot { min-width: 0; }
+
+/* ── A redesigned page of one column (Measurements, VA2). LY: the column is at most 560 px inside a column that can
+   shrink, so nothing is cut off at 924 px; the header stays while the body scrolls down. ────────────────── */
+.sk-page { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.sk-page-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: 20px 24px 88px; }
+.sk-page-column { max-width: 560px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.sk-page-lead { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.sk-page-alert { margin: 0 0 8px; font-size: 13px; color: var(--danger-700); }
+/* The list is as tall as its rows here (the page scrolls, not the list). */
+.sk-page-column .sk-item-list { height: auto; }
+.sk-page-column .sk-item-list-header { padding-left: 8px; }
+.sk-page-column .sk-item-rows { flex: none; overflow: visible; padding: 0 0 8px; }
+.sk-page-form { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--sk-hair-08); }
+.sk-page-form .sk-form-grid { width: 100%; }
 
 /* ── SettingsNav (SH.3): a 200 % track that slides between the two levels ────────────────────────────── */
 .sk-nav { flex: 1; min-width: 0; overflow: hidden; }

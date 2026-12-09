@@ -26,11 +26,11 @@ export function levelOne(showResearch: boolean): NavItem[] {
   return CATEGORIES.filter(category => showResearch || !NEEDS_RESEARCH.includes(category.id));
 }
 
-/** What a category's Level 2 is built from. */
-export type LevelTwoContext = { onBack: () => void };
+/** What a category's Level 2 is built from: Dimensions' config comes from `useDimensionsNav` (its reads are hooks). */
+export type LevelTwoContext = { dimensions: Level2 };
 
-/** A category's Level 2 (its sub-pages), or null for a category that is one page. No category has one yet: each
- *  renders its old page in the slot (VA-D2); Dimensions gets the first. */
-export function levelTwo(_category: SettingsSection, _context: LevelTwoContext): Level2 | null {
-  return null;
+/** A category's Level 2 (its sub-pages), or null for a category that is one page and renders its old page in the slot
+ *  (VA-D2). Dimensions is the first with one (VA2: Measurements and the Views group). */
+export function levelTwo(category: SettingsSection, context: LevelTwoContext): Level2 | null {
+  return category === 'dimensions' ? context.dimensions : null;
 }
