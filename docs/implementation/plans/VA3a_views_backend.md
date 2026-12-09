@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # VA3a — The Views backend (book `08E` VA-D7, VA-D9, VA-D12, VA-D14, VA-D19, MC-VA1, MC-VA4; §5 step 3, backend)
 
-**Tracker:** IMPLEMENTED (2026-12-09, claude opus, fix 1: F1–F4 resolved — a confirmed Outside line takes its side's next free row, As published labels through the piece's label code, a failed example's reason is the gateway's text, C7(b) sends a 2048 px photo; workspace 1 666 + testkit 2 313 passed, clippy, fmt, typecheck clean)
+**Tracker:** APPROVED (2026-12-10, opus, re-review r2: APPROVED_WITH_NOTES — F1–F4 resolved as corrected, perimeter exact, checks green; r1's 12 notes stay in `backlog_settings/VA3a_views_backend.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -494,3 +494,30 @@ finding asks to change.
 `cargo clippy --workspace --all-targets -- -D warnings` clean · `cargo test --workspace --exclude psm-testkit` 1 666
 passed · `cargo test -p psm-testkit` 2 313 passed · `npm run typecheck` clean. No UI file changed (no build, bindings or
 vitest run needed).
+
+### 2026-12-10 — re-review r2 (opus) — APPROVED_WITH_NOTES
+**Perimeter.** `git show --stat 004bb321`: the six paths of the fix handoff (`core/services/dimension_guide.rs`,
+`research/illustrator/setup.rs`, `research/tests/engine/{va3a_example,va3a_setup_reads}.rs`,
+`testkit/…/illustrator/va3a_drafts.rs`, this plan). `004bb321..HEAD` changes only the fix handoff and the r2 prompt. Tree
+`013929e4` (code = `004bb321`), `git status` clean.
+**Checks** (one at a time): `cargo test -p psm-testkit --test suite -- illustrator::va3a_` 9 passed · `cargo test -p
+psm-research --test engine -- va3a_` 31 passed · `cargo test -p psm-core` 292 passed · `cargo test -p psm-research` 311 +
+571 + 1 passed · `cargo fmt --all -- --check` clean · `cargo clippy --workspace --all-targets -- -D warnings` clean ·
+`npm run typecheck` clean. `draft_confirm` is reached only by `va3a_drafts.rs` and the `view_setup` command (grep), so no
+wider suite; the fix's workspace stamp stands for the same code tree.
+**Findings resolved.**
+- **F1** resolved as corrected: an Outside line's row is set before the place guard — a new line takes `next_free_row` of
+  its side among the view's effective lines; a revision keeps its row on the same side and Outside, else the next free
+  row with itself excluded. Set-line ids start at `GUIDE_SET_ID_BASE` (infra `ensure.rs`), so the `Some(l.id) !=
+  draft.line_id` exclusion cannot hit an Original line in a set. A sum revision replaces its line inside `draft_commit`'s
+  transaction, so the kept row is not doubled. C18(a) asserts exact specs at rows 1 and 2 and the kept row 2.
+- **F2** resolved as corrected: `published` uses `label_for` / `cm_text` per entry / `sum_value` + `cm_text` with
+  `unit_lengths` of the guide's fields, the same calls as `drawn_lines`; values come from `values_now` (the piece's
+  snapshot). C16(b) asserts exactly `47.6 cm` (fails on the old formatter) and `16.9 cm`.
+- **F3** resolved as corrected: `style_refusal` is `run.rs` `refused` without `resume_running`; `reason_text` drops the
+  `invalid_*: ` code. C7(d) asserts `reason == "rate limited"`.
+- **F4** resolved as corrected: C7(b) sends a 2048 × 1536 run-time photo and asserts 1536 × 1152 and grey.
+**Triage.** No blocking item remains; nothing to classify.
+**Assumption (fix).** As published shows the line's name where a piece would draw the line without a number (unknown
+unit): SV.2 names only the no-sample fallback; reported to the owner in the narrative, not a finding.
+**Notes.** None new; r1's 12 stay in `docs/implementation/backlog_settings/VA3a_views_backend.md`.
