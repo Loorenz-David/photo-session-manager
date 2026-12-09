@@ -1,0 +1,95 @@
+/* The Settings kit's styles (book 08E VA-D1; master_plan_settings.md §5 KT, LY). Values are the app's tokens
+   (styles/tokens.css) or the design README's literal values where no token exists. Every class starts with `sk-`.
+   Unlayered on purpose: these rules win over the utility classes of the components/ui parts the kit wraps. */
+:root, [data-theme="light"] {
+  --sk-hover: #eceae9;            /* list and nav rows under the pointer */
+  --sk-selected: #e8e6e5;         /* the selected row */
+  --sk-fill: #eae9e9;             /* quiet button hover, segmented track */
+  --sk-card: #ffffff;             /* menus, the assistant card, field selects, dialogs */
+  --sk-stage: #faf9f8;
+  --sk-stage-check: #f2f0ee;
+  --sk-switch-off: #d6d3d1;
+  --sk-thinking: #9a9693;
+  --sk-hair-08: color-mix(in srgb, var(--color-text) 8%, transparent);   /* column borders */
+  --sk-hair-12: color-mix(in srgb, var(--color-text) 12%, transparent);  /* header divider */
+  --sk-hair-16: color-mix(in srgb, var(--color-text) 16%, transparent);  /* field borders */
+  --sk-hair-22: color-mix(in srgb, var(--color-text) 22%, transparent);  /* the title's focus ring */
+  --sk-ink-70: color-mix(in srgb, var(--color-text) 70%, transparent);
+  --sk-ink-45: color-mix(in srgb, var(--color-text) 45%, transparent);
+  --sk-ink-35: color-mix(in srgb, var(--color-text) 35%, transparent);
+}
+[data-theme="dark"] {
+  --sk-hover: #242221;
+  --sk-selected: #2b2927;
+  --sk-fill: #262423;
+  --sk-card: #1f1d1c;
+  --sk-stage: #1a1918;
+  --sk-stage-check: #201f1e;
+  --sk-switch-off: #4a4745;
+  --sk-thinking: #8a8683;
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────────────────────────────────── */
+.sk-quiet-button { font-size: 13px; color: var(--sk-ink-70); padding: 5px 8px; border-radius: 6px; background: transparent; border: 0; cursor: pointer; white-space: nowrap; }
+.sk-quiet-button:hover:not(:disabled), .sk-quiet-button[data-state="open"] { background: var(--sk-fill); }
+.sk-primary-button { font-size: 13px; color: var(--color-bg); background: var(--color-accent); padding: 6px 16px; border-radius: 8px; border: 0; cursor: pointer; white-space: nowrap; }
+.sk-primary-button:hover:not(:disabled) { background: var(--color-accent-600); }
+.sk-danger-button { font-size: 13px; color: var(--danger-700); padding: 5px 8px; border-radius: 6px; background: transparent; border: 0; cursor: pointer; white-space: nowrap; }
+.sk-danger-button:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.sk-quiet-button:disabled, .sk-primary-button:disabled, .sk-danger-button:disabled { opacity: .4; cursor: default; }
+.sk-quiet-button:focus-visible, .sk-primary-button:focus-visible, .sk-danger-button:focus-visible { outline: 2px solid var(--sk-hair-22); outline-offset: 1px; }
+
+/* ── Selects (QuietSelect, FieldSelect) ──────────────────────────────────────────────────────────────── */
+.sk-select { height: auto; min-height: 0; min-width: 0; max-width: 100%; gap: 6px; font-size: 13px; box-shadow: none; cursor: pointer; }
+.sk-select-quiet { border: 0; background: transparent; padding: 5px 6px 5px 8px; border-radius: 6px; color: var(--color-text); font-weight: 500; }
+.sk-select-quiet:hover:not(:disabled) { background: var(--sk-fill); }
+.sk-select-quiet.sk-select-muted { color: var(--muted); font-weight: 400; }
+.sk-select-field { width: 100%; border: 1px solid var(--sk-hair-16); background: var(--sk-card); padding: 6px 8px; border-radius: 7px; color: var(--color-text); }
+.sk-select-option { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.sk-select-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-select-leading { flex: none; display: inline-flex; width: 32px; height: 24px; border-radius: 4px; overflow: hidden; background: var(--stage); }
+.sk-select-leading img { width: 100%; height: 100%; object-fit: cover; }
+.sk-select-content { border-radius: 12px; background: var(--sk-card); box-shadow: var(--shadow-lg); }
+.sk-select-item { font-size: 13px; border-radius: 6px; padding: 7px 30px 7px 10px; }
+.sk-select-item .sk-select-leading { width: 48px; height: 36px; }
+
+/* ── Segmented ───────────────────────────────────────────────────────────────────────────────────────── */
+.sk-segmented { display: inline-flex; padding: 2px; border-radius: 7px; background: var(--sk-fill); }
+.sk-segmented button { font-size: 12px; padding: 4px 10px; border-radius: 5px; border: 0; background: transparent; color: var(--sk-ink-70); cursor: pointer; }
+.sk-segmented button[aria-pressed="true"] { background: var(--sk-card); color: var(--color-text); font-weight: 600; box-shadow: var(--shadow-sm); cursor: default; }
+.sk-segmented button:disabled { opacity: .4; cursor: default; }
+
+/* ── Switch ──────────────────────────────────────────────────────────────────────────────────────────── */
+.sk-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.sk-switch-track { flex: none; width: 28px; height: 16px; border-radius: 8px; border: 0; padding: 0; background: var(--sk-switch-off); position: relative; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.sk-switch-track[data-state="checked"] { background: var(--color-accent); }
+.sk-switch-track:disabled { opacity: .4; cursor: default; }
+.sk-switch-knob { display: block; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); transform: translateX(2px); transition: transform var(--dur-fast) var(--ease-out); }
+.sk-switch-knob[data-state="checked"] { transform: translateX(14px); }
+.sk-switch label { cursor: pointer; }
+
+/* ── Menu ────────────────────────────────────────────────────────────────────────────────────────────── */
+.sk-menu { z-index: 50; min-width: 180px; max-width: 280px; padding: 6px; border-radius: 12px; background: var(--sk-card); color: var(--color-text); box-shadow: var(--shadow-lg); }
+.sk-menu-caption { font-size: 11px; color: var(--muted); padding: 4px 10px 6px; }
+.sk-menu-item { font-size: 13px; padding: 7px 10px; border-radius: 6px; cursor: pointer; outline: none; user-select: none; }
+.sk-menu-item[data-highlighted] { background: var(--color-bg); }
+.sk-menu-item[data-disabled] { opacity: .4; cursor: default; }
+.sk-menu-separator { height: 1px; margin: 6px 4px; background: var(--sk-hair-08); }
+.sk-menu-footnote { font-size: 12px; color: var(--muted); padding: 2px 10px 4px; margin: 0; }
+
+/* ── Disclosure ──────────────────────────────────────────────────────────────────────────────────────── */
+.sk-disclosure-trigger { font-size: 13px; font-weight: 600; padding: 4px 0; border: 0; background: transparent; color: var(--color-text); cursor: pointer; }
+.sk-disclosure-trigger::before { content: "▸"; display: inline-block; width: 14px; color: var(--sk-ink-70); }
+.sk-disclosure-trigger[aria-expanded="true"]::before { content: "▾"; }
+.sk-disclosure-body { padding-top: 10px; }
+
+/* ── Dialog ──────────────────────────────────────────────────────────────────────────────────────────── */
+.sk-dialog { width: 560px; max-width: calc(100% - 2rem); gap: 16px; padding: 22px 24px 20px; border-radius: 14px; background: var(--sk-card); color: var(--color-text); box-shadow: var(--shadow-lg); font-size: 13px; }
+.sk-dialog-title { font-size: 17px; font-weight: 600; line-height: 1.2; }
+.sk-dialog-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.sk-dialog-footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+
+/* ── FormGrid ────────────────────────────────────────────────────────────────────────────────────────── */
+.sk-form-grid { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px 10px; align-items: center; font-size: 13px; }
+.sk-form-grid > label { color: var(--muted); }
+.sk-form-control { min-width: 0; }
