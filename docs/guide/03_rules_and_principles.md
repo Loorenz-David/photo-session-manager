@@ -254,6 +254,31 @@ Reads are the other half of the instant standard: actions show at the tap (above
   than the Shopify client pair are Keychain only (`12`; `10E` R-I21).
 - Derived values (session status, counts, fill counts, the publish summary) are never stored
   except as frozen into a confirmed run (`05` §Facts vs derived).
+- **Every query the app runs passes the plan check** (book `11` "The app's database stays fast as it
+  grows" rule 1; CR32 DB1): `cr32_query_plans` asks the bundled SQLite for the plan of every SQL
+  literal in `crates/{core,infra,integrations,research}/src` and `apps/desktop/src-tauri/src` on a
+  year-sized database (3,000 sessions, 60,000 photos, 400,000 jobs). A read of a whole growing table
+  (`SCAN <table>`, whatever follows) or an automatic index fails it, unless `ALLOWED` names the
+  statement with its kind (`List` a list shown on purpose, `Start` once per start, `Housekeeping`
+  the housekeeping thread, `Report` a total over every row) and reason. Nothing asked during work
+  (an arrival, a render, a job claim, a screen's view, an action, a phone route) is allowed: it gets
+  an index (`023_query_indexes.sql`'s successor, or the ensure step that makes its table) or a
+  rewrite. A statement the check cannot plan (a runtime `{table}` / `{filter}`) is listed in
+  `UNEXPLAINED` with its reason; nothing is skipped silently.
+- **Jobs are kept only as long as they are useful** (rule 2; CR32 DB2): `SqliteStore::clear_finished`
+  removes `done` / `failed` rows older than two weeks (`CLEAR_AFTER_MS`) and hook-log rows
+  (`capture_events`) of the same age, in batches of `CLEAR_BATCH` rows examined, one transaction
+  each. `queued` and `running` rows are never removed. Kept: K1 the export of a session not settled
+  (settled = published and unchanged since), K2 an export a `publish_export:<item>` setting names,
+  K3 a `publish_step` of a publish item not `done` / `cancelled`, K4 the newest row of its (kind,
+  target) for a file of a photo of a session not settled.
+- **A question about the past reads the result, never a job row** (rule 2): the photo's hash, the
+  preview's file. A job row is read only while `queued` / `running`, by id while two weeks old, or
+  when K1–K4 keep it (e.g. the arrival's hash question asks for a hash waiting or under way; a
+  finished one shows in `photos.raw_hash`).
+- **A retry reuses its row** (rule 3; DB3): `new_render_job` takes the file's newest `done` /
+  `failed` `render_preview` row back (`running`, error cleared); a `queued` or `running` row is never
+  taken.
 
 ## The naming registry is binding (master plan §6)
 Crate, module, table, column, enum, error code, health code, command, event, settings key and test

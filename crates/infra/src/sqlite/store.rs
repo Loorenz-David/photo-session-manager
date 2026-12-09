@@ -51,6 +51,39 @@ pub struct SqliteStore {
     default_shape: String,
 }
 
+/// DB2 (a): finished and failed jobs, and hook-log rows, are kept two weeks (inclusive).
+pub const CLEAR_AFTER_MS: i64 = 14 * 86_400_000;
+/// DB2 (d): rows examined per acquisition of the connection.
+pub const CLEAR_BATCH: i64 = 500;
+
+/// DB2 (d): what one clearing removed, and in how many acquisitions.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Cleared {
+    pub jobs: u64,
+    pub capture_events: u64,
+    pub batches: u32,
+}
+
+/// DB2 (a)–(c): the jobs of one batch (`id` in `(?1, ?2]`) that are finished or failed, older
+/// than `?3`, and kept by no rule. A session is settled when published and unchanged since.
+/// K1 the export of a session not settled; K2 an export a publish names (`publish_export:<item>`);
+/// K3 a step of a publish item not done or cancelled; K4 the newest row of its (kind, target) when
+/// the target is the file of a photo of a session not settled.
+const CLEAR_JOBS: &str = "DELETE FROM jobs WHERE id IN (SELECT j.id FROM jobs j \
+     WHERE j.id>?1 AND j.id<=?2 AND j.status IN ('done','failed') AND j.updated_at<?3 \
+     AND NOT (j.kind='render_export' AND substr(j.target,1,8)='session:' AND EXISTS(\
+       SELECT 1 FROM sessions s WHERE s.id=CAST(substr(j.target,9) AS INTEGER) \
+       AND NOT (s.published_at IS NOT NULL AND s.change_seq<=s.published_seq))) \
+     AND NOT (j.kind='render_export' AND CAST(j.id AS TEXT) IN (\
+       SELECT value FROM settings WHERE key LIKE 'publish_export:%')) \
+     AND NOT (j.kind='publish_step' AND EXISTS(\
+       SELECT 1 FROM publish_items pi WHERE pi.id=CAST(j.target AS INTEGER) \
+       AND pi.step NOT IN ('done','cancelled'))) \
+     AND NOT (NOT EXISTS(SELECT 1 FROM jobs n WHERE n.target=j.target AND n.kind=j.kind AND n.id>j.id) \
+       AND EXISTS(SELECT 1 FROM photos p JOIN sessions s ON s.id=p.session_id \
+       WHERE p.raw_path=j.target \
+       AND NOT (s.published_at IS NOT NULL AND s.change_seq<=s.published_seq))))";
+
 impl SqliteStore {
     pub fn open(paths: &AppPaths) -> rusqlite_migration::Result<Self> {
         Self::open_with_default_shape(paths, "1:1")
@@ -117,6 +150,60 @@ impl SqliteStore {
             .map_err(|e| Error::InvalidData(e.to_string()))?;
         rows.collect::<rusqlite::Result<Vec<_>>>()
             .map_err(|e| Error::InvalidData(e.to_string()))
+    }
+
+    /// DB2: removes the finished and failed jobs no one needs any more, then the old hook-log
+    /// rows, walking each table by id in batches of `CLEAR_BATCH` rows examined, one acquisition
+    /// (one transaction) each; `keep_going` is asked before every batch (`false` ends the walk).
+    pub fn clear_finished(&self, now_ms: i64, keep_going: impl Fn() -> bool) -> Result<Cleared> {
+        let before = now_ms - CLEAR_AFTER_MS;
+        let mut cleared = Cleared::default();
+        for table in ["jobs", "capture_events"] {
+            let mut last = i64::MIN;
+            loop {
+                if !keep_going() {
+                    return Ok(cleared);
+                }
+                let mut conn = self.locked()?;
+                let tx = conn.transaction().map_err(db)?;
+                let (high, examined): (Option<i64>, i64) = tx
+                    .query_row(
+                        if table == "jobs" {
+                            "SELECT MAX(id),COUNT(*) FROM (SELECT id FROM jobs WHERE id>?1 ORDER BY id LIMIT ?2)"
+                        } else {
+                            "SELECT MAX(id),COUNT(*) FROM (SELECT id FROM capture_events WHERE id>?1 ORDER BY id LIMIT ?2)"
+                        },
+                        params![last, CLEAR_BATCH],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .map_err(db)?;
+                let Some(high) = high else {
+                    break;
+                };
+                let removed = if table == "jobs" {
+                    tx.execute(CLEAR_JOBS, params![last, high, before])
+                } else {
+                    tx.execute(
+                        "DELETE FROM capture_events WHERE id>?1 AND id<=?2 AND received_at<?3",
+                        params![last, high, before],
+                    )
+                }
+                .map_err(db)? as u64;
+                tx.commit().map_err(db)?;
+                drop(conn);
+                cleared.batches += 1;
+                if table == "jobs" {
+                    cleared.jobs += removed;
+                } else {
+                    cleared.capture_events += removed;
+                }
+                last = high;
+                if examined < CLEAR_BATCH {
+                    break;
+                }
+            }
+        }
+        Ok(cleared)
     }
 
     pub fn migration_version(&self) -> Result<i64> {
@@ -3360,9 +3447,34 @@ impl Store for SqliteStore {
         Ok(rows)
     }
     fn new_render_job(&self, raw: &str, now_ms: i64) -> Result<i64> {
-        let conn = self.locked()?;
-        conn.execute("INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,created_at,updated_at) VALUES ('render_preview',?1,'{}','running',0,?2,?2,?2)", params![raw,now_ms]).map_err(db)?;
-        Ok(conn.last_insert_rowid())
+        // DB3: a retry takes the file's newest finished row back; a queued (a worker's order) or
+        // running (held, or an attempt in flight) row is never taken.
+        let mut conn = self.locked()?;
+        let tx = conn.transaction().map_err(db)?;
+        let finished: Option<i64> = tx
+            .query_row(
+                "SELECT id FROM jobs WHERE target=?1 AND kind='render_preview' AND status IN ('done','failed') ORDER BY id DESC LIMIT 1",
+                [raw],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db)?;
+        let id = match finished {
+            Some(id) => {
+                tx.execute(
+                    "UPDATE jobs SET status='running',error=NULL,updated_at=?1 WHERE id=?2",
+                    params![now_ms, id],
+                )
+                .map_err(db)?;
+                id
+            }
+            None => {
+                tx.execute("INSERT INTO jobs(kind,target,payload,status,attempts,next_attempt_at,created_at,updated_at) VALUES ('render_preview',?1,'{}','running',0,?2,?2,?2)", params![raw,now_ms]).map_err(db)?;
+                tx.last_insert_rowid()
+            }
+        };
+        tx.commit().map_err(db)?;
+        Ok(id)
     }
     fn new_export_run(&self, session_id: i64, snapshot: &str, now_ms: i64) -> Result<i64> {
         let conn = self.locked()?;
@@ -3726,7 +3838,8 @@ impl Store for SqliteStore {
         let shared_hash: Option<String> = tx.query_row("SELECT raw_hash FROM photos WHERE raw_path=?1 AND raw_hash IS NOT NULL ORDER BY id LIMIT 1", [&new.raw_path], |r| r.get(0)).optional().map_err(db)?;
         let hash_job_exists: bool = tx
             .query_row(
-                "SELECT EXISTS(SELECT 1 FROM jobs WHERE kind='hash' AND target=?1)",
+                // DB2 (f): a hash waiting or under way; a finished one shows in the photo's hash.
+                "SELECT EXISTS(SELECT 1 FROM jobs WHERE target=?1 AND kind='hash' AND status IN ('queued','running'))",
                 [&new.raw_path],
                 |r| r.get(0),
             )
