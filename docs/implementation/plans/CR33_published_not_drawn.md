@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR33 — Published sessions are not drawn on their own (changelog E16; book `08D` §18 rules 1–2)
 
-**Tracker:** IMPLEMENTED (2026-12-09, codex: implement r1 run on Claude Opus; U1 68daa2ce, U2 5ca8383a; closing gate green; handoff `handoffs/implementer/handoff_CR33_published_not_drawn_implement_r1.md`)
+**Tracker:** APPROVED (2026-12-09, opus: review r1, APPROVED_WITH_NOTES; U1 68daa2ce + U2 5ca8383a match the declared files; Review mode green (engine 80, suite 115, vitest 115); PD1–PD3 verified by reading, all 16 rows' tests can fail; no blocking item; notes in `backlog_corrections/CR33_published_not_drawn.md`; handoff `handoffs/reviewer/handoff_CR33_published_not_drawn_review_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -290,3 +290,34 @@ change's recompose is byte-identical (the only new line is the unanswered spot, 
 writes no row; the test keeps every other assertion on the line change and asserts `drawings_redrawn` after the next
 value change (Depth 42 → 60, the step of `ic2_c7c_auto_off_…`), still with no run and no spots call.
 
+
+### 2026-12-09 — review r1 (actor: opus) — APPROVED_WITH_NOTES
+**Perimeter.** `git show --stat` 68daa2ce (U1, 10 paths) and 5ca8383a (U2, 10 paths) equal the handoff's declared files;
+2d6a2a26 is the close (plan, handoff). No phone file and no schema file changed.
+**Checks (Review mode, once each, tree 3a2c3bd5 clean).** `cargo test -p psm-research --test engine -- cr33_ id2_` 80
+passed · `cargo test -p psm-testkit --test suite -- illustrator:: a10_` 115 passed · `npx vitest run src/features/sessions`
+20 files / 115 tests passed. The implementer's full closing gate stands.
+**Verified correct (by reading).**
+- PD1: `scan_session` reads `session_published` once, after `session_guide` and before the redraws; `redraw_lines` gets
+  `auto && !published`, queues `place` only under it, otherwise recomposes as with `auto` off; `withheld` only when `auto`
+  is on. Published branch: `clear_timers(session_id, &[])`, no candidate queued, one `illustrator.skipped … reason=published`
+  per service life via `skipped_published.insert`; `auto` off returns before it (no line). `grep queue_illustrate`: the
+  only automatic callers are `scan_session` and `redraw_lines`; the rest are `illustration_draw`, `_redraw`, `_use_other`,
+  `_send_back`, `_tap_piece` (unchanged). `RunTrigger::Illustrate` is inserted nowhere else.
+- PD2: `DrawingChange` is a required argument; `run.rs` result → `Delivered`; `store_redrawn`, `mark_out_of_date`,
+  `set_approved`, `illustration_remove`, Use other's approval clear → `Redrawn`; the kind is bound as `?3`; the
+  `published_at IS NOT NULL` guard and the `change_seq` bump are unchanged; no `put_illustration` caller outside
+  `crates/research/src`.
+- PD3: `new_drawings` = COUNT of `drawing`, `drawings_redrawn` = EXISTS of `drawing_redrawn`, both `seq > published_seq`
+  with the constants as parameters; `app_edits` still reads only `app`; `unrecorded` unchanged. Response, `From`,
+  `bindings.ts` and `changeReasons` (§6 v19 words and order) match.
+- Rows: C1(a)/(b) are a discriminating pair on the same fixture; C2(a) would queue at 1.1 s without the check; C2(c)'s
+  `illustrator_noted` rescan would log a second line without the set; C3(a), C4(a) assert the exact `PublishedChanges`;
+  C3(b) would read `new_drawings` 0 if `correct` passed `Redrawn`; C4(b), C4(c), C4(d) observe their outcomes; C2(b) would
+  show a `place` run and a spots call without `may_queue`; C5/C6 run the real `changeReasons` and `ChangedPill`.
+- H1–H8: no external write, no RAW or pixel change, no new core platform concept, the command stays a thin mapping.
+- Assumptions 1–2 are consistent with PD1 (f) and the intention. Deviations 1–3 change test inputs only; each row's outcome
+  is still observed (C2(b) and C4(d): plan lessons in the backlog).
+**Notes** (backlog `backlog_corrections/CR33_published_not_drawn.md`): C2(b) fixture cannot produce a line-change redraw
+row; C4(d)'s absence was over the whole table; `redraw_lines` reads the settings a second time; the v19 fold into
+`master_plan_illustrator.md` is still pending (orchestrator).
