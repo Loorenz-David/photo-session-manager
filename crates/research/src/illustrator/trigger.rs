@@ -107,11 +107,12 @@ impl ResearchService {
         let id = self.store.research_transaction(|tx| {
             let conn = tx.conn();
             also(conn)?;
-            let busy = store::illustrate_runs(conn, None)?.into_iter().any(|r| {
-                r.item_id == item_id
-                    && matches!(r.state, RunState::Queued | RunState::Running)
-                    && job_of(&r).is_some_and(|j| j.photo_id == job.photo_id)
-            });
+            let busy = store::illustrate_runs_of_item(conn, item_id)?
+                .into_iter()
+                .any(|r| {
+                    matches!(r.state, RunState::Queued | RunState::Running)
+                        && job_of(&r).is_some_and(|j| j.photo_id == job.photo_id)
+                });
             if busy {
                 return Ok(None);
             }
@@ -238,10 +239,7 @@ impl ResearchService {
             // Every `illustrate` run of the item, in any state (review r1 R1-1): a photo that
             // already had one — open, finished, failed or cancelled — is never queued again by
             // the trigger; only Draw, Redraw or Send back queue it.
-            let item_runs: Vec<RunRow> = store::illustrate_runs(conn, None)?
-                .into_iter()
-                .filter(|r| r.item_id == item_id)
-                .collect();
+            let item_runs: Vec<RunRow> = store::illustrate_runs_of_item(conn, item_id)?;
             let mut out: Vec<i64> = Vec::new();
             for view in &guide.views {
                 let Some(container) = view.container_id else {

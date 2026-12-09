@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR32 — The app's database stays fast as it grows (changelog E15; book 11 "The app's database stays fast as it grows", rules 1–5)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-09, opus: review r1, one B1: the illustrator's during-work read of every research run passes the plan check under the export's `ALLOWED` Report entry; 59/59 rows otherwise hold, checks green)
+**Tracker:** IMPLEMENTED (2026-12-09, fix 1: CR32-R1-B1 resolved — the illustrator's item-scoped reads use `illustrate_runs_of_item` backed by `research_runs_item(item_id, id)`; the check explains it, `findings=0`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -424,3 +424,16 @@ locks < 3; C9(a): an implementation that ignores the photo's hash queues a job).
   `crates/testkit/tests/suite/cr32_indexes.rs` (only to list the new ensure index), guide `03`/`04` only if wording
   changes.
 **Notes** → `backlog_corrections/CR32_database_stays_fast.md` (4).
+
+### 2026-12-09 — fix r2 (fix 1; actor: claude opus)
+**CR32-R1-B1 → fixed.** New `psm_research::store::illustrate_runs_of_item(conn, item_id)`:
+`SELECT {RUN_COLUMNS} FROM research_runs WHERE item_id=?1 AND trigger='illustrate' ORDER BY id`, backed by the new
+`research_runs_item ON research_runs(item_id, id)` in research's `TABLES`. Its three during-work callers use it:
+`trigger.rs` `queue_illustrate_with` (the busy check) and `scan_session` (the item's runs), `actions.rs`
+`corrections_today`; the item filter moved from Rust into SQL, the other filters are unchanged. `illustrate_runs`
+stays (its `Some(session)` callers; `None` is now asked only by tests). The export's `ALLOWED` entry stays unchanged and
+is now true: `all_runs(conn, None)` has one production caller, `export.rs`. `cr32_indexes.rs` lists the new ensure index.
+**Checks.** `cr32_query_plans:: cr32_indexes::` 29 passed; the tree's report `collected=541 explained=498 allowed=22
+unexplained=21 findings=0` (r1: 540/497; the new statement is counted explained). `cargo test -p psm-research` (lib 306,
+engine 466, 1) green; `--test suite illustrator:: research::` 249 passed; clippy `-D warnings`, `fmt --check`, `npm run
+typecheck` green. Full suite not run: no shared app code changed (the research crate's store only).

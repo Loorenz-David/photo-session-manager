@@ -498,9 +498,8 @@ impl ResearchService {
     /// DI5.8: `correct` runs of (item, photo) queued or started on today's local date.
     pub(crate) fn corrections_today(&self, item_id: i64, photo_id: i64) -> Result<u32> {
         let started: Vec<i64> = self.store.research_transaction(|tx| {
-            Ok(store::illustrate_runs(tx.conn(), None)?
+            Ok(store::illustrate_runs_of_item(tx.conn(), item_id)?
                 .into_iter()
-                .filter(|r| r.item_id == item_id)
                 .filter(|r| {
                     job_of(r).is_some_and(|j| j.photo_id == photo_id && j.kind == RunKind::Correct)
                 })

@@ -38,6 +38,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS research_runs_one_queued_v2
     ON research_runs(session_id) WHERE state='queued' AND trigger<>'illustrate';
 CREATE INDEX IF NOT EXISTS research_runs_session ON research_runs(session_id, id);
 CREATE INDEX IF NOT EXISTS research_runs_state ON research_runs(state, id);
+CREATE INDEX IF NOT EXISTS research_runs_item ON research_runs(item_id, id);
 CREATE TABLE IF NOT EXISTS research_steps (
     id INTEGER PRIMARY KEY,
     run_id INTEGER NOT NULL,
@@ -1142,6 +1143,22 @@ pub fn illustrate_runs(conn: &Connection, session_id: Option<i64>) -> Result<Vec
         .into_iter()
         .filter(|r| r.trigger == RunTrigger::Illustrate)
         .collect())
+}
+
+/// The `illustrate` runs of one item, in any state, oldest first (asked during work: the busy
+/// check, the trigger's scan, the daily correction limit; CR32 DB1 (g): indexed, never every run).
+pub fn illustrate_runs_of_item(conn: &Connection, item_id: i64) -> Result<Vec<RunRow>> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT {RUN_COLUMNS} FROM research_runs WHERE item_id=?1 AND trigger='illustrate' ORDER BY id"
+        ))
+        .map_err(db)?;
+    let rows = stmt
+        .query_map([item_id], run_row)
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)?;
+    Ok(rows)
 }
 
 /// A run back to `running` after the gateway marked it failed inside an illustrator unit (DI5.4:

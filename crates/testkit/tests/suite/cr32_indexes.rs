@@ -25,6 +25,7 @@ const INDEXES_023: &[&str] = &[
 const ENSURE_INDEXES: &[&str] = &[
     "research_runs_session",
     "research_runs_state",
+    "research_runs_item",
     "writer_findings_session",
     "illustrations_view",
     "illustrations_webp",
