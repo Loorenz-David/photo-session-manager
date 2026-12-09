@@ -215,6 +215,23 @@ rules 1–2):** one more milestone on `feature/corrections-e13`, after `CR32_dat
 Adds §4.28, §5 **PD** (PD1–PD3) and the v19 notes, and the CR33 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
 what counts as published and which paths are automatic (PD1 (a)–(d)), and which write path gives which kind (PD2) are
 written here before any row uses them.
+**v20 (2026-12-09, planner Opus 5.5, plan round 20 (prompt `corrections_e17_plan_r1`); changelog E17; book `08D` §19
+rules 1–5, MC-DI1 amended, `05A` MC-9 and `07A` type map rows `decimal_list`):** one more milestone on
+`feature/corrections-e13`, after `CR33_published_not_drawn`:
+- `CR34_lengths_in_cm`: the shop's `list.number_decimal` becomes the editable core type `decimal_list` (type map both
+  ways, canonical form, per-entry minimum, any-entry number conditions, the publish round trip, no defaults) (§5
+  **LC1**, **LC2**); a decimal or decimal-list field in a Dimensions guide is a length in centimetres: the guide offers
+  it, the form marks it, its line shows "120 cm" without a unit lookup (**LC3**, **LC5**); a guide dimension's field can
+  be changed keeping its id and every line, re-baselining the drawings' value snapshots so nothing is redrawn by the
+  change itself (**LC4**); a list dimension is drawn by one **repeated parts** line: a part name, a side, one segment per
+  entry on one row, an optional total, the ends asked in the spots call, a count mismatch never guessed, Place points per
+  part, count changes asking again (**LC6**, **LC7**); the form, the phone and the AI filters (**LC8**); research
+  converts a guide length to cm, never fills a list, and the writer states lengths with cm (**LC9**).
+
+Adds §4.29, §5 **LC** (LC1–LC9) and the v20 notes, and the CR34 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
+the list's canonical form and comparison (LC1 (e), (g)), what counts as a guide length (LC3 (b)), the field change's
+snapshot rewrite (LC4 (e)), the parts spec, question, answer and placement (LC6 (a)–(h)) and when a count change asks
+again (LC7 (c)) are written here before any row uses them.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -312,6 +329,16 @@ own reasons in "Changed after publishing" (PD2, PD3; milestone CR33). E16 opens 
 (`scan_session`, `redraw_lines`' place run, `IllustratorLive`), `research::store::put_illustration` and its callers,
 `published_changes`, `PublishedChanges` and its response, and `changeReasons`. What is published, the person's illustrator
 actions, the drawings and `app` rows already written, the phone and the Sessions page's reads stay as they are.
+**v20:** also E17 (book `08D` §19 rules 1–5): the shop's `list.number_decimal` becomes the editable core type
+`decimal_list` (§5 LC1, LC2); a decimal or decimal-list field in a Dimensions guide is a length in cm (LC3, LC5); a guide
+dimension's field can be changed keeping its lines (LC4); a list is drawn by one repeated-parts line (LC6, LC7); the
+form, the phone, the filters, research and the writer follow (LC8, LC9); milestone CR34. E17 opens to this track
+`CoreType` and every exhaustive match on it, the Shopify type map and `core_definition`'s validations, `canonicalize`,
+`sameness`, `property_rules`, `takes_no_default`, `form_get`'s definitions, the guide's eligible fields and a new field
+change, `place.rs` (values, labels, drawn lines), the engine's `lines`, `spots`, `layer` and `ports`, the spots call, the
+human points' key, `redraw_values`, `IllustrationCard`, the line editor, Place points, the form's inputs, the phone's
+StartStep and `kind_of`, research's `field_class`, `value_schema`, `descriptor` and `map_output`, and the writer's values.
+What Dimension fields do, the drawings already delivered, the publish flow and every other line rule stay as they are.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -331,7 +358,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes) |
+| What E17 decides (CR34; v20) | changelog E17 (2026-12-09); book `08D` §19 (rules 1–5 and its last paragraph), MC-DI1 (amended), read with §5.1, §5.3, §5.4, §6 step 5, §7.1, §7.2, MC-DI2, MC-DI4; `05A` MC-9 (row `decimal_list`); `07A` type map (row `list.number_decimal`) and M20; `10G` §11, §14; `08B` MC-A2, MC-A4; `master_plan_illustrator.md` §5 DI1, DI2, DI4, DI5.7, GS, PP (as amended by the v20 notes); §5 LC and the v20 notes of this file; the owner's shop read of 2026-12-09 (the planning prompt: `list.number_decimal` value `["25.0","25.0","25.0"]`, validation `min` `0.0`) |
 | What E16 decides (CR33; v19) | changelog E16 (2026-12-09); book `08D` §18 (rules 1–2 and its last paragraph), read with §6 steps 1, 5, 6 and §10's last bullet, and book `07` "Dirty" (A10: `ChangedPill`, `published_changes`); `master_plan_illustrator.md` §5 DI5.2, DI5.6, DI5.7, PB.6 (as amended by the v19 notes); §5 PD and the v19 notes of this file |
 | What E15 decides (CR32; v18) | changelog E15 (2026-12-09); book `11` "The app's database stays fast as it grows" (rules 1–5; with rule 7's "the app's data is one shared connection" and "Measured"); guide `03` §Persistence rules, §Fast data, one understanding; §5 DB and the v18 notes of this file; SQLite's public documentation for `EXPLAIN QUERY PLAN` (eqp.html), `PRAGMA optimize` / `analysis_limit` / `synchronous` (pragma.html) and WAL (wal.html) |
 | What E14's second and third amendments decide (CR29 re-planned, CR30, CR31; v17) | changelog E14, second and third amendments (2026-12-08); book `11` rule 7 bullets "The window keeps its answers with TanStack Query" and "All of the window's data, one understanding"; `CLAUDE.md` Frontend line (TanStack Query, E14); §5 QC, KS (v17) and the v17 notes of this file; TanStack Query v5's public guides (Important Defaults, Network Mode, Query Invalidation, Updates from Mutation Responses) |
@@ -350,7 +378,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -824,6 +852,38 @@ orchestrator folds them).
     None (the phone shows no reasons). **Texts.** §6 v19. **Threads.** None.
   - **Perimeter.** Expected beyond the plan's files: none. The re-derived tests are named in the plan (`id4_c12a`; the
     `none` constant of `a10_changed_after_publish.test.tsx`).
+- **CR34 (v20, 2026-12-09, changelog E17).** One milestone on the same branch, after CR33: `CR34_lengths_in_cm`, six
+  units: U1 the `decimal_list` type (LC1, LC2; Rust, bindings) → U2 lengths in cm and the field change (LC3–LC5;
+  Rust, Settings) → U3 the `parts` rule (LC6, LC7 (a)–(d); engine, research, one command) → U4 the parts screens (LC7
+  (e), LC8 (b)–(c)) → U5 the form, the phone and the AI filters (LC8 (d)–(i)) → U6 research and the writer, and the
+  guide (LC9). 28 criteria, 94 rows (24/17/22/7/14/10).
+  - **Why six units, not the prompt's three.** The prompt allowed U2 and U3 to split. Its U2 (cm, the guide, the field
+    change, the `parts` rule) holds three contracts of their own (LC3–LC5, LC6, LC7) and would carry about 17
+    criteria; split where each closes green: U2 (cm and the field change) needs nothing of `parts`; U3 (the rule in Rust)
+    changes no screen except a command's argument; U4 (its screens) reads U3's DTOs. The prompt's U3 splits the same way:
+    U5 (screens and the phone) and U6 (research and the writer, which read LC3 (c)'s mark). Each unit ≤ 8 criteria.
+  - **Gates and settings.** `depends_on: [CR33_published_not_drawn]` (CR33 adds `may_queue` to the trigger that LC7
+    (c)'s new automatic run must pass, and edits `actions.rs` / `trigger.rs` in the same tree). **`difficulty: high`**:
+    the type's comparison and the field change's snapshot rewrite fail silently (a needless publish write; every
+    drawing redrawn at the next start), the spots call's schema is strict and shared with existing drawings, and the
+    change crosses five crates and both apps. **Implementer:** the runner default (Codex; Claude Opus when Codex is
+    out); no `implementer:` key. **Projection off** (below).
+  - **Why projection is off (rule 17).** Two shapes at a test boundary are owned outside this repo. (1) The shop's
+    `list.number_decimal` value and validation: **grounded**, read from the owner's shop by the orchestrator on
+    2026-12-09 (read-only Admin API; the planning prompt): value `["25.0","25.0","25.0"]`, validation
+    `[{"name":"min","value":"0.0"}]`, access `PUBLIC_READ_WRITE`; the fixtures use exactly that. What the shop stores
+    after a write of `["25","25"]` is not observed; LC1 (g) compares canonical forms so the answer does not matter to
+    any row, and the try-out's last step publishes one test product (a refusal is loud: `metafieldsSet` userErrors fail
+    the publish step naming the key, `07A`). (2) The model's answer to the spots call: our own strict schema
+    (`spots_schema()`), held to OpenAI's strict-mode rules as the existing `points` schema is (every property required,
+    `additionalProperties: false`); the harness's fake answers it. Everything else is ours. The evidence fold (the shop's
+    shapes into `docs/intention/evidence/`) is the orchestrator's (§8 v20).
+  - **Schema.** No numbered migration and no ensure step: `core_type` is free text, the guide tables key by dimension id
+    and keep specs as JSON text, a part's human points live in `illustrations.human_points` (JSON text). **Wire.** The
+    phone's `FieldView.kind` gains the value `"decimal_list"` (append-only: an older phone shows it read-only as
+    "other" did). **Texts.** §6 v20. **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files: the exhaustive `CoreType` matches the compiler names (each listed in
+    the handoff with its arm); the mechanical test literals the plan names.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -1805,6 +1865,58 @@ orchestrator folds them).
   C2(c), C3, C4); the C2(b) test `cr33_c2b_…` in `crates/testkit/tests/suite/illustrator/ic2_sets.rs` (beside
   `ic2_c7c_auto_off_new_named_spot_queues_nothing`); `apps/desktop/src/features/sessions/__tests__/
   cr33_drawing_reasons.test.tsx` (C5, C6).
+
+### 4.29 CR34 — lengths are decimal fields in centimetres; extensions are a list (v20, 2026-12-09, changelog E17)
+- **Core type (CR34·U1):** `CoreType::DecimalList`, `as_str` `"decimal_list"`, appended last to `CoreType::ALL`
+  (`[CoreType; 19]`). The definition's validations for it: `"min"`, `"max"` (canonical decimal strings, each optional).
+- **Shopify (CR34·U1):** `type_map::to_core("list.number_decimal", …)` → `CoreType::DecimalList`; `core_definition`
+  writes `validations {"min": …, "max": …}` for `list.number_decimal` only (from the shop's `min` / `max` validations,
+  through `canonical_decimal`).
+- **Guide (CR34·U2):** `EligibleDimensionField` gains `pub core_type: CoreType` (after `unit_names`); `Store::
+  guide_length_keys(&self) -> Result<BTreeSet<String>>`; `Definition::is_length_cm(&self) -> bool` (reads
+  `validations["length_cm"] == true`); the form mark `definition.validations["length_cm"] = true` (set by `form_get`, never
+  stored); `DimensionGuideService::dimension_field(&self, id: i64, attribute_key: &str) -> Result<DimensionGuide>` and
+  `set_dimension_field(&self, set_id: i64, id: i64, attribute_key: &str) -> Result<DimensionGuideSet>` (return types as
+  `dimension_update` / `set_dimension_update` return today); store calls `Store::guide_dimension_field(&self, id: i64,
+  attribute_key: &str)` and `Store::guide_set_dimension_field(&self, set_id: i64, id: i64, attribute_key: &str)` (one
+  transaction each, LC4 (e)). `crates/core/src/mechanisms/lengths.rs`: `pub fn snapshot_value(core_type: CoreType, value:
+  &Json) -> Option<Json>` (LC5 (a)), `pub fn entries_cm(value: &Json) -> Vec<f64>` (a decimal → one entry, a list → its
+  entries, anything else → none).
+- **Desktop (CR34·U2):** `DimensionFieldDto` gains `core_type: String`; commands `dimension_guide_dimension_field(id:
+  i64, attribute_key: String) -> DimensionGuideDto` and `dimension_guide_set_dimension_field(set_id: i64, id: i64,
+  attribute_key: String) -> DimensionGuideSetDto` (the DTOs `dimension_guide_dimension_update` and its set variant return);
+  TS services `dimensionGuideDimensionField`, `dimensionGuideSetDimensionField` in `services/dimensionGuide.ts`.
+- **Line rule (CR34·U3):** core `LineRule::Parts { part: String, total: bool }` (serde tag `rule` = `"parts"`); engine
+  `lines::Rule::Parts { part: String, total: bool }`; `lines::PartEnds { start: (f64, f64), end: (f64, f64) }`
+  (normalised); `lines::PartsPlacement { Placed(Vec<Ends>), Unplaced(PartsUnplaced) }`; `lines::PartsUnplaced { Count {
+  found: usize, wanted: usize }, NotFound, NoOutline }`; `lines::place_parts(mask: &Mask, spec: &LineSpec, model:
+  Option<&[PartEnds]>, human: &[Option<NormEnds>], count: usize) -> PartsPlacement` (the mask type `place` takes).
+- **Spots (CR34·U3):** `spots::PartsQuestion { name: String, side: LineSide }`; `spots::PartAnswer { start_x, start_y,
+  end_x, end_y: f64 }`; `spots::PartsAnswer { name: String, side: String, found: Vec<PartAnswer> }`;
+  `spots::accept_parts(mask: &Mask, answers: &[PartsAnswer]) -> BTreeMap<(String, String), Vec<PartEnds>>` (keyed by
+  `(name, side)`; LC6 (e)); `ports::spots_input_text(names: &[String], parts: &[PartsQuestion]) -> String`;
+  `ports::spots_schema()` gains `parts` (LC6 (d)).
+- **Drawn lines (CR34·U3):** `layer::DrawnLine` gains `pub group: Option<String>` and `pub total: bool` (after
+  `highlight`); research `place::drawn_view(guide: &DimensionGuide, lines: &[&GuideLine], geometry: &Json, values: &Json,
+  lengths: &Json) -> Vec<DrawnLine>` (the drawn lines of one view with rows stacked, used by `compose_view` and every
+  recompose); `place::plural(part: &str, n: usize) -> String` (LC6 (j)).
+- **Points (CR34·U3):** the human points key of a part `"<line_id>:<i>"` (1-based); `illustration_points_set(&self, id:
+  i64, line_id: i64, part: Option<u32>, a: (f64, f64), b: (f64, f64))` and `illustration_points_reset(&self, id: i64,
+  line_id: i64, part: Option<u32>)` (the existing methods gain `part`); the desktop commands gain `part: Option<u32>`
+  (after `line_id`); `PlaceLine` gains `pub part: Option<u32>`, `PlaceLineDto` gains `part: Option<u32>`.
+- **Redraw (CR34·U3):** `redraw_values(&self, session_id: i64, item_id: i64, guide: &DimensionGuide, may_queue: bool) ->
+  Result<(bool, bool)>` (changed, withheld; the arguments it takes today plus `may_queue`).
+- **Card (CR34·U4):** `IllustrationCard` gains `pub captions: Vec<String>`; `IllustrationCardDto` gains `captions:
+  Vec<String>`.
+- **Form (CR34·U5):** kind `'decimal_list'` in `features/form/kinds.ts`; `apps/desktop/src/features/form/inputs/
+  DecimalListInput.tsx` (`INPUTS.decimal_list`); phone kind `"decimal_list"` (`session_actions::kind_of`).
+- **Research (CR34·U6):** descriptor key `"length_cm": true` (only on a guide length).
+- **Tests:** suite `crates/testkit/tests/suite/cr34_decimal_list.rs`, `cr34_guide_fields.rs` (one `mod` line each);
+  research engine `crates/research/tests/engine/cr34_lengths.rs`, `cr34_parts.rs`, `cr34_research.rs` (one `mod` line
+  each); vitest `features/settings/__tests__/cr34_guide_fields.test.tsx`, `cr34_parts_editor.test.tsx`,
+  `cr34_ai_filters.test.tsx`; `features/workspace/__tests__/cr34_parts_points.test.tsx`; `features/form/__tests__/
+  cr34_decimal_list.test.tsx`; `phone/__tests__/cr34_list_step.test.tsx`; inline tests in `type_map.rs`, `values.rs`,
+  `property_rules.rs`.
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -4649,6 +4761,202 @@ earlier build's drawing `app` row still shows "edited in the app".
 - **DB1 (CR32's plan check).** `session_changes` stays `SETTLED`; PD3's two reads use its existing index. Nothing is
   added to the check's lists.
 
+### LC — Lengths are decimal fields in centimetres; extensions are a list (v20, 2026-12-09; book `08D` §19 rules 1–5; changelog E17; CR34)
+Book §19 decides what the owner sees; this section fixes what fails silently: the list's canonical form and comparison,
+what counts as a guide length, the field change's snapshot rewrite, the parts question and placement, and when a count
+change asks again.
+
+**LC1 The `decimal_list` core type (rule 3; CR34·U1).**
+(a) `CoreType::DecimalList`, stored as `"decimal_list"` in `attribute_definitions.core_type` (free text). It is a form
+field of the group the type map gives today (Details). Nothing else about existing types changes.
+(b) **Type map.** `list.number_decimal` → `DecimalList`, `writable` = the access rule every writable type uses today.
+`list.number_integer`, `list.dimension` and every other `list.*` not mapped today stay `Reference` (read-only).
+(c) **Validations.** `core_definition` gives `list.number_decimal` `{"min": canonical_decimal(min), "max":
+canonical_decimal(max)}`, each key present only when the shop has it (the shop's `"0.0"` → `"0"`). `number_decimal`
+keeps `{}` (a minimum on single decimals is not part of E17).
+(d) **From the shop** (`from_platform_string`): the string is parsed as JSON. An array → each element: a JSON string kept
+as it is, a JSON number → its decimal text (`25.5` → `"25.5"`, `30` → `"30"`), anything else makes the whole value
+`{"verbatim": s}`; not an array → `{"verbatim": s}`. The result then goes through `canonicalize` like every value.
+(e) **Canonical form** (`canonicalize(DecimalList, definition, raw)`): `raw` must be a JSON array of JSON strings; each
+string must be a decimal (`canonical_decimal` accepts it: digits, one optional dot, an optional leading minus; no comma,
+no exponent); each entry becomes `canonical_decimal(entry)`; order and duplicates are kept. `[]` → `[]` (stored as an
+empty value: `is_empty_json` is true, so it is "no value"). Bounds: an entry below `min` or above `max` (inclusive,
+compared as decimals) makes the value `Invalid`. Not an array, an entry that is a JSON number, or an entry that is not a
+decimal → `Invalid`. An invalid value is stored verbatim with `valid` false (MC-9, as every type).
+(f) **To the shop** (`to_platform_string`): `canonical.to_string()`, a JSON array of decimal strings (`["25","25"]`).
+(g) **Comparison.** `sameness` and `write_set` compare canonical forms: the shop's `["50.0","50.0"]` and the local
+`["50","50"]` are the same value (no write). A list differs from another when the canonical arrays differ (order and
+count count).
+(h) **Clearing** follows tags: emptying the field clears the local value (the form's existing rule); with no local value
+`write_set` sends nothing for the key and the shop keeps its list (M20: never clear a key without a local value).
+(i) **No defaults.** `takes_no_default` includes `DecimalList`: no template default value, no saved value
+(`saved_value_add` refuses with `InvalidValue`), no preset in the form.
+(j) **Exhaustive matches.** Every exhaustive `match` on `CoreType` gets a deliberate `DecimalList` arm; where a
+wildcard `_` already covers it, the implementer checks that the wildcard's behaviour is what LC names, and adds an arm
+where it is not.
+(k) **Never filled by AI** (rule 3): research's `map_output` fails it with `research does not fill this kind of field`;
+the search window and research's fill picker never offer it (LC8 (g)).
+**Invariant LC1.** A shop list read, stored and published back unchanged is never written (canonical forms equal); a
+list is never sent when the local value is absent.
+
+**LC2 Conditions on a list (rule 3; CR34·U1).**
+(a) `fits(DecimalList, t)` is true for `any_of` and the six number tests (`is`, `at_least`, `at_most`, `between`,
+`greater_than`, `less_than`) and false for every other test.
+(b) `holds` on a list: a number test holds when **any** entry passes it (each entry tested with today's per-number rule);
+`any_of` holds when any entry equals any of the condition's values **as numbers** (`50` = `50.0`); an empty list or no
+value passes none.
+(c) The template-rule validation treats `decimal_list` as a number kind without a unit (as `decimal` is); TS
+`NUMBER_KINDS` gains `'decimal_list'` (so `testsOf` offers the number tests and `any_of`).
+**Invariant LC2.** A condition on a list is true exactly when one entry satisfies it.
+
+**LC3 Which fields are guide lengths (rules 1–2; CR34·U2).**
+(a) **Eligible fields** of a guide (`fields()`, every add path and the field change) = `dimension` fields with
+`unit_lengths_dmm` (as today) **plus** every `decimal` and `decimal_list` field. `EligibleDimensionField` carries the
+`core_type`.
+(b) **A guide length** = a `decimal` or `decimal_list` field whose key is the `attribute_key` of a dimension of **any**
+guide: any item type, the Original (`dimension_guide_dimensions`) or a set's own dimension
+(`dimension_guide_set_dimensions`). One read, `guide_length_keys()`, a `UNION` of the two tables joined to
+`attribute_definitions` on `core_type IN ('decimal','decimal_list')`.
+(c) **The mark.** `form_get` sets `definition.validations["length_cm"] = true` on each guide length's definition in the
+form it returns (never stored; a Dimension field is never marked). This one seam feeds the form's `cm` (LC8 (d)–(e)),
+research's field class and descriptor (LC9) and the writer (LC9 (e)), which read the form's definitions.
+**Invariant LC3.** A decimal field no guide uses stays an ordinary number everywhere.
+
+**LC4 Changing a dimension's field (rule 2; CR34·U2).**
+(a) `dimension_field(id, key)` (Original) and `set_dimension_field(set_id, id, key)` (a set's own dimension) change the
+dimension's `attribute_key` only.
+(b) **Kept:** the dimension's id, position, hint, required flag and every line keyed by its id: the Original's lines, set
+lines and set changes (all key by the dimension id, never its field).
+(c) **The label:** when the stored label equals the old field's label (or is `None`), it becomes `None` (the row then
+shows the new field's name); any other label is kept.
+(d) **Refusals** (nothing changes): the key is already another dimension's of the same guide (the Original's, or for a
+set, the effective guide's) → `InvalidValue("duplicate dimension <key>")`; the key is not eligible (LC3 (a)) →
+`NotADimensionField(<key>)`; the same key → Ok, no change.
+(e) **No redraw by itself.** In the same store transaction, every `illustrations` row whose view has a line of this
+dimension (`view_id` in the guide's views with such a line, for every set; read through `illustrations_view`) has its
+`values_snapshot` rewritten: the old key's entry removed, and an entry for the new key = `lengths::snapshot_value` of the
+item's current value of the new field (no entry when it has none). Nothing else of the row changes (`webp_sha`, `state`,
+`approved`, `geometry`, `human_points`, `changed_at`), no `session_changes` row and no `change_seq` change are written,
+and nothing is queued. So the next scan's `redraw_values` finds shown = stored and leaves the drawing as it is; the next
+change of the new field's value redraws it (DI5.7) with the new number.
+**Invariant LC4.** A field change alone never changes a delivered drawing, its approval, or a published session's
+reasons.
+
+**LC5 The number on a line (rule 1; CR34·U2).**
+(a) **Snapshot shapes** (`snapshot_value`): a Dimension field `{value, unit}` (as today); a `decimal` its canonical
+string; a `decimal_list` its canonical array when it has at least one entry (`[]` → no entry).
+(b) `values_now` keeps these shapes for the dimension keys of the view.
+(c) **Label.** A decimal is centimetres: `cm_label(value × 100 tenths-of-mm per cm, …)` gives "120 cm", "45.5 cm" (08D
+§5.4: one decimal, a trailing `.0` dropped); `label_for` never answers "unknown unit" for it and never reads the
+field's unit lengths.
+(d) A non-parts line of a list dimension (an existing line kept by LC6 (b)) shows the **sum** of the entries; a parts
+line of a single-decimal field draws one segment (its one entry).
+**Invariant LC5.** No guide length is drawn in another unit or with a unit looked up.
+
+**LC6 The repeated-parts line (rule 4; CR34·U3).**
+(a) **Spec.** `{"rule":"parts","part":<name>,"total":<bool>,"side":…,"row":…,"direction":"straight","flip":false}`.
+Validation: `part` trimmed, not empty (`a part needs a name`), at most 40 characters (`a part name is at most 40
+characters`); `direction` must be `straight` (`repeated parts are straight`).
+(b) **Which dimensions.** `parts` only on a `decimal_list` dimension (`repeated parts need a list field`); a
+`decimal_list` dimension's new line or changed spec must be `parts` (`a list field is drawn as repeated parts`). Lines
+that exist are never rewritten. `line_add` of a list dimension makes `parts` with `part` = its shown name lower-cased,
+one trailing `s` dropped ("Extensions" → `extension`), `total` false, side top, the next free row on top.
+(c) **Entries.** `m` = the entries of the item's list (LC5 (a)); `m` = 0 → the line is not drawn and the view does not
+wait for it (no question, not "needs points").
+(d) **The question** (one spots call per drawing, MC-DI4): when some parts line of the drawing has `m ≥ 1` and some part
+has no human points, the input text gains one line per such line, `Parts: <part> — along the <side>, <order>` (`<order>`
+= `left to right` for top/bottom, `top to bottom` for left/right), after the spots names; the instruction gains one
+sentence (§6 v20). The count is **not** sent (the answer is an independent check). The schema `spots_schema()` becomes
+`{points: [...as today], parts: [{name, side, found: [{start_x, start_y, end_x, end_y}]}]}`, strict, every property
+required. A call is made when there are spots names **or** parts questions. The committed unit stores `{"answers":
+<points>, "parts": <parts>}`; a unit without `parts` (earlier runs, the fakes' recorded answers) reads as no parts found.
+(e) **Accepting.** Each found part's two points pass the existing point acceptance (inside the drawing with the 0.02
+tolerance); a part with a rejected point is dropped. The kept parts are sorted by their start along the side's axis (x
+for top/bottom, y for left/right); a part whose end is before its start on that axis has its ends swapped.
+(f) **Placement** (`place_parts`): with human points for **every** part 1..m → placed from them (each part `i` from its
+human key); otherwise with model parts: found `n` = m → placed, part `i` from the `i`th sorted part unless part `i` has
+human points (humans win per part); `n` ≠ m → `Count{found: n, wanted: m}`; none found or the call could not run →
+`NotFound`; no outline → `NoOutline`. Each part's segment lies on the line's side at its row (the engine's offset rule
+for a straight line), from the part's start to its end projected on the side's axis.
+(g) **Drawing.** Every segment of a line is one `DrawnLine` with `group` = the line id (text) and its entry's label;
+`stacked_rows` treats a group as one line (its segments share a row and never push each other). With `total` on, one more
+`DrawnLine` with `total` true, label = `cm_label` of the sum of the entries, from the first segment's start to the last
+segment's end, on the group's row + 1.
+(h) **Geometry.** A parts line's entry in the drawing's geometry: `{"line_id", "rule": "parts", "parts": [{"a", "b",
+"origin"}...], "model_parts": [{"start", "end"}...] | null}`; unplaced: `"unplaced": "parts_count:<n>:<m>"` or
+`"parts_not_found"` (or the existing no-outline value).
+(i) **The card.** A drawing with a parts line in `Count` → `needs_points`, reason `Found <n> <plural(part, n)>, the field
+has <m>`; in `NotFound` → `needs_points`, reason `Show where each <part> starts and ends`. Other lines are drawn as
+today; a view's first unplaced line (in line order) gives the reason, as today.
+(j) **Plural** (`plural(part, n)`): `n` = 1 → the part as it is; otherwise: ends in `s`, `x`, `z`, `ch`, `sh` → + `es`;
+a consonant + `y` → `y` → `ies`; ends in `fe` → `ves`; ends in `f` → `ves`; else + `s`.
+**Invariant LC6.** A count mismatch never draws a guessed part; every segment's number comes from the field (HD1).
+
+**LC7 Points, redraws and the strip (rule 4; CR34·U3–U4).**
+(a) **Human points per part**, key `"<line_id>:<i>"` (1-based); a non-parts line keeps the key `"<line_id>"`. Set and
+reset take `part: Option<u32>` (`None` for a non-parts line; `Some(i)` with `i` in 1..=m, else `InvalidValue`).
+Humans are never removed by a redraw (HD3); stale part keys (i > m) are ignored, not deleted.
+(b) **Place points** lists a parts line once per part, `part` = `i`, name `<Part> <i>` (the part name with its first letter
+upper-cased), its ends as `a` (start) and `b` (end), origin as the geometry says.
+(c) **Value changes** (`redraw_values`): when only the entries' values changed (same `m`) → recompose with the stored
+parts, no call. When `m` changed → the stored `model_parts` of that line are dropped (set to null) and, if `may_queue`
+(CR33's: `auto` **and** not published), one `place` run is queued (the spots call with the parts question); otherwise the
+view is recomposed with the line unplaced (`NotFound`, unless humans cover every part) and `withheld` = true when `auto`
+was on and only publishing stopped it (PD1 (c), (f): the log line). `scan_session` passes its `may_queue`.
+(d) A `place` run's delivery follows DI2.7 (human > model) and PD2 (`Delivered`).
+(e) **The strip's caption** (`IllustrationCard.captions`): one text per parts line of the view whose list has entries,
+`<dimension name>: <cm_label(e1)>, <cm_label(e2)>, …` in entry order; none otherwise.
+**Invariant LC7.** A changed count never keeps a model part from the old count; a value-only change never calls the model.
+
+**LC8 Screens (rules 1–4; CR34·U2, U4, U5).**
+(a) **Settings → Dimensions:** the "Add dimension" picker offers every eligible field (LC3 (a)); each dimension row has a
+"Field" select (`aria-label` `Field of <name>`) listing its current field and every eligible field not used by another
+dimension of that guide; choosing one calls the field change (LC4).
+(b) **The line editor** of a list dimension offers the one rule "Repeated parts" with "Part name", "Side", "Show the
+total" (no direction, no flip); the preview draws three segments (and a total). Summary `Repeated parts · <part> ·
+<side> · row <r+1>` + ` · total` when on.
+(c) **Place points** lists the parts by name; a part's handles are `<Part> <i> · start` and `<Part> <i> · end`; Done
+saves the moved part only (`illustrationPointsSet(id, line_id, i, a, b)`).
+(d) **The form's list editor** (`DecimalListInput`): one box per entry, in order (`<label> entry <i>`), "Add" at the end
+(`Add an entry to <label>`), a remove button per entry (`Remove entry <i> of <label>`); a comma typed is read as a dot;
+an entry below `min` / above `max` shows `At least <min>` / `At most <max>` and is not written; `cm` beside each box when
+`length_cm`; removing the last entry clears the field (as `TagsInput` does).
+(e) `DecimalInput` shows `cm` after the box when `length_cm`.
+(f) `takesPresets` and Customize's `NO_DEFAULT` exclude `decimal_list`.
+(g) The search window's `NOT_FILLABLE` and research's fill picker (`researchFillable`) exclude `decimal_list`; the
+writer's field list keeps it.
+(h) The rule editor's `NUMBER_KINDS` includes `decimal_list` (LC2 (c)).
+(i) **The phone:** `kind_of(DecimalList)` = `"decimal_list"`; StartStep shows one decimal box per entry with Add and
+remove, comma read as a dot, and sends the array (canonical text entries) or `null` when no entry is left.
+
+**LC9 Research and the writer (rules 3, 5; CR34·U6).**
+(a) `field_class`: a guide length (`definition.is_length_cm()`) of kind `decimal` is `Measured`; a `decimal_list` is never
+offered (LC1 (k)).
+(b) **Request.** Its descriptor gains `"length_cm": true` (only for guide lengths, so other fields' descriptors are
+byte-for-byte as before); its value schema is the measurement object (`value` number or string, `unit` in `mm`, `cm`,
+`m`, `in`), as a Dimension's is.
+(c) **Answer.** `map_output` for a guide length takes only a measurement and converts it to cm by MC-A2's factors in
+tenths of a centimetre, half-even, then `canonical_decimal` (47 in → `"119.4"`, 1.2 m → `"120"`, 455 mm → `"45.5"`); a
+bare number or another unit fails (`expected a measurement`, as a Dimension's does).
+(d) A `decimal_list` always fails (`research does not fill this kind of field`).
+(e) **The writer's facts:** a guide length's value is written with `cm` (`120 cm`); a guide-length list its entries
+joined `, `, each with `cm` (`50 cm, 50 cm`); any other list its entries joined `, ` (`1, 2`). The label is the field's.
+**Invariant LC9.** A length is never stored as found in another unit; the writer never states a guide length without
+`cm`.
+
+### v20 notes on other contracts (2026-12-09, E17)
+- **`master_plan_illustrator.md` DI1** (the guide): eligible fields per LC3 (a); a dimension's field may be changed
+  (LC4); the rule `parts` joins `extent`, `gap`, `spots` (LC6 (a)–(b)). **DI2** (placement and geometry): LC6 (f)–(h);
+  human points key per part (LC7 (a)). **DI4** (spots): the parts question in the same call (LC6 (d)–(e)). **GS** (guide
+  screens): LC8 (a)–(b). **PP** (Place points): LC7 (b), LC8 (c). **DI5.7** (value redraw): LC7 (c). The orchestrator
+  folds these lines (this round does not edit that file).
+- **Evidence.** The shop's `list.number_decimal` shapes (value and validation, the read of 2026-12-09) belong in
+  `docs/intention/evidence/`; the orchestrator folds them.
+- **CR11's NC / CR19's number conditions.** Unchanged for every existing kind; LC2 adds the list.
+- **PD (CR33).** LC7 (c)'s run is automatic and passes `may_queue`; PD1's invariant holds.
+- **DB1 (CR32's plan check).** LC3 (b) and LC4 (e)'s statements read `SETTLED` tables or use existing indexes
+  (`illustrations_view`; `attribute_values`' key). Nothing is added to the check's lists.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -4852,6 +5160,24 @@ earlier build's drawing `app` row still shows "edited in the app".
   edits · new dimension drawings · Dimension drawing redrawn · "edited in the app"; the fallback ("changed before this
   version noted why" / "changed") only when there is no reason. The pill reads "Changed after publishing · <reasons
   joined by ' · '>" as today. No other text; the log line is §4.28's.
+- **v20 (2026-12-09, CR34, changelog E17).**
+  - **The drawing's card** (LC6 (i)): `Found <n> <plural>, the field has <m>` (n = 1: `Found 1 extension, the field has
+    2`); `Show where each <part> starts and ends`.
+  - **The spots instruction** gains, after its existing text: "For each Parts line, find every separate <part> of the
+    piece along the named side and give where each one starts and ends, in the order given. Return none if you cannot
+    see them." The input line: `Parts: <part> — along the <side>, <left to right | top to bottom>`.
+  - **The line editor** (LC8 (b)): rule label `Repeated parts`; fields `Part name`, `Side`, `Show the total`; summary
+    `Repeated parts · <part> · <side> · row <r+1>` and ` · total` when on. Refusals shown as today (the service's
+    texts, LC6 (a)–(b)).
+  - **Settings → Dimensions** (LC8 (a)): the row's select `Field` (`aria-label` `Field of <name>`); the duplicate refusal
+    `duplicate dimension <key>` shown as today's add refusal is.
+  - **Place points** (LC8 (c)): `<Part> <i>` (`Extension 2`), `· not placed` as today, handles `<Part> <i> · start`,
+    `<Part> <i> · end`.
+  - **The Dimensions strip** (LC7 (e)): `<dimension name>: 50 cm, 50 cm` under the view's drawing.
+  - **The form** (LC8 (d)–(e)): `cm` after a length's box; the list's `Add` (`Add an entry to <label>`), remove
+    (`Remove entry <i> of <label>`), boxes `<label> entry <i>`; `At least <min>`, `At most <max>`. **The phone:** the same
+    `Add` and remove, no "Change this on the Mac" for a list.
+  - **The writer's facts** (LC9 (e)): `120 cm`; `50 cm, 50 cm`.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -4878,6 +5204,7 @@ Tracker lines.)
 `CR31_phone_reads_one_client` `NOT_STARTED`; CR26–CR28 per their Tracker lines.)
 (2026-12-09, v18: CR26–CR31 APPROVED per their Tracker lines; `CR32_database_stays_fast` `NOT_STARTED`.)
 (2026-12-09, v19: `CR33_published_not_drawn` `NOT_STARTED`; CR32 per its Tracker line.)
+(2026-12-09, v20: CR32–CR33 APPROVED per their Tracker lines; `CR34_lengths_in_cm` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -5407,6 +5734,57 @@ Tracker lines.)
 - **(v19) Schema:** none (new values in a free-text column). **Wire:** none. **Book rows the code leads:** none (book §18
   is the authority). **Other tracks' documents made stale:** `master_plan_illustrator.md` DI5.2, DI5.6, GS.7 (b), PB.6,
   §4.8 (v19 notes; the orchestrator folds them).
+- **(v20) One milestone of six units**, `difficulty: high`, projection off (§3 CR34). The prompt's three units became six
+  where each closes green on its own (§3 CR34, "Why six units").
+- **(v20) The list's minimum and maximum are checked per entry**, from the shop's validations; the single decimal keeps
+  `{}` (book §19 rule 3 names the list's minimum only; adding one to every decimal would change today's behaviour).
+- **(v20) A comma is converted by the screens, never by the core** (LC1 (e)): the core rejects `12,5`, so a value written
+  by any other path (research, the phone's older build) is never misread.
+- **(v20) Entries are canonical decimal strings with the trailing zeros dropped** (`25.0` → `25`), like every decimal
+  in the app; the comparison with the shop uses canonical forms, so the shop's own spelling never causes a write.
+- **(v20) A list condition holds when any entry passes** (book: "true when any entry passes"); `any_of` compares numbers,
+  not text, so `50` matches `50.0`.
+- **(v20) A guide length is a field used by any guide**, of any item type, the Original or a set (book: "a decimal field
+  in a Dimensions guide"): a field is one field everywhere, so its unit cannot depend on the item. The mark is computed
+  when the form is read (`form_get`), never stored, so adding or removing a guide dimension changes it at once.
+- **(v20) The field change keeps the label when it was a person's** (LC4 (c)) and re-baselines the drawings' snapshots in
+  the same transaction (LC4 (e)), so the change itself never redraws a delivered drawing (book: "never redraws a delivered
+  drawing by itself"): without the rewrite the start-up scan would recompose every drawing whose field changed and mark
+  every published session "Dimension drawing redrawn". The value under the new key is the item's current value of the
+  new field: the drawing shows the old field's number until the next change of the new field (the owner moved the
+  values, so they are equal).
+- **(v20) A list dimension takes only repeated parts for new lines**, and existing lines are kept (book: "the field change
+  keeps every line"): a line kept from a Dimension field shows the sum of the entries (LC5 (d)) until the owner changes
+  its rule.
+- **(v20) The default part name** is the dimension's shown name, lower-cased, one trailing `s` dropped ("Extensions" →
+  `extension`); the default side is the top (an extended table's leaves are seen from the front along the top edge),
+  total off.
+- **(v20) The model is not told the count** (LC6 (d)): it reports what it sees, and the count check against the field is
+  what catches a wrong reading (book: "if the call's count differs, nothing is guessed").
+- **(v20) Parts are numbered left to right** (or top to bottom) by their start, whatever order the model gives (book:
+  "counted left to right").
+- **(v20) Humans win per part, and humans for every part settle a mismatch**: the owner placing each extension by hand is
+  the book's way out of "Found 3 extensions" (Place points), so a count mismatch with every part placed by hand draws.
+- **(v20) The total is optional and drawn one row further out**, from the first part's start to the last part's end (book:
+  "and the total"; the owner switches it on per line).
+- **(v20) A count change drops the model's parts and asks again**, through CR33's `may_queue` (auto and not published);
+  with `auto` off or a published session the line waits for Place points or Redraw. A value-only change never calls the
+  model (book rule 4).
+- **(v20) The strip states the entries** under the drawing (`Extensions: 50 cm, 50 cm`): the book's "the entries are shown
+  in order" on the strip; the segments already show each one.
+- **(v20) The phone edits the list** (it edits decimals today; a read-only list would be a step back on the session's
+  own phone screen). Older phones show the new kind read-only, as any unknown kind.
+- **(v20) Research treats a guide length like a Dimension** (Measured, a measurement answer, converted to cm in tenths,
+  half-even, MC-A2): book rule 5 ("converted to centimetres … never copied as found"). The descriptor gains `length_cm`
+  only for those fields, so no other field's request identity changes (no needless re-research).
+- **(v20) The writer states lengths with cm** (book: "Extensions: 50 cm, 50 cm"); a list that is not a guide length is
+  its entries joined by commas.
+- **(v20) Inches on the drawing, other list types, a single decimal's minimum, a new template shot:** not here (book §19
+  and its last paragraph).
+- **(v20) Schema:** none. **Wire:** the phone's `FieldView.kind` value `"decimal_list"` (append-only). **Book rows the
+  code leads:** none (book §19 is the authority). **Other tracks' documents made stale:** `master_plan_illustrator.md`
+  DI1, DI2, DI4, DI5.7, GS, PP (v20 notes); the shop's shapes into `docs/intention/evidence/` (the orchestrator folds
+  them).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -5467,12 +5845,13 @@ this table, the session updates it.
 | `CR31_phone_reads_one_client` (v17) | E14 third amendment: the phone's page on its own client (its session view under the revision rule, reset on reconnect; its shown result; the Sessions screen and searches kept; a new item's SKU never kept; the phone's guard) | 2 | 7 | 15 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR30 | the phone's Sessions screen and searches show at once |
 | `CR32_database_stays_fast` (v18) | E15 / book 11 "The app's database stays fast as it grows" rules 1–5: the missing indexes (023 and the ensure steps), the claim in two forms, a suite check on every query's plan at a year's size; finished jobs and the hook log cleared after two weeks in small batches keeping what is still needed, the hash question on the result, a render retry reusing its row; `synchronous=NORMAL`, `PRAGMA optimize`, the housekeeping thread; `db.size`, `db.cleared` and a slow claim logged | 3 | 13 | 59 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR31 | a year of work answers as fast as today; the log says how big the jobs table is and what was cleared |
 | `CR33_published_not_drawn` (v19) | E16 / book `08D` §18 rules 1–2: the illustrator's automatic trigger (start-up scan, arrival, quiet timer, a line change's place run) skips a published session, logged once; the no-call redraws go on; a drawing's session change of kind `drawing` / `drawing_redrawn`, counted and named "New dimension drawing", "n new dimension drawings", "Dimension drawing redrawn" | 2 | 6 | 16 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR32 | opening the app no longer draws published sessions; a drawing made on a published session says so in its own words |
+| `CR34_lengths_in_cm` (v20) | E17 / book `08D` §19 rules 1–5: the shop's `list.number_decimal` as the editable type `decimal_list` (type map, canonical form, per-entry minimum, any-entry conditions, publish round trip, no defaults); a decimal or decimal-list field in a guide is a length in cm (drawn "120 cm", `cm` in the form); a dimension's field changed keeping its lines, without a redraw; the repeated-parts line (part name, side, one segment per entry, optional total, ends from the spots call, count mismatch never guessed, Place points per part); the form's and the phone's list editor; research converts a guide length to cm, never fills a list; the writer's "50 cm, 50 cm" | 6 | 28 | 94 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR33 | the guides point at the shop's `measurements` fields and draw in cm; an extended table's leaves are typed as a list and drawn one segment each; the list publishes back |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 33 milestones, 106 units, 415 criteria, 1,245 rows (v19; v18 was
-32, 104, 409, 1,229); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 34 milestones, 112 units, 443 criteria, 1,339 rows (v20; v19 was
+33, 106, 415, 1,245); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
 CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
 4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5, CR26
-3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3, CR33 4/2).
+3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3, CR33 4/2, CR34 6/6/6/3/4/3).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -5526,6 +5905,9 @@ housekeeping thread waits on CR28's kept views (`KeptViews::is_ready`) and its s
 **CR33 (v19)** needs CR32 APPROVED: both edit `crates/research/src/store.rs` and `crates/infra/src/sqlite/store.rs` in the
 same worktree (CR32 rewrites research's run reads and indexes the illustrator's tables), CR32's plan check judges CR33's
 new statements, and the same guide files (`01`–`05`).
+**CR34 (v20)** needs CR33 APPROVED: LC7 (c)'s new automatic run passes CR33's `may_queue` and joins its log line, both
+edit `crates/research/src/illustrator/{actions.rs, trigger.rs}` in the same worktree, CR32's plan check judges CR34's new
+statements, and the same guide files (`01`–`04`).
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -5563,6 +5945,11 @@ real data: a restart leaves published sessions undrawn (one `illustrator.skipped
 "Changed after publishing" mark); Draw on a published session's card gives "Changed after publishing · New dimension
 drawing"; a width changed on a published drawing gives "Dimension drawing redrawn"; an unpublished session is drawn on
 its own as before.
+Then (v20, E17) `CR34_lengths_in_cm`, with the same default implementer. Its try-out is on the work Mac with its real
+data and the shop connected: the shop's fields refreshed (Extensions editable); every guide's Width, Height, Depth and
+Seat height changed to the `measurements` fields with no drawing changing; a width changed by a centimetre redrawn in
+cm; a Tables view from the extended shot with an Extensions repeated-parts line; a table with `50`, `50` drawn as two
+segments (Place points per extension if the count differs); one test product published, its Extensions reading 50, 50.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over
