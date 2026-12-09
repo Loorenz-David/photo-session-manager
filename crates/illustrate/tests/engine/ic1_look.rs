@@ -31,6 +31,8 @@ fn lines(c: &psm_illustrate::clear::Cleared, highlight: bool) -> Vec<DrawnLine> 
             flip: false,
             placement: psm_illustrate::lines::LinePlacement::Outside,
             across_height: 0.5,
+            distance: 0.0,
+            number_side: None,
         };
         DrawnLine {
             placement: place(&c.silhouette, &spec, &SpotMap::new(), None),
@@ -602,6 +604,8 @@ fn ic1_c3c_three_rows_fit_output() {
             flip: false,
             placement: psm_illustrate::lines::LinePlacement::Outside,
             across_height: 0.5,
+            distance: 0.0,
+            number_side: None,
         };
         ls.push(DrawnLine {
             placement: place(&c.silhouette, &spec, &SpotMap::new(), None),

@@ -30,6 +30,8 @@ fn lines() -> Vec<DrawnLine> {
             flip: false,
             placement: psm_illustrate::lines::LinePlacement::Outside,
             across_height: 0.5,
+            distance: 0.0,
+            number_side: None,
         };
         let placement = place(&m, &spec, &SpotMap::new(), None);
         DrawnLine {
@@ -146,6 +148,8 @@ fn id1_c12b_chest_dimension_ink_survives_lossless_webp() {
         flip: false,
         placement: psm_illustrate::lines::LinePlacement::Outside,
         across_height: 0.5,
+        distance: 0.0,
+        number_side: None,
     };
     let line = DrawnLine {
         placement: place(&cleared.silhouette, &spec, &SpotMap::new(), None),
@@ -218,6 +222,8 @@ fn id1_c12d_line_colours_do_not_recolour_drawings() {
             flip: false,
             placement: psm_illustrate::lines::LinePlacement::Outside,
             across_height: 0.5,
+            distance: 0.0,
+            number_side: None,
         };
         let line = DrawnLine {
             placement: place(&cleared.silhouette, &spec, &SpotMap::new(), None),
@@ -292,6 +298,8 @@ fn id1_c11_seat_height_line_offsets_from_silhouette_box() {
         flip: false,
         placement: psm_illustrate::lines::LinePlacement::Outside,
         across_height: 0.5,
+        distance: 0.0,
+        number_side: None,
     };
     let mut spots = SpotMap::new();
     spots.insert(
@@ -481,6 +489,8 @@ fn dimension_render(name: &str, highlighted: bool) -> (image::RgbaImage, u32, u3
             flip: false,
             placement: psm_illustrate::lines::LinePlacement::Outside,
             across_height: 0.5,
+            distance: 0.0,
+            number_side: None,
         };
         DrawnLine {
             placement: place(&cleared.silhouette, &spec, &SpotMap::new(), None),

@@ -1215,6 +1215,9 @@ mod u2 {
             placement: None,
             across_height: None,
             sum_of: Vec::new(),
+            ends: None,
+            distance: None,
+            number_side: None,
         };
         guide(&s.a)
             .set_line_set(s.set, s.side, s.dims[3], spec)

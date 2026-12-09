@@ -48,6 +48,8 @@ fn spec(rule: Rule, side: Side, placement: LinePlacement) -> LineSpec {
         flip: false,
         placement,
         across_height: 0.5,
+        distance: 0.0,
+        number_side: None,
     }
 }
 fn gap() -> Rule {

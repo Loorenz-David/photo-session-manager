@@ -21,6 +21,8 @@ fn spec(id: &str, rule: Rule, side: Side) -> LineSpec {
         flip: false,
         placement: psm_illustrate::lines::LinePlacement::Outside,
         across_height: 0.5,
+        distance: 0.0,
+        number_side: None,
     }
 }
 fn ends(p: Placement) -> Ends {

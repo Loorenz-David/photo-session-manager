@@ -80,6 +80,7 @@ impl<'de> Deserialize<'de> for SpotRef {
 #[serde(tag = "rule", rename_all = "snake_case")]
 pub enum Rule {
     Extent,
+    Example,
     Gap {
         at: f64,
         pick: GapPick,
@@ -111,7 +112,20 @@ pub struct LineSpec {
     pub placement: LinePlacement,
     #[serde(default = "half")]
     pub across_height: f64,
+    #[serde(default)]
+    pub distance: f64,
+    #[serde(default)]
+    pub number_side: Option<NumberSide>,
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NumberSide {
+    Above,
+    Below,
+    Left,
+    Right,
+}
+pub const NUMBER_GAP: f64 = 0.75;
 fn half() -> f64 {
     0.5
 }
@@ -240,10 +254,18 @@ pub fn drawn_layout(
         if angle >= 90.0 {
             angle -= 180.0;
         }
+        let mut label_at = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+        match spec.number_side {
+            Some(NumberSide::Above) => label_at.1 -= NUMBER_GAP * metrics.font,
+            Some(NumberSide::Below) => label_at.1 += NUMBER_GAP * metrics.font,
+            Some(NumberSide::Left) => label_at.0 -= NUMBER_GAP * metrics.font,
+            Some(NumberSide::Right) => label_at.0 += NUMBER_GAP * metrics.font,
+            None => {}
+        }
         return DrawnLayout {
             line: (a, b),
             extensions: Vec::new(),
-            label_at: ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0),
+            label_at,
             label_deg: angle,
         };
     }
@@ -303,6 +325,14 @@ pub fn place(mask: &Mask, spec: &LineSpec, model: &SpotMap, human: Option<NormEn
         });
     }
     let points = match &spec.rule {
+        Rule::Example => {
+            let a = model.get(&format!("example:{}:a", spec.id));
+            let b = model.get(&format!("example:{}:b", spec.id));
+            match (a, b) {
+                (Some(a), Some(b)) => (*a, *b),
+                _ => return Placement::Unplaced(Unplaced::SpotNotFound(spec.id.clone())),
+            }
+        }
         Rule::Parts { .. } => return Placement::Unplaced(Unplaced::NoOutline),
         Rule::Extent => match spec.side {
             Side::Top => ((b.x0 as f64, b.y0 as f64), (b.x1 as f64, b.y0 as f64)),
@@ -380,7 +410,7 @@ pub fn place(mask: &Mask, spec: &LineSpec, model: &SpotMap, human: Option<NormEn
     Placement::Placed(Ends {
         a: points.0,
         b: points.1,
-        origin: if matches!(spec.rule, Rule::Spots { .. }) {
+        origin: if matches!(spec.rule, Rule::Spots { .. } | Rule::Example) {
             Origin::Model
         } else {
             Origin::Rule
@@ -445,7 +475,7 @@ pub fn layout(
     outline: PxBox,
     metrics: &crate::layer::Metrics,
 ) -> LineLayout {
-    let off = metrics.base + metrics.step * spec.row as f64;
+    let off = metrics.base + metrics.step * (spec.row as f64 + spec.distance);
     let (a, b) = ends.a;
     let (c, d) = ends.b;
     let (u, v) = if spec.direction == Direction::Aligned {
@@ -483,10 +513,42 @@ pub fn layout(
     if angle >= 90.0 {
         angle -= 180.0;
     }
+    let mut label_at = ((u.0 + v.0) / 2.0, (u.1 + v.1) / 2.0);
+    match spec.number_side {
+        Some(NumberSide::Above) => label_at.1 -= NUMBER_GAP * metrics.font,
+        Some(NumberSide::Below) => label_at.1 += NUMBER_GAP * metrics.font,
+        Some(NumberSide::Left) => label_at.0 -= NUMBER_GAP * metrics.font,
+        Some(NumberSide::Right) => label_at.0 += NUMBER_GAP * metrics.font,
+        None => {}
+    }
     LineLayout {
         line: (u, v),
         extensions: [(ends.a, u), (ends.b, v)],
-        label_at: ((u.0 + v.0) / 2.0, (u.1 + v.1) / 2.0),
+        label_at,
         label_deg: angle,
     }
+}
+
+/// Inverse of the Across gap's underside-to-floor placement. Only points in an
+/// opening, with solid material at both ends, have a useful inverse height.
+pub fn across_height_of(mask: &Mask, ends: ((f64, f64), (f64, f64))) -> Option<f64> {
+    let b = mask.bbox()?;
+    let x = ((ends.0.0 + ends.1.0) * 0.5).round() as u32;
+    let y = ((ends.0.1 + ends.1.1) * 0.5).round() as u32;
+    if x >= mask.width || y >= mask.height || mask.get(x, y) {
+        return None;
+    }
+    let ay = ends.0.1.round() as u32;
+    let by = ends.1.1.round() as u32;
+    if ay != by || ay != y {
+        return None;
+    }
+    let underside = (b.y0..y)
+        .rev()
+        .find(|&r| mask.get(x, r))
+        .map_or(b.y0, |r| r + 1);
+    let floor = b.y1 as f64;
+    let span = floor - underside as f64;
+    (span > 0.0 && y as f64 > underside as f64 && (y as f64) < floor)
+        .then_some((floor - y as f64) / span)
 }

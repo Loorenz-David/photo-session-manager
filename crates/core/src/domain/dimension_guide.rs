@@ -50,6 +50,12 @@ pub struct GuideLineSpec {
     pub across_height: Option<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sum_of: Vec<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ends: Option<SetupEnds>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub distance: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub number_side: Option<NumberSide>,
 }
 
 impl<'de> Deserialize<'de> for GuideLineSpec {
@@ -68,6 +74,9 @@ impl<'de> Deserialize<'de> for GuideLineSpec {
             across_height: Option<f64>,
             #[serde(default)]
             sum_of: Vec<i64>,
+            ends: Option<SetupEnds>,
+            distance: Option<f64>,
+            number_side: Option<NumberSide>,
         }
         let raw = Raw::deserialize(deserializer)?;
         let direction = raw.direction.unwrap_or(match &raw.rule {
@@ -86,6 +95,9 @@ impl<'de> Deserialize<'de> for GuideLineSpec {
             placement: raw.placement,
             across_height: raw.across_height,
             sum_of: raw.sum_of,
+            ends: raw.ends,
+            distance: raw.distance,
+            number_side: raw.number_side,
         })
     }
 }
@@ -94,6 +106,7 @@ impl<'de> Deserialize<'de> for GuideLineSpec {
 #[serde(tag = "rule", rename_all = "snake_case")]
 pub enum LineRule {
     Extent,
+    Example,
     Gap {
         at: f64,
         pick: GapPick,
@@ -179,6 +192,32 @@ pub enum LineSide {
     Right,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SetupEnds {
+    pub a: SetupEnd,
+    pub b: SetupEnd,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SetupEnd {
+    pub x: f64,
+    pub y: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NumberSide {
+    Above,
+    Below,
+    Left,
+    Right,
+}
+
+pub const DISTANCE_MIN: f64 = -0.5;
+pub const DISTANCE_MAX: f64 = 3.0;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LineDirection {
@@ -220,9 +259,45 @@ impl GuideLineSpec {
             placement: None,
             across_height: None,
             sum_of: Vec::new(),
+            ends: None,
+            distance: None,
+            number_side: None,
         }
     }
     pub fn validate(&self) -> Result<(), String> {
+        if matches!(self.rule, LineRule::Example) && self.ends.is_none() {
+            return Err("a line drawn by example needs its two ends".into());
+        }
+        if let Some(ends) = &self.ends {
+            for end in [&ends.a, &ends.b] {
+                if !end.x.is_finite()
+                    || !end.y.is_finite()
+                    || !(0.0..=1.0).contains(&end.x)
+                    || !(0.0..=1.0).contains(&end.y)
+                {
+                    return Err("an end must lie on the drawing".into());
+                }
+            }
+        }
+        if let Some(distance) = self.distance
+            && (!distance.is_finite() || !(DISTANCE_MIN..=DISTANCE_MAX).contains(&distance))
+        {
+            return Err("the distance must be between -0.5 and 3 rows".into());
+        }
+        if let Some(number_side) = self.number_side
+            && !matches!(
+                (self.side, number_side),
+                (
+                    LineSide::Top | LineSide::Bottom,
+                    NumberSide::Above | NumberSide::Below
+                ) | (
+                    LineSide::Left | LineSide::Right,
+                    NumberSide::Left | NumberSide::Right
+                )
+            )
+        {
+            return Err("the number side does not fit the line's side".into());
+        }
         if matches!(self.rule, LineRule::Parts { total: true, .. }) {
             return Err("the total is now a sum line".into());
         }
@@ -249,6 +324,7 @@ impl GuideLineSpec {
             return Err("extent and repeated parts lines are drawn outside".into());
         }
         match &self.rule {
+            LineRule::Example => {}
             LineRule::Extent => {
                 if self.direction == LineDirection::Aligned {
                     return Err("aligned requires two named spots".into());
@@ -300,6 +376,15 @@ impl GuideLineSpec {
 
     /// LC6 (a): the spec as stored (a part name trimmed).
     pub fn trimmed(mut self) -> Self {
+        if self.distance == Some(0.0) {
+            self.distance = None;
+        }
+        if let Some(ends) = &mut self.ends {
+            for end in [&mut ends.a, &mut ends.b] {
+                end.x = (end.x * 10_000.0).round() / 10_000.0;
+                end.y = (end.y * 10_000.0).round() / 10_000.0;
+            }
+        }
         if self.placement
             == Some(if matches!(self.rule, LineRule::Gap { .. }) {
                 LinePlacement::Across
@@ -350,6 +435,68 @@ impl DimensionGuide {
             views: Vec::new(),
             lines: Vec::new(),
             references: Vec::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod va3a_tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    #[test]
+    fn va3a_c1a_example_spec_round_trips() {
+        let input = json!({"rule":"example","side":"bottom","ends":{"a":{"x":0.12345,"y":0.9,"words":"front left foot"},"b":{"x":0.88,"y":0.9}},"distance":1.5,"number_side":"above"});
+        let spec: GuideLineSpec = serde_json::from_value(input.clone()).unwrap();
+        spec.validate().unwrap();
+        let out = serde_json::to_value(spec.trimmed()).unwrap();
+        let mut expected = input;
+        expected["ends"]["a"]["x"] = json!(0.1235);
+        expected["direction"] = json!("straight");
+        expected["row"] = json!(0);
+        expected["flip"] = json!(false);
+        assert_eq!(out, expected);
+    }
+
+    #[test]
+    fn va3a_c1b_refusals() {
+        let cases = [
+            (
+                json!({"rule":"example","side":"bottom"}),
+                "a line drawn by example needs its two ends",
+            ),
+            (
+                json!({"rule":"example","side":"bottom","ends":{"a":{"x":1.2,"y":0.9},"b":{"x":0.8,"y":0.9}}}),
+                "an end must lie on the drawing",
+            ),
+            (
+                json!({"rule":"extent","side":"bottom","distance":3.5}),
+                "the distance must be between -0.5 and 3 rows",
+            ),
+            (
+                json!({"rule":"extent","side":"bottom","number_side":"left"}),
+                "the number side does not fit the line's side",
+            ),
+        ];
+        for (input, message) in cases {
+            let spec: GuideLineSpec = serde_json::from_value(input).unwrap();
+            assert_eq!(spec.validate(), Err(message.into()));
+        }
+    }
+
+    #[test]
+    fn va3a_c1c_old_specs_keep_serialized_shape() {
+        let cases: [Value; 5] = [
+            json!({"rule":"extent","side":"bottom","row":0,"direction":"straight","flip":false}),
+            json!({"rule":"gap","at":0.1,"pick":"outermost","side":"bottom","row":0,"direction":"straight","flip":false}),
+            json!({"rule":"spots","a":{"spot":"foot"},"b":"floor","side":"right","row":1,"direction":"straight","flip":false}),
+            json!({"rule":"parts","part":"extension","total":false,"side":"top","row":0,"direction":"straight","flip":false}),
+            json!({"rule":"extent","side":"bottom","row":0,"direction":"straight","flip":false,"sum_of":[1,2]}),
+        ];
+        for input in cases {
+            let spec: GuideLineSpec = serde_json::from_value(input.clone()).unwrap();
+            spec.validate().unwrap();
+            assert_eq!(serde_json::to_value(spec.trimmed()).unwrap(), input);
         }
     }
 }

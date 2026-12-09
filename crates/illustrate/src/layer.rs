@@ -92,11 +92,10 @@ pub fn canvas_margin(width: u32, height: u32, lines: &[DrawnLine]) -> u32 {
         .iter()
         .zip(stacked_rows(lines))
         .filter(|(line, _)| drawn(line) && line.spec.placement == LinePlacement::Outside)
-        .map(|(_, row)| row)
-        .max()
-        .unwrap_or(0);
+        .map(|(line, row)| row as f64 + line.spec.distance)
+        .fold(0.0, f64::max);
     (d * 0.16)
-        .max(metrics.base + metrics.step * row as f64 + d * 0.05)
+        .max(metrics.base + metrics.step * row + d * 0.05)
         .ceil() as u32
 }
 fn escape(text: &str) -> String {
@@ -191,7 +190,7 @@ pub fn line_svg(
         let ux = dx / len;
         let uy = dy / len;
         let id = escape(&line.spec.id);
-        let gap = if numbers {
+        let gap = if numbers && line.spec.number_side.is_none() {
             line.label
                 .as_ref()
                 .map(|label| {
@@ -265,6 +264,8 @@ mod tests {
                 flip: false,
                 placement: LinePlacement::Outside,
                 across_height: 0.5,
+                distance: 0.0,
+                number_side: None,
             },
             placement: Placement::Placed(crate::lines::Ends {
                 a: (0.0, 0.0),

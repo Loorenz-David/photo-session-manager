@@ -69,6 +69,8 @@ pub fn line_spec(line: &GuideLine) -> LineSpec {
         flip: false,
         placement: psm_illustrate::lines::LinePlacement::Outside,
         across_height: 0.5,
+        distance: 0.0,
+        number_side: None,
     });
     spec.placement = match line.spec.placement() {
         psm_core::domain::dimension_guide::LinePlacement::Outside => {
@@ -1065,7 +1067,29 @@ pub fn compose_view(
         &json!(lengths),
     );
     let webp = webp(&cleared.drawing, &drawn, true, shape.frame());
-    let (state, reason) = view_outcome(Some(drawing), placed, unknown_unit);
+    let (state, mut reason) = view_outcome(Some(drawing), placed, unknown_unit);
+    if state == IllustrationState::NeedsPoints {
+        if let Some((spec, _)) = placed
+            .iter()
+            .find(|(spec, placement)| matches!(spec.rule, Rule::Example) && !placement.is_placed())
+        {
+            if let Some(line) = lines.iter().find(|line| line.id.to_string() == spec.id) {
+                if let Some(dimension) = guide
+                    .dimensions
+                    .iter()
+                    .find(|dimension| dimension.id == line.dimension_id)
+                {
+                    reason = Some(format!(
+                        "Show where \"{}\" goes",
+                        dimension
+                            .label
+                            .as_deref()
+                            .unwrap_or(&dimension.attribute_key)
+                    ));
+                }
+            }
+        }
+    }
     Composed {
         state,
         reason,

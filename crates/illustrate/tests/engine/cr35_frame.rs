@@ -24,6 +24,8 @@ fn fixture(portrait: bool) -> (RgbaImage, Vec<DrawnLine>) {
             flip: false,
             placement: psm_illustrate::lines::LinePlacement::Outside,
             across_height: 0.5,
+            distance: 0.0,
+            number_side: None,
         },
         placement: Placement::Placed(Ends {
             a: (100.0, (h - 100) as f64),

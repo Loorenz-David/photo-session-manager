@@ -58,6 +58,25 @@ fn spec(placement: Option<&str>) -> GuideLineSpec {
     }
     serde_json::from_value(v).unwrap()
 }
+
+#[test]
+fn va3a_c5d_service_stores_example_spec() {
+    let (a, view, dimensions) = fx();
+    let value = json!({"rule":"example","side":"bottom","ends":{"a":{"x":0.12345,"y":0.9,"words":"front left foot"},"b":{"x":0.88,"y":0.9}},"distance":1.5,"number_side":"above"});
+    let spec: GuideLineSpec = serde_json::from_value(value.clone()).unwrap();
+    service(&a).line_set(view, dimensions[1], spec).unwrap();
+    let guide = service(&a).get("Tables").unwrap();
+    let stored = guide
+        .lines
+        .iter()
+        .find(|line| line.view_id == view && line.dimension_id == dimensions[1])
+        .unwrap();
+    let written = serde_json::to_value(&stored.spec).unwrap();
+    assert_eq!(written["rule"], "example");
+    assert_eq!(written["ends"]["a"]["x"], json!(0.1235));
+    assert_eq!(written["distance"], json!(1.5));
+    assert_eq!(written["number_side"], "above");
+}
 #[test]
 fn cr36_c7a_across_leaves_row_free() {
     let (a, v, d) = fx();
