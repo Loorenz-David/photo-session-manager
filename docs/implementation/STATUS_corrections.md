@@ -288,3 +288,8 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
 - **CR27_page_view:** stopped mid-run. U1 (c384023a) and U2 (05779530) are `CHECKPOINT (not approved)` commits; the implementer (Opus fallback, Codex out of usage) was in its closing (guide/handoff) when stopped; no review yet. Resume: `tools/pipeline/run_phase.sh phase CR27_page_view` (the implementer continues from the checkpoints), then relay both narratives.
 - **E14 (book 11 rule 7, three amendments; changelog E14):** CR28_screens_open_at_once planned (984b80d1, unchanged). CR29 must be re-planned with CR30/CR31: run `claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_e14_plan_r4.md` (r3 and r4 were stopped before writing anything). Then CR28 → CR29 → CR30 → CR31.
 - After all: push `feature/corrections-e13`, PR to main, signed release zip (release.sh; step 4 workaround).
+
+### Done overnight (2026-12-09 ~02:10)
+- Resumed after the pause: CR27 APPROVED (4fa8730b); CR28 implement r1 BLOCKED on C11(a)'s bound under a held store → orchestrator amended the row (bound dropped; pairing check from memory → `backlog_corrections/CR28_…`), RESUME=1 → APPROVED (r2); CR29 APPROVED; CR30 re-review r2 MUST (test-only race CR30-R2-B4) → FIX2_AUTHORISED → APPROVED (r3); CR31 APPROVED (3ab1dcc4).
+- All seven E13/E14 milestones approved. Branch pushed; **PR #39** to main (not merged; waits for the owner). Signed release built for the work Mac (see the zip on the Desktop).
+- Narratives of IC4 and CR27 relayed in the conversation; CR28–CR31 relayed in the morning report.
