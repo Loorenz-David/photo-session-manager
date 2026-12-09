@@ -431,3 +431,5 @@ also written under the picked spelling): sound; it stops a regression against r1
   - File: `apps/desktop/src/components/photo/__tests__/cr15_quick_readers.test.tsx`.
   - Done when: the test passes in at least 3 consecutive full `npm test` runs.
 **Notes** → `backlog_corrections/CR30_window_reads_one_client.md` (3 more).
+
+FIX2_AUTHORISED: orchestrator 2026-12-09 — CR30-R2-B4 is test-only (cr15_quick_readers c2b waits for the image instead of asserting at once, as the re-review r2 correction says; file `apps/desktop/src/components/photo/__tests__/cr15_quick_readers.test.tsx` only); done when the file passes alone and c2b passes in 3 consecutive full `npm test` runs. Product unchanged.
