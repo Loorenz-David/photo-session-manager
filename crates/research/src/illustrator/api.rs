@@ -7,7 +7,10 @@ use std::path::PathBuf;
 use psm_core::Result;
 use serde::{Deserialize, Serialize};
 
-use super::{config::IllustratorSettings, setup::ExampleSourceOption};
+use super::{
+    config::IllustratorSettings,
+    setup::{ExampleLine, ExampleOutline, ExampleSourceOption, RuleDraft},
+};
 use psm_core::domain::dimension_guide::ViewExample;
 
 /// One card of the strip (IS1): one per guide view of the session's item type, guide order.
@@ -105,6 +108,24 @@ pub struct StyleExample {
 }
 
 pub trait IllustratorApi: Send + Sync {
+    fn example_outline(&self, view_id: i64) -> Result<Option<ExampleOutline>>;
+    fn lines_on_example(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<ExampleLine>>;
+    fn rule_for(
+        &self,
+        view_id: i64,
+        draft: &RuleDraft,
+    ) -> Result<psm_core::domain::dimension_guide::GuideLineSpec>;
+    fn sample_values(
+        &self,
+        item_type: &str,
+    ) -> Result<std::collections::BTreeMap<String, serde_json::Value>>;
+    fn published_labels(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<(String, String)>>;
+    fn example_render(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        highlight: Option<i64>,
+    ) -> Result<PathBuf>;
     fn example_get(&self, view_id: i64, container_id: i64) -> Result<Option<ViewExample>>;
     fn example_sources(
         &self,

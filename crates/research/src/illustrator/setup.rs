@@ -2,7 +2,12 @@
 //! begin records `generating`, while finish runs on a worker and records its result.
 use std::path::PathBuf;
 
+use super::place;
 use image::{ImageEncoder, imageops::FilterType};
+use psm_core::domain::dimension_guide::{
+    DimensionGuide, GapPick, GuideLineSpec, LinePlacement, LineRule, LineSide, SetupEnd, SetupEnds,
+};
+use psm_core::ports::store::Store;
 use psm_core::{
     Error, Result,
     domain::dimension_guide::{ExampleSource, ExampleState, ViewExample},
@@ -12,10 +17,160 @@ use psm_illustrate::{
     clear::clear_white,
     ports::{CHECK_INSTRUCTION, CheckAnswer, style_prompt},
 };
+use psm_illustrate::{
+    lines::{self, Placement},
+    mask::Mask,
+    spots::SpotMap,
+};
 use psm_infra::sqlite::guide;
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExampleOutline {
+    pub width: u32,
+    pub height: u32,
+    pub rows: Vec<Vec<[u32; 2]>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExampleLine {
+    pub line_id: i64,
+    pub dimension_id: i64,
+    pub name: String,
+    pub rule: LineRule,
+    pub kind: String,
+    pub ends: Option<SetupEnds>,
+    pub origin: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RuleDraft {
+    pub a: SetupEnd,
+    pub b: SetupEnd,
+    pub kind: String,
+    pub placement: LinePlacement,
+    pub side: LineSide,
+    pub part: Option<String>,
+    pub dimension_name: Option<String>,
+}
+
+fn end(x: f64, y: f64) -> SetupEnd {
+    SetupEnd { x, y, words: None }
+}
+fn near(a: (f64, f64), b: (f64, f64), t: f64) -> bool {
+    (a.0 - b.0).hypot(a.1 - b.1) <= t
+}
+fn matches_ends(a: (f64, f64), b: (f64, f64), p: (f64, f64), q: (f64, f64), t: f64) -> bool {
+    (near(a, p, t) && near(b, q, t)) || (near(a, q, t) && near(b, p, t))
+}
+
+/// A deterministic choice from the example's silhouette and the owner's drawn ends.
+pub fn rule_for(mask: &Mask, draft: &RuleDraft) -> GuideLineSpec {
+    let mut spec = GuideLineSpec::extent(draft.side);
+    spec.ends = Some(SetupEnds {
+        a: draft.a.clone(),
+        b: draft.b.clone(),
+    });
+    if draft.kind == "repeat" {
+        spec.rule = LineRule::Parts {
+            part: draft
+                .part
+                .clone()
+                .or_else(|| draft.dimension_name.clone())
+                .unwrap_or_default(),
+            total: false,
+        };
+        spec.placement = Some(LinePlacement::Outside);
+        return spec.trimmed();
+    }
+    let Some(bbox) = mask.bbox() else {
+        spec.rule = LineRule::Example;
+        return spec.trimmed();
+    };
+    let p = (
+        draft.a.x * mask.width as f64,
+        draft.a.y * mask.height as f64,
+    );
+    let q = (
+        draft.b.x * mask.width as f64,
+        draft.b.y * mask.height as f64,
+    );
+    let t = 0.02 * (bbox.x1 - bbox.x0).max(bbox.y1 - bbox.y0) as f64;
+    let horizontal = (q.0 - p.0).abs() >= (q.1 - p.1).abs();
+    if horizontal && draft.placement == LinePlacement::Outside {
+        for y in [bbox.y0, bbox.y1] {
+            if matches_ends(
+                p,
+                q,
+                (bbox.x0 as f64, y as f64),
+                (bbox.x1 as f64, y as f64),
+                t,
+            ) {
+                return spec.trimmed();
+            }
+        }
+    } else if !horizontal && draft.placement == LinePlacement::Outside {
+        for x in [bbox.x0, bbox.x1] {
+            if matches_ends(
+                p,
+                q,
+                (x as f64, bbox.y0 as f64),
+                (x as f64, bbox.y1 as f64),
+                t,
+            ) {
+                return spec.trimmed();
+            }
+        }
+    }
+    if horizontal {
+        let y = (p.1 + q.1) / 2.0;
+        let at = ((bbox.y1 as f64 - y) / (bbox.y1 - bbox.y0).max(1) as f64).clamp(0.01, 0.99);
+        let row = (bbox.y1 as f64 - at * (bbox.y1 - bbox.y0) as f64).round() as u32;
+        let mut runs = Vec::<(u32, u32)>::new();
+        let mut start = None;
+        for x in bbox.x0..=bbox.x1 + 1 {
+            let solid = x <= bbox.x1 && mask.get(x, row);
+            match (solid, start) {
+                (true, None) => start = Some(x),
+                (false, Some(a)) => {
+                    runs.push((a, x - 1));
+                    start = None
+                }
+                _ => {}
+            }
+        }
+        if runs.len() >= 2 {
+            let mut candidates = vec![GapPick::Outermost, GapPick::Widest];
+            candidates.extend((1..runs.len()).map(|n| GapPick::Nth(n as u32)));
+            for pick in candidates {
+                let mut candidate = spec.clone();
+                candidate.rule = LineRule::Gap { at, pick };
+                let engine = serde_json::to_value(&candidate).ok().and_then(|mut v| {
+                    v.as_object_mut()?.insert("id".into(), json!("draft"));
+                    serde_json::from_value::<lines::LineSpec>(v).ok()
+                });
+                if let Some(engine) = engine {
+                    if let Placement::Placed(ends) =
+                        lines::place(mask, &engine, &SpotMap::new(), None)
+                    {
+                        if matches_ends(p, q, ends.a, ends.b, t) {
+                            candidate.placement = Some(draft.placement);
+                            if draft.placement == LinePlacement::Across {
+                                candidate.across_height = lines::across_height_of(mask, (p, q));
+                            }
+                            return candidate.trimmed();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    spec.rule = LineRule::Example;
+    spec.placement = Some(draft.placement);
+    spec.trimmed()
+}
 
 use super::{
     files::{GuideFiles, IllustrationFiles},
@@ -57,6 +212,357 @@ fn png(image: &image::RgbaImage) -> Result<Vec<u8>> {
 }
 
 impl ResearchService {
+    fn example_drawing(&self, view_id: i64, container_id: i64) -> Result<Option<image::RgbaImage>> {
+        let Some(row) = self.example_get(view_id, container_id)? else {
+            return Ok(None);
+        };
+        if row.state != ExampleState::Ready {
+            return Ok(None);
+        }
+        let sha = row
+            .drawing_sha
+            .ok_or_else(|| data("ready example has no drawing"))?;
+        Ok(Some(
+            image::open(GuideFiles::new(&self.data_dir).png_path(&sha))
+                .map_err(data)?
+                .to_rgba8(),
+        ))
+    }
+
+    fn example_guide(&self, view_id: i64, set_id: Option<i64>) -> Result<DimensionGuide> {
+        let item_type = self
+            .store
+            .dimension_guide_owner(
+                psm_core::domain::dimension_guide::GuideEntity::View,
+                view_id,
+            )?
+            .ok_or_else(|| Error::NotFound(format!("view {view_id}")))?;
+        if let Some(set_id) = set_id {
+            Ok(
+                psm_core::services::dimension_guide::DimensionGuideService::new(
+                    self.store.as_ref(),
+                )
+                .set_get(&item_type, set_id)?
+                .guide,
+            )
+        } else {
+            self.store.dimension_guide_get(&item_type)
+        }
+    }
+
+    fn example_view_mask(&self, view_id: i64) -> Result<Option<Mask>> {
+        let guide = self.example_guide(view_id, None)?;
+        let shot = guide
+            .views
+            .iter()
+            .find(|v| v.id == view_id)
+            .and_then(|v| v.container_id);
+        let Some(shot) = shot else { return Ok(None) };
+        Ok(self
+            .example_drawing(view_id, shot)?
+            .map(|image| Mask::from_alpha(&image)))
+    }
+
+    pub fn example_outline(&self, view_id: i64) -> Result<Option<ExampleOutline>> {
+        let Some(mask) = self.example_view_mask(view_id)? else {
+            return Ok(None);
+        };
+        let edge = mask.width.max(mask.height).max(1);
+        let width = (512.0 * mask.width as f64 / edge as f64).round().max(1.0) as u32;
+        let height = (512.0 * mask.height as f64 / edge as f64).round().max(1.0) as u32;
+        let mask = mask.resized(width, height);
+        let mut rows = Vec::new();
+        for y in 0..height {
+            let mut spans = Vec::new();
+            let mut start = None;
+            for x in 0..=width {
+                let solid = x < width && mask.get(x, y);
+                match (solid, start) {
+                    (true, None) => start = Some(x),
+                    (false, Some(a)) => {
+                        spans.push([a, x - 1]);
+                        start = None
+                    }
+                    _ => {}
+                }
+            }
+            rows.push(spans);
+        }
+        Ok(Some(ExampleOutline {
+            width,
+            height,
+            rows,
+        }))
+    }
+
+    pub fn lines_on_example(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<ExampleLine>> {
+        let guide = self.example_guide(view_id, set_id)?;
+        let lines = place::view_lines(&guide, view_id);
+        let view = guide
+            .views
+            .iter()
+            .find(|v| v.id == view_id)
+            .ok_or_else(|| Error::NotFound(format!("view {view_id}")))?;
+        let example = if let Some(shot) = view.container_id {
+            self.example_get(view_id, shot)?
+        } else {
+            None
+        };
+        let mask = if example
+            .as_ref()
+            .is_some_and(|e| e.state == ExampleState::Ready)
+        {
+            self.example_view_mask(view_id)?
+        } else {
+            None
+        };
+        let reference = guide.references.iter().find(|r| r.view_id == view_id);
+        let reference_placed = if example
+            .as_ref()
+            .is_some_and(|e| e.source == Some(ExampleSource::Reference))
+        {
+            reference.map(|r| place::placements_from_geometry(&r.geometry, &lines))
+        } else {
+            None
+        };
+        let mut out = Vec::new();
+        for (index, line) in lines.iter().enumerate() {
+            let (ends, origin) = if mask.is_none() {
+                (None, "none")
+            } else if let Some(ends) = &line.spec.ends {
+                (Some(ends.clone()), "stored")
+            } else if let Some(mask) = &mask {
+                let spec = place::line_spec(line);
+                match lines::place(mask, &spec, &SpotMap::new(), None) {
+                    Placement::Placed(ends)
+                        if !matches!(
+                            line.spec.rule,
+                            LineRule::Spots { .. } | LineRule::Example | LineRule::Parts { .. }
+                        ) =>
+                    {
+                        (
+                            Some(SetupEnds {
+                                a: end(ends.a.0 / mask.width as f64, ends.a.1 / mask.height as f64),
+                                b: end(ends.b.0 / mask.width as f64, ends.b.1 / mask.height as f64),
+                            }),
+                            "rule",
+                        )
+                    }
+                    _ => {
+                        let reference = reference_placed.as_ref().and_then(|r| r.get(index));
+                        if let Some((_, place::Placed::One(Placement::Placed(ends)))) = reference {
+                            (
+                                Some(SetupEnds {
+                                    a: end(
+                                        ends.a.0 / mask.width as f64,
+                                        ends.a.1 / mask.height as f64,
+                                    ),
+                                    b: end(
+                                        ends.b.0 / mask.width as f64,
+                                        ends.b.1 / mask.height as f64,
+                                    ),
+                                }),
+                                "reference",
+                            )
+                        } else {
+                            (None, "none")
+                        }
+                    }
+                }
+            } else {
+                (None, "none")
+            };
+            let name = if line.spec.is_sum() {
+                place::sum_name(&guide, line, &Default::default())
+            } else {
+                place::dimension_name(&guide, line.dimension_id, &Default::default())
+            };
+            out.push(ExampleLine {
+                line_id: line.id,
+                dimension_id: line.dimension_id,
+                name,
+                rule: line.spec.rule.clone(),
+                kind: if matches!(line.spec.rule, LineRule::Parts { .. }) {
+                    "repeat"
+                } else {
+                    "single"
+                }
+                .into(),
+                ends,
+                origin: origin.into(),
+            });
+        }
+        Ok(out)
+    }
+
+    pub fn rule_for(&self, view_id: i64, draft: &RuleDraft) -> Result<GuideLineSpec> {
+        let mask = self
+            .example_view_mask(view_id)?
+            .ok_or_else(|| Error::NotFound("ready example".into()))?;
+        Ok(rule_for(&mask, draft))
+    }
+
+    pub fn sample_values(
+        &self,
+        item_type: &str,
+    ) -> Result<std::collections::BTreeMap<String, serde_json::Value>> {
+        let guide = self.store.dimension_guide_get(item_type)?;
+        self.store.research_transaction(|tx| {
+            let mut values=std::collections::BTreeMap::new();
+            for dimension in &guide.dimensions {
+                let mut stmt=tx.conn().prepare("SELECT DISTINCT s.item_id FROM sessions s JOIN items i ON i.id=s.item_id JOIN attribute_values v ON v.item_id=i.id AND v.key=?2 WHERE i.item_type=?1 AND v.valid=1 AND (v.ai_status IS NULL OR v.ai_status<>'cleared') ORDER BY s.created_at DESC,s.id DESC").map_err(data)?;
+                let ids=stmt.query_map(params![item_type,dimension.attribute_key],|r|r.get::<_,i64>(0)).map_err(data)?
+                    .collect::<rusqlite::Result<Vec<_>>>().map_err(data)?;
+                for id in ids {
+                    if let Some(value)=place::values_now(tx,id,std::slice::from_ref(&dimension.attribute_key))?.remove(&dimension.attribute_key) {
+                        values.insert(dimension.attribute_key.clone(),value);break;
+                    }
+                }
+            }
+            Ok(values)
+        })
+    }
+
+    fn published(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<
+        Vec<(
+            psm_core::domain::dimension_guide::GuideLine,
+            ExampleLine,
+            Vec<String>,
+        )>,
+    > {
+        let guide = self.example_guide(view_id, set_id)?;
+        let values = self.sample_values(&guide.item_type)?;
+        let on = self.lines_on_example(view_id, set_id)?;
+        let mut out = Vec::new();
+        for line in place::view_lines(&guide, view_id) {
+            let Some(example) = on.iter().find(|e| e.line_id == line.id) else {
+                continue;
+            };
+            if example.ends.is_none() {
+                continue;
+            }
+            let format_value = |id: i64| -> Option<Vec<String>> {
+                let dimension = guide.dimensions.iter().find(|d| d.id == id)?;
+                let value = values.get(&dimension.attribute_key)?;
+                let nums = psm_core::mechanisms::lengths::entries_cm(value);
+                if !nums.is_empty() {
+                    return Some(nums.into_iter().map(|n| format!("{} cm", n)).collect());
+                }
+                let raw = value["value"].as_str()?.parse::<f64>().ok()?;
+                let amount = match value["unit"].as_str()? {
+                    "cm" | "CENTIMETERS" => raw,
+                    "mm" | "MILLIMETERS" => raw / 10.0,
+                    "m" | "METERS" => raw * 100.0,
+                    "INCHES" => raw * 2.54,
+                    _ => return None,
+                };
+                Some(vec![format!("{} cm", amount)])
+            };
+            let labels = if line.spec.is_sum() {
+                let parts: Option<Vec<_>> = line
+                    .spec
+                    .sum_of
+                    .iter()
+                    .map(|id| format_value(*id))
+                    .collect();
+                parts
+                    .and_then(|parts| {
+                        let mut sum = 0.0;
+                        for part in parts.into_iter().flatten() {
+                            sum += part.trim_end_matches(" cm").parse::<f64>().ok()?;
+                        }
+                        Some(vec![format!("{} cm", sum)])
+                    })
+                    .unwrap_or_else(|| vec![example.name.clone()])
+            } else {
+                format_value(line.dimension_id).unwrap_or_else(|| vec![example.name.clone()])
+            };
+            out.push((line, example.clone(), labels));
+        }
+        Ok(out)
+    }
+
+    pub fn published_labels(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<Vec<(String, String)>> {
+        Ok(self
+            .published(view_id, set_id)?
+            .into_iter()
+            .flat_map(|(_, example, labels)| {
+                labels
+                    .into_iter()
+                    .map(move |label| (example.name.clone(), label))
+            })
+            .collect())
+    }
+
+    pub fn example_render(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        highlight: Option<i64>,
+    ) -> Result<PathBuf> {
+        use psm_illustrate::{
+            compose::{ComposeOptions, compose},
+            layer::DrawnLine,
+            lines::{Ends, Origin},
+        };
+        let guide = self.example_guide(view_id, set_id)?;
+        let shot = guide
+            .views
+            .iter()
+            .find(|v| v.id == view_id)
+            .and_then(|v| v.container_id)
+            .ok_or_else(|| Error::NotFound("view shot".into()))?;
+        let image = self
+            .example_drawing(view_id, shot)?
+            .ok_or_else(|| Error::NotFound("ready example".into()))?;
+        let mut drawn = Vec::new();
+        for (line, example, labels) in self.published(view_id, set_id)? {
+            let Some(norm) = example.ends else { continue };
+            for label in labels {
+                let spec = place::line_spec(&line);
+                drawn.push(DrawnLine {
+                    spec,
+                    placement: Placement::Placed(Ends {
+                        a: (
+                            norm.a.x * image.width() as f64,
+                            norm.a.y * image.height() as f64,
+                        ),
+                        b: (
+                            norm.b.x * image.width() as f64,
+                            norm.b.y * image.height() as f64,
+                        ),
+                        origin: Origin::Human,
+                    }),
+                    label: Some(label),
+                    highlight: highlight == Some(line.id),
+                    group: if matches!(line.spec.rule, LineRule::Parts { .. }) {
+                        Some(line.id.to_string())
+                    } else {
+                        None
+                    },
+                    total: false,
+                });
+            }
+        }
+        let rendered = compose(&image, &drawn, ComposeOptions::default());
+        let bytes = png(&rendered)?;
+        let sha = crate::files::sha256_hex(&bytes);
+        let folder = self.data_dir.join("illustrations").join("render");
+        std::fs::create_dir_all(&folder).map_err(data)?;
+        let path = folder.join(format!("{sha}.png"));
+        if !path.exists() {
+            std::fs::write(&path, bytes).map_err(data)?;
+        }
+        Ok(path)
+    }
     pub fn example_get(&self, view_id: i64, container_id: i64) -> Result<Option<ViewExample>> {
         self.store
             .research_transaction(|tx| guide::view_example_get(tx.conn(), view_id, container_id))

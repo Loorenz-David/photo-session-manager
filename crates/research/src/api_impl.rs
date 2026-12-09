@@ -332,6 +332,43 @@ impl crate::writer::api::WriterApi for ResearchService {
 
 /// ID2: the illustrator's surface, on the same service (master plan illustrator §4.3).
 impl crate::illustrator::api::IllustratorApi for ResearchService {
+    fn example_outline(
+        &self,
+        view_id: i64,
+    ) -> Result<Option<crate::illustrator::setup::ExampleOutline>> {
+        ResearchService::example_outline(self, view_id)
+    }
+    fn lines_on_example(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<Vec<crate::illustrator::setup::ExampleLine>> {
+        ResearchService::lines_on_example(self, view_id, set_id)
+    }
+    fn rule_for(
+        &self,
+        view_id: i64,
+        draft: &crate::illustrator::setup::RuleDraft,
+    ) -> Result<psm_core::domain::dimension_guide::GuideLineSpec> {
+        ResearchService::rule_for(self, view_id, draft)
+    }
+    fn sample_values(
+        &self,
+        item_type: &str,
+    ) -> Result<std::collections::BTreeMap<String, serde_json::Value>> {
+        ResearchService::sample_values(self, item_type)
+    }
+    fn published_labels(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<(String, String)>> {
+        ResearchService::published_labels(self, view_id, set_id)
+    }
+    fn example_render(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        highlight: Option<i64>,
+    ) -> Result<std::path::PathBuf> {
+        ResearchService::example_render(self, view_id, set_id, highlight)
+    }
     fn example_get(
         &self,
         view_id: i64,
