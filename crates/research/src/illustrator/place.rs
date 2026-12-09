@@ -1068,27 +1068,23 @@ pub fn compose_view(
     );
     let webp = webp(&cleared.drawing, &drawn, true, shape.frame());
     let (state, mut reason) = view_outcome(Some(drawing), placed, unknown_unit);
-    if state == IllustrationState::NeedsPoints {
-        if let Some((spec, _)) = placed
+    if state == IllustrationState::NeedsPoints
+        && let Some((spec, _)) = placed
             .iter()
             .find(|(spec, placement)| matches!(spec.rule, Rule::Example) && !placement.is_placed())
-        {
-            if let Some(line) = lines.iter().find(|line| line.id.to_string() == spec.id) {
-                if let Some(dimension) = guide
-                    .dimensions
-                    .iter()
-                    .find(|dimension| dimension.id == line.dimension_id)
-                {
-                    reason = Some(format!(
-                        "Show where \"{}\" goes",
-                        dimension
-                            .label
-                            .as_deref()
-                            .unwrap_or(&dimension.attribute_key)
-                    ));
-                }
-            }
-        }
+        && let Some(line) = lines.iter().find(|line| line.id.to_string() == spec.id)
+        && let Some(dimension) = guide
+            .dimensions
+            .iter()
+            .find(|dimension| dimension.id == line.dimension_id)
+    {
+        reason = Some(format!(
+            "Show where \"{}\" goes",
+            dimension
+                .label
+                .as_deref()
+                .unwrap_or(&dimension.attribute_key)
+        ));
     }
     Composed {
         state,

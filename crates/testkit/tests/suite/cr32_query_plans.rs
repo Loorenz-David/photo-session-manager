@@ -147,6 +147,14 @@ pub const SETTLED: &[(&str, &str)] = &[
         "the dimension guides set up per type",
     ),
     (
+        "dimension_view_examples",
+        "one example drawing per view and shot set up per type (VA3a)",
+    ),
+    (
+        "dimension_line_drafts",
+        "lines being drawn on the views set up per type, gone once confirmed (VA3a)",
+    ),
+    (
         "quick_pictures",
         "QP6 removes each row at its preview, or within 24 h: at most a day's shots",
     ),
@@ -289,7 +297,7 @@ pub const ALLOWED: &[(&str, &str, AllowKind, &str)] = &[
     ),
     (
         "crates/research/src/store.rs",
-        "FROM research_runs WHERE trigger NOT IN ('browse','look','write','illustrate') ORDER BY id",
+        "FROM research_runs WHERE trigger NOT IN ('browse','look','write','illustrate','setup') ORDER BY id",
         AllowKind::Report,
         "Every research run (runs(None)): only the research tool's export asks it; every app path names a session",
     ),

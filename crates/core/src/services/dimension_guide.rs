@@ -65,14 +65,13 @@ impl<'a> DimensionGuideService<'a> {
                 return Err(Error::NotFound("dimension".into()));
             }
         }
-        if let Some(id) = new.line_id {
-            if !guide
+        if let Some(id) = new.line_id
+            && !guide
                 .lines
                 .iter()
                 .any(|l| l.id == id && l.view_id == new.view_id)
-            {
-                return Err(Error::NotFound("line".into()));
-            }
+        {
+            return Err(Error::NotFound("line".into()));
         }
         Self::draft_end(&new.a)?;
         Self::draft_end(&new.b)?;
@@ -138,10 +137,10 @@ impl<'a> DimensionGuideService<'a> {
             }
             d.b = value;
         }
-        if let Some(value) = patch.state {
-            if value == DraftState::Unplaced {
-                d.state = value;
-            }
+        if let Some(value) = patch.state
+            && value == DraftState::Unplaced
+        {
+            d.state = value;
         }
         if let Some(value) = patch.part {
             d.part = value;
@@ -190,29 +189,28 @@ impl<'a> DimensionGuideService<'a> {
                 existing.map(|l| &l.spec),
             )?;
         }
-        if let Some(line_id) = draft.line_id {
-            if !guide
+        if let Some(line_id) = draft.line_id
+            && !guide
                 .lines
                 .iter()
                 .any(|l| l.id == line_id && l.view_id == draft.view_id)
-            {
-                return Err(Error::NotFound("line".into()));
-            }
+        {
+            return Err(Error::NotFound("line".into()));
         }
-        if spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside {
-            if let Some(taken) = guide.lines.iter().find(|l| {
+        if spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside
+            && let Some(taken) = guide.lines.iter().find(|l| {
                 l.view_id == draft.view_id
                     && Some(l.id) != draft.line_id
                     && l.spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside
                     && l.spec.side == spec.side
                     && l.spec.row == spec.row
-            }) {
-                return Err(Error::LinePlaceTaken {
-                    side: format!("{:?}", spec.side).to_lowercase(),
-                    row: spec.row,
-                    line_id: taken.id,
-                });
-            }
+            })
+        {
+            return Err(Error::LinePlaceTaken {
+                side: format!("{:?}", spec.side).to_lowercase(),
+                row: spec.row,
+                line_id: taken.id,
+            });
         }
         let line_id = self.store.guide_draft_commit(&draft, &spec)?;
         let (guide, set_view) = if let Some(set_id) = draft.set_id {

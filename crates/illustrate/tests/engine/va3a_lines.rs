@@ -160,7 +160,7 @@ fn table() -> Mask {
     let mut m = Mask::new(1000, 500);
     for y in 0..500 {
         for x in 0..1000 {
-            if y < 100 || x < 50 || x >= 950 {
+            if y < 100 || !(50..950).contains(&x) {
                 m.set(x, y, true);
             }
         }

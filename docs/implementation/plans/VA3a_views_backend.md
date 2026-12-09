@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # VA3a — The Views backend (book `08E` VA-D7, VA-D9, VA-D12, VA-D14, VA-D19, MC-VA1, MC-VA4; §5 step 3, backend)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-09, codex gpt-6-sol U1–U3 and most of U4, then claude opus (Codex out of usage) finished U4 and the closing gate: 21 criteria / 56 rows, each with its test; closing gate green: workspace 1,666 + suite 2,313 Rust tests, clippy, fmt, typecheck, 283 UI files / 2,036 tests)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -349,3 +349,52 @@ Nothing new is on screen after this milestone (the old views editor still works)
 (The Views page that uses this backend is VA3b; its try-out makes the first example drawing, about 3¢.)
 
 ## Review log
+
+### 2026-12-09 — implement r1 (codex gpt-6-sol U1–U3 and most of U4; claude opus finished U4 and closed)
+**Built.** U1 (`78c6f70f`): `ends`, `distance`, `number_side` and `{"rule":"example"}` in the core spec (read, validated
+with §4.9's texts, trimmed); the engine offsets a line by `distance` rows, moves its number by `NUMBER_GAP × font`, places
+`Rule::Example` from the `SpotMap` keys `example:<id>:a|b` (human ends win), `across_height_of`; research's `line_spec`
+hands the keys over and an example line on a piece waits for points (`Show where "<name>" goes`). U2 (`f68a985d`):
+`EditSource::{Photo, File}` and the gateway's `{"file": …}` record (no outbound row); `RunTrigger::Setup`, `Stage::Setup`,
+`Stage::Example`; `ensure_view_setup_tables`; `generating` → `failed`/`interrupted` at open; `example_get`,
+`example_sources`, `example_use`, `example_begin`/`example_finish` (greyscale ≤ 1536, one style call, one check, no retry),
+the `view_setup.example` log line. U3 (`0209cef8`): `example_outline`, `lines_on_example`, `rule_for`, `sample_values`,
+`published_labels`, `example_render`. U4 (`12588264`): `LineDraft` and friends, the drafts store and service
+(`drafts`, `draft_add`, `draft_update`, `draft_remove`, `draft_confirm`, `line_move`), the DR.8 cascades, the 13 `view_*`
+commands and DTOs, bindings, `services/viewSetup.ts`, `qk.view*` keys, `reads.view*`, the read-guard classes, the bridge's
+invalidations, the guide pages. Closing fixes in the close commit (below).
+
+**Assumptions** (the smallest option; the U1–U3 session's own notes were not kept: its log was overwritten when the runner
+switched implementers, so the ones below are those visible in the code):
+- `IllustratorApi` keeps U3's `example_outline(view)` (the view's own shot) and gains `example_outline_for(view, shot)`,
+  which `view_example_outline(view_id, container_id)` calls; `lines_on_example` reads the example of the view's own shot.
+- `GuideExampleChanged` is emitted by the commands (EX.5: `view_example_make` once `example_finish` has ended, or at once
+  when `begin` refused; `view_example_use` after the reuse), not by research, so it is heard once.
+- `draft_confirm` validates in the service against the effective guide (measurement in it, `DimensionAlreadyInView`,
+  the field's allowed rules, the Outside place taken → `LinePlaceTaken`, sum members ordered) and writes the line and
+  deletes the draft in one SQLite transaction (`guide.rs::draft_commit`). It refuses a taken Outside place instead of
+  moving the line to the next free row as `line_set` does for an Across → Outside change. A revision whose measurement
+  changed deletes the old line with its set changes, as `replace` does.
+- `view_line_move` recomputes the spec by `rule_for` from the moved ends and keeps the line's `row`, `sum_of`,
+  `distance` and `number_side`.
+- `draft_update` ignores a `state` other than `unplaced` (DR.3); in `DraftPatchDto` a present `null` clears
+  `dimension_id` / `part`, an absent key keeps them.
+- DTO fields are snake_case like the app's other DTOs (`ExampleSourceDto`, `NewDraftDto`, `DraftPatchDto` included).
+- The bridge, on `guide_example_changed`, also invalidates `qk.viewOutline(view, shot)` and `qk.viewLines(view, *)` (both
+  read the example) beside §4.6's keys.
+- The rows of U2 (C6–C11) are tested on the research harness (`crates/research/tests/engine/va3a_example.rs`); no
+  `crates/testkit/tests/suite/illustrator/va3a_examples.rs` was needed.
+
+**Deviations.**
+- `crates/testkit/tests/suite/cr32_query_plans.rs` (not declared): `dimension_view_examples` and `dimension_line_drafts`
+  added to `SETTLED` (set up per type), and the `research_runs` `ALLOWED` entry's text follows U2's `'setup'` exclusion.
+  The query-plan check failed only because of the declared new tables and U2's runs list. `example_sources`' pieces query
+  now starts from `dimension_guide_views` (`CROSS JOIN illustrations` on `illustrations_view`) instead of scanning
+  `illustrations`.
+- Clippy fixes in files of U1–U3 (`research/illustrator/{place.rs, setup.rs}`, `infra/sqlite/guide.rs` a row type alias,
+  `illustrate/tests/engine/va3a_lines.rs`) and U4 (`core/services/dimension_guide.rs`): collapsible `if`s and one range
+  check, the same logic.
+- Compiler-required by the new `Stage` variants: `research/src/rules/cost.rs`, `adapters/openai/schema.rs` (U2); the
+  research runs lists skip `setup` runs (`research/src/store.rs`).
+- Closing gate: `cargo test --workspace` ran as `cargo test --workspace --exclude psm-testkit`, then `cargo test -p
+  psm-testkit`, one after the other: the session's command limit is 10 minutes per command. Together they run the same tests.

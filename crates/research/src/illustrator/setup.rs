@@ -150,18 +150,16 @@ pub fn rule_for(mask: &Mask, draft: &RuleDraft) -> GuideLineSpec {
                     v.as_object_mut()?.insert("id".into(), json!("draft"));
                     serde_json::from_value::<lines::LineSpec>(v).ok()
                 });
-                if let Some(engine) = engine {
-                    if let Placement::Placed(ends) =
+                if let Some(engine) = engine
+                    && let Placement::Placed(ends) =
                         lines::place(mask, &engine, &SpotMap::new(), None)
-                    {
-                        if matches_ends(p, q, ends.a, ends.b, t) {
-                            candidate.placement = Some(draft.placement);
-                            if draft.placement == LinePlacement::Across {
-                                candidate.across_height = lines::across_height_of(mask, (p, q));
-                            }
-                            return candidate.trimmed();
-                        }
+                    && matches_ends(p, q, ends.a, ends.b, t)
+                {
+                    candidate.placement = Some(draft.placement);
+                    if draft.placement == LinePlacement::Across {
+                        candidate.across_height = lines::across_height_of(mask, (p, q));
                     }
+                    return candidate.trimmed();
                 }
             }
         }
@@ -835,7 +833,7 @@ impl ResearchService {
             }
         }
         let pieces: Vec<(i64,String)> = self.store.research_transaction(|tx| {
-            let mut stmt = tx.conn().prepare("SELECT x.id,x.sku FROM (SELECT i.id, it.sku, i.changed_at, i.session_id, ROW_NUMBER() OVER (PARTITION BY i.session_id ORDER BY i.changed_at DESC,i.id DESC) AS rn FROM illustrations i JOIN dimension_guide_views v ON v.id=i.view_id JOIN items it ON it.id=i.item_id JOIN illustration_drawings d ON d.id=i.drawing_id WHERE it.item_type=?1 AND v.container_id=?2) x WHERE x.rn=1 ORDER BY x.changed_at DESC,x.id DESC LIMIT 3").map_err(data)?;
+            let mut stmt = tx.conn().prepare("SELECT x.id,x.sku FROM (SELECT i.id, it.sku, i.changed_at, i.session_id, ROW_NUMBER() OVER (PARTITION BY i.session_id ORDER BY i.changed_at DESC,i.id DESC) AS rn FROM dimension_guide_views v CROSS JOIN illustrations i ON i.view_id=v.id JOIN items it ON it.id=i.item_id JOIN illustration_drawings d ON d.id=i.drawing_id WHERE it.item_type=?1 AND v.container_id=?2) x WHERE x.rn=1 ORDER BY x.changed_at DESC,x.id DESC LIMIT 3").map_err(data)?;
             stmt.query_map(params![item_type,container_id], |r| Ok((r.get(0)?,r.get(1)?))).map_err(data)?
                 .collect::<rusqlite::Result<Vec<_>>>().map_err(data)
         })?;

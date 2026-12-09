@@ -190,12 +190,22 @@ fn insert_set_line(
     Ok(conn.last_insert_rowid())
 }
 
+/// A `dimension_view_examples` row as read: state, drawing_sha, source, reason, run_id, updated_at.
+type ExampleRow = (
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<i64>,
+    i64,
+);
+
 pub fn view_example_get(
     conn: &Connection,
     view_id: i64,
     container_id: i64,
 ) -> Result<Option<ViewExample>> {
-    let row: Option<(String, Option<String>, Option<String>, Option<String>, Option<i64>, i64)> = conn
+    let row: Option<ExampleRow> = conn
         .query_row("SELECT state,drawing_sha,source,reason,run_id,updated_at FROM dimension_view_examples WHERE view_id=?1 AND container_id=?2",
             params![view_id, container_id], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?)))
         .optional().map_err(db)?;
