@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR34 — Lengths in centimetres; extensions are a list (changelog E17; book `08D` §19 rules 1–5)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-09, codex: implement r1, U1 d98fc80c · U2 7d93ace9 · U3 35a80651 · U4 b0d273d5 · U5 6d9c4470 · U6 205b3c6d; closing gate green; handoff `handoffs/implementer/handoff_CR34_lengths_in_cm_implement_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -547,3 +547,34 @@ On the work Mac, with its real data and the shop connected.
 7. Publish one test product: its Extensions in the shop read 50, 50.
 
 ## Review log
+
+### 2026-12-09 — implement r1 (actor: codex runner; session run by Claude Opus)
+**Built.**
+- **U1 (`d98fc80c`):** `CoreType::DecimalList` (LC1). The shop's `list.number_decimal` maps to it both ways. Its
+  canonical form is ordered decimal texts with duplicates kept, bounds apply per entry, and sameness, `write_set` and
+  the any-entry number conditions follow.
+- **U2 (`7d93ace9`):** guide lengths (LC3–LC5).
+  - `guide_length_keys` and the `length_cm` mark in `form_get`; the drawing labels the length in cm.
+  - The field change (`dimension_field`, `set_dimension_field`): snapshots are re-keyed and nothing redraws.
+  - The Field picker in Settings → Dimensions.
+- **U3 (`35a80651`):** the `parts` rule (LC6, LC7 (a)–(d)).
+  - Core `LineRule::Parts` and engine `place_parts`.
+  - The parts question in the spots call, and the parts geometry entry.
+  - `drawn_view` keeps a group on one row, with the total on the next.
+  - Human points per part; the redraw on a value or count change, behind `may_queue`.
+- **U4 (`b0d273d5`):** the strip's captions, the line editor's Repeated parts, and Place points per part.
+- **U5 (`6d9c4470`):** `DecimalListInput`; `cm` beside a guide length; the AI and default filters; the phone's list
+  editor and `kind_of`.
+- **U6 (`205b3c6d`):** research (`Measured`, `length_cm` descriptor, the measurement schema, conversion to cm, a list
+  never filled); the writer's `cm`; guides 01–04.
+
+**Assumptions.** 20, listed in the handoff, each the smallest option. The ones that shape behaviour:
+- The fail text `expected a measurement` covers a missing or unknown unit.
+- The phone sends a list only when every entry is a number.
+- A view's starting lines skip list dimensions.
+- An unchanged existing spec passes `rule_allowed`.
+
+**Deviations.** Fixture and expectation edits forced by the additions: `id2_guide`, `id1_c13c`, the `DrawnLine` literals,
+the `part` arguments, `core_type` in 3 settings fixtures, `part: null` in 3 workspace fixtures, and the two new guide
+services added to `readGuard.ts`'s ACTION class (found by the closing gate). Production follows
+LC1–LC9. Handoff: `handoffs/implementer/handoff_CR34_lengths_in_cm_implement_r1.md`.
