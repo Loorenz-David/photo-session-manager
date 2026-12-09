@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR35 — The exported drawing's shape is a setting, square by default (changelog E18; book `08D` §20 rules 1–5)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-09, codex: 31 criterion rows covered; engine/research/testkit/UI targeted tests pass; build, clippy, fmt, typecheck and UI suite pass; full Rust suite hits three existing macOS Vision model-load errors)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -315,3 +315,5 @@ On the work Mac, with its real data.
 6. Publish an unpublished session with a drawing: the drawing in the shop is square.
 
 ## Review log
+
+- **2026-12-09 implement r1 (codex).** Added a ratio frame after the existing composition pass; live `illustrator.export.shape` with square default and tolerant read; recorded `illustrations.export_shape` with every delivered WebP; changed-setting scan recomposes eligible unpublished drawings without a call, preserving approval and skipping published or active-publish sessions; card and large view checker now belongs to the image. U1 checkpoint `86944d18`; U2 checkpoint `25db51cf`. The unit paths overlap: `actions.rs::redraw_shape` and the C7–C9 test cases landed in the U1 commit while wiring shared code, before U2's checkpoint. Closing correction: the required `compose_view` argument raises clippy's argument-count warning, so the function has a narrow allow; the published-history test now asserts the single `drawing_redrawn` row after the publish sequence. Assumptions: a damaged saved shape falls back independently to square; unchanged line snapshots use the existing GS.7 empty-snapshot compatibility; a failed individual recompose logs and leaves its old WebP for a later scan. Deviations: `crates/research/tests/engine/id2_calls.rs` updates the inherited whole-slot count and expected default field; the two exact schema column-list tests and four engine literals are the plan's declared additions. The full Rust suite could not pass on this Mac because three pre-existing Vision cut-out tests fail loading Apple's ANE model file (`ic4_c4c`, `ic4_c4d`, `id1_c2b`); the engine's other 87 tests, including all nine new frame tests, passed. Research 93/93, testkit 126/126, UI 1965/1965, build/clippy/fmt/typecheck pass. No live service or camera used.

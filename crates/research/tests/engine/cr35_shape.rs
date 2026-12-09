@@ -123,6 +123,7 @@ fn cr35_c4d_as_drawn_reaches_app() {
 #[test]
 fn cr35_c4b_value_redraw_uses_live_shape() {
     let s = delivered("1:1", true);
+    publish(&s);
     let before = calls(&s);
     let runs_before = s.runs().len();
     let old_changes = changes(&s);
@@ -148,6 +149,22 @@ fn cr35_c4b_value_redraw_uses_live_shape() {
     assert_eq!(calls(&s), before);
     assert_eq!(s.runs().len(), runs_before);
     assert_eq!(changes(&s), old_changes + 1);
+    let published_seq =
+        s.h.app
+            .store()
+            .session(s.h.session_id)
+            .unwrap()
+            .session
+            .published_seq;
+    let past: Vec<String> = s.h.query(|c| {
+        c.prepare("SELECT kind FROM session_changes WHERE session_id=?1 AND seq>?2 ORDER BY seq")
+            .unwrap()
+            .query_map(params![s.h.session_id, published_seq], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    });
+    assert_eq!(past, ["drawing_redrawn"]);
 }
 #[test]
 fn cr35_c4c_points_use_live_shape() {

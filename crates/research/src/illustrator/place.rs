@@ -857,6 +857,7 @@ pub struct Composed {
     pub shape: super::config::ExportShape,
 }
 
+#[allow(clippy::too_many_arguments)] // The export shape is required at every composition boundary.
 pub fn compose_view(
     guide: &DimensionGuide,
     lines: &[GuideLine],
