@@ -797,3 +797,7 @@ pieces. A live test (drawing by example, 24/24 lines found on four drawings, acr
 designed it in Claude Design as the first page of a Settings redesign (full-window pages, a shared kit, an app-wide
 assistant); adaptations: shot pickers show the shot's photo, the canvas can show the selected shot. UI by Fable.
 DRAFT with three owner cards.
+
+E21. **2026-12-09 — Owner: 08E ratified.** Cards: the new Settings shell for every category now, pages not yet
+redesigned shown inside it (1 = yes); the assistant only on pages that use it (2 = yes); "As published" numbers from
+the most recent piece of the item type, the measurement's name when there is none (3 = a).
