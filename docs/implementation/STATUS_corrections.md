@@ -332,3 +332,13 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
   `settings` (master_plan_settings.md, phases_settings.txt: VA1 … VA5b), to run on `feature/settings-kit`.
 - Drive: 23 GB free, 72 GB of `target/debug`. Runner now tidies before each phase (`tidy_space`); dev profile debug
   info reduced (line tables only for our crates, none for dependencies).
+
+### Settings track (2026-12-09 night, branch `feature/settings-kit`)
+- Drive: owner removed `target/debug` → 91 GB free; the runner's tidy step kept the new debug build.
+- **VA1_kit_and_shell:** first run stopped at Fable's monthly spend limit (afa14725); re-run after the reset, built by
+  Fable, APPROVED r1 (ccbbc116, APPROVED_WITH_NOTES; five notes in `backlog_settings/VA1_kit_and_shell.md`).
+  Folded before VA2 (master plan v2, b57032ed): SH.1 shell is a frame (state in `SettingsPage`); UD.1/UD.2 built
+  signatures; ⌘Z inside a dialog → VA2 task 6; Assistant registration loop and Esc order → VA3b tasks 1 and 4.
+- Zip `~/Desktop/Session Manager.zip` = build b57032eda731 (VA1 + folds; step 4 dyld workaround again).
+- Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
+  before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.
