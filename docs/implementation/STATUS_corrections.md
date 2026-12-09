@@ -310,5 +310,7 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
   moved in the shop. Owner asked for a general rule instead of numbered extension lines → the **repeated parts** line
   (rule `parts`). CR34_lengths_in_cm planned (master plan v20, LC1–LC9), built on Claude Opus (Codex out of usage at
   13:16; owner redeemed Codex later), APPROVED r1 (4d886402, APPROVED_WITH_NOTES; notes in `backlog_corrections/CR34_…`).
-- Zip `~/Desktop/Session Manager.zip` = build 4d8864025208 (step 4 dyld workaround again).
+- Owner found after approval: the shop's Extensions list never reached the form (apply_remote skipped `takes_no_default`
+  kinds, LC1 added decimal_list) → fixed aaaafef6 with regression test `cr34_shop_read`; suite 2289 green.
+- Zip `~/Desktop/Session Manager.zip` = build aaaafef62c3b (step 4 dyld workaround again).
 - Not observed yet: what the shop stores after the app writes `["25","25"]` (narrative step 10, one test product).
