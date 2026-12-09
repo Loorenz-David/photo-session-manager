@@ -232,6 +232,19 @@ Adds §4.29, §5 **LC** (LC1–LC9) and the v20 notes, and the CR34 rows of §1,
 the list's canonical form and comparison (LC1 (e), (g)), what counts as a guide length (LC3 (b)), the field change's
 snapshot rewrite (LC4 (e)), the parts spec, question, answer and placement (LC6 (a)–(h)) and when a count change asks
 again (LC7 (c)) are written here before any row uses them.
+**v21 (2026-12-09, planner Opus 5.5, plan round 21 (prompt `corrections_e18_plan_r1`); changelog E18; book `08D` §20
+rules 1–5):** one more milestone on `feature/corrections-e13`, after `CR34_lengths_in_cm`:
+- `CR35_export_shape`: the engine fits the whole composed drawing (piece, lines, numbers, border) inside a frame at the
+  1600 px long edge, centred, the rest transparent, never cropped (§5 **ES1**); Settings → Illustrator → "Exported shape"
+  (`illustrator.export.shape`: `1:1` shipped default, `4:5`, `3:4`, `2:3`, `4:3`, `3:2`, `as_drawn`), read live (**ES2**);
+  every composition of a delivered drawing uses the setting and records it in `illustrations.export_shape`, while the
+  highlight and reference renders stay as drawn (**ES3**); a change of the setting recomposes the drawings of unpublished
+  sessions with no call, approval kept, never a published session or one being published (**ES4**); the card and the
+  large view show the frame (**ES5**).
+
+Adds §4.30, §5 **ES** (ES1–ES5) and the v21 notes, and the CR35 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
+the frame's size and the fitted composition (ES1 (b)–(c)), where the shape is recorded and who writes it (ES3 (c)), how
+a change is noticed and which drawings it recomposes (ES4 (a)–(h)) are written here before any row uses them.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -339,6 +352,14 @@ change, `place.rs` (values, labels, drawn lines), the engine's `lines`, `spots`,
 human points' key, `redraw_values`, `IllustrationCard`, the line editor, Place points, the form's inputs, the phone's
 StartStep and `kind_of`, research's `field_class`, `value_schema`, `descriptor` and `map_output`, and the writer's values.
 What Dimension fields do, the drawings already delivered, the publish flow and every other line rule stay as they are.
+**v21:** also E18 (book `08D` §20 rules 1–5): the engine's frame (§5 ES1), the Exported shape setting (ES2), every
+composition in its shape and recorded (ES3), recomposed without a call on a change for unpublished sessions (ES4), the
+frame shown on the card and the large view (ES5); milestone CR35. E18 opens to this track the engine's `compose` and
+`ComposeOptions`, the illustrator settings slot and its Settings row, `place::{webp, compose_view}`, the run's result,
+`recomposed` / `store_redrawn`, the two renders, the `illustrations` table (one ensure-step column), the turn's scan
+(`IllustratorLive`, `illustrator_scan`, `scan_session`) and the card's and large view's markup and CSS. The style call,
+the long edge, Place points, Keep as guide, the publish flow, the phone and the drawings already in the shop stay as they
+are.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -358,7 +379,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes; v21: ES and the v21 notes) |
+| What E18 decides (CR35; v21) | changelog E18 (2026-12-09); book `08D` §20 (rules 1–5), read with §5.2 (settings read live), §6 step 5 (a value redraw keeps approval), §8 (reference drawings), §18 (published sessions) and §10's last bullet; `master_plan_illustrator.md` §4.1 (`compose.rs`), §4.5 (the settings slot), DI5.7, GS.7, §8 "Output size" (as amended by the v21 notes); §5 ES and the v21 notes of this file; §5 PD (CR33: what "published" is, the `session_changes` kinds) |
 | What E17 decides (CR34; v20) | changelog E17 (2026-12-09); book `08D` §19 (rules 1–5 and its last paragraph), MC-DI1 (amended), read with §5.1, §5.3, §5.4, §6 step 5, §7.1, §7.2, MC-DI2, MC-DI4; `05A` MC-9 (row `decimal_list`); `07A` type map (row `list.number_decimal`) and M20; `10G` §11, §14; `08B` MC-A2, MC-A4; `master_plan_illustrator.md` §5 DI1, DI2, DI4, DI5.7, GS, PP (as amended by the v20 notes); §5 LC and the v20 notes of this file; the owner's shop read of 2026-12-09 (the planning prompt: `list.number_decimal` value `["25.0","25.0","25.0"]`, validation `min` `0.0`) |
 | What E16 decides (CR33; v19) | changelog E16 (2026-12-09); book `08D` §18 (rules 1–2 and its last paragraph), read with §6 steps 1, 5, 6 and §10's last bullet, and book `07` "Dirty" (A10: `ChangedPill`, `published_changes`); `master_plan_illustrator.md` §5 DI5.2, DI5.6, DI5.7, PB.6 (as amended by the v19 notes); §5 PD and the v19 notes of this file |
 | What E15 decides (CR32; v18) | changelog E15 (2026-12-09); book `11` "The app's database stays fast as it grows" (rules 1–5; with rule 7's "the app's data is one shared connection" and "Measured"); guide `03` §Persistence rules, §Fast data, one understanding; §5 DB and the v18 notes of this file; SQLite's public documentation for `EXPLAIN QUERY PLAN` (eqp.html), `PRAGMA optimize` / `analysis_limit` / `synchronous` (pragma.html) and WAL (wal.html) |
@@ -378,7 +400,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md`, `plans/CR35_export_shape.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -884,6 +906,31 @@ orchestrator folds them).
     "other" did). **Texts.** §6 v20. **Threads.** None.
   - **Perimeter.** Expected beyond the plan's files: the exhaustive `CoreType` matches the compiler names (each listed in
     the handoff with its arm); the mechanical test literals the plan names.
+- **CR35 (v21, 2026-12-09, changelog E18).** One milestone on the same branch, after CR34: `CR35_export_shape`, two
+  units: U1 the engine's frame, the setting and its Settings row, every composition in the setting's shape and recorded,
+  the renders as drawn (ES1–ES3; engine, research, ensure step, Settings) → U2 the recompose on a change, the card and the
+  large view, the guide (ES4, ES5). 10 criteria, 31 rows (6/4).
+  - **Split where the contract is stable:** U1 closes green on its own (every new composition is framed and recorded;
+    nothing yet notices a change); U2 adds the one new automatic path and the window's markup. U1's composition rows use
+    a published session so that U2's recompose can never be the reason they pass.
+  - **Gates and settings.** `depends_on: [CR34_lengths_in_cm]` (CR34 rewrote `place.rs`'s `drawn_view`, `redraw_values`'
+    signature and `actions.rs` / `trigger.rs` in the same tree, and both edit the same guide rows). **`difficulty:
+    medium`** (the prompt's): the record of the shape and the recompose fail silently (every drawing recomposed at every
+    start, a published session marked changed, a frozen upload's file deleted), but each is one function on paths CR33
+    and CR34 already shaped. **Implementer:** the runner default (Codex; Claude Opus when Codex is out); no `implementer:`
+    key. **Projection off.**
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the engine's output pixels are
+    our own composition (the `image` crate's Lanczos3 and `resvg` run inside `compose` exactly as today; the rows compare
+    our framed output with our own As drawn output, never with a third-party rendering), the settings slot, the runs, the
+    call record, the stored rows, the log lines (`tracing`'s formatter prints our text, captured as `id2_after.rs`'s
+    `logged` captures it) and the window's markup (jsdom, as `id3_strip` renders it). The style, check and spots calls are
+    the harness's fakes.
+  - **Schema.** One ensure-step column, `illustrations.export_shape TEXT NOT NULL DEFAULT 'as_drawn'`, beside
+    `lines_snapshot` (`ensure_guide_set_tables`); no numbered migration (§3 Data). **Wire.** None (the phone shows no
+    drawings; the window's slot is JSON text, not a generated DTO, so `bindings.ts` does not change). **Texts.** §6 v21.
+    **Threads.** None (the recompose runs in the runner's turn, as the value redraws do).
+  - **Perimeter.** Expected beyond the plan's files: the `ComposeOptions` literals (`cli.rs`, `id1_render.rs`) and the two
+    exact column lists of `illustrations` (`p01_storage_identity.rs`, `id2_guide.rs`) the plan names.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -1917,6 +1964,41 @@ orchestrator folds them).
   `cr34_ai_filters.test.tsx`; `features/workspace/__tests__/cr34_parts_points.test.tsx`; `features/form/__tests__/
   cr34_decimal_list.test.tsx`; `phone/__tests__/cr34_list_step.test.tsx`; inline tests in `type_map.rs`, `values.rs`,
   `property_rules.rs`.
+
+### 4.30 CR35 — the exported drawing's shape (v21, 2026-12-09, changelog E18)
+- **Engine (CR35·U1):** in `crates/illustrate/src/compose.rs`: `#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum
+  Frame { AsDrawn, Ratio { width: u32, height: u32 } }`; `ComposeOptions` gains `pub frame: Frame` (after `max_edge`;
+  `Default` = `Frame::AsDrawn`); `pub fn frame_size(width: u32, height: u32, max_edge: u32) -> (u32, u32)` (ES1 (b)).
+- **Settings (CR35·U1):** in `crates/research/src/illustrator/config.rs`: `#[derive(Debug, Clone, Copy, PartialEq, Eq,
+  Serialize, Deserialize, Default)] pub enum ExportShape` with variants and serde names `OneOne` `"1:1"` (`#[default]`),
+  `FourFive` `"4:5"`, `TwoThree` `"2:3"`, `ThreeFour` `"3:4"`, `FourThree` `"4:3"`, `ThreeTwo` `"3:2"`, `AsDrawn`
+  `"as_drawn"`; `ExportShape::ALL: [ExportShape; 7]` (that order), `as_str(self) -> &'static str`, `from_name(&str) ->
+  Option<Self>`, `frame(self) -> psm_illustrate::compose::Frame`; `#[serde(default)] pub struct ExportSettings { pub
+  shape: ExportShape }`; `IllustratorSettings` gains `pub export: ExportSettings` (after `max_corrections`). Slot key
+  `illustrator.export.shape`.
+- **Research (CR35·U1):** `place::webp(drawing: &RgbaImage, lines: &[DrawnLine], numbers: bool, frame: Frame) -> Vec<u8>`;
+  `place::compose_view(guide, lines, drawing, cleared, placed, values, lengths, shape: ExportShape) -> Composed`;
+  `Composed` gains `pub shape: ExportShape`; `place::store_export_shape(conn: &rusqlite::Connection, session_id: i64,
+  view_id: i64, shape: ExportShape) -> Result<()>` and `place::stored_export_shape(conn: &rusqlite::Connection,
+  session_id: i64, view_id: i64) -> Result<Option<ExportShape>>` (`None` when there is no row; an unknown stored name
+  reads `AsDrawn`); `ResearchService::recomposed(…) -> Result<(Illustration, ExportShape)>`; `store_redrawn(&self, row,
+  lines, shape: ExportShape, old_webp, reason)`.
+- **Column (CR35·U1):** `illustrations.export_shape TEXT NOT NULL DEFAULT 'as_drawn'` (ensure step in
+  `crates/infra/src/sqlite/ensure.rs` `ensure_guide_set_tables`, beside `lines_snapshot`).
+- **Recompose (CR35·U2):** `IllustratorLive` gains `pub shape_seen: Option<ExportShape>`; `ResearchService::redraw_shape(
+  &self, session_id: i64, guide: &DimensionGuide, shape: ExportShape) -> Result<bool>` (`pub(crate)`, in `actions.rs`;
+  whether any illustration changed); `ResearchService::publish_under_way(&self, session_id: i64) -> Result<bool>`
+  (`pub(crate)`, in `trigger.rs`).
+- **Log lines (target `psm::illustrator`):** `illustrator.redrawn illustration=<id> reason=shape calls=0` (the existing
+  `store_redrawn` line with reason `shape`; info); `illustrator.shape_changed shape=<shape>` (info, once per noticed
+  change, never on a service's first turn); `illustrator.reshape_skipped illustration=<id> error=<e>` (warn). Documented in
+  `docs/guide/05_working.md` §Where the logs are.
+- **Window (CR35·U1):** `IllustratorSettings` (TS, `IllustratorSection.tsx`) gains `export: { shape: string }`; the
+  select's `aria-label` `Exported shape`; constant `EXPORT_SHAPES` (value, label) in the order of §6 v21.
+- **Tests:** engine `crates/illustrate/tests/engine/cr35_frame.rs` (`mod cr35_frame;`; C1, C2); research
+  `crates/research/tests/engine/cr35_shape.rs` (`mod cr35_shape;`; C3 (or inline in `config.rs`), C4, C5, C7–C9); vitest
+  `apps/desktop/src/features/settings/__tests__/cr35_exported_shape.test.tsx` (C6),
+  `apps/desktop/src/features/workspace/__tests__/cr35_frame_shown.test.tsx` (C10).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -4957,6 +5039,113 @@ joined `, `, each with `cm` (`50 cm, 50 cm`); any other list its entries joined 
 - **DB1 (CR32's plan check).** LC3 (b) and LC4 (e)'s statements read `SETTLED` tables or use existing indexes
   (`illustrations_view`; `attribute_values`' key). Nothing is added to the check's lists.
 
+### ES — The exported drawing's shape (v21, 2026-12-09; book `08D` §20 rules 1–5; changelog E18; CR35)
+Book §20 decides what the owner sees; this section fixes what fails silently: the frame's arithmetic, where the shape a
+drawing was composed with is recorded, how a change is noticed, and which drawings a change may recompose.
+
+**ES1 The frame (rules 1–2; CR35·U1).**
+(a) `ComposeOptions.frame` (`Frame::AsDrawn` by default, so the engine's CLI and its other callers compose exactly as
+today; HD7: the engine knows ratios, never the setting). `AsDrawn` is today's `compose`, unchanged.
+(b) **The frame's size** for `Ratio { width: w, height: h }` at `max_edge` E: `w ≥ h` → (E, round(E·h/w)); `w < h` →
+(round(E·w/h), E); `round` = `f64::round` (half away from zero), at least 1. At E = 1600: 1:1 → 1600 × 1600, 4:5 →
+1280 × 1600, 2:3 → 1067 × 1600, 3:4 → 1200 × 1600, 4:3 → 1600 × 1200, 3:2 → 1600 × 1067.
+(c) **The fit.** The canvas is today's (drawing + `canvas_margin` on every side: w_c × h_c). With (F_w, F_h) the frame's
+size, `s = min(F_w / w_c, F_h / h_c)` and the fitted long edge `L = floor(max(w_c, h_c) · s + 1e-9)` (at least 1). The
+composition is made **exactly as `AsDrawn` makes it with `max_edge = L`** (resize, palette snap, line layer at the same
+scale, labels and halo; size i_w × i_h, each ≤ the frame's side) and placed at (`(F_w − i_w) / 2`, `(F_h − i_h) / 2`),
+integer division, on a fully transparent F_w × F_h image. Nothing is cropped; the piece, its lines and its numbers move
+together (one image), so no label leaves its line; their size relative to the piece is today's.
+**Invariant ES1.** A framed output is a transparent frame of exactly the frame's size holding the As drawn composition
+at the fitted edge, centred, pixel for pixel.
+
+**ES2 The setting (rule 1; CR35·U1).**
+(a) `illustrator.export.shape`, one of `1:1` (shipped default), `4:5`, `2:3`, `3:4`, `4:3`, `3:2`, `as_drawn`; read live
+through `illustrator_settings()` like every illustrator field (book §5.2); the slot stays in the no-rebuild list.
+(b) `ExportShape::frame`: `1:1` → `Ratio{1,1}`, `4:5` → `Ratio{4,5}`, `2:3` → `Ratio{2,3}`, `3:4` → `Ratio{3,4}`, `4:3` →
+`Ratio{4,3}`, `3:2` → `Ratio{3,2}`, `as_drawn` → `AsDrawn`. The long edge stays 1600.
+(c) **Validation** (`IllustratorSettings::validate`): `export`, when present, must be an object (`export must be an
+object`); `export.shape`, when present, must be one of the seven names (`export.shape must be one of 1:1, 4:5, 2:3, 3:4,
+4:3, 3:2, as_drawn`).
+(d) **Tolerant read** (`from_slot`): `export` is read per field like `style`; a damaged `export.shape` reads as `1:1` and
+every other saved field is kept. No `DEFAULTS_VERSION` change and no `migrate_patch` change: a slot without `export`
+reads `1:1`, which is the intended upgrade (ES4 recomposes the unpublished drawings once).
+(e) **Settings → Illustrator** gets the row "Exported shape" after "Numbers" (§6 v21): a select of the seven choices; a
+choice saves `{ "export": { "shape": <name> } }` through `illustrator_settings_save`; the select shows what the answer
+holds; a refusal is shown and put back as the other fields' are.
+
+**ES3 Every composition of a delivered drawing (rules 1, 3, 4, 5; CR35·U1).**
+(a) `place::webp` and `place::compose_view` take the frame / shape as a **required** argument: no default in the research
+crate, so a new composer must choose.
+(b) The two composers of a delivered WebP read `illustrator_settings().export.shape` at compose time and pass it: the
+run's result (`run.rs`; every run kind: Draw, Redraw, Send back, tap the piece, Use other attempt, a line change's `place`
+run, a count change's `place` run) and `recomposed` (value redraws, line redraws, Place points, ES4).
+(c) **The record.** `illustrations.export_shape` holds the shape the stored WebP was composed with. Every write of a
+composed WebP writes it **in the same transaction** (`place::store_export_shape`: the run's result beside
+`store_lines_snapshot`, and `store_redrawn`). A row written before CR35 reads `as_drawn` (the column default), which is
+true: every earlier drawing was composed as drawn. A row without a WebP keeps whatever it has (it is never compared).
+(d) **Not exports, never framed** (rule 5): `illustration_render` (KG.2's highlight render, for the tape later) and
+`reference_render` (the guide's reference in Settings → Dimensions) pass `Frame::AsDrawn`. Keep as guide stores the
+cleared drawing as today (no composition).
+(e) **Published sessions** get the current shape at their next composition for another reason (a value change, Place
+points, a person's Draw / Redraw / Send back, a line change), written with PD2's kinds as today (`drawing_redrawn`,
+`drawing`). Nothing else of PD changes.
+**Invariant ES3.** The stored `export_shape` always names the shape of the stored WebP; only the two renders compose as
+drawn regardless of the setting.
+
+**ES4 A change recomposes unpublished sessions without a call (rule 4; CR35·U2).**
+(a) **Noticing.** The slot never rebuilds the service, so each `illustrator_scan` reads the shape once; when it differs
+from `IllustratorLive.shape_seen` (`None` on a service's first turn), every session with an item joins this turn's scan
+(the first turn's query), and `shape_seen` is set. When `shape_seen` was `Some`, one line `illustrator.shape_changed
+shape=<new>`.
+(b) **Which drawings.** In `scan_session`, after `redraw_values`, when the session is **not published** (PD1 (a)) and has
+**no publish under way** (`publish_under_way`: its `latest_publish` exists and its step is `held`, `prepare`, `upload`,
+`update` or `describe`), `redraw_shape` recomposes each illustration of the session that has a WebP, a state `to_check`,
+`needs_check` or `needs_points`, a view in the session's effective guide, a drawing row, lines equal to its lines
+snapshot (GS.7: a differing one waits for its `place` run), no queued or running run of its photo (that run composes in
+the current shape), and a recorded shape (ES3 (c)) different from the setting. It runs whatever `illustrator.auto` says
+(it makes no call, like the value redraws).
+(c) **The recompose** places nothing again: the stored geometry (`placements_from_geometry`), the values of now,
+`recomposed`, `store_redrawn(…, "shape")`. No call, no run, no spots question; `approved` and `human_points` kept; state
+and reason as the compose gives (the same inputs as the last compose, so the same).
+(d) **Unpublished sessions record nothing**: `put_illustration` writes no `session_changes` row and no `change_seq` for a
+session with `published_at` NULL (PD2 (c)).
+(e) **Idempotent**: a drawing whose recorded shape equals the setting is never recomposed; a later turn, a relaunch or a
+rebuilt service with the same setting recomposes nothing.
+(f) **A drawing that cannot be recomposed** (its drawing file missing or unreadable, or the compose fails) is skipped with
+`illustrator.reshape_skipped illustration=<id> error=<e>` (warn); the next drawings and the rest of the session's scan
+(the candidates) go on. It is tried again at the next scan of the session.
+(g) **Never a published session** (rule 4): `redraw_shape` is not called for it, so the setting alone never writes its
+WebP, a `session_changes` row or "Changed after publishing".
+(h) **Not recomposed:** `out_of_date` (it would read as current), `failed`, `removed` and `drawing` rows; their next
+drawing composes in the current shape (ES3 (b)).
+**Invariant ES4.** After a turn that saw the setting, every `to_check` / `needs_check` / `needs_points` drawing of an
+unpublished session with no publish under way, whose lines and photo are settled, has the setting's shape; no published
+session's WebP or `session_changes` changed because of the setting.
+
+**ES5 The card and the large view show the frame (rule 3; CR35·U2).**
+(a) The transparency pattern (`checker`) is drawn on the drawing image's own box, never on its container: the card's
+image `<name> drawing` and the large view's image `<name> drawing, large` carry `checker`; `.dimension-card-open` and
+`.dimension-stage-body` (drawing shown) do not.
+(b) CSS: `.dimension-card-open` centres its image (flex, `align-items` / `justify-content: center`), keeps
+`aspect-ratio: 1` and a plain background; `.dimension-card-image` is `max-width: 100%; max-height: 100%; width: auto;
+height: auto` (the image keeps its own ratio, so the pattern outlines exactly the exported frame); the large view's image
+already sizes by its ratio (`max-width` / `max-height: 100%`).
+(c) Unchanged: the faded look of `out_of_date` and `drawing` cards, Place points (it shows the drawing, not the export)
+and the Keep as guide dialog.
+
+### v21 notes on other contracts (2026-12-09, E18)
+- **`master_plan_illustrator.md` §4.1** (`compose.rs`): `ComposeOptions` gains `frame` (ES1). **§4.5** (settings slot):
+  `export.shape` (ES2). **DI5.7** (value redraw) and **GS.7** (line redraw): they compose in the current shape and record
+  it (ES3). **§8 "Output size"**: the long edge stays 1600 px; the short edge follows the frame. The orchestrator folds
+  these lines (this round does not edit that file).
+- **PD (CR33).** ES4 is a no-call path like PD1 (e)'s; it never runs for a published session, so PD1's invariant and
+  PD2's kinds are unchanged; a published session's later composition writes `drawing_redrawn` / `drawing` as today.
+- **LC (CR34).** `drawn_view` and the parts segments are composed inside the frame like any line (ES1 (c)); LC7 (c)'s
+  count-change path keeps its `place` run; a value-only change composes in the current shape.
+- **DB1 (CR32's plan check).** `export_shape`'s read and write key by `(session_id, view_id)` (the table's unique index),
+  as `lines_snapshot`'s do; `publish_under_way` uses the existing `latest_publish`. Nothing is added to the check's
+  lists.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -5178,6 +5367,13 @@ joined `, `, each with `cm` (`50 cm, 50 cm`); any other list its entries joined 
     (`Remove entry <i> of <label>`), boxes `<label> entry <i>`; `At least <min>`, `At most <max>`. **The phone:** the same
     `Add` and remove, no "Change this on the Mac" for a list.
   - **The writer's facts** (LC9 (e)): `120 cm`; `50 cm, 50 cm`.
+- **v21 (2026-12-09, CR35, changelog E18).**
+  - **Settings → Illustrator** (ES2 (e)): the row title `Exported shape`, its line `The drawing's frame in the shop.
+    Nothing is cropped; the space around the drawing stays transparent.`; the select (`aria-label` `Exported shape`)
+    with, in this order: `Square (1:1)` (`1:1`), `Portrait (4:5)` (`4:5`), `Portrait (3:4)` (`3:4`), `Portrait (2:3)`
+    (`2:3`), `Landscape (4:3)` (`4:3`), `Landscape (3:2)` (`3:2`), `As drawn` (`as_drawn`). A refusal: `Not saved:
+    <the service's text>` as the other fields (ES2 (c)'s texts).
+  - No other text: the card, the large view and the strip keep theirs; the log lines are §4.30's.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -5205,6 +5401,7 @@ Tracker lines.)
 (2026-12-09, v18: CR26–CR31 APPROVED per their Tracker lines; `CR32_database_stays_fast` `NOT_STARTED`.)
 (2026-12-09, v19: `CR33_published_not_drawn` `NOT_STARTED`; CR32 per its Tracker line.)
 (2026-12-09, v20: CR32–CR33 APPROVED per their Tracker lines; `CR34_lengths_in_cm` `NOT_STARTED`.)
+(2026-12-09, v21: CR32–CR34 APPROVED per their Tracker lines; `CR35_export_shape` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -5785,6 +5982,53 @@ Tracker lines.)
   code leads:** none (book §19 is the authority). **Other tracks' documents made stale:** `master_plan_illustrator.md`
   DI1, DI2, DI4, DI5.7, GS, PP (v20 notes); the shop's shapes into `docs/intention/evidence/` (the orchestrator folds
   them).
+- **(v21) One milestone of two units**, `difficulty: medium`, projection off (§3 CR35).
+- **(v21) The labels** are the prompt's: "Square (1:1)", "Portrait (4:5)", "Portrait (3:4)", "Portrait (2:3)",
+  "Landscape (4:3)", "Landscape (3:2)", "As drawn". **Their order** goes from square outward (4:5, 3:4, 2:3 are ever
+  taller; 4:3, 3:2 ever wider) instead of the book's list order, so the choices read as a scale; the stored names and the
+  refusal text keep the book's order.
+- **(v21) 2:3 and 3:2 give 1067 px** (1066.67 rounded half away from zero), as the book writes (1600 × 1067).
+- **(v21) The frame is applied after today's composition** (ES1 (c)): the whole composed drawing (piece, lines,
+  numbers, the even border) is scaled to fit and centred. The border is kept, so the frame adds transparent space only on
+  the two sides the shape needs; a drawing whose composed shape already matches gets none. Lines and numbers keep their
+  size relative to the piece (book rule 2); when the fit is by the short side (a tall drawing in a wide frame) the
+  whole drawing, numbers included, is drawn smaller in pixels.
+- **(v21) The engine's default is As drawn; the app's is 1:1.** The engine is a package for other apps (HD7): its callers
+  and its CLI keep today's output unless they ask for a frame. Inside the app no default exists: every composer passes
+  the shape (ES3 (a)).
+- **(v21) The renders are not exports** (ES3 (d)): the highlight render (KG.2, for the tape's help page later) and the
+  reference render (Settings → Dimensions) stay as drawn, like the reference drawing itself (book rule 5). Keep as guide
+  already stores the bare drawing.
+- **(v21) The shape is recorded per drawing, not read from the WebP's size** (ES3 (c)): a chair's drawing as drawn is
+  already 1600 × 1600, so the size cannot tell a square frame from a square drawing; the record makes "needs a
+  recompose" exact and idempotent. Drawings from before CR35 read `as_drawn`.
+- **(v21) How a change is noticed** (ES4 (a)): the slot is read live and never rebuilds the service, so the runner's turn
+  compares the setting with the last one it saw; on a change every session is visited once, as at start-up. No settings
+  hook and no new thread.
+- **(v21) The first start after this update recomposes every unpublished drawing to 1:1** (the shipped default reaching
+  old drawings): no call, no cost, a few seconds of the runner's time once, each drawing logged `reason=shape`. Published
+  sessions, the 2026-12-09 drawings in the shop among them, keep their shape (book rule 4).
+- **(v21) The recompose runs whether "Draw automatically" is on or off**: it makes no call, like a value redraw.
+- **(v21) A session with a publish under way is left until it ends** (ES4 (b)): its upload reads the frozen WebP by its
+  sha, and a recompose deletes the replaced file. When the publish completes the session is published and keeps its
+  shape; when it fails or is cancelled the session's next scan (any change, or the next start) recomposes it. A held
+  publish counts as under way (it froze its drawings).
+- **(v21) Out-of-date, failed, removed and in-progress drawings are not recomposed** (ES4 (h)): a recomposed out-of-date
+  drawing would read as current. A drawing whose lines changed, or whose photo has a run under way, is left to that run,
+  which composes in the current shape.
+- **(v21) A drawing that cannot be read is skipped with a line** (ES4 (f)), and the scan goes on; without that, a missing
+  file would stop the session's scan (and its automatic drawing) at every start.
+- **(v21) The card and the large view draw the transparency pattern on the drawing's own box** (ES5): today the pattern
+  fills the card's square, so a 4:5 drawing inside it would look the same as a square one. Place points (it shows the
+  drawing, not the export) and the Keep as guide dialog are unchanged.
+- **(v21) No new size target:** the frame's transparent space compresses to almost nothing in a lossless WebP; the
+  ≤ 16-colour reduction and the 1600 px edge are unchanged.
+- **(v21) Not changed, noted for the orchestrator:** a value redraw during a session's first publish can already delete
+  the frozen WebP today (`forget_files` / `sha_in_use` do not look at publish items); CR35 guards only its own path
+  (ES4 (b)). A backlog row, not this milestone.
+- **(v21) Schema:** one ensure-step column (`illustrations.export_shape`). **Wire:** none. **Book rows the code leads:**
+  none (book §20 is the authority). **Other tracks' documents made stale:** `master_plan_illustrator.md` §4.1, §4.5,
+  DI5.7, GS.7, §8 "Output size" (v21 notes; the orchestrator folds them).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -5846,12 +6090,13 @@ this table, the session updates it.
 | `CR32_database_stays_fast` (v18) | E15 / book 11 "The app's database stays fast as it grows" rules 1–5: the missing indexes (023 and the ensure steps), the claim in two forms, a suite check on every query's plan at a year's size; finished jobs and the hook log cleared after two weeks in small batches keeping what is still needed, the hash question on the result, a render retry reusing its row; `synchronous=NORMAL`, `PRAGMA optimize`, the housekeeping thread; `db.size`, `db.cleared` and a slow claim logged | 3 | 13 | 59 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR31 | a year of work answers as fast as today; the log says how big the jobs table is and what was cleared |
 | `CR33_published_not_drawn` (v19) | E16 / book `08D` §18 rules 1–2: the illustrator's automatic trigger (start-up scan, arrival, quiet timer, a line change's place run) skips a published session, logged once; the no-call redraws go on; a drawing's session change of kind `drawing` / `drawing_redrawn`, counted and named "New dimension drawing", "n new dimension drawings", "Dimension drawing redrawn" | 2 | 6 | 16 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR32 | opening the app no longer draws published sessions; a drawing made on a published session says so in its own words |
 | `CR34_lengths_in_cm` (v20) | E17 / book `08D` §19 rules 1–5: the shop's `list.number_decimal` as the editable type `decimal_list` (type map, canonical form, per-entry minimum, any-entry conditions, publish round trip, no defaults); a decimal or decimal-list field in a guide is a length in cm (drawn "120 cm", `cm` in the form); a dimension's field changed keeping its lines, without a redraw; the repeated-parts line (part name, side, one segment per entry, optional total, ends from the spots call, count mismatch never guessed, Place points per part); the form's and the phone's list editor; research converts a guide length to cm, never fills a list; the writer's "50 cm, 50 cm" | 6 | 28 | 94 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR33 | the guides point at the shop's `measurements` fields and draw in cm; an extended table's leaves are typed as a list and drawn one segment each; the list publishes back |
+| `CR35_export_shape` (v21) | E18 / book `08D` §20 rules 1–5: the engine's frame (fitted, centred, transparent, never cropped, long edge 1600); Settings → Illustrator → Exported shape (1:1 default, 4:5, 3:4, 2:3, 4:3, 3:2, As drawn); every composition of a delivered drawing in the setting's shape, recorded per drawing; the renders and reference drawings as drawn; a change recomposes unpublished sessions' drawings with no call, approval kept, never a published session or one being published; the frame shown on the card and the large view | 2 | 10 | 31 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR34 | the shop gets square drawings; the owner can pick another frame and see it on the card at once, at no cost |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 34 milestones, 112 units, 443 criteria, 1,339 rows (v20; v19 was
-33, 106, 415, 1,245); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 35 milestones, 114 units, 453 criteria, 1,370 rows (v21; v20 was
+34, 112, 443, 1,339); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
 CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
 4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5, CR26
-3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3, CR33 4/2, CR34 6/6/6/3/4/3).
+3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3, CR33 4/2, CR34 6/6/6/3/4/3, CR35 6/4).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -5908,6 +6153,9 @@ new statements, and the same guide files (`01`–`05`).
 **CR34 (v20)** needs CR33 APPROVED: LC7 (c)'s new automatic run passes CR33's `may_queue` and joins its log line, both
 edit `crates/research/src/illustrator/{actions.rs, trigger.rs}` in the same worktree, CR32's plan check judges CR34's new
 statements, and the same guide files (`01`–`04`).
+**CR35 (v21)** needs CR34 APPROVED: both edit `crates/research/src/illustrator/{place.rs, actions.rs, trigger.rs}` in the
+same worktree (CR34 changed `drawn_view`, `redraw_values`' signature and the parts segments that ES1 now frames), CR32's
+plan check judges CR35's new statements, and the same guide files (`01`–`05`).
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -5950,6 +6198,12 @@ data and the shop connected: the shop's fields refreshed (Extensions editable); 
 Seat height changed to the `measurements` fields with no drawing changing; a width changed by a centimetre redrawn in
 cm; a Tables view from the extended shot with an Extensions repeated-parts line; a table with `50`, `50` drawn as two
 segments (Place points per extension if the count differs); one test product published, its Extensions reading 50, 50.
+Then (v21, E18) `CR35_export_shape`, with the same default implementer. Its try-out is on the work Mac with its real
+data: Settings → Illustrator shows Exported shape = Square (1:1); an unpublished session's earlier drawing is square a
+few seconds after the start, still approved, with no AI cost; a published session's drawing keeps its shape and no
+"Changed after publishing" mark; Portrait (4:5) and back to Square recompose the unpublished drawings within seconds; a
+width changed on the published session redraws it square ("Dimension drawing redrawn"); a publish sends a square
+drawing.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over
