@@ -245,6 +245,21 @@ rules 1–5):** one more milestone on `feature/corrections-e13`, after `CR34_len
 Adds §4.30, §5 **ES** (ES1–ES5) and the v21 notes, and the CR35 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
 the frame's size and the fitted composition (ES1 (b)–(c)), where the shape is recorded and who writes it (ES3 (c)), how
 a change is noticed and which drawings it recomposes (ES4 (a)–(h)) are written here before any row uses them.
+**v22 (2026-12-09, planner Opus 5.5, plan round 22 (prompt `corrections_e19_plan_r1`); changelog E19; book `08D` §21
+rules 1–4):** one more milestone on `feature/corrections-e13`, after `CR35_export_shape`:
+- `CR36_lines_across_and_sums`: extension lines start a small gap outside the drawing's outline and never cross the
+  piece, the measured ends unchanged (§5 **LA1**); each line is drawn Outside (today) or Across (on what it measures, no
+  extension lines), a gap line Across by default at a height in the opening chosen in the editor, the middle by default
+  (**LA2**); a sum line draws the sum in cm of two or more dimensions, named "A + B", in a slot of its own beside its
+  members' lines, not drawn while a member has no value (the card says which), redrawn with no call when a member changes
+  (**LA3**); the parts total is retired (**LA4**); the line editor (**LA5**); at the update, parts totals become sum lines
+  (Original and sets), every gap line reads Across with no write, and every unpublished settled drawing is recomposed once
+  without a call through CR35's path (**LA6**).
+
+Adds §4.31, §5 **LA** (LA1–LA6) and the v22 notes, and the CR36 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
+the extension start (LA1 (a)–(c)), the opening height (LA2 (d)–(e)), the stored keys and their defaults (LA2 (a)–(c)),
+the sum line's slot, value and caption (LA3 (a), (e)–(f)), which keys redraw a sum (LA3 (g)–(h)), the switch (LA6
+(a)–(e)) and the layout version (LA6 (f)–(h)) are written here before any row uses them.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -360,6 +375,15 @@ frame shown on the card and the large view (ES5); milestone CR35. E18 opens to t
 (`IllustratorLive`, `illustrator_scan`, `scan_session`) and the card's and large view's markup and CSS. The style call,
 the long edge, Place points, Keep as guide, the publish flow, the phone and the drawings already in the shop stay as they
 are.
+**v22:** also E19 (book `08D` §21 rules 1–4): extension lines that stop at the piece (§5 LA1), Outside / Across with the
+height in the opening (LA2), sum lines (LA3), the parts total retired (LA4), the line editor (LA5), the update-time
+switch and the one recompose (LA6); milestone CR36. E19 opens to this track the engine's `lines` (`LineSpec`, a new
+`drawn_layout`), `layer` (`stacked_rows`, `canvas_margin`, `line_svg`) and `compose`, `GuideLineSpec` and its reader,
+`effective` / `marked`, the guide service's line API (a sum add, the place rule), `guide.rs` (`replace`, `set_replace`,
+`dimension_field`), the ensure steps (one column, one once-only switch), `place.rs` (`line_spec`, a line's keys, labels,
+drawn lines), `actions.rs` (`captions`, `line_name`, `redraw_shape`, `store_redrawn`), the run's result, two commands and
+the bindings, and the line editor. The spots call, the measured ends, the publish flow, the phone and the drawings
+already in the shop stay as they are.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -379,7 +403,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes; v21: ES and the v21 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes; v21: ES and the v21 notes; v22: LA and the v22 notes) |
+| What E19 decides (CR36; v22) | changelog E19 (2026-12-09); book `08D` §21 (rules 1–4), read with §5.1 (one dimension per view), §5.3 (line rules, halo), §5.4 (numbers), §6 (no-call redraws keep approval), §19 rules 1 and 4 (cm, parts lines), §20 rule 4 (recompose unpublished only) and MC-DI1 (a Dimension's conversion); `master_plan_illustrator.md` §4.1, DI2, DI5.7, GS.7 (as amended by the v22 notes); §5 LA and the v22 notes of this file; §5 ES (CR35's recompose, extended), LC (CR34: LC4 (e), LC6, LC7), PD (CR33); the owner's screenshots of 2026-12-09 (front gap under the piece, side clearance across the leg, extended view's total) |
 | What E18 decides (CR35; v21) | changelog E18 (2026-12-09); book `08D` §20 (rules 1–5), read with §5.2 (settings read live), §6 step 5 (a value redraw keeps approval), §8 (reference drawings), §18 (published sessions) and §10's last bullet; `master_plan_illustrator.md` §4.1 (`compose.rs`), §4.5 (the settings slot), DI5.7, GS.7, §8 "Output size" (as amended by the v21 notes); §5 ES and the v21 notes of this file; §5 PD (CR33: what "published" is, the `session_changes` kinds) |
 | What E17 decides (CR34; v20) | changelog E17 (2026-12-09); book `08D` §19 (rules 1–5 and its last paragraph), MC-DI1 (amended), read with §5.1, §5.3, §5.4, §6 step 5, §7.1, §7.2, MC-DI2, MC-DI4; `05A` MC-9 (row `decimal_list`); `07A` type map (row `list.number_decimal`) and M20; `10G` §11, §14; `08B` MC-A2, MC-A4; `master_plan_illustrator.md` §5 DI1, DI2, DI4, DI5.7, GS, PP (as amended by the v20 notes); §5 LC and the v20 notes of this file; the owner's shop read of 2026-12-09 (the planning prompt: `list.number_decimal` value `["25.0","25.0","25.0"]`, validation `min` `0.0`) |
 | What E16 decides (CR33; v19) | changelog E16 (2026-12-09); book `08D` §18 (rules 1–2 and its last paragraph), read with §6 steps 1, 5, 6 and §10's last bullet, and book `07` "Dirty" (A10: `ChangedPill`, `published_changes`); `master_plan_illustrator.md` §5 DI5.2, DI5.6, DI5.7, PB.6 (as amended by the v19 notes); §5 PD and the v19 notes of this file |
@@ -400,7 +425,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md`, `plans/CR35_export_shape.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md`, `plans/CR35_export_shape.md`, `plans/CR36_lines_across_and_sums.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -931,6 +956,32 @@ orchestrator folds them).
     **Threads.** None (the recompose runs in the runner's turn, as the value redraws do).
   - **Perimeter.** Expected beyond the plan's files: the `ComposeOptions` literals (`cli.rs`, `id1_render.rs`) and the two
     exact column lists of `illustrations` (`p01_storage_identity.rs`, `id2_guide.rs`) the plan names.
+- **CR36 (v22, 2026-12-09, changelog E19).** One milestone on the same branch, after CR35: `CR36_lines_across_and_sums`,
+  five units: U1 the engine's extension lines and Across (LA1, LA2 (d)–(g)) → U2 the stored placement in core, the
+  service and research (LA2 (a)–(c), (h)–(k)) → U3 sum lines and the parts total retired (LA3, LA4) → U4 the line editor
+  (LA5) → U5 the update-time switch, the one recompose and the guide (LA6). 21 criteria, 63 rows (5/4/4/4/4).
+  - **Split where the contract is stable:** U1 is the engine alone (its default Outside keeps every caller's output, so
+    it closes green with nothing above it changed); U2 makes the app ask for Across (gap lines change their look from
+    here); U3 adds the one new kind of line and its keys; U4 the window over U2–U3's commands; U5 the once-only data
+    step and the recompose that brings old drawings to the new layout, last, so its rows judge the finished layout.
+  - **Gates and settings.** `depends_on: [CR35_export_shape]` (U5 extends CR35's `redraw_shape` and `store_redrawn`, and
+    both edit `place.rs`, `actions.rs`, `run.rs` and `ensure_guide_set_tables` in the same tree). **`difficulty: high`**
+    (the prompt's): a sum line not redrawn on a member's change, an extension line still crossing the piece, a once-only
+    switch that runs twice or rewrites a set wrongly, or every drawing recomposed at every start all fail silently.
+    **Implementer:** the runner default (Codex; Claude Opus when Codex is out); no `implementer:` key. **Projection off.**
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the engine's masks are
+    synthetic and built in the tests, its outputs are our own layout, SVG and composition; the stored specs are our JSON;
+    the service, the runs, the call record, the log lines (captured as `cr34_parts.rs` `logged` captures them) and the
+    window's markup (jsdom, as `cr34_parts_editor.test.tsx` renders it) are ours. The style, check and spots calls are
+    the harness's fakes.
+  - **Schema.** One ensure-step column, `illustrations.layout_version INTEGER NOT NULL DEFAULT 0` (beside
+    `export_shape`), and one once-only ensure step, `ensure_lines_across_and_sums` (flag `guide_lines_e19` in `settings`,
+    as `mark_previews_stale_once` keeps its flag); no numbered migration (§3 Data). **Wire.** Two commands
+    (`dimension_guide_line_sum_add`, `dimension_guide_set_line_sum_add`) and regenerated bindings; the line spec stays
+    JSON text. **Texts.** §6 v22. **Threads.** None (the recompose runs in the runner's turn, as CR35's does).
+  - **Perimeter.** Expected beyond the plan's files: the engine `LineSpec` and core `GuideLineSpec` literals, the three
+    `line_svg` calls of `ic1_look.rs`, the two exact column lists of `illustrations`, and the re-derived `cr34_c15b`,
+    `cr34_c19a–c` the plan names.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -1999,6 +2050,54 @@ orchestrator folds them).
   `crates/research/tests/engine/cr35_shape.rs` (`mod cr35_shape;`; C3 (or inline in `config.rs`), C4, C5, C7–C9); vitest
   `apps/desktop/src/features/settings/__tests__/cr35_exported_shape.test.tsx` (C6),
   `apps/desktop/src/features/workspace/__tests__/cr35_frame_shown.test.tsx` (C10).
+
+### 4.31 CR36 — lines across what they measure, extension lines at the piece, sum lines (v22, 2026-12-09, changelog E19)
+- **Engine (CR36·U1):** in `crates/illustrate/src/lines.rs`: `#[derive(Debug, Clone, Copy, PartialEq, Eq, Default,
+  Serialize, Deserialize)] #[serde(rename_all = "snake_case")] pub enum LinePlacement { #[default] Outside, Across }`;
+  `LineSpec` gains `#[serde(default)] pub placement: LinePlacement` and `#[serde(default = "default_across_height")] pub
+  across_height: f64` (0.5); `pub const EXTENSION_GAP: f64 = 0.25` (in ticks); `#[derive(Debug, Clone, PartialEq)] pub
+  struct DrawnLayout { pub line: ((f64, f64), (f64, f64)), pub extensions: Vec<((f64, f64), (f64, f64))>, pub label_at:
+  (f64, f64), pub label_deg: f64 }`; `pub fn drawn_layout(ends: &Ends, spec: &LineSpec, outline: PxBox, metrics:
+  &Metrics, mask: Option<&Mask>) -> DrawnLayout` (`layout` unchanged). In `mask.rs`: `Mask::from_alpha(img: &RgbaImage)
+  -> Mask` (alpha > 0). In `layer.rs`: `line_svg(width, height, margin, lines, numbers, outline, mask: Option<&Mask>)`.
+- **Core (CR36·U2, U3):** in `crates/core/src/domain/dimension_guide.rs`: `#[derive(Debug, Clone, Copy, PartialEq, Eq,
+  Serialize, Deserialize)] #[serde(rename_all = "snake_case")] pub enum LinePlacement { Outside, Across }`;
+  `GuideLineSpec` gains `pub placement: Option<LinePlacement>`, `pub across_height: Option<f64>`, `pub sum_of: Vec<i64>`
+  (serde: `placement`, `across_height` skipped when `None`, `sum_of` skipped when empty; all read through `Raw`);
+  `GuideLineSpec::{placement(&self) -> LinePlacement, across_height(&self) -> f64, is_sum(&self) -> bool}`; `pub const
+  DEFAULT_ACROSS_HEIGHT: f64 = 0.5`. In `crates/core/src/mechanisms/dimension_guide.rs`: `pub const SUM_SLOT_BASE: i64 =
+  1 << 50` (above `GUIDE_SET_ID_BASE`, below 2^53 so the window's numbers stay exact).
+- **Service (CR36·U3):** `DimensionGuideService::line_sum_add(&self, view_id: i64, dimension_ids: &[i64]) ->
+  Result<DimensionGuide>`; `set_line_sum_add(&self, set_id: i64, view_id: i64, dimension_ids: &[i64]) -> Result<…>` (the
+  type `set_line_add` returns). Edited with `line_set` / `set_line_set` at `(view_id, slot)`.
+- **Commands (CR36·U3):** `dimension_guide_line_sum_add(view_id: CommandId, dimension_ids: Vec<CommandId>) ->
+  DimensionGuideDto`; `dimension_guide_set_line_sum_add(set_id: CommandId, view_id: CommandId, dimension_ids:
+  Vec<CommandId>) -> GuideSetViewDto`; bindings `dimensionGuideLineSumAdd`, `dimensionGuideSetLineSumAdd`.
+- **Research (CR36·U2, U3, U5):** in `place.rs`: `pub fn line_keys(guide: &DimensionGuide, line: &GuideLine) ->
+  Vec<String>` (a sum's members' keys in `sum_of` order, else `line_key`'s one); `pub enum SumValue { Missing(Vec<String>),
+  UnknownUnit, Cm(f64) }` and `pub fn sum_value(guide, line, values: &ValuesSnapshot, lengths: &HashMap<String, Json>,
+  labels: &HashMap<String, String>) -> SumValue` (`Missing` holds the missing members' names); `pub fn
+  dimension_name(guide, dimension_id: i64, labels: &HashMap<String, String>) -> String` (label, else field label, else
+  key); `pub fn sum_name(guide, line, labels) -> String`; `pub const LAYOUT_VERSION: i64 = 1`; `pub fn
+  store_layout_version(conn, session_id: i64, view_id: i64, version: i64) -> Result<()>`; `pub fn
+  stored_layout_version(conn, session_id: i64, view_id: i64) -> Result<Option<i64>>`; `pub fn settled_placements(…)`
+  (stored geometry for lines that have it, `place_lines` with no answer for the others).
+- **Column (CR36·U5):** `illustrations.layout_version INTEGER NOT NULL DEFAULT 0` (ensure step in
+  `ensure_guide_set_tables`, beside `export_shape`).
+- **Switch (CR36·U5):** `pub fn ensure_lines_across_and_sums(conn: &Connection) -> Result<()>` in
+  `crates/infra/src/sqlite/ensure.rs`, called by `open_with_default_shape` after `ensure_guide_set_tables`; flag key
+  `guide_lines_e19` in `settings` (value `done`).
+- **Log lines:** `guide.lines_switched sums=<n> views=<v>` (target `psm::guide`, info, once ever, only when the switch
+  wrote something); `illustrator.redrawn illustration=<id> reason=layout calls=0` (the existing `store_redrawn` line with
+  reason `layout`). Documented in `docs/guide/05_working.md` §Where the logs are.
+- **Window (CR36·U4):** `LineSpec` (TS) gains `placement?: 'outside' | 'across'`, `across_height?: number`, `sum_of?:
+  number[]`; `placementOf(spec: LineSpec): 'outside' | 'across'`; `LineOps` gains `sumAdd: (viewId: number, dimensionIds:
+  number[]) => Promise<DimensionGuide>`; test ids `guide-across-line`, `guide-extension`.
+- **Tests:** engine `crates/illustrate/tests/engine/cr36_lines.rs` (`mod cr36_lines;`; C1–C5); inline in
+  `crates/core/src/domain/dimension_guide.rs` (C6); suite `crates/testkit/tests/suite/illustrator/cr36_guide_lines.rs`
+  (`mod cr36_guide_lines;` in `illustrator/mod.rs`; C7, C10, C18, C19); research `crates/research/tests/engine/
+  cr36_lines.rs` (`mod cr36_lines;`; C8, C9, C11–C13, C20, C21); vitest `apps/desktop/src/features/settings/__tests__/
+  cr36_line_editor.test.tsx` (C14–C17).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -5146,6 +5245,179 @@ and the Keep as guide dialog.
   as `lines_snapshot`'s do; `publish_under_way` uses the existing `latest_publish`. Nothing is added to the check's
   lists.
 
+### LA — Lines across what they measure, extension lines at the piece, sum lines (v22, 2026-12-09; book `08D` §21 rules 1–4; changelog E19; CR36)
+Book §21 decides what the owner sees; this section fixes what fails silently: where an extension line starts, where an
+Across gap sits, what is stored and what an absent key means, a sum line's identity, value and redraws, and the
+once-only switch with its recompose.
+
+**LA1 Extension lines stop at the piece (rule 1; CR36·U1).**
+(a) **The start.** For each end p of a placed Outside line with its point u on the dimension line (today's extension
+`(p, u)`), with `len = |u − p|` and `dir = (u − p) / len`: sample s = 0, 1, …, floor(len); a sample is the pixel
+(round(p.x + s·dir.x), round(p.y + s·dir.y)) of the drawing's mask (`round` half away from zero; outside the mask counts
+as transparent). With s* the largest sample that is opaque, the extension starts at `p + dir·(s* + g)`; with no opaque
+sample, at `p + dir·g`. When `s* + g ≥ len` the end has no extension line.
+(b) So an end outside the outline starts at end + gap, and an end inside starts at the last piece pixel on its way out
+plus the gap: nothing is drawn across the piece between the end and the line.
+(c) **The gap** `g = EXTENSION_GAP · metrics.tick` = 0.25 tick = 0.0025 × the drawing's longer side: today's start offset,
+so an end already outside draws exactly as today. No setting.
+(d) The measured ends, the dimension line, its ticks and its label are unchanged (`drawn_layout(…).line`, `.label_at`,
+`.label_deg` = `layout`'s): only where the extension lines begin moves.
+(e) With no mask (`mask: None`) the start is `p + dir·g` (today's); the app's composition always passes the drawing's
+mask (`Mask::from_alpha`, alpha > 0, the same pixels the outline is taken from).
+(f) The extension's outer end is unchanged: `u + dir·0.4·tick`.
+**Invariant LA1.** No extension line of a composed drawing starts on or crosses an opaque pixel of the drawing between
+its measured end and its dimension line.
+
+**LA2 Outside and Across (rule 2; CR36·U1, U2).**
+(a) **Values and defaults.** A line is `outside` (today's: beside the outline at its side and row, with extension lines)
+or `across` (on what it measures). Absent, a gap line is Across and every other rule Outside; `across_height` absent is
+0.5.
+(b) **The stored shape.** In the spec JSON: `"placement": "outside" | "across"`, `"across_height": <number>` (a share of
+the opening, measured up from the floor); both written only when they differ from the default (`skip_serializing_if`), so
+every stored spec reads and writes byte-equal to today, every stored gap line reads Across with **no write**, and every
+lines snapshot (GS.7) stays equal at the update.
+(c) **`trimmed()`** drops a `placement` equal to the rule's default, an `across_height` of 0.5, an `across_height` on a
+line that is not a gap Across, and both keys on a parts line.
+(d) **An Across gap whose ends were found by the rule** (`Origin::Rule`; the measured ends at row y_g = a.y): x_m =
+round((a.x + b.x) / 2); scanning up from y_g − 1 at x_m, the first opaque pixel's row + 1 is the **underside** (none:
+the outline's top y0); the **floor** is the outline's bottom y1; the line's row is y = round(floor − h·(floor −
+underside)), h = `across_height`; scanning left from x_m on row y, the first opaque pixel + 1 is the left end, scanning
+right the first opaque pixel − 1 the right end. The line is drawn between them, its number on it with its halo.
+(e) **Fallback:** when (x_m, y_g) or (x_m, y) is opaque, or no opaque pixel lies on a side of row y, the line is drawn
+between the measured ends (`a`, `b`).
+(f) **Any other Across line** (spots, or a gap placed by hand: `Origin::Human`) is drawn between its ends. An Across line
+has no extension lines; its label sits at the line's middle, its angle and slash ticks as today, the line split around
+the number as today.
+(g) **An Across line takes no row:** `stacked_rows` returns its row unchanged and occupies nothing; `canvas_margin`,
+the service's place rule (`LinePlaceTaken`) and `next_free_row` ignore it.
+(h) **Validation:** extent and parts lines are always Outside (`extent and repeated parts lines are drawn outside`);
+`across_height` must satisfy 0 < h < 1 (`the height in the opening must be between 0 and 1`).
+(i) **Back to Outside on a taken row:** a `line_set` / `set_line_set` that makes a line Outside at a side and row another
+Outside line of the view (the set's effective view in a set) holds stores the next free row on that side instead (no
+refusal); the answer shows it.
+(j) **Research → engine:** `place::line_spec` writes the resolved `placement` and `across_height` into the engine's
+`LineSpec`. The engine's own default is Outside for every rule (HD7: its callers and its CLI keep today's output).
+(k) **Redraws:** a placement or height change changes the spec, so GS.7's line redraw recomposes the view with no call
+(gap and extent lines are placed by rule; a spots line keeps its answered ends). Nothing new.
+**Invariant LA2.** A stored spec without the new keys draws a gap line Across and every other line as today; no
+Across line moves another line's row.
+
+**LA3 Sum lines (rule 3; CR36·U3).**
+(a) **Identity.** A sum line is a guide line whose `dimension_id` is a **slot** `SUM_SLOT_BASE + k` (no dimension has
+such an id) and whose spec has `sum_of` (two or more member dimension ids at its add, stored in the guide's dimension
+order). k = 1 + the largest slot offset on that view in the Original and every set (0 when none), so a slot is never
+reused within a view. "One dimension per view" (book §5.1, `UNIQUE(view_id, dimension_id)`) therefore holds unchanged
+for single lines, and a sum may sit beside its members' lines. Added by `line_sum_add` / `set_line_sum_add` with the
+spec `{"rule":"extent","side":"bottom","row":<next free Outside row on the bottom>,"sum_of":[…]}` (direction straight,
+flip false); edited by `line_set` / `set_line_set` at `(view_id, slot)`; removed by `line_remove` as any line.
+(b) **Refusals:** the same member set (any order) already summed on the view → `this sum is already on the view`; fewer
+than two at the add → `a sum needs two or more dimensions`; an edit with no member → `a sum needs a dimension` (an edit
+may leave one: the switch's sums have one); a member twice → `a dimension is in the sum once`; an id not a dimension of
+the guide (the set's effective guide in a set) → `NotFound`; a sum with the parts rule → `a sum line cannot be repeated
+parts`. Any other rule and either placement are allowed.
+(c) **The effective guide** (`effective`) keeps a sum line only while every member is a dimension of it (a set that
+leaves a member out shows no sum); `marked` marks it by its line id as any line.
+(d) **A member removed** (`dimension_remove`) removes the sum lines naming it, in the Original and in every set, in the
+same write; `dimension_usage` lists the views of those sum lines too; `replace` / `set_replace` (and infra's
+`guide::replace`, `set_replace`) pass a slot's `dimension_id` through untouched.
+(e) **The value and the name** (`place::sum_value`): each member's value as research reads it today (`label_for`'s
+rules: a decimal is cm; a list is the sum of its entries; a Dimension converted with its unit lengths, MC-DI1); all
+present → `Cm(sum)`, drawn as `cm_text(sum)` (one decimal, `.0` dropped); a Dimension member whose unit has no length →
+`UnknownUnit` (drawn without a number, the view's unknown-unit reason as for a single line). The name (`sum_name`) is
+the members' names joined ` + `, each its dimension's label, else its field's label, else its key (`dimension_name`);
+`line_name` of a sum line (Place points, the card's unplaced list) uses the same joining over `line_name`'s own rule
+(label, else key).
+(f) **A member without a value** (`Missing`): the sum line is not drawn, and the card's `captions` gains `<sum name>:
+<missing> has no value` (one) or `<sum name>: <a> and <b> have no value`, `<a>, <b> and <c> have no value` (members in
+`sum_of` order). Captions keep line order (LC7 (e)'s parts captions and these, as the view's lines come).
+(g) **Redraws:** `place::line_keys` gives a sum line all its members' keys, and every caller that reads a line's value
+uses it (`shown_values`, `recomposed`, the run's result), so a change of any member's value differs from the drawing's
+`values_snapshot` and DI5.7's value redraw recomposes the view with no call. A list member's count change re-asks only
+for its own parts line (LC7 (c)); the sum has no parts.
+(h) **A member's field changed** (LC4 (e)): `guide::dimension_field` re-keys the `values_snapshot` of the views whose sum
+lines name the dimension too, so the change alone redraws nothing.
+(i) **Placement** as any line of its rule (extent and gap by the mask; a spots sum line asks its two spots as any spots
+line does, under the sum's name).
+**Invariant LA3.** A drawn sum line's number is the sum of its members' current values in cm; a sum with a member
+missing is never drawn and the card names the missing members; any member's change redraws it with no call.
+
+**LA4 The parts total retired (rule 4; CR36·U3, U4).**
+(a) `validate` refuses a parts spec with `total` true (`the total is now a sum line`). The key stays in stored parts
+specs as `false` (serialized as today, so their snapshots stay equal).
+(b) Research never draws a total (the branch of `drawn_lines` goes); the engine keeps `DrawnLine.total` and its stacking
+(HD7: a package capability the app no longer uses).
+(c) The editor has no "Show the total" (LA5 (g)).
+
+**LA5 The line editor (rules 2–4; CR36·U4).**
+(a) The line form shows the group **Placement** (`Outside`, `Across`) for gap and named-spot lines only (extent and parts
+are always Outside); its pressed button is `placementOf(spec)` (the rule's default when absent).
+(b) A choice saves the spec with `placement` set (`trimmed` on the service drops a default).
+(c) A gap Across shows **Height in the opening**: a slider (`role=slider`, 5–95, step 5, arrow keys ±5) whose value is
+round(h·100); a change saves `across_height` = value / 100. Side and Row are hidden for any Across line.
+(d) The example picture's preview draws an Across gap across at its height (`guide-across-line`) and no extension
+strokes for an Across line; Outside lines as today, their extension strokes marked `guide-extension`.
+(e) **Add line** offers `Sum of…` (last, after the dimensions without a line): a checklist of the view's guide dimensions
+and **Add sum line**, enabled at two ticks, calling `ops.sumAdd(view, ids)` (the Original's `dimensionGuideLineSumAdd`, a
+set's `dimensionGuideSetLineSumAdd`).
+(f) A sum line's name in the list and its form's title is the members' names joined ` + `; its form shows the group
+**Sum of** (a tick per guide dimension; ticking or unticking saves `sum_of`; the last ticked member is disabled); its
+"Placed by" offers `Outer edges`, `Gap`, `Named spot` (never `Repeated parts`).
+(g) A parts line has no "Show the total"; its saves keep `total: false`.
+(h) A rule change drops `placement` and `across_height` (the new rule's default applies).
+
+**LA6 The update-time switch and the one recompose (rules 2, 4; CR36·U5).**
+(a) **The switch** (`ensure_lines_across_and_sums`), in one transaction:
+  - each Original parts line L with `total` true → its spec `total` false, and a new Original sum line S on L's view:
+    slot (LA3 (a)), `{"rule":"extent","side":<L's side>,"row":<r>,"sum_of":[<L's dimension>]}`, position = the view's
+    largest + 1; every set whose change of L sets `total` false, or that leaves L (or its dimension, or its view) out,
+    gets a `left_out` change of S (so no set's view changes);
+  - each set change of an Original parts line L with `total` true → that change's `total` false; when the Original L has
+    `total` false, the set gets its own sum line (`dimension_guide_set_lines`) on L's view as above;
+  - each set's own parts line with `total` true → `total` false and a set sum line beside it.
+  r = the smallest row ≥ L's row + 1 not held by an Outside line on L's side in that view (the set's effective view for
+  a set line).
+(b) **Gap lines are not written** (LA2 (b) makes them Across); no other spec is touched.
+(c) For each view it changed, `UPDATE illustrations SET lines_snapshot='' WHERE view_id=?1`, so GS.7 never redraws them
+for the switch (a stored `''` reads as equal); nothing else of `illustrations`, no WebP, geometry, `values_snapshot`,
+`session_changes` or `change_seq`.
+(d) **Once:** the flag `guide_lines_e19` is inserted in the same transaction; with it present the step reads nothing
+else. A failed step rolls back and fails the store's open as any ensure step does. When it wrote anything, one line
+`guide.lines_switched sums=<n> views=<v>`.
+(e) The switch writes no guide row a service would refuse: S's row is free, its slot new, its `sum_of` one existing
+dimension (LA3 (b) allows one at an edit).
+(f) **The layout version.** `illustrations.layout_version` holds the layout a stored WebP was composed with; every write
+of a composed WebP writes `LAYOUT_VERSION` (1) in the same transaction (the run's result beside `store_export_shape`,
+and `store_redrawn`). Rows from before read 0. Raise `LAYOUT_VERSION` when a change to the drawn layout must reach
+unpublished drawings.
+(g) **The recompose** is CR35's `redraw_shape` (ES4 (b)–(h) unchanged: unpublished, no publish under way, the states,
+settled lines and photo, no call, approval kept, `session_changes` untouched for an unpublished session), taking a
+drawing whose recorded shape differs from the setting **or** whose `layout_version` < `LAYOUT_VERSION`; its log reason is
+`shape` when the shape differs, else `layout`. It places with `settled_placements`: stored geometry for lines that have
+it, `place_lines` with no answer (no call) for the rest, so a sum line added by the switch is placed by its rule; the
+row's stored geometry then includes it. `redraw_values` and Place points use `settled_placements` too, so a published
+converted view draws its sum line at its next value redraw.
+(h) **Idempotent:** a drawing at the current version and shape is never recomposed; the first start after the update
+recomposes each unpublished settled drawing once (the first turn scans every session, ES4 (a)); published ones keep their
+WebP until a composition for another reason.
+**Invariant LA6.** After the first start of this version, every parts total is a sum line in each guide where it was
+shown, no set's view changed, no published session's WebP or `session_changes` changed, and every settled drawing of an
+unpublished session is composed at `LAYOUT_VERSION`.
+
+### v22 notes on other contracts (2026-12-09, E19)
+- **`master_plan_illustrator.md` §4.1** (`lines.rs`, `layer.rs`): `LineSpec.placement`, `across_height`, `drawn_layout`,
+  `line_svg`'s mask. **DI2** (line rules): extension lines start at the outline + gap (LA1); Outside / Across (LA2); sum
+  lines (LA3). **DI5.7**: a sum line's members all count (LA3 (g)). **GS** (GS.3, GS.7): sum lines in sets, slots passed
+  through, the switch's blanked snapshots. The orchestrator folds these lines (this round does not edit that file).
+- **ES (CR35).** ES4 gains the layout version (LA6 (f)–(h)); its guards are unchanged; `store_redrawn` writes
+  `layout_version` beside `export_shape`.
+- **LC (CR34).** LC6 (g)'s total is retired (LA4); LC4 (e) re-keys sum views (LA3 (h)); LC7 (e)'s captions are joined by
+  the missing-member text (LA3 (f)).
+- **PD (CR33).** The recompose never runs for a published session; a published converted view writes `drawing_redrawn`
+  at its next value redraw as today.
+- **DB1 (CR32's plan check).** The switch scans SETTLED guide tables and writes `illustrations` by `view_id`
+  (`illustrations_view`); `layout_version` keys by `(session_id, view_id)`. If the check flags a switch statement, an
+  `AllowKind::Start` entry (once ever), named in the handoff.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -5374,6 +5646,21 @@ and the Keep as guide dialog.
     (`2:3`), `Landscape (4:3)` (`4:3`), `Landscape (3:2)` (`3:2`), `As drawn` (`as_drawn`). A refusal: `Not saved:
     <the service's text>` as the other fields (ES2 (c)'s texts).
   - No other text: the card, the large view and the strip keep theirs; the log lines are §4.30's.
+- **v22 (2026-12-09, CR36, changelog E19).**
+  - **The line form** (LA5): the group `Placement` with `Outside`, `Across`; the slider `Height in the opening` (its
+    value shown as `<n> %`, its line `From the floor up; 50 % is the middle of the opening.`). `lineSummary` of an Across
+    line: `Gap · across · <n> %`, `Named spot · across`; Outside lines as today (`Outer edges · bottom · row 1`).
+  - **Sum lines** (LA5 (e)–(f)): the "Add line" choice `Sum of…`; its panel `Sum of` with a checkbox per dimension
+    (`aria-label` = the dimension's name) and the button `Add sum line`; a sum line's name `<A> + <B>`; its form `Line <A>
+    + <B>` with the group `Sum of`.
+  - **The card** (LA3 (f)): `<A> + <B>: <A> has no value`; `<A> + <B>: <A> and <B> have no value`; `<A> + <B> + <C>: <A>,
+    <B> and <C> have no value`.
+  - **Refusals** (LA2 (h), LA3 (b), LA4 (a)), shown as the editor shows a refusal today: `extent and repeated parts lines
+    are drawn outside`; `the height in the opening must be between 0 and 1`; `this sum is already on the view`; `a sum
+    needs two or more dimensions`; `a sum needs a dimension`; `a dimension is in the sum once`; `a sum line cannot be
+    repeated parts`; `the total is now a sum line`.
+  - **Removed:** the checkbox `Show the total` and the summary's ` · total`.
+  - The log lines are §4.31's.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -5402,6 +5689,7 @@ Tracker lines.)
 (2026-12-09, v19: `CR33_published_not_drawn` `NOT_STARTED`; CR32 per its Tracker line.)
 (2026-12-09, v20: CR32–CR33 APPROVED per their Tracker lines; `CR34_lengths_in_cm` `NOT_STARTED`.)
 (2026-12-09, v21: CR32–CR34 APPROVED per their Tracker lines; `CR35_export_shape` `NOT_STARTED`.)
+(2026-12-09, v22: CR32–CR35 APPROVED per their Tracker lines; `CR36_lines_across_and_sums` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -6029,6 +6317,48 @@ Tracker lines.)
 - **(v21) Schema:** one ensure-step column (`illustrations.export_shape`). **Wire:** none. **Book rows the code leads:**
   none (book §20 is the authority). **Other tracks' documents made stale:** `master_plan_illustrator.md` §4.1, §4.5,
   DI5.7, GS.7, §8 "Output size" (v21 notes; the orchestrator folds them).
+- **(v22) One milestone of five units**, `difficulty: high`, projection off (§3 CR36).
+- **(v22) The gap of rule 1 is 0.25 tick** (0.0025 × the drawing's longer side, about 3 px at 1254 px): today's start
+  offset, so lines whose ends are already outside the piece look exactly as before; only ends inside the piece move out
+  (LA1 (c)). No setting, as the book says.
+- **(v22) "Outside the outline" is measured on the extension's own path** (the last piece pixel between the end and the
+  line, LA1 (a)), not on the outline's box: the side view's upper clearance line starts just past the leg it would have
+  crossed, and an end under an overhang does not jump to the box's edge.
+- **(v22) The opening's height** (LA2 (d)): measured in the gap's middle column, from the floor (the outline's bottom)
+  up to the underside of the part above the gap; stored as `across_height`, a share 0–1 from the floor, default 0.5 (the
+  middle). The editor's slider runs 5–95 % in steps of 5. When the opening is not clear in its middle (a centre leg), the
+  line stays at the measured ends (LA2 (e)) rather than guessing.
+- **(v22) Across is a drawing-time placement**: the measured ends and the stored geometry do not change, so a switch
+  between Outside and Across, or a new height, recomposes with no call (LA2 (k)), and the spots question is unchanged.
+- **(v22) Absent means the rule's default** (LA2 (a)–(b)): every stored gap line becomes Across at the update with no
+  data write, and nothing else's stored text changes. The engine's own default is Outside (HD7).
+- **(v22) An Across line takes no row** (LA2 (g)); a line switched back to Outside on a taken row moves to the next free
+  row instead of being refused (LA2 (i)), since the person did not pick that row.
+- **(v22) A sum line has a slot of its own** (LA3 (a)): the rule "one dimension per view" is a database key today
+  (`UNIQUE(view_id, dimension_id)`), and every line command is addressed by (view, dimension). A slot id no dimension can
+  have keeps the key, the commands and the sets' changes as they are, and lets a sum sit beside its members' lines (the
+  book allows it). The same members twice on one view are refused.
+- **(v22) The JSON** is `"placement"`, `"across_height"`, `"sum_of": [dimension ids]` (members in the guide's order).
+- **(v22) The missing-member text is a caption** (LA3 (f)): captions show in every state of the card, while the reason
+  line shows only for needs points / needs check / failed. With two or more missing: "Width and Extensions have no value".
+- **(v22) The name** uses each dimension's label, else its field's label (the book's "Width + Extensions").
+- **(v22) An edit may leave a sum of one** (LA3 (b)): the update's converted totals are sums of one list, and the book
+  keeps them; a new sum needs two.
+- **(v22) The converted total is an `extent` line**, as the book says: it spans the whole piece, not only from the first
+  part's start to the last part's end as the old total did. The owner can make it a Width + Extensions sum, or remove it.
+- **(v22) Sets keep their look at the update** (LA6 (a)): a set that had turned the total off, or left the line out,
+  leaves the new sum line out; a set that had turned it on gets its own sum line.
+- **(v22) The recompose reuses CR35's path** (LA6 (g)): a stored layout version beside the export shape tells which
+  drawings are from before, so the first start recomposes each unpublished settled drawing once (no call, approval
+  kept), and never again. Published drawings keep theirs until a composition for another reason, as rule 2 says.
+- **(v22) Residual, noted for the orchestrator:** the switch blanks the lines snapshot of the views it converted, so a
+  published converted drawing ignores a later line edit until its next composition (any value change, Place points or a
+  person's Redraw composes it with the current lines). Unpublished drawings are recomposed at once, so they are not
+  affected.
+- **(v22) Schema:** one ensure-step column (`illustrations.layout_version`) and one once-only ensure step (flag
+  `guide_lines_e19`). **Wire:** two commands and regenerated bindings. **Book rows the code leads:** none (book §21 is the
+  authority). **Other tracks' documents made stale:** `master_plan_illustrator.md` §4.1, DI2, DI5.7, GS (v22 notes; the
+  orchestrator folds them).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -6091,12 +6421,14 @@ this table, the session updates it.
 | `CR33_published_not_drawn` (v19) | E16 / book `08D` §18 rules 1–2: the illustrator's automatic trigger (start-up scan, arrival, quiet timer, a line change's place run) skips a published session, logged once; the no-call redraws go on; a drawing's session change of kind `drawing` / `drawing_redrawn`, counted and named "New dimension drawing", "n new dimension drawings", "Dimension drawing redrawn" | 2 | 6 | 16 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR32 | opening the app no longer draws published sessions; a drawing made on a published session says so in its own words |
 | `CR34_lengths_in_cm` (v20) | E17 / book `08D` §19 rules 1–5: the shop's `list.number_decimal` as the editable type `decimal_list` (type map, canonical form, per-entry minimum, any-entry conditions, publish round trip, no defaults); a decimal or decimal-list field in a guide is a length in cm (drawn "120 cm", `cm` in the form); a dimension's field changed keeping its lines, without a redraw; the repeated-parts line (part name, side, one segment per entry, optional total, ends from the spots call, count mismatch never guessed, Place points per part); the form's and the phone's list editor; research converts a guide length to cm, never fills a list; the writer's "50 cm, 50 cm" | 6 | 28 | 94 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR33 | the guides point at the shop's `measurements` fields and draw in cm; an extended table's leaves are typed as a list and drawn one segment each; the list publishes back |
 | `CR35_export_shape` (v21) | E18 / book `08D` §20 rules 1–5: the engine's frame (fitted, centred, transparent, never cropped, long edge 1600); Settings → Illustrator → Exported shape (1:1 default, 4:5, 3:4, 2:3, 4:3, 3:2, As drawn); every composition of a delivered drawing in the setting's shape, recorded per drawing; the renders and reference drawings as drawn; a change recomposes unpublished sessions' drawings with no call, approval kept, never a published session or one being published; the frame shown on the card and the large view | 2 | 10 | 31 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR34 | the shop gets square drawings; the owner can pick another frame and see it on the card at once, at no cost |
+| `CR36_lines_across_and_sums` (v22) | E19 / book `08D` §21 rules 1–4: extension lines start a small gap outside the outline (never across the piece; measured ends unchanged); Outside / Across, gap lines Across by default at a height in the opening (the middle by default, a slider in the editor); sum lines ("Sum of…", the sum in cm, "A + B", not drawn with a member missing and the card says which, redrawn with no call on a member's change); the parts total becomes a sum line; at the update gap lines read Across and every unpublished drawing is recomposed once with no call | 5 | 21 | 63 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR35 | the table's leg gap is drawn across the legs, the side clearance's lines stay outside the legs, and the extended view reads Width + Extensions |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 35 milestones, 114 units, 453 criteria, 1,370 rows (v21; v20 was
-34, 112, 443, 1,339); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 36 milestones, 119 units, 474 criteria, 1,433 rows (v22; v21 was
+35, 114, 453, 1,370); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
 CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
 4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5, CR26
-3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3, CR33 4/2, CR34 6/6/6/3/4/3, CR35 6/4).
+3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3, CR33 4/2, CR34 6/6/6/3/4/3, CR35 6/4, CR36
+5/4/4/4/4).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -6156,6 +6488,10 @@ statements, and the same guide files (`01`–`04`).
 **CR35 (v21)** needs CR34 APPROVED: both edit `crates/research/src/illustrator/{place.rs, actions.rs, trigger.rs}` in the
 same worktree (CR34 changed `drawn_view`, `redraw_values`' signature and the parts segments that ES1 now frames), CR32's
 plan check judges CR35's new statements, and the same guide files (`01`–`05`).
+**CR36 (v22)** needs CR35 APPROVED: U5 extends CR35's `redraw_shape`, `store_redrawn` and the run's result write (the
+layout version beside the export shape) and its ensure step, all units edit `crates/research/src/illustrator/{place.rs,
+actions.rs}` and the engine's `layer.rs` / `compose.rs` CR35 changed, CR32's plan check judges CR36's new statements,
+and the same guide files (`01`–`05`).
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -6204,6 +6540,13 @@ few seconds after the start, still approved, with no AI cost; a published sessio
 "Changed after publishing" mark; Portrait (4:5) and back to Square recompose the unpublished drawings within seconds; a
 width changed on the published session redraws it square ("Dimension drawing redrawn"); a publish sends a square
 drawing.
+Then (v22, E19) `CR36_lines_across_and_sums`, with the same default implementer. Its try-out is on the work Mac with its
+real data, on the table of the owner's 9 December screenshots: a few seconds after the start its unpublished drawings
+are recomposed (no AI cost, approval kept); the front view's leg gap is drawn across the legs at mid-height; the side
+view's floor clearance has its extension lines outside the legs; the extended view's old total is a sum line, and a
+"Sum of…" Width + Extensions line reads the extended length; a gap line's height moved in the editor; a cleared width
+gives "Width + Extensions: Width has no value" and no sum line, and typing it back redraws at once; a published session
+keeps its drawings with no new "Changed after publishing" mark.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over
