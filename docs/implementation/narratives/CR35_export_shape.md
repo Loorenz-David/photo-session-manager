@@ -1,23 +1,7 @@
 # Phase CR35_export_shape: The exported drawing's shape is a setting, square by default
 
 ## What you can do now
-Every dimension drawing the app makes now comes out in one shape, square by default: 1600 × 1600 px. Until now it took the drawing's own shape, so a table came out wide, a cabinet tall and a chair square.
-
-Settings → Illustrator has a new row, **Exported shape**:
-- Square (1:1), the default;
-- Portrait (4:5), Portrait (3:4) and Portrait (2:3);
-- Landscape (4:3) and Landscape (3:2);
-- As drawn, which is the old behaviour.
-
-Nothing is cut off. The whole drawing, with its lines and numbers, is made smaller to fit inside the shape and centred. The space around it is transparent, so on the shop's white page it simply looks like white space. The long side stays 1600 px.
-
-When you change the shape, the drawings of every **unpublished** session are redone in the background within seconds:
-- no AI is asked, so there is no cost;
-- an approved drawing stays approved.
-
-Drawings of **published** sessions, including the ones already in the shop, keep their old shape. They change only when they are redrawn for another reason, for example when you change a width or press Redraw. So changing the setting never marks a published session "Changed after publishing" by itself.
-
-The card in the Dimensions strip and the large view now draw the grey-and-white checker pattern only behind the drawing itself. That pattern is the drawing's exact frame, so what you approve is what gets published.
+Every dimension drawing the app makes now comes out in one shape, which you choose in Settings → Illustrator → **Exported shape**. The default is Square (1:1), 1600 × 1600 px. The other choices are Portrait (4:5, 3:4, 2:3), Landscape (4:3, 3:2), and As drawn, which is the old behaviour. Nothing is cut off: the whole drawing, with its lines and numbers, is made smaller to fit, centred, and the space around it is transparent. When you change the shape, the drawings of unpublished sessions are redone within seconds, with no AI call and no cost, and they keep their approval. Published sessions keep their old shape until they are redrawn for another reason, so the setting alone never marks a session "Changed after publishing". The card and the large view put the checker pattern only behind the drawing, so the pattern shows the exact frame that goes to the shop.
 
 ## Try it yourself
 On the work Mac, with its real data.
@@ -39,7 +23,8 @@ On the work Mac, with its real data.
 - The white border the drawing always had is kept. The shape only adds transparent space on the two sides that need it. Say "no border inside the shape" to change it.
 - When a tall drawing goes into a wide shape (or the other way round), the whole drawing, numbers included, is drawn smaller so it fits. Say "never make the numbers smaller" to change it.
 - The first time you open this version, every drawing of an unpublished session is redone as a square, once, at no cost. Nothing to change here.
-- A session that is being published (uploading, or held waiting for research) is left alone until the publish ends, because the publish is reading that very file. If the publish fails, the session is redone at its next change or the next start. Nothing to change here.
+- If the saved shape is ever damaged, the app reads it as Square and keeps your other illustrator settings. Nothing to change here.
+- A session that is being published (uploading, or held waiting for research) is left alone until the publish ends, because the publish is reading that very file. If the publish fails, the session is redone at its next change or the next start. If you retry a failed publish straight away, the drawing can still go out in the old shape. Say "redo it as soon as a publish fails" to change it.
 - A drawing that is out of date, failed or being drawn is not redone. Its next drawing uses the new shape. Nothing to change here.
 - The redo happens even when "Draw automatically" is off, since it makes no AI call. Say "only with Draw automatically on" to change it.
 - Reference drawings kept for the guide, and the guide's pictures in Settings → Dimensions, stay as drawn: they are not sent to the shop. Nothing to change here.
