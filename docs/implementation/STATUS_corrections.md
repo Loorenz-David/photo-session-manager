@@ -303,3 +303,11 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
   Ch9-011226). CR33_published_not_drawn APPROVED (fd8f90ff; r1 APPROVED_WITH_NOTES).
 - Zip `~/Desktop/Session Manager.zip` = build fd8f90ff5f6e (step 4 dyld workaround: build id via `strings`, codesign
   verified, `--package`). Owner to try on the work Mac: `db.size` / `db.cleared` lines; `illustrator.skipped … reason=published`.
+
+### E17 (2026-12-09 afternoon)
+- **E17 (08D §19):** the owner moved the shop's measurements to `measurements.*` (`number_decimal`, cm) and keeps
+  extensions as `measurements.extensions` (`list.number_decimal`, 1 294 products, up to six entries); values already
+  moved in the shop. Owner asked for a general rule instead of numbered extension lines → the **repeated parts** line
+  (rule `parts`). CR34_lengths_in_cm planned (master plan v20, LC1–LC9), built on Claude Opus (Codex out of usage at
+  13:16; owner redeemed Codex later), APPROVED r1 (4d886402, APPROVED_WITH_NOTES; notes in `backlog_corrections/CR34_…`).
+- Not observed yet: what the shop stores after the app writes `["25","25"]` (narrative step 10, one test product).
