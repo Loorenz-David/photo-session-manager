@@ -190,6 +190,19 @@ Adds §4.26, §5 **QC** (QC1–QC9), rewrites §5 **KS** (v17), adds the v17 not
 CR29–CR31 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:** the client's settings (QC1), the revision rule inside
 it (QC4), the bridge's table (QC3), what an action writes into it (QC5) and what the guard counts as a read (QC8) are
 written here before any row uses them.
+**v18 (2026-12-09, planner Opus 5.5, plan round 18 (prompt `corrections_e15_plan_r1`); changelog E15; book 11 "The
+app's database stays fast as it grows", rules 1–5):** one more milestone on `feature/corrections-e13`, after
+`CR31_phone_reads_one_client`:
+- `CR32_database_stays_fast`: the indexes every frequent question needs (one numbered migration `023_query_indexes.sql`
+  and the ensure steps of the tables they make) and a suite check that asks SQLite for the plan of every query the app
+  runs on a year-sized database (§5 **DB1**); finished and failed jobs and the Capture One hook log cleared after two
+  weeks in small batches, keeping what is still needed, the hash question read from the result (**DB2**); a render retry
+  reusing its row (**DB3**); `synchronous=NORMAL`, `PRAGMA optimize`, a housekeeping thread once after the kept views
+  are ready and then daily (**DB4**); the jobs table's size, the clearing and a slow job claim logged (**DB5**).
+
+Adds §4.27, §5 **DB** (DB1–DB5) and the v18 notes, and the CR32 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
+what the plan check counts as a finding and what it may allow (DB1 (d)–(g)), the clearing's keep rules (DB2 (c)) and
+which render row a retry reuses (DB3) are written here before any row uses them.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -274,6 +287,14 @@ CR31). E14 (v17) opens to this track `apps/desktop/package.json` (one dependency
 window file that reads a service (the inventory of the CR30 plan) and, in CR31, the phone's `main.tsx`, `PhoneApp.tsx`,
 `sync.ts`, `query.ts` and Sessions screen. What is stored, published or written, the instant layer's ordering, ids,
 undo and predictions (IA), the phone's wire and Rust stay as they are.
+**v18:** also E15 (book 11 "The app's database stays fast as it grows", rules 1–5): every frequent question answered by
+an index and a suite check on every query's plan (§5 DB1), finished jobs and the hook log cleared after two weeks keeping
+what is still needed (DB2), a render retry reusing its row (DB3), SQLite kept in shape (DB4), measured (DB5); milestone
+CR32. E15 opens to this track the store's open (pragmas), a new numbered migration (indexes only) and the ensure steps'
+index lines (research's `TABLES`, the illustrator's tables, `research_feedback`), `job_due`'s statement,
+`new_render_job`, `arrival_insert`'s hash question, `timing.rs` (a per-scope work threshold), a new housekeeping thread on
+the App, `KeptViews::is_ready`, and the suite's new check (with `syn` as a test dependency). What the app shows, stores
+for an item or publishes, the job runners, the kept views' content and every screen stay as they are.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -293,7 +314,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes) |
+| What E15 decides (CR32; v18) | changelog E15 (2026-12-09); book `11` "The app's database stays fast as it grows" (rules 1–5; with rule 7's "the app's data is one shared connection" and "Measured"); guide `03` §Persistence rules, §Fast data, one understanding; §5 DB and the v18 notes of this file; SQLite's public documentation for `EXPLAIN QUERY PLAN` (eqp.html), `PRAGMA optimize` / `analysis_limit` / `synchronous` (pragma.html) and WAL (wal.html) |
 | What E14's second and third amendments decide (CR29 re-planned, CR30, CR31; v17) | changelog E14, second and third amendments (2026-12-08); book `11` rule 7 bullets "The window keeps its answers with TanStack Query" and "All of the window's data, one understanding"; `CLAUDE.md` Frontend line (TanStack Query, E14); §5 QC, KS (v17) and the v17 notes of this file; TanStack Query v5's public guides (Important Defaults, Network Mode, Query Invalidation, Updates from Mutation Responses) |
 | What E14 decides (CR28, CR29) | changelog E14 and its amendment (2026-12-08); book `11` "Instant actions, one standard" rule 7 (with rules 1–6 it extends: rule 4 "told once, read once", rule 5 "measured"); read with `10E` (A16: the filing target follows the request at once), `10J` LV-D26 (the phone's Sessions screen and open), `08D` §17 item 2 (drawings with the session); §5 ML, OW, KV, KS and the v16 notes of this file (IA8, SA2, DS2, DF2) |
 | What E13 decides (CR26, CR27) | changelog E13 (1), (5), (6); book `07` §Publish (the 2026-12-08 amendment: select every unpublished session, ⋯ Research again / Write texts again, exact counts, Publish N), `10G` §12 rule 6 (amended 2026-12-08: the same item type), `06` §Page view; read with `08B` "Run again" and its prerequisites, A19, `08C` (writer requests), `07A` MC-10 `frozen_main` and changelog 44 (1) (unreviewed photos published after the Main photos), `10D` ("every shortcut has a control"); §5 BA, PV, CP v15, BP v15 and the v15 notes of this file. E13 (2)–(4): `master_plan_illustrator.md` (IC4) |
@@ -310,7 +332,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -736,6 +758,35 @@ orchestrator folds them).
   - **Perimeter.** One dependency (`@tanstack/react-query`, lock file); `src/test/setup.ts` (the reset); tests that
     asserted the bound of eight, a read at every mount, or an empty screen at a return, re-derived (each plan names its
     expected ones). No devtools package.
+- **CR32 (v18, 2026-12-09, changelog E15).** One milestone on the same branch, after CR31: `CR32_database_stays_fast`,
+  three units: U1 the indexes and the plan check (DB1) → U2 the clearing, the hash question, the render retry's row
+  (DB2, DB3) → U3 the housekeeping thread, pragmas, log lines, the slow claim (DB4, DB5). 13 criteria, 59 rows (5/5/3).
+  - **Split where the contract is stable:** U1 closes green with every query indexed and the check on (nothing is
+    deleted yet); U2 adds the store calls whose statements the check already judges; U3 only wires them and the pragmas.
+    `023_query_indexes.sql` is complete in U1's checkpoint (it is never rewritten once committed).
+  - **Gates and settings.** `depends_on: [CR31_phone_reads_one_client]` (no shared code: the same branch, worktree and
+    guide files `01`–`05`). **`difficulty: high`** (the prompt allowed it): the clearing deletes rows that publishing
+    reads back by id (an export run, `store.job(export_id)`), and the retry reuse changes which row the render queue's
+    tracking id names; a wrong keep rule or a reused held row fails silently weeks later. **Implementer:** the runner
+    default (Codex; Claude Opus when Codex is out); no `implementer:` key. **Projection off.**
+  - **Why projection is off (rule 17).** The one externally owned shape is SQLite's `EXPLAIN QUERY PLAN` detail text.
+    No row invents it: the check judges the plans the bundled SQLite (rusqlite 0.40 `bundled`, `libsqlite3-sys` 0.38.2)
+    answers for the repo's own statements, and C2's probes are planted statements run through the same SQLite, so each
+    detector branch (a scan, a scan behind an alias, an automatic index) is proven on a plan SQLite really printed.
+    `synchronous` and `optimize` are SQLite's public pragma contract (one row reads `synchronous` back; no row asserts
+    what `optimize` analyzes). Planning could not run SQLite in its session (no approval for the CLI): index shapes are
+    predicted from SQLite's documented planner rules (an equality prefix plus a range, `ORDER BY` served by index order
+    with the rowid last) and the check is the arbiter; a statement the predicted index does not serve is rewritten or
+    gets another index by §4.27's rule, recorded in the handoff.
+  - **Schema.** One numbered migration, **`023_query_indexes.sql`** (indexes only, `CREATE INDEX IF NOT EXISTS`), as the
+    book says ("the missing indexes in one migration"); this amends the **Data** line below for CR32 (that line kept
+    numbered migrations off the A35 worktree while `main` moved; today `origin/main` and this branch both end at 022 and
+    no other branch exists, verified 2026-12-09). Tables made by an ensure step get their indexes in that step (they do
+    not exist when 023 runs on a fresh database). **Wire.** None. **Texts.** None. **Threads.** One more:
+    `db-housekeeping` (DB4), started only with `run_startup`, after `kept::start`; joined in `App::shutdown`.
+  - **Perimeter.** Expected beyond the plan's files: statements rewritten or indexes added because the check found them
+    (each named in the handoff, §4.27's naming rule); `crates/testkit/Cargo.toml` (two dev-dependencies already in
+    `Cargo.lock`). No file under `apps/desktop/src/` changes.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -752,7 +803,8 @@ orchestrator folds them).
   (new folder).
 - **Data.** No numbered migration on this branch: new columns and tables are idempotent `ensure` steps (precedent
   `ensure_research_columns`, `psm_research::schema::ensure`), so a build of this branch opens the owner's real data and
-  `main`'s migration numbers cannot collide.
+  `main`'s migration numbers cannot collide. (v18: CR32's indexes are the one numbered migration `023_query_indexes.sql`
+  the book asks for; see the CR32 bullet above.)
 - **Guide** (flow §7A): every milestone updates `docs/guide/` in the same change; each plan names the files. Where the
   code now leads the book, a row is added to `01_product.md` §Book pending updates (§8 lists the two known rows).
 - **Changed earlier tests** are listed in each plan (behaviour that A35 changed). Any other changed test is a declared
@@ -1647,6 +1699,53 @@ orchestrator folds them).
   (workspace), `cr30_conversations_labels_publish.test.tsx` (conversations), `cr30_settings_templates_health.test.tsx`
   (settings), `cr30_read_guard.test.ts` (lib/query); `cr31_phone_client.test.tsx`, `cr31_sessions_kept.test.tsx`
   (phone).
+
+### 4.27 CR32 — the database stays fast (v18, 2026-12-09, changelog E15)
+- **Migration (CR32·U1):** `crates/infra/src/sqlite/migrations/023_query_indexes.sql` (its `M::up` line after 022's).
+  Its indexes, each `CREATE INDEX IF NOT EXISTS`, named for the question they answer:
+  `jobs_due ON jobs(status, next_attempt_at)` (the claim of any kind but some; `requeue_running_jobs`);
+  `jobs_kind_due ON jobs(kind, status, next_attempt_at)` (the claim of one kind; `count_jobs`, `requeue_failed_jobs`);
+  `jobs_target ON jobs(target, kind)` (a file's or a session's jobs: the mirror-tag dedupe, the hash question, the
+  publish-step and export-waiting checks, the RAW rename, the session delete, the render reuse, DB2's newest row);
+  `photos_raw_path ON photos(raw_path)` (a photo by its file: arrival, render, hash, previews, the camera's deliveries);
+  `sessions_item ON sessions(item_id)`; `publish_items_session ON publish_items(session_id)`;
+  `publish_items_step ON publish_items(step)` (the active publish items at start); `photo_links_item ON
+  photo_links(item_id)`; `notifications_session ON notifications(session_id)`; `attribute_values_key ON
+  attribute_values(key)` (the writer's values of one field); and, moved from `ensure_view_indexes` (deleted with its
+  call), `camera_exposures_session ON camera_exposures(session_id, exposed_at)`, `camera_deliveries_exposure ON
+  camera_deliveries(exposure_id)`.
+- **Ensure-step indexes (CR32·U1),** beside the `CREATE TABLE IF NOT EXISTS` that makes their table: research's
+  `TABLES` (`crates/research/src/store.rs`): `research_runs_session ON research_runs(session_id, id)`,
+  `research_runs_state ON research_runs(state, id)`, `writer_findings_session ON writer_findings(session_id)`;
+  `ensure_illustrator_tables`: `illustrations_view ON illustrations(view_id)`, `illustrations_webp ON
+  illustrations(webp_sha)`, `illustration_drawings_session ON illustration_drawings(session_id)`,
+  `illustration_drawings_sha ON illustration_drawings(drawing_sha)`; `ensure_research_columns`: `research_feedback_step
+  ON research_feedback(step_token)`.
+- **Naming rule for an index the check finds missing:** `<table>_<column>[_<column>]`, or `<table>_<role>` where a role
+  word is clearer (`jobs_due`); in 023 when a numbered migration made the table, else in the ensure step that makes it.
+  Each is listed in the handoff; the coordinator folds it into this list.
+- **Infra (CR32·U2–U3):** `SqliteStore::clear_finished(&self, now_ms: i64, keep_going: impl Fn() -> bool) ->
+  Result<Cleared>`; `pub struct Cleared { pub jobs: u64, pub capture_events: u64, pub batches: u32 }`;
+  `pub const CLEAR_AFTER_MS: i64 = 14 * 86_400_000`; `pub const CLEAR_BATCH: i64 = 500`;
+  `SqliteStore::db_size(&self) -> Result<DbSize>`, `pub struct DbSize { pub jobs: i64, pub photos: i64 }`;
+  `SqliteStore::optimize(&self) -> Result<()>` (`PRAGMA optimize`); `SqliteStore::synchronous(&self) -> Result<i64>`
+  (all in `psm_infra::sqlite::store`). `timing::scope_slow<T>(label: &'static str, work_ms: u64, f: impl FnOnce() -> T)
+  -> T`; `timing::JOB_CLAIM_SLOW_MS: u64 = 5`; scope label `job_claim`.
+- **Integrations (CR32·U3):** `crates/integrations/src/housekeeping.rs` (`pub mod housekeeping;`):
+  `start(store: Arc<SqliteStore>, clock: Arc<dyn Clock>, stop: Arc<AtomicBool>, ready: Box<dyn Fn() -> bool + Send>) ->
+  std::io::Result<thread::JoinHandle<()>>`, `pass(store: &SqliteStore, now_ms: i64, keep_going: impl Fn() -> bool) ->
+  Result<Cleared>`; `HOUSEKEEPING_EVERY_MS: i64 = 86_400_000`, `HOUSEKEEPING_READY_WAIT_MS: i64 = 120_000`,
+  `HOUSEKEEPING_POLL: Duration = Duration::from_millis(200)`; thread name `db-housekeeping`. `KeptViews::is_ready(&self)
+  -> bool` (`kept.rs`). The App's field `housekeeping_background: Option<thread::JoinHandle<()>>`.
+- **Log lines** (each documented in guide 05): `db.size jobs=<int> photos=<int>` (target `psm::store`, info);
+  `db.cleared jobs=<int> capture_events=<int> ms=<int>` (`psm::store`, info); `db.housekeeping_failed error=<text>`
+  (`psm::store`, warn); `store.slow` (§4.25's format) gains the scope value `job_claim`.
+- **The check (CR32·U1):** in `crates/testkit/tests/suite/cr32_query_plans.rs`: the lists `GROWING: &[(&str, &str)]`
+  (table, reason), `SETTLED: &[(&str, &str)]`, `ALLOWED: &[(&str, &str, AllowKind, &str)]` (file, contains, kind,
+  reason), `UNEXPLAINED: &[(&str, &str, &str)]` (file, contains, reason); `enum AllowKind { List, Start, Housekeeping,
+  Report }`; the report line `query_plans collected=<n> explained=<n> allowed=<n> unexplained=<n> findings=<n>` (stdout).
+  Test dev-dependencies of `psm-testkit`: `syn = { version = "2", features = ["full", "visit"] }`, `proc-macro2 = "1"`.
+- **Test stems:** `cr32_query_plans`, `cr32_indexes`, `cr32_clearing`, `cr32_housekeeping` (suite; one `mod` line each).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -4305,6 +4404,126 @@ client while it is pending; nothing is written from a kept answer.
 - **SY3 (the phone).** Unchanged; QC9 (b) makes rule 5 (a socket open starts over) also forget the kept view's revision.
 - **MC-L3.7, MC-L1.6 (labels).** Unchanged rules; their reads go through the client (KS3, QC3).
 
+### DB — The app's database stays fast as it grows (v18, 2026-12-09; book 11 "The app's database stays fast as it grows", rules 1–5; changelog E15; CR32)
+**DB1 Every frequent question answered by an index (rule 1; CR32·U1).**
+(a) **The indexes** are §4.27's: 023 for tables a numbered migration made, the ensure step for a table an ensure step
+makes (on a fresh database those tables do not exist when the numbered migrations run). `ensure_view_indexes` is
+deleted with its call; its two indexes are in 023 (`IF NOT EXISTS`: a database that has them opens unchanged).
+(b) **`023_query_indexes.sql`** holds only `CREATE INDEX IF NOT EXISTS` lines; no table, column or row changes; 001–022
+are not edited.
+(c) **The claim's two forms.** `job_due(now, Some(k), excluded)`: when `k` is in `excluded` it answers `None` without a
+query (today's answer); else `SELECT id FROM jobs WHERE kind=?2 AND status='queued' AND next_attempt_at<=?1 ORDER BY
+next_attempt_at,id LIMIT 1`. `job_due(now, None, excluded)`: `SELECT id FROM jobs WHERE status='queued' AND
+next_attempt_at<=?1 AND kind NOT IN (SELECT value FROM json_each(?2)) ORDER BY next_attempt_at,id LIMIT 1`. Then, in the
+same transaction, the row becomes `running` and is read, as today. The job picked is today's for every input.
+(d) **What the check collects.** Roots: `crates/core/src`, `crates/infra/src`, `crates/integrations/src`,
+`crates/research/src`, `apps/desktop/src-tauri/src` (not `crates/research-tool`: a dev tool that reads an export, never
+the app's database; not `crates/illustrate`: no SQL; not `crates/testkit`: tests). Every string literal, in code and
+inside macro token streams (parsed with `syn`), whose text, trimmed, starts with `SELECT `, `INSERT `, `UPDATE `,
+`DELETE `, `WITH ` or `REPLACE ` (upper case, as the code writes SQL), except inside an item carrying `#[cfg(test)]`. A
+format string's `{NAME}` (a bare identifier) is replaced by the text of a `const NAME: &str = "…"` of the same file;
+`{{` / `}}` become braces; any other placeholder leaves the statement **unresolved**. A literal is split at `;` outside
+quotes; each non-empty part is one statement. A statement is identified by (its file relative to the repository root,
+its text). A statement unresolved or that SQLite refuses to prepare is **unexplained**: it passes only when
+`UNEXPLAINED` lists it with a reason; nothing is skipped silently.
+(e) **The database.** `SqliteStore::open` plus `psm_research::schema::ensure` in a TempDir, then seeded in one
+transaction with recursive CTEs to a year's size: `sessions` 3,000, `items` 3,000, `photos` 60,000, `jobs` 400,000
+(queued and running ≤ 1 %, the rest `done` / `failed` over the job kinds), every other `GROWING` table ≥ 1,000 rows; then
+`ANALYZE`; plans asked on a second connection. Every table of the schema is in exactly one list, with a reason:
+`GROWING` (grows with work; starting list: `jobs`, `photos`, `sessions`, `items`, `item_links`, `photo_links`,
+`compositions`, `raw_state`, `photo_places`, `photo_denials`, `attribute_values`, `publish_runs`, `publish_items`,
+`publish_item_stock`, `notifications`, `item_retention`, `archived_images`, `item_stock`, `item_remote_titles`,
+`camera_exposures`, `camera_deliveries`, `quick_pictures`, `held_framings`, `capture_events`, `saved_pages`,
+`conversations`, `conversation_messages`, `research_runs`, `research_steps`, `research_calls`, `research_call_costs`,
+`research_outbound`, `research_stage_outputs`, `research_feedback`, `writer_findings`, `illustration_drawings`,
+`illustrations`, `illustration_links`, `illustration_taps`, `session_template_rules`) or `SETTLED` (bounded: `settings`,
+the attribute schema and saved values, shooting templates and their rules, the dimension guides, `phone_pairings`,
+`conversation_sync`, `session_changes` (deleted at publish: bounded by the open sessions)). The implementer completes the
+lists (e.g. `conversation_outbox`) with a reason each.
+(f) **A finding.** For each explained statement, every row of `EXPLAIN QUERY PLAN`: a detail that starts with `SCAN `
+whose object, after the statement's aliases are resolved (`FROM` / `JOIN <table> [AS] <alias>`), is a `GROWING` table,
+whatever follows (`USING [COVERING] INDEX …` included: a full index walk reads every row) → kind `scan`; a detail that
+contains `AUTOMATIC` (any table) → kind `automatic`. A `SCAN` of a CTE, a subquery, `json_each` or a `SETTLED` table is
+no finding.
+(g) **Allowed on purpose.** `ALLOWED` entries carry a kind: `List` (a list shown on purpose; the screen named, e.g. the
+Sessions page's sessions), `Start` (runs once per start, or once ever behind a flag, e.g. `mark_previews_stale_once`),
+`Housekeeping` (DB4's size line and DB2's own walk, in the housekeeping thread), `Report` (a total over every row shown
+on purpose, e.g. the spending's Total). Nothing the app asks during work (an arrival, a render, a job claim, a screen's
+view, an action, a phone route) is allowed: it gets an index, or a rewrite where no index can serve it as written. Every
+`ALLOWED` and `UNEXPLAINED` entry matches exactly one collected statement (a stale entry fails).
+(h) **The report** (stdout): the counts of (§4.27's line), then each finding (file, kind, table, the detail), each allowed
+and unexplained statement with its reason.
+**Invariant DB1.** On a year-sized database, no statement the app's code holds reads a whole growing table or builds an
+automatic index, except the listed ones with their reasons; a new statement or table that breaks this turns the suite red.
+
+**DB2 Jobs kept only as long as they are useful (rule 2; CR32·U2).**
+(a) **Removable:** a `jobs` row with `status` `done` or `failed`, `updated_at < now − CLEAR_AFTER_MS` (two weeks; a row
+exactly two weeks old stays), and no keep rule of (c).
+(b) `queued` and `running` rows are never removed.
+(c) **Keep rules.** A session is **settled** when `published_at IS NOT NULL AND change_seq <= published_seq` (published
+and unchanged since; the Unassigned never is). **K1** a `render_export` row whose target `session:<id>` names an
+existing session that is not settled (looked up by `id = CAST(substr(target, 9) AS INTEGER)`, so the primary key
+answers). **K2** a `render_export` row whose id is the value of a setting `publish_export:<item>` (publishing reads it
+by id). **K3** a `publish_step` row whose target names a publish item at a step other than `done` and `cancelled`.
+**K4** the newest row (highest id) of its (kind, target) when the target is the `raw_path` of a photo of a session that
+is not settled.
+(d) **Small batches.** The walk goes by id: each acquisition (one transaction) examines the next `CLEAR_BATCH` (500) rows
+after the last examined id, whatever their status, deletes the removable ones among them, commits and releases the
+connection; `keep_going()` is asked before each next batch (`false` ends the walk); the walk ends after the highest id.
+`capture_events` is walked the same way after `jobs`; its removable rows are those with `received_at < now −
+CLEAR_AFTER_MS` (no reader needs an old hook row). The answer is `Cleared { jobs, capture_events, batches }`.
+(e) **Nothing else is cleared** (no `VACUUM`: the file keeps its size and SQLite reuses the freed pages).
+(f) **The hash question at an arrival** (`arrival_insert`): a `hash` job is queued for file F unless a photo of F has a
+`raw_hash` or a `hash` job of F is `queued` or `running`. No reader asks whether a job ever existed.
+(g) **`requeue_failed_jobs`** is unchanged and has no production caller. A failed row it could still find for a photo of
+an open session is that photo's newest of its kind (K4); a cleared one belonged to a settled session or was an older
+attempt, so nothing it would retry is lost.
+**Invariant DB2.** Every reader of a job row (by id, or by kind and target) reads a `queued` or `running` row, a row at
+most two weeks old, or a row K1–K4 keep; nothing the clearing removes is read again.
+
+**DB3 A retry does not add a row (rule 3; CR32·U2).** `new_render_job(raw, now)`, in one transaction: the newest
+`render_preview` row of `raw` whose status is `done` or `failed`, if any, becomes `status='running', error=NULL,
+updated_at=now` (other columns as they are) and its id is answered; otherwise a new `running` row is inserted as today.
+A `queued` row (a worker's order) and a `running` row (held by the job runner, or an attempt in flight) are never reused:
+the runner would mark a held row `done` while its render is still out. The answer travels as today
+(`RenderCompletion.tracking_job_id`; `finish_render_job`, `expire_renders`, `refused_renders`). `render_master`,
+`render_output` and `render_export` rows are unchanged (each belongs to one export run).
+**Invariant DB3.** A file's retried renders add no `render_preview` row once one of its attempts has finished.
+
+**DB4 SQLite kept in shape (rule 4; CR32·U3).**
+(a) **At open** (`open_with_default_shape`): after `journal_mode=WAL`, `synchronous=NORMAL`; after the migrations and
+the ensure steps, `PRAGMA analysis_limit=1000` and `PRAGMA optimize=0x10002` (SQLite's advice for a connection that
+lives long; the meaning of `0x10002` needs SQLite ≥ 3.46: the implementer reads `rusqlite::version_number()` once and
+stops and reports if it is older).
+(b) **The housekeeping thread** `db-housekeeping` (`housekeeping::start`), started by the App when `run_startup`, after
+`kept::start`: it looks every `HOUSEKEEPING_POLL` at its stop flag; its first pass runs once `ready()` answers `true`
+(the App passes `KeptViews::is_ready`, true once `kept.ready` was written) or `HOUSEKEEPING_READY_WAIT_MS` after its
+start by the clock, whichever is first; then a pass whenever `clock.now_ms()` reaches the previous pass's start +
+`HOUSEKEEPING_EVERY_MS`. Its passes ask `keep_going = !stop`; it ends when the stop flag is set; `App::shutdown` joins
+it.
+(c) **A pass** (`housekeeping::pass`): `db.size jobs=<n> photos=<n>` (`db_size`, before), `clear_finished(now,
+keep_going)`, `optimize()` (`PRAGMA optimize`), `db.cleared jobs=<n> capture_events=<n> ms=<n>` (`ms` = the clearing's
+time). A failing step writes `db.housekeeping_failed error=<text>` and ends the pass; the next one is a day later.
+**Invariant DB4.** The clearing never runs before the kept views are ready (or two minutes have passed), never on a
+screen's or a job runner's thread, and never holds the connection for more than one batch.
+
+**DB5 Measured (rule 5; CR32·U3).**
+(a) The lines of DB4 (c).
+(b) **A slow claim.** `timing::scope_slow(label, work_ms, f)` is `scope(label, f)` with a work threshold: a guard dropped
+inside it writes `store.slow` when its work ≥ `work_ms`, or its wait ≥ `STORE_SLOW_MS` (the wait threshold is
+unchanged: a claim queued behind a view build is not the claim's cost). The innermost `scope_slow` wins; outside any,
+work keeps `STORE_SLOW_MS`. `job_due`'s acquisition runs inside `scope_slow("job_claim", JOB_CLAIM_SLOW_MS, …)`. The
+line's format is ML1's.
+**Invariant DB5.** A job claim that works 5 ms or more leaves one `store.slow … scope=job_claim` line; every pass leaves a
+`db.size` and a `db.cleared` line (or `db.housekeeping_failed`).
+
+### v18 notes on other contracts (2026-12-09, E15)
+- **ML1.** Unchanged, except a scope may lower the work threshold (`scope_slow`, DB5 (b)); only `job_claim` does.
+- **KV2.** Unchanged; `KeptViews::is_ready()` reads the flag that `kept.ready` is written with (DB4 (b)).
+- **§3 Data.** CR32's indexes are the one numbered migration the book asks for (§3, CR32 bullet).
+- **`master_plan_research.md` (research tables) and `master_plan_illustrator.md` (its tables).** Each gains the
+  ensure-step indexes of §4.27; the orchestrator folds the lines (this round does not edit them).
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -4501,6 +4720,7 @@ client while it is pending; nothing is written from a kept answer.
     its loading state and messages of today; the log lines are §4.25's.
 - **v17 (2026-12-08, CR29–CR31, changelog E14 second and third amendments).** No new text. Details' "Loading the form…"
   (v16) stands; every other screen keeps its loading state, errors and toasts of today (shown only when nothing is kept).
+- **v18 (2026-12-09, CR32, changelog E15).** None. No screen, setting or message changes; the log lines are §4.27's.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -4525,6 +4745,7 @@ lines; `CR20_split_reframe_and_set_photos`, `CR21_instant_standard` and `CR22_in
 Tracker lines.)
 (2026-12-08, v17: `CR29_screens_kept_in_the_window` (re-planned), `CR30_window_reads_one_client` and
 `CR31_phone_reads_one_client` `NOT_STARTED`; CR26–CR28 per their Tracker lines.)
+(2026-12-09, v18: CR26–CR31 APPROVED per their Tracker lines; `CR32_database_stays_fast` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -4973,6 +5194,57 @@ Tracker lines.)
   stops and reports a row the installed version contradicts.
 - **(v17) Schema:** none. **Wire:** none. **Rust:** none. **Book rows the code leads:** none. **Other tracks' documents
   made stale:** `master_plan_illustrator.md` §5 DS2 (v17 note; the orchestrator folds it).
+- **(v18) One milestone of three units** (the prompt's order): U1 closes green with every query indexed and the check on;
+  U2 adds the deletions under a check that already judges their statements; U3 wires them. `difficulty: high` (§3 CR32).
+- **(v18) A numbered migration, as the book says** (`023_query_indexes.sql`, indexes only). Consequence for the owner,
+  the same as for each of 018–022: **a build from before CR32 no longer opens a database a CR32 build has opened**
+  (rusqlite_migration refuses a database whose version is ahead of the build's migrations; from its public contract,
+  planning could not open the installed source); going back to an older build means restoring the copy made at start
+  (ch12 §Backup). Tables made by ensure steps get their indexes in those steps (they do not exist when 023 runs on a fresh
+  database).
+- **(v18) The check reads the sources, not a registry.** A registry would need every one of ~400 call sites to register
+  its statement, and a statement someone forgot would escape the check, the exact failure rule 1 forbids. Reading the
+  sources finds a new statement without anyone's help; what it cannot read (a placeholder, a refused statement) must be
+  listed with a reason. SQL is recognised by its upper-case first keyword, as the code writes it.
+- **(v18) The claim is split into its two forms** (one kind; every kind but some): an index cannot use `kind` through
+  `(?2 IS NULL OR kind=?2)`. The job picked is unchanged (C4). Three job indexes, not partial ones: `count_jobs` and
+  `requeue_failed_jobs` take the status as a parameter, which a partial index on a written status cannot serve.
+- **(v18) Kept rows (DB2 (c)), and why each:** an export publishing still reads by id (K2) or of a session still open
+  (K1, the book's "export of a session not yet published"); a step of a publish not finished (K3, wider than "not yet
+  confirmed": a failed item can be retried); the last row of each kind for a photo of an open session (K4, the book's
+  "retry failed renders"). **The app's own retry of a failed preview reads no job row** (it is in the previews
+  service's memory and the Health line); `requeue_failed_jobs` has no production caller (DB2 (g)). K4 is kept anyway, as
+  the book says: it is cheap and keeps the record a person would look at. **"Not yet published" is read as "not
+  settled"** (published and unchanged since); a session changed after publishing keeps its rows.
+- **(v18) Age is counted from `updated_at`** (when the job finished), two weeks inclusive.
+- **(v18) The clearing walks the table by id, 500 rows examined per hold** (not "500 deletions"): each hold is bounded
+  whatever the mix of kept and removable rows; a job claim waits at most one batch.
+- **(v18) The Capture One hook log is cleared too** (`capture_events`, two weeks): it grows by about 15 rows per photo
+  (1,549 for 99 photos in dev, about 900,000 a year) and nothing reads an old row (only `event_rows`, with no production
+  caller, and the row's own update right after its insert). The planning prompt asked to include it if it grows per
+  photo. **Book row the code leads:** book 11 rule 2 names jobs; the hook log cleared after two weeks is added to
+  `docs/guide/01_product.md` §Book pending updates by CR32·U2 (the orchestrator folds it into the book).
+- **(v18) `session_changes` is not cleared** and is `SETTLED`: its rows are deleted when their session is published, so
+  it holds only the open sessions' changes. Its RAW-rename update is not indexed for the same reason.
+- **(v18) The hash question reads the photo's hash or a waiting hash job.** Today's rule ("a hash job ever existed")
+  answers the same in every reachable case (a hash job never ends failed, and a done one has hashed every photo of its
+  file), so the change is the book's reading, not a new behaviour.
+- **(v18) A render retry reuses the file's newest finished row**, never a waiting or held one (DB3): the file's first
+  attempt, made while the runner holds the order row, still adds one tracking row; later attempts add none.
+- **(v18) A thread of its own** (`db-housekeeping`), not the background loop: a first clearing of a year's table takes
+  seconds of batches and would delay the job claims of that loop. It starts after the kept views are ready (or two
+  minutes), so never before the first screen; it also runs after a settings save (the App is rebuilt, as the kept views
+  are refilled); daily by the clock while the app runs (a Mac asleep through the hour clears at the next look).
+- **(v18) `optimize` at open with `analysis_limit=1000` and `0x10002`** (SQLite's advice for a long-lived connection:
+  bounded work at open, every table looked at), plain `PRAGMA optimize` after each pass. `synchronous=NORMAL` in WAL mode
+  keeps the file intact if the app stops; a power cut can lose the last moments of writes (the book's words).
+- **(v18) A slow claim is 5 ms of work** ("longer than a few milliseconds"); its wait keeps the 50 ms threshold, else
+  every claim queued behind a view build would write a line three times a second.
+- **(v18) No `VACUUM`:** the file does not shrink after the first clearing; SQLite reuses the freed pages, so it stops
+  growing.
+- **(v18) Schema:** one migration (indexes only) and ensure-step indexes. **Wire:** none. **Texts:** none. **Book rows the
+  code leads:** the hook log (above). **Other tracks' documents made stale:** `master_plan_research.md` and
+  `master_plan_illustrator.md` (their tables' indexes; v18 notes; the orchestrator folds them).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -5031,12 +5303,13 @@ this table, the session updates it.
 | `CR29_screens_kept_in_the_window` (v16; re-planned v17) | E14 / book 11 rule 7 (the window), second and third amendments: one TanStack Query client for the window (settings, keys, the revision rule, the one event bridge, an action's shown result in it); the Sessions page per question and page with its pills, badges, labels and covers, a session's views and drawings beyond eight, Details with its AI review, shown at once, current while away; a hovered row read ahead | 3 | 12 | 41 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR28 | going back to the list, to a session and pressing D show what was there at once |
 | `CR30_window_reads_one_client` (v17) | E14 third amendment: every other read of the window through the client (lists and rows, the active session, camera status, history, the remote item, the page view, conversations, labels, research spending, publish, settings, templates and the editor's shown result, health, the search window); writes update what they changed; `usePageData` retired; the read guard | 4 | 14 | 39 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR29 | panels and Settings open at once; two parts never disagree; a template edit shows in its sessions |
 | `CR31_phone_reads_one_client` (v17) | E14 third amendment: the phone's page on its own client (its session view under the revision rule, reset on reconnect; its shown result; the Sessions screen and searches kept; a new item's SKU never kept; the phone's guard) | 2 | 7 | 15 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR30 | the phone's Sessions screen and searches show at once |
+| `CR32_database_stays_fast` (v18) | E15 / book 11 "The app's database stays fast as it grows" rules 1–5: the missing indexes (023 and the ensure steps), the claim in two forms, a suite check on every query's plan at a year's size; finished jobs and the hook log cleared after two weeks in small batches keeping what is still needed, the hash question on the result, a render retry reusing its row; `synchronous=NORMAL`, `PRAGMA optimize`, the housekeeping thread; `db.size`, `db.cleared` and a slow claim logged | 3 | 13 | 59 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR31 | a year of work answers as fast as today; the log says how big the jobs table is and what was cleared |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 31 milestones, 101 units, 396 criteria, 1,170 rows (v17; v16 was
-29, 94, 370, 1,093); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 32 milestones, 104 units, 409 criteria, 1,229 rows (v18; v17 was
+31, 101, 396, 1,170); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
 CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
 4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5, CR26
-3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3).
+3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -5084,6 +5357,9 @@ and tests CR27 and IC4 changed. **CR29 (v16)** needs CR28 APPROVED: it uses CR28
 stores IC4's drawings cache in `kept.ts` (v17: in the query client). **CR30 (v17)** needs CR29 APPROVED: it moves the
 rest of the window onto CR29's client, keys and bridge, and its guard is green only once every read has moved. **CR31
 (v17)** needs CR30 APPROVED: it extends CR30's guard to the phone and reuses QC1/QC4's helpers.
+**CR32 (v18)** needs CR31 APPROVED: no shared code, but the same branch, worktree and guide files (`01`–`05`); its
+housekeeping thread waits on CR28's kept views (`KeptViews::is_ready`) and its slow-claim line extends CR28's
+`store.slow`.
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -5112,6 +5388,10 @@ try-out adds a hovered row opening at once and the Mac's Wi-Fi off; CR30's: Sett
 page view at once on a return, a template edit seen in its session, the camera dot and Settings → Camera agreeing;
 CR31's: the phone's Sessions screen and a repeated search at once, two New items with two SKUs, the phone after the Mac
 is relaunched.
+Then (v18, E15) `CR32_database_stays_fast`, with the same default implementer. Its try-out is on the work Mac with its
+real data: the app opens (the migration runs) and shows the Sessions page as before; the log then has `db.size` and
+`db.cleared`; a working session with previews and a publish leaves no `store.slow … scope=job_claim` line; a held or
+failed publish from before still resumes.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over

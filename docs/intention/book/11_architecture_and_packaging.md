@@ -191,7 +191,8 @@ decided ("let's fix it"):
    published, a publish step not yet confirmed, and the last job of each kind for a photo of a session not yet
    published, so "retry failed renders" still finds it. A question that asked "was this ever done?" (has this file
    been hashed) reads the result itself (the photo's hash, the preview's file), never an old job row. Clearing runs
-   in small batches in the background, never in one long hold of the connection.
+   in small batches in the background, never in one long hold of the connection. The Capture One hook log (about
+   15 rows a photo, never read once handled) is cleared after two weeks the same way.
 3. **A retry does not add a row.** Rendering a preview again for the same file reuses its job row, so a file that
    keeps failing does not grow the table (one test photo had 1,131 rows).
 4. **SQLite is kept in shape.** It refreshes what it knows about the tables (`PRAGMA optimize`) at start-up and after
