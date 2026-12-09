@@ -17,10 +17,15 @@ use psm_research::{
 use serde_json::{Value, json};
 
 fn with_photo() -> Ill {
+    with_photo_of(
+        image::load_from_memory(&fx("photos/sideboard_front.jpg"))
+            .unwrap()
+            .to_rgb8(),
+    )
+}
+/// The shot's example photo is `photo`, written as a PNG at run time.
+fn with_photo_of(photo: image::RgbImage) -> Ill {
     let s = ill();
-    let photo = image::load_from_memory(&fx("photos/sideboard_front.jpg"))
-        .unwrap()
-        .to_rgb8();
     let path = s.h.app.app.paths.root.join("example.png");
     let mut bytes = Vec::new();
     image::codecs::png::PngEncoder::new(&mut bytes)
@@ -212,7 +217,13 @@ fn va3a_c6b_piece_style_keeps_photo_record() {
 
 #[test]
 fn va3a_c7b_style_input_is_greyscale_and_bounded() {
-    let s = with_photo();
+    // A colour photo whose long edge (2048 × 1536) is above the bound: the fixture scaled up.
+    let fixture = image::load_from_memory(&fx("photos/sideboard_front.jpg"))
+        .unwrap()
+        .to_rgb8();
+    let large =
+        image::imageops::resize(&fixture, 2048, 1536, image::imageops::FilterType::Triangle);
+    let s = with_photo_of(large);
     let row = ready(&s);
     let request: Value = s.h.query(|c| {
         c.query_row(
@@ -229,7 +240,7 @@ fn va3a_c7b_style_input_is_greyscale_and_bounded() {
     let image = image::open(s.h.service.files().path(sha))
         .unwrap()
         .to_rgb8();
-    assert!(image.width().max(image.height()) <= 1536);
+    assert_eq!((image.width(), image.height()), (1536, 1152));
     assert!(image.pixels().all(|p| p[0] == p[1] && p[1] == p[2]));
 }
 
@@ -265,7 +276,7 @@ fn va3a_c7d_style_failure_is_failed_without_check() {
             .example_finish(s.front, s.containers[0])
             .unwrap();
     assert_eq!(row.state, ExampleState::Failed, "{row:?}");
-    assert!(row.reason.as_deref().unwrap().contains("rate limited"));
+    assert_eq!(row.reason.as_deref(), Some("rate limited"));
     let stages: Vec<String> = s.h.query(|c| {
         let mut stmt = c
             .prepare("SELECT stage FROM research_calls WHERE run_id=?1")

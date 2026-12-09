@@ -197,6 +197,35 @@ impl<'a> DimensionGuideService<'a> {
         {
             return Err(Error::NotFound("line".into()));
         }
+        // DR.4 (review r1 F1): the drawn line has a side, never a row. A new Outside line takes
+        // the next free row of its side among the view's effective lines; a revision keeps its
+        // line's row unless its side or placement changed (then the next free row, as `line_set`).
+        if spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside {
+            let revised = draft.line_id.and_then(|line_id| {
+                guide
+                    .lines
+                    .iter()
+                    .find(|l| l.id == line_id && l.view_id == draft.view_id)
+            });
+            spec.row = match revised {
+                Some(line)
+                    if line.spec.placement()
+                        == crate::domain::dimension_guide::LinePlacement::Outside
+                        && line.spec.side == spec.side =>
+                {
+                    line.spec.row
+                }
+                _ => next_free_row(
+                    &guide
+                        .lines
+                        .iter()
+                        .filter(|l| l.view_id == draft.view_id && Some(l.id) != draft.line_id)
+                        .map(|l| l.spec.clone())
+                        .collect::<Vec<_>>(),
+                    spec.side,
+                ),
+            };
+        }
         if spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside
             && let Some(taken) = guide.lines.iter().find(|l| {
                 l.view_id == draft.view_id

@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # VA3a — The Views backend (book `08E` VA-D7, VA-D9, VA-D12, VA-D14, VA-D19, MC-VA1, MC-VA4; §5 step 3, backend)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-09, opus, review r1: 4 blocking findings — a drawn line on a side already used is refused (DR.4), As published numbers not the piece's label code (SV.2), a failed example's reason is a debug dump (EX.4), C7(b) cannot fail on the 1536 px bound; review-mode checks green; 12 notes in `backlog_settings/VA3a_views_backend.md`)
+**Tracker:** IMPLEMENTED (2026-12-09, claude opus, fix 1: F1–F4 resolved — a confirmed Outside line takes its side's next free row, As published labels through the piece's label code, a failed example's reason is the gateway's text, C7(b) sends a 2048 px photo; workspace 1 666 + testkit 2 313 passed, clippy, fmt, typecheck clean)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -463,3 +463,34 @@ row; a parts line's numbers stacked at one place); `view_line_move` renames a pa
 direction/flip; a refused Redraw replaces a ready drawing; drafts' `created_at` 0; C10(c)/C5(c)/C4(a) test gaps; C3(a)'s
 row gives normalised SpotMap values; `rule_for` without a ready example answers `NotFound` not §4.9's text; command-side
 logic in `view_line_move`.
+
+### 2026-12-09 — fix 1 (claude opus) — IMPLEMENTED
+**Resolved (review r1 F1–F4, route production).**
+- **F1 (DR.4).** `DimensionGuideService::draft_confirm` now picks the row of an Outside line before the place guard: a
+  new line (no `line_id`) takes `next_free_row` of its side among the view's effective lines (Original or set); a
+  revision keeps its line's row when the line was Outside on the same side, else takes the next free row (the revised
+  line itself excluded). The `LinePlaceTaken` guard stays. C18(a) gains Width on the bottom, then a drawn sum
+  (Width + Height) → row 1 and a drawn Depth → row 2, each with exactly the confirmed spec; a revision of Depth with
+  moved ends keeps row 2.
+- **F2 (SV.2).** `setup.rs` `published` builds its labels on research's piece path: `place::label_for` for a single
+  line, `place::cm_text` per entry for a parts line, `place::sum_value` + `cm_text` for a sum, lengths from
+  `place::unit_lengths` of the guide's fields; the line's name when there is no number. C16(b) gains Width `30.7` +
+  Extensions `["16.9"]`: the sum reads exactly `47.6 cm`, the part `16.9 cm`.
+- **F3 (EX.4).** `example_finish` maps a style outcome without an image as `run.rs` `refused` does, without touching
+  the run (`style_refusal`: NotDetermined → its text, RunFailed → its text without `style failed: `, HoldOffline →
+  `offline`, SkipToDecide/EndAtCap → `cost limit`, another answer → `the answer could not be read`); `finish_state`
+  stores an `InvalidData`/`InvalidValue` error's message without its code (`reason_text`). C7(d) asserts reason =
+  `rate limited`.
+- **F4 (C7(b)).** The test derives the example photo at run time (the fixture scaled to 2048 × 1536) and asserts the
+  sent image is 1536 × 1152 and grey.
+
+**Assumptions.** As published shows the line's name for an unknown unit too (a piece draws such a line without a
+number; `published_labels` has a label for every drawn line, and SV.2 names the name as the fallback). F1's
+revision test uses a single line: a sum revision gets a new slot in `guide.rs::draft_commit` (a new line id), which no
+finding asks to change.
+
+**Checks** (one at a time, clean tree but the five paths): `cargo test -p psm-testkit --test suite -- illustrator::va3a_`
+9 passed · `cargo test -p psm-research --test engine -- va3a_` 31 passed · `cargo fmt --all -- --check` clean ·
+`cargo clippy --workspace --all-targets -- -D warnings` clean · `cargo test --workspace --exclude psm-testkit` 1 666
+passed · `cargo test -p psm-testkit` 2 313 passed · `npm run typecheck` clean. No UI file changed (no build, bindings or
+vitest run needed).

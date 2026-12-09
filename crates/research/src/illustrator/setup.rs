@@ -195,6 +195,29 @@ fn data(error: impl std::fmt::Display) -> Error {
     Error::InvalidData(error.to_string())
 }
 
+/// EX.4: a style call that gave no image, worded as a piece's (`run.rs` `refused`), without
+/// touching any run.
+fn style_refusal(outcome: GatewayOutcome) -> String {
+    match outcome {
+        GatewayOutcome::Answered(_) => "the answer could not be read".into(),
+        GatewayOutcome::NotDetermined(text) => text,
+        GatewayOutcome::SkipToDecide | GatewayOutcome::EndAtCap => "cost limit".into(),
+        GatewayOutcome::HoldOffline => "offline".into(),
+        GatewayOutcome::RunFailed { text, .. } => {
+            let prefix = format!("{} failed: ", Stage::Style.as_str());
+            text.strip_prefix(&prefix).unwrap_or(&text).to_owned()
+        }
+    }
+}
+
+/// The failed example's reason the page shows: an error's message without its `invalid_*` code.
+fn reason_text(error: &Error) -> String {
+    match error {
+        Error::InvalidData(message) | Error::InvalidValue(message) => message.clone(),
+        other => other.to_string(),
+    }
+}
+
 fn png(image: &image::RgbaImage) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     image::codecs::png::PngEncoder::new(&mut bytes)
@@ -451,6 +474,14 @@ impl ResearchService {
     > {
         let guide = self.example_guide(view_id, set_id)?;
         let values = self.sample_values(&guide.item_type)?;
+        let keys: Vec<String> = guide
+            .dimensions
+            .iter()
+            .map(|d| d.attribute_key.clone())
+            .collect();
+        let lengths = self
+            .store
+            .research_transaction(|tx| place::unit_lengths(tx, &keys))?;
         let on = self.lines_on_example(view_id, set_id)?;
         let mut out = Vec::new();
         for line in place::view_lines(&guide, view_id) {
@@ -460,42 +491,41 @@ impl ResearchService {
             if example.ends.is_none() {
                 continue;
             }
-            let format_value = |id: i64| -> Option<Vec<String>> {
-                let dimension = guide.dimensions.iter().find(|d| d.id == id)?;
-                let value = values.get(&dimension.attribute_key)?;
-                let nums = psm_core::mechanisms::lengths::entries_cm(value);
-                if !nums.is_empty() {
-                    return Some(nums.into_iter().map(|n| format!("{} cm", n)).collect());
-                }
-                let raw = value["value"].as_str()?.parse::<f64>().ok()?;
-                let amount = match value["unit"].as_str()? {
-                    "cm" | "CENTIMETERS" => raw,
-                    "mm" | "MILLIMETERS" => raw / 10.0,
-                    "m" | "METERS" => raw * 100.0,
-                    "INCHES" => raw * 2.54,
-                    _ => return None,
-                };
-                Some(vec![format!("{} cm", amount)])
-            };
+            // SV.2: the numbers come through a piece's label code (`drawn_lines`); a line with
+            // no number to show (no sample, a sum member without one, an unknown unit) shows
+            // the measurement's name.
             let labels = if line.spec.is_sum() {
-                let parts: Option<Vec<_>> = line
-                    .spec
-                    .sum_of
-                    .iter()
-                    .map(|id| format_value(*id))
-                    .collect();
-                parts
-                    .and_then(|parts| {
-                        let mut sum = 0.0;
-                        for part in parts.into_iter().flatten() {
-                            sum += part.trim_end_matches(" cm").parse::<f64>().ok()?;
-                        }
-                        Some(vec![format!("{} cm", sum)])
-                    })
-                    .unwrap_or_else(|| vec![example.name.clone()])
+                match place::sum_value(&guide, &line, &values, &lengths, &Default::default()) {
+                    place::SumValue::Cm(cm) => place::cm_text(cm).map(|label| vec![label]),
+                    place::SumValue::Missing(_) | place::SumValue::UnknownUnit => None,
+                }
             } else {
-                format_value(line.dimension_id).unwrap_or_else(|| vec![example.name.clone()])
-            };
+                let key = guide
+                    .dimensions
+                    .iter()
+                    .find(|d| d.id == line.dimension_id)
+                    .map(|d| d.attribute_key.clone())
+                    .unwrap_or_default();
+                let value = values.get(&key);
+                if matches!(line.spec.rule, LineRule::Parts { .. }) {
+                    let entries: Vec<String> = value
+                        .map(psm_core::mechanisms::lengths::entries_cm)
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter_map(place::cm_text)
+                        .collect();
+                    (!entries.is_empty()).then_some(entries)
+                } else {
+                    match place::label_for(
+                        value,
+                        lengths.get(&key).unwrap_or(&serde_json::Value::Null),
+                    ) {
+                        place::LineLabel::Label(label) => Some(vec![label]),
+                        place::LineLabel::NoValue | place::LineLabel::UnknownUnit => None,
+                    }
+                }
+            }
+            .unwrap_or_else(|| vec![example.name.clone()]);
             out.push((line, example.clone(), labels));
         }
         Ok(out)
@@ -680,7 +710,7 @@ impl ResearchService {
             Err(error) => {
                 row.state = ExampleState::Failed;
                 row.drawing_sha = None;
-                row.reason = Some(error.to_string());
+                row.reason = Some(reason_text(&error));
             }
         }
         let calls = if let Some(run_id) = run_id {
@@ -772,7 +802,7 @@ impl ResearchService {
             )?;
             let reply = match called.outcome {
                 GatewayOutcome::Answered(Answer::Image(reply)) => reply,
-                other => return Err(data(format!("the style call failed: {other:?}"))),
+                other => return Err(Error::InvalidData(style_refusal(other))),
             };
             let rgb = image::load_from_memory(&reply.png).map_err(data)?.to_rgb8();
             let cleared = clear_white(&rgb);

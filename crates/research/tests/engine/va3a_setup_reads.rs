@@ -276,6 +276,35 @@ fn va3a_c16b_parts_and_sum_show_sample_totals() {
         labels.iter().any(|(_, label)| label == "176.8 cm"),
         "{labels:?}"
     );
+
+    // A sum whose float total has a tail (30.7 + 16.9 = 47.599999…) reads as a piece writes it.
+    s.h.query(|c| {
+        c.execute(
+            "UPDATE attribute_values SET value=?3 WHERE item_id=?1 AND key=?2",
+            rusqlite::params![
+                s.h.item_id,
+                crate::id2_runs::W,
+                json!({"value":"30.7","unit":"CENTIMETERS"}).to_string()
+            ],
+        )
+        .unwrap();
+        c.execute(
+            "UPDATE attribute_values SET value=?2 WHERE key='ill.extensions' AND value=?1",
+            rusqlite::params![json!(["50"]).to_string(), json!(["16.9"]).to_string()],
+        )
+        .unwrap()
+    });
+    let labels = s.h.service.published_labels(s.front, None).unwrap();
+    let sum: Vec<_> = labels
+        .iter()
+        .filter(|(name, _)| name.contains(" + "))
+        .map(|(_, label)| label.as_str())
+        .collect();
+    assert_eq!(sum, vec!["47.6 cm"], "{labels:?}");
+    assert!(
+        labels.iter().any(|(_, label)| label == "16.9 cm"),
+        "{labels:?}"
+    );
 }
 
 #[test]

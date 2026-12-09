@@ -175,6 +175,56 @@ fn va3a_c18a_confirm_writes_exact_spec_and_removes_draft() {
     assert_eq!(line.dimension_id, dims[0]);
     assert_eq!(line.spec, spec());
     assert!(svc(&a).drafts(view, None).unwrap().is_empty());
+
+    // The bottom already holds Width at row 0: a drawn sum and a drawn single on the bottom take
+    // the next free rows (DR.4, VA-D12: the owner never picks a row).
+    let mut sum = new(view, None);
+    sum.sum_of = vec![dims[0], dims[2]];
+    sum.kind = DraftKind::Sum;
+    let draft = svc(&a).draft_add(sum).unwrap();
+    let confirmed = svc(&a).draft_confirm(draft.id, spec()).unwrap();
+    let sum_line = confirmed
+        .guide
+        .lines
+        .iter()
+        .find(|l| l.id == confirmed.line_id)
+        .unwrap()
+        .clone();
+    let mut at_row_1 = spec();
+    at_row_1.row = 1;
+    at_row_1.sum_of = vec![dims[0], dims[2]];
+    assert_eq!(sum_line.spec, at_row_1);
+
+    let draft = svc(&a).draft_add(new(view, Some(dims[1]))).unwrap();
+    let confirmed = svc(&a).draft_confirm(draft.id, spec()).unwrap();
+    let depth = confirmed
+        .guide
+        .lines
+        .iter()
+        .find(|l| l.id == confirmed.line_id)
+        .unwrap();
+    assert_eq!(depth.dimension_id, dims[1]);
+    let mut at_row_2 = spec();
+    at_row_2.row = 2;
+    assert_eq!(depth.spec, at_row_2);
+
+    // A revision on the same side keeps its line's row.
+    let depth_id = depth.id;
+    let mut revised = new(view, Some(dims[1]));
+    revised.line_id = Some(depth_id);
+    let draft = svc(&a).draft_add(revised).unwrap();
+    let mut moved = spec();
+    moved.ends.as_mut().unwrap().a.x = 0.2;
+    let confirmed = svc(&a).draft_confirm(draft.id, moved.clone()).unwrap();
+    assert_eq!(confirmed.line_id, depth_id);
+    let kept = confirmed
+        .guide
+        .lines
+        .iter()
+        .find(|l| l.id == depth_id)
+        .unwrap();
+    moved.row = 2;
+    assert_eq!(kept.spec, moved);
 }
 
 #[test]
