@@ -314,3 +314,11 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
   kinds, LC1 added decimal_list) → fixed aaaafef6 with regression test `cr34_shop_read`; suite 2289 green.
 - Zip `~/Desktop/Session Manager.zip` = build aaaafef62c3b (step 4 dyld workaround again).
 - Not observed yet: what the shop stores after the app writes `["25","25"]` (narrative step 10, one test product).
+
+### E18 (2026-12-09 late afternoon)
+- **E18 (08D §20):** the exported drawing's shape is a setting (1:1 default). The first planner run stopped at the
+  monthly spend limit (partial files discarded); re-run → CR35_export_shape planned (v21), built on Codex, APPROVED
+  r1 (15ecf476, APPROVED_WITH_NOTES; notes in `backlog_corrections/CR35_…`). Zip = build 15ecf476c69f.
+- Owner's next request (not yet decided): gap lines placed across the opening, extension lines that never cross the
+  piece, sum lines (Width + Extensions) — proposed as E19 — and a view-setup assistant (the owner draws on the example,
+  an agent asks and builds the view's setup; drawing by example) as a new chapter, with a live test first.
