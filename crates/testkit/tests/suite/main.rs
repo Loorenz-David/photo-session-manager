@@ -49,6 +49,7 @@ mod cr32_indexes;
 mod cr32_query_plans;
 mod cr34_decimal_list;
 mod cr34_guide_fields;
+mod cr34_shop_read;
 mod cr5_live_measurements;
 mod cr6_live;
 mod cr7_frame_position;

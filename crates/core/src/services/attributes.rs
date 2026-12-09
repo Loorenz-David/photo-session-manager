@@ -411,6 +411,16 @@ fn takes_no_default(definition: &Definition) -> bool {
     ) || definition.key == PRODUCT_TITLE
 }
 
+/// The fields `apply_remote` never takes from the shop: photo lists and references (local or opaque)
+/// and the title (it has its own home). A `decimal_list` takes no default (CR34 LC1) but is read like
+/// any value (08D §19 rule 3; owner 2026-12-09: a table's Extensions set in the shop showed empty).
+fn never_read_from_shop(definition: &Definition) -> bool {
+    matches!(
+        definition.core_type,
+        CoreType::MediaList | CoreType::Reference
+    ) || definition.key == PRODUCT_TITLE
+}
+
 /// The default of every field of `item_type`'s form (the resolved preset of each step).
 fn defaults_for(tx: &dyn StoreTx, item_type: &str) -> Result<BTreeMap<String, Json>> {
     let mut out = BTreeMap::new();
@@ -1431,7 +1441,7 @@ impl<'a> AttributesService<'a> {
                 .collect();
             let defaults = defaults_for(tx, &item.item_type)?;
             for definition in active_definitions(tx, self.integration)? {
-                if takes_no_default(&definition) {
+                if never_read_from_shop(&definition) {
                     continue;
                 }
                 let current = stored.get(&definition.key);

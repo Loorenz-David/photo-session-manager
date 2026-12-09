@@ -26,3 +26,13 @@
 - **`writer/input.rs`: the doc line "`writer::input::build` (WC2 "Input"), as a free function." now sits above
   `fact_text`.** `build` lost its comment. Cosmetic. Why it matters: the next reader of the writer input takes
   `fact_text` for the WC2 entry point.
+
+## Defect found by the owner after approval (2026-12-09, fixed by the orchestrator)
+- A table with `measurements.extensions` set in the shop showed an empty Extensions field. `apply_remote`
+  (`crates/core/src/services/attributes.rs`) skipped every field for which `takes_no_default` holds, and LC1 put
+  `decimal_list` in that set, so a linked product's list was never read into the form. Fixed with
+  `never_read_from_shop` (photo lists, references, the title); regression test
+  `crates/testkit/tests/suite/cr34_shop_read.rs` (failed before the fix: the form showed no value).
+- Lesson for plans: when a contract widens a shared predicate (`takes_no_default`), list its callers and say for each
+  whether the new kind belongs there; the plan's rows covered defaults and saved values, not the shop read that
+  reused the same predicate.
