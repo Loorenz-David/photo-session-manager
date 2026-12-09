@@ -385,7 +385,8 @@ checks them at the smallest window.
    | line spec (Measures kind, Drawn, Fine placement, ends moved, ↑/↓ rows: one entry for the pair) | `…LineSet` / `…SetLineSet` with the previous spec(s) |
    | line confirmed from a draft | remove the line (`…LineRemove`; in a set `…SetLeaveOut` of an added line deletes it) and `viewDraftAdd` of the previous draft's content |
    | line removed (⌫, ×) | `…LineSet` with the previous spec (or `…LineSumAdd` + `…LineSet` for a sum) — a new id; in a set: `…SetRestore` |
-   | set: leave out / restore / set's own dimension added | `…SetRestore` / `…SetLeaveOut` / `…SetLeaveOut` |
+   | set: leave out of an Original measurement / restore / set's own dimension added | `…SetRestore` / `…SetLeaveOut` / `…SetLeaveOut` |
+   | set: leave out of a measurement **the set added** (`set_leave_out` deletes it) | `…SetDimensionAdd(set, key)` when no line of the set draws it; drawn by the set's lines → nothing pushed, the stack is **cleared** (v3) |
    | draft edited / removed | `viewDraftUpdate` with the previous fields / `viewDraftAdd` of its content |
 5. Not undoable (the stack is **cleared**, `UndoButton` disabled): a removal confirmed in a `Dialog` (a dimension used by
    lines, a view), a paid action (example drawing made, Redraw, Try on, a setup turn), and a change of scope (item type,
@@ -688,3 +689,8 @@ test; its first live answers come from the VA4b try-out (logged, `view_setup.ask
   state lives in `SettingsPage` (reviewer note 3). UD.1, UD.2: the built signatures (note 4). ⌘Z while a dialog is open
   → VA2 task 6 (note 5). The Assistant registration's render loop and Esc order → VA3b tasks 1 and 4, the first page
   that registers (notes 1–2; the reviewer routed them to VA4b, but VA3b registers first and tests the Esc order, C16(c)).
+- **v3 (2026-12-09, orchestrator, after VA2 review r1).** UD.4: the set row split (a measurement the set added is
+  deleted by `set_leave_out`; inverse `…SetDimensionAdd`, or the stack cleared when the set's lines draw it; note 1).
+  VA2's three candidate tests (`va2_c5d…` UD.6 pause, `va2_c10d…` add in a set, `va2_task6…` ⌘Z in a dialog) are
+  accepted as VA2 rows retroactively: each guards a contract line (note 5). Notes 3, 4, 6, 7 → VA3b "Carried from VA2".
+  Note 2 (a set's own measurement drawn by the set's lines goes without a question) is the owner's, in VA2's narrative.

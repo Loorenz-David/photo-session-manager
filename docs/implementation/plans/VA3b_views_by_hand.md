@@ -326,6 +326,20 @@ DimensionLineEditor.tsx, GuideSetBar.tsx, ShotPicker.tsx}` and the declared test
 ### Unit test commands
 `cd apps/desktop && npx vitest run src/features/settings src/components/settings-kit src/lib/query` · `npm run typecheck`
 
+## Carried from VA2 review (master plan v3; do these in the unit that touches the file)
+1. **Dropped queued change reports "Saved"** (VA2 note 3): in `MeasurementsPage.tsx` `perform` and in the Views page's
+   same shape, a queued change dropped because the type, set or view changed must not be tracked as a success (reject
+   it, or do not track it). Test: a pending save, a blurred name, then another type → `SaveStatus` never reads `Saved`
+   for the dropped change.
+2. **Empty "+ Add from the shop"** (VA2 note 4): with no eligible shop field the menu shows `No shop fields yet: set up
+   Shopify first.` (add to §4.9). Test: no fields → that text.
+3. **Perimeter** (VA2 note 6): removing the old views section touches `va1_shell.test.tsx` (the old sections' count)
+   and `ic2_*` tests; list them among the declared retirements.
+4. **Old CSS** (VA2 note 7): delete `.guide-row-label`, `.guide-row-hint`, `.guide-no-template` from `workspace.css`
+   with the old section.
+5. **UD.4 set row** (VA2 note 1): lines and views in a set follow the v3 row; add a row: leave out a measurement the set
+   added and the set's lines draw → the lines go, `UndoButton` disabled.
+
 ## Closing gate (once, after the last unit; master_plan_settings.md §3)
 One command after the other, never in the background, never piped into `head`: `cd apps/desktop && npm run build` ·
 `npm run typecheck` · `npm test`.
