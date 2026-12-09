@@ -34,8 +34,8 @@ use crate::cr34_lengths::{MW, decimal, dimension_of, guides, put_json, with_defi
 use crate::id2_runs::{H, Ill, TYPE, W, ill, prices, silhouette};
 
 /// The owner's extensions field: a list of decimals, in centimetres.
-const MX: &str = "measurements.extensions";
-const DRAWING: &str = "sideboard_front";
+pub(crate) const MX: &str = "measurements.extensions";
+pub(crate) const DRAWING: &str = "sideboard_front";
 
 // ---- helpers ---------------------------------------------------------------------------------
 
@@ -54,7 +54,7 @@ fn top_at(mask: &Mask, x: f64) -> f64 {
 
 /// `n` parts along the top edge, left to right: the silhouette's x range (0.02 inside each end)
 /// split into `n` equal spans with a 0.01 gap between them.
-fn parts(n: usize) -> Vec<Json> {
+pub(crate) fn parts(n: usize) -> Vec<Json> {
     let mask = mask();
     let b = mask.bbox().unwrap();
     let x0 = f64::from(b.x0) / f64::from(mask.width) + 0.02;
@@ -74,7 +74,7 @@ fn answer(found: Vec<Json>) -> Json {
     json!({"points": [], "parts": [{"name": "extension", "side": "top", "found": found}]})
 }
 
-fn line_of(s: &Ill, key: &str) -> i64 {
+pub(crate) fn line_of(s: &Ill, key: &str) -> i64 {
     let dimension = dimension_of(s, key);
     guides(s)
         .get(TYPE)
@@ -88,7 +88,7 @@ fn line_of(s: &Ill, key: &str) -> i64 {
 
 /// The guide set up as the boundary says (Front: Width at the bottom, Extensions along the top;
 /// the Height line removed), `entries` stored, `found` the spots answer (when given). Not drawn.
-fn tables_undrawn(entries: Json, total: bool, found: Option<Vec<Json>>) -> Ill {
+pub(crate) fn tables_undrawn(entries: Json, total: bool, found: Option<Vec<Json>>) -> Ill {
     let s = ill();
     with_definitions(
         &s,
@@ -119,7 +119,7 @@ fn tables_undrawn(entries: Json, total: bool, found: Option<Vec<Json>>) -> Ill {
 }
 
 /// `tables_undrawn` with Front drawn.
-fn tables(entries: Json, total: bool, found: Option<Vec<Json>>) -> Ill {
+pub(crate) fn tables(entries: Json, total: bool, found: Option<Vec<Json>>) -> Ill {
     let s = tables_undrawn(entries, total, found);
     s.styled(1, DRAWING);
     s.draw();
@@ -140,7 +140,7 @@ fn geometry(s: &Ill) -> Json {
 }
 
 /// What Front draws from its stored geometry and values snapshot (rows stacked).
-fn drawn(s: &Ill) -> Vec<DrawnLine> {
+pub(crate) fn drawn(s: &Ill) -> Vec<DrawnLine> {
     let guide = guides(s).get(TYPE).unwrap();
     let row = s.view(s.front);
     place::drawn_view(
@@ -160,7 +160,7 @@ fn segments(s: &Ill) -> Vec<DrawnLine> {
         .collect()
 }
 
-fn labels(lines: &[DrawnLine]) -> Vec<String> {
+pub(crate) fn labels(lines: &[DrawnLine]) -> Vec<String> {
     lines.iter().map(|l| l.label.clone().unwrap()).collect()
 }
 
@@ -176,7 +176,7 @@ fn item_runs(s: &Ill) -> Vec<RunRow> {
     s.h.query(|c| rstore::illustrate_runs_of_item(c, item).unwrap())
 }
 
-fn all_calls(s: &Ill) -> i64 {
+pub(crate) fn all_calls(s: &Ill) -> i64 {
     s.h.query(|c| {
         c.query_row("SELECT COUNT(*) FROM research_calls", [], |r| r.get(0))
             .unwrap()
@@ -206,7 +206,7 @@ fn human_keys(s: &Ill) -> Vec<String> {
 }
 
 /// A value event for the session (as the wiring's): the illustrator is noted, one runner turn.
-fn value_event(s: &Ill) {
+pub(crate) fn value_event(s: &Ill) {
     s.h.service.illustrator_noted(s.h.session_id);
     s.h.tick(1_100);
 }
@@ -235,7 +235,7 @@ impl std::io::Write for Lines {
     }
 }
 
-fn logged(f: impl FnOnce()) -> String {
+pub(crate) fn logged(f: impl FnOnce()) -> String {
     psm_testkit::logs::keep_log_sites_interested();
     let lines = Lines::default();
     let writer = lines.clone();
@@ -336,15 +336,33 @@ fn cr34_c15a_two_segments_on_one_row() {
 
 #[test]
 fn cr34_c15b_the_total() {
-    let s = tables(json!(["42", "50"]), true, Some(parts(2)));
+    let s = tables_undrawn(json!(["42", "50"]), false, Some(parts(2)));
+    let ext = dimension_of(&s, MX);
+    let slot = psm_core::mechanisms::dimension_guide::SUM_SLOT_BASE;
+    s.h.query(|c| {
+        c.execute("INSERT INTO dimension_guide_lines(view_id,dimension_id,position,spec) VALUES (?1,?2,(SELECT COALESCE(MAX(position),-1)+1 FROM dimension_guide_lines WHERE view_id=?1),?3)",
+            params![s.front, slot, json!({"rule":"extent","side":"top","row":1,"sum_of":[ext]}).to_string()]).unwrap();
+    });
+    s.styled(1, DRAWING);
+    s.draw();
     let segs = segments(&s);
     assert_eq!(labels(&segs), ["42 cm", "50 cm"]);
-    let totals: Vec<DrawnLine> = drawn(&s).into_iter().filter(|l| l.total).collect();
-    assert_eq!(totals.len(), 1);
-    assert_eq!(totals[0].label.as_deref(), Some("92 cm"));
-    assert_eq!(totals[0].spec.row, segs[0].spec.row + 1);
-    assert_eq!(ends(&totals[0]).0.0, ends(&segs[0]).0.0);
-    assert_eq!(ends(&totals[0]).1.0, ends(&segs[1]).1.0);
+    let all = drawn(&s);
+    let sum_id = guides(&s)
+        .get(TYPE)
+        .unwrap()
+        .lines
+        .into_iter()
+        .find(|l| l.dimension_id == slot)
+        .unwrap()
+        .id;
+    let sum = all
+        .iter()
+        .find(|l| l.spec.id == sum_id.to_string())
+        .unwrap();
+    assert_eq!(sum.label.as_deref(), Some("92 cm"));
+    assert!(sum.spec.row > segs[0].spec.row);
+    assert!(all.iter().all(|l| !l.total));
 }
 
 #[test]

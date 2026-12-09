@@ -30,6 +30,114 @@ impl<'a> DimensionGuideService<'a> {
         self.store.eligible_dimension_fields()
     }
 
+    fn next_sum_slot(&self, item_type: &str, view_id: i64) -> Result<i64> {
+        use crate::mechanisms::dimension_guide::SUM_SLOT_BASE;
+        let mut largest = self
+            .get(item_type)?
+            .lines
+            .iter()
+            .filter(|l| l.view_id == view_id && l.dimension_id >= SUM_SLOT_BASE)
+            .map(|l| l.dimension_id)
+            .max()
+            .unwrap_or(SUM_SLOT_BASE - 1);
+        if let Some(template) = self.store.template_get(&type_key(item_type))? {
+            let mut ids = Vec::new();
+            self.store.transaction(&mut |tx| {
+                ids = tx
+                    .template_rules(template.id)?
+                    .into_iter()
+                    .map(|r| r.id)
+                    .collect();
+                Ok(())
+            })?;
+            for set_id in ids {
+                let diff = self.store.dimension_guide_set_get(set_id, item_type)?;
+                for line in diff
+                    .lines
+                    .iter()
+                    .filter(|l| l.view_id == view_id && l.dimension_id >= SUM_SLOT_BASE)
+                {
+                    largest = largest.max(line.dimension_id);
+                }
+            }
+        }
+        Ok(largest + 1)
+    }
+
+    pub fn line_sum_add(&self, view_id: i64, dimension_ids: &[i64]) -> Result<DimensionGuide> {
+        let item_type = self.owner(GuideEntity::View, view_id)?;
+        let slot = self.next_sum_slot(&item_type, view_id)?;
+        self.mutate(&item_type, |guide| {
+            let members = ordered_sum_members(guide, view_id, dimension_ids)?;
+            let mut spec = GuideLineSpec::extent(LineSide::Bottom);
+            spec.sum_of = members;
+            spec.row = next_free_row(
+                &guide
+                    .lines
+                    .iter()
+                    .filter(|l| l.view_id == view_id)
+                    .map(|l| l.spec.clone())
+                    .collect::<Vec<_>>(),
+                LineSide::Bottom,
+            );
+            let position = guide
+                .lines
+                .iter()
+                .filter(|l| l.view_id == view_id)
+                .map(|l| l.position)
+                .max()
+                .map_or(0, |p| p + 1);
+            guide.lines.push(GuideLine {
+                id: -1,
+                view_id,
+                dimension_id: slot,
+                position,
+                spec,
+            });
+            Ok(())
+        })
+    }
+
+    pub fn set_line_sum_add(
+        &self,
+        set_id: i64,
+        view_id: i64,
+        dimension_ids: &[i64],
+    ) -> Result<GuideSetView> {
+        let (template, _) = self.set_context(set_id)?;
+        let slot = self.next_sum_slot(&template.item_type, view_id)?;
+        self.mutate_set(set_id, |original, diff, _, _| {
+            let guide = effective_guide(original, Some(diff));
+            let members = ordered_sum_members(&guide, view_id, dimension_ids)?;
+            let mut spec = GuideLineSpec::extent(LineSide::Bottom);
+            spec.sum_of = members;
+            spec.row = next_free_row(
+                &guide
+                    .lines
+                    .iter()
+                    .filter(|l| l.view_id == view_id)
+                    .map(|l| l.spec.clone())
+                    .collect::<Vec<_>>(),
+                LineSide::Bottom,
+            );
+            let position = guide
+                .lines
+                .iter()
+                .filter(|l| l.view_id == view_id)
+                .map(|l| l.position)
+                .max()
+                .map_or(0, |p| p + 1);
+            diff.lines.push(GuideLine {
+                id: -1,
+                view_id,
+                dimension_id: slot,
+                position,
+                spec,
+            });
+            Ok(())
+        })
+    }
+
     pub fn get(&self, item_type: &str) -> Result<DimensionGuide> {
         let mut guide = self.store.dimension_guide_get(item_type)?;
         let keys: HashSet<_> = self.fields()?.into_iter().map(|field| field.key).collect();
@@ -183,7 +291,8 @@ impl<'a> DimensionGuideService<'a> {
                 match entity {
                     GuideEntity::Dimension => {
                         diff.dimensions.retain(|d| d.id != id);
-                        diff.lines.retain(|l| l.dimension_id != id);
+                        diff.lines
+                            .retain(|l| l.dimension_id != id && !l.spec.sum_of.contains(&id));
                     }
                     GuideEntity::View => {
                         diff.views.retain(|v| v.id != id);
@@ -384,21 +493,25 @@ impl<'a> DimensionGuideService<'a> {
             if !guide.views.iter().any(|v| v.id == view_id) {
                 return Err(Error::NotFound("view".into()));
             }
-            let dimension = guide
-                .dimensions
-                .iter()
-                .find(|d| d.id == dimension_id)
-                .ok_or_else(|| Error::NotFound("dimension".into()))?;
+            let dimension = guide.dimensions.iter().find(|d| d.id == dimension_id);
+            if dimension_id < crate::mechanisms::dimension_guide::SUM_SLOT_BASE
+                && dimension.is_none()
+            {
+                return Err(Error::NotFound("dimension".into()));
+            }
+            validate_sum(&guide, dimension_id, &spec)?;
             let existing = guide
                 .lines
                 .iter()
                 .find(|l| l.view_id == view_id && l.dimension_id == dimension_id);
-            rule_allowed(
-                &fields,
-                &dimension.attribute_key,
-                &spec,
-                existing.map(|l| &l.spec),
-            )?;
+            if let Some(dimension) = dimension {
+                rule_allowed(
+                    &fields,
+                    &dimension.attribute_key,
+                    &spec,
+                    existing.map(|l| &l.spec),
+                )?;
+            }
             let mut spec = spec.clone();
             let changed_place = existing.is_none_or(|l| {
                 l.spec.side != spec.side
@@ -674,10 +787,10 @@ impl<'a> DimensionGuideService<'a> {
             .views
             .iter()
             .filter(|view| {
-                guide
-                    .lines
-                    .iter()
-                    .any(|line| line.view_id == view.id && line.dimension_id == id)
+                guide.lines.iter().any(|line| {
+                    line.view_id == view.id
+                        && (line.dimension_id == id || line.spec.sum_of.contains(&id))
+                })
             })
             .map(|view| view.name.clone())
             .collect())
@@ -687,7 +800,9 @@ impl<'a> DimensionGuideService<'a> {
         let item_type = self.owner(GuideEntity::Dimension, id)?;
         self.mutate(&item_type, |guide| {
             guide.dimensions.retain(|d| d.id != id);
-            guide.lines.retain(|line| line.dimension_id != id);
+            guide
+                .lines
+                .retain(|line| line.dimension_id != id && !line.spec.sum_of.contains(&id));
             for (position, dimension) in guide.dimensions.iter_mut().enumerate() {
                 dimension.position = position as i64;
             }
@@ -832,14 +947,18 @@ impl<'a> DimensionGuideService<'a> {
                 .dimensions
                 .iter()
                 .find(|d| d.id == dimension_id)
-                .ok_or_else(|| Error::NotFound("dimension".into()))?
-                .attribute_key
-                .clone();
+                .map(|d| d.attribute_key.clone());
+            if dimension_id < crate::mechanisms::dimension_guide::SUM_SLOT_BASE && key.is_none() {
+                return Err(Error::NotFound("dimension".into()));
+            }
+            validate_sum(guide, dimension_id, &spec)?;
             let existing = guide
                 .lines
                 .iter()
                 .position(|line| line.view_id == view_id && line.dimension_id == dimension_id);
-            rule_allowed(&fields, &key, &spec, existing.map(|i| &guide.lines[i].spec))?;
+            if let Some(key) = &key {
+                rule_allowed(&fields, key, &spec, existing.map(|i| &guide.lines[i].spec))?;
+            }
             let mut spec = spec.clone();
             let changed_place = existing.is_none_or(|i| {
                 guide.lines[i].spec.side != spec.side
@@ -1000,14 +1119,18 @@ impl<'a> DimensionGuideService<'a> {
             if !guide.views.iter().any(|v| v.id == line.view_id) {
                 return Err(Error::ViewSourceInvalid(line.view_id.to_string()));
             }
-            if !guide.dimensions.iter().any(|d| d.id == line.dimension_id) {
+            if line.dimension_id < crate::mechanisms::dimension_guide::SUM_SLOT_BASE
+                && !guide.dimensions.iter().any(|d| d.id == line.dimension_id)
+            {
                 return Err(Error::NotFound("dimension".into()));
             }
+            validate_sum(guide, line.dimension_id, &line.spec)?;
             if !seen_lines.insert((line.view_id, line.dimension_id)) {
                 return Err(Error::DimensionAlreadyInView);
             }
-            if let Some(line_id) =
-                seen_places.insert((line.view_id, line.spec.side as u8, line.spec.row), line.id)
+            if line.spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside
+                && let Some(line_id) =
+                    seen_places.insert((line.view_id, line.spec.side as u8, line.spec.row), line.id)
             {
                 let view = guide
                     .views
@@ -1037,6 +1160,62 @@ fn is_list(fields: &[EligibleDimensionField], key: &str) -> bool {
 
 /// LC6 (b): `parts` only on a list field; a list field's new line or changed spec is `parts`.
 /// A line that exists and keeps its spec is never refused.
+fn validate_sum(guide: &DimensionGuide, dimension_id: i64, spec: &GuideLineSpec) -> Result<()> {
+    use crate::mechanisms::dimension_guide::SUM_SLOT_BASE;
+    if dimension_id >= SUM_SLOT_BASE {
+        if spec.sum_of.is_empty() {
+            return Err(Error::InvalidValue("a sum needs a dimension".into()));
+        }
+        if spec
+            .sum_of
+            .iter()
+            .any(|id| !guide.dimensions.iter().any(|d| d.id == *id))
+        {
+            return Err(Error::NotFound("dimension".into()));
+        }
+    } else if spec.is_sum() {
+        return Err(Error::InvalidValue("a sum needs its own slot".into()));
+    }
+    Ok(())
+}
+
+fn ordered_sum_members(guide: &DimensionGuide, view_id: i64, ids: &[i64]) -> Result<Vec<i64>> {
+    if !guide.views.iter().any(|v| v.id == view_id) {
+        return Err(Error::NotFound("view".into()));
+    }
+    if ids.len() < 2 {
+        return Err(Error::InvalidValue(
+            "a sum needs two or more dimensions".into(),
+        ));
+    }
+    if ids.iter().collect::<HashSet<_>>().len() != ids.len() {
+        return Err(Error::InvalidValue("a dimension is in the sum once".into()));
+    }
+    for id in ids {
+        if !guide.dimensions.iter().any(|d| d.id == *id) {
+            return Err(Error::NotFound("dimension".into()));
+        }
+    }
+    let mut members = ids.to_vec();
+    members.sort_by_key(|id| {
+        guide
+            .dimensions
+            .iter()
+            .find(|d| d.id == *id)
+            .map_or(i64::MAX, |d| d.position)
+    });
+    if guide
+        .lines
+        .iter()
+        .any(|l| l.view_id == view_id && l.spec.sum_of == members)
+    {
+        return Err(Error::InvalidValue(
+            "this sum is already on the view".into(),
+        ));
+    }
+    Ok(members)
+}
+
 fn rule_allowed(
     fields: &[EligibleDimensionField],
     key: &str,

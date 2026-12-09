@@ -3411,6 +3411,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::dimension_guide::dimension_guide_view_remove,
         commands::dimension_guide::dimension_guide_views_reorder,
         commands::dimension_guide::dimension_guide_line_add,
+        commands::dimension_guide::dimension_guide_line_sum_add,
         commands::dimension_guide::dimension_guide_line_set,
         commands::dimension_guide::dimension_guide_line_remove,
         commands::dimension_guide::dimension_guide_reference_remove,
@@ -3421,6 +3422,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::dimension_guide::dimension_guide_set_view_add,
         commands::dimension_guide::dimension_guide_set_view_update,
         commands::dimension_guide::dimension_guide_set_line_add,
+        commands::dimension_guide::dimension_guide_set_line_sum_add,
         commands::dimension_guide::dimension_guide_set_line_set,
         commands::dimension_guide::dimension_guide_shots,
         commands::illustrations::illustrations_list,
@@ -5691,6 +5693,7 @@ mod w1_writer_command_tests {
                 commands::dimension_guide::dimension_guide_view_remove,
                 commands::dimension_guide::dimension_guide_views_reorder,
                 commands::dimension_guide::dimension_guide_line_add,
+                commands::dimension_guide::dimension_guide_line_sum_add,
                 commands::dimension_guide::dimension_guide_line_set,
                 commands::dimension_guide::dimension_guide_line_remove,
                 commands::dimension_guide::dimension_guide_reference_remove,
@@ -5701,6 +5704,7 @@ mod w1_writer_command_tests {
                 commands::dimension_guide::dimension_guide_set_view_add,
                 commands::dimension_guide::dimension_guide_set_view_update,
                 commands::dimension_guide::dimension_guide_set_line_add,
+                commands::dimension_guide::dimension_guide_set_line_sum_add,
                 commands::dimension_guide::dimension_guide_set_line_set,
                 commands::dimension_guide::dimension_guide_shots,
                 commands::illustrations::illustrations_list,
@@ -5769,6 +5773,10 @@ mod w1_writer_command_tests {
                 json!({"viewId": 1, "dimensionId": 1}),
             ),
             (
+                "dimension_guide_line_sum_add",
+                json!({"viewId": 1, "dimensionIds": [1, 2]}),
+            ),
+            (
                 "dimension_guide_line_set",
                 json!({"viewId": 1, "dimensionId": 1, "spec": spec}),
             ),
@@ -5802,6 +5810,10 @@ mod w1_writer_command_tests {
             (
                 "dimension_guide_set_line_add",
                 json!({"setId": 1, "viewId": 1, "dimensionId": 1}),
+            ),
+            (
+                "dimension_guide_set_line_sum_add",
+                json!({"setId": 1, "viewId": 1, "dimensionIds": [1, 2]}),
             ),
             (
                 "dimension_guide_set_line_set",

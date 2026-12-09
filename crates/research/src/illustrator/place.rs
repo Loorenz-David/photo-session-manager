@@ -179,6 +179,107 @@ pub fn line_key(guide: &DimensionGuide, line: &GuideLine) -> Option<String> {
         .find(|d| d.id == line.dimension_id)
         .map(|d| d.attribute_key.clone())
 }
+pub fn line_keys(guide: &DimensionGuide, line: &GuideLine) -> Vec<String> {
+    let ids: Vec<i64> = if line.spec.is_sum() {
+        line.spec.sum_of.clone()
+    } else {
+        vec![line.dimension_id]
+    };
+    ids.into_iter()
+        .filter_map(|id| {
+            guide
+                .dimensions
+                .iter()
+                .find(|d| d.id == id)
+                .map(|d| d.attribute_key.clone())
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum SumValue {
+    Missing(Vec<String>),
+    UnknownUnit,
+    Cm(f64),
+}
+pub fn dimension_name(
+    guide: &DimensionGuide,
+    dimension_id: i64,
+    labels: &HashMap<String, String>,
+) -> String {
+    guide
+        .dimensions
+        .iter()
+        .find(|d| d.id == dimension_id)
+        .map(|d| {
+            d.label
+                .clone()
+                .or_else(|| labels.get(&d.attribute_key).cloned())
+                .unwrap_or_else(|| d.attribute_key.clone())
+        })
+        .unwrap_or_default()
+}
+pub fn sum_name(
+    guide: &DimensionGuide,
+    line: &GuideLine,
+    labels: &HashMap<String, String>,
+) -> String {
+    line.spec
+        .sum_of
+        .iter()
+        .map(|id| dimension_name(guide, *id, labels))
+        .collect::<Vec<_>>()
+        .join(" + ")
+}
+pub fn sum_value(
+    guide: &DimensionGuide,
+    line: &GuideLine,
+    values: &ValuesSnapshot,
+    lengths: &HashMap<String, Json>,
+    labels: &HashMap<String, String>,
+) -> SumValue {
+    let mut missing = Vec::new();
+    let mut unknown = false;
+    let mut total = 0.0;
+    for id in &line.spec.sum_of {
+        let Some(d) = guide.dimensions.iter().find(|d| d.id == *id) else {
+            continue;
+        };
+        let Some(value) = values.get(&d.attribute_key) else {
+            missing.push(dimension_name(guide, *id, labels));
+            continue;
+        };
+        if value.is_string() || value.is_array() {
+            let entries = lengths::entries_cm(value);
+            if entries.is_empty() {
+                missing.push(dimension_name(guide, *id, labels));
+            } else {
+                total += entries.iter().sum::<f64>();
+            }
+        } else if let (Some(text), Some(unit)) = (value["value"].as_str(), value["unit"].as_str()) {
+            if let (Ok(number), Some(dmm)) = (
+                text.parse::<f64>(),
+                lengths
+                    .get(&d.attribute_key)
+                    .and_then(|v| v.get(unit))
+                    .and_then(Json::as_u64),
+            ) {
+                total += number * dmm as f64 / 100.0;
+            } else {
+                unknown = true;
+            }
+        } else {
+            missing.push(dimension_name(guide, *id, labels));
+        }
+    }
+    if !missing.is_empty() {
+        SumValue::Missing(missing)
+    } else if unknown {
+        SumValue::UnknownUnit
+    } else {
+        SumValue::Cm(total)
+    }
+}
 
 /// The photographer's points of an illustration, by line id (normalised 0..1 of the drawing).
 pub fn human_points(text: &str) -> HashMap<String, NormEnds> {
@@ -728,22 +829,20 @@ pub fn drawn_lines(
                 for (ends, entry) in segments.iter().zip(&entries) {
                     out.push(drawn_line(ends, cm_text(*entry), false));
                 }
-                if let (Rule::Parts { total: true, .. }, Some(first), Some(last)) =
-                    (&spec.rule, segments.first(), segments.last())
-                    && !entries.is_empty()
-                {
-                    let span = Ends {
-                        a: first.a,
-                        b: last.b,
-                        origin: first.origin,
-                    };
-                    out.push(drawn_line(&span, cm_text(entries.iter().sum()), true));
-                }
                 continue;
             }
             Placed::Parts { .. } => continue,
         };
-        let label = match label_for(values.get(&key), lengths.get(&key).unwrap_or(&Json::Null)) {
+        let resolved = if line.spec.is_sum() {
+            match sum_value(guide, line, values, lengths, &HashMap::new()) {
+                SumValue::Missing(_) => LineLabel::NoValue,
+                SumValue::UnknownUnit => LineLabel::UnknownUnit,
+                SumValue::Cm(cm) => cm_text(cm).map_or(LineLabel::NoValue, LineLabel::Label),
+            }
+        } else {
+            label_for(values.get(&key), lengths.get(&key).unwrap_or(&Json::Null))
+        };
+        let label = match resolved {
             LineLabel::NoValue => continue,
             LineLabel::UnknownUnit => {
                 unknown_unit = true;
@@ -853,7 +952,7 @@ pub fn shown_values(
 ) -> ValuesSnapshot {
     lines
         .iter()
-        .filter_map(|l| line_key(guide, l))
+        .flat_map(|l| line_keys(guide, l))
         .filter_map(|k| values.get(&k).map(|v| (k, v.clone())))
         .collect()
 }

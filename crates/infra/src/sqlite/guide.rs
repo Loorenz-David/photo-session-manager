@@ -226,8 +226,8 @@ pub fn dimension_field(
     let core_type = core_type.as_deref().and_then(CoreType::parse);
     let mut views: Vec<i64> = tx
         .prepare(
-            "SELECT view_id FROM dimension_guide_lines WHERE dimension_id=?1 \
-             UNION SELECT view_id FROM dimension_guide_set_lines WHERE dimension_id=?1",
+            "SELECT view_id FROM dimension_guide_lines WHERE dimension_id=?1 OR EXISTS (SELECT 1 FROM json_each(spec,'$.sum_of') WHERE value=?1) \
+             UNION SELECT view_id FROM dimension_guide_set_lines WHERE dimension_id=?1 OR EXISTS (SELECT 1 FROM json_each(spec,'$.sum_of') WHERE value=?1)",
         )
         .map_err(db)?
         .query_map([id], |r| r.get(0))
@@ -289,6 +289,7 @@ pub fn replace(conn: &mut Connection, guide: &DimensionGuide) -> Result<Dimensio
     let retained_lines: HashSet<_> = guide.lines.iter().map(|l| l.id).collect();
     for dimension in &old.dimensions {
         if !retained_dimensions.contains(&dimension.id) {
+            tx.execute("DELETE FROM dimension_guide_set_lines WHERE EXISTS (SELECT 1 FROM json_each(spec,'$.sum_of') WHERE value=?1)", [dimension.id]).map_err(db)?;
             tx.execute(
                 "DELETE FROM dimension_guide_set_changes WHERE entity='dimension' AND target_id=?1",
                 [dimension.id],
@@ -392,7 +393,7 @@ pub fn replace(conn: &mut Connection, guide: &DimensionGuide) -> Result<Dimensio
         let spec =
             serde_json::to_string(&line.spec).map_err(|e| Error::InvalidData(e.to_string()))?;
         tx.execute("INSERT INTO dimension_guide_lines(id,view_id,dimension_id,position,spec) VALUES (?1,?2,?3,?4,?5)",
-            params![if line.id > 0 {Some(line.id)} else {None},view_ids.get(&line.view_id),dimension_ids.get(&line.dimension_id),line.position,spec]).map_err(db)?;
+            params![if line.id > 0 {Some(line.id)} else {None},view_ids.get(&line.view_id),dimension_ids.get(&line.dimension_id).copied().unwrap_or(line.dimension_id),line.position,spec]).map_err(db)?;
     }
     for reference in &guide.references {
         let view_id = view_ids

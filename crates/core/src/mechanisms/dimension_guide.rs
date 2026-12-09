@@ -4,6 +4,7 @@ use crate::domain::dimension_guide::{
 };
 
 pub const GUIDE_SET_ID_BASE: i64 = 1 << 40;
+pub const SUM_SLOT_BASE: i64 = 1 << 50;
 
 pub fn effective(original: &DimensionGuide, diff: Option<&GuideSetDiff>) -> DimensionGuide {
     let Some(diff) = diff else {
@@ -77,7 +78,15 @@ pub fn effective(original: &DimensionGuide, diff: Option<&GuideSetDiff>) -> Dime
     }
     guide.lines.retain(|l| {
         guide.views.iter().any(|v| v.id == l.view_id)
-            && guide.dimensions.iter().any(|d| d.id == l.dimension_id)
+            && (if l.dimension_id >= SUM_SLOT_BASE {
+                !l.spec.sum_of.is_empty()
+                    && l.spec
+                        .sum_of
+                        .iter()
+                        .all(|id| guide.dimensions.iter().any(|d| d.id == *id))
+            } else {
+                guide.dimensions.iter().any(|d| d.id == l.dimension_id)
+            })
     });
     guide
         .references

@@ -214,7 +214,7 @@ impl ResearchService {
         let shape = self.illustrator_settings().export.shape;
         let keys: Vec<String> = lines
             .iter()
-            .filter_map(|l| place::line_key(guide, l))
+            .flat_map(|l| place::line_keys(guide, l))
             .collect();
         let (values, lengths) = self.store.research_transaction(|tx| {
             Ok((
@@ -358,7 +358,7 @@ impl ResearchService {
     ) -> Result<place::ValuesSnapshot> {
         let keys: Vec<String> = lines
             .iter()
-            .filter_map(|l| place::line_key(guide, l))
+            .flat_map(|l| place::line_keys(guide, l))
             .collect();
         self.store
             .research_transaction(|tx| place::values_now(tx, row.item_id, &keys))
@@ -653,7 +653,7 @@ impl ResearchService {
         let keys: Vec<String> = guide
             .lines
             .iter()
-            .filter_map(|l| place::line_key(&guide, l))
+            .flat_map(|l| place::line_keys(&guide, l))
             .collect();
         let values = self
             .store
@@ -695,7 +695,7 @@ impl ResearchService {
                         .into_iter()
                         .zip(&lines)
                         .filter(|((_, p), _)| !p.is_placed())
-                        .map(|(_, line)| line_name(&guide, line))
+                        .map(|(_, line)| line_name(&guide, line, &labels))
                         .collect()
                 })
                 .unwrap_or_default();
@@ -1054,6 +1054,12 @@ impl ResearchService {
         };
         let placed = place::placements_from_geometry(&row.geometry, &lines);
         let values = self.values_of(&row, &guide, &lines)?;
+        let labels: HashMap<String, String> =
+            psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref())
+                .fields()?
+                .into_iter()
+                .map(|f| (f.key, f.label))
+                .collect();
         let mut listed = Vec::new();
         for (line, (spec, placed)) in lines.iter().zip(&placed) {
             let place_line = |name: String, part: Option<u32>, ends: Option<&Ends>| PlaceLine {
@@ -1072,7 +1078,7 @@ impl ResearchService {
                         Placement::Placed(ends) => Some(ends),
                         Placement::Unplaced(_) => None,
                     };
-                    listed.push(place_line(line_name(&guide, line), None, ends));
+                    listed.push(place_line(line_name(&guide, line, &labels), None, ends));
                 }
                 // LC7 (b): one entry per part, `<Part> <i>`.
                 place::Placed::Parts { placement, .. } => {
@@ -1303,7 +1309,7 @@ impl ResearchService {
         let lines = place::view_lines(&guide, row.view_id);
         let keys: Vec<String> = lines
             .iter()
-            .filter_map(|l| place::line_key(&guide, l))
+            .flat_map(|l| place::line_keys(&guide, l))
             .collect();
         let (values, lengths) = self.store.research_transaction(|tx| {
             Ok((
@@ -1387,8 +1393,47 @@ fn captions(
 ) -> Vec<String> {
     lines
         .iter()
-        .filter(|l| matches!(place::line_spec(l).rule, Rule::Parts { .. }))
         .filter_map(|line| {
+            if line.spec.is_sum() {
+                let missing: Vec<String> = line
+                    .spec
+                    .sum_of
+                    .iter()
+                    .filter_map(|id| {
+                        let d = guide.dimensions.iter().find(|d| d.id == *id)?;
+                        match values.get(&d.attribute_key) {
+                            Some(value)
+                                if value.is_object()
+                                    || !psm_core::mechanisms::lengths::entries_cm(value)
+                                        .is_empty() =>
+                            {
+                                None
+                            }
+                            _ => Some(place::dimension_name(guide, *id, labels)),
+                        }
+                    })
+                    .collect();
+                if missing.is_empty() {
+                    return None;
+                }
+                let joined = match missing.as_slice() {
+                    [one] => one.clone(),
+                    [a, b] => format!("{a} and {b}"),
+                    _ => format!(
+                        "{} and {}",
+                        missing[..missing.len() - 1].join(", "),
+                        missing.last().unwrap()
+                    ),
+                };
+                let verb = if missing.len() == 1 { "has" } else { "have" };
+                return Some(format!(
+                    "{}: {joined} {verb} no value",
+                    place::sum_name(guide, line, labels)
+                ));
+            }
+            if !matches!(place::line_spec(line).rule, Rule::Parts { .. }) {
+                return None;
+            }
             let dimension = guide
                 .dimensions
                 .iter()
@@ -1411,7 +1456,10 @@ fn captions(
 }
 
 /// A line's name on the card: the dimension's label, else its field key.
-fn line_name(guide: &DimensionGuide, line: &GuideLine) -> String {
+fn line_name(guide: &DimensionGuide, line: &GuideLine, labels: &HashMap<String, String>) -> String {
+    if line.spec.is_sum() {
+        return place::sum_name(guide, line, labels);
+    }
     guide
         .dimensions
         .iter()

@@ -127,3 +127,155 @@ fn cr36_c7c_new_gap_across_by_default() {
             .is_none()
     );
 }
+
+fn fx_sum() -> (TestApp, i64, Vec<i64>) {
+    let (a, v, d) = fx();
+    service(&a)
+        .line_set(v, d[2], {
+            let mut s = GuideLineSpec::extent(psm_core::domain::dimension_guide::LineSide::Bottom);
+            s.row = 1;
+            s
+        })
+        .unwrap();
+    (a, v, d)
+}
+fn slot_lines(a: &TestApp, v: i64) -> Vec<psm_core::domain::dimension_guide::GuideLine> {
+    service(a)
+        .get("Tables")
+        .unwrap()
+        .lines
+        .into_iter()
+        .filter(|l| {
+            l.view_id == v && l.dimension_id >= psm_core::mechanisms::dimension_guide::SUM_SLOT_BASE
+        })
+        .collect()
+}
+#[test]
+fn cr36_c10a_sum_beside_members() {
+    let (a, v, d) = fx_sum();
+    let before = service(&a).get("Tables").unwrap().lines;
+    service(&a).line_sum_add(v, &[d[2], d[1]]).unwrap();
+    let all = service(&a).get("Tables").unwrap().lines;
+    assert_eq!(all.len(), 4);
+    assert_eq!(&all[..3], &before[..]);
+    let sum = slot_lines(&a, v).pop().unwrap();
+    assert_eq!(
+        sum.dimension_id,
+        psm_core::mechanisms::dimension_guide::SUM_SLOT_BASE
+    );
+    assert_eq!(sum.spec.sum_of, [d[1], d[2]]);
+    assert_eq!(sum.spec.row, 2);
+    assert_eq!(sum.spec.placement(), LinePlacement::Outside);
+}
+#[test]
+fn cr36_c10b_duplicate_and_slots() {
+    let (a, v, d) = fx_sum();
+    service(&a).line_sum_add(v, &[d[2], d[1]]).unwrap();
+    assert_eq!(
+        service(&a)
+            .line_sum_add(v, &[d[1], d[2]])
+            .unwrap_err()
+            .to_string(),
+        "invalid_value: this sum is already on the view"
+    );
+    service(&a).line_sum_add(v, &[d[0], d[1]]).unwrap();
+    assert_eq!(
+        slot_lines(&a, v)
+            .iter()
+            .map(|l| l.dimension_id)
+            .collect::<Vec<_>>(),
+        [
+            psm_core::mechanisms::dimension_guide::SUM_SLOT_BASE,
+            psm_core::mechanisms::dimension_guide::SUM_SLOT_BASE + 1
+        ]
+    );
+}
+#[test]
+fn cr36_c10c_sum_refusals() {
+    let (a, v, d) = fx_sum();
+    for (ids, msg) in [
+        (vec![d[1]], "a sum needs two or more dimensions"),
+        (vec![d[1], d[1]], "a dimension is in the sum once"),
+    ] {
+        assert!(
+            service(&a)
+                .line_sum_add(v, &ids)
+                .unwrap_err()
+                .to_string()
+                .contains(msg)
+        );
+    }
+    assert!(matches!(
+        service(&a).line_sum_add(v, &[d[1], 999999]),
+        Err(psm_core::Error::NotFound(_))
+    ));
+    service(&a).line_sum_add(v, &[d[1], d[2]]).unwrap();
+    let slot = psm_core::mechanisms::dimension_guide::SUM_SLOT_BASE;
+    let parts = serde_json::from_value(
+        json!({"rule":"parts","part":"x","total":false,"side":"top","row":0,"sum_of":[d[1],d[2]]}),
+    )
+    .unwrap();
+    assert!(
+        service(&a)
+            .line_set(v, slot, parts)
+            .unwrap_err()
+            .to_string()
+            .contains("a sum line cannot be repeated parts")
+    );
+    let empty = GuideLineSpec::extent(psm_core::domain::dimension_guide::LineSide::Bottom);
+    assert!(
+        service(&a)
+            .line_set(v, slot, empty)
+            .unwrap_err()
+            .to_string()
+            .contains("a sum needs a dimension")
+    );
+    let total = serde_json::from_value(
+        json!({"rule":"parts","part":"x","total":true,"side":"top","row":0}),
+    )
+    .unwrap();
+    assert!(
+        service(&a)
+            .line_set(v, d[0], total)
+            .unwrap_err()
+            .to_string()
+            .contains("the total is now a sum line")
+    );
+}
+#[test]
+fn cr36_c10d_set_member_left_out_and_remove() {
+    use psm_core::domain::dimension_guide::GuideEntity;
+    use psm_core::services::{template_rules::TemplateRulesService, templates::TemplatesService};
+    use psm_infra::imaging::ImageOpsImpl;
+    let (a, v, d) = fx_sum();
+    let t = TemplatesService::new(
+        a.store(),
+        a.clock.as_ref(),
+        &ImageOpsImpl,
+        a.app.paths.root.join("templates"),
+    );
+    let template = t.create("Tables").unwrap();
+    let r = TemplateRulesService::new(
+        a.store(),
+        a.clock.as_ref(),
+        &ImageOpsImpl,
+        a.app.paths.root.join("templates"),
+        Some("shopify"),
+    );
+    let set = r.rule_add(template.id).unwrap()[0].id;
+    service(&a).line_sum_add(v, &[d[2], d[1]]).unwrap();
+    let slot = psm_core::mechanisms::dimension_guide::SUM_SLOT_BASE;
+    let g = service(&a)
+        .set_leave_out(set, GuideEntity::Dimension, d[1])
+        .unwrap();
+    assert!(
+        !g.guide
+            .lines
+            .iter()
+            .any(|l| l.view_id == v && l.dimension_id == slot)
+    );
+    assert_eq!(slot_lines(&a, v).len(), 1);
+    service(&a).dimension_remove(d[1]).unwrap();
+    assert!(slot_lines(&a, v).is_empty());
+    assert_eq!(service(&a).dimension_usage(d[2]).unwrap(), ["Front"]);
+}

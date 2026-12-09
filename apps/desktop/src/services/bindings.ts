@@ -246,6 +246,7 @@ export const commands = {
 	dimensionGuideViewsReorder: (itemType: string, ids: CommandId[]) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_views_reorder", { itemType, ids })),
 	/**  Adds the dimension's line to the view; `spec` is the line's rule as JSON text. */
 	dimensionGuideLineAdd: (viewId: CommandId, dimensionId: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_add", { viewId, dimensionId })),
+	dimensionGuideLineSumAdd: (viewId: CommandId, dimensionIds: CommandId[]) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_sum_add", { viewId, dimensionIds })),
 	/**  Adds or edits the dimension's line in the view. */
 	dimensionGuideLineSet: (viewId: CommandId, dimensionId: CommandId, spec: string) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_set", { viewId, dimensionId, spec })),
 	dimensionGuideLineRemove: (id: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_remove", { id })),
@@ -262,6 +263,7 @@ export const commands = {
 	dimensionGuideSetViewAdd: (setId: CommandId, name: string, containerId: CommandId | null, detailOf: CommandId | null) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_view_add", { setId, name, containerId, detailOf })),
 	dimensionGuideSetViewUpdate: (setId: CommandId, viewId: CommandId, name: string, containerId: CommandId | null) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_view_update", { setId, viewId, name, containerId })),
 	dimensionGuideSetLineAdd: (setId: CommandId, viewId: CommandId, dimensionId: CommandId) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_line_add", { setId, viewId, dimensionId })),
+	dimensionGuideSetLineSumAdd: (setId: CommandId, viewId: CommandId, dimensionIds: CommandId[]) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_line_sum_add", { setId, viewId, dimensionIds })),
 	/**  `spec` is the line's rule (`GuideLineSpec`) as JSON text. */
 	dimensionGuideSetLineSet: (setId: CommandId, viewId: CommandId, dimensionId: CommandId, spec: string) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_line_set", { setId, viewId, dimensionId, spec })),
 	/**

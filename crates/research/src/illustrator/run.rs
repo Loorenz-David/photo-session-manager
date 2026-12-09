@@ -631,7 +631,7 @@ impl Runner<'_> {
         let keys: Vec<String> = views
             .iter()
             .flat_map(|v| place::view_lines(&guide, v.id))
-            .filter_map(|l| place::line_key(&guide, &l))
+            .flat_map(|l| place::line_keys(&guide, &l))
             .collect();
         let values = svc
             .store
@@ -775,7 +775,7 @@ impl Runner<'_> {
         let keys: Vec<String> = views
             .iter()
             .flat_map(|v| place::view_lines(guide, v.id))
-            .filter_map(|l| place::line_key(guide, &l))
+            .flat_map(|l| place::line_keys(guide, &l))
             .collect();
         let (values, lengths) = svc.store.research_transaction(|tx| {
             Ok((

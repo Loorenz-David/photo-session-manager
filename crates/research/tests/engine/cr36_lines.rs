@@ -139,3 +139,255 @@ fn cr36_c9b_height_change_redraws() {
     let (s, h) = drawn();
     changed(&s, h, gap(None, Some(0.3)));
 }
+
+fn with_sum(width: Option<&str>, ext: Option<&[&str]>, members: Option<Vec<&str>>) -> (Ill, i64) {
+    use crate::{
+        cr34_lengths::{MW, dimension_of, guides, put_json},
+        cr34_parts::{DRAWING, MX, parts, tables_undrawn},
+    };
+    let entries = ext.map(|v| json!(v)).unwrap_or(json!([]));
+    let s = tables_undrawn(entries, false, Some(parts(2)));
+    match width {
+        Some(w) => put_json(&s, MW, json!(w)),
+        None => clear(&s, MW),
+    };
+    if ext.is_none() {
+        clear(&s, MX)
+    }
+    let members = members.unwrap_or(vec![MW, MX]);
+    let ids = members
+        .iter()
+        .map(|k| dimension_of(&s, k))
+        .collect::<Vec<_>>();
+    let g = guides(&s).line_sum_add(s.front, &ids).unwrap();
+    let slot = g
+        .lines
+        .iter()
+        .find(|l| l.view_id == s.front && l.spec.is_sum())
+        .unwrap()
+        .dimension_id;
+    s.styled(1, DRAWING);
+    s.draw();
+    (s, slot)
+}
+fn clear(s: &Ill, key: &str) {
+    s.h.query(|c| {
+        c.execute(
+            "DELETE FROM attribute_values WHERE item_id=?1 AND key=?2",
+            rusqlite::params![s.h.item_id, key],
+        )
+        .unwrap();
+    });
+}
+fn sum_line(s: &Ill, slot: i64) -> Option<psm_research::illustrate::layer::DrawnLine> {
+    use crate::{cr34_lengths::guides, cr34_parts::drawn};
+    let id = guides(s)
+        .get(crate::id2_runs::TYPE)
+        .unwrap()
+        .lines
+        .into_iter()
+        .find(|l| l.dimension_id == slot)?
+        .id;
+    drawn(s).into_iter().find(|l| l.spec.id == id.to_string())
+}
+fn card(s: &Ill) -> psm_research::illustrator::api::IllustrationCard {
+    s.h.service
+        .illustrations_list(s.h.session_id)
+        .unwrap()
+        .cards
+        .into_iter()
+        .find(|c| c.view_id == s.front)
+        .unwrap()
+}
+#[test]
+fn cr36_c11a_width_plus_extensions() {
+    let (s, slot) = with_sum(Some("126.8"), Some(&["47.5", "47.5"]), None);
+    let lines = crate::cr34_parts::drawn(&s);
+    let labels = lines
+        .iter()
+        .filter_map(|l| l.label.as_deref())
+        .collect::<Vec<_>>();
+    assert!(labels.contains(&"126.8 cm"));
+    assert_eq!(labels.iter().filter(|l| **l == "47.5 cm").count(), 2);
+    assert_eq!(
+        sum_line(&s, slot).unwrap().label.as_deref(),
+        Some("221.8 cm")
+    );
+}
+#[test]
+fn cr36_c11b_dimension_member_converts_inches() {
+    use crate::cr34_lengths::put_json;
+    let (s, slot) = with_sum(
+        Some("126.8"),
+        Some(&["47.5", "47.5"]),
+        Some(vec![crate::id2_runs::H, crate::cr34_lengths::MW]),
+    );
+    put_json(
+        &s,
+        crate::id2_runs::H,
+        json!({"value":"10","unit":"INCHES"}),
+    );
+    s.h.service.illustrator_noted(s.h.session_id);
+    s.h.tick(1_100);
+    assert_eq!(
+        sum_line(&s, slot).unwrap().label.as_deref(),
+        Some("152.2 cm")
+    );
+}
+#[test]
+fn cr36_c11c_unknown_unit_has_no_number() {
+    use crate::cr34_lengths::put_json;
+    let (s, slot) = with_sum(
+        Some("126.8"),
+        Some(&["47.5", "47.5"]),
+        Some(vec![crate::id2_runs::H, crate::cr34_lengths::MW]),
+    );
+    put_json(&s, crate::id2_runs::H, json!({"value":"10","unit":"FEET"}));
+    s.h.service.illustrator_noted(s.h.session_id);
+    s.h.tick(1_100);
+    assert_eq!(sum_line(&s, slot).unwrap().label, None);
+    assert_eq!(s.view(s.front).reason.as_deref(), Some("unknown unit"));
+}
+#[test]
+fn cr36_c11d_missing_width_names_it() {
+    let (s, slot) = with_sum(None, Some(&["47.5", "47.5"]), None);
+    assert!(sum_line(&s, slot).is_none());
+    assert_eq!(
+        card(&s).captions,
+        [
+            "Extensions: 47.5 cm, 47.5 cm",
+            "Width + Extensions: Width has no value"
+        ]
+    );
+}
+#[test]
+fn cr36_c11e_two_missing_members_named() {
+    let (s, slot) = with_sum(None, None, None);
+    assert!(sum_line(&s, slot).is_none());
+    assert_eq!(
+        card(&s).captions,
+        ["Width + Extensions: Width and Extensions have no value"]
+    );
+}
+#[test]
+fn cr36_c12a_width_change_redraws_sum() {
+    use crate::{
+        cr34_lengths::{MW, put_json},
+        cr34_parts::{all_calls, logged, value_event},
+    };
+    let (s, slot) = with_sum(Some("126.8"), Some(&["47.5", "47.5"]), None);
+    let row = s.view(s.front);
+    s.h.service.illustration_approve(row.id).unwrap();
+    let runs = s.runs().len();
+    let calls = all_calls(&s);
+    let log = logged(|| {
+        put_json(&s, MW, json!("130"));
+        value_event(&s);
+    });
+    assert_eq!(sum_line(&s, slot).unwrap().label.as_deref(), Some("225 cm"));
+    assert!(s.view(s.front).approved);
+    assert_eq!(s.runs().len(), runs);
+    assert_eq!(all_calls(&s), calls);
+    assert_eq!(
+        log.lines()
+            .filter(|l| l.contains(&format!(
+                "illustrator.redrawn illustration={} reason=values calls=0",
+                row.id
+            )))
+            .count(),
+        1
+    );
+}
+#[test]
+fn cr36_c12b_list_entry_change_redraws_sum() {
+    use crate::{
+        cr34_lengths::put_json,
+        cr34_parts::{MX, all_calls, value_event},
+    };
+    let (s, slot) = with_sum(Some("126.8"), Some(&["47.5", "47.5"]), None);
+    let runs = s.runs().len();
+    let calls = all_calls(&s);
+    put_json(&s, MX, json!(["47.5", "50"]));
+    value_event(&s);
+    assert_eq!(
+        sum_line(&s, slot).unwrap().label.as_deref(),
+        Some("224.3 cm")
+    );
+    assert_eq!(s.runs().len(), runs);
+    assert_eq!(all_calls(&s), calls);
+}
+#[test]
+fn cr36_c12c_field_change_rekeys_sum_view() {
+    use crate::{
+        cr34_lengths::{MW, decimal, dimension_of, guides, put_json, with_definitions},
+        cr34_parts::{all_calls, value_event},
+    };
+    use psm_core::domain::attribute::CoreType;
+    let (s, slot) = with_sum(Some("126.8"), Some(&["47.5", "47.5"]), None);
+    let before = s.view(s.front).webp_sha;
+    let calls = all_calls(&s);
+    with_definitions(
+        &s,
+        vec![
+            decimal(MW, "Width", CoreType::Decimal),
+            decimal("measurements.width_2", "Width 2", CoreType::Decimal),
+            decimal(crate::cr34_parts::MX, "Extensions", CoreType::DecimalList),
+        ],
+    );
+    put_json(&s, "measurements.width_2", json!("126.8"));
+    guides(&s)
+        .dimension_field(dimension_of(&s, MW), "measurements.width_2")
+        .unwrap();
+    s.h.service.illustrator_noted(s.h.session_id);
+    s.h.tick(1_100);
+    assert_eq!(s.view(s.front).webp_sha, before);
+    put_json(&s, "measurements.width_2", json!("130"));
+    value_event(&s);
+    assert_eq!(sum_line(&s, slot).unwrap().label.as_deref(), Some("225 cm"));
+    assert_eq!(all_calls(&s), calls);
+}
+#[test]
+fn cr36_c13a_sum_name_in_place_points() {
+    let (s, slot) = with_sum(Some("126.8"), Some(&["47.5", "47.5"]), None);
+    let sum = crate::cr34_lengths::guides(&s)
+        .get(crate::id2_runs::TYPE)
+        .unwrap()
+        .lines
+        .into_iter()
+        .find(|l| l.dimension_id == slot)
+        .unwrap();
+    let placed =
+        s.h.service
+            .illustration_points_get(s.view(s.front).id)
+            .unwrap();
+    assert_eq!(
+        placed
+            .lines
+            .iter()
+            .find(|l| l.line_id == sum.id)
+            .unwrap()
+            .name,
+        "Width + Extensions"
+    );
+}
+#[test]
+fn cr36_c13b_unplaced_sum_name() {
+    use crate::{
+        cr34_lengths::{MW, dimension_of, guides},
+        cr34_parts::{DRAWING, parts, tables_undrawn},
+    };
+    let s = tables_undrawn(json!(["47.5", "47.5"]), false, Some(parts(2)));
+    let g = guides(&s)
+        .line_sum_add(
+            s.front,
+            &[dimension_of(&s, MW), dimension_of(&s, crate::id2_runs::H)],
+        )
+        .unwrap();
+    let sum = g.lines.iter().find(|l| l.spec.is_sum()).unwrap();
+    let slot = sum.dimension_id;
+    let spec=serde_json::from_value(json!({"rule":"spots","a":{"spot":"left end of the top"},"b":"floor","side":"left","row":0,"sum_of":sum.spec.sum_of})).unwrap();
+    guides(&s).line_set(s.front, slot, spec).unwrap();
+    s.styled(1, DRAWING);
+    s.draw();
+    assert!(card(&s).unplaced.contains(&"Width + Height".to_string()));
+}

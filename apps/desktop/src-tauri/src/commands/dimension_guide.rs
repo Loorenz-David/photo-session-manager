@@ -472,6 +472,20 @@ pub async fn dimension_guide_line_add(
     .await
 }
 
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_line_sum_add(
+    state: State<'_, AppState>,
+    view_id: CommandId,
+    dimension_ids: Vec<CommandId>,
+) -> Result<DimensionGuideDto, CommandError> {
+    let ids: Vec<i64> = dimension_ids.into_iter().map(|id| id.0).collect();
+    guide(&state, move |s| {
+        s.line_sum_add(view_id.0, &ids).map(Into::into)
+    })
+    .await
+}
+
 /// Adds or edits the dimension's line in the view.
 #[tauri::command]
 #[specta::specta]
@@ -619,6 +633,22 @@ pub async fn dimension_guide_set_line_add(
 ) -> Result<GuideSetViewDto, CommandError> {
     guide(&state, move |s| {
         s.set_line_add(set_id.0, view_id.0, dimension_id.0)
+            .map(Into::into)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn dimension_guide_set_line_sum_add(
+    state: State<'_, AppState>,
+    set_id: CommandId,
+    view_id: CommandId,
+    dimension_ids: Vec<CommandId>,
+) -> Result<GuideSetViewDto, CommandError> {
+    let ids: Vec<i64> = dimension_ids.into_iter().map(|id| id.0).collect();
+    guide(&state, move |s| {
+        s.set_line_sum_add(set_id.0, view_id.0, &ids)
             .map(Into::into)
     })
     .await

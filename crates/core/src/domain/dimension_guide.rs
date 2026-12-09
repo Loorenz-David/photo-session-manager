@@ -48,6 +48,8 @@ pub struct GuideLineSpec {
     pub placement: Option<LinePlacement>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub across_height: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sum_of: Vec<i64>,
 }
 
 impl<'de> Deserialize<'de> for GuideLineSpec {
@@ -64,6 +66,8 @@ impl<'de> Deserialize<'de> for GuideLineSpec {
             flip: bool,
             placement: Option<LinePlacement>,
             across_height: Option<f64>,
+            #[serde(default)]
+            sum_of: Vec<i64>,
         }
         let raw = Raw::deserialize(deserializer)?;
         let direction = raw.direction.unwrap_or(match &raw.rule {
@@ -81,6 +85,7 @@ impl<'de> Deserialize<'de> for GuideLineSpec {
             flip: raw.flip,
             placement: raw.placement,
             across_height: raw.across_height,
+            sum_of: raw.sum_of,
         })
     }
 }
@@ -188,8 +193,12 @@ pub enum LinePlacement {
     Outside,
     Across,
 }
+pub const DEFAULT_ACROSS_HEIGHT: f64 = 0.5;
 
 impl GuideLineSpec {
+    pub fn is_sum(&self) -> bool {
+        !self.sum_of.is_empty()
+    }
     pub fn placement(&self) -> LinePlacement {
         self.placement
             .unwrap_or(if matches!(self.rule, LineRule::Gap { .. }) {
@@ -199,7 +208,7 @@ impl GuideLineSpec {
             })
     }
     pub fn across_height(&self) -> f64 {
-        self.across_height.unwrap_or(0.5)
+        self.across_height.unwrap_or(DEFAULT_ACROSS_HEIGHT)
     }
     pub fn extent(side: LineSide) -> Self {
         Self {
@@ -210,9 +219,25 @@ impl GuideLineSpec {
             flip: false,
             placement: None,
             across_height: None,
+            sum_of: Vec::new(),
         }
     }
     pub fn validate(&self) -> Result<(), String> {
+        if matches!(self.rule, LineRule::Parts { total: true, .. }) {
+            return Err("the total is now a sum line".into());
+        }
+        if self.is_sum() && matches!(self.rule, LineRule::Parts { .. }) {
+            return Err("a sum line cannot be repeated parts".into());
+        }
+        if self
+            .sum_of
+            .iter()
+            .collect::<std::collections::HashSet<_>>()
+            .len()
+            != self.sum_of.len()
+        {
+            return Err("a dimension is in the sum once".into());
+        }
         if let Some(h) = self.across_height
             && (!h.is_finite() || h <= 0.0 || h >= 1.0)
         {
@@ -286,7 +311,7 @@ impl GuideLineSpec {
         }
         if !matches!(self.rule, LineRule::Gap { .. })
             || self.placement() != LinePlacement::Across
-            || self.across_height == Some(0.5)
+            || self.across_height == Some(DEFAULT_ACROSS_HEIGHT)
         {
             self.across_height = None;
         }
