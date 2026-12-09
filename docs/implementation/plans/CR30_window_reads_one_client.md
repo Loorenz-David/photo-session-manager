@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR30 — The window reads one client (changelog E14, third amendment; book 11 rule 7 "All of the window's data, one understanding")
 
-**Tracker:** IMPLEMENTED (2026-12-09, Claude Opus: fix 2; CR30-R2-B4 resolved test-only — `cr15_quick_readers` c2b waits for the expected image in both renders; c2b green in 4 consecutive full `npm test` runs; handoff `handoffs/implementer/handoff_CR30_window_reads_one_client_fix_r3.md`)
+**Tracker:** APPROVED (2026-12-09, opus: re-review r3, APPROVED_WITH_NOTES; CR30-R2-B4 resolved as corrected (test-only wait for the expected image); no blocking item left; open notes in `backlog_corrections/CR30_window_reads_one_client.md`; handoff `handoffs/reviewer/handoff_CR30_window_reads_one_client_review_r3.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -444,3 +444,21 @@ runs 1, 2 and 4 264 files / 1916 tests green; run 3 failed only `p33_split_grid`
 note 3, since 2026-11-05), which passed alone right after (7/7). `npm run typecheck`, `cargo fmt --all -- --check`,
 `cargo clippy --workspace --all-targets -- -D warnings` clean. `cargo test --workspace` not run: no Rust and no shared
 code changed (flow §4A, fix).
+
+### 2026-12-09 — re-review r3 (opus): APPROVED_WITH_NOTES (after fix 2)
+**Gate.** Tracker IMPLEMENTED (fix 2) with `FIX2_AUTHORISED`; checkpoint `31b58bf0` exists.
+**Perimeter.** `git show --stat 31b58bf0` = `cr15_quick_readers.test.tsx` (the finding's one file, 2 assertions → 2
+`waitFor`) + this plan (Tracker, Review log "fix 2"). `git diff --stat 31b58bf0 HEAD` = the fix handoff and the r3
+prompt (runner commits). Tree `3f75349a`, `git status --porcelain` empty before this entry.
+**CR30-R2-B4 resolved as its correction said.** Both renders now `waitFor` the pinned photo's `img` with the exact
+`src` (`asset:/q/51.jpg`, then `asset:/a.jpg`). The race is removed by construction: the assertion is retried until the
+view lands instead of being evaluated once after the bare container appears (`SearchWindow.tsx:605` renders the
+container empty until the view). The row still fails on a wrong outcome: any other `src` (original preview, or the
+quick picture where the adjusted one is expected) keeps the `waitFor` red until its timeout. Row meaning unchanged.
+**Checks** (one at a time): `npx vitest run src/components/photo/__tests__/cr15_quick_readers.test.tsx` 2/2;
+`npm run typecheck` clean; `cargo fmt --all -- --check` clean; `cargo clippy --workspace --all-targets -- -D warnings`
+clean. Full-suite evidence consumed, not re-run (app code at HEAD = `31b58bf0`; later commits are docs only): the fix's
+four logs `/tmp/cr30_fix3_full_{1..4}.log` read — runs 1, 2, 4 264 files / 1916 tests green; run 3's only failure
+`p33_split_grid` C4(d), the known pre-CR30 flake (backlog, r2 note 3).
+**Triage.** No blocking item remains; nothing to classify. Open notes (r1: 4, r2: 3) stay in
+`backlog_corrections/CR30_window_reads_one_client.md`; none added this round.
