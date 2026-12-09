@@ -554,7 +554,33 @@ Not tested before the build: whether the spots call finds the parts' edges on a 
 table, drawers, shelves; chairs gave 21 of 21 spots, §5.3). The owner tries it on the first extended shots; where it
 misses, Place points is the correction. The measuring tape (10I, parked) reads lengths by the same rule when it is built.
 
+## 20. The exported drawing's shape is a setting, square by default (owner 2026-12-09, changelog E18)
+
+Today the delivered WebP takes the drawing's own shape: the style call answers at `size: auto` (1024×1024,
+1536×1024 or 1024×1536, nearest to the crop around the piece), the line layer adds an even border on all four sides
+(`canvas_margin`: at least 16 % of the longer side, more with more rows) and the result is scaled to 1600 px on its
+long edge, so a table comes out about 1600×1200, a chair 1600×1600, a cabinet about 1200×1600. The owner asked for
+one shape in the shop ("we should have the setting to choose an end formating, defaults to 1:1"). Decided:
+
+1. **Setting "Exported shape"** in Settings → Illustrator (`illustrator.export.shape` in `settings.json`, read live
+   like the other illustrator settings): **1:1** (shipped default), **4:5**, **2:3**, **3:4**, **4:3**, **3:2**, or
+   **As drawn** (today's behaviour). The long edge stays 1600 px (1:1 → 1600×1600, 4:5 → 1280×1600, 3:2 → 1600×1067).
+2. **Nothing is cropped.** The composed drawing (the piece, its lines and numbers, its border) is scaled to fit
+   inside the chosen frame and centred in it; the space left over is transparent. Lines and numbers keep their size
+   relative to the piece.
+3. **The card and the large view show the exported shape**, so what is approved is what is published.
+4. **Changing the setting recomposes without a call.** The drawings of **unpublished** sessions are recomposed in the
+   background (no style, check or spots call; approval kept, as a value change keeps it, §6); drawings of
+   **published** sessions keep their shape until they are recomposed for another reason (a value change, Redraw, a
+   new drawing), so the setting alone never marks a session "changed after publishing" (§18). The 2026-12-09 drawings
+   already in the shop keep their shape until then.
+5. Reference drawings kept for the guide (§8) are not exports and are not reshaped.
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E18 (2026-12-09, owner: "we should have the setting to choose an end formating, defaults to 1:1").** §20: the
+  exported drawing's shape is a setting (1:1 default, 4:5, 2:3, 3:4, 4:3, 3:2, As drawn), long edge 1600 px, fitted
+  and centred with transparent space, never cropped; a change recomposes unpublished sessions' drawings without a call
+  and never marks a published session changed.
 - **E17 (2026-12-09, owner moved the shop's measurements to decimal fields in cm).** §19: a decimal field in a
   Dimensions guide is a length in cm; a guide dimension's field can be changed keeping its lines; a list of decimals
   (`list.number_decimal`) becomes an editable field (form, any-entry number tests, publish, writer facts; not filled by

@@ -772,3 +772,11 @@ never filled by AI); a list dimension is drawn by a general **repeated parts** l
 the part's name and a side, one segment per entry on one row, touching or apart, optional total; for extensions,
 drawers, shelves, modules) on a view made from a new extended shot the owner will take; research converts a guide length found in other units to cm. Added to the E13 round as CR34,
 after CR33.
+
+E18. **2026-12-09 — Owner: the exported drawing's shape is a setting, square by default** (08D §20). The delivered
+drawings took the drawing's own shape (about 4:3 for tables, 1:1 for chairs, 3:4 for cabinets), because the style call
+answers at `size: auto` and the line layer adds an even border. Decided ("we should have the setting to choose an end
+formating, defaults to 1:1"): Settings → Illustrator → Exported shape (1:1 default, 4:5, 2:3, 3:4, 4:3, 3:2, As drawn),
+long edge 1600 px, the composed drawing fitted and centred with transparent space, never cropped; the card shows the
+exported shape; a change recomposes the drawings of unpublished sessions without a call, and published sessions keep
+theirs until recomposed for another reason. Added to the E13 round as CR35, after CR34.
