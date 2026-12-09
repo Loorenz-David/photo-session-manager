@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR32 — The app's database stays fast as it grows (changelog E15; book 11 "The app's database stays fast as it grows", rules 1–5)
 
-**Tracker:** IMPLEMENTED (2026-12-09, codex: 3 units, 59/59 rows, 023 with 25 indexes + ensure-step indexes, clearing/housekeeping/slow claim; full gate green)
+**Tracker:** CHANGES_REQUESTED (2026-12-09, opus: review r1, one B1: the illustrator's during-work read of every research run passes the plan check under the export's `ALLOWED` Report entry; 59/59 rows otherwise hold, checks green)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -385,3 +385,42 @@ green.
   longer retried by them — book 11 rule 2 clears it.
 - `session_delete` and the target rename (`UPDATE jobs SET target`): write paths; a missing row is harmless.
 - `capture_events`: `event_rows` (diagnostics/tests) and the hook insert/update; nothing reads an old hook row in work.
+
+### 2026-12-09 — review r1 (opus): CHANGES_REQUESTED
+**Verified correct.** Gate: Tracker IMPLEMENTED; checkpoints `c6eda978` (U1), `9f70e8e1` (U2), `03fd2899` (U3) and close
+`7f121771` exist. Perimeter: `git diff --stat c6eda978^ 03fd2899` = the handoff's declared 29 paths exactly; the close
+commit = handoff + plan. Review mode, once, on clean `16f013f2`: `cargo test -p psm-testkit --test suite -- --nocapture
+cr32_query_plans:: cr32_indexes:: cr32_clearing:: cr32_housekeeping::` 59 passed (report: `collected=540 explained=497
+allowed=22 unexplained=21 findings=0`; C2(c)'s plan holds `SEARCH m USING AUTOMATIC COVERING INDEX (r=?)`);
+`cargo test -p psm-infra --lib` 20 passed. Full-suite stamp stands. By reading: 023 holds only `CREATE INDEX IF NOT
+EXISTS` (25); `ensure_view_indexes` gone with its call; `job_due` = DB1 (c)'s two statements plus the `k ∈ excluded →
+None` short-cut, inside `scope_slow("job_claim", JOB_CLAIM_SLOW_MS)`; `scope_slow` lowers only the work threshold and
+restores it on drop; `CLEAR_JOBS` = DB2 (a)–(c) K1–K4 exactly (K2 matches `set_publish_export`'s text value; K3's
+`done`/`cancelled` are the store's step names); the walk = DB2 (d) (500 examined per transaction, `keep_going` before
+each, `capture_events` after); `arrival_insert` = DB2 (f); `new_render_job` = DB3; open = DB4 (a) (`synchronous=NORMAL`,
+`analysis_limit`/`optimize=0x10002` behind 3.46); housekeeping = DB4 (b)–(c), started only with `run_startup` after
+`kept::start`, joined in `shutdown` (which sets `stop` first). Query rewrites equivalent: `session_folder_candidates`
+(exact `folder_key`, `LIMIT 2` suffices for `attribute`'s "exactly one"), `items_by_sku_range` for `next_sku` (`-`/`.`
+bounds, BINARY `sku`) and the shop search (exact SKU), `items_colliding` (stored `folder_key_ci` covers branch 3),
+`session_for_sku` (`sku` UNIQUE), `outbox()` (all three `OutboxState`s), `ledger_costs_since` (a local day starts < 2
+days back), `calls_started_by`' order (feeds a set), the `Option` splits, `session_delete`'s five DELETEs (one tx).
+Every row's test observes its outcome at its boundary and would fail on a wrong one (e.g. C8(a): one big batch gives 2
+locks < 3; C9(a): an implementation that ignores the photo's hash queues a job). Reader inventory re-derived from
+`grep` of `.job(` / `FROM jobs`: matches the implement r1 list. H1–H8 hold. No assumption contradicts the book.
+**Findings.**
+- **CR32-R1-B1 (B1, route: production).** The statement `SELECT {RUN_COLUMNS} FROM research_runs ORDER BY id`
+  (`all_runs(conn, None)`, `crates/research/src/store.rs`) is `ALLOWED` as `Report` with the reason "the research export
+  the owner starts writes every run", but the illustrator asks it during work through `illustrate_runs(conn, None)`:
+  `trigger.rs` `queue_illustrate_with` (every drawing queued), `scan_session`'s candidates (every scan after an arrival
+  or a change, and every session with an item on the first turn after start) and `actions.rs` `corrections_today`
+  (each correction). Each reads every research run of every session, snapshots included, under the one connection,
+  then keeps one item's runs. Authority: DB1 (g) ("Nothing the app asks during work (an arrival, … an action) is
+  allowed: it gets an index, or a rewrite"), Invariant DB1, book 11 rule 1; this plan's Review mode ("every `ALLOWED`
+  entry's kind and reason"). Correction: give the item-scoped callers their own statement (`… FROM research_runs WHERE
+  item_id=?1 AND trigger='illustrate' ORDER BY id`, e.g. `illustrate_runs_of_item(conn, item_id)`) with an index in
+  research's `TABLES` (e.g. `research_runs_item(item_id, id)`) so the check explains it; the export's `ALLOWED` entry
+  stays, its reason then true. Files: `crates/research/src/store.rs`, `crates/research/src/illustrator/{trigger.rs,
+  actions.rs}`, `crates/testkit/tests/suite/cr32_query_plans.rs` (only if an entry or a C3 row is touched),
+  `crates/testkit/tests/suite/cr32_indexes.rs` (only to list the new ensure index), guide `03`/`04` only if wording
+  changes.
+**Notes** → `backlog_corrections/CR32_database_stays_fast.md` (4).
