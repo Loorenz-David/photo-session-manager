@@ -868,7 +868,7 @@ pub struct Drawn {
 
 /// The lines to draw: a placed line with a value (a number, or none for an unknown unit); a line
 /// without a value is not drawn (08D §5.4). A parts line draws one segment per placed part with
-/// its entry's number, grouped by the line, and its total when on (LC6 (g)).
+/// its entry's number, grouped by the line (LA4: never a total; a sum line draws it).
 pub fn drawn_lines(
     guide: &DimensionGuide,
     lines: &[GuideLine],

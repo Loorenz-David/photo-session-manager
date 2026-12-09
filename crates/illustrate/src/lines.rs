@@ -266,17 +266,16 @@ pub fn drawn_layout(
         }
         let dir = (dx / len, dy / len);
         let last = mask.and_then(|m| {
-            (0..=len.floor() as i64)
-                .filter(|&s| {
-                    let x = (from.0 + s as f64 * dir.0).round() as i64;
-                    let y = (from.1 + s as f64 * dir.1).round() as i64;
-                    x >= 0
-                        && y >= 0
-                        && x < m.width as i64
-                        && y < m.height as i64
-                        && m.get(x as u32, y as u32)
-                })
-                .last()
+            // LA1 (a): the largest opaque sample, searched from the far end.
+            (0..=len.floor() as i64).rev().find(|&s| {
+                let x = (from.0 + s as f64 * dir.0).round() as i64;
+                let y = (from.1 + s as f64 * dir.1).round() as i64;
+                x >= 0
+                    && y >= 0
+                    && x < m.width as i64
+                    && y < m.height as i64
+                    && m.get(x as u32, y as u32)
+            })
         });
         let distance = last.map_or(0.0, |s| s as f64) + EXTENSION_GAP * metrics.tick;
         if distance >= len {

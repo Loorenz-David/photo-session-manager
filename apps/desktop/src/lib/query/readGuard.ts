@@ -65,7 +65,7 @@ export const CLASSES: ClassTable = {
     'dimensionGuideViewAdd', 'dimensionGuideViewUpdate', 'dimensionGuideViewRemove', 'dimensionGuideViewsReorder', 'dimensionGuideLineAdd',
     'dimensionGuideLineSet', 'dimensionGuideLineRemove', 'dimensionGuideReferenceRemove', 'dimensionGuideSetLeaveOut', 'dimensionGuideSetRestore',
     'dimensionGuideSetDimensionAdd', 'dimensionGuideSetViewAdd', 'dimensionGuideSetViewUpdate', 'dimensionGuideSetLineAdd', 'dimensionGuideSetLineSet',
-    'dimensionGuideDimensionField', 'dimensionGuideSetDimensionField',
+    'dimensionGuideDimensionField', 'dimensionGuideSetDimensionField', 'dimensionGuideLineSumAdd', 'dimensionGuideSetLineSumAdd',
     'runExport', 'openExportFolder',
     'historyUndo', 'historyRedo', 'editMenuSet',
     'illustrationApprove', 'illustrationUnapprove', 'illustrationRemove', 'illustrationDraw', 'illustrationRedraw', 'illustrationCancel',

@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR36 — Lines across what they measure, extension lines that stop at the piece, sum lines (changelog E19; book `08D` §21 rules 1–4)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-09, codex: U1–U3 by Codex gpt-6-sol, U4–U5 by Claude Opus after Codex ran out of usage; 5 unit checkpoints, closing gate run once; handoff `handoffs/implementer/handoff_CR36_lines_across_and_sums_implement_r1.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -503,3 +503,20 @@ On the work Mac, with its real data, on the same table as the owner's screenshot
 7. A published session (one of 9 December) keeps its drawings and shows no new "Changed after publishing" mark.
 
 ## Review log
+
+### 2026-12-09 — implement r1 (Codex gpt-6-sol U1–U3; Claude Opus U4–U5)
+- **Built.** U1 engine: extension lines start a gap past the piece (`drawn_layout`, mask in `line_svg`), Across lines, no
+  row for Across. U2: stored `placement` / `across_height` read with the rule's default, trimmed, validated; the service's
+  place rule ignores Across; research hands the placement to the engine. U3: sum lines (slot, `line_sum_add` /
+  `set_line_sum_add` and commands, `effective`, value, name, missing-member caption, member redraws, LC4 re-key); the
+  parts total refused and never drawn. U4: the line editor (Placement, Height in the opening, Sum of…, the sum form,
+  "Show the total" removed; the set's `sumAdd`). U5: `ensure_lines_across_and_sums` (flag `guide_lines_e19`),
+  `illustrations.layout_version` (`LAYOUT_VERSION` = 1) written with every composed WebP, `redraw_shape` also recomposes an
+  older layout once (reason `layout`), `settled_placements` for `redraw_values`, `redraw_shape` and Place points; the guide.
+- **Assumptions.** See the handoff (U4 slider, sum panel replacing the form while open, preview strokes; U5 set rows from the
+  set's specs, C19(d) row 1, C20 fixture's older WebP, "no session_changes" read as "none added").
+- **Deviations.** Re-derived beyond the declared list: four `id3_line_editor.test.tsx` expectations (a gap now reads
+  `Gap · across · 50 %`; Add line offers `Sum of…` last). `services/dimensionGuide.ts` gained the two wrappers (the window
+  calls commands through it). U1–U3's own session notes were lost when Codex stopped mid-run (no handoff); the U4–U5 session
+  reviewed them only through their tests and the review-mode greps.
+
