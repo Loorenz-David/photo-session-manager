@@ -576,7 +576,58 @@ one shape in the shop ("we should have the setting to choose an end formating, d
    already in the shop keep their shape until then.
 5. Reference drawings kept for the guide (§8) are not exports and are not reshaped.
 
+## 21. Lines across what they measure, extension lines that stop at the piece, sum lines (owner 2026-12-09, changelog E19)
+
+The owner drew a table with the new fields (work Mac, 2026-12-09, views Flat front, Flat side, Flat front extended) and
+asked for general fixes, not table ones ("I don't need specific fixes for the table i need general fixes so that when
+i move to shoot another type of item i don't run into this issues"):
+- the leg gap (109 cm front, 68.5 cm side) is placed under the piece with long extension lines down from the legs,
+  crowding the width line: "there is no need of the extended line just the line that cuts across what is being
+  measured";
+- the floor clearance (62.5 cm, right side) has its upper extension line starting at the apron's bottom in the middle
+  of the piece and running across the leg: "the height clearance measurement bottom line is growing too much inside";
+- the extended view's total (95 cm) is the sum of the extensions (§19 rule 4), while the owner wants the extended
+  length, "a combination between two dimensions" (width + extensions).
+The owner's way of setting up the views was right; these are layout rules. Decided ("that sounds great"; "yes let's
+continue"):
+
+1. **Extension lines never cross the piece.** An Outside line's extension line starts a small gap outside the
+   drawing's outline on the line's side, at its end's position (the last opaque pixel of the outline between the end
+   and the line, then the gap), and reaches just past the dimension line. An end already outside the outline starts at
+   the end plus the gap. The measured ends do not move; only the drawn extension line is shorter. No setting.
+2. **Placement: Outside or Across.** Every line has a placement:
+   - **Outside** (as before): on its side and row, with extension lines (rule 1).
+   - **Across**: drawn where the measurement is, between its two ends, with no extension lines; the number sits on
+     the line with its halo (§5.3). A `gap` line Across is drawn across the opening at a height chosen in the line
+     editor, by default the **middle of the opening** (between the outline's bottom and the underside of the part
+     above the gap, in the gap's middle), its ends on the solid parts' inner edges at that height. A `spots` line Across
+     is drawn between its two ends (a clearance from a spot to the floor stands in the open space below the spot).
+     `extent` and `parts` lines are always Outside.
+   - **Defaults:** a new `gap` line starts Across; every other new line Outside; the line editor has an
+     Outside/Across switch per line and, for an Across gap, a handle to drag its height on the example picture.
+   - **Existing lines:** every `gap` line of every guide becomes Across at this update (none was chosen Outside: it
+     was the only placement). The drawings of unpublished sessions are recomposed without a call (approval kept, §6);
+     published sessions keep their drawing until it is recomposed for another reason (as §20 rule 4).
+3. **Sum lines.** A line can show the **sum of several dimensions** instead of one: in the line editor "Sum of…" picks
+   two or more of the guide's dimensions (for example Width + Extensions). The number is the sum of their values in
+   centimetres (§19 rule 1; a Dimension field is converted first, MC-DI1; a list counts as the sum of its entries),
+   written per §5.4; the line's name is the dimensions' names joined by " + ". When any of them has no value the line
+   is not drawn and the card says which ("Width + Extensions: Width has no value"); an unknown unit draws no number
+   (MC-DI1). A sum line takes any rule and placement (typically `extent`, Outside). It may sit in a view beside the
+   lines of the dimensions it adds. Any value change of its dimensions redraws it without a call (§6).
+4. **The parts line's "Show the total" is replaced by sum lines.** The switch leaves the line editor. A parts line
+   whose total was on gets, at this update, a sum line of that list dimension alone, `extent`, Outside, on the same side
+   one row further out (where the total was); the owner adds Width to it once in the guide. Its drawings are recomposed
+   as in rule 2.
+
+The view-setup assistant the owner proposed the same day (the owner draws lines on the example picture, an agent
+reads the intention, asks when unsure and builds the view's setup; drawing new pieces from that example) is shaped as
+its own chapter; placement and sum lines are part of the setup that assistant will write.
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E19 (2026-12-09, owner after drawing a table with the new fields).** §21: extension lines stop at the piece's
+  outline; a line is placed Outside or Across (gap lines Across by default, at the middle of the opening, existing gap
+  lines too); sum lines (e.g. Width + Extensions) replace the parts line's total.
 - **E18 (2026-12-09, owner: "we should have the setting to choose an end formating, defaults to 1:1").** §20: the
   exported drawing's shape is a setting (1:1 default, 4:5, 2:3, 3:4, 4:3, 3:2, As drawn), long edge 1600 px, fitted
   and centred with transparent space, never cropped; a change recomposes unpublished sessions' drawings without a call

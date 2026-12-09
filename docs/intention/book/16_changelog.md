@@ -780,3 +780,12 @@ formating, defaults to 1:1"): Settings → Illustrator → Exported shape (1:1 d
 long edge 1600 px, the composed drawing fitted and centred with transparent space, never cropped; the card shows the
 exported shape; a change recomposes the drawings of unpublished sessions without a call, and published sessions keep
 theirs until recomposed for another reason. Added to the E13 round as CR35, after CR34.
+
+E19. **2026-12-09 — Owner: lines across what they measure, extension lines that stop at the piece, sum lines**
+(08D §21). Drawing a table with the new fields, the owner found the leg gap drawn under the piece with long extension
+lines, a floor clearance whose extension line ran across a leg, and an extended-view total that summed only the
+extensions; asked for general fixes. Decided: extension lines start just outside the outline; each line is Outside
+or Across (gap lines Across by default, at the middle of the opening, existing gap lines switched, unpublished drawings
+recomposed without a call); sum lines (two or more dimensions, e.g. Width + Extensions) replace the parts line's total
+(existing totals become a sum line of the list alone). The view-setup assistant the owner proposed is shaped as its
+own chapter. Added to the E13 round as CR36, after CR35.
