@@ -64,6 +64,8 @@ pub fn line_spec(line: &GuideLine) -> LineSpec {
         id: line.id.to_string(),
         rule: Rule::Extent,
         side: psm_illustrate::lines::Side::Bottom,
+        beside: false,
+        moved: false,
         row: 0,
         direction: psm_illustrate::lines::Direction::Straight,
         flip: false,
@@ -81,6 +83,129 @@ pub fn line_spec(line: &GuideLine) -> LineSpec {
         }
     };
     spec.across_height = line.spec.across_height();
+    spec
+}
+
+pub const DEAD_ZONE_TENTHS: (u32, u32) = (4, 6);
+
+fn same_axis(a: Side, b: Side) -> bool {
+    matches!(
+        (a, b),
+        (Side::Left | Side::Right, Side::Left | Side::Right)
+            | (Side::Top | Side::Bottom, Side::Top | Side::Bottom)
+    )
+}
+
+/// The reach of the whole piece on the line's cross axis.
+pub fn reach(mask: &Mask, fallback: Side) -> Option<f64> {
+    let b = mask.bbox()?;
+    match fallback {
+        Side::Left | Side::Right => {
+            let k = ((b.y1 - b.y0) as f64 * 0.02).round() as u32;
+            let mut sum = 0u64;
+            let mut count = 0u64;
+            for y in b.y0..=b.y0 + k {
+                for x in b.x0..=b.x1 {
+                    if mask.get(x, y) {
+                        sum += x as u64;
+                        count += 1;
+                    }
+                }
+            }
+            (count > 0).then(|| sum as f64 / count as f64)
+        }
+        Side::Top | Side::Bottom => {
+            let spans: Vec<Option<u32>> = (b.y0..=b.y1)
+                .map(|y| {
+                    let first = (b.x0..=b.x1).find(|&x| mask.get(x, y))?;
+                    let last = (b.x0..=b.x1).rev().find(|&x| mask.get(x, y))?;
+                    Some(last - first)
+                })
+                .collect();
+            let maxspan = spans.iter().flatten().copied().max()?;
+            let tolerance = 1u32.max(((b.x1 - b.x0) as f64 * 0.02).round() as u32);
+            let rows: Vec<u32> = spans
+                .iter()
+                .enumerate()
+                .filter_map(|(i, span)| {
+                    span.filter(|&s| s >= maxspan.saturating_sub(tolerance))
+                        .map(|_| b.y0 + i as u32)
+                })
+                .collect();
+            (!rows.is_empty())
+                .then(|| rows.iter().map(|&y| y as f64).sum::<f64>() / rows.len() as f64)
+        }
+    }
+}
+
+/// Choose the side from an extent's reach or from the ends that were actually placed.
+pub fn landed_side(mask: &Mask, spec: &LineSpec, placed: &Placed) -> Side {
+    let fallback = spec.side;
+    let Some(b) = mask.bbox() else {
+        return fallback;
+    };
+    let p = match placed {
+        Placed::One(Placement::Placed(ends))
+            if matches!(spec.rule, Rule::Extent) && ends.origin == Origin::Rule =>
+        {
+            reach(mask, fallback)
+        }
+        Placed::One(Placement::Placed(ends)) => Some(match fallback {
+            Side::Left | Side::Right => (ends.a.0 + ends.b.0) / 2.0,
+            Side::Top | Side::Bottom => (ends.a.1 + ends.b.1) / 2.0,
+        }),
+        Placed::Parts {
+            placement: PartsPlacement::Placed(ends),
+            ..
+        } if !ends.is_empty() => {
+            let a = ends.first().unwrap().a;
+            let z = ends.last().unwrap().b;
+            Some(match fallback {
+                Side::Left | Side::Right => (a.0 + z.0) / 2.0,
+                Side::Top | Side::Bottom => (a.1 + z.1) / 2.0,
+            })
+        }
+        _ => None,
+    };
+    let Some(p) = p else { return fallback };
+    let (lo, hi, low, high) = match fallback {
+        Side::Left | Side::Right => (b.x0 as f64, b.x1 as f64, Side::Left, Side::Right),
+        Side::Top | Side::Bottom => (b.y0 as f64, b.y1 as f64, Side::Top, Side::Bottom),
+    };
+    let w = hi - lo;
+    if w == 0.0 {
+        return fallback;
+    }
+    let d = p - lo;
+    if 10.0 * d < DEAD_ZONE_TENTHS.0 as f64 * w {
+        low
+    } else if 10.0 * d > DEAD_ZONE_TENTHS.1 as f64 * w {
+        high
+    } else {
+        fallback
+    }
+}
+
+pub fn land(mut spec: LineSpec, side: Side) -> LineSpec {
+    if spec.beside && same_axis(spec.side, side) && spec.side != side {
+        spec.side = side;
+        spec.moved = true;
+        spec.number_side = match spec.number_side {
+            Some(psm_illustrate::lines::NumberSide::Left) => {
+                Some(psm_illustrate::lines::NumberSide::Right)
+            }
+            Some(psm_illustrate::lines::NumberSide::Right) => {
+                Some(psm_illustrate::lines::NumberSide::Left)
+            }
+            Some(psm_illustrate::lines::NumberSide::Above) => {
+                Some(psm_illustrate::lines::NumberSide::Below)
+            }
+            Some(psm_illustrate::lines::NumberSide::Below) => {
+                Some(psm_illustrate::lines::NumberSide::Above)
+            }
+            None => None,
+        };
+    }
     spec
 }
 
@@ -317,10 +442,10 @@ pub fn settled_placements(
 ) -> Vec<(LineSpec, Placed)> {
     let stored: Json = serde_json::from_str(geometry).unwrap_or(Json::Null);
     let kept = placements_from(&stored, lines);
-    if lines
-        .iter()
-        .all(|line| !stored[&line_spec(line).id].is_null())
-    {
+    if lines.iter().all(|line| {
+        let id = line.id.to_string();
+        !stored[&id].is_null() && (!line.spec.is_beside() || !stored[&id]["side"].is_null())
+    }) {
         return kept;
     }
     let fresh = place_lines(
@@ -334,9 +459,25 @@ pub fn settled_placements(
     );
     kept.into_iter()
         .zip(fresh)
-        .map(|(kept, fresh)| {
+        .zip(lines)
+        .map(|((kept, fresh), line)| {
             if stored[&kept.0.id].is_null() {
                 fresh
+            } else if line.spec.is_beside() && stored[&kept.0.id]["side"].is_null() {
+                if matches!(kept.0.rule, Rule::Extent)
+                    && matches!(
+                        &kept.1,
+                        Placed::One(Placement::Placed(Ends {
+                            origin: Origin::Rule,
+                            ..
+                        }))
+                    )
+                {
+                    fresh
+                } else {
+                    let side = landed_side(silhouette, &kept.0, &kept.1);
+                    (land(kept.0, side), kept.1)
+                }
             } else {
                 kept
             }
@@ -559,7 +700,20 @@ pub fn place_lines(
                     human.get(&spec.id).copied(),
                 ))
             };
-            (spec, placed)
+            if !spec.beside {
+                return (spec, placed);
+            }
+            let side = landed_side(silhouette, &spec, &placed);
+            let landed = land(spec.clone(), side);
+            let placed = if matches!(spec.rule, Rule::Extent)
+                && human.get(&spec.id).is_none()
+                && side != spec.side
+            {
+                Placed::One(place(silhouette, &landed, spots, None))
+            } else {
+                placed
+            };
+            (landed, placed)
         })
         .collect()
 }
@@ -664,7 +818,7 @@ fn parts_unplaced_name(reason: &PartsUnplaced) -> String {
 pub fn geometry_json(placed: &[(LineSpec, Placed)]) -> String {
     let mut out = serde_json::Map::new();
     for (spec, placed) in placed {
-        let entry = match placed {
+        let mut entry = match placed {
             Placed::One(Placement::Placed(ends)) => json!({
                 "a": [ends.a.0, ends.a.1],
                 "b": [ends.b.0, ends.b.1],
@@ -698,6 +852,9 @@ pub fn geometry_json(placed: &[(LineSpec, Placed)]) -> String {
                 })
             }
         };
+        if spec.beside {
+            entry["side"] = json!(side_name(spec.side));
+        }
         out.insert(spec.id.clone(), entry);
     }
     Json::Object(out).to_string()
@@ -716,6 +873,20 @@ fn placements_from(geometry: &Json, lines: &[GuideLine]) -> Vec<(LineSpec, Place
         .map(|line| {
             let spec = line_spec(line);
             let entry = &geometry[&spec.id];
+            let spec = if spec.beside {
+                entry["side"]
+                    .as_str()
+                    .and_then(|side| match side {
+                        "left" => Some(Side::Left),
+                        "right" => Some(Side::Right),
+                        "top" => Some(Side::Top),
+                        "bottom" => Some(Side::Bottom),
+                        _ => None,
+                    })
+                    .map_or(spec.clone(), |side| land(spec, side))
+            } else {
+                spec
+            };
             if matches!(spec.rule, Rule::Parts { .. }) {
                 let model = serde_json::from_value(entry["model_parts"].clone()).ok();
                 let placement = if entry["rule"] != "parts" {
@@ -1389,5 +1560,195 @@ mod tests {
         assert_eq!(a, b);
         b.insert("w".into(), json!({"value": "50", "unit": "CENTIMETERS"}));
         assert_ne!(a, b);
+    }
+}
+
+#[cfg(test)]
+mod cr39_tests {
+    use super::*;
+    use psm_core::domain::dimension_guide::{DimensionGuide, GuideLineSpec, LineSide};
+
+    fn bench(left: bool) -> Mask {
+        let mut m = Mask::new(400, 300);
+        for y in 40..=259 {
+            for x in 40..=359 {
+                let xx = if left { x } else { 399 - x };
+                if (xx <= 139) || (y >= 160 && xx >= 140) {
+                    m.set(x, y, true);
+                }
+            }
+        }
+        m
+    }
+    fn pillar(p: u32) -> Mask {
+        let mut m = Mask::new(101, 60);
+        for y in 0..60 {
+            for x in 0..=100 {
+                if y >= 50 || x == p {
+                    m.set(x, y, true);
+                }
+            }
+        }
+        m
+    }
+    fn table(top: bool) -> Mask {
+        let mut m = Mask::new(101, 101);
+        for y in 0..=100 {
+            for x in 0..=100 {
+                let yy = if top { y } else { 100 - y };
+                if yy <= 9 || ((10..=19).contains(&x) || (81..=90).contains(&x)) && yy >= 10 {
+                    m.set(x, y, true);
+                }
+            }
+        }
+        m
+    }
+    fn extent(side: LineSide) -> GuideLine {
+        let mut spec = GuideLineSpec::extent(side);
+        spec.beside = true;
+        GuideLine {
+            id: 1,
+            view_id: 1,
+            dimension_id: 1,
+            position: 0,
+            spec,
+        }
+    }
+    fn put(mask: &Mask, line: &GuideLine, human: Option<NormEnds>) -> (LineSpec, Placed) {
+        let mut humans = HashMap::new();
+        if let Some(h) = human {
+            humans.insert("1".into(), h);
+        }
+        place_lines(
+            mask,
+            &DimensionGuide::empty("t"),
+            std::slice::from_ref(line),
+            &SpotMap::new(),
+            &ModelParts::new(),
+            &humans,
+            &ValuesSnapshot::new(),
+        )
+        .remove(0)
+    }
+    fn ends(a: (f64, f64), b: (f64, f64), origin: Origin) -> Placed {
+        Placed::One(Placement::Placed(Ends { a, b, origin }))
+    }
+    #[test]
+    fn cr39_c1d_engine_reads_beside() {
+        let line = extent(LineSide::Right);
+        let spec = line_spec(&line);
+        assert_eq!(spec.side, Side::Right);
+        assert!(spec.beside && !spec.moved);
+        let mut fixed = line;
+        fixed.spec.beside = false;
+        let spec = line_spec(&fixed);
+        assert!(!spec.beside && !spec.moved);
+    }
+    #[test]
+    fn cr39_c2a_height_reach() {
+        let line = extent(LineSide::Right);
+        let (s, p) = put(&bench(true), &line, None);
+        assert_eq!(s.side, Side::Left);
+        assert!(s.moved);
+        assert!(matches!(
+            p,
+            Placed::One(Placement::Placed(Ends {
+                a: (40.0, 40.0),
+                b: (40.0, 259.0),
+                ..
+            }))
+        ));
+        let (s, p) = put(&bench(false), &line, None);
+        assert_eq!(s.side, Side::Right);
+        assert!(!s.moved);
+        assert!(matches!(
+            p,
+            Placed::One(Placement::Placed(Ends {
+                a: (359.0, 40.0),
+                b: (359.0, 259.0),
+                ..
+            }))
+        ));
+    }
+    #[test]
+    fn cr39_c2b_dead_zone_edges() {
+        let mut line = extent(LineSide::Right);
+        assert_eq!(put(&pillar(39), &line, None).0.side, Side::Left);
+        assert_eq!(put(&pillar(40), &line, None).0.side, Side::Right);
+        line.spec.side = LineSide::Left;
+        assert_eq!(put(&pillar(60), &line, None).0.side, Side::Left);
+        assert_eq!(put(&pillar(61), &line, None).0.side, Side::Right);
+    }
+    #[test]
+    fn cr39_c2c_width_widest_row() {
+        let line = extent(LineSide::Bottom);
+        assert_eq!(put(&table(true), &line, None).0.side, Side::Top);
+        let mut line = line;
+        line.spec.side = LineSide::Top;
+        assert_eq!(put(&table(false), &line, None).0.side, Side::Bottom);
+    }
+    #[test]
+    fn cr39_c2d_other_lines_from_ends() {
+        let mask = bench(true);
+        let mut spec = line_spec(&extent(LineSide::Right));
+        spec.rule = Rule::Spots {
+            a: SpotRef::Named("a".into()),
+            b: SpotRef::Named("b".into()),
+        };
+        assert_eq!(
+            landed_side(
+                &mask,
+                &spec,
+                &ends((60.0, 40.0), (60.0, 259.0), Origin::Model)
+            ),
+            Side::Left
+        );
+        spec.side = Side::Left;
+        spec.rule = Rule::Parts {
+            part: "extension".into(),
+            total: false,
+        };
+        let parts = Placed::Parts {
+            placement: PartsPlacement::Placed(vec![
+                Ends {
+                    a: (300.0, 171.0),
+                    b: (300.0, 201.0),
+                    origin: Origin::Model,
+                },
+                Ends {
+                    a: (300.0, 210.0),
+                    b: (300.0, 249.0),
+                    origin: Origin::Model,
+                },
+            ]),
+            model: None,
+        };
+        assert_eq!(landed_side(&mask, &spec, &parts), Side::Right);
+        assert!(land(spec, Side::Right).moved);
+    }
+    #[test]
+    fn cr39_c2e_human_ends_and_unplaced() {
+        let mask = bench(true);
+        let human = NormEnds {
+            a: (0.85, 0.2),
+            b: (0.85, 0.85),
+        };
+        let (spec, _) = put(&mask, &extent(LineSide::Left), Some(human));
+        assert_eq!(spec.side, Side::Right);
+        assert!(spec.moved);
+        let mut spots = extent(LineSide::Right);
+        spots.spec.rule = psm_core::domain::dimension_guide::LineRule::Spots {
+            a: psm_core::domain::dimension_guide::SpotEnd::Named("a".into()),
+            b: psm_core::domain::dimension_guide::SpotEnd::Named("b".into()),
+        };
+        let (spec, p) = put(&mask, &spots, None);
+        assert_eq!(spec.side, Side::Right);
+        assert!(!spec.moved && !p.is_placed());
+        let (spec, p) = put(&Mask::new(400, 300), &extent(LineSide::Right), None);
+        assert_eq!(spec.side, Side::Right);
+        assert!(matches!(
+            p,
+            Placed::One(Placement::Unplaced(Unplaced::NoOutline))
+        ));
     }
 }

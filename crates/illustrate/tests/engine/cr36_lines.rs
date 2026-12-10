@@ -43,6 +43,8 @@ fn spec(rule: Rule, side: Side, placement: LinePlacement) -> LineSpec {
         id: "line".into(),
         rule,
         side,
+        beside: false,
+        moved: false,
         row: 0,
         direction: Direction::Straight,
         flip: false,

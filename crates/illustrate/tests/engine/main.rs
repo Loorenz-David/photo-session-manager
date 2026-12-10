@@ -9,4 +9,5 @@ mod id1_render;
 
 mod cr35_frame;
 mod cr36_lines;
+mod cr39_rows;
 mod va3a_lines;

@@ -13,6 +13,8 @@ fn spec(side: Side) -> LineSpec {
         id: "L3".into(),
         rule: Rule::Extent,
         side,
+        beside: false,
+        moved: false,
         row: 0,
         direction: Direction::Straight,
         flip: false,

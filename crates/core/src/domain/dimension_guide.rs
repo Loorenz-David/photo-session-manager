@@ -38,6 +38,8 @@ pub struct GuideLineSpec {
     #[serde(flatten)]
     pub rule: LineRule,
     pub side: LineSide,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub beside: bool,
     #[serde(default)]
     pub row: u32,
     #[serde(default)]
@@ -58,6 +60,10 @@ pub struct GuideLineSpec {
     pub number_side: Option<NumberSide>,
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 impl<'de> Deserialize<'de> for GuideLineSpec {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
@@ -65,6 +71,8 @@ impl<'de> Deserialize<'de> for GuideLineSpec {
             #[serde(flatten)]
             rule: LineRule,
             side: LineSide,
+            #[serde(default)]
+            beside: bool,
             #[serde(default)]
             row: u32,
             direction: Option<LineDirection>,
@@ -89,6 +97,7 @@ impl<'de> Deserialize<'de> for GuideLineSpec {
         Ok(Self {
             rule: raw.rule,
             side: raw.side,
+            beside: raw.beside,
             row: raw.row,
             direction,
             flip: raw.flip,
@@ -235,6 +244,11 @@ pub enum LinePlacement {
 pub const DEFAULT_ACROSS_HEIGHT: f64 = 0.5;
 
 impl GuideLineSpec {
+    pub fn is_beside(&self) -> bool {
+        self.beside
+            && self.placement() == LinePlacement::Outside
+            && self.direction == LineDirection::Straight
+    }
     pub fn is_sum(&self) -> bool {
         !self.sum_of.is_empty()
     }
@@ -253,6 +267,7 @@ impl GuideLineSpec {
         Self {
             rule: LineRule::Extent,
             side,
+            beside: false,
             row: 0,
             direction: LineDirection::Straight,
             flip: false,
@@ -265,6 +280,12 @@ impl GuideLineSpec {
         }
     }
     pub fn validate(&self) -> Result<(), String> {
+        if self.beside && self.placement() == LinePlacement::Across {
+            return Err("a line drawn across has no side to choose".into());
+        }
+        if self.beside && self.direction == LineDirection::Aligned {
+            return Err("an aligned line has no side to choose".into());
+        }
         if matches!(self.rule, LineRule::Example) && self.ends.is_none() {
             return Err("a line drawn by example needs its two ends".into());
         }
@@ -857,5 +878,59 @@ mod tests {
         .unwrap();
         assert_eq!(valid.direction, LineDirection::Aligned);
         assert!(valid.validate().is_ok());
+    }
+}
+
+#[cfg(test)]
+mod cr39_tests {
+    use super::*;
+
+    #[test]
+    fn cr39_c1a_old_specs_round_trip_without_beside() {
+        for text in [
+            r#"{"rule":"extent","side":"right","row":0}"#,
+            r#"{"rule":"gap","at":0.5,"pick":"widest","side":"bottom","row":1,"placement":"across"}"#,
+        ] {
+            let spec: GuideLineSpec = serde_json::from_str(text).unwrap();
+            assert!(!spec.beside);
+            let written = serde_json::to_string(&spec).unwrap();
+            assert!(!written.contains("beside"));
+            assert_eq!(
+                serde_json::from_str::<GuideLineSpec>(&written).unwrap(),
+                spec
+            );
+        }
+    }
+
+    #[test]
+    fn cr39_c1b_beside_spec() {
+        let spec: GuideLineSpec =
+            serde_json::from_str(r#"{"rule":"extent","side":"right","row":0,"beside":true}"#)
+                .unwrap();
+        assert!(spec.beside && spec.is_beside());
+        assert_eq!(spec.validate(), Ok(()));
+        assert!(
+            serde_json::to_string(&spec)
+                .unwrap()
+                .contains("\"beside\":true")
+        );
+        assert!(spec.trimmed().beside);
+    }
+
+    #[test]
+    fn cr39_c1c_across_and_aligned_refused() {
+        let mut spec = GuideLineSpec::extent(LineSide::Right);
+        spec.beside = true;
+        spec.placement = Some(LinePlacement::Across);
+        assert_eq!(
+            spec.validate(),
+            Err("a line drawn across has no side to choose".into())
+        );
+        spec.placement = None;
+        spec.direction = LineDirection::Aligned;
+        assert_eq!(
+            spec.validate(),
+            Err("an aligned line has no side to choose".into())
+        );
     }
 }

@@ -57,17 +57,24 @@ fn drawn(line: &DrawnLine) -> bool {
 pub fn stacked_rows(lines: &[DrawnLine]) -> Vec<u32> {
     let mut occupied = HashSet::new();
     let mut groups = HashMap::<&str, u32>::new();
-    lines
-        .iter()
-        .map(|line| {
-            let mut row = line.spec.row;
+    let mut result: Vec<u32> = lines.iter().map(|line| line.spec.row).collect();
+    for moved in [false, true] {
+        for (i, line) in lines
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| l.spec.moved == moved)
+        {
+            let mut row = if moved { 0 } else { line.spec.row };
             if !drawn(line) || line.spec.placement == LinePlacement::Across {
-                return row;
+                continue;
             }
             let group = line.group.as_deref();
             if let Some(g) = group {
                 match (groups.get(g), line.total) {
-                    (Some(taken), false) => return *taken,
+                    (Some(taken), false) => {
+                        result[i] = *taken;
+                        continue;
+                    }
                     (Some(taken), true) => row = taken + 1,
                     (None, _) => {}
                 }
@@ -81,9 +88,10 @@ pub fn stacked_rows(lines: &[DrawnLine]) -> Vec<u32> {
             {
                 groups.insert(g, row);
             }
-            row
-        })
-        .collect()
+            result[i] = row;
+        }
+    }
+    result
 }
 pub fn canvas_margin(width: u32, height: u32, lines: &[DrawnLine]) -> u32 {
     let d = width.max(height) as f64;
@@ -259,6 +267,8 @@ mod tests {
                 id: format!("{side:?}{row}"),
                 rule: Rule::Extent,
                 side,
+                beside: false,
+                moved: false,
                 row,
                 direction: Direction::Straight,
                 flip: false,

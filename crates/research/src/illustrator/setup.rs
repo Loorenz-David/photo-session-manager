@@ -959,6 +959,8 @@ impl ResearchService {
                 id: format!("setup-draft-{}", draft.id),
                 rule: Rule::Extent,
                 side: Side::Bottom,
+                beside: false,
+                moved: false,
                 row: 0,
                 direction: Direction::Straight,
                 flip: false,

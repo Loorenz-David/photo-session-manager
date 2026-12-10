@@ -103,6 +103,10 @@ pub struct LineSpec {
     pub rule: Rule,
     pub side: Side,
     #[serde(default)]
+    pub beside: bool,
+    #[serde(default)]
+    pub moved: bool,
+    #[serde(default)]
     pub row: u32,
     #[serde(default = "default_direction")]
     pub direction: Direction,

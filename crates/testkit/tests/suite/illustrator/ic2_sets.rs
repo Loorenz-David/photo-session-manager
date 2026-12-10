@@ -1209,6 +1209,7 @@ mod u2 {
                 b: SpotEnd::Floor,
             },
             side: LineSide::Right,
+            beside: false,
             row: 1,
             direction: LineDirection::Straight,
             flip: false,

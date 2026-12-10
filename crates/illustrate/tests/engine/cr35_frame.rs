@@ -19,6 +19,8 @@ fn fixture(portrait: bool) -> (RgbaImage, Vec<DrawnLine>) {
             id: "extent".into(),
             rule: Rule::Extent,
             side,
+            beside: false,
+            moved: false,
             row: 0,
             direction: Direction::Straight,
             flip: false,
