@@ -12,3 +12,13 @@ engine's behaviour tests (milestone ID1). Recorded once from real calls; never e
   (`sideboard_front_TAMPERED`; the tampered image is made by the test: white box over the right front leg,
   x 75.5–80 % and y 58.5–71 % of the drawing).
 - `expected.json` — independent reference geometry per drawing (extent and outermost gap at 10 %), tolerance 1 %.
+
+`responses/example/` — the example call's live answers (master plan settings §9, captured once by the orchestrator on
+2026-12-10, owner-approved, `gpt-6.1-terra` at medium effort, ≈ $0.02 in all) for three pairs `<example>__<target>`:
+`table_main__table_extended`, `chest_front__sideboard_front`, `chest_front__cabinet_front`. Per pair: `.input.png`
+(the example drawing with Width = extent bottom, Height = extent right, Leg gap = gap `outermost`, drawn by
+`psm-illustrate draw --no-numbers` and flattened on white; the table's gap is at 0.30, as 0.10 finds no opening on
+`table_main`), `.json` (`transfer.py`'s `{answer, usage}`) and `.png` (its overlay). Lines sent:
+`Width: left outer edge of the top to right outer edge of the top | Height: top surface of the top to the floor under
+the legs | Leg gap: inner edge of the leftmost leg to inner edge of the rightmost leg`. Never edit these files: a
+change to the call needs a new recording.
