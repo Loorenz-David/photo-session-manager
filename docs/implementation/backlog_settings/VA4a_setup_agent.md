@@ -45,3 +45,28 @@
     `psm-research --test engine` and `psm-testkit --test suite` never ran and their two red tests (review F2) went unseen.
     Lesson for plans / §8: the closing gate's `cargo test --workspace` should carry `--no-fail-fast`, so one
     environmental failure cannot hide the rest of the suite.
+
+- **VA4a re-reviewer r2 (dropped B2, triage DROP): C6(b) no longer tests that answer ends snap.**
+  - Fix r2 changed C6(b)'s input from 0.105 (7.5 outline px off the block's left edge) to 264/1352. In the sent frame
+    (margin 164) that converts to exactly 100/1024, which is the edge itself. C4(a)'s point (154.6, 560) is 54 px from
+    any x edge and 39 px from any y edge, so snapping does not move it. If `accept_answer` stopped calling `snap_end`,
+    no test would fail. Production still snaps, so no user-visible outcome is wrong.
+  - Smallest fix: `a["ends"]["a"]["x"] = json!((164.0 + 104.0) / 1352.0)` (4 px off, as the row says), expected still
+    100/1024.
+  - Route: whichever phase next touches `va4a_setup_call.rs` (VA4b).
+- **VA4a re-reviewer r2 (note): an answer end in the picture's margin is refused, not clamped.**
+  - Since fix r2, the model sees the drawing with the engine's margin (≥ 16 % per side). An end it puts even a pixel
+    outside the drawing converts to x or y < 0 or > 1, and SC.3's [0, 1] check refuses the whole answer. The draft
+    goes `unplaced` ("could not be used") although snapping would have pulled it to the edge.
+  - This only bites when the object touches its own drawing's edge. The fixture has 100 px of empty border.
+  - Route: orchestrator (one sentence in SN.5 / SC.3: clamp into [0, 1] before snapping, or keep refusing).
+- **VA4a re-reviewer r2 (note): `setup_render` copies `example_render`'s published-line loop.**
+  - The same 30 lines (norm × drawing size, rule/human origin, parts group) now exist twice in `setup.rs`. A change
+    to how the example draws confirmed lines must be made in both. A shared `published_drawn(view, set, highlight)`
+    would hold it once.
+  - Route: refactor at the next touch (VA5a works on the example).
+- **VA4a re-reviewer r2 (note): C3(b) and the test `answer()` hard-code the engine's margin.**
+  - 318.624/1352 and the answer's sent-frame ends assume `canvas_margin` = ceil(0.16 × 1024) = 164. If the engine's
+    margin rule changes, these tests change although setup's behaviour (one shared frame) does not. That is mild
+    over-engineering-test coupling. C3(a)'s highlight-along-`drawn` check is the frame-independent proof.
+  - Route: leave as is, or derive the expected value from the sent image's size when the file is next touched.

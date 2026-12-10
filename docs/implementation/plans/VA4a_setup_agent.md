@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # VA4a — The setup agent (book `08E` VA-D11, VA-D12, VA-D17, MC-VA2, MC-VA4; §5 step 4, backend)
 
-**Tracker:** IMPLEMENTED (2026-12-10, codex, fix 1: setup picture, drawn ends and answer ends now share a frame; stale default/schema expectations updated; C11(a) runs through IPC on stored drafts. Phase tests, desktop lib, lint, formatting, build, typecheck and UI tests green. Workspace suite still has Vision ANE and process-test environment failures; see fix r2 handoff.)
+**Tracker:** APPROVED (2026-12-10, opus, re-review r2: APPROVED_WITH_NOTES. F1–F3 resolved. The picture, `drawn` and answer ends share the composed frame, the highlight is drawn by the engine, both stale expectations are updated, and C11(a) runs over IPC. Named tests, research crate 597+311, desktop lib 146, clippy, fmt and typecheck are green. The fix sandbox's red cr18 tests pass here (environmental). One dropped B2 item (C6(b) no longer starts off the edge) and 3 notes are in `backlog_settings/VA4a_setup_agent.md`.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -216,3 +216,29 @@ hand as after VA3b.
   closing gate `--no-fail-fast` lesson. Handoff: `handoffs/reviewer/handoff_VA4a_setup_agent_review_r1.md`.
 
 - 2026-12-10 fix r2 (`codex`): **F1–F3 corrected.** F1: the draft is a highlighted engine `DrawnLine` composed with confirmed lines; `drawn` and answer `ends` use the composed picture frame, and answer ends convert to example coordinates before checks/snapping. The guide now records this frame. C3(a) checks the sent highlight lies along the mapped segment, and C6(b) supplies a sent-frame end that snaps to the example edge. F2: added the `setup` model default and `last_proposal` storage column to the two exact expected lists. F3: C11(a) now creates stored drafts, updates one through IPC, and confirms all three through `view_draft_confirm`; the fake `rule_for` returns a gap rule. The log-capture test runs in an isolated process because the testkit installs a process-wide tracing subscriber. Stamp: VA4a engine 21/21; `id2_c7a` 1/1; p01 20/20; desktop lib 146/146; desktop build, typecheck and UI 2,048/2,048; clippy and fmt green. `cargo test --workspace --no-fail-fast` ran every program but remained red: 3 `psm-illustrate` Vision ANE model loads and 5 psm-testkit process tests (`/bin/ps` operation not permitted / fixture process termination). Its desktop lib run also caught the test's global-subscriber conflict; isolating C11(a) resolved it and the full desktop lib target then passed. No other deviations. Handoff: `handoffs/implementer/handoff_VA4a_setup_agent_fix_r2.md`.
+
+- 2026-12-10 re-review r2 (`opus`): **APPROVED_WITH_NOTES.** Perimeter: `git show --stat f7a809ea` changed only the
+  files F1–F3 allowed, plus the fix's own handoff and this plan's tracker and log.
+  - Runs, one at a time:
+    - engine `va4a_` + `id2_c7a` 22 passed; p01 20 passed; desktop lib 146 passed (C11(a) included);
+    - `cargo test -p psm-research --no-fail-fast`: unit tests 311 and engine 597, all passed (was 596/597);
+    - clippy `--workspace --all-targets -D warnings`, fmt `--check` and `npm run typecheck` are clean;
+    - the 5 `cr18_smooth_updates` tests that were red in the fix's sandbox (`/bin/ps` not permitted) passed 19/19
+      here, so they are environmental. The Vision 3 were shown environmental in r1.
+  - Resolved:
+    - **F1.** `setup_render` composes the confirmed lines and the draft as an engine `DrawnLine` (`highlight: true`, in
+      drawing px). `compose` defaults to `Frame::AsDrawn`, a canvas of drawing + 2 × margin with uniform scale, and
+      `canvas_margin` is computed from the same lines. So `drawn` = (margin + x·w)/(w + 2·margin) is the sent
+      picture's fraction (`on_white` only resizes). Answer ends are inverted before `accept_answer` / `snap_end`.
+      `lines` input carries words only, no coordinates. C3(a) samples the highlight colour (178,107,57) along `drawn`
+      in the sent JPEG. With C3(b) pinning `drawn`'s frame, the pair fails if the highlight is misplaced. C4(a)
+      checks the round trip. The guide row is updated.
+    - **F2.** Both expectations are updated, and the research engine is 597/597 here.
+    - **F3.** C11(a) stores three drafts, runs `view_draft_update` (placement `outside`) and `view_draft_confirm` over
+      IPC, and reads the global log in its own process. It fails if logging, `last_proposal` storage,
+      `draft_update`'s carry or the `rule_for` rule went wrong.
+  - Triage: one blocking-class item, **DROP**. C6(b)'s new input (264/1352) converts to exactly 100/1024, the edge
+    itself. No test now fails if answer ends stop snapping (C4(a)'s point is 54 px from any edge). Production snaps
+    (`accept_answer` → `snap_end`), so no user sees a wrong outcome.
+  - Notes (3) and the dropped item are in `backlog_settings/VA4a_setup_agent.md`. Handoff:
+    `handoffs/reviewer/handoff_VA4a_setup_agent_review_r2.md`.
