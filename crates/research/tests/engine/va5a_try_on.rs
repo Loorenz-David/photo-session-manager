@@ -237,3 +237,20 @@ fn va5a_c9a_try_on_logs_drawings_and_calls() {
         s.front
     )));
 }
+/// VA5b carried 3 (VA5a review): a line is named as the example call names it: the measurement's
+/// label, else its field's label ("Leg gap"), never the field key.
+#[test]
+fn va5b_carried_3_try_on_names_a_line_by_its_fields_label() {
+    let (s, line, a, _, _) = with_pair();
+    answer(&s, a, "chest_front__sideboard_front");
+    let results = s.h.service.try_on(s.front, None, &[a]).unwrap();
+    assert_eq!(
+        results[0]
+            .lines
+            .iter()
+            .find(|l| l.line_id == line)
+            .unwrap()
+            .name,
+        "Leg gap"
+    );
+}

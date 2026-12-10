@@ -12,7 +12,7 @@ import {
 import { illustrationUrl } from '@/services/illustrations';
 import {
   viewExampleRender, viewDraftAdd, viewDraftConfirm, viewDraftRemove, viewDraftUpdate, viewExampleMake, viewExampleUse, viewLineMove, viewSetupAnswer, viewSetupAsk,
-  viewSetupByHand, type Confirmed, type ExampleSource, type LineDraft, type NewDraft, type SetupAnswer, type ViewExample,
+  viewSetupByHand, viewSetupFix, viewTryOn, type Confirmed, type ExampleSource, type LineDraft, type NewDraft, type SetupAnswer, type ViewExample,
 } from '@/services/viewSetup';
 import { inverseOfViews, lineRef, specOf, sumOf, swapRows, type GuideCommands, type ViewsChange } from './guideUndo';
 import { LineCard, LineSubject } from './LineCard';
@@ -20,8 +20,9 @@ import { draftKey, isList, lineKey, lineName, pageLines, placementOf, type Ends,
 import type { Point } from './snap';
 import { NewViewDialog, type NewView } from './NewViewDialog';
 import { ShotSelect } from './ShotSelect';
+import { TryOnPanel, type TryMark } from './TryOnPanel';
 import { ViewCanvas, type Showing } from './ViewCanvas';
-import { LINE, MARK_WORDS, PICK_MEASUREMENT, PLACE_IT, assistantOff, assistantTurn, dimensionName, exampleReason, stateWords, type GuideView } from './words';
+import { LINE, MARK_WORDS, PICK_MEASUREMENT, PLACE_IT, assistantOff, assistantTurn, dimensionName, exampleReason, refusalWords, stateWords, type GuideView } from './words';
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : (error as { message?: string }).message ?? String(error);
@@ -74,7 +75,10 @@ export type Change = (label: string, step: Step) => void;
  * say why, and every line is set up by hand. The selected line's card is in the
  * window's Assistant (`LineCard`, AS); ⌫ / Delete removes the selected line, Esc lets go of the armed measurement, then of the
  * selection (VA-D18). "As published" shows the drawing as it will be published, with the numbers of the latest piece
- * (VA-D14). In a set (VA-D16) a banner counts the view's differences from the Original, rows carry their marks, the
+ * (VA-D14). "Try on recent pieces" in the header (VA-D15) puts `TryOnPanel` in the stage's place until "← Back to the
+ * drawing" or Esc: the view's lines tried on recent pieces' drawings (paid), a line that landed wrong marked, and "Fix
+ * on the example", which comes back to the drawing and has the assistant read that line again with where it landed
+ * wrong; what the panel holds lives as long as the page shows this view (TO.3). In a set (VA-D16) a banner counts the view's differences from the Original, rows carry their marks, the
  * Original lines the set leaves out are listed faded with "↺", and every change is the set's command. Always saved
  * (VA-D3): every change is a step of existing commands followed by the header's save status, with its inverse on the
  * page's undo stack (`guideUndo.ts`); a paid action (an example drawing, a turn of the assistant), a confirmed removal
@@ -157,6 +161,8 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
   const [asPublished, setAsPublished] = useState(false);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [removing, setRemoving] = useState<GuideView | null>(null);
+  // VA-D15: "Try on recent pieces" is shown in the stage's place.
+  const [trying, setTrying] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
@@ -186,6 +192,7 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     setArmed(null);
     setAsPublished(false);
     setPublishedUrl(null);
+    setTrying(false);
   }, [clear]);
   useEffect(() => {
     if (settled.current === scopeKey) return;
@@ -241,17 +248,18 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     writeAnswer(qk.viewDrafts(ofView, setId), draftsOf(ofView).filter(draft => draft.id !== id));
     return showConfirmed(answer);
   }, [draftsOf, setId, showConfirmed]);
-  // VA-D18: Esc lets go of the topmost thing: an open menu, select or dialog closes itself; then the armed measurement,
-  // then the selected line. ⌫ / Delete removes the selected line, unless the key is a field's.
+  // VA-D18: Esc lets go of the topmost thing: an open menu, select or dialog closes itself; then Try on (it covers
+  // the drawing), then the armed measurement, then the selected line. ⌫ / Delete removes the selected line, unless the key is a field's.
   const removeSelected = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (!armed && selectedId === null) return;
+    if (!armed && selectedId === null && !trying) return;
     function onKey(event: KeyboardEvent) {
       if (event.defaultPrevented || inField(event.target)) return;
       if (document.querySelector('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (armed) setArmed(null);
+        if (trying) setTrying(false);
+        else if (armed) setArmed(null);
         else setSelectedId(null);
       } else if ((event.key === 'Backspace' || event.key === 'Delete') && !event.metaKey && !event.ctrlKey && !event.altKey && removeSelected.current) {
         event.preventDefault();
@@ -260,7 +268,7 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [armed, selectedId]);
+  }, [armed, selectedId, trying]);
 
   /** The page's commands (`guideUndo.ts` `GuideCommands`): the Original's, or the open set's (GS.3). */
   const commands = useMemo<GuideCommands>(() => {
@@ -499,6 +507,46 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
       if (await assistantOn()) return ask(added);
       setSelectedId(draftKey(added.id));
       return { kind: 'draft_added', id: added.id };
+    });
+  };
+  /**
+   * VA-D15, TO.2: the view's lines are tried on recent pieces' drawings, after the changes still on their way. Paid, so
+   * the undo stack is cleared (UD.5); a refused run (the assistant is off) changes nothing, and the page reads again
+   * whether the assistant can run.
+   */
+  const tryOn = (illustrationIds: number[]) => inTurn(async () => {
+    if (viewNow.current === null) return [];
+    try {
+      const tried = await viewTryOn(viewNow.current, setId, illustrationIds);
+      clear();
+      return tried;
+    } finally {
+      void windowClient().invalidateQueries({ queryKey: qk.viewAssistant(), exact: true });
+    }
+  });
+  /**
+   * VA-D15, SC.5: "Fix on the example". Back on the drawing with the marked line selected; the assistant reads the
+   * line again, told where it landed wrong on that piece (a revision of the line: its answer is a proposal to accept
+   * or change). A turn is paid, so the undo stack is cleared (UD.5).
+   */
+  const fixOnExample = (mark: TryMark) => {
+    setTrying(false);
+    setArmed(null);
+    setSelectedId(lineKey(mark.lineId));
+    change('Fix on the example', async now => {
+      const stored = now.guide.lines.find(candidate => candidate.id === mark.lineId && candidate.view_id === now.view?.id);
+      if (!now.view || !stored) { setError('This line is no longer on the view.'); return null; }
+      try {
+        const asked = await viewSetupFix(now.view.id, setId, stored.dimension_id, mark.illustrationId, mark.at);
+        writeAnswer(qk.viewDrafts(now.view.id, setId), [...draftsOf(now.view.id).filter(draft => draft.id !== asked.id), asked]);
+        setSelectedId(draftKey(asked.id));
+        return 'clear';
+      } catch (cause) {
+        // A refused turn (the assistant went off): the line stays as it is, and the page says why in words.
+        setError(refusalWords(message(cause)));
+        void windowClient().invalidateQueries({ queryKey: qk.viewAssistant(), exact: true });
+        return null;
+      }
     });
   };
   /** VA-D11: the assistant's proposal is accepted: its draft becomes the view's line (DR.4); undoable (UD.4). */
@@ -776,7 +824,7 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     select,
     renderSubject: id => { const line = lines.find(candidate => candidate.id === id); return line ? <LineSubject line={line} /> : null; },
     renderBody: cardOf,
-    layer: armed !== null || selectedLine !== null,
+    layer: trying || armed !== null || selectedLine !== null,
   } : null);
 
   if (!typed) return <div className="sk-page">
@@ -793,6 +841,12 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
   return <div className="sk-page sk-views-page">
     <PageHeader title={view?.name ?? 'Views'} onRename={view && (!inSet || viewMark === 'added') ? rename : undefined}
       source={view ? <ShotSelect shots={offered} value={container} allowNone={!inSet} onChange={shotId => { publish(false); changeShot(shotId); }} /> : undefined}>
+      {view && <>
+        <QuietButton onClick={() => setTrying(on => !on)} disabled={!trying && off !== null} title={!trying && off !== null ? assistantOff(off) : undefined}>
+          {trying ? '← Back to the drawing' : 'Try on recent pieces'}
+        </QuietButton>
+        <PageHeader.Divider />
+      </>}
       {sets.length > 0 && <>
         <QuietSelect aria-label="Set" value={setId === null ? '' : String(setId)}
           options={[{ value: '', label: 'Original' }, ...sets.map(rule => ({ value: String(rule.id), label: rule.display_name }))]}
@@ -819,7 +873,8 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
           <p className="sk-page-lead">No view yet. A view is one drawing of the piece, made from one shot of the template.</p>
           <div><QuietButton onClick={() => setDialog(true)}>+ New view</QuietButton></div>
         </div>}
-        {view && <ViewCanvas view={view} shot={shot} example={example} sources={sources} outline={outline} showing={showing} onShowing={setShowing}
+        {view && <TryOnPanel key={scopeKey} open={trying} viewId={view.id} setId={setId} off={off} onRun={tryOn} onFix={fixOnExample} />}
+        {view && !trying && <ViewCanvas view={view} shot={shot} example={example} sources={sources} outline={outline} showing={showing} onShowing={setShowing}
           onMake={() => { if (container !== null) makeExample(view.id, container); }}
           onUse={source => { if (container !== null) useExample(view.id, container, source); }}
           lines={lines.flatMap(line => (line.ends ? [{ id: line.id, name: line.name, state: line.state, ends: line.ends }] : []))}

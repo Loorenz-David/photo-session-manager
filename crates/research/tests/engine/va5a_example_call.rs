@@ -450,3 +450,37 @@ fn va5a_c6a_log_found_counts() {
         s.view(s.front).id
     )));
 }
+/// VA5b carried 2 (XC.4, master plan v10): a line the example call did not find is asked again
+/// only when its own spec changes; an edit of another line of its view redraws the piece with no
+/// call and leaves the line waiting for its points.
+#[test]
+fn va5b_carried_2_a_line_not_found_is_not_asked_again_when_another_line_changes() {
+    let (s, id) = fixture(true, false);
+    let mut a = recorded()["answer"].clone();
+    a["lines"][2]["found"] = json!(false);
+    answer(&s, a);
+    draw(&s);
+    let (runs, calls, picture) = (s.runs().len(), example_calls(&s), s.view(s.front).webp_sha);
+    answer(&s, recorded()["answer"].clone());
+    let g = DimensionGuideService::new(s.h.app.store());
+    let guide = g.get(TYPE).unwrap();
+    let other = guide
+        .lines
+        .iter()
+        .find(|l| l.view_id == s.front && l.id != id)
+        .unwrap();
+    let mut spec = serde_json::to_value(&other.spec).unwrap();
+    spec["row"] = json!(3);
+    g.line_set(
+        s.front,
+        other.dimension_id,
+        serde_json::from_value(spec).unwrap(),
+    )
+    .unwrap();
+    s.h.service.illustrator_noted(s.h.session_id);
+    s.h.tick(1_100);
+    assert_eq!((s.runs().len(), example_calls(&s)), (runs, calls));
+    assert_ne!(s.view(s.front).webp_sha, picture);
+    assert_eq!(s.view(s.front).state, IllustrationState::NeedsPoints);
+    assert_eq!(geometry(&s, id)["a"], Json::Null);
+}

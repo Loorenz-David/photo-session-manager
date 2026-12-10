@@ -118,6 +118,16 @@ export function assistantOff(reason: string | null | undefined): string {
   return `Assistant is off · ${exampleReason(reason)}`;
 }
 
+/** AV's codes: why the assistant cannot run (master_plan_settings.md §5 AV). */
+const AV_CODES: readonly string[] = ['no_key', 'day_limit', 'offline', 'no_research'];
+
+/** A refusal as the owner reads it: one of AV's codes (alone, or after the error's `invalid_value: `) becomes "Assistant
+ *  is off · <reason>" (§4.9), never the code; any other text is shown as it is. */
+export function refusalWords(text: string): string {
+  const reason = text.replace(/^invalid_value:\s*/, '').trim();
+  return AV_CODES.includes(reason) ? assistantOff(reason) : text;
+}
+
 /** A line's kind in the card's words (§6: shown, changed only through Measures). */
 export function kindWords(kind: 'single' | 'repeat' | 'sum', name: string, members: readonly string[]): string {
   if (kind === 'sum') return `Sum (${members.join(' + ')})`;

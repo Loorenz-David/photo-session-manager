@@ -1791,6 +1791,30 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   "Assistant is off · <reason>. Everything still works by hand." **Unavailable (VA-D17):** no line is asked (by hand
   as VA3b), the canvas hint says why, "Redraw example" and "Make the example drawing" are disabled with the reason
   as their title (free drawings stay on offer).
+  **Try on recent pieces (VA5b; book `08E` VA-D15, VA-D17, VA-D18; master plan settings §4.9, §5 TO, UD.5).** The
+  header's text action "Try on recent pieces" ↔ "← Back to the drawing" (disabled with "Assistant is off · <reason>"
+  as its title while the assistant is off) puts `dimensions/TryOnPanel.tsx` in the stage's place; Esc closes it before
+  the armed measurement and the selection. **Page state only (TO.3):** the panel's ticks, results and marks are its
+  own React state; `ViewsPage` keeps it mounted (it renders nothing while closed) under `key` = the page's scope (item
+  type, set, view), so they survive "Back to the drawing" and are gone when the page is left or shows another view.
+  The pick reads `reads.viewTryCandidates(view, set)` (checkbox cards: the drawing, SKU, name); the panel's one
+  `PrimaryButton` "Try on <n> drawings" with the cost note beside it calls the page's `tryOn` → `viewTryOn(view, set,
+  ids in the candidates' order)` in the page's turn queue, then clears the undo stack (paid, UD.5); a refusal is shown
+  in words (`words.ts` `refusalWords`: `invalid_value: day_limit` → "Assistant is off · today's spending limit is
+  reached") and keeps the ticks. **Results** (`repeat(auto-fill, minmax(340px, 1fr))`): each card shows the piece's own
+  drawing (`TryCandidate.drawing`) with the result's lines drawn between their ends (`TryResult.lines[].a/b` are
+  shares of **the drawing**, not of the framed render, so the click targets are exact on the drawing only); the
+  panel's "As published" switch shows `TryResult.path` (the composed render) instead, with no marking. A click on a
+  line marks it (`data-marked="true"`, red) with the clicked point as a share of the drawing (4 decimals); a second
+  click unmarks; a new run drops the marks. Each mark is a row "<line> landed wrong on <piece name, else SKU>" with
+  "Fix on the example": the page closes the panel, selects the line and runs one change `viewSetupFix(view, set, the
+  line's dimension, illustration, {x, y})`; the answered revision draft (`line_id` = the line) is written into
+  `qk.viewDrafts` and selected, the stack is cleared (a paid turn). The panel calls no write command itself.
+  **Backend rules carried from the VA5a review (VA5b):** `try_on` names a line by the measurement's label, else its
+  field's label, else the key (a sum by its members); `redraw_lines` (GS.7 (b), XC.4) queues a `place` run for an
+  `example` line only when **that line's** spec changed since the piece's last compose: a line an earlier example
+  call did not find stays "needs points" through edits of the view's other lines; `LineCard` words an `unplaced`
+  draft's reason that is one of AV's codes ("Assistant is off · <reason>. Pick what this line measures, …").
   **Backend rules the page relies on (VA4b, carried from the VA4a review):** a draft never stays `thinking` across a
   start (`ensure_view_setup_tables` turns it `unplaced` with the reason "The app closed while the assistant was
   reading this line."); `setup_by_hand` on a `thinking` draft is refused (`this line is not waiting for the

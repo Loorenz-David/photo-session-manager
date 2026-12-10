@@ -371,9 +371,10 @@ impl ResearchService {
             }
             let parts = Self::model_parts(&row, &lines, &found);
             let values = self.values_of(&row, guide, &lines)?;
-            let unanswered = examples
-                .iter()
-                .any(|l| !spots.contains_key(&format!("example:{}:a", l.line.id)))
+            // XC.4: an `example` line is asked again only when its own spec changed (its ends
+            // or their words); one an earlier call did not find stays "needs points" through
+            // the edits of the view's other lines.
+            let unanswered = !changed_examples.is_empty()
                 || place::needed_spots(&lines, &human)
                     .into_iter()
                     .any(|name| !spots.contains_key(&name))

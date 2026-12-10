@@ -1781,6 +1781,14 @@ impl ResearchService {
             .clone();
         let candidates = self.try_candidates(view_id, set_id)?;
         let lines = place::view_lines(&guide, view_id);
+        // A line is named as the example call and the piece's card name it: the measurement's
+        // label, else its field's label, else the key (a sum by its members).
+        let labels: std::collections::HashMap<String, String> =
+            psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref())
+                .fields()?
+                .into_iter()
+                .map(|f| (f.key, f.label))
+                .collect();
         let keys = lines
             .iter()
             .flat_map(|l| place::line_keys(&guide, l))
@@ -1896,12 +1904,16 @@ impl ResearchService {
                     };
                     let a = point("a");
                     let b = point("b");
-                    let name = guide
-                        .dimensions
-                        .iter()
-                        .find(|d| d.id == line.dimension_id)
-                        .map(|d| d.label.clone().unwrap_or_else(|| d.attribute_key.clone()))
-                        .unwrap_or_else(|| line.id.to_string());
+                    let name = if line.spec.is_sum() {
+                        place::sum_name(&guide, line, &labels)
+                    } else {
+                        place::dimension_name(&guide, line.dimension_id, &labels)
+                    };
+                    let name = if name.is_empty() {
+                        line.id.to_string()
+                    } else {
+                        name
+                    };
                     TryLine {
                         line_id: line.id,
                         name,

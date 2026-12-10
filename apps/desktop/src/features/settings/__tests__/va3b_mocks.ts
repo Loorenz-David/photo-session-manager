@@ -22,6 +22,7 @@ export function viewSetup() {
     viewLinesOnExample: vi.fn(), viewExampleRender: vi.fn(), viewDrafts: vi.fn(), viewDraftAdd: vi.fn(), viewDraftUpdate: vi.fn(),
     viewDraftRemove: vi.fn(), viewDraftConfirm: vi.fn(), viewLineMove: vi.fn(),
     viewAssistantStatus: vi.fn(), viewSetupAsk: vi.fn(), viewSetupAnswer: vi.fn(), viewSetupByHand: vi.fn(), viewSetupFix: vi.fn(),
+    viewTryCandidates: vi.fn(), viewTryOn: vi.fn(),
     onGuideExampleChanged: vi.fn(async () => () => undefined), onGuideDraftsChanged: vi.fn(async () => () => undefined),
   };
 }

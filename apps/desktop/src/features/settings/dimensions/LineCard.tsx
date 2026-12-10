@@ -3,7 +3,7 @@ import { DangerTextButton, Disclosure, FieldSelect, FormGrid, PrimaryButton, Qui
 import type { DimensionField, DimensionGuide } from '@/services/dimensionGuide';
 import type { Placement, PageLine, Side } from './lineModel';
 import { memberNames } from './lineModel';
-import { assistantTurn, dimensionName, kindWords, lineSentence, partNameOf, questionOf, stateWords } from './words';
+import { assistantTurn, dimensionName, kindWords, lineSentence, partNameOf, questionOf, refusalWords, stateWords } from './words';
 
 /** The design's distance unit: one row of lines is 34 of them (VA-D12; `distance = value / 34`). */
 const ROW_UNITS = 34;
@@ -95,8 +95,9 @@ export function LineCard({ line, guide, fields, taken, inSet, actions }: {
   const confirmed = line.draft === null;
   const draft = line.draft;
   const proposed = line.state === 'proposed';
+  // A reason that is one of AV's codes (the assistant went off between the page's read and the ask) is said in words.
   const sentence = line.state === 'unplaced' && draft?.reason
-    ? draft.reason
+    ? refusalWords(draft.reason) === draft.reason ? draft.reason : `${refusalWords(draft.reason)}. ${lineSentence('unplaced')}`
     : lineSentence(line.state, draft?.sentence ?? null, assistantTurn(draft?.history) !== null);
   // The owner's own words for an answer, until Enter sends them.
   const [free, setFree] = useState('');
