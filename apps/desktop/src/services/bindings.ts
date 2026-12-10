@@ -277,6 +277,8 @@ export const commands = {
 	viewExampleUse: (viewId: CommandId, containerId: CommandId, source: ExampleSourceDto_Deserialize) => typedError<ViewExampleDto_Serialize, CommandError>(__TAURI_INVOKE("view_example_use", { viewId, containerId, source })),
 	viewExampleOutline: (viewId: CommandId, containerId: CommandId) => typedError<OutlineDto, CommandError>(__TAURI_INVOKE("view_example_outline", { viewId, containerId })),
 	viewLinesOnExample: (viewId: CommandId, setId: CommandId | null) => typedError<ExampleLineDto_Serialize[], CommandError>(__TAURI_INVOKE("view_lines_on_example", { viewId, setId })),
+	/**  XG8 (c) (CR40): the lines that cross on the view's ready example drawing (a read; no call). */
+	viewExampleCrossings: (viewId: CommandId, setId: CommandId | null) => typedError<CrossingDto_Serialize[], CommandError>(__TAURI_INVOKE("view_example_crossings", { viewId, setId })),
 	viewTryCandidates: (viewId: CommandId, setId: CommandId | null) => typedError<TryCandidateDto[], CommandError>(__TAURI_INVOKE("view_try_candidates", { viewId, setId })),
 	viewTryOn: (viewId: CommandId, setId: CommandId | null, illustrationIds: CommandId[]) => typedError<TryResultDto_Serialize[], CommandError>(__TAURI_INVOKE("view_try_on", { viewId, setId, illustrationIds })),
 	viewExampleRender: (viewId: CommandId, setId: CommandId | null, highlight: CommandId | null) => typedError<string, CommandError>(__TAURI_INVOKE("view_example_render", { viewId, setId, highlight })),
@@ -1395,6 +1397,36 @@ export type ConversationsSettingsPatchDto_Serialize = {
 	server: string | null,
 	sound: boolean | null,
 	banner: boolean | null,
+};
+
+/**
+ *  XG8 (CR40): two lines that cross on a drawing; `side` is `"top"`, `"bottom"`, `"left"` or
+ *  `"right"` when another side would shorten `first`'s guide lines.
+ */
+export type CrossingDto = CrossingDto_Serialize | CrossingDto_Deserialize;
+
+/**
+ *  XG8 (CR40): two lines that cross on a drawing; `side` is `"top"`, `"bottom"`, `"left"` or
+ *  `"right"` when another side would shorten `first`'s guide lines.
+ */
+export type CrossingDto_Deserialize = {
+	first: number,
+	second: number,
+	first_name: string,
+	second_name: string,
+	side?: string | null,
+};
+
+/**
+ *  XG8 (CR40): two lines that cross on a drawing; `side` is `"top"`, `"bottom"`, `"left"` or
+ *  `"right"` when another side would shorten `first`'s guide lines.
+ */
+export type CrossingDto_Serialize = {
+	first: number,
+	second: number,
+	first_name: string,
+	second_name: string,
+	side: string | null,
 };
 
 /**  One definition. `core_type` is one of the 19 core types (ch08); `validations` is JSON text. */
@@ -4434,12 +4466,14 @@ export type TryResultDto_Deserialize = {
 	illustration_id: number,
 	path: string,
 	lines: TryLineDto_Deserialize[],
+	crossings: CrossingDto_Deserialize[],
 };
 
 export type TryResultDto_Serialize = {
 	illustration_id: number,
 	path: string,
 	lines: TryLineDto_Serialize[],
+	crossings: CrossingDto_Serialize[],
 };
 
 /**  A product Pricing did not find ("Not found in Pricing", left out). */

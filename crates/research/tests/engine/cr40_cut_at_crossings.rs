@@ -2,15 +2,16 @@
 //! recomposed once with no call; Settings is told which lines cross, at no cost.
 use crate::{
     cr34_lengths::{dimension_of, guides},
-    cr34_parts::{all_calls, logged},
-    id2_runs::{Ill, png},
+    cr34_parts::{all_calls, line_of, logged},
+    cr39_beside_the_part::ready_example,
+    id2_runs::{Ill, W, png},
     va5a_example_call,
 };
 use image::{Rgb, RgbImage};
 use psm_core::domain::illustration::IllustrationState;
 use psm_research::{
-    illustrate::{cutout::FakeCutout, mask::Mask},
-    illustrator::place,
+    illustrate::{cutout::FakeCutout, lines::Side, mask::Mask},
+    illustrator::{place, setup::Crossing},
 };
 use serde_json::json;
 
@@ -22,6 +23,11 @@ const LEG: &str = "ill.leg_gap";
 /// would leave the gap line no opening and the backstop a different shape. No row's geometry
 /// passes through `x = 200` on the shelf.
 fn table_rgb() -> (RgbImage, Mask) {
+    table_image(true)
+}
+/// `table_image(false)` is the engine's `table()` exactly (no notch): the example drawing is read
+/// by its alpha, with no clearing.
+fn table_image(notch: bool) -> (RgbImage, Mask) {
     let mut image = RgbImage::from_pixel(400, 300, Rgb([255, 255, 255]));
     let mut mask = Mask::new(400, 300);
     for y in 0..300 {
@@ -29,7 +35,7 @@ fn table_rgb() -> (RgbImage, Mask) {
             let top = (40..=359).contains(&x) && (60..=79).contains(&y);
             let legs =
                 ((70..=89).contains(&x) || (310..=329).contains(&x)) && (80..=259).contains(&y);
-            let shelf = (70..=329).contains(&x) && x != 200 && (200..=209).contains(&y);
+            let shelf = (70..=329).contains(&x) && (!notch || x != 200) && (200..=209).contains(&y);
             if top || legs || shelf {
                 image.put_pixel(x, y, Rgb([0, 0, 0]));
                 mask.set(x, y, true);
@@ -73,6 +79,12 @@ fn drawn_table() -> Ill {
         "{:?}",
         s.view(s.front).reason
     );
+    s
+}
+/// `table_world()` with a ready example: a PNG of the engine's `table()` mask.
+fn ready_table_example() -> Ill {
+    let s = table_world();
+    ready_example(&s, &table_image(false).1);
     s
 }
 fn publish(s: &Ill) {
@@ -173,4 +185,80 @@ fn cr40_c5c_once_only() {
     let log = restart_and_tick(&mut s, 1);
     assert!(!log.contains("reason=layout"), "{log}");
     assert_eq!(s.view(s.front).webp_sha, sha);
+}
+
+fn no_call(s: &Ill) -> (i64, usize) {
+    (all_calls(s), s.runs().len())
+}
+fn the_pair(s: &Ill, first_name: &str, second_name: &str) -> Crossing {
+    Crossing {
+        first: line_of(s, LEG),
+        second: line_of(s, W),
+        first_name: first_name.into(),
+        second_name: second_name.into(),
+        side: Some(Side::Top),
+    }
+}
+
+#[test]
+fn cr40_c7a_try_on_names_the_pair_with_no_call() {
+    let s = drawn_table();
+    let before = no_call(&s);
+    let result =
+        s.h.service
+            .try_on(s.front, None, &[s.view(s.front).id])
+            .unwrap();
+    let name = |id: i64| {
+        result[0]
+            .lines
+            .iter()
+            .find(|l| l.line_id == id)
+            .unwrap()
+            .name
+            .clone()
+    };
+    let (leg, width) = (name(line_of(&s, LEG)), name(line_of(&s, W)));
+    assert_eq!(result[0].crossings, [the_pair(&s, &leg, &width)]);
+    assert_eq!((leg.as_str(), width.as_str()), ("Leg gap", "Width"));
+    assert_eq!(no_call(&s), before);
+}
+
+#[test]
+fn cr40_c7b_the_example_drawing_names_the_pair() {
+    let s = ready_table_example();
+    let before = no_call(&s);
+    let crossings = s.h.service.example_crossings(s.front, None).unwrap();
+    let lines = s.h.service.lines_on_example(s.front, None).unwrap();
+    let name = |id: i64| lines.iter().find(|l| l.line_id == id).unwrap().name.clone();
+    assert_eq!(
+        crossings,
+        [the_pair(&s, &name(line_of(&s, LEG)), &name(line_of(&s, W)))]
+    );
+    assert_eq!(no_call(&s), before);
+}
+
+#[test]
+fn cr40_c7c_no_crossing_nothing_named() {
+    let s = ready_table_example();
+    leg_gap(&s, "top", 0);
+    assert_eq!(s.h.service.example_crossings(s.front, None).unwrap(), []);
+
+    let s = table_world();
+    leg_gap(&s, "top", 0);
+    drawn_table_in(&s);
+    assert_eq!(s.view(s.front).state, IllustrationState::ToCheck);
+    let result =
+        s.h.service
+            .try_on(s.front, None, &[s.view(s.front).id])
+            .unwrap();
+    assert!(result[0].lines.iter().all(|l| l.found));
+    assert_eq!(result[0].crossings, []);
+}
+
+#[test]
+fn cr40_c7d_no_ready_example() {
+    let s = table_world();
+    let before = no_call(&s);
+    assert_eq!(s.h.service.example_crossings(s.front, None).unwrap(), []);
+    assert_eq!(no_call(&s), before);
 }

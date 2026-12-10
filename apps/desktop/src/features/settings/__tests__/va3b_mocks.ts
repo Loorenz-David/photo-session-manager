@@ -23,6 +23,8 @@ export function viewSetup() {
     viewDraftRemove: vi.fn(), viewDraftConfirm: vi.fn(), viewLineMove: vi.fn(),
     viewAssistantStatus: vi.fn(), viewSetupAsk: vi.fn(), viewSetupAnswer: vi.fn(), viewSetupByHand: vi.fn(), viewSetupFix: vi.fn(),
     viewTryCandidates: vi.fn(), viewTryOn: vi.fn(),
+    // CR40: the lines that cross on the example drawing (none unless a test says so).
+    viewExampleCrossings: vi.fn(async () => []),
     onGuideExampleChanged: vi.fn(async () => () => undefined), onGuideDraftsChanged: vi.fn(async () => () => undefined),
   };
 }

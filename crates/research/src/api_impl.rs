@@ -396,6 +396,13 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
     ) -> Result<Vec<crate::illustrator::setup::ExampleLine>> {
         ResearchService::lines_on_example(self, view_id, set_id)
     }
+    fn example_crossings(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<Vec<crate::illustrator::setup::Crossing>> {
+        ResearchService::example_crossings(self, view_id, set_id)
+    }
     fn rule_for(
         &self,
         view_id: i64,

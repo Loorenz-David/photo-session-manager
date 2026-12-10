@@ -22,7 +22,7 @@ import { NewViewDialog, type NewView } from './NewViewDialog';
 import { ShotSelect } from './ShotSelect';
 import { TryOnPanel, type TryMark } from './TryOnPanel';
 import { ViewCanvas, type Showing } from './ViewCanvas';
-import { LINE, MARK_WORDS, NO_SHOT_PHOTO, PICK_MEASUREMENT, PLACE_IT, assistantOff, assistantTurn, dimensionName, exampleReason, refusalWords, stateWords, type GuideView } from './words';
+import { CROSSINGS_NOTE, LINE, MARK_WORDS, NO_SHOT_PHOTO, PICK_MEASUREMENT, PLACE_IT, assistantOff, assistantTurn, dimensionName, exampleCrossingNote, exampleReason, refusalWords, stateWords, type GuideView } from './words';
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : (error as { message?: string }).message ?? String(error);
@@ -132,6 +132,8 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
   // SN.1, OE, DR: the ready drawing's outline, where the guide's lines lie on it, and the view's drafts.
   const outline = useWindowQuery({ ...reads.viewOutline(view?.id ?? 0, container ?? 0), enabled: view !== null && container !== null && ready }).data ?? null;
   const onExample = useWindowQuery({ ...reads.viewLines(view?.id ?? 0, setId), enabled: view !== null, staleTime: 0 }).data;
+  // XG9 (a) (CR40): the lines that cross on the ready example; its key is under the lines' prefix, so it follows them.
+  const crossings = useWindowQuery({ ...reads.viewCrossings(view?.id ?? 0, setId), enabled: view !== null && ready, staleTime: 0 }).data ?? [];
   const draftsRead = useWindowQuery({ ...reads.viewDrafts(view?.id ?? 0, setId), enabled: view !== null, staleTime: 0 }).data;
   const fieldsRead = useWindowQuery({ ...reads.dimensionFields(), enabled: typed, staleTime: 0 });
   const fields = useMemo(() => fieldsRead.data ?? [], [fieldsRead.data]);
@@ -891,6 +893,9 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
           selected={selectedId} editable={!asPublished} onSelect={select} onDraw={draw} onMoveEnd={moveEnd}
           published={asPublished ? publishedUrl : null} off={off}
           tools={<Switch label="As published" checked={asPublished} onChange={publish} />} />}
+        {view && !trying && ready && crossings.length > 0 && <div className="sk-views-banner" role="note" aria-label={CROSSINGS_NOTE}>
+          {crossings.map(crossing => <p key={`${crossing.first}:${crossing.second}`}>{exampleCrossingNote(crossing)}</p>)}
+        </div>}
       </div>
       {view && <aside className="sk-views-side" aria-label="Lines">
         <ItemList title="Lines" count={lines.length} rows={[...rows, ...ghosts]} selected={selectedId} onSelect={id => { if (!id.startsWith(GHOST)) select(id); }}

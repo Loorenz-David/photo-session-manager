@@ -145,6 +145,12 @@ pub trait IllustratorApi: Send + Sync {
         container_id: i64,
     ) -> Result<Option<ExampleOutline>>;
     fn lines_on_example(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<ExampleLine>>;
+    /// XG8 (c) (CR40): the lines that cross on the view's ready example drawing; no call.
+    fn example_crossings(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<Vec<crate::illustrator::setup::Crossing>>;
     /// RC on the view's ready example; in a set, on the example of the set's shot (EX.1).
     fn rule_for(
         &self,

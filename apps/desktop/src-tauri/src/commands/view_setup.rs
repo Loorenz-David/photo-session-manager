@@ -18,7 +18,10 @@ use psm_core::{
 };
 use psm_research::illustrator::{
     api::IllustratorApi,
-    setup::{ExampleLine, ExampleOutline, ExampleSourceOption, RuleDraft, TryCandidate, TryResult},
+    setup::{
+        Crossing, ExampleLine, ExampleOutline, ExampleSourceOption, RuleDraft, TryCandidate,
+        TryResult,
+    },
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -219,12 +222,40 @@ pub struct TryLineDto {
     pub b: Option<EndDto>,
     pub found: bool,
 }
+/// XG8 (CR40): two lines that cross on a drawing; `side` is `"top"`, `"bottom"`, `"left"` or
+/// `"right"` when another side would shorten `first`'s guide lines.
+#[derive(Serialize, Type)]
+pub struct CrossingDto {
+    #[specta(type=specta_typescript::Number)]
+    pub first: i64,
+    #[specta(type=specta_typescript::Number)]
+    pub second: i64,
+    pub first_name: String,
+    pub second_name: String,
+    pub side: Option<String>,
+}
+impl From<Crossing> for CrossingDto {
+    fn from(v: Crossing) -> Self {
+        Self {
+            first: v.first,
+            second: v.second,
+            first_name: v.first_name,
+            second_name: v.second_name,
+            side: v.side.and_then(|side| {
+                serde_json::to_value(side)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_owned))
+            }),
+        }
+    }
+}
 #[derive(Serialize, Type)]
 pub struct TryResultDto {
     #[specta(type=specta_typescript::Number)]
     pub illustration_id: i64,
     pub path: String,
     pub lines: Vec<TryLineDto>,
+    pub crossings: Vec<CrossingDto>,
 }
 impl From<TryResult> for TryResultDto {
     fn from(v: TryResult) -> Self {
@@ -242,6 +273,7 @@ impl From<TryResult> for TryResultDto {
                     found: l.found,
                 })
                 .collect(),
+            crossings: v.crossings.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -499,6 +531,23 @@ pub async fn view_lines_on_example(
     let api = engine(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         api.lines_on_example(view_id.0, set_id.map(|v| v.0))
+            .map(|v| v.into_iter().map(Into::into).collect())
+            .map_err(CommandError::from)
+    })
+    .await
+    .map_err(invalid)?
+}
+/// XG8 (c) (CR40): the lines that cross on the view's ready example drawing (a read; no call).
+#[tauri::command]
+#[specta::specta]
+pub async fn view_example_crossings(
+    state: State<'_, AppState>,
+    view_id: CommandId,
+    set_id: Option<CommandId>,
+) -> Result<Vec<CrossingDto>, CommandError> {
+    let api = engine(&state)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        api.example_crossings(view_id.0, set_id.map(|v| v.0))
             .map(|v| v.into_iter().map(Into::into).collect())
             .map_err(CommandError::from)
     })

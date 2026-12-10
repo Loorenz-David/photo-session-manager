@@ -26,6 +26,7 @@ export type Allowed = { file: string; name: string; reason: string };
 export const CLASSES: ClassTable = {
   READ: [
     'viewExampleGet', 'viewExampleSources', 'viewExampleOutline', 'viewLinesOnExample', 'viewDrafts', 'viewAssistantStatus', 'viewTryCandidates',
+    'viewExampleCrossings', // CR40 (XG9): the lines that cross on the example drawing
     'getForm', 'listDefinitions', 'getPreset', 'cameraStatus', 'cameraTakeBackAvailability', 'cameraSupportGet', 'cameraFtpPasswordGet',
     'cameraFtpAddress', 'cameraFingerprintPending', 'cameraHelperLog', 'integrationKind', 'dimensionGuideGet', 'dimensionGuideFields',
     'dimensionGuideDimensionUsage', 'dimensionGuideSetGet', 'dimensionGuideShots', 'searchItems', 'listItemTypes', 'conversationsSettingsGet',

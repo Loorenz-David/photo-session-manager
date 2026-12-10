@@ -1465,6 +1465,18 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   row (`layer::stacked_rows`' second pass). The example's lines (`ExampleLine.side`), As published (`published_drawn`)
   and Try on show the landed side. A switch recomposes unpublished drawings with no call (`redraw_lines`), never asks
   the example call again (`place::side_free`) and skips a published view whose only change is the switch.
+- **Lines: cut where they cross** (CR40; book `08D` §24; `master_plan_corrections.md` §5 XG): between the layout and
+  the SVG, `illustrate::cross::strokes` describes every composed drawing as strokes (each line's extension lines,
+  dimension segments, ticks and number box), finds the crossings (one line never crosses itself; near-parallel strokes
+  and a shared guide do not count), cuts the yielding extension line with a gap of 2.5 line weights and drops stubs
+  shorter than four line weights (never the piece at its own line); `layer::line_svg` draws the pieces. A drawing
+  without a crossing is drawn as before. `place::LAYOUT_VERSION` 3 recomposes every settled unpublished drawing once,
+  with no call. `cross::pairs` names the lines that cross (the one cut more often first) with a side that would
+  shorten its guide lines; `compose_view` fills `Composed.crossings` (not stored).
+- **Settings Views: lines that cross** (CR40): under the stage, while the view's example is ready, a note
+  (`role="note"`, "Lines that cross") says which lines cross on the example drawing (`view_example_crossings` →
+  `ResearchService::example_crossings`, over what As published draws); Try on's results carry `crossings` and the
+  panel counts them over the pieces tried (`crossingRows`). Words only: nothing is moved, nothing in sessions.
 - **Settings Views: Beside the part** (CR39): the line card's Side control has a third option, `Beside the part`, for
   an Outside, Straight line (confirmed or proposed) with the hint `besideHint(side)`; a draft carries `beside`
   (`dimension_line_drafts.beside`, `DraftPatch.beside`, `last_proposal`), the setup agent's schema answers `beside`

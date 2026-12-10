@@ -1,4 +1,5 @@
 import type { DimensionField, DimensionGuide, GuideShot } from '@/services/dimensionGuide';
+import type { Crossing } from '@/services/viewSetup';
 import type { Side } from './lineModel';
 
 // The words of the Dimensions pages (master_plan_settings.md §4.9): names of measurements and shots, a line's state in
@@ -159,3 +160,32 @@ export function exampleReason(reason: string | null | undefined): string {
 export function sourceWords(source: { kind: string; sku: string | null; label: string }): string {
   return source.kind === 'reference' ? 'Use the kept drawing (free)' : `Use the drawing of ${source.sku ?? source.label} (free)`;
 }
+
+/** §6 v26 (CR40): where a suggested side puts a line, in the notes' words. */
+export function crossingSide(side: string): string {
+  switch (side) {
+    case 'top': return 'on top';
+    case 'bottom': return 'at the bottom';
+    case 'left': return 'on the left';
+    case 'right': return 'on the right';
+    default: return side;
+  }
+}
+
+/** The note's question: the suggested side when there is one, else to try another side or row (book 08D §24 rule 3). */
+function crossingAsk(c: Crossing): string {
+  return c.side ? `Put ${c.first_name} ${crossingSide(c.side)}?` : `Try ${c.first_name} on another side or row?`;
+}
+
+/** XG9 (a), §6 v26: one pair that crosses on the example drawing. */
+export function exampleCrossingNote(c: Crossing): string {
+  return `${c.first_name} and ${c.second_name} cross on the example drawing. ${crossingAsk(c)}`;
+}
+
+/** XG9 (b), §6 v26: one pair over the pieces Try on tried (`n` of `m`). */
+export function tryCrossingNote(c: Crossing, n: number, m: number): string {
+  return `${c.first_name} and ${c.second_name} cross on ${n} of ${m} ${m === 1 ? 'piece' : 'pieces'}. ${crossingAsk(c)}`;
+}
+
+/** The note's name on the Views page and in Try on (XG9). */
+export const CROSSINGS_NOTE = 'Lines that cross';

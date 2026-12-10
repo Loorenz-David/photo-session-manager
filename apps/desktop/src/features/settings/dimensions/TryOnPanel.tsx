@@ -2,11 +2,44 @@ import { useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { PrimaryButton, QuietButton, Switch } from '@/components/settings-kit';
 import { reads, useWindowQuery } from '@/lib/query';
 import { illustrationUrl } from '@/services/illustrations';
-import type { TryCandidate, TryResult } from '@/services/viewSetup';
-import { assistantOff, refusalWords } from './words';
+import type { Crossing, TryCandidate, TryResult } from '@/services/viewSetup';
+import { CROSSINGS_NOTE, assistantOff, refusalWords, tryCrossingNote } from './words';
 
 /** A line marked as landed wrong on one piece's drawing, and where it was clicked (a share of the drawing, 0..1). */
 export type TryMark = { illustrationId: number; lineId: number; at: { x: number; y: number } };
+
+/**
+ * XG9 (c) (CR40): the pairs that cross over the tried pieces. A pair is the unordered `{first, second}`; `n` the results
+ * holding it; its names and order are the ones it has on most of those results (a tie: the earliest result's); its side
+ * the one every one of those results gives with that same `first`, else none. Rows by `n`, then by first appearance.
+ */
+export function crossingRows(tried: readonly TryResult[]): { crossing: Crossing; n: number }[] {
+  type Row = { seen: Crossing[]; order: number };
+  const rows = new Map<string, Row>();
+  let order = 0;
+  for (const result of tried) {
+    const counted = new Set<string>();
+    for (const crossing of result.crossings) {
+      const key = [crossing.first, crossing.second].sort((a, b) => a - b).join(':');
+      if (counted.has(key)) continue;
+      counted.add(key);
+      const row = rows.get(key) ?? { seen: [], order: order++ };
+      row.seen.push(crossing);
+      rows.set(key, row);
+    }
+  }
+  const variant = (c: Crossing) => JSON.stringify([c.first, c.second, c.first_name, c.second_name]);
+  return [...rows.values()]
+    .map(({ seen, order: at }) => {
+      const counts = new Map<string, number>();
+      for (const c of seen) counts.set(variant(c), (counts.get(variant(c)) ?? 0) + 1);
+      const chosen = seen.reduce((best, c) => ((counts.get(variant(c)) ?? 0) > (counts.get(variant(best)) ?? 0) ? c : best), seen[0]);
+      const side = seen.every(c => c.first === chosen.first && (c.side ?? null) !== null && c.side === seen[0].side) ? seen[0].side ?? null : null;
+      return { crossing: { ...chosen, side }, n: seen.length, at };
+    })
+    .sort((a, b) => b.n - a.n || a.at - b.at)
+    .map(({ crossing, n }) => ({ crossing, n }));
+}
 
 /** One piece the lines were tried on: what the Mac answered and the piece it is of. */
 type Tried = { piece: TryCandidate; result: TryResult };
@@ -127,6 +160,8 @@ export function TryOnPanel({ open, viewId, setId, off, onRun, onFix }: {
     current.some(mark => mark.illustrationId === illustrationId && mark.lineId === line.line_id)
       ? current.filter(mark => !(mark.illustrationId === illustrationId && mark.lineId === line.line_id))
       : [...current, { illustrationId, lineId: line.line_id, at }]));
+  // XG9 (b): the pairs that cross over the pieces tried, counted over all of them.
+  const crossed = tried ? crossingRows(tried.map(entry => entry.result)) : [];
   const markRows = marks.flatMap(mark => {
     const of = tried?.find(entry => entry.result.illustration_id === mark.illustrationId);
     const line = of?.result.lines.find(candidate => candidate.line_id === mark.lineId);
@@ -172,6 +207,9 @@ export function TryOnPanel({ open, viewId, setId, off, onRun, onFix }: {
         <span className="sk-try-note">{published ? 'Each drawing as it would be published.' : 'Click a line that landed in the wrong place to mark it.'}</span>
         <Switch label="As published" checked={published} onChange={setPublished} />
       </div>
+      {crossed.length > 0 && <div className="sk-views-banner" role="note" aria-label={CROSSINGS_NOTE}>
+        {crossed.map(({ crossing, n }) => <p key={`${crossing.first}:${crossing.second}`}>{tryCrossingNote(crossing, n, tried.length)}</p>)}
+      </div>}
       <ul className="sk-try-grid" aria-label="Results">
         {tried.map(entry => <TriedCard key={entry.result.illustration_id} tried={entry} marks={marks} published={published}
           onToggle={(line, at) => toggle(entry.result.illustration_id, line, at)} />)}

@@ -1349,6 +1349,8 @@ pub struct Composed {
     pub values_snapshot: String,
     pub webp: Vec<u8>,
     pub shape: super::config::ExportShape,
+    /// XG8 (a) (CR40): the lines that cross on this composition, for Settings only (not stored).
+    pub crossings: Vec<psm_illustrate::cross::LinePair>,
 }
 
 #[allow(clippy::too_many_arguments)] // The export shape is required at every composition boundary.
@@ -1382,6 +1384,21 @@ pub fn compose_view(
         &json!(lengths),
     );
     let webp = webp(&cleared.drawing, &drawn, true, shape.frame());
+    // XG8 (a): the pairs over what was just drawn: the cleared drawing's size and mask, its bbox.
+    let mask = Mask::from_alpha(&cleared.drawing);
+    let crossings = psm_illustrate::cross::pairs(
+        cleared.drawing.width(),
+        cleared.drawing.height(),
+        &drawn,
+        true,
+        mask.bbox().unwrap_or(psm_illustrate::mask::PxBox {
+            x0: 0,
+            y0: 0,
+            x1: 0,
+            y1: 0,
+        }),
+        Some(&mask),
+    );
     let (state, mut reason) = view_outcome(Some(drawing), &counted_placed, unknown_unit);
     if state == IllustrationState::NeedsPoints
         && let Some(line) = asked_line(&counted, &counted_placed)
@@ -1406,6 +1423,7 @@ pub fn compose_view(
         values_snapshot: serde_json::to_string(&shown).unwrap_or_default(),
         webp,
         shape,
+        crossings,
     }
 }
 

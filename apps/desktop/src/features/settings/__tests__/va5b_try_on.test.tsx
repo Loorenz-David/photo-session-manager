@@ -36,6 +36,7 @@ const result = (illustration_id: number): Tried => ({
     { line_id: LEG_LINE, name: 'Leg gap', a: end(0.3, 0.6), b: end(0.7, 0.6), found: true },
     { line_id: WIDTH_LINE, name: 'Width', a: end(0.1, 0.9), b: end(0.9, 0.9), found: true },
   ],
+  crossings: [],
 });
 
 beforeEach(() => {

@@ -223,7 +223,7 @@ fn switch(s: &Ill, beside: bool) -> String {
     s.h.service.illustrator_noted(s.h.session_id);
     crate::cr34_parts::logged(|| s.h.tick(1_100))
 }
-fn ready_example(s: &Ill, mask: &Mask) {
+pub(crate) fn ready_example(s: &Ill, mask: &Mask) {
     use image::ImageEncoder;
     use psm_research::illustrator::files::GuideFiles;
     let image = image::RgbaImage::from_fn(mask.width, mask.height, |x, y| {

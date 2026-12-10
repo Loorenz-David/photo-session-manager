@@ -238,6 +238,11 @@ Reads are the other half of the instant standard: actions show at the tap (above
 - **A line's side may be Beside the part** (E23, book `08D` §23; CR39): decided per piece by the app from where the
   line's ends landed (a whole-piece line from where the piece reaches furthest), the fallback in the middle fifth,
   never with a call; kept with the ends; a switch never asks again and never touches a published drawing.
+- **Where lines cross, the guide line is cut** (E24, book `08D` §24; CR40): a gap of 2.5 line weights each side of the
+  crossed stroke's middle, no mark; the longer of two crossing guide lines yields (the later line on a tie), a guide
+  line always yields to a dimension line, tick or number; dimension lines, ticks and numbers are never cut; the app
+  never moves a line for a crossing; Settings says which lines cross (the example drawing, Try on), shooting never does;
+  no call.
 - Two lines of a view never share a side and row; the drawing stacks older rows outward. A move onto an occupied
   place is refused instead of replacing either line.
 - **A published session is never drawn on its own** (E16, book `08D` §18 rule 1; CR33 PD1): automatic illustrator work

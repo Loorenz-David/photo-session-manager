@@ -937,6 +937,50 @@ impl ResearchService {
         Ok(drawn)
     }
 
+    /// XG8 (c)–(d) (CR40): the lines that cross on the view's ready example drawing, as As
+    /// published draws them; nothing when the view has no shot or no ready example. No call, no
+    /// write.
+    pub fn example_crossings(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<Crossing>> {
+        let guide = self.example_guide(view_id, set_id)?;
+        let view = guide
+            .views
+            .iter()
+            .find(|v| v.id == view_id)
+            .ok_or_else(|| Error::NotFound(format!("view {view_id}")))?;
+        let Some(shot) = view.container_id else {
+            return Ok(Vec::new());
+        };
+        if !self
+            .example_get(view_id, shot)?
+            .is_some_and(|e| e.state == ExampleState::Ready)
+        {
+            return Ok(Vec::new());
+        }
+        let Some(image) = self.example_drawing(view_id, shot)? else {
+            return Ok(Vec::new());
+        };
+        let drawn = self.published_drawn(view_id, set_id, image.width(), image.height(), None)?;
+        let mask = Mask::from_alpha(&image);
+        let Some(outline) = mask.bbox() else {
+            return Ok(Vec::new());
+        };
+        let pairs = psm_illustrate::cross::pairs(
+            image.width(),
+            image.height(),
+            &drawn,
+            true,
+            outline,
+            Some(&mask),
+        );
+        let names = self.lines_on_example(view_id, set_id)?;
+        Ok(crossings_of(&pairs, |id| {
+            names
+                .iter()
+                .find(|l| l.line_id == id)
+                .map(|l| l.name.clone())
+        }))
+    }
+
     pub fn example_render(
         &self,
         view_id: i64,
@@ -1811,6 +1855,41 @@ pub struct TryResult {
     pub illustration_id: i64,
     pub path: PathBuf,
     pub lines: Vec<TryLine>,
+    /// XG8 (b) (CR40): the lines that cross on this piece's drawing.
+    pub crossings: Vec<Crossing>,
+}
+
+/// XG8 (CR40): two of a view's lines that cross on a drawing, the one whose guide lines are cut
+/// more often first, with the side that would shorten them (book `08D` §24 rule 3).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Crossing {
+    pub first: i64,
+    pub second: i64,
+    pub first_name: String,
+    pub second_name: String,
+    pub side: Option<psm_illustrate::lines::Side>,
+}
+
+/// XG8 (b)–(c): engine pairs as `Crossing`s, named by `name` (a pair with an id that is not a
+/// line id is left out).
+fn crossings_of(
+    pairs: &[psm_illustrate::cross::LinePair],
+    name: impl Fn(i64) -> Option<String>,
+) -> Vec<Crossing> {
+    pairs
+        .iter()
+        .filter_map(|pair| {
+            let first = pair.first.parse::<i64>().ok()?;
+            let second = pair.second.parse::<i64>().ok()?;
+            Some(Crossing {
+                first,
+                second,
+                first_name: name(first)?,
+                second_name: name(second)?,
+                side: pair.side,
+            })
+        })
+        .collect()
 }
 
 impl ResearchService {
@@ -1966,7 +2045,7 @@ impl ResearchService {
             );
             let geometry: serde_json::Value =
                 serde_json::from_str(&composed.geometry).map_err(data)?;
-            let line_results = lines
+            let line_results: Vec<TryLine> = lines
                 .iter()
                 .map(|line| {
                     let entry = &geometry[line.id.to_string()];
@@ -2005,10 +2084,17 @@ impl ResearchService {
             if !path.is_file() {
                 std::fs::write(&path, &composed.webp).map_err(data)?;
             }
+            let crossings = crossings_of(&composed.crossings, |id| {
+                line_results
+                    .iter()
+                    .find(|l| l.line_id == id)
+                    .map(|l| l.name.clone())
+            });
             results.push(TryResult {
                 illustration_id: row.id,
                 path,
                 lines: line_results,
+                crossings,
             });
         }
         tracing::info!(target:super::LOG,"view_setup.tried view={view_id} drawings={} calls={calls}",results.len());

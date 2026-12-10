@@ -3446,6 +3446,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::view_setup::view_example_use,
         commands::view_setup::view_example_outline,
         commands::view_setup::view_lines_on_example,
+        commands::view_setup::view_example_crossings,
         commands::view_setup::view_try_candidates,
         commands::view_setup::view_try_on,
         commands::view_setup::view_example_render,
@@ -5750,6 +5751,7 @@ mod w1_writer_command_tests {
                 commands::view_setup::view_example_use,
                 commands::view_setup::view_example_outline,
                 commands::view_setup::view_lines_on_example,
+                commands::view_setup::view_example_crossings,
                 commands::view_setup::view_try_candidates,
                 commands::view_setup::view_try_on,
                 commands::view_setup::view_example_render,
@@ -6742,6 +6744,13 @@ mod va3a_command_tests {
         }
         fn lines_on_example(&self, _: i64, _: Option<i64>) -> psm_core::Result<Vec<ExampleLine>> {
             unimplemented!()
+        }
+        fn example_crossings(
+            &self,
+            _: i64,
+            _: Option<i64>,
+        ) -> psm_core::Result<Vec<psm_research::illustrator::setup::Crossing>> {
+            Ok(vec![])
         }
         fn rule_for(
             &self,

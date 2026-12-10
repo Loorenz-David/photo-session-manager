@@ -4,7 +4,7 @@
 use image::{Rgba, RgbaImage};
 use psm_illustrate::{
     compose::{ComposeOptions, Frame, compose},
-    cross::{self, CrossingKind, Seg, Strokes},
+    cross::{self, CrossingKind, LinePair, Seg, Strokes},
     layer::{DrawnLine, LineStyle, line_svg},
     lines::{Direction, Ends, LinePlacement, LineSpec, Origin, Placement, Rule, Side, SpotRef},
     mask::{Mask, PxBox},
@@ -509,4 +509,34 @@ fn cr40_c4c_the_picture_has_the_gap_and_no_mark() {
     assert_eq!(*out.get_pixel(423, 214), line);
     assert_ne!(*out.get_pixel(423, 261), line);
     assert_eq!(*out.get_pixel(423, 264), line);
+}
+
+fn pair(first: &str, second: &str, side: Option<Side>) -> LinePair {
+    LinePair {
+        first: first.into(),
+        second: second.into(),
+        side,
+    }
+}
+
+#[test]
+fn cr40_c6a_the_owners_pair_a_side() {
+    let m = mask();
+    let pairs = cross::pairs(400, 300, &[W(), S()], true, m.bbox().unwrap(), Some(&m));
+    assert_eq!(pairs, [pair("width", "shelf", Some(Side::Top))]);
+}
+
+#[test]
+fn cr40_c6b_no_shorter_side_no_side() {
+    let pairs = cross::pairs(400, 300, &[A(), B()], true, OUTLINE, None);
+    assert_eq!(pairs, [pair("b", "a", None)]);
+}
+
+#[test]
+fn cr40_c6c_dimension_lines_only() {
+    let p = across("p", (100.0, 150.0), (300.0, 150.0));
+    let q = across("q", (200.0, 100.0), (200.0, 250.0));
+    let m = mask();
+    let pairs = cross::pairs(400, 300, &[p, q], true, m.bbox().unwrap(), Some(&m));
+    assert_eq!(pairs, [pair("p", "q", None)]);
 }

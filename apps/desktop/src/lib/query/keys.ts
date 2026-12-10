@@ -105,6 +105,8 @@ export const qk = {
   viewExampleSources: (itemType: string, viewId: number | null, containerId: number) => ['view', 'sources', itemType, viewId, containerId] as const,
   viewOutline: (viewId: number, containerId: number) => ['view', 'outline', viewId, containerId] as const,
   viewLines: (viewId: number, setId: number | null) => ['view', 'lines', viewId, setId] as const,
+  /** XG9 (a) (CR40): under the `['view', 'lines', viewId]` prefix, so every line change reads it again. */
+  viewCrossings: (viewId: number, setId: number | null) => ['view', 'lines', viewId, setId, 'crossings'] as const,
   viewDrafts: (viewId: number, setId: number | null) => ['view', 'drafts', viewId, setId] as const,
   viewAssistant: () => ['view', 'assistant'] as const,
   viewTryCandidates: (viewId: number, setId: number | null) => ['view', 'try-candidates', viewId, setId] as const,
