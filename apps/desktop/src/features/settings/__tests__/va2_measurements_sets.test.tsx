@@ -21,6 +21,13 @@ vi.mock('@/services/dimensionGuide', () => ({
   dimensionGuideSetViewUpdate: vi.fn(), dimensionGuideSetLineAdd: vi.fn(), dimensionGuideSetLineSet: vi.fn(), dimensionGuideSetLineSumAdd: vi.fn(),
   dimensionGuideShots: vi.fn(),
 }));
+// VA3b: a Views row opens the Views page, which reads the view's example drawing.
+vi.mock('@/services/viewSetup', () => ({
+  viewExampleGet: vi.fn(async () => null), viewExampleSources: vi.fn(async () => []), viewExampleOutline: vi.fn(), viewLinesOnExample: vi.fn(async () => []),
+  viewDrafts: vi.fn(async () => []), viewExampleMake: vi.fn(), viewExampleUse: vi.fn(), viewExampleRender: vi.fn(), viewDraftAdd: vi.fn(), viewDraftUpdate: vi.fn(),
+  viewDraftRemove: vi.fn(), viewDraftConfirm: vi.fn(), viewLineMove: vi.fn(),
+  onGuideExampleChanged: vi.fn(async () => () => undefined), onGuideDraftsChanged: vi.fn(async () => () => undefined),
+}));
 vi.mock('@/services/templateRules', () => ({ templateRulesList: vi.fn() }));
 vi.mock('@/services/templates', () => ({ getTemplate: vi.fn(), listTemplates: vi.fn() }));
 vi.mock('@/services/illustrations', () => ({
@@ -260,9 +267,9 @@ it('va2_c10d_candidate_add_in_a_set_uses_the_sets_command', async () => {
 it('va2_c11a_the_old_list_is_gone', async () => {
   await openDimensions();
   fireEvent.click(within(nav()).getByRole('button', { name: /^Front/ }));
-  const segment = await within(slot()).findByRole('group', { name: 'Views' });
-  await waitFor(() => expect(within(segment).getAllByRole('button').filter(button => button.hasAttribute('aria-pressed')).map(button => button.textContent))
-    .toEqual(['Front · shot 1', 'Side · shot 2']));
+  // VA3b (VA-D19): the old views editor is gone too; a Views row opens the Views page of that view.
+  await waitFor(() => expect(slot().querySelector('.sk-page-title')).toHaveTextContent('Front'));
+  expect(within(slot()).queryByRole('group', { name: 'Views' })).toBeNull();
   expect(screen.queryByRole('combobox', { name: 'Add dimension' })).toBeNull();
   expect(document.querySelector('[data-testid^="guide-dimension-"]')).toBeNull();
   expect(within(slot()).queryByRole('heading', { name: 'Measurements' })).toBeNull();

@@ -3,6 +3,7 @@ import {
   dimensionGuideDimensionsReorder, dimensionGuideSetDimensionAdd, dimensionGuideSetDimensionField, dimensionGuideSetLeaveOut,
   dimensionGuideSetRestore, type DimensionGuide, type GuideSetView,
 } from '@/services/dimensionGuide';
+import type { DraftPatch, LineDraft, NewDraft } from '@/services/viewSetup';
 
 /**
  * One change a Settings page made to a guide's measurements, named as master_plan_settings.md §5 UD.4 lists them. A
@@ -132,5 +133,192 @@ export function inverseOfSet(change: GuideSetChange, before: GuideSetView, page:
       return async () => page.show(await dimensionGuideSetDimensionAdd(set, change.key));
     case 'set_dimension_field':
       return async () => page.show(await dimensionGuideSetDimensionField(set, here(change.to), change.from));
+  }
+}
+
+// ── The Views page (VA3b): views, lines and line drafts ─────────────────────────────────────────────────
+
+type GuideLine = DimensionGuide['lines'][number];
+
+/**
+ * The Views page's commands, the same for the Original and for an open set (GS.3: in a set each is the set's command).
+ * Each shows its answer on the page and answers the guide then shown (the effective one). The page's changes and their
+ * inverses both go through these, so an undo in a set never calls an Original command.
+ */
+export type GuideCommands = {
+  /** The guide the page shows now: ids are resolved from it when an undo runs (UD.3). */
+  guide: () => DimensionGuide | null;
+  viewAdd: (name: string, containerId: number | null, detailOf: number | null) => Promise<DimensionGuide>;
+  viewUpdate: (viewId: number, name: string, containerId: number | null) => Promise<DimensionGuide>;
+  /** Removes a view (in a set: leaves it out; a view the set added is deleted). */
+  viewDrop: (viewId: number) => Promise<DimensionGuide>;
+  viewsReorder: (ids: number[]) => Promise<DimensionGuide>;
+  lineSet: (viewId: number, dimensionId: number, spec: Record<string, unknown>) => Promise<DimensionGuide>;
+  lineSumAdd: (viewId: number, dimensionIds: number[]) => Promise<DimensionGuide>;
+  /** Removes a line (in a set: leaves it out; a line the set added is deleted). */
+  lineDrop: (lineId: number) => Promise<DimensionGuide>;
+  /** In a set: brings a left-out Original line back. */
+  lineRestore: (lineId: number) => Promise<DimensionGuide>;
+  draftAdd: (viewId: number, draft: NewDraft) => Promise<LineDraft>;
+  draftUpdate: (id: number, patch: DraftPatch) => Promise<LineDraft>;
+  draftRemove: (id: number) => Promise<void>;
+};
+
+/** A line as an undo names it (UD.3): its view and its measurement's key, or its sum's member keys. */
+export type LineRef = { viewId: number; key: string } | { viewId: number; sum: string[] };
+
+/** A line's rule as the guide stores it (JSON text), as an object. */
+export function specOf(line: Pick<GuideLine, 'spec'>): Record<string, unknown> {
+  try {
+    const spec = JSON.parse(line.spec) as unknown;
+    return typeof spec === 'object' && spec !== null ? spec as Record<string, unknown> : {};
+  } catch {
+    return {};
+  }
+}
+
+/** A sum line's member measurements (CR36 `sum_of`); empty for any other line. */
+export function sumOf(line: Pick<GuideLine, 'spec'>): number[] {
+  const members = specOf(line).sum_of;
+  return Array.isArray(members) ? members.filter((member): member is number => typeof member === 'number') : [];
+}
+
+/** The undo's name of a line of `guide`. */
+export function lineRef(guide: DimensionGuide, line: GuideLine): LineRef {
+  const keyOf = (id: number) => guide.dimensions.find(dimension => dimension.id === id)?.attribute_key ?? `#${id}`;
+  const members = sumOf(line);
+  return members.length > 0 ? { viewId: line.view_id, sum: members.map(keyOf) } : { viewId: line.view_id, key: keyOf(line.dimension_id) };
+}
+
+/** The line an undo's name means in `guide` now. */
+export function lineOf(guide: DimensionGuide | null, ref: LineRef): GuideLine | undefined {
+  if (!guide) return undefined;
+  const idOfKey = (key: string) => guide.dimensions.find(dimension => dimension.attribute_key === key)?.id;
+  if ('key' in ref) {
+    const id = idOfKey(ref.key);
+    return guide.lines.find(line => line.view_id === ref.viewId && line.dimension_id === id && sumOf(line).length === 0);
+  }
+  const ids = ref.sum.map(idOfKey);
+  return guide.lines.find(line => {
+    const members = sumOf(line);
+    return line.view_id === ref.viewId && members.length === ids.length && members.every((member, index) => member === ids[index]);
+  });
+}
+
+function still<T>(found: T | undefined | null, what: string): T {
+  if (found === undefined || found === null) throw new Error(`This change can no longer be undone: ${what}.`);
+  return found;
+}
+
+/** Writes a line again from its spec: a measurement's line by `…LineSet`, a sum by `…LineSumAdd` then `…LineSet`. */
+async function writeLine(page: GuideCommands, ref: LineRef, spec: Record<string, unknown>): Promise<void> {
+  const guide = still(page.guide(), 'the guide is not shown');
+  if ('key' in ref) {
+    await page.lineSet(ref.viewId, idOf(guide, ref.key), spec);
+    return;
+  }
+  const ids = ref.sum.map(key => idOf(guide, key));
+  const added = still(lineOf(await page.lineSumAdd(ref.viewId, ids), ref), 'the sum line is not on the view');
+  await page.lineSet(ref.viewId, added.dimension_id, { ...spec, sum_of: ids });
+}
+
+/**
+ * ↑/↓ in the line list: two Outside lines on one side change rows. The Mac refuses a line set onto a side and row
+ * another line holds (`line_place_taken`), so the first line is parked on a free row, the second takes the first's
+ * row, then the first takes the second's. The same call undoes it (the rows change back).
+ */
+export async function swapRows(page: GuideCommands, first: LineRef, second: LineRef): Promise<void> {
+  const guide = still(page.guide(), 'the guide is not shown');
+  const a = still(lineOf(guide, first), 'the line is not on the view');
+  const b = still(lineOf(guide, second), 'the line is not on the view');
+  const [specA, specB] = [specOf(a), specOf(b)];
+  const rowOf = (spec: Record<string, unknown>) => (typeof spec.row === 'number' ? spec.row : 0);
+  const free = 1 + Math.max(...guide.lines.filter(line => line.view_id === a.view_id).map(line => rowOf(specOf(line))));
+  await page.lineSet(a.view_id, a.dimension_id, { ...specA, row: free });
+  await page.lineSet(b.view_id, b.dimension_id, { ...specB, row: rowOf(specA) });
+  await page.lineSet(a.view_id, a.dimension_id, { ...specA, row: rowOf(specB) });
+}
+
+/** One change the Views page made (UD.4's view, line and draft rows). */
+export type ViewsChange =
+  /** A view's name or shot changed. */
+  | { kind: 'view_update'; viewId: number }
+  /** A view moved earlier or later. */
+  | { kind: 'views_order' }
+  /** A view was added with a free example drawing (a paid one clears the stack instead, UD.5). */
+  | { kind: 'view_added'; viewId: number }
+  /** Lines' specs changed (Drawn, Fine placement, ends moved). */
+  | { kind: 'line_spec'; lines: LineRef[] }
+  /** ↑/↓: two lines changed rows. */
+  | { kind: 'rows_swapped'; first: LineRef; second: LineRef }
+  /** A line was drawn for an armed measurement (no draft is left). */
+  | { kind: 'line_added'; line: LineRef }
+  /** A draft was confirmed into `line`; `draft` is the draft's content before it. */
+  | { kind: 'line_confirmed'; line: LineRef; draft: NewDraft }
+  /** A confirmed line was given another measurement: `from` (in the guide before) became `to`. */
+  | { kind: 'line_replaced'; from: LineRef; to: LineRef }
+  /** A line was removed. `leftOut`: in a set, the Original line's id that was left out (it is restored, not rewritten). */
+  | { kind: 'line_removed'; line: LineRef; leftOut?: number }
+  /** In a set: a left-out line was brought back. */
+  | { kind: 'line_restored'; lineId: number }
+  | { kind: 'draft_added'; id: number }
+  /** A draft was edited: `before` holds the changed fields' previous values. */
+  | { kind: 'draft_updated'; id: number; before: DraftPatch }
+  | { kind: 'draft_removed'; viewId: number; draft: NewDraft };
+
+/**
+ * UD.3–UD.4 for the Views page: the inverse of one change as the page's commands, from `before` (the guide the page
+ * showed before it). Lines are named by key and resolved to ids when the undo runs.
+ */
+export function inverseOfViews(change: ViewsChange, before: DimensionGuide, page: GuideCommands): () => Promise<void> {
+  const specBefore = (ref: LineRef) => specOf(still(lineOf(before, ref), 'the line was not on the view'));
+  const lineNow = (ref: LineRef) => still(lineOf(page.guide(), ref), 'the line is not on the view');
+  switch (change.kind) {
+    case 'view_update': {
+      const was = still(before.views.find(view => view.id === change.viewId), 'the view was not in the guide');
+      return async () => { await page.viewUpdate(was.id, was.name, was.container_id); };
+    }
+    case 'views_order': {
+      const ids = before.views.map(view => view.id);
+      return async () => { await page.viewsReorder(ids); };
+    }
+    case 'view_added':
+      return async () => { await page.viewDrop(change.viewId); };
+    case 'line_spec': {
+      const was = change.lines.map(ref => ({ ref, spec: specBefore(ref) }));
+      return async () => { for (const { ref, spec } of was) await page.lineSet(ref.viewId, lineNow(ref).dimension_id, spec); };
+    }
+    case 'rows_swapped':
+      return () => swapRows(page, change.first, change.second);
+    case 'line_added':
+      return async () => { await page.lineDrop(lineNow(change.line).id); };
+    case 'line_confirmed':
+      return async () => {
+        await page.lineDrop(lineNow(change.line).id);
+        await page.draftAdd(change.line.viewId, change.draft);
+      };
+    case 'line_replaced': {
+      const spec = specBefore(change.from);
+      return async () => {
+        await page.lineDrop(lineNow(change.to).id);
+        await writeLine(page, change.from, spec);
+      };
+    }
+    case 'line_removed': {
+      const spec = specBefore(change.line);
+      const leftOut = change.leftOut;
+      return async () => {
+        if (leftOut !== undefined) await page.lineRestore(leftOut);
+        else await writeLine(page, change.line, spec);
+      };
+    }
+    case 'line_restored':
+      return async () => { await page.lineDrop(change.lineId); };
+    case 'draft_added':
+      return async () => { await page.draftRemove(change.id); };
+    case 'draft_updated':
+      return async () => { await page.draftUpdate(change.id, change.before); };
+    case 'draft_removed':
+      return async () => { await page.draftAdd(change.viewId, change.draft); };
   }
 }

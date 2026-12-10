@@ -1,6 +1,20 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { commands, type ExampleSourceDto_Deserialize, type NewDraftDto_Deserialize, type DraftPatchDto_Deserialize } from './bindings';
+import {
+  commands, type ConfirmedDto_Serialize, type DraftPatchDto_Deserialize, type ExampleLineDto_Serialize, type ExampleSourceDto_Deserialize,
+  type ExampleSourceDto_Serialize, type LineDraftDto_Serialize, type NewDraftDto_Deserialize, type OutlineDto, type ViewExampleDto_Serialize,
+} from './bindings';
 import { unwrap } from './sessions';
+
+/** VA3a (master_plan_settings.md §4.6): a view's example drawing (EX), its free sources, its outline (SN), the guide's
+ *  lines on it (OE) and the line drafts (DR), as the Views page reads and writes them. */
+export type ViewExample = ViewExampleDto_Serialize;
+export type ExampleSource = ExampleSourceDto_Serialize;
+export type Outline = OutlineDto;
+export type ExampleLine = ExampleLineDto_Serialize;
+export type LineDraft = LineDraftDto_Serialize;
+export type NewDraft = NewDraftDto_Deserialize;
+export type DraftPatch = DraftPatchDto_Deserialize;
+export type Confirmed = ConfirmedDto_Serialize;
 
 export async function viewExampleGet(viewId: number, containerId: number) { return unwrap(await commands.viewExampleGet(viewId, containerId)); }
 export async function viewExampleSources(itemType: string, viewId: number | null, containerId: number) { return unwrap(await commands.viewExampleSources(itemType, viewId, containerId)); }

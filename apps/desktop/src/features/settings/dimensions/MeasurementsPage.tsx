@@ -10,7 +10,7 @@ import {
   dimensionGuideDimensionsReorder, dimensionGuideSetDimensionAdd, dimensionGuideSetDimensionField, dimensionGuideSetLeaveOut,
   dimensionGuideSetRestore, type DimensionField, type DimensionGuide, type GuideSetView,
 } from '@/services/dimensionGuide';
-import { dimensionName, fieldChoices, type GuideDimension } from '../DimensionsSection';
+import { dimensionName, fieldChoices, type GuideDimension } from './words';
 import { drawnIn, inverseOf, inverseOfSet, type GuideChange, type GuideSetChange, type UndoPage, type UndoSetPage } from './guideUndo';
 
 function message(error: unknown): string {

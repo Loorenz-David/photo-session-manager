@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Level2, Level2Item } from '@/components/settings-kit';
 import { reads, useWindowQuery } from '@/lib/query';
-import { shotLabel } from '../ShotPicker';
+import { shotLabel } from './words';
 
 /** Where Dimensions is (SH.1): the item type, the sub-page and, on Views, the view. */
 export type DimensionsParams = { itemType: string; subPage: 'measurements' | 'views'; viewId: number | null };
@@ -10,6 +10,8 @@ export type DimensionsParams = { itemType: string; subPage: 'measurements' | 'vi
 export type DimensionsMove = Partial<DimensionsParams> & { newView?: boolean };
 
 export type DimensionsNavParams = DimensionsParams & {
+  /** The set the Dimensions pages edit (`null`, or absent: the Original): the Views rows are its views. */
+  setId?: number | null;
   /** The drawer asks for another item type, sub-page or view. */
   go: (move: DimensionsMove) => void;
   /** "‹ Settings": back to Level 1. */
@@ -28,38 +30,47 @@ export type DimensionsNav = {
 /**
  * Dimensions' Level 2 (book 08E VA-D5; master_plan_settings.md §5 SH.3, SH.6): the item type scope (the types with a
  * shooting template, in the template list's order), Measurements with its count, then the Views group: one row per
- * view of the type's guide ("Shot n · shot name") and "+ New view". The guide and its shots are read again at each
- * choice of a type (they follow the template); the page's own writes keep the kept guide current, so the count and
- * the rows follow them. Nothing is read while `enabled` is false (another category is shown).
+ * view of the guide being edited (the Original, or the chosen set's: GS.2), each with its shot ("Shot n · shot name"),
+ * "Detail of <view>" for a detail view or "No shot", then "+ New view" (the Views page's dialog; the view shown stays
+ * behind it). The guide and its shots are read again at each choice of a type (they follow the template); the pages'
+ * own writes keep the kept guide current, so the count and the rows follow them. Nothing is read while `enabled` is
+ * false (another category is shown).
  */
 export function useDimensionsNav(params: DimensionsNavParams, enabled: boolean): DimensionsNav {
   const { subPage, viewId, go, onBack } = params;
+  const setId = params.setId ?? null;
   const list = useWindowQuery({ ...reads.templates(), enabled });
   const types = useMemo(() => (list.data ?? []).map(summary => summary.item_type), [list.data]);
   const itemType = types.includes(params.itemType) ? params.itemType : types[0] ?? '';
   const typed = enabled && itemType !== '';
-  const guide = useWindowQuery({ ...reads.dimensionGuide(itemType), enabled: typed, staleTime: 0 }).data;
+  const original = useWindowQuery({ ...reads.dimensionGuide(itemType), enabled: typed, staleTime: 0 }).data;
+  const ofSet = useWindowQuery({ ...reads.dimensionSet(itemType, setId ?? 0), enabled: typed && setId !== null, staleTime: 0 }).data;
+  const guide = setId === null ? original : ofSet?.guide;
   const groups = useWindowQuery({ ...reads.dimensionShots(itemType), enabled: typed, staleTime: 0 }).data;
 
   const detail = useMemo<Level2>(() => {
-    const shots = (groups ?? []).flatMap(group => group.shots);
-    const shotOf = (containerId: number | null) => {
-      const shot = containerId === null ? undefined : shots.find(candidate => candidate.container_id === containerId);
+    const views = guide?.views ?? [];
+    const subOf = (view: (typeof views)[number]) => {
+      const root = view.detail_of === null ? undefined : views.find(candidate => candidate.id === view.detail_of);
+      if (root) return `Detail of ${root.name}`;
+      // A set's own numbering first (a set can replace a shot's photo and name).
+      const ordered = [...(groups ?? []).filter(group => group.set_id === setId), ...(groups ?? []).filter(group => group.set_id !== setId)];
+      const shot = view.container_id === null ? undefined : ordered.flatMap(group => group.shots).find(candidate => candidate.container_id === view.container_id);
       return shot ? shotLabel(shot) : 'No shot';
     };
     const items: Level2Item[] = [{
-      kind: 'link', id: 'measurements', label: 'Measurements', count: itemType === '' ? undefined : guide?.dimensions.length,
+      kind: 'link', id: 'measurements', label: 'Measurements', count: itemType === '' ? undefined : original?.dimensions.length,
       active: subPage === 'measurements', onSelect: () => go({ subPage: 'measurements', viewId: null }),
     }];
     if (itemType !== '') {
       items.push({ kind: 'group', label: 'Views' });
-      for (const view of guide?.views ?? []) {
+      for (const view of views) {
         items.push({
-          kind: 'rich', id: `view-${view.id}`, name: view.name, sub: shotOf(view.container_id),
+          kind: 'rich', id: `view-${view.id}`, name: view.name, sub: subOf(view),
           active: subPage === 'views' && viewId === view.id, onSelect: () => go({ subPage: 'views', viewId: view.id }),
         });
       }
-      items.push({ kind: 'add', label: '+ New view', onSelect: () => go({ subPage: 'views', viewId: null, newView: true }) });
+      items.push({ kind: 'add', label: '+ New view', onSelect: () => go({ subPage: 'views', newView: true }) });
     }
     return {
       title: 'Dimensions',
@@ -70,7 +81,7 @@ export function useDimensionsNav(params: DimensionsNavParams, enabled: boolean):
       },
       items,
     };
-  }, [go, groups, guide, itemType, onBack, subPage, types, viewId]);
+  }, [go, groups, guide, itemType, onBack, original, setId, subPage, types, viewId]);
 
   return { detail, itemType, ready: list.data !== undefined };
 }

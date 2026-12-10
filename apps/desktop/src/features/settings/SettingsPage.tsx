@@ -9,7 +9,7 @@ import { goTo } from '@/lib/routes';
 import { levelOne, levelTwo } from './categories';
 import { MeasurementsPage } from './dimensions/MeasurementsPage';
 import { useDimensionsNav, type DimensionsMove, type DimensionsParams } from './dimensions/useDimensionsNav';
-import { OldViewsPage } from './DimensionsSection';
+import { ViewsPage } from './dimensions/ViewsPage';
 import { LegacyPages } from './LegacyPages';
 import { SETTINGS_SECTION_EVENT, takeRequestedSection, type SettingsSection } from './SettingsNav';
 
@@ -17,8 +17,7 @@ export { DRAWINGS_KEY_REFUSED, STYLES_UNREADABLE } from './LegacyPages';
 
 /** Settings (ch12; book 08E VA-D2, SH): the app's header, then the Settings shell: the drawer of categories and the
  *  page slot. A category with a Level 2 (`levelTwo`) drills down in the drawer and shows its sub-page in the slot
- *  (Dimensions: Measurements, and the views editor until VA3b); the others show their old page (`LegacyPages`),
- *  unchanged. The category, the sub-page and its params live here (SH.1). The theme stays on the header toggle. */
+ *  (Dimensions: Measurements and the Views page); the others show their old page (`LegacyPages`), unchanged. The category, the sub-page and its params live here (SH.1). The theme stays on the header toggle. */
 export function SettingsPage() {
   const [section, setSection] = useState<SettingsSection>(() => takeRequestedSection() ?? 'capture-one');
   // SH.3: "‹ Settings" shows Level 1 again while the category's page stays in the slot; choosing a category drills in.
@@ -32,18 +31,20 @@ export function SettingsPage() {
   // CR30 (QC2, rule 7 "settings"): the settings are the window's kept answer; Settings opened again shows them at the
   // first render and reads nothing. `LegacyPages` reads the same kept answer for its form.
   const page = useWindowQuery(reads.settings());
-  // Dimensions (SH.1): its item type, sub-page and view; `setId` is the set Measurements shows (`null`: the Original;
-  // another item type starts at the Original); `newView` counts the drawer's "+ New view" clicks.
-  const [dimensions, setDimensions] = useState<DimensionsParams & { setId: number | null; newView: number }>({ itemType: '', subPage: 'measurements', viewId: null, setId: null, newView: 0 });
+  // Dimensions (SH.1): its item type, sub-page and view; `setId` is the set its pages edit (`null`: the Original;
+  // another item type starts at the Original); `newView`: the drawer's "+ New view" was clicked and the Views page has
+  // not opened its dialog yet.
+  const [dimensions, setDimensions] = useState<DimensionsParams & { setId: number | null; newView: boolean }>({ itemType: '', subPage: 'measurements', viewId: null, setId: null, newView: false });
   const go = useCallback((move: DimensionsMove) => setDimensions(current => {
     const { newView, ...params } = move;
     const setId = params.itemType !== undefined && params.itemType !== current.itemType ? null : current.setId;
-    return { ...current, ...params, setId, newView: current.newView + (newView ? 1 : 0) };
+    return { ...current, ...params, setId, newView: current.newView || Boolean(newView) };
   }), []);
+  const newViewOpened = useCallback(() => setDimensions(current => ({ ...current, newView: false })), []);
   const openSet = useCallback((setId: number | null) => setDimensions(current => ({ ...current, setId })), []);
   const back = useCallback(() => setAtLevelOne(true), []);
   const onDimensions = section === 'dimensions';
-  const dimensionsNav = useDimensionsNav({ itemType: dimensions.itemType, subPage: dimensions.subPage, viewId: dimensions.viewId, go, onBack: back }, onDimensions && Boolean(page.data));
+  const dimensionsNav = useDimensionsNav({ itemType: dimensions.itemType, subPage: dimensions.subPage, viewId: dimensions.viewId, setId: dimensions.setId, go, onBack: back }, onDimensions && Boolean(page.data));
 
   const header = <AppHeader title={<h1 className="health-title">Settings</h1>} escapeGoesBack>
     <ConversationsButton />
@@ -58,8 +59,8 @@ export function SettingsPage() {
     {/* The old pages stay mounted (their form and its leave guard); hidden while a redesigned page is shown. */}
     <div className="sk-legacy-slot" hidden={onDimensions}><LegacyPages section={section} /></div>
     {onDimensions && dimensionsNav.ready && (dimensions.subPage === 'views' && itemType !== ''
-      ? <div className="sk-legacy-page"><OldViewsPage itemType={itemType} viewId={dimensions.viewId} newView={dimensions.newView}
-        onView={viewId => go({ viewId })} onOpenTemplates={() => open('shooting-templates')} /></div>
+      ? <ViewsPage itemType={itemType} viewId={dimensions.viewId} setId={dimensions.setId} newView={dimensions.newView} onNewViewOpened={newViewOpened}
+        onView={viewId => go({ viewId })} onSet={openSet} onOpenTemplates={() => open('shooting-templates')} />
       : <MeasurementsPage itemType={itemType} setId={dimensions.setId} onSet={openSet} onOpenTemplates={() => open('shooting-templates')} />)}
   </SettingsShell>;
 }
