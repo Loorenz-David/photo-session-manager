@@ -1,50 +1,40 @@
 # Phase CR37_nothing_to_draw: A line with nothing to draw never blocks a drawing
 
-(Planning draft, 2026-12-10. The implementer rewrites it at the end of the phase.)
-
 ## What you can do now
-A dimension drawing no longer waits for a line it has nothing to draw.
+A drawing line whose measurement has no value on the piece no longer stops the drawing. Example: a stool with no Shelf height. That line is not drawn, no AI call is made for it, and the drawing never says "Needs points" because of it. The drawing reads To check and can be approved. For a sum line, one member with no value is enough.
 
-**Empty measurements don't count.** A line whose measurement has no value on the piece (the stool's Shelf height, for example) is not drawn, is not asked of the AI, and never turns the drawing into "Needs points". The stool's side view is drawn with its depth line, reads To check, and can be approved.
+When you type the value later, the line appears. A measured line, such as a width or a gap, is drawn at once with no AI cost. A line found by AI (a named spot, or one placed from the view's example) costs one small call for that piece. If the AI cannot find it, the drawing asks for points and asks for approval again.
 
-**A value that comes later.** When you type the missing value, the drawing catches up on its own. A line placed by its rule (outer edges, a gap) appears at once with no AI cost. A line that needs the AI to find its spot gets one AI run for that view. If the shop session is published, or automatic drawing is off, there is no call and the card asks for the points instead. If an approved drawing turns into Needs points this way, it asks for your approval again.
+A Needs points card whose missing line measures something **not required** now has a third button, **Not on this piece**. It leaves that line out of this piece's drawing only, with no AI cost. The card then says "Shelf height is left out · Show it again". The choice stays through Redraw, value changes and a new photo of the piece. It is reset when you change that line in the guide. **Show it again** puts the line back.
 
-**Not on this piece.** When a drawing asks for points on a line the piece simply does not have, its card now offers **Not on this piece** between Place points and Remove. One click leaves the line out of that piece's drawing. The card says "Shelf height is left out · Show it again", and the drawing can be approved. The choice is remembered for that piece through Redraw, new photos and value changes. It is forgotten only when you change the guide line itself. **Show it again** brings the line back.
-
-**Required measurements are never left out.** If the measurement is Required in the guide, the card offers no Not on this piece, and a line left out earlier comes back.
-
-**At the update.** In the first seconds after the app opens, each unpublished drawing that said Needs points is redone once with no AI call and no cost. One that was blocked only by an empty measurement becomes To check. Published sessions keep their drawings until they are redrawn for another reason.
+Drawings that were already stuck on Needs points in unpublished sessions are redone once when the app starts, with no AI call. Those that were blocked only by an empty measurement become To check. The shop still receives every measurement's value.
 
 ## Try it yourself
-On the work Mac, with its real data, on your side tables.
+On the work Mac, with its real data, on the side tables from the 10 December screenshots.
 1. Build and open the app:
    ```
    cd ~/Desktop/Developer/Photo-Session-Manager
    tools/release/release.sh --sdk <Sony SDK folder>
    ```
-2. Wait a few seconds, then open the stool's session (Side Tables, "side flat"). Its drawing, which said Needs points for Shelf height, now reads To check with only its depth line. Approve it. Settings → AI spending shows no new illustrator cost.
-3. Open a side table with a shelf whose Shelf height is not typed yet. Its drawing is To check without the shelf line. Type the shelf height. Within seconds the drawing shows the line, or asks for points if the AI could not find the shelf.
-4. On a card that asks for the shelf's points, press **Not on this piece**. The card says "Shelf height is left out · Show it again", reads To check and can be approved. Press Redraw: the line stays out.
+2. A few seconds after the app opens, open the stool's session (Side Tables, "side flat"). Its drawing used to say Needs points for Shelf height. It now reads To check with only its depth line, and you can approve it. Settings → AI spending shows no new illustrator cost.
+3. Open a side table that has a shelf but no Shelf height typed yet. Its drawing is To check, without the shelf line. Type the shelf height. Within seconds the drawing shows the line: one small AI call if the line is placed from the example, or a request for points if the shelf was not found.
+4. Open a piece whose Shelf height has a value but whose drawing could not find the shelf. The card shows **Place points**, **Not on this piece** and **Remove**. Press **Not on this piece**. The card says "Shelf height is left out · Show it again", reads To check and can be approved. Press **Redraw**: the line stays out.
 5. Press **Show it again**. The card asks for the shelf's points again.
-6. Settings → Dimensions → Side Tables: switch Shelf height to Required. Change a value on a piece where the shelf was left out: the drawing asks for the shelf again, and the card has no Not on this piece.
+6. Settings → Dimensions → Side Tables → Measurements: switch Shelf height to **Required**. On a piece where it was left out, change a value: the drawing asks for the shelf again. A Needs points card for a required line has no Not on this piece button.
 7. Publish a session whose shelf line was left out. The shop still receives its Shelf height value.
 
 ## Choices made for you
-- Lines placed by a rule (outer edges, gaps) are still worked out even when they have no value, at no cost, so they appear the moment the value is typed. Only lines that need the AI wait for it. Nothing to change here.
-- "Not on this piece" is kept when the piece gets a new photo. The book says it resets only when the guide line itself changes, so a new photo does not bring the line back. Say "forget left-out lines on a new photo" to change it.
-- Switching a measurement to Required doesn't erase a left-out choice, it just ignores it. If you switch Required off again without changing the line, the line is left out again. Say "erase the choice when Required is switched on" to change it.
-- The third button always leaves out the same line the card is asking about. If two lines are missing, the card asks about the next one after that. Nothing to change here.
-- A drawing asks for approval again only when it changes into Needs points. One that was already Needs points and stays so doesn't ask twice, and a redraw that ends To check keeps its approval as before. Nothing to change here.
-- The one-time redo at the update only touches drawings that said Needs points. No other drawing looks any different, so no other drawing is redone. Nothing to change here.
-- A published session's drawing that was blocked only by an empty measurement stays Needs points until it is redrawn (Redraw, or a value change). Its card names no missing line in the meantime. Say "redo published drawings too" to change it.
-- When the AI is asked for a line that got its value later, it is asked about every line of the view that still needs it, in one run, as before. Nothing to change here.
-- The buttons read Place points, Not on this piece, Remove: the main action first, the one that deletes last. Nothing to change here.
-- The example in Settings (Try on) still asks about every line, because it is not a piece. Nothing to change here.
-- A sum line with a missing member still says "Width + Extensions: Width has no value". That is a note, and it never blocks the drawing. Nothing to change here.
+- When a line has no value, an AI answer already found for it is still used to place it once the value comes back; only new AI calls are skipped. Say "forget old answers for an empty line" to change it.
+- If the saved "left out" list of a drawing is ever unreadable, the app treats it as empty, so the line is asked for again. Nothing to change here.
+- A drawing loses its approval only when its line turns into Needs points. That happens when a value comes back, when you press Show it again, or when an AI run finishes. A brand-new drawing has no approval to lose. Nothing to change here.
+- **Show it again** is greyed out while the drawings strip is busy, like the card's other buttons. Nothing to change here.
+- A left-out line stays left out when you take a new photo of the piece. It is reset only when you change that line in the guide. Say "reset left-out lines on a new photo" to change it.
 
 ## Not yet
-- "Not on this piece" is offered only when a drawing asks for points. A line that was drawn can't be left out from the card yet. Remove it from the guide, or switch its measurement off for the set.
-- The phone shows no drawings, so nothing changes there.
+- Settings is unchanged: the guide, the view's example drawing and Try on still ask for every line.
+- **Place points** still lists every line of the view, including one that is left out or has no value.
+- Drawings of published sessions that were stuck on Needs points stay as they are until something else redraws them, for example a value change or Redraw.
+- The phone still shows no drawings.
 
 ## Needs you
 Nothing.

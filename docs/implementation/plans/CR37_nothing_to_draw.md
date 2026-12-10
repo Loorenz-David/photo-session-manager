@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR37 — A line with nothing to draw never blocks a drawing (changelog E22; book `08D` §22 rules 1–3)
 
-**Tracker:** IMPLEMENTED (2026-12-10, opus, implement r1: U1 lines that count / no call / value later / Not on this piece + Show it again / approval asked again / one recompose (NV1–NV6), U2 card, commands, window, guide (NV7). 36 rows → 3 unit + 25 engine + 2 desktop + 6 UI tests (C9(a) also `id2_c29c`). Full gate green: Rust 4066 passed in 3 commands, clippy, fmt, typecheck, `npm test` 289 files / 2087 tests after the read guard's classification fix; one UI load flake (`p33_split_grid` C4(d)) passed alone. Checkpoints `579988f4`, `ac909171` + the closing commit.)
+**Tracker:** APPROVED (2026-12-10, opus: review r1 APPROVED_WITH_NOTES; perimeter = the 3 checkpoints' declared paths (`579988f4`, `ac909171`, `ef6d0e88`; `readGuard.ts` a declared deviation); Review-mode commands all green (place lib 5, engine cr37_/va5a_/cr36_ 66, suite illustrator 128, workspace UI 38 files / 254); all 36 rows have a boundary test that fails on a wrong outcome; Review-mode reading checks hold; H1–H8 hold; 4 notes in `backlog_corrections/CR37_nothing_to_draw.md`.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of each plan named there: CR36 in `master_plan_corrections.md`'s track, VA5b in
@@ -376,3 +376,41 @@ again" line (`LeftOutLines`) on the card and in the large view's notes; the four
 5. The U1 checkpoint was made by an earlier session of this run; this session checked it against NV1–NV6, finished U2
    and ran the closing gate.
 
+
+### Review r1 (2026-12-10, opus) — APPROVED_WITH_NOTES
+**Perimeter.** `git show --stat` of `579988f4` (U1, 10 paths), `ac909171` (U2, 16 paths), `ef6d0e88` (closing, 5 paths)
+= the handoff's declared files; the one path outside the plan (`apps/desktop/src/lib/query/readGuard.ts`, the CR30 read
+guard's write class) is a declared deviation the guard requires. `store.rs` (`put_illustration`), `core/src/mechanisms/
+illustrations.rs` and `services/publish.rs` unchanged (book §22 rule 3).
+**Checks (Review mode, once, tree `dfa97dee` clean).** `cargo test -p psm-research --lib illustrator::place` 5 passed ·
+`cargo test -p psm-research --test engine -- cr37_ va5a_ cr36_` 66 passed · `cargo test -p psm-testkit --test suite --
+illustrator::` 128 passed · `npx vitest run src/features/workspace` 38 files / 254 passed. The implementer's full-suite
+stamp (4066 Rust, clippy, fmt, typecheck, `npm test` 2087) stands.
+**Verified correct (by reading).**
+- NV1: `has_value` = every key of `line_keys` in the snapshot (a sum: every member); `counts` = value and no applying
+  mark; `compose_view` decides state, reason and "unknown unit" from `counted_placed` only and draws `counted` only;
+  geometry and values snapshot over every line as before. `asked_line` follows NV1 (f)'s order; the reason uses
+  `dimension_name` on a guide whose labels `recomposed` / the run's `go` fill from the fields.
+- NV2: every session caller asks counted lines only — `go` (`needed_spots`, `parts_questions` over `counted`; the
+  example lines retained only when no mark applies and the line has a value), `redraw_lines`' `unanswered` (changed
+  examples ∩ counted, `needed_spots` / `parts_questions` over counted). `redraw_values`' `lines_for` and Place points'
+  `lines_for` are placement, not asking. Try on (`setup.rs`) is the one caller that passes an empty mark set.
+- Every `compose_view` caller passes the row's marks (run result: kept marks; `recomposed`: stored; the two actions:
+  the changed object; Try on: empty). Every composed-WebP write writes `not_on_piece` with `kept_not_on_piece` in the same
+  transaction (run result beside `lines_snapshot`; `store_redrawn`). `put_illustration`'s column list does not name it.
+- NV3: newly counted call line = counts now, no value in the stored snapshot, stored entry not placed, no human points,
+  a spots line with a named spot or an `example::lines_for` line; `may_queue` → one `place` run and `continue`, else
+  recomposed now with `withheld` when auto is on. NV5: approval false on a transition into `needs_points` in
+  `redraw_values`, Show it again and a `place` run's result; Not on this piece keeps it.
+- NV4: storage, `applies` (entry equal and not required, a sum: no member required), the action's refusals and
+  `NotFound` order, keep through every recompose and a new photo, reset at the first composition after the line changes.
+- NV6: `layout_outdated` = `v < 1 || (v < 2 && needs_points)`; ES4's guards unchanged; written version 2 makes it once.
+- NV7: card `unplaced` over counted lines and the stored geometry; `offer_not_on_piece` only on `needs_points` with a
+  not-required asked line; `left_out` the applying marks in line order; DTO fields absent when empty; commands thin
+  (H8); bindings; `actionsOf` and `LeftOutLines` on the card and in the large view.
+- Every row C1(a)–C11(b) has its test at the row's boundary and each test fails on a wrong outcome of the row (handoff
+  map checked test by test). H1–H8 hold (no publish change; no core table; commands thin).
+**Assumptions** (handoff 1–5): none contradicts book §22 or NV; reported to the owner in the narrative.
+**Notes** (`backlog_corrections/CR37_nothing_to_draw.md`, non-blocking): the run's result reads the marks before its
+write transaction; four rows have a sub-outcome their test does not assert; the bindings test pins generated text; plans
+adding a service export should name `readGuard.ts`.
