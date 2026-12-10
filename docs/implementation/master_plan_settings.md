@@ -720,3 +720,6 @@ test; its first live answers come from the VA4b try-out (logged, `view_setup.ask
   drawing back onto its edge", VA4a narrative). VA4a notes on `thinking` after a quit, By hand during a turn, the turn
   number, the `calls=1` log line and C6(b)'s snap test → VA4b "Carried from VA4a"; `setup_render`'s copied loop →
   VA5a at its next touch; `GuideDraftsChanged` is emitted twice per turn (VA4b's tests must not count on one).
+- **v8 (2026-12-10, orchestrator, after VA4b review r1).** A failed or interrupted turn's reason on the card, and a
+  `thinking` draft freed on the command's `Err` → VA5a "Carried from VA4b". Process (§3): the closing gate's
+  `cargo test --workspace` may be run per crate when one command exceeds 10 minutes; the handoff lists each run.

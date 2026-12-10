@@ -151,6 +151,13 @@ None beyond U1's.
 `cd apps/desktop && npm run build && cd ../.. && cargo test -p psm-desktop export_bindings` ·
 `cd apps/desktop && npx vitest run src/lib/query` · `npm run typecheck`
 
+## Carried from VA4b review (master plan v8)
+1. **A failed turn says so:** an `unplaced` line whose last turn failed shows `draft.reason` in the card (not "I can't
+   tell what this line measures"); test.
+2. **`thinking` freed on error:** in `commands/view_setup.rs`, when a turn's `finish` returns `Err`, the draft is set
+   `unplaced` with the reason (no wait for the next start); test.
+3. Also from VA4a (v7): `setup_render` and `example_render` share one published-line loop.
+
 ## Closing gate (once, after the last unit; master_plan_settings.md §8)
 One command after the other, never in the background, never piped into `head`: `cd apps/desktop && npm run build` ·
 `cargo test --workspace` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo fmt --all -- --check` ·
