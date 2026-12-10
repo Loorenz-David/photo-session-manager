@@ -5,12 +5,14 @@ use std::path::PathBuf;
 use super::place;
 use image::{ImageEncoder, imageops::FilterType};
 use psm_core::domain::dimension_guide::{
-    DimensionGuide, GapPick, GuideLineSpec, LinePlacement, LineRule, LineSide, SetupEnd, SetupEnds,
+    DimensionGuide, DraftKind, DraftQuestion, DraftState, DraftTurn, DraftTurnKind, GapPick,
+    GuideLineSpec, LineDraft, LinePlacement, LineRule, LineSide, SetupEnd, SetupEnds,
 };
 use psm_core::ports::store::Store;
 use psm_core::{
     Error, Result,
     domain::dimension_guide::{ExampleSource, ExampleState, ViewExample},
+    events::AppEvent,
 };
 use psm_illustrate::{
     clear::clear_white,
@@ -31,6 +33,235 @@ pub struct ExampleOutline {
     pub width: u32,
     pub height: u32,
     pub rows: Vec<Vec<[u32; 2]>>,
+}
+
+/// SN.2–SN.5: the same independent edge search used by the Views canvas.
+pub fn snap_end(point: (f64, f64), outline: &ExampleOutline, radius: f64, alt: bool) -> (f64, f64) {
+    let opaque = |x: u32, y: u32| -> bool {
+        outline
+            .rows
+            .get(y as usize)
+            .is_some_and(|runs| runs.iter().any(|r| r[0] <= x && x <= r[1]))
+    };
+    let nearest = |value: f64, candidates: Vec<u32>| -> f64 {
+        candidates
+            .into_iter()
+            .filter(|c| (*c as f64 - value).abs() <= radius)
+            .min_by(|a, b| {
+                (value - *a as f64)
+                    .abs()
+                    .total_cmp(&(value - *b as f64).abs())
+                    .then(a.cmp(b))
+            })
+            .map(f64::from)
+            .unwrap_or(value)
+    };
+    let (mut x, mut y) = point;
+    if !alt {
+        let row = point.1.round() as usize;
+        let xs = outline
+            .rows
+            .get(row)
+            .into_iter()
+            .flatten()
+            .flat_map(|r| [r[0], r[1]])
+            .collect();
+        x = nearest(point.0, xs);
+        let col = point.0.round() as u32;
+        let mut ys = Vec::new();
+        let mut first = true;
+        for row in 0..outline.height {
+            if opaque(col, row) {
+                if first {
+                    ys.push(row);
+                    first = false;
+                }
+                if row + 1 == outline.height || !opaque(col, row + 1) {
+                    ys.push(row);
+                }
+            }
+        }
+        ys.push(outline.height.saturating_sub(1));
+        y = nearest(point.1, ys);
+    }
+    (x / f64::from(outline.width), y / f64::from(outline.height))
+}
+
+pub fn setup_schema() -> serde_json::Value {
+    fn object(properties: serde_json::Value) -> serde_json::Value {
+        let required = properties
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>();
+        json!({"type":"object","properties":properties,"required":required,"additionalProperties":false})
+    }
+    let string = json!({"type":"string"});
+    let nullable_string = json!({"type":["string","null"]});
+    let point = object(json!({"x":{"type":"number"},"y":{"type":"number"},"words":string}));
+    json!({
+        "type":"object","additionalProperties":false,
+        "required":["state","field","sum","kind","mode","ends","sentence","question","add_field","part"],
+        "properties":{
+            "state":{"type":"string","enum":["proposed","question","unplaced"]},
+            "field":nullable_string,"sum":{"type":"array","items":string},
+            "kind":{"type":"string","enum":["single","repeat","sum"]},
+            "mode":{"type":"string","enum":["across","outside"]},
+            "ends":object(json!({"a":point,"b":point})),"sentence":string,
+            "question":{"anyOf":[object(json!({"text":string,"choices":{"type":"array","items":string}})),{"type":"null"}]},
+            "add_field":nullable_string,"part":nullable_string
+        }
+    })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AssistantStatus {
+    pub available: bool,
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetupAnswer {
+    pub state: String,
+    pub field: Option<String>,
+    pub sum: Vec<String>,
+    pub kind: String,
+    pub mode: String,
+    pub ends: SetupEnds,
+    pub sentence: String,
+    pub question: Option<DraftQuestion>,
+    pub add_field: Option<String>,
+    pub part: Option<String>,
+}
+
+/// SC.3: validate the entire structured answer before replacing any part of the draft.
+pub fn accept_answer(
+    draft: &LineDraft,
+    answer: SetupAnswer,
+    guide: &DimensionGuide,
+    eligible: &[psm_core::domain::dimension_guide::EligibleDimensionField],
+    outline: &ExampleOutline,
+    now: i64,
+) -> Option<LineDraft> {
+    let dimension = |key: &str| guide.dimensions.iter().find(|d| d.attribute_key == key);
+    let field = answer.field.as_deref().map(dimension).transpose_option()?;
+    let sum = answer
+        .sum
+        .iter()
+        .map(|key| dimension(key).map(|d| d.id))
+        .collect::<Option<Vec<_>>>()?;
+    let kind = match answer.kind.as_str() {
+        "single" => DraftKind::Single,
+        "repeat" => DraftKind::Repeat,
+        "sum" if sum.len() >= 2 => DraftKind::Sum,
+        _ => return None,
+    };
+    if kind == DraftKind::Repeat
+        && !eligible.iter().any(|e| {
+            Some(e.key.as_str()) == answer.field.as_deref()
+                && e.core_type == psm_core::domain::attribute::CoreType::DecimalList
+        })
+    {
+        return None;
+    }
+    let placement = match answer.mode.as_str() {
+        "across" => LinePlacement::Across,
+        "outside" => LinePlacement::Outside,
+        _ => return None,
+    };
+    let state = match answer.state.as_str() {
+        "proposed" if field.is_some() || !sum.is_empty() => DraftState::Proposed,
+        "question"
+            if answer
+                .question
+                .as_ref()
+                .is_some_and(|q| (2..=3).contains(&q.choices.len()) && !q.text.is_empty()) =>
+        {
+            DraftState::Question
+        }
+        "unplaced" => DraftState::Unplaced,
+        _ => return None,
+    };
+    if answer.add_field.as_ref().is_some_and(|key| {
+        !eligible
+            .iter()
+            .any(|e| &e.key == key && dimension(key).is_none())
+    }) {
+        return None;
+    }
+    if answer.add_field.is_some() && state != DraftState::Question {
+        return None;
+    }
+    let valid_end = |e: &SetupEnd| {
+        e.x.is_finite()
+            && e.y.is_finite()
+            && (0.0..=1.0).contains(&e.x)
+            && (0.0..=1.0).contains(&e.y)
+    };
+    if !valid_end(&answer.ends.a) || !valid_end(&answer.ends.b) {
+        return None;
+    }
+    let snap = |mut e: SetupEnd| {
+        (e.x, e.y) = snap_end(
+            (
+                e.x * f64::from(outline.width),
+                e.y * f64::from(outline.height),
+            ),
+            outline,
+            9.0,
+            false,
+        );
+        e
+    };
+    let mut next = draft.clone();
+    next.state = state;
+    next.dimension_id = field.map(|d| d.id);
+    next.sum_of = sum;
+    next.kind = kind;
+    next.placement = placement;
+    next.a = snap(answer.ends.a);
+    next.b = snap(answer.ends.b);
+    next.sentence = Some(answer.sentence.clone());
+    next.question = answer.question.map(|mut q| {
+        if let Some(key) = &answer.add_field {
+            let name = eligible
+                .iter()
+                .find(|e| &e.key == key)
+                .unwrap()
+                .label
+                .clone();
+            q.choices = vec![format!("Add {name}"), "Pick another measurement".into()];
+        }
+        q
+    });
+    next.add_field = answer.add_field;
+    next.part = answer.part;
+    next.reason = None;
+    next.history.push(DraftTurn {
+        kind: if state == DraftState::Question {
+            DraftTurnKind::Question
+        } else {
+            DraftTurnKind::Proposal
+        },
+        text: answer.sentence,
+        at: now,
+    });
+    Some(next)
+}
+
+trait OptionTranspose<T> {
+    fn transpose_option(self) -> Option<Option<T>>;
+}
+impl<T> OptionTranspose<T> for Option<Option<T>> {
+    fn transpose_option(self) -> Option<Option<T>> {
+        match self {
+            Some(Some(v)) => Some(Some(v)),
+            Some(None) => None,
+            None => Some(None),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1014,5 +1245,178 @@ impl ResearchService {
         tracing::info!(target: super::LOG, "view_setup.example view={} shot={} source={} state=ready calls=0",
             view_id,container_id,if source.kind==ExampleSource::Piece {"piece"} else {"reference"});
         Ok(row)
+    }
+}
+
+impl ResearchService {
+    pub fn assistant_status(&self) -> Result<AssistantStatus> {
+        let reason = if !self.key_set(MODEL_ACCOUNT) {
+            Some("no_key")
+        } else if self.day_limit_reached(&self.settings())? {
+            Some("day_limit")
+        } else if self.gateway.offline() {
+            Some("offline")
+        } else {
+            None
+        };
+        Ok(AssistantStatus {
+            available: reason.is_none(),
+            reason: reason.map(str::to_owned),
+        })
+    }
+
+    pub fn setup_begin(&self, draft_id: i64) -> Result<LineDraft> {
+        let mut draft = self
+            .store
+            .guide_draft_get(draft_id)?
+            .ok_or_else(|| Error::NotFound("draft".into()))?;
+        if draft.state == DraftState::Thinking {
+            return Err(Error::InvalidValue(
+                "this line is not waiting for the assistant".into(),
+            ));
+        }
+        let status = self.assistant_status()?;
+        if !status.available {
+            draft.state = DraftState::Unplaced;
+            draft.reason = status.reason;
+        } else {
+            draft.state = DraftState::Thinking;
+            draft.reason = None;
+        }
+        self.store.guide_draft_put(&draft)
+    }
+
+    fn setup_failed(&self, mut draft: LineDraft, reason: String) -> Result<LineDraft> {
+        draft.state = DraftState::Unplaced;
+        draft.reason = Some(reason);
+        let draft = self.store.guide_draft_put(&draft)?;
+        self.events.emit(AppEvent::GuideDraftsChanged {
+            view_id: draft.view_id,
+        });
+        Ok(draft)
+    }
+
+    pub fn setup_finish(&self, draft_id: i64) -> Result<LineDraft> {
+        let draft = self
+            .store
+            .guide_draft_get(draft_id)?
+            .ok_or_else(|| Error::NotFound("draft".into()))?;
+        if draft.state != DraftState::Thinking {
+            return Err(Error::InvalidValue(
+                "this line is not waiting for the assistant".into(),
+            ));
+        }
+        let run_id = self.setup_run()?;
+        let result = (|| -> Result<LineDraft> {
+            let guide = self.example_guide(draft.view_id, draft.set_id)?;
+            let service = psm_core::services::dimension_guide::DimensionGuideService::new(
+                self.store.as_ref(),
+            );
+            let eligible = service.fields()?;
+            let outline = self
+                .example_view_mask(draft.view_id, draft.set_id)?
+                .map(|mask| outline_of(&mask))
+                .ok_or_else(|| Error::NotFound("ready example".into()))?;
+            let samples = self.sample_values(&guide.item_type)?;
+            let measurements = guide.dimensions.iter().map(|d| {
+                let field = eligible.iter().find(|f| f.key == d.attribute_key);
+                json!({"key":d.attribute_key,"name":d.label.as_ref().unwrap_or(&field.map(|f| f.label.clone()).unwrap_or_default()),
+                    "hint":d.hint,"list":field.is_some_and(|f| f.core_type == psm_core::domain::attribute::CoreType::DecimalList),
+                    "sample":samples.get(&d.attribute_key).and_then(|v| v.get("value")).and_then(|v| v.as_str()).or_else(|| samples.get(&d.attribute_key).and_then(|v| v.as_str()))})
+            }).collect::<Vec<_>>();
+            let lines = self
+                .lines_on_example(draft.view_id, draft.set_id)?
+                .into_iter()
+                .map(|l| {
+                    json!({"name":l.name,"a_words":l.ends.as_ref().and_then(|e| e.a.words.clone()),
+                    "b_words":l.ends.as_ref().and_then(|e| e.b.words.clone())})
+                })
+                .collect::<Vec<_>>();
+            let shop_fields = eligible
+                .iter()
+                .filter(|f| !guide.dimensions.iter().any(|d| d.attribute_key == f.key))
+                .map(|f| json!({"key":f.key,"name":f.label}))
+                .collect::<Vec<_>>();
+            let input = json!({"type":guide.item_type,"measurements":measurements,"lines":lines,
+                "drawn":{"a":{"x":draft.a.x,"y":draft.a.y},"b":{"x":draft.b.x,"y":draft.b.y}},
+                "history":draft.history,"shop_fields":shop_fields});
+            let render = self.example_render(draft.view_id, draft.set_id, draft.line_id)?;
+            let mut image = image::open(render).map_err(data)?.to_rgba8();
+            // The draft is shown in ink over the confirmed example. It has no guide line yet.
+            let (ax, ay) = (
+                draft.a.x * f64::from(image.width()),
+                draft.a.y * f64::from(image.height()),
+            );
+            let (bx, by) = (
+                draft.b.x * f64::from(image.width()),
+                draft.b.y * f64::from(image.height()),
+            );
+            let steps = (ax - bx).abs().max((ay - by).abs()).ceil() as u32;
+            for i in 0..=steps.max(1) {
+                let t = f64::from(i) / f64::from(steps.max(1));
+                let x = (ax + (bx - ax) * t).round() as i64;
+                let y = (ay + (by - ay) * t).round() as i64;
+                if x >= 0 && y >= 0 && x < i64::from(image.width()) && y < i64::from(image.height())
+                {
+                    image.put_pixel(x as u32, y as u32, image::Rgba([209, 54, 46, 255]));
+                }
+            }
+            let drawing = DrawingImage::on_white(&self.files, &image, 1024, 88)?;
+            let config = ResearchConfig::from_settings(&self.settings(), &ShopFacts::default())
+                .with_illustrator(self.illustrator_settings());
+            let model = config.stage(Stage::Setup);
+            let unit = format!(
+                "setup:{}:{}",
+                draft_id,
+                draft
+                    .history
+                    .iter()
+                    .filter(|h| h.kind == DraftTurnKind::Answer)
+                    .count()
+                    + 1
+            );
+            let called = self.gateway.call(run_id, Stage::Setup, &unit, CallRequest::Model(ModelRequest {
+                stage: Stage::Setup, unit_key: unit.clone(), model: model.model, effort: model.effort,
+                language: config.language, instructions: "Identify the drawn measurement line. Give one proposal, one question, or say you cannot tell. Use only the supplied fields and answer the strict schema.".into(),
+                input, images: vec![], drawings: vec![drawing.sha256().into()], listing_images: vec![],
+            }))?;
+            let answer = match called.outcome {
+                GatewayOutcome::Answered(Answer::Model(reply)) => {
+                    serde_json::from_value::<SetupAnswer>(reply.output).ok()
+                }
+                other => return Err(data(style_refusal(other))),
+            };
+            accept_answer(
+                &draft,
+                answer.ok_or_else(|| data("The assistant's answer could not be used"))?,
+                &guide,
+                &eligible,
+                &outline,
+                self.clock.now_ms(),
+            )
+            .ok_or_else(|| data("The assistant's answer could not be used"))
+        })();
+        let result = match result {
+            Ok(next) => {
+                let next = self.store.guide_draft_put(&next)?;
+                self.events.emit(AppEvent::GuideDraftsChanged {
+                    view_id: next.view_id,
+                });
+                next
+            }
+            Err(error) => self.setup_failed(draft, reason_text(&error))?,
+        };
+        self.store.research_transaction(|tx| {
+            store::set_run_state(
+                tx.conn(),
+                run_id,
+                RunState::Finished,
+                None,
+                Some(self.clock.now_ms()),
+            )
+        })?;
+        tracing::info!(target: super::LOG, "view_setup.asked draft={} state={} calls=1", result.id,
+            match result.state { DraftState::Proposed => "proposed", DraftState::Question => "question", _ => "unplaced" });
+        Ok(result)
     }
 }

@@ -188,12 +188,26 @@ impl Default for TextModel {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct IllustratorModels {
     pub style: ImageModel,
     pub check: TextModel,
     pub spots: TextModel,
+    pub setup: TextModel,
+}
+impl Default for IllustratorModels {
+    fn default() -> Self {
+        Self {
+            style: ImageModel::default(),
+            check: TextModel::default(),
+            spots: TextModel::default(),
+            setup: TextModel {
+                model: "gpt-6.1-terra".into(),
+                effort: "medium".into(),
+            },
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
