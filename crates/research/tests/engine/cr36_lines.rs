@@ -524,7 +524,7 @@ mod recompose {
             "{log}"
         );
         assert_eq!(layout_version(&s), Some(place::LAYOUT_VERSION));
-        assert!(place::LAYOUT_VERSION >= 1);
+        const { assert!(place::LAYOUT_VERSION >= 1) };
     }
 
     #[test]

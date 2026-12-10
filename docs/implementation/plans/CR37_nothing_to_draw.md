@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR37 — A line with nothing to draw never blocks a drawing (changelog E22; book `08D` §22 rules 1–3)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-10, opus, implement r1: U1 lines that count / no call / value later / Not on this piece + Show it again / approval asked again / one recompose (NV1–NV6), U2 card, commands, window, guide (NV7). 36 rows → 3 unit + 25 engine + 2 desktop + 6 UI tests (C9(a) also `id2_c29c`). Full gate green: Rust 4066 passed in 3 commands, clippy, fmt, typecheck, `npm test` 289 files / 2087 tests after the read guard's classification fix; one UI load flake (`p33_split_grid` C4(d)) passed alone. Checkpoints `579988f4`, `ac909171` + the closing commit.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of each plan named there: CR36 in `master_plan_corrections.md`'s track, VA5b in
@@ -336,3 +336,43 @@ On the work Mac, with its real data, on the owner's side tables.
 6. Publish a session whose shelf line was left out: the shop still receives its Shelf height value.
 
 ## Review log
+
+### Implement r1 (2026-12-10, Claude Opus)
+
+**Built.** U1 (`579988f4`): `place::{line_entry, has_value, line_required, counts, counted_lines, asked_line,
+layout_outdated, stored_not_on_piece, store_not_on_piece, kept_not_on_piece, not_on_piece_lines}`; `compose_view` takes
+the marks, decides state, reason and "unknown unit" from counted lines only and draws only counted lines (geometry and
+values snapshot of every line as before); `LAYOUT_VERSION` 2; `illustrations.not_on_piece` (ensure step). `run.rs`:
+`go` asks only counted lines (spots names, parts questions, example lines); `result` composes with the marks, writes
+`kept_not_on_piece` beside `lines_snapshot`, and a `place` run that turns a drawing into `needs_points` stores
+`approved` false. `actions.rs`: `recomposed` reads the marks and fills missing labels from the fields; `store_redrawn`
+writes `kept_not_on_piece`; `redraw_lines`' `unanswered` over counted lines; `redraw_values`' newly counted call lines
+(queue one `place` run with `may_queue`, else recompose now, `withheld` when auto is on) and the approval transition;
+`redraw_shape` uses `layout_outdated`; `illustration_not_on_piece` / `illustration_show_again`. Try on passes no marks.
+U2 (`ac909171`): `CardLine`, the card's `unplaced` over counted lines, `offer_not_on_piece`, `left_out`;
+`IllustratorApi::{not_on_piece, show_again}`; the two commands, DTO fields (absent when empty), bindings;
+`illustrationNotOnPiece` / `illustrationShowAgain`; the card's third button and the "<name> is left out · Show it
+again" line (`LeftOutLines`) on the card and in the large view's notes; the four guide files.
+
+**Assumptions.**
+1. Example answers of a line that does not count are still used to **place** it (`redraw_lines` reads the latest
+   example answers of every example line, as before CR37) and a changed example line's old answer is dropped whatever
+   its value; only the decision to **ask** (`unanswered`) looks at counted lines (NV1 (e) "placement is unchanged",
+   NV2 (a)). The U1 checkpoint had filtered the answers themselves to counted lines; corrected in U2's commit.
+2. A `not_on_piece` text that does not parse reads as `{}` (no mark applies), as a row from before does.
+3. NV5 in the run's result applies when there was a previous row whose state was not `needs_points`; a first draw has
+   no approval to keep.
+4. The left-out line's "Show it again" is disabled while the strip is busy, as the card's other buttons are.
+5. The handoff's actor is `opus` (this session ran on Claude Opus), not the template's `codex`.
+
+**Deviations.**
+1. `apps/desktop/src/lib/query/readGuard.ts` (outside the plan's perimeter): the CR30 read guard requires every service
+   export to be classified; `illustrationNotOnPiece` and `illustrationShowAgain` were added to the write class.
+2. `cr36_lines.rs` ~527: the declared contract assertion is written `const { assert!(place::LAYOUT_VERSION >= 1) }`
+   (clippy `assertions_on_constants` refuses a runtime `assert!` on a constant).
+3. C9(a)'s bindings half is a new inline test `cr37_c9a_bindings_invoke_the_two_commands` in
+   `commands/illustrations.rs` (the command table half is `id2_c29c`).
+4. `recomposed_with_marks` carries `#[allow(clippy::too_many_arguments)]`, as `compose_view` does.
+5. The U1 checkpoint was made by an earlier session of this run; this session checked it against NV1–NV6, finished U2
+   and ran the closing gate.
+

@@ -73,7 +73,7 @@ export const CLASSES: ClassTable = {
     'runExport', 'openExportFolder',
     'historyUndo', 'historyRedo', 'editMenuSet',
     'illustrationApprove', 'illustrationUnapprove', 'illustrationRemove', 'illustrationDraw', 'illustrationRedraw', 'illustrationCancel',
-    'illustrationCancelSource', 'illustrationUseOther', 'illustrationPointsSet', 'illustrationPointsReset', 'illustrationSendBack',
+    'illustrationCancelSource', 'illustrationUseOther', 'illustrationPointsSet', 'illustrationPointsReset', 'illustrationNotOnPiece', 'illustrationShowAgain', 'illustrationSendBack',
     'illustrationTapPiece', 'illustrationKeepAsGuide', 'illustratorExampleAdd', 'pickStyleExample', 'illustratorSettingsSave',
     'createItem', 'setItemType', 'refreshItem', 'adoptItem',
     'labelsSelectAll', 'labelsOpen', 'labelsGenerate', 'labelsPartial', 'labelsDownload',

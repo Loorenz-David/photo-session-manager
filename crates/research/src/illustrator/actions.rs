@@ -269,6 +269,7 @@ impl ResearchService {
         self.recomposed_with_marks(row, guide, lines, drawing, cleared, placed, &marks)
     }
 
+    #[allow(clippy::too_many_arguments)] // NV4: the marks are passed when an action changes them.
     fn recomposed_with_marks(
         &self,
         row: &Illustration,
