@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR39 — A line can stand beside the part it measures (changelog E23; book `08D` §23 rules 1–5)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-10, codex (run on Claude Opus 5.5): U1 `c5dc7588`, U2 `7f45c220`, U3 `98ba5e6e` + closing commit; all 46 rows have a boundary test; closing gate in the handoff `handoffs/implementer/handoff_CR39_beside_the_part_implement_r1.md`.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/CR38_set_view_examples.md`: APPROVED on branch `feature/settings-kit`.)
@@ -359,3 +359,29 @@ On the work Mac, with its real data, on the owner's seating benches.
 6. Switch the Height back to Right: unpublished drawings return to the right side, with no cost.
 
 ## Review log
+
+### 2026-12-10 — implement r1 (codex runner slot, run on Claude Opus 5.5)
+**Built.** U1: `GuideLineSpec.beside` (serialized only when true) with its two refusals and `is_beside`; the engine's
+`LineSpec.{beside, moved}` and `other_side`; `place::{DEAD_ZONE_TENTHS, reach, landed_side, land}`; `place_lines`
+lands a Beside line (extent by reach first, others from their ends); `geometry_json` writes `"side"` for a Beside line,
+`placements_from` / `settled_placements` read it; `stacked_rows`' second pass for moved lines. U2: `place::side_free`;
+`changed_examples` and `redraw_lines(…, published)`'s skip of a pure switch on a published view (`trigger.rs` passes
+`published`); `ExampleLine.side`, `lines_on_example` lands a Beside extent line by reach, `published_drawn` (now `pub`)
+draws the landed side, Try on through `place_lines`. U3: the setup schema's required `beside`, `SETUP_INSTRUCTION`
+(§6 v25), `accept_answer` (Outside only); `beside` on `LineDraft`, `NewDraft`, `DraftPatch`, `DraftProposal`, the
+`dimension_line_drafts.beside` ensure column, `draft_update`, `draft_confirm` (dropped for Across / Aligned), research
+`line_move` keeps it; the three DTOs (`NewDraftDto.beside` serde default false) and regenerated bindings; the line card's
+third Side option `Beside the part` with `besideHint(side)`, `setSide` / `setPlacement` patches; the guide rows.
+**Assumptions.** (1) A draft sent from the window carries `beside` only when it is on (`NewDraftDto.beside` is optional,
+default false), so the window's existing draft payloads are unchanged. (2) The Side control keeps showing for an Aligned
+Outside line (options without Beside) and for every proposal (an Across proposal: its two sides only), as before CR39.
+(3) The example drawings of C8(b)/C9 are written as a `ready` `dimension_view_examples` row over a PNG of the fixture
+mask (no style call), the stored-row form `va5a` uses. (4) C6(c): the va5a Leg gap line is first made Outside (side
+Top) before drawing, because Beside on an Across line is refused (BE1 (b)); the row then checks Beside on, Beside off
+and a fixed side change Top → Bottom (row 5, free). (5) C12(c) renders the Views page on the set's view (`viewId 6`,
+`setId 7`) directly, as `va3b_c18b` does, instead of choosing the set through Settings. (6) C10(d)'s second line is
+Floor clearance (added to the guide for the row) since a view holds one line per measurement.
+**Deviations.** `guide_draft_put` / `guide_draft_get` are implemented in `crates/infra/src/sqlite/guide.rs`
+(`DRAFT_JSON`, `draft_put`), not `store.rs` (the store only forwards). `va4a_setup_call.rs`'s `answer`, `fixture`,
+`run` and `LEG` are made `pub(crate)` so C10 uses the va4a harness (no assertion changed).
+

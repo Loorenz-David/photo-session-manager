@@ -1544,11 +1544,23 @@ impl ResearchService {
                 .with_illustrator(self.illustrator_settings());
             let model = config.stage(Stage::Setup);
             let unit = format!("setup:{}:{}", draft_id, turn_number(&draft));
-            let called = self.gateway.call(run_id, Stage::Setup, &unit, CallRequest::Model(ModelRequest {
-                stage: Stage::Setup, unit_key: unit.clone(), model: model.model, effort: model.effort,
-                language: config.language, instructions: SETUP_INSTRUCTION.into(),
-                input, images: vec![], drawings: vec![drawing.sha256().into()], listing_images: vec![],
-            }))?;
+            let called = self.gateway.call(
+                run_id,
+                Stage::Setup,
+                &unit,
+                CallRequest::Model(ModelRequest {
+                    stage: Stage::Setup,
+                    unit_key: unit.clone(),
+                    model: model.model,
+                    effort: model.effort,
+                    language: config.language,
+                    instructions: SETUP_INSTRUCTION.into(),
+                    input,
+                    images: vec![],
+                    drawings: vec![drawing.sha256().into()],
+                    listing_images: vec![],
+                }),
+            )?;
             let answer = match called.outcome {
                 GatewayOutcome::Answered(Answer::Model(reply)) => {
                     serde_json::from_value::<SetupAnswer>(reply.output).ok()

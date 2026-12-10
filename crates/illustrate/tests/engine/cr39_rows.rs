@@ -87,7 +87,7 @@ fn cr39_c3e_parts_group_and_total() {
     let fixed = line(Side::Top, 0, false);
     let mut first = line(Side::Top, 0, true);
     first.group = Some("g".into());
-    let mut second = first.clone();
+    let second = first.clone();
     let mut total = first.clone();
     total.total = true;
     assert_eq!(stacked_rows(&[fixed, first, second, total]), [0, 1, 1, 2]);

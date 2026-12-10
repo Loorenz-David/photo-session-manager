@@ -193,11 +193,10 @@ fn cr39_c5c_parts_question_uses_fallback() {
         request.input
     );
     assert!(
-        geometry(&s)[line_of(&s, crate::cr34_parts::MX).to_string()]["parts"]
+        !geometry(&s)[line_of(&s, crate::cr34_parts::MX).to_string()]["parts"]
             .as_array()
             .unwrap()
-            .len()
-            > 0
+            .is_empty()
     );
 }
 
@@ -645,6 +644,20 @@ fn cr39_c6c_example_side_switch_without_reask_on_valid_outside_line() {
         "{log}"
     );
     spec.beside = false;
+    guides(&s)
+        .line_set(s.front, dimension_of(&s, "ill.leg_gap"), spec.clone())
+        .unwrap();
+    s.h.service.illustrator_noted(s.h.session_id);
+    let log = crate::cr34_parts::logged(|| s.h.tick(1_100));
+    assert_eq!(example_calls(&s), calls);
+    assert_eq!(s.runs().len(), runs);
+    assert!(
+        log.contains("reason=lines") && log.contains("calls=0"),
+        "{log}"
+    );
+    // A fixed side change (Top → Bottom, on a free row) asks nothing either (XC.4 ignores where a line is drawn).
+    spec.side = psm_core::domain::dimension_guide::LineSide::Bottom;
+    spec.row = 5;
     guides(&s)
         .line_set(s.front, dimension_of(&s, "ill.leg_gap"), spec)
         .unwrap();
