@@ -278,6 +278,34 @@ what "has a value" is (NV1 (a)), which line the reason and the offer name (NV1 (
 (NV2 (a)), what a newly counted call line is (NV3 (a)), the mark's shape, when it applies and when it is dropped (NV4
 (a)–(b), (f)), the approval transition (NV5) and which drawings version 2 recomposes (NV6 (b)) are written here before
 any row uses them.
+**v24 (2026-12-10, planner Opus 5.5, plan round 24 (prompt `corrections_e23_plan_r1`); a defect against
+`master_plan_settings.md` §5 EX.2, EX.4 and `master_plan_illustrator.md` GS, no book change):** one milestone on branch
+`feature/settings-kit`, after `CR37_nothing_to_draw`:
+- `CR38_set_view_examples`: a view a set adds (stored in `dimension_guide_set_views`, ids from 2^40) is resolved like an
+  Original view everywhere the Settings Views page and its assistant read it: its guide is its set's effective guide (§5
+  **VS1**); its shot's photo is the photo that set shows for the shot (a type shot: the set's own photo, else the
+  Original's; a shot the set added: that shot's photo), and an Original view on a shot a set added finds that shot too
+  (**VS2**); making, using and offering example drawings, the lines on the example, As published, Try on, a drawn line's
+  confirmation and the assistant all go through them (**VS3**, **VS4**); a shot with no photo says so in words (**VS5**).
+
+Adds §4.33, §5 **VS** (VS1–VS5) and the v24 notes, and the CR38 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
+the view's home and guide (VS1 (a)–(d)), the shot's photo (VS2 (a)–(f)), which callers use them (VS3) and what the
+sources offer (VS4) are written here before any row uses them.
+**v25 (2026-12-10, planner Opus 5.5, plan round 24 (prompt `corrections_e23_plan_r1`); changelog E23; book `08D` §23
+rules 1–5):** one more milestone, after `CR38_set_view_examples`:
+- `CR39_beside_the_part`: a line's side can be **Beside the part**, stored as `beside: true` beside the line's side,
+  which stays its fallback (§5 **BE1**); on each piece the side is decided from where the line's ends landed (a whole-piece
+  line from where the piece reaches furthest), with a dead zone in the middle of the piece where the fallback is used,
+  and never with a call (**BE2**, **BE3**); the side it landed on is stored with its ends (**BE4**); a line that landed on
+  the other side takes that side's next free row after the lines already there (**BE5**); the example drawing in
+  Settings, As published and Try on show where it lands (**BE6**); a switch costs no call, recomposes unpublished
+  drawings and leaves published ones untouched (**BE7**); sets change it like any part of a line (**BE8**); the setup
+  agent proposes it (**BE9**); the line card offers it with a one-line hint (**BE10**).
+
+Adds §4.34, §5 **BE** (BE1–BE10) and the v25 notes, and the CR39 rows of §1, §2, §3, §6, §7, §8, §10. **Contract
+first:** how Beside is stored and how old rows read (BE1), what "nearer" is and the dead zone (BE2), where the side is
+decided and stored (BE3, BE4), the rows (BE5), what a switch does on published sessions and to the example call (BE7)
+and the texts (§6 v25) are written here before any row uses them.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -411,6 +439,23 @@ two new actions), Try on's one `compose_view` call (no marks), one ensure-step c
 the bindings, `DimensionCard.tsx` and `DimensionStage.tsx`. Placement itself (`place_lines`), the spots and example
 calls' shapes, Place points, Keep as guide, the Settings Views page and Try on's behaviour, the publish flow and the
 phone stay as they are.
+**v24:** also the defect the owner found on 2026-12-10 (a set's own view could not get its example drawing): a set's view
+resolved like an Original view on every Settings read (§5 VS1), its shot's photo as its set shows it (VS2), the example
+reads and the draft confirmation through them (VS3), the free sources (VS4), the words for a shot with no photo (VS5);
+milestone CR38. It opens to this track `setup.rs` (`example_guide`, `example_photo`, `example_sources`, `example_use`),
+one new store read (`dimension_guide_set_of_view`), `DimensionGuideService::draft_guide` (made public as `view_guide`),
+`view_draft_confirm`, and in the window `ViewsPage.tsx`'s `makeExample` and `words.ts`. The example call, its prices,
+the piece's drawings, the guide's storage and the shooting templates stay as they are.
+**v25:** also E23 (book `08D` §23 rules 1–5): Beside the part stored beside the fallback side (§5 BE1), the side decided
+per piece from the ends with no call (BE2, BE3), stored with the ends (BE4), the rows on the side it lands (BE5), the
+example drawing, As published and Try on (BE6), a switch (BE7), sets (BE8), the setup agent (BE9), the line card (BE10);
+milestone CR39. E23 opens to this track `GuideLineSpec` and every literal of it, the engine's `LineSpec` (two fields) and
+`stacked_rows`, `place.rs` (`place_lines`, `settled_placements`, `geometry_json`, `placements_from`), `actions.rs`
+(`redraw_lines`' example re-ask and its published skip), `setup.rs` (`lines_on_example`, `published_drawn`, `line_move`,
+the setup schema, answer and instruction), the drafts (one ensure-step column, `DraftPatch`, `DraftProposal`,
+`draft_confirm`), their commands and bindings, and `LineCard.tsx` / `ViewsPage.tsx`. The calls, their prices, the
+spots call's parts question, Place points, the publish flow, the phone and every existing line and drawing stay as they
+are.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -430,7 +475,9 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes; v21: ES and the v21 notes; v22: LA and the v22 notes; v23: NV and the v23 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes; v21: ES and the v21 notes; v22: LA and the v22 notes; v23: NV and the v23 notes; v24: VS and the v24 notes; v25: BE and the v25 notes) |
+| What E23 decides (CR39; v25) | changelog E23 (2026-12-10); book `08D` §23 (rules 1–5), read with §3 "Line", §5.3 (rules, placement, rows), §16 rule 4 (no two lines share a side and row; next free row), §20 rule 4 (recompose unpublished, published untouched), §21 (Outside / Across, extension lines, sum lines), §22 (lines that count); `08E` VA-D11, VA-D12 (the setup agent's proposal, the line card); `master_plan_settings.md` §5 EX, XC (XC.4), TO, DR, SC, RC; `master_plan_illustrator.md` §5 DI2, GS (GS.3, GS.7), LS.7; §5 BE and the v25 notes of this file; §5 LA (LA1, LA2), NV (NV1, NV4), PD (PD1 (e)) |
+| What CR38 fixes (v24; no book change) | the owner's report of 2026-12-10 (Bedside Tables, set "Quantity is 1", view "flat front" on Shot 3: "Make the example drawing" did nothing, no `view_setup.example` line); `master_plan_settings.md` §5 EX (EX.2 (a)–(b), EX.4 "`example_path` of the effective template's container"), TO, DR, SC; `master_plan_illustrator.md` §5 GS (GS.2–GS.4: a set's own views, GS.4 a view may use a shot a set added); §5 OP (CR20: a set's own photo of a type shot); §5 VS and the v24 notes of this file |
 | What E22 decides (CR37; v23) | changelog E22 (2026-12-10); book `08D` §22 (rules 1–3), read with §6 steps 5–6 (no-call redraws keep approval; hand points and a new photo), §7.1 (the card's actions), §19 rule 3 (Required), §21 rule 3 (a sum with a member without value); `master_plan_illustrator.md` §5 DI3.7, DI4, DI5.6, DI5.7, IS1, IS5, GS.7 (as amended by the v23 notes); `master_plan_settings.md` §5 XC, TO; §5 NV and the v23 notes of this file; §5 ES (ES4's guards), LA (LA3 (e)–(f), LA6 (f)–(h)), LC (LC7 (c)), PD (`may_queue`); the owner's screenshots of 2026-12-10 (Side Tables › "side flat": Shelf height not required, Depth; a stool's drawing with only 46.5 cm, "Needs points", "Show where "Shelf height" goes", Place points, Remove) |
 | What E19 decides (CR36; v22) | changelog E19 (2026-12-09); book `08D` §21 (rules 1–4), read with §5.1 (one dimension per view), §5.3 (line rules, halo), §5.4 (numbers), §6 (no-call redraws keep approval), §19 rules 1 and 4 (cm, parts lines), §20 rule 4 (recompose unpublished only) and MC-DI1 (a Dimension's conversion); `master_plan_illustrator.md` §4.1, DI2, DI5.7, GS.7 (as amended by the v22 notes); §5 LA and the v22 notes of this file; §5 ES (CR35's recompose, extended), LC (CR34: LC4 (e), LC6, LC7), PD (CR33); the owner's screenshots of 2026-12-09 (front gap under the piece, side clearance across the leg, extended view's total) |
 | What E18 decides (CR35; v21) | changelog E18 (2026-12-09); book `08D` §20 (rules 1–5), read with §5.2 (settings read live), §6 step 5 (a value redraw keeps approval), §8 (reference drawings), §18 (published sessions) and §10's last bullet; `master_plan_illustrator.md` §4.1 (`compose.rs`), §4.5 (the settings slot), DI5.7, GS.7, §8 "Output size" (as amended by the v21 notes); §5 ES and the v21 notes of this file; §5 PD (CR33: what "published" is, the `session_changes` kinds) |
@@ -453,7 +500,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md`, `plans/CR35_export_shape.md`, `plans/CR36_lines_across_and_sums.md`, `plans/CR37_nothing_to_draw.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md`, `plans/CR35_export_shape.md`, `plans/CR36_lines_across_and_sums.md`, `plans/CR37_nothing_to_draw.md`, `plans/CR38_set_view_examples.md`, `plans/CR39_beside_the_part.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -1038,6 +1085,50 @@ orchestrator folds them).
     `compose_view`, `cr36_lines.rs`'s literal `LAYOUT_VERSION` assertion, `BlockingFinish` and the command table in
     `lib.rs`, the module mocks of `@/services/illustrations`, and any test asserting approval kept on a transition into
     `needs_points` (NV5), each named in the handoff.
+- **CR38 (v24, 2026-12-10, a defect; no book change).** One milestone on branch `feature/settings-kit`, after CR37:
+  `CR38_set_view_examples`, one unit: a set's own view resolved like an Original view (VS1), its shot's photo (VS2), the
+  example reads, sources and the draft confirmation through them (VS3, VS4), the words for a shot without a photo (VS5).
+  6 criteria, 20 rows.
+  - **Gates and settings.** `depends_on: [CR37_nothing_to_draw]` (approved): both edit `setup.rs` in the same tree, and
+    the guide files. **`difficulty: medium`:** the change is a lookup used in eight places; each place fails loudly
+    today (`not_found`, "no example photo") and the risk is a silent wrong photo (VS2 (c)–(d)), which the rows pin.
+    **Implementer:** the runner default (Codex; Claude Opus when Codex is out); no `implementer:` key: the window part is
+    one refusal's words in `makeExample`.
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the views, sets, templates,
+    shot files and example rows are our tables and files; the style and check calls are the research harness's fakes
+    (`va3a_example.rs` `ready`), answered with fixture drawings; the window's alert is jsdom as `va3b_new_view.test.tsx`
+    renders it. The template folder layout (`<data>/templates/<template id>/<file>`) is our own
+    (`TemplateRulesService::file_path`, `core/src/services/template_rules.rs` ~260).
+  - **Schema.** None. **Wire.** None (the commands keep their signatures). **Texts.** §6 v24. **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files: none; `va3a_c8b`'s pinned refusal text is unchanged (VS2 (f)).
+- **CR39 (v25, 2026-12-10, changelog E23).** One milestone on branch `feature/settings-kit`, after CR38:
+  `CR39_beside_the_part`, three units: U1 the spec, the side decided per piece, the rows (BE1–BE5) → U2 switches,
+  published drawings, sets, the example in Settings and Try on (BE6–BE8) → U3 the setup agent, drafts and the line card,
+  the guide (BE9–BE10). 12 criteria (5/4/3), 46 rows (20/13/13).
+  - **Split where the contract is stable:** U1 closes green on its own (a Beside line is drawn on its side on every
+    piece; nothing switches it yet but `line_set`); U2 adds what a switch does to existing drawings and to the Settings
+    previews over U1's placement; U3 adds the agent's and the window's way of setting it.
+  - **Gates and settings.** `depends_on: [CR38_set_view_examples]`: both edit `setup.rs` (`example_guide`,
+    `lines_on_example`, `published_drawn`) in the same tree, and U2's set rows use CR38's set views. **`difficulty:
+    high`:** every failure is silent: a line on the wrong side of a piece, two lines on one row, a paid example call on
+    a side change, a published drawing recomposed by a switch, an existing drawing that changes at the update.
+    **Implementer:** the runner default (Codex; Claude Opus when Codex is out); no `implementer:` key: U1 and U2 are Rust
+    (engine, research, core) and carry the risk; U3's window part is one more option, a hint and two patches in the
+    line card that already sends `side` and `row`.
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the spec JSON, the geometry, the
+    rows and the drafts are ours; the drawings are PNGs the tests build (the style fake answers them, as `id2_runs.rs`
+    `style` does); the setup call's answer is our strict schema (`setup_schema`, `setup.rs` ~90: every property listed
+    in `required`, `additionalProperties: false`, the shape OpenAI's strict structured outputs accept and the existing
+    VA4a answers follow), answered by the model fake.
+  - **Schema.** One ensure-step column, `dimension_line_drafts.beside INTEGER NOT NULL DEFAULT 0`; no numbered
+    migration; the line spec stays JSON text (`beside` only when true). **Wire.** `LineDraftDto.beside`,
+    `NewDraftDto.beside`, `DraftPatchDto.beside`, regenerated bindings. **Texts.** §6 v25. **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files: every struct literal of `GuideLineSpec` (`Self { … }` in
+    `GuideLineSpec::extent` and the deserializer, `new_line_spec` ~1531 in `core/src/services/dimension_guide.rs`,
+    `ic2_sets.rs` ~1206) and of the engine's `LineSpec` (`layer.rs` ~258, `place.rs` ~63 and its test ~1312, `setup.rs`
+    ~974, and the engine tests `ic1_look.rs`, `cr35_frame.rs`, `cr36_lines.rs`, `id1_lines.rs`, `id1_render.rs`,
+    `va3a_lines.rs`) gains the new fields (`beside: false`; the engine's also `moved: false`), and every literal of
+    `LineDraft` / `NewDraft` / `DraftPatch` / `DraftProposal` gains `beside`; each file named in the handoff.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -2189,6 +2280,55 @@ orchestrator folds them).
   cr37_nothing_to_draw.rs` (`mod cr37_nothing_to_draw;`; C2–C8); inline in `apps/desktop/src-tauri/src/commands/
   illustrations.rs` and the command table of `lib.rs` `id2_c29c` (C9); vitest `apps/desktop/src/features/workspace/
   __tests__/cr37_not_on_this_piece.test.tsx` (C10, C11).
+
+### 4.33 CR38 — a set's own views get their example drawing (v24, 2026-12-10, a defect)
+- **Store port (CR38):** `Store::dimension_guide_set_of_view(&self, view_id: i64) -> Result<Option<i64>>` (the
+  `set_id` of a `dimension_guide_set_views` row; `None` for any other id) in `crates/core/src/ports/store.rs` beside
+  `dimension_guide_owner`; infra `guide::set_of_view(conn, view_id)` (`crates/infra/src/sqlite/guide.rs`, beside
+  `owner`) and its `SqliteStore` impl.
+- **Core service (CR38):** `DimensionGuideService::view_guide(&self, view_id: i64, set_id: Option<i64>) ->
+  Result<DimensionGuide>` (public; today's private `draft_guide` renamed and widened by VS1; `drafts`, `draft_add` and the
+  other `draft_guide` callers call it).
+- **Research `setup.rs` (CR38):** `example_guide` calls `view_guide` (VS1); `example_photo(view_id, container_id) ->
+  Result<Option<PathBuf>>` keeps its name and signature and follows VS2; `example_sources` and `example_use` follow VS4.
+- **Desktop (CR38):** `view_draft_confirm` (`commands/view_setup.rs` ~710) reads its guide with `view_guide`.
+- **Window (CR38):** `words.ts`: `export const NO_SHOT_PHOTO = 'invalid_value: the shot has no example photo'` (the
+  refusal as the command reports it) and `exampleReason(NO_SHOT_PHOTO)` = §6 v24's words; `ViewsPage.tsx` `makeExample`
+  turns that refusal into the page alert (VS5).
+- **Log lines:** none new (the `view_setup.example` line of `master_plan_settings.md` §4.7, now also for a set's view).
+- **Tests:** research `crates/research/tests/engine/cr38_set_view_examples.rs` (`mod cr38_set_view_examples;`; C1–C5);
+  vitest `apps/desktop/src/features/settings/__tests__/cr38_set_view_example.test.tsx` (C6).
+
+### 4.34 CR39 — a line beside the part it measures (v25, 2026-12-10, changelog E23)
+- **Core `GuideLineSpec` (CR39·U1):** `#[serde(default, skip_serializing_if = "std::ops::Not::not")] pub beside: bool`
+  (the deserializer's `Raw` gains `#[serde(default)] beside: bool`); `GuideLineSpec::is_beside(&self) -> bool` (`beside
+  && placement() == Outside && direction == Straight`, BE1 (c)).
+- **Engine `LineSpec` (CR39·U1, `crates/illustrate/src/lines.rs`):** `#[serde(default)] pub beside: bool`,
+  `#[serde(default)] pub moved: bool`; `pub fn other_side(side: Side) -> Side` (Left↔Right, Top↔Bottom);
+  `stacked_rows` (`layer.rs`) per BE5.
+- **Research `place.rs` (CR39·U1):** `pub const DEAD_ZONE_TENTHS: (u32, u32) = (4, 6)` (BE2 (d)); `pub fn reach(silhouette: &Mask, side: Side) ->
+  Option<f64>` (BE2 (c), the cross-axis position of where the piece reaches furthest); `pub fn landed_side(silhouette:
+  &Mask, spec: &LineSpec, placed: &Placed) -> Side` (BE2); `pub fn land(spec: &mut LineSpec, side: Side)` (BE3 (c));
+  `place_lines`, `settled_placements`, `geometry_json`, `placements_from` per BE3–BE4.
+- **Research `setup.rs` (CR39·U2, U3):** `ExampleLine` gains `pub side: LineSide` (the side the line is drawn on on the
+  example drawing, BE6); `published_drawn` draws on it and becomes `pub` (its lines are what As published draws; C9 reads them); `line_move` keeps `beside` (BE9 (f)); `SETUP_INSTRUCTION`
+  (the constant of §6 v25, replacing the literal at ~1488); `SetupAnswer` gains `#[serde(default)] pub beside: bool`;
+  `setup_schema()` gains `"beside": {"type": "boolean"}`, listed in `required` (BE9).
+- **Research `actions.rs` (CR39·U2):** `place::side_free(spec: &serde_json::Value) -> serde_json::Value` (the spec JSON
+  without `beside`, `side`, `row`, `number_side`); `redraw_lines` uses it for XC.4's re-ask and BE7 (c)'s published skip,
+  and gains a `published: bool` parameter (`trigger.rs` `scan_session` passes its `published`).
+- **Drafts (CR39·U3):** `LineDraft.beside: bool`, `NewDraft.beside: bool` (serde default false), `DraftPatch.beside:
+  Option<bool>`, `DraftProposal.beside: bool` (serde default false); column `dimension_line_drafts.beside INTEGER NOT
+  NULL DEFAULT 0` (ensure step in `ensure_view_setup_tables`, as `last_proposal`); `draft_confirm` per BE9 (e).
+- **Commands (CR39·U3):** `LineDraftDto.beside: bool`, `NewDraftDto.beside` (optional, default false), `DraftPatchDto.beside:
+  Option<bool>`; bindings regenerated.
+- **Window (CR39·U3):** `lineModel.ts` `PageLine.beside: boolean`; `type SideChoice = Side | 'beside'`; `LineCard`'s
+  `onSide: (side: SideChoice) => void`; `words.ts` `besideHint(fallback: Side): string` (§6 v25).
+- **Log lines:** none new; a switch's recompose is the existing `illustrator.redrawn … reason=lines calls=0`.
+- **Tests:** inline in `crates/core/src/domain/dimension_guide.rs` (C1); inline in `crates/research/src/illustrator/
+  place.rs` (C2); engine `crates/illustrate/tests/engine/cr39_rows.rs` (`mod cr39_rows;`; C3); research
+  `crates/research/tests/engine/cr39_beside_the_part.rs` (`mod cr39_beside_the_part;`; C4–C10); vitest
+  `apps/desktop/src/features/settings/__tests__/cr39_beside_the_part.test.tsx` (C11–C12).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -5650,6 +5790,223 @@ it again`, which runs `illustrationShowAgain(id, line_id)` through `handlers.run
 - **DB1 (CR32's plan check).** `not_on_piece`'s read and write key by `(session_id, view_id)` (the table's
   `UNIQUE(session_id, view_id)`); nothing is added to the check's lists.
 
+### VS — A set's own view is resolved like an Original view (v24, 2026-12-10; a defect against EX.2, EX.4 and GS; CR38)
+The defect (owner, 2026-12-10, Bedside Tables, set "Quantity is 1", a view the set added on Shot 3): "Make the example
+drawing" did nothing. Every Settings read of a view went through `Store::dimension_guide_owner(View, id)`, which reads
+`dimension_guide_views` only, so a set's own view (a `dimension_guide_set_views` row, ids from `GUIDE_SET_ID_BASE` =
+2^40) was `not_found`; `example_photo` joined `dimension_guide_views` with `template_containers`, so it found no photo for
+a set's view, nor for a shot a set added (`template_rule_shots`). Nothing here changes what an Original view on an
+Original shot does.
+
+**VS1 The view's guide (CR38·U1).**
+(a) **Home.** A view's home is the set that added it (`Store::dimension_guide_set_of_view(view_id)` = the `set_id` of its
+`dimension_guide_set_views` row) or, with none, the Original.
+(b) `DimensionGuideService::view_guide(view_id, set_id)`: with `set_id = Some(s)`, set `s`'s effective guide (`set_context`
+then `set_get`, as `draft_guide` does today); with `None`, the home set's effective guide when the view has one, else the
+Original guide of `owner(View, view_id)`. In every case the view must be among the guide's views, else
+`NotFound("view")` (so a set's view asked with another set is `NotFound`; an Original view asked with a set is found
+when the set keeps it, as today).
+(c) `example_guide(view_id, set_id)` (research) is `view_guide`; so is the guide of `view_draft_confirm` (`commands/
+view_setup.rs`), of `drafts`, `draft_add`, `draft_update` and `draft_confirm` (they call `draft_guide` today).
+(d) An unknown view id: `NotFound` as today (the `owner` text `guide View <id>`).
+**Invariant VS1.** A view id the Views page shows always resolves to the guide it is shown in.
+
+**VS2 The shot's photo (CR38·U1).** `example_photo(view_id, container_id) -> Option<PathBuf>` is the photo the view's
+guide shows for that shot:
+(a) the item type is `view_guide(view_id, None)`'s; the template is `template_get(type_key(item_type))`; no template →
+`None`.
+(b) **A set's view** (home set `s`): the shots are `mechanisms::template::effective(template, Some(rule s))`'s containers
+(OP: a type shot with the set's own photo shows it, else the Original's; a shot the set added shows its own file).
+(c) **An Original view:** the template's own containers first (the Original's photo, unchanged); a container id no
+template container has is looked up among every rule's added shots (`Rule::added`), so an Original view a set keeps on a
+shot it added (GS.4) finds that shot's file.
+(d) The path is `<data>/templates/<template id>/<file>` (`TemplateRulesService::file_path`'s layout) whether or not the
+file is on disk (a missing file fails in `example_finish` as today).
+(e) A view that is not found (`view_guide` `NotFound`), a shot that is not found, or a shot found with no file →
+`None` (so an unknown view gets today's refusal, not a new error).
+(f) `example_begin` and `example_finish` refuse `None` with today's `InvalidValue("the shot has no example photo")`
+(the command's text `invalid_value: the shot has no example photo`, pinned by `va3a_c8b`): no row, no run, no call.
+**Invariant VS2.** The example drawing of a view is made from the photo that view's guide shows for its shot, never
+another set's and never the Original's when the set has its own.
+
+**VS3 Every reader goes through VS1–VS2 (CR38·U1).** `lines_on_example`, `rule_for`, `line_move`, `published`,
+`example_render`, `setup_render`, `example_view_mask`, `example_outline`, the setup agent (`setup_finish_inner`,
+`setup_fix`), `try_candidates` and `try_on` read the guide with `example_guide` (VS1); `example_begin` and
+`example_finish` read the photo with VS2; `view_draft_confirm` reads the guide with `view_guide`. No reader looks a
+view up in `dimension_guide_views` alone. `reference_render` (not used by the window) is left as it is.
+
+**VS4 The free sources of a set's view (EX.2 (b); CR38·U1).**
+(a) **The reference.** `example_sources` offers the view's `dimension_guide_references` row (by `view_id`) when the
+view's shot in its home table (`dimension_guide_views.container_id` for an Original view,
+`dimension_guide_set_views.container_id` for a set's) equals the asked container.
+(b) **The pieces.** The illustrations of the view's item type (`items.item_type`) whose view (in either table) has the
+asked container, newest first, as today.
+(c) `example_use` reads the item type through `view_guide` (VS1), so "Use a drawing" works on a set's view: `Ready`,
+`source = piece` (or `reference`), no call (`calls=0` on the `view_setup.example` line).
+(d) An Original view whose shot a set changed to its own photo is offered the pieces of that shot as today (noted, not
+changed: the pieces' photos are the sessions', not the template's).
+
+**VS5 A shot with no photo says so (CR38·U1).**
+(a) `words.ts` `exampleReason` maps `invalid_value: the shot has no example photo` to §6 v24's words.
+(b) `ViewsPage.tsx` `makeExample` catches that refusal (from `viewExampleMake`) and sets the page alert to `The example
+drawing could not be made: <words>` (the existing prefix of line 356) and returns `null`; every other failure as today.
+(c) The create flow (`create`: add the view, move to it, make the example) shows the alert **after** the move, so the
+move's `leave()` does not clear it; the Make button on a view shows the same alert.
+**Invariant VS5.** A refused example is never silent: the page says why in words.
+
+### v24 notes on other contracts (2026-12-10, CR38)
+- **`master_plan_settings.md` EX.4** ("`example_path` of the effective template's container") reads VS2 for a set's
+  view and an Original view on a set-added shot; **EX.2 (b)** (sources) reads VS4. **TO.1** (Try on's candidates),
+  **DR.4–DR.5** (drafts, `line_move`) and **SC** (the setup agent) take a set's view through VS1. The orchestrator folds
+  these lines (this round does not edit those files).
+- **`master_plan_illustrator.md` GS.2–GS.4** (a set's own views): unchanged; VS1 is how Settings reads them.
+- **DB1 (CR32's plan check).** `set_of_view` reads `dimension_guide_set_views` by its primary key; `example_sources`'
+  queries read the two view tables by `container_id`. The check judges them (no list is edited by planning).
+
+### BE — A line can stand beside the part it measures (v25, 2026-12-10; book `08D` §23 rules 1–5; changelog E23; CR39)
+Book §23 decides what the owner sees; this section fixes what fails silently: how Beside is stored and how old rows read,
+what "nearer" is, the dead zone, where the side is decided and kept, which row a moved line takes, and what a switch does
+to existing drawings and to the example call.
+
+**BE1 Storage (rule 1, rule 4; CR39·U1).**
+(a) `GuideLineSpec.beside: bool`: Beside the part when true; `side` stays and is the **fallback** (the side it was
+drawn on in Settings, book rule 1). Serialized only when true (`skip_serializing_if`); read as false when absent. So every
+stored spec, `lines_snapshot`, `line_entry` (NV4's marks) and set diff written before CR39 reads and writes back
+byte-identically, and no drawing is recomposed by the update (rule 4).
+(b) `validate` refuses `beside` with `placement = across` (`a line drawn across has no side to choose`) and with
+`direction = aligned` (`an aligned line has no side to choose`); `trimmed` keeps `beside`.
+(c) `is_beside()` = `beside && placement() == Outside && direction == Straight` (after (b), the same as `beside` for a
+valid spec).
+(d) The engine `LineSpec` gains `beside` (copied by `place::line_spec`'s JSON round-trip) and `moved` (never stored in a
+guide; set by BE3); both serde default false.
+**Invariant BE1.** A spec without `beside` is today's spec, byte for byte.
+
+**BE2 "Nearer" (rule 1; CR39·U1).** `place::landed_side(silhouette, spec, placed) -> Side` for an engine spec with
+`beside`:
+(a) **Axis.** A fallback of Left or Right is an up-down line: its two sides are Left (low) and Right (high) and the
+cross axis is x. A fallback of Top or Bottom is a left-right line: Top (low), Bottom (high), cross axis y. `lo`, `hi` are
+the silhouette's bbox on the cross axis (`x0`, `x1` or `y0`, `y1`).
+(b) **Where it measures** (`p`, a cross-axis coordinate in drawing pixels):
+  - a line whose rule is `extent` and whose ends came from the rule (not human points; a sum line whose rule is extent
+    too): `reach(silhouette, fallback)` (c);
+  - a parts line placed: the midpoint of its first segment's `a` and its last segment's `b`;
+  - every other placed line (gap, spots, example, a sum line by another rule, any line with human points): the midpoint
+    of its ends `a`, `b`;
+  - an unplaced line: none → the fallback.
+(c) **Reach.** Up-down line (a height): the mean x of the solid pixels in the rows `y0 ..= y0 + k`, `k = max(0,
+round(0.02 · (y1 − y0)))` (the piece's highest point). Left-right line (a width): the mean y of the rows whose solid
+span (last solid x − first solid x of the row) is at least `maxspan − max(1, round(0.02 · (x1 − x0)))` (the widest row).
+No solid pixel → none → the fallback.
+(d) **The dead zone.** With `d = p − lo` and `w = hi − lo`: `10·d < 4·w` → the low side; `10·d > 6·w` → the high side;
+otherwise (the middle fifth, `0.4 ≤ d/w ≤ 0.6`) the fallback. `w = 0` → the fallback. Compared in these integer
+multiples (`DEAD_ZONE_TENTHS = (4, 6)`) so the boundaries are exact.
+(e) **Why this zone.** A part that decides the side must sit at least a tenth of the piece away from its middle; a
+symmetric piece's reach (a table's top, a cabinet's widest row) sits in the middle, so noise of a few pixels never flips
+it, and a line measuring a part at one end (the bench's cabinet) sits in an outer two fifths.
+**Invariant BE2.** The side is a function of the silhouette and the line's ends alone: no call, no randomness, the same
+answer on every composition of the same drawing.
+
+**BE3 Where the side is decided (rule 1; CR39·U1).** In `place::place_lines`, for each line with `is_beside`:
+(a) an `extent` line without human points: `side = landed_side` from its reach first, then `place` with that side (its
+ends on that bbox edge);
+(b) every other line: `place` / `place_parts` with the fallback (its ends do not depend on the side), then `side =
+landed_side` from the ends;
+(c) `land(spec, side)`: when `side` differs from the fallback, `spec.side = side`, `spec.moved = true`, and a
+`number_side` on the cross axis is mirrored (Left ↔ Right for an up-down line, Above ↔ Below for a left-right line);
+else the spec is unchanged (`moved` false).
+(d) Every caller of `place_lines` (the run, `redraw_lines`, Place points, Try on, `settled_placements`' fresh
+placements) gets the landed spec; the spots call's parts question (`parts_questions`, `spots_input_text`) and the XC
+example question keep the fallback side (the measured ends do not depend on it).
+**Invariant BE3.** No call is ever made to decide a side.
+
+**BE4 The side is kept with the ends (rule 1; CR39·U1).**
+(a) `geometry_json` writes `"side": "<side>"` into the entry of each line whose spec has `beside` (placed or not; a
+parts entry too); no other entry changes (a drawing of fixed-side lines stores byte-identical geometry).
+(b) `placements_from` (so `drawn_view`, `settled_placements`' kept entries, `illustration_render`) gives a line with
+`is_beside` and a stored `"side"` on its fallback's axis that side through `land` (BE3 (c)); a stored side on the other
+axis, or on a line without `is_beside`, is ignored.
+(c) `settled_placements`: a kept entry of a line with `is_beside` and no `"side"` (stored before the switch) is decided
+now: an `extent` rule line with origin `rule` is placed again by its rule with the landed side (BE3 (a)); any other with
+`landed_side` from its stored ends.
+**Invariant BE4.** A recompose with no call draws each line on the side it landed on when it was placed.
+
+**BE5 Rows follow the side (rule 2; CR39·U1; extends LS.7).** `layer::stacked_rows` runs in two passes over the drawn
+lines (order kept in the result): first every line with `moved = false`, exactly as today; then each line with `moved =
+true`, in line order, starting at row 0 and taking the first row of its side no line holds (a parts line's segments share
+the row of its first segment and its total the next row out, as today, inside the pass of its line). Extension lines,
+ticks and the number follow the row (`layout`, unchanged). With no moved line the rows are today's for every input, so
+no `LAYOUT_VERSION` change (NV6) and no drawing changes.
+**Invariant BE5.** Two drawn Outside lines never share a side and row on a piece.
+
+**BE6 The example drawing in Settings, As published and Try on (rule 1, rule 4; CR39·U2).**
+(a) `lines_on_example`: an `extent` line with `is_beside` and no stored ends is placed on the example's silhouette with
+the side landed by reach (BE3 (a)); `ExampleLine.side` (new) is the side the line is drawn on on the example (the landed
+side, or the line's `side` for every other line). The DTO (`ExampleLineDto`) is unchanged: the window draws lines
+between their ends.
+(b) `published_drawn` (As published, `example_render`, `setup_render`) draws each line with `land(spec,
+example.side)`; its rows stack by BE5. A line whose ends sit in the dead zone is drawn on its fallback (book rule 1).
+(c) Try on (`try_on`) places through `place_lines` (BE3), so its drawing and its `TryLine` ends show where the line lands
+on each recent piece.
+
+**BE7 Switching (rule 4; CR39·U2).** A switch is any guide or set change that sets or clears `beside` on a line.
+(a) **The example call.** XC.4's re-ask (`redraw_lines`' `changed_examples`) compares `side_free(spec)`: the spec JSON
+without `beside`, `side`, `row` and `number_side` (where the line is drawn, not what it measures). A side change never
+asks again; a change of the ends or their words does, as today.
+(b) **Unpublished sessions.** `redraw_lines` places the view's lines again and recomposes with no call (`illustrator.
+redrawn … reason=lines calls=0`), approval kept, as GS.7 (b) does for any line change.
+(c) **Published sessions.** `redraw_lines` gains `published: bool` (the scan's `session_published`). For a published
+session, a view whose changed lines (old snapshot entry vs new, by line id) all have equal `side_free` specs and at least
+one changed `beside` is skipped: no recompose, no snapshot write, no event for it (book rule 4, as §20 rule 4). The next
+composition of that view for another reason draws the switch (BE4 (c)).
+(d) Every other change, on any session, is handled as today.
+**Invariant BE7.** A switch never costs a call and never changes a published drawing.
+
+**BE8 Sets (rule 5; CR39·U2).** A set's line change (GS.3, `set_line_set`) stores the whole spec, so `beside` is set,
+cleared and overridden per set like `side`; `marked` (the set view's change marks) shows a changed line when `beside`
+differs from the Original. A set's view (VS1) behaves as an Original view in BE6.
+
+**BE9 The setup agent and the drafts (rule 3; CR39·U3; extends `master_plan_settings.md` SC and DR).**
+(a) `setup_schema()`'s proposal gains `"beside": {"type": "boolean"}`, listed in `required` (strict: every property
+required; `additionalProperties: false` unchanged); `SetupAnswer` reads it with `#[serde(default)]` (an answer from
+before reads false).
+(b) The instruction is `SETUP_INSTRUCTION` (§6 v25): today's text followed by the Beside sentence.
+(c) `accept_answer`: `draft.beside = answer.beside && placement == Outside` (an Across proposal never carries it).
+(d) `LineDraft.beside` (stored in `dimension_line_drafts.beside`, ensure step, `DEFAULT 0`), `NewDraft.beside`,
+`DraftPatch.beside` (`draft_update` sets it), `DraftProposal.beside` (`last_proposal`, so Undo restores it; serde
+default false for proposals stored before).
+(e) `draft_confirm` sets `spec.beside = draft.beside && spec.placement() == Outside && spec.direction == Straight`
+before `validate` (a draft switched to Across or Aligned drops it, never refuses); the row is taken on the fallback side
+as today (DR.4).
+(f) `line_move` (DR.5) keeps `beside` with the row, sum, distance, number side, direction and flip.
+
+**BE10 The line card (rule 3; CR39·U3).**
+(a) The Side control of an Outside, Straight line (confirmed or proposed) has three options: `Left`, `Right`, `Beside
+the part` for an up-down line (`Top`, `Bottom`, `Beside the part` for a left-right line); its value is `beside` when the
+line has `beside`, else its side. Across and Aligned lines show no `Beside the part` (as they show no side today).
+(b) Under the control while `beside` is on: the hint `besideHint(side)` (§6 v25).
+(c) Choosing `Beside the part` on a confirmed line sends `{beside: true}` merged into its spec (side and row
+unchanged; the old side is the fallback). Choosing a fixed side on a Beside line sends `{side, row: firstFree(side),
+number_side: undefined, beside: undefined}` (`beside` dropped, so the stored spec is a fixed-side spec again).
+Choosing the other fixed side on a fixed line: as today.
+(d) On a draft (a proposal or an unconfirmed line) the choice goes through `draftUpdate(id, {beside})` (and `{side,
+beside: false}` for a fixed side).
+(e) In a set the change goes through the set's line change, as every line edit there.
+(f) Choosing `Across` clears `beside` (the spec sent has no `beside`).
+
+### v25 notes on other contracts (2026-12-10, E23)
+- **`master_plan_illustrator.md` DI2** (placing a line): a Beside line's side per BE2–BE3; **LS.7** (rows): BE5; **GS.3**
+  (set line changes): carries `beside` (BE8); **GS.7** (b): a switch on a published session per BE7 (c). The
+  orchestrator folds these lines (this round does not edit those files).
+- **`master_plan_settings.md` EX** (the example's lines, As published): BE6; **XC.4** (asked again only when its spec
+  changed): "its spec apart from where it is drawn" (BE7 (a)); **TO** (Try on): BE6 (c); **SC**, **DR** (the setup
+  agent, drafts): BE9; **RC**: unchanged (the rule's ends do not depend on the side; RC's `side` is the fallback).
+- **Book `08D` §3 "Line"** (a line's side is one of four) and **§5.3**: a line's side may be Beside the part with a
+  fallback (book §23). Stale until the orchestrator folds it.
+- **LA (CR36).** An Across line has no Beside (BE1 (b)); a sum line follows its rule (BE2 (b)). **NV (CR37).** A
+  marked line is not drawn, so it takes no row; NV4's `line_entry` of a line without `beside` is unchanged (BE1 (a)).
+  **PD (CR33).** BE7 (c) is PD1 (e)'s one exception: a side switch does not recompose a published drawing.
+- **DB1 (CR32's plan check).** One ensure-step column; no new query shape.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -5902,6 +6259,26 @@ it again`, which runs `illustrationShowAgain(id, line_id)` through `handlers.run
     `Place the points of a line`); `<name>` is the label, else the field's label, else the key, in every composition.
   - Refusals are the existing codes (`illustration_action_refused`, `not_found`), shown as the card shows a refused
     action today. The log lines are §4.32's.
+- **v24 (2026-12-10, CR38, a defect).**
+  - **A shot with no photo** (VS5): `exampleReason('invalid_value: the shot has no example photo')` = `this shot has no
+    photo yet; add it in Shooting templates`; the page alert `The example drawing could not be made: this shot has no
+    photo yet; add it in Shooting templates`.
+  - The service's refusal text is unchanged (`the shot has no example photo`, `va3a_c8b`). No other text; the log line
+    is the existing `view_setup.example`.
+- **v25 (2026-12-10, CR39, changelog E23).**
+  - **The line card's Side** (BE10 (a)): `Left`, `Right`, `Beside the part` (an up-down line); `Top`, `Bottom`, `Beside
+    the part` (a left-right line); `aria-label` `Side` as today.
+  - **The hint** (BE10 (b)), `besideHint(side)`: `Stands beside the part it measures on each piece; otherwise <side>.`
+    with `<side>` the fallback in lower case (`Stands beside the part it measures on each piece; otherwise right.`).
+  - **Refusals** (BE1 (b)), shown as the editor shows a refusal today: `a line drawn across has no side to choose`; `an
+    aligned line has no side to choose`.
+  - **The setup agent's instruction** (BE9 (b)), `SETUP_INSTRUCTION`, exactly: `Identify the drawn measurement line.
+    Give one proposal, one question, or say you cannot tell. Use only the supplied fields and answer the strict schema.
+    Set beside to true when the line measures one part of the piece that stands away from the piece's middle (its ends
+    lie on that part, for example the height of a cabinet at one end of a bench) or when the person's words name a part
+    ("the cabinet", "the drawer unit"), and then say in the sentence that the line will stand beside that part on each
+    piece, whichever side it is on; otherwise false.` The proposal's sentence is the model's (no fixed text).
+  - No other text; no new log line (a switch's recompose is `illustrator.redrawn … reason=lines calls=0`).
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -5932,6 +6309,8 @@ Tracker lines.)
 (2026-12-09, v21: CR32–CR34 APPROVED per their Tracker lines; `CR35_export_shape` `NOT_STARTED`.)
 (2026-12-09, v22: CR32–CR35 APPROVED per their Tracker lines; `CR36_lines_across_and_sums` `NOT_STARTED`.)
 (2026-12-10, v23: CR32–CR36 APPROVED per their Tracker lines; `CR37_nothing_to_draw` `NOT_STARTED`.)
+(2026-12-10, v24/v25: CR37 APPROVED per its Tracker line; `CR38_set_view_examples` and `CR39_beside_the_part`
+`NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -6635,6 +7014,40 @@ Tracker lines.)
 - **(v23) Schema:** one ensure-step column (`illustrations.not_on_piece`), no flag. **Wire:** two commands, two card
   fields, regenerated bindings. **Other tracks' documents made stale:** `master_plan_illustrator.md` DI3.7, DI4, DI5.6,
   DI5.7, IS1, IS5, GS.7 and `master_plan_settings.md` XC.1–XC.2 (v23 notes; the orchestrator folds them).
+- **(v24) The fix covers the whole family, not only the button.** The prompt names make, finish, use and sources; the
+  same lookup broke the lines on the example, As published, Try on, Fix a rule, the assistant and a drawn line's
+  confirmation on a set's view (each `not_found` today). VS3 lists them all and CR38·C3, C5 pin them; nothing outside
+  the Views page changes.
+- **(v24) An Original view on a shot a set added** (GS.4 allows it) takes that shot's own file (VS2 (c)): the only file
+  there is. Rule shots' ids are unique across rules (`RULE_SHOT_ID_BASE`), so the lookup is unambiguous.
+- **(v24) The refusal text stays the service's** (`the shot has no example photo`, pinned by `va3a_c8b`); the owner's
+  words are made in the window (VS5), as `exampleReason` does for the AV codes.
+- **(v24) Schema / wire:** none (one store read added; the commands keep their signatures).
+- **(v25) A sum line follows its rule** (BE2 (b)): the prompt lists sum lines with those that use their ends; a sum line
+  whose rule is `extent` measures the whole piece (book rule 1's "a line that measures the whole piece"), and its rule
+  ends sit on the fallback's edge, so its ends would always say "fallback". It lands by reach; a sum line by any other
+  rule uses its ends.
+- **(v25) The dead zone is the middle fifth** (`0.4 ≤ d/w ≤ 0.6`) and the reach band 2 % of the piece (BE2 (c)–(e)):
+  a part that decides the side sits at least a tenth of the piece's width from its middle; the band smooths a top
+  with a few stray pixels. Both are constants in `place.rs`, tuned by the owner's try-out if needed (the rows pin the
+  rule, not the number's wisdom).
+- **(v25) A moved line's number side is mirrored** (BE3 (c)): "number right" on a right-side line reads "outside"; on
+  the left side it stays outside (left). A line without a number side is unchanged.
+- **(v25) A moved line takes the lowest free row of its new side** (BE5) after every line that did not move has its
+  rows as today: with no moved line nothing changes (no layout version), and the order is fixed (line order).
+- **(v25) XC.4 ignores where a line is drawn** (BE7 (a)): `side`, `row`, `number_side` and `beside` are left out of the
+  "spec changed" test. This also stops a paid re-ask when a fixed side is changed (Left → Right) on an example line:
+  the example question asks for the measured ends, which do not depend on the side.
+- **(v25) Published drawings skip only a pure side switch** (BE7 (c)): a change that also changes what a line measures
+  redraws as today (PD1 (e)); a fixed side change that is not a switch (Left → Right) is redrawn as today.
+- **(v25) Across and Aligned lines have no Beside** (BE1 (b), BE10 (a)): an Across line is inside the piece; an Aligned
+  line already chooses its side from the piece's middle (`layout`).
+- **(v25) The window keeps drawing lines between their ends** (BE6 (a)): the example's Beside extent line shows its
+  ends on the landed edge; the side itself is drawn in As published and Try on, which are engine renders.
+- **(v25) Schema / wire:** one ensure-step column (`dimension_line_drafts.beside`); `LineDraftDto.beside`,
+  `NewDraftDto.beside`, `DraftPatchDto.beside`, regenerated bindings. **Other tracks' documents made stale:**
+  `master_plan_illustrator.md` DI2, LS.7, GS.3, GS.7; `master_plan_settings.md` EX, XC.4, TO, SC, DR; book `08D` §3
+  "Line" and §5.3 (v25 notes; the orchestrator folds them).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -6699,13 +7112,15 @@ this table, the session updates it.
 | `CR35_export_shape` (v21) | E18 / book `08D` §20 rules 1–5: the engine's frame (fitted, centred, transparent, never cropped, long edge 1600); Settings → Illustrator → Exported shape (1:1 default, 4:5, 3:4, 2:3, 4:3, 3:2, As drawn); every composition of a delivered drawing in the setting's shape, recorded per drawing; the renders and reference drawings as drawn; a change recomposes unpublished sessions' drawings with no call, approval kept, never a published session or one being published; the frame shown on the card and the large view | 2 | 10 | 31 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR34 | the shop gets square drawings; the owner can pick another frame and see it on the card at once, at no cost |
 | `CR36_lines_across_and_sums` (v22) | E19 / book `08D` §21 rules 1–4: extension lines start a small gap outside the outline (never across the piece; measured ends unchanged); Outside / Across, gap lines Across by default at a height in the opening (the middle by default, a slider in the editor); sum lines ("Sum of…", the sum in cm, "A + B", not drawn with a member missing and the card says which, redrawn with no call on a member's change); the parts total becomes a sum line; at the update gap lines read Across and every unpublished drawing is recomposed once with no call | 5 | 21 | 63 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR35 | the table's leg gap is drawn across the legs, the side clearance's lines stay outside the legs, and the extended view reads Width + Extensions |
 | `CR37_nothing_to_draw` (v23) | E22 / book `08D` §22 rules 1–3: only lines with a value (and not left out) decide a drawing's state and are asked of the AI; a value that comes later costs one place run (or Needs points with no call); "Not on this piece" on a Needs points card for a measurement that is not required, kept per piece until the line changes, "<name> is left out · Show it again"; approval asked again on a change into Needs points; Needs points drawings from before recomposed once with no call (unpublished only) | 2 | 11 | 36 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR36, VA5b | a stool without a shelf is drawn and approved without placing points; a shelf the piece does not have is left out with one click |
+| `CR38_set_view_examples` (v24) | a defect (owner 2026-12-10): a set's own view resolved like an Original view (its set's guide; its shot's photo as the set shows it: the set's own photo of a type shot, else the Original's, or a set-added shot's file; an Original view on a set-added shot too); making, using and offering example drawings, the example's lines, As published, Try on, Fix a rule, the assistant and a drawn line's confirmation on it; a shot with no photo says so in words | 1 | 6 | 20 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR37 | Make the example drawing works on a set's own view (Bedside Tables, "Quantity is 1", "flat front") |
+| `CR39_beside_the_part` (v25) | E23 / book `08D` §23 rules 1–5: Beside the part as a line side with its fallback; the side decided per piece from the ends (a whole-piece line from where the piece reaches furthest) with a dead zone, never with a call, kept with the ends; a moved line's row on its side; the example drawing, As published and Try on; a switch recomposes unpublished drawings with no call, leaves published ones untouched, never re-asks the example call; sets; the setup agent's proposal and the line card's third option with its hint | 3 | 12 | 46 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR38 | a bench's height stands beside its cabinet on every bench, left or right, at no cost |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 37 milestones, 121 units, 485 criteria, 1,469 rows (v23; v22 was
-36, 119, 474, 1,433); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 39 milestones, 125 units, 503 criteria, 1,535 rows (v24/v25;
+v23 was 37, 121, 485, 1,469); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
 CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
 4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5, CR26
 3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3, CR33 4/2, CR34 6/6/6/3/4/3, CR35 6/4, CR36
-5/4/4/4/4, CR37 7/4).
+5/4/4/4/4, CR37 7/4, CR38 6, CR39 5/4/3).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -6773,6 +7188,12 @@ and the same guide files (`01`–`05`).
 {place.rs, run.rs, actions.rs}` where CR36 put the layout version, `settled_placements` and sum lines and VA5a/VA5b the
 example call and Try on; U2 edits the card (`DimensionCard.tsx`, `DimensionStage.tsx`) VA5b and CR36 changed; branch
 `feature/settings-kit`; CR32's plan check judges CR37's new statements; the same guide files (`02`–`05`).
+**CR38 (v24)** needs CR37 APPROVED: both edit `crates/research/src/illustrator/setup.rs` (CR37 Try on's marks; CR38
+`example_guide`, `example_photo`, the sources) in the same tree on `feature/settings-kit`; CR32's plan check judges
+CR38's new statements; the same guide files (`02`–`04`).
+**CR39 (v25)** needs CR38 APPROVED: both edit `setup.rs` (`example_guide`, `lines_on_example`, `published_drawn`) and
+U2's set rows use CR38's set views; U1 edits `place.rs`, `actions.rs` and the engine's `layer.rs` CR36–CR37 changed;
+CR32's plan check judges CR39's new statements; the same guide files (`02`–`04`).
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -6833,6 +7254,13 @@ work Mac with its real data: a few seconds after the start, an unpublished stool
 an empty Shelf height reads To check (no AI cost); approved, then the shelf height typed gives one AI run and Needs points
 or To check; "Not on this piece" on that card gives To check and "Shelf height is left out · Show it again"; Show it
 again brings the line back; a guide line edited drops the mark; Required on the measurement removes the third button.
+Then (v24) `CR38_set_view_examples`, then (v25, E23) `CR39_beside_the_part`, on `feature/settings-kit`, with the same
+default implementer. CR38's try-out is on the work Mac with its real data: Bedside Tables → set "Quantity is 1" → the
+view "flat front" on Shot 3 → Make the example drawing gives the drawing; a line drawn and confirmed there stays in the
+set; As published and Try on open; a view on a shot without a photo says so in words; an Original view as before.
+CR39's: Seating Benches → the Height line → Side → Beside the part (the hint); Try on shows the height beside the
+cabinet, left or right; an unpublished bench session redrawn at no cost; a published one unchanged; the assistant
+proposing Beside the part for "the cabinet's height"; switching back to Right.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over
