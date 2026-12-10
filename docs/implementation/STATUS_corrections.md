@@ -366,5 +366,11 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
 - **VA4b_assistant_on_views:** stopped at 04:59 — Fable's implementer exited 1 after 47 s (state MISSING; usage limit
   again). Nothing built. Next: rerun `run_phase.sh phase VA4b_assistant_on_views` when usage resets; then stop before
   VA5a (record the paid example call's answers first).
+- **VA4b_assistant_on_views:** rerun 07:11 after the usage reset; built by Fable, APPROVED r1 (c5c29025,
+  APPROVED_WITH_NOTES; four notes). Folded (v8, 97ffc939): failed turn's reason and `thinking` freed on error → VA5a.
+  Try-out costs about 5¢ (½¢ per line read).
+- Zip `~/Desktop/Session Manager.zip` = build c5c290252f7f (VA4b; step 4 dyld workaround).
+- **Stopped before VA5a** as planned: the example call's answers must be recorded first (paid, about $0.02, master
+  plan §9) — waiting for the owner.
 - Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
   before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.
