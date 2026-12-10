@@ -723,3 +723,7 @@ test; its first live answers come from the VA4b try-out (logged, `view_setup.ask
 - **v8 (2026-12-10, orchestrator, after VA4b review r1).** A failed or interrupted turn's reason on the card, and a
   `thinking` draft freed on the command's `Err` → VA5a "Carried from VA4b". Process (§3): the closing gate's
   `cargo test --workspace` may be run per crate when one command exceeds 10 minutes; the handoff lists each run.
+- **v9 (2026-12-10, orchestrator).** §9 capture done (29acecf1, owner-approved, ≈ $0.02): three pairs in
+  `crates/illustrate/fixtures/responses/example/`. Deviation: `table_main`'s Leg gap at 0.10 finds no opening
+  (`NoEmptySpan`), so the table pair's view JSON has the gap at **0.30** (chest pairs keep 0.10); VA5a's fakes use the
+  pair's own value. The example inputs are flattened on white (the CLI writes transparent WebP).

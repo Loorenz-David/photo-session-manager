@@ -4,7 +4,7 @@ title: Drawing new pieces by example, and Try on's backend — a piece's `exampl
 difficulty: high
 projection: no
 depends_on: [VA4b_assistant_on_views]
-blocked_on: the example-call fixtures captured by the orchestrator (master_plan_settings.md §9) — `crates/illustrate/fixtures/responses/example/` holds the three pairs
+blocked_on: none (fixtures captured 2026-12-10, 29acecf1; the table pair's Leg gap is at 0.30, see `crates/illustrate/fixtures/README.md`)
 ---
 # VA5a — Drawing by example (book `08E` VA-D13, VA-D15, MC-VA3; §5 step 5, backend)
 
