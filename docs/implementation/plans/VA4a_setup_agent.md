@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # VA4a — The setup agent (book `08E` VA-D11, VA-D12, VA-D17, MC-VA2, MC-VA4; §5 step 4, backend)
 
-**Tracker:** IMPLEMENTED
+**Tracker:** CHANGES_REQUESTED (2026-12-10, opus, review r1: 3 blocking findings: the setup call's picture marks the drawn line outside the drawing's frame and the answer's ends share no frame with it (MC-VA2, SC.2); `id2_c7a` and `p01` columns red, unseen because the closing run stopped at the Vision tests; C11(a) tested through a helper, not `view_draft_confirm`; review-mode checks green; 10 notes in `backlog_settings/VA4a_setup_agent.md`)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -192,3 +192,25 @@ hand as after VA3b.
 ## Review log
 
 - 2026-12-10 implement r1 (`codex`): U1 checkpoint `7cd785a4`, U2 checkpoint `4f14c93c`. Built the setup model slot, strict schema and checked one-turn answers, shared outline snapping, later answers/field addition/by-hand/landed-wrong turns, commands and bindings, confirmation provenance and logs, query wiring and guide. Assumptions: answer snapping uses a 9-outline-pixel radius because the backend has no canvas scale; an added field is available to the next model turn, whose checked answer can then choose a field; `view_assistant_status` follows §4.6's `research_unavailable` error when the illustrator is absent. Deviations needed for working seams: `crates/research/src/config.rs` and `adapters/openai/schema.rs` route the new stage; `api_impl.rs` implements the API; SQLite `ensure.rs`/`guide.rs` persist `last_proposal` for the confirmation log; `Cargo.toml`/`Cargo.lock` add a log-capture test dependency; `lib/query/bridge.ts` invalidates availability on draft events. 21 VA4a research tests, 146 desktop library tests, 25 query tests, build, clippy, fmt, typecheck and 2,048 UI tests passed. The full Rust suite stopped in the untouched illustration engine tests because macOS Vision could not load its subject-lifting ANE model (three existing tests; details in the handoff). **Blocked for plan resolution:** C2(a)(i) requires a `no_research` availability result with no research engine, while C11(b) and §4.6 require every VA4a command, including `view_assistant_status`, to answer `research_unavailable` when `illustrator` is absent; the app's research and illustrator handles are absent together. Tracker remains NOT_STARTED pending that resolution and a healthy Rust closing stamp.
+
+- 2026-12-10 review r1 (`opus`): **CHANGES_REQUESTED.** The perimeter matches the handoff, with deviations declared.
+  Review-mode checks are green: engine `va4a_`/`va3a_` 57, desktop lib 146, vitest query + dimensions 33. The v6
+  Vision re-run passed 3 (environmental). fmt and clippy are clean after the orchestrator's edit. Verified correct:
+  - SC.3's checks run before any write; `setup_schema()` is strict with all keys required; no session photo is sent.
+  - AV order and the v6 status; SR runs; `snap_end` agrees with `snap_cases.json`.
+  - DR.6 history kinds; the commands, bindings, read-guard and keys of §4.6.
+  - No setup path writes a guide line. H1–H8 hold, and the assumptions agree with 08E.
+
+  Findings (route production):
+  - **F1 (B1):** `setup_finish` paints the draft's line 1 px wide at the drawing's fractions × the *composed render's*
+    size. The render carries `compose`'s margin, at least 16 % per side, so the highlighted line is off the place drawn.
+    `drawn` and the answer's `ends` share no frame with the sent picture (MC-VA2, SC.2). Draw the line with the engine
+    as a highlighted `DrawnLine` and use one frame for picture, `drawn` and `ends`.
+  - **F2 (B4):** `id2_calls::id2_c7a_defaults_field_by_field` (no `setup`) and
+    `p01_storage_identity::c1a_open_creates_all_domain_columns` (no `last_proposal`) are red. The implementer's
+    workspace run stopped before them. Update both, and stamp with `--no-fail-fast`.
+  - **F3 (B2):** C11(a)'s test calls `emit_confirmation` on hand-built drafts. Drive it through `view_draft_confirm`
+    over IPC on stored drafts.
+
+  Notes: 10 in `backlog_settings/VA4a_setup_agent.md`, among them the stuck `thinking` draft after a quit and the
+  closing gate `--no-fail-fast` lesson. Handoff: `handoffs/reviewer/handoff_VA4a_setup_agent_review_r1.md`.
