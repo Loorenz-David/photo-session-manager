@@ -189,6 +189,20 @@ button.sk-page-title:hover { background: var(--sk-fill); }
 .sk-views-box[data-drawable="true"] { cursor: crosshair; }
 .sk-views-drawing { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .sk-views-photo { filter: grayscale(1); }
+/* The lines on the drawing, in the box's display px; a line's colour is its state's (the list's dots). */
+.sk-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; color: var(--color-text); }
+.sk-lines [data-state="proposed"] { color: var(--ai); }
+.sk-lines [data-state="question"] { color: var(--ai-700); }
+.sk-lines [data-state="unplaced"] { color: var(--danger); }
+.sk-lines [data-state="thinking"] { color: var(--sk-thinking); }
+.sk-line { stroke: currentColor; stroke-width: 1.5; pointer-events: none; }
+.sk-lines [data-selected="true"] .sk-line { stroke-width: 2.25; }
+.sk-line-live { stroke-dasharray: 5 4; }
+.sk-line-hit { stroke: transparent; stroke-width: 14; cursor: pointer; }
+.sk-line-end { fill: currentColor; pointer-events: none; }
+.sk-line-handle { fill: var(--sk-card); stroke: currentColor; stroke-width: 1.75; cursor: grab; }
+/* The side panel (LY): the view's lines (the kit's list leaves room at its end for the Assistant's circle). */
+.sk-views-side { flex: none; width: clamp(290px, 26vw, 340px); min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--sk-hair-08); }
 /* The New view dialog (VA-D8 (a)): the shots by their photos, a note, the example drawing's choices. */
 .sk-shot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; padding: 2px; }
 .sk-shot { display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 11.5px; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--sk-hair-08); }

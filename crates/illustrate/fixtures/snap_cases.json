@@ -1,0 +1,26 @@
+{
+  "about": "SN (master_plan_settings.md §5): the shared cases of snapping a line's end to the example drawing's outline. Asserted by the TypeScript snapEnd (apps/desktop/src/features/settings/dimensions/snap.ts, VA3b) and by research's setup::snap_end (VA4a). A point is in outline px; radius is in outline px (9 display px ÷ the display scale); expected is normalised (x ÷ width, y ÷ height), equal within tolerance. Rows are the outline's opaque runs per row, inclusive, left to right.",
+  "tolerance": 1e-9,
+  "outlines": {
+    "table": { "width": 40, "height": 25, "rows": [[], [], [], [], [], [[4, 35]], [[4, 35]], [[4, 35]], [[4, 35]], [[6, 9], [30, 33]], [[6, 9], [30, 33]], [[6, 9], [30, 33]], [[6, 9], [30, 33]], [[6, 9], [30, 33]], [[6, 9], [30, 33]], [[6, 33]], [[6, 33]], [[6, 9], [30, 33]], [[6, 9], [30, 33]], [[6, 9], [30, 33]], [], [], [], [], []] },
+    "block": { "width": 20, "height": 10, "rows": [[], [], [[3, 16]], [[3, 16]], [[3, 16]], [[3, 16]], [[3, 16]], [[3, 16]], [], []] }
+  },
+  "cases": [
+    {"name": "x snaps to a run's start (the left leg's outer edge)", "outline": "table", "point": [5.2, 12], "radius": 3, "alt": false, "expected": [0.15, 0.48]},
+    {"name": "x snaps to a run's end (the right leg's outer edge)", "outline": "table", "point": [34.4, 12], "radius": 3, "alt": false, "expected": [0.825, 0.48]},
+    {"name": "x snaps to the inner edge of a part beside an empty span", "outline": "table", "point": [10.6, 12], "radius": 3, "alt": false, "expected": [0.225, 0.48]},
+    {"name": "y snaps to the first opaque row of the column (the top edge)", "outline": "table", "point": [20, 3.4], "radius": 3, "alt": false, "expected": [0.5, 0.2]},
+    {"name": "y snaps to the last opaque row of the column (the bottom edge), nearer than the floor", "outline": "table", "point": [7, 21], "radius": 3, "alt": false, "expected": [0.175, 0.76]},
+    {"name": "y snaps to the underside of the part above an opening", "outline": "table", "point": [20, 9.6], "radius": 3, "alt": false, "expected": [0.5, 0.32]},
+    {"name": "y snaps to the underside of a lower part (the stretcher)", "outline": "table", "point": [20, 17.8], "radius": 3, "alt": false, "expected": [0.5, 0.64]},
+    {"name": "y snaps to the outline's bottom row (the floor line)", "outline": "table", "point": [20, 22.4], "radius": 3, "alt": false, "expected": [0.5, 0.96]},
+    {"name": "x and y snap independently, both", "outline": "table", "point": [5.2, 6.8], "radius": 3, "alt": false, "expected": [0.1, 0.32]},
+    {"name": "outside the radius nothing snaps", "outline": "table", "point": [20, 12], "radius": 3, "alt": false, "expected": [0.5, 0.48]},
+    {"name": "a tie goes to the smaller value", "outline": "table", "point": [20, 12], "radius": 5, "alt": false, "expected": [0.5, 0.32]},
+    {"name": "a candidate exactly at the radius snaps", "outline": "table", "point": [12, 12], "radius": 3, "alt": false, "expected": [0.225, 0.48]},
+    {"name": "the option key held: no snap", "outline": "table", "point": [5.2, 12], "radius": 3, "alt": true, "expected": [0.13, 0.48]},
+    {"name": "a row without a run gives no x candidate; a column without the piece only the floor", "outline": "block", "point": [2, 1], "radius": 2, "alt": false, "expected": [0.1, 0.1]},
+    {"name": "a corner: x from the row's run, y from the column's first row", "outline": "block", "point": [2.6, 2.4], "radius": 2, "alt": false, "expected": [0.15, 0.2]},
+    {"name": "the option key held at a corner: no snap", "outline": "block", "point": [2.6, 2.4], "radius": 2, "alt": true, "expected": [0.13, 0.24]}
+  ]
+}

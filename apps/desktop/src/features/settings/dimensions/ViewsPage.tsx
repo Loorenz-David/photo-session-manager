@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  DangerTextButton, Dialog, Menu, PageHeader, QuietButton, QuietSelect, SaveStatus, UndoButton, useSaveStatus, useUndoStack, type MenuItem,
+  DangerTextButton, Dialog, ItemList, Menu, PageHeader, QuietButton, QuietSelect, SaveStatus, UndoButton, useSaveStatus, useUndoStack, type ItemRow, type MenuItem,
 } from '@/components/settings-kit';
 import { freshRead, qk, reads, useWindowQuery, windowClient, writeAnswer } from '@/lib/query';
 import {
@@ -9,13 +9,16 @@ import {
   dimensionGuideViewRemove, dimensionGuideViewUpdate, dimensionGuideViewsReorder, type DimensionGuide, type GuideSetView, type GuideShot,
 } from '@/services/dimensionGuide';
 import {
-  viewDraftAdd, viewDraftRemove, viewDraftUpdate, viewExampleMake, viewExampleUse, type ExampleSource, type LineDraft, type ViewExample,
+  viewDraftAdd, viewDraftConfirm, viewDraftRemove, viewDraftUpdate, viewExampleMake, viewExampleUse, viewLineMove, type Confirmed, type ExampleSource,
+  type LineDraft, type ViewExample,
 } from '@/services/viewSetup';
-import { inverseOfViews, type GuideCommands, type ViewsChange } from './guideUndo';
+import { inverseOfViews, lineRef, swapRows, type GuideCommands, type ViewsChange } from './guideUndo';
+import { draftKey, isList, lineKey, pageLines, type Ends, type PageLine } from './lineModel';
+import type { Point } from './snap';
 import { NewViewDialog, type NewView } from './NewViewDialog';
 import { ShotSelect } from './ShotSelect';
 import { ViewCanvas, type Showing } from './ViewCanvas';
-import { exampleReason, type GuideView } from './words';
+import { PLACE_IT, dimensionName, exampleReason, stateWords, type GuideView } from './words';
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : (error as { message?: string }).message ?? String(error);
@@ -40,7 +43,10 @@ export type Change = (label: string, step: Step) => void;
  * Settings → Dimensions → a view (book 08E VA-D7–VA-D10, VA-D14, VA-D16, VA-D19; master_plan_settings.md §4.2, §5 EX,
  * UD): one view of an item type's guide on the Settings kit. The header names the view (click to rename), its shot by
  * its photo, the set being edited when the type's template has sets, and "⋯" (move, remove, the kept drawing; in a set:
- * leave out, the Original's shot, bring back); the stage shows the view's example drawing (`ViewCanvas`). Always saved (VA-D3): every change is a
+ * leave out, the Original's shot, bring back); the stage shows the view's example drawing with its lines
+ * (`ViewCanvas`); the side panel lists the lines. A drag across the drawing is a new line: a draft until a measurement
+ * is picked, or confirmed at once when "+ Add line" armed a measurement (VA-D10); the selected line's ends are moved
+ * by their handles; ↑/↓ change the rows of two Outside lines on one side. Always saved (VA-D3): every change is a
  * step of existing commands followed by the header's save status, with its inverse on the page's undo stack
  * (`guideUndo.ts`); a paid action, a confirmed removal and another item type, set or view clear the stack (UD.5).
  * "+ New view" in the drawer opens the New view dialog here; the view shown stays behind it.
@@ -88,6 +94,19 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
   const example = view !== null && container !== null ? exampleRead.data : null;
   // EX.2: the free drawings on offer, asked only while the view's shot has no example.
   const sources = useWindowQuery({ ...reads.viewExampleSources(itemType, view?.id ?? 0, container ?? 0), enabled: view !== null && container !== null && example === null, staleTime: 0 }).data ?? [];
+  const ready = example?.state === 'ready';
+  // SN.1, OE, DR: the ready drawing's outline, where the guide's lines lie on it, and the view's drafts.
+  const outline = useWindowQuery({ ...reads.viewOutline(view?.id ?? 0, container ?? 0), enabled: view !== null && container !== null && ready }).data ?? null;
+  const onExample = useWindowQuery({ ...reads.viewLines(view?.id ?? 0, setId), enabled: view !== null, staleTime: 0 }).data;
+  const draftsRead = useWindowQuery({ ...reads.viewDrafts(view?.id ?? 0, setId), enabled: view !== null, staleTime: 0 }).data;
+  const fieldsRead = useWindowQuery({ ...reads.dimensionFields(), enabled: typed, staleTime: 0 });
+  const fields = useMemo(() => fieldsRead.data ?? [], [fieldsRead.data]);
+  const lines = useMemo(() => (shown && view ? pageLines(shown, view.id, fields, onExample ?? [], draftsRead ?? [], setView?.marks) : []),
+    [shown, view, fields, onExample, draftsRead, setView]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // VA-D10: the measurement the next drawn line is for; `replace`: the line exists and only gets its place (OE (4)).
+  const [armed, setArmed] = useState<{ dimensionId: number; name: string; replace: boolean } | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
   const [showing, setShowing] = useState<Showing>('drawing');
   const [removing, setRemoving] = useState<GuideView | null>(null);
 
@@ -115,6 +134,8 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     setError(null);
     setShowing('drawing');
     setRemoving(null);
+    setSelectedId(null);
+    setArmed(null);
   }, [clear]);
   useEffect(() => {
     if (settled.current === scopeKey) return;
@@ -159,6 +180,31 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     void client.invalidateQueries({ predicate: query => query.queryKey[0] === 'view' && query.queryKey[1] === 'lines' && query.queryKey[2] === next.view_id });
   }, []);
   const draftsOf = useCallback((id: number) => windowClient().getQueryData<LineDraft[]>(qk.viewDrafts(id, setId)) ?? [], [setId]);
+  /** DR.4, DR.5: a draft confirmed or a line's ends moved: the Mac answers the guide (in a set: the set's). */
+  const showConfirmed = useCallback((answer: Confirmed) => {
+    if (answer.set_view) showSet(answer.set_view);
+    else show(answer.guide);
+    return answer;
+  }, [show, showSet]);
+  const confirmDraft = useCallback(async (id: number, ofView: number) => {
+    const answer = await viewDraftConfirm(id);
+    writeAnswer(qk.viewDrafts(ofView, setId), draftsOf(ofView).filter(draft => draft.id !== id));
+    return showConfirmed(answer);
+  }, [draftsOf, setId, showConfirmed]);
+  // VA-D18: Esc lets go of the topmost thing: an open menu, select or dialog closes itself; then the armed measurement,
+  // then the selected line.
+  useEffect(() => {
+    if (!armed && selectedId === null) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')) return;
+      event.preventDefault();
+      if (armed) setArmed(null);
+      else setSelectedId(null);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [armed, selectedId]);
 
   /** The page's commands (`guideUndo.ts` `GuideCommands`): the Original's, or the open set's (GS.3). */
   const commands = useMemo<GuideCommands>(() => {
@@ -331,6 +377,102 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     return undoable ? { kind: 'view_update', viewId: id } : 'clear';
   });
 
+  /** The guide's line behind a list row, as the undo names it. */
+  const refOf = (guide: DimensionGuide, line: PageLine) => {
+    const found = guide.lines.find(candidate => candidate.id === line.lineId);
+    return found ? lineRef(guide, found) : null;
+  };
+  /**
+   * VA-D10: a line was dragged on the drawing. Armed for a line that has no place yet (OE (4)): that line gets these
+   * ends. Armed for a measurement: its line is written at once. Else it is a draft until a measurement is picked.
+   */
+  const draw = (ends: Ends, horizontal: boolean) => {
+    const target = armed;
+    setArmed(null);
+    const side = horizontal ? 'bottom' : 'right';
+    if (target?.replace) {
+      change(`Place ${target.name}`, async now => {
+        const line = now.view && now.guide.lines.find(candidate => candidate.view_id === now.view?.id && candidate.dimension_id === target.dimensionId);
+        if (!now.view || !line) return null;
+        const ref = lineRef(now.guide, line);
+        showConfirmed(await viewLineMove(now.view.id, setId, target.dimensionId, ends.a, ends.b));
+        return { kind: 'line_spec', lines: [ref] };
+      });
+      return;
+    }
+    if (target) {
+      change(`Draw ${target.name}`, async now => {
+        if (!now.view) return null;
+        const kind = isList(now.guide, target.dimensionId, fields) ? 'repeat' : 'single';
+        const added = await commands.draftAdd(now.view.id, { a: ends.a, b: ends.b, kind, placement: 'outside', side, sum_of: [], dimension_id: target.dimensionId });
+        const answer = await confirmDraft(added.id, now.view.id);
+        setSelectedId(lineKey(answer.line_id));
+        const guide = commands.guide();
+        const line = guide?.lines.find(candidate => candidate.id === answer.line_id);
+        return guide && line ? { kind: 'line_added', line: lineRef(guide, line) } : 'clear';
+      });
+      return;
+    }
+    change('Draw a line', async now => {
+      if (!now.view) return null;
+      const added = await commands.draftAdd(now.view.id, { a: ends.a, b: ends.b, kind: 'single', placement: 'outside', side, sum_of: [] });
+      setSelectedId(draftKey(added.id));
+      return { kind: 'draft_added', id: added.id };
+    });
+  };
+  /** VA-D11 ("Between by dragging ends"): one end of a line moved; a confirmed line's rule is chosen again (DR.5). */
+  const moveEnd = (id: string, which: 'a' | 'b', at: Point) => {
+    const line = lines.find(candidate => candidate.id === id);
+    if (!line?.ends) return;
+    const draft = line.draft;
+    if (draft) {
+      change('Move an end', async () => {
+        const was = draft[which];
+        await commands.draftUpdate(draft.id, { [which]: at });
+        return { kind: 'draft_updated', id: draft.id, before: { [which]: { x: was.x ?? 0, y: was.y ?? 0, words: was.words } } };
+      });
+      return;
+    }
+    change('Move an end', async now => {
+      const stored = now.guide.lines.find(candidate => candidate.id === line.lineId);
+      if (!now.view || !stored || !line.ends) return null;
+      // The end that stays keeps what the guide stores of it (its words); the moved one is a new place.
+      const kept = (stored.spec ? (JSON.parse(stored.spec) as { ends?: Record<'a' | 'b', Point & { words?: string | null }> }).ends : undefined) ?? line.ends;
+      const ends = { ...line.ends, ...kept, [which]: at };
+      const ref = lineRef(now.guide, stored);
+      showConfirmed(await viewLineMove(now.view.id, setId, stored.dimension_id, ends.a, ends.b));
+      return { kind: 'line_spec', lines: [ref] };
+    });
+  };
+  /** The design's interaction 9: two Outside lines on one side change rows. */
+  const swap = (first: PageLine, second: PageLine) => change('Change the rows', async now => {
+    const [a, b] = [refOf(now.guide, first), refOf(now.guide, second)];
+    if (!a || !b) return null;
+    await swapRows(commands, a, b);
+    return { kind: 'rows_swapped', first: a, second: b };
+  });
+  const select = (id: string | null) => {
+    setSelectedId(id);
+    const line = lines.find(candidate => candidate.id === id);
+    // OE (4): a confirmed line the example cannot place is placed by drawing it.
+    if (line && !line.draft && !line.ends && ready && line.dimensionId !== null) setArmed({ dimensionId: line.dimensionId, name: line.name, replace: true });
+    else if (armed?.replace) setArmed(null);
+  };
+
+  const rowOf = (line: PageLine) => (typeof line.spec?.row === 'number' ? line.spec.row : 0);
+  const rows: ItemRow[] = lines.map(line => {
+    const row: ItemRow = { id: line.id, title: line.name, sub: line.draft || line.ends || !ready ? stateWords(line.state) : PLACE_IT, dot: line.state };
+    if (line.draft || line.placement !== 'outside') return row;
+    // ↑/↓: only among the Outside lines of the same side (↑ is the row nearer the piece).
+    const beside = lines.filter(other => !other.draft && other.placement === 'outside' && other.side === line.side && other.id !== line.id);
+    if (beside.length === 0) return row;
+    const nearer = beside.filter(other => rowOf(other) < rowOf(line)).sort((p, q) => rowOf(q) - rowOf(p))[0];
+    const farther = beside.filter(other => rowOf(other) > rowOf(line)).sort((p, q) => rowOf(p) - rowOf(q))[0];
+    return { ...row, order: { up: nearer ? () => swap(line, nearer) : null, down: farther ? () => swap(line, farther) : null } };
+  });
+  // "+ Add line": the measurements with no line on this view yet.
+  const addable = (shown?.dimensions ?? []).filter(dimension => !lines.some(line => line.dimensionId === dimension.id && line.members.length === 0));
+
   const actions: (MenuItem & { run: () => void })[] = [];
   if (view && !inSet) {
     const at = shown?.views.findIndex(candidate => candidate.id === view.id) ?? 0;
@@ -371,10 +513,20 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
           <p className="sk-page-lead">No view yet. A view is one drawing of the piece, made from one shot of the template.</p>
           <div><QuietButton onClick={() => setDialog(true)}>+ New view</QuietButton></div>
         </div>}
-        {view && <ViewCanvas view={view} shot={shot} example={example} sources={sources} showing={showing} onShowing={setShowing}
+        {view && <ViewCanvas view={view} shot={shot} example={example} sources={sources} outline={outline} showing={showing} onShowing={setShowing}
           onMake={() => { if (container !== null) makeExample(view.id, container); }}
-          onUse={source => { if (container !== null) useExample(view.id, container, source); }} />}
+          onUse={source => { if (container !== null) useExample(view.id, container, source); }}
+          lines={lines.flatMap(line => (line.ends ? [{ id: line.id, name: line.name, state: line.state, ends: line.ends }] : []))}
+          selected={selectedId} editable onSelect={select} onDraw={draw} onMoveEnd={moveEnd} />}
       </div>
+      {view && <aside className="sk-views-side" aria-label="Lines">
+        <ItemList title="Lines" count={lines.length} rows={rows} selected={selectedId} onSelect={select}
+          add={<Menu trigger={armed ? `Drawing ${armed.name}… (Esc to cancel)` : '+ Add line'} open={addOpen} onOpenChange={setAddOpen}
+            items={addable.map(dimension => ({ id: String(dimension.id), label: dimensionName(dimension, fields) }))}
+            onSelect={id => { const dimension = addable.find(candidate => String(candidate.id) === id); if (dimension) setArmed({ dimensionId: dimension.id, name: dimensionName(dimension, fields), replace: false }); }}
+            caption={addable.length === 0 ? 'Every measurement is on this view.' : undefined}
+            footnote="Or just draw on the example; the assistant works out what it measures." />} />
+      </aside>}
     </div>
     <Dialog open={removing !== null} onOpenChange={open => { if (!open) setRemoving(null); }} title={`Remove ${removing?.name ?? ''}?`}
       footer={<>

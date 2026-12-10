@@ -275,3 +275,23 @@ export async function showViews(props: { viewId?: number | null; setId?: number 
 export const status = () => screen.getAllByRole('status').map(node => node.textContent).join('');
 export const undoButton = () => screen.getByRole('button', { name: 'Undo' });
 export const commandZ = () => fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+
+/** jsdom has no layout: every box answers the pretend stage (800 × 520 at the window's corner). A test calls this in
+ *  `beforeEach` and mocks `dimensions/useStageSize` to `STAGE`. */
+export function stubStage() {
+  return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+    { left: 0, top: 0, x: 0, y: 0, width: STAGE.width, height: STAGE.height, right: STAGE.width, bottom: STAGE.height, toJSON: () => ({}) } as DOMRect);
+}
+/** The drawing's box, once the example is shown. */
+export const canvas = () => screen.findByTestId('view-canvas');
+/** A drag with the pointer, in the stage's display px: pressed on `target`, moved and released in the window. */
+export function drag(target: Element, from: [number, number], to: [number, number], alt = false) {
+  fireEvent(target, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: from[0], clientY: from[1] }));
+  fireEvent(window, new MouseEvent('pointermove', { clientX: to[0], clientY: to[1], altKey: alt }));
+  fireEvent(window, new MouseEvent('pointerup', { clientX: to[0], clientY: to[1], altKey: alt }));
+}
+/** The line list's rows, in order: "title · sub". */
+export const lineRows = () => Array.from(document.querySelectorAll('.sk-views-side .sk-item-row')).map(row => `${row.querySelector('.sk-item-title')?.textContent} · ${row.querySelector('.sk-item-sub')?.textContent}`);
+export const lineRow = (title: string) => Array.from(document.querySelectorAll<HTMLElement>('.sk-views-side .sk-item-row')).find(row => row.querySelector('.sk-item-title')?.textContent === title)!;
+/** The list's add button, whatever it reads. */
+export const addButton = () => document.querySelector('.sk-views-side .sk-item-list-header button') as HTMLElement;
