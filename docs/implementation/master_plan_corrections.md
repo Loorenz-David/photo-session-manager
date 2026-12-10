@@ -306,6 +306,24 @@ Adds §4.34, §5 **BE** (BE1–BE10) and the v25 notes, and the CR39 rows of §1
 first:** how Beside is stored and how old rows read (BE1), what "nearer" is and the dead zone (BE2), where the side is
 decided and stored (BE3, BE4), the rows (BE5), what a switch does on published sessions and to the example call (BE7)
 and the texts (§6 v25) are written here before any row uses them.
+**v26 (2026-12-10, planner Opus 5.5, plan round 25 (prompt `corrections_e24_plan_r1`); changelog E24; book `08D` §24
+rules 1–4):** one milestone on branch `feature/settings-kit`, after `CR39_beside_the_part`:
+- `CR40_cut_at_crossings`: every drawing the engine composes is described as strokes (extension lines, dimension line,
+  ticks, number box) before it is drawn (§5 **XG1**); a crossing is an extension line meeting another line's extension
+  line, dimension line, tick or number, or two dimension lines meeting, never strokes of one line nor a guide two lines
+  share (**XG2**); the longer of two crossing extension lines is cut, an extension line always yields to a dimension line,
+  tick or number, and dimension lines, ticks and numbers are never cut (**XG3**); the cut is a gap of two line weights on
+  each side of the crossed stroke, with stubs shorter than four line weights dropped except the one that meets its own
+  dimension line (**XG4**); the line layer draws the pieces, nothing else changes, and a drawing with no crossing is
+  drawn exactly as before (**XG5**); unpublished drawings are recomposed once at layout version 3, published ones are
+  not touched (**XG6**); Settings names the lines that cross and suggests the other side when it would shorten the cut
+  line's guide lines (**XG7**), on the example drawing and over the pieces Try on tried, never while shooting, with no
+  call (**XG8**, **XG9**).
+
+Adds §4.35, §5 **XG** (XG1–XG9) and the v26 notes, and the CR40 rows of §1, §2, §3, §6, §7, §8, §10. **Contract
+first:** the strokes (XG1), what counts as a crossing (XG2), which line is cut (XG3), the gap and the stubs with their
+numbers (XG4), the layout version (XG6), the pairs and the suggested side (XG7) and the texts (§6 v26) are written here
+before any row uses them.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -456,6 +474,15 @@ the setup schema, answer and instruction), the drafts (one ensure-step column, `
 `draft_confirm`), their commands and bindings, and `LineCard.tsx` / `ViewsPage.tsx`. The calls, their prices, the
 spots call's parts question, Place points, the publish flow, the phone and every existing line and drawing stay as they
 are.
+**v26:** also E24 (book `08D` §24 rules 1–4): the strokes of a composed drawing (§5 XG1), crossings (XG2), which line is
+cut (XG3), the gap (XG4), the line layer draws the pieces (XG5), the one recompose at layout version 3 (XG6), the pairs
+and the suggested side (XG7), the crossings of the example drawing and of Try on (XG8), the notes in Settings (XG9);
+milestone CR40. E24 opens to this track a new engine module `crates/illustrate/src/cross.rs`, `layer::line_svg`'s
+extension strokes, `place.rs` (`LAYOUT_VERSION`, `layout_outdated`, `Composed`), `setup.rs` (`TryResult`, Try on, a new
+`example_crossings`), `IllustratorApi`, one new command and one DTO field with the bindings, and in the window
+`ViewsPage.tsx`, `TryOnPanel.tsx`, `words.ts` and the query layer (`keys.ts`, `reads.ts`, `readGuard.ts`,
+`services/viewSetup.ts`). Sides, rows, placement, the calls, values, publishing, the session's cards and the phone stay
+as they are; no line is moved for a crossing.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -475,7 +502,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes; v21: ES and the v21 notes; v22: LA and the v22 notes; v23: NV and the v23 notes; v24: VS and the v24 notes; v25: BE and the v25 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes; v21: ES and the v21 notes; v22: LA and the v22 notes; v23: NV and the v23 notes; v24: VS and the v24 notes; v25: BE and the v25 notes; v26: XG and the v26 notes) |
+| What E24 decides (CR40; v26) | changelog E24 (2026-12-10); book `08D` §24 (rules 1–4), read with §16 rule 2 (catalogue lines: slash ticks, the number in a gap, light lines), §16 rule 4 (rows), §20 (export size, rule 4: recompose unpublished, published untouched), §21 (Outside / Across, extension lines that stop a gap outside the piece, sum lines), §23 (Beside the part lands per piece); `08E` VA-D14 (As published), VA-D15 (Try on); `master_plan_settings.md` §5 EX (SV.2, As published), TO (Try on); `master_plan_illustrator.md` §4.1 (`layer.rs`, `compose.rs`), DI2, LS.7; §5 XG and the v26 notes of this file; §5 LA (LA1, LA6 (f)–(h)), NV (NV6), BE (BE5, BE6), ES (ES4) |
 | What E23 decides (CR39; v25) | changelog E23 (2026-12-10); book `08D` §23 (rules 1–5), read with §3 "Line", §5.3 (rules, placement, rows), §16 rule 4 (no two lines share a side and row; next free row), §20 rule 4 (recompose unpublished, published untouched), §21 (Outside / Across, extension lines, sum lines), §22 (lines that count); `08E` VA-D11, VA-D12 (the setup agent's proposal, the line card); `master_plan_settings.md` §5 EX, XC (XC.4), TO, DR, SC, RC; `master_plan_illustrator.md` §5 DI2, GS (GS.3, GS.7), LS.7; §5 BE and the v25 notes of this file; §5 LA (LA1, LA2), NV (NV1, NV4), PD (PD1 (e)) |
 | What CR38 fixes (v24; no book change) | the owner's report of 2026-12-10 (Bedside Tables, set "Quantity is 1", view "flat front" on Shot 3: "Make the example drawing" did nothing, no `view_setup.example` line); `master_plan_settings.md` §5 EX (EX.2 (a)–(b), EX.4 "`example_path` of the effective template's container"), TO, DR, SC; `master_plan_illustrator.md` §5 GS (GS.2–GS.4: a set's own views, GS.4 a view may use a shot a set added); §5 OP (CR20: a set's own photo of a type shot); §5 VS and the v24 notes of this file |
 | What E22 decides (CR37; v23) | changelog E22 (2026-12-10); book `08D` §22 (rules 1–3), read with §6 steps 5–6 (no-call redraws keep approval; hand points and a new photo), §7.1 (the card's actions), §19 rule 3 (Required), §21 rule 3 (a sum with a member without value); `master_plan_illustrator.md` §5 DI3.7, DI4, DI5.6, DI5.7, IS1, IS5, GS.7 (as amended by the v23 notes); `master_plan_settings.md` §5 XC, TO; §5 NV and the v23 notes of this file; §5 ES (ES4's guards), LA (LA3 (e)–(f), LA6 (f)–(h)), LC (LC7 (c)), PD (`may_queue`); the owner's screenshots of 2026-12-10 (Side Tables › "side flat": Shelf height not required, Depth; a stool's drawing with only 46.5 cm, "Needs points", "Show where "Shelf height" goes", Place points, Remove) |
@@ -500,7 +528,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md`, `plans/CR35_export_shape.md`, `plans/CR36_lines_across_and_sums.md`, `plans/CR37_nothing_to_draw.md`, `plans/CR38_set_view_examples.md`, `plans/CR39_beside_the_part.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md`, `plans/CR35_export_shape.md`, `plans/CR36_lines_across_and_sums.md`, `plans/CR37_nothing_to_draw.md`, `plans/CR38_set_view_examples.md`, `plans/CR39_beside_the_part.md`, `plans/CR40_cut_at_crossings.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -1129,6 +1157,34 @@ orchestrator folds them).
     ~974, and the engine tests `ic1_look.rs`, `cr35_frame.rs`, `cr36_lines.rs`, `id1_lines.rs`, `id1_render.rs`,
     `va3a_lines.rs`) gains the new fields (`beside: false`; the engine's also `moved: false`), and every literal of
     `LineDraft` / `NewDraft` / `DraftPatch` / `DraftProposal` gains `beside`; each file named in the handoff.
+- **CR40 (v26, 2026-12-10, changelog E24).** One milestone on branch `feature/settings-kit`, after CR39:
+  `CR40_cut_at_crossings`, two units: U1 the engine's strokes, crossings, cuts and gaps, the line layer, the one
+  recompose (XG1–XG6) → U2 the pairs and the suggested side, the example's and Try on's crossings, the command, the
+  notes in Settings, the guide (XG7–XG9). 9 criteria (5/4), 35 rows (18/17).
+  - **Split where the contract is stable:** U1 closes green on its own (every composed drawing is cut where lines cross;
+    nothing in Settings says so yet); U2 reads U1's crossings and adds the side suggestion, the backend reads and the
+    window's words.
+  - **Gates and settings.** `depends_on: [CR39_beside_the_part]` (approved): CR39 changed `layer.rs` (`stacked_rows`),
+    `place.rs` and `setup.rs` (`published_drawn`, `lines_on_example`, Try on) in the same tree, and a Beside line's
+    landed side is the side the strokes use (BE5, BE6). **`difficulty: high`:** every failure is silent and lands on every
+    drawing: the wrong line cut, a gap left in a dimension line or a number, a stub, a drawing without crossings
+    changed, a published drawing recomposed, a paid call for a note. **Implementer:** the runner default (Codex; Claude
+    Opus when Codex is out); no `implementer:` key: the risk is in Rust geometry (the engine and research); the window
+    part is two short notes and one count over Try on's results.
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the strokes, crossings and pairs
+    are our geometry on masks the tests build; Try on's and the example's drawings are the research harness's fakes;
+    the window's notes are jsdom renders with the services mocked (`va3b_mocks.ts`). The one dependency at a row's
+    boundary is resvg drawing the SVG in C4(c): an SVG `<path>` without `stroke-linecap` ends flat at its end point (the
+    SVG default `butt`, a public contract), which is all the row needs.
+  - **Schema.** None (`illustrations.layout_version` exists, LA6 (f)). **Wire.** One command
+    (`view_example_crossings`), `CrossingDto`, `TryResultDto.crossings`, regenerated bindings. **Texts.** §6 v26.
+    **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files: the `TryResult` literal in `setup.rs` and every `TryResult`
+    fixture of the window's tests (`va5b_try_on.test.tsx` `result`, `crossings: []`); `BlockingFinish` in
+    `apps/desktop/src-tauri/src/lib.rs` (`example_crossings`) and the two command lists there; `va3b_mocks.ts`
+    (`viewExampleCrossings` resolving `[]`); `cr37_nothing_to_draw.rs` `cr37_c7a` (the literal `2` becomes
+    `place::LAYOUT_VERSION`) and `cr37_c7c` (its fixture's `layout_version=1` becomes `place::LAYOUT_VERSION`: a version-1
+    settled drawing is now recomposed, XG6 (b)); each named in the handoff.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -2329,6 +2385,49 @@ orchestrator folds them).
   place.rs` (C2); engine `crates/illustrate/tests/engine/cr39_rows.rs` (`mod cr39_rows;`; C3); research
   `crates/research/tests/engine/cr39_beside_the_part.rs` (`mod cr39_beside_the_part;`; C4–C10); vitest
   `apps/desktop/src/features/settings/__tests__/cr39_beside_the_part.test.tsx` (C11–C12).
+
+### 4.35 CR40 — where lines cross, the guide line is cut (v26, 2026-12-10, changelog E24)
+- **Engine module (CR40·U1, new `crates/illustrate/src/cross.rs`, `pub mod cross;` in `lib.rs`):**
+  `pub const CROSSING_CLEARANCE: f64 = 2.0` (line weights each side of the crossed stroke, XG4 (a));
+  `pub const MIN_PIECE: f64 = 4.0` (line weights, XG4 (d)); `pub const MIN_CROSSING_SIN: f64 = 0.17` (XG2 (b));
+  `pub const SAME_LENGTH: f64 = 1.0` (px, XG3 (a)); `pub type Seg = ((f64, f64), (f64, f64))`;
+  `pub struct NumberBox { pub centre: (f64, f64), pub half: (f64, f64) }`;
+  `pub struct Extension { pub whole: Seg, pub pieces: Vec<Seg> }`;
+  `pub struct LineStrokes { pub extensions: Vec<Extension>, pub dimension: Vec<Seg>, pub ticks: Vec<Seg>, pub number:
+  Option<NumberBox> }`; `#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum CrossingKind { ExtensionExtension,
+  ExtensionDimension, ExtensionNumber, DimensionDimension }`; `pub struct Crossing { pub kind: CrossingKind, pub lines:
+  (usize, usize), pub cut: Option<usize>, pub at: (f64, f64) }` (`lines` = input indices, smaller first; `cut` = the
+  index whose extension is cut); `pub struct Strokes { pub lines: Vec<LineStrokes>, pub crossings: Vec<Crossing> }`
+  (one `LineStrokes` per input line, empty for an unplaced one); `pub fn strokes(width: u32, height: u32, lines:
+  &[DrawnLine], numbers: bool, outline: PxBox, mask: Option<&Mask>) -> Strokes` (XG1–XG4).
+- **Engine `layer.rs` (CR40·U1):** `line_svg` draws each extension's `pieces` from `cross::strokes` (XG5); nothing else
+  of its output changes.
+- **Engine `cross.rs` (CR40·U2):** `#[derive(Debug, Clone, PartialEq, Eq)] pub struct LinePair { pub first: String, pub
+  second: String, pub side: Option<Side> }` (`first`/`second` = `spec.id`s); `pub fn pairs(width: u32, height: u32,
+  lines: &[DrawnLine], numbers: bool, outline: PxBox, mask: Option<&Mask>) -> Vec<LinePair>` (XG7).
+- **Research `place.rs` (CR40·U1, U2):** `LAYOUT_VERSION` = 3; `layout_outdated(version, state)` = `version < 3` (XG6);
+  `Composed` gains `pub crossings: Vec<psm_illustrate::cross::LinePair>` (filled by `compose_view`, XG8 (a)).
+- **Research `setup.rs` (CR40·U2):** `#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] pub struct Crossing {
+  pub first: i64, pub second: i64, pub first_name: String, pub second_name: String, pub side: Option<psm_illustrate::
+  lines::Side> }`; `TryResult` gains `pub crossings: Vec<Crossing>`; `ResearchService::example_crossings(&self, view_id:
+  i64, set_id: Option<i64>) -> Result<Vec<Crossing>>` (XG8).
+- **API (CR40·U2):** `IllustratorApi::example_crossings(&self, view_id: i64, set_id: Option<i64>) ->
+  Result<Vec<Crossing>>` (`api_impl.rs` forwards; `BlockingFinish` in `lib.rs` answers `Ok(vec![])`).
+- **Commands (CR40·U2, `commands/view_setup.rs`):** `#[derive(Serialize, Type)] pub struct CrossingDto { first: Number,
+  second: Number, first_name: String, second_name: String, side: Option<String> }` (`"top"`, `"bottom"`, `"left"`,
+  `"right"`); `TryResultDto.crossings: Vec<CrossingDto>`; `view_example_crossings(view_id: CommandId, set_id:
+  Option<CommandId>) -> Result<Vec<CrossingDto>, CommandError>` (registered in both command lists of `lib.rs`);
+  bindings regenerated.
+- **Window (CR40·U2):** `services/viewSetup.ts` `viewExampleCrossings(viewId, setId)` and `type Crossing =
+  CrossingDto`; `readGuard.ts` lists `viewExampleCrossings` under READ; `keys.ts` `qk.viewCrossings(viewId, setId) =
+  ['view', 'lines', viewId, setId, 'crossings']` (under the `['view', 'lines', viewId]` prefix every line change already
+  invalidates); `reads.ts` `reads.viewCrossings(viewId, setId)`; `words.ts` `crossingSide(side): string`,
+  `exampleCrossingNote(c: Crossing): string`, `tryCrossingNote(c: Crossing, n: number, m: number): string` (§6 v26);
+  `TryOnPanel.tsx` `crossingRows(tried: readonly TryResult[]): { crossing: Crossing; n: number }[]` (XG9 (c)).
+- **Log lines:** none new; the recompose is the existing `illustrator.redrawn … reason=layout calls=0`.
+- **Tests:** engine `crates/illustrate/tests/engine/cr40_crossings.rs` (`mod cr40_crossings;`; C1–C4, C6); research
+  `crates/research/tests/engine/cr40_cut_at_crossings.rs` (`mod cr40_cut_at_crossings;`; C5, C7); vitest
+  `apps/desktop/src/features/settings/__tests__/cr40_crossings.test.tsx` (C8–C9).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -6007,6 +6106,150 @@ beside: false}` for a fixed side).
   **PD (CR33).** BE7 (c) is PD1 (e)'s one exception: a side switch does not recompose a published drawing.
 - **DB1 (CR32's plan check).** One ensure-step column; no new query shape.
 
+### XG — Where lines cross, the guide line is cut (v26, 2026-12-10; book `08D` §24 rules 1–4; changelog E24; CR40)
+Book §24 decides what the owner sees; this section fixes what fails silently: what the drawn strokes are, what counts as
+a crossing, which stroke yields, how big the gap is and what a short leftover does, which drawings are recomposed, and
+what Settings counts and suggests. Everything is pure geometry in the drawing's own pixels (the long side `d`, before
+the export scaling of §20), on the lines one composition draws, after sides (§23, BE3) and rows (`stacked_rows`, BE5)
+are known: the same input always gives the same strokes. "Extension line" is the book's guide line.
+
+**XG1 The strokes (rule 1; CR40·U1).** `cross::strokes(width, height, lines, numbers, outline, mask)` describes what
+`line_svg` draws today, per input line (index `i`), with `metrics = Metrics::for_drawing(width, height)`, `lw =
+metrics.line_width`, `tick = metrics.tick`, `font = metrics.font`:
+(a) A line whose placement is not `Placed` has empty strokes. Otherwise its row is `stacked_rows(lines)[i]` and `l =
+drawn_layout(ends, spec with that row, outline, &metrics, mask)`.
+(b) **Extensions:** for each `(start, to)` of `l.extensions`, with `dir = (to − start) / max(|to − start|, 1)`: the
+drawn start is `start` (with a mask) or `start + dir·0.25·tick` (no mask, today's `line_svg`); the drawn end is `to +
+dir·0.4·tick`. `whole` = (drawn start, drawn end); `pieces` = XG4's.
+(c) **Dimension line:** `(a, b) = l.line`; when `|b − a| ≤ 1` the line has no dimension, ticks or number (today's
+`continue`). Else the number gap is today's (`numbers`, no `number_side`, a label: `min(chars·font·0.70 + font·0.75,
+0.8·|b − a|)`, else 0); `dimension` = `[(a, left), (right, b)]` around the middle when the gap is above 0, else `[(a,
+b)]` (one segment where today's SVG draws two halves that meet).
+(d) **Ticks:** for each end `e` of `(a, b)`, with `u = (b − a)/|b − a|`, `v = ((u.x − u.y)·tick, (u.y + u.x)·tick)`: the
+segment `((e.x − v.x, e.y + v.y), (e.x + v.x, e.y − v.y))` (today's slash).
+(e) **Number box:** when `numbers` and the label has a character that is not whitespace: centre `l.label_at`, `half =
+(n·font·0.42 + font·0.15, font·0.55)` with `n` the label's characters, swapped to `(font·0.55, n·font·0.42 + font·0.15)`
+when `|l.label_deg| > 45` (the halo box `compose` already uses, in drawing pixels).
+**Invariant XG1.** With no crossing, each extension has one piece equal to `whole`, which is the stroke `line_svg` drew
+before CR40.
+
+**XG2 What counts as a crossing (rule 1; CR40·U1).** Found on the whole strokes of two lines `i < j`:
+(a) **One line never crosses itself.** Lines with the same `spec.id` (a parts line's segments, LC6 (g)) are one line:
+nothing between their strokes counts.
+(b) **Two segments cross** when they meet in exactly one point `X` (closed segments; parallel or overlapping segments do
+not cross) and `|sin θ| ≥ MIN_CROSSING_SIN` (0.17, about 10°), θ the angle between them.
+(c) **An extension crosses a number** when it meets that line's closed number box.
+(d) **The kinds:** an extension of one × an extension of the other (`ExtensionExtension`); an extension × the other's
+dimension segment or tick (`ExtensionDimension`); an extension × the other's number box (`ExtensionNumber`); a dimension
+segment × the other's dimension segment (`DimensionDimension`). Nothing else is a crossing (a tick or a number against a
+dimension line, tick or number).
+(e) **A shared guide is not a crossing.** An extension E of one line is not crossed by the other line's dimension
+segments or ticks when E passes within `tick` of an end of that dimension line (`a` or `b`; point-to-segment distance)
+and runs across it (`|cos θ| < MIN_CROSSING_SIN` between E and `b − a`): E is that end's guide too, as a sum line's
+extension through a parts line's end on the row inside it (§21 rule 3).
+(f) Each pair of strokes gives at most one crossing; `Crossing.at` is `X` (for a number, the middle of E's stretch inside
+the box). `Strokes.crossings` lists them by `(i, j)`, then E's stroke order (extensions of `i`, then of `j`, as in
+`l.extensions`), then the other stroke's order (extensions, dimension segments, ticks, number).
+**Invariant XG2.** Strokes of one line, a near-parallel pair and a shared guide never count; every other meeting does.
+
+**XG3 Which is cut (rule 1; CR40·U1).**
+(a) `ExtensionExtension`: the extension whose `whole` is longer is cut; when their lengths differ by `SAME_LENGTH` (1
+px) or less, the extension of the later line (larger index) is cut.
+(b) `ExtensionDimension`, `ExtensionNumber`: the extension is cut, whatever the lengths (an extension line always yields
+to a dimension line, its ticks and its number).
+(c) `DimensionDimension`: nothing is cut (book rule 1: dimension lines, ticks and numbers are never cut); `cut` is
+`None`. It still counts for Settings (XG7).
+(d) Crossings are found on whole strokes before any cut, so the order of the lines never changes which strokes cross.
+**Invariant XG3.** Only extension lines are ever cut.
+
+**XG4 The gap and the pieces (rule 1; CR40·U1).** For an extension E with `L = |whole|`, measured by `t` (distance from
+its drawn start):
+(a) `H = (0.5 + CROSSING_CLEARANCE)·lw` = 2.5 line weights: half the crossed stroke's weight plus two line weights of
+clear space on each side of it (book rule 1, "about twice the line's weight on each side").
+(b) A crossing with a segment at `X = E(tX)` and angle θ removes `[tX − H/|sin θ|, tX + H/|sin θ|]` (so the clear
+space measured square to the crossed stroke is the same at any angle).
+(c) A crossing with a number box removes E's stretch inside that box grown by `CROSSING_CLEARANCE·lw` on every side.
+(d) The removed stretches are clipped to `[0, L]` and merged where they overlap or touch; `pieces` are what is left, in
+order from the drawn start. A piece shorter than `MIN_PIECE·lw` (4 line weights) is dropped, **except** the piece that
+reaches `t = L` (it ties the guide to its own dimension line), which is kept whatever its length.
+(e) **The sizes.** `lw = max(0.0025·d, 1.5)` (§16), so on a drawing of 1024–1536 px the gap is 2.5·lw = 6.4–9.6 px each
+side of the crossed line's middle, about 15 px of opening around a 3 px line at the 1600 px export (§20: the canvas
+and its border are scaled together), the same share of the stroke on every drawing. No setting.
+**Invariant XG4.** A cut extension is its whole stroke less the gaps; no piece but its last is shorter than four line
+weights.
+
+**XG5 Drawing it (rule 1; CR40·U1).** `line_svg` draws each extension as one `<path>` per piece (the colour, width and
+highlight of today); dimension lines, ticks and numbers exactly as today. No circle or other mark. Every WebP the engine
+composes goes through it (pieces, Try on, As published, the example panels, the assistant's picture, the CLI); the
+measured ends, rows, `canvas_margin` and the halo are unchanged.
+**Invariant XG5.** A drawing with no crossing is drawn byte for byte as before.
+
+**XG6 Drawings from before (rule 4; CR40·U1).**
+(a) `LAYOUT_VERSION` becomes 3; every composition writes it (LA6 (f), unchanged).
+(b) `layout_outdated(version, state)` is `version < 3` (whatever the state; NV6's narrower test is superseded: any
+settled drawing may have a crossing).
+(c) So the first start after the update recomposes once, with no call and approval kept, each settled drawing of an
+unpublished session (ES4 (b)–(h)'s guards unchanged; log reason `layout`); a published session's drawings keep their
+WebP and version until composed for another reason (book rule 4, §20 rule 4).
+(d) Idempotent: a drawing at version 3 is not recomposed for the layout.
+**Invariant XG6.** No published drawing and no call change at the update; every settled unpublished drawing is composed
+at version 3 once.
+
+**XG7 The pairs and the suggested side (rule 3; CR40·U2).** `cross::pairs(…)` (same arguments as `strokes`):
+(a) **A pair** is two lines (by `spec.id`) with at least one crossing of any kind. **First** is the line whose extensions
+are cut at more of the pair's crossings; on a tie (none cut included), the line that comes first in `lines`. Pairs are
+listed by the first index of `first`, then of `second`.
+(b) **The side.** Only when `first` is Outside and Straight (else `None`). With `S` its drawn side (the landed side for
+a Beside line) and `S'` the other side of the same axis (Top ↔ Bottom, Left ↔ Right): `r'` = the lowest row of `S'` that
+no other drawn Outside line holds after `stacked_rows`; `total(side, row)` = the sum of the `whole` lengths (XG1 (b))
+of every extension of `first`'s drawn lines (all its segments) laid out at that side and row; for an `extent` line
+whose ends came from its rule (origin `Rule`), the ends are placed again on `S'` with `lines::place` first (as BE3 (a)).
+`side = Some(S')` when `total(S', r') < total(S, its row) − tick`; else `None`.
+(c) Nothing is moved: the suggestion is words for the owner (book rule 2).
+**Invariant XG7.** The side is a function of the drawing and its lines alone; no call.
+
+**XG8 Where Settings reads them (rule 3; CR40·U2).**
+(a) **Composed.** `compose_view` fills `Composed.crossings` with `cross::pairs` over the `drawn` lines it composes (the
+cleared drawing's size and mask, its bbox as outline, `numbers` true). No other caller reads it; nothing is stored.
+(b) **Try on.** Each `TryResult.crossings` is its `Composed.crossings` as `Crossing`s: `first`/`second` the line ids
+(`spec.id` parsed), names as that result's `TryLine.name`s (§21 sum names included), `side` as given.
+(c) **The example drawing.** `example_crossings(view_id, set_id)`: the guide as `example_guide` reads it (VS1); when the
+view has no shot or its example is not `ready`, `Ok(vec![])`; else `cross::pairs` over `published_drawn(view_id, set_id,
+w, h, None)` on the example drawing (its size, its alpha mask, the mask's bbox), names as `lines_on_example` names the
+lines. What As published draws is what is counted.
+(d) **No call.** Neither adds a call, a run or a write: Try on's calls are unchanged (TO.2); `example_crossings` reads
+only.
+(e) **Not while shooting.** No card, DTO, event or phone read of a session gains crossings (book rule 3).
+**Invariant XG8.** A crossing is reported to Settings only, at no cost.
+
+**XG9 The notes (rule 3; CR40·U2).**
+(a) **The example drawing.** On the Views page, while a view is shown (not Try on) and its example is `ready` (Drawing,
+Shot or As published), under the stage: a `role="note"` with `aria-label="Lines that cross"` holding one paragraph per
+pair of `viewExampleCrossings`, in its order, `exampleCrossingNote(pair)` (§6 v26). No pair, or no ready example: no
+note. Read with `reads.viewCrossings(viewId, setId)` (`staleTime: 0`), whose key every line change already invalidates.
+(b) **Try on.** Above the results grid, while results are shown: the same `role="note"` with one paragraph per row of
+`crossingRows(results)`, `tryCrossingNote(row.crossing, row.n, m)`, `m` = the number of results.
+(c) **`crossingRows`:** a pair is the unordered `{first, second}`; `n` = the results whose `crossings` hold it; its names
+and order (`first`, `second`) are the ones it has on the most of those results (a tie: the earliest result's); its side
+is the one every one of those results gives with that same `first`, else `null`. Rows by `n` descending, then by first
+appearance (result order, then place in that result's list).
+(d) Nothing is shown or asked in sessions, the large view or on the phone; no button moves a line (book rules 2–3).
+**Invariant XG9.** The notes say only what XG7–XG8 computed.
+
+### v26 notes on other contracts (2026-12-10, E24)
+- **`master_plan_illustrator.md` §4.1** (`layer.rs` `line_svg`, `compose.rs`): extension strokes are drawn in pieces
+  (XG1–XG5, new module `cross.rs`); **DI2 / LS.7**: placement and rows unchanged. **`master_plan_settings.md` EX** (SV.2,
+  As published) and **TO** (Try on, TO.2): their drawings show the cuts; `TryResult.crossings`; the Views page's note.
+  The orchestrator folds these lines (this round does not edit those files).
+- **LA (CR36).** LA1's extension start is XG1 (b)'s drawn start; LA6 (f)'s `LAYOUT_VERSION` is 3. **NV (CR37).** NV6
+  (b)'s layout test is XG6 (b) (`cr37_c7a`, `cr37_c7c` re-derived, §3 CR40). **ES (CR35).** ES4's guards unchanged.
+  **BE (CR39).** The strokes use the landed side and the stacked rows (BE3, BE5); a Beside line's suggested side is the
+  other side of where it landed.
+- **Book `08D` §16 rule 2** (catalogue lines): an extension line is cut where it crosses (book §24). Stale until the
+  orchestrator folds it.
+- **QC8 (CR30's read guard).** `viewExampleCrossings` is a READ, read through `lib/query` only.
+- **DB1 (CR32's plan check).** No new statement (the recompose reuses `redraw_shape`'s reads and writes).
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -6279,6 +6522,18 @@ beside: false}` for a fixed side).
     ("the cabinet", "the drawer unit"), and then say in the sentence that the line will stand beside that part on each
     piece, whichever side it is on; otherwise false.` The proposal's sentence is the model's (no fixed text).
   - No other text; no new log line (a switch's recompose is `illustrator.redrawn … reason=lines calls=0`).
+- **v26 (2026-12-10, CR40, changelog E24).**
+  - **Where** (`crossingSide(side)`): `top` → `on top`; `bottom` → `at the bottom`; `left` → `on the left`; `right` →
+    `on the right`.
+  - **The example drawing** (XG9 (a)), `exampleCrossingNote(c)`: `<first> and <second> cross on the example drawing.
+    Put <first> <where>?` when `c.side` is set; else `<first> and <second> cross on the example drawing. Try <first> on
+    another side or row?` (`Width and Shelf height cross on the example drawing. Put Width on top?`).
+  - **Try on** (XG9 (b)), `tryCrossingNote(c, n, m)`: `<first> and <second> cross on <n> of <m> pieces. Put <first>
+    <where>?`, else `… Try <first> on another side or row?`; `piece` instead of `pieces` when `m` is 1 (`Width and
+    Shelf height cross on 4 of 5 pieces. Put Width on top?`; `Leg gap and Width cross on 1 of 1 piece. Put Leg gap on
+    top?`).
+  - The note's `aria-label`: `Lines that cross`. `<first>`, `<second>` are the names the Mac sends (a sum line's
+    `A + B`). No other text; no log line.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -6311,6 +6566,7 @@ Tracker lines.)
 (2026-12-10, v23: CR32–CR36 APPROVED per their Tracker lines; `CR37_nothing_to_draw` `NOT_STARTED`.)
 (2026-12-10, v24/v25: CR37 APPROVED per its Tracker line; `CR38_set_view_examples` and `CR39_beside_the_part`
 `NOT_STARTED`.)
+(2026-12-10, v26: CR38–CR39 APPROVED per their Tracker lines; `CR40_cut_at_crossings` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -7048,6 +7304,34 @@ Tracker lines.)
   `NewDraftDto.beside`, `DraftPatchDto.beside`, regenerated bindings. **Other tracks' documents made stale:**
   `master_plan_illustrator.md` DI2, LS.7, GS.3, GS.7; `master_plan_settings.md` EX, XC.4, TO, SC, DR; book `08D` §3
   "Line" and §5.3 (v25 notes; the orchestrator folds them).
+- **(v26) Two dimension lines that cross are both drawn whole** (XG3 (c)): the prompt offered "the line nearer the
+  piece stays whole"; the book's rule 1 says dimension lines, ticks and numbers are never cut, so neither is. It happens
+  only with Across or Aligned lines; Settings still names the pair, so the owner can move one.
+- **(v26) The gap is 2.5 line weights from the crossed stroke's middle** (XG4 (a)): its half weight plus the book's "about
+  twice the line's weight on each side"; at an angle the gap grows by `1/|sin θ|` so the clear space square to the
+  crossed line stays the same. About 15 px of opening at the 1600 px export. A constant in `cross.rs`.
+- **(v26) Stubs shorter than four line weights are dropped, the last piece never** (XG4 (d)): a 3–10 px dash reads as a
+  dot, so it goes and two gaps merge; the piece that meets its own dimension line stays whatever its length, so a
+  guide is never cut off from its line.
+- **(v26) Near-parallel strokes do not cross** (XG2 (b), under about 10°): cutting along a near-parallel line would remove
+  a long stretch; it only happens with Aligned or Across lines.
+- **(v26) A shared guide is not a crossing** (XG2 (e)): a sum line's extension running through a parts line's end on
+  the row inside it (Width + Extensions over the extended table's leaves, §21 rule 3) is that end's guide too; without
+  this rule the outer guide would get a gap at every leaf's tick.
+- **(v26) Equal lengths: the later line's extension is cut** (XG3 (a)): within 1 px the lengths are equal; line order is
+  the tie-break the owner controls.
+- **(v26) The suggestion names the other side only when the cut line's guides get shorter by more than a tick there**
+  (XG7 (b)); else it asks to try another side or row. It is computed per drawing; Try on names a side only when every
+  piece where the two cross agrees (XG9 (c)). Nothing is moved (book rule 2).
+- **(v26) Every settled unpublished drawing is recomposed once** (XG6 (b)), not only those with a crossing: which ones
+  cross is known only by composing; a drawing without one comes out byte-identical (XG5), at no cost and with approval
+  kept.
+- **(v26) The Settings editing canvas is unchanged** (XG9 (a)): it draws each line between its measured ends (no guide
+  lines), so there is nothing to cut there; the cuts show in As published and Try on, which are engine renders. The
+  assistant's picture (`setup_render`) is composed by the engine too and shows the cuts.
+- **(v26) Schema / wire:** no schema; one command (`view_example_crossings`), `CrossingDto`, `TryResultDto.crossings`,
+  regenerated bindings. **Other tracks' documents made stale:** `master_plan_illustrator.md` §4.1;
+  `master_plan_settings.md` EX, TO; book `08D` §16 rule 2 (v26 notes; the orchestrator folds them).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -7114,13 +7398,14 @@ this table, the session updates it.
 | `CR37_nothing_to_draw` (v23) | E22 / book `08D` §22 rules 1–3: only lines with a value (and not left out) decide a drawing's state and are asked of the AI; a value that comes later costs one place run (or Needs points with no call); "Not on this piece" on a Needs points card for a measurement that is not required, kept per piece until the line changes, "<name> is left out · Show it again"; approval asked again on a change into Needs points; Needs points drawings from before recomposed once with no call (unpublished only) | 2 | 11 | 36 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR36, VA5b | a stool without a shelf is drawn and approved without placing points; a shelf the piece does not have is left out with one click |
 | `CR38_set_view_examples` (v24) | a defect (owner 2026-12-10): a set's own view resolved like an Original view (its set's guide; its shot's photo as the set shows it: the set's own photo of a type shot, else the Original's, or a set-added shot's file; an Original view on a set-added shot too); making, using and offering example drawings, the example's lines, As published, Try on, Fix a rule, the assistant and a drawn line's confirmation on it; a shot with no photo says so in words | 1 | 6 | 20 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR37 | Make the example drawing works on a set's own view (Bedside Tables, "Quantity is 1", "flat front") |
 | `CR39_beside_the_part` (v25) | E23 / book `08D` §23 rules 1–5: Beside the part as a line side with its fallback; the side decided per piece from the ends (a whole-piece line from where the piece reaches furthest) with a dead zone, never with a call, kept with the ends; a moved line's row on its side; the example drawing, As published and Try on; a switch recomposes unpublished drawings with no call, leaves published ones untouched, never re-asks the example call; sets; the setup agent's proposal and the line card's third option with its hint | 3 | 12 | 46 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR38 | a bench's height stands beside its cabinet on every bench, left or right, at no cost |
+| `CR40_cut_at_crossings` (v26) | E24 / book `08D` §24 rules 1–4: every composed drawing described as strokes; a guide line crossing another line's guide line, dimension line, tick or number drawn with a gap of 2.5 line weights, no mark; the longer guide line yields (the later line on a tie), a guide line always yields to a dimension line, tick or number; dimension lines, ticks and numbers never cut; stubs dropped but never the piece at the line; a drawing without a crossing unchanged; unpublished drawings recomposed once with no call (layout version 3), published ones untouched; Settings names the lines that cross on the example drawing and over Try on's pieces, with a side when it shortens the cut line's guides; nothing moved, nothing while shooting | 2 | 9 | 35 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR39 | the coffee table's Width guide line has a gap where Shelf height's guide lines cross it; Settings says "Width and Shelf height cross on n of m pieces. Put Width on top?" |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 39 milestones, 125 units, 503 criteria, 1,535 rows (v24/v25;
-v23 was 37, 121, 485, 1,469); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 40 milestones, 127 units, 512 criteria, 1,570 rows (v26;
+v24/v25 was 39, 125, 503, 1,535); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
 CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
 4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5, CR26
 3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3, CR33 4/2, CR34 6/6/6/3/4/3, CR35 6/4, CR36
-5/4/4/4/4, CR37 7/4, CR38 6, CR39 5/4/3).
+5/4/4/4/4, CR37 7/4, CR38 6, CR39 5/4/3, CR40 5/4).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -7194,6 +7479,7 @@ CR38's new statements; the same guide files (`02`–`04`).
 **CR39 (v25)** needs CR38 APPROVED: both edit `setup.rs` (`example_guide`, `lines_on_example`, `published_drawn`) and
 U2's set rows use CR38's set views; U1 edits `place.rs`, `actions.rs` and the engine's `layer.rs` CR36–CR37 changed;
 CR32's plan check judges CR39's new statements; the same guide files (`02`–`04`).
+**CR40 (v26)** needs CR39 APPROVED: U1 edits the engine's `layer.rs` (`line_svg`, beside CR39's `stacked_rows`) and `place.rs`'s layout version CR36 made and CR39 used; U2 edits `setup.rs` (`try_on`, `published_drawn`'s users) and the Views page and Try on CR38–CR39 changed; branch `feature/settings-kit`; no new statement for CR32's plan check; the same guide files (`02`–`04`).
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -7261,6 +7547,7 @@ set; As published and Try on open; a view on a shot without a photo says so in w
 CR39's: Seating Benches → the Height line → Side → Beside the part (the hint); Try on shows the height beside the
 cabinet, left or right; an unpublished bench session redrawn at no cost; a published one unchanged; the assistant
 proposing Beside the part for "the cabinet's height"; switching back to Right.
+Then (v26, E24) `CR40_cut_at_crossings` on `feature/settings-kit`, with the same default implementer. Its try-out is on the work Mac with its real data, on the owner's coffee tables: a few seconds after the start an unpublished "front side" drawing shows Width's guide line with a small gap where each Shelf height guide line crosses it (no mark, no AI cost); a published session's drawing unchanged; Settings → Dimensions → Coffee Tables → "front side" says "Width and Shelf height cross on the example drawing. Put Width on top?" and As published shows the gaps; Try on recent pieces says "… on n of 5 pieces. Put Width on top?"; Width put on top: the note goes and the drawings are redrawn at no cost; nothing about crossings in a session.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over
