@@ -244,6 +244,14 @@ Reads are the other half of the instant standard: actions show at the tap (above
   drawn by one repeated-parts line whose part count must match the entries; a count is never guessed (a mismatch asks
   for points), and AI never fills a list.
 - **View setup (VA3a, `master_plan_settings.md` §5 EX, SR, DR).** A view's example drawing is made only when the owner starts it (`view_example_make`: New view's Create, the shot change, Redraw example, Make the example drawing, Try again); changing a shot's example photo, a set or a guide line never makes or remakes one, and a made one is never retried by itself (the check's findings are kept as its reason). Settings' AI calls are `setup` runs of session 0, finished, through the gateway: they count in the day's, the month's and the total spending and in the day limit, and are never listed among the costliest sessions. The example's input is the owner's file (`EditSource::File`, no `research_outbound` row). Line drafts are never read by research, publish, sets or `illustrations_list`; only `draft_confirm` turns one into a guide line.
+- **The Views page (VA3b, book `08E` VA-D9–VA-D11, `master_plan_settings.md` §5 EX.6, DR, UD).** In the window the
+  example drawing is made from exactly five places, all through `ViewsPage.tsx` `makeExample`: New view's Create
+  (when no free drawing was chosen), a shot change to a shot the view has no drawing of (or a failed one), Redraw
+  example, Make the example drawing, Try again. Opening a view, choosing a set, drawing or changing a line, "As
+  published" and undo never make one. **Settings lines are drawn on the example, never typed:** a line's place is
+  its two ends on the drawing (a drag, or its dots), its measurement is picked from the guide's measurements; there
+  is no form for a line's rule. Every write of the page goes through `change` with an inverse or clears the undo
+  stack (UD.4, UD.5); in a set only the set's commands run.
 
 ## Stack and boundaries (`CLAUDE.md`; book `11`; master plan §6.1)
 - The reusable dimension illustrator engine (`crates/illustrate`) knows no Session Manager type and depends on no `psm-*` crate (HD7, book `08D`).

@@ -181,6 +181,8 @@ button.sk-page-title:hover { background: var(--sk-fill); }
    side panel is `clamp(290px, 26vw, 340px)`, the stage is a size container so the drawing is always fully visible. ── */
 .sk-views-page { position: relative; }
 .sk-views-alert { margin: 8px 24px 0; }
+.sk-views-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 0; padding: 7px 16px 7px 24px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--sk-hair-08); }
+.sk-views-banner-name { color: var(--color-text); font-weight: 600; }
 .sk-views-body { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .sk-views-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
 .sk-views-none { padding: 6px 8px; }

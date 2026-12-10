@@ -262,6 +262,24 @@ it('va2_c10d_candidate_add_in_a_set_uses_the_sets_command', async () => {
   expect(rows()[3]).toBe('DepthDepth · Decimal · Added in this set');
 });
 
+// VA3b, carried from the VA2 review (note 1; UD.4's set row, UD.5): a measurement the set added is deleted when it
+// is left out, and the set's lines that draw it go with it; nothing here can bring those back, so the history goes.
+it('va3b_carried_va2_5_leaving_out_a_drawn_measurement_the_set_added_clears_undo', async () => {
+  // The set draws its own Floor clearance on Front.
+  inSet = { ...TWO_EXT, guide: { ...TWO_EXT.guide, lines: [{ id: 50, view_id: 1, dimension_id: FLOOR.id, spec: '{"rule":"extent","side":"bottom","row":0}' }] } };
+  await openSet();
+  fireEvent.click(row('Floor clearance'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Leave out of this set' }));
+  await waitFor(() => expect(status()).toBe('Saved'));
+  expect(vi.mocked(dimensionGuideSetLeaveOut).mock.calls).toEqual([[SET, 'dimension', FLOOR.id]]);
+  expect(rows()).toEqual(['WidthWidth · Dimension', 'ExtensionsExtensions · List of decimals', 'HeightHeight · Decimal · Left out of this set']);
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  expect(dimensionGuideSetDimensionAdd).not.toHaveBeenCalled();
+  expect(dimensionGuideSetRestore).not.toHaveBeenCalled();
+});
+
 // ── C11: the old list is gone from the views editor (VA-D19) ────────────────────────────────────────────
 
 it('va2_c11a_the_old_list_is_gone', async () => {

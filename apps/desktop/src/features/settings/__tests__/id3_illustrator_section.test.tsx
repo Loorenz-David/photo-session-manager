@@ -18,7 +18,6 @@ vi.mock('../PricingSection', () => ({ PricingSection: () => <h2>Pricing</h2> }))
 vi.mock('../PhoneSection', () => ({ PhoneSection: () => <h2>Phone</h2> }));
 vi.mock('../ResearchSection', () => ({ ResearchSection: () => <h2>Research</h2> }));
 vi.mock('../WriterSection', () => ({ WriterSection: () => <h2>Writer</h2> }));
-vi.mock('../DimensionsSection', () => ({ OldViewsPage: () => <h2>Dimensions</h2> }));
 vi.mock('../dimensions/MeasurementsPage', () => ({ MeasurementsPage: () => <h2>Measurements</h2> }));
 vi.mock('../TemplatesSection', () => ({ TemplatesSection: () => <h2>Shooting templates</h2> }));
 vi.mock('@/features/conversations/ConversationsButton', () => ({ ConversationsButton: () => null }));

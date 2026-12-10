@@ -222,8 +222,10 @@ export function MeasurementsPage({ itemType, setId, onSet, onOpenTemplates }: {
     command: (now: T) => { undo: (() => Promise<void>) | null; answer: Promise<T> } | null, then?: (next: T, before: T) => void) => {
     const asked = scope.current;
     const attempt = () => inTurn(async () => {
+      // A change whose turn comes after the page left its item type or set is not made: it must not read "Saved".
+      if (asked !== scope.current) throw new Error('The page moved on before this change was saved.');
       const before = now();
-      const step = before && asked === scope.current ? command(before) : null;
+      const step = before ? command(before) : null;
       if (!before || !step) return;
       const next = await step.answer.catch(fail);
       showNext(next);
@@ -354,7 +356,7 @@ export function MeasurementsPage({ itemType, setId, onSet, onOpenTemplates }: {
       {shown && <ItemList title="Measurements" count={shown.dimensions.length} rows={[...rows, ...leftOut]} selected={selectedId === null ? null : String(selectedId)}
         onSelect={id => { if (!id.startsWith(GHOST)) setSelectedId(Number(id)); }}
         add={<Menu trigger="+ Add from the shop" items={offered.map(field => ({ id: field.key, label: field.label }))} onSelect={add}
-          caption={offered.length === 0 && fields.length > 0 ? 'All shop fields are added.' : undefined} />} />}
+          caption={offered.length > 0 ? undefined : fields.length > 0 ? 'All shop fields are added.' : 'No shop fields yet: set up Shopify first.'} />} />}
       {shown && selected && <MeasurementForm key={selected.id} dimension={selected} guide={shown} fields={fields}
         inSet={inSet} own={markOf(setView, selected.id) === 'added'}
         onUpdate={patch => { if (!inSet) update(selected.id, patch); }} onField={key => changeField(selected.id, key)}

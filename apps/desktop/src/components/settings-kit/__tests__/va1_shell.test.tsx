@@ -19,7 +19,6 @@ vi.mock('@/features/settings/ResearchSection', () => ({ ResearchSection: () => <
 vi.mock('@/features/settings/WriterSection', () => ({ WriterSection: () => <h2>Writer</h2> }));
 vi.mock('@/features/settings/SpendingSection', () => ({ SpendingSection: () => <h2>AI spending</h2> }));
 vi.mock('@/features/settings/TemplatesSection', () => ({ TemplatesSection: () => <h2>Shooting templates</h2> }));
-vi.mock('@/features/settings/DimensionsSection', () => ({ OldViewsPage: () => <h2>Views</h2> }));
 vi.mock('@/features/settings/dimensions/MeasurementsPage', () => ({ MeasurementsPage: () => <h2>Measurements</h2> }));
 vi.mock('@/features/settings/IllustratorSection', () => ({ IllustratorSection: () => <h2>Illustrator</h2> }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

@@ -1438,7 +1438,12 @@ recorded stage of one run, optionally with another model, effort or instructions
 
 ## Dimension illustrator (book `08D`; `docs/implementation/master_plan_illustrator.md` §4–§5; ID1–ID3)
 
-**View setup (VA3a).** `crates/research/src/illustrator/setup.rs` owns the view's **example drawing** (one row per view and shot in `dimension_view_examples`: `generating` → `ready` | `failed`, a `generating` row left by a quit becomes `failed` `interrupted` at store open; made by one style call and one check in a finished `setup` run of session 0, or reused free from the view's kept reference or a recent piece's drawing; files in `GuideFiles`), and the reads on it with no call: the outline (`example_outline_for`, 512 px), the lines on the example (`lines_on_example`: stored ends, rule lines placed on the silhouette, a kept reference's geometry, or none), the rule choice for drawn ends (`rule_for`), sample values and the As published render (`example_render`). The spec keys `ends`, `distance`, `number_side` and the rule `example` are read by core's `GuideLineSpec`, handed to the engine by `place::line_spec` (`layout` offsets by `distance` rows and moves the number to `number_side`; `Rule::Example` is placed from the `SpotMap` keys `example:<line id>:a|b`; until VA5a an example line on a piece waits for points). Core's `DimensionGuideService` owns the **line drafts** (`dimension_line_drafts`: `drafts`, `draft_add`, `draft_update`, `draft_remove`, `draft_confirm`, `line_move`); confirming writes the guide line and deletes the draft in one SQLite transaction (`guide.rs::draft_commit`); readers of the guide never read drafts. `apps/desktop/src-tauri/src/commands/view_setup.rs` exposes the 13 `view_*` commands (`view_example_make` answers `generating` and finishes on a blocking task, then emits); `apps/desktop/src/services/viewSetup.ts`, `qk.view*` keys and `reads.view*` carry them to the window.
+**View setup (VA3a).** `crates/research/src/illustrator/setup.rs` owns the view's **example drawing** (one row per view and shot in `dimension_view_examples`: `generating` → `ready` | `failed`, a `generating` row left by a quit becomes `failed` `interrupted` at store open; made by one style call and one check in a finished `setup` run of session 0, or reused free from the view's kept reference or a recent piece's drawing; files in `GuideFiles`), and the reads on it with no call: the outline (`example_outline_for`, 512 px), the lines on the example (`lines_on_example`: stored ends, rule lines placed on the silhouette, a kept reference's geometry, or none), the rule choice for drawn ends (`rule_for`), sample values and the As published render (`example_render`). The spec keys `ends`, `distance`, `number_side` and the rule `example` are read by core's `GuideLineSpec`, handed to the engine by `place::line_spec` (`layout` offsets by `distance` rows and moves the number to `number_side`; `Rule::Example` is placed from the `SpotMap` keys `example:<line id>:a|b`; until VA5a an example line on a piece waits for points). Core's `DimensionGuideService` owns the **line drafts** (`dimension_line_drafts`: `drafts`, `draft_add`, `draft_update`, `draft_remove`, `draft_confirm`, `line_move`); confirming writes the guide line and deletes the draft in one SQLite transaction (`guide.rs::draft_commit`); readers of the guide never read drafts. `apps/desktop/src-tauri/src/commands/view_setup.rs` exposes the 13 `view_*` commands (`view_example_make` answers `generating` and finishes on a blocking task, then emits); `apps/desktop/src/services/viewSetup.ts`, `qk.view*` keys and `reads.view*` carry them to the window. VA3b:
+`ViewExampleDto.drawing_path` is the ready drawing's file (`IllustratorApi::example_path`), so the window shows it
+without a second command; `rule_for` takes the set (a set's shot decides the rule), and moving a confirmed line's ends
+is the service's `IllustratorApi::line_move` (the command only passes it on; `part`, `direction` and `flip` are
+carried); a refused Redraw (`no_key`, `day_limit`, `offline`) leaves a `ready` row as it is; a tilted Across line's
+height is the mean of its two ends; As published draws a legacy Across gap at its across height, as a piece does.
 - **Guide** (core): `services/dimension_guide.rs` (`DimensionGuideService`) over the tables
   `dimension_guide_dimensions`, `_views`, `_lines`, `_references` (`infra/sqlite/ensure.rs`, `guide.rs`). One guide per
   item type: dimensions (each an eligible Dimension field), views (each on a template container = a shot, or a detail of
@@ -1518,13 +1523,8 @@ recorded stage of one run, optionally with another model, effort or instructions
     reads it.
   - *Settings* (`features/settings/`): the Dimensions category lives in the Settings shell (VA2; see "Settings kit and
     shell" below): `dimensions/MeasurementsPage.tsx` (what an item type is measured for; with sets, the header's "Set"
-    select) and, until VA3b's Views page, `DimensionsSection.tsx`, which now exports only `OldViewsPage` (the views
-    of the type the drawer chose, each view's lines and its reference drawing; IC2: when the template has sets,
-    `GuideSetBar.tsx` steps through the Original and the sets, read-only, and `ShotPicker.tsx` picks a view's shot by
-    its picture, grouped by set; in a set it shows the set's views and lines with their marks, Leave out view,
-    Bring back / "Use the Original's" restore, through the `dimensionGuideSet*` wrappers) plus the helpers
-    `dimensionName`, `fieldChoices`, `keptOn`; `DimensionLineEditor.tsx` (a
-    view's lines; `parseSpec` / `lineSummary` read a `GuideLineSpec`; its `ops` prop carries a set's commands), `IllustratorSection.tsx` (the `illustrator` slot, one save per field; a patch's top-level
+    select) and `dimensions/ViewsPage.tsx` (VA3b: one view's lines, set up by hand on its example drawing; the old
+    `DimensionsSection.tsx`, `DimensionLineEditor.tsx`, `GuideSetBar.tsx` and `ShotPicker.tsx` are gone), `IllustratorSection.tsx` (the `illustrator` slot, one save per field; a patch's top-level
     field replaces the stored one, so `style` and `models` travel whole). "Dimension drawings key" sits in the
     Shopify block of `SettingsPage.tsx`. Illustrator is hidden with Research.
   - Commands added for the screens: `illustration_cancel_source` (a view's first drawing has no illustration id),
@@ -1718,7 +1718,9 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   shooting template, from the kept template list; the first one when none is chosen), `Measurements` with the
   guide's count, the `Views` group (one row per view, "Shot n · name") and `+ New view`; it reads the guide and the
   shots again at each choice of a type (`staleTime: 0`) and follows the page's writes through the kept guide
-  (`writeAnswer(qk.dimensionGuide(type), …)`). A Views row or `+ New view` shows `OldViewsPage` in the slot.
+  (`writeAnswer(qk.dimensionGuide(type), …)`); with a set chosen it lists the set's views (the set's effective guide;
+  the Measurements count stays the Original's). A Views row shows the Views page of that view in the slot; `+ New view`
+  asks the page to open its New view dialog (`newView` + `onNewViewOpened`) and keeps the view shown.
   `dimensions/MeasurementsPage.tsx` is the first redesigned page: only kit parts (`PageHeader`, `ItemList` with its
   ↑/↓ `order`, `Menu` "+ Add from the shop", `FormGrid`, `Switch`, `FieldSelect`, `Dialog`), a 560 px column
   (`.sk-page-column`), **always saved**: each change is one existing guide command run in turn (a queue, built from
@@ -1732,16 +1734,52 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   rows marked "Added in this set" / "Changed in this set", the left-out ones faded with Restore; in a set only the
   set's commands run (add, the field of a measurement it added, leave out, restore) and name, hint, Required and
   the order are the Original's.
+  **The Views page (VA3b; book `08E` VA-D7–VA-D12, VA-D14, VA-D16–VA-D19; master plan settings §4.9, §5 EX, OE, RC,
+  SN, SV, DR, LX, LY, UD.4–UD.5).** `dimensions/ViewsPage.tsx` shows one view of the item type the drawer chose and is
+  the only module that writes: its header (the name as the title, renamed in place; `ShotSelect.tsx`, the shot chosen
+  by its photo; the "Set" select when the template has sets; "⋯": move, remove, forget the kept drawing; Undo and
+  the save status), `ViewCanvas.tsx` in a kit `CanvasStage` and the "Lines" `ItemList` beside it
+  (`clamp(290px, 26vw, 340px)`). `ViewCanvas` shows the example's states (no shot · the shot's photo with "Make the
+  example drawing (about 3¢)" and "Use a drawing from a recent piece" · making · failed with Try again · ready) and,
+  when ready, the drawing with an SVG layer of the lines: each line lies between its two ends (normalised 0–1 of the
+  drawing; the outside offset is only seen with "As published"), the selected one has a handle per end. A drag on
+  the drawing makes a line, a drag on a handle moves an end; ends snap to the piece's outline with `snap.ts`
+  `snapEnd` (radius 9 display px, ⌥ = free; the outline is `reads.viewOutline`); a drag under 16 px is a click.
+  `lineModel.ts` (`pageLines`) merges the guide's lines, where the Mac places them on the example
+  (`reads.viewLines`) and the view's line drafts (`reads.viewDrafts`) into the list's rows; `words.ts` holds the
+  page's texts (§4.9) and `useStageSize.ts` the stage's size. A line drawn with no measurement armed is a **draft**
+  ("Pick measurement"); picking its measurement in the card confirms it at once (`viewDraftUpdate` then
+  `viewDraftConfirm`); with a measurement armed from "+ Add line" the drawn line is added and confirmed in one go.
+  The selected line's card is `LineCard.tsx`, registered with the window's Assistant
+  (`useAssistantRegistration('views', …)`): Measures (a measurement, "Sum of…", "Add from shop: <field>"), Between,
+  Drawn (Across / Outside), Kind, then "Fine placement" (Side, Distance, Number, and "Drawn at" for a gap drawn
+  Across) and "Delete line" (in a set "Leave out of this set"). `NewViewDialog.tsx` creates a view (name, detail of,
+  the shot by its photo, and a free drawing to use when the shot has one). **Always saved and undoable:** every
+  change goes through the page's `change(label, step)` (one at a time, built from the guide the Mac last answered);
+  the step answers a `ViewsChange`, whose inverse `guideUndo.ts` `inverseOfViews` builds from the page's
+  `GuideCommands` (the Original's commands, or the open set's: an undo in a set never calls an Original command),
+  or `'clear'` for what cannot be put back (a made example drawing, a removed view, the kept drawing). The stack
+  is also cleared by another item type, set or view; a change still waiting its turn when the page moved on is not
+  made and reads "Not saved". Two Outside lines swap rows through a free row (`swapRows`: the Mac refuses a taken
+  side and row). **In a set** a banner counts the view's differences, rows carry "Added / Changed in this set", the
+  Original lines the set leaves out are listed faded with "↺". **As published** (a kit `Switch` in the canvas tools)
+  shows `viewExampleRender(view, set, null)` instead of the drawing and its lines, asked again when the view's lines
+  change while it is on. The example drawing is only ever made by `makeExample` (New view's Create without a free
+  source, a shot change to a shot with no drawing, Redraw, Make, Try again).
   **The Assistant** is mounted once per window: `App.tsx` `withConversations` wraps each route in `AssistantProvider`
   and renders `<Assistant />` (fixed bottom right, z-index 40: above pages, below dialogs and toasts; the Toaster's
   `offset` keeps toasts above its circle). It renders nothing until a page registers with
   `useAssistantRegistration(page, registration)` (or `registerAssistant`; `Registration = {contextLabel, emptyText,
-  unavailable, pending, selection, select, renderSubject, renderBody}`); folded it shows the circle, the badge (all
+  unavailable, pending, selection, select, renderSubject, renderBody, layer?}`; `layer: true` says the page has a
+  selection of its own that Esc should leave first, so the card does not take Esc; Esc typed in a field never
+  closes the card); folded it shows the circle, the badge (all
   waiting items) and the pill (the newest); the card opens when the shown page's selection changes or the pill/circle
-  is clicked, never because something waits. No page registers yet (the first is the Views page, VA4b).
+  is clicked, never because something waits. The Views page is the first page that registers (VA3b: the selected
+  line's card; its suggestions come with VA4b).
   **Always saved:** `useSaveStatus()` (`track(promise, retry)` → Saving… / Saved / Undone / Not saved + Retry) and
   `useUndoStack(save)` (entries are inverse commands, at most 40, ⌘Z outside fields) are the helpers of redesigned
-  pages; their first caller is the Measurements page (VA2).
+  pages; their callers are the Measurements page (VA2) and the Views page (VA3b). Kit parts the Views page added to:
+  `Menu` (`aria-label`, `open` / `onOpenChange`), `CanvasStage` (`aspect`: the frame follows the picture's shape).
 - **What a photo shows on the Mac (CR14 QP4, QP8):** `Thumb` (`PhotoTile.tsx`) and `StageImage` take Capture One's
   thumbnail/adjusted preview, else `quick_preview_path` (the live frame, no EXIF orientation), else the embedded JPEG;
   while the quick picture shows, `PhotoWait` (`.photo-wait[data-over]`, `workspace.css`) runs the sweep over it with no

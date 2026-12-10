@@ -248,6 +248,9 @@ src/lib.rs`'s test module (as `id2_c29c`).
 ### 4.9 Texts (exact; UI and refusals)
 - SaveStatus: `Saving…` · `Saved` · `Undone` · `Not saved` (with QuietButton `Retry`); UndoButton title
   `Undo the last change (⌘Z)`.
+- Measurements: the `+ Add from the shop` menu with nothing to offer: `All shop fields are added.` (every eligible
+  field is a measurement) · `No shop fields yet: set up Shopify first.` (the shop has no eligible field; VA3b, carried
+  from the VA2 review).
 - Views: canvas hint `Drag across the drawing where a measurement belongs. Rough is fine.`; armed add button
   `Drawing <name>… (Esc to cancel)`; menu footnote `Or just draw on the example; the assistant works out what it
   measures.`; New view note `A shot can feed several views.` (only when the shot feeds another view) and `Creating makes

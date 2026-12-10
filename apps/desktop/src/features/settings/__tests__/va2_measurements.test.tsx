@@ -213,6 +213,16 @@ it('va2_c3b_nothing_left_to_add', async () => {
   expect(within(menu).queryByRole('menuitem')).toBeNull();
 });
 
+// VA3b, carried from the VA2 review (note 4; master_plan_settings.md §4.9): with no eligible shop field the menu says why.
+it('va3b_carried_va2_2_no_shop_fields_yet', async () => {
+  vi.mocked(dimensionGuideFields).mockResolvedValue([]);
+  await showPage(guide({ dimensions: [] }));
+  const menu = await addMenu();
+  expect(within(menu).getByText('No shop fields yet: set up Shopify first.')).toBeInTheDocument();
+  expect(within(menu).queryByText('All shop fields are added.')).toBeNull();
+  expect(within(menu).queryByRole('menuitem')).toBeNull();
+});
+
 // ── C4: the selected measurement's form and the order controls (VA-D6, LC8 (a), KT.4) ───────────────────
 
 it('va2_c4a_the_selected_measurements_form', async () => {
@@ -476,6 +486,39 @@ it('va2_c9b_another_item_type_clears_undo', async () => {
   commandZ();
   await settle();
   expect(vi.mocked(dimensionGuideDimensionsReorder).mock.calls).toEqual([[TYPE, [2, 1, 3]]]);
+});
+
+// VA3b, carried from the VA2 review (note 3): a change still waiting its turn when the page goes to another item type
+// is not made, and is not reported as saved.
+it('va3b_carried_va2_1_a_change_dropped_by_another_item_type_never_reads_saved', async () => {
+  serve();
+  // The order's save stays pending until the test answers it.
+  const answerAsTheMac = vi.mocked(dimensionGuideDimensionsReorder).getMockImplementation()!;
+  let answerOrder: () => void = () => undefined;
+  vi.mocked(dimensionGuideDimensionsReorder).mockImplementation(async (type, ids) => {
+    await new Promise<void>(resolve => { answerOrder = resolve; });
+    return answerAsTheMac(type, ids);
+  });
+  await openDimensions();
+  await screen.findByText('Measurements · 3');
+  const seen = new Set<string>();
+  const watch = new MutationObserver(() => seen.add(within(slot()).getByRole('status').textContent ?? ''));
+  watch.observe(slot(), { subtree: true, childList: true, characterData: true });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Move Height up' }));
+  const name = await select('Width');
+  fireEvent.change(name, { target: { value: 'Top width' } });
+  fireEvent.blur(name);
+  await chooseValue(within(nav()).getByRole('combobox', { name: 'Item type' }), 'Chests');
+  await screen.findByText('Measurements · 2');
+  answerOrder();
+  await settle();
+
+  await waitFor(() => expect(within(slot()).getByRole('status').textContent).toBe('Not saved'));
+  watch.disconnect();
+  expect(seen.has('Saved')).toBe(false);
+  expect(dimensionGuideDimensionUpdate).not.toHaveBeenCalled();
+  expect(dimensionGuideDimensionsReorder).toHaveBeenCalledTimes(1);
 });
 
 // Task 6 (master_plan_settings.md §5 UD.2; VA1 reviewer note 5): ⌘Z does nothing while a dialog is open.
