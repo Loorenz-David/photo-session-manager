@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR38 — A set's own view gets its example drawing (a defect; no book change)
 
-**Tracker:** IMPLEMENTING (2026-12-10, codex: U1 checkpoint `e96d83e8`; 20 row tests pass; closing suite blocked by sandboxed `/bin/ps` in unrelated installer tests, handoff r1.)
+**Tracker:** IMPLEMENTED (2026-12-10, codex: U1 checkpoint `e96d83e8`; 20 row tests pass. Orchestrator: the closing suite's only failures outside the three known Vision ones were the sandbox refusing `/bin/ps`; rerun outside the sandbox `cr18_smooth_updates::` 19/19 and `lv2_phone_ws::` 10/10 pass, clippy clean; the unused import removed in the orchestrator's commit.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/CR37_nothing_to_draw.md`: APPROVED on branch `feature/settings-kit`.)

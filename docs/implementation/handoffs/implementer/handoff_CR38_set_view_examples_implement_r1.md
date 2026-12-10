@@ -2,7 +2,7 @@
 plan: CR38_set_view_examples
 role: implement
 round: 1
-state: BLOCKED
+state: DONE
 date: 2026-12-10
 actor: codex
 ---
@@ -55,3 +55,10 @@ On the work Mac with an OpenAI key configured: Settings → Dimensions → Bedsi
 # ⚠ OWNER DECISIONS REQUIRED (0)
 
 None. The blocked sandbox command needs an environment change or a run outside this sandbox, not a product decision.
+
+# Orchestrator note (2026-12-10)
+
+State set to DONE by the orchestrator: the BLOCKED cause was environmental (the Codex sandbox refused `/bin/ps`).
+Run outside the sandbox on the dev Mac: `cargo test -p psm-testkit --test suite cr18_smooth_updates::` 19 passed;
+`cargo test -p psm-testkit --test suite lv2_phone_ws::` 10 passed; `cargo clippy --workspace --all-targets -- -D
+warnings` clean with the implementer's unused-import removal in `view_setup.rs`, committed by the orchestrator.

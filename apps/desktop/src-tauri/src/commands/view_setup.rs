@@ -13,7 +13,7 @@ use psm_core::{
         SetupEnd, ViewExample,
     },
     events::AppEvent,
-    ports::{events::EventSink, store::Store},
+    ports::events::EventSink,
     services::dimension_guide::DimensionGuideService,
 };
 use psm_research::illustrator::{
