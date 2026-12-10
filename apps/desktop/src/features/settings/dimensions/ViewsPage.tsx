@@ -16,7 +16,7 @@ import {
 } from '@/services/viewSetup';
 import { inverseOfViews, lineRef, specOf, sumOf, swapRows, type GuideCommands, type ViewsChange } from './guideUndo';
 import { LineCard, LineSubject } from './LineCard';
-import { draftKey, isList, lineKey, lineName, pageLines, placementOf, type Ends, type PageLine, type Side } from './lineModel';
+import { draftKey, isList, lineKey, lineName, pageLines, placementOf, type Ends, type PageLine, type SideChoice } from './lineModel';
 import type { Point } from './snap';
 import { NewViewDialog, type NewView } from './NewViewDialog';
 import { ShotSelect } from './ShotSelect';
@@ -37,7 +37,7 @@ function inField(target: EventTarget | null): boolean {
 function contentOf(draft: LineDraft): NewDraft {
   const end = (at: LineDraft['a']) => ({ x: at.x ?? 0, y: at.y ?? 0, ...(at.words ? { words: at.words } : {}) });
   return {
-    a: end(draft.a), b: end(draft.b), kind: draft.kind, placement: draft.placement, side: draft.side, sum_of: draft.sum_of,
+    a: end(draft.a), b: end(draft.b), kind: draft.kind, placement: draft.placement, side: draft.side, ...(draft.beside ? { beside: true } : {}), sum_of: draft.sum_of,
     ...(draft.dimension_id !== null ? { dimension_id: draft.dimension_id } : {}), ...(draft.line_id !== null ? { line_id: draft.line_id } : {}),
     ...(draft.part ? { part: draft.part } : {}),
   };
@@ -656,7 +656,7 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     const draft = line.draft;
     if (!draft) {
       setSpec(line, 'Change how a line is drawn', (spec, now) => {
-        if (placement !== 'outside') return { placement };
+        if (placement !== 'outside') return { placement, beside: undefined };
         const rows = takenRows(now, line, spec.side);
         const own = typeof spec.row === 'number' ? spec.row : 0;
         return rows.includes(own) ? { placement, row: firstFree(rows) } : { placement };
@@ -664,20 +664,22 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
       return;
     }
     change('Change how a line is drawn', async () => {
-      await commands.draftUpdate(draft.id, { placement });
-      return { kind: 'draft_updated', id: draft.id, before: { placement: draft.placement } };
+      await commands.draftUpdate(draft.id, placement === 'outside' ? { placement } : { placement, beside: false });
+      return { kind: 'draft_updated', id: draft.id, before: { placement: draft.placement, beside: draft.beside } };
     });
   };
   /** The side an Outside line is drawn on; it takes the first free row there. */
-  const setSide = (line: PageLine, side: Side) => {
+  const setSide = (line: PageLine, side: SideChoice) => {
     const draft = line.draft;
     if (!draft) {
-      setSpec(line, 'Change a line\'s side', (_spec, now) => ({ side, row: firstFree(takenRows(now, line, side)), number_side: undefined }));
+      setSpec(line, 'Change a line\'s side', (_spec, now) => side === 'beside'
+        ? { beside: true }
+        : { side, row: firstFree(takenRows(now, line, side)), number_side: undefined, beside: undefined });
       return;
     }
     change('Change a line\'s side', async () => {
-      await commands.draftUpdate(draft.id, { side });
-      return { kind: 'draft_updated', id: draft.id, before: { side: draft.side } };
+      await commands.draftUpdate(draft.id, side === 'beside' ? { beside: true } : { side, beside: false });
+      return { kind: 'draft_updated', id: draft.id, before: { side: draft.side, beside: draft.beside } };
     });
   };
   /**
@@ -717,7 +719,7 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     if (!line.ends) { setError('Place this line on the drawing first: select it and drag across the drawing.'); return null; }
     const from = lineRef(now.guide, stored);
     const added = await commands.draftAdd(now.view.id, {
-      line_id: stored.id, ...(pick.sum ? {} : { dimension_id: dimensionId }), a: line.ends.a, b: line.ends.b, kind, placement: line.placement, side: line.side, sum_of: pick.sum ?? [],
+      line_id: stored.id, ...(pick.sum ? {} : { dimension_id: dimensionId }), a: line.ends.a, b: line.ends.b, kind, placement: line.placement, side: line.side, ...(line.beside ? { beside: true } : {}), sum_of: pick.sum ?? [],
     });
     const to = written(await confirmDraft(added.id, now.view.id));
     return to ? { kind: 'line_replaced', from, to } : 'clear';

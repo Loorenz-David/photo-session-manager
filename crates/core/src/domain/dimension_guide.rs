@@ -514,6 +514,8 @@ pub struct DraftProposal {
     pub sum_of: Vec<i64>,
     pub kind: DraftKind,
     pub placement: LinePlacement,
+    #[serde(default)]
+    pub beside: bool,
     pub a: SetupEnd,
     pub b: SetupEnd,
 }
@@ -524,6 +526,7 @@ impl DraftProposal {
             sum_of: d.sum_of.clone(),
             kind: d.kind,
             placement: d.placement,
+            beside: d.beside,
             a: d.a.clone(),
             b: d.b.clone(),
         }
@@ -541,6 +544,8 @@ pub struct LineDraft {
     pub kind: DraftKind,
     pub placement: LinePlacement,
     pub side: LineSide,
+    #[serde(default)]
+    pub beside: bool,
     pub a: SetupEnd,
     pub b: SetupEnd,
     pub state: DraftState,
@@ -564,6 +569,8 @@ pub struct NewDraft {
     pub kind: DraftKind,
     pub placement: LinePlacement,
     pub side: LineSide,
+    #[serde(default)]
+    pub beside: bool,
     pub a: SetupEnd,
     pub b: SetupEnd,
     pub part: Option<String>,
@@ -576,6 +583,7 @@ pub struct DraftPatch {
     pub kind: Option<DraftKind>,
     pub placement: Option<LinePlacement>,
     pub side: Option<LineSide>,
+    pub beside: Option<bool>,
     pub a: Option<SetupEnd>,
     pub b: Option<SetupEnd>,
     pub state: Option<DraftState>,

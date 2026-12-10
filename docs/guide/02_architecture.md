@@ -1456,6 +1456,19 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   `dimension_guide` chooses starting sides by meaning (height on the right, width and depth below) and the next free
   row. `line_add` creates a line; `line_set` updates the existing line for a dimension and refuses an occupied side and
   row. A view cannot hold two lines at the same side and row.
+- **Lines: Beside the part** (CR39; book `08D` §23; `master_plan_corrections.md` §5 BE): an Outside, Straight line's
+  spec may carry `beside` (serialized only when true; its `side` stays and is the fallback). `place::place_lines` lands
+  it per piece (`place::{reach, landed_side, land}`): an `extent` line by where the piece reaches furthest (a height's
+  highest point, a width's widest row), any other line from its placed ends; the middle fifth keeps the fallback; never
+  a call. The landed side is stored with the ends (the geometry entry's `"side"`, read back by `placements_from` and
+  `settled_placements`), and a moved line takes the lowest free row of its new side after every fixed line keeps its
+  row (`layer::stacked_rows`' second pass). The example's lines (`ExampleLine.side`), As published (`published_drawn`)
+  and Try on show the landed side. A switch recomposes unpublished drawings with no call (`redraw_lines`), never asks
+  the example call again (`place::side_free`) and skips a published view whose only change is the switch.
+- **Settings Views: Beside the part** (CR39): the line card's Side control has a third option, `Beside the part`, for
+  an Outside, Straight line (confirmed or proposed) with the hint `besideHint(side)`; a draft carries `beside`
+  (`dimension_line_drafts.beside`, `DraftPatch.beside`, `last_proposal`), the setup agent's schema answers `beside`
+  (`SETUP_INSTRUCTION`) and `accept_answer` keeps it only for Outside; `draft_confirm` drops it for Across or Aligned.
 - **Guide sets** (IC2; master plan illustrator §4.9, §5 GS): the guide follows the shooting template's sets (the
   template's set choice is the only choice; the guide has no conditions). A set stores only its differences, keyed by
   `template_rules.id`: `dimension_guide_set_changes` (an Original row left out, a view's shot, a line's spec) and the

@@ -570,6 +570,7 @@ fn cr38_c5d_confirmed_drawn_line_stays_in_its_set_guide() {
             kind: DraftKind::Single,
             placement: LinePlacement::Outside,
             side: LineSide::Bottom,
+            beside: false,
             a: a.clone(),
             b: b.clone(),
             part: None,

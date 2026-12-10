@@ -75,6 +75,7 @@ fn new(view: i64, dimension: Option<i64>) -> NewDraft {
         kind: DraftKind::Single,
         placement: LinePlacement::Outside,
         side: LineSide::Bottom,
+        beside: false,
         a: end(0.1, 0.9),
         b: end(0.9, 0.9),
         part: None,

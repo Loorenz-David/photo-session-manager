@@ -90,6 +90,7 @@ impl<'a> DimensionGuideService<'a> {
             kind: new.kind,
             placement: new.placement,
             side: new.side,
+            beside: new.beside,
             a: new.a,
             b: new.b,
             state: DraftState::Unplaced,
@@ -128,6 +129,9 @@ impl<'a> DimensionGuideService<'a> {
         }
         if let Some(value) = patch.side {
             d.side = value;
+        }
+        if let Some(value) = patch.beside {
+            d.beside = value;
         }
         if let Some(mut value) = patch.a {
             Self::draft_end(&value)?;
@@ -172,6 +176,9 @@ impl<'a> DimensionGuideService<'a> {
             spec.sum_of =
                 ordered_sum_members_for_draft(&guide, draft.view_id, &draft.sum_of, draft.line_id)?;
         }
+        spec.beside = draft.beside
+            && spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside
+            && spec.direction == crate::domain::dimension_guide::LineDirection::Straight;
         spec.validate().map_err(Error::InvalidValue)?;
         spec = spec.trimmed();
         let target = draft.dimension_id;

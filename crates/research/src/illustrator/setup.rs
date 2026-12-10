@@ -102,18 +102,21 @@ pub fn setup_schema() -> serde_json::Value {
     let point = object(json!({"x":{"type":"number"},"y":{"type":"number"},"words":string}));
     json!({
         "type":"object","additionalProperties":false,
-        "required":["state","field","sum","kind","mode","ends","sentence","question","add_field","part"],
+        "required":["state","field","sum","kind","mode","ends","sentence","question","add_field","part","beside"],
         "properties":{
             "state":{"type":"string","enum":["proposed","question","unplaced"]},
             "field":nullable_string,"sum":{"type":"array","items":string},
             "kind":{"type":"string","enum":["single","repeat","sum"]},
             "mode":{"type":"string","enum":["across","outside"]},
+            "beside":{"type":"boolean"},
             "ends":object(json!({"a":point,"b":point})),"sentence":string,
             "question":{"anyOf":[object(json!({"text":string,"choices":{"type":"array","items":string}})),{"type":"null"}]},
             "add_field":nullable_string,"part":nullable_string
         }
     })
 }
+
+pub const SETUP_INSTRUCTION: &str = "Identify the drawn measurement line. Give one proposal, one question, or say you cannot tell. Use only the supplied fields and answer the strict schema. Set beside to true when the line measures one part of the piece that stands away from the piece's middle (its ends lie on that part, for example the height of a cabinet at one end of a bench) or when the person's words name a part (\"the cabinet\", \"the drawer unit\"), and then say in the sentence that the line will stand beside that part on each piece, whichever side it is on; otherwise false.";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AssistantStatus {
@@ -160,6 +163,8 @@ pub struct SetupAnswer {
     pub sum: Vec<String>,
     pub kind: String,
     pub mode: String,
+    #[serde(default)]
+    pub beside: bool,
     pub ends: SetupEnds,
     pub sentence: String,
     pub question: Option<DraftQuestion>,
@@ -252,6 +257,7 @@ pub fn accept_answer(
     next.sum_of = sum;
     next.kind = kind;
     next.placement = placement;
+    next.beside = answer.beside && placement == LinePlacement::Outside;
     next.a = snap(answer.ends.a);
     next.b = snap(answer.ends.b);
     next.sentence = Some(answer.sentence.clone());
@@ -771,6 +777,7 @@ impl ResearchService {
         spec.number_side = line.spec.number_side;
         spec.direction = line.spec.direction;
         spec.flip = line.spec.flip;
+        spec.beside = line.spec.beside;
         psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref())
             .line_move(view_id, set_id, dimension_id, spec)
     }
@@ -1539,7 +1546,7 @@ impl ResearchService {
             let unit = format!("setup:{}:{}", draft_id, turn_number(&draft));
             let called = self.gateway.call(run_id, Stage::Setup, &unit, CallRequest::Model(ModelRequest {
                 stage: Stage::Setup, unit_key: unit.clone(), model: model.model, effort: model.effort,
-                language: config.language, instructions: "Identify the drawn measurement line. Give one proposal, one question, or say you cannot tell. Use only the supplied fields and answer the strict schema.".into(),
+                language: config.language, instructions: SETUP_INSTRUCTION.into(),
                 input, images: vec![], drawings: vec![drawing.sha256().into()], listing_images: vec![],
             }))?;
             let answer = match called.outcome {
@@ -1734,6 +1741,7 @@ impl ResearchService {
             kind,
             placement: line.spec.placement(),
             side: line.spec.side,
+            beside: line.spec.beside,
             a: ends.a,
             b: ends.b,
             part: match &line.spec.rule {

@@ -235,6 +235,9 @@ Reads are the other half of the instant standard: actions show at the tap (above
 - **Example lines (VA5a).** A ready view example lets the `example` call place its lines on a new piece after spots. Human points take precedence over model points, then rule placement. Model ends are accepted only on the piece outline; an unusable answer leaves the line asking for points. A line the call did not find is asked again only when that line's own spec (its ends or their words) changes, never because another line of its view was edited (XC.4, VA5b). Try on writes its result only to the render cache, never to the piece's drawing or illustration row.
 - Every illustrator call goes through the call gateway (`CallGateway::call`), never a provider directly; no run writes or
   removes `human` points (DI2.7); a needs-check drawing becomes sendable only by Approve.
+- **A line's side may be Beside the part** (E23, book `08D` §23; CR39): decided per piece by the app from where the
+  line's ends landed (a whole-piece line from where the piece reaches furthest), the fallback in the middle fifth,
+  never with a call; kept with the ends; a switch never asks again and never touches a published drawing.
 - Two lines of a view never share a side and row; the drawing stacks older rows outward. A move onto an occupied
   place is refused instead of replacing either line.
 - **A published session is never drawn on its own** (E16, book `08D` §18 rule 1; CR33 PD1): automatic illustrator work

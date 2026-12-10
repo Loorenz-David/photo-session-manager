@@ -657,3 +657,223 @@ fn cr39_c6c_example_side_switch_without_reask_on_valid_outside_line() {
         "{log}"
     );
 }
+
+// ── C10: the setup agent and the drafts (BE9) ───────────────────────────────────────────────────────────
+
+const SETUP_TEXT: &str = "Identify the drawn measurement line. Give one proposal, one question, or say you cannot tell. Use only the supplied fields and answer the strict schema. Set beside to true when the line measures one part of the piece that stands away from the piece's middle (its ends lie on that part, for example the height of a cabinet at one end of a bench) or when the person's words name a part (\"the cabinet\", \"the drawer unit\"), and then say in the sentence that the line will stand beside that part on each piece, whichever side it is on; otherwise false.";
+
+fn beside_answer(mode: &str) -> Json {
+    let mut answer = crate::va4a_setup_call::answer();
+    answer["beside"] = json!(true);
+    answer["mode"] = json!(mode);
+    answer
+}
+
+/// The Original guide's spec of Front's line measuring `key`.
+fn spec_of(s: &Ill, key: &str) -> GuideLineSpec {
+    let line = line_of(s, key);
+    guides(s)
+        .get(TYPE)
+        .unwrap()
+        .lines
+        .into_iter()
+        .find(|l| l.id == line)
+        .unwrap()
+        .spec
+}
+
+fn setup_end(x: f64, y: f64) -> psm_core::domain::dimension_guide::SetupEnd {
+    psm_core::domain::dimension_guide::SetupEnd { x, y, words: None }
+}
+
+/// C10(c)–(e)'s line: the va4a draft measuring Leg gap, drawn Outside, Beside on, confirmed by the rule RC gives.
+fn confirmed_beside(s: &Ill, id: i64) -> GuideLineSpec {
+    use psm_core::domain::dimension_guide::{DraftPatch, LinePlacement, LineSide};
+    let leg = dimension_of(s, crate::va4a_setup_call::LEG);
+    let draft = guides(s)
+        .draft_update(
+            id,
+            DraftPatch {
+                dimension_id: Some(Some(leg)),
+                placement: Some(LinePlacement::Outside),
+                beside: Some(true),
+                ..DraftPatch::default()
+            },
+        )
+        .unwrap();
+    let rule =
+        s.h.service
+            .rule_for(
+                s.front,
+                None,
+                &psm_research::illustrator::setup::RuleDraft {
+                    a: draft.a.clone(),
+                    b: draft.b.clone(),
+                    kind: "single".into(),
+                    placement: LinePlacement::Outside,
+                    side: LineSide::Bottom,
+                    part: None,
+                    dimension_name: Some("Leg gap".into()),
+                },
+            )
+            .unwrap();
+    guides(s).draft_confirm(id, rule).unwrap();
+    spec_of(s, crate::va4a_setup_call::LEG)
+}
+
+#[test]
+fn cr39_c10a_schema_and_instruction() {
+    use psm_research::illustrator::setup::{SETUP_INSTRUCTION, setup_schema};
+    let schema = setup_schema();
+    assert_eq!(schema["properties"]["beside"], json!({"type":"boolean"}));
+    assert!(
+        schema["required"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("beside"))
+    );
+    assert_eq!(schema["additionalProperties"], json!(false));
+    assert_eq!(SETUP_INSTRUCTION, SETUP_TEXT);
+    let (s, id) = crate::va4a_setup_call::fixture();
+    crate::va4a_setup_call::run(&s, id, beside_answer("across"));
+    assert_eq!(s.h.model.requests()[0].instructions, SETUP_TEXT);
+}
+
+#[test]
+fn cr39_c10b_proposal_carries_beside_only_outside() {
+    use psm_core::domain::dimension_guide::DraftState;
+    let (s, id) = crate::va4a_setup_call::fixture();
+    let outside = crate::va4a_setup_call::run(&s, id, beside_answer("outside"));
+    assert_eq!(outside.state, DraftState::Proposed);
+    assert!(outside.beside);
+    assert!(outside.last_proposal.as_ref().unwrap().beside);
+    assert!(guides(&s).draft_get(id).unwrap().beside);
+
+    let (s, id) = crate::va4a_setup_call::fixture();
+    let across = crate::va4a_setup_call::run(&s, id, beside_answer("across"));
+    assert_eq!(across.state, DraftState::Proposed);
+    assert!(!across.beside);
+
+    let (s, id) = crate::va4a_setup_call::fixture();
+    let plain = crate::va4a_setup_call::run(&s, id, crate::va4a_setup_call::answer());
+    assert_eq!(plain.state, DraftState::Proposed);
+    assert!(!plain.beside);
+}
+
+#[test]
+fn cr39_c10c_draft_keeps_beside() {
+    use psm_core::domain::dimension_guide::DraftPatch;
+    let (s, id) = crate::va4a_setup_call::fixture();
+    assert!(!guides(&s).draft_get(id).unwrap().beside);
+    guides(&s)
+        .draft_update(
+            id,
+            DraftPatch {
+                beside: Some(true),
+                ..DraftPatch::default()
+            },
+        )
+        .unwrap();
+    assert!(guides(&s).draft_get(id).unwrap().beside);
+    let stored: i64 = s.h.query(|c| {
+        c.query_row(
+            "SELECT beside FROM dimension_line_drafts WHERE id=?1",
+            [id],
+            |r| r.get(0),
+        )
+        .unwrap()
+    });
+    assert_eq!(stored, 1);
+}
+
+#[test]
+fn cr39_c10d_confirmation_keeps_beside_and_across_drops_it() {
+    use psm_core::domain::dimension_guide::{
+        DraftKind, DraftPatch, LinePlacement, LineSide, NewDraft,
+    };
+    let (s, id) = crate::va4a_setup_call::fixture();
+    let spec = confirmed_beside(&s, id);
+    assert!(spec.beside);
+    assert_eq!(spec.side, LineSide::Bottom);
+    // Width holds Bottom row 0 (id2_runs `ill_with`): the next free row of Bottom is 1.
+    assert_eq!(spec_of(&s, W).side, LineSide::Bottom);
+    assert_eq!(spec_of(&s, W).row, 0);
+    assert_eq!(spec.row, 1);
+
+    guides(&s)
+        .dimension_add(TYPE, "ill.floor_clearance")
+        .unwrap();
+    let floor = dimension_of(&s, "ill.floor_clearance");
+    let second = guides(&s)
+        .draft_add(NewDraft {
+            view_id: s.front,
+            set_id: None,
+            line_id: None,
+            dimension_id: Some(floor),
+            sum_of: vec![],
+            kind: DraftKind::Single,
+            placement: LinePlacement::Outside,
+            side: LineSide::Right,
+            beside: true,
+            a: setup_end(0.5, 0.3),
+            b: setup_end(0.5, 0.7),
+            part: None,
+        })
+        .unwrap();
+    assert!(second.beside);
+    guides(&s)
+        .draft_update(
+            second.id,
+            DraftPatch {
+                placement: Some(LinePlacement::Across),
+                ..DraftPatch::default()
+            },
+        )
+        .unwrap();
+    let rule =
+        s.h.service
+            .rule_for(
+                s.front,
+                None,
+                &psm_research::illustrator::setup::RuleDraft {
+                    a: setup_end(0.5, 0.3),
+                    b: setup_end(0.5, 0.7),
+                    kind: "single".into(),
+                    placement: LinePlacement::Across,
+                    side: LineSide::Right,
+                    part: None,
+                    dimension_name: Some("Floor clearance".into()),
+                },
+            )
+            .unwrap();
+    assert!(guides(&s).draft_confirm(second.id, rule).is_ok());
+    let across = spec_of(&s, "ill.floor_clearance");
+    assert!(!across.beside);
+    assert_eq!(across.placement(), LinePlacement::Across);
+    assert!(
+        serde_json::to_value(&across)
+            .unwrap()
+            .get("beside")
+            .is_none()
+    );
+}
+
+#[test]
+fn cr39_c10e_moving_the_ends_keeps_beside() {
+    let (s, id) = crate::va4a_setup_call::fixture();
+    let before = confirmed_beside(&s, id);
+    let leg = dimension_of(&s, crate::va4a_setup_call::LEG);
+    s.h.service
+        .line_move(
+            s.front,
+            None,
+            leg,
+            setup_end(0.2, 0.68),
+            setup_end(0.8, 0.68),
+        )
+        .unwrap();
+    let moved = spec_of(&s, crate::va4a_setup_call::LEG);
+    assert!(moved.beside);
+    assert_eq!(moved.row, before.row);
+    assert_ne!(moved, before);
+}

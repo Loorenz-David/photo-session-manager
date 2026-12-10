@@ -7,6 +7,7 @@ import { PICK_MEASUREMENT, dimensionName, type LineState } from './words';
 export type Ends = { a: Point; b: Point };
 export type Placement = 'outside' | 'across';
 export type Side = 'top' | 'bottom' | 'left' | 'right';
+export type SideChoice = Side | 'beside';
 export type Kind = 'single' | 'repeat' | 'sum';
 
 /**
@@ -27,6 +28,7 @@ export type PageLine = {
   kind: Kind;
   placement: Placement;
   side: Side;
+  beside: boolean;
   /** A confirmed line's rule as the guide stores it. */
   spec: Record<string, unknown> | null;
   /** Where the line lies on the example drawing (normalised); `null`: nowhere (OE (4): it is to be placed). */
@@ -91,7 +93,7 @@ export function pageLines(guide: DimensionGuide, viewId: number, fields: readonl
       id: lineKey(line.id), lineId: line.id, draft: null, dimensionId: line.dimension_id, members,
       name: lineName(guide, line.dimension_id, members, fields), state: 'confirmed',
       kind: members.length > 0 ? 'sum' : spec.rule === 'parts' || isList(guide, line.dimension_id, fields) ? 'repeat' : 'single',
-      placement: placementOf(spec), side: sideOf(spec.side), spec,
+      placement: placementOf(spec), side: sideOf(spec.side), beside: spec.beside === true, spec,
       ends: endsOf(spec.ends) ?? endsOf(onExample.find(placed => placed.line_id === line.id)?.ends),
       mark: marks.find(mark => mark.entity === 'line' && mark.id === line.id)?.mark ?? null,
     };
@@ -100,7 +102,7 @@ export function pageLines(guide: DimensionGuide, viewId: number, fields: readonl
     id: draftKey(draft.id), lineId: draft.line_id, draft, dimensionId: draft.dimension_id, members: draft.sum_of,
     name: lineName(guide, draft.dimension_id, draft.sum_of, fields), state: STATES.includes(draft.state) ? draft.state as LineState : 'unplaced',
     kind: draft.sum_of.length > 0 ? 'sum' : draft.kind === 'repeat' ? 'repeat' : 'single',
-    placement: draft.placement === 'across' ? 'across' : 'outside', side: sideOf(draft.side), spec: null,
+    placement: draft.placement === 'across' ? 'across' : 'outside', side: sideOf(draft.side), beside: draft.beside, spec: null,
     ends: endsOf({ a: draft.a, b: draft.b }), mark: null,
   }));
   return [...confirmed, ...drawn];

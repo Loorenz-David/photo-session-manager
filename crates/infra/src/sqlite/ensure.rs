@@ -222,7 +222,7 @@ pub fn ensure_view_setup_tables(conn: &Connection) -> rusqlite::Result<()> {
       source TEXT, reason TEXT, run_id INTEGER, updated_at INTEGER NOT NULL, PRIMARY KEY(view_id, container_id));
     CREATE TABLE IF NOT EXISTS dimension_line_drafts (
       id INTEGER PRIMARY KEY, view_id INTEGER NOT NULL, set_id INTEGER, line_id INTEGER, dimension_id INTEGER,
-      sum_of TEXT NOT NULL DEFAULT '[]', kind TEXT NOT NULL, placement TEXT NOT NULL, side TEXT NOT NULL,
+      sum_of TEXT NOT NULL DEFAULT '[]', kind TEXT NOT NULL, placement TEXT NOT NULL, side TEXT NOT NULL, beside INTEGER NOT NULL DEFAULT 0,
       a_x REAL NOT NULL, a_y REAL NOT NULL, b_x REAL NOT NULL, b_y REAL NOT NULL, a_words TEXT, b_words TEXT,
       state TEXT NOT NULL, sentence TEXT, question TEXT, add_field TEXT, part TEXT, reason TEXT,
       history TEXT NOT NULL DEFAULT '[]', last_proposal TEXT, created_at INTEGER NOT NULL);
@@ -234,6 +234,12 @@ pub fn ensure_view_setup_tables(conn: &Connection) -> rusqlite::Result<()> {
     if !has_proposal {
         conn.execute(
             "ALTER TABLE dimension_line_drafts ADD COLUMN last_proposal TEXT",
+            [],
+        )?;
+    }
+    if !has_column(conn, "dimension_line_drafts", "beside")? {
+        conn.execute(
+            "ALTER TABLE dimension_line_drafts ADD COLUMN beside INTEGER NOT NULL DEFAULT 0",
             [],
         )?;
     }

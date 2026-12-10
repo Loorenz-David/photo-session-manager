@@ -95,7 +95,7 @@ export function world(partial: Partial<World> = {}): World {
 }
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 export const draft = (id: number, content: Partial<LineDraft> = {}): LineDraft => ({
-  id, view_id: 3, set_id: null, line_id: null, dimension_id: null, sum_of: [], kind: 'single', placement: 'outside', side: 'bottom',
+  id, view_id: 3, set_id: null, line_id: null, dimension_id: null, sum_of: [], kind: 'single', placement: 'outside', side: 'bottom', beside: false,
   a: end(0.2, 0.5), b: end(0.6, 0.5), state: 'unplaced', sentence: null, question: null, add_field: null, part: null, reason: null, history: '[]', created_at: 1, ...content,
 });
 const specOf = (entry: Line) => JSON.parse(entry.spec) as Record<string, unknown>;

@@ -7096,6 +7096,7 @@ mod va3a_command_tests {
                             kind: DraftKind::Single,
                             placement: LinePlacement::Across,
                             side: LineSide::Bottom,
+                            beside: false,
                             a: SetupEnd {
                                 x: 0.1,
                                 y: 0.2,

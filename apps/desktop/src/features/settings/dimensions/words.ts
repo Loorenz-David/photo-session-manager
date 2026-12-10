@@ -1,4 +1,5 @@
 import type { DimensionField, DimensionGuide, GuideShot } from '@/services/dimensionGuide';
+import type { Side } from './lineModel';
 
 // The words of the Dimensions pages (master_plan_settings.md §4.9): names of measurements and shots, a line's state in
 // the list and in the Assistant's card, and the card's sentences.
@@ -6,6 +7,10 @@ import type { DimensionField, DimensionGuide, GuideShot } from '@/services/dimen
 export type GuideDimension = DimensionGuide['dimensions'][number];
 export type GuideView = DimensionGuide['views'][number];
 export type GuideLine = DimensionGuide['lines'][number];
+
+export function besideHint(fallback: Side): string {
+  return `Stands beside the part it measures on each piece; otherwise ${fallback}.`;
+}
 
 /** A line's state (book 08E VA-D11): a guide line is always `confirmed`; the others are drafts (DR.1). */
 export type LineState = 'confirmed' | 'proposed' | 'question' | 'unplaced' | 'thinking';

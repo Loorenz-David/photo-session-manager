@@ -17,10 +17,10 @@ use psm_research::{
 };
 use serde_json::{Value, json};
 
-const LEG: &str = "ill.leg_gap";
+pub(crate) const LEG: &str = "ill.leg_gap";
 const FLOOR: &str = "ill.floor_clearance";
 const EXT: &str = "ill.extensions";
-fn answer() -> Value {
+pub(crate) fn answer() -> Value {
     json!({"state":"proposed","field":LEG,"sum":[],"kind":"single","mode":"across",
       "ends":{"a":{"x":0.23566863905325447,"y":0.6418439716312057,"words":"front left leg, inner edge"},
               "b":{"x":0.7673668639053254,"y":0.6418439716312057,"words":"front right leg, inner edge"}},
@@ -30,7 +30,7 @@ fn answer() -> Value {
 fn end(x: f64, y: f64) -> SetupEnd {
     SetupEnd { x, y, words: None }
 }
-fn fixture() -> (Ill, i64) {
+pub(crate) fn fixture() -> (Ill, i64) {
     let s = ill();
     let mut defs = definitions();
     for (key, label) in [
@@ -133,6 +133,7 @@ fn fixture() -> (Ill, i64) {
             kind: DraftKind::Single,
             placement: LinePlacement::Across,
             side: LineSide::Bottom,
+            beside: false,
             a: end(0.151, 0.7),
             b: end(0.853, 0.7),
             part: None,
@@ -140,7 +141,7 @@ fn fixture() -> (Ill, i64) {
         .unwrap();
     (s, draft.id)
 }
-fn run(s: &Ill, id: i64, output: Value) -> psm_core::domain::dimension_guide::LineDraft {
+pub(crate) fn run(s: &Ill, id: i64, output: Value) -> psm_core::domain::dimension_guide::LineDraft {
     s.h.model
         .reply(Stage::Setup, &format!("setup:{id}:1"), output);
     s.h.service.setup_begin(id).unwrap();

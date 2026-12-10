@@ -1,9 +1,9 @@
 import { useEffect, useId, useState } from 'react';
 import { DangerTextButton, Disclosure, FieldSelect, FormGrid, PrimaryButton, QuietButton, Segmented } from '@/components/settings-kit';
 import type { DimensionField, DimensionGuide } from '@/services/dimensionGuide';
-import type { Placement, PageLine, Side } from './lineModel';
+import type { Placement, PageLine, SideChoice } from './lineModel';
 import { memberNames } from './lineModel';
-import { assistantTurn, dimensionName, kindWords, lineSentence, partNameOf, questionOf, refusalWords, stateWords } from './words';
+import { assistantTurn, besideHint, dimensionName, kindWords, lineSentence, partNameOf, questionOf, refusalWords, stateWords } from './words';
 
 /** The design's distance unit: one row of lines is 34 of them (VA-D12; `distance = value / 34`). */
 const ROW_UNITS = 34;
@@ -18,7 +18,7 @@ export type LineCardActions = {
   onPlacement: (placement: Placement) => void;
   /** Fine placement: keys of the line's spec to set (`undefined` takes a key out). */
   onSpec: (patch: Record<string, unknown>) => void;
-  onSide: (side: Side) => void;
+  onSide: (side: SideChoice) => void;
   onDelete: () => void;
   /** Accept: the assistant's proposal becomes the view's line (VA-D11). */
   onAccept: () => void;
@@ -112,6 +112,15 @@ export function LineCard({ line, guide, fields, taken, inSet, actions }: {
   const drawnAt = Math.round((typeof spec?.across_height === 'number' ? spec.across_height : 0.5) * 100);
   const names = memberNames(guide, line.members, fields);
   const part = typeof spec?.part === 'string' && spec.part !== '' ? spec.part : partNameOf(line.name);
+  const canChooseBeside = line.placement === 'outside' && spec?.direction !== 'aligned';
+  const sideOptions = horizontal
+    ? [{ value: 'top' as const, label: 'Top' }, { value: 'bottom' as const, label: 'Bottom' }]
+    : [{ value: 'left' as const, label: 'Left' }, { value: 'right' as const, label: 'Right' }];
+  const choices: { value: SideChoice; label: string }[] = canChooseBeside ? [...sideOptions, { value: 'beside', label: 'Beside the part' }] : sideOptions;
+  // BE10 (a)–(b): an Outside, Straight line may stand Beside the part; its side is then the fallback, named in the hint.
+  const besideOn = line.beside && canChooseBeside;
+  const sideRow = { label: 'Side', id: `${base}-side`, control: <><Segmented<SideChoice> id={`${base}-side`} aria-label="Side" value={besideOn ? 'beside' : line.side}
+    options={choices} onChange={actions.onSide} />{besideOn && <p className="sk-card-hint">{besideHint(line.side)}</p>}</> };
 
   if (line.state === 'thinking') return <div className="sk-card"><p className="sk-card-sentence">{sentence}</p></div>;
   if (line.state === 'question' && draft) {
@@ -166,9 +175,7 @@ export function LineCard({ line, guide, fields, taken, inSet, actions }: {
     <p className="sk-card-hint">Drag the dots on the drawing to move an end</p>
     {confirmed && spec && <Disclosure label="Fine placement">
       <FormGrid rows={[
-        ...(line.placement === 'outside' ? [{ label: 'Side', id: `${base}-side`, control: <Segmented<Side> id={`${base}-side`} aria-label="Side" value={line.side}
-          options={horizontal ? [{ value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }] : [{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]}
-          onChange={actions.onSide} /> }] : []),
+        ...(line.placement === 'outside' ? [sideRow] : []),
         ...(line.placement === 'outside' ? [{ label: 'Distance', id: `${base}-distance`, control: <Range id={`${base}-distance`} min={-10} max={60} value={distance} text={String}
           onCommit={value => actions.onSpec({ distance: value === 0 ? undefined : Math.round(value / ROW_UNITS * 100) / 100 })} /> }] : []),
         { label: 'Number', id: `${base}-number`, control: <Segmented id={`${base}-number`} aria-label="Number" value={numberSide}
@@ -182,9 +189,7 @@ export function LineCard({ line, guide, fields, taken, inSet, actions }: {
     </Disclosure>}
     {proposed && <Disclosure label="Fine placement">
       <FormGrid rows={[
-        { label: 'Side', id: `${base}-side`, control: <Segmented<Side> id={`${base}-side`} aria-label="Side" value={line.side}
-          options={horizontal ? [{ value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }] : [{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]}
-          onChange={actions.onSide} /> },
+        sideRow,
       ]} />
       <p className="sk-card-hint">The side is used when the line is drawn Outside. Distance and the number&apos;s place can be set once the line is accepted.</p>
     </Disclosure>}
