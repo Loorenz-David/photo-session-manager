@@ -561,7 +561,7 @@ fn cr37_c7a_old_needs_points_recomposed_once() {
         (s.view(s.front).state, s.view(s.front).reason),
         (IllustrationState::ToCheck, None)
     );
-    assert_eq!(layout(&s), 2);
+    assert_eq!(layout(&s), place::LAYOUT_VERSION);
     assert_eq!(
         log.matches(&format!(
             "illustrator.redrawn illustration={} reason=layout calls=0",
@@ -616,8 +616,8 @@ fn cr37_c7c_old_settled_drawing_not_recomposed() {
     draw(&s);
     s.h.query(|c| {
         c.execute(
-            "UPDATE illustrations SET layout_version=1 WHERE session_id=?1 AND view_id=?2",
-            rusqlite::params![s.h.session_id, s.front],
+            "UPDATE illustrations SET layout_version=?3 WHERE session_id=?1 AND view_id=?2",
+            rusqlite::params![s.h.session_id, s.front, place::LAYOUT_VERSION],
         )
         .unwrap()
     });
@@ -627,7 +627,7 @@ fn cr37_c7c_old_settled_drawing_not_recomposed() {
         s.h.tick(1_100);
     });
     assert_eq!(s.view(s.front).webp_sha, before);
-    assert_eq!(layout(&s), 1);
+    assert_eq!(layout(&s), place::LAYOUT_VERSION);
     assert!(!log.contains("reason=layout"));
 }
 

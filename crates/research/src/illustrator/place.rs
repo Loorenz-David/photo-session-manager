@@ -404,10 +404,13 @@ pub fn store_export_shape(
 /// LA6 (f) (CR36): the drawn layout a WebP composed now has. Raise it when a change to the drawn
 /// layout must reach unpublished drawings: `redraw_shape` then recomposes each settled drawing of
 /// an unpublished session once, with no call.
-pub const LAYOUT_VERSION: i64 = 2;
+/// XG6 (CR40): 3, where crossing guide lines are cut.
+pub const LAYOUT_VERSION: i64 = 3;
 
-pub fn layout_outdated(version: i64, state: IllustrationState) -> bool {
-    version < 1 || (version < 2 && state == IllustrationState::NeedsPoints)
+/// XG6 (b) (CR40): any settled drawing composed before version 3 may have a crossing, whatever
+/// its state (NV6's narrower test is superseded).
+pub fn layout_outdated(version: i64, _state: IllustrationState) -> bool {
+    version < 3
 }
 
 /// LA6 (f): the layout version the view's stored WebP was composed with (rows from before read 0).

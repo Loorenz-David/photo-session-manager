@@ -146,7 +146,9 @@ pub fn line_svg(
     );
     let metrics = Metrics::for_drawing(width, height);
     let rows = stacked_rows(lines);
-    for (line, row) in lines.iter().zip(rows) {
+    // XG5 (CR40): extension strokes come from `cross::strokes`, cut where lines cross.
+    let strokes = crate::cross::strokes(width, height, lines, numbers, outline, mask);
+    for ((line, row), drawn) in lines.iter().zip(rows).zip(&strokes.lines) {
         let Placement::Placed(e) = &line.placement else {
             continue;
         };
@@ -170,23 +172,16 @@ pub fn line_svg(
             LineStyle::TEXT
         };
         let m = margin as f64;
-        for (start, to) in l.extensions {
-            let dx = to.0 - start.0;
-            let dy = to.1 - start.1;
-            let len = dx.hypot(dy).max(1.0);
-            let start = if mask.is_none() {
-                (
-                    start.0 + dx / len * metrics.tick * 0.25,
-                    start.1 + dy / len * metrics.tick * 0.25,
-                )
-            } else {
-                start
-            };
-            let end = (
-                to.0 + dx / len * metrics.tick * 0.4,
-                to.1 + dy / len * metrics.tick * 0.4,
+        for (start, end) in drawn.extensions.iter().flat_map(|e| &e.pieces) {
+            path(
+                &mut svg,
+                *start,
+                *end,
+                m,
+                line_colour,
+                metrics.line_width,
+                "",
             );
-            path(&mut svg, start, end, m, line_colour, metrics.line_width, "");
         }
         let (a, b) = l.line;
         let dx = b.0 - a.0;
