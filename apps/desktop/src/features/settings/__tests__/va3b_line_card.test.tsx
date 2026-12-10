@@ -173,6 +173,22 @@ it('va3b_c14b_drawn_changes_the_placement_and_kind_follows_the_measurement', asy
 
 // ── C15: Fine placement (VA-D11, VA-D12, LX.2, LX.3, LA2) ───────────────────────────────────────────────
 
+it('va3b_c14b_a_line_that_goes_outside_never_takes_a_row_another_line_holds', async () => {
+  // Width is drawn across the top; Depth already holds the bottom's first row (the Mac refuses a taken side and row).
+  const ACROSS = { rule: 'example', side: 'bottom', row: 0, direction: 'straight', flip: false, placement: 'across', ends: { a: { x: 0.125, y: 0.15, words: null }, b: { x: 0.875, y: 0.15, words: null } } };
+  install(world({
+    guide: guide({ lines: [line(11, 3, 1, ACROSS), line(12, 3, 2, HEIGHT_SPEC), line(13, 3, 3, WIDTH_SPEC)] }),
+    placed: { ...PLACED, 3: { a: { x: 0.2, y: 0.95, words: null }, b: { x: 0.8, y: 0.95, words: null } } },
+  }));
+  await showViews();
+  await selectLine('Width');
+
+  fireEvent.click(within(within(card()).getByRole('group', { name: 'Drawn' })).getByRole('button', { name: 'Outside' }));
+
+  await waitFor(() => expect(dimensionGuideLineSet).toHaveBeenCalledTimes(1));
+  expect(dimensionGuideLineSet).toHaveBeenCalledWith(3, 1, { ...ACROSS, placement: 'outside', row: 1 });
+});
+
 it('va3b_c15a_fine_placement_sets_the_side_the_distance_and_the_number', async () => {
   await showViews();
   await selectLine('Width');

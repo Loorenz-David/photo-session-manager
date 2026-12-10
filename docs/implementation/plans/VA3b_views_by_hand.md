@@ -9,7 +9,7 @@ implementer: fable
 ---
 # VA3b — Views by hand (book `08E` VA-D5, VA-D7–VA-D10, VA-D12, VA-D14, VA-D16, VA-D18, VA-D19, MC-VA1, MC-VA4, MC-VA6; §5 step 3, screens)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-10, claude fable, implement r1: 5 units + the carried backend fixes, 46 rows; 60 frontend and 6 Rust tests for this plan; closing gate green: 3985 Rust tests, 2047 frontend tests, build, clippy, fmt, typecheck; not yet tried in the real app)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -396,3 +396,71 @@ On the work Mac, with its real data. **Paid:** each example drawing made is abou
 8. Smallest window: the whole drawing stays visible; nothing cut off at the right.
 
 ## Review log
+
+### 2026-12-10 — implement r1 (claude fable)
+**Built.** Backend first (`e5ac0c4e`): the five fixes carried from the VA3a review (a tilted Across line's height is the
+mean of its ends; a refused Redraw keeps a `ready` example; moving a parts line's ends keeps its part, direction and
+flip, and the rule choice lives in the service as `IllustratorApi::line_move`; As published draws a legacy Across gap
+at its height; `rule_for` takes the set), plus one new seam: `ViewExampleDto.drawing_path` (`IllustratorApi::
+example_path`), so the canvas shows the ready drawing without another command. U1 (`f0e6691d`): the drawer's Views
+group from the chosen set's guide, `+ New view` and `NewViewDialog`. U2 (`ede191e3`): `ViewsPage` (header: rename, shot
+by photo, Set, ⋯, Undo, save status) and `ViewCanvas`'s example states. U3 (`55b286c6`): drawing and moving lines on
+the example with `snap.ts`, `lineModel.ts`, the line list with ↑/↓, `crates/illustrate/fixtures/snap_cases.json`.
+U4 (`bffc57ff`): `LineCard` in the window's Assistant, the page's keys. U5 (`8a105640`): As published, the set's banner,
+marks and left-out lines with ↺, undo over every change (`inverseOfViews`), the old section, editor, set bar and shot
+picker deleted with their declared tests and CSS, the carried VA2 items, the guide.
+
+**Assumptions** (open details the plan left; the smallest option each time).
+1. New view offers a free drawing as a small choice list ("Make a new one (about 3¢)" / "Use the kept drawing (free)" /
+   "Use the drawing of <sku> (free)"), shown only when the chosen shot has one.
+2. The canvas draws each line straight between its two ends; the outside offset, extension lines and numbers are seen
+   with As published (the engine draws them), not rebuilt in the window.
+3. Views order, a draft added and a draft edited push inverses although UD.4 does not list them; removing the kept
+   drawing and leaving a view out of a set clear the stack.
+4. In a set, the ⋯ menu has "Leave out of this set", "Use the Original's shot" (a view the set changed) and "Bring back
+   <view>" per left-out view; only a view the set added can be renamed there (GS.3).
+5. "Between" reads the ends' words when they have some, else words by the line's rule. Fine placement is offered for
+   confirmed lines only; Drawn is fixed for outer-edge and repeated-parts lines (their rule decides it).
+6. A confirmed line the example cannot place must be placed (select it, drag) before its measurement can be changed;
+   the page says so.
+7. As published is asked again when the view's lines change while it is on, and goes off when the shot is changed.
+8. A line that goes Outside keeps its row when free, else takes the first free row on its side; a Side change takes the
+   first free row (the Mac refuses a taken side and row).
+9. Texts not in §4.9, written plainly: `Every measurement is on this view.`, `No recent piece has a drawing from this
+   shot yet.`, `This view has no shot yet. Choose its shot in the header.`, `No view yet. A view is one drawing of the
+   piece, made from one shot of the template.`, `Remove <name>?` / `Its drawings on pieces go too.`, `Place this line
+   on the drawing first: select it and drag across the drawing.`, the ⋯ items (`Move earlier`, `Move later`, `Remove
+   the kept drawing`, `Remove view`), `The shooting template has no shot yet.`, `Example drawing` (the dialog's group).
+10. The drawer's Measurements count stays the Original's when a set is chosen.
+
+**Deviations.**
+1. **Rust changed** in a milestone whose closing gate lists only the frontend commands: the plan's own "Carried from
+   VA3a review" asks for it. So the full gate of master plan §3 was run (below), not the three commands.
+2. **C11(b)** ↑/↓: three `…LineSet` calls (the first line parked on a free row, then the two rows written), not two:
+   the Mac refuses a line set onto a side and row another line holds. The undo is the same swap.
+3. **C10(a)**: the test drags to (698, 463), inside the 800 × 520 stage, not the plan's (720, 560), which lies outside
+   it; ends are clamped to the drawing.
+4. **C11(a)**: the row's state dot is the kit's `data-dot`, not `data-state`.
+5. `viewDraftAdd` always carries `sum_of: []` (the DTO requires the key).
+6. A refused Redraw with a ready drawing keeps the drawing and shows the refusal as the page's alert (EX.4, carried 2),
+   not the failed state.
+7. **Kit parts extended** (KT: a new need extends the kit): `Menu` (`aria-label`, `open` / `onOpenChange`),
+   `CanvasStage` (`aspect`), the Assistant (`Registration.layer`; Esc in a field never closes the card; `useAssistant`
+   follows only `open`), `kit.css` (the Views page's layout and line layer, following VA2's precedent of page layout in
+   `kit.css`).
+8. **Files outside the plan's lists:** `dimensions/lineModel.ts`; the test helpers `__tests__/va3b_mocks.ts` and
+   `va3b_fixture.tsx`; `settings-kit/__tests__/va3b_assistant.test.tsx`; `dimensions/__tests__/guideUndo.test.ts`
+   (the U5 core mechanism); type exports in `services/viewSetup.ts`.
+9. **Test edits beyond the declared retirements:** `va2_measurements_sets.test.tsx` (`va2_c11a` now asserts the Views
+   page instead of the old list, and gained a `@/services/viewSetup` mock and the carried test 5);
+   `va2_measurements.test.tsx` (the carried tests 1 and 2); `va1_shell.test.tsx` (its `DimensionsSection` mock removed).
+10. **Old CSS:** besides `.guide-row-label`, `.guide-row-hint` and `.guide-no-template`, every other `.guide-*` and
+    `.shot-picker*` rule of `workspace.css` that only the deleted files used is gone (`.guide-field-error` and
+    `.guide-number` stay: the Illustrator section uses them).
+11. **Carried VA2 item 1:** a dropped change is rejected, so it reads `Not saved`; its Retry cannot succeed from the
+    other item type or set (it is refused again). The plan allowed "reject it, or do not track it".
+12. One test (`va3b_c14b_a_line_that_goes_outside_never_takes_a_row_another_line_holds`) was added after the closing
+    gate ran; its file and the typecheck were run alone afterwards (no production code changed after the gate).
+
+**Not done here.** The page was not opened in the real app: layout (LY), drawing with a real pointer on a real stage
+and a real paid example drawing are unchecked by this session. The manual try-out above is still to do.
