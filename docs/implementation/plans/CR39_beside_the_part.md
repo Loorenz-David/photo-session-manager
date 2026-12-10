@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR39 — A line can stand beside the part it measures (changelog E23; book `08D` §23 rules 1–5)
 
-**Tracker:** IMPLEMENTED (2026-12-10, codex (run on Claude Opus 5.5): U1 `c5dc7588`, U2 `7f45c220`, U3 `98ba5e6e` + closing commit; all 46 rows have a boundary test; closing gate in the handoff `handoffs/implementer/handoff_CR39_beside_the_part_implement_r1.md`.)
+**Tracker:** APPROVED (2026-12-10, opus: review r1 APPROVED_WITH_NOTES; perimeter = the handoff's declared paths across `c5dc7588`, `7f45c220`, `98ba5e6e`, `460523a9`; Review-mode commands all green (core `domain::dimension_guide` 11 incl. cr39 3, illustrate engine cr39_ 5, research `illustrator::place` 11 incl. cr39 6, research engine cr39_/cr37_/va4a_ 75, UI cr39 8); all 46 rows have a boundary test that fails on a wrong outcome; Review-mode reading checks hold; no `LAYOUT_VERSION` change; H1–H8 hold; 4 notes in `backlog_corrections/CR39_beside_the_part.md`.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/CR38_set_view_examples.md`: APPROVED on branch `feature/settings-kit`.)
@@ -385,3 +385,38 @@ Floor clearance (added to the guide for the row) since a view holds one line per
 (`DRAFT_JSON`, `draft_put`), not `store.rs` (the store only forwards). `va4a_setup_call.rs`'s `answer`, `fixture`,
 `run` and `LEG` are made `pub(crate)` so C10 uses the va4a harness (no assertion changed).
 
+
+### 2026-12-10 — review r1 (opus): APPROVED_WITH_NOTES
+Gate: tracker IMPLEMENTED; `c5dc7588`, `7f45c220`, `98ba5e6e`, `460523a9` in `git log` on `feature/settings-kit`.
+Perimeter: the four commits' paths equal the handoff's declared files per unit (U1 16, U2 5, U3 22, closing 5; the
+closing `setup.rs` change is rustfmt layout only). Review mode, once each, in the foreground: `cargo test -p psm-core
+--lib domain::dimension_guide` 11 ok (with `cr39` filter: 3 ok); `cargo test -p psm-illustrate --test engine -- cr39_` 5
+ok; `cargo test -p psm-research --lib illustrator::place` 11 ok (6 cr39); `cargo test -p psm-research --test engine --
+cr39_ cr37_ va4a_` 75 ok; `npx vitest run …/cr39_beside_the_part.test.tsx` 8 ok. The implementer's full-suite stamp
+stands (the one UI failure, `p33_split_grid` C4(d), is the known load-dependent one in an untouched file).
+**Verified by reading:** BE1 (`beside` `skip_serializing_if` false, `Raw` default, the two refusal texts exact, `trimmed`
+keeps it, `is_beside`); BE2 (`reach`: rows `y0..=y0+k`, `k = round(0.02·h)`; widest rows with tolerance `max(1,
+round(0.02·w))`; `landed_side` compares `10·d` with `4·w` / `6·w` exactly; extent+origin `rule` by reach, parts by first
+`a`/last `b`, others by ends' midpoint, unplaced/no bbox/`w = 0` → fallback); BE3 (`place_lines` re-places an extent
+line without human points on the landed side; every other line keeps its ends; `land` sets `moved`); BE3 (d): the
+spots question (`parts_questions`, `spots_input_text` in `run.rs`) and `example::lines_for` read `place::line_spec` of
+the guide line, never the landed spec; every `place_lines` caller (run, `redraw_lines`, Place points, Try on,
+`settled_placements`, `lines_on_example`) gets the landed spec; BE4 (`geometry_json` writes `"side"` only when
+`spec.beside`; `placements_from` lands a stored side on the fallback's axis; `settled_placements` decides a Beside entry
+stored without a side); BE5 (`stacked_rows`: pass `moved = false` is the old walk, pass `moved = true` starts at row 0,
+groups/totals as before); BE7 (`side_free` drops `beside`, `side`, `row`, `number_side`; `changed_examples` and
+`pure_beside_switch` both use it; the published skip requires the same line ids and dimensions, equal `side_free` specs
+and a changed `beside`; `trigger.rs` passes `published`; `redraw_values` lets a pending pure switch be drawn by the next
+value composition, which C7(b) needs); BE9 (schema `beside` required, `SETUP_INSTRUCTION` = §6 v25 byte for byte,
+`accept_answer` Outside only, the ensure column with a `has_column` guard (H4), `draft_put`/`DRAFT_JSON`,
+`draft_update`, `draft_confirm` drops `beside` for Across/Aligned before `validate`, `line_move` copies it); BE10 (third
+option only for an Outside non-aligned line; hint text = §6 v25; fixed side sends `beside: undefined`, `number_side:
+undefined`, first free row; drafts `{beside: true}` / `{side, beside: false}`; Across sends `beside: undefined`; undo
+`before` carries `beside`). No `LAYOUT_VERSION` change. Every row C1–C12 has a test at its boundary that fails on the
+phase's wrong outcome (C6(c) fails if `changed_examples` compared the whole spec: a `place` run and an example call would
+follow). H1–H8 hold. Assumptions (1)–(6) contradict nothing in the book; (4)–(6) are fixture choices. **Notes** (4,
+`backlog_corrections/CR39_beside_the_part.md`): a published Beside line switched off keeps its landed ends at the next
+value composition (contract gap in BE4); C3(a) copies only `ic1_c3b`'s inputs (cr36's input still guarded by
+`cr36_c4a`); C7(a) does not assert the stored lines snapshot; `land` mirrors all four number sides where BE3 (c) names
+the cross-axis pair (unreachable from the card). The prompt names `backlog.md`; this plan's `backlog_corrections/` file
+was used, as for CR37 and CR38.
