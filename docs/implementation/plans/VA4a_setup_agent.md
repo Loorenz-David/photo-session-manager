@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # VA4a — The setup agent (book `08E` VA-D11, VA-D12, VA-D17, MC-VA2, MC-VA4; §5 step 4, backend)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
