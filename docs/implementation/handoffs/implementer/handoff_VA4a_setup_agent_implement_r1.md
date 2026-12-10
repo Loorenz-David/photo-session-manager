@@ -2,7 +2,7 @@
 plan: VA4a_setup_agent
 role: implement
 round: 1
-state: BLOCKED
+state: DONE
 date: 2026-12-10
 actor: codex
 ---
@@ -84,3 +84,10 @@ The first U2 `npm run typecheck` at repository root returned ENOENT because the 
 1. Open Settings → Dimensions → Views and continue drawing, placing and accepting lines by hand as after VA3b. VA4b has not yet exposed the setup-agent controls.
 2. Open Settings → AI spending; the new backend should add no cost until a setup turn is triggered by the forthcoming VA4b screen.
 3. For developer verification, run `cargo test -p psm-research --test engine -- va4a_` and `cd apps/desktop && npx vitest run src/lib/query` on this Mac. Neither needs OpenAI or a camera.
+
+## Orchestrator resolution (2026-12-10)
+The C2(a)(i) / C11(b) conflict was resolved in master plan v6 (f58d07d6): `view_assistant_status` answers
+`{available: false, reason: 'no_research'}` without an illustrator; the other VA4a commands answer
+`research_unavailable`. The orchestrator made that change in `commands/view_setup.rs` and moved the status out of the
+refusing lists in `lib.rs` (`id2_c29c_…`, `va4a_c11b_…`, which now asserts the `no_research` answer); both tests green.
+The three Vision tests (ANE model load) are environmental: the reviewer re-runs them once (v6).

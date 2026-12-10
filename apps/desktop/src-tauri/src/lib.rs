@@ -5753,7 +5753,6 @@ mod w1_writer_command_tests {
                 commands::view_setup::view_draft_remove,
                 commands::view_setup::view_draft_confirm,
                 commands::view_setup::view_line_move,
-                commands::view_setup::view_assistant_status,
                 commands::view_setup::view_setup_ask,
                 commands::view_setup::view_setup_answer,
                 commands::view_setup::view_setup_by_hand,
@@ -5898,7 +5897,6 @@ mod w1_writer_command_tests {
             ),
             ("view_draft_remove", json!({"id":1})),
             ("view_draft_confirm", json!({"id":1})),
-            ("view_assistant_status", json!({})),
             ("view_setup_ask", json!({"draftId":1})),
             (
                 "view_setup_answer",
@@ -7034,8 +7032,11 @@ mod va3a_command_tests {
             .build()
             .unwrap();
         let point = json!({"x":0.4,"y":0.5,"words":null});
+        // AV / C2(a)(i): the status answers, it does not refuse (master plan v6).
+        let status = call(&w, "view_assistant_status", json!({})).unwrap();
+        assert_eq!(status["available"], false);
+        assert_eq!(status["reason"], "no_research");
         for (cmd, args) in [
-            ("view_assistant_status", json!({})),
             ("view_setup_ask", json!({"draftId":1})),
             (
                 "view_setup_answer",

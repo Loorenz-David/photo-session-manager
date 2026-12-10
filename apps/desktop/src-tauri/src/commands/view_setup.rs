@@ -678,7 +678,15 @@ pub async fn view_line_move(
 pub async fn view_assistant_status(
     state: State<'_, AppState>,
 ) -> Result<AssistantStatusDto, CommandError> {
-    let api = engine(&state)?;
+    // AV (master plan v6): without a research engine the status answers `no_research`, never a refusal,
+    // so the Views page can say why the Assistant is off. Every other VA4a command refuses.
+    let app = state.handles().map_err(CommandError::from)?;
+    let Some(api) = app.illustrator.clone() else {
+        return Ok(AssistantStatusDto {
+            available: false,
+            reason: Some("no_research".into()),
+        });
+    };
     tauri::async_runtime::spawn_blocking(move || {
         api.assistant_status().map(|s| AssistantStatusDto {
             available: s.available,
