@@ -18,6 +18,9 @@ export type Registration = {
   select: (itemId: string) => void;
   renderSubject: (itemId: string) => ReactNode;
   renderBody: (itemId: string | null) => ReactNode;
+  /** The page holds something Esc lets go of before the card folds (an armed measurement, a selected line: VA-D18):
+   *  while true, the Assistant leaves Esc to the page. */
+  layer?: boolean;
 };
 
 export type AssistantEntry = { page: string; order: number; registration: Registration };
@@ -32,6 +35,18 @@ type Store = {
 };
 
 const EMPTY: AssistantState = { entries: [], open: false };
+
+/** Nothing of a registration changed (its parts are compared, not the object: a page builds a new one each render). */
+function same(a: Registration, b: Registration): boolean {
+  if (a === b) return true;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Registration>;
+  for (const key of keys) {
+    if (key === 'pending') {
+      if (a.pending.length !== b.pending.length || a.pending.some((item, index) => item !== b.pending[index])) return false;
+    } else if (a[key] !== b[key]) return false;
+  }
+  return true;
+}
 
 function createStore(): Store {
   let state = EMPTY;
@@ -54,7 +69,7 @@ function createStore(): Store {
     },
     update(page, registration) {
       const current = state.entries.find(entry => entry.page === page);
-      if (!current || current.registration === registration) return;
+      if (!current || same(current.registration, registration)) return;
       set({ ...state, entries: state.entries.map(entry => entry === current ? { ...entry, registration } : entry) });
     },
     setOpen(open) { if (state.open !== open) set({ ...state, open }); },
@@ -104,8 +119,12 @@ export function useAssistantState(): AssistantState & { setOpen: (open: boolean)
   return { ...state, setOpen: store ? store.setOpen : noStore };
 }
 
-/** For a page: whether the Assistant's card is open, and opening or folding it. */
+const closed = () => false;
+
+/** For a page: whether the Assistant's card is open, and opening or folding it. It follows only the open state, so a
+ *  page that registers on every render and reads this is not rendered again by its own registration. */
 export function useAssistant(): { open: boolean; setOpen: (open: boolean) => void } {
-  const { open, setOpen } = useAssistantState();
-  return { open, setOpen };
+  const store = useContext(StoreContext);
+  const open = useSyncExternalStore(store ? store.subscribe : noSubscription, store ? () => store.snapshot().open : closed);
+  return { open, setOpen: store ? store.setOpen : noStore };
 }

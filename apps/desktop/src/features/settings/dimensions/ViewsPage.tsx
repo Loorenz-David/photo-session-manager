@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  DangerTextButton, Dialog, ItemList, Menu, PageHeader, QuietButton, QuietSelect, SaveStatus, UndoButton, useSaveStatus, useUndoStack, type ItemRow, type MenuItem,
+  DangerTextButton, Dialog, ItemList, Menu, PageHeader, QuietButton, QuietSelect, SaveStatus, UndoButton, useAssistantRegistration, useSaveStatus, useUndoStack,
+  type ItemRow, type MenuItem,
 } from '@/components/settings-kit';
 import { freshRead, qk, reads, useWindowQuery, windowClient, writeAnswer } from '@/lib/query';
 import {
-  dimensionGuideLineRemove, dimensionGuideLineSet, dimensionGuideLineSumAdd, dimensionGuideReferenceRemove, dimensionGuideSetLeaveOut, dimensionGuideSetLineSet,
+  dimensionGuideDimensionAdd, dimensionGuideSetDimensionAdd, dimensionGuideLineRemove, dimensionGuideLineSet, dimensionGuideLineSumAdd, dimensionGuideReferenceRemove, dimensionGuideSetLeaveOut, dimensionGuideSetLineSet,
   dimensionGuideSetLineSumAdd, dimensionGuideSetRestore, dimensionGuideSetViewAdd, dimensionGuideSetViewUpdate, dimensionGuideViewAdd,
   dimensionGuideViewRemove, dimensionGuideViewUpdate, dimensionGuideViewsReorder, type DimensionGuide, type GuideSetView, type GuideShot,
 } from '@/services/dimensionGuide';
 import {
   viewDraftAdd, viewDraftConfirm, viewDraftRemove, viewDraftUpdate, viewExampleMake, viewExampleUse, viewLineMove, type Confirmed, type ExampleSource,
-  type LineDraft, type ViewExample,
+  type LineDraft, type NewDraft, type ViewExample,
 } from '@/services/viewSetup';
-import { inverseOfViews, lineRef, swapRows, type GuideCommands, type ViewsChange } from './guideUndo';
-import { draftKey, isList, lineKey, pageLines, type Ends, type PageLine } from './lineModel';
+import { inverseOfViews, lineRef, specOf, swapRows, type GuideCommands, type ViewsChange } from './guideUndo';
+import { LineCard, LineSubject } from './LineCard';
+import { draftKey, isList, lineKey, pageLines, placementOf, type Ends, type PageLine, type Side } from './lineModel';
 import type { Point } from './snap';
 import { NewViewDialog, type NewView } from './NewViewDialog';
 import { ShotSelect } from './ShotSelect';
@@ -23,6 +25,24 @@ import { PLACE_IT, dimensionName, exampleReason, stateWords, type GuideView } fr
 function message(error: unknown): string {
   return error instanceof Error ? error.message : (error as { message?: string }).message ?? String(error);
 }
+
+/** A key pressed in a field is the field's own (⌫ deletes a character, not the line; VA-D18). */
+function inField(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null;
+}
+
+/** A draft's content, as `viewDraftAdd` takes it: what an undo writes back (UD.4). */
+function contentOf(draft: LineDraft): NewDraft {
+  const end = (at: LineDraft['a']) => ({ x: at.x ?? 0, y: at.y ?? 0, ...(at.words ? { words: at.words } : {}) });
+  return {
+    a: end(draft.a), b: end(draft.b), kind: draft.kind, placement: draft.placement, side: draft.side, sum_of: draft.sum_of,
+    ...(draft.dimension_id !== null ? { dimension_id: draft.dimension_id } : {}), ...(draft.line_id !== null ? { line_id: draft.line_id } : {}),
+    ...(draft.part ? { part: draft.part } : {}),
+  };
+}
+
+/** Nothing waits for the owner by hand (the setup agent's proposals and questions come with VA4b). */
+const NO_PENDING: never[] = [];
 
 /** What the page shows when a change's turn comes: the guide being edited (the Original's, or the open set's effective
  *  one), the view, the set and the view's drafts. */
@@ -46,7 +66,9 @@ export type Change = (label: string, step: Step) => void;
  * leave out, the Original's shot, bring back); the stage shows the view's example drawing with its lines
  * (`ViewCanvas`); the side panel lists the lines. A drag across the drawing is a new line: a draft until a measurement
  * is picked, or confirmed at once when "+ Add line" armed a measurement (VA-D10); the selected line's ends are moved
- * by their handles; ↑/↓ change the rows of two Outside lines on one side. Always saved (VA-D3): every change is a
+ * by their handles; ↑/↓ change the rows of two Outside lines on one side. The selected line's card is in the window's
+ * Assistant (`LineCard`, AS); ⌫ / Delete removes the selected line, Esc lets go of the armed measurement, then of the
+ * selection (VA-D18). Always saved (VA-D3): every change is a
  * step of existing commands followed by the header's save status, with its inverse on the page's undo stack
  * (`guideUndo.ts`); a paid action, a confirmed removal and another item type, set or view clear the stack (UD.5).
  * "+ New view" in the drawer opens the New view dialog here; the view shown stays behind it.
@@ -192,15 +214,21 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     return showConfirmed(answer);
   }, [draftsOf, setId, showConfirmed]);
   // VA-D18: Esc lets go of the topmost thing: an open menu, select or dialog closes itself; then the armed measurement,
-  // then the selected line.
+  // then the selected line. ⌫ / Delete removes the selected line, unless the key is a field's.
+  const removeSelected = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!armed && selectedId === null) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.defaultPrevented || inField(event.target)) return;
       if (document.querySelector('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')) return;
-      event.preventDefault();
-      if (armed) setArmed(null);
-      else setSelectedId(null);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (armed) setArmed(null);
+        else setSelectedId(null);
+      } else if ((event.key === 'Backspace' || event.key === 'Delete') && !event.metaKey && !event.ctrlKey && !event.altKey && removeSelected.current) {
+        event.preventDefault();
+        removeSelected.current();
+      }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -225,6 +253,7 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
         ? ofOriginal(dimensionGuideLineSumAdd(id, dimensionIds)) : ofSet(dimensionGuideSetLineSumAdd(setId, id, dimensionIds))),
       lineDrop: id => (setId === null ? ofOriginal(dimensionGuideLineRemove(id)) : ofSet(dimensionGuideSetLeaveOut(setId, 'line', id))),
       lineRestore: id => ofSet(dimensionGuideSetRestore(setId ?? 0, 'line', id)),
+      dimensionAdd: key => (setId === null ? ofOriginal(dimensionGuideDimensionAdd(itemType, key)) : ofSet(dimensionGuideSetDimensionAdd(setId, key))),
       draftAdd: async (id, draft) => {
         const added = await viewDraftAdd(id, setId, draft);
         drafts(id, all => [...all, added]);
@@ -277,14 +306,6 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     });
     save.track(attempt(), attempt);
   }, [commands, draftsOf, inTurn, keyOf, leave, onView, save, undo]);
-
-  if (!typed) return <div className="sk-page">
-    <PageHeader title="Views" />
-    <div className="sk-page-body"><div className="sk-page-column">
-      <p className="sk-page-lead">Make a shooting template first.</p>
-      <div><QuietButton onClick={onOpenTemplates}>Shooting templates</QuietButton></div>
-    </div></div>
-  </div>;
 
   /**
    * EX.4: the example drawing of a view's shot is made (about 3¢): a paid action, so the undo stack is cleared (UD.5).
@@ -459,6 +480,96 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     else if (armed?.replace) setArmed(null);
   };
 
+  /** One change of a confirmed line's spec (Drawn, Fine placement): `patch` sets keys, `undefined` takes one out. */
+  const setSpec = (line: PageLine, label: string, patch: (spec: Record<string, unknown>, now: Now) => Record<string, unknown>) => change(label, async now => {
+    const stored = now.guide.lines.find(candidate => candidate.id === line.lineId);
+    if (!now.view || !stored) return null;
+    const spec: Record<string, unknown> = { ...specOf(stored) };
+    for (const [key, value] of Object.entries(patch(spec, now))) {
+      if (value === undefined) delete spec[key];
+      else spec[key] = value;
+    }
+    const ref = lineRef(now.guide, stored);
+    await commands.lineSet(now.view.id, stored.dimension_id, spec);
+    return { kind: 'line_spec', lines: [ref] };
+  });
+  /** LA2: Across or Outside. A draft keeps it until it is confirmed; a confirmed line's rule stays (RC is not run again). */
+  const setPlacement = (line: PageLine, placement: 'across' | 'outside') => {
+    const draft = line.draft;
+    if (!draft) { setSpec(line, 'Change how a line is drawn', () => ({ placement })); return; }
+    change('Change how a line is drawn', async () => {
+      await commands.draftUpdate(draft.id, { placement });
+      return { kind: 'draft_updated', id: draft.id, before: { placement: draft.placement } };
+    });
+  };
+  /** The side an Outside line is drawn on; it takes the first free row there (the Mac refuses a taken one). */
+  const setSide = (line: PageLine, side: Side) => setSpec(line, 'Change a line\'s side', (_spec, now) => {
+    const rows = now.guide.lines.filter(other => other.view_id === now.view?.id && other.id !== line.lineId).map(specOf)
+      .filter(other => placementOf(other) === 'outside' && other.side === side).map(other => (typeof other.row === 'number' ? other.row : 0));
+    let row = 0;
+    while (rows.includes(row)) row += 1;
+    return { side, row, number_side: undefined };
+  });
+  /**
+   * VA-D11 "Measures" (DR.4): what a line measures. A draft gets the measurement (or the sum) and is confirmed at
+   * once; a confirmed line is revised through a draft of its place, confirmed at once (the Mac swaps the line). "Add
+   * from shop" adds the field as a measurement first.
+   */
+  const measure = (line: PageLine, pick: { dimensionId?: number; sum?: number[]; addKey?: string }) => change('Pick what a line measures', async now => {
+    if (!now.view) return null;
+    let dimensionId = pick.dimensionId ?? null;
+    if (pick.addKey !== undefined) {
+      const known = new Set(now.guide.dimensions.map(dimension => dimension.id));
+      dimensionId = (await commands.dimensionAdd(pick.addKey)).dimensions.find(dimension => !known.has(dimension.id))?.id ?? null;
+      if (dimensionId === null) return null;
+    }
+    const guide = commands.guide() ?? now.guide;
+    const kind = pick.sum ? 'sum' : isList(guide, dimensionId, fields) ? 'repeat' : 'single';
+    const written = (answer: Confirmed) => {
+      setSelectedId(lineKey(answer.line_id));
+      const after = commands.guide();
+      const found = after?.lines.find(candidate => candidate.id === answer.line_id);
+      return after && found ? lineRef(after, found) : null;
+    };
+    const draft = line.draft;
+    if (draft) {
+      await commands.draftUpdate(draft.id, pick.sum ? { sum_of: pick.sum, kind } : { dimension_id: dimensionId, ...(kind !== draft.kind ? { kind } : {}) });
+      const ref = written(await confirmDraft(draft.id, now.view.id));
+      return ref ? { kind: 'line_confirmed', line: ref, draft: contentOf(draft) } : 'clear';
+    }
+    const stored = now.guide.lines.find(candidate => candidate.id === line.lineId);
+    if (!stored) return null;
+    if (!line.ends) { setError('Place this line on the drawing first: select it and drag across the drawing.'); return null; }
+    const from = lineRef(now.guide, stored);
+    const added = await commands.draftAdd(now.view.id, {
+      line_id: stored.id, ...(pick.sum ? {} : { dimension_id: dimensionId }), a: line.ends.a, b: line.ends.b, kind, placement: line.placement, side: line.side, sum_of: pick.sum ?? [],
+    });
+    const to = written(await confirmDraft(added.id, now.view.id));
+    return to ? { kind: 'line_replaced', from, to } : 'clear';
+  });
+  /** ⌫ / "Delete line": a draft is dropped; a line is removed (in a set: left out, or deleted when the set added it). */
+  const removeLine = (line: PageLine) => {
+    const draft = line.draft;
+    if (draft) {
+      change('Delete a line', async now => {
+        if (!now.view) return null;
+        await commands.draftRemove(draft.id);
+        return { kind: 'draft_removed', viewId: now.view.id, draft: contentOf(draft) };
+      });
+      return;
+    }
+    change(inSet ? 'Leave a line out of the set' : 'Delete a line', async now => {
+      const stored = now.guide.lines.find(candidate => candidate.id === line.lineId);
+      if (!stored) return null;
+      const ref = lineRef(now.guide, stored);
+      const own = !inSet || now.set?.marks.some(mark => mark.entity === 'line' && mark.id === stored.id && mark.mark === 'added');
+      await commands.lineDrop(stored.id);
+      return own ? { kind: 'line_removed', line: ref } : { kind: 'line_removed', line: ref, leftOut: stored.id };
+    });
+  };
+  const selectedLine = lines.find(line => line.id === selectedId) ?? null;
+  removeSelected.current = selectedLine ? () => removeLine(selectedLine) : null;
+
   const rowOf = (line: PageLine) => (typeof line.spec?.row === 'number' ? line.spec.row : 0);
   const rows: ItemRow[] = lines.map(line => {
     const row: ItemRow = { id: line.id, title: line.name, sub: line.draft || line.ends || !ready ? stateWords(line.state) : PLACE_IT, dot: line.state };
@@ -486,6 +597,40 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     if (view) actions.push({ id: 'leave-out', label: 'Leave out of this set', run: () => remove(view) });
     for (const gone of setView?.left_out.views ?? []) actions.push({ id: `back-${gone.id}`, label: `Bring back ${gone.name}`, run: () => restoreView(gone.id, false) });
   }
+  // AS.2: the page's card in the window's Assistant: the selected line, by hand.
+  const cardOf = (id: string | null) => {
+    const line = lines.find(candidate => candidate.id === id);
+    if (!line || !shown) return null;
+    return <LineCard line={line} guide={shown} fields={fields} inSet={inSet}
+      taken={lines.filter(other => other.id !== line.id && !other.draft && other.members.length === 0 && other.dimensionId !== null).map(other => other.dimensionId as number)}
+      actions={{
+        onMeasure: pick => measure(line, pick),
+        onPlacement: placement => setPlacement(line, placement),
+        onSpec: patch => setSpec(line, 'Change a line\'s placement', () => patch),
+        onSide: side => setSide(line, side),
+        onDelete: () => removeLine(line),
+      }} />;
+  };
+  useAssistantRegistration('views', typed && view ? {
+    contextLabel: `Dimensions · ${view.name}`,
+    emptyText: 'Select a line to edit it. To add one, use + Add line, or just draw on the example.',
+    unavailable: null,
+    pending: NO_PENDING,
+    selection: selectedLine?.id ?? null,
+    select,
+    renderSubject: id => { const line = lines.find(candidate => candidate.id === id); return line ? <LineSubject line={line} /> : null; },
+    renderBody: cardOf,
+    layer: armed !== null || selectedLine !== null,
+  } : null);
+
+  if (!typed) return <div className="sk-page">
+    <PageHeader title="Views" />
+    <div className="sk-page-body"><div className="sk-page-column">
+      <p className="sk-page-lead">Make a shooting template first.</p>
+      <div><QuietButton onClick={onOpenTemplates}>Shooting templates</QuietButton></div>
+    </div></div>
+  </div>;
+
   // The header's select offers the shots of the guide being edited, and the view's own shot when it is another set's.
   const offered = shot && !shots.some(candidate => candidate.container_id === shot.container_id) ? [...shots, shot] : shots;
 

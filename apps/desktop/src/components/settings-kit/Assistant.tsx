@@ -17,6 +17,11 @@ function layerAbove(): boolean {
   return document.querySelector('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]') !== null;
 }
 
+/** Esc inside a field is the field's own (it puts the saved text back). */
+function inField(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null;
+}
+
 /** The newest waiting item over every registered page (AS.3). */
 function newest(entries: AssistantEntry[]): { entry: AssistantEntry; item: AssistantItem } | null {
   let found: { entry: AssistantEntry; item: AssistantItem } | null = null;
@@ -43,18 +48,20 @@ export function Assistant() {
   }, [order, selection, setOpen]);
 
   // VA-D18: Esc folds the card when it is the topmost layer; the press goes no further (the page behind keeps its own).
+  // A field's Esc is the field's; a page that holds something of its own to let go (`layer`) gets the press first.
   const present = shown !== null;
+  const pageLayer = shown?.registration.layer === true;
   useEffect(() => {
-    if (!open || !present) return;
+    if (!open || !present || pageLayer) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented || layerAbove()) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || layerAbove() || inField(event.target)) return;
       event.preventDefault();
       event.stopPropagation();
       setOpen(false);
     }
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [open, present, setOpen]);
+  }, [open, present, pageLayer, setOpen]);
 
   if (!shown) return null;
   const registration = shown.registration;

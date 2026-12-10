@@ -201,6 +201,19 @@ button.sk-page-title:hover { background: var(--sk-fill); }
 .sk-line-hit { stroke: transparent; stroke-width: 14; cursor: pointer; }
 .sk-line-end { fill: currentColor; pointer-events: none; }
 .sk-line-handle { fill: var(--sk-card); stroke: currentColor; stroke-width: 1.75; cursor: grab; }
+/* The line card in the Assistant (VA-D11): the subject row, the sentence, the form, a slider with its value. */
+.sk-card-subject { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sk-card-subject-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-card-subject-state { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.sk-card { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.sk-card > .sk-danger-button, .sk-card > .sk-quiet-button { align-self: flex-start; }
+.sk-card-sentence, .sk-card-hint { margin: 0; font-size: 12px; color: var(--muted); }
+.sk-card-text { font-size: 13px; }
+.sk-card-checks { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.sk-card-checks label { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.sk-range { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sk-range input { flex: 1; min-width: 0; accent-color: var(--color-text); }
+.sk-range output { flex: none; min-width: 34px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* The side panel (LY): the view's lines (the kit's list leaves room at its end for the Assistant's circle). */
 .sk-views-side { flex: none; width: clamp(290px, 26vw, 340px); min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--sk-hair-08); }
 /* The New view dialog (VA-D8 (a)): the shots by their photos, a note, the example drawing's choices. */

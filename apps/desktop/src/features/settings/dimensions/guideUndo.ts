@@ -159,6 +159,8 @@ export type GuideCommands = {
   lineDrop: (lineId: number) => Promise<DimensionGuide>;
   /** In a set: brings a left-out Original line back. */
   lineRestore: (lineId: number) => Promise<DimensionGuide>;
+  /** Adds a shop field as a measurement (in a set: to the set). */
+  dimensionAdd: (key: string) => Promise<DimensionGuide>;
   draftAdd: (viewId: number, draft: NewDraft) => Promise<LineDraft>;
   draftUpdate: (id: number, patch: DraftPatch) => Promise<LineDraft>;
   draftRemove: (id: number) => Promise<void>;
