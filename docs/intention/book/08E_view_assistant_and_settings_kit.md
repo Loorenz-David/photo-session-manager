@@ -126,6 +126,8 @@ snapshot on the page's undo stack; ⌘Z restores the previous snapshot through t
   shared Settings kit). Owner adaptations: shot pickers show the shot's photo; the canvas can show the selected shot.
   UI by Fable.
 - **E21 (2026-12-09, owner).** RATIFIED: cards 1 = yes, 2 = yes, 3 = a (VA-D2, VA-D4, VA-D14).
+- **E23 (2026-12-10, owner).** A line's side can be "Beside the part" (08D §23): offered with the other sides on the
+  Views page and proposed by the setup agent (VA-D11) for a line drawn on one part; Try on and As published show where it lands.
 
 ## ⚠ OWNER DECISIONS REQUIRED (0)
 None open. Card 1 (the new shell for all of Settings now, old pages inside) = yes; card 2 (the assistant only on pages

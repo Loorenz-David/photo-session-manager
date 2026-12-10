@@ -650,7 +650,37 @@ Decided ("yes 1 is correct"; part 2 "yes, not-required only"):
 3. The shop still receives the measurement's **value** (publishing is unchanged); only the drawing leaves the line
    out. The guide and the example drawing in Settings are unchanged.
 
+## 23. A line can stand beside the part it measures, whichever side that is (owner 2026-12-10, changelog E23)
+
+Testing on seating benches (work Mac, 2026-12-10): the owner put the bench's **Height** line on the right side, then
+saw in a published drawing that the bench's cabinet (the tall part the height is read on) stood on the **left**; on
+some benches it is on the right. A line's side is fixed today (top, bottom, left, right; §5.3, the Line in §3), so the
+line stood beside the low seat, away from what it measures, and nothing in Settings could say "beside the cabinet,
+wherever it is". The owner asked for a general fix ("not only tuned for seating benches"). Decided ("yes lets doit"
+to the proposal):
+
+1. **"Beside the part" is a side.** Besides Left, Right, Top and Bottom, a line can be set to **Beside the part**: on
+   each piece the line is drawn on whichever of its two sides (left or right for an up-down line, top or bottom for
+   a left-right line) is **nearer to what it measures on that piece**, judged from the line's measured ends there
+   (found by its rule, the example call, the spots call or placed by hand). For a line that measures the whole piece
+   (`extent`), what it measures is where the piece reaches furthest: for a height its highest point, for a width its
+   widest row. The side the line was drawn on in Settings is its **fallback**: used when the ends sit about the middle
+   of the piece (no side clearly nearer) and on the example drawing when they do. No extra call is ever made for it:
+   the side is decided by the app from where the ends landed.
+2. **Rows follow the side it lands on.** Two lines still never share a side and row (§16): on each piece, a line
+   that lands on a side takes that side's next free row there. Extension lines, ticks and the number follow it.
+3. **The setup agent proposes it** (08E VA-D11): when a drawn line's ends lie on one part away from the piece's middle,
+   or its words name a part ("the cabinet", "the drawer unit"), the proposal says Beside the part and why; the owner
+   can change it like any other part of a proposal. The line editor offers it with the other sides.
+4. **Existing lines keep their fixed side**; nothing changes until the owner switches a line. Switching a line's side
+   (to or from Beside the part) never needs a call: unpublished drawings from that view are recomposed without one,
+   published ones are not touched (as §20 rule 4). "Try on recent pieces" and "As published" show where it lands.
+5. Sets (IC2) can change a line's side like any other part of the line.
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E23 (2026-12-10, owner testing seating benches).** §23: a line's side can be "Beside the part": on each piece it
+  stands on the side nearer to what it measures (the bench's cabinet, left or right), decided from its ends with no
+  call; the drawn side is the fallback; the setup agent proposes it for lines on one part; existing lines unchanged.
 - **E22 (2026-12-10, owner testing side tables).** §22: a line whose measurement has no value on the piece is not
   placed or drawn and never makes the drawing Needs points (placed when the value comes, one call for spots/example
   lines); a not-required measurement's line can be left out of one piece's drawing with "Not on this piece" (kept like

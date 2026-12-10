@@ -809,3 +809,10 @@ rule lines without a call, spots/example lines with one call); a line of a measu
 left out of one piece's drawing with "Not on this piece", kept like hand points and undone with "Show it again".
 Publishing unchanged. Ratified with the decision ("yes 1 is correct"; part 2 "yes, not-required only").
 
+E23. **2026-12-10 — Owner (testing seating benches): a line can stand beside the part it measures** (08D §23). A
+bench's Height line was set on the right, but the cabinet it is read on is on the left on some benches and on the
+right on others. Decided: a line's side can be "Beside the part": on each piece the line goes on the side nearer to
+its measured ends (for a whole-piece line, nearer to where the piece reaches furthest), decided with no call; the side
+it was drawn on is the fallback; rows follow the side it lands on; the setup agent proposes it for a line on one part;
+existing lines keep their side, a switch recomposes unpublished drawings without a call. Ratified with the decision
+("yes lets doit").
