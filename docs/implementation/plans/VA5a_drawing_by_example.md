@@ -8,7 +8,7 @@ blocked_on: none (fixtures captured 2026-12-10, 29acecf1; the table pair's Leg g
 ---
 # VA5a — Drawing by example (book `08E` VA-D13, VA-D15, MC-VA3; §5 step 5, backend)
 
-**Tracker:** IMPLEMENTED (2026-12-10, codex: drawing-by-example placement and Try on backend; 20 criterion rows covered, closing checks pass except the documented macOS Vision/ANE fixture failure.)
+**Tracker:** APPROVED (2026-12-10, opus, review r1: APPROVED_WITH_NOTES. Perimeter = the declared paths of `b6608131`, `dc1162e9`, `7e4d2fff`. Review-mode checks green: research engine `va5a_ va3a_ va4a_ id2_ cr34_ cr36_` 202 passed, `psm-desktop --lib` 147 passed. The closing suite had stopped at the Vision tests, so the reviewer also ran research (933), testkit suite (2313) and the three Vision tests (pass on this host): all green. All 20 rows have a test at their boundary that fails on a wrong outcome. Instruction and schema are `transfer.py`'s verbatim. Fixtures are unchanged since 29acecf1. No number is read from an answer. Try on writes no piece row or file. The spots question is unchanged. H1–H8 hold. No assumption contradicts 08E. 6 notes in `backlog_settings/VA5a_drawing_by_example.md`. Not yet tried in the real app: the try-out is paid.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there; `blocked_on` is checked by the orchestrator before launch.)
@@ -194,3 +194,44 @@ On the work Mac, with its real data. **Paid:** about ½¢ per drawing.
 - Carried VA4b fixes: a failed turn's reason appears in its card; `setup_finish` frees a thinking draft on an error before a result; the setup and example render paths use one published-line builder. Behaviour tests cover the first two.
 - **Assumptions:** Multiple ready view examples are annotated in guide order into one reference image for a drawing. Try on accepts only IDs from the latest 12 candidates for that view. It checks assistant availability before rule-only previews, as TO.2's AV-first order says. Preview files are content-addressed in the render cache. A failed example answer leaves that line unplaced and the other lines composed.
 - **Deviations:** `api_impl.rs`, `fakes.rs`, the OpenAI schema/adapter and `config.rs` were needed beyond U1's declared file list for trait wiring, recorded request validation and stage snapshots. `LineCard.tsx`, its test and `va4a_setup_call.rs` were needed for the plan's carried review items. The `run.rs` result boundary has a local Clippy argument-count allowance because the distinct placement sources remain explicit. Unit 1's `psm-illustrate` command and the one full workspace suite hit the previously documented macOS Vision/ANE model-load error in the same three tests; all other observed checks passed. Unit 2's desktop library test initially found generated bindings missing; after export, the failing `id2_c29c` test passed.
+
+### 2026-12-10 — review r1 (opus): APPROVED_WITH_NOTES
+Handoff: `docs/implementation/handoffs/reviewer/handoff_VA5a_drawing_by_example_review_r1.md`.
+
+**Verified correct.**
+- **Perimeter:** the paths of `b6608131` (U1), `dc1162e9` (U2) and `7e4d2fff` (closing) are exactly the handoff's
+  declared files. The deviations (`config.rs`, OpenAI adapter and schema, `fakes.rs`, `api_impl.rs`, `LineCard.tsx` and
+  its test, `va4a_setup_call.rs`) are disclosed. `domain.rs` is unchanged because `Stage::Example` already existed.
+- **Checks (Review mode, run once):** `cargo test -p psm-research --test engine -- va5a_ va3a_ va4a_ id2_ cr34_ cr36_`
+  202 passed. `cargo test -p psm-desktop --lib` 147 passed. The implementer's `cargo test --workspace` stopped at the
+  three `psm-illustrate` Vision tests, so the reviewer ran those (3 passed on this host, master plan v6), plus
+  `cargo test -p psm-research` (311 + 621 + 1) and `cargo test -p psm-testkit --test suite` (2313): all green.
+  Clippy, fmt, typecheck and `npm test` stand from the implementer's stamp.
+- **XC (C1–C6):**
+  - The `example` unit runs after `spots` in the same step, only for the photo's views' `example` lines without human
+    points and with a ready example (`lines_for`).
+  - The request is `EXAMPLE_INSTRUCTION` (compared character for character with `transfer.py`), the text
+    `Example lines: <name>: <a> to <b>`, the annotated example then the cleared new drawing (on white, 1024, q 88),
+    and the strict `example_schema()`.
+  - `accept` uses the spots tolerance on both ends and writes `example:<id>:a|b` into the `SpotMap`, so
+    `Rule::Example` places it with origin `model` and human points win first.
+  - Redraws reuse the latest answer, drop the ends of a line whose spec changed and queue one `place` run. A value
+    change makes no call.
+  - The log line is written once per call.
+  - The tests discriminate: C3(c) moves only the answer's `b`, which rules out the line's own example ends, and C3(b)
+    flips only `found`.
+- **TO (C7–C9):**
+  - `try_candidates` joins drawings and checks that each file exists: newest 12, view and type only.
+  - `try_on` checks AV first and opens one `setup` run only when example lines exist, one call per drawing.
+    `compose_view` stays in memory and the WebP goes to the content-addressed render cache. The C8(a) test compares
+    `illustrations`, `illustration_drawings` and the piece files before and after.
+  - The commands are thin. Both answer `research_unavailable` without an illustrator. Read guard: candidates READ,
+    try-on ACTION.
+- **Review-mode reads:** the fixtures have had no commit since 29acecf1. No number is read from an answer: labels come
+  from `values_snapshot` (C3(d) shows 109 cm). The spots question names its spots, not the example lines (C4(c)).
+- **Carried from VA4b:** a failed turn's reason shows in the card, a `thinking` draft is freed on `setup_finish`'s
+  `Err`, and one published-line builder. All are tested.
+- **H1–H8** hold: no core-module change, commands thin, no live service in tests, no secret.
+- **Assumptions:** none contradicts 08E (VA-D13, VA-D15, MC-VA3). All are reported in the narrative.
+
+**Notes:** 6, in `docs/implementation/backlog_settings/VA5a_drawing_by_example.md`.
