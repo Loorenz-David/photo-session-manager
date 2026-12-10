@@ -630,3 +630,69 @@ fn cr37_c7c_old_settled_drawing_not_recomposed() {
     assert_eq!(layout(&s), 1);
     assert!(!log.contains("reason=layout"));
 }
+
+fn card(s: &Ill) -> psm_research::illustrator::api::IllustrationCard {
+    s.h.service
+        .illustrations_list(s.h.session_id)
+        .unwrap()
+        .cards
+        .into_iter()
+        .find(|c| c.view_id == s.front)
+        .unwrap()
+}
+#[test]
+fn cr37_c8a_optional_unplaced_line_is_offered() {
+    let (s, line) = legs(false);
+    answer(&s, false);
+    draw(&s);
+    let c = card(&s);
+    assert_eq!(c.unplaced, ["Leg gap"]);
+    assert_eq!(
+        c.offer_not_on_piece,
+        Some(psm_research::illustrator::api::CardLine {
+            line_id: line,
+            name: "Leg gap".into()
+        })
+    );
+    assert!(c.left_out.is_empty());
+}
+#[test]
+fn cr37_c8b_required_unplaced_line_is_not_offered() {
+    let (s, _) = legs(true);
+    answer(&s, false);
+    draw(&s);
+    let c = card(&s);
+    assert_eq!(c.unplaced, ["Leg gap"]);
+    assert_eq!(c.offer_not_on_piece, None);
+}
+#[test]
+fn cr37_c8c_left_out_line_listed() {
+    let (s, line) = legs(false);
+    answer(&s, false);
+    draw(&s);
+    s.h.service
+        .illustration_not_on_piece(s.view(s.front).id, line)
+        .unwrap();
+    let c = card(&s);
+    assert_eq!(c.state, "to_check");
+    assert!(c.unplaced.is_empty());
+    assert_eq!(c.offer_not_on_piece, None);
+    assert_eq!(
+        c.left_out,
+        [psm_research::illustrator::api::CardLine {
+            line_id: line,
+            name: "Leg gap".into()
+        }]
+    );
+}
+#[test]
+fn cr37_c8d_old_published_value_less_line_not_listed() {
+    let (s, _) = bare(false);
+    draw(&s);
+    publish(&s);
+    old_layout(&s, "needs_points");
+    let c = card(&s);
+    assert!(c.unplaced.is_empty());
+    assert_eq!(c.offer_not_on_piece, None);
+    assert!(c.left_out.is_empty());
+}

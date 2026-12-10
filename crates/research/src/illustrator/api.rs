@@ -36,6 +36,8 @@ pub struct IllustrationCard {
     pub other_attempt: bool,
     /// The names of the view's lines that could not be placed.
     pub unplaced: Vec<String>,
+    pub offer_not_on_piece: Option<CardLine>,
+    pub left_out: Vec<CardLine>,
     pub corrections_today: u32,
     pub max_corrections: u32,
     /// ID3: the photo the view is (or will be) drawn from: the illustration's source photo,
@@ -49,6 +51,12 @@ pub struct IllustrationCard {
     /// LC7 (e): one text per repeated-parts line of the view whose list has entries,
     /// `<dimension name>: 50 cm, 50 cm` (entries in order); none otherwise.
     pub captions: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CardLine {
+    pub line_id: i64,
+    pub name: String,
 }
 
 /// The strip of one session (IS1). No card: the strip is not shown.
@@ -205,6 +213,8 @@ pub trait IllustratorApi: Send + Sync {
         b: (f64, f64),
     ) -> Result<()>;
     fn points_reset(&self, id: i64, line_id: i64, part: Option<u32>) -> Result<()>;
+    fn not_on_piece(&self, id: i64, line_id: i64) -> Result<()>;
+    fn show_again(&self, id: i64, line_id: i64) -> Result<()>;
     fn send_back(&self, id: i64, note: &str) -> Result<()>;
     /// IC4 (TP2, IS9): redraw from the object at `(x, y)` on the source photo, as a correction.
     fn tap_piece(&self, id: i64, x: f64, y: f64, note: Option<String>) -> Result<()>;

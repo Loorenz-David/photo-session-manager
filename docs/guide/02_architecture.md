@@ -1470,7 +1470,8 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   the set rows on it; `rule_delete` deletes the set's guide rows and its added views' illustrations in the same write.
 - **Illustrations** (research crate, `illustrator/`): tables `illustration_drawings` (one per (session, source photo):
   the drawing PNG and an other attempt, check outcome) and `illustrations` (one per (session, view): state, approved,
-  geometry, human points, values snapshot, WebP), files under `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and
+  geometry, human points, values snapshot, WebP, and `not_on_piece`: the Not on this piece marks, `{line id: the line's
+  entry}`, CR37), files under `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and
   renders in `<data>/illustrations/render/`.
 - **Runs**: a research run with trigger `illustrate` (`trigger.rs` queues it after the quiet time once the shot's photo
   has its adjusted preview; `runs.rs` starts it first, tier 0, ignoring research prerequisites; `run.rs` commits the
@@ -1500,7 +1501,9 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   the view is recomposed with no call, that spot's line left unplaced (`needs_points` "Show where …", Place points on
   the card), and the snapshot written so value redraws go on. A view the set leaves out keeps its illustration, unlisted
   and never published.
-- **After the run** (`actions.rs`): value redraws (no call), out of date on a source change, the card actions,
+- **After the run** (`actions.rs`): value redraws (no call; a value that comes later places its line: a rule line at
+  once, a spots or example line by one `place` run, CR37), out of date on a source change, the card actions (Not on this
+  piece and Show it again recompose with no call; CR37, book `08D` §22),
   corrections per local day, keep as guide, render. The wiring (`integrations/src/lib.rs`) notes a session on
   `PhotoAdded`, `PhotoChanged`, `SessionChanged`, `HistoryChanged` (a form save), `ResearchChanged`, and tells the
   engine at the runner's next turn with the time it heard it. Delete session and retention drop the session's
@@ -1517,7 +1520,9 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
     change photos; while open it holds back the workspace's other keys (A, C, ⌫, Space, F, I) and Esc closes it.
     `PlacePoints.tsx` works on the drawing layer alone (`illustration_points_get`: the delivered WebP has a margin, the
     stored points do not) and maps the pointer with the pure `toNormalised`. `SendBackPopover.tsx` and
-    `KeepAsGuideDialog.tsx` are the two remaining actions. IC4: Place points lists every line of the view by name
+    `KeepAsGuideDialog.tsx` are the two remaining actions. CR37: a Needs points card whose asked line's measurement is
+    not required has a third button, Not on this piece; a left-out line shows "<name> is left out · Show it again" under
+    the card's words and in the large view's notes (`LeftOutLines`). IC4: Place points lists every line of the view by name
     ("· not placed" while it has no ends), the picked line highlighted and the only one that moves (PP); the large
     view's Photo has "Tap the piece" → "Redraw from this piece", and Send back has "Tap the piece on the photo" (the
     note goes with the tap; TP4). **The drawings travel with the session** (DS): `illustrationsCache.ts` asks the list

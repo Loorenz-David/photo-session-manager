@@ -534,6 +534,14 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
         self.illustration_points_reset(id, line_id, part)
     }
 
+    fn not_on_piece(&self, id: i64, line_id: i64) -> Result<()> {
+        self.illustration_not_on_piece(id, line_id)
+    }
+
+    fn show_again(&self, id: i64, line_id: i64) -> Result<()> {
+        self.illustration_show_again(id, line_id)
+    }
+
     fn send_back(&self, id: i64, note: &str) -> Result<()> {
         self.illustration_send_back(id, note)
     }

@@ -55,6 +55,12 @@ export async function illustrationPointsSet(id: number, lineId: number, first: n
 export async function illustrationPointsReset(id: number, lineId: number, part?: number): Promise<void> {
   unwrap(await commands.illustrationPointsReset(id, lineId, part ?? null));
 }
+export async function illustrationNotOnPiece(id: number, lineId: number): Promise<void> {
+  unwrap(await commands.illustrationNotOnPiece(id, lineId));
+}
+export async function illustrationShowAgain(id: number, lineId: number): Promise<void> {
+  unwrap(await commands.illustrationShowAgain(id, lineId));
+}
 /** ID3 (08D §7.2): the drawing layer alone and the view's lines, in the frame `illustrationPointsSet` takes. */
 export async function illustrationPointsGet(id: number): Promise<PlaceView> {
   const view = unwrap(await commands.illustrationPointsGet(id));

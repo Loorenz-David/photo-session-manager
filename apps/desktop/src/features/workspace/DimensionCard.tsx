@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { SendBackPopover } from './SendBackPopover';
-import { illustrationApprove, illustrationCancel, illustrationCancelSource, illustrationDraw, illustrationRedraw, illustrationUnapprove, illustrationUrl, illustrationUseOther, type IllustrationCard } from '@/services/illustrations';
+import { illustrationApprove, illustrationCancel, illustrationCancelSource, illustrationDraw, illustrationNotOnPiece, illustrationRedraw, illustrationShowAgain, illustrationUnapprove, illustrationUrl, illustrationUseOther, type IllustrationCard } from '@/services/illustrations';
 
 /** What the strip gives a card and the large view to act with. */
 export type DimensionHandlers = {
@@ -19,10 +19,11 @@ export type DimensionHandlers = {
   onTapPiece?: (card: IllustrationCard, note: string | null) => void;
 };
 
-export type DimensionAction = 'approve' | 'unapprove' | 'use_other' | 'place' | 'send_back' | 'redraw' | 'keep' | 'remove' | 'cancel' | 'draw';
+export type DimensionAction = 'approve' | 'unapprove' | 'use_other' | 'place' | 'not_on_piece' | 'send_back' | 'redraw' | 'keep' | 'remove' | 'cancel' | 'draw';
 const LABEL: Record<DimensionAction, string> = {
   approve: 'Approve', unapprove: 'Unapprove', use_other: 'Use other attempt', place: 'Place points', send_back: 'Send back', redraw: 'Redraw',
   keep: 'Keep as guide', remove: 'Remove', cancel: 'Cancel', draw: 'Draw',
+  not_on_piece: 'Not on this piece',
 };
 
 /** The state's pill (08D §7.1); none while waiting, drawing or removed. `IllustrationState` is the engine's list. */
@@ -61,7 +62,7 @@ export function actionsOf(card: IllustrationCard, needsApproval: boolean): Dimen
   }
   if (id === null) return [];
   switch (card.state) {
-    case 'needs_points': return ['place', 'remove'];
+    case 'needs_points': return card.offer_not_on_piece ? ['place', 'not_on_piece', 'remove'] : ['place', 'remove'];
     // A drawing that did not pass its check is never published without Approve, even with approval off.
     case 'needs_check': return [card.approved ? 'unapprove' : 'approve', ...(card.other_attempt ? ['use_other' as const] : []), 'send_back', 'redraw', 'remove'];
     case 'to_check': return [...(card.approved ? ['unapprove' as const] : needsApproval ? ['approve' as const] : []), 'place', 'send_back', 'redraw', 'remove', 'keep'];
@@ -89,6 +90,7 @@ export function DimensionActions({ card, handlers, primary = false, className }:
       case 'cancel': return handlers.run(() => (id !== null ? illustrationCancel(id) : illustrationCancelSource(handlers.sessionId, card.source_photo_id!)));
       case 'remove': return handlers.onRemove(card);
       case 'place': return handlers.onPlace(card);
+      case 'not_on_piece': return handlers.run(() => illustrationNotOnPiece(id!, card.offer_not_on_piece!.line_id));
       case 'send_back': return undefined;
       case 'keep': return handlers.onKeep(card);
     }
@@ -102,6 +104,13 @@ export function DimensionActions({ card, handlers, primary = false, className }:
           onTapPiece={handlers.onTapPiece ? note => handlers.onTapPiece!(card, note) : undefined} />
       : <button key={action} type="button" disabled={handlers.busy} data-primary={action === dark || undefined} onClick={() => press(action)}>{LABEL[action]}</button>)}
   </div>;
+}
+
+export function LeftOutLines({ card, handlers }: { card: IllustrationCard; handlers: DimensionHandlers }) {
+  if (!['to_check', 'needs_check', 'needs_points'].includes(card.state)) return null;
+  return <>{(card.left_out ?? []).map(line =>
+    <p key={line.line_id} className="dimension-left-out">{line.name} is left out · <button type="button" disabled={handlers.busy} onClick={() => handlers.run(() => illustrationShowAgain(card.illustration_id!, line.line_id))}>Show it again</button></p>
+  )}</>;
 }
 
 export function DimensionPill({ card }: { card: IllustrationCard }) {
@@ -138,6 +147,7 @@ export function DimensionCard({ card, handlers, onOpen }: { card: IllustrationCa
         <DimensionPill card={card} />
       </header>
       {words && <p className={card.state === 'needs_check' || card.state === 'failed' ? 'dimension-card-reason' : 'dimension-card-state'}>{words}{card.state === 'drawing' && <ProgressDots />}</p>}
+      <LeftOutLines card={card} handlers={handlers} />
       <DimensionActions card={card} handlers={handlers} className="dimension-card-actions" />
     </article>
   );

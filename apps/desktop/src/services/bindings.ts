@@ -301,6 +301,8 @@ export const commands = {
 	illustrationUseOther: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_use_other", { id })),
 	illustrationPointsSet: (id: CommandId, lineId: CommandId, part: number | null, a: PointDto, b: PointDto) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_set", { id, lineId, part, a, b })),
 	illustrationPointsReset: (id: CommandId, lineId: CommandId, part: number | null) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_reset", { id, lineId, part })),
+	illustrationNotOnPiece: (id: CommandId, lineId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_not_on_piece", { id, lineId })),
+	illustrationShowAgain: (id: CommandId, lineId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_show_again", { id, lineId })),
 	illustrationSendBack: (id: CommandId, note: string) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_send_back", { id, note })),
 	/**
 	 *  IC4 (TP2): redraw from the object at `(x, y)` on the source photo (0..1 of the whole photo),
@@ -871,6 +873,11 @@ export type CameraSupportDto = {
 /**  The id `camera_capture` answers (MC-31 §Capture; the exposure row carries it). */
 export type CaptureResponse = {
 	capture_id: string,
+};
+
+export type CardLineDto = {
+	line_id: number,
+	name: string,
 };
 
 /**  One group of the check (`template` null = the products without a template, always last). */
@@ -1916,6 +1923,8 @@ export type IllustrationCardDto_Deserialize = {
 	webp_path?: string | null,
 	other_attempt: boolean,
 	unplaced: string[],
+	offer_not_on_piece?: CardLineDto | null,
+	left_out?: CardLineDto[],
 	corrections_today: number,
 	max_corrections: number,
 	/**  ID3: the photo the view is (or will be) drawn from. */
@@ -1954,6 +1963,8 @@ export type IllustrationCardDto_Serialize = {
 	webp_path: string | null,
 	other_attempt: boolean,
 	unplaced: string[],
+	offer_not_on_piece?: CardLineDto,
+	left_out?: CardLineDto[],
 	corrections_today: number,
 	max_corrections: number,
 	/**  ID3: the photo the view is (or will be) drawn from. */

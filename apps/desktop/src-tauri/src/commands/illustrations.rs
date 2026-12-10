@@ -66,6 +66,12 @@ pub struct IllustrationCardDto {
     pub webp_path: Option<String>,
     pub other_attempt: bool,
     pub unplaced: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub offer_not_on_piece: Option<CardLineDto>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[specta(optional)]
+    pub left_out: Vec<CardLineDto>,
     pub corrections_today: u32,
     pub max_corrections: u32,
     /// ID3: the photo the view is (or will be) drawn from.
@@ -85,6 +91,22 @@ pub struct IllustrationCardDto {
     pub captions: Vec<String>,
 }
 
+#[derive(Serialize, Type)]
+pub struct CardLineDto {
+    #[specta(type = specta_typescript::Number)]
+    pub line_id: i64,
+    pub name: String,
+}
+
+impl From<psm_research::illustrator::api::CardLine> for CardLineDto {
+    fn from(line: psm_research::illustrator::api::CardLine) -> Self {
+        Self {
+            line_id: line.line_id,
+            name: line.name,
+        }
+    }
+}
+
 impl From<IllustrationCard> for IllustrationCardDto {
     fn from(c: IllustrationCard) -> Self {
         Self {
@@ -99,6 +121,8 @@ impl From<IllustrationCard> for IllustrationCardDto {
             webp_path: c.webp_path.map(|p| p.to_string_lossy().into_owned()),
             other_attempt: c.other_attempt,
             unplaced: c.unplaced,
+            offer_not_on_piece: c.offer_not_on_piece.map(Into::into),
+            left_out: c.left_out.into_iter().map(Into::into).collect(),
             corrections_today: c.corrections_today,
             max_corrections: c.max_corrections,
             source_photo_id: c.source_photo_id,
@@ -410,6 +434,26 @@ pub async fn illustration_points_reset(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn illustration_not_on_piece(
+    state: State<'_, AppState>,
+    id: CommandId,
+    line_id: CommandId,
+) -> Result<(), CommandError> {
+    blocking(&state, move |api| api.not_on_piece(id.0, line_id.0)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn illustration_show_again(
+    state: State<'_, AppState>,
+    id: CommandId,
+    line_id: CommandId,
+) -> Result<(), CommandError> {
+    blocking(&state, move |api| api.show_again(id.0, line_id.0)).await
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn illustration_send_back(
     state: State<'_, AppState>,
     id: CommandId,
@@ -519,4 +563,72 @@ pub async fn dimension_drawings_field_status(
         DrawingsFieldStatus::Missing => DrawingsFieldStatusDto::Missing,
         DrawingsFieldStatus::NotFileList => DrawingsFieldStatusDto::NotFileList,
     })
+}
+
+#[cfg(test)]
+mod cr37_tests {
+    use super::*;
+    use psm_research::illustrator::api::CardLine;
+
+    fn card(offer_not_on_piece: Option<CardLine>, left_out: Vec<CardLine>) -> IllustrationCard {
+        IllustrationCard {
+            illustration_id: Some(21),
+            view_id: 3,
+            name: "Front".into(),
+            shot: Some(1),
+            detail_of: None,
+            state: "needs_points".into(),
+            approved: false,
+            reason: None,
+            webp_path: None,
+            other_attempt: false,
+            unplaced: vec![],
+            offer_not_on_piece,
+            left_out,
+            corrections_today: 0,
+            max_corrections: 2,
+            source_photo_id: Some(1),
+            style_note: None,
+            piece_tap: None,
+            captions: vec![],
+        }
+    }
+
+    #[test]
+    fn cr37_c9a_bindings_invoke_the_two_commands() {
+        let bindings = include_str!("../../../src/services/bindings.ts");
+        assert!(bindings.contains(
+            "illustrationNotOnPiece: (id: CommandId, lineId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE(\"illustration_not_on_piece\", { id, lineId }))"
+        ));
+        assert!(bindings.contains(
+            "illustrationShowAgain: (id: CommandId, lineId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE(\"illustration_show_again\", { id, lineId }))"
+        ));
+    }
+
+    #[test]
+    fn cr37_c9b_card_line_wire_shape_and_absence() {
+        let with_lines = serde_json::to_value(IllustrationCardDto::from(card(
+            Some(CardLine {
+                line_id: 5,
+                name: "Leg gap".into(),
+            }),
+            vec![CardLine {
+                line_id: 6,
+                name: "Shelf height".into(),
+            }],
+        )))
+        .unwrap();
+        assert_eq!(
+            with_lines["offer_not_on_piece"],
+            serde_json::json!({"line_id":5,"name":"Leg gap"})
+        );
+        assert_eq!(
+            with_lines["left_out"],
+            serde_json::json!([{"line_id":6,"name":"Shelf height"}])
+        );
+        let without_lines =
+            serde_json::to_value(IllustrationCardDto::from(card(None, vec![]))).unwrap();
+        assert!(without_lines.get("offer_not_on_piece").is_none());
+        assert!(without_lines.get("left_out").is_none());
+    }
 }

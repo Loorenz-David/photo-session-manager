@@ -30,7 +30,10 @@ use rusqlite::{OptionalExtension, params};
 
 use super::{
     IllustratorJob, LOG, RunKind,
-    api::{IllustrationCard, IllustrationsView, KeepResult, PlaceLine, PlaceView, StyleExample},
+    api::{
+        CardLine, IllustrationCard, IllustrationsView, KeepResult, PlaceLine, PlaceView,
+        StyleExample,
+    },
     config::ExportShape,
     example,
     files::{GuideFiles, IllustrationFiles},
@@ -381,14 +384,13 @@ impl ResearchService {
                 .cloned()
                 .into_iter()
                 .collect::<Vec<_>>();
-            let mut examples = example::lines_for(
+            let examples = example::lines_for(
                 self,
                 guide,
                 &view,
                 std::slice::from_ref(&row),
                 drawing.source_photo_id,
             )?;
-            examples.retain(|e| counted.iter().any(|l| l.id == e.line.id));
             spots.extend(self.latest_example(
                 session_id,
                 drawing.source_photo_id,
@@ -419,8 +421,10 @@ impl ResearchService {
             let parts = Self::model_parts(&row, &lines, &found);
             // XC.4: an `example` line is asked again only when its own spec changed (its ends
             // or their words); one an earlier call did not find stays "needs points" through
-            // the edits of the view's other lines.
-            let unanswered = !changed_examples.is_empty()
+            // the edits of the view's other lines. NV2 (a): only a line that counts is asked.
+            let unanswered = changed_examples
+                .iter()
+                .any(|id| counted.iter().any(|l| l.id == *id))
                 || place::needed_spots(&counted, &human)
                     .into_iter()
                     .any(|name| !spots.contains_key(&name))
@@ -907,16 +911,38 @@ impl ResearchService {
                 row.map_or_else(|| "waiting".to_owned(), |r| state_name(r.state))
             };
             let lines = place::view_lines(&guide, view.id);
-            let unplaced = row
-                .map(|r| {
-                    place::placements_from_geometry(&r.geometry, &lines)
-                        .into_iter()
-                        .zip(&lines)
-                        .filter(|((_, p), _)| !p.is_placed())
-                        .map(|(_, line)| line_name(&guide, line, &labels))
-                        .collect()
-                })
+            let marks = self.store.research_transaction(|tx| {
+                place::stored_not_on_piece(tx.conn(), session_id, view.id)
+            })?;
+            let marked = place::not_on_piece_lines(&guide, &lines, &marks);
+            let counted = place::counted_lines(&guide, &lines, &values, &marked);
+            let placed = row
+                .map(|r| place::placements_from_geometry(&r.geometry, &counted))
                 .unwrap_or_default();
+            let unplaced = counted
+                .iter()
+                .zip(&placed)
+                .filter(|(_, (_, p))| !p.is_placed())
+                .map(|(line, _)| line_name(&guide, line, &labels))
+                .collect();
+            let offer_not_on_piece = if state == "needs_points" {
+                place::asked_line(&counted, &placed)
+                    .filter(|line| !place::line_required(&guide, line))
+                    .map(|line| CardLine {
+                        line_id: line.id,
+                        name: line_name(&guide, line, &labels),
+                    })
+            } else {
+                None
+            };
+            let left_out = lines
+                .iter()
+                .filter(|line| marked.contains(&line.id))
+                .map(|line| CardLine {
+                    line_id: line.id,
+                    name: line_name(&guide, line, &labels),
+                })
+                .collect();
             cards.push(IllustrationCard {
                 illustration_id: row.map(|r| r.id),
                 view_id: view.id,
@@ -931,6 +957,8 @@ impl ResearchService {
                     .map(|sha| files.webp_path(sha)),
                 other_attempt: drawing.is_some_and(|d| d.other_sha.is_some()),
                 unplaced,
+                offer_not_on_piece,
+                left_out,
                 corrections_today: match photo {
                     Some(p) => self.corrections_today(item_id, p)?,
                     None => 0,
@@ -1790,12 +1818,7 @@ fn line_name(guide: &DimensionGuide, line: &GuideLine, labels: &HashMap<String, 
     if line.spec.is_sum() {
         return place::sum_name(guide, line, labels);
     }
-    guide
-        .dimensions
-        .iter()
-        .find(|d| d.id == line.dimension_id)
-        .map(|d| d.label.clone().unwrap_or_else(|| d.attribute_key.clone()))
-        .unwrap_or_default()
+    place::dimension_name(guide, line.dimension_id, labels)
 }
 
 #[cfg(test)]

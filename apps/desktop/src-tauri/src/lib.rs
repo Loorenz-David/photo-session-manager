@@ -3470,6 +3470,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::illustrations::illustration_use_other,
         commands::illustrations::illustration_points_set,
         commands::illustrations::illustration_points_reset,
+        commands::illustrations::illustration_not_on_piece,
+        commands::illustrations::illustration_show_again,
         commands::illustrations::illustration_send_back,
         commands::illustrations::illustration_tap_piece,
         commands::illustrations::illustration_keep_as_guide,
@@ -5771,6 +5773,8 @@ mod w1_writer_command_tests {
                 commands::illustrations::illustration_use_other,
                 commands::illustrations::illustration_points_set,
                 commands::illustrations::illustration_points_reset,
+                commands::illustrations::illustration_not_on_piece,
+                commands::illustrations::illustration_show_again,
                 commands::illustrations::illustration_send_back,
                 commands::illustrations::illustration_tap_piece,
                 commands::illustrations::illustration_keep_as_guide,
@@ -5933,6 +5937,8 @@ mod w1_writer_command_tests {
                 json!({"id": 1, "lineId": 1, "a": point, "b": point}),
             ),
             ("illustration_points_reset", json!({"id": 1, "lineId": 1})),
+            ("illustration_not_on_piece", json!({"id": 1, "lineId": 1})),
+            ("illustration_show_again", json!({"id": 1, "lineId": 1})),
             ("illustration_send_back", json!({"id": 1, "note": "a note"})),
             (
                 "illustration_keep_as_guide",
@@ -6852,6 +6858,12 @@ mod va3a_command_tests {
             unimplemented!()
         }
         fn points_reset(&self, _: i64, _: i64, _: Option<u32>) -> psm_core::Result<()> {
+            unimplemented!()
+        }
+        fn not_on_piece(&self, _: i64, _: i64) -> psm_core::Result<()> {
+            unimplemented!()
+        }
+        fn show_again(&self, _: i64, _: i64) -> psm_core::Result<()> {
             unimplemented!()
         }
         fn send_back(&self, _: i64, _: &str) -> psm_core::Result<()> {
