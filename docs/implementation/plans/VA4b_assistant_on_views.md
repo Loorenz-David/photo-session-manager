@@ -9,7 +9,7 @@ implementer: fable
 ---
 # VA4b — The assistant on Views (book `08E` VA-D4, VA-D10, VA-D11, VA-D17, MC-VA2, MC-VA5; §5 step 4, screens)
 
-**Tracker:** IMPLEMENTED (2026-12-10, claude fable, implement r1: 2 units, 17 rows + the 10 carried items; 19 new frontend tests and 4 new Rust tests for this plan; closing gate green: 4013 Rust tests, 2067 frontend tests, build, clippy, fmt, typecheck; not yet tried in the real app)
+**Tracker:** APPROVED (2026-12-10, opus, review r1: APPROVED_WITH_NOTES. Perimeter = the declared paths of `1fe6c0e6`, `a5077750`, `f0f51642`, `3891a335`. Review-mode checks green: settings/kit/query vitest 67 files / 443 tests, typecheck. All 17 rows have a test at the page boundary that fails on a wrong outcome. The 10 carried items are built and tested. Colour rule, AS.5 and "no ask while off" hold by reading. H1–H8 hold. No assumption contradicts 08E. 4 notes in `backlog_settings/VA4b_assistant_on_views.md`. Not yet tried in the real app: the try-out is paid.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -248,3 +248,56 @@ and the "?" badge only; `--danger` by `unplaced`. The card never opens on `pendi
 list to the kit's Assistant, AS.5 unchanged). No ask while unavailable: `draw` asks only when `assistantOn()`.
 Not tried in the real app (the try-out is paid).
 
+
+### 2026-12-10 — review r1 (opus): APPROVED_WITH_NOTES
+Handoff: `docs/implementation/handoffs/reviewer/handoff_VA4b_assistant_on_views_review_r1.md`.
+
+**Verified correct.**
+- **Perimeter:** the paths committed in `1fe6c0e6`, `a5077750`, `f0f51642` and `3891a335` are exactly the files the
+  handoff declares. The † files are disclosed as deviation 4.
+- **Checks (Review mode, run once):** `npx vitest run src/features/settings src/components/settings-kit src/lib/query`
+  passed 67 files and 443 tests. `npm run typecheck` exited 0. The implementer's full-gate stamp at `f0f51642` stands,
+  because the production tree is unchanged since that commit.
+- **C1–C4 (U1):**
+  - `draw` asks (`viewDraftAdd` → `viewSetupAsk`, then `'clear'`) only when `assistantOn()`. An armed draft carries
+    `dimension_id`.
+  - `LineCard` renders one card per state:
+    - thinking: the sentence only;
+    - question: choices, a free answer (absent when `add_field`), by hand and Delete;
+    - proposed: the sentence, one `PrimaryButton` Accept, and the controls changing the draft (`measure` on a proposal
+      does not confirm);
+    - unplaced with an assistant turn: `CANT_TELL`.
+  - The tests drive the real page and assert the exact calls, order, rows and card text.
+  - C1(a) builds an undo entry first, so `UndoButton` disabled is a real observation.
+  - C3(b) also checks that the by-hand button is absent while thinking (carried VA4a 2).
+- **C5–C7 (U2):**
+  - `pending` holds the drafts in question, proposed, and unplaced-with-turn states, each with its last turn's `at`.
+    The pill's "newest" is discriminated (Leg gap at 200 beats Width at 100).
+  - The card stays folded (AS.5).
+  - The off texts match §4.9 for all four reasons.
+  - `Redraw example` and `Make the example drawing` are disabled, with the title.
+  - C7(a) changes the mocked drafts and invalidates the query, as the bridge does.
+- **Review-mode reads:**
+  - `--ai*` appears only on proposed and question dots and lines, the "?" badge, and the kit's badge and pill.
+  - `--danger` appears only on unplaced (plus pre-existing failure styles).
+  - The registration only hands `pending` to the kit; nothing opens the card except a selection the owner makes
+    (drawing, the pill, a row).
+  - Nothing is asked while unavailable.
+- **Carried items:**
+  - VA3b: `ShotChoice` in the kit; `NOT_MADE` (a dropped change is neither Saved nor Not saved); `Bring back <name>`;
+    C6(a) lines back.
+  - VA4a: `thinking` becomes `unplaced` at ensure; `setup_by_hand` is refused while thinking; `turn_number` counts
+    replies; `asked_line(draft, calls)` counts sent calls; C6(b) starts 4 px off the edge; C11(c) asserts "at least
+    one" event and waits for it.
+- **Assumptions 1–12:** none contradicts 08E. They are reported in the narrative.
+- **H1–H8:**
+  - "Add <field>" writes the guide, not Shopify (H1).
+  - The interrupted-turn reset makes a restart converge (H4).
+  - The setup logic stays in `psm-research`, and the commands stay thin (H8).
+
+**Notes** (in `docs/implementation/backlog_settings/VA4b_assistant_on_views.md`, none blocking):
+1. A failed or interrupted turn never shows its `reason`. After a failed answer-turn, the card says "I can't tell…".
+2. A `thinking` line whose background turn dies without an answer cannot be deleted or set by hand until the app restarts.
+3. Try-out step 4's order: drawing selects the new line and opens the card, so fold after drawing.
+4. The closing gate's `cargo test --workspace` does not fit one 10-minute command after a rebuild. The implementer's
+   split could be named in plans.
