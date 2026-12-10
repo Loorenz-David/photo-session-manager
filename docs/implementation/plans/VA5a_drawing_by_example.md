@@ -8,7 +8,7 @@ blocked_on: none (fixtures captured 2026-12-10, 29acecf1; the table pair's Leg g
 ---
 # VA5a — Drawing by example (book `08E` VA-D13, VA-D15, MC-VA3; §5 step 5, backend)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-10, codex: drawing-by-example placement and Try on backend; 20 criterion rows covered, closing checks pass except the documented macOS Vision/ANE fixture failure.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there; `blocked_on` is checked by the orchestrator before launch.)
@@ -188,3 +188,9 @@ On the work Mac, with its real data. **Paid:** about ½¢ per drawing.
 3. Settings → AI spending: the call is counted (about ½¢).
 
 ## Review log
+
+### Implement r1 — 2026-12-10, codex
+- Built the `example` stage after spots, the recorded two-drawing request and outline-checked ends, redraw reuse, Try on candidates and render-cache previews, costed setup calls, desktop commands, bindings, read classification and guide. Checkpoints: U1 `b6608131`, U2 `dc1162e9`.
+- Carried VA4b fixes: a failed turn's reason appears in its card; `setup_finish` frees a thinking draft on an error before a result; the setup and example render paths use one published-line builder. Behaviour tests cover the first two.
+- **Assumptions:** Multiple ready view examples are annotated in guide order into one reference image for a drawing. Try on accepts only IDs from the latest 12 candidates for that view. It checks assistant availability before rule-only previews, as TO.2's AV-first order says. Preview files are content-addressed in the render cache. A failed example answer leaves that line unplaced and the other lines composed.
+- **Deviations:** `api_impl.rs`, `fakes.rs`, the OpenAI schema/adapter and `config.rs` were needed beyond U1's declared file list for trait wiring, recorded request validation and stage snapshots. `LineCard.tsx`, its test and `va4a_setup_call.rs` were needed for the plan's carried review items. The `run.rs` result boundary has a local Clippy argument-count allowance because the distinct placement sources remain explicit. Unit 1's `psm-illustrate` command and the one full workspace suite hit the previously documented macOS Vision/ANE model-load error in the same three tests; all other observed checks passed. Unit 2's desktop library test initially found generated bindings missing; after export, the failing `id2_c29c` test passed.

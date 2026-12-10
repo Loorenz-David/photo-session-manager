@@ -1398,12 +1398,11 @@ impl ResearchService {
 
     pub fn setup_finish(&self, draft_id: i64) -> Result<LineDraft> {
         let result = self.setup_finish_inner(draft_id);
-        if let Err(error) = &result {
-            if let Some(draft) = self.store.guide_draft_get(draft_id)? {
-                if draft.state == DraftState::Thinking {
-                    return self.setup_failed(draft, reason_text(error));
-                }
-            }
+        if let Err(error) = &result
+            && let Some(draft) = self.store.guide_draft_get(draft_id)?
+            && draft.state == DraftState::Thinking
+        {
+            return self.setup_failed(draft, reason_text(error));
         }
         result
     }

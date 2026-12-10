@@ -808,6 +808,7 @@ impl Runner<'_> {
 
     /// The `result` unit: the drawing row, every view's illustration and WebP, the run's end, in
     /// one transaction; then the event (DI5.4, IS8).
+    #[allow(clippy::too_many_arguments)] // The inputs keep each placement source explicit at this transaction boundary.
     fn result(
         &self,
         delivery: &Delivery,

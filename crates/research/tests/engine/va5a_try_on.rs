@@ -74,7 +74,8 @@ fn answer(s: &Ill, id: i64, pair: &str) {
         },
     );
 }
-fn counts(s: &Ill) -> (Vec<(i64, String, Option<i64>)>, Vec<(i64, String)>) {
+type PieceRows = (Vec<(i64, String, Option<i64>)>, Vec<(i64, String)>);
+fn counts(s: &Ill) -> PieceRows {
     s.h.query(|c| {
         let mut i = c
             .prepare("SELECT id,geometry,drawing_id FROM illustrations ORDER BY id")
