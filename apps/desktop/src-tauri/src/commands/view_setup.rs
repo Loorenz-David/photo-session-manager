@@ -18,7 +18,7 @@ use psm_core::{
 };
 use psm_research::illustrator::{
     api::IllustratorApi,
-    setup::{ExampleLine, ExampleOutline, ExampleSourceOption, RuleDraft},
+    setup::{ExampleLine, ExampleOutline, ExampleSourceOption, RuleDraft, TryCandidate, TryResult},
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -186,6 +186,62 @@ impl From<ExampleLine> for ExampleLineDto {
                 b: e.b.into(),
             }),
             origin: v.origin,
+        }
+    }
+}
+#[derive(Serialize, Type)]
+pub struct TryCandidateDto {
+    #[specta(type=specta_typescript::Number)]
+    pub illustration_id: i64,
+    #[specta(type=specta_typescript::Number)]
+    pub session_id: i64,
+    pub sku: String,
+    pub name: String,
+    pub drawing: String,
+}
+impl From<TryCandidate> for TryCandidateDto {
+    fn from(v: TryCandidate) -> Self {
+        Self {
+            illustration_id: v.illustration_id,
+            session_id: v.session_id,
+            sku: v.sku,
+            name: v.name,
+            drawing: v.drawing.to_string_lossy().into_owned(),
+        }
+    }
+}
+#[derive(Serialize, Type)]
+pub struct TryLineDto {
+    #[specta(type=specta_typescript::Number)]
+    pub line_id: i64,
+    pub name: String,
+    pub a: Option<EndDto>,
+    pub b: Option<EndDto>,
+    pub found: bool,
+}
+#[derive(Serialize, Type)]
+pub struct TryResultDto {
+    #[specta(type=specta_typescript::Number)]
+    pub illustration_id: i64,
+    pub path: String,
+    pub lines: Vec<TryLineDto>,
+}
+impl From<TryResult> for TryResultDto {
+    fn from(v: TryResult) -> Self {
+        Self {
+            illustration_id: v.illustration_id,
+            path: v.path.to_string_lossy().into_owned(),
+            lines: v
+                .lines
+                .into_iter()
+                .map(|l| TryLineDto {
+                    line_id: l.line_id,
+                    name: l.name,
+                    a: l.a.map(Into::into),
+                    b: l.b.map(Into::into),
+                    found: l.found,
+                })
+                .collect(),
         }
     }
 }
@@ -439,6 +495,57 @@ pub async fn view_lines_on_example(
         api.lines_on_example(view_id.0, set_id.map(|v| v.0))
             .map(|v| v.into_iter().map(Into::into).collect())
             .map_err(CommandError::from)
+    })
+    .await
+    .map_err(invalid)?
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn view_try_candidates(
+    state: State<'_, AppState>,
+    view_id: CommandId,
+    set_id: Option<CommandId>,
+) -> Result<Vec<TryCandidateDto>, CommandError> {
+    let api = engine(&state)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        api.try_candidates(view_id.0, set_id.map(|v| v.0))
+            .map(|v| v.into_iter().map(Into::into).collect())
+            .map_err(CommandError::from)
+    })
+    .await
+    .map_err(invalid)?
+}
+#[tauri::command]
+#[specta::specta]
+pub async fn view_try_on(
+    state: State<'_, AppState>,
+    view_id: CommandId,
+    set_id: Option<CommandId>,
+    illustration_ids: Vec<CommandId>,
+) -> Result<Vec<TryResultDto>, CommandError> {
+    let api = engine(&state)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        api.try_on(
+            view_id.0,
+            set_id.map(|v| v.0),
+            &illustration_ids
+                .into_iter()
+                .map(|v| v.0)
+                .collect::<Vec<_>>(),
+        )
+        .map(|v| v.into_iter().map(Into::into).collect())
+        .map_err(|e| match &e {
+            psm_core::Error::InvalidValue(reason)
+                if matches!(reason.as_str(), "no_key" | "day_limit" | "offline") =>
+            {
+                CommandError {
+                    code: reason.clone(),
+                    message: e.to_string(),
+                    data: Default::default(),
+                }
+            }
+            _ => CommandError::from(e),
+        })
     })
     .await
     .map_err(invalid)?

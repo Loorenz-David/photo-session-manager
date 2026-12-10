@@ -147,6 +147,29 @@ fn run(s: &Ill, id: i64, output: Value) -> psm_core::domain::dimension_guide::Li
     s.h.service.setup_finish(id).unwrap()
 }
 #[test]
+fn va5a_carried_finish_error_frees_thinking_with_reason() {
+    let (s, id) = fixture();
+    assert_eq!(
+        s.h.service.setup_begin(id).unwrap().state,
+        DraftState::Thinking
+    );
+    s.h.query(|c| c.execute("DROP TABLE research_runs", []).unwrap());
+    let done = s.h.service.setup_finish(id).unwrap();
+    assert_eq!(done.state, DraftState::Unplaced);
+    assert!(
+        done.reason
+            .as_deref()
+            .is_some_and(|reason| !reason.is_empty())
+    );
+    let kept = DimensionGuideService::new(s.h.app.store())
+        .drafts(s.front, None)
+        .unwrap();
+    assert_eq!(
+        kept.iter().find(|row| row.id == id).unwrap().state,
+        DraftState::Unplaced
+    );
+}
+#[test]
 fn va4a_c1a_model_setting_merges() {
     let initial = IllustratorSettings::from_slot(Some(&json!({"models":{}})));
     assert_eq!(initial.models.setup.model, "gpt-6.1-terra");

@@ -332,6 +332,21 @@ impl crate::writer::api::WriterApi for ResearchService {
 
 /// ID2: the illustrator's surface, on the same service (master plan illustrator §4.3).
 impl crate::illustrator::api::IllustratorApi for ResearchService {
+    fn try_candidates(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<Vec<crate::illustrator::setup::TryCandidate>> {
+        ResearchService::try_candidates(self, view_id, set_id)
+    }
+    fn try_on(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        ids: &[i64],
+    ) -> Result<Vec<crate::illustrator::setup::TryResult>> {
+        ResearchService::try_on(self, view_id, set_id, ids)
+    }
     fn assistant_status(&self) -> Result<crate::illustrator::setup::AssistantStatus> {
         ResearchService::assistant_status(self)
     }

@@ -33,7 +33,7 @@ fn recorded() -> Json {
     .unwrap()
 }
 
-fn fixture(ready: bool, with_spots: bool) -> (Ill, i64) {
+pub(crate) fn fixture(ready: bool, with_spots: bool) -> (Ill, i64) {
     let s = id2_runs::ill();
     let mut defs = id2_runs::definitions();
     defs.push(Definition {

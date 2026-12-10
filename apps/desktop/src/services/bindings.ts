@@ -277,6 +277,8 @@ export const commands = {
 	viewExampleUse: (viewId: CommandId, containerId: CommandId, source: ExampleSourceDto_Deserialize) => typedError<ViewExampleDto_Serialize, CommandError>(__TAURI_INVOKE("view_example_use", { viewId, containerId, source })),
 	viewExampleOutline: (viewId: CommandId, containerId: CommandId) => typedError<OutlineDto, CommandError>(__TAURI_INVOKE("view_example_outline", { viewId, containerId })),
 	viewLinesOnExample: (viewId: CommandId, setId: CommandId | null) => typedError<ExampleLineDto_Serialize[], CommandError>(__TAURI_INVOKE("view_lines_on_example", { viewId, setId })),
+	viewTryCandidates: (viewId: CommandId, setId: CommandId | null) => typedError<TryCandidateDto[], CommandError>(__TAURI_INVOKE("view_try_candidates", { viewId, setId })),
+	viewTryOn: (viewId: CommandId, setId: CommandId | null, illustrationIds: CommandId[]) => typedError<TryResultDto_Serialize[], CommandError>(__TAURI_INVOKE("view_try_on", { viewId, setId, illustrationIds })),
 	viewExampleRender: (viewId: CommandId, setId: CommandId | null, highlight: CommandId | null) => typedError<string, CommandError>(__TAURI_INVOKE("view_example_render", { viewId, setId, highlight })),
 	viewDrafts: (viewId: CommandId, setId: CommandId | null) => typedError<LineDraftDto_Serialize[], CommandError>(__TAURI_INVOKE("view_drafts", { viewId, setId })),
 	viewDraftAdd: (viewId: CommandId, setId: CommandId | null, draft: NewDraftDto_Deserialize) => typedError<LineDraftDto_Serialize, CommandError>(__TAURI_INVOKE("view_draft_add", { viewId, setId, draft })),
@@ -4379,6 +4381,46 @@ export type TestConnectionResponse_Serialize = {
 	holder: string | null,
 	programs: string[],
 	sentence: string | null,
+};
+
+export type TryCandidateDto = {
+	illustration_id: number,
+	session_id: number,
+	sku: string,
+	name: string,
+	drawing: string,
+};
+
+export type TryLineDto = TryLineDto_Serialize | TryLineDto_Deserialize;
+
+export type TryLineDto_Deserialize = {
+	line_id: number,
+	name: string,
+	a?: EndDto_Deserialize | null,
+	b?: EndDto_Deserialize | null,
+	found: boolean,
+};
+
+export type TryLineDto_Serialize = {
+	line_id: number,
+	name: string,
+	a: EndDto_Serialize | null,
+	b: EndDto_Serialize | null,
+	found: boolean,
+};
+
+export type TryResultDto = TryResultDto_Serialize | TryResultDto_Deserialize;
+
+export type TryResultDto_Deserialize = {
+	illustration_id: number,
+	path: string,
+	lines: TryLineDto_Deserialize[],
+};
+
+export type TryResultDto_Serialize = {
+	illustration_id: number,
+	path: string,
+	lines: TryLineDto_Serialize[],
 };
 
 /**  A product Pricing did not find ("Not found in Pricing", left out). */

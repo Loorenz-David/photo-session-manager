@@ -239,6 +239,14 @@ it('va4b_c4a_a_line_the_assistant_cannot_tell_is_picked_by_hand', async () => {
   await waitFor(() => expect(lineRows()).toEqual(['Width · Confirmed', 'Height · Confirmed', 'Depth · Confirmed']));
 });
 
+it('va5a_carried_failed_turn_shows_its_reason', async () => {
+  install(world({ assistant: ON, drafts: [draft(44, { state: 'unplaced', reason: 'setup failed: timeout', history: turns(['proposal', 'previous turn', 400]) })] }));
+  await showViews();
+  const open = await selectLine('Pick measurement');
+  expect(within(open).getByText('setup failed: timeout')).toBeInTheDocument();
+  expect(within(open).queryByText("I can't tell what this line measures. Pick the measurement below, then drag the dots onto its two ends.")).toBeNull();
+});
+
 it('va4b_c4b_another_line_can_be_drawn_while_one_waits', async () => {
   install(setup(QUESTION));
   await showViews();

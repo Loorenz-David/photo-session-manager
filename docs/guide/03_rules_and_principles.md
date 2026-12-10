@@ -231,6 +231,7 @@ Reads are the other half of the instant standard: actions show at the tap (above
 - **Numbers come only from fields.** A drawing's numbers are the item's Dimension values at the time it is composed
   (`values_snapshot`); the illustrator never reads a number from an image or a model answer and **never writes a value**
   (`attribute_values` is read only to it). A changed value redraws the WebP without a call (DI5.7).
+- **Example lines (VA5a).** A ready view example lets the `example` call place its lines on a new piece after spots. Human points take precedence over model points, then rule placement. Model ends are accepted only on the piece outline; an unusable answer leaves the line asking for points. Try on writes its result only to the render cache, never to the piece's drawing or illustration row.
 - Every illustrator call goes through the call gateway (`CallGateway::call`), never a provider directly; no run writes or
   removes `human` points (DI2.7); a needs-check drawing becomes sendable only by Approve.
 - Two lines of a view never share a side and row; the drawing stacks older rows outward. A move onto an occupied

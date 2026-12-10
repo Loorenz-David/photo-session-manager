@@ -11,7 +11,7 @@ use super::{
     config::IllustratorSettings,
     setup::{
         AssistantStatus, ExampleLine, ExampleOutline, ExampleSourceOption, RuleDraft,
-        SetupUserAnswer,
+        SetupUserAnswer, TryCandidate, TryResult,
     },
 };
 use psm_core::domain::dimension_guide::ViewExample;
@@ -111,6 +111,8 @@ pub struct StyleExample {
 }
 
 pub trait IllustratorApi: Send + Sync {
+    fn try_candidates(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<TryCandidate>>;
+    fn try_on(&self, view_id: i64, set_id: Option<i64>, ids: &[i64]) -> Result<Vec<TryResult>>;
     fn assistant_status(&self) -> Result<AssistantStatus>;
     fn setup_begin(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft>;
     fn setup_finish(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft>;

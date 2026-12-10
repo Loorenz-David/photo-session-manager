@@ -2,7 +2,7 @@
 //! begin records `generating`, while finish runs on a worker and records its result.
 use std::path::PathBuf;
 
-use super::place;
+use super::{example, place};
 use image::{ImageEncoder, imageops::FilterType};
 use psm_core::domain::dimension_guide::{
     DimensionGuide, DraftKind, DraftQuestion, DraftState, DraftTurn, DraftTurnKind, GapPick,
@@ -875,17 +875,51 @@ impl ResearchService {
             .collect())
     }
 
+    fn published_drawn(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        width: u32,
+        height: u32,
+        highlight: Option<i64>,
+    ) -> Result<Vec<psm_illustrate::layer::DrawnLine>> {
+        use psm_illustrate::{
+            layer::DrawnLine,
+            lines::{Ends, Origin},
+        };
+        let mut drawn = Vec::new();
+        for (line, example, labels) in self.published(view_id, set_id)? {
+            let Some(norm) = example.ends else { continue };
+            for label in labels {
+                drawn.push(DrawnLine {
+                    spec: place::line_spec(&line),
+                    placement: Placement::Placed(Ends {
+                        a: (norm.a.x * f64::from(width), norm.a.y * f64::from(height)),
+                        b: (norm.b.x * f64::from(width), norm.b.y * f64::from(height)),
+                        origin: if example.origin == "rule" {
+                            Origin::Rule
+                        } else {
+                            Origin::Human
+                        },
+                    }),
+                    label: Some(label),
+                    highlight: highlight == Some(line.id),
+                    group: matches!(line.spec.rule, LineRule::Parts { .. })
+                        .then(|| line.id.to_string()),
+                    total: false,
+                });
+            }
+        }
+        Ok(drawn)
+    }
+
     pub fn example_render(
         &self,
         view_id: i64,
         set_id: Option<i64>,
         highlight: Option<i64>,
     ) -> Result<PathBuf> {
-        use psm_illustrate::{
-            compose::{ComposeOptions, compose},
-            layer::DrawnLine,
-            lines::{Ends, Origin},
-        };
+        use psm_illustrate::compose::{ComposeOptions, compose};
         let guide = self.example_guide(view_id, set_id)?;
         let shot = guide
             .views
@@ -896,41 +930,8 @@ impl ResearchService {
         let image = self
             .example_drawing(view_id, shot)?
             .ok_or_else(|| Error::NotFound("ready example".into()))?;
-        let mut drawn = Vec::new();
-        for (line, example, labels) in self.published(view_id, set_id)? {
-            let Some(norm) = example.ends else { continue };
-            for label in labels {
-                let spec = place::line_spec(&line);
-                drawn.push(DrawnLine {
-                    spec,
-                    placement: Placement::Placed(Ends {
-                        a: (
-                            norm.a.x * image.width() as f64,
-                            norm.a.y * image.height() as f64,
-                        ),
-                        b: (
-                            norm.b.x * image.width() as f64,
-                            norm.b.y * image.height() as f64,
-                        ),
-                        // A line placed by its rule is drawn as a piece draws it (a legacy
-                        // Across gap at its across height); drawn or kept ends stay where they are.
-                        origin: if example.origin == "rule" {
-                            Origin::Rule
-                        } else {
-                            Origin::Human
-                        },
-                    }),
-                    label: Some(label),
-                    highlight: highlight == Some(line.id),
-                    group: if matches!(line.spec.rule, LineRule::Parts { .. }) {
-                        Some(line.id.to_string())
-                    } else {
-                        None
-                    },
-                    total: false,
-                });
-            }
-        }
+        let drawn =
+            self.published_drawn(view_id, set_id, image.width(), image.height(), highlight)?;
         let rendered = compose(&image, &drawn, ComposeOptions::default());
         let bytes = png(&rendered)?;
         let sha = crate::files::sha256_hex(&bytes);
@@ -968,38 +969,7 @@ impl ResearchService {
             .example_drawing(view_id, shot)?
             .ok_or_else(|| Error::NotFound("ready example".into()))?;
         let (source_width, source_height) = (image.width(), image.height());
-        let mut drawn = Vec::new();
-        for (line, example, labels) in self.published(view_id, set_id)? {
-            let Some(norm) = example.ends else { continue };
-            for label in labels {
-                drawn.push(DrawnLine {
-                    spec: place::line_spec(&line),
-                    placement: Placement::Placed(Ends {
-                        a: (
-                            norm.a.x * f64::from(source_width),
-                            norm.a.y * f64::from(source_height),
-                        ),
-                        b: (
-                            norm.b.x * f64::from(source_width),
-                            norm.b.y * f64::from(source_height),
-                        ),
-                        origin: if example.origin == "rule" {
-                            Origin::Rule
-                        } else {
-                            Origin::Human
-                        },
-                    }),
-                    label: Some(label),
-                    highlight: false,
-                    group: if matches!(line.spec.rule, LineRule::Parts { .. }) {
-                        Some(line.id.to_string())
-                    } else {
-                        None
-                    },
-                    total: false,
-                });
-            }
-        }
+        let mut drawn = self.published_drawn(view_id, set_id, source_width, source_height, None)?;
         drawn.push(DrawnLine {
             spec: LineSpec {
                 id: format!("setup-draft-{}", draft.id),
@@ -1427,6 +1397,18 @@ impl ResearchService {
     }
 
     pub fn setup_finish(&self, draft_id: i64) -> Result<LineDraft> {
+        let result = self.setup_finish_inner(draft_id);
+        if let Err(error) = &result {
+            if let Some(draft) = self.store.guide_draft_get(draft_id)? {
+                if draft.state == DraftState::Thinking {
+                    return self.setup_failed(draft, reason_text(error));
+                }
+            }
+        }
+        result
+    }
+
+    fn setup_finish_inner(&self, draft_id: i64) -> Result<LineDraft> {
         let draft = self
             .store
             .guide_draft_get(draft_id)?
@@ -1729,5 +1711,221 @@ impl ResearchService {
         } else {
             Ok(draft)
         }
+    }
+}
+
+/// A recent piece whose drawing can be used to try this view's lines (TO.1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TryCandidate {
+    pub illustration_id: i64,
+    pub session_id: i64,
+    pub sku: String,
+    pub name: String,
+    pub drawing: PathBuf,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TryLine {
+    pub line_id: i64,
+    pub name: String,
+    pub a: Option<SetupEnd>,
+    pub b: Option<SetupEnd>,
+    pub found: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TryResult {
+    pub illustration_id: i64,
+    pub path: PathBuf,
+    pub lines: Vec<TryLine>,
+}
+
+impl ResearchService {
+    pub fn try_candidates(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<TryCandidate>> {
+        let guide = self.example_guide(view_id, set_id)?;
+        if !guide.views.iter().any(|v| v.id == view_id) {
+            return Err(Error::NotFound("view".into()));
+        }
+        let rows = self.store.research_transaction(|tx| {
+            let mut stmt=tx.conn().prepare("SELECT il.id,il.session_id,it.sku,it.title,d.drawing_sha FROM illustrations il JOIN items it ON it.id=il.item_id JOIN illustration_drawings d ON d.id=il.drawing_id WHERE il.view_id=?1 AND it.item_type=?2 ORDER BY il.changed_at DESC,il.id DESC").map_err(data)?;
+            stmt.query_map(params![view_id,guide.item_type],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?,r.get::<_,String>(4)?))).map_err(data)?
+                .collect::<rusqlite::Result<Vec<_>>>().map_err(data)
+        })?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(illustration_id, session_id, sku, name, sha)| {
+                let drawing = IllustrationFiles::new(&self.data_dir).png_path(&sha);
+                drawing.is_file().then_some(TryCandidate {
+                    illustration_id,
+                    session_id,
+                    sku,
+                    name,
+                    drawing,
+                })
+            })
+            .take(12)
+            .collect())
+    }
+
+    /// Try the view's current lines on existing drawings. The only persisted records are a setup run and its calls;
+    /// the WebP goes to the render cache, as an on-demand render does (TO.2).
+    pub fn try_on(&self, view_id: i64, set_id: Option<i64>, ids: &[i64]) -> Result<Vec<TryResult>> {
+        if let Some(reason) = self.assistant_status()?.reason {
+            return Err(Error::InvalidValue(reason));
+        }
+        let guide = self.example_guide(view_id, set_id)?;
+        let view = guide
+            .views
+            .iter()
+            .find(|v| v.id == view_id)
+            .ok_or_else(|| Error::NotFound("view".into()))?
+            .clone();
+        let candidates = self.try_candidates(view_id, set_id)?;
+        let lines = place::view_lines(&guide, view_id);
+        let keys = lines
+            .iter()
+            .flat_map(|l| place::line_keys(&guide, l))
+            .collect::<Vec<_>>();
+        let selected = ids
+            .iter()
+            .map(|id| {
+                candidates
+                    .iter()
+                    .find(|c| c.illustration_id == *id)
+                    .cloned()
+                    .ok_or_else(|| Error::NotFound(format!("illustration {id}")))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let mut run_id = None;
+        let mut calls = 0;
+        let mut results = Vec::new();
+        for candidate in selected {
+            let (row, drawing, values, lengths) = self.store.research_transaction(|tx| {
+                let conn = tx.conn();
+                let row = store::illustration(conn, candidate.illustration_id)?
+                    .ok_or_else(|| Error::NotFound("illustration".into()))?;
+                let drawing = store::drawing(
+                    conn,
+                    row.drawing_id
+                        .ok_or_else(|| Error::NotFound("drawing".into()))?,
+                )?
+                .ok_or_else(|| Error::NotFound("drawing".into()))?;
+                let values = place::values_now(tx, row.item_id, &keys)?;
+                let lengths = place::unit_lengths(tx, &keys)?;
+                Ok((row, drawing, values, lengths))
+            })?;
+            let cleared = place::cleared_drawing(&candidate.drawing)?;
+            let examples = example::lines_for(
+                self,
+                &guide,
+                std::slice::from_ref(&view),
+                &[],
+                drawing.source_photo_id,
+            )?;
+            let mut spots = SpotMap::new();
+            if !examples.is_empty() {
+                let id = match run_id {
+                    Some(id) => id,
+                    None => {
+                        let id = self.setup_run()?;
+                        run_id = Some(id);
+                        id
+                    }
+                };
+                let first =
+                    DrawingImage::on_white(&self.files, &example::annotated(&examples)?, 1024, 88)?;
+                let second = DrawingImage::on_white(&self.files, &cleared.drawing, 1024, 88)?;
+                let config = ResearchConfig::from_settings(&self.settings(), &ShopFacts::default())
+                    .with_illustrator(self.illustrator_settings());
+                let model = config.stage(Stage::Example);
+                let unit = format!("example:{}", candidate.illustration_id);
+                let called = self.gateway.call(
+                    id,
+                    Stage::Example,
+                    &unit,
+                    CallRequest::Model(ModelRequest {
+                        stage: Stage::Example,
+                        unit_key: unit.clone(),
+                        model: model.model,
+                        effort: model.effort,
+                        language: config.language,
+                        instructions: example::EXAMPLE_INSTRUCTION.into(),
+                        input: json!(example::input_text(&examples)),
+                        images: vec![],
+                        drawings: vec![first.sha256().into(), second.sha256().into()],
+                        listing_images: vec![],
+                    }),
+                )?;
+                calls += 1;
+                if let GatewayOutcome::Answered(Answer::Model(reply)) = called.outcome {
+                    let answers: Vec<example::Answer> =
+                        serde_json::from_value(reply.output["lines"].clone()).unwrap_or_default();
+                    spots = example::accept(&cleared.silhouette, &examples, &answers);
+                }
+            }
+            let placed = place::place_lines(
+                &cleared.silhouette,
+                &guide,
+                &lines,
+                &spots,
+                &Default::default(),
+                &Default::default(),
+                &values,
+            );
+            let composed = place::compose_view(
+                &guide,
+                &lines,
+                &drawing,
+                &cleared,
+                &placed,
+                &values,
+                &lengths,
+                self.illustrator_settings().export.shape,
+            );
+            let geometry: serde_json::Value =
+                serde_json::from_str(&composed.geometry).map_err(data)?;
+            let line_results = lines
+                .iter()
+                .map(|line| {
+                    let entry = &geometry[line.id.to_string()];
+                    let point = |key: &str| -> Option<SetupEnd> {
+                        Some(SetupEnd {
+                            x: entry[key][0].as_f64()? / f64::from(cleared.drawing.width()),
+                            y: entry[key][1].as_f64()? / f64::from(cleared.drawing.height()),
+                            words: None,
+                        })
+                    };
+                    let a = point("a");
+                    let b = point("b");
+                    let name = guide
+                        .dimensions
+                        .iter()
+                        .find(|d| d.id == line.dimension_id)
+                        .map(|d| d.label.clone().unwrap_or_else(|| d.attribute_key.clone()))
+                        .unwrap_or_else(|| line.id.to_string());
+                    TryLine {
+                        line_id: line.id,
+                        name,
+                        a: a.clone(),
+                        b: b.clone(),
+                        found: a.is_some() && b.is_some(),
+                    }
+                })
+                .collect();
+            let sha = crate::files::sha256_hex(&composed.webp);
+            let folder = self.data_dir.join("illustrations").join("render");
+            std::fs::create_dir_all(&folder).map_err(data)?;
+            let path = folder.join(format!("{sha}.webp"));
+            if !path.is_file() {
+                std::fs::write(&path, &composed.webp).map_err(data)?;
+            }
+            results.push(TryResult {
+                illustration_id: row.id,
+                path,
+                lines: line_results,
+            });
+        }
+        tracing::info!(target:super::LOG,"view_setup.tried view={view_id} drawings={} calls={calls}",results.len());
+        Ok(results)
     }
 }

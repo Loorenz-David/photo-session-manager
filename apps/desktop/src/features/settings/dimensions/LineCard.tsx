@@ -95,7 +95,9 @@ export function LineCard({ line, guide, fields, taken, inSet, actions }: {
   const confirmed = line.draft === null;
   const draft = line.draft;
   const proposed = line.state === 'proposed';
-  const sentence = lineSentence(line.state, draft?.sentence ?? null, assistantTurn(draft?.history) !== null);
+  const sentence = line.state === 'unplaced' && draft?.reason
+    ? draft.reason
+    : lineSentence(line.state, draft?.sentence ?? null, assistantTurn(draft?.history) !== null);
   // The owner's own words for an answer, until Enter sends them.
   const [free, setFree] = useState('');
   useEffect(() => { setFree(''); }, [line.id, draft?.question]);

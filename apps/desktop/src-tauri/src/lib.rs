@@ -3446,6 +3446,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::view_setup::view_example_use,
         commands::view_setup::view_example_outline,
         commands::view_setup::view_lines_on_example,
+        commands::view_setup::view_try_candidates,
+        commands::view_setup::view_try_on,
         commands::view_setup::view_example_render,
         commands::view_setup::view_drafts,
         commands::view_setup::view_draft_add,
@@ -5746,6 +5748,8 @@ mod w1_writer_command_tests {
                 commands::view_setup::view_example_use,
                 commands::view_setup::view_example_outline,
                 commands::view_setup::view_lines_on_example,
+                commands::view_setup::view_try_candidates,
+                commands::view_setup::view_try_on,
                 commands::view_setup::view_example_render,
                 commands::view_setup::view_drafts,
                 commands::view_setup::view_draft_add,
@@ -5882,6 +5886,11 @@ mod w1_writer_command_tests {
             ),
             ("view_example_outline", json!({"viewId":1,"containerId":1})),
             ("view_lines_on_example", json!({"viewId":1,"setId":null})),
+            ("view_try_candidates", json!({"viewId":1,"setId":null})),
+            (
+                "view_try_on",
+                json!({"viewId":1,"setId":null,"illustrationIds":[1]}),
+            ),
             (
                 "view_example_render",
                 json!({"viewId":1,"setId":null,"highlight":null}),
@@ -6654,6 +6663,21 @@ mod va3a_command_tests {
         .unwrap()
     }
     impl IllustratorApi for BlockingFinish {
+        fn try_candidates(
+            &self,
+            _: i64,
+            _: Option<i64>,
+        ) -> psm_core::Result<Vec<psm_research::illustrator::setup::TryCandidate>> {
+            unimplemented!()
+        }
+        fn try_on(
+            &self,
+            _: i64,
+            _: Option<i64>,
+            _: &[i64],
+        ) -> psm_core::Result<Vec<psm_research::illustrator::setup::TryResult>> {
+            unimplemented!()
+        }
         fn assistant_status(
             &self,
         ) -> psm_core::Result<psm_research::illustrator::setup::AssistantStatus> {
@@ -7170,6 +7194,39 @@ mod va3a_command_tests {
                 call(&w, cmd, args).unwrap_err()["code"],
                 "research_unavailable",
                 "{cmd}"
+            );
+        }
+    }
+
+    #[test]
+    fn va5a_c9b_try_commands_refuse_without_illustrator() {
+        let a = psm_testkit::TestApp::new().unwrap();
+        let psm_testkit::TestApp {
+            dir: _dir, mut app, ..
+        } = a;
+        app.illustrator = None;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::view_setup::view_try_candidates,
+                commands::view_setup::view_try_on,
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        for (command, args) in [
+            ("view_try_candidates", json!({"viewId":1,"setId":null})),
+            (
+                "view_try_on",
+                json!({"viewId":1,"setId":null,"illustrationIds":[1]}),
+            ),
+        ] {
+            assert_eq!(
+                call(&w, command, args).unwrap_err()["code"],
+                "research_unavailable",
+                "{command}"
             );
         }
     }
