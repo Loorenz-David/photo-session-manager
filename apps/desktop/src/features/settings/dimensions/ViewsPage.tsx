@@ -22,7 +22,7 @@ import { NewViewDialog, type NewView } from './NewViewDialog';
 import { ShotSelect } from './ShotSelect';
 import { TryOnPanel, type TryMark } from './TryOnPanel';
 import { ViewCanvas, type Showing } from './ViewCanvas';
-import { LINE, MARK_WORDS, PICK_MEASUREMENT, PLACE_IT, assistantOff, assistantTurn, dimensionName, exampleReason, refusalWords, stateWords, type GuideView } from './words';
+import { LINE, MARK_WORDS, NO_SHOT_PHOTO, PICK_MEASUREMENT, PLACE_IT, assistantOff, assistantTurn, dimensionName, exampleReason, refusalWords, stateWords, type GuideView } from './words';
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : (error as { message?: string }).message ?? String(error);
@@ -350,7 +350,15 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
    * A call refused before it starts (no key, the day's limit, offline) leaves a ready drawing as it is and says why.
    */
   const makeExample = (id: number, containerId: number) => change('Make the example drawing', async () => {
-    const answered = await viewExampleMake(id, containerId);
+    let answered: ViewExample;
+    try { answered = await viewExampleMake(id, containerId); }
+    catch (cause) {
+      if (message(cause) === NO_SHOT_PHOTO) {
+        setError(`The example drawing could not be made: ${exampleReason(NO_SHOT_PHOTO)}`);
+        return null;
+      }
+      throw cause;
+    }
     const kept = windowClient().getQueryData<ViewExample | null>(qk.viewExample(id, containerId));
     if (answered.state === 'failed' && kept?.state === 'ready') {
       setError(`The example drawing could not be made: ${exampleReason(answered.reason)}`);

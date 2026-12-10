@@ -22,8 +22,13 @@ pub struct DimensionGuideService<'a> {
 }
 
 impl<'a> DimensionGuideService<'a> {
-    fn draft_guide(&self, view_id: i64, set_id: Option<i64>) -> Result<DimensionGuide> {
-        let guide = if let Some(set_id) = set_id {
+    pub fn view_guide(&self, view_id: i64, set_id: Option<i64>) -> Result<DimensionGuide> {
+        let home = if set_id.is_none() {
+            self.store.dimension_guide_set_of_view(view_id)?
+        } else {
+            None
+        };
+        let guide = if let Some(set_id) = set_id.or(home) {
             let (template, _) = self.set_context(set_id)?;
             self.set_get(&template.item_type, set_id)?.guide
         } else {
@@ -46,7 +51,7 @@ impl<'a> DimensionGuideService<'a> {
         }
     }
     pub fn drafts(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<LineDraft>> {
-        self.draft_guide(view_id, set_id)?;
+        self.view_guide(view_id, set_id)?;
         self.store.guide_drafts(view_id, set_id)
     }
     pub fn draft_get(&self, id: i64) -> Result<LineDraft> {
@@ -55,7 +60,7 @@ impl<'a> DimensionGuideService<'a> {
             .ok_or_else(|| Error::NotFound("draft".into()))
     }
     pub fn draft_add(&self, new: NewDraft) -> Result<LineDraft> {
-        let guide = self.draft_guide(new.view_id, new.set_id)?;
+        let guide = self.view_guide(new.view_id, new.set_id)?;
         for id in new
             .dimension_id
             .into_iter()
@@ -103,7 +108,7 @@ impl<'a> DimensionGuideService<'a> {
             .store
             .guide_draft_get(id)?
             .ok_or_else(|| Error::NotFound("draft".into()))?;
-        let guide = self.draft_guide(d.view_id, d.set_id)?;
+        let guide = self.view_guide(d.view_id, d.set_id)?;
         if let Some(value) = patch.dimension_id {
             d.dimension_id = value;
         }
@@ -162,7 +167,7 @@ impl<'a> DimensionGuideService<'a> {
         if draft.dimension_id.is_none() && draft.sum_of.is_empty() {
             return Err(Error::InvalidValue("pick a measurement first".into()));
         }
-        let guide = self.draft_guide(draft.view_id, draft.set_id)?;
+        let guide = self.view_guide(draft.view_id, draft.set_id)?;
         if !draft.sum_of.is_empty() {
             spec.sum_of =
                 ordered_sum_members_for_draft(&guide, draft.view_id, &draft.sum_of, draft.line_id)?;
@@ -262,7 +267,7 @@ impl<'a> DimensionGuideService<'a> {
         dimension_id: i64,
         spec: GuideLineSpec,
     ) -> Result<Confirmed> {
-        let guide = self.draft_guide(view_id, set_id)?;
+        let guide = self.view_guide(view_id, set_id)?;
         let line = guide
             .lines
             .iter()

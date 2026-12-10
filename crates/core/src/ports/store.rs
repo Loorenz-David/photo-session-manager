@@ -372,6 +372,7 @@ pub trait Store: Send + Sync {
     /// LC4: the same for the set `set_id`'s own dimension `id`.
     fn guide_set_dimension_field(&self, set_id: i64, id: i64, attribute_key: &str) -> Result<()>;
     fn dimension_guide_owner(&self, entity: GuideEntity, id: i64) -> Result<Option<String>>;
+    fn dimension_guide_set_of_view(&self, view_id: i64) -> Result<Option<i64>>;
     fn dimension_guide_set_get(&self, set_id: i64, item_type: &str) -> Result<GuideSetDiff>;
     fn dimension_guide_set_replace(
         &self,

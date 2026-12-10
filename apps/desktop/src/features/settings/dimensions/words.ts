@@ -136,8 +136,11 @@ export function kindWords(kind: 'single' | 'repeat' | 'sum', name: string, membe
 }
 
 /** §4.9 (AV): why an example drawing was refused before any call, in the owner's words; another reason is shown as it is. */
+export const NO_SHOT_PHOTO = 'invalid_value: the shot has no example photo';
+
 export function exampleReason(reason: string | null | undefined): string {
   switch (reason) {
+    case NO_SHOT_PHOTO: return 'this shot has no photo yet; add it in Shooting templates';
     case 'no_key': return 'no OpenAI key in Settings → Research';
     case 'day_limit': return "today's spending limit is reached";
     case 'offline': return "you're offline";

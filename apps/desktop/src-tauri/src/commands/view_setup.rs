@@ -716,25 +716,7 @@ pub async fn view_draft_confirm(
     tauri::async_runtime::spawn_blocking(move || {
         let service = DimensionGuideService::new(app.store.as_ref());
         let row = service.draft_get(id.0)?;
-        let guide = if let Some(set) = row.set_id {
-            let item = app
-                .store
-                .dimension_guide_owner(
-                    psm_core::domain::dimension_guide::GuideEntity::View,
-                    row.view_id,
-                )?
-                .ok_or_else(|| psm_core::Error::NotFound("view".into()))?;
-            service.set_get(&item, set)?.guide
-        } else {
-            let item = app
-                .store
-                .dimension_guide_owner(
-                    psm_core::domain::dimension_guide::GuideEntity::View,
-                    row.view_id,
-                )?
-                .ok_or_else(|| psm_core::Error::NotFound("view".into()))?;
-            service.get(&item)?
-        };
+        let guide = service.view_guide(row.view_id, row.set_id)?;
         let spec = api.rule_for(row.view_id, row.set_id, &rule_draft(&row, &guide))?;
         let rule = serde_json::to_value(&spec)
             .ok()

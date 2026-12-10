@@ -3121,6 +3121,10 @@ impl Store for SqliteStore {
         let conn = self.locked()?;
         super::guide::owner(&conn, entity, id)
     }
+    fn dimension_guide_set_of_view(&self, view_id: i64) -> Result<Option<i64>> {
+        let conn = self.locked()?;
+        super::guide::set_of_view(&conn, view_id)
+    }
     fn dimension_guide_set_get(
         &self,
         set_id: i64,

@@ -272,6 +272,16 @@ pub fn owner(conn: &Connection, entity: GuideEntity, id: i64) -> Result<Option<S
         .map_err(db)
 }
 
+pub fn set_of_view(conn: &Connection, view_id: i64) -> Result<Option<i64>> {
+    conn.query_row(
+        "SELECT set_id FROM dimension_guide_set_views WHERE id=?1",
+        [view_id],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(db)
+}
+
 pub fn read(conn: &Connection, item_type: &str) -> Result<DimensionGuide> {
     let mut guide = DimensionGuide::empty(item_type);
     let mut stmt = conn.prepare("SELECT id,position,attribute_key,label,hint,required FROM dimension_guide_dimensions WHERE item_type=?1 ORDER BY position,id").map_err(db)?;

@@ -46,6 +46,7 @@ mod writes;
 mod cr35_shape;
 mod cr36_lines;
 mod cr37_nothing_to_draw;
+mod cr38_set_view_examples;
 mod va3a_example;
 mod va3a_setup_reads;
 mod va4a_setup_call;

@@ -545,24 +545,8 @@ impl ResearchService {
     }
 
     fn example_guide(&self, view_id: i64, set_id: Option<i64>) -> Result<DimensionGuide> {
-        let item_type = self
-            .store
-            .dimension_guide_owner(
-                psm_core::domain::dimension_guide::GuideEntity::View,
-                view_id,
-            )?
-            .ok_or_else(|| Error::NotFound(format!("view {view_id}")))?;
-        if let Some(set_id) = set_id {
-            Ok(
-                psm_core::services::dimension_guide::DimensionGuideService::new(
-                    self.store.as_ref(),
-                )
-                .set_get(&item_type, set_id)?
-                .guide,
-            )
-        } else {
-            self.store.dimension_guide_get(&item_type)
-        }
+        psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref())
+            .view_guide(view_id, set_id)
     }
 
     /// The silhouette of the view's ready example: the shot is the view's in `set_id`'s guide
@@ -1012,20 +996,63 @@ impl ResearchService {
             .research_transaction(|tx| guide::view_example_get(tx.conn(), view_id, container_id))
     }
 
-    /// The Original shot's example file. Set-owned shots use the same container id and file
-    /// storage, so this path remains stable for a view's chosen source.
+    /// Resolve the shot through the view's home, then use that template's file layout.
     fn example_photo(&self, view_id: i64, container_id: i64) -> Result<Option<PathBuf>> {
-        let row: Option<(i64, Option<String>)> = self.store.research_transaction(|tx| {
-            tx.conn().query_row("SELECT t.id,c.example_file FROM dimension_guide_views v JOIN shooting_templates t ON t.item_type=v.item_type JOIN template_containers c ON c.template_id=t.id AND c.id=?2 WHERE v.id=?1",
-                params![view_id,container_id], |r| Ok((r.get(0)?,r.get(1)?))).optional().map_err(data)
-        })?;
-        Ok(row.and_then(|(template, file)| {
-            file.map(|file| {
-                self.data_dir
-                    .join("templates")
-                    .join(template.to_string())
-                    .join(file)
+        let guide = match self.example_guide(view_id, None) {
+            Ok(guide) => guide,
+            Err(Error::NotFound(_)) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let Some(template) = self
+            .store
+            .template_get(&psm_core::mechanisms::template::type_key(&guide.item_type))?
+        else {
+            return Ok(None);
+        };
+        let home = self.store.dimension_guide_set_of_view(view_id)?;
+        let file = if let Some(set_id) = home {
+            let mut rule = None;
+            self.store.transaction(&mut |tx| {
+                rule = tx
+                    .template_rules(template.id)?
+                    .into_iter()
+                    .find(|r| r.id == set_id);
+                Ok(())
+            })?;
+            rule.and_then(|r| {
+                psm_core::mechanisms::template::effective(&template, Some(&r))
+                    .containers
+                    .into_iter()
+                    .find(|c| c.id == container_id)
+                    .and_then(|c| c.example_file)
             })
+        } else {
+            let original = template
+                .containers
+                .iter()
+                .find(|c| c.id == container_id)
+                .and_then(|c| c.example_file.clone());
+            if original.is_some() {
+                original
+            } else {
+                let mut added = None;
+                self.store.transaction(&mut |tx| {
+                    added = tx
+                        .template_rules(template.id)?
+                        .into_iter()
+                        .flat_map(|r| r.added)
+                        .find(|s| s.id == container_id)
+                        .and_then(|s| s.example_file);
+                    Ok(())
+                })?;
+                added
+            }
+        };
+        Ok(file.map(|file| {
+            self.data_dir
+                .join("templates")
+                .join(template.id.to_string())
+                .join(file)
         }))
     }
 
@@ -1256,7 +1283,7 @@ impl ResearchService {
         let mut out = Vec::new();
         if let Some(view) = view_id {
             let reference: Option<i64> = self.store.research_transaction(|tx| {
-                tx.conn().query_row("SELECT r.view_id FROM dimension_guide_references r JOIN dimension_guide_views v ON v.id=r.view_id WHERE r.view_id=?1 AND v.item_type=?2 AND v.container_id=?3",
+                tx.conn().query_row("SELECT r.view_id FROM dimension_guide_references r WHERE r.view_id=?1 AND EXISTS (SELECT 1 FROM dimension_guide_views v WHERE v.id=r.view_id AND v.item_type=?2 AND v.container_id=?3 UNION ALL SELECT 1 FROM dimension_guide_set_views v JOIN template_rules tr ON tr.id=v.set_id JOIN shooting_templates t ON t.id=tr.template_id WHERE v.id=r.view_id AND t.item_type=?2 AND v.container_id=?3)",
                     params![view,item_type,container_id], |r| r.get(0)).optional().map_err(data)
             })?;
             if reference.is_some() {
@@ -1269,7 +1296,7 @@ impl ResearchService {
             }
         }
         let pieces: Vec<(i64,String)> = self.store.research_transaction(|tx| {
-            let mut stmt = tx.conn().prepare("SELECT x.id,x.sku FROM (SELECT i.id, it.sku, i.changed_at, i.session_id, ROW_NUMBER() OVER (PARTITION BY i.session_id ORDER BY i.changed_at DESC,i.id DESC) AS rn FROM dimension_guide_views v CROSS JOIN illustrations i ON i.view_id=v.id JOIN items it ON it.id=i.item_id JOIN illustration_drawings d ON d.id=i.drawing_id WHERE it.item_type=?1 AND v.container_id=?2) x WHERE x.rn=1 ORDER BY x.changed_at DESC,x.id DESC LIMIT 3").map_err(data)?;
+            let mut stmt = tx.conn().prepare("SELECT x.id,x.sku FROM (SELECT i.id, it.sku, i.changed_at, i.session_id, ROW_NUMBER() OVER (PARTITION BY i.session_id ORDER BY i.changed_at DESC,i.id DESC) AS rn FROM (SELECT id FROM dimension_guide_views WHERE container_id=?2 UNION ALL SELECT id FROM dimension_guide_set_views WHERE container_id=?2) v CROSS JOIN illustrations i ON i.view_id=v.id JOIN items it ON it.id=i.item_id JOIN illustration_drawings d ON d.id=i.drawing_id WHERE it.item_type=?1) x WHERE x.rn=1 ORDER BY x.changed_at DESC,x.id DESC LIMIT 3").map_err(data)?;
             stmt.query_map(params![item_type,container_id], |r| Ok((r.get(0)?,r.get(1)?))).map_err(data)?
                 .collect::<rusqlite::Result<Vec<_>>>().map_err(data)
         })?;
@@ -1288,15 +1315,7 @@ impl ResearchService {
         container_id: i64,
         source: &ExampleSourceOption,
     ) -> Result<ViewExample> {
-        let item_type: String = self.store.research_transaction(|tx| {
-            tx.conn()
-                .query_row(
-                    "SELECT item_type FROM dimension_guide_views WHERE id=?1",
-                    [view_id],
-                    |r| r.get(0),
-                )
-                .map_err(data)
-        })?;
+        let item_type = self.example_guide(view_id, None)?.item_type;
         let allowed = self.example_sources(&item_type, Some(view_id), container_id)?;
         if !allowed.iter().any(|candidate| {
             candidate.kind == source.kind && candidate.illustration_id == source.illustration_id

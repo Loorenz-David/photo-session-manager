@@ -1743,6 +1743,7 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   rows marked "Added in this set" / "Changed in this set", the left-out ones faded with Restore; in a set only the
   set's commands run (add, the field of a measurement it added, leave out, restore) and name, hint, Required and
   the order are the Original's.
+  Views reads a view’s guide through `DimensionGuideService::view_guide` and the shot’s photo through the effective template of its home set (CR38).
   **The Views page (VA3b; book `08E` VA-D7–VA-D12, VA-D14, VA-D16–VA-D19; master plan settings §4.9, §5 EX, OE, RC,
   SN, SV, DR, LX, LY, UD.4–UD.5).** `dimensions/ViewsPage.tsx` shows one view of the item type the drawer chose and is
   the only module that writes: its header (the name as the title, renamed in place; `ShotSelect.tsx`, the shot chosen
