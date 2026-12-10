@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # VA4a — The setup agent (book `08E` VA-D11, VA-D12, VA-D17, MC-VA2, MC-VA4; §5 step 4, backend)
 
-**Tracker:** CHANGES_REQUESTED (2026-12-10, opus, review r1: 3 blocking findings: the setup call's picture marks the drawn line outside the drawing's frame and the answer's ends share no frame with it (MC-VA2, SC.2); `id2_c7a` and `p01` columns red, unseen because the closing run stopped at the Vision tests; C11(a) tested through a helper, not `view_draft_confirm`; review-mode checks green; 10 notes in `backlog_settings/VA4a_setup_agent.md`)
+**Tracker:** IMPLEMENTED (2026-12-10, codex, fix 1: setup picture, drawn ends and answer ends now share a frame; stale default/schema expectations updated; C11(a) runs through IPC on stored drafts. Phase tests, desktop lib, lint, formatting, build, typecheck and UI tests green. Workspace suite still has Vision ANE and process-test environment failures; see fix r2 handoff.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -214,3 +214,5 @@ hand as after VA3b.
 
   Notes: 10 in `backlog_settings/VA4a_setup_agent.md`, among them the stuck `thinking` draft after a quit and the
   closing gate `--no-fail-fast` lesson. Handoff: `handoffs/reviewer/handoff_VA4a_setup_agent_review_r1.md`.
+
+- 2026-12-10 fix r2 (`codex`): **F1–F3 corrected.** F1: the draft is a highlighted engine `DrawnLine` composed with confirmed lines; `drawn` and answer `ends` use the composed picture frame, and answer ends convert to example coordinates before checks/snapping. The guide now records this frame. C3(a) checks the sent highlight lies along the mapped segment, and C6(b) supplies a sent-frame end that snaps to the example edge. F2: added the `setup` model default and `last_proposal` storage column to the two exact expected lists. F3: C11(a) now creates stored drafts, updates one through IPC, and confirms all three through `view_draft_confirm`; the fake `rule_for` returns a gap rule. The log-capture test runs in an isolated process because the testkit installs a process-wide tracing subscriber. Stamp: VA4a engine 21/21; `id2_c7a` 1/1; p01 20/20; desktop lib 146/146; desktop build, typecheck and UI 2,048/2,048; clippy and fmt green. `cargo test --workspace --no-fail-fast` ran every program but remained red: 3 `psm-illustrate` Vision ANE model loads and 5 psm-testkit process tests (`/bin/ps` operation not permitted / fixture process termination). Its desktop lib run also caught the test's global-subscriber conflict; isolating C11(a) resolved it and the full desktop lib target then passed. No other deviations. Handoff: `handoffs/implementer/handoff_VA4a_setup_agent_fix_r2.md`.

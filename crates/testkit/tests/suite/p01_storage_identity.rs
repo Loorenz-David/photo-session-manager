@@ -328,6 +328,7 @@ fn c1a_open_creates_all_domain_columns() {
                 "part",
                 "reason",
                 "history",
+                "last_proposal",
                 "created_at",
             ],
         ),

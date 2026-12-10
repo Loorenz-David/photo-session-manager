@@ -929,6 +929,101 @@ impl ResearchService {
         }
         Ok(path)
     }
+
+    fn setup_render(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        draft: &LineDraft,
+    ) -> Result<(image::RgbaImage, u32, u32, u32)> {
+        use psm_illustrate::{
+            compose::{ComposeOptions, compose},
+            layer::{DrawnLine, canvas_margin},
+            lines::{
+                Direction, Ends, LinePlacement as EnginePlacement, LineSpec, NumberSide, Origin,
+                Rule, Side,
+            },
+        };
+        let guide = self.example_guide(view_id, set_id)?;
+        let shot = guide
+            .views
+            .iter()
+            .find(|v| v.id == view_id)
+            .and_then(|v| v.container_id)
+            .ok_or_else(|| Error::NotFound("view shot".into()))?;
+        let image = self
+            .example_drawing(view_id, shot)?
+            .ok_or_else(|| Error::NotFound("ready example".into()))?;
+        let (source_width, source_height) = (image.width(), image.height());
+        let mut drawn = Vec::new();
+        for (line, example, labels) in self.published(view_id, set_id)? {
+            let Some(norm) = example.ends else { continue };
+            for label in labels {
+                drawn.push(DrawnLine {
+                    spec: place::line_spec(&line),
+                    placement: Placement::Placed(Ends {
+                        a: (
+                            norm.a.x * f64::from(source_width),
+                            norm.a.y * f64::from(source_height),
+                        ),
+                        b: (
+                            norm.b.x * f64::from(source_width),
+                            norm.b.y * f64::from(source_height),
+                        ),
+                        origin: if example.origin == "rule" {
+                            Origin::Rule
+                        } else {
+                            Origin::Human
+                        },
+                    }),
+                    label: Some(label),
+                    highlight: false,
+                    group: if matches!(line.spec.rule, LineRule::Parts { .. }) {
+                        Some(line.id.to_string())
+                    } else {
+                        None
+                    },
+                    total: false,
+                });
+            }
+        }
+        drawn.push(DrawnLine {
+            spec: LineSpec {
+                id: format!("setup-draft-{}", draft.id),
+                rule: Rule::Extent,
+                side: Side::Bottom,
+                row: 0,
+                direction: Direction::Straight,
+                flip: false,
+                placement: EnginePlacement::Across,
+                across_height: 0.5,
+                distance: 0.0,
+                number_side: Some(NumberSide::Below),
+            },
+            placement: Placement::Placed(Ends {
+                a: (
+                    draft.a.x * f64::from(source_width),
+                    draft.a.y * f64::from(source_height),
+                ),
+                b: (
+                    draft.b.x * f64::from(source_width),
+                    draft.b.y * f64::from(source_height),
+                ),
+                origin: Origin::Human,
+            }),
+            label: Some(" ".into()),
+            highlight: true,
+            group: None,
+            total: false,
+        });
+        let margin = canvas_margin(source_width, source_height, &drawn);
+        Ok((
+            compose(&image, &drawn, ComposeOptions::default()),
+            source_width,
+            source_height,
+            margin,
+        ))
+    }
     pub fn example_get(&self, view_id: i64, container_id: i64) -> Result<Option<ViewExample>> {
         self.store
             .research_transaction(|tx| guide::view_example_get(tx.conn(), view_id, container_id))
@@ -1372,30 +1467,23 @@ impl ResearchService {
                 .filter(|f| !guide.dimensions.iter().any(|d| d.attribute_key == f.key))
                 .map(|f| json!({"key":f.key,"name":f.label}))
                 .collect::<Vec<_>>();
+            let (image, source_width, source_height, margin) =
+                self.setup_render(draft.view_id, draft.set_id, &draft)?;
+            let (frame_width, frame_height) = (image.width(), image.height());
+            let scale = f64::from(frame_width)
+                / f64::from(source_width.saturating_add(margin.saturating_mul(2)));
+            let scale_y = f64::from(frame_height)
+                / f64::from(source_height.saturating_add(margin.saturating_mul(2)));
+            let in_frame = |e: &SetupEnd| SetupEnd {
+                x: (f64::from(margin) + e.x * f64::from(source_width)) * scale
+                    / f64::from(frame_width),
+                y: (f64::from(margin) + e.y * f64::from(source_height)) * scale_y
+                    / f64::from(frame_height),
+                words: e.words.clone(),
+            };
             let input = json!({"type":guide.item_type,"measurements":measurements,"lines":lines,
-                "drawn":{"a":{"x":draft.a.x,"y":draft.a.y},"b":{"x":draft.b.x,"y":draft.b.y}},
+                "drawn":{"a":in_frame(&draft.a),"b":in_frame(&draft.b)},
                 "history":draft.history,"shop_fields":shop_fields});
-            let render = self.example_render(draft.view_id, draft.set_id, draft.line_id)?;
-            let mut image = image::open(render).map_err(data)?.to_rgba8();
-            // The draft is shown in ink over the confirmed example. It has no guide line yet.
-            let (ax, ay) = (
-                draft.a.x * f64::from(image.width()),
-                draft.a.y * f64::from(image.height()),
-            );
-            let (bx, by) = (
-                draft.b.x * f64::from(image.width()),
-                draft.b.y * f64::from(image.height()),
-            );
-            let steps = (ax - bx).abs().max((ay - by).abs()).ceil() as u32;
-            for i in 0..=steps.max(1) {
-                let t = f64::from(i) / f64::from(steps.max(1));
-                let x = (ax + (bx - ax) * t).round() as i64;
-                let y = (ay + (by - ay) * t).round() as i64;
-                if x >= 0 && y >= 0 && x < i64::from(image.width()) && y < i64::from(image.height())
-                {
-                    image.put_pixel(x as u32, y as u32, image::Rgba([209, 54, 46, 255]));
-                }
-            }
             let drawing = DrawingImage::on_white(&self.files, &image, 1024, 88)?;
             let config = ResearchConfig::from_settings(&self.settings(), &ShopFacts::default())
                 .with_illustrator(self.illustrator_settings());
@@ -1420,7 +1508,18 @@ impl ResearchService {
                     serde_json::from_value::<SetupAnswer>(reply.output).ok()
                 }
                 other => return Err(data(style_refusal(other))),
-            };
+            }
+            .map(|mut answer| {
+                let to_outline = |e: &mut SetupEnd| {
+                    e.x = (e.x * f64::from(frame_width) / scale - f64::from(margin))
+                        / f64::from(source_width);
+                    e.y = (e.y * f64::from(frame_height) / scale_y - f64::from(margin))
+                        / f64::from(source_height);
+                };
+                to_outline(&mut answer.ends.a);
+                to_outline(&mut answer.ends.b);
+                answer
+            });
             accept_answer(
                 &draft,
                 answer.ok_or_else(|| data("The assistant's answer could not be used"))?,

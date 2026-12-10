@@ -22,8 +22,8 @@ const FLOOR: &str = "ill.floor_clearance";
 const EXT: &str = "ill.extensions";
 fn answer() -> Value {
     json!({"state":"proposed","field":LEG,"sum":[],"kind":"single","mode":"across",
-      "ends":{"a":{"x":0.151,"y":0.7,"words":"front left leg, inner edge"},
-              "b":{"x":0.853,"y":0.7,"words":"front right leg, inner edge"}},
+      "ends":{"a":{"x":0.23566863905325447,"y":0.6418439716312057,"words":"front left leg, inner edge"},
+              "b":{"x":0.7673668639053254,"y":0.6418439716312057,"words":"front right leg, inner edge"}},
       "sentence":"Leg gap, between the front left leg and the front right leg, drawn across the opening at mid-height.",
       "question":null,"add_field":null,"part":null})
 }
@@ -212,6 +212,26 @@ fn va4a_c3a_one_call_and_request() {
         .path(&calls[0].drawings[0]);
     let image = image::open(drawing).unwrap();
     assert_eq!(image.width().max(image.height()), 1024);
+    let a = &calls[0].input["drawn"]["a"];
+    let b = &calls[0].input["drawn"]["b"];
+    let rgb = image.to_rgb8();
+    let on_highlight = (0..=8).all(|step| {
+        let t = f64::from(step) / 8.0;
+        let x = ((a["x"].as_f64().unwrap()
+            + (b["x"].as_f64().unwrap() - a["x"].as_f64().unwrap()) * t)
+            * f64::from(image.width()))
+        .round() as u32;
+        let y = ((a["y"].as_f64().unwrap()
+            + (b["y"].as_f64().unwrap() - a["y"].as_f64().unwrap()) * t)
+            * f64::from(image.height()))
+        .round() as u32;
+        let pixel = rgb.get_pixel(x.min(image.width() - 1), y.min(image.height() - 1));
+        pixel[0] > 100 && pixel[1] > 45 && pixel[2] < 90
+    });
+    assert!(
+        on_highlight,
+        "the sent drawing's highlighted stroke follows its drawn ends"
+    );
     s.h.query(|c| {
         let snapshot: String = c
             .query_row(
@@ -301,7 +321,7 @@ fn va4a_c3b_input_content() {
         input["shop_fields"],
         json!([{"key":FLOOR,"name":"Floor clearance"}])
     );
-    assert_eq!(input["drawn"]["a"]["x"], 0.151);
+    assert!((input["drawn"]["a"]["x"].as_f64().unwrap() - 318.624 / 1352.0).abs() < 1e-12);
 }
 #[test]
 fn va4a_c3c_thinking_refuses_second_begin() {
@@ -333,7 +353,8 @@ fn va4a_c4a_proposal_writes_draft() {
         9.0,
         false,
     );
-    assert_eq!((d.a.x, d.a.y), snapped);
+    assert!((d.a.x - snapped.0).abs() < 1e-12);
+    assert!((d.a.y - snapped.1).abs() < 1e-12);
     assert_eq!(d.history.len(), 1);
     assert_eq!(d.history[0].text, d.sentence.clone().unwrap());
     assert!(s.h.app.events.0.lock().unwrap().iter().any(
@@ -508,7 +529,7 @@ fn va4a_c6a_snap_table() {
 fn va4a_c6b_answer_ends_snap() {
     let (s, id) = fixture();
     let mut a = answer();
-    a["ends"]["a"]["x"] = json!(0.105);
+    a["ends"]["a"]["x"] = json!(264.0 / 1352.0);
     let d = run(&s, id, a);
     assert!((d.a.x - 100.0 / 1024.0).abs() < 1e-6);
 }

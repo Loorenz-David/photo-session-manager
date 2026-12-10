@@ -6719,7 +6719,14 @@ mod va3a_command_tests {
             _: Option<i64>,
             _: &RuleDraft,
         ) -> psm_core::Result<psm_core::domain::dimension_guide::GuideLineSpec> {
-            unimplemented!()
+            let mut spec = psm_core::domain::dimension_guide::GuideLineSpec::extent(
+                psm_core::domain::dimension_guide::LineSide::Bottom,
+            );
+            spec.rule = psm_core::domain::dimension_guide::LineRule::Gap {
+                at: 0.5,
+                pick: psm_core::domain::dimension_guide::GapPick::Widest,
+            };
+            Ok(spec)
         }
         fn line_move(
             &self,
@@ -6977,36 +6984,142 @@ mod va3a_command_tests {
 
     #[test]
     fn va4a_c11a_confirmation_log_distinguishes_proposal_edit_and_by_hand() {
-        let output = Arc::new(Mutex::new(Vec::new()));
-        let sink = output.clone();
-        let subscriber = tracing_subscriber::fmt()
-            .without_time()
-            .with_ansi(false)
-            .with_writer(move || LogWriter(sink.clone()))
-            .finish();
-        tracing::subscriber::with_default(subscriber, || {
-            let mut proposed = setup_row("proposed");
-            proposed.dimension_id = Some(8);
-            proposed.last_proposal =
-                Some(psm_core::domain::dimension_guide::DraftProposal::from_draft(&proposed));
-            commands::view_setup::emit_confirmation(&proposed, 41, "gap");
-            proposed.placement = psm_core::domain::dimension_guide::LinePlacement::Outside;
-            commands::view_setup::emit_confirmation(&proposed, 42, "gap");
-            let hand = setup_row("unplaced");
-            commands::view_setup::emit_confirmation(&hand, 43, "gap");
-        });
-        let text = String::from_utf8(output.lock().unwrap().clone()).unwrap();
-        let lines: Vec<_> = text
-            .lines()
-            .map(|line| line.split("view_setup.confirmed ").nth(1).unwrap())
-            .collect();
-        assert_eq!(
-            lines,
-            vec![
-                "view=3 line=41 rule=gap proposed=true changed=false",
-                "view=3 line=42 rule=gap proposed=true changed=true",
-                "view=3 line=43 rule=gap proposed=false changed=false"
-            ]
+        psm_testkit::isolation::in_own_process(
+            module_path!(),
+            "va4a_c11a_confirmation_log_distinguishes_proposal_edit_and_by_hand",
+            || {
+                use psm_core::{
+                    domain::dimension_guide::{
+                        DraftKind, DraftProposal, DraftState, LinePlacement, LineSide, NewDraft,
+                        SetupEnd,
+                    },
+                    ports::store::Store,
+                    services::dimension_guide::DimensionGuideService,
+                };
+                let output = Arc::new(Mutex::new(Vec::new()));
+                let sink = output.clone();
+                let subscriber = tracing_subscriber::fmt()
+                    .without_time()
+                    .with_ansi(false)
+                    .with_writer(move || LogWriter(sink.clone()))
+                    .finish();
+                tracing::subscriber::set_global_default(subscriber).unwrap();
+                let a = psm_testkit::TestApp::new().unwrap();
+                let definition = psm_core::domain::attribute::Definition {
+                    integration: "confirmation_test".into(),
+                    key: "custom.confirmation_dimension".into(),
+                    label: "Confirmation dimension".into(),
+                    core_type: psm_core::domain::attribute::CoreType::Dimension,
+                    choices: vec![],
+                    validations: json!({"unit_lengths_dmm":{"cm":100}}),
+                    group: psm_core::domain::attribute::AttributeGroup::Details,
+                    description: None,
+                    writable: true,
+                };
+                a.app
+                    .store
+                    .transaction(&mut |tx| {
+                        tx.replace_attribute_definitions(
+                            "confirmation_test",
+                            std::slice::from_ref(&definition),
+                        )
+                    })
+                    .unwrap();
+                let service = DimensionGuideService::new(a.app.store.as_ref());
+                let item_type = "custom.damage_report";
+                let dimension_id = service
+                    .dimension_add(item_type, &definition.key)
+                    .unwrap()
+                    .dimensions
+                    .first()
+                    .unwrap()
+                    .id;
+                let guide = service
+                    .view_add(item_type, "Setup test", None, None)
+                    .unwrap();
+                let view = guide.views.first().unwrap().id;
+                let line_id = guide
+                    .lines
+                    .iter()
+                    .find(|line| line.view_id == view)
+                    .unwrap()
+                    .id;
+                let add_draft = |proposal: bool| {
+                    let mut row = service
+                        .draft_add(NewDraft {
+                            view_id: view,
+                            set_id: None,
+                            line_id: Some(line_id),
+                            dimension_id: Some(dimension_id),
+                            sum_of: vec![],
+                            kind: DraftKind::Single,
+                            placement: LinePlacement::Across,
+                            side: LineSide::Bottom,
+                            a: SetupEnd {
+                                x: 0.1,
+                                y: 0.2,
+                                words: None,
+                            },
+                            b: SetupEnd {
+                                x: 0.9,
+                                y: 0.2,
+                                words: None,
+                            },
+                            part: None,
+                        })
+                        .unwrap();
+                    row.state = if proposal {
+                        DraftState::Proposed
+                    } else {
+                        DraftState::Unplaced
+                    };
+                    if proposal {
+                        row.last_proposal = Some(DraftProposal::from_draft(&row));
+                    }
+                    a.app.store.guide_draft_put(&row).unwrap()
+                };
+                let proposed = add_draft(true);
+                let changed = add_draft(true);
+                let hand = add_draft(false);
+                let mut app = a.app;
+                app.illustrator = Some(Arc::new(BlockingFinish {
+                    release: Mutex::new(mpsc::channel().1),
+                    finished: Mutex::new(false),
+                }));
+                let tauri_app = mock_builder()
+                    .manage(AppState::new(app))
+                    .invoke_handler(tauri::generate_handler![
+                        commands::view_setup::view_draft_update,
+                        commands::view_setup::view_draft_confirm
+                    ])
+                    .build(mock_context(noop_assets()))
+                    .unwrap();
+                let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+                    .build()
+                    .unwrap();
+                call(&w, "view_draft_confirm", json!({"id":proposed.id})).unwrap();
+                call(
+                    &w,
+                    "view_draft_update",
+                    json!({"id":changed.id,"patch":{"placement":"outside"}}),
+                )
+                .unwrap();
+                call(&w, "view_draft_confirm", json!({"id":changed.id})).unwrap();
+                call(&w, "view_draft_confirm", json!({"id":hand.id})).unwrap();
+                let text = String::from_utf8(output.lock().unwrap().clone()).unwrap();
+                let lines: Vec<_> = text
+                    .lines()
+                    .filter_map(|line| line.split("view_setup.confirmed ").nth(1))
+                    .collect();
+                assert_eq!(
+                    lines,
+                    vec![
+                        format!("view={view} line={line_id} rule=gap proposed=true changed=false"),
+                        format!("view={view} line={line_id} rule=gap proposed=true changed=true"),
+                        format!("view={view} line={line_id} rule=gap proposed=false changed=false")
+                    ]
+                );
+            },
         );
     }
 
