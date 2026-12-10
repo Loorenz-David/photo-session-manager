@@ -25,7 +25,7 @@ export type Allowed = { file: string; name: string; reason: string };
  */
 export const CLASSES: ClassTable = {
   READ: [
-    'viewExampleGet', 'viewExampleSources', 'viewExampleOutline', 'viewLinesOnExample', 'viewDrafts',
+    'viewExampleGet', 'viewExampleSources', 'viewExampleOutline', 'viewLinesOnExample', 'viewDrafts', 'viewAssistantStatus',
     'getForm', 'listDefinitions', 'getPreset', 'cameraStatus', 'cameraTakeBackAvailability', 'cameraSupportGet', 'cameraFtpPasswordGet',
     'cameraFtpAddress', 'cameraFingerprintPending', 'cameraHelperLog', 'integrationKind', 'dimensionGuideGet', 'dimensionGuideFields',
     'dimensionGuideDimensionUsage', 'dimensionGuideSetGet', 'dimensionGuideShots', 'searchItems', 'listItemTypes', 'conversationsSettingsGet',
@@ -57,6 +57,7 @@ export const CLASSES: ClassTable = {
   ],
   ACTION: [
     'viewExampleMake', 'viewExampleUse', 'viewDraftAdd', 'viewDraftUpdate', 'viewDraftRemove', 'viewDraftConfirm', 'viewLineMove',
+    'viewSetupAsk', 'viewSetupAnswer', 'viewSetupByHand', 'viewSetupFix',
     'setAttributeValue', 'clearAttribute', 'acceptSuggestion', 'resolveConflict', 'acceptAllSuggestions', 'setPreset', 'updateIdentity',
     'setFieldDefault', 'addSavedValue', 'removeSavedValue', 'fillDefaults',
     'cameraRetry', 'cameraCapture', 'cameraReconnect', 'cameraFilesNotReceivedDismiss', 'cameraTakeBack', 'cameraSupportInstall', 'cameraSecretsSet',

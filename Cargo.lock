@@ -4057,6 +4057,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "tracing-appender",
+ "tracing-subscriber",
 ]
 
 [[package]]

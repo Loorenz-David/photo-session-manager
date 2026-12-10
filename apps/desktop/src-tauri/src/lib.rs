@@ -3453,6 +3453,11 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::view_setup::view_draft_remove,
         commands::view_setup::view_draft_confirm,
         commands::view_setup::view_line_move,
+        commands::view_setup::view_assistant_status,
+        commands::view_setup::view_setup_ask,
+        commands::view_setup::view_setup_answer,
+        commands::view_setup::view_setup_by_hand,
+        commands::view_setup::view_setup_fix,
         commands::illustrations::illustrations_list,
         commands::illustrations::illustration_approve,
         commands::illustrations::illustration_unapprove,
@@ -5748,6 +5753,11 @@ mod w1_writer_command_tests {
                 commands::view_setup::view_draft_remove,
                 commands::view_setup::view_draft_confirm,
                 commands::view_setup::view_line_move,
+                commands::view_setup::view_assistant_status,
+                commands::view_setup::view_setup_ask,
+                commands::view_setup::view_setup_answer,
+                commands::view_setup::view_setup_by_hand,
+                commands::view_setup::view_setup_fix,
                 commands::illustrations::illustrations_list,
                 commands::illustrations::illustration_approve,
                 commands::illustrations::illustration_unapprove,
@@ -5888,6 +5898,17 @@ mod w1_writer_command_tests {
             ),
             ("view_draft_remove", json!({"id":1})),
             ("view_draft_confirm", json!({"id":1})),
+            ("view_assistant_status", json!({})),
+            ("view_setup_ask", json!({"draftId":1})),
+            (
+                "view_setup_answer",
+                json!({"draftId":1,"answer":{"choice":"Front legs","text":null}}),
+            ),
+            ("view_setup_by_hand", json!({"draftId":1})),
+            (
+                "view_setup_fix",
+                json!({"viewId":1,"setId":null,"dimensionId":1,"illustrationId":1,"at":point}),
+            ),
             (
                 "view_line_move",
                 json!({"viewId":1,"setId":null,"dimensionId":1,"a":point,"b":point}),
@@ -6598,6 +6619,17 @@ mod va3a_command_tests {
     use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
     use tauri::webview::InvokeRequest;
 
+    struct LogWriter(Arc<Mutex<Vec<u8>>>);
+    impl std::io::Write for LogWriter {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
     /// An illustrator whose `example_finish` waits until the test lets it go (VA3a·C21(e)).
     struct BlockingFinish {
         release: Mutex<mpsc::Receiver<()>>,
@@ -6615,7 +6647,57 @@ mod va3a_command_tests {
             updated_at: 1,
         }
     }
+    fn setup_row(state: &str) -> psm_core::domain::dimension_guide::LineDraft {
+        serde_json::from_value(json!({"id":7,"view_id":3,"set_id":null,"line_id":null,
+            "dimension_id":null,"sum_of":[],"kind":"single","placement":"across","side":"bottom",
+            "a":{"x":0.1,"y":0.2,"words":null},"b":{"x":0.9,"y":0.2,"words":null},
+            "state":state,"sentence":null,"question":null,"add_field":null,"part":null,
+            "reason":null,"history":[],"last_proposal":null,"created_at":1}))
+        .unwrap()
+    }
     impl IllustratorApi for BlockingFinish {
+        fn assistant_status(
+            &self,
+        ) -> psm_core::Result<psm_research::illustrator::setup::AssistantStatus> {
+            unimplemented!()
+        }
+        fn setup_begin(
+            &self,
+            _: i64,
+        ) -> psm_core::Result<psm_core::domain::dimension_guide::LineDraft> {
+            Ok(setup_row("thinking"))
+        }
+        fn setup_finish(
+            &self,
+            _: i64,
+        ) -> psm_core::Result<psm_core::domain::dimension_guide::LineDraft> {
+            self.release.lock().unwrap().recv().unwrap();
+            *self.finished.lock().unwrap() = true;
+            Ok(setup_row("proposed"))
+        }
+        fn setup_answer_begin(
+            &self,
+            _: i64,
+            _: psm_research::illustrator::setup::SetupUserAnswer,
+        ) -> psm_core::Result<psm_core::domain::dimension_guide::LineDraft> {
+            unimplemented!()
+        }
+        fn setup_by_hand(
+            &self,
+            _: i64,
+        ) -> psm_core::Result<psm_core::domain::dimension_guide::LineDraft> {
+            unimplemented!()
+        }
+        fn setup_fix_begin(
+            &self,
+            _: i64,
+            _: Option<i64>,
+            _: i64,
+            _: i64,
+            _: psm_core::domain::dimension_guide::SetupEnd,
+        ) -> psm_core::Result<psm_core::domain::dimension_guide::LineDraft> {
+            unimplemented!()
+        }
         fn example_begin(&self, _: i64, _: i64) -> psm_core::Result<ViewExample> {
             Ok(row(ExampleState::Generating))
         }
@@ -6844,5 +6926,132 @@ mod va3a_command_tests {
         }
         assert!(*fake.finished.lock().unwrap());
         assert_eq!(example_events(&events), vec![(3, 1)]);
+    }
+
+    #[test]
+    fn va4a_c11c_ask_returns_thinking_before_finish_and_emits_after() {
+        let a = psm_testkit::TestApp::new().unwrap();
+        let (release, wait) = mpsc::channel();
+        let fake = Arc::new(BlockingFinish {
+            release: Mutex::new(wait),
+            finished: Mutex::new(false),
+        });
+        let events = a.events.clone();
+        let psm_testkit::TestApp {
+            dir: _dir, mut app, ..
+        } = a;
+        app.illustrator = Some(fake.clone());
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::view_setup::view_setup_ask
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        let answer = call(&w, "view_setup_ask", json!({"draftId":7})).unwrap();
+        assert_eq!(answer["state"], "thinking");
+        assert!(!*fake.finished.lock().unwrap());
+        let before = events
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|e| matches!(e, AppEvent::GuideDraftsChanged { view_id: 3 }))
+            .count();
+        assert_eq!(before, 1);
+        release.send(()).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !*fake.finished.lock().unwrap() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let after = events
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|e| matches!(e, AppEvent::GuideDraftsChanged { view_id: 3 }))
+            .count();
+        assert_eq!(after, 2);
+    }
+
+    #[test]
+    fn va4a_c11a_confirmation_log_distinguishes_proposal_edit_and_by_hand() {
+        let output = Arc::new(Mutex::new(Vec::new()));
+        let sink = output.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .without_time()
+            .with_ansi(false)
+            .with_writer(move || LogWriter(sink.clone()))
+            .finish();
+        tracing::subscriber::with_default(subscriber, || {
+            let mut proposed = setup_row("proposed");
+            proposed.dimension_id = Some(8);
+            proposed.last_proposal =
+                Some(psm_core::domain::dimension_guide::DraftProposal::from_draft(&proposed));
+            commands::view_setup::emit_confirmation(&proposed, 41, "gap");
+            proposed.placement = psm_core::domain::dimension_guide::LinePlacement::Outside;
+            commands::view_setup::emit_confirmation(&proposed, 42, "gap");
+            let hand = setup_row("unplaced");
+            commands::view_setup::emit_confirmation(&hand, 43, "gap");
+        });
+        let text = String::from_utf8(output.lock().unwrap().clone()).unwrap();
+        let lines: Vec<_> = text
+            .lines()
+            .map(|line| line.split("view_setup.confirmed ").nth(1).unwrap())
+            .collect();
+        assert_eq!(
+            lines,
+            vec![
+                "view=3 line=41 rule=gap proposed=true changed=false",
+                "view=3 line=42 rule=gap proposed=true changed=true",
+                "view=3 line=43 rule=gap proposed=false changed=false"
+            ]
+        );
+    }
+
+    #[test]
+    fn va4a_c11b_setup_commands_refuse_without_illustrator() {
+        let a = psm_testkit::TestApp::new().unwrap();
+        let psm_testkit::TestApp {
+            dir: _dir, mut app, ..
+        } = a;
+        app.illustrator = None;
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::view_setup::view_assistant_status,
+                commands::view_setup::view_setup_ask,
+                commands::view_setup::view_setup_answer,
+                commands::view_setup::view_setup_by_hand,
+                commands::view_setup::view_setup_fix,
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        let point = json!({"x":0.4,"y":0.5,"words":null});
+        for (cmd, args) in [
+            ("view_assistant_status", json!({})),
+            ("view_setup_ask", json!({"draftId":1})),
+            (
+                "view_setup_answer",
+                json!({"draftId":1,"answer":{"choice":"Front legs","text":null}}),
+            ),
+            ("view_setup_by_hand", json!({"draftId":1})),
+            (
+                "view_setup_fix",
+                json!({"viewId":1,"setId":null,"dimensionId":1,"illustrationId":1,"at":point}),
+            ),
+        ] {
+            assert_eq!(
+                call(&w, cmd, args).unwrap_err()["code"],
+                "research_unavailable",
+                "{cmd}"
+            );
+        }
     }
 }

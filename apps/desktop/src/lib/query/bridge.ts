@@ -134,6 +134,7 @@ export async function guideExampleChanged(viewId: number, containerId: number): 
 export async function guideDraftsChanged(viewId: number): Promise<void> {
   const client = windowClient();
   await Promise.all([
+    client.invalidateQueries({ queryKey: qk.viewAssistant(), exact: true }),
     client.invalidateQueries({ predicate: query => query.queryKey[0] === 'view' && query.queryKey[1] === 'drafts' && query.queryKey[2] === viewId }),
     client.invalidateQueries({ predicate: query => query.queryKey[0] === 'view' && query.queryKey[1] === 'lines' && query.queryKey[2] === viewId }),
   ]);

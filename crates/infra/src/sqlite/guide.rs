@@ -16,7 +16,7 @@ fn db(error: rusqlite::Error) -> Error {
     Error::InvalidData(error.to_string())
 }
 
-const DRAFT_JSON: &str = "json_object('id',id,'view_id',view_id,'set_id',set_id,'line_id',line_id,'dimension_id',dimension_id,'sum_of',json(sum_of),'kind',kind,'placement',placement,'side',side,'a',json_object('x',a_x,'y',a_y,'words',a_words),'b',json_object('x',b_x,'y',b_y,'words',b_words),'state',state,'sentence',sentence,'question',json(question),'add_field',add_field,'part',part,'reason',reason,'history',json(history),'created_at',created_at)";
+const DRAFT_JSON: &str = "json_object('id',id,'view_id',view_id,'set_id',set_id,'line_id',line_id,'dimension_id',dimension_id,'sum_of',json(sum_of),'kind',kind,'placement',placement,'side',side,'a',json_object('x',a_x,'y',a_y,'words',a_words),'b',json_object('x',b_x,'y',b_y,'words',b_words),'state',state,'sentence',sentence,'question',json(question),'add_field',add_field,'part',part,'reason',reason,'history',json(history),'last_proposal',json(last_proposal),'created_at',created_at)";
 
 fn draft_from_json(text: String) -> Result<LineDraft> {
     serde_json::from_str(&text).map_err(|e| Error::InvalidData(e.to_string()))
@@ -56,8 +56,14 @@ pub fn draft_put(conn: &Connection, d: &LineDraft) -> Result<LineDraft> {
         .map_err(|e| Error::InvalidData(e.to_string()))?;
     let history =
         serde_json::to_string(&d.history).map_err(|e| Error::InvalidData(e.to_string()))?;
-    conn.execute("INSERT INTO dimension_line_drafts(id,view_id,set_id,line_id,dimension_id,sum_of,kind,placement,side,a_x,a_y,b_x,b_y,a_words,b_words,state,sentence,question,add_field,part,reason,history,created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23) ON CONFLICT(id) DO UPDATE SET view_id=excluded.view_id,set_id=excluded.set_id,line_id=excluded.line_id,dimension_id=excluded.dimension_id,sum_of=excluded.sum_of,kind=excluded.kind,placement=excluded.placement,side=excluded.side,a_x=excluded.a_x,a_y=excluded.a_y,b_x=excluded.b_x,b_y=excluded.b_y,a_words=excluded.a_words,b_words=excluded.b_words,state=excluded.state,sentence=excluded.sentence,question=excluded.question,add_field=excluded.add_field,part=excluded.part,reason=excluded.reason,history=excluded.history,created_at=excluded.created_at",
-        params![(d.id>0).then_some(d.id),d.view_id,d.set_id,d.line_id,d.dimension_id,sum_of,enum_text(&d.kind)?,enum_text(&d.placement)?,enum_text(&d.side)?,d.a.x,d.a.y,d.b.x,d.b.y,d.a.words,d.b.words,enum_text(&d.state)?,d.sentence,question,d.add_field,d.part,d.reason,history,d.created_at]).map_err(db)?;
+    let last_proposal = d
+        .last_proposal
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(|e| Error::InvalidData(e.to_string()))?;
+    conn.execute("INSERT INTO dimension_line_drafts(id,view_id,set_id,line_id,dimension_id,sum_of,kind,placement,side,a_x,a_y,b_x,b_y,a_words,b_words,state,sentence,question,add_field,part,reason,history,last_proposal,created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24) ON CONFLICT(id) DO UPDATE SET view_id=excluded.view_id,set_id=excluded.set_id,line_id=excluded.line_id,dimension_id=excluded.dimension_id,sum_of=excluded.sum_of,kind=excluded.kind,placement=excluded.placement,side=excluded.side,a_x=excluded.a_x,a_y=excluded.a_y,b_x=excluded.b_x,b_y=excluded.b_y,a_words=excluded.a_words,b_words=excluded.b_words,state=excluded.state,sentence=excluded.sentence,question=excluded.question,add_field=excluded.add_field,part=excluded.part,reason=excluded.reason,history=excluded.history,last_proposal=excluded.last_proposal,created_at=excluded.created_at",
+        params![(d.id>0).then_some(d.id),d.view_id,d.set_id,d.line_id,d.dimension_id,sum_of,enum_text(&d.kind)?,enum_text(&d.placement)?,enum_text(&d.side)?,d.a.x,d.a.y,d.b.x,d.b.y,d.a.words,d.b.words,enum_text(&d.state)?,d.sentence,question,d.add_field,d.part,d.reason,history,last_proposal,d.created_at]).map_err(db)?;
     draft_get(
         conn,
         if d.id > 0 {

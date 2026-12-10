@@ -9,7 +9,10 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     config::IllustratorSettings,
-    setup::{ExampleLine, ExampleOutline, ExampleSourceOption, RuleDraft},
+    setup::{
+        AssistantStatus, ExampleLine, ExampleOutline, ExampleSourceOption, RuleDraft,
+        SetupUserAnswer,
+    },
 };
 use psm_core::domain::dimension_guide::ViewExample;
 
@@ -108,6 +111,23 @@ pub struct StyleExample {
 }
 
 pub trait IllustratorApi: Send + Sync {
+    fn assistant_status(&self) -> Result<AssistantStatus>;
+    fn setup_begin(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft>;
+    fn setup_finish(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft>;
+    fn setup_answer_begin(
+        &self,
+        draft_id: i64,
+        answer: SetupUserAnswer,
+    ) -> Result<psm_core::domain::dimension_guide::LineDraft>;
+    fn setup_by_hand(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft>;
+    fn setup_fix_begin(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        dimension_id: i64,
+        illustration_id: i64,
+        at: psm_core::domain::dimension_guide::SetupEnd,
+    ) -> Result<psm_core::domain::dimension_guide::LineDraft>;
     fn example_outline(&self, view_id: i64) -> Result<Option<ExampleOutline>>;
     fn example_outline_for(
         &self,

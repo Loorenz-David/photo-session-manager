@@ -332,6 +332,35 @@ impl crate::writer::api::WriterApi for ResearchService {
 
 /// ID2: the illustrator's surface, on the same service (master plan illustrator §4.3).
 impl crate::illustrator::api::IllustratorApi for ResearchService {
+    fn assistant_status(&self) -> Result<crate::illustrator::setup::AssistantStatus> {
+        ResearchService::assistant_status(self)
+    }
+    fn setup_begin(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft> {
+        ResearchService::setup_begin(self, draft_id)
+    }
+    fn setup_finish(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft> {
+        ResearchService::setup_finish(self, draft_id)
+    }
+    fn setup_answer_begin(
+        &self,
+        draft_id: i64,
+        answer: crate::illustrator::setup::SetupUserAnswer,
+    ) -> Result<psm_core::domain::dimension_guide::LineDraft> {
+        ResearchService::setup_answer_begin(self, draft_id, answer)
+    }
+    fn setup_by_hand(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft> {
+        ResearchService::setup_by_hand(self, draft_id)
+    }
+    fn setup_fix_begin(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        dimension_id: i64,
+        illustration_id: i64,
+        at: psm_core::domain::dimension_guide::SetupEnd,
+    ) -> Result<psm_core::domain::dimension_guide::LineDraft> {
+        ResearchService::setup_fix_begin(self, view_id, set_id, dimension_id, illustration_id, at)
+    }
     fn example_outline(
         &self,
         view_id: i64,

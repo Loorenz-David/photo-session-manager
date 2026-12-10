@@ -284,6 +284,11 @@ export const commands = {
 	viewDraftRemove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("view_draft_remove", { id })),
 	viewDraftConfirm: (id: CommandId) => typedError<ConfirmedDto_Serialize, CommandError>(__TAURI_INVOKE("view_draft_confirm", { id })),
 	viewLineMove: (viewId: CommandId, setId: CommandId | null, dimensionId: CommandId, a: EndDto_Deserialize, b: EndDto_Deserialize) => typedError<ConfirmedDto_Serialize, CommandError>(__TAURI_INVOKE("view_line_move", { viewId, setId, dimensionId, a, b })),
+	viewAssistantStatus: () => typedError<AssistantStatusDto_Serialize, CommandError>(__TAURI_INVOKE("view_assistant_status")),
+	viewSetupAsk: (draftId: CommandId) => typedError<LineDraftDto_Serialize, CommandError>(__TAURI_INVOKE("view_setup_ask", { draftId })),
+	viewSetupAnswer: (draftId: CommandId, answer: SetupAnswerDto_Deserialize) => typedError<LineDraftDto_Serialize, CommandError>(__TAURI_INVOKE("view_setup_answer", { draftId, answer })),
+	viewSetupByHand: (draftId: CommandId) => typedError<LineDraftDto_Serialize, CommandError>(__TAURI_INVOKE("view_setup_by_hand", { draftId })),
+	viewSetupFix: (viewId: CommandId, setId: CommandId | null, dimensionId: CommandId, illustrationId: CommandId, at: EndDto_Deserialize) => typedError<LineDraftDto_Serialize, CommandError>(__TAURI_INVOKE("view_setup_fix", { viewId, setId, dimensionId, illustrationId, at })),
 	illustrationsList: (sessionId: CommandId) => typedError<IllustrationsViewDto_Serialize, CommandError>(__TAURI_INVOKE("illustrations_list", { sessionId })),
 	illustrationApprove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_approve", { id })),
 	illustrationUnapprove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_unapprove", { id })),
@@ -654,6 +659,18 @@ export type AskSuggestionDto = {
 	key: string,
 	label: string,
 	value: string,
+};
+
+export type AssistantStatusDto = AssistantStatusDto_Serialize | AssistantStatusDto_Deserialize;
+
+export type AssistantStatusDto_Deserialize = {
+	available: boolean,
+	reason?: string | null,
+};
+
+export type AssistantStatusDto_Serialize = {
+	available: boolean,
+	reason: string | null,
 };
 
 /**
@@ -4047,6 +4064,18 @@ export type SettingsPatchDto_Serialize = {
 	export?: ExportSettingsDto,
 	research?: ResearchSettingsDto_Serialize,
 	phone?: PhoneSettingsPatchDto_Serialize,
+};
+
+export type SetupAnswerDto = SetupAnswerDto_Serialize | SetupAnswerDto_Deserialize;
+
+export type SetupAnswerDto_Deserialize = {
+	choice?: string | null,
+	text?: string | null,
+};
+
+export type SetupAnswerDto_Serialize = {
+	choice: string | null,
+	text: string | null,
 };
 
 export type ShotChangeInputDto = ShotChangeInputDto_Serialize | ShotChangeInputDto_Deserialize;

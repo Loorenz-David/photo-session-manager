@@ -218,6 +218,18 @@ pub struct LineDraftDto {
     #[specta(type=specta_typescript::Number)]
     pub created_at: i64,
 }
+
+#[derive(Serialize, Type)]
+pub struct AssistantStatusDto {
+    pub available: bool,
+    pub reason: Option<String>,
+}
+
+#[derive(Deserialize, Type)]
+pub struct SetupAnswerDto {
+    pub choice: Option<String>,
+    pub text: Option<String>,
+}
 impl From<LineDraft> for LineDraftDto {
     fn from(v: LineDraft) -> Self {
         Self {
@@ -578,6 +590,14 @@ fn rule_draft(
         dimension_name: name,
     }
 }
+pub(crate) fn emit_confirmation(row: &LineDraft, line_id: i64, rule: &str) {
+    let proposed = row.last_proposal.is_some();
+    let changed = row.last_proposal.as_ref().is_some_and(|last| {
+        *last != psm_core::domain::dimension_guide::DraftProposal::from_draft(row)
+    });
+    tracing::info!(target:"psm::illustrator", "view_setup.confirmed view={} line={} rule={} proposed={} changed={}",
+        row.view_id, line_id, rule, proposed, changed);
+}
 #[tauri::command]
 #[specta::specta]
 pub async fn view_draft_confirm(
@@ -609,7 +629,12 @@ pub async fn view_draft_confirm(
             service.get(&item)?
         };
         let spec = api.rule_for(row.view_id, row.set_id, &rule_draft(&row, &guide))?;
+        let rule = serde_json::to_value(&spec)
+            .ok()
+            .and_then(|v| v["rule"].as_str().map(str::to_owned))
+            .unwrap_or_default();
         let confirmed = service.draft_confirm(id.0, spec)?;
+        emit_confirmation(&row, confirmed.line_id, &rule);
         app.events.emit(AppEvent::GuideDraftsChanged {
             view_id: row.view_id,
         });
@@ -646,4 +671,131 @@ pub async fn view_line_move(
     .await
     .map_err(invalid)?
     .map_err(CommandError::from)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn view_assistant_status(
+    state: State<'_, AppState>,
+) -> Result<AssistantStatusDto, CommandError> {
+    let api = engine(&state)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        api.assistant_status().map(|s| AssistantStatusDto {
+            available: s.available,
+            reason: s.reason,
+        })
+    })
+    .await
+    .map_err(invalid)?
+    .map_err(CommandError::from)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn view_setup_ask(
+    state: State<'_, AppState>,
+    draft_id: CommandId,
+) -> Result<LineDraftDto, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    let api = app.illustrator.clone().ok_or_else(unavailable)?;
+    let row = api.setup_begin(draft_id.0).map_err(CommandError::from)?;
+    app.events.emit(AppEvent::GuideDraftsChanged {
+        view_id: row.view_id,
+    });
+    if row.state == DraftState::Thinking {
+        let events = app.events.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            if let Ok(done) = api.setup_finish(draft_id.0) {
+                events.emit(AppEvent::GuideDraftsChanged {
+                    view_id: done.view_id,
+                });
+            }
+        });
+    }
+    Ok(row.into())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn view_setup_answer(
+    state: State<'_, AppState>,
+    draft_id: CommandId,
+    answer: SetupAnswerDto,
+) -> Result<LineDraftDto, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    let api = app.illustrator.clone().ok_or_else(unavailable)?;
+    let row = api
+        .setup_answer_begin(
+            draft_id.0,
+            psm_research::illustrator::setup::SetupUserAnswer {
+                choice: answer.choice,
+                text: answer.text,
+            },
+        )
+        .map_err(CommandError::from)?;
+    app.events.emit(AppEvent::GuideDraftsChanged {
+        view_id: row.view_id,
+    });
+    if row.state == DraftState::Thinking {
+        let events = app.events.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            if let Ok(done) = api.setup_finish(draft_id.0) {
+                events.emit(AppEvent::GuideDraftsChanged {
+                    view_id: done.view_id,
+                });
+            }
+        });
+    }
+    Ok(row.into())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn view_setup_by_hand(
+    state: State<'_, AppState>,
+    draft_id: CommandId,
+) -> Result<LineDraftDto, CommandError> {
+    let api = engine(&state)?;
+    tauri::async_runtime::spawn_blocking(move || api.setup_by_hand(draft_id.0).map(Into::into))
+        .await
+        .map_err(invalid)?
+        .map_err(CommandError::from)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn view_setup_fix(
+    state: State<'_, AppState>,
+    view_id: CommandId,
+    set_id: Option<CommandId>,
+    dimension_id: CommandId,
+    illustration_id: CommandId,
+    at: EndDto,
+) -> Result<LineDraftDto, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    let api = app.illustrator.clone().ok_or_else(unavailable)?;
+    let row = api
+        .setup_fix_begin(
+            view_id.0,
+            set_id.map(|v| v.0),
+            dimension_id.0,
+            illustration_id.0,
+            at.into(),
+        )
+        .map_err(CommandError::from)?;
+    app.events.emit(AppEvent::GuideDraftsChanged {
+        view_id: row.view_id,
+    });
+    if row.state == DraftState::Thinking {
+        let id = row.id;
+        let events = app.events.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            if let Ok(done) = api.setup_finish(id) {
+                events.emit(AppEvent::GuideDraftsChanged {
+                    view_id: done.view_id,
+                });
+            }
+        });
+    }
+    Ok(row.into())
 }

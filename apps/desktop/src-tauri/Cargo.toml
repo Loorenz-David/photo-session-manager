@@ -39,4 +39,5 @@ sha2 = "0.11"
 tauri = { version = "2", features = ["test"] }
 psm-testkit = { path = "../../../crates/testkit" }
 tempfile = "3"
+tracing-subscriber = { version = "0.3", features = ["fmt"] }
 

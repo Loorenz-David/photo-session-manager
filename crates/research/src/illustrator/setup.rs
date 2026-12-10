@@ -121,6 +121,24 @@ pub struct AssistantStatus {
     pub reason: Option<String>,
 }
 
+pub fn asked_line(draft: &LineDraft) -> String {
+    let state = match draft.state {
+        DraftState::Proposed => "proposed",
+        DraftState::Question => "question",
+        _ => "unplaced",
+    };
+    format!(
+        "view_setup.asked draft={} state={} calls=1",
+        draft.id, state
+    )
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetupUserAnswer {
+    pub choice: Option<String>,
+    pub text: Option<String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SetupAnswer {
@@ -239,6 +257,10 @@ pub fn accept_answer(
     next.add_field = answer.add_field;
     next.part = answer.part;
     next.reason = None;
+    if state == DraftState::Proposed {
+        next.last_proposal =
+            Some(psm_core::domain::dimension_guide::DraftProposal::from_draft(&next));
+    }
     next.history.push(DraftTurn {
         kind: if state == DraftState::Question {
             DraftTurnKind::Question
@@ -1328,7 +1350,20 @@ impl ResearchService {
                 .lines_on_example(draft.view_id, draft.set_id)?
                 .into_iter()
                 .map(|l| {
-                    json!({"name":l.name,"a_words":l.ends.as_ref().and_then(|e| e.a.words.clone()),
+                    let name = guide
+                        .dimensions
+                        .iter()
+                        .find(|d| d.id == l.dimension_id)
+                        .and_then(|d| {
+                            d.label.clone().or_else(|| {
+                                eligible
+                                    .iter()
+                                    .find(|f| f.key == d.attribute_key)
+                                    .map(|f| f.label.clone())
+                            })
+                        })
+                        .unwrap_or(l.name);
+                    json!({"name":name,"a_words":l.ends.as_ref().and_then(|e| e.a.words.clone()),
                     "b_words":l.ends.as_ref().and_then(|e| e.b.words.clone())})
                 })
                 .collect::<Vec<_>>();
@@ -1415,8 +1450,170 @@ impl ResearchService {
                 Some(self.clock.now_ms()),
             )
         })?;
-        tracing::info!(target: super::LOG, "view_setup.asked draft={} state={} calls=1", result.id,
-            match result.state { DraftState::Proposed => "proposed", DraftState::Question => "question", _ => "unplaced" });
+        tracing::info!(target: super::LOG, "{}", asked_line(&result));
         Ok(result)
+    }
+
+    pub fn setup_answer_begin(&self, draft_id: i64, answer: SetupUserAnswer) -> Result<LineDraft> {
+        let mut draft = self
+            .store
+            .guide_draft_get(draft_id)?
+            .ok_or_else(|| Error::NotFound("draft".into()))?;
+        if draft.state == DraftState::Thinking {
+            return Err(Error::InvalidValue(
+                "this line is not waiting for the assistant".into(),
+            ));
+        }
+        let text = match (answer.choice, answer.text) {
+            (Some(choice), None)
+                if draft
+                    .question
+                    .as_ref()
+                    .is_some_and(|q| q.choices.contains(&choice)) =>
+            {
+                choice
+            }
+            (None, Some(text)) if !text.trim().is_empty() => text,
+            _ => {
+                return Err(Error::InvalidValue(
+                    "answer with one choice or free text".into(),
+                ));
+            }
+        };
+        if let Some(key) = &draft.add_field {
+            let eligible = psm_core::services::dimension_guide::DimensionGuideService::new(
+                self.store.as_ref(),
+            )
+            .fields()?;
+            if let Some(field) = eligible.iter().find(|f| &f.key == key)
+                && text == format!("Add {}", field.label)
+            {
+                let service = psm_core::services::dimension_guide::DimensionGuideService::new(
+                    self.store.as_ref(),
+                );
+                let guide = self.example_guide(draft.view_id, draft.set_id)?;
+                let updated = if let Some(set_id) = draft.set_id {
+                    service.set_dimension_add(set_id, key)?.guide
+                } else {
+                    service.dimension_add(&guide.item_type, key)?
+                };
+                draft.dimension_id = updated
+                    .dimensions
+                    .iter()
+                    .find(|d| d.attribute_key == *key)
+                    .map(|d| d.id);
+                draft.add_field = None;
+            }
+        }
+        draft.history.push(DraftTurn {
+            kind: DraftTurnKind::Answer,
+            text,
+            at: self.clock.now_ms(),
+        });
+        self.store.guide_draft_put(&draft)?;
+        self.setup_begin(draft_id)
+    }
+
+    pub fn setup_answer(&self, draft_id: i64, answer: SetupUserAnswer) -> Result<LineDraft> {
+        let began = self.setup_answer_begin(draft_id, answer)?;
+        if began.state == DraftState::Thinking {
+            self.setup_finish(draft_id)
+        } else {
+            Ok(began)
+        }
+    }
+
+    pub fn setup_by_hand(&self, draft_id: i64) -> Result<LineDraft> {
+        let mut draft = self
+            .store
+            .guide_draft_get(draft_id)?
+            .ok_or_else(|| Error::NotFound("draft".into()))?;
+        draft.state = DraftState::Unplaced;
+        draft.question = None;
+        draft.reason = None;
+        draft.history.push(DraftTurn {
+            kind: DraftTurnKind::ByHand,
+            text: String::new(),
+            at: self.clock.now_ms(),
+        });
+        let draft = self.store.guide_draft_put(&draft)?;
+        self.events.emit(AppEvent::GuideDraftsChanged {
+            view_id: draft.view_id,
+        });
+        Ok(draft)
+    }
+
+    pub fn setup_fix_begin(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        dimension_id: i64,
+        illustration_id: i64,
+        at: SetupEnd,
+    ) -> Result<LineDraft> {
+        let guide = self.example_guide(view_id, set_id)?;
+        let line = guide
+            .lines
+            .iter()
+            .find(|l| l.view_id == view_id && l.dimension_id == dimension_id)
+            .ok_or_else(|| Error::NotFound("line".into()))?;
+        let sku: String = self.store.research_transaction(|tx| {
+            tx.conn().query_row(
+            "SELECT it.sku FROM illustrations i JOIN items it ON it.id=i.item_id WHERE i.id=?1",
+            [illustration_id], |r| r.get(0)).map_err(data)
+        })?;
+        let ends = line
+            .spec
+            .ends
+            .clone()
+            .ok_or_else(|| Error::NotFound("line ends".into()))?;
+        let kind = if matches!(line.spec.rule, LineRule::Parts { .. }) {
+            DraftKind::Repeat
+        } else if !line.spec.sum_of.is_empty() {
+            DraftKind::Sum
+        } else {
+            DraftKind::Single
+        };
+        let service =
+            psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref());
+        let mut draft = service.draft_add(psm_core::domain::dimension_guide::NewDraft {
+            view_id,
+            set_id,
+            line_id: Some(line.id),
+            dimension_id: Some(dimension_id),
+            sum_of: line.spec.sum_of.clone(),
+            kind,
+            placement: line.spec.placement(),
+            side: line.spec.side,
+            a: ends.a,
+            b: ends.b,
+            part: match &line.spec.rule {
+                LineRule::Parts { part, .. } => Some(part.clone()),
+                _ => None,
+            },
+        })?;
+        draft.history.push(DraftTurn {
+            kind: DraftTurnKind::LandedWrong,
+            text: format!("landed wrong at ({}, {}) on {}", at.x, at.y, sku),
+            at: self.clock.now_ms(),
+        });
+        self.store.guide_draft_put(&draft)?;
+        self.setup_begin(draft.id)
+    }
+
+    pub fn setup_fix(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        dimension_id: i64,
+        illustration_id: i64,
+        at: SetupEnd,
+    ) -> Result<LineDraft> {
+        let draft = self.setup_fix_begin(view_id, set_id, dimension_id, illustration_id, at)?;
+        if draft.state == DraftState::Thinking {
+            self.setup_finish(draft.id)
+        } else {
+            Ok(draft)
+        }
     }
 }

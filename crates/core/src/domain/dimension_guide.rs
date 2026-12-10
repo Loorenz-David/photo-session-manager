@@ -488,6 +488,28 @@ pub struct DraftTurn {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DraftProposal {
+    pub dimension_id: Option<i64>,
+    pub sum_of: Vec<i64>,
+    pub kind: DraftKind,
+    pub placement: LinePlacement,
+    pub a: SetupEnd,
+    pub b: SetupEnd,
+}
+impl DraftProposal {
+    pub fn from_draft(d: &LineDraft) -> Self {
+        Self {
+            dimension_id: d.dimension_id,
+            sum_of: d.sum_of.clone(),
+            kind: d.kind,
+            placement: d.placement,
+            a: d.a.clone(),
+            b: d.b.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LineDraft {
     pub id: i64,
     pub view_id: i64,
@@ -507,6 +529,7 @@ pub struct LineDraft {
     pub part: Option<String>,
     pub reason: Option<String>,
     pub history: Vec<DraftTurn>,
+    pub last_proposal: Option<DraftProposal>,
     pub created_at: i64,
 }
 

@@ -219,8 +219,18 @@ pub fn ensure_view_setup_tables(conn: &Connection) -> rusqlite::Result<()> {
       sum_of TEXT NOT NULL DEFAULT '[]', kind TEXT NOT NULL, placement TEXT NOT NULL, side TEXT NOT NULL,
       a_x REAL NOT NULL, a_y REAL NOT NULL, b_x REAL NOT NULL, b_y REAL NOT NULL, a_words TEXT, b_words TEXT,
       state TEXT NOT NULL, sentence TEXT, question TEXT, add_field TEXT, part TEXT, reason TEXT,
-      history TEXT NOT NULL DEFAULT '[]', created_at INTEGER NOT NULL);
+      history TEXT NOT NULL DEFAULT '[]', last_proposal TEXT, created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS dimension_line_drafts_view ON dimension_line_drafts(view_id);")?;
+    let has_proposal = conn
+        .prepare("PRAGMA table_info(dimension_line_drafts)")?
+        .query_map([], |r| r.get::<_, String>(1))?
+        .any(|r| r.as_deref() == Ok("last_proposal"));
+    if !has_proposal {
+        conn.execute(
+            "ALTER TABLE dimension_line_drafts ADD COLUMN last_proposal TEXT",
+            [],
+        )?;
+    }
     conn.execute("UPDATE dimension_view_examples SET state='failed', reason='interrupted' WHERE state='generating'", [])?;
     Ok(())
 }

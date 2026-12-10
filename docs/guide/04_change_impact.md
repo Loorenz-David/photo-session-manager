@@ -344,3 +344,7 @@ emit `SessionChanged` so `phone/ws.rs` sends `session` and the phone re-reads th
   (STATUS_research, R9 review notes 1 and 4): budget paid runs by hand.
 - Core carries platform text/literals (`"shopify"`, Capture One error numbers, Sony sentences):
   H7 debts, do not extend them (backlog P13/P14/P21/P65/P67/P68/P69 "H7 family").
+
+### View setup agent (VA4a)
+
+A setup answer key changes `setup_schema()` and `accept_answer` together, then the Views card in VA4b. The shared `crates/illustrate/fixtures/snap_cases.json` binds Rust `setup::snap_end` to the page’s `snap.ts`. A changed draft field must preserve the confirmation log’s `proposed` and `changed` meanings.

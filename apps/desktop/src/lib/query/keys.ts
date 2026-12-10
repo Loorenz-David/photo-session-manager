@@ -106,6 +106,7 @@ export const qk = {
   viewOutline: (viewId: number, containerId: number) => ['view', 'outline', viewId, containerId] as const,
   viewLines: (viewId: number, setId: number | null) => ['view', 'lines', viewId, setId] as const,
   viewDrafts: (viewId: number, setId: number | null) => ['view', 'drafts', viewId, setId] as const,
+  viewAssistant: () => ['view', 'assistant'] as const,
   illustratorSettings: () => ['illustrator', 'settings'] as const,
   illustratorExamples: () => ['illustrator', 'examples'] as const,
   pairings: () => ['phone', 'pairings'] as const,

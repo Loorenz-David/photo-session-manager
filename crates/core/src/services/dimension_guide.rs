@@ -94,6 +94,7 @@ impl<'a> DimensionGuideService<'a> {
             part: new.part,
             reason: None,
             history: Vec::new(),
+            last_proposal: None,
             created_at: 0,
         })
     }

@@ -29,7 +29,7 @@ import { templateRuleFields, templateRuleKeys, templateRulesList } from '@/servi
 import { templateComparisonsList } from '@/services/templateComparisons';
 import { dimensionGuideDimensionUsage, dimensionGuideFields, dimensionGuideGet, dimensionGuideSetGet, dimensionGuideShots } from '@/services/dimensionGuide';
 import { illustratorExamples, illustratorSettingsGet } from '@/services/illustrations';
-import { viewExampleGet, viewExampleSources, viewExampleOutline, viewLinesOnExample, viewDrafts } from '@/services/viewSetup';
+import { viewExampleGet, viewExampleSources, viewExampleOutline, viewLinesOnExample, viewDrafts, viewAssistantStatus } from '@/services/viewSetup';
 import { phonePairingsList, phoneServerStatus } from '@/services/phone';
 import { writerNote, writerSettingsGet, writerStatus } from '@/services/writer';
 import { getForm, getPreset, listDefinitions, type Form, type Group } from '@/services/attributes';
@@ -136,6 +136,7 @@ export const reads = {
   viewOutline: (viewId: number, containerId: number) => queryOptions({ queryKey: qk.viewOutline(viewId, containerId), queryFn: () => viewExampleOutline(viewId, containerId) }),
   viewLines: (viewId: number, setId: number | null) => queryOptions({ queryKey: qk.viewLines(viewId, setId), queryFn: () => viewLinesOnExample(viewId, setId) }),
   viewDrafts: (viewId: number, setId: number | null) => queryOptions({ queryKey: qk.viewDrafts(viewId, setId), queryFn: () => viewDrafts(viewId, setId) }),
+  viewAssistant: () => queryOptions({ queryKey: qk.viewAssistant(), queryFn: () => viewAssistantStatus() }),
   illustratorSettings: () => queryOptions({ queryKey: qk.illustratorSettings(), queryFn: () => illustratorSettingsGet() }),
   illustratorExamples: () => queryOptions({ queryKey: qk.illustratorExamples(), queryFn: () => illustratorExamples() }),
   pairings: () => queryOptions({ queryKey: qk.pairings(), queryFn: () => phonePairingsList() }),

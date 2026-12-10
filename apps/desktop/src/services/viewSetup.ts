@@ -2,6 +2,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import {
   commands, type ConfirmedDto_Serialize, type DraftPatchDto_Deserialize, type ExampleLineDto_Serialize, type ExampleSourceDto_Deserialize,
   type ExampleSourceDto_Serialize, type LineDraftDto_Serialize, type NewDraftDto_Deserialize, type OutlineDto, type ViewExampleDto_Serialize,
+  type AssistantStatusDto, type SetupAnswerDto_Deserialize,
 } from './bindings';
 import { unwrap } from './sessions';
 
@@ -15,6 +16,8 @@ export type LineDraft = LineDraftDto_Serialize;
 export type NewDraft = NewDraftDto_Deserialize;
 export type DraftPatch = DraftPatchDto_Deserialize;
 export type Confirmed = ConfirmedDto_Serialize;
+export type AssistantStatus = AssistantStatusDto;
+export type SetupAnswer = SetupAnswerDto_Deserialize;
 
 export async function viewExampleGet(viewId: number, containerId: number) { return unwrap(await commands.viewExampleGet(viewId, containerId)); }
 export async function viewExampleSources(itemType: string, viewId: number | null, containerId: number) { return unwrap(await commands.viewExampleSources(itemType, viewId, containerId)); }
@@ -29,6 +32,11 @@ export async function viewDraftUpdate(id: number, patch: DraftPatchDto_Deseriali
 export async function viewDraftRemove(id: number) { unwrap(await commands.viewDraftRemove(id)); }
 export async function viewDraftConfirm(id: number) { return unwrap(await commands.viewDraftConfirm(id)); }
 export async function viewLineMove(viewId: number, setId: number | null, dimensionId: number, a: { x: number; y: number; words?: string | null }, b: { x: number; y: number; words?: string | null }) { return unwrap(await commands.viewLineMove(viewId, setId, dimensionId, a, b)); }
+export async function viewAssistantStatus() { return unwrap(await commands.viewAssistantStatus()); }
+export async function viewSetupAsk(draftId: number) { return unwrap(await commands.viewSetupAsk(draftId)); }
+export async function viewSetupAnswer(draftId: number, answer: SetupAnswer) { return unwrap(await commands.viewSetupAnswer(draftId, answer)); }
+export async function viewSetupByHand(draftId: number) { return unwrap(await commands.viewSetupByHand(draftId)); }
+export async function viewSetupFix(viewId: number, setId: number | null, dimensionId: number, illustrationId: number, at: { x: number; y: number; words?: string | null }) { return unwrap(await commands.viewSetupFix(viewId, setId, dimensionId, illustrationId, at)); }
 
 export async function onGuideExampleChanged(handler: (viewId: number, containerId: number) => void): Promise<UnlistenFn> {
   return listen<{ view_id: number; container_id: number }>('guide_example_changed', event => handler(event.payload.view_id, event.payload.container_id));

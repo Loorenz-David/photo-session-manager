@@ -1444,6 +1444,8 @@ without a second command; `rule_for` takes the set (a set's shot decides the rul
 is the service's `IllustratorApi::line_move` (the command only passes it on; `part`, `direction` and `flip` are
 carried); a refused Redraw (`no_key`, `day_limit`, `offline`) leaves a `ready` row as it is; a tilted Across line's
 height is the mean of its two ends; As published draws a legacy Across gap at its across height, as a piece does.
+**Setup turns (VA4a).** `IllustratorApi::assistant_status` checks key, day cap and connectivity. `setup_begin` marks a draft thinking; `setup_finish` makes one finished session-0 `setup` run and one gateway call with the highlighted example only, checks the strict answer through `accept_answer`, snaps both ends through `snap_end`, and stores a proposal, question or unplaced draft. Answers and landed-wrong corrections start later turns; only `draft_confirm` writes a guide line. The Tauri ask/answer/fix commands return thinking and finish on a blocking task. `dimension_line_drafts.last_proposal` preserves the last accepted proposal for the confirmation log.
+
 - **Guide** (core): `services/dimension_guide.rs` (`DimensionGuideService`) over the tables
   `dimension_guide_dimensions`, `_views`, `_lines`, `_references` (`infra/sqlite/ensure.rs`, `guide.rs`). One guide per
   item type: dimensions (each an eligible Dimension field), views (each on a template container = a shot, or a detail of

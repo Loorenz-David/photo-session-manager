@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 
 const LEG: &str = "ill.leg_gap";
 const FLOOR: &str = "ill.floor_clearance";
+const EXT: &str = "ill.extensions";
 fn answer() -> Value {
     json!({"state":"proposed","field":LEG,"sum":[],"kind":"single","mode":"across",
       "ends":{"a":{"x":0.151,"y":0.7,"words":"front left leg, inner edge"},
@@ -32,12 +33,20 @@ fn end(x: f64, y: f64) -> SetupEnd {
 fn fixture() -> (Ill, i64) {
     let s = ill();
     let mut defs = definitions();
-    for (key, label) in [(LEG, "Leg gap"), (FLOOR, "Floor clearance")] {
+    for (key, label) in [
+        (LEG, "Leg gap"),
+        (FLOOR, "Floor clearance"),
+        (EXT, "Extensions"),
+    ] {
         defs.push(Definition {
             integration: "illus".into(),
             key: key.into(),
             label: label.into(),
-            core_type: CoreType::Dimension,
+            core_type: if key == EXT {
+                CoreType::DecimalList
+            } else {
+                CoreType::Dimension
+            },
             choices: vec![],
             validations: json!({"unit_lengths_dmm":{"CENTIMETERS":100}}),
             group: AttributeGroup::Details,
@@ -51,6 +60,45 @@ fn fixture() -> (Ill, i64) {
         .unwrap();
     let guide = DimensionGuideService::new(s.h.app.store());
     guide.dimension_add(TYPE, LEG).unwrap();
+    guide.dimension_add(TYPE, EXT).unwrap();
+    s.h.query(|c| {
+        c.execute(
+            "UPDATE attribute_values SET value=?3 WHERE item_id=?1 AND key=?2",
+            rusqlite::params![
+                s.h.item_id,
+                crate::id2_runs::W,
+                json!({"value":"126.8","unit":"CENTIMETERS"}).to_string()
+            ],
+        )
+        .unwrap();
+    });
+    let lines = guide.get(TYPE).unwrap();
+    for (key, a_word, b_word) in [
+        (crate::id2_runs::W, "left edge", "right edge"),
+        (crate::id2_runs::H, "top edge", "floor"),
+    ] {
+        let dim = lines
+            .dimensions
+            .iter()
+            .find(|d| d.attribute_key == key)
+            .unwrap()
+            .id;
+        let line = lines
+            .lines
+            .iter()
+            .find(|l| l.view_id == s.front && l.dimension_id == dim)
+            .unwrap();
+        let mut spec = serde_json::to_value(&line.spec).unwrap();
+        spec["ends"] = json!({"a":{"x":0.1,"y":0.25,"words":a_word},
+                            "b":{"x":0.9,"y":0.75,"words":b_word}});
+        s.h.query(|c| {
+            c.execute(
+                "UPDATE dimension_guide_lines SET spec=?2 WHERE id=?1",
+                rusqlite::params![line.id, spec.to_string()],
+            )
+            .unwrap()
+        });
+    }
     let image = RgbaImage::from_fn(1024, 800, |x, y| {
         if (100..=923).contains(&x) && (200..=599).contains(&y) {
             Rgba([20, 20, 20, 255])
@@ -111,9 +159,41 @@ fn va4a_c1a_model_setting_merges() {
 fn va4a_c2a_availability_order() {
     let (s, _) = fixture();
     assert!(s.h.service.assistant_status().unwrap().available);
+    let mut settings = crate::harness::test_settings();
+    settings["max_cost_per_day"] = json!("0");
+    crate::harness::save_research(&s.h.app.app.paths, settings);
+    assert_eq!(
+        s.h.service.assistant_status().unwrap().reason.as_deref(),
+        Some("day_limit")
+    );
     s.no_model_key();
     assert_eq!(
         s.h.service.assistant_status().unwrap().reason.as_deref(),
+        Some("no_key")
+    );
+    let (offline, id) = fixture();
+    offline.h.model.fault(fakes::offline());
+    offline.h.service.setup_begin(id).unwrap();
+    offline.h.service.setup_finish(id).unwrap();
+    assert_eq!(
+        offline
+            .h
+            .service
+            .assistant_status()
+            .unwrap()
+            .reason
+            .as_deref(),
+        Some("offline")
+    );
+    offline.no_model_key();
+    assert_eq!(
+        offline
+            .h
+            .service
+            .assistant_status()
+            .unwrap()
+            .reason
+            .as_deref(),
         Some("no_key")
     );
 }
@@ -128,6 +208,10 @@ fn va4a_c3a_one_call_and_request() {
     assert_eq!(calls[0].model, "gpt-6.1-terra");
     assert!(calls[0].images.is_empty());
     assert_eq!(calls[0].drawings.len(), 1);
+    let drawing = psm_research::files::ResearchFiles::new(&s.h.app.app.paths.root)
+        .path(&calls[0].drawings[0]);
+    let image = image::open(drawing).unwrap();
+    assert_eq!(image.width().max(image.height()), 1024);
     s.h.query(|c| {
         let snapshot: String = c
             .query_row(
@@ -157,16 +241,62 @@ fn va4a_c3a_one_call_and_request() {
         ]
     );
     assert_eq!(setup_schema()["additionalProperties"], false);
+    let schema =
+        psm_research::adapters::openai::schema::schema_for(&psm_research::ports::ModelRequest {
+            stage: Stage::Setup,
+            unit_key: format!("setup:{id}:1"),
+            model: "gpt-6.1-terra".into(),
+            effort: "medium".into(),
+            language: "en".into(),
+            instructions: String::new(),
+            input: calls[0].input.clone(),
+            images: vec![],
+            drawings: vec![],
+            listing_images: vec![],
+        });
+    assert_eq!(schema, setup_schema());
     s.h.query(|c| { let n:i64=c.query_row("SELECT count(*) FROM research_runs WHERE trigger='setup' AND session_id=0 AND state='finished'",[],|r|r.get(0)).unwrap();assert_eq!(n,1);
       let n:i64=c.query_row("SELECT count(*) FROM research_calls WHERE stage='setup'",[],|r|r.get(0)).unwrap();assert_eq!(n,1); });
 }
 #[test]
 fn va4a_c3b_input_content() {
     let (s, id) = fixture();
+    s.h.query(|c| {
+        for sql in [
+            "UPDATE dimension_guide_dimensions SET item_type='Tables' WHERE item_type=?1",
+            "UPDATE dimension_guide_views SET item_type='Tables' WHERE item_type=?1",
+            "UPDATE items SET item_type='Tables' WHERE item_type=?1",
+        ] {
+            c.execute(sql, [TYPE]).unwrap();
+        }
+    });
     run(&s, id, answer());
     let input = &s.h.model.requests()[0].input;
-    assert_eq!(input["type"], TYPE);
+    assert_eq!(input["type"], "Tables");
     assert_eq!(input["history"], json!([]));
+    let dimensions = input["measurements"].as_array().unwrap();
+    assert_eq!(
+        dimensions.iter().find(|d| d["key"] == EXT).unwrap()["list"],
+        true
+    );
+    assert_eq!(
+        dimensions
+            .iter()
+            .find(|d| d["key"] == crate::id2_runs::W)
+            .unwrap()["sample"],
+        "126.8"
+    );
+    assert_eq!(
+        input["lines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l["name"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        vec!["Width", "Height"]
+    );
+    assert_eq!(input["lines"][0]["a_words"], "left edge");
+    assert_eq!(input["lines"][1]["b_words"], "floor");
     assert_eq!(
         input["shop_fields"],
         json!([{"key":FLOOR,"name":"Floor clearance"}])
@@ -188,12 +318,27 @@ fn va4a_c3c_thinking_refuses_second_begin() {
 fn va4a_c4a_proposal_writes_draft() {
     let (s, id) = fixture();
     let d = run(&s, id, answer());
+    assert_eq!(
+        psm_research::illustrator::setup::asked_line(&d),
+        format!("view_setup.asked draft={id} state=proposed calls=1")
+    );
     assert_eq!(d.state, DraftState::Proposed);
     assert_eq!(d.kind, DraftKind::Single);
     assert_eq!(d.placement, LinePlacement::Across);
     assert_eq!(d.a.words.as_deref(), Some("front left leg, inner edge"));
+    let outline = s.h.service.example_outline(s.front).unwrap().unwrap();
+    let snapped = snap_end(
+        (0.151 * outline.width as f64, 0.7 * outline.height as f64),
+        &outline,
+        9.0,
+        false,
+    );
+    assert_eq!((d.a.x, d.a.y), snapped);
     assert_eq!(d.history.len(), 1);
     assert_eq!(d.history[0].text, d.sentence.clone().unwrap());
+    assert!(s.h.app.events.0.lock().unwrap().iter().any(
+        |e| matches!(e,psm_core::events::AppEvent::GuideDraftsChanged{view_id} if *view_id==s.front)
+    ));
     assert!(
         DimensionGuideService::new(s.h.app.store())
             .get(TYPE)
@@ -311,7 +456,7 @@ fn va4a_c5b_failed_call_keeps_reason_and_record() {
     s.h.service.setup_begin(id).unwrap();
     let d = s.h.service.setup_finish(id).unwrap();
     assert_eq!(d.state, DraftState::Unplaced);
-    assert!(d.reason.as_deref().unwrap().contains("timeout"));
+    assert_eq!(d.reason.as_deref(), Some("setup failed: timeout"));
     s.h.query(|c| {
         let n: i64 = c
             .query_row(
@@ -366,4 +511,238 @@ fn va4a_c6b_answer_ends_snap() {
     a["ends"]["a"]["x"] = json!(0.105);
     let d = run(&s, id, a);
     assert!((d.a.x - 100.0 / 1024.0).abs() < 1e-6);
+}
+
+fn question() -> Value {
+    let mut a = answer();
+    a["state"] = json!("question");
+    a["question"] = json!({"text":"Between the front legs or the back legs?","choices":["Front legs","Back legs"]});
+    a
+}
+fn offered() -> Value {
+    let mut a = question();
+    a["add_field"] = json!(FLOOR);
+    a["question"] = json!({"text":"No Floor clearance in this type's measurements. Add the shop field Floor clearance?","choices":["yes","no"]});
+    a
+}
+fn floor_answer() -> Value {
+    let mut a = answer();
+    a["field"] = json!(FLOOR);
+    a
+}
+#[test]
+fn va4a_c7a_choice_makes_second_turn_with_history() {
+    let (s, id) = fixture();
+    run(&s, id, question());
+    s.h.model
+        .reply(Stage::Setup, &format!("setup:{id}:2"), answer());
+    let d =
+        s.h.service
+            .setup_answer(
+                id,
+                psm_research::illustrator::setup::SetupUserAnswer {
+                    choice: Some("Front legs".into()),
+                    text: None,
+                },
+            )
+            .unwrap();
+    assert_eq!(d.state, DraftState::Proposed);
+    let calls = s.h.model.requests();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[1].unit_key, format!("setup:{id}:2"));
+    assert_eq!(calls[1].input["history"][0]["kind"], "question");
+    assert_eq!(calls[1].input["history"][1]["kind"], "answer");
+    assert_eq!(calls[1].input["history"][1]["text"], "Front legs");
+}
+#[test]
+fn va4a_c7b_free_answer_in_history() {
+    let (s, id) = fixture();
+    run(&s, id, question());
+    s.h.model
+        .reply(Stage::Setup, &format!("setup:{id}:2"), answer());
+    s.h.service
+        .setup_answer(
+            id,
+            psm_research::illustrator::setup::SetupUserAnswer {
+                choice: None,
+                text: Some("under the apron".into()),
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        s.h.model.requests()[1].input["history"][1]["text"],
+        "under the apron"
+    );
+}
+#[test]
+fn va4a_c8a_add_field_to_original_then_call() {
+    let (s, id) = fixture();
+    run(&s, id, offered());
+    s.h.model
+        .reply(Stage::Setup, &format!("setup:{id}:2"), floor_answer());
+    let d =
+        s.h.service
+            .setup_answer(
+                id,
+                psm_research::illustrator::setup::SetupUserAnswer {
+                    choice: Some("Add Floor clearance".into()),
+                    text: None,
+                },
+            )
+            .unwrap();
+    let g = DimensionGuideService::new(s.h.app.store())
+        .get(TYPE)
+        .unwrap();
+    let field = g
+        .dimensions
+        .iter()
+        .find(|f| f.attribute_key == FLOOR)
+        .unwrap();
+    assert_eq!(d.dimension_id, Some(field.id));
+    assert_eq!(s.h.model.requests().len(), 2);
+}
+#[test]
+fn va4a_c8b_add_field_to_set_only() {
+    let (s, id) = fixture();
+    let template: i64 = s.h.query(|c| {
+        c.query_row(
+            "SELECT id FROM shooting_templates WHERE item_type=?1",
+            [TYPE],
+            |r| r.get(0),
+        )
+        .unwrap()
+    });
+    let set = psm_core::services::template_rules::TemplateRulesService::new(
+        s.h.app.store(),
+        s.h.app.clock.as_ref(),
+        &psm_infra::imaging::ImageOpsImpl,
+        s.h.app.app.paths.root.join("templates"),
+        Some("shopify"),
+    )
+    .rule_add(template)
+    .unwrap()[0]
+        .id;
+    let mut d = s.h.app.store().guide_draft_get(id).unwrap().unwrap();
+    d.set_id = Some(set);
+    s.h.app.store().guide_draft_put(&d).unwrap();
+    run(&s, id, offered());
+    s.h.model
+        .reply(Stage::Setup, &format!("setup:{id}:2"), floor_answer());
+    let d =
+        s.h.service
+            .setup_answer(
+                id,
+                psm_research::illustrator::setup::SetupUserAnswer {
+                    choice: Some("Add Floor clearance".into()),
+                    text: None,
+                },
+            )
+            .unwrap();
+    let service = DimensionGuideService::new(s.h.app.store());
+    assert!(
+        service
+            .get(TYPE)
+            .unwrap()
+            .dimensions
+            .iter()
+            .all(|f| f.attribute_key != FLOOR)
+    );
+    let set_guide = service.set_get(TYPE, set).unwrap().guide;
+    assert_eq!(
+        d.dimension_id,
+        set_guide
+            .dimensions
+            .iter()
+            .find(|f| f.attribute_key == FLOOR)
+            .map(|f| f.id)
+    );
+    assert_eq!(s.h.model.requests().len(), 2);
+}
+#[test]
+fn va4a_c8c_pick_another_adds_nothing() {
+    let (s, id) = fixture();
+    run(&s, id, offered());
+    s.h.model
+        .reply(Stage::Setup, &format!("setup:{id}:2"), answer());
+    s.h.service
+        .setup_answer(
+            id,
+            psm_research::illustrator::setup::SetupUserAnswer {
+                choice: Some("Pick another measurement".into()),
+                text: None,
+            },
+        )
+        .unwrap();
+    assert!(
+        DimensionGuideService::new(s.h.app.store())
+            .get(TYPE)
+            .unwrap()
+            .dimensions
+            .iter()
+            .all(|f| f.attribute_key != FLOOR)
+    );
+    assert_eq!(
+        s.h.model.requests()[1].input["history"][1]["text"],
+        "Pick another measurement"
+    );
+}
+#[test]
+fn va4a_c9a_by_hand_stops_calls() {
+    let (s, id) = fixture();
+    run(&s, id, question());
+    let before = s.h.model.requests().len();
+    let d = s.h.service.setup_by_hand(id).unwrap();
+    assert_eq!(d.state, DraftState::Unplaced);
+    assert_eq!(
+        d.history.last().unwrap().kind,
+        psm_core::domain::dimension_guide::DraftTurnKind::ByHand
+    );
+    assert_eq!(s.h.model.requests().len(), before);
+}
+#[test]
+fn va4a_c10a_landed_wrong_revises_draft_only() {
+    let (s, _) = fixture();
+    let service = DimensionGuideService::new(s.h.app.store());
+    let leg = service
+        .get(TYPE)
+        .unwrap()
+        .dimensions
+        .into_iter()
+        .find(|d| d.attribute_key == LEG)
+        .unwrap()
+        .id;
+    let spec=serde_json::from_value(json!({"rule":"example","side":"bottom","placement":"across","ends":{"a":{"x":0.15,"y":0.7},"b":{"x":0.85,"y":0.7}}})).unwrap();
+    let before = service.line_set(s.front, leg, spec).unwrap();
+    let line = before
+        .lines
+        .iter()
+        .find(|l| l.dimension_id == leg && l.view_id == s.front)
+        .unwrap()
+        .clone();
+    let illustration:i64=s.h.query(|c| {c.execute("UPDATE items SET sku='TB-104' WHERE id=?1",[s.h.item_id]).unwrap();
+        c.execute("INSERT INTO illustrations(id,session_id,item_id,view_id,state,changed_at) VALUES (41,?1,?2,?3,'ready',1)",rusqlite::params![s.h.session_id,s.h.item_id,s.front]).unwrap();41});
+    let d =
+        s.h.service
+            .setup_fix_begin(s.front, None, leg, illustration, end(0.42, 0.61))
+            .unwrap();
+    assert_eq!(d.line_id, Some(line.id));
+    assert_eq!(d.kind, DraftKind::Single);
+    assert_eq!(
+        d.history[0].kind,
+        psm_core::domain::dimension_guide::DraftTurnKind::LandedWrong
+    );
+    assert_eq!(d.history[0].text, "landed wrong at (0.42, 0.61) on TB-104");
+    s.h.model
+        .reply(Stage::Setup, &format!("setup:{}:1", d.id), answer());
+    s.h.service.setup_finish(d.id).unwrap();
+    assert_eq!(
+        DimensionGuideService::new(s.h.app.store())
+            .get(TYPE)
+            .unwrap()
+            .lines
+            .iter()
+            .find(|l| l.id == line.id)
+            .unwrap(),
+        &line
+    );
 }
