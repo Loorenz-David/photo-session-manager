@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR40 — Where lines cross, the guide line is cut (changelog E24; book `08D` §24 rules 1–4)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-10, codex role run on Claude Opus 5.5: U1 `f9da6e43`, U2 `ebce8957`; 35 rows → engine cr40_ 18, research cr40_ 7, window cr40 10; closing gate green: Rust suite in three per-crate runs (testkit suite 2313, research engine 697, illustrate engine 136, …, 0 failed), clippy, fmt, typecheck, `npm test` 2107)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/CR39_beside_the_part.md`: APPROVED on branch `feature/settings-kit`.)
@@ -311,3 +311,63 @@ On the work Mac, with its real data, on the owner's coffee tables.
 6. In a session, nothing about crossings is shown or asked.
 
 ## Review log
+
+### 2026-12-10 — implement r1 (implementer, Claude Opus 5.5 in the codex role)
+**Built.** U1 (`f9da6e43`): engine `cross.rs` with the §4.35 names verbatim (`CROSSING_CLEARANCE` 2.0, `MIN_PIECE` 4.0,
+`MIN_CROSSING_SIN` 0.17, `SAME_LENGTH` 1.0, `Seg`, `NumberBox`, `Extension`, `LineStrokes`, `CrossingKind`, `Crossing`,
+`Strokes`, `strokes`): XG1 strokes computed with `line_svg`'s own formulas (so a drawing without a crossing is byte for
+byte as before), XG2 crossings on whole strokes (same id never; `|sin θ|` ≥ 0.17; shared guide by the dimension line's
+ends within `tick` and `|cos θ|` < 0.17; number box closed), XG3 cuts (longer extension, later line within 1 px; an
+extension always yields to a dimension segment, tick or number; `DimensionDimension` cut `None`), XG4 pieces (`H/|sin θ|`
+around the crossing, the number box grown by 2·lw, clipped, merged, pieces < 4·lw dropped except the one reaching `t = L`).
+`line_svg` draws each extension's `pieces` (one path per piece); nothing else in it changed. `place::LAYOUT_VERSION` = 3,
+`layout_outdated(version, _)` = `version < 3`; `redraw_shape` untouched. U2 (`ebce8957`): `cross::pairs` + `LinePair`
+(XG7: first = cut more often, tie by first index; side only for Outside + Straight, other side at the lowest row no other
+labelled Outside line holds, an `extent`/`Rule` line placed again there, `total(S') < total(S) − tick`);
+`Composed.crossings` from `compose_view`; `setup::Crossing`, `TryResult.crossings` (names = that result's `TryLine`
+names), `ResearchService::example_crossings` (ready example only; pairs over `published_drawn` on the example's alpha
+mask; names as `lines_on_example`); `IllustratorApi::example_crossings` + `api_impl.rs`; `CrossingDto`,
+`TryResultDto.crossings`, `view_example_crossings` in both command lists; `BlockingFinish` answers `Ok(vec![])`;
+bindings regenerated; window `viewExampleCrossings`, `type Crossing = CrossingDto`, READ in `readGuard.ts`,
+`qk.viewCrossings` / `reads.viewCrossings`, `words.ts` `crossingSide` / `exampleCrossingNote` / `tryCrossingNote`
+(+ `CROSSINGS_NOTE`), the Views page's note (view shown, not Try on, example ready), `TryOnPanel.tsx` `crossingRows` and
+its note above the results grid; guide 02/03/04.
+
+**Assumptions (smallest option, book `08D` §24 and XG).**
+1. *Research fixture.* `clear_white` fills closed white into the silhouette, so the plan's `table_rgb()` (top, legs and
+   shelf enclose the space between the legs) gives no gap opening and the backstop refuses it (IoU 0.37: "The drawing's
+   shape differs from the photo"). The research table has a one-pixel notch in the shelf at `x = 200`, opening that space
+   to the background as a real drawing's is; the `FakeCutout` mask is the same image, so the check passes with the plan's
+   own answer (`check:1` → `sideboard_front`). No row's geometry passes through `x = 200` on the shelf; every expected
+   outcome is the plan's. The example drawing (C7(b), (c)) uses `table()` exactly (no notch; it is read by its alpha).
+2. *C2(a) order.* The row names the two crossings without an order; the test asserts XG2 (f)'s order (E's stroke order:
+   p's right extension at `(200, 283)` cut `Some(0)` first, then q's left extension at `(150, 283)` cut `Some(1)`).
+3. *XG7 (b).* "Drawn Outside line" = placed, with a label, Outside (the lines `stacked_rows` stacks). All of `first`'s
+   segments are laid out at `r'` (no `total: true` segment is drawn since E19). Without a mask (`pairs(…, None)`) a rule
+   `extent` line keeps its ends (`lines::place` needs a mask).
+4. *XG8 (a).* `compose_view` reads the mask as `compose` does: `Mask::from_alpha(&cleared.drawing)`, its bbox as the
+   outline (an empty mask: `PxBox` 0, as `compose`).
+5. *`example_crossings`.* A view that is not in the guide is `NotFound` (as `lines_on_example`); a ready example whose
+   file is gone or whose mask is empty answers `Ok([])`. A pair whose id is not one of the view's lines is left out.
+6. *`CrossingDto.side`.* The `Side`'s serde word (`"top"`, `"bottom"`, `"left"`, `"right"`).
+7. *Notes' look.* Both notes reuse the existing `sk-views-banner` class (no new CSS); one `<p>` per pair or row.
+8. *`crossingRows`.* A result that lists the same unordered pair twice counts once; the side is kept only when every
+   holding result names the chosen `first` and the same non-null side.
+9. *Window test types.* `services/viewSetup.ts` keeps `type Crossing = CrossingDto` (§4.35, the union with the
+   deserialize shape); the test file types its fixtures as the command's answer (`CrossingDto_Serialize`).
+
+**Deviations.** None from a criterion's outcome. Declared test changes, as the plan lists: `cr37_c7a` (`2` →
+`place::LAYOUT_VERSION`); `cr37_c7c` (its fixture's `layout_version=1` → `place::LAYOUT_VERSION`, **and** its assertion
+`layout(&s) == 1` → `place::LAYOUT_VERSION`, which the fixture change forces: the test still means "a settled drawing at
+the current version is not recomposed"); `va5b_try_on.test.tsx` `result` gains `crossings: []`; `va3b_mocks.ts`
+`viewSetup()` gains `viewExampleCrossings` resolving `[]`; `BlockingFinish` gains `example_crossings`;
+`cr39_beside_the_part.rs` `ready_example` made `pub(crate)` (reused). No other existing test changed; no existing
+assertion on a stroke, pixel or SVG path changed. `cross::pairs` was written in U1's `cross.rs` (its C6 tests in U2).
+
+**Observations.** The red baseline was not captured (production code was written before its tests); every row's test
+asserts the exact plan outcome and was green at first run except the research fixture (assumption 1). The three
+Vision cut-out tests (`ic4_c4c`, `ic4_c4d`, `id1_c2b`) passed on this Mac. Full Rust suite split per crate (§4A, one
+command under 10 min each): core/infra/integrations/illustrate/research-tool 1:56; research + desktop 4:09; testkit
+6:47. CR32's plan check: no new statement. `qk.viewCrossings` sits under `['view', 'lines', viewId]`, so the page's
+existing line invalidations refetch it (C8(e)).
+
