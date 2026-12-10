@@ -154,7 +154,7 @@ va4a_setup_call.rs`; `docs/guide/{02_architecture.md, 03_rules_and_principles.md
 | VA4a·C9(a) | by hand | a `question` draft; `setup_by_hand` | `unplaced`; history ends `{kind: by_hand}`; no call | SC.4, VA-D11 ("Set it by hand instead") |
 | VA4a·C10(a) | landed wrong | Leg gap confirmed (an `example` line); `setup_fix(Front, None, leg_gap, <illustration 41 of TB-104>, {x: 0.42, y: 0.61})` | a draft with `line_id` = Leg gap's line, its ends and kind; history `[{kind: landed_wrong, text: "landed wrong at (0.42, 0.61) on TB-104"}]`; one call whose history holds it; Leg gap's guide line unchanged | SC.5, VA-D15 ("tells the setup agent where it landed wrong") |
 | VA4a·C11(a) | the M-VA1 line | (i) confirm C4(a)'s draft unchanged; (ii) change its placement to `outside`, then confirm; (iii) confirm a by-hand draft | logs `view_setup.confirmed view=<id> line=<id> rule=gap proposed=true changed=false`; `… proposed=true changed=true`; `… proposed=false changed=false` | §4.7, M-VA1 |
-| VA4a·C11(b) | commands | the app without an illustrator | the §4.6 VA4a commands answer `research_unavailable` | HD5, §4.6 |
+| VA4a·C11(b) | commands | the app without an illustrator | the §4.6 VA4a commands answer `research_unavailable`, except `assistant_status`, which answers `{available: false, reason: 'no_research'}` (C2(a)(i), master plan v6) | HD5, §4.6 |
 | VA4a·C11(c) | the ask command returns at once | `view_setup_ask` with a fake whose `finish` blocks | returns the draft `thinking`; `GuideDraftsChanged` emitted after `finish` | SC.1, §4.6 |
 | VA4a·C11(d) | the window's classes | `cr30_read_guard.test.ts` | green with `viewAssistantStatus` (READ) and the four actions (ACTION) | §3 Read guard |
 

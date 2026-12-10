@@ -218,7 +218,7 @@ SQL in `crates/infra/src/sqlite/guide.rs` (drafts, examples). Example drawings a
 | `view_setup_fix(view_id, set_id, dimension_id, illustration_id, at: EndDto) -> LineDraftDto` | `viewSetupFix` · ACTION | VA4a |
 | `view_try_candidates(view_id, set_id) -> Vec<TryCandidateDto>` | `viewTryCandidates` · READ · `qk.viewTryCandidates(viewId, setId)` | VA5a |
 | `view_try_on(view_id, set_id, illustration_ids) -> Vec<TryResultDto>` | `viewTryOn` · ACTION (paid) | VA5a |
-Every command answers `research_unavailable` when the app has no illustrator (HD5, as the guide commands do: the
+Every command except `assistant_status` (AV: it answers `{available: false, reason: 'no_research'}`, a status, never a refusal; v6) answers `research_unavailable` when the app has no illustrator (HD5, as the guide commands do: the
 `id2_c29c_…` list in `apps/desktop/src-tauri/src/lib.rs` gains them). Commands are registered in `lib.rs`'s
 `collect_commands!`; bindings regenerated (`cargo test -p psm-desktop export_bindings`). `viewSetup.ts` also exports
 `onGuideExampleChanged` and `onGuideDraftsChanged` (class EVENT, as `onIllustrationsChanged`). The window's bridge
@@ -709,3 +709,8 @@ test; its first live answers come from the VA4b try-out (logged, `view_setup.ask
   set, view) is not tracked at all: the header keeps its status, no `Not saved`, no Retry (note 4). "Editing off" under
   As published (note 6) stays as built: the card and ⌫ still edit and the picture is made again; the owner can say "no
   editing while As published is on" (VA3b narrative). Notes 1, 3, 4, 5 → VA4b "Carried from VA3b"; note 7 none.
+- **v6 (2026-12-10, orchestrator, VA4a implement r1 BLOCKED).** §4.6 vs AV: `assistant_status` is the one VA4a command
+  that answers when the app has no illustrator: `{available: false, reason: 'no_research'}` (the page must say why the
+  Assistant is off, VA-D17); every other VA4a command still answers `research_unavailable` (C11(b) covers those). The
+  three `psm-illustrate` Vision tests that failed to load the ANE model in the closing suite are environmental (no
+  Vision code changed); the reviewer re-runs them once and records the result.
