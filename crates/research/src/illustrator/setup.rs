@@ -121,16 +121,29 @@ pub struct AssistantStatus {
     pub reason: Option<String>,
 }
 
-pub fn asked_line(draft: &LineDraft) -> String {
+/// §4.7: the log line of one finished setup turn; `calls` is the number of calls the turn sent (0 when it ended
+/// before any call: no ready example, a refusal before sending).
+pub fn asked_line(draft: &LineDraft, calls: usize) -> String {
     let state = match draft.state {
         DraftState::Proposed => "proposed",
         DraftState::Question => "question",
         _ => "unplaced",
     };
     format!(
-        "view_setup.asked draft={} state={} calls=1",
-        draft.id, state
+        "view_setup.asked draft={} state={} calls={}",
+        draft.id, state, calls
     )
+}
+
+/// SC.2: a turn's number in its unit key `setup:<draft>:<turn>`: the assistant's earlier replies on the draft + 1, so
+/// an answer, a fix and asking again after "by hand" each start a new number.
+fn turn_number(draft: &LineDraft) -> usize {
+    draft
+        .history
+        .iter()
+        .filter(|h| matches!(h.kind, DraftTurnKind::Proposal | DraftTurnKind::Question))
+        .count()
+        + 1
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1488,16 +1501,7 @@ impl ResearchService {
             let config = ResearchConfig::from_settings(&self.settings(), &ShopFacts::default())
                 .with_illustrator(self.illustrator_settings());
             let model = config.stage(Stage::Setup);
-            let unit = format!(
-                "setup:{}:{}",
-                draft_id,
-                draft
-                    .history
-                    .iter()
-                    .filter(|h| h.kind == DraftTurnKind::Answer)
-                    .count()
-                    + 1
-            );
+            let unit = format!("setup:{}:{}", draft_id, turn_number(&draft));
             let called = self.gateway.call(run_id, Stage::Setup, &unit, CallRequest::Model(ModelRequest {
                 stage: Stage::Setup, unit_key: unit.clone(), model: model.model, effort: model.effort,
                 language: config.language, instructions: "Identify the drawn measurement line. Give one proposal, one question, or say you cannot tell. Use only the supplied fields and answer the strict schema.".into(),
@@ -1540,7 +1544,12 @@ impl ResearchService {
             }
             Err(error) => self.setup_failed(draft, reason_text(&error))?,
         };
+        let mut sent = 0;
         self.store.research_transaction(|tx| {
+            sent = store::calls(tx.conn(), Some(run_id))?
+                .iter()
+                .filter(|call| call.state != "not_sent")
+                .count();
             store::set_run_state(
                 tx.conn(),
                 run_id,
@@ -1549,7 +1558,7 @@ impl ResearchService {
                 Some(self.clock.now_ms()),
             )
         })?;
-        tracing::info!(target: super::LOG, "{}", asked_line(&result));
+        tracing::info!(target: super::LOG, "{}", asked_line(&result, sent));
         Ok(result)
     }
 
@@ -1627,6 +1636,12 @@ impl ResearchService {
             .store
             .guide_draft_get(draft_id)?
             .ok_or_else(|| Error::NotFound("draft".into()))?;
+        // SC.6: a turn in flight would write its answer over the owner's choice; by hand waits for it.
+        if draft.state == DraftState::Thinking {
+            return Err(Error::InvalidValue(
+                "this line is not waiting for the assistant".into(),
+            ));
+        }
         draft.state = DraftState::Unplaced;
         draft.question = None;
         draft.reason = None;

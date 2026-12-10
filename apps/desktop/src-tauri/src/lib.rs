@@ -6966,20 +6966,25 @@ mod va3a_command_tests {
             .iter()
             .filter(|e| matches!(e, AppEvent::GuideDraftsChanged { view_id: 3 }))
             .count();
-        assert_eq!(before, 1);
+        // At least one (a finished turn tells the window more than once; master plan settings v7).
+        assert!(before >= 1);
         release.send(()).unwrap();
+        let count = || {
+            events
+                .0
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|e| matches!(e, AppEvent::GuideDraftsChanged { view_id: 3 }))
+                .count()
+        };
+        // The command tells the window after the turn finished: wait for the event, not for the turn.
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-        while !*fake.finished.lock().unwrap() && std::time::Instant::now() < deadline {
+        while count() <= before && std::time::Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
-        let after = events
-            .0
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|e| matches!(e, AppEvent::GuideDraftsChanged { view_id: 3 }))
-            .count();
-        assert_eq!(after, 2);
+        assert!(*fake.finished.lock().unwrap());
+        assert!(count() > before);
     }
 
     #[test]

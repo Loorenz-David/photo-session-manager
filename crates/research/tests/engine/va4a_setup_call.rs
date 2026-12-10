@@ -339,7 +339,7 @@ fn va4a_c4a_proposal_writes_draft() {
     let (s, id) = fixture();
     let d = run(&s, id, answer());
     assert_eq!(
-        psm_research::illustrator::setup::asked_line(&d),
+        psm_research::illustrator::setup::asked_line(&d, 1),
         format!("view_setup.asked draft={id} state=proposed calls=1")
     );
     assert_eq!(d.state, DraftState::Proposed);
@@ -529,7 +529,8 @@ fn va4a_c6a_snap_table() {
 fn va4a_c6b_answer_ends_snap() {
     let (s, id) = fixture();
     let mut a = answer();
-    a["ends"]["a"]["x"] = json!(264.0 / 1352.0);
+    // 4 px inside the block's left edge in the sent frame (margin 164): the stored end is the edge itself.
+    a["ends"]["a"]["x"] = json!((164.0 + 104.0) / 1352.0);
     let d = run(&s, id, a);
     assert!((d.a.x - 100.0 / 1024.0).abs() < 1e-6);
 }
@@ -765,5 +766,135 @@ fn va4a_c10a_landed_wrong_revises_draft_only() {
             .find(|l| l.id == line.id)
             .unwrap(),
         &line
+    );
+}
+
+// ── VA4b, carried from the VA4a review (plan VA4b "Carried from VA4a review", master plan settings v7) ──
+
+/// The app's log lines written on this thread while `work` runs.
+fn logged(work: impl FnOnce()) -> String {
+    #[derive(Clone, Default)]
+    struct Lines(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+    impl std::io::Write for Lines {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    psm_testkit::logs::keep_log_sites_interested();
+    let lines = Lines::default();
+    let writer = lines.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_ansi(false)
+        .with_max_level(tracing::Level::TRACE)
+        .with_writer(move || writer.clone())
+        .finish();
+    tracing::subscriber::with_default(subscriber, work);
+    String::from_utf8(lines.0.lock().unwrap().clone()).unwrap()
+}
+
+#[test]
+fn va4b_carried_va4a_1_a_line_left_thinking_by_a_quit_is_unplaced_at_the_next_start() {
+    let (mut s, id) = fixture();
+    assert_eq!(
+        s.h.service.setup_begin(id).unwrap().state,
+        DraftState::Thinking
+    );
+    s.h.restart();
+    let d = DimensionGuideService::new(s.h.app.store())
+        .drafts(s.front, None)
+        .unwrap()
+        .into_iter()
+        .find(|d| d.id == id)
+        .unwrap();
+    assert_eq!(d.state, DraftState::Unplaced);
+    assert_eq!(
+        d.reason.as_deref(),
+        Some("The app closed while the assistant was reading this line.")
+    );
+    // It can be asked again.
+    assert_eq!(
+        s.h.service.setup_begin(id).unwrap().state,
+        DraftState::Thinking
+    );
+}
+
+#[test]
+fn va4b_carried_va4a_2_by_hand_is_refused_while_the_assistant_reads_the_line() {
+    let (s, id) = fixture();
+    s.h.service.setup_begin(id).unwrap();
+    let refused = s.h.service.setup_by_hand(id).unwrap_err();
+    assert!(
+        matches!(&refused, psm_core::Error::InvalidValue(text) if text == "this line is not waiting for the assistant"),
+        "{refused:?}"
+    );
+    let d = DimensionGuideService::new(s.h.app.store())
+        .drafts(s.front, None)
+        .unwrap()
+        .into_iter()
+        .find(|d| d.id == id)
+        .unwrap();
+    assert_eq!(d.state, DraftState::Thinking);
+    assert!(d.history.is_empty());
+}
+
+#[test]
+fn va4b_carried_va4a_3_asking_again_after_by_hand_is_a_new_turn_number() {
+    let (s, id) = fixture();
+    run(&s, id, question());
+    s.h.service.setup_by_hand(id).unwrap();
+    s.h.model
+        .reply(Stage::Setup, &format!("setup:{id}:2"), answer());
+    s.h.service.setup_begin(id).unwrap();
+    let d = s.h.service.setup_finish(id).unwrap();
+    assert_eq!(d.state, DraftState::Proposed);
+    let units: Vec<String> = s.h.query(|c| {
+        c.prepare("SELECT unit_key FROM research_calls WHERE stage='setup' ORDER BY id")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    });
+    assert_eq!(
+        units,
+        vec![format!("setup:{id}:1"), format!("setup:{id}:2")]
+    );
+}
+
+#[test]
+fn va4b_carried_va4a_4_the_asked_line_counts_a_call_only_when_one_was_sent() {
+    // A turn that sends its call.
+    let (s, id) = fixture();
+    let text = logged(|| {
+        run(&s, id, answer());
+    });
+    assert!(
+        text.contains(&format!(
+            "view_setup.asked draft={id} state=proposed calls=1"
+        )),
+        "{text}"
+    );
+
+    // A turn that ends before any call: the view's example drawing went away after the line was taken.
+    let (s, id) = fixture();
+    let text = logged(|| {
+        s.h.service.setup_begin(id).unwrap();
+        s.h.query(|c| {
+            c.execute("DELETE FROM dimension_view_examples", [])
+                .unwrap()
+        });
+        let d = s.h.service.setup_finish(id).unwrap();
+        assert_eq!(d.state, DraftState::Unplaced);
+    });
+    assert!(s.h.model.requests().is_empty());
+    assert!(
+        text.contains(&format!(
+            "view_setup.asked draft={id} state=unplaced calls=0"
+        )),
+        "{text}"
     );
 }

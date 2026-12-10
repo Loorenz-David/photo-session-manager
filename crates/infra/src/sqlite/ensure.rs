@@ -232,6 +232,13 @@ pub fn ensure_view_setup_tables(conn: &Connection) -> rusqlite::Result<()> {
         )?;
     }
     conn.execute("UPDATE dimension_view_examples SET state='failed', reason='interrupted' WHERE state='generating'", [])?;
+    // H4: a line the assistant was reading when the app closed has no turn in flight any more; it is set up by hand
+    // or asked again (a draft never stays `thinking` across a start).
+    conn.execute(
+        "UPDATE dimension_line_drafts SET state='unplaced', \
+         reason='The app closed while the assistant was reading this line.' WHERE state='thinking'",
+        [],
+    )?;
     Ok(())
 }
 

@@ -1789,6 +1789,12 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   "Assistant is off · <reason>. Everything still works by hand." **Unavailable (VA-D17):** no line is asked (by hand
   as VA3b), the canvas hint says why, "Redraw example" and "Make the example drawing" are disabled with the reason
   as their title (free drawings stay on offer).
+  **Backend rules the page relies on (VA4b, carried from the VA4a review):** a draft never stays `thinking` across a
+  start (`ensure_view_setup_tables` turns it `unplaced` with the reason "The app closed while the assistant was
+  reading this line."); `setup_by_hand` on a `thinking` draft is refused (`this line is not waiting for the
+  assistant`), which is why the card offers nothing while a line is read; a turn's unit key `setup:<draft>:<turn>`
+  numbers turns by the assistant's earlier replies + 1 (an answer, and asking again after "by hand", are new
+  numbers); `GuideDraftsChanged` arrives more than once per finished turn (never count on exactly one).
   **The Assistant** is mounted once per window: `App.tsx` `withConversations` wraps each route in `AssistantProvider`
   and renders `<Assistant />` (fixed bottom right, z-index 40: above pages, below dialogs and toasts; the Toaster's
   `offset` keeps toasts above its circle). It renders nothing until a page registers with
