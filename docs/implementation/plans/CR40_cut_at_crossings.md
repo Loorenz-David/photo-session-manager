@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR40 — Where lines cross, the guide line is cut (changelog E24; book `08D` §24 rules 1–4)
 
-**Tracker:** IMPLEMENTED (2026-12-10, codex role run on Claude Opus 5.5: U1 `f9da6e43`, U2 `ebce8957`; 35 rows → engine cr40_ 18, research cr40_ 7, window cr40 10; closing gate green: Rust suite in three per-crate runs (testkit suite 2313, research engine 697, illustrate engine 136, …, 0 failed), clippy, fmt, typecheck, `npm test` 2107)
+**Tracker:** APPROVED (2026-12-10, opus: review r1 APPROVED_WITH_NOTES; perimeter = the handoff's declared paths across `f9da6e43`, `ebce8957`, no extra or missing path; Review-mode commands all green (illustrate engine cr40_ 18, research engine cr40_/cr37_ 32, UI cr40 10); all 35 rows have a boundary test that fails on a wrong outcome; Review-mode reading checks hold; implementer's full-suite stamp stands; H1–H8 hold; 3 notes in `backlog_corrections/CR40_cut_at_crossings.md`.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/CR39_beside_the_part.md`: APPROVED on branch `feature/settings-kit`.)
@@ -371,3 +371,62 @@ command under 10 min each): core/infra/integrations/illustrate/research-tool 1:5
 6:47. CR32's plan check: no new statement. `qk.viewCrossings` sits under `['view', 'lines', viewId]`, so the page's
 existing line invalidations refetch it (C8(e)).
 
+
+### 2026-12-10 — review r1 (opus): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `f9da6e43` (U1) and `ebce8957` (U2) are in `git log`; no code path changed
+after `ebce8957` (HEAD `92dd7940` adds only the prompt, handoff and Tracker/Review log).
+**Perimeter.** `git diff --stat f9da6e43^ ebce8957` lists 29 paths. They equal the handoff's declared files exactly,
+including the declared test changes (`cr37_nothing_to_draw.rs`, `cr39_beside_the_part.rs` `ready_example` →
+`pub(crate)`, `va3b_mocks.ts`, `va5b_try_on.test.tsx`, `BlockingFinish`). `cr37_c7c`'s assertion `1` →
+`LAYOUT_VERSION` is forced by its declared fixture change and keeps the test's meaning.
+**Checks (Review mode, once each).** `cargo test -p psm-illustrate --test engine -- cr40_` 18 ok;
+`cargo test -p psm-research --test engine -- cr40_ cr37_` 32 ok; `npx vitest run …/cr40_crossings.test.tsx` 10 ok.
+The implementer's full-suite stamp (three per-crate runs, clippy, fmt, typecheck, `npm test` 2107) stands.
+**Verified correct (by reading).**
+- XG1: `extension_wholes` repeats the formulas `line_svg` used before CR40 (drawn start `+0.25·tick` only without a mask,
+  end `+0.4·tick`, `len.max(1)`). The dimension gap, ticks and number box (`label_at`, swapped past 45°) follow XG1
+  (c)–(e). `laid_out` uses `stacked_rows` and the same `drawn_layout` call as `line_svg`.
+- XG5: the only change in `line_svg` is that the extension loop draws `strokes.lines[i].extensions[*].pieces`. The
+  colour, width and `path` call are unchanged, and the dimension, ticks, number and highlight code is untouched. With no
+  crossing, `pieces == [whole]`, so the output is byte for byte as before (Invariant XG5).
+- XG2: the same `spec.id` is skipped. `segments_cross` uses closed segments, treats parallel lines as no crossing and
+  requires `|sin θ| ≥ 0.17`. `shared_guide` uses the dimension line's ends `a`/`b`, point-to-segment distance `≤ tick`
+  and `|cos θ| < 0.17`, and covers only dimension segments and ticks (not the number). The number box is closed. The
+  order follows XG2 (f): E of `i`, then E of `j`, then dimension against dimension.
+- XG3: only extensions ever collect removed stretches; `DimensionDimension` is cut `None` (Invariant XG3). Crossings
+  are found on `whole` before any cut. On a tie within `SAME_LENGTH`, `j` (the later line) is cut.
+- XG4: `H = (0.5 + 2.0)·lw`; a segment crossing removes `H/|sin θ|` on each side; a number removes the box stretch
+  grown by `2·lw`. Stretches are clipped to `[0, L]` and merged when they overlap or touch. Pieces under `4·lw` are
+  dropped, except the one ending at `L`.
+- XG6: `LAYOUT_VERSION = 3`, `layout_outdated = version < 3`; `actions.rs` (`redraw_shape` and its guards) is not in
+  the diff.
+- XG7: the pair key is unordered; `first` is the line cut more often, the earlier one on a tie; pairs are sorted by
+  `(first index, second index)`. A side is suggested only for an Outside + Straight line. `r'` is the lowest row on
+  the other side not held by another placed, labelled Outside line. An `extent`/`Rule` line is placed again on the
+  other side with `lines::place` when there is a mask. The side is given only when `there < now − tick`. Beside lines
+  use their landed `spec.side` (place.rs `land`).
+- XG8: `compose_view` computes the pairs on the cleared drawing's `from_alpha` mask and its bbox, as `compose` does.
+  `try_on` names the pairs from that result's `TryLine`s. `example_crossings` gives `[]` with no shot or no ready
+  example, otherwise uses `published_drawn(…, None)` on the example's alpha mask (what `example_render` draws), with
+  names from `lines_on_example`. Neither calls a provider, starts a run or writes anything (C7 asserts calls/runs). The
+  only readers of `Composed.crossings` are in `setup.rs` (`try_on`). No card, session DTO, event or phone read gains
+  crossings (the grep finds them only in `setup.rs`, `place.rs`, `api*.rs`, `view_setup.rs`, `lib.rs` (registration
+  and `BlockingFinish`), bindings and the two Settings components).
+- XG9: the Views page note appears only when `view && !trying && ready && crossings.length > 0`. `qk.viewCrossings` is
+  `['view','lines',viewId,setId,'crossings']` (under the prefix that line changes invalidate, with `staleTime: 0`). The
+  call is listed as a READ in `readGuard.ts`, read only through `reads.viewCrossings`. `crossingRows` follows XG9 (c):
+  unordered key; names and order by majority with a tie going to the earliest; a side only when every holding result
+  gives the same non-null side with the chosen `first`; rows by `n` descending, then first appearance. The words match
+  §6 v26 (`piece` when `m` is 1).
+- No line's side or row is written anywhere for a crossing. H1–H8 hold: no external write, no new kind of pixel
+  processing beyond the illustrator's own vector layer, the logic lives in services and the command is thin.
+- Every row: the test sits at the row's boundary and asserts the row's exact outcome (exact crossing lists with
+  kind/lines/cut/at, exact pieces within `1e-3`, exact SVG paths, exact pixels, exact log count, exact `Crossing`, exact
+  paragraphs). None of them accepts several outcomes or asserts its own fixture.
+**Assumptions (implementer) assessed.** None contradicts book `08D` §24. (1) The research fixture's one-pixel shelf
+notch is a test-fixture change only; every row's expected outcome is the plan's. (2) C2(a)'s order is the order XG2 (f)
+gives. (3)–(9) are the smallest options consistent with XG7–XG9 and §4.35.
+**Notes** (`backlog_corrections/CR40_cut_at_crossings.md`): pairs computed on every composition but read only by Try
+on; a fixed 20 ms wait in one window absence check; the stale cross-references the orchestrator folds (book §16 rule 2,
+`master_plan_illustrator.md` §4.1, `master_plan_settings.md` EX/TO).
+**Mutation probes:** none (flow.md §4). No production or test file was touched by this review.
