@@ -9,7 +9,7 @@ implementer: fable
 ---
 # VA3b — Views by hand (book `08E` VA-D5, VA-D7–VA-D10, VA-D12, VA-D14, VA-D16, VA-D18, VA-D19, MC-VA1, MC-VA4, MC-VA6; §5 step 3, screens)
 
-**Tracker:** IMPLEMENTED (2026-12-10, claude fable, implement r1: 5 units + the carried backend fixes, 46 rows; 60 frontend and 6 Rust tests for this plan; closing gate green: 3985 Rust tests, 2047 frontend tests, build, clippy, fmt, typecheck; not yet tried in the real app)
+**Tracker:** APPROVED (2026-12-10, opus, review r1: APPROVED_WITH_NOTES — perimeter = the 63 declared paths (`e5ac0c4e^..2d5e0873`); review checks green (vitest settings + settings-kit + lib/query 65 files / 424 tests, typecheck), implementer's full gate stands; all 46 rows have a boundary test that fails on a wrong outcome; EX.6, UD.4/UD.5, LY, KT, H1–H8 read; 7 notes in `backlog_settings/VA3b_views_by_hand.md`; not yet tried in the real app)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -464,3 +464,40 @@ picker deleted with their declared tests and CSS, the carried VA2 items, the gui
 
 **Not done here.** The page was not opened in the real app: layout (LY), drawing with a real pointer on a real stage
 and a real paid example drawing are unchecked by this session. The manual try-out above is still to do.
+
+### 2026-12-10 — review r1 (opus) — APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; checkpoints `e5ac0c4e`, `f0e6691d`, `ede191e3`, `55b286c6`, `bffc57ff`, `8a105640`,
+close `2d5e0873` all in `git log` on `feature/settings-kit`.
+**Perimeter.** `git diff --stat e5ac0c4e^ 2d5e0873`: 63 paths, equal to the handoff's Created / Modified / Deleted
+lists (extra files disclosed as deviations 7–9; Rust changes are the plan's own "Carried from VA3a review").
+**Checks (Review mode, once).** `npx vitest run src/features/settings src/components/settings-kit src/lib/query` →
+65 files, 424 passed; `npm run typecheck` → exit 0. The implementer's full gate at `8a105640` stands (3985 Rust, 2047 UI,
+build, clippy, fmt); after it only one test file changed (`2d5e0873`), covered by the run above.
+**Verified correct.**
+- Every row C1(a)–C20(b) read against its production code and test: each test drives the page (`<SettingsPage />` or
+  `<ViewsPage />` under `<Assistant />`) over a stateful pretend Mac and asserts the row's exact calls / text / state;
+  each fails on a wrong outcome. Snap table re-derived by hand from SN.2–SN.3 (left/right/inner x edges, top, bottom,
+  underside, stretcher, floor, the tie to the smaller, exactly-at-radius, ⌥): all 16 expected points correct.
+- Deviations accepted: C11(b)'s parking `…LineSet` (the Mac really refuses a taken side and row: `line_place_taken`,
+  `crates/core/src/error.rs`), the swap and its undo end in the right rows; C10(a)'s in-stage point; C11(a)'s `data-dot`.
+- EX.6: `viewExampleMake` only through `makeExample`, called from New view's Create (no free source), a shot change to a
+  shot with no / a failed example, and `ViewCanvas`'s Make, Try again, Redraw. A refused Redraw keeps a ready drawing
+  (front and `example_begin`).
+- UD: every write of the page goes through `change` (inverse or `'clear'`); `inverseOfViews` matches UD.4's line, view
+  and draft rows (keys resolved at undo time, sums by member keys, set → `…SetRestore` / set commands only); clears on
+  view removal, paid actions, kept-drawing removal, scope change. Extra inverses (views order, draft add/edit) are
+  consistent with VA-D3.
+- Kit fixes: `AssistantProvider.update` compares parts (bounded renders, tested); Esc is a field's own and yields to a
+  page `layer` (tested; C16(c) passes with the card open).
+- LY by reading: side `clamp(290px, 26vw, 340px)`, main `flex: 1; min-width: 0`, the frame `min(100%, (100cqh − 36px)
+  × aspect, 960px | 1080px > 1.8:1)` in a `container-type: size` stage, header `flex-wrap: wrap`, list rows end 72 px.
+- Carried VA3a 1–5 and VA2 1, 2, 5: each done with its test; `view_line_move` is now a pass-through to
+  `IllustratorApi::line_move` (H8 better than before).
+- H1–H8 hold; no test calls OpenAI or Shopify; no secret touched. Guide files updated as the plan lists.
+- Assumptions 1–10: none contradicts 08E (relayed in the narrative).
+**Notes** (7, `backlog_settings/VA3b_views_by_hand.md`): the dialog's own shot button (KT.1); `va2_c11a` re-derived
+outside the declared list; C6(a) does not see the lines come back; a dropped change reads "Not saved" on another page;
+"↺" named by its glyph; As published still takes card / ⌫ edits; the drawer count stays the Original's in a set.
+**Lessons for plans.** A row's input point should lie inside the stubbed stage (C10(a)); a row that writes two lines
+onto each other's place must allow for `line_place_taken` (C11(b)); name the kit's attribute (`data-dot`) in rows; list
+tests of other milestones that a deletion re-derives.
