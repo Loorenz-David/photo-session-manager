@@ -377,5 +377,10 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
 - **VA5a_drawing_by_example:** built by Codex, APPROVED r1 (APPROVED_WITH_NOTES; six notes). Folded (v10): re-ask only
   when that line changes, card words, Try on names → VA5b. No zip (final zip after VA5b). Owner waits for the whole
   track before installing on the work Mac.
+- **VA5b_try_on_pieces:** built by Fable, APPROVED r1 (7a375482, APPROVED_WITH_NOTES; four small notes in
+  `backlog_settings/VA5b_try_on_pieces.md`). Carried VA5a fixes done (XC.4 re-ask per line, card words, names).
+- **Track complete (08E).** Zip `~/Desktop/Session Manager.zip` = build 7a375482 (VA1–VA5b; step 4 dyld workaround).
+  One try-out list and every choice: `narratives/settings_track_summary.md`. Owner installs on the work Mac after
+  trying it. Next: PR `feature/settings-kit` → main only when the owner asks; the owner merges.
 - Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
   before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.
