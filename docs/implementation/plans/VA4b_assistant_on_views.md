@@ -9,7 +9,7 @@ implementer: fable
 ---
 # VA4b — The assistant on Views (book `08E` VA-D4, VA-D10, VA-D11, VA-D17, MC-VA2, MC-VA5; §5 step 4, screens)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-10, claude fable, implement r1: 2 units, 17 rows + the 10 carried items; 19 new frontend tests and 4 new Rust tests for this plan; closing gate green: 4013 Rust tests, 2067 frontend tests, build, clippy, fmt, typecheck; not yet tried in the real app)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -187,3 +187,64 @@ On the work Mac, with its real data. **Paid:** each line the assistant reads is 
 6. Settings → AI spending: the assistant's cost is in today's total (no session listed for it).
 
 ## Review log
+
+### 2026-12-10 — implement r1 (claude fable)
+Handoff: `docs/implementation/handoffs/implementer/handoff_VA4b_assistant_on_views_implement_r1.md`. Checkpoints:
+U1 `1fe6c0e6`, U2 (with the four items carried from VA3b) `a5077750`, the six items carried from VA4a `f0f51642`.
+
+**Built.**
+- **U1.** With the assistant available, a drawn line (armed or not) is a draft asked at once (`viewDraftAdd`, then
+  `viewSetupAsk`); the undo stack is cleared. `LineCard` has one card per draft state (thinking, proposed with Accept,
+  question with choices / free answer / by hand, the add-field offer, can't tell). `ViewCanvas` draws the "?" badge
+  and dashes thinking and unplaced lines.
+- **U2.** The Views registration's `pending` (the drafts the assistant answered, each with its last turn's time),
+  `unavailable` from `viewAssistantStatus`; off: no asking, the canvas hint, the paid buttons disabled with the reason.
+  Guide files.
+- **Carried from VA3b:** kit `ShotChoice`; C6(a) sees the lines come back; a dropped change is not tracked (kit
+  `NOT_MADE`, both pages); the "↺" button is named `Bring back <line>`.
+- **Carried from VA4a (Rust):** `thinking` drafts become `unplaced` at store open; `setup_by_hand` refused while
+  thinking; the turn number; `view_setup.asked … calls=<0|1>`; C6(b) 4 px off the edge; C11(c) waits for the event.
+
+**Assumptions** (smallest option consistent with 08E; each is one sentence in the handoff).
+1. "Can't tell" (and a pending `unplaced`) = an `unplaced` draft whose last history turn is not `by_hand`; an
+   `unplaced` draft with no history, or set by hand, is the by-hand card and is not pending.
+2. A line the assistant is reading offers nothing in its card and cannot be deleted (SC.6; ⌫ does nothing on it).
+3. A drawn line with no measurement that the assistant reads or asks about is named `Line` in the list and the card
+   (`Pick measurement` stays the name of a line the owner is to pick for).
+4. A proposal's "Fine placement" holds the Side only (a draft stores no distance or number side), with one sentence
+   saying the rest can be set after Accept.
+5. Measures on a proposal changes the draft and does not confirm it (Accept does); on an unplaced line it confirms at
+   once, as VA3b.
+6. `Set it by hand instead` pushes nothing on the undo stack and does not clear it (UD.4 lists no inverse; no call).
+7. A refused `viewSetupAsk` shows the refusal as the page's alert and leaves the line to be set up by hand (undoable).
+8. The question card also has `Delete line`; the add-field offer keeps `Set it by hand instead`.
+9. `Try again` (a failed example) stays enabled while the assistant is off: AV lists Redraw, Make and Try on only.
+10. An answered `question` / `proposed` draft without a readable history is pending at its `created_at`.
+11. The turn number is the assistant's earlier replies on the draft + 1 (a turn that failed before a reply reuses its
+    number; each turn has its own run, so no key collides).
+12. A dropped change leaves the header on the save that was made (or the status before it); nothing names the dropped
+    edit.
+
+**Deviations.**
+1. **Rust changed** in a milestone whose Goal says "Not here: a Rust change" and whose closing gate lists only the
+   frontend commands: the plan's own "Carried from VA4a review" asks for it (as VA3b's did). The full gate of master
+   plan §8 was run, the Rust suite as `--no-run`, then `--workspace --exclude psm-testkit --no-fail-fast`, then
+   `-p psm-testkit --no-fail-fast` (the same test programs as `cargo test --workspace`, split so each command ends
+   inside the session's 10-minute command limit; `--no-fail-fast` is the VA4a reviewer's lesson).
+2. **C1(a)** the list's state dot is the kit's `data-dot="thinking"`; the canvas line carries `data-state="thinking"`
+   (both asserted). The row's title is `Line` (assumption 3).
+3. **VA3b tests:** the declared mock lives in the shared fixture (`va3b_fixture.tsx` `World.assistant`, default off
+   `no_research`; `va3b_mocks.ts` gains the VA4a commands). Besides `va3b_c12a`, three tests run with the assistant
+   on: `va3b_c16c` (it ends on the card's empty text), `va3b_c4c` ×2 (they click `Redraw example`, disabled when off).
+   No assertion of theirs changed. Re-derived by the carried items: `va3b_c6a` (+ lines back), `va3b_c18` (the button's
+   name), `va2_measurements` `va3b_carried_va2_1…` → `va4b_carried_va3b_3…` (now `Saved`, never `Not saved`, no Retry).
+4. **Files beyond the units' lists:** `kit.css` (dashes, the badge, the card's question styles), `ItemList.tsx`,
+   `useSaveStatus.ts`, `ShotChoice.tsx`, `index.ts` (kit), `NewViewDialog.tsx`, `MeasurementsPage.tsx`,
+   `docs/guide/05_working.md`, and the carried items' Rust files.
+5. `asked_line` takes the number of calls (its one caller and C4(a)'s test follow).
+
+**For the reviewer.** `--ai*` is used by the pill, the badge, the row and line dots/strokes of `proposed` / `question`
+and the "?" badge only; `--danger` by `unplaced`. The card never opens on `pending` (the registration only hands the
+list to the kit's Assistant, AS.5 unchanged). No ask while unavailable: `draw` asks only when `assistantOn()`.
+Not tried in the real app (the try-out is paid).
+
