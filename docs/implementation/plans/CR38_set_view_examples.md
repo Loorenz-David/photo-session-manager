@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR38 — A set's own view gets its example drawing (a defect; no book change)
 
-**Tracker:** IMPLEMENTED (2026-12-10, codex: U1 checkpoint `e96d83e8`; 20 row tests pass. Orchestrator: the closing suite's only failures outside the three known Vision ones were the sandbox refusing `/bin/ps`; rerun outside the sandbox `cr18_smooth_updates::` 19/19 and `lv2_phone_ws::` 10/10 pass, clippy clean; the unused import removed in the orchestrator's commit.)
+**Tracker:** APPROVED (2026-12-10, opus: review r1 APPROVED_WITH_NOTES; perimeter = the 14 declared paths (`e96d83e8`) + the orchestrator's unused-import line (`e2254659`); Review-mode commands all green (engine cr38_/va3a_ 54, core `services::dimension_guide` 0 matching, UI cr38 + va3b_new_view 8), `cargo fmt --check` clean; all 20 rows have a boundary test that fails on a wrong outcome; Review-mode reading checks hold; H1–H8 hold; 4 notes in `backlog_corrections/CR38_set_view_examples.md`.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/CR37_nothing_to_draw.md`: APPROVED on branch `feature/settings-kit`.)
@@ -231,3 +231,28 @@ On the work Mac, with its real data.
 ## Review log
 
 - **2026-12-10, implement r1 (codex, U1 checkpoint `e96d83e8`; blocked close):** Added the set-view home lookup, made every Settings guide read resolve through `view_guide`, selected example photos from the effective template (or Original plus set-added shots), enabled set-view free sources and Use, and gave the missing-photo refusal plain words in both Make and create. Wrote one boundary test per C1–C6 row and updated the guide. Assumptions: a set-added shot id is unique across rules; an Original view uses the first rule whose added-shot id matches; database errors other than unknown views propagate; the harness's Width dimension is named by its field key (`ill.width`) because it has no custom label. The source query keeps view ids outermost so SQLite uses `illustrations_view` (CR32 gate). Deviation: `view_setup.rs` had one unused `Store` import after the checkpoint; removed it in the working tree for the green lint stamp, but the explicit one-checkpoint rule prevents a second commit. The full suite's three known Vision failures recurred. Five `cr18_smooth_updates` process tests failed again because the sandbox refuses `/bin/ps -axww -o pid=,args=` (`operation not permitted: /bin/ps`); one phone socket timing test failed in the full suite and passed alone. No CR38 test failed. The handoff records the blocked command and the post-checkpoint line.
+- **2026-12-10, review r1 (opus): APPROVED_WITH_NOTES.** Gate: tracker IMPLEMENTED, checkpoint `e96d83e8` in `git log`.
+  Perimeter: `git show --stat e96d83e8` = the handoff's 14 declared paths exactly; `e2254659` (orchestrator) adds only
+  the unused `Store` import removal in `view_setup.rs`, the handoff and this plan. Review mode, once each:
+  `cargo test -p psm-research --test engine -- cr38_ va3a_` 54 passed; `cargo test -p psm-core --lib
+  services::dimension_guide` ok (0 matching; `view_guide` is tested by C5 at the research boundary, as Core mechanisms
+  says); `npx vitest run …/cr38_set_view_example.test.tsx …/va3b_new_view.test.tsx` 8 passed; `cargo fmt --all --
+  --check` clean on the final tree. The implementer's full-suite stamp stands (the orchestrator's rerun of the
+  sandbox-refused `cr18_smooth_updates::` and `lv2_phone_ws::` outside the sandbox, clippy clean). **Verified by
+  reading:** `view_guide` = VS1 (a)–(b) (home set for `None`, the view must be in the guide, else `NotFound("view")`);
+  `draft_guide`'s five callers renamed; `example_guide` is `view_guide`; no reader in `setup.rs` and no command in
+  `commands/view_setup.rs` calls `dimension_guide_owner(View, …)`, and the only `dimension_guide_views` reads left in
+  `setup.rs` are `example_sources`' two queries, which read both view tables (VS4 (a)–(b)); `view_draft_confirm` reads
+  its guide with `view_guide`; `example_photo` for an Original view on an Original shot takes the template's container
+  file under `<data>/templates/<template id>/` as before (`template_get(type_key)` is the same template the old join
+  found), a set's view takes `effective(template, Some(rule))`'s container (OP's own photo first), and an Original view
+  on a set-added shot takes that rule shot's file (VS2 (b)–(c)); a missing file fails in `example_finish`
+  (`image::open`), so C1(c)/(d) catch the wrong photo; the window matches the command's `message`
+  (`CommandError::from` = `error.to_string()`) and sets the alert inside the step after `at.moveTo`, so the move's
+  `leave()` cannot clear it (VS5). Every row C1–C6 has a test at its boundary that fails on the phase's wrong outcome.
+  H1–H8 hold (reads only; the command got thinner, H8). Assumptions (added-shot ids unique across rules; an unknown view
+  gets the no-photo refusal; the harness's Width label is its field key; the source query's shape for CR32) contradict
+  nothing in the book. **Notes** (4, `backlog_corrections/CR38_set_view_examples.md`): C5(d)'s set-guide assertion is
+  satisfied by its fixture line; C4(b)'s pieces share one drawing; unasserted sub-outcomes in C3(a), C2(b); a set's
+  view on a shot its set left out gets the "no photo yet" words. The prompt names `backlog.md`; this plan's
+  `backlog_corrections/` file was used, as for CR37.
