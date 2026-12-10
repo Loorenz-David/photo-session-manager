@@ -520,6 +520,8 @@ in either order.
    (rule lines placed on the silhouette, others at their `ends`; `none` lines not drawn), numbers from (1) through the
    same label code as a piece (`cm_label`, parts one number per entry, a sum from its members' sample values, a sum
    with a member without a sample → the sum's name); no call; a PNG path in the render cache (as `reference_render`).
+   Since CR40 its extension lines carry the crossing gaps (08D §24) and a note under the example names lines that cross
+   (master plan v26 XG).
 
 ### DR — Line drafts: the state object (VA-D11, VA-D12)
 1. A **draft** is a line that is not (yet) a guide line: `thinking`, `proposed`, `question` or `unplaced`. A guide line is
@@ -591,6 +593,8 @@ in either order.
    the view has no `example` line; `spots` lines unplaced, no spots call); a render of that drawing with the lines and the
    piece's own values (no file of the piece written); result `{illustration_id, path, lines: [{line_id, name, a, b,
    found}]}`. AV first: unavailable → refused with AV's reason before any call. Nothing written to `illustrations`.
+   Since CR40 each `TryResult` also carries `crossings` (the pairs that cross on that piece), summed into the "cross on n
+   of m pieces" note (master plan v26 XG).
 3. Marks (VA5b) live in the page's state only (VA-D15 "kept while the page is open").
 
 ## 6. Delegated choices decided once (each one sentence in a narrative's "Choices made for you")

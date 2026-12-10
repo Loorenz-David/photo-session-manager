@@ -133,7 +133,7 @@ of the drawing; `layout(&Ends, &LineSpec, outline: PxBox) -> LineLayout` = the d
 label anchor and `label_deg`), `spots.rs` (`SPOT_TOLERANCE_SHARE = 0.02`, `SpotMap`, `spot_names(&[LineSpec]) -> Vec<String>`,
 `accept(silhouette: &Mask, answers: &[SpotAnswer]) -> SpotMap`), `label.rs` (`cm_label(value: &str, unit_dmm: u32) ->
 Option<String>`), `layer.rs` (`LineStyle` constants, `DrawnLine {spec, placement, label: Option<String>, highlight:
-bool}`, `line_svg(width, height, margin, lines: &[DrawnLine], numbers: bool) -> String`, `FONT_REGULAR`, `FONT_MEDIUM`
+bool}`, `line_svg(width, height, margin, lines: &[DrawnLine], numbers: bool) -> String` (since CR40 it draws each line as pieces: an extension line is cut with a gap where it crosses another line, master plan v26 XG), `FONT_REGULAR`, `FONT_MEDIUM`
 = `include_bytes!` of `assets/fonts/Inter-{Regular,Medium}.ttf`), `compose.rs` (`ComposeOptions {numbers: bool,
 max_edge: u32 /*1600*/}`, `compose(drawing: &RgbaImage, lines: &[DrawnLine], opts) -> RgbaImage`), `encode.rs`
 (`MAX_COLOURS = 16`, `reduce_colours(&RgbaImage, max) -> RgbaImage`, `webp_lossless(&RgbaImage) -> Vec<u8>`),

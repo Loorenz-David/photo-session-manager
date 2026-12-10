@@ -396,6 +396,13 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
   call, fallback = the drawn side, middle fifth dead zone). Corrections v25; Codex U1–U2, then out of usage → Claude Opus
   U3; APPROVED r1 (eb854a1f, notes in `backlog_corrections/CR39_…`, main one: a Beside line switched off on a published
   session keeps its old extension-line start until redrawn).
-- Zip `~/Desktop/Session Manager.zip` = build eb854a1f7509 (settings track + CR37–CR39; step 4 dyld workaround).
+- **E24 / CR40 (2026-12-10, owner testing coffee tables):** 08D §24 where lines cross, the guide line is cut (plain gap,
+  no mark; the longer guide line is cut; the owner places lines, the app never moves them; Settings names crossings with a
+  suggested side, shooting never asks; LAYOUT_VERSION 3 recomposes unpublished drawings once, no call). Planned as master
+  plan v26 (XG); Codex out of usage → Opus built U1+U2; paused before review at the owner's request, resumed with RESUME=1;
+  APPROVED r1 (e43123e0, notes in `backlog_corrections/CR40_…`: crossings computed on every compose but read only by Try
+  on; one 20 ms absence wait in a window test). Stale cross-references folded (08D §16 rule 2, master_plan_illustrator
+  §4.1, master_plan_settings SV/TO).
+- Zip `~/Desktop/Session Manager.zip` = build e43123e07316 (settings track + CR37–CR40; step 4 dyld workaround).
 - Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
   before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.

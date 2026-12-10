@@ -395,6 +395,7 @@ The owner tried the built illustrator (PR #35, build 9f27a4a1) on sideboards and
    short **slash ticks** in the outline colour at both ends instead of arrowheads; the number **centred in a gap** of
    the line, mid warm grey, larger than today (about 3 % of the image's long side); vertical numbers read bottom to
    top. The highlight colour for a selected line, the label halo for aligned lines and the rows outward stay.
+   Where an extension line crosses another line, it is cut with a plain gap (§24, E24).
 3. **Style quality `low` by default** (evidence `dimension_illustrator_spike.md` §Cheaper style call: $0.020 against
    $0.075, half the time, the same judge findings). A saved `medium` from the old default becomes `low`; a quality the
    owner chose stays.
