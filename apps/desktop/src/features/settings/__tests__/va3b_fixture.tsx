@@ -82,12 +82,16 @@ export type World = {
   /** Where the engine places a measurement's rule line on the example (by dimension id); a line without `ends` and
    *  without an entry here has no place (`origin: none`). */
   placed: typeof PLACED;
+  /** AV: whether the assistant can run. The by-hand tests (VA3b) run with it off; VA4b's with it on (`ON`). */
+  assistant: { available: boolean; reason: string | null };
   next: number;
 };
+export const ON: World['assistant'] = { available: true, reason: null };
+export const OFF: World['assistant'] = { available: false, reason: 'no_research' };
 export let mac: World;
 
 export function world(partial: Partial<World> = {}): World {
-  return { guide: guide(), set: null, rules: [], examples: new Map([['3:1', example(3, 1)]]), sources: {}, drafts: [], placed: PLACED, next: 100, ...partial };
+  return { guide: guide(), set: null, rules: [], examples: new Map([['3:1', example(3, 1)]]), sources: {}, drafts: [], placed: PLACED, assistant: OFF, next: 100, ...partial };
 }
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 export const draft = (id: number, content: Partial<LineDraft> = {}): LineDraft => ({
@@ -252,6 +256,17 @@ export function install(state: World = world()): World {
     if (found.set_id !== null) mark(mac.set!, 'line', written.id, 'added');
     return { guide: answer(), set_view: found.set_id === null ? null : answerSet(), line_id: written.id };
   });
+  // VA4a's commands: a line asked or answered is read by the assistant (its answer comes later, by an event: a test
+  // changes `mac.drafts` and invalidates the drafts); by hand is at once.
+  const turn = (id: number, kind: string, text: string, state: string) => {
+    const found = mac.drafts.find(entry => entry.id === id)!;
+    Object.assign(found, { state, history: JSON.stringify([...(JSON.parse(found.history) as unknown[]), { kind, text, at: Date.now() }]) });
+    return found;
+  };
+  v.viewAssistantStatus.mockImplementation(async () => copy(mac.assistant));
+  v.viewSetupAsk.mockImplementation(async id => copy(Object.assign(mac.drafts.find(entry => entry.id === id)!, { state: 'thinking' })));
+  v.viewSetupAnswer.mockImplementation(async (id, answer) => copy(turn(id, 'answer', answer.choice ?? answer.text ?? '', 'thinking')));
+  v.viewSetupByHand.mockImplementation(async id => copy(Object.assign(turn(id, 'by_hand', '', 'unplaced'), { question: null })));
   v.viewLineMove.mockImplementation(async (viewId, setId, dimensionId, a, b) => {
     const target = setId === null ? mac.guide : mac.set!.guide;
     const found = target.lines.find(entry => entry.view_id === viewId && entry.dimension_id === dimensionId)!;

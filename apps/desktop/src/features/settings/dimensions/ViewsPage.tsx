@@ -3,7 +3,7 @@ import {
   DangerTextButton, Dialog, ItemList, Menu, PageHeader, QuietButton, QuietSelect, SaveStatus, Switch, UndoButton, useAssistantRegistration, useSaveStatus,
   useUndoStack, type ItemRow, type MenuItem,
 } from '@/components/settings-kit';
-import { freshRead, qk, reads, useWindowQuery, windowClient, writeAnswer } from '@/lib/query';
+import { freshRead, keptOrRead, qk, reads, useWindowQuery, windowClient, writeAnswer } from '@/lib/query';
 import {
   dimensionGuideDimensionAdd, dimensionGuideSetDimensionAdd, dimensionGuideLineRemove, dimensionGuideLineSet, dimensionGuideLineSumAdd, dimensionGuideReferenceRemove, dimensionGuideSetLeaveOut, dimensionGuideSetLineSet,
   dimensionGuideSetLineSumAdd, dimensionGuideSetRestore, dimensionGuideSetViewAdd, dimensionGuideSetViewUpdate, dimensionGuideViewAdd,
@@ -11,8 +11,8 @@ import {
 } from '@/services/dimensionGuide';
 import { illustrationUrl } from '@/services/illustrations';
 import {
-  viewExampleRender, viewDraftAdd, viewDraftConfirm, viewDraftRemove, viewDraftUpdate, viewExampleMake, viewExampleUse, viewLineMove, type Confirmed, type ExampleSource,
-  type LineDraft, type NewDraft, type ViewExample,
+  viewExampleRender, viewDraftAdd, viewDraftConfirm, viewDraftRemove, viewDraftUpdate, viewExampleMake, viewExampleUse, viewLineMove, viewSetupAnswer, viewSetupAsk,
+  viewSetupByHand, type Confirmed, type ExampleSource, type LineDraft, type NewDraft, type SetupAnswer, type ViewExample,
 } from '@/services/viewSetup';
 import { inverseOfViews, lineRef, specOf, sumOf, swapRows, type GuideCommands, type ViewsChange } from './guideUndo';
 import { LineCard, LineSubject } from './LineCard';
@@ -21,7 +21,7 @@ import type { Point } from './snap';
 import { NewViewDialog, type NewView } from './NewViewDialog';
 import { ShotSelect } from './ShotSelect';
 import { ViewCanvas, type Showing } from './ViewCanvas';
-import { MARK_WORDS, PLACE_IT, dimensionName, exampleReason, stateWords, type GuideView } from './words';
+import { LINE, MARK_WORDS, PLACE_IT, dimensionName, exampleReason, stateWords, type GuideView } from './words';
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : (error as { message?: string }).message ?? String(error);
@@ -70,14 +70,16 @@ export type Change = (label: string, step: Step) => void;
  * leave out, the Original's shot, bring back); the stage shows the view's example drawing with its lines
  * (`ViewCanvas`); the side panel lists the lines. A drag across the drawing is a new line: a draft until a measurement
  * is picked, or confirmed at once when "+ Add line" armed a measurement (VA-D10); the selected line's ends are moved
- * by their handles; ↑/↓ change the rows of two Outside lines on one side. The selected line's card is in the window's
- * Assistant (`LineCard`, AS); ⌫ / Delete removes the selected line, Esc lets go of the armed measurement, then of the
+ * by their handles; ↑/↓ change the rows of two Outside lines on one side. With the assistant on (AV), a drawn line is
+ * read by the setup agent (VA-D11, SC): it proposes (Accept, or change any part first), asks one question (a choice,
+ * the owner's words, or by hand) or cannot tell; its answers arrive by themselves. The selected line's card is in the
+ * window's Assistant (`LineCard`, AS); ⌫ / Delete removes the selected line, Esc lets go of the armed measurement, then of the
  * selection (VA-D18). "As published" shows the drawing as it will be published, with the numbers of the latest piece
  * (VA-D14). In a set (VA-D16) a banner counts the view's differences from the Original, rows carry their marks, the
  * Original lines the set leaves out are listed faded with "↺", and every change is the set's command. Always saved
  * (VA-D3): every change is a step of existing commands followed by the header's save status, with its inverse on the
- * page's undo stack (`guideUndo.ts`); a paid action, a confirmed removal and another item type, set or view clear the
- * stack (UD.5).
+ * page's undo stack (`guideUndo.ts`); a paid action (an example drawing, a turn of the assistant), a confirmed removal
+ * and another item type, set or view clear the stack (UD.5).
  * "+ New view" in the drawer opens the New view dialog here; the view shown stays behind it.
  */
 export function ViewsPage({ itemType, viewId, setId = null, newView = false, onNewViewOpened, onView, onSet, onOpenTemplates }: {
@@ -130,8 +132,10 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
   const draftsRead = useWindowQuery({ ...reads.viewDrafts(view?.id ?? 0, setId), enabled: view !== null, staleTime: 0 }).data;
   const fieldsRead = useWindowQuery({ ...reads.dimensionFields(), enabled: typed, staleTime: 0 });
   const fields = useMemo(() => fieldsRead.data ?? [], [fieldsRead.data]);
-  const lines = useMemo(() => (shown && view ? pageLines(shown, view.id, fields, onExample ?? [], draftsRead ?? [], setView?.marks) : []),
-    [shown, view, fields, onExample, draftsRead, setView]);
+  const lines = useMemo(() => (shown && view ? pageLines(shown, view.id, fields, onExample ?? [], draftsRead ?? [], setView?.marks) : [])
+    // §4.9: "Pick measurement" names a line the owner is to pick for; one the assistant reads or asks about is a "Line".
+    .map(line => (line.draft && line.state !== 'unplaced' && line.dimensionId === null && line.members.length === 0 ? { ...line, name: LINE } : line)),
+  [shown, view, fields, onExample, draftsRead, setView]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // VA-D10: the measurement the next drawn line is for; `replace`: the line exists and only gets its place (OE (4)).
   const [armed, setArmed] = useState<{ dimensionId: number; name: string; replace: boolean } | null>(null);
@@ -415,9 +419,36 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     const found = guide.lines.find(candidate => candidate.id === line.lineId);
     return found ? lineRef(guide, found) : null;
   };
+  /** A draft as the Mac answered it (asked, answered, set by hand) is the kept one. */
+  const showDraft = (next: LineDraft) => {
+    writeAnswer(qk.viewDrafts(next.view_id, setId), draftsOf(next.view_id).map(draft => (draft.id === next.id ? next : draft)));
+  };
+  /** The guide being edited, read again (a turn of the assistant added a measurement). */
+  const refreshGuide = async () => {
+    if (setId === null) show(await freshRead(reads.dimensionGuide(itemType)));
+    else showSet(await freshRead(reads.dimensionSet(itemType, setId)));
+  };
+  /** AV: whether the assistant can run now (the page's kept answer; read when the page has none yet). */
+  const assistantOn = async () => (await keptOrRead(reads.viewAssistant()).catch(() => null))?.available === true;
+  /**
+   * VA-D10, SC.1: a drawn line is given to the setup agent, which reads it (`thinking`) and answers by itself (the
+   * drafts are read again when it does). A turn is paid, so the undo stack is cleared (UD.5). A refused ask leaves the
+   * line to be set up by hand.
+   */
+  const ask = async (added: LineDraft): Promise<Outcome> => {
+    setSelectedId(draftKey(added.id));
+    try {
+      showDraft(await viewSetupAsk(added.id));
+      return 'clear';
+    } catch (cause) {
+      setError(message(cause));
+      return { kind: 'draft_added', id: added.id };
+    }
+  };
   /**
    * VA-D10: a line was dragged on the drawing. Armed for a line that has no place yet (OE (4)): that line gets these
-   * ends. Armed for a measurement: its line is written at once. Else it is a draft until a measurement is picked.
+   * ends. With the assistant on, any other line is a draft the assistant reads (`ask`). By hand (the assistant off):
+   * armed for a measurement, its line is written at once; else it is a draft until a measurement is picked.
    */
   const draw = (ends: Ends, horizontal: boolean) => {
     const target = armed;
@@ -438,6 +469,8 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
         if (!now.view) return null;
         const kind = isList(now.guide, target.dimensionId, fields) ? 'repeat' : 'single';
         const added = await commands.draftAdd(now.view.id, { a: ends.a, b: ends.b, kind, placement: 'outside', side, sum_of: [], dimension_id: target.dimensionId });
+        // VA-D10, §6: with the assistant on, an armed line is read too (its draft carries the measurement).
+        if (await assistantOn()) return ask(added);
         const answer = await confirmDraft(added.id, now.view.id);
         setSelectedId(lineKey(answer.line_id));
         const guide = commands.guide();
@@ -449,8 +482,44 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     change('Draw a line', async now => {
       if (!now.view) return null;
       const added = await commands.draftAdd(now.view.id, { a: ends.a, b: ends.b, kind: 'single', placement: 'outside', side, sum_of: [] });
+      if (await assistantOn()) return ask(added);
       setSelectedId(draftKey(added.id));
       return { kind: 'draft_added', id: added.id };
+    });
+  };
+  /** VA-D11: the assistant's proposal is accepted: its draft becomes the view's line (DR.4); undoable (UD.4). */
+  const accept = (line: PageLine) => {
+    const draft = line.draft;
+    if (!draft) return;
+    change('Accept a proposal', async now => {
+      if (!now.view) return null;
+      const answer = await confirmDraft(draft.id, now.view.id);
+      setSelectedId(lineKey(answer.line_id));
+      const guide = commands.guide();
+      const written = guide?.lines.find(candidate => candidate.id === answer.line_id);
+      return guide && written ? { kind: 'line_confirmed', line: lineRef(guide, written), draft: contentOf(draft) } : 'clear';
+    });
+  };
+  /** SC.4: the owner answers the assistant's question (a choice, or their own words): another turn, paid (UD.5). */
+  const answerQuestion = (line: PageLine, answer: SetupAnswer) => {
+    const draft = line.draft;
+    if (!draft) return;
+    change('Answer the assistant', async () => {
+      const added = Boolean(draft.add_field);
+      showDraft(await viewSetupAnswer(draft.id, answer));
+      // "Add <field>" made the shop field a measurement of this type: the guide is read again.
+      if (added) await refreshGuide();
+      return 'clear';
+    });
+  };
+  /** "Set it by hand instead": the question is dropped; the owner picks the measurement (no call). */
+  const byHand = (line: PageLine) => {
+    const draft = line.draft;
+    if (!draft) return;
+    change('Set a line by hand', async () => {
+      showDraft(await viewSetupByHand(draft.id));
+      // UD.4 lists no inverse for it: nothing is pushed, and the history stays (no call was made).
+      return null;
     });
   };
   /** VA-D11 ("Between by dragging ends"): one end of a line moved; a confirmed line's rule is chosen again (DR.5). */
@@ -530,11 +599,20 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     });
   };
   /** The side an Outside line is drawn on; it takes the first free row there. */
-  const setSide = (line: PageLine, side: Side) => setSpec(line, 'Change a line\'s side', (_spec, now) =>
-    ({ side, row: firstFree(takenRows(now, line, side)), number_side: undefined }));
+  const setSide = (line: PageLine, side: Side) => {
+    const draft = line.draft;
+    if (!draft) {
+      setSpec(line, 'Change a line\'s side', (_spec, now) => ({ side, row: firstFree(takenRows(now, line, side)), number_side: undefined }));
+      return;
+    }
+    change('Change a line\'s side', async () => {
+      await commands.draftUpdate(draft.id, { side });
+      return { kind: 'draft_updated', id: draft.id, before: { side: draft.side } };
+    });
+  };
   /**
    * VA-D11 "Measures" (DR.4): what a line measures. A draft gets the measurement (or the sum) and is confirmed at
-   * once; a confirmed line is revised through a draft of its place, confirmed at once (the Mac swaps the line). "Add
+   * once (a proposal is only changed: Accept confirms it); a confirmed line is revised through a draft of its place, confirmed at once (the Mac swaps the line). "Add
    * from shop" adds the field as a measurement first.
    */
   const measure = (line: PageLine, pick: { dimensionId?: number; sum?: number[]; addKey?: string }) => change('Pick what a line measures', async now => {
@@ -556,6 +634,11 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     const draft = line.draft;
     if (draft) {
       await commands.draftUpdate(draft.id, pick.sum ? { sum_of: pick.sum, kind } : { dimension_id: dimensionId, ...(kind !== draft.kind ? { kind } : {}) });
+      // VA-D11: a proposal changed by hand stays a proposal until Accept.
+      if (draft.state === 'proposed') {
+        return pick.addKey !== undefined ? 'clear'
+          : { kind: 'draft_updated', id: draft.id, before: pick.sum ? { sum_of: draft.sum_of, kind: draft.kind } : { dimension_id: draft.dimension_id, kind: draft.kind } };
+      }
       const ref = written(await confirmDraft(draft.id, now.view.id));
       return ref ? { kind: 'line_confirmed', line: ref, draft: contentOf(draft) } : 'clear';
     }
@@ -572,6 +655,8 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
   /** ⌫ / "Delete line": a draft is dropped; a line is removed (in a set: left out, or deleted when the set added it). */
   const removeLine = (line: PageLine) => {
     const draft = line.draft;
+    // SC.6: a line the assistant is reading stays until it answers.
+    if (draft && line.state === 'thinking') return;
     if (draft) {
       change('Delete a line', async now => {
         if (!now.view) return null;
@@ -651,7 +736,7 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     if (view) actions.push({ id: 'leave-out', label: 'Leave out of this set', run: () => remove(view) });
     for (const gone of setView?.left_out.views ?? []) actions.push({ id: `back-${gone.id}`, label: `Bring back ${gone.name}`, run: () => restoreView(gone.id, false) });
   }
-  // AS.2: the page's card in the window's Assistant: the selected line, by hand.
+  // AS.2: the page's card in the window's Assistant: the selected line.
   const cardOf = (id: string | null) => {
     const line = lines.find(candidate => candidate.id === id);
     if (!line || !shown) return null;
@@ -663,6 +748,9 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
         onSpec: patch => setSpec(line, 'Change a line\'s placement', () => patch),
         onSide: side => setSide(line, side),
         onDelete: () => removeLine(line),
+        onAccept: () => accept(line),
+        onAnswer: answer => answerQuestion(line, answer),
+        onByHand: () => byHand(line),
       }} />;
   };
   useAssistantRegistration('views', typed && view ? {

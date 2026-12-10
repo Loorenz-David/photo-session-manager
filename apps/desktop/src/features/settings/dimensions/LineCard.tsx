@@ -1,14 +1,15 @@
 import { useEffect, useId, useState } from 'react';
-import { DangerTextButton, Disclosure, FieldSelect, FormGrid, QuietButton, Segmented } from '@/components/settings-kit';
+import { DangerTextButton, Disclosure, FieldSelect, FormGrid, PrimaryButton, QuietButton, Segmented } from '@/components/settings-kit';
 import type { DimensionField, DimensionGuide } from '@/services/dimensionGuide';
 import type { Placement, PageLine, Side } from './lineModel';
 import { memberNames } from './lineModel';
-import { dimensionName, kindWords, lineSentence, partNameOf, stateWords } from './words';
+import { assistantTurn, dimensionName, kindWords, lineSentence, partNameOf, questionOf, stateWords } from './words';
 
 /** The design's distance unit: one row of lines is 34 of them (VA-D12; `distance = value / 34`). */
 const ROW_UNITS = 34;
 const SUM = 'sum';
 const FIELD = 'field:';
+const FREE_ANSWER = 'Or answer in your words, then ↵';
 
 /** What the card asks of the page. Each is one change of the page (saved at once, undoable). */
 export type LineCardActions = {
@@ -19,6 +20,12 @@ export type LineCardActions = {
   onSpec: (patch: Record<string, unknown>) => void;
   onSide: (side: Side) => void;
   onDelete: () => void;
+  /** Accept: the assistant's proposal becomes the view's line (VA-D11). */
+  onAccept: () => void;
+  /** The owner's answer to the assistant's question: one of its choices, or their own words (SC.4). */
+  onAnswer: (answer: { choice: string } | { text: string }) => void;
+  /** "Set it by hand instead": the question is dropped and the owner picks the measurement. */
+  onByHand: () => void;
 };
 
 /** The subject row of the Assistant's card: the line's name and its state. */
@@ -58,8 +65,12 @@ function betweenWords(line: PageLine): string {
 }
 
 /**
- * The selected line's card in the Assistant, by hand (book 08E VA-D11, VA-D12; master_plan_settings.md §4.9, §5 LX, RC,
- * DR): Measures (a measurement, "Sum of…" with its checklist, "Add from shop: <field>"), Between (with the hint to
+ * The selected line's card in the Assistant (book 08E VA-D11, VA-D12; master_plan_settings.md §4.9, §5 LX, RC, DR, SC).
+ * A line the assistant is reading says so and offers nothing until it answers. A question shows the assistant's
+ * question, one button per choice, a field for an answer in the owner's words (not for the offer to add a shop field)
+ * and "Set it by hand instead". A proposal shows the assistant's sentence and "Accept" (the card's one primary button)
+ * above the controls, which change the proposal without accepting it. A line the assistant could not tell, a line set
+ * up by hand and a confirmed line show the controls: Measures (a measurement, "Sum of…" with its checklist, "Add from shop: <field>"), Between (with the hint to
  * drag the dots), Drawn (Across / Outside), Kind (shown; it follows the measurement), then behind "Fine placement":
  * Side, Distance, Number and, for a gap drawn Across, Drawn at; last "Delete line" (in a set "Leave out of this set").
  * A drawn line with no measurement yet says what to do first.
@@ -82,7 +93,12 @@ export function LineCard({ line, guide, fields, taken, inSet, actions }: {
 
   const spec = line.spec;
   const confirmed = line.draft === null;
-  const sentence = lineSentence(line.state);
+  const draft = line.draft;
+  const proposed = line.state === 'proposed';
+  const sentence = lineSentence(line.state, draft?.sentence ?? null, assistantTurn(draft?.history) !== null);
+  // The owner's own words for an answer, until Enter sends them.
+  const [free, setFree] = useState('');
+  useEffect(() => { setFree(''); }, [line.id, draft?.question]);
   const offered = guide.dimensions.filter(dimension => dimension.id === line.dimensionId || !taken.includes(dimension.id));
   const shopFields = fields.filter(field => !guide.dimensions.some(dimension => dimension.attribute_key === field.key));
   const measures = summing !== null || line.members.length > 0 ? SUM : line.dimensionId === null ? '' : String(line.dimensionId);
@@ -94,8 +110,30 @@ export function LineCard({ line, guide, fields, taken, inSet, actions }: {
   const names = memberNames(guide, line.members, fields);
   const part = typeof spec?.part === 'string' && spec.part !== '' ? spec.part : partNameOf(line.name);
 
+  if (line.state === 'thinking') return <div className="sk-card"><p className="sk-card-sentence">{sentence}</p></div>;
+  if (line.state === 'question' && draft) {
+    const asked = questionOf(draft.question);
+    return <div className="sk-card">
+      <p className="sk-card-question">{asked?.text ?? draft.sentence}</p>
+      <div className="sk-card-choices">
+        {(asked?.choices ?? []).map(choice => <QuietButton key={choice} onClick={() => actions.onAnswer({ choice })}>{choice}</QuietButton>)}
+      </div>
+      {draft.add_field === null && <input className="sk-card-answer" type="text" aria-label={FREE_ANSWER} placeholder={FREE_ANSWER} value={free}
+        onChange={event => setFree(event.target.value)}
+        onKeyDown={event => {
+          if (event.key !== 'Enter' || free.trim() === '') return;
+          event.preventDefault();
+          setFree('');
+          actions.onAnswer({ text: free.trim() });
+        }} />}
+      <QuietButton onClick={actions.onByHand}>Set it by hand instead</QuietButton>
+      <DangerTextButton onClick={actions.onDelete}>Delete line</DangerTextButton>
+    </div>;
+  }
+
   return <div className="sk-card">
-    {sentence && <p className="sk-card-sentence">{sentence}</p>}
+    {sentence && <p className={proposed ? 'sk-card-proposal' : 'sk-card-sentence'}>{sentence}</p>}
+    {proposed && <div><PrimaryButton onClick={actions.onAccept}>Accept</PrimaryButton></div>}
     <FormGrid rows={[
       { label: 'Measures', id: `${base}-measures`, control: <FieldSelect id={`${base}-measures`} value={measures}
         options={[
@@ -138,6 +176,14 @@ export function LineCard({ line, guide, fields, taken, inSet, actions }: {
         ...(spec.rule === 'gap' && line.placement === 'across' ? [{ label: 'Drawn at', id: `${base}-at`, control: <Range id={`${base}-at`} min={5} max={95} step={5} value={drawnAt} text={value => `${value} %`}
           onCommit={value => actions.onSpec({ across_height: value / 100 })} /> }] : []),
       ]} />
+    </Disclosure>}
+    {proposed && <Disclosure label="Fine placement">
+      <FormGrid rows={[
+        { label: 'Side', id: `${base}-side`, control: <Segmented<Side> id={`${base}-side`} aria-label="Side" value={line.side}
+          options={horizontal ? [{ value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }] : [{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]}
+          onChange={actions.onSide} /> },
+      ]} />
+      <p className="sk-card-hint">The side is used when the line is drawn Outside. Distance and the number&apos;s place can be set once the line is accepted.</p>
     </Disclosure>}
     <DangerTextButton onClick={actions.onDelete}>{inSet && confirmed ? 'Leave out of this set' : 'Delete line'}</DangerTextButton>
   </div>;

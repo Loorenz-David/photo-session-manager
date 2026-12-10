@@ -17,7 +17,7 @@ vi.mock('@/services/settings', () => ({ getSettings: vi.fn() }));
 import { dimensionGuideReferenceRemove, dimensionGuideViewRemove, dimensionGuideViewUpdate, dimensionGuideViewsReorder } from '@/services/dimensionGuide';
 import { viewExampleMake, viewExampleUse } from '@/services/viewSetup';
 import { chooseValue } from '@/test/select';
-import { KEPT, TYPE, example, guide, install, mac, press, showViews, status, undoButton, view, world } from './va3b_fixture';
+import { KEPT, ON, TYPE, example, guide, install, mac, press, showViews, status, undoButton, view, world } from './va3b_fixture';
 
 beforeEach(() => { install(); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -118,7 +118,8 @@ it('va3b_c4b_a_failed_drawing_says_why_and_tries_again', async () => {
 });
 
 it('va3b_c4c_a_ready_drawing_shows_the_checks_note_and_redraws', async () => {
-  install(world({ examples: new Map([['3:1', example(3, 1, 'ready', { reason: 'the legs are thinner' })]]) }));
+  // The assistant is on: a paid button is offered (VA4b: it is disabled while the assistant is off).
+  install(world({ assistant: ON, examples: new Map([['3:1', example(3, 1, 'ready', { reason: 'the legs are thinner' })]]) }));
   await showViews();
   await waitFor(() => expect(drawing()).toHaveAttribute('src', 'asset:///data/guide/example-3-1.png'));
   expect(screen.getByText('The check noted: the legs are thinner')).toBeInTheDocument();
@@ -134,6 +135,8 @@ it('va3b_c4c_a_ready_drawing_shows_the_checks_note_and_redraws', async () => {
 });
 
 it('va3b_c4c_a_refused_redraw_keeps_the_drawing', async () => {
+  // The assistant looked available when the page opened; the Mac refuses at the click.
+  install(world({ assistant: ON }));
   await showViews();
   await waitFor(() => expect(drawing()).toBeInTheDocument());
   // EX.4: refused before any call (no key): the Mac keeps the ready drawing and answers the refusal.

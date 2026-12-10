@@ -55,6 +55,8 @@ export function stateWords(state: LineState): string {
 export const PLACE_IT = 'Place it on the drawing';
 /** A line with no measurement yet. */
 export const PICK_MEASUREMENT = 'Pick measurement';
+/** A line with no measurement yet that the assistant reads or asks about (the owner is not asked to pick one). */
+export const LINE = 'Line';
 
 /** §4.9: a row's mark in a set (none for an entry the set keeps as the Original has it). */
 export const MARK_WORDS: Record<string, string | undefined> = {
@@ -63,9 +65,57 @@ export const MARK_WORDS: Record<string, string | undefined> = {
   left_out: 'Left out of this set',
 };
 
-/** The card's sentence for a line set up by hand (§4.9); a confirmed line needs none. */
-export function lineSentence(state: LineState): string | null {
-  return state === 'unplaced' ? 'Pick what this line measures, then drag the dots onto its two ends on the piece.' : null;
+/** The card's sentence when the setup agent could not tell what a line measures (§4.9, VA-D11). */
+export const CANT_TELL = "I can't tell what this line measures. Pick the measurement below, then drag the dots onto its two ends.";
+
+/**
+ * The card's sentence (§4.9): a line read by the assistant says so; a proposal is the assistant's own sentence; a line
+ * the assistant could not tell (`told`: its last turn was the assistant's) or one set up by hand says what to do; a
+ * confirmed line and a question (the card shows the question itself) need none.
+ */
+export function lineSentence(state: LineState, proposal: string | null = null, told = false): string | null {
+  switch (state) {
+    case 'thinking': return STATE_WORDS.thinking;
+    case 'proposed': return proposal;
+    case 'unplaced': return told ? CANT_TELL : 'Pick what this line measures, then drag the dots onto its two ends on the piece.';
+    default: return null;
+  }
+}
+
+/** DR.6: one turn of a draft's history with the setup agent. */
+export type DraftTurn = { kind: 'proposal' | 'question' | 'answer' | 'by_hand' | 'landed_wrong'; text: string; at: number };
+
+/** A draft's history as the Mac sends it (a JSON list); anything else reads as no history. */
+export function turnsOf(history: string | null | undefined): DraftTurn[] {
+  try {
+    const turns: unknown = JSON.parse(history ?? '[]');
+    return Array.isArray(turns) ? turns as DraftTurn[] : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The assistant spoke last on a draft (a proposal, a question or "can't tell" the owner has not settled by hand): its
+ *  last turn, else `null` (no turn yet, or "Set it by hand instead" was the last). */
+export function assistantTurn(history: string | null | undefined): DraftTurn | null {
+  const last = turnsOf(history).at(-1);
+  return last && last.kind !== 'by_hand' ? last : null;
+}
+
+/** A draft's question as the Mac sends it (JSON `{text, choices}`), or none. */
+export function questionOf(question: string | null | undefined): { text: string; choices: string[] } | null {
+  if (!question) return null;
+  try {
+    const asked = JSON.parse(question) as { text?: unknown; choices?: unknown };
+    return typeof asked.text === 'string' && Array.isArray(asked.choices) ? { text: asked.text, choices: asked.choices.map(String) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** §4.9 (AV, VA-D17): the assistant is off, and why; the canvas hint, the card and a paid button's title start with it. */
+export function assistantOff(reason: string | null | undefined): string {
+  return `Assistant is off · ${exampleReason(reason)}`;
 }
 
 /** A line's kind in the card's words (§6: shown, changed only through Measures). */

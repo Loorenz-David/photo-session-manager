@@ -7,7 +7,7 @@ import type { ExampleSource, Outline, ViewExample } from '@/services/viewSetup';
 import type { Ends } from './lineModel';
 import { SNAP_DISPLAY_PX, snapEnd, type Point } from './snap';
 import { useStageSize } from './useStageSize';
-import { exampleReason, shotLabel, sourceWords, type GuideView, type LineState } from './words';
+import { assistantOff, exampleReason, shotLabel, sourceWords, type GuideView, type LineState } from './words';
 
 /** What the stage shows of a ready example: the drawing with its lines, or the shot's photo (VA-D8 (b)). */
 export type Showing = 'drawing' | 'shot';
@@ -46,10 +46,15 @@ function follow(onMove: (event: PointerEvent) => void, onUp: (event: PointerEven
  * The lines (VA-D10, MC-VA4): each lies between its two ends; the selected one has a handle on each. While `editable`,
  * a drag across the drawing is a new line (`onDraw`), a press on a line selects it, a drag of a handle moves that end
  * (`onMoveEnd`); ends snap to the piece's outline (`snapEnd`) unless ⌥ is held. `published` replaces the drawing with
- * the picture as it will be published (VA-D14): no lines, no editing.
+ * the picture as it will be published (VA-D14): no lines, no editing. A line that waits for the owner's answer carries
+ * a "?" at its middle; a line the assistant reads, and one that could not be placed, are dashed (the design's state
+ * colours).
+ *
+ * `off` (VA-D17): the assistant cannot run, and why. The hint says so, and the paid buttons ("Make the example
+ * drawing", "Redraw example") are disabled with the reason as their title; the free drawings stay on offer.
  */
 export function ViewCanvas({ view, shot, example, sources, outline = null, showing, onShowing, onMake, onUse, tools, lines = [], selected = null, editable = false, published = null,
-  onSelect, onDraw, onMoveEnd }: {
+  off = null, onSelect, onDraw, onMoveEnd }: {
   view: GuideView;
   /** The view's shot, or `null` when it has none. */
   shot: GuideShot | null;
@@ -72,6 +77,8 @@ export function ViewCanvas({ view, shot, example, sources, outline = null, showi
   editable?: boolean;
   /** The picture as it will be published (a file's URL), shown instead of the drawing and its lines. */
   published?: string | null;
+  /** AV's reason while the assistant is off (`no_key`, `day_limit`, `offline`, `no_research`), else `null`. */
+  off?: string | null;
   onSelect?: (id: string | null) => void;
   /** A new line was dragged: its snapped ends, and whether it runs more across than down. */
   onDraw?: (ends: Ends, horizontal: boolean) => void;
@@ -137,11 +144,12 @@ export function ViewCanvas({ view, shot, example, sources, outline = null, showi
       onLoad={event => { const image = event.currentTarget; if (image.naturalWidth > 0 && image.naturalHeight > 0) setPhotoAspect(image.naturalWidth / image.naturalHeight); }} />
     : null;
 
+  const offTitle = off === null ? undefined : assistantOff(off);
   if (!shot) return <CanvasStage state="empty" hint="This view has no shot yet. Choose its shot in the header." />;
   if (example === undefined) return <CanvasStage state="empty" />;
   if (example === null) return <CanvasStage state="ready" aspect={photoAspect}
     tools={<>
-      <PrimaryButton onClick={onMake}>Make the example drawing (about 3¢)</PrimaryButton>
+      <PrimaryButton onClick={onMake} disabled={off !== null} title={offTitle}>Make the example drawing (about 3¢)</PrimaryButton>
       <Menu trigger="Use a drawing from a recent piece" items={sources.map((source, index) => ({ id: String(index), label: sourceWords(source) }))}
         onSelect={id => { const source = sources[Number(id)]; if (source) onUse(source); }}
         caption={sources.length === 0 ? 'No recent piece has a drawing from this shot yet.' : undefined} />
@@ -166,6 +174,10 @@ export function ViewCanvas({ view, shot, example, sources, outline = null, showi
             <circle className="sk-line-handle" data-handle="b" cx={x2} cy={y2} r={6} onPointerDown={event => startEnd(event, line.id, 'b')} />
           </>
           : <><circle className="sk-line-end" cx={x1} cy={y1} r={2.5} /><circle className="sk-line-end" cx={x2} cy={y2} r={2.5} /></>}
+        {line.state === 'question' && <g className="sk-line-badge" data-testid="line-question-badge" transform={`translate(${(x1 + x2) / 2} ${(y1 + y2) / 2})`}>
+          <circle r={8} />
+          <text textAnchor="middle" dominantBaseline="central">?</text>
+        </g>}
       </g>;
     })}
     {live && <line className="sk-line sk-line-live" x1={live.a.x} y1={live.a.y} x2={live.b.x} y2={live.b.y} />}
@@ -173,10 +185,10 @@ export function ViewCanvas({ view, shot, example, sources, outline = null, showi
   if (published) return <CanvasStage state="ready" aspect={aspect} tools={tools}>
     <div className="sk-views-box"><img className="sk-views-drawing" src={published} alt={`${view.name} as published`} draggable={false} /></div>
   </CanvasStage>;
-  return <CanvasStage state="ready" aspect={drawing ? aspect : photoAspect ?? aspect} hint={drawing ? HINT : undefined}
+  return <CanvasStage state="ready" aspect={drawing ? aspect : photoAspect ?? aspect} hint={!drawing ? undefined : off === null ? HINT : `${assistantOff(off)}. Draw a line, then pick what it measures.`}
     tools={<>
       {example.reason && <span className="sk-canvas-note">The check noted: {example.reason}</span>}
-      <QuietButton onClick={onMake}>Redraw example · about 3¢</QuietButton>
+      <QuietButton onClick={onMake} disabled={off !== null} title={offTitle}>Redraw example · about 3¢</QuietButton>
       {tools}
       <Segmented aria-label="Show" value={showing} options={[{ value: 'drawing', label: 'Drawing' }, { value: 'shot', label: 'Shot' }]} onChange={onShowing} />
     </>}>

@@ -20,7 +20,7 @@ import { dimensionGuideDimensionAdd, dimensionGuideLineRemove, dimensionGuideLin
 import { viewDraftAdd, viewDraftConfirm, viewDraftUpdate } from '@/services/viewSetup';
 import { chooseValue } from '@/test/select';
 import {
-  HEIGHT_SPEC, PLACED, TYPE, WIDTH_LINE, WIDTH_SPEC, addButton, canvas, commandZ, dim, draft, guide, install, line, lineRow, lineRows, press, showViews, status, stubStage,
+  HEIGHT_SPEC, ON, PLACED, TYPE, WIDTH_LINE, WIDTH_SPEC, addButton, canvas, commandZ, dim, draft, guide, install, line, lineRow, lineRows, press, showViews, status, stubStage,
   world,
 } from './va3b_fixture';
 
@@ -65,6 +65,8 @@ function slide(name: string, value: number) {
 // ── C12: the card (AS.2–AS.4, VA-D4, VA-D7) ─────────────────────────────────────────────────────────────
 
 it('va3b_c12a_a_selected_line_opens_its_card_in_the_assistant', async () => {
+  // The assistant is on here (no line is drawn): off, the card says why instead of what the assistant is for (VA4b).
+  install(world({ assistant: ON }));
   await showViews();
   await canvas();
   // Nothing selected: the circle opens the card on what the assistant is for here.
@@ -266,6 +268,8 @@ it('va3b_c16b_backspace_in_a_field_is_the_fields_own', async () => {
 });
 
 it('va3b_c16c_esc_lets_go_of_the_menu_then_the_armed_measurement_then_the_selection', async () => {
+  // The assistant is on here (no line is drawn): the card's last text is what the assistant is for (VA4b).
+  install(world({ assistant: ON }));
   await showViews();
   await selectLine('Width');
   press(addButton());
