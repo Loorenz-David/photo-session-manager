@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR38 — A set's own view gets its example drawing (a defect; no book change)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTING (2026-12-10, codex: U1 checkpoint `e96d83e8`; 20 row tests pass; closing suite blocked by sandboxed `/bin/ps` in unrelated installer tests, handoff r1.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/CR37_nothing_to_draw.md`: APPROVED on branch `feature/settings-kit`.)
@@ -229,3 +229,5 @@ On the work Mac, with its real data.
 6. An Original view (any type): Make the example drawing works as before.
 
 ## Review log
+
+- **2026-12-10, implement r1 (codex, U1 checkpoint `e96d83e8`; blocked close):** Added the set-view home lookup, made every Settings guide read resolve through `view_guide`, selected example photos from the effective template (or Original plus set-added shots), enabled set-view free sources and Use, and gave the missing-photo refusal plain words in both Make and create. Wrote one boundary test per C1–C6 row and updated the guide. Assumptions: a set-added shot id is unique across rules; an Original view uses the first rule whose added-shot id matches; database errors other than unknown views propagate; the harness's Width dimension is named by its field key (`ill.width`) because it has no custom label. The source query keeps view ids outermost so SQLite uses `illustrations_view` (CR32 gate). Deviation: `view_setup.rs` had one unused `Store` import after the checkpoint; removed it in the working tree for the green lint stamp, but the explicit one-checkpoint rule prevents a second commit. The full suite's three known Vision failures recurred. Five `cr18_smooth_updates` process tests failed again because the sandbox refuses `/bin/ps -axww -o pid=,args=` (`operation not permitted: /bin/ps`); one phone socket timing test failed in the full suite and passed alone. No CR38 test failed. The handoff records the blocked command and the post-checkpoint line.
