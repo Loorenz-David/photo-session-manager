@@ -372,5 +372,10 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
 - Zip `~/Desktop/Session Manager.zip` = build c5c290252f7f (VA4b; step 4 dyld workaround).
 - **Stopped before VA5a** as planned: the example call's answers must be recorded first (paid, about $0.02, master
   plan §9) — waiting for the owner.
+- **Example call recorded** (owner-approved 2026-12-10, ≈ $0.02, 29acecf1): three pairs, all lines found; table gap at
+  0.30 (v9).
+- **VA5a_drawing_by_example:** built by Codex, APPROVED r1 (APPROVED_WITH_NOTES; six notes). Folded (v10): re-ask only
+  when that line changes, card words, Try on names → VA5b. No zip (final zip after VA5b). Owner waits for the whole
+  track before installing on the work Mac.
 - Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
   before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.

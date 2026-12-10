@@ -90,6 +90,14 @@ None.
 ### Unit test commands
 `cd apps/desktop && npx vitest run src/features/settings` · `npm run typecheck`
 
+## Carried from VA5a review (master plan v10; each with one test)
+1. **Card words** (`LineCard.tsx`): an `unplaced` reason that is an AV code (`no_key`, `day_limit`, `offline`,
+   `no_research`) shows the AV hint's words (§4.9), never the code.
+2. **Re-ask only on that line's change** (XC.4): a piece's `example` line that was not found is queued for a new call
+   only when its own spec (ends, words) changed; an edit of another line of the view queues nothing for it.
+3. **Try on's line names:** the measurement's label, else the field's label, else the key (as `example::lines_for`).
+4. The closing gate runs `cargo test --workspace --no-fail-fast`.
+
 ## Closing gate (once; master_plan_settings.md §3)
 One command after the other, never in the background, never piped into `head`: `cd apps/desktop && npm run build` ·
 `npm run typecheck` · `npm test`.

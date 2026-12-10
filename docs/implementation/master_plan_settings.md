@@ -727,3 +727,7 @@ test; its first live answers come from the VA4b try-out (logged, `view_setup.ask
   `crates/illustrate/fixtures/responses/example/`. Deviation: `table_main`'s Leg gap at 0.10 finds no opening
   (`NoEmptySpan`), so the table pair's view JSON has the gap at **0.30** (chest pairs keep 0.10); VA5a's fakes use the
   pair's own value. The example inputs are flattened on white (the CLI writes transparent WebP).
+- **v10 (2026-12-10, orchestrator, after VA5a review r1).** XC.4 holds as written: an `example` line not found on a
+  piece is asked again only when **that line's** spec changed, not at every edit of its view (reviewer note 2; the
+  narrative's "ask again only when I change that line" becomes the built behaviour, fixed in VA5b). Card words for AV
+  codes and Try on's line names → VA5b. Process (§3): the closing gate runs `cargo test --workspace --no-fail-fast`.
