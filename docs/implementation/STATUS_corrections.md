@@ -382,5 +382,11 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
 - **Track complete (08E).** Zip `~/Desktop/Session Manager.zip` = build 7a375482 (VA1–VA5b; step 4 dyld workaround).
   One try-out list and every choice: `narratives/settings_track_summary.md`. Owner installs on the work Mac after
   trying it. Next: PR `feature/settings-kit` → main only when the owner asks; the owner merges.
+- **E22 (2026-12-10, owner testing side tables):** a stool with no shelf stayed Needs points for Shelf height. 08D §22:
+  no value → no line, no call, never Needs points; "Not on this piece" for not-required measurements (kept like hand
+  points, "Show it again"). Planned CR37 (corrections v23), Codex at capacity/out → Claude Opus, APPROVED r1 (e143ec8c,
+  APPROVED_WITH_NOTES; four notes in `backlog_corrections/CR37_…`, incl. a run finishing can overwrite a left-out mark
+  made during it).
+- Zip `~/Desktop/Session Manager.zip` = build e143ec8c901d (settings track + CR37; step 4 dyld workaround).
 - Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
   before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.
