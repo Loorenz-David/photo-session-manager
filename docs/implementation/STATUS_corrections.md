@@ -353,5 +353,10 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
 - **VA3b_views_by_hand:** stopped at 00:10 — Fable's implementer exited 1 after 5 minutes (state MISSING; most likely
   the spend limit again, as on VA1's first run). Nothing built. Next: rerun `run_phase.sh phase VA3b_views_by_hand`
   when Fable is available (or set the plan's implementer to opus), then VA4a, VA4b; stop before VA5a.
+- **VA3b_views_by_hand:** rerun at 02:11 after the usage reset; built by Fable, APPROVED r1 (b9b6f7d8,
+  APPROVED_WITH_NOTES; seven notes in `backlog_settings/VA3b_views_by_hand.md`). Folded (master plan v5, eed392fd):
+  UD.1 dropped change untracked; As published keeps editing (owner can say "no editing while As published is on");
+  notes 1, 3, 4, 5 → VA4b "Carried from VA3b". Try-out costs about 10¢ (example drawings, ~3¢ each).
+- Zip `~/Desktop/Session Manager.zip` = build eed392fd19b3 (VA3b; step 4 dyld workaround).
 - Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
   before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.
