@@ -9,7 +9,7 @@ implementer: fable
 ---
 # VA5b — Try on recent pieces (book `08E` VA-D15, VA-D17; §5 step 5, screen)
 
-**Tracker:** IMPLEMENTED (2026-12-10, fable, implement r1: the Try on panel on the Views page + the three items carried from the VA5a review. 9 rows → 9 UI tests, carried items → 1 UI test (4 cases) + 2 Rust tests. Full gate green: Rust 3636 passed in 3 commands (`--no-fail-fast`), clippy, fmt, typecheck, `npm test` 288 files / 2081 tests. Checkpoint `eb62b14f` + the closing commit. One declared deviation on C2(a): results show the piece's drawing with clickable lines; the render is behind "As published".)
+**Tracker:** APPROVED (2026-12-10, opus, review r1: APPROVED_WITH_NOTES. Perimeter = the declared paths of `eb62b14f` (14) and `1f712c18` (handoff, plan). Review-mode checks green: `npx vitest run src/features/settings src/components/settings-kit` 65 files / 432 tests, typecheck clean; code tree = the implementer's stamped `eb62b14f`, so its full gate (Rust 3636, clippy, fmt, `npm test` 2081) stands. All 9 rows and the 3 carried items have a test at their boundary that fails on a wrong outcome. C2(a)'s deviation (results drawn on the piece's drawing, the render behind "As published") matches VA-D15 and TO.2's frame for `a`/`b`. The cost note is beside the only paid button, and the panel calls no write command except the page's `viewSetupFix`. At 924 px the grid is one column (406 px ≥ 340). H1–H8 hold. No assumption contradicts 08E. 4 notes in `backlog_settings/VA5b_try_on_pieces.md`. Not tried in the real app: the try-out is paid.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -183,3 +183,52 @@ the undo stack too (UD.5). Styles in `kit.css` (`sk-try-*`). Guide: `01_product.
   (`.sk-try-grid`, `.sk-try`).
 - The three `psm-illustrate` Vision tests passed in this run (engine 113 passed).
 
+
+### Review r1 — 2026-12-10, opus — APPROVED_WITH_NOTES
+
+**Verified correct.**
+- **Perimeter:** `eb62b14f` holds the 14 code, test and guide paths the handoff declares; `1f712c18` holds the handoff
+  and this plan. Nothing is missing and nothing extra. The deviations (Rust for carried items 2–3, `kit.css`, `words.ts`,
+  `LineCard.tsx`, `va3b_mocks.ts`, `03_rules_and_principles.md`) are disclosed and come from this plan's own carried
+  items or the panel's styles.
+- **Checks (Review mode, run once):** `npx vitest run src/features/settings src/components/settings-kit` 65 files /
+  432 tests passed. `npm run typecheck` is clean. `git diff eb62b14f HEAD -- crates apps` is empty, so the implementer's
+  full gate stands: Rust 3636 over three `--no-fail-fast` commands with each program listed, clippy, fmt, build,
+  `npm test` 2081.
+- **C1:** the header action toggles its text. The panel replaces `ViewCanvas`. The candidates come from
+  `reads.viewTryCandidates(view, set)`. `Try on <n> drawings` is disabled at 0 (and while running or off), with the
+  cost note beside it. With no candidates there is the lead sentence and no primary button.
+- **C2:** `run` sends the ticked ids in candidate order to the page's `tryOn` → `viewTryOn(view, set, ids)` in the turn
+  queue, then `clear()` (UD.5). The panel has one `PrimaryButton`. On the deviation: VA-D15 asks for "results in a
+  grid" with clickable lines and does not name the render, and TO.2 gives `a`/`b` as shares of the drawing, so a hit
+  layer over the drawing is the only frame where a click is exact. The render is one switch away. Not B1. The test
+  asserts both pictures.
+- **C3:** a mark is `{illustrationId, lineId, at}`, toggled per line and piece. The rows read
+  `<line> landed wrong on <name or SKU>`. The panel stays mounted under `key={scopeKey}` and renders nothing while
+  closed, so the marks survive "Back" and go with the page or another view. The test unmounts and remounts.
+- **C4:** `fixOnExample` closes the panel and selects the line. It then runs one `change` that calls
+  `viewSetupFix(view, set, stored.dimension_id, illustration, at)`, writes the revision draft and selects it, and
+  answers `'clear'`. `at` is the click point as a share of the SVG's box. The box has the drawing's aspect after load,
+  so the point is a share of the drawing. The test's (336, 317.2) on the 800 × 520 stub gives (0.42, 0.61) exactly,
+  and Undo goes from enabled to disabled.
+- **C5:** the header action is disabled with `assistantOff(off)` while off ("Back" never is). A rejected run goes
+  through `refusalWords` and keeps `ticked`, with no `tried`. Esc closes Try on before the armed measurement and the
+  selection.
+- **Carried:** (1) `refusalWords` maps the four AV codes, bare or after `invalid_value:`, to AV's words, and `LineCard`
+  uses it for an `unplaced` reason. (2) `redraw_lines`'s `unanswered` now counts example lines only through
+  `changed_examples`. A new line has no old snapshot row, so it still counts. By reading, the old `any(!spots…)` would
+  queue a run in the carried-2 test, so the test discriminates. (3) `try_on` names a line with
+  `place::dimension_name` / `sum_name` over the fields' labels. The old fallback gave the key, so carried 3's
+  `"Leg gap"` discriminates.
+- **Review-mode reads:** the cost note sits beside the paid button only. `TryOnPanel` imports types alone from
+  `services/viewSetup`, and its only calls are `onRun` (`viewTryOn`, which writes nothing to a piece, TO.2) and `onFix`
+  (`viewSetupFix`). At 924 px the main column is 442 px; minus the main padding (32) and the panel's (4) that leaves
+  406 px, so `minmax(340px, 1fr)` gives one column. The pick and mark rows wrap and use `min-width: 0`.
+- **H1–H8** hold: no external write, no new pixel work, no core-module change, and the Rust change sits in the
+  research service, not in a command. No live service is used in tests and no secret appears.
+- **Assumptions:** none contradicts 08E (VA-D15, VA-D17, VA-D18) or TO/SC.5. All of them, and the C2(a) choice, are in
+  the narrative.
+
+**Notes:** 4, in `docs/implementation/backlog_settings/VA5b_try_on_pieces.md`: Esc does nothing while a tick box has
+focus; a line's name near a result's right edge can push the panel sideways; a redrawn piece names its waiting line by
+the field key; a plan lesson on which picture carries click targets.
