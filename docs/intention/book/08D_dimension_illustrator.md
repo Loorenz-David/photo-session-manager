@@ -624,7 +624,37 @@ The view-setup assistant the owner proposed the same day (the owner draws lines 
 reads the intention, asks when unsure and builds the view's setup; drawing new pieces from that example) is shaped as
 its own chapter; placement and sum lines are part of the setup that assistant will write.
 
+## 22. A line with nothing to draw never blocks a drawing (owner 2026-12-10, changelog E22)
+
+Testing the Settings track on side tables (work Mac, 2026-12-10): a stool drawn from the "side flat" view, whose
+guide has a **Shelf height** line (a measurement marked not required), stayed **Needs points** with "Show where
+"Shelf height" goes": the stool has no shelf, yet the drawing could not be approved without placing points, and the
+only other button, **Remove**, removes the whole drawing. The owner: "it is good to have a way to tell not need to
+draw … the photographer can also dismiss on the session itself". Today a view's state (DI3.7) counts every guide line
+as unplaced when it has no ends, whether or not the piece has a value for it or the measurement is required.
+Decided ("yes 1 is correct"; part 2 "yes, not-required only"):
+
+1. **No value, no line.** A line whose measurement has **no value on this piece** (for a sum line: any member without
+   a value, as §21 rule 3) is not placed, not drawn and **never makes the drawing Needs points**; no spots or example
+   call is made for it. The card lists nothing for it. When the value is filled in later, the line is placed then: a
+   rule line at once without a call; a `spots` or `example` line by one place run for that piece (one call), as a new
+   line would be; the drawing's approval follows §6 (a value change keeps it; a line that becomes Needs points asks
+   again).
+2. **"Not on this piece"** — for a line whose measurement is **not required** (§19, the guide's Required switch), the
+   Needs points card offers a third button beside Place points and Remove: **Not on this piece**. It leaves that line
+   out of this piece's drawing only (not drawn, not counted as unplaced), so the drawing can reach To check and be
+   approved. It is kept like points placed by hand: a Redraw, a recompose or a value change keep it; it is reset only
+   when the guide line itself changes (as hand points are, §6). The card shows **"Shelf height is left out · Show it
+   again"**; Show it again puts the line back (placed by its rule, or Needs points). A required measurement's line
+   never offers it: it is placed, or its value is fixed.
+3. The shop still receives the measurement's **value** (publishing is unchanged); only the drawing leaves the line
+   out. The guide and the example drawing in Settings are unchanged.
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E22 (2026-12-10, owner testing side tables).** §22: a line whose measurement has no value on the piece is not
+  placed or drawn and never makes the drawing Needs points (placed when the value comes, one call for spots/example
+  lines); a not-required measurement's line can be left out of one piece's drawing with "Not on this piece" (kept like
+  hand points, undone with "Show it again").
 - **E19 (2026-12-09, owner after drawing a table with the new fields).** §21: extension lines stop at the piece's
   outline; a line is placed Outside or Across (gap lines Across by default, at the middle of the opening, existing gap
   lines too); sum lines (e.g. Width + Extensions) replace the parts line's total.

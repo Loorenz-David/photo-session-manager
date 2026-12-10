@@ -801,3 +801,11 @@ DRAFT with three owner cards.
 E21. **2026-12-09 — Owner: 08E ratified.** Cards: the new Settings shell for every category now, pages not yet
 redesigned shown inside it (1 = yes); the assistant only on pages that use it (2 = yes); "As published" numbers from
 the most recent piece of the item type, the measurement's name when there is none (3 = a).
+
+E22. **2026-12-10 — Owner (testing the Settings track on side tables): a line with nothing to draw never blocks a
+drawing** (08D §22). A stool with no shelf stayed Needs points for its Shelf height line. Decided: a line whose
+measurement has no value on the piece is not placed or drawn and does not ask for points (placed when the value comes:
+rule lines without a call, spots/example lines with one call); a line of a measurement that is not required can be
+left out of one piece's drawing with "Not on this piece", kept like hand points and undone with "Show it again".
+Publishing unchanged. Ratified with the decision ("yes 1 is correct"; part 2 "yes, not-required only").
+
