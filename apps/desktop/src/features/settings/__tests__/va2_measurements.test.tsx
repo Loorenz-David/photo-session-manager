@@ -488,9 +488,10 @@ it('va2_c9b_another_item_type_clears_undo', async () => {
   expect(vi.mocked(dimensionGuideDimensionsReorder).mock.calls).toEqual([[TYPE, [2, 1, 3]]]);
 });
 
-// VA3b, carried from the VA2 review (note 3): a change still waiting its turn when the page goes to another item type
-// is not made, and is not reported as saved.
-it('va3b_carried_va2_1_a_change_dropped_by_another_item_type_never_reads_saved', async () => {
+// VA3b, carried from the VA2 review (note 3), re-derived by VA4b (carried from the VA3b review, note 4; UD.1 v5): a
+// change still waiting its turn when the page goes to another item type is not made and not followed at all: the
+// header never reads "Not saved" and offers no Retry; it settles on the save that was made (the order's).
+it('va4b_carried_va3b_3_a_change_dropped_by_another_item_type_is_not_reported', async () => {
   serve();
   // The order's save stays pending until the test answers it.
   const answerAsTheMac = vi.mocked(dimensionGuideDimensionsReorder).getMockImplementation()!;
@@ -514,9 +515,10 @@ it('va3b_carried_va2_1_a_change_dropped_by_another_item_type_never_reads_saved',
   answerOrder();
   await settle();
 
-  await waitFor(() => expect(within(slot()).getByRole('status').textContent).toBe('Not saved'));
+  await waitFor(() => expect(within(slot()).getByRole('status').textContent).toBe('Saved'));
   watch.disconnect();
-  expect(seen.has('Saved')).toBe(false);
+  expect(seen.has('Not saved')).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   expect(dimensionGuideDimensionUpdate).not.toHaveBeenCalled();
   expect(dimensionGuideDimensionsReorder).toHaveBeenCalledTimes(1);
 });

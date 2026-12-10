@@ -1762,12 +1762,33 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   `GuideCommands` (the Original's commands, or the open set's: an undo in a set never calls an Original command),
   or `'clear'` for what cannot be put back (a made example drawing, a removed view, the kept drawing). The stack
   is also cleared by another item type, set or view; a change still waiting its turn when the page moved on is not
-  made and reads "Not saved". Two Outside lines swap rows through a free row (`swapRows`: the Mac refuses a taken
+  made and not followed by the save status at all (it answers the kit's `NOT_MADE`; UD.1 v5: no "Not saved", no Retry). Two Outside lines swap rows through a free row (`swapRows`: the Mac refuses a taken
   side and row). **In a set** a banner counts the view's differences, rows carry "Added / Changed in this set", the
   Original lines the set leaves out are listed faded with "↺". **As published** (a kit `Switch` in the canvas tools)
   shows `viewExampleRender(view, set, null)` instead of the drawing and its lines, asked again when the view's lines
   change while it is on. The example drawing is only ever made by `makeExample` (New view's Create without a free
   source, a shot change to a shot with no drawing, Redraw, Make, Try again).
+  **The assistant on the Views page (VA4b; book `08E` VA-D4, VA-D10, VA-D11, VA-D17; master plan settings §4.6, §4.9,
+  §5 AS, AV, SC, DR, UD.5).** The page reads `reads.viewAssistant()` (AV: `{available, reason}`; read at open, again
+  after every turn through the bridge's `guide_drafts_changed`). **Available:** a drawn line, armed or not, is a draft
+  that is asked at once (`viewDraftAdd` then `viewSetupAsk(id)`; an armed line's draft carries its measurement and is
+  not confirmed); the turn is paid, so the undo stack is cleared (UD.5); a refused ask leaves the draft to be set up
+  by hand. The Mac answers later by itself: the bridge invalidates `qk.viewDrafts(view, *)`, the page's lines follow
+  the read, nothing is polled and nothing opens. `LineCard` shows one card per draft state: `thinking` → "Assistant
+  is reading the line…" and no control (a line being read cannot be deleted); `proposed` → the assistant's sentence,
+  the card's one `PrimaryButton` "Accept" (`viewDraftConfirm`, undoable as `line_confirmed`), then the by-hand
+  controls, which only change the draft (`viewDraftUpdate`; it stays a proposal) and a "Fine placement" with the
+  Side; `question` → the question (`LineDraft.question` is JSON `{text, choices}`, `words.ts` `questionOf`), one
+  `QuietButton` per choice (`viewSetupAnswer(id, {choice})`), a text field answered with Enter (`{text}`; absent for
+  the offer to add a shop field, `add_field`), "Set it by hand instead" (`viewSetupByHand`); `unplaced` whose last
+  history turn is the assistant's (`words.ts` `assistantTurn`: not `by_hand`) → the "I can't tell…" sentence over the
+  by-hand controls (picking a measurement confirms). `ViewCanvas` draws `thinking` and `unplaced` lines dashed and a
+  "?" at the middle of a `question` line (`data-testid="line-question-badge"`). **The registration:** `pending` = the
+  drafts the assistant answered (`question`, `proposed`, `unplaced` with an assistant turn), each `{id, name (the
+  measurement, or "Line"), state, at (the last turn's time)}`; `select` selects the line on the page; `unavailable` =
+  "Assistant is off · <reason>. Everything still works by hand." **Unavailable (VA-D17):** no line is asked (by hand
+  as VA3b), the canvas hint says why, "Redraw example" and "Make the example drawing" are disabled with the reason
+  as their title (free drawings stay on offer).
   **The Assistant** is mounted once per window: `App.tsx` `withConversations` wraps each route in `AssistantProvider`
   and renders `<Assistant />` (fixed bottom right, z-index 40: above pages, below dialogs and toasts; the Toaster's
   `offset` keeps toasts above its circle). It renders nothing until a page registers with
@@ -1777,11 +1798,13 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   closes the card); folded it shows the circle, the badge (all
   waiting items) and the pill (the newest); the card opens when the shown page's selection changes or the pill/circle
   is clicked, never because something waits. The Views page is the first page that registers (VA3b: the selected
-  line's card; its suggestions come with VA4b).
+  line's card; VA4b: the setup agent's proposals and questions as `pending`, and `unavailable`).
   **Always saved:** `useSaveStatus()` (`track(promise, retry)` → Saving… / Saved / Undone / Not saved + Retry) and
   `useUndoStack(save)` (entries are inverse commands, at most 40, ⌘Z outside fields) are the helpers of redesigned
   pages; their callers are the Measurements page (VA2) and the Views page (VA3b). Kit parts the Views page added to:
-  `Menu` (`aria-label`, `open` / `onOpenChange`), `CanvasStage` (`aspect`: the frame follows the picture's shape).
+  `Menu` (`aria-label`, `open` / `onOpenChange`), `CanvasStage` (`aspect`: the frame follows the picture's shape). VA4b added
+  `ShotChoice` (the New view dialog's shot tile: a photo with `aria-pressed`), `ItemList`'s `action.name` (the
+  accessible name of a glyph action: "↺" is "Bring back <line>") and `NOT_MADE`.
 - **What a photo shows on the Mac (CR14 QP4, QP8):** `Thumb` (`PhotoTile.tsx`) and `StageImage` take Capture One's
   thumbnail/adjusted preview, else `quick_preview_path` (the live frame, no EXIF orientation), else the embedded JPEG;
   while the quick picture shows, `PhotoWait` (`.photo-wait[data-over]`, `workspace.css`) runs the sweep over it with no

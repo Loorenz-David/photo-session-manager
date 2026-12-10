@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import {
-  DangerTextButton, Dialog, FieldSelect, FormGrid, ItemList, Menu, PageHeader, QuietButton, QuietSelect, SaveStatus, Switch, UndoButton,
+  DangerTextButton, Dialog, FieldSelect, FormGrid, ItemList, Menu, NOT_MADE, PageHeader, QuietButton, QuietSelect, SaveStatus, Switch, UndoButton,
   useSaveStatus, useUndoStack, type ItemRow,
 } from '@/components/settings-kit';
 import { freshRead, qk, reads, useWindowQuery, writeAnswer } from '@/lib/query';
@@ -222,18 +222,20 @@ export function MeasurementsPage({ itemType, setId, onSet, onOpenTemplates }: {
     command: (now: T) => { undo: (() => Promise<void>) | null; answer: Promise<T> } | null, then?: (next: T, before: T) => void) => {
     const asked = scope.current;
     const attempt = () => inTurn(async () => {
-      // A change whose turn comes after the page left its item type or set is not made: it must not read "Saved".
-      if (asked !== scope.current) throw new Error('The page moved on before this change was saved.');
+      // UD.1: a change whose turn comes after the page left its item type or set is not made, and not followed by the
+      // save status (neither "Saved" nor "Not saved").
+      if (asked !== scope.current) return NOT_MADE;
       const before = now();
       const step = before ? command(before) : null;
-      if (!before || !step) return;
+      if (!before || !step) return undefined;
       const next = await step.answer.catch(fail);
       showNext(next);
-      if (asked !== scope.current) return;
+      if (asked !== scope.current) return undefined;
       const inverse = step.undo;
       if (inverse) undo.push({ label, undo: () => inTurn(() => inverse().catch(fail)) });
       else undo.clear();
       then?.(next, before);
+      return undefined;
     });
     save.track(attempt(), attempt);
   };

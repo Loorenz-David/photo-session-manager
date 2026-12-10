@@ -140,7 +140,7 @@ it('va3b_c18a_a_set_shows_its_banner_its_marks_and_what_it_leaves_out', async ()
   ]));
   const ghost = lineRow('Height');
   expect(ghost).toHaveAttribute('data-ghost', 'true');
-  expect(within(ghost.closest('li') as HTMLElement).getByRole('button', { name: '↺' })).toBeInTheDocument();
+  expect(within(ghost.closest('li') as HTMLElement).getByRole('button', { name: 'Bring back Height' })).toBeInTheDocument();
   expect(lineRow('Width')).not.toHaveAttribute('data-ghost');
   // What the set leaves out is not drawn.
   expect(drawn()).toEqual(['line:11', 'line:14']);
@@ -157,7 +157,7 @@ it('va3b_c18b_edits_in_a_set_are_the_sets_commands', async () => {
   await waitFor(() => expect(lineRows()).toHaveLength(3));
 
   // ↺ brings the left-out line back.
-  fireEvent.click(within(lineRow('Height').closest('li') as HTMLElement).getByRole('button', { name: '↺' }));
+  fireEvent.click(within(lineRow('Height').closest('li') as HTMLElement).getByRole('button', { name: 'Bring back Height' }));
   await waitFor(() => expect(lineRows()).toEqual(['Width · Confirmed · Changed in this set', 'Leg gap · Confirmed · Added in this set', 'Height · Confirmed']));
   expect(vi.mocked(dimensionGuideSetRestore).mock.calls).toEqual([[SET, 'line', HEIGHT_LINE]]);
 

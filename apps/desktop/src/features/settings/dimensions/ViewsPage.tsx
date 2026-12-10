@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  DangerTextButton, Dialog, ItemList, Menu, PageHeader, QuietButton, QuietSelect, SaveStatus, Switch, UndoButton, useAssistantRegistration, useSaveStatus,
-  useUndoStack, type ItemRow, type MenuItem,
+  DangerTextButton, Dialog, ItemList, Menu, NOT_MADE, PageHeader, QuietButton, QuietSelect, SaveStatus, Switch, UndoButton, useAssistantRegistration, useSaveStatus,
+  useUndoStack, type AssistantItem, type ItemRow, type MenuItem,
 } from '@/components/settings-kit';
 import { freshRead, keptOrRead, qk, reads, useWindowQuery, windowClient, writeAnswer } from '@/lib/query';
 import {
@@ -21,7 +21,7 @@ import type { Point } from './snap';
 import { NewViewDialog, type NewView } from './NewViewDialog';
 import { ShotSelect } from './ShotSelect';
 import { ViewCanvas, type Showing } from './ViewCanvas';
-import { LINE, MARK_WORDS, PLACE_IT, dimensionName, exampleReason, stateWords, type GuideView } from './words';
+import { LINE, MARK_WORDS, PICK_MEASUREMENT, PLACE_IT, assistantOff, assistantTurn, dimensionName, exampleReason, stateWords, type GuideView } from './words';
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : (error as { message?: string }).message ?? String(error);
@@ -44,9 +44,6 @@ function contentOf(draft: LineDraft): NewDraft {
 
 /** A left-out line's row in the list: it is brought back from its row and never selected. */
 const GHOST = 'left-out:';
-
-/** Nothing waits for the owner by hand (the setup agent's proposals and questions come with VA4b). */
-const NO_PENDING: never[] = [];
 
 /** What the page shows when a change's turn comes: the guide being edited (the Original's, or the open set's effective
  *  one), the view, the set and the view's drafts. */
@@ -72,7 +69,9 @@ export type Change = (label: string, step: Step) => void;
  * is picked, or confirmed at once when "+ Add line" armed a measurement (VA-D10); the selected line's ends are moved
  * by their handles; ↑/↓ change the rows of two Outside lines on one side. With the assistant on (AV), a drawn line is
  * read by the setup agent (VA-D11, SC): it proposes (Accept, or change any part first), asks one question (a choice,
- * the owner's words, or by hand) or cannot tell; its answers arrive by themselves. The selected line's card is in the
+ * the owner's words, or by hand) or cannot tell; its answers arrive by themselves and wait in the Assistant's badge and
+ * pill, which never open the card. With the assistant off (VA-D17) the Assistant, the canvas hint and the paid buttons
+ * say why, and every line is set up by hand. The selected line's card is in the
  * window's Assistant (`LineCard`, AS); ⌫ / Delete removes the selected line, Esc lets go of the armed measurement, then of the
  * selection (VA-D18). "As published" shows the drawing as it will be published, with the numbers of the latest piece
  * (VA-D14). In a set (VA-D16) a banner counts the view's differences from the Original, rows carry their marks, the
@@ -136,6 +135,19 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     // §4.9: "Pick measurement" names a line the owner is to pick for; one the assistant reads or asks about is a "Line".
     .map(line => (line.draft && line.state !== 'unplaced' && line.dimensionId === null && line.members.length === 0 ? { ...line, name: LINE } : line)),
   [shown, view, fields, onExample, draftsRead, setView]);
+  // AV (VA-D17): whether the assistant can run, read at the page's open and after every turn (the bridge); `off` is
+  // the reason while it cannot (`null`: it can, or the answer is not in yet).
+  const assistant = useWindowQuery({ ...reads.viewAssistant(), enabled: typed, staleTime: 0 }).data;
+  const off = assistant && !assistant.available ? assistant.reason ?? '' : null;
+  // AS.3: what waits for the owner: the drafts the assistant answered (a question, a proposal, a line it could not
+  // tell), each with the time of its last turn (the newest is the Assistant's pill).
+  const pending = useMemo(() => lines.flatMap((line): AssistantItem[] => {
+    const draft = line.draft;
+    if (!draft || line.state === 'thinking' || line.state === 'confirmed') return [];
+    const turn = assistantTurn(draft.history);
+    if (line.state === 'unplaced' && !turn) return [];
+    return [{ id: line.id, name: line.name === PICK_MEASUREMENT ? LINE : line.name, state: line.state, at: turn?.at ?? draft.created_at }];
+  }), [lines]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // VA-D10: the measurement the next drawn line is for; `replace`: the line exists and only gets its place (OE (4)).
   const [armed, setArmed] = useState<{ dimensionId: number; name: string; replace: boolean } | null>(null);
@@ -290,7 +302,7 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
   /**
    * UD.1, UD.4: one change. Its step runs when its turn comes, from what the Mac last answered; the save status follows
    * it (a failed one can be retried). What the step answers goes on the undo stack, or clears it (UD.5). A change
-   * whose turn comes after the page left its item type, set or view is not made and is not reported as saved.
+   * whose turn comes after the page left its item type, set or view is not made and not reported at all (`NOT_MADE`).
    */
   const change = useCallback<Change>((label, step) => {
     let asked = scope.current;
@@ -306,12 +318,13 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     };
     const fail = (cause: unknown): never => { setError(message(cause)); throw cause; };
     const attempt = () => inTurn(async () => {
-      if (asked !== scope.current) throw new Error('The page moved on before this change was saved.');
+      // UD.1: a change whose turn comes after the page moved on is not made, and not followed by the save status.
+      if (asked !== scope.current) return NOT_MADE;
       const guide = commands.guide();
-      if (!guide) return;
+      if (!guide) return undefined;
       const now: Now = { guide, view: guide.views.find(candidate => candidate.id === viewNow.current) ?? null, set: latestSet.current, drafts: viewNow.current === null ? [] : draftsOf(viewNow.current) };
       const outcome = await step(now, at).catch(fail);
-      if (asked !== scope.current || outcome === null) return;
+      if (asked !== scope.current || outcome === null) return undefined;
       let inverse: (() => Promise<void>) | null = null;
       try {
         inverse = outcome === 'clear' ? null : typeof outcome === 'function' ? outcome : inverseOfViews(outcome, guide, commands);
@@ -319,6 +332,7 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
         // No inverse can be built from what was shown: the change stays, the history goes (UD.5).
       }
       if (inverse) { const run = inverse; undo.push({ label, undo: () => inTurn(() => run().catch(fail)) }); } else undo.clear();
+      return undefined;
     });
     save.track(attempt(), attempt);
   }, [commands, draftsOf, inTurn, keyOf, leave, onView, save, undo]);
@@ -716,7 +730,7 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
   const ghosts: ItemRow[] = named === null ? [] : leftOut.map(line => {
     const members = sumOf(line);
     const title = members.length > 0 || named.dimensions.some(dimension => dimension.id === line.dimension_id) ? lineName(named, line.dimension_id, members, fields) : 'Removed measurement';
-    return { id: `${GHOST}${line.id}`, title, mark: MARK_WORDS.left_out, ghost: true, action: { label: '↺', onClick: () => restoreLine(line.id) } };
+    return { id: `${GHOST}${line.id}`, title, mark: MARK_WORDS.left_out, ghost: true, action: { label: '↺', name: `Bring back ${title}`, onClick: () => restoreLine(line.id) } };
   });
   const setRule = sets.find(rule => rule.id === setId);
   const marked = (mark: string) => lines.filter(line => line.mark === mark).length;
@@ -756,8 +770,8 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
   useAssistantRegistration('views', typed && view ? {
     contextLabel: `Dimensions · ${view.name}`,
     emptyText: 'Select a line to edit it. To add one, use + Add line, or just draw on the example.',
-    unavailable: null,
-    pending: NO_PENDING,
+    unavailable: off === null ? null : `${assistantOff(off)}. Everything still works by hand.`,
+    pending,
     selection: selectedLine?.id ?? null,
     select,
     renderSubject: id => { const line = lines.find(candidate => candidate.id === id); return line ? <LineSubject line={line} /> : null; },
@@ -810,7 +824,7 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
           onUse={source => { if (container !== null) useExample(view.id, container, source); }}
           lines={lines.flatMap(line => (line.ends ? [{ id: line.id, name: line.name, state: line.state, ends: line.ends }] : []))}
           selected={selectedId} editable={!asPublished} onSelect={select} onDraw={draw} onMoveEnd={moveEnd}
-          published={asPublished ? publishedUrl : null}
+          published={asPublished ? publishedUrl : null} off={off}
           tools={<Switch label="As published" checked={asPublished} onChange={publish} />} />}
       </div>
       {view && <aside className="sk-views-side" aria-label="Lines">

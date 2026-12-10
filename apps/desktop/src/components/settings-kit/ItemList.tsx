@@ -13,8 +13,9 @@ export type ItemRow = {
   mark?: string;
   /** Drawn faded: something left out that can come back. */
   ghost?: boolean;
-  /** A quiet action at the row's end ("Restore"); it never selects the row. */
-  action?: { label: string; onClick: () => void };
+  /** A quiet action at the row's end ("Restore"); it never selects the row. `name`: its accessible name when the label
+   *  is a glyph ("↺" → "Bring back Height"). */
+  action?: { label: string; name?: string; onClick: () => void };
   /** ↑/↓ at the row's end (the design's optional reorder); a direction that is `null` is disabled (the first row's ↑). */
   order?: { up: (() => void) | null; down: (() => void) | null };
 };
@@ -54,7 +55,7 @@ export function ItemList({ title, count, rows, selected, onSelect, add }: {
           <button type="button" className="sk-item-move" aria-label={`Move ${row.title} up`} disabled={!row.order.up} onClick={row.order.up ?? undefined}><span aria-hidden="true">↑</span></button>
           <button type="button" className="sk-item-move" aria-label={`Move ${row.title} down`} disabled={!row.order.down} onClick={row.order.down ?? undefined}><span aria-hidden="true">↓</span></button>
         </span>}
-        {row.action && <QuietButton className="sk-item-action" onClick={row.action.onClick}>{row.action.label}</QuietButton>}
+        {row.action && <QuietButton className="sk-item-action" aria-label={row.action.name} onClick={row.action.onClick}>{row.action.label}</QuietButton>}
       </li>)}
     </ul>
   </div>;

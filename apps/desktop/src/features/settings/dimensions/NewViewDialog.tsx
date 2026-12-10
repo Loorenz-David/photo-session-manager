@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { Input } from '@/components/ui/input';
-import { Dialog, FieldSelect, FormGrid, PrimaryButton, QuietButton } from '@/components/settings-kit';
+import { Dialog, FieldSelect, FormGrid, PrimaryButton, QuietButton, ShotChoice } from '@/components/settings-kit';
 import { reads, useWindowQuery } from '@/lib/query';
 import type { GuideShot } from '@/services/dimensionGuide';
 import { previewUrl } from '@/services/sessions';
@@ -69,11 +69,8 @@ export function NewViewDialog({ open, onClose, itemType, shots, views, onCreate 
         }} /> },
     ]} />
     <div className="sk-shot-grid" role="group" aria-label="Shot">
-      {shots.map(shot => <button key={shot.container_id} type="button" className="sk-shot" aria-label={shotLabel(shot)} aria-pressed={shot.container_id === containerId}
-        onClick={() => { setContainerId(shot.container_id); setChoice(MAKE); }}>
-        <span className="sk-shot-photo">{shot.example_path ? <img src={previewUrl(shot.example_path)} alt={shotLabel(shot)} draggable={false} /> : <span aria-hidden="true">{shot.shoot_no}</span>}</span>
-        <span className="sk-shot-name" aria-hidden="true">{shotLabel(shot)}</span>
-      </button>)}
+      {shots.map(shot => <ShotChoice key={shot.container_id} label={shotLabel(shot)} photo={shot.example_path ? previewUrl(shot.example_path) : null}
+        fallback={String(shot.shoot_no)} pressed={shot.container_id === containerId} onPress={() => { setContainerId(shot.container_id); setChoice(MAKE); }} />)}
       {shots.length === 0 && <p className="sk-dialog-note">The shooting template has no shot yet.</p>}
     </div>
     {containerId !== null && views.some(view => view.container_id === containerId) && <p className="sk-dialog-note">A shot can feed several views.</p>}

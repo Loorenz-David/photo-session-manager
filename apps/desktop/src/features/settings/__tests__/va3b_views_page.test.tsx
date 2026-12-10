@@ -209,5 +209,7 @@ it('va3b_c6a_show_switches_between_the_drawing_and_the_shots_photo', async () =>
   fireEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: 'Drawing' }));
 
   expect(drawing()).toBeInTheDocument();
+  // The view's two lines are back on the drawing.
+  await waitFor(() => expect(Array.from(document.querySelectorAll('[data-line]')).map(drawn => drawn.getAttribute('data-line'))).toEqual(['line:11', 'line:12']));
   expect(screen.queryByRole('img', { name: 'Shot 1 · Front example photo' })).toBeNull();
 });
