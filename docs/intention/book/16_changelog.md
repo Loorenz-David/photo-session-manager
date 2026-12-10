@@ -816,3 +816,10 @@ its measured ends (for a whole-piece line, nearer to where the piece reaches fur
 it was drawn on is the fallback; rows follow the side it lands on; the setup agent proposes it for a line on one part;
 existing lines keep their side, a switch recomposes unpublished drawings without a call. Ratified with the decision
 ("yes lets doit").
+
+E24. **2026-12-10 — Owner (testing coffee tables): where lines cross, the guide line is cut** (08D §24). Width's long
+guide line crossed both Shelf height guide lines. After a sample: avoiding a crossing is the owner's setup of the view
+(e.g. Width on top), the app never moves a line for it; a crossing that remains is drawn with a small gap in the guide
+line ("just the spacing", no circle); the longer of two crossing guide lines is cut, dimension lines and numbers never;
+Settings (example drawing, Try on) points out crossings with a suggestion, shooting never asks; unpublished drawings
+recomposed once without a call. Ratified with the decision.

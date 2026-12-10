@@ -677,7 +677,35 @@ to the proposal):
    published ones are not touched (as §20 rule 4). "Try on recent pieces" and "As published" show where it lands.
 5. Sets (IC2) can change a line's side like any other part of the line.
 
+## 24. Where lines cross, the guide line is cut (owner 2026-12-10, changelog E24)
+
+Testing on coffee tables (work Mac, 2026-12-10): on the "front side" view, the Width line at the bottom has a long
+guide line (extension line) from the edge of the top down past the legs, and the Shelf height line on the right has
+two guide lines from the leg; they cross twice, which reads crowded and confusing. More measurements are coming, so
+lines crossing each other must stay readable. The owner saw a sample (today; avoided by putting Width on top; a gap
+where a crossing stays; more lines) and decided: avoiding a crossing is the owner's setup of the view (e.g. Width on
+top), the app never moves a line for it; where a crossing cannot be avoided the guide line is **cut**, "just the
+spacing", **no circle or other mark**.
+
+1. **A guide line is cut where it crosses.** On every drawing (pieces, the example drawing in Settings, Try on, As
+   published), where an extension line crosses another line's extension line, its dimension line or its number, the
+   extension line is drawn with a small **gap** there: nothing is added, the line simply stops and starts again.
+   Dimension lines, their ticks and numbers are never cut. Where two extension lines cross, the **longer** one is cut
+   and the shorter one, which leads to its own measurement nearby, stays whole. The gap is small (a delegated choice,
+   about twice the line's weight on each side) and the same on every drawing.
+2. **The owner places the lines; the app does not move them for a crossing.** Sides and rows stay as set in Settings
+   (Beside the part still lands as §23 says). Rule 1 only changes how a crossing that remains is drawn.
+3. **Settings shows crossings, shooting never asks.** While the owner sets up or checks a view (the example drawing,
+   Try on recent pieces), the page says which lines cross and on how many pieces, with a plain suggestion (e.g. "Width
+   and Shelf height cross on 4 of 5 pieces. Put Width on top?"); following it is the owner's choice. Nothing about
+   crossings is shown or asked while shooting; no call is made for any of this.
+4. Drawings change only in how they are drawn: unpublished drawings are recomposed once without a call; published
+   ones are not touched (as §20 rule 4).
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E24 (2026-12-10, owner testing coffee tables).** §24: where a guide line crosses another line it is cut with a small
+  gap (no mark); the longer of two crossing guide lines is cut; dimension lines and numbers never; the owner places
+  the lines (no automatic move); Settings points out crossings, shooting never asks.
 - **E23 (2026-12-10, owner testing seating benches).** §23: a line's side can be "Beside the part": on each piece it
   stands on the side nearer to what it measures (the bench's cabinet, left or right), decided from its ends with no
   call; the drawn side is the fallback; the setup agent proposes it for lines on one part; existing lines unchanged.
