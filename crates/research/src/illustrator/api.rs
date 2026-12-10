@@ -115,11 +115,24 @@ pub trait IllustratorApi: Send + Sync {
         container_id: i64,
     ) -> Result<Option<ExampleOutline>>;
     fn lines_on_example(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<ExampleLine>>;
+    /// RC on the view's ready example; in a set, on the example of the set's shot (EX.1).
     fn rule_for(
         &self,
         view_id: i64,
+        set_id: Option<i64>,
         draft: &RuleDraft,
     ) -> Result<psm_core::domain::dimension_guide::GuideLineSpec>;
+    /// DR.5: a confirmed line's ends moved (RC again; the line's own choices stay).
+    fn line_move(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        dimension_id: i64,
+        a: psm_core::domain::dimension_guide::SetupEnd,
+        b: psm_core::domain::dimension_guide::SetupEnd,
+    ) -> Result<psm_core::domain::dimension_guide::Confirmed>;
+    /// The ready example drawing's file, or `None` (VA3b: the Views page's canvas shows it).
+    fn example_path(&self, view_id: i64, container_id: i64) -> Result<Option<PathBuf>>;
     fn sample_values(
         &self,
         item_type: &str,

@@ -4380,6 +4380,8 @@ export type ViewExampleDto_Deserialize = {
 	reason?: string | null,
 	run_id?: number | null,
 	updated_at: number,
+	/**  The ready drawing's file, for the Views page's canvas (VA3b); `None` unless `ready`. */
+	drawing_path?: string | null,
 };
 
 export type ViewExampleDto_Serialize = {
@@ -4391,6 +4393,8 @@ export type ViewExampleDto_Serialize = {
 	reason: string | null,
 	run_id: number | null,
 	updated_at: number,
+	/**  The ready drawing's file, for the Views page's canvas (VA3b); `None` unless `ready`. */
+	drawing_path: string | null,
 };
 
 export type VisualMatchDto = VisualMatchDto_Serialize | VisualMatchDto_Deserialize;

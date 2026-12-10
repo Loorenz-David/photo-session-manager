@@ -355,9 +355,23 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
     fn rule_for(
         &self,
         view_id: i64,
+        set_id: Option<i64>,
         draft: &crate::illustrator::setup::RuleDraft,
     ) -> Result<psm_core::domain::dimension_guide::GuideLineSpec> {
-        ResearchService::rule_for(self, view_id, draft)
+        ResearchService::rule_for(self, view_id, set_id, draft)
+    }
+    fn line_move(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        dimension_id: i64,
+        a: psm_core::domain::dimension_guide::SetupEnd,
+        b: psm_core::domain::dimension_guide::SetupEnd,
+    ) -> Result<psm_core::domain::dimension_guide::Confirmed> {
+        ResearchService::line_move(self, view_id, set_id, dimension_id, a, b)
+    }
+    fn example_path(&self, view_id: i64, container_id: i64) -> Result<Option<std::path::PathBuf>> {
+        ResearchService::example_path(self, view_id, container_id)
     }
     fn sample_values(
         &self,

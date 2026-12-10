@@ -593,3 +593,201 @@ fn va3a_c5c_old_rules_map_unchanged() {
         assert_eq!(spec.number_side, None);
     }
 }
+
+// ── VA3b: carried from the VA3a review (master plan v4), on the same harness ──────────────────────
+
+/// A ready example of a table for `container`: a top and two legs with an opening between them
+/// (the box 100..=923 × 200..=599; the opening 151..=872 × 301..=599).
+fn ready_table(s: &Ill, container: i64) {
+    let image = RgbaImage::from_fn(1024, 800, |x, y| {
+        let inside = (100..=923).contains(&x) && (200..=599).contains(&y);
+        if inside && (y <= 300 || x <= 150 || x >= 873) {
+            Rgba([20, 20, 20, 255])
+        } else {
+            Rgba([0, 0, 0, 0])
+        }
+    });
+    let bytes = psm_research::illustrate::encode::webp_lossless(&image);
+    let sha = GuideFiles::new(&s.h.app.app.paths.root)
+        .put(&bytes)
+        .unwrap();
+    s.h.query(|c|c.execute("INSERT OR REPLACE INTO dimension_guide_references(view_id,drawing_sha,geometry,kept_at) VALUES (?1,?2,'{}',1)",rusqlite::params![s.front,sha]).unwrap());
+    s.h.service
+        .example_use(
+            s.front,
+            container,
+            &ExampleSourceOption {
+                kind: ExampleSource::Reference,
+                illustration_id: None,
+                sku: None,
+                label: "Use the kept drawing (free)".into(),
+            },
+        )
+        .unwrap();
+}
+
+fn dimension_id(s: &Ill, key: &str) -> i64 {
+    DimensionGuideService::new(s.h.app.store())
+        .get(TYPE)
+        .unwrap()
+        .dimensions
+        .iter()
+        .find(|d| d.attribute_key == key)
+        .unwrap()
+        .id
+}
+
+#[test]
+fn va3b_carried3_a_moved_parts_line_keeps_its_part_and_flip() {
+    let s = ill();
+    samples(&s);
+    ready_table(&s, s.containers[0]);
+    let g = DimensionGuideService::new(s.h.app.store());
+    let extensions = dimension_id(&s, "ill.extensions");
+    let spec: GuideLineSpec = serde_json::from_value(json!({
+        "rule":"parts","part":"leaf","total":false,"side":"top","row":2,"flip":true,
+        "ends":{"a":{"x":0.1,"y":0.25},"b":{"x":0.9,"y":0.25}}
+    }))
+    .unwrap();
+    g.line_set(s.front, extensions, spec).unwrap();
+
+    let moved =
+        s.h.service
+            .line_move(
+                s.front,
+                None,
+                extensions,
+                ends(120.0, 200.0),
+                ends(900.0, 200.0),
+            )
+            .unwrap();
+    let line = moved
+        .guide
+        .lines
+        .iter()
+        .find(|l| l.id == moved.line_id)
+        .unwrap();
+    assert_eq!(
+        line.spec.rule,
+        LineRule::Parts {
+            part: "leaf".into(),
+            total: false
+        }
+    );
+    assert!(line.spec.flip, "{:?}", line.spec);
+    assert_eq!(line.spec.row, 2);
+    let moved_ends = line.spec.ends.clone().unwrap();
+    assert_eq!((moved_ends.a.x, moved_ends.b.x), (0.1172, 0.8789));
+}
+
+#[test]
+fn va3b_carried4_as_published_draws_a_legacy_across_gap_at_its_height() {
+    let render = |height: f64| {
+        let s = ill();
+        ready_table(&s, s.containers[0]);
+        let width = dimension_id(&s, crate::id2_runs::W);
+        let spec: GuideLineSpec = serde_json::from_value(json!({
+            "rule":"gap","at":0.1,"pick":"outermost","side":"bottom","placement":"across","across_height":height
+        }))
+        .unwrap();
+        DimensionGuideService::new(s.h.app.store())
+            .line_set(s.front, width, spec)
+            .unwrap();
+        // The line has no drawn ends: OE places it by its rule.
+        let on = s.h.service.lines_on_example(s.front, None).unwrap();
+        assert_eq!(
+            on.iter().find(|l| l.dimension_id == width).unwrap().origin,
+            "rule"
+        );
+        let path = s.h.service.example_render(s.front, None, None).unwrap();
+        image::open(&path).unwrap().to_rgba8()
+    };
+    // A piece draws the line at `floor - height × (floor - underside)` of the opening: 0.25 near
+    // the feet, 0.5 in the middle, 0.75 under the top, evenly spaced. (Drawn at its measured row,
+    // as before the fix, the three renders would be the same picture.)
+    let (low, mid, high) = (render(0.25), render(0.5), render(0.75));
+    assert_eq!(low.dimensions(), high.dimensions());
+    // A column inside the opening, left of the number: where two renders differ are their two lines.
+    let x = low.width() * 35 / 100;
+    let differing = |a: &RgbaImage, b: &RgbaImage| -> (f64, f64) {
+        let rows: Vec<u32> = (0..a.height())
+            .filter(|&y| a.get_pixel(x, y) != b.get_pixel(x, y))
+            .collect();
+        assert!(
+            !rows.is_empty(),
+            "the across height changes nothing in the render"
+        );
+        // The first row of the upper line and the first row of the lower one.
+        let lower = rows
+            .windows(2)
+            .find(|pair| pair[1] > pair[0] + 5)
+            .map(|pair| pair[1]);
+        (rows[0] as f64, lower.expect("two lines") as f64)
+    };
+    let (at_high, at_low) = differing(&low, &high);
+    let (at_mid, _) = differing(&low, &mid);
+    assert!(
+        at_high < at_mid && at_mid < at_low,
+        "{at_high} {at_mid} {at_low}"
+    );
+    assert!(
+        ((at_low - at_mid) - (at_mid - at_high)).abs() <= 3.0,
+        "{at_high} {at_mid} {at_low}"
+    );
+    // Half the opening (149 of the drawing's 800 rows) lies between the lowest and the highest line.
+    let share = (at_low - at_high) / low.height() as f64;
+    assert!(share > 0.1, "{share}");
+}
+
+#[test]
+fn va3b_carried5_the_rule_is_chosen_on_the_sets_shot() {
+    let s = ill();
+    let template: i64 = s.h.query(|c| {
+        c.query_row(
+            "SELECT id FROM shooting_templates WHERE item_type=?1",
+            [TYPE],
+            |r| r.get(0),
+        )
+        .unwrap()
+    });
+    let set = psm_core::services::template_rules::TemplateRulesService::new(
+        s.h.app.store(),
+        s.h.app.clock.as_ref(),
+        &psm_infra::imaging::ImageOpsImpl,
+        s.h.app.app.paths.root.join("templates"),
+        Some("shopify"),
+    )
+    .rule_add(template)
+    .unwrap()[0]
+        .id;
+    // The first shot has a ready example. The Original then draws the view from the second shot
+    // (no example there); the set draws it from the first.
+    ready_table(&s, s.containers[0]);
+    let g = DimensionGuideService::new(s.h.app.store());
+    let name = g
+        .get(TYPE)
+        .unwrap()
+        .views
+        .iter()
+        .find(|v| v.id == s.front)
+        .unwrap()
+        .name
+        .clone();
+    g.view_update(s.front, &name, Some(s.containers[1]))
+        .unwrap();
+    g.set_view_update(set, s.front, &name, Some(s.containers[0]))
+        .unwrap();
+    let outer = RuleDraft {
+        a: ends(100.0, 599.0),
+        b: ends(923.0, 599.0),
+        kind: "single".into(),
+        placement: LinePlacement::Outside,
+        side: LineSide::Bottom,
+        part: None,
+        dimension_name: None,
+    };
+    let spec = s.h.service.rule_for(s.front, Some(set), &outer).unwrap();
+    assert!(matches!(spec.rule, LineRule::Extent), "{spec:?}");
+    // The Original's shot has no example: the same question there is refused.
+    assert!(s.h.service.rule_for(s.front, None, &outer).is_err());
+}

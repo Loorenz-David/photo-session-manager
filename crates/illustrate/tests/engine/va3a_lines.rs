@@ -180,3 +180,17 @@ fn va3a_c4b_across_inverse_refuses_slab() {
         None
     );
 }
+/// VA3b (carried from the VA3a review, RC.4): two drawn ends that differ in y take their mean y.
+#[test]
+fn va3b_carried1_tilted_across_ends_take_their_mean_height() {
+    // Two legs, 101 rows tall, open between them: the opening runs from row 0 to the floor (row 100).
+    let mut legs = Mask::new(100, 101);
+    for y in 0..=100 {
+        for x in (0..=9).chain(90..=99) {
+            legs.set(x, y, true);
+        }
+    }
+    // Ends at rows 50 and 48 (0.50 and 0.52 up from the floor): the line is drawn at 0.51.
+    let height = across_height_of(&legs, ((10.0, 50.0), (89.0, 48.0))).unwrap();
+    assert!((height - 0.51).abs() < 1e-9, "{height}");
+}

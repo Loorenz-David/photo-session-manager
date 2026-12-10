@@ -523,3 +523,44 @@ fn va3a_c9b_reuse_piece_is_free_and_keeps_sha() {
     });
     assert_eq!(calls, 0);
 }
+
+// ── VA3b: carried from the VA3a review (master plan v4) and the canvas's file ─────────────────────
+
+#[test]
+fn va3b_carried2_a_refused_redraw_keeps_the_ready_example() {
+    let s = with_photo();
+    let kept = ready(&s);
+    s.h.app.secrets.set("research-model-key", "").unwrap();
+    let refused = s.h.service.example_begin(s.front, s.containers[0]).unwrap();
+    assert_eq!(refused.state, ExampleState::Failed);
+    assert_eq!(refused.reason.as_deref(), Some("no_key"));
+    assert_eq!(
+        s.h.service.example_get(s.front, s.containers[0]).unwrap(),
+        Some(kept)
+    );
+}
+
+#[test]
+fn va3b_example_path_is_the_ready_drawings_file() {
+    let s = with_photo();
+    assert_eq!(
+        s.h.service.example_path(s.front, s.containers[0]).unwrap(),
+        None
+    );
+    let row = ready(&s);
+    let path =
+        s.h.service
+            .example_path(s.front, s.containers[0])
+            .unwrap()
+            .unwrap();
+    assert!(path.is_file(), "{path:?}");
+    assert_eq!(
+        path.file_name().unwrap().to_string_lossy(),
+        format!("{}.png", row.drawing_sha.unwrap())
+    );
+    // Another shot of the same view has no example yet.
+    assert_eq!(
+        s.h.service.example_path(s.front, s.containers[1]).unwrap(),
+        None
+    );
+}

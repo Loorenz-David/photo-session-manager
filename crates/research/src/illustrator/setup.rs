@@ -299,8 +299,10 @@ impl ResearchService {
         }
     }
 
-    fn example_view_mask(&self, view_id: i64) -> Result<Option<Mask>> {
-        let guide = self.example_guide(view_id, None)?;
+    /// The silhouette of the view's ready example: the shot is the view's in `set_id`'s guide
+    /// (EX.1: a set that changes the view's shot uses that shot's row).
+    fn example_view_mask(&self, view_id: i64, set_id: Option<i64>) -> Result<Option<Mask>> {
+        let guide = self.example_guide(view_id, set_id)?;
         let shot = guide
             .views
             .iter()
@@ -313,7 +315,7 @@ impl ResearchService {
     }
 
     pub fn example_outline(&self, view_id: i64) -> Result<Option<ExampleOutline>> {
-        let Some(mask) = self.example_view_mask(view_id)? else {
+        let Some(mask) = self.example_view_mask(view_id, None)? else {
             return Ok(None);
         };
         Ok(Some(outline_of(&mask)))
@@ -433,11 +435,71 @@ impl ResearchService {
         }
         Ok(out)
     }
-    pub fn rule_for(&self, view_id: i64, draft: &RuleDraft) -> Result<GuideLineSpec> {
+    pub fn rule_for(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        draft: &RuleDraft,
+    ) -> Result<GuideLineSpec> {
         let mask = self
-            .example_view_mask(view_id)?
+            .example_view_mask(view_id, set_id)?
             .ok_or_else(|| Error::NotFound("ready example".into()))?;
         Ok(rule_for(&mask, draft))
+    }
+
+    /// DR.5: a confirmed line's ends moved. RC again on the example (the set's shot in a set);
+    /// what the owner chose for the line stays: its row, sum, distance, number side, direction,
+    /// flip and, for a repeated-parts line, its part's name.
+    pub fn line_move(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        dimension_id: i64,
+        a: SetupEnd,
+        b: SetupEnd,
+    ) -> Result<psm_core::domain::dimension_guide::Confirmed> {
+        let guide = self.example_guide(view_id, set_id)?;
+        let line = guide
+            .lines
+            .iter()
+            .find(|l| l.view_id == view_id && l.dimension_id == dimension_id)
+            .ok_or_else(|| Error::NotFound("line".into()))?;
+        let part = match &line.spec.rule {
+            LineRule::Parts { part, .. } => Some(part.clone()),
+            _ => None,
+        };
+        let draft = RuleDraft {
+            a,
+            b,
+            kind: if part.is_some() { "repeat" } else { "single" }.into(),
+            placement: line.spec.placement(),
+            side: line.spec.side,
+            part,
+            dimension_name: guide
+                .dimensions
+                .iter()
+                .find(|d| d.id == dimension_id)
+                .map(|d| d.label.clone().unwrap_or_else(|| d.attribute_key.clone())),
+        };
+        let mut spec = self.rule_for(view_id, set_id, &draft)?;
+        spec.row = line.spec.row;
+        spec.sum_of = line.spec.sum_of.clone();
+        spec.distance = line.spec.distance;
+        spec.number_side = line.spec.number_side;
+        spec.direction = line.spec.direction;
+        spec.flip = line.spec.flip;
+        psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref())
+            .line_move(view_id, set_id, dimension_id, spec)
+    }
+
+    /// The ready example drawing's file (a PNG of `GuideFiles`), for the Views page's canvas;
+    /// `None` while there is no ready example for the key.
+    pub fn example_path(&self, view_id: i64, container_id: i64) -> Result<Option<PathBuf>> {
+        Ok(self
+            .example_get(view_id, container_id)?
+            .filter(|row| row.state == ExampleState::Ready)
+            .and_then(|row| row.drawing_sha)
+            .map(|sha| GuideFiles::new(&self.data_dir).png_path(&sha)))
     }
 
     pub fn sample_values(
@@ -584,7 +646,13 @@ impl ResearchService {
                             norm.b.x * image.width() as f64,
                             norm.b.y * image.height() as f64,
                         ),
-                        origin: Origin::Human,
+                        // A line placed by its rule is drawn as a piece draws it (a legacy
+                        // Across gap at its across height); drawn or kept ends stay where they are.
+                        origin: if example.origin == "rule" {
+                            Origin::Rule
+                        } else {
+                            Origin::Human
+                        },
                     }),
                     label: Some(label),
                     highlight: highlight == Some(line.id),
@@ -665,7 +733,14 @@ impl ResearchService {
             run_id: None,
             updated_at: now,
         };
-        self.example_write(&row)?;
+        // EX.4 (v4): a refusal before any call is reported, never stored over a ready drawing.
+        let keeps_ready = reason.is_some()
+            && self
+                .example_get(view_id, container_id)?
+                .is_some_and(|kept| kept.state == ExampleState::Ready);
+        if !keeps_ready {
+            self.example_write(&row)?;
+        }
         Ok(row)
     }
 

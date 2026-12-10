@@ -87,6 +87,17 @@ pub struct ViewExampleDto {
     pub run_id: Option<i64>,
     #[specta(type=specta_typescript::Number)]
     pub updated_at: i64,
+    /// The ready drawing's file, for the Views page's canvas (VA3b); `None` unless `ready`.
+    pub drawing_path: Option<String>,
+}
+impl ViewExampleDto {
+    /// The row with its ready drawing's file.
+    fn with_path(row: ViewExample, api: &dyn IllustratorApi) -> Result<Self, psm_core::Error> {
+        let path = api.example_path(row.view_id, row.container_id)?;
+        let mut dto = Self::from(row);
+        dto.drawing_path = path.map(|p| p.to_string_lossy().into_owned());
+        Ok(dto)
+    }
 }
 impl From<ViewExample> for ViewExampleDto {
     fn from(v: ViewExample) -> Self {
@@ -99,6 +110,7 @@ impl From<ViewExample> for ViewExampleDto {
             reason: v.reason,
             run_id: v.run_id,
             updated_at: v.updated_at,
+            drawing_path: None,
         }
     }
 }
@@ -296,7 +308,10 @@ pub async fn view_example_get(
     let api = engine(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         api.example_get(view_id.0, container_id.0)
-            .map(|v| v.map(Into::into))
+            .and_then(|row| {
+                row.map(|row| ViewExampleDto::with_path(row, api.as_ref()))
+                    .transpose()
+            })
             .map_err(CommandError::from)
     })
     .await
@@ -377,7 +392,7 @@ pub async fn view_example_use(
             view_id: row.view_id,
             container_id: row.container_id,
         });
-        Ok::<_, psm_core::Error>(row.into())
+        ViewExampleDto::with_path(row, api.as_ref())
     })
     .await
     .map_err(invalid)?
@@ -593,7 +608,7 @@ pub async fn view_draft_confirm(
                 .ok_or_else(|| psm_core::Error::NotFound("view".into()))?;
             service.get(&item)?
         };
-        let spec = api.rule_for(row.view_id, &rule_draft(&row, &guide))?;
+        let spec = api.rule_for(row.view_id, row.set_id, &rule_draft(&row, &guide))?;
         let confirmed = service.draft_confirm(id.0, spec)?;
         app.events.emit(AppEvent::GuideDraftsChanged {
             view_id: row.view_id,
@@ -617,52 +632,13 @@ pub async fn view_line_move(
     let app = state.handles().map_err(CommandError::from)?;
     let api = app.illustrator.clone().ok_or_else(unavailable)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let service = DimensionGuideService::new(app.store.as_ref());
-        let item = app
-            .store
-            .dimension_guide_owner(
-                psm_core::domain::dimension_guide::GuideEntity::View,
-                view_id.0,
-            )?
-            .ok_or_else(|| psm_core::Error::NotFound("view".into()))?;
-        let guide = if let Some(set) = set_id.as_ref() {
-            service.set_get(&item, set.0)?.guide
-        } else {
-            service.get(&item)?
-        };
-        let line = guide
-            .lines
-            .iter()
-            .find(|l| l.view_id == view_id.0 && l.dimension_id == dimension_id.0)
-            .ok_or_else(|| psm_core::Error::NotFound("line".into()))?;
-        let name = guide
-            .dimensions
-            .iter()
-            .find(|d| d.id == dimension_id.0)
-            .map(|d| d.label.clone().unwrap_or_else(|| d.attribute_key.clone()));
-        let draft = RuleDraft {
-            a: a.into(),
-            b: b.into(),
-            kind: if matches!(
-                line.spec.rule,
-                psm_core::domain::dimension_guide::LineRule::Parts { .. }
-            ) {
-                "repeat"
-            } else {
-                "single"
-            }
-            .into(),
-            placement: line.spec.placement(),
-            side: line.spec.side,
-            part: None,
-            dimension_name: name,
-        };
-        let mut spec = api.rule_for(view_id.0, &draft)?;
-        spec.row = line.spec.row;
-        spec.sum_of = line.spec.sum_of.clone();
-        spec.distance = line.spec.distance;
-        spec.number_side = line.spec.number_side;
-        let confirmed = service.line_move(view_id.0, set_id.map(|v| v.0), dimension_id.0, spec)?;
+        let confirmed = api.line_move(
+            view_id.0,
+            set_id.map(|v| v.0),
+            dimension_id.0,
+            a.into(),
+            b.into(),
+        )?;
         app.events
             .emit(AppEvent::GuideDraftsChanged { view_id: view_id.0 });
         Ok::<_, psm_core::Error>(confirmed.into())

@@ -530,17 +530,13 @@ pub fn layout(
 }
 
 /// Inverse of the Across gap's underside-to-floor placement. Only points in an
-/// opening, with solid material at both ends, have a useful inverse height.
+/// opening, with solid material at both ends, have a useful inverse height. Two drawn
+/// ends that differ in y take their mean y (RC.4, as RC.2 (c) does for `at`).
 pub fn across_height_of(mask: &Mask, ends: ((f64, f64), (f64, f64))) -> Option<f64> {
     let b = mask.bbox()?;
     let x = ((ends.0.0 + ends.1.0) * 0.5).round() as u32;
     let y = ((ends.0.1 + ends.1.1) * 0.5).round() as u32;
     if x >= mask.width || y >= mask.height || mask.get(x, y) {
-        return None;
-    }
-    let ay = ends.0.1.round() as u32;
-    let by = ends.1.1.round() as u32;
-    if ay != by || ay != y {
         return None;
     }
     let underside = (b.y0..y)

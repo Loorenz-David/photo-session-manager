@@ -6636,8 +6636,22 @@ mod va3a_command_tests {
         fn rule_for(
             &self,
             _: i64,
+            _: Option<i64>,
             _: &RuleDraft,
         ) -> psm_core::Result<psm_core::domain::dimension_guide::GuideLineSpec> {
+            unimplemented!()
+        }
+        fn line_move(
+            &self,
+            _: i64,
+            _: Option<i64>,
+            _: i64,
+            _: psm_core::domain::dimension_guide::SetupEnd,
+            _: psm_core::domain::dimension_guide::SetupEnd,
+        ) -> psm_core::Result<psm_core::domain::dimension_guide::Confirmed> {
+            unimplemented!()
+        }
+        fn example_path(&self, _: i64, _: i64) -> psm_core::Result<Option<PathBuf>> {
             unimplemented!()
         }
         fn sample_values(
