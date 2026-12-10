@@ -142,8 +142,9 @@ button.sk-page-title:hover { background: var(--sk-fill); }
 .sk-canvas-stage { position: relative; flex: 1; min-width: 0; min-height: 0; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 12px; overflow: hidden; container-type: size;
   background-color: var(--sk-stage); background-image: conic-gradient(var(--sk-stage-check) 25%, transparent 0 50%, var(--sk-stage-check) 0 75%, transparent 0); background-size: 18px 18px;
   box-shadow: inset 0 0 0 1px var(--sk-hair-08); }
-.sk-canvas-frame { width: min(100%, calc((100cqh - 36px) * 800 / 520), var(--sk-canvas-max, 960px)); max-height: 100%; display: flex; align-items: center; justify-content: center; }
-.sk-canvas-tools { position: absolute; top: 10px; right: 12px; display: flex; align-items: center; gap: 10px; }
+.sk-canvas-frame { width: min(100%, calc((100cqh - 36px) * var(--sk-canvas-aspect, 800 / 520)), var(--sk-canvas-max, 960px)); max-height: 100%; display: flex; align-items: center; justify-content: center; }
+.sk-canvas-tools { position: absolute; top: 10px; right: 12px; left: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
+.sk-canvas-note { font-size: 12px; color: var(--muted); }
 .sk-canvas-hint { position: absolute; left: 16px; bottom: 12px; right: 16px; margin: 0; font-size: 12px; color: var(--muted); pointer-events: none; }
 .sk-canvas-message { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px; text-align: center; max-width: 420px; }
 .sk-canvas-title { margin: 0; font-size: 14px; font-weight: 600; }
@@ -183,7 +184,11 @@ button.sk-page-title:hover { background: var(--sk-fill); }
 .sk-views-body { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .sk-views-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
 .sk-views-none { padding: 6px 8px; }
-.sk-views-drawing { display: block; width: 100%; height: auto; max-height: 100%; object-fit: contain; user-select: none; }
+/* The drawing's box: exactly the drawing (the stage's `aspect`), so a place on it is a share of the box (EX.7). */
+.sk-views-box { position: relative; width: 100%; aspect-ratio: var(--sk-canvas-aspect, 800 / 520); touch-action: none; user-select: none; }
+.sk-views-box[data-drawable="true"] { cursor: crosshair; }
+.sk-views-drawing { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.sk-views-photo { filter: grayscale(1); }
 /* The New view dialog (VA-D8 (a)): the shots by their photos, a note, the example drawing's choices. */
 .sk-shot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; padding: 2px; }
 .sk-shot { display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 11.5px; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--sk-hair-08); }

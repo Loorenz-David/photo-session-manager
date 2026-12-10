@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CanvasStage, PageHeader, QuietButton, QuietSelect, SaveStatus, UndoButton, useSaveStatus, useUndoStack } from '@/components/settings-kit';
-import { qk, reads, useWindowQuery, windowClient, writeAnswer } from '@/lib/query';
 import {
-  dimensionGuideLineRemove, dimensionGuideLineSet, dimensionGuideLineSumAdd, dimensionGuideSetLeaveOut, dimensionGuideSetLineSet,
+  DangerTextButton, Dialog, Menu, PageHeader, QuietButton, QuietSelect, SaveStatus, UndoButton, useSaveStatus, useUndoStack, type MenuItem,
+} from '@/components/settings-kit';
+import { freshRead, qk, reads, useWindowQuery, windowClient, writeAnswer } from '@/lib/query';
+import {
+  dimensionGuideLineRemove, dimensionGuideLineSet, dimensionGuideLineSumAdd, dimensionGuideReferenceRemove, dimensionGuideSetLeaveOut, dimensionGuideSetLineSet,
   dimensionGuideSetLineSumAdd, dimensionGuideSetRestore, dimensionGuideSetViewAdd, dimensionGuideSetViewUpdate, dimensionGuideViewAdd,
   dimensionGuideViewRemove, dimensionGuideViewUpdate, dimensionGuideViewsReorder, type DimensionGuide, type GuideSetView, type GuideShot,
 } from '@/services/dimensionGuide';
-import { illustrationUrl } from '@/services/illustrations';
 import {
   viewDraftAdd, viewDraftRemove, viewDraftUpdate, viewExampleMake, viewExampleUse, type ExampleSource, type LineDraft, type ViewExample,
 } from '@/services/viewSetup';
 import { inverseOfViews, type GuideCommands, type ViewsChange } from './guideUndo';
 import { NewViewDialog, type NewView } from './NewViewDialog';
+import { ShotSelect } from './ShotSelect';
+import { ViewCanvas, type Showing } from './ViewCanvas';
 import { exampleReason, type GuideView } from './words';
 
 function message(error: unknown): string {
@@ -35,8 +38,9 @@ export type Change = (label: string, step: Step) => void;
 
 /**
  * Settings → Dimensions → a view (book 08E VA-D7–VA-D10, VA-D14, VA-D16, VA-D19; master_plan_settings.md §4.2, §5 EX,
- * UD): one view of an item type's guide on the Settings kit. The header names the view and, when the type's template
- * has sets, the set being edited; the stage shows the view's example drawing. Always saved (VA-D3): every change is a
+ * UD): one view of an item type's guide on the Settings kit. The header names the view (click to rename), its shot by
+ * its photo, the set being edited when the type's template has sets, and "⋯" (move, remove, the kept drawing; in a set:
+ * leave out, the Original's shot, bring back); the stage shows the view's example drawing (`ViewCanvas`). Always saved (VA-D3): every change is a
  * step of existing commands followed by the header's save status, with its inverse on the page's undo stack
  * (`guideUndo.ts`); a paid action, a confirmed removal and another item type, set or view clear the stack (UD.5).
  * "+ New view" in the drawer opens the New view dialog here; the view shown stays behind it.
@@ -82,6 +86,10 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
   const container = view?.container_id ?? null;
   const exampleRead = useWindowQuery({ ...reads.viewExample(view?.id ?? 0, container ?? 0), enabled: view !== null && container !== null, staleTime: 0 });
   const example = view !== null && container !== null ? exampleRead.data : null;
+  // EX.2: the free drawings on offer, asked only while the view's shot has no example.
+  const sources = useWindowQuery({ ...reads.viewExampleSources(itemType, view?.id ?? 0, container ?? 0), enabled: view !== null && container !== null && example === null, staleTime: 0 }).data ?? [];
+  const [showing, setShowing] = useState<Showing>('drawing');
+  const [removing, setRemoving] = useState<GuideView | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
@@ -105,6 +113,8 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
   const leave = useCallback(() => {
     clear();
     setError(null);
+    setShowing('drawing');
+    setRemoving(null);
   }, [clear]);
   useEffect(() => {
     if (settled.current === scopeKey) return;
@@ -230,9 +240,18 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     </div></div>
   </div>;
 
-  /** EX.4: the example drawing of a view's shot is made (about 3¢): a paid action, so the undo stack is cleared (UD.5). */
+  /**
+   * EX.4: the example drawing of a view's shot is made (about 3¢): a paid action, so the undo stack is cleared (UD.5).
+   * A call refused before it starts (no key, the day's limit, offline) leaves a ready drawing as it is and says why.
+   */
   const makeExample = (id: number, containerId: number) => change('Make the example drawing', async () => {
-    showExample(await viewExampleMake(id, containerId));
+    const answered = await viewExampleMake(id, containerId);
+    const kept = windowClient().getQueryData<ViewExample | null>(qk.viewExample(id, containerId));
+    if (answered.state === 'failed' && kept?.state === 'ready') {
+      setError(`The example drawing could not be made: ${exampleReason(answered.reason)}`);
+      return null;
+    }
+    showExample(answered);
     return 'clear';
   });
   /** EX.3: a free drawing becomes the view's example. */
@@ -262,13 +281,84 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
     for (const shot of group.shots) if (!shots.some(other => other.container_id === shot.container_id)) shots.push(shot);
   }
   const readError = guideRead.error ?? (inSet ? setRead.error : null) ?? exampleRead.error;
+  const markOf = (entity: 'view' | 'line' | 'dimension', id: number) => setView?.marks.find(mark => mark.entity === entity && mark.id === id)?.mark ?? null;
+  const viewMark = view ? markOf('view', view.id) : null;
+  const shot = container === null ? null : shots.find(candidate => candidate.container_id === container)
+    ?? (groups ?? []).flatMap(group => group.shots).find(candidate => candidate.container_id === container) ?? null;
+
+  /** UD.6: the view's name (in a set only a view the set added is named here, GS.3). */
+  const rename = (name: string) => change('Rename the view', async now => {
+    if (!now.view || now.view.name === name) return null;
+    await commands.viewUpdate(now.view.id, name, now.view.container_id);
+    return { kind: 'view_update', viewId: now.view.id };
+  });
+  /**
+   * VA-D9, EX.6: the view is drawn from another shot. A shot the view already has a drawing of costs nothing and can
+   * be undone; one it has none of (or a failed one) gets its example made, which is paid.
+   */
+  const changeShot = (containerId: number | null) => change('Change the shot', async now => {
+    const current = now.view;
+    if (!current || current.container_id === containerId) return null;
+    await commands.viewUpdate(current.id, current.name, containerId);
+    if (containerId === null) return { kind: 'view_update', viewId: current.id };
+    const kept = await freshRead(reads.viewExample(current.id, containerId));
+    if (kept && kept.state !== 'failed') return { kind: 'view_update', viewId: current.id };
+    makeExample(current.id, containerId);
+    return 'clear';
+  });
+  const move = (delta: -1 | 1) => change('Move the view', async now => {
+    const ids = now.guide.views.map(candidate => candidate.id);
+    const from = now.view ? ids.indexOf(now.view.id) : -1;
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= ids.length) return null;
+    ids.splice(to, 0, ids.splice(from, 1)[0]);
+    await commands.viewsReorder(ids);
+    return { kind: 'views_order' };
+  });
+  /** VA-D19: the view goes, with its lines and its drawings on pieces; confirmed in the dialog, so not undoable (UD.5). */
+  const remove = (target: GuideView) => change('Remove the view', async () => {
+    await commands.viewDrop(target.id);
+    return 'clear';
+  });
+  const forgetReference = () => change('Remove the kept drawing', async now => {
+    if (!now.view) return null;
+    show(await dimensionGuideReferenceRemove(now.view.id));
+    return 'clear';
+  });
+  /** GS.3: the set's change of the view is cleared (its shot is the Original's again), or a left-out view comes back. */
+  const restoreView = (id: number, undoable: boolean) => change('Use the Original', async () => {
+    showSet(await dimensionGuideSetRestore(setId ?? 0, 'view', id));
+    return undoable ? { kind: 'view_update', viewId: id } : 'clear';
+  });
+
+  const actions: (MenuItem & { run: () => void })[] = [];
+  if (view && !inSet) {
+    const at = shown?.views.findIndex(candidate => candidate.id === view.id) ?? 0;
+    actions.push({ id: 'earlier', label: 'Move earlier', disabled: at <= 0, run: () => move(-1) });
+    actions.push({ id: 'later', label: 'Move later', disabled: at >= (shown?.views.length ?? 0) - 1, run: () => move(1) });
+    if (shown?.references.some(reference => reference.view_id === view.id)) actions.push({ id: 'reference', label: 'Remove the kept drawing', run: forgetReference });
+    actions.push({ id: 'remove', label: 'Remove view', run: () => setRemoving(view) });
+  }
+  if (inSet) {
+    if (view && viewMark === 'changed') actions.push({ id: 'original-shot', label: "Use the Original's shot", run: () => restoreView(view.id, true) });
+    if (view) actions.push({ id: 'leave-out', label: 'Leave out of this set', run: () => remove(view) });
+    for (const gone of setView?.left_out.views ?? []) actions.push({ id: `back-${gone.id}`, label: `Bring back ${gone.name}`, run: () => restoreView(gone.id, false) });
+  }
+  // The header's select offers the shots of the guide being edited, and the view's own shot when it is another set's.
+  const offered = shot && !shots.some(candidate => candidate.container_id === shot.container_id) ? [...shots, shot] : shots;
 
   return <div className="sk-page sk-views-page">
-    <PageHeader title={view?.name ?? 'Views'}>
+    <PageHeader title={view?.name ?? 'Views'} onRename={view && (!inSet || viewMark === 'added') ? rename : undefined}
+      source={view ? <ShotSelect shots={offered} value={container} allowNone={!inSet} onChange={changeShot} /> : undefined}>
       {sets.length > 0 && <>
         <QuietSelect aria-label="Set" value={setId === null ? '' : String(setId)}
           options={[{ value: '', label: 'Original' }, ...sets.map(rule => ({ value: String(rule.id), label: rule.display_name }))]}
           onChange={value => onSet?.(value === '' ? null : Number(value))} />
+        <PageHeader.Divider />
+      </>}
+      {actions.length > 0 && <>
+        <Menu trigger="⋯" aria-label="View actions" items={actions.map(({ id, label, disabled }) => ({ id, label, disabled }))}
+          onSelect={id => actions.find(action => action.id === id)?.run()} />
         <PageHeader.Divider />
       </>}
       <UndoButton stack={undo} />
@@ -281,14 +371,18 @@ export function ViewsPage({ itemType, viewId, setId = null, newView = false, onN
           <p className="sk-page-lead">No view yet. A view is one drawing of the piece, made from one shot of the template.</p>
           <div><QuietButton onClick={() => setDialog(true)}>+ New view</QuietButton></div>
         </div>}
-        {view && example?.state === 'generating' && <CanvasStage state="generating" title="Making the example drawing…" costLine="About 3¢" />}
-        {view && example?.state === 'failed' && <CanvasStage state="failed" reason={`The example drawing could not be made: ${exampleReason(example.reason)}`}
-          onRetry={() => makeExample(view.id, example.container_id)} />}
-        {view && example?.state === 'ready' && <CanvasStage state="ready">
-          {example.drawing_path && <img className="sk-views-drawing" src={illustrationUrl(example.drawing_path)} alt={`${view.name} example drawing`} draggable={false} />}
-        </CanvasStage>}
+        {view && <ViewCanvas view={view} shot={shot} example={example} sources={sources} showing={showing} onShowing={setShowing}
+          onMake={() => { if (container !== null) makeExample(view.id, container); }}
+          onUse={source => { if (container !== null) useExample(view.id, container, source); }} />}
       </div>
     </div>
+    <Dialog open={removing !== null} onOpenChange={open => { if (!open) setRemoving(null); }} title={`Remove ${removing?.name ?? ''}?`}
+      footer={<>
+        <QuietButton onClick={() => setRemoving(null)}>Cancel</QuietButton>
+        <DangerTextButton onClick={() => { const target = removing; setRemoving(null); if (target) remove(target); }}>Remove</DangerTextButton>
+      </>}>
+      <p>Its drawings on pieces go too.</p>
+    </Dialog>
     <NewViewDialog open={dialog} onClose={() => setDialog(false)} itemType={itemType} shots={shots} views={shown?.views ?? []} onCreate={create} />
   </div>;
 }
