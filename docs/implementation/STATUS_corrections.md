@@ -363,5 +363,8 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
   c6125803) and resumed at review; r1 CHANGES (F1 the picture marked the line off its place, F2 two red tests, F3 C11(a)
   bypassed the confirm command) → Codex fix r2 → APPROVED (APPROVED_WITH_NOTES). Vision ANE failures were environmental
   (re-run green). Folded (v7): SC.3 mixed answers refused; VA4b "Carried from VA4a". No zip: nothing visible until VA4b.
+- **VA4b_assistant_on_views:** stopped at 04:59 — Fable's implementer exited 1 after 47 s (state MISSING; usage limit
+  again). Nothing built. Next: rerun `run_phase.sh phase VA4b_assistant_on_views` when usage resets; then stop before
+  VA5a (record the paid example call's answers first).
 - Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
   before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.
