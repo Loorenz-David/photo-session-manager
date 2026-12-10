@@ -5,7 +5,7 @@ use crate::{
     id2_runs::{H, Ill, TYPE, W, ill, png},
 };
 use image::{Rgb, RgbImage};
-use psm_core::domain::illustration::IllustrationState;
+use psm_core::domain::{dimension_guide::GuideLineSpec, illustration::IllustrationState};
 use psm_research::{
     illustrate::{cutout::FakeCutout, layer::DrawnLine, lines::Side, mask::Mask},
     illustrator::place,
@@ -198,5 +198,462 @@ fn cr39_c5c_parts_question_uses_fallback() {
             .unwrap()
             .len()
             > 0
+    );
+}
+
+fn publish(s: &Ill) {
+    let (session, now) = (s.h.session_id, s.h.now());
+    s.h.query(|c| {
+        c.execute(
+            "UPDATE sessions SET published_at=?2,published_seq=change_seq WHERE id=?1",
+            rusqlite::params![session, now],
+        )
+        .unwrap()
+    });
+}
+fn switch(s: &Ill, beside: bool) -> String {
+    set(
+        s,
+        H,
+        if beside {
+            json!({"rule":"extent","side":"right","row":0,"beside":true})
+        } else {
+            json!({"rule":"extent","side":"right","row":0})
+        },
+    );
+    s.h.service.illustrator_noted(s.h.session_id);
+    crate::cr34_parts::logged(|| s.h.tick(1_100))
+}
+fn ready_example(s: &Ill, mask: &Mask) {
+    use image::ImageEncoder;
+    use psm_research::illustrator::files::GuideFiles;
+    let image = image::RgbaImage::from_fn(mask.width, mask.height, |x, y| {
+        if mask.get(x, y) {
+            image::Rgba([0, 0, 0, 255])
+        } else {
+            image::Rgba([0, 0, 0, 0])
+        }
+    });
+    let mut bytes = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut bytes)
+        .write_image(
+            &image,
+            mask.width,
+            mask.height,
+            image::ExtendedColorType::Rgba8,
+        )
+        .unwrap();
+    let sha = GuideFiles::new(&s.h.app.app.paths.root)
+        .put_png(&bytes)
+        .unwrap();
+    s.h.query(|c| c.execute("INSERT INTO dimension_view_examples(view_id,container_id,state,drawing_sha,source,updated_at) VALUES (?1,?2,'ready',?3,'style',1)",
+        rusqlite::params![s.front,s.containers[0],sha]).unwrap());
+}
+#[test]
+fn cr39_c6a_switch_on_unpublished_recomposes_without_call() {
+    let s = drawn_bench(true, false);
+    s.h.service
+        .illustration_approve(s.view(s.front).id)
+        .unwrap();
+    let calls = all_calls(&s);
+    let runs = s.runs().len();
+    let log = switch(&s, true);
+    assert_eq!(all_calls(&s), calls);
+    assert_eq!(s.runs().len(), runs);
+    assert!(
+        log.contains("illustrator.redrawn")
+            && log.contains("reason=lines")
+            && log.contains("calls=0"),
+        "{log}"
+    );
+    assert_eq!(
+        geometry(&s)[line_of(&s, H).to_string()]["side"],
+        json!("left")
+    );
+    assert_eq!(
+        geometry(&s)[line_of(&s, H).to_string()]["a"][0],
+        json!(40.0)
+    );
+    assert!(s.view(s.front).approved);
+}
+#[test]
+fn cr39_c6b_switch_off_restores_fallback() {
+    let s = drawn_bench(true, false);
+    switch(&s, true);
+    switch(&s, false);
+    let entry = &geometry(&s)[line_of(&s, H).to_string()];
+    assert!(entry.get("side").is_none());
+    assert_eq!(entry["a"][0], json!(359.0));
+    assert_eq!(height(&s).spec.side, Side::Right);
+}
+#[test]
+fn cr39_c7a_published_switch_is_untouched() {
+    use psm_core::events::AppEvent;
+    let s = drawn_bench(true, false);
+    s.h.service
+        .illustration_approve(s.view(s.front).id)
+        .unwrap();
+    publish(&s);
+    let before = s.view(s.front);
+    let seq =
+        s.h.app
+            .store()
+            .session(s.h.session_id)
+            .unwrap()
+            .session
+            .published_seq;
+    let events = s.h.app.events.0.lock().unwrap().len();
+    let calls = all_calls(&s);
+    let runs = s.runs().len();
+    switch(&s, true);
+    let after = s.view(s.front);
+    assert_eq!(
+        (after.webp_sha, after.geometry),
+        (before.webp_sha, before.geometry)
+    );
+    assert_eq!(all_calls(&s), calls);
+    assert_eq!(s.runs().len(), runs);
+    let current =
+        s.h.app
+            .store()
+            .session(s.h.session_id)
+            .unwrap()
+            .session
+            .change_seq;
+    assert_eq!(current, seq);
+    assert!(!s.h.app.events.0.lock().unwrap()[events..].iter().any(
+        |e| matches!(e,AppEvent::IllustrationsChanged {session_id} if *session_id==s.h.session_id)
+    ));
+}
+#[test]
+fn cr39_c7b_next_value_change_draws_published_switch() {
+    let s = drawn_bench(true, false);
+    publish(&s);
+    switch(&s, true);
+    let before = s.view(s.front);
+    let calls = all_calls(&s);
+    put_json(&s, H, json!({"value":"81","unit":"CENTIMETERS"}));
+    value_event(&s);
+    assert_ne!(s.view(s.front).webp_sha, before.webp_sha);
+    assert_eq!(
+        geometry(&s)[line_of(&s, H).to_string()]["side"],
+        json!("left")
+    );
+    assert_eq!(height(&s).spec.side, Side::Left);
+    assert_eq!(all_calls(&s), calls);
+}
+#[test]
+fn cr39_c7c_published_switch_with_distance_recomposes() {
+    let s = drawn_bench(true, false);
+    publish(&s);
+    let before = s.view(s.front);
+    let calls = all_calls(&s);
+    set(
+        &s,
+        H,
+        json!({"rule":"extent","side":"right","row":0,"beside":true,"distance":1}),
+    );
+    s.h.service.illustrator_noted(s.h.session_id);
+    let log = crate::cr34_parts::logged(|| s.h.tick(1_100));
+    assert_ne!(s.view(s.front).webp_sha, before.webp_sha);
+    assert_eq!(height(&s).spec.side, Side::Left);
+    assert!(log.contains("reason=lines") && log.contains("calls=0"));
+    assert_eq!(all_calls(&s), calls);
+}
+#[test]
+fn cr39_c9a_example_line_lands_beside_cabinet() {
+    let s = ill();
+    ready_example(&s, &bench(true).1);
+    beside_height(&s);
+    let lines = s.h.service.lines_on_example(s.front, None).unwrap();
+    let h = lines.iter().find(|l| l.line_id == line_of(&s, H)).unwrap();
+    let w = lines.iter().find(|l| l.line_id == line_of(&s, W)).unwrap();
+    assert_eq!(h.side, Side::Left);
+    assert_eq!(
+        (h.ends.as_ref().unwrap().a.x, h.ends.as_ref().unwrap().b.x),
+        (40.0 / 400.0, 40.0 / 400.0)
+    );
+    assert_eq!(w.side, Side::Bottom);
+}
+#[test]
+fn cr39_c9b_example_dead_zone_uses_fallback() {
+    let s = ill();
+    ready_example(&s, &crate::id2_runs::silhouette("sideboard_front"));
+    beside_height(&s);
+    let h =
+        s.h.service
+            .lines_on_example(s.front, None)
+            .unwrap()
+            .into_iter()
+            .find(|l| l.line_id == line_of(&s, H))
+            .unwrap();
+    let bbox = crate::id2_runs::silhouette("sideboard_front")
+        .bbox()
+        .unwrap();
+    assert_eq!(h.side, Side::Right);
+    assert_eq!(
+        h.ends.unwrap().a.x,
+        bbox.x1 as f64 / crate::id2_runs::silhouette("sideboard_front").width as f64
+    );
+}
+#[test]
+fn cr39_c9c_as_published_uses_landed_side() {
+    let s = ill();
+    ready_example(&s, &bench(true).1);
+    beside_height(&s);
+    let lines =
+        s.h.service
+            .published_drawn(s.front, None, 400, 300, None)
+            .unwrap();
+    let h = lines
+        .iter()
+        .find(|l| l.spec.id == line_of(&s, H).to_string())
+        .unwrap();
+    let w = lines
+        .iter()
+        .find(|l| l.spec.id == line_of(&s, W).to_string())
+        .unwrap();
+    assert_eq!((h.spec.side, h.spec.moved), (Side::Left, true));
+    assert_eq!((w.spec.side, w.spec.moved), (Side::Bottom, false));
+}
+#[test]
+fn cr39_c9d_try_on_lands_on_recent_piece() {
+    let s = drawn_bench(true, true);
+    let result =
+        s.h.service
+            .try_on(s.front, None, &[s.view(s.front).id])
+            .unwrap();
+    let h = result[0]
+        .lines
+        .iter()
+        .find(|l| l.line_id == line_of(&s, H))
+        .unwrap();
+    assert!(h.found);
+    assert_eq!(h.a.as_ref().unwrap().x, 40.0 / 400.0);
+}
+
+fn example_fixture() -> (Ill, i64) {
+    use psm_research::domain::Stage;
+    let (s, line) = crate::va5a_example_call::fixture(true, false);
+    let reply: Json = serde_json::from_slice(&crate::id2_runs::fx(
+        "responses/example/table_main__table_extended.json",
+    ))
+    .unwrap();
+    s.h.model
+        .reply(Stage::Example, "example", reply["answer"].clone());
+    s.cut("table_extended");
+    s.style(crate::id2_runs::drawing("table_extended"));
+    s.check("check:1", "table_extended");
+    s.shoot(1, "table_extended");
+    s.draw();
+    (s, line)
+}
+fn example_calls(s: &Ill) -> usize {
+    s.h.model
+        .requests()
+        .iter()
+        .filter(|r| r.stage == Some(psm_research::domain::Stage::Example))
+        .count()
+}
+#[test]
+fn cr39_c6d_example_ends_change_asks_again() {
+    use psm_research::domain::Stage;
+    let (s, line) = example_fixture();
+    let calls = example_calls(&s);
+    let runs = s.runs().len();
+    let mut spec = guides(&s)
+        .get(TYPE)
+        .unwrap()
+        .lines
+        .into_iter()
+        .find(|l| l.id == line)
+        .unwrap()
+        .spec;
+    spec.ends.as_mut().unwrap().a.x = 0.25;
+    let reply: Json = serde_json::from_slice(&crate::id2_runs::fx(
+        "responses/example/table_main__table_extended.json",
+    ))
+    .unwrap();
+    s.h.model
+        .reply(Stage::Example, "example", reply["answer"].clone());
+    guides(&s)
+        .line_set(s.front, dimension_of(&s, "ill.leg_gap"), spec)
+        .unwrap();
+    s.h.service.illustrator_noted(s.h.session_id);
+    for _ in 0..10 {
+        s.h.tick(1_100);
+        if s.runs().len() > runs {
+            break;
+        }
+    }
+    assert_eq!(example_calls(&s), calls + 1);
+    assert_eq!(s.runs().len(), runs + 1);
+}
+fn rule_set(s: &Ill) -> i64 {
+    use psm_core::services::template_rules::TemplateRulesService;
+    let template =
+        s.h.app
+            .store()
+            .template_get(&psm_core::mechanisms::template::type_key(TYPE))
+            .unwrap()
+            .unwrap();
+    TemplateRulesService::new(
+        s.h.app.store(),
+        s.h.app.clock.as_ref(),
+        &psm_infra::imaging::ImageOpsImpl,
+        s.h.app.app.paths.root.join("templates"),
+        Some("shopify"),
+    )
+    .rule_add(template.id)
+    .unwrap()
+    .into_iter()
+    .map(|r| r.id)
+    .max()
+    .unwrap()
+}
+#[test]
+fn cr39_c8a_set_override_stores_beside_and_marks_changed() {
+    use psm_core::domain::dimension_guide::{GuideEntity, GuideMark};
+    let s = ill();
+    let set = rule_set(&s);
+    let g = guides(&s);
+    let spec: GuideLineSpec =
+        serde_json::from_value(json!({"rule":"extent","side":"right","row":0,"beside":true}))
+            .unwrap();
+    g.set_line_set(set, s.front, dimension_of(&s, H), spec)
+        .unwrap();
+    let chosen = g.set_get(TYPE, set).unwrap();
+    assert!(
+        chosen
+            .guide
+            .lines
+            .iter()
+            .find(|l| l.id == line_of(&s, H))
+            .unwrap()
+            .spec
+            .beside
+    );
+    assert!(
+        chosen
+            .marks
+            .contains(&(GuideEntity::Line, line_of(&s, H), GuideMark::Changed))
+    );
+    assert!(
+        !g.get(TYPE)
+            .unwrap()
+            .lines
+            .iter()
+            .find(|l| l.id == line_of(&s, H))
+            .unwrap()
+            .spec
+            .beside
+    );
+}
+#[test]
+fn cr39_c8b_set_view_example_lands_on_its_bench() {
+    let s = ill();
+    let set = rule_set(&s);
+    let g = guides(&s);
+    let view = g
+        .set_view_add(set, "flat front", Some(s.containers[0]), None)
+        .unwrap()
+        .guide
+        .views
+        .into_iter()
+        .find(|v| v.name == "flat front")
+        .unwrap()
+        .id;
+    let spec: GuideLineSpec =
+        serde_json::from_value(json!({"rule":"extent","side":"right","row":0,"beside":true}))
+            .unwrap();
+    g.set_line_set(set, view, dimension_of(&s, H), spec)
+        .unwrap();
+    // The set view's own ready example is a transparent drawing of the cabinet-left bench.
+    let mask = bench(true).1;
+    use image::ImageEncoder;
+    use psm_research::illustrator::files::GuideFiles;
+    let image = image::RgbaImage::from_fn(mask.width, mask.height, |x, y| {
+        if mask.get(x, y) {
+            image::Rgba([0, 0, 0, 255])
+        } else {
+            image::Rgba([0, 0, 0, 0])
+        }
+    });
+    let mut bytes = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut bytes)
+        .write_image(
+            &image,
+            mask.width,
+            mask.height,
+            image::ExtendedColorType::Rgba8,
+        )
+        .unwrap();
+    let sha = GuideFiles::new(&s.h.app.app.paths.root)
+        .put_png(&bytes)
+        .unwrap();
+    s.h.query(|c|c.execute("INSERT INTO dimension_view_examples(view_id,container_id,state,drawing_sha,source,updated_at) VALUES (?1,?2,'ready',?3,'style',1)",rusqlite::params![view,s.containers[0],sha]).unwrap());
+    let lines = s.h.service.lines_on_example(view, Some(set)).unwrap();
+    let h = lines
+        .iter()
+        .find(|l| l.dimension_id == dimension_of(&s, H))
+        .unwrap();
+    assert_eq!(h.side, Side::Left);
+    assert_eq!(h.ends.as_ref().unwrap().a.x, 40.0 / 400.0);
+    assert_eq!(h.origin, "rule");
+}
+
+#[test]
+fn cr39_c6c_example_side_switch_without_reask_on_valid_outside_line() {
+    use psm_research::domain::Stage;
+    let (s, line) = crate::va5a_example_call::fixture(true, false);
+    let mut spec = guides(&s)
+        .get(TYPE)
+        .unwrap()
+        .lines
+        .into_iter()
+        .find(|l| l.id == line)
+        .unwrap()
+        .spec;
+    spec.placement = Some(psm_core::domain::dimension_guide::LinePlacement::Outside);
+    spec.side = psm_core::domain::dimension_guide::LineSide::Top;
+    guides(&s)
+        .line_set(s.front, dimension_of(&s, "ill.leg_gap"), spec.clone())
+        .unwrap();
+    let reply: Json = serde_json::from_slice(&crate::id2_runs::fx(
+        "responses/example/table_main__table_extended.json",
+    ))
+    .unwrap();
+    s.h.model
+        .reply(Stage::Example, "example", reply["answer"].clone());
+    s.cut("table_extended");
+    s.style(crate::id2_runs::drawing("table_extended"));
+    s.check("check:1", "table_extended");
+    s.shoot(1, "table_extended");
+    s.draw();
+    let calls = example_calls(&s);
+    let runs = s.runs().len();
+    spec.beside = true;
+    guides(&s)
+        .line_set(s.front, dimension_of(&s, "ill.leg_gap"), spec.clone())
+        .unwrap();
+    s.h.service.illustrator_noted(s.h.session_id);
+    let log = crate::cr34_parts::logged(|| s.h.tick(1_100));
+    assert_eq!(example_calls(&s), calls);
+    assert_eq!(s.runs().len(), runs);
+    assert!(
+        log.contains("reason=lines") && log.contains("calls=0"),
+        "{log}"
+    );
+    spec.beside = false;
+    guides(&s)
+        .line_set(s.front, dimension_of(&s, "ill.leg_gap"), spec)
+        .unwrap();
+    s.h.service.illustrator_noted(s.h.session_id);
+    let log = crate::cr34_parts::logged(|| s.h.tick(1_100));
+    assert_eq!(example_calls(&s), calls);
+    assert_eq!(s.runs().len(), runs);
+    assert!(
+        log.contains("reason=lines") && log.contains("calls=0"),
+        "{log}"
     );
 }

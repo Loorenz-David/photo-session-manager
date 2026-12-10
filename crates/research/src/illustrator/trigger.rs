@@ -261,8 +261,13 @@ impl ResearchService {
         let sources = self.container_sources(session_id)?;
         // DI5.6, GS.7, DI5.7: the source change and the line and value redraws need no call.
         let out_of_date = self.mark_out_of_date(session_id, &guide, &sources)?;
-        let (lines, withheld) =
-            self.redraw_lines(session_id, item_id, &guide, settings.auto && !published)?;
+        let (lines, withheld) = self.redraw_lines(
+            session_id,
+            item_id,
+            &guide,
+            settings.auto && !published,
+            published,
+        )?;
         let (redrawn, withheld_values) =
             self.redraw_values(session_id, item_id, &guide, settings.auto && !published)?;
         let reshaped = if !published && !self.publish_under_way(session_id)? {

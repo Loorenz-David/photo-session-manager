@@ -64,6 +64,32 @@ fn state_name(state: IllustrationState) -> String {
     store::name_of(&state)
 }
 
+fn pure_beside_switch(old: &serde_json::Value, new: &serde_json::Value) -> bool {
+    let (Some(old), Some(new)) = (old.as_array(), new.as_array()) else {
+        return false;
+    };
+    if old.len() != new.len()
+        || old
+            .iter()
+            .zip(new)
+            .any(|(a, b)| a["line_id"] != b["line_id"])
+    {
+        return false;
+    }
+    let mut switched = false;
+    for (a, b) in old.iter().zip(new) {
+        if a["dimension_id"] != b["dimension_id"]
+            || place::side_free(&a["spec"]) != place::side_free(&b["spec"])
+        {
+            return false;
+        }
+        if a["spec"]["beside"] != b["spec"]["beside"] {
+            switched = true;
+        }
+    }
+    switched
+}
+
 impl ResearchService {
     pub(crate) fn illustration_files(&self) -> IllustrationFiles {
         IllustrationFiles::new(&self.data_dir)
@@ -342,6 +368,7 @@ impl ResearchService {
         item_id: i64,
         guide: &DimensionGuide,
         may_queue: bool,
+        published: bool,
     ) -> Result<(bool, bool)> {
         let rows = self
             .store
@@ -362,6 +389,16 @@ impl ResearchService {
             }
             let lines = place::view_lines(guide, row.view_id);
             if !self.lines_differ(&row, &lines)? {
+                continue;
+            }
+            let old_snapshot = self.store.research_transaction(|tx| {
+                place::stored_lines_snapshot(tx.conn(), session_id, row.view_id)
+            })?;
+            let old_lines: serde_json::Value =
+                serde_json::from_str(&old_snapshot).unwrap_or_default();
+            let new_lines: serde_json::Value =
+                serde_json::from_str(&place::lines_snapshot(&lines)).unwrap_or_default();
+            if published && pure_beside_switch(&old_lines, &new_lines) {
                 continue;
             }
             let Some(drawing) = self.drawing_row(&row)? else {
@@ -398,11 +435,6 @@ impl ResearchService {
                 &cleared,
                 &examples,
             )?);
-            let old_snapshot = self.store.research_transaction(|tx| {
-                place::stored_lines_snapshot(tx.conn(), session_id, row.view_id)
-            })?;
-            let old_lines: serde_json::Value =
-                serde_json::from_str(&old_snapshot).unwrap_or_default();
             let changed_examples = examples
                 .iter()
                 .filter(|l| {
@@ -410,7 +442,10 @@ impl ResearchService {
                         .as_array()
                         .and_then(|rows| rows.iter().find(|old| old["line_id"] == l.line.id));
                     old.is_none_or(|old| {
-                        old["spec"] != serde_json::to_value(&l.line.spec).unwrap_or_default()
+                        place::side_free(&old["spec"])
+                            != place::side_free(
+                                &serde_json::to_value(&l.line.spec).unwrap_or_default(),
+                            )
                     })
                 })
                 .map(|l| l.line.id)
@@ -544,9 +579,17 @@ impl ResearchService {
                 continue;
             };
             let lines = place::view_lines(guide, row.view_id);
-            // GS.7 (b): lines that differ wait for their `place` run; it composes the values too.
+            // A published side switch stays pending until another change needs a composition.
             if self.lines_differ(&row, &lines)? {
-                continue;
+                let old = self.store.research_transaction(|tx| {
+                    place::stored_lines_snapshot(tx.conn(), session_id, row.view_id)
+                })?;
+                let old: serde_json::Value = serde_json::from_str(&old).unwrap_or_default();
+                let new: serde_json::Value =
+                    serde_json::from_str(&place::lines_snapshot(&lines)).unwrap_or_default();
+                if !pure_beside_switch(&old, &new) {
+                    continue;
+                }
             }
             let now = self.values_of(&row, guide, &lines)?;
             let shown = place::shown_values(guide, &lines, &now);

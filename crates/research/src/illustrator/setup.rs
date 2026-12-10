@@ -308,6 +308,7 @@ pub struct ExampleLine {
     pub kind: String,
     pub ends: Option<SetupEnds>,
     pub origin: String,
+    pub side: psm_illustrate::lines::Side,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -623,9 +624,17 @@ impl ResearchService {
             } else if let Some(ends) = &line.spec.ends {
                 (Some(ends.clone()), "stored")
             } else if let Some(mask) = &mask {
-                let spec = place::line_spec(line);
-                match lines::place(mask, &spec, &SpotMap::new(), None) {
-                    Placement::Placed(ends)
+                let placed = place::place_lines(
+                    mask,
+                    &guide,
+                    std::slice::from_ref(line),
+                    &SpotMap::new(),
+                    &Default::default(),
+                    &Default::default(),
+                    &Default::default(),
+                );
+                match &placed[0].1 {
+                    place::Placed::One(Placement::Placed(ends))
                         if !matches!(
                             line.spec.rule,
                             LineRule::Spots { .. } | LineRule::Example | LineRule::Parts { .. }
@@ -668,6 +677,29 @@ impl ResearchService {
             } else {
                 place::dimension_name(&guide, line.dimension_id, &Default::default())
             };
+            let fallback = place::line_spec(line);
+            let side = match (&mask, &ends) {
+                (Some(mask), Some(ends)) if fallback.beside => {
+                    let placed =
+                        place::Placed::One(Placement::Placed(psm_illustrate::lines::Ends {
+                            a: (
+                                ends.a.x * f64::from(mask.width),
+                                ends.a.y * f64::from(mask.height),
+                            ),
+                            b: (
+                                ends.b.x * f64::from(mask.width),
+                                ends.b.y * f64::from(mask.height),
+                            ),
+                            origin: if origin == "rule" {
+                                psm_illustrate::lines::Origin::Rule
+                            } else {
+                                psm_illustrate::lines::Origin::Human
+                            },
+                        }));
+                    place::landed_side(mask, &fallback, &placed)
+                }
+                _ => fallback.side,
+            };
             out.push(ExampleLine {
                 line_id: line.id,
                 dimension_id: line.dimension_id,
@@ -681,6 +713,7 @@ impl ResearchService {
                 .into(),
                 ends,
                 origin: origin.into(),
+                side,
             });
         }
         Ok(out)
@@ -859,7 +892,7 @@ impl ResearchService {
             .collect())
     }
 
-    fn published_drawn(
+    pub fn published_drawn(
         &self,
         view_id: i64,
         set_id: Option<i64>,
@@ -876,7 +909,7 @@ impl ResearchService {
             let Some(norm) = example.ends else { continue };
             for label in labels {
                 drawn.push(DrawnLine {
-                    spec: place::line_spec(&line),
+                    spec: place::land(place::line_spec(&line), example.side),
                     placement: Placement::Placed(Ends {
                         a: (norm.a.x * f64::from(width), norm.a.y * f64::from(height)),
                         b: (norm.b.x * f64::from(width), norm.b.y * f64::from(height)),

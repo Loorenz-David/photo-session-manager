@@ -231,6 +231,17 @@ pub fn line_entry(line: &GuideLine) -> Json {
     json!({"line_id": line.id, "dimension_id": line.dimension_id, "spec": line.spec})
 }
 
+/// A line's measured meaning, excluding where its strokes are drawn.
+pub fn side_free(spec: &Json) -> Json {
+    let mut value = spec.clone();
+    if let Some(fields) = value.as_object_mut() {
+        for key in ["beside", "side", "row", "number_side"] {
+            fields.remove(key);
+        }
+    }
+    value
+}
+
 pub fn has_value(guide: &DimensionGuide, line: &GuideLine, values: &ValuesSnapshot) -> bool {
     let keys = line_keys(guide, line);
     !keys.is_empty() && keys.iter().all(|key| values.contains_key(key))
