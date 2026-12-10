@@ -148,6 +148,16 @@ None.
 3. **A dropped change** (note 4, UD.1 v5): not tracked; test: switch item type with a save pending → no `Not saved`.
 4. **The "↺" restore button** (note 5): an accessible name (`aria-label="Bring back <name>"`), tested by role and name.
 
+## Carried from VA4a review (master plan v7; small backend fixes with one test each)
+1. **`thinking` after a quit:** the ensure step (or the drafts read at open) turns a draft left `thinking` into
+   `unplaced` with the reason `The app closed while the assistant was reading this line.`; test.
+2. **By hand during a turn:** `setup_by_hand` on a `thinking` draft is refused (`setup_busy` or the existing refusal);
+   the card offers `Set it by hand instead` only when not thinking; test.
+3. **Turn number:** counts turns (asks, answers, fixes), not answers only, so Ask again starts a new turn number; test.
+4. **`view_setup.asked … calls=1`** is logged only when a call was made (no key / day limit → `calls=0` or no line); test.
+5. **C6(b):** restore a test that an answer's ends snap (`va4a_setup_call.rs`).
+6. **Events:** `GuideDraftsChanged` arrives twice per finished turn; event tests count "at least one".
+
 ## Closing gate (once, after the last unit; master_plan_settings.md §3)
 One command after the other, never in the background, never piped into `head`: `cd apps/desktop && npm run build` ·
 `npm run typecheck` · `npm test`.

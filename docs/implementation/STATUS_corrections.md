@@ -358,5 +358,10 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
   UD.1 dropped change untracked; As published keeps editing (owner can say "no editing while As published is on");
   notes 1, 3, 4, 5 → VA4b "Carried from VA3b". Try-out costs about 10¢ (example drawings, ~3¢ each).
 - Zip `~/Desktop/Session Manager.zip` = build eed392fd19b3 (VA3b; step 4 dyld workaround).
+- **VA4a_setup_agent:** built by Codex; r1 implementer BLOCKED on a plan conflict (AV `no_research` vs §4.6
+  `research_unavailable`) → orchestrator resolved it (master plan v6: the status answers, the rest refuse; fix
+  c6125803) and resumed at review; r1 CHANGES (F1 the picture marked the line off its place, F2 two red tests, F3 C11(a)
+  bypassed the confirm command) → Codex fix r2 → APPROVED (APPROVED_WITH_NOTES). Vision ANE failures were environmental
+  (re-run green). Folded (v7): SC.3 mixed answers refused; VA4b "Carried from VA4a". No zip: nothing visible until VA4b.
 - Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
   before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.

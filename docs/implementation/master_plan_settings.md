@@ -714,3 +714,9 @@ test; its first live answers come from the VA4b try-out (logged, `view_setup.ask
   Assistant is off, VA-D17); every other VA4a command still answers `research_unavailable` (C11(b) covers those). The
   three `psm-illustrate` Vision tests that failed to load the ANE model in the closing suite are environmental (no
   Vision code changed); the reviewer re-runs them once and records the result.
+- **v7 (2026-12-10, orchestrator, after VA4a review r2).** SC.3: `sum` is non-empty only with `kind: sum` and
+  `dimension_key` only with `kind: single`/`parts`; any other mix is refused (the line becomes `unplaced`), never
+  guessed. SN.5: an answer end in the picture's margin stays refused for now (owner may say "pull ends outside the
+  drawing back onto its edge", VA4a narrative). VA4a notes on `thinking` after a quit, By hand during a turn, the turn
+  number, the `calls=1` log line and C6(b)'s snap test → VA4b "Carried from VA4a"; `setup_render`'s copied loop →
+  VA5a at its next touch; `GuideDraftsChanged` is emitted twice per turn (VA4b's tests must not count on one).
