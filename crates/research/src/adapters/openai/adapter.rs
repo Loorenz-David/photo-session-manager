@@ -72,7 +72,10 @@ impl OpenAiModel {
     fn bodies(&self, request: &ModelRequest, schema: Json) -> Result<(Json, Json), CallFailure> {
         let text_value = if request.stage == crate::domain::Stage::Check {
             "Image 1: the photo. Image 2: the drawing.".to_owned()
-        } else if request.stage == crate::domain::Stage::Spots {
+        } else if matches!(
+            request.stage,
+            crate::domain::Stage::Spots | crate::domain::Stage::Example
+        ) {
             request.input.as_str().unwrap_or_default().to_owned()
         } else {
             let mut input = request.input.clone();

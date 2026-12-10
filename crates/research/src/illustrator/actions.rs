@@ -32,6 +32,7 @@ use super::{
     IllustratorJob, LOG, RunKind,
     api::{IllustrationCard, IllustrationsView, KeepResult, PlaceLine, PlaceView, StyleExample},
     config::ExportShape,
+    example,
     files::{GuideFiles, IllustrationFiles},
     place,
     trigger::{job_of, open_runs},
@@ -185,6 +186,36 @@ impl ResearchService {
         ))
     }
 
+    fn latest_example(
+        &self,
+        session_id: i64,
+        photo_id: i64,
+        cleared: &Cleared,
+        lines: &[example::Line],
+    ) -> Result<SpotMap> {
+        let answers = self.store.research_transaction(|tx| {
+            let conn = tx.conn();
+            let mut runs = store::illustrate_runs(conn, Some(session_id))?;
+            runs.retain(|r| job_of(r).is_some_and(|j| j.photo_id == photo_id));
+            runs.sort_by_key(|r| std::cmp::Reverse(r.id));
+            for run in runs {
+                if let Some(output) =
+                    store::output(conn, run.id, Stage::Example.as_str(), "example")?
+                {
+                    let value: serde_json::Value =
+                        serde_json::from_str(&output.output).unwrap_or_default();
+                    let answers: Vec<example::Answer> =
+                        serde_json::from_value(value["answers"].clone()).unwrap_or_default();
+                    if !answers.is_empty() {
+                        return Ok(answers);
+                    }
+                }
+            }
+            Ok(Vec::new())
+        })?;
+        Ok(example::accept(&cleared.silhouette, lines, &answers))
+    }
+
     /// The model parts to place a view's parts lines with on a recompose: the ones the stored
     /// geometry keeps (LC7 (c): dropped ones stay dropped), else the latest answer's for the
     /// line's `(part, side)`.
@@ -294,14 +325,58 @@ impl ResearchService {
             };
             let cleared =
                 place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
-            let (spots, found) =
+            let (mut spots, found) =
                 self.latest_spots(session_id, drawing.source_photo_id, &cleared)?;
             let human = place::human_points(&row.human_points);
+            let view = guide
+                .views
+                .iter()
+                .find(|v| v.id == row.view_id)
+                .cloned()
+                .into_iter()
+                .collect::<Vec<_>>();
+            let examples = example::lines_for(
+                self,
+                guide,
+                &view,
+                std::slice::from_ref(&row),
+                drawing.source_photo_id,
+            )?;
+            spots.extend(self.latest_example(
+                session_id,
+                drawing.source_photo_id,
+                &cleared,
+                &examples,
+            )?);
+            let old_snapshot = self.store.research_transaction(|tx| {
+                place::stored_lines_snapshot(tx.conn(), session_id, row.view_id)
+            })?;
+            let old_lines: serde_json::Value =
+                serde_json::from_str(&old_snapshot).unwrap_or_default();
+            let changed_examples = examples
+                .iter()
+                .filter(|l| {
+                    let old = old_lines
+                        .as_array()
+                        .and_then(|rows| rows.iter().find(|old| old["line_id"] == l.line.id));
+                    old.is_none_or(|old| {
+                        old["spec"] != serde_json::to_value(&l.line.spec).unwrap_or_default()
+                    })
+                })
+                .map(|l| l.line.id)
+                .collect::<Vec<_>>();
+            for id in &changed_examples {
+                spots.remove(&format!("example:{id}:a"));
+                spots.remove(&format!("example:{id}:b"));
+            }
             let parts = Self::model_parts(&row, &lines, &found);
             let values = self.values_of(&row, guide, &lines)?;
-            let unanswered = place::needed_spots(&lines, &human)
-                .into_iter()
-                .any(|name| !spots.contains_key(&name))
+            let unanswered = examples
+                .iter()
+                .any(|l| !spots.contains_key(&format!("example:{}:a", l.line.id)))
+                || place::needed_spots(&lines, &human)
+                    .into_iter()
+                    .any(|name| !spots.contains_key(&name))
                 || place::parts_questions(guide, &lines, &human, &values)
                     .iter()
                     .any(|q| {
@@ -1004,8 +1079,28 @@ impl ResearchService {
         }
         let cleared =
             place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
-        let (spots, found) =
+        let (mut spots, found) =
             self.latest_spots(row.session_id, drawing.source_photo_id, &cleared)?;
+        let views = guide
+            .views
+            .iter()
+            .find(|v| v.id == row.view_id)
+            .cloned()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let examples = example::lines_for(
+            self,
+            &guide,
+            &views,
+            std::slice::from_ref(&row),
+            drawing.source_photo_id,
+        )?;
+        spots.extend(self.latest_example(
+            row.session_id,
+            drawing.source_photo_id,
+            &cleared,
+            &examples,
+        )?);
         let parts = Self::model_parts(&row, &lines, &found);
         let placed = place::place_lines(
             &cleared.silhouette,

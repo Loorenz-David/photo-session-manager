@@ -35,6 +35,7 @@ use serde_json::{Value as Json, json};
 use super::{
     IllustratorJob, LOG, RunKind,
     config::IllustratorSettings,
+    example,
     files::IllustrationFiles,
     images::{DrawingImage, mask_from_png, mask_png, rgb_png, style_rect},
     place,
@@ -550,6 +551,41 @@ impl Runner<'_> {
             serde_json::from_value(output["parts"].clone()).unwrap_or_default(),
         ))
     }
+
+    fn example(&self, png: &str, lines: &[example::Line]) -> Result<(Vec<example::Answer>, bool)> {
+        if lines.is_empty() {
+            return Ok((Vec::new(), false));
+        }
+        let svc = self.ctx.svc;
+        let identity = json!({"png": png, "lines": lines.iter().map(|l| json!({"id":l.line.id,"spec":serde_json::to_string(&l.line.spec).unwrap_or_default(),"example":l.drawing})).collect::<Vec<_>>()});
+        let output = committed(self.ctx.unit(Stage::Example, "example", identity, |ctx| {
+            let output = match gate(ctx, Stage::Example) {
+                Some(why) => json!({"answers": [], "not_run": why}),
+                None => {
+                    let annotated = example::annotated(lines)?;
+                    let first = DrawingImage::on_white(&svc.files, &annotated, 1024, 88)?;
+                    let cleared = place::cleared_drawing(&self.files.png_path(png))?;
+                    let second = DrawingImage::on_white(&svc.files, &cleared.drawing, 1024, 88)?;
+                    let stage = ctx.config.stage(Stage::Example);
+                    let called = svc.gateway.call(self.run_id(), Stage::Example, "example", CallRequest::Model(ModelRequest {
+                        stage: Stage::Example, unit_key: "example".into(), model: stage.model, effort: stage.effort,
+                        language: ctx.config.language.clone(), instructions: example::EXAMPLE_INSTRUCTION.into(),
+                        input: json!(example::input_text(lines)), images: Vec::new(),
+                        drawings: vec![first.sha256().into(), second.sha256().into()], listing_images: Vec::new(),
+                    }))?;
+                    match called.outcome {
+                        GatewayOutcome::Answered(Answer::Model(reply)) => json!({"answers": reply.output["lines"], "called": true}),
+                        other => json!({"answers": [], "not_run": refused(ctx, Stage::Example, other)?, "called": true}),
+                    }
+                }
+            };
+            commit(output, "placed lines from the example", Stage::Example)
+        })?);
+        Ok((
+            serde_json::from_value(output["answers"].clone()).unwrap_or_default(),
+            output["called"] == true,
+        ))
+    }
 }
 
 /// Runs a started `illustrate` run.
@@ -617,7 +653,18 @@ impl Runner<'_> {
             },
             None => self.draw()?,
         };
-        let guide = svc.effective_guide(session_id)?;
+        let mut guide = svc.effective_guide(session_id)?;
+        let fields =
+            psm_core::services::dimension_guide::DimensionGuideService::new(svc.store.as_ref())
+                .fields()?;
+        for dimension in &mut guide.dimensions {
+            if dimension.label.is_none() {
+                dimension.label = fields
+                    .iter()
+                    .find(|f| f.key == dimension.attribute_key)
+                    .map(|f| f.label.clone());
+            }
+        }
         let views = views_of_photo(svc, &guide, session_id, self.job.photo_id)?;
         let rows = svc
             .store
@@ -655,7 +702,22 @@ impl Runner<'_> {
             }
             None => (Vec::new(), Vec::new()),
         };
-        self.result(&delivery, &guide, &views, &rows, &answers, &parts)
+        let example_lines = example::lines_for(svc, &guide, &views, &rows, self.job.photo_id)?;
+        let (example_answers, example_called) = match &delivery.drawing {
+            Some(drawing) => self.example(&drawing.drawing_sha, &example_lines)?,
+            None => (Vec::new(), false),
+        };
+        self.result(
+            &delivery,
+            &guide,
+            &views,
+            &rows,
+            &answers,
+            &parts,
+            &example_lines,
+            &example_answers,
+            example_called,
+        )
     }
 
     /// Cut-out, styled attempts with their checks, or the code drawing (DI3).
@@ -754,6 +816,9 @@ impl Runner<'_> {
         rows: &[Illustration],
         answers: &[SpotAnswer],
         parts: &[PartsAnswer],
+        example_lines: &[example::Line],
+        example_answers: &[example::Answer],
+        example_called: bool,
     ) -> Result<ExecuteOutcome> {
         let svc = self.ctx.svc;
         let run = &self.ctx.run;
@@ -764,10 +829,16 @@ impl Runner<'_> {
             )?),
             None => None,
         };
-        let spots = cleared
+        let mut spots = cleared
             .as_ref()
             .map(|c| accept(&c.silhouette, answers))
             .unwrap_or_default();
+        let example_found = cleared
+            .as_ref()
+            .map(|c| example::counted(&c.silhouette, example_lines, example_answers));
+        if let Some((accepted, _)) = &example_found {
+            spots.extend(accepted.clone());
+        }
         let found = cleared
             .as_ref()
             .map(|c| accept_parts(&c.silhouette, parts))
@@ -907,6 +978,16 @@ impl Runner<'_> {
         })?;
         if !finished {
             return Ok(ExecuteOutcome::NotRunning);
+        }
+        if example_called {
+            let id = svc.store.research_transaction(|tx| {
+                let illustrations = store::illustrations(tx.conn(), run.session_id)?;
+                Ok(illustrations
+                    .iter()
+                    .find(|r| example_lines.iter().any(|l| l.line.view_id == r.view_id))
+                    .map_or(0, |r| r.id))
+            })?;
+            tracing::info!(target: LOG, "illustrator.example lines={} found={} illustration={}", example_lines.len(), example_found.as_ref().map_or(0, |(_, n)| *n), id);
         }
         svc.events.emit(AppEvent::IllustrationsChanged {
             session_id: run.session_id,

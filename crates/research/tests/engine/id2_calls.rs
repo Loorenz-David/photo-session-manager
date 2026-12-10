@@ -448,6 +448,7 @@ fn id2_c7a_defaults_field_by_field() {
             "style": {"model": "gpt-image-2", "quality": "low"},
             "check": {"model": "gpt-6.1-terra", "effort": "low"},
             "spots": {"model": "gpt-6.1-terra", "effort": "low"},
+            "example": {"model": "gpt-6.1-terra", "effort": "medium"},
             "setup": {"model": "gpt-6.1-terra", "effort": "medium"},
         })
     );

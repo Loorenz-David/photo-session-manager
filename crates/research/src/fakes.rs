@@ -35,6 +35,7 @@ pub struct FakeCall {
     pub input: Json,
     pub language: String,
     pub model: String,
+    pub instructions: String,
     pub url: Option<String>,
 }
 
@@ -273,6 +274,7 @@ impl ModelProvider for FakeModel {
             input: request.input.clone(),
             language: request.language.clone(),
             model: request.model.clone(),
+            instructions: request.instructions.clone(),
             url: None,
         };
         let key = model_key(request.stage, &request.unit_key);
@@ -370,6 +372,7 @@ impl VisualSearchProvider for FakeVisualSearch {
             input: Json::Null,
             language: String::new(),
             model: String::new(),
+            instructions: String::new(),
             url: None,
         };
         let candidates = self.core.0.arrive(call, "")?.unwrap_or_default();
@@ -483,6 +486,7 @@ impl PageReader for FakePageReader {
             input: Json::Null,
             language: String::new(),
             model: String::new(),
+            instructions: String::new(),
             url: Some(url.to_owned()),
         };
         let page = self
@@ -686,6 +690,7 @@ impl ImageEditProvider for FakeImageEdit {
             input: json!({ "prompt": request.prompt, "quality": request.quality }),
             language: String::new(),
             model: request.model.clone(),
+            instructions: request.prompt.clone(),
             url: None,
         };
         let script = self

@@ -214,6 +214,11 @@ impl ResearchConfig {
                 &settings.models.setup.model,
                 &settings.models.setup.effort,
             ),
+            (
+                Stage::Example,
+                &settings.models.example.model,
+                &settings.models.example.effort,
+            ),
         ] {
             self.stages.insert(
                 stage.as_str().into(),

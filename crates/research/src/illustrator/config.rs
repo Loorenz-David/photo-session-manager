@@ -195,6 +195,7 @@ pub struct IllustratorModels {
     pub check: TextModel,
     pub spots: TextModel,
     pub setup: TextModel,
+    pub example: TextModel,
 }
 impl Default for IllustratorModels {
     fn default() -> Self {
@@ -203,6 +204,10 @@ impl Default for IllustratorModels {
             check: TextModel::default(),
             spots: TextModel::default(),
             setup: TextModel {
+                model: "gpt-6.1-terra".into(),
+                effort: "medium".into(),
+            },
+            example: TextModel {
                 model: "gpt-6.1-terra".into(),
                 effort: "medium".into(),
             },
@@ -348,7 +353,7 @@ impl IllustratorSettings {
             return Err("style.examples must hold at most three names".into());
         }
         if let Some(models) = obj.get("models") {
-            for name in ["style", "check", "spots"] {
+            for name in ["style", "check", "spots", "setup", "example"] {
                 if let Some(model) = models.get(name) {
                     if let Some(v) = model.get("model")
                         && !v.as_str().is_some_and(|s| !s.trim().is_empty())

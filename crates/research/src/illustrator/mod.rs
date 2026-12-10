@@ -6,6 +6,7 @@
 pub mod actions;
 pub mod api;
 pub mod config;
+pub mod example;
 pub mod files;
 pub mod images;
 pub mod place;
