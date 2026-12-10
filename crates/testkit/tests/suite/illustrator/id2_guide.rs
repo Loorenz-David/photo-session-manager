@@ -171,7 +171,8 @@ fn id2_c1a_fresh_and_second_open_keep_six_tables() {
                 "changed_at",
                 "lines_snapshot",
                 "export_shape",
-                "layout_version"
+                "layout_version",
+                "not_on_piece"
             ],
         ]
     );

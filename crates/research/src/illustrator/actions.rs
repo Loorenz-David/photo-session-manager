@@ -117,9 +117,20 @@ impl ResearchService {
         shape: ExportShape,
         old_webp: Option<String>,
         reason: &str,
+        marks_override: Option<&serde_json::Value>,
     ) -> Result<()> {
         self.store.research_transaction(|tx| {
             store::put_illustration(tx.conn(), row, DrawingChange::Redrawn)?;
+            let marks = match marks_override {
+                Some(m) => m.clone(),
+                None => place::stored_not_on_piece(tx.conn(), row.session_id, row.view_id)?,
+            };
+            place::store_not_on_piece(
+                tx.conn(),
+                row.session_id,
+                row.view_id,
+                &place::kept_not_on_piece(&marks, lines),
+            )?;
             // GS.7: the lines this compose drew.
             place::store_lines_snapshot(
                 tx.conn(),
@@ -249,6 +260,22 @@ impl ResearchService {
         cleared: &Cleared,
         placed: &[(LineSpec, place::Placed)],
     ) -> Result<(Illustration, ExportShape)> {
+        let marks = self.store.research_transaction(|tx| {
+            place::stored_not_on_piece(tx.conn(), row.session_id, row.view_id)
+        })?;
+        self.recomposed_with_marks(row, guide, lines, drawing, cleared, placed, &marks)
+    }
+
+    fn recomposed_with_marks(
+        &self,
+        row: &Illustration,
+        guide: &DimensionGuide,
+        lines: &[GuideLine],
+        drawing: &IllustrationDrawing,
+        cleared: &Cleared,
+        placed: &[(LineSpec, place::Placed)],
+        marks: &serde_json::Value,
+    ) -> Result<(Illustration, ExportShape)> {
         let shape = self.illustrator_settings().export.shape;
         let keys: Vec<String> = lines
             .iter()
@@ -260,8 +287,21 @@ impl ResearchService {
                 place::unit_lengths(tx, &keys)?,
             ))
         })?;
+        let marked = place::not_on_piece_lines(guide, lines, marks);
+        let mut labelled = guide.clone();
+        let fields =
+            psm_core::services::dimension_guide::DimensionGuideService::new(self.store.as_ref())
+                .fields()?;
+        for dimension in &mut labelled.dimensions {
+            if dimension.label.is_none() {
+                dimension.label = fields
+                    .iter()
+                    .find(|f| f.key == dimension.attribute_key)
+                    .map(|f| f.label.clone());
+            }
+        }
         let composed = place::compose_view(
-            guide, lines, drawing, cleared, placed, &values, &lengths, shape,
+            &labelled, lines, drawing, cleared, placed, &values, &lengths, shape, &marked,
         );
         let mut out = row.clone();
         out.state = composed.state;
@@ -328,6 +368,12 @@ impl ResearchService {
             let (mut spots, found) =
                 self.latest_spots(session_id, drawing.source_photo_id, &cleared)?;
             let human = place::human_points(&row.human_points);
+            let values = self.values_of(&row, guide, &lines)?;
+            let marks = self.store.research_transaction(|tx| {
+                place::stored_not_on_piece(tx.conn(), session_id, row.view_id)
+            })?;
+            let marked = place::not_on_piece_lines(guide, &lines, &marks);
+            let counted = place::counted_lines(guide, &lines, &values, &marked);
             let view = guide
                 .views
                 .iter()
@@ -335,13 +381,14 @@ impl ResearchService {
                 .cloned()
                 .into_iter()
                 .collect::<Vec<_>>();
-            let examples = example::lines_for(
+            let mut examples = example::lines_for(
                 self,
                 guide,
                 &view,
                 std::slice::from_ref(&row),
                 drawing.source_photo_id,
             )?;
+            examples.retain(|e| counted.iter().any(|l| l.id == e.line.id));
             spots.extend(self.latest_example(
                 session_id,
                 drawing.source_photo_id,
@@ -370,18 +417,17 @@ impl ResearchService {
                 spots.remove(&format!("example:{id}:b"));
             }
             let parts = Self::model_parts(&row, &lines, &found);
-            let values = self.values_of(&row, guide, &lines)?;
             // XC.4: an `example` line is asked again only when its own spec changed (its ends
             // or their words); one an earlier call did not find stays "needs points" through
             // the edits of the view's other lines.
             let unanswered = !changed_examples.is_empty()
-                || place::needed_spots(&lines, &human)
+                || place::needed_spots(&counted, &human)
                     .into_iter()
                     .any(|name| !spots.contains_key(&name))
-                || place::parts_questions(guide, &lines, &human, &values)
+                || place::parts_questions(guide, &counted, &human, &values)
                     .iter()
                     .any(|q| {
-                        lines.iter().any(|l| {
+                        counted.iter().any(|l| {
                             let spec = place::line_spec(l);
                             matches!(&spec.rule, Rule::Parts { part, .. } if *part == q.name)
                                 && spec.side == q.side
@@ -426,7 +472,7 @@ impl ResearchService {
             );
             let (redrawn, shape) =
                 self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
-            self.store_redrawn(&redrawn, &lines, shape, row.webp_sha.clone(), "lines")?;
+            self.store_redrawn(&redrawn, &lines, shape, row.webp_sha.clone(), "lines", None)?;
             changed = true;
         }
         Ok((changed, withheld))
@@ -509,6 +555,41 @@ impl ResearchService {
                 continue;
             }
             let human = place::human_points(&row.human_points);
+            let marks = self.store.research_transaction(|tx| {
+                place::stored_not_on_piece(tx.conn(), session_id, row.view_id)
+            })?;
+            let marked = place::not_on_piece_lines(guide, &lines, &marks);
+            let old_placed = place::placements_from_geometry(&row.geometry, &lines);
+            let view = guide
+                .views
+                .iter()
+                .find(|v| v.id == row.view_id)
+                .cloned()
+                .into_iter()
+                .collect::<Vec<_>>();
+            let examples = example::lines_for(
+                self,
+                guide,
+                &view,
+                std::slice::from_ref(&row),
+                drawing.source_photo_id,
+            )?;
+            let newly_counted = lines.iter().zip(&old_placed).any(|(line, (_, placement))| {
+                if !place::counts(guide, line, &now, &marked)
+                    || place::has_value(guide, line, &stored)
+                    || placement.is_placed()
+                    || human.contains_key(&line.id.to_string())
+                {
+                    return false;
+                }
+                match place::line_spec(line).rule {
+                    Rule::Spots { .. } => {
+                        !place::needed_spots(std::slice::from_ref(line), &human).is_empty()
+                    }
+                    Rule::Example => examples.iter().any(|e| e.line.id == line.id),
+                    _ => false,
+                }
+            });
             let recounted: Vec<&GuideLine> = lines
                 .iter()
                 .filter(|l| matches!(place::line_spec(l).rule, Rule::Parts { .. }))
@@ -527,6 +608,23 @@ impl ResearchService {
                 &human,
                 &now,
             );
+            if newly_counted {
+                if may_queue {
+                    self.queue_illustrate(
+                        session_id,
+                        item_id,
+                        IllustratorJob {
+                            photo_id: drawing.source_photo_id,
+                            kind: RunKind::Place,
+                            note: None,
+                        },
+                    )?;
+                    continue;
+                }
+                if self.illustrator_settings().auto {
+                    withheld = true;
+                }
+            }
             if !recounted.is_empty() {
                 let ask = recounted.iter().any(|l| {
                     let m = place::part_count(guide, l, &now);
@@ -567,9 +665,21 @@ impl ResearchService {
                     };
                 }
             }
-            let (redrawn, shape) =
+            let (mut redrawn, shape) =
                 self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
-            self.store_redrawn(&redrawn, &lines, shape, row.webp_sha.clone(), "values")?;
+            if row.state != IllustrationState::NeedsPoints
+                && redrawn.state == IllustrationState::NeedsPoints
+            {
+                redrawn.approved = false;
+            }
+            self.store_redrawn(
+                &redrawn,
+                &lines,
+                shape,
+                row.webp_sha.clone(),
+                "values",
+                None,
+            )?;
             changed = true;
         }
         Ok((changed, withheld))
@@ -626,7 +736,7 @@ impl ResearchService {
             // LA6 (g)-(h): also a drawing composed in an older layout, once.
             let reason = if stored != Some(shape) {
                 "shape"
-            } else if layout.unwrap_or(0) < place::LAYOUT_VERSION {
+            } else if place::layout_outdated(layout.unwrap_or(0), row.state) {
                 "layout"
             } else {
                 continue;
@@ -647,7 +757,7 @@ impl ResearchService {
                 );
                 let (redrawn, actual) =
                     self.recomposed(&row, guide, &lines, &drawing, &cleared, &placed)?;
-                self.store_redrawn(&redrawn, &lines, actual, row.webp_sha.clone(), reason)
+                self.store_redrawn(&redrawn, &lines, actual, row.webp_sha.clone(), reason, None)
             })();
             match attempt {
                 Ok(()) => changed = true,
@@ -1037,6 +1147,83 @@ impl ResearchService {
 
     // ---- IS5 ---------------------------------------------------------------------------------
 
+    fn change_not_on_piece(&self, id: i64, line_id: i64, show: bool) -> Result<()> {
+        let row = self.illustration_row(id)?;
+        if row.webp_sha.is_none()
+            || !matches!(
+                row.state,
+                IllustrationState::NeedsPoints
+                    | IllustrationState::ToCheck
+                    | IllustrationState::NeedsCheck
+            )
+        {
+            return Err(refused());
+        }
+        let drawing = self.drawing_row(&row)?.ok_or_else(refused)?;
+        let guide = self.guide_of_session(row.session_id)?;
+        let lines = place::view_lines(&guide, row.view_id);
+        let line = lines
+            .iter()
+            .find(|line| line.id == line_id)
+            .ok_or_else(|| Error::NotFound(format!("line {line_id}")))?;
+        let mut marks = self.store.research_transaction(|tx| {
+            place::stored_not_on_piece(tx.conn(), row.session_id, row.view_id)
+        })?;
+        let applied = place::not_on_piece_lines(&guide, &lines, &marks).contains(&line_id);
+        if place::line_required(&guide, line) || applied == !show {
+            return Err(refused());
+        }
+        if show {
+            marks
+                .as_object_mut()
+                .ok_or_else(refused)?
+                .remove(&line_id.to_string());
+        } else {
+            marks
+                .as_object_mut()
+                .ok_or_else(refused)?
+                .insert(line_id.to_string(), place::line_entry(line));
+        }
+        let cleared =
+            place::cleared_drawing(&self.illustration_files().png_path(&drawing.drawing_sha))?;
+        let human = place::human_points(&row.human_points);
+        let values = self.values_of(&row, &guide, &lines)?;
+        let placed = place::settled_placements(
+            &row.geometry,
+            &cleared.silhouette,
+            &guide,
+            &lines,
+            &human,
+            &values,
+        );
+        let (mut redrawn, shape) =
+            self.recomposed_with_marks(&row, &guide, &lines, &drawing, &cleared, &placed, &marks)?;
+        if show
+            && row.state != IllustrationState::NeedsPoints
+            && redrawn.state == IllustrationState::NeedsPoints
+        {
+            redrawn.approved = false;
+        }
+        self.store_redrawn(
+            &redrawn,
+            &lines,
+            shape,
+            row.webp_sha.clone(),
+            if show { "shown" } else { "not_on_piece" },
+            Some(&marks),
+        )?;
+        self.illustrations_changed(row.session_id);
+        Ok(())
+    }
+
+    pub fn illustration_not_on_piece(&self, id: i64, line_id: i64) -> Result<()> {
+        self.change_not_on_piece(id, line_id, false)
+    }
+
+    pub fn illustration_show_again(&self, id: i64, line_id: i64) -> Result<()> {
+        self.change_not_on_piece(id, line_id, true)
+    }
+
     /// LC7 (a): a parts line's points are keyed `"<line_id>:<i>"` (`part` = `Some(i)`, 1..=m);
     /// any other line's `"<line_id>"` (`part` = `None`).
     fn replace_points(
@@ -1117,7 +1304,14 @@ impl ResearchService {
             serde_json::to_string(&human).map_err(|e| Error::InvalidData(e.to_string()))?;
         let (redrawn, shape) =
             self.recomposed(&with_points, &guide, &lines, &drawing, &cleared, &placed)?;
-        self.store_redrawn(&redrawn, &lines, shape, row.webp_sha.clone(), "points")?;
+        self.store_redrawn(
+            &redrawn,
+            &lines,
+            shape,
+            row.webp_sha.clone(),
+            "points",
+            None,
+        )?;
         self.illustrations_changed(row.session_id);
         Ok(())
     }

@@ -207,6 +207,12 @@ pub fn ensure_guide_set_tables(conn: &Connection) -> rusqlite::Result<()> {
             [],
         )?;
     }
+    if !has_column(conn, "illustrations", "not_on_piece")? {
+        conn.execute(
+            "ALTER TABLE illustrations ADD COLUMN not_on_piece TEXT NOT NULL DEFAULT '{}'",
+            [],
+        )?;
+    }
     Ok(())
 }
 

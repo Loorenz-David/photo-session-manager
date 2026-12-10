@@ -3,7 +3,7 @@
 //! drawing's silhouette, the spots answer or the photographer's points (HD3); the WebP is derived
 //! and rebuilt whenever a value or a point changes.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use psm_core::{
     Error, Result,
@@ -99,13 +99,105 @@ pub fn view_lines(guide: &DimensionGuide, view_id: i64) -> Vec<GuideLine> {
 /// GS.7: the canonical text of a view's effective lines, `[{line_id, dimension_id, spec}]` in
 /// order; compared with the one stored at the illustration's last compose.
 pub fn lines_snapshot(lines: &[GuideLine]) -> String {
-    Json::Array(
-        lines
-            .iter()
-            .map(|l| json!({"line_id": l.id, "dimension_id": l.dimension_id, "spec": l.spec}))
-            .collect(),
+    Json::Array(lines.iter().map(line_entry).collect()).to_string()
+}
+
+pub fn line_entry(line: &GuideLine) -> Json {
+    json!({"line_id": line.id, "dimension_id": line.dimension_id, "spec": line.spec})
+}
+
+pub fn has_value(guide: &DimensionGuide, line: &GuideLine, values: &ValuesSnapshot) -> bool {
+    let keys = line_keys(guide, line);
+    !keys.is_empty() && keys.iter().all(|key| values.contains_key(key))
+}
+
+pub fn line_required(guide: &DimensionGuide, line: &GuideLine) -> bool {
+    let ids = if line.spec.is_sum() {
+        &line.spec.sum_of
+    } else {
+        std::slice::from_ref(&line.dimension_id)
+    };
+    ids.iter()
+        .any(|id| guide.dimensions.iter().any(|d| d.id == *id && d.required))
+}
+
+pub fn stored_not_on_piece(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+) -> Result<Json> {
+    let text: Option<String> = conn
+        .query_row(
+            "SELECT not_on_piece FROM illustrations WHERE session_id=?1 AND view_id=?2",
+            rusqlite::params![session_id, view_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    Ok(text
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_else(|| json!({})))
+}
+
+pub fn store_not_on_piece(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+    marks: &Json,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE illustrations SET not_on_piece=?3 WHERE session_id=?1 AND view_id=?2",
+        rusqlite::params![session_id, view_id, marks.to_string()],
     )
-    .to_string()
+    .map_err(db)?;
+    Ok(())
+}
+
+pub fn kept_not_on_piece(marks: &Json, lines: &[GuideLine]) -> Json {
+    let mut kept = serde_json::Map::new();
+    for line in lines {
+        let key = line.id.to_string();
+        if marks.get(&key) == Some(&line_entry(line)) {
+            kept.insert(key, line_entry(line));
+        }
+    }
+    Json::Object(kept)
+}
+
+pub fn not_on_piece_lines(
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    marks: &Json,
+) -> HashSet<i64> {
+    lines
+        .iter()
+        .filter(|line| {
+            !line_required(guide, line) && marks.get(line.id.to_string()) == Some(&line_entry(line))
+        })
+        .map(|line| line.id)
+        .collect()
+}
+
+pub fn counts(
+    guide: &DimensionGuide,
+    line: &GuideLine,
+    values: &ValuesSnapshot,
+    marked: &HashSet<i64>,
+) -> bool {
+    has_value(guide, line, values) && !marked.contains(&line.id)
+}
+
+pub fn counted_lines(
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    values: &ValuesSnapshot,
+    marked: &HashSet<i64>,
+) -> Vec<GuideLine> {
+    lines
+        .iter()
+        .filter(|l| counts(guide, l, values, marked))
+        .cloned()
+        .collect()
 }
 
 /// GS.7: the lines snapshot of the (session, view) illustration at its last compose (`''` when
@@ -176,7 +268,11 @@ pub fn store_export_shape(
 /// LA6 (f) (CR36): the drawn layout a WebP composed now has. Raise it when a change to the drawn
 /// layout must reach unpublished drawings: `redraw_shape` then recomposes each settled drawing of
 /// an unpublished session once, with no call.
-pub const LAYOUT_VERSION: i64 = 1;
+pub const LAYOUT_VERSION: i64 = 2;
+
+pub fn layout_outdated(version: i64, state: IllustrationState) -> bool {
+    version < 1 || (version < 2 && state == IllustrationState::NeedsPoints)
+}
 
 /// LA6 (f): the layout version the view's stored WebP was composed with (rows from before read 0).
 pub fn stored_layout_version(
@@ -742,6 +838,31 @@ fn first_unplaced_reason(placed: &[(LineSpec, Placed)]) -> Option<String> {
     })
 }
 
+pub fn asked_line<'a>(
+    lines: &'a [GuideLine],
+    placed: &[(LineSpec, Placed)],
+) -> Option<&'a GuideLine> {
+    let unplaced: Vec<&GuideLine> = lines
+        .iter()
+        .zip(placed)
+        .filter(|(_, (_, p))| !p.is_placed())
+        .map(|(l, _)| l)
+        .collect();
+    unplaced
+        .iter()
+        .copied()
+        .find(|l| matches!(line_spec(l).rule, Rule::Example))
+        .or_else(|| {
+            unplaced.iter().copied().find(|l| {
+                placed
+                    .iter()
+                    .find(|(spec, _)| spec.id == l.id.to_string())
+                    .is_some_and(|p| first_unplaced_reason(std::slice::from_ref(p)).is_some())
+            })
+        })
+        .or_else(|| unplaced.first().copied())
+}
+
 /// The values the drawing shows: per field key, a Dimension's `{"value", "unit"}` (DI1.3), a
 /// decimal's canonical string or a list's canonical array (LC5 (a)), absent when the item has no
 /// value for it (no row, a cleared row, an invalid row, an empty list).
@@ -1055,36 +1176,43 @@ pub fn compose_view(
     values: &ValuesSnapshot,
     lengths: &HashMap<String, Json>,
     shape: super::config::ExportShape,
+    marked: &HashSet<i64>,
 ) -> Composed {
     let shown = shown_values(guide, lines, values);
-    let unknown_unit = drawn_lines(guide, lines, placed, &shown, lengths, None).unknown_unit;
+    let counted = counted_lines(guide, lines, values, marked);
+    let counted_placed: Vec<(LineSpec, Placed)> = lines
+        .iter()
+        .zip(placed)
+        .filter(|(l, _)| counts(guide, l, values, marked))
+        .map(|(_, p)| p.clone())
+        .collect();
+    let unknown_unit =
+        drawn_lines(guide, &counted, &counted_placed, &shown, lengths, None).unknown_unit;
     let geometry = geometry_json(placed);
     let drawn = drawn_view(
         guide,
-        lines,
+        &counted,
         &serde_json::from_str(&geometry).unwrap_or(Json::Null),
         &json!(shown),
         &json!(lengths),
     );
     let webp = webp(&cleared.drawing, &drawn, true, shape.frame());
-    let (state, mut reason) = view_outcome(Some(drawing), placed, unknown_unit);
+    let (state, mut reason) = view_outcome(Some(drawing), &counted_placed, unknown_unit);
     if state == IllustrationState::NeedsPoints
-        && let Some((spec, _)) = placed
-            .iter()
-            .find(|(spec, placement)| matches!(spec.rule, Rule::Example) && !placement.is_placed())
-        && let Some(line) = lines.iter().find(|line| line.id.to_string() == spec.id)
-        && let Some(dimension) = guide
-            .dimensions
-            .iter()
-            .find(|dimension| dimension.id == line.dimension_id)
+        && let Some(line) = asked_line(&counted, &counted_placed)
     {
-        reason = Some(format!(
-            "Show where \"{}\" goes",
-            dimension
-                .label
-                .as_deref()
-                .unwrap_or(&dimension.attribute_key)
-        ));
+        reason = if matches!(line_spec(line).rule, Rule::Example) {
+            Some(format!(
+                "Show where \"{}\" goes",
+                dimension_name(guide, line.dimension_id, &HashMap::new())
+            ))
+        } else {
+            counted_placed
+                .iter()
+                .find(|(spec, _)| spec.id == line.id.to_string())
+                .and_then(|p| first_unplaced_reason(std::slice::from_ref(p)))
+                .or_else(|| Some("Place the points of a line".to_owned()))
+        };
     }
     Composed {
         state,
@@ -1099,6 +1227,65 @@ pub fn compose_view(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn value_guide() -> (DimensionGuide, GuideLine, GuideLine, GuideLine) {
+        use psm_core::domain::dimension_guide::{GuideDimension, GuideLineSpec};
+        let mut guide = DimensionGuide::empty("test");
+        for (id, key) in [(1, "w"), (2, "l")] {
+            guide.dimensions.push(GuideDimension {
+                id,
+                item_type: "test".into(),
+                position: id,
+                attribute_key: key.into(),
+                label: None,
+                hint: None,
+                required: false,
+                field_missing: false,
+            });
+        }
+        let mk = |id, dimension_id, spec: Json| GuideLine {
+            id,
+            view_id: 1,
+            dimension_id,
+            position: id,
+            spec: serde_json::from_value::<GuideLineSpec>(spec).unwrap(),
+        };
+        let w = mk(1, 1, json!({"rule":"extent","side":"bottom"}));
+        let l = mk(2, 2, json!({"rule":"extent","side":"right"}));
+        let sum = mk(3, 1, json!({"rule":"extent","side":"top","sum_of":[1,2]}));
+        (guide, w, l, sum)
+    }
+
+    #[test]
+    fn cr37_c1a_single_line_value() {
+        let (guide, w, l, _) = value_guide();
+        let values =
+            ValuesSnapshot::from([("w".into(), json!({"value":"45","unit":"CENTIMETERS"}))]);
+        assert!(has_value(&guide, &w, &values));
+        assert!(!has_value(&guide, &l, &values));
+    }
+
+    #[test]
+    fn cr37_c1b_list_and_zero() {
+        let (guide, _, l, _) = value_guide();
+        for value in [json!(["50.0"]), json!("0")] {
+            assert!(has_value(
+                &guide,
+                &l,
+                &ValuesSnapshot::from([("l".into(), value)])
+            ));
+        }
+        assert!(!has_value(&guide, &l, &ValuesSnapshot::new()));
+    }
+
+    #[test]
+    fn cr37_c1c_sum_requires_every_member() {
+        let (guide, _, _, sum) = value_guide();
+        let mut values = ValuesSnapshot::from([("w".into(), json!("45"))]);
+        assert!(!has_value(&guide, &sum, &values));
+        values.insert("l".into(), json!("50"));
+        assert!(has_value(&guide, &sum, &values));
+    }
 
     fn drawing(
         source: DrawingSource,

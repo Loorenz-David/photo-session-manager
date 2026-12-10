@@ -1888,6 +1888,7 @@ impl ResearchService {
                 &values,
                 &lengths,
                 self.illustrator_settings().export.shape,
+                &std::collections::HashSet::new(),
             );
             let geometry: serde_json::Value =
                 serde_json::from_str(&composed.geometry).map_err(data)?;

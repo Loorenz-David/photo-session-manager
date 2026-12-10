@@ -689,8 +689,21 @@ impl Runner<'_> {
                 let mut questions: Vec<PartsQuestion> = Vec::new();
                 for view in &views {
                     let lines = place::view_lines(&guide, view.id);
-                    names.extend(place::needed_spots(&lines, &human(view)));
-                    for question in place::parts_questions(&guide, &lines, &human(view), &values) {
+                    let marks = rows
+                        .iter()
+                        .find(|r| r.view_id == view.id)
+                        .map(|r| {
+                            svc.store.research_transaction(|tx| {
+                                place::stored_not_on_piece(tx.conn(), r.session_id, r.view_id)
+                            })
+                        })
+                        .transpose()?
+                        .unwrap_or_else(|| serde_json::json!({}));
+                    let marked = place::not_on_piece_lines(&guide, &lines, &marks);
+                    let counted = place::counted_lines(&guide, &lines, &values, &marked);
+                    names.extend(place::needed_spots(&counted, &human(view)));
+                    for question in place::parts_questions(&guide, &counted, &human(view), &values)
+                    {
                         if !questions.contains(&question) {
                             questions.push(question);
                         }
@@ -702,7 +715,23 @@ impl Runner<'_> {
             }
             None => (Vec::new(), Vec::new()),
         };
-        let example_lines = example::lines_for(svc, &guide, &views, &rows, self.job.photo_id)?;
+        let mut example_lines = example::lines_for(svc, &guide, &views, &rows, self.job.photo_id)?;
+        example_lines.retain(|l| {
+            let marks = rows
+                .iter()
+                .find(|r| r.view_id == l.line.view_id)
+                .and_then(|r| {
+                    svc.store
+                        .research_transaction(|tx| {
+                            place::stored_not_on_piece(tx.conn(), r.session_id, r.view_id)
+                        })
+                        .ok()
+                })
+                .unwrap_or_else(|| serde_json::json!({}));
+            !place::not_on_piece_lines(&guide, std::slice::from_ref(&l.line), &marks)
+                .contains(&l.line.id)
+                && place::has_value(&guide, &l.line, &values)
+        });
         let (example_answers, example_called) = match &delivery.drawing {
             Some(drawing) => self.example(&drawing.drawing_sha, &example_lines)?,
             None => (Vec::new(), false),
@@ -857,6 +886,7 @@ impl Runner<'_> {
         })?;
         let shape = svc.illustrator_settings().export.shape;
         let mut planned: Vec<Illustration> = Vec::new();
+        let mut planned_marks = Vec::new();
         for view in views {
             let previous = rows.iter().find(|r| r.view_id == view.id);
             let same_photo = previous.is_some_and(|r| r.source_photo_id == Some(self.job.photo_id));
@@ -864,6 +894,11 @@ impl Runner<'_> {
                 .filter(|_| same_photo)
                 .map_or_else(|| "{}".to_owned(), |r| r.human_points.clone());
             let lines = place::view_lines(guide, view.id);
+            let marks = svc.store.research_transaction(|tx| {
+                place::stored_not_on_piece(tx.conn(), run.session_id, view.id)
+            })?;
+            let kept = place::kept_not_on_piece(&marks, &lines);
+            let marked = place::not_on_piece_lines(guide, &lines, &kept);
             let mut row = Illustration {
                 id: previous.map_or(0, |r| r.id),
                 session_id: run.session_id,
@@ -895,13 +930,19 @@ impl Runner<'_> {
                         &values,
                     );
                     let composed = place::compose_view(
-                        guide, &lines, drawing, cleared, &placed, &values, &lengths, shape,
+                        guide, &lines, drawing, cleared, &placed, &values, &lengths, shape, &marked,
                     );
                     row.state = composed.state;
                     row.reason = composed.reason;
                     row.geometry = composed.geometry;
                     row.values_snapshot = composed.values_snapshot;
                     row.webp_sha = Some(self.files.put_webp(&composed.webp)?);
+                    if self.job.kind == RunKind::Place
+                        && previous.is_some_and(|p| p.state != IllustrationState::NeedsPoints)
+                        && row.state == IllustrationState::NeedsPoints
+                    {
+                        row.approved = false;
+                    }
                 }
                 _ => {
                     let (state, reason) = place::view_outcome(None, &[], false);
@@ -910,6 +951,7 @@ impl Runner<'_> {
                 }
             }
             planned.push(row);
+            planned_marks.push(kept);
         }
         let delivered = delivery.drawing.is_some();
         let finished = svc.store.research_transaction(|tx| {
@@ -925,7 +967,7 @@ impl Runner<'_> {
                 Some(d) => Some(store::insert_drawing(conn, d)?),
                 None => None,
             };
-            for row in &planned {
+            for (row, marks) in planned.iter().zip(&planned_marks) {
                 let mut row = row.clone();
                 row.drawing_id = drawing_id;
                 store::put_illustration(conn, &row, store::DrawingChange::Delivered)?;
@@ -937,6 +979,7 @@ impl Runner<'_> {
                         row.view_id,
                         &place::lines_snapshot(&place::view_lines(guide, row.view_id)),
                     )?;
+                    place::store_not_on_piece(conn, row.session_id, row.view_id, marks)?;
                     place::store_export_shape(conn, row.session_id, row.view_id, shape)?;
                     // LA6 (f): the layout this WebP was composed with.
                     place::store_layout_version(
