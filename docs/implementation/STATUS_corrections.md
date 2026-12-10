@@ -387,6 +387,15 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
   points, "Show it again"). Planned CR37 (corrections v23), Codex at capacity/out → Claude Opus, APPROVED r1 (e143ec8c,
   APPROVED_WITH_NOTES; four notes in `backlog_corrections/CR37_…`, incl. a run finishing can overwrite a left-out mark
   made during it).
-- Zip `~/Desktop/Session Manager.zip` = build e143ec8c901d (settings track + CR37; step 4 dyld workaround).
+- **CR38 (2026-12-10, owner's Bedside Tables report):** a view a set adds ("Quantity is 1" › flat front) could not get
+  its example drawing (lookups read only `dimension_guide_views`; set views live in `dimension_guide_set_views`).
+  Planned with CR39 (corrections v24), Codex built it; its closing suite was BLOCKED by the sandbox refusing `/bin/ps`
+  (installer tests) — rerun outside: 19/19 + 10/10, clippy clean; APPROVED r1 (5d994ea3, four test notes in
+  `backlog_corrections/CR38_…`).
+- **E23 / CR39 (2026-12-10, owner testing seating benches):** 08D §23 "Beside the part" side (decided from the ends, no
+  call, fallback = the drawn side, middle fifth dead zone). Corrections v25; Codex U1–U2, then out of usage → Claude Opus
+  U3; APPROVED r1 (eb854a1f, notes in `backlog_corrections/CR39_…`, main one: a Beside line switched off on a published
+  session keeps its old extension-line start until redrawn).
+- Zip `~/Desktop/Session Manager.zip` = build eb854a1f7509 (settings track + CR37–CR39; step 4 dyld workaround).
 - Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
   before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.
