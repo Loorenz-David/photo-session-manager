@@ -9,7 +9,7 @@ implementer: fable
 ---
 # VA5b — Try on recent pieces (book `08E` VA-D15, VA-D17; §5 step 5, screen)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-10, fable, implement r1: the Try on panel on the Views page + the three items carried from the VA5a review. 9 rows → 9 UI tests, carried items → 1 UI test (4 cases) + 2 Rust tests. Full gate green: Rust 3636 passed in 3 commands (`--no-fail-fast`), clippy, fmt, typecheck, `npm test` 288 files / 2081 tests. Checkpoint `eb62b14f` + the closing commit. One declared deviation on C2(a): results show the piece's drawing with clickable lines; the render is behind "As published".)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -121,3 +121,65 @@ On the work Mac, with its real data. **Paid:** about ½¢ per drawing tried (abo
 4. Check a piece's own drawing in its session: unchanged.
 
 ## Review log
+
+### Implement r1 (2026-12-10, Claude Fable)
+
+**Built.** `TryOnPanel.tsx` and its wiring in `ViewsPage.tsx`: the header action `Try on recent pieces` ↔ `← Back to
+the drawing` (disabled with `Assistant is off · <reason>` when off); the pick (checkbox cards: drawing, SKU, name);
+the panel's one primary `Try on <n> drawings` with the cost note; a refused run in words with the ticks kept; the
+results grid (`repeat(auto-fill, minmax(340px, 1fr))`); marks (click, click again) with their rows and `Fix on the
+example` (`viewSetupFix`, the revision draft selected, the stack cleared); Esc closes the panel first. The run clears
+the undo stack too (UD.5). Styles in `kit.css` (`sk-try-*`). Guide: `01_product.md`, `02_architecture.md`,
+`03_rules_and_principles.md`.
+
+**Carried from the VA5a review.**
+1. Card words: `words.ts` `refusalWords`; `LineCard` shows `Assistant is off · <reason>. Pick what this line measures,
+   then drag the dots onto its two ends on the piece.` for an `unplaced` draft whose reason is an AV code
+   (`va5b_carried_1_…`, 4 codes).
+2. XC.4: `actions.rs` `redraw_lines` counts an `example` line as unanswered only when its own spec changed
+   (`va5b_carried_2_…` in `va5a_example_call.rs`; `va5a_c5a` still covers "its own change asks").
+3. Try on's names: `setup.rs` `try_on` uses `place::dimension_name` / `sum_name` with the fields' labels
+   (`va5b_carried_3_…` in `va5a_try_on.rs`).
+4. The gate ran `cargo test --workspace` as `--no-run`, then `--workspace --exclude psm-testkit --no-fail-fast`, then
+   `-p psm-testkit --no-fail-fast` (v8: one command would pass the 10-minute limit).
+
+**Deviations.**
+1. **C2(a) "result cards with their renders".** `TryResult.lines[].a/b` are shares of the piece's **drawing**
+   (`setup.rs` divides the geometry by the drawing's size), while `TryResult.path` is the composed picture: the drawing
+   plus the lines' margin, scaled into the export frame (square by default). Click targets laid over the render would
+   be off, and an Outside line's visible stroke is not between its ends at all. So each result card shows the piece's
+   drawing (`TryCandidate.drawing`) with the lines drawn between their ends and named, as the design prototype draws
+   its results (`dimEl(… names: true)`); the render is shown by the panel's "As published" switch (no marking there).
+   The test asserts both pictures. To mark on the published picture instead, `try_on` must answer each line's drawn
+   stroke in the render's frame (backend work, not in this plan).
+2. **Rust files changed** although the plan says "Not here: a Rust change": its own "Carried from VA5a review" items
+   2 and 3 are backend fixes (as VA4b's carried items were). The full gate of master plan §8 was run for that reason.
+3. **Files beyond the unit's list:** `kit.css` (the panel's styles), `words.ts` (`refusalWords`), `LineCard.tsx`
+   (carried 1), `va3b_mocks.ts` (+ `viewTryCandidates`, `viewTryOn`), `actions.rs`, `setup.rs`, the two VA5a Rust test
+   files, `docs/guide/03_rules_and_principles.md` (the XC.4 rule).
+4. **C5(b)** rejects with `Error('invalid_value: day_limit')`, the message the window really gets from the command
+   (`CommandError.message` is the core error's text); `refusalWords` also accepts the bare code.
+
+**Assumptions.**
+1. The clicked point sent to `viewSetupFix` is a share of the piece's drawing, rounded to 4 decimals (LX.4's rounding).
+2. Marks are kept after "Fix on the example" (TO.3, and the prototype keeps them); a new run drops them (the lines
+   landed anew).
+3. "While the page is open" = while the page shows the same item type, set and view (the scope the undo stack has):
+   another view drops the ticks, results and marks.
+4. After Fix, the selected row is the assistant's revision of the line (a draft with the line's name, "Assistant is
+   reading the line…"); the confirmed line stays listed above it until the proposal is accepted (two rows of one name).
+5. A piece without a name is named by its SKU in the result's title and the mark's row.
+6. A line that was not found on a piece is listed under its card ("Not found on this piece: …") and cannot be marked.
+7. `Fix on the example` and `Try on <n> drawings` are disabled with the reason while the assistant is off; a refused
+   fix shows the reason in words in the page's alert.
+8. The header action shows whenever a view is shown (also before its example drawing is ready).
+9. Carried 1's sentence is AV's words followed by the by-hand sentence (the canvas hint's "Draw a line, …" does not
+   fit a line already drawn).
+
+**Observations for the reviewer.**
+- A piece redrawn by `redraw_lines` words its reason with the field key (`Show where "ill.leg_gap" goes`), while the
+  first draw says `Leg gap`: found while writing carried 2's test; not in this plan, not changed.
+- Not tried in the real app (the try-out is paid and needs the work Mac's data); the 924 px wrap is by reading
+  (`.sk-try-grid`, `.sk-try`).
+- The three `psm-illustrate` Vision tests passed in this run (engine 113 passed).
+
