@@ -141,6 +141,13 @@ None.
 ### Unit test commands
 `cd apps/desktop && npx vitest run src/features/settings src/components/settings-kit src/lib/query` · `npm run typecheck`
 
+## Carried from VA3b review (master plan v5)
+1. **Photo choice in the kit** (note 1): the New view dialog's `<button className="sk-shot">` becomes a kit part
+   (`ShotChoice` or similar in `components/settings-kit/`, exported from `index.ts`); the dialog uses it.
+2. **C6(a)'s test** (note 3): assert the lines come back with "Drawing".
+3. **A dropped change** (note 4, UD.1 v5): not tracked; test: switch item type with a save pending → no `Not saved`.
+4. **The "↺" restore button** (note 5): an accessible name (`aria-label="Bring back <name>"`), tested by role and name.
+
 ## Closing gate (once, after the last unit; master_plan_settings.md §3)
 One command after the other, never in the background, never piped into `head`: `cd apps/desktop && npm run build` ·
 `npm run typecheck` · `npm test`.

@@ -705,3 +705,7 @@ test; its first live answers come from the VA4b try-out (logged, `view_setup.ask
   (its across height). Deferred to VA5a planning: a legacy `parts` line's place on the example (OE (2) "its outline
   segment" is not defined; until then it opens as "Place it on the drawing") and splitting a parts line per part on As
   published. All carried as VA3b "Carried from VA3a".
+- **v5 (2026-12-10, orchestrator, after VA3b review r1).** UD.1: a change dropped because the scope changed (item type,
+  set, view) is not tracked at all: the header keeps its status, no `Not saved`, no Retry (note 4). "Editing off" under
+  As published (note 6) stays as built: the card and ⌫ still edit and the picture is made again; the owner can say "no
+  editing while As published is on" (VA3b narrative). Notes 1, 3, 4, 5 → VA4b "Carried from VA3b"; note 7 none.
