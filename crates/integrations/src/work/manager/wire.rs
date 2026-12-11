@@ -1,0 +1,44 @@
+//! Manager contract v2 field names and refusal codes. No other module owns these words.
+use chrono::{TimeZone,Utc};
+use psm_core::domain::work::*;
+use serde_json::{Value as Json,json};
+
+pub fn classify(status:u16,body:&[u8])->Result<Json,WorkError>{
+ if matches!(status,502|503|504){return Err(WorkError::Asleep)}
+ if status==401{return Err(WorkError::Refused)}
+ if status>=500{return Err(WorkError::Server(status))}
+ let parsed:Json=serde_json::from_slice(body).map_err(|_|WorkError::BadReply("invalid json".into()))?;
+ if status==200 { return parsed.get("data").filter(|_|parsed.get("ok")==Some(&Json::Bool(true))).cloned().ok_or_else(||WorkError::BadReply("invalid envelope".into())); }
+ if status==404 && parsed.get("detail").and_then(Json::as_str)==Some("Not Found") {return Err(WorkError::NotDeployed)}
+ if status==422 && parsed.get("ok").is_none(){return Err(WorkError::Rejected{status,refusal:Refusal::InvalidRequest})}
+ if matches!(status,404|409|422) {if let Some(error)=parsed.get("error").and_then(Json::as_str){let code=error.split(':').next().unwrap_or(error);return Err(WorkError::Rejected{status,refusal:match code {
+ "WORKER_NOT_FOUND"=>Refusal::WorkerUnknown,"WORKER_NOT_PHOTOGRAPHER"=>Refusal::WorkerNotAllowed,"PAUSE_REASON_INVALID"=>Refusal::ReasonInvalid,"ITEM_NOT_FOUND"=>Refusal::ItemUnknown,"ITEM_REF_CONFLICT"|"ITEM_AMBIGUOUS"=>Refusal::ItemUnclear,"NO_PHOTOGRAPHY_TASK"=>Refusal::NoTask,"INSTANCE_SUPERSEDED"=>Refusal::Superseded,"PHOTOGRAPHY_REF_MISMATCH"=>Refusal::RefMismatch,"STEP_NOT_OPEN"=>Refusal::StepNotOpen,"NO_RECORDED_TIME"=>Refusal::NoRecordedTime,"INVALID_REQUEST"=>Refusal::InvalidRequest,_=>Refusal::Other(code.to_owned())}})} }
+ Err(WorkError::BadReply(if (300..400).contains(&status){"redirect"}else{"unexpected status"}.into()))
+}
+pub fn item(item:&ItemRef)->Json{let mut map=serde_json::Map::new();if let Some(v)=&item.supplier_id{map.insert("itemId".into(),json!(v));}if let Some(v)=&item.barcode{map.insert("articleNumber".into(),json!(v));}if let Some(v)=&item.sku{map.insert("sku".into(),json!(v));}Json::Object(map)}
+pub fn item_query(item:&ItemRef)->String {let mut q=reqwest::Url::parse("https://example.invalid").expect("URL");{let mut p=q.query_pairs_mut();if let Some(v)=&item.supplier_id{p.append_pair("itemId",v);}if let Some(v)=&item.barcode{p.append_pair("articleNumber",v);}if let Some(v)=&item.sku{p.append_pair("sku",v);}}q.query().unwrap_or("").to_owned()}
+pub fn activity_body(req:&ActivityRequest,reason:&str)->Json{
+ let activity=req.activity.as_ref().map(|a|match a.kind {WorkKind::Task=>json!({"kind":"photography_task","item":a.item.as_ref().map(item)}),WorkKind::Published=>{let mut v=json!({"kind":"non_task","pauseReasonId":reason});if let Some(i)=&a.item{v["item"]=item(i);}if let Some(d)=&a.description{v["description"]=json!(d);}v}});
+ let observed=Utc.timestamp_millis_opt(req.observed_at_ms).single().expect("valid time").to_rfc3339_opts(chrono::SecondsFormat::Millis,true);
+ json!({"instanceId":req.instance_id,"sequence":req.sequence,"intent":match req.intent{Intent::Set=>"set",Intent::Heartbeat=>"heartbeat"},"takeOver":req.take_over,"sessionRef":req.session_ref,"observedAt":observed,"activity":activity})
+}
+pub fn activity_answer(data:&Json)->Result<ActivityAnswer,WorkError>{
+ let applied=match data.get("applied").and_then(Json::as_str){Some("started")=>Applied::Started,Some("resumed")=>Applied::Resumed,Some("switched")=>Applied::Switched,Some("paused")=>Applied::Paused,Some("unchanged")=>Applied::Unchanged,Some("stale_ignored")=>Applied::StaleIgnored,Some("ended")=>Applied::Ended,_=>return Err(WorkError::BadReply("applied".into()))};
+ Ok(ActivityAnswer{applied,state:activity_state(data.get("activity").ok_or_else(||WorkError::BadReply("activity".into()))?)?})
+}
+pub fn activity_state(data:&Json)->Result<ActivityState,WorkError>{
+ let owner_instance_id=data.get("ownerInstanceId").and_then(Json::as_str).map(str::to_owned);
+ let current=data.get("current").filter(|v|!v.is_null()).map(|v| -> Result<CurrentActivity,WorkError>{Ok(CurrentActivity{kind:match v.get("kind").and_then(Json::as_str){Some("photography_task")=>WorkKind::Task,Some("non_task")=>WorkKind::Published,_=>return Err(WorkError::BadReply("kind".into()))},supplier_id:v.get("itemId").and_then(Json::as_str).map(str::to_owned),work_ref:v.get("photographyRef").and_then(Json::as_str).map(str::to_owned),session_ref:v.get("sessionRef").and_then(Json::as_str).map(str::to_owned)})}).transpose()?;
+ let ended=data.get("ended").filter(|v|!v.is_null()).map(|v|match v.get("reason").and_then(Json::as_str){Some("connection_lost")=>Ok(EndedReason::ConnectionLost),Some("changed_in_manager")=>Ok(EndedReason::ChangedInManager),Some("completed")=>Ok(EndedReason::Completed),_=>Err(WorkError::BadReply("ended".into()))}).transpose()?;
+ Ok(ActivityState{owner_instance_id,current,ended})
+}
+pub fn workers(data:&Json)->Result<Vec<Photographer>,WorkError>{data.get("workers").and_then(Json::as_array).ok_or_else(||WorkError::BadReply("workers".into()))?.iter().map(|w|Ok(Photographer{worker_id:field(w,"workerId")?,username:field(w,"username")?})).collect()}
+pub fn reasons(data:&Json)->Result<Vec<PauseReasonChoice>,WorkError>{data.get("pauseReasons").and_then(Json::as_array).ok_or_else(||WorkError::BadReply("reasons".into()))?.iter().map(|v|Ok(PauseReasonChoice{id:field(v,"pauseReasonId")?,name:field(v,"name")?})).collect()}
+fn field(v:&Json,key:&str)->Result<String,WorkError>{v.get(key).and_then(Json::as_str).map(str::to_owned).ok_or_else(||WorkError::BadReply(key.into()))}
+pub fn status(data:&Json)->Result<ItemStatus,WorkError>{let p=data.get("photography").ok_or_else(||WorkError::BadReply("photography".into()))?;Ok(ItemStatus{status:match p.get("status").and_then(Json::as_str){Some("open")=>StepStatus::Open,Some("addable")=>StepStatus::Addable,Some("unavailable")=>StepStatus::Unavailable,_=>return Err(WorkError::BadReply("status".into()))},step_state:match p.get("stepState").and_then(Json::as_str){Some("pending")=>Some(StepState::Pending),Some("working")=>Some(StepState::Working),Some("paused")=>Some(StepState::Paused),_=>None},work_ref:p.get("photographyRef").and_then(Json::as_str).map(str::to_owned),completed_before:p.get("completedBefore").and_then(Json::as_bool).unwrap_or(false)})}
+pub fn completion_body(req:&CompletionRequest)->Json{json!({"workerId":req.worker_id,"item":item(&req.item),"photographyRef":req.work_ref,"markTimeInaccurate":req.mark_inaccurate,"instanceId":req.instance_id,"sessionRef":req.session_ref})}
+pub fn completion(data:&Json)->Result<CompletionAnswer,WorkError>{Ok(CompletionAnswer{already:data.get("result").and_then(Json::as_str)==Some("already_completed"),work_ref:data.get("photographyRef").and_then(Json::as_str).map(str::to_owned),marked:data.get("timeMarkedInaccurate").and_then(Json::as_bool).unwrap_or(false)})}
+pub fn mark_body(req:&MarkRequest)->Json{json!({"workerId":req.worker_id,"item":item(&req.item),"photographyRef":req.work_ref})}
+pub fn mark(data:&Json)->Result<MarkAnswer,WorkError>{Ok(MarkAnswer{already:data.get("result").and_then(Json::as_str)==Some("already_marked"),work_ref:data.get("photographyRef").and_then(Json::as_str).map(str::to_owned)})}
+pub fn search(data:&Json)->Result<SupplierPage,WorkError>{let hits=data.get("items").and_then(Json::as_array).ok_or_else(||WorkError::BadReply("items".into()))?.iter().map(|v|Ok(SupplierHit{supplier_id:field(v,"itemId")?,sku:v.get("sku").and_then(Json::as_str).map(str::to_owned),barcode:v.get("articleNumber").and_then(Json::as_str).map(str::to_owned),category:v.pointer("/itemType/name").and_then(Json::as_str).map(str::to_owned),upholstery:v.get("upholstery").filter(|v|!v.is_null()).map(|u|Upholstery{name:u.get("name").and_then(Json::as_str).unwrap_or("").into(),code:u.get("code").and_then(Json::as_str).map(str::to_owned),swatch_url:u.get("imageUrl").and_then(Json::as_str).map(str::to_owned)}),preview:v.pointer("/previewImage/url").and_then(Json::as_str).map(|url|PreviewRef{url:url.into()})})).collect::<Result<Vec<_>,WorkError>>()?;Ok(SupplierPage{hits,truncated:data.get("truncated").and_then(Json::as_bool).unwrap_or(false)})}
+pub fn wake(data:&Json)->WakeStatus {if data.get("version").and_then(Json::as_u64)!=Some(1){return WakeStatus::Unknown}match data.get("state").and_then(Json::as_str){Some("READY")=>WakeStatus::Ready,Some("SLEEPING")=>WakeStatus::Sleeping,Some("FAILED")=>WakeStatus::Failed{needs_operator:data.get("needs_operator").and_then(Json::as_bool).unwrap_or(false)},Some("STARTING")=>WakeStatus::Starting{phase:match data.get("phase").and_then(Json::as_str){Some("DATABASE")=>Some(WakePhase::Database),Some("SERVER")=>Some(WakePhase::Server),Some("APPLICATION")=>Some(WakePhase::Application),Some("HEALTH_CHECK")=>Some(WakePhase::HealthCheck),_=>None},retry_after_s:data.get("retry_after_seconds").and_then(Json::as_u64).unwrap_or(3) as u32},_=>WakeStatus::Unknown}}

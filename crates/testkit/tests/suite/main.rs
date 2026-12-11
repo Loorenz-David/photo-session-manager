@@ -3,6 +3,7 @@
 //! Run one phase's tests with `cargo test -p psm-testkit --test suite <module>::`.
 
 mod a10_arrival_and_published_changes;
+mod manager;
 mod a16_switch_cost_and_filing_target;
 mod a17_delete_session;
 mod a20_switch_scripts;
