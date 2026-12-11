@@ -516,6 +516,8 @@ fn c1a_open_creates_all_domain_columns() {
                 "blocked_reason",
                 "blocked_seq",
                 "blocked_missing",
+                // MG3 (`ensure_work_tables`): the write-once shop-pictures fact (MC-MG10 (c)).
+                "shop_pictures_at",
             ],
         ),
         (
@@ -893,6 +895,17 @@ fn c1a_open_creates_all_domain_columns() {
                 "attachments",
                 "created_at",
                 "edited_at",
+            ],
+        ),
+        // MG3 (`ensure_work_tables`): accepted task work and the stored work reference.
+        (
+            "work_items",
+            &[
+                "item_id",
+                "task_first_at",
+                "task_last_at",
+                "work_ref",
+                "work_ref_at",
             ],
         ),
         (

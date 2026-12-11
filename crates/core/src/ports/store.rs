@@ -714,13 +714,20 @@ pub trait Store: Send + Sync {
     fn archived_images(&self, item_id: i64) -> Result<Vec<ArchivedImage>>;
     // Remote items (10H §3, §6; H1).
     /// MC-H3.2, one transaction: replaces the item's record of remote pictures with `images` and
-    /// sets `remote_checked_at`; the pin, `cleared_at` and `restored_at` stay as they are.
+    /// sets `remote_checked_at`; the pin, `cleared_at` and `restored_at` stay as they are. With
+    /// `first_read` (the first-open read, never Refresh), an `origin = linked` item with at least
+    /// one picture and no shop-pictures fact gets the fact `checked_at` in the same transaction
+    /// (MC-MG10 (c), master plan §5 ST.2).
     fn set_remote_record(
         &self,
         item_id: i64,
         images: &[ArchivedImage],
         checked_at: i64,
+        first_read: bool,
     ) -> Result<()>;
+    // Work tracking (book 09D; master plan §4.4).
+    /// One read: what the tracker needs about the session (`None` when the session row is gone).
+    fn work_facts(&self, session_id: i64) -> Result<Option<crate::domain::work::WorkFacts>>;
     /// MC-H1.4, one transaction: each `(media_id, url, bytes)` updates that picture's URL (a
     /// `None` URL stores the empty string: gone) and, when given, its size.
     fn update_remote_urls(

@@ -75,7 +75,7 @@ fn cr1_c1c_shop_only_archived_row_matches_list() {
         bytes: None,
     };
     app.store()
-        .set_remote_record(item.id, &[image], app.clock.now_ms())
+        .set_remote_record(item.id, &[image], app.clock.now_ms(), false)
         .unwrap();
     let id = session.session.id;
     let list = app

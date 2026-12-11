@@ -520,7 +520,7 @@ impl RemoteItems {
         if state != RemoteState::Unknown {
             return Ok(state);
         }
-        let read = self.read_record(commerce.as_ref(), session_id);
+        let read = self.read_record(commerce.as_ref(), session_id, true);
         self.note_check(session_id, read.is_err());
         read
     }
@@ -535,6 +535,11 @@ impl RemoteItems {
             set.remove(&session_id);
             false
         }
+    }
+
+    /// MC-MG10 (R-MG3): the session's last first-open read failed (and none succeeded since).
+    pub fn first_read_failed(&self, session_id: i64) -> bool {
+        self.checked_failed(session_id)
     }
 
     fn checked_failed(&self, session_id: i64) -> bool {
@@ -633,7 +638,7 @@ impl RemoteItems {
         ) {
             return Err(Error::NotRemote);
         }
-        let state = self.read_record(commerce.as_ref(), session_id)?;
+        let state = self.read_record(commerce.as_ref(), session_id, false)?;
         if let Some(item_id) = self.store.session(session_id)?.session.item_id {
             self.prune(item_id)?;
         }
@@ -1069,7 +1074,14 @@ impl RemoteItems {
 
     /// Reads the item's pictures from the shop and, when every one has an address, replaces the
     /// record in one transaction and emits `SessionChanged`. Called under the record lock.
-    fn read_record(&self, commerce: &dyn CommerceAdapter, session_id: i64) -> Result<RemoteState> {
+    /// `first_read`: the first-open read (`ensure_record`), which may set the item's shop-pictures
+    /// fact (MC-MG10 (c)); Refresh passes `false`.
+    fn read_record(
+        &self,
+        commerce: &dyn CommerceAdapter,
+        session_id: i64,
+        first_read: bool,
+    ) -> Result<RemoteState> {
         let item_id = self
             .store
             .session(session_id)?
@@ -1103,7 +1115,7 @@ impl RemoteItems {
             }
         }
         self.store
-            .set_remote_record(item_id, &images, self.clock.now_ms())?;
+            .set_remote_record(item_id, &images, self.clock.now_ms(), first_read)?;
         self.leave_gone(item_id)?;
         let state = remote_state(self.store.remote_input(session_id)?);
         tracing::info!(

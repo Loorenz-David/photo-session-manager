@@ -1,6 +1,11 @@
 //! The work tracker's service (book 09D §4; master plan §4.1): settings, the key, Test connection,
-//! the worker and pause-reason lists, and the photographer choice. MG3 adds the tracker, MG4 the
-//! wake, MG6 the supplier, MG7 the outbox. A command never waits on anything but its own call.
+//! the worker and pause-reason lists, and the photographer choice; the activity tracker
+//! (`tracker.rs`, MG3). MG4 adds the wake, MG6 the supplier, MG7 the outbox. A command never waits
+//! on anything but its own call.
+pub mod tracker;
+
+pub use tracker::{Cause, Tracker};
+
 use crate::{
     Error, Result,
     domain::work::*,
@@ -9,9 +14,10 @@ use crate::{
         clock::Clock,
         events::EventSink,
         secrets::SecretStore,
+        store::Store,
         work::{ItemSupplier, WorkSettingsSlot, WorkTracker},
     },
-    services::health::HealthService,
+    services::{health::HealthService, remote::RemoteItems},
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use std::sync::{Arc, Mutex};
@@ -117,35 +123,49 @@ pub struct WorkTest {
 pub struct WorkService {
     slot: Arc<dyn WorkSettingsSlot>,
     secrets: Arc<dyn SecretStore>,
-    tracker: Arc<dyn WorkTracker>,
+    tracker_port: Arc<dyn WorkTracker>,
     _supplier: Arc<dyn ItemSupplier>,
-    _clock: Arc<dyn Clock>,
+    clock: Arc<dyn Clock>,
     events: Arc<dyn EventSink>,
     _health: Arc<HealthService>,
+    store: Arc<dyn Store>,
+    remote: Arc<RemoteItems>,
+    /// The process's tracker memory (survives a rebuild of the app).
+    tracker: Arc<Tracker>,
     /// The last Test connection's answer since the key changed (`None`: untested).
     tested: Mutex<Option<WorkTest>>,
     /// One save at a time (read, merge, write).
     saving: Mutex<()>,
 }
 
+/// What `WorkService` is built over.
+pub struct WorkServiceParts {
+    pub slot: Arc<dyn WorkSettingsSlot>,
+    pub secrets: Arc<dyn SecretStore>,
+    pub tracker: Arc<dyn WorkTracker>,
+    pub supplier: Arc<dyn ItemSupplier>,
+    pub clock: Arc<dyn Clock>,
+    pub events: Arc<dyn EventSink>,
+    pub health: Arc<HealthService>,
+    pub store: Arc<dyn Store>,
+    pub remote: Arc<RemoteItems>,
+    /// The process's tracker memory (`WorkRuntime`).
+    pub memory: Arc<Tracker>,
+}
+
 impl WorkService {
-    pub fn new(
-        slot: Arc<dyn WorkSettingsSlot>,
-        secrets: Arc<dyn SecretStore>,
-        tracker: Arc<dyn WorkTracker>,
-        supplier: Arc<dyn ItemSupplier>,
-        clock: Arc<dyn Clock>,
-        events: Arc<dyn EventSink>,
-        health: Arc<HealthService>,
-    ) -> Self {
+    pub fn new(parts: WorkServiceParts) -> Self {
         Self {
-            slot,
-            secrets,
-            tracker,
-            _supplier: supplier,
-            _clock: clock,
-            events,
-            _health: health,
+            slot: parts.slot,
+            secrets: parts.secrets,
+            tracker_port: parts.tracker,
+            _supplier: parts.supplier,
+            clock: parts.clock,
+            events: parts.events,
+            _health: parts.health,
+            store: parts.store,
+            remote: parts.remote,
+            tracker: parts.memory,
             tested: Mutex::new(None),
             saving: Mutex::new(()),
         }
@@ -233,6 +253,11 @@ impl WorkService {
     /// writes nothing. Tracking is on only with a key, a photographer and a pause reason; a save
     /// that leaves one of them out switches it off.
     pub fn save(&self, patch: WorkSettingsPatch) -> Result<WorkSettingsView> {
+        self.save_with(patch, Cause::Settings)
+    }
+
+    /// A save whose tracker cause is `cause` (the photographer picker: `Photographer`).
+    fn save_with(&self, patch: WorkSettingsPatch, cause: Cause) -> Result<WorkSettingsView> {
         {
             let _saving = self.saving.lock().unwrap_or_else(|e| e.into_inner());
             let mut s = self.config()?;
@@ -281,6 +306,7 @@ impl WorkService {
             }
             self.write(&s)?;
         }
+        self.settings_changed(cause)?;
         self.settings()
     }
 
@@ -294,6 +320,7 @@ impl WorkService {
         *self.tested.lock().unwrap_or_else(|e| e.into_inner()) = None;
         tracing::info!(target: "psm::work", "work.key set");
         self.changed();
+        self.settings_changed(Cause::Settings)?;
         self.settings()
     }
 
@@ -308,6 +335,7 @@ impl WorkService {
             s.enabled = false;
             self.write(&s)?;
         }
+        self.settings_changed(Cause::Settings)?;
         self.settings()
     }
 
@@ -317,7 +345,7 @@ impl WorkService {
         if !self.key_stored()? {
             return Err(Error::InvalidValue(TEXT_NOT_CONNECTED.into()));
         }
-        let test = match self.tracker.workers(CallKind::Background) {
+        let test = match self.tracker_port.workers(CallKind::Background) {
             Ok(_) => WorkTest {
                 result: TestResult::Connected,
                 detail: None,
@@ -345,7 +373,9 @@ impl WorkService {
         if !self.key_stored()? {
             return Err(Error::InvalidValue(TEXT_NOT_CONNECTED.into()));
         }
-        self.tracker.workers(CallKind::User).map_err(list_error)
+        self.tracker_port
+            .workers(CallKind::User)
+            .map_err(list_error)
     }
 
     /// `work_pause_reasons`: the reasons `worker` may use (`user`; never wakes).
@@ -353,7 +383,7 @@ impl WorkService {
         if !self.key_stored()? {
             return Err(Error::InvalidValue(TEXT_NOT_CONNECTED.into()));
         }
-        self.tracker
+        self.tracker_port
             .pause_reasons(worker, CallKind::User)
             .map_err(list_error)
     }
@@ -361,10 +391,13 @@ impl WorkService {
     /// `work_photographer_set`: who is shooting on this Mac (card 1): one of the photographers,
     /// or nobody.
     pub fn photographer(&self, worker: Option<String>) -> Result<WorkSettingsView> {
-        self.save(WorkSettingsPatch {
-            current: Some(worker),
-            ..Default::default()
-        })
+        self.save_with(
+            WorkSettingsPatch {
+                current: Some(worker),
+                ..Default::default()
+            },
+            Cause::Photographer,
+        )
     }
 }
 

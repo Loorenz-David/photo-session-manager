@@ -1,2 +1,3 @@
 mod mg1_adapter;
 mod mg1_settings;
+mod mg3_inputs;

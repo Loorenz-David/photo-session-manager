@@ -1338,7 +1338,12 @@ impl App {
             clock: clock.clone(),
             events: events.clone(),
             health: health.clone(),
+            store: store.clone(),
+            remote: remote.clone(),
+            runtime: lanes.work.clone(),
         });
+        // MG3 (MC-MG9 §1 (c)): a new photo of the tracked item is an activity signal.
+        events.observe(Arc::new(work::PhotoSignal(work.clone())));
         // L1: the labels service over the same adapter, told by the conversations service.
         let labels = labels::build_service(labels::ServiceParts {
             conversations: conversations.clone(),

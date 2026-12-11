@@ -10,10 +10,13 @@ use manager::{
 use psm_core::{
     Error, Result,
     domain::work::{IDLE_MINUTES_DEFAULT, WorkSettings},
-    ports::{clock::Clock, events::EventSink, secrets::SecretStore, work::WorkSettingsSlot},
+    ports::{
+        clock::Clock, events::EventSink, secrets::SecretStore, store::Store, work::WorkSettingsSlot,
+    },
     services::{
         health::HealthService,
-        work::{TEXT_ADDRESS, WorkService},
+        remote::RemoteItems,
+        work::{TEXT_ADDRESS, Tracker, WorkService, WorkServiceParts},
     },
 };
 use psm_infra::{paths::AppPaths, settings_file::Settings};
@@ -25,16 +28,20 @@ use std::{
 };
 
 /// One per process (master plan §5 TK.2, TK.4): created in `open_with_adapter_bind`, kept across
-/// `App::build` rebuilds. MG3 adds the two lanes.
+/// `App::build` rebuilds, with the tracker's memory (MG3).
 pub struct WorkRuntime {
     /// `psm-<uuid v4>`, new on every launch (contract §6.2 `instanceId`).
     pub instance_id: String,
+    /// The activity tracker's memory: every `WorkService` the app builds shares it.
+    pub tracker: Arc<Tracker>,
 }
 
 impl WorkRuntime {
     pub fn new() -> Self {
+        let instance_id = format!("psm-{}", uuid::Uuid::new_v4());
         Self {
-            instance_id: format!("psm-{}", uuid::Uuid::new_v4()),
+            tracker: Arc::new(Tracker::new(instance_id.clone())),
+            instance_id,
         }
     }
 }
@@ -168,6 +175,9 @@ pub struct WorkParts {
     pub clock: Arc<dyn Clock>,
     pub events: Arc<dyn EventSink>,
     pub health: Arc<HealthService>,
+    pub store: Arc<dyn Store>,
+    pub remote: Arc<RemoteItems>,
+    pub runtime: Arc<WorkRuntime>,
 }
 
 /// Builds `WorkService` over the Manager adapter. The adapter reads the live settings at each
@@ -184,13 +194,30 @@ pub fn build_work(parts: WorkParts) -> Arc<WorkService> {
         secrets.clone(),
         settings,
     ));
-    Arc::new(WorkService::new(
+    Arc::new(WorkService::new(WorkServiceParts {
         slot,
         secrets,
-        adapter.clone(),
-        adapter,
-        parts.clock,
-        parts.events,
-        parts.health,
-    ))
+        tracker: adapter.clone(),
+        supplier: adapter,
+        clock: parts.clock,
+        events: parts.events,
+        health: parts.health,
+        store: parts.store,
+        remote: parts.remote,
+        memory: parts.runtime.tracker.clone(),
+    }))
+}
+
+/// MC-MG9 §1 (c): a photo row committed to the tracked session's item is an activity signal
+/// (an observer on the app's event hub; it only records the signal).
+pub struct PhotoSignal(pub Arc<WorkService>);
+
+impl psm_core::ports::events::EventSink for PhotoSignal {
+    fn emit(&self, event: psm_core::events::AppEvent) {
+        if let psm_core::events::AppEvent::PhotoAdded { session_id, .. } = event
+            && let Err(error) = self.0.photo_committed(session_id)
+        {
+            tracing::warn!(target: "psm::work", %error, "work.photo signal not recorded");
+        }
+    }
 }

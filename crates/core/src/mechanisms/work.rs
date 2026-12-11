@@ -1,5 +1,5 @@
 //! Pure work-tracking rules.
-use crate::domain::work::ItemRef;
+use crate::domain::work::{Desired, ItemRef, OffReason};
 
 fn clean(value: Option<&str>) -> Option<String> {
     value
@@ -34,6 +34,110 @@ pub fn unlinked_description(barcode: Option<&str>, sku: &str) -> String {
             .filter(|s| !s.is_empty())
             .unwrap_or(sku)
     )
+}
+
+/// MC-MG10: whether the tracked session's item counts as published.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Published {
+    Yes,
+    No,
+    /// An adopted item whose first-open read has not succeeded yet and is still queued or running:
+    /// nothing is reported meanwhile (R-MG3).
+    Pending,
+}
+
+/// MC-MG10's local facts about one item (never an answer from the work tracker).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PublishedFacts {
+    /// (a) The session's `published_at` is set.
+    pub published_at: bool,
+    /// (b) `item_retention.cleared_at` is set.
+    pub cleared: bool,
+    /// (b) `item_retention.restored_at` is set.
+    pub restored: bool,
+    /// (c) The write-once shop-pictures fact is set.
+    pub shop_pictures: bool,
+    /// The item's remote state is `Unknown` (an adopted item whose first-open read has not
+    /// succeeded).
+    pub unknown: bool,
+    /// That first-open read failed.
+    pub read_failed: bool,
+}
+
+/// MC-MG10 (R-MG3): (a), (b) or (c) → `Yes`; otherwise an `Unknown` item is `Pending` while its
+/// read is queued or running and `Yes` once it failed; anything else is `No`.
+pub fn published(facts: &PublishedFacts) -> Published {
+    if facts.published_at || facts.cleared || facts.restored || facts.shop_pictures {
+        return Published::Yes;
+    }
+    match (facts.unknown, facts.read_failed) {
+        (true, false) => Published::Pending,
+        (true, true) => Published::Yes,
+        (false, _) => Published::No,
+    }
+}
+
+/// MC-MG11 §1: what an earlier answer taught about one item and its item reference (kept in
+/// memory; forgotten when the reference changes and at relaunch).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fallback {
+    /// Task work was refused because the item has no task (or is unknown): published-item work.
+    NoTask,
+    /// The identifiers named more than one item: published-item work without an item.
+    CannotTell,
+    /// The work on the item was completed (`ended · completed`): published-item work.
+    Completed,
+}
+
+/// The tracked session's item as D needs it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrackedItem {
+    pub session_id: i64,
+    pub sku: String,
+    pub barcode: Option<String>,
+    pub item: ItemRef,
+    pub published: Published,
+    pub fallback: Option<Fallback>,
+}
+
+/// MC-MG11 §1's inputs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DesiredInputs {
+    /// Why tracking is off (the switch, missing configuration, a refusal), if it is.
+    pub off: Option<OffReason>,
+    pub idle: bool,
+    /// `None`: no tracked session, Unassigned, or a session without an item.
+    pub tracked: Option<TrackedItem>,
+}
+
+/// MC-MG11 §1, the desired value D: Off; Nothing (no tracked item, idle, or a `Pending` item);
+/// else task work while unpublished and published-item work once published, the remembered
+/// fallbacks applied.
+pub fn desired(inputs: &DesiredInputs) -> Desired {
+    if let Some(reason) = inputs.off {
+        return Desired::Off(reason);
+    }
+    let Some(t) = inputs.tracked.as_ref() else {
+        return Desired::Nothing;
+    };
+    if inputs.idle || t.published == Published::Pending {
+        return Desired::Nothing;
+    }
+    let published = Desired::Published {
+        session_id: t.session_id,
+        item: t.item.clone(),
+    };
+    match (t.fallback, t.published) {
+        (Some(Fallback::CannotTell), _) => Desired::PublishedUnlinked {
+            session_id: t.session_id,
+            description: unlinked_description(t.barcode.as_deref(), &t.sku),
+        },
+        (Some(Fallback::NoTask | Fallback::Completed), _) | (None, Published::Yes) => published,
+        (None, _) => Desired::Task {
+            session_id: t.session_id,
+            item: t.item.clone(),
+        },
+    }
 }
 
 #[cfg(test)]
@@ -134,5 +238,49 @@ mod tests {
             let word = format!("{a}{b}");
             assert!(!source.contains(&word), "{word}");
         }
+    }
+    #[test]
+    fn mg3_c3a_published_rule() {
+        let none = PublishedFacts::default();
+        let cases = [
+            PublishedFacts {
+                published_at: true,
+                ..none
+            },
+            PublishedFacts {
+                cleared: true,
+                ..none
+            },
+            PublishedFacts {
+                restored: true,
+                ..none
+            },
+            PublishedFacts {
+                shop_pictures: true,
+                ..none
+            },
+            none,
+            PublishedFacts {
+                unknown: true,
+                ..none
+            },
+            PublishedFacts {
+                unknown: true,
+                read_failed: true,
+                ..none
+            },
+        ];
+        assert_eq!(
+            cases.iter().map(published).collect::<Vec<_>>(),
+            [
+                Published::Yes,
+                Published::Yes,
+                Published::Yes,
+                Published::Yes,
+                Published::No,
+                Published::Pending,
+                Published::Yes
+            ]
+        );
     }
 }

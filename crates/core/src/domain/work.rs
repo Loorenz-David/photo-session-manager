@@ -291,3 +291,33 @@ pub struct AwakeHours {
     pub inside: bool,
     pub next_start_ms: i64,
 }
+
+/// What the tracker reads about a tracked session in one query (master plan §4.4 `work_facts`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkFacts {
+    pub session_id: i64,
+    /// `None` for a session without an item (Unassigned).
+    pub item_id: Option<i64>,
+    pub sku: String,
+    pub barcode: Option<String>,
+    /// The item's link to the item supplier, if any.
+    pub supplier_id: Option<String>,
+    /// The session's `published_at`.
+    pub published_at: Option<i64>,
+    pub cleared_at: Option<i64>,
+    pub restored_at: Option<i64>,
+    /// The write-once shop-pictures fact (MC-MG10 (c)).
+    pub shop_pictures_at: Option<i64>,
+    /// What the remote state rule needs about the item (MC-H3.1).
+    pub remote: crate::mechanisms::remote::RemoteInput,
+}
+
+/// Accepted task work and the stored work reference of one item (MC-MG13 §1–§2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkItem {
+    pub item_id: i64,
+    pub task_first_at: Option<i64>,
+    pub task_last_at: Option<i64>,
+    pub work_ref: Option<String>,
+    pub work_ref_at: Option<i64>,
+}

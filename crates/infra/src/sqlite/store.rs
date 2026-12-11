@@ -92,6 +92,9 @@ const CLEAR_JOBS: &str = "DELETE FROM jobs WHERE id IN (SELECT j.id FROM jobs j 
        WHERE p.raw_path=j.target \
        AND NOT (s.published_at IS NOT NULL AND s.change_seq<=s.published_seq))))";
 
+/// The `item_links.integration` of the item supplier (book 09D §5: an item picked from Manager).
+pub const WORK_SUPPLIER_LINK: &str = "manager";
+
 impl SqliteStore {
     pub fn open(paths: &AppPaths) -> rusqlite_migration::Result<Self> {
         Self::open_with_default_shape(paths, "1:1")
@@ -110,6 +113,8 @@ impl SqliteStore {
         super::ensure::ensure_template_columns(&conn)?;
         super::ensure::ensure_template_rule_tables(&conn)?;
         super::ensure::ensure_retention_columns(&conn)?;
+        // MG3 (book 09D): the shop-pictures fact (backfilled once) and `work_items`.
+        super::ensure::ensure_work_tables(&conn)?;
         super::ensure::ensure_quick_pictures(&conn)?;
         super::ensure::ensure_held_framings(&conn)?;
         super::ensure::ensure_illustrator_tables(&conn)?;
@@ -4834,6 +4839,7 @@ impl Store for SqliteStore {
         item_id: i64,
         images: &[ArchivedImage],
         checked_at: i64,
+        first_read: bool,
     ) -> Result<()> {
         let mut conn = self.locked()?;
         let tx = conn.transaction().map_err(db)?;
@@ -4843,8 +4849,62 @@ impl Store for SqliteStore {
             params![item_id, checked_at],
         )
         .map_err(db)?;
+        // MC-MG10 (c), ST.2: the first-open read of an adopted item with pictures sets the
+        // shop-pictures fact once; nothing ever clears it.
+        if first_read && !images.is_empty() {
+            tx.execute(
+                "UPDATE item_retention SET shop_pictures_at=?2 WHERE item_id=?1 AND shop_pictures_at IS NULL \
+                 AND EXISTS (SELECT 1 FROM items i WHERE i.id=?1 AND i.origin='linked')",
+                params![item_id, checked_at],
+            )
+            .map_err(db)?;
+        }
         replace_archived_images(&tx, item_id, images)?;
         tx.commit().map_err(db)
+    }
+    fn work_facts(&self, session_id: i64) -> Result<Option<psm_core::domain::work::WorkFacts>> {
+        let conn = self.locked()?;
+        conn.query_row(
+            "SELECT s.item_id, i.sku, i.barcode, \
+                (SELECT m.external_id FROM item_links m WHERE m.item_id=i.id AND m.integration=?2), \
+                s.published_at, r.cleared_at, r.restored_at, r.shop_pictures_at, \
+                EXISTS(SELECT 1 FROM item_links l WHERE l.item_id=i.id AND l.integration=?3), \
+                i.origin='linked', \
+                (SELECT COUNT(*) FROM photos p WHERE p.session_id=s.id), \
+                r.remote_checked_at IS NOT NULL, \
+                (SELECT COUNT(*) FROM archived_images a WHERE a.item_id=i.id) \
+             FROM sessions s LEFT JOIN items i ON i.id=s.item_id \
+             LEFT JOIN item_retention r ON r.item_id=i.id WHERE s.id=?1",
+            params![
+                session_id,
+                WORK_SUPPLIER_LINK,
+                psm_core::services::retention::INTEGRATION
+            ],
+            |r| {
+                let cleared_at: Option<i64> = r.get(5)?;
+                Ok(psm_core::domain::work::WorkFacts {
+                    session_id,
+                    item_id: r.get(0)?,
+                    sku: r.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                    barcode: r.get(2)?,
+                    supplier_id: r.get(3)?,
+                    published_at: r.get(4)?,
+                    cleared_at,
+                    restored_at: r.get(6)?,
+                    shop_pictures_at: r.get(7)?,
+                    remote: RemoteInput {
+                        cleared: cleared_at.is_some(),
+                        linked: r.get::<_, Option<bool>>(8)?.unwrap_or(false),
+                        adopted: r.get::<_, Option<bool>>(9)?.unwrap_or(false),
+                        photo_rows: r.get::<_, i64>(10)? as usize,
+                        checked: r.get::<_, Option<bool>>(11)?.unwrap_or(false),
+                        pictures: r.get::<_, i64>(12)? as usize,
+                    },
+                })
+            },
+        )
+        .optional()
+        .map_err(db)
     }
     fn update_remote_urls(
         &self,

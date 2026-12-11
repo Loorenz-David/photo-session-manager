@@ -889,6 +889,8 @@ impl TestApp {
         // R7·U1: one turn of the research runner (skipped while another thread is in one).
         self.app.research_tick(self.clock.now_ms())?;
         self.app.camera_runtime.tick(self.clock.mono());
+        // MG3 (master plan §4.8): the work service's activity lane.
+        self.app.work.tick()?;
         Ok(count)
     }
     pub fn camera_runtime(&self) -> Arc<psm_integrations::camera::runtime::CameraRuntime> {

@@ -135,9 +135,16 @@ fn logged<T>(
     result
 }
 
-/// SX7: the Mac window follows a phone's switch (never a Mac's own).
+/// SX7: the Mac window follows a phone's switch (never a Mac's own). MG3 (MC-MG8 §1, §3): the
+/// phone's switch also sets the tracked session (the window's follow is not reported).
 fn tell_the_mac(h: &AppHandles, origin: RequestOrigin, session_id: Option<i64>) {
     if matches!(origin, RequestOrigin::Phone(_)) {
+        if let Err(error) = h
+            .work
+            .target(session_id, psm_core::services::work::Cause::Phone)
+        {
+            tracing::warn!(target: "psm::work", %error, "work.target not recorded");
+        }
         h.events.emit(AppEvent::PhoneOpenedSession { session_id });
     }
 }
