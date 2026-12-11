@@ -66,10 +66,12 @@ registry at planning.
    2026-12-11); the frame zooms to the area of the line being measured. The run starts at the **first step with no value**; steps that already have a value show it
    and are skipped by auto-advance.
 4. A press on the tape **writes the current step's field at once** (owner design comment 2026-12-11: "placing the
-   measurement is placing the measurement on the field"); the value stays on screen for the **review pause** (setting,
-   default 1.5 s, range 0.5–5 s), then the run advances to the next empty step. The
+   measurement is placing the measurement on the field"); the reading types itself in during the **review pause**, a fixed
+   **0.5 s** (owner design comment 2026-12-11: "let's standardize it to .5"; not a setting), then the run advances to the next empty step. The
    pause has no visible timer: the reading **types itself into the field** digit by digit (owner design comment
-   2026-12-11) and the focus moves on when the pause ends.
+   2026-12-11) and the focus moves on when the pause ends. Retaking is mostly done by choosing the row again ("if
+   the user wants to tap again to retake it can go back on the interface easily"); a second press inside the 0.5 s
+   still follows the dimension's rule (item 5).
 5. **A second press during the review pause** does what the dimension says (owner 2026-12-11, card MT3): **Retake**
    (the default) replaces the value just taken and restarts the pause; **Next** fills the next step (or the next
    entry of a list) with the new reading. "I could double tap round tables for depth and width, or extensions which
@@ -278,7 +280,7 @@ run · stored reading · tape memory loading · before arming · step already fi
 **Ships with this chapter:** tape port and service, fake tape, measuring through the Dimension guide with the
 second-press rule and list steps, the run writing each reading through the attribute write path, Done, the tape button and
 desktop measuring panel, the phone's Fill item properties page (set properties and measuring), tape status and battery and a Health entry, Settings › Tape
-(pick/forget the tape, the review pause) and the two dimension settings in Settings › Dimensions (settings kit,
+(pick/forget the tape) and the two dimension settings in Settings › Dimensions (settings kit,
 08E), the REEKON T1M BLE adapter, hardware acceptance (M-MT5).
 **Only if cheap:** the live blade value in the panel.
 **Non-goals:** keyboard mode; inferring which dimension was measured; other REEKON tools (T1, T1R) and other brands
