@@ -340,6 +340,24 @@ Adds §4.36–§4.37, §5 **LN** (LN1–LN5), **PA** (PA1–PA8) and the v27 not
 §7, §8, §10. **Contract first:** which saves notify (LN1 (a)), what a turn scans (LN2), why by item type (LN4), what is
 sent and not ready (PA1), the counts (PA2), the per-entry approval rule and its transaction (PA3 (a)–(c)), who
 approved and how long it means anything (PA6 (a)) and the texts (§6 v27) are written here before any row uses them.
+**v28 (2026-12-11, planner Opus 5.5, plan round 27 (prompt `corrections_e26_plan_r1`); changelog E26; book `08D` §26
+rules 1–4, defects):** one milestone on branch `feature/settings-kit`, after `CR42_publish_approves_drawings`:
+`CR43_place_points_parts`.
+- **PX2:** a part's stored points are listed while its line is still unplaced.
+- **PX4:** one helper names every line Settings shows with the fields' labels. The example drawing's crossing note
+  and As published stop showing field keys.
+- **PX1:** Place points draws the drawing, its lines and its handles in one box, where the drawing is shown, measured
+  again on every resize.
+- **PX3:** a Done that stored something reads the points again, and stays open once on the first line or part still
+  without a place, saying so.
+
+Adds §4.38, §5 **PX** (PX1–PX5) and the v28 notes, and the CR43 rows of §1, §2, §3, §6, §7, §8, §10. **Contract
+first:** these are written here before any row uses them:
+- the frame and its measurement (PX1 (a)–(c));
+- what the points view lists for an unplaced parts line (PX2 (a));
+- when Done reads again, stays open and closes (PX3 (a)–(c));
+- the one naming helper and its readers (PX4 (a)–(c));
+- the texts (§6 v28).
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -507,6 +525,15 @@ milestone CR41) and E25 (book `08D` §25 rules 1–5, amending HD2 and M-DI2: co
 `illustrations` table's ensure step, research's `set_approved` and card, the preview and card DTOs with the bindings,
 `PublishPopover.tsx`, the bridge and `DimensionCard.tsx`. The upload and update steps, the damage report, condition
 photos, the calls, the hand Approve and the phone stay as they are.
+**v28:** E26, defects against book `08D` §7.2, §17 item 3, §19 rule 4 and §24 rule 3 (book `08D` §26 rules 1–4: Place
+points with parts and the crossing note's names; §5 PX; milestone CR43). It opens to this track:
+- in research: `illustration_points_get`'s parts branch, `place::line_name` (moved from `actions.rs`), a
+  `field_labels` helper, and the names of `lines_on_example` and `try_on`;
+- in the window: `PlacePoints.tsx` and `workspace.css`'s `.place-*` rules.
+
+These stay as they are: placement and its precedence, `place_parts`, the drawing's states and reasons, how points are
+stored, the card, the large view, the Views page's own names, the notes' wording, the commands and DTOs, and the
+phone.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -526,7 +553,8 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes; v21: ES and the v21 notes; v22: LA and the v22 notes; v23: NV and the v23 notes; v24: VS and the v24 notes; v25: BE and the v25 notes; v26: XG and the v26 notes; v27: LN, PA and the v27 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes; v21: ES and the v21 notes; v22: LA and the v22 notes; v23: NV and the v23 notes; v24: VS and the v24 notes; v25: BE and the v25 notes; v26: XG and the v26 notes; v27: LN, PA and the v27 notes; v28: PX and the v28 notes) |
+| What E26 decides (CR43; v28; defects) | changelog E26 (2026-12-11); book `08D` §26 (rules 1–4), read with §7.2 (Place points), §17 item 3 (the lines by name), §19 rule 4 (a parts line: each part listed, the drawing waits until every part has a place), §24 rule 3 (the crossing notes); `master_plan_illustrator.md` §5 DI2.7, PP; §5 PX and the v28 notes of this file; §5 QC (QC2, QC7), LC (LC7), XG (XG8, XG9) |
 | What E25 decides (CR42; v27) | changelog E25 (2026-12-11); book `08D` §25 (rules 1–5, amending HD2 and M-DI2), read with §6 step 4, §7.1 (Approve / Unapprove), §10 (publishing), §14 (M-DI2, M-DI5); `07A` MC-10 (the frozen confirmation), MC-H3.6 / `10H` (details only), `01` H4 (resume); `master_plan_illustrator.md` §5 PB (PB.1–PB.6), IS (IS1, IS2), DI3; §5 PA and the v27 notes of this file; §5 QC (QC3), PD (PD2) |
 | What CR41 fixes (v27; no book change) | changelog E25's last sentence (2026-12-11: a view's lines saved in Settings reached drawings only after a restart or a session change); book `08D` §6 step 5, §20 rule 4, §24 rule 4; `08E` (the Views page saves at once); `master_plan_illustrator.md` §5 DI5.2, DI5.6, DI5.7, GS.7; §5 LN and the v27 notes of this file; §5 PD (PD1), DB (DB1) |
 | What E24 decides (CR40; v26) | changelog E24 (2026-12-10); book `08D` §24 (rules 1–4), read with §16 rule 2 (catalogue lines: slash ticks, the number in a gap, light lines), §16 rule 4 (rows), §20 (export size, rule 4: recompose unpublished, published untouched), §21 (Outside / Across, extension lines that stop a gap outside the piece, sum lines), §23 (Beside the part lands per piece); `08E` VA-D14 (As published), VA-D15 (Try on); `master_plan_settings.md` §5 EX (SV.2, As published), TO (Try on); `master_plan_illustrator.md` §4.1 (`layer.rs`, `compose.rs`), DI2, LS.7; §5 XG and the v26 notes of this file; §5 LA (LA1, LA6 (f)–(h)), NV (NV6), BE (BE5, BE6), ES (ES4) |
@@ -554,7 +582,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md`, `plans/CR35_export_shape.md`, `plans/CR36_lines_across_and_sums.md`, `plans/CR37_nothing_to_draw.md`, `plans/CR38_set_view_examples.md`, `plans/CR39_beside_the_part.md`, `plans/CR40_cut_at_crossings.md`, `plans/CR41_lines_reach_drawings.md`, `plans/CR42_publish_approves_drawings.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md`, `plans/CR35_export_shape.md`, `plans/CR36_lines_across_and_sums.md`, `plans/CR37_nothing_to_draw.md`, `plans/CR38_set_view_examples.md`, `plans/CR39_beside_the_part.md`, `plans/CR40_cut_at_crossings.md`, `plans/CR41_lines_reach_drawings.md`, `plans/CR42_publish_approves_drawings.md`, `plans/CR43_place_points_parts.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -1249,6 +1277,28 @@ orchestrator folds them).
     `c7b`, `c8a`, `c9a`, `c9b`, `c9c`, `c10a`, `c10c`, `c11b`, `c12b`, `c12c`; `ic2_sets.rs` ~1430, ~1490;
     `id4_publish_line.test.tsx`; `cr30_conversations_labels_publish.test.tsx`'s fixture), every `IllustrationCard`
     literal, `IllustratorPublishDrawings`; each named in the handoff with its old and new outcome.
+- **CR43 (v28, 2026-12-11, changelog E26, defects).** One milestone on branch `feature/settings-kit`, after CR42:
+  `CR43_place_points_parts`, two units. 4 criteria (2/2), 19 rows (7/12).
+  - **U1:** the points view lists a part's stored points; one naming helper for example and Try on lines; the guide
+    (PX2, PX4).
+  - **U2:** Place points' frame and its measurement; Done says what is still missing; the guide (PX1, PX3).
+  - **Split where the contract is stable:** U1 is research only and closes green on its own (the window reads the
+    same `PlaceView` shape). U2 is the window only, with the bridge faked.
+  - **Gates and settings.** `depends_on: [CR42_publish_approves_drawings]`: the same tree, and both edit
+    `actions.rs`. **`difficulty: medium`:** each defect is local and owner-visible, and each row compares a click with
+    a drawn position or a store with what is listed. **Implementer:** the runner default (Codex; Claude Opus when
+    Codex is out); no `implementer:` key.
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the research harness and its
+    fakes, and jsdom renders with our bridge mocked. Layout is stubbed at our own seam (`getBoundingClientRect`, a
+    `ResizeObserver` whose callback the test runs), as `id3_place_send_keep.test.tsx` already stubs the box. No row
+    depends on how WebKit lays out a page; PX1 makes the drawn position a function of the measured box.
+  - **Schema.** None. **Wire.** None (`PlaceView`, `ExampleLine`, `Crossing` keep their shapes; only names change).
+    **Texts.** §6 v28. **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files, each named in the handoff with its old and new outcome:
+    - the declared re-derivations: `cr38_c3b`'s name, `id3_c23b`'s later fake answer, and
+      `cr40_cut_at_crossings.rs` `ready_table_example` made `pub(crate)`;
+    - any test that pinned a field key as a line's name (PX4 (c));
+    - any window test whose Done-then-close needs a later fake answer with the stored ends.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -2532,6 +2582,27 @@ orchestrator folds them).
   and the re-derived `id4_publish.rs` tests; vitest `features/publish/__tests__/id4_publish_line.test.tsx`
   (re-derived, C7(a)–(e)), `features/publish/__tests__/cr42_publish_bridge.test.tsx` (C7(f)),
   `features/workspace/__tests__/cr42_card.test.tsx` (C9).
+
+### 4.38 CR43 — Place points with parts, and the crossing note's names (v28, 2026-12-11, changelog E26, defects)
+- **Research (`illustrator/place.rs`):** `pub fn line_name(guide: &DimensionGuide, line: &GuideLine, labels:
+  &HashMap<String, String>) -> String` (moved from `actions.rs`'s private `line_name`, body unchanged; PX4 (a)).
+- **Research (`ResearchService`):** `fn field_labels(&self) -> Result<HashMap<String, String>>`
+  (`DimensionGuideService::fields()`, key → label). It is used by `illustration_points_get`, `lines_on_example` and
+  `try_on`, and visible within the crate.
+- **Research (`illustrator/actions.rs`):** `illustration_points_get`'s `Placed::Parts` branch (PX2).
+- **Research (`illustrator/setup.rs`):** `lines_on_example` and `try_on` name lines with `place::line_name` and
+  `field_labels()` (PX4 (b)).
+- **Window (`features/workspace/PlacePoints.tsx`):**
+  - `export function shownRect(box: { width: number; height: number }, natural: { width: number; height: number }):
+    Box` (PX1 (a));
+  - the element `.place-frame` (PX1 (b)), with a `ResizeObserver` on `.place-surface` (PX1 (c));
+  - a `told` state and a `status` line (`role="status"`, in `.dimension-stage-notes`; PX3).
+- **Window (`features/workspace/workspace.css`):** the `.place-surface` size rules, plus `.place-frame { position:
+  absolute }` holding the `img` (100% × 100%), `svg.place-lines` and `.place-handle`.
+- **No command, DTO, binding, schema or log line.**
+- **Tests:**
+  - research `crates/research/tests/engine/cr43_place_points_parts.rs` (`mod cr43_place_points_parts;`; C1–C2);
+  - vitest `apps/desktop/src/features/workspace/__tests__/cr43_place_points.test.tsx` (C3–C4).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -6484,6 +6555,112 @@ by that confirmation.
 - **DB1 (CR32's plan check).** New statements: LN2's lookup (on `items_item_type`), PA3's read and update by
   `illustrations.id`, PA6's read by `session_id`; none in `ALLOWED`.
 
+### PX — Place points with parts, and the crossing note's names (v28, 2026-12-11; book `08D` §26 rules 1–4; changelog E26; defects against §7.2, §17 item 3, §19 rule 4, §24 rule 3; CR43)
+The owner placed an extending table's leaves by hand and saw four defects:
+- the handles were drawn away from the taps;
+- a stored part read "not placed";
+- Done said nothing;
+- Settings' crossing note printed field keys.
+
+What is stored, how a drawing is placed and when it waits stay as they are. PX changes what is drawn, listed, said and
+named.
+
+**PX1 One box for the drawing, its lines and its handles (CR43·U2; rule 1).**
+(a) `shownRect(box, natural)` is the rect the drawing occupies when shown whole and centred inside `box`, relative to
+the box's top-left corner:
+- `scale = min(box.width / natural.width, box.height / natural.height)`;
+- `width = natural.width × scale`, `height = natural.height × scale`;
+- `left = (box.width − width) / 2`, `top = (box.height − height) / 2`;
+- `{0, 0, 0, 0}` when any side is ≤ 0.
+
+`toNormalised(x, y, box, natural)` maps into `box.left + shownRect.left`, `box.top + shownRect.top`. Its results are
+exactly today's.
+(b) `.place-surface` fills the stage body and keeps the click handler. Inside it, one `.place-frame` is absolutely
+positioned, with inline `left`, `top`, `width` and `height` in px equal to `shownRect(surface.getBoundingClientRect(),
+{ width: view.width, height: view.height })`. The frame holds:
+- the drawing's `<img>`, filling it;
+- `svg.place-lines` (`viewBox="0 0 1 1"`, `preserveAspectRatio="none"`, filling it);
+- every `.place-handle` (`left` / `top` = the point × 100 %, of the frame).
+
+The photo toggle hides the surface as today.
+(c) The frame is measured in a layout effect once the view is there, and again on every `ResizeObserver` callback on
+the surface. The observer is created on mount and disconnected on unmount. No other trigger, and no polling.
+**Invariant PX1.** For any surface box and any drawing size, a point `p` of the drawing's frame is drawn at client
+`(box.left + frame.left + p.x × frame.width, box.top + frame.top + p.y × frame.height)`, and a click there maps back to
+`p` (`toNormalised`). The click and the drawing agree for every window shape.
+
+**PX2 The points view lists stored parts (CR43·U1; rule 2).**
+(a) In `illustration_points_get`, for a parts line whose placement is `PartsPlacement::Unplaced(_)` (none found, the
+count differs, no outline), part `i` (1..=m) is listed:
+- with the stored human points of `place::part_key(<line id>, i)` when there are any, as stored (`a`, `b`, clamped
+  0..1 as every listed end is), with origin `"human"`;
+- otherwise with no ends (`a`, `b`, `origin` all absent), as today.
+
+`PartsPlacement::Placed(segments)` is listed as today (each segment with its own origin). Single lines are unchanged.
+(b) A part listed with origin `human` can be reset. `illustration_points_reset(id, line, Some(i))` is unchanged: it
+removes the key, and the part is listed with no ends again.
+(c) Unchanged: `place_parts` (`Placed` only when every part has a place, the model's parts otherwise), the drawing's
+state and reason (Needs points until every part has a place, §19 rule 4), the card's `unplaced`, the geometry, and how
+points are stored (`illustration_points_set`, `replace_points`, the `<line>:<i>` keys).
+
+**PX3 Done says what is still missing (CR43·U2; rule 3).**
+(a) Done stores every changed complete line or part as today (one `illustration_points_set` each, in list order).
+- When **nothing** was stored, it closes as today (`onDone()`), with no read.
+- When something was stored, it reads the points again: `windowClient().fetchQuery({ ...reads.points(id), staleTime:
+  0 })`. This puts the answer in the kept `points(id)` key (QC7) and replaces today's `invalidateQueries(…,
+  refetchType: 'none')`.
+(b) `missing` is the lines of that answer with no `a` or no `b`, in the answer's order.
+- If `missing` is empty, Done closes (`onDone()`).
+- Otherwise, the first time in this opening, Place points stays open:
+  - `told` becomes true;
+  - the picked line is `missing[0]`, and the next click places its first missing end;
+  - the drafts of the lines just stored are dropped, and every other draft, a half-placed part's included, is kept;
+  - the status line shows §6 v28's text;
+  - Done is enabled again.
+(c) Once `told`, the next Done stores what changed and closes, whatever is still missing (book: "a second Done (or
+Cancel) closes it"). Cancel closes at any time; what was stored stays stored. The status line disappears when Place
+points closes; it is not shown again in a later opening.
+(d) A store or the read that fails shows the error as today (`role="alert"`) and stays open, with `told` unchanged.
+Reset points is unchanged (its own `refetchType: 'active'` read).
+
+**PX4 One name for a line (CR43·U1; rule 4).**
+(a) A line's name for the owner is `place::line_name(guide, line, labels)`. For a sum line it is `sum_name` (the
+members' names joined ` + `). Otherwise it is `dimension_name`: the guide dimension's own label, else its field's label,
+else the field key. `labels` is always `field_labels()`, the shop fields' key → label, and never an empty map.
+(b) Every `ExampleLine.name` (`lines_on_example`) and every `TryLine.name` (`try_on`, keeping its fallback that turns
+an empty name into the line id) is that name. `PlaceLine.name` already is (`illustration_points_get`, unchanged
+outcome).
+(c) The readers follow, each with that name and nothing else changed:
+- `example_crossings` (the Views page note, XG9 (a));
+- `published`' fallback label for a line with no number to show (As published and the example drawing, SV.2), and
+  `published_labels`;
+- the setup call's `lines[].name` (`setup.rs` ~1559 keeps its own label lookup; a sum line now gets the members'
+  labels joined instead of their keys).
+
+The window's Views page keeps its own names (`lineModel.ts` `lineName`; it reads `ExampleLine` for ends only), and they
+agree with (a). The notes' wording (§6 v26) is unchanged.
+
+**PX5 What stays.** Placement precedence (MC-DI2, DI2.7), `place_parts`, §19 rule 4, the drawing's states and reasons,
+how points are stored, the calls (no call anywhere in PX), and the large view's own picture. Place points for single
+lines behaves as today except PX1's alignment and PX3's status line.
+
+### v28 notes on other contracts (2026-12-11, E26)
+- **`master_plan_illustrator.md` PP (IC4's Place points), §4.1:**
+  - PP's Done "stores every line that changed" now also reads the points again and may stay open once (PX3).
+  - `PlaceLine` of a part may carry human ends while its line is unplaced (PX2).
+  - `place::line_name` is the naming helper (PX4).
+
+  The orchestrator folds these lines; this round does not edit that file.
+- **`master_plan_settings.md` EX / SV / TO** (the example drawing's lines, As published, Try on): `ExampleLine.name`
+  is the field-labelled name (PX4). The orchestrator folds it.
+- **QC7 (a write's answer).** Place points' Done now reads `points(id)` at once (`fetchQuery`, `staleTime: 0`)
+  instead of invalidating it with `refetchType: 'none'`, since it may stay open on the answer. Reset points is
+  unchanged. **QC8.** No new READ import (`reads.points` and `windowClient` are the query layer's).
+- **XG8 / XG9 (CR40).** `cr40_c7b` compared `example_crossings` with `lines_on_example`'s own names, which is circular.
+  CR43·C2(a) pins the names. `cr40_c7b` stays as it is.
+- **LC7 (CR34, points per part).** LC7 (b) "one entry per part" now lists stored human ends on an unplaced line too
+  (PX2 (a)).
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -6785,6 +6962,17 @@ by that confirmation.
     `needs_check` card with `approved_by_publish`; `Approved` otherwise, as today.
   - **CR42 log line**, once per session after the confirmation's commit when it approved any (PA4):
     `publish.drawings_approved session=<session id> approved=<n> flagged=<m>`. No other text.
+- **v28 (2026-12-11, CR43, changelog E26).**
+  - **Place points' status line after Done** (PX3 (b); `<name>` is the first missing `PlaceLine.name`, e.g.
+    `Extension 2`, `Depth`; `<n>` is the number of the other missing lines, in digits):
+    - one missing: `Saved. <name> still needs its points.` (`Saved. Extension 2 still needs its points.`);
+    - more: `Saved. <name> and <n> more still need their points.` (`Saved. Extension 2 and 1 more still need their
+      points.`).
+
+    In `.dimension-stage-notes`, `role="status"`, above the error line.
+  - **The crossing notes** (§6 v26) keep their words; `<first>` and `<second>` are now always PX4's names (`Extensions
+    and Width + Extensions cross on the example drawing. …`).
+  - No other text; no log line.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -6820,6 +7008,7 @@ Tracker lines.)
 (2026-12-10, v26: CR38–CR39 APPROVED per their Tracker lines; `CR40_cut_at_crossings` `NOT_STARTED`.)
 (2026-12-11, v27: CR40 APPROVED per its Tracker line; `CR41_lines_reach_drawings` and `CR42_publish_approves_drawings`
 `NOT_STARTED`.)
+(2026-12-11, v28: CR41–CR42 APPROVED per their Tracker lines; `CR43_place_points_parts` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -7619,6 +7808,24 @@ Tracker lines.)
   `drawings_not_ready` and loses `drawings_not_checked`; `IllustrationCardDto.approved_by_publish`; regenerated
   bindings; no new command. **Other tracks' documents made stale:** `master_plan_illustrator.md` DI5.2, GS.7, PB.1,
   PB.3, IS2, §4.1; book `14` M-DI2 / M-DI5 if mirrored (v27 notes; the orchestrator folds them).
+- **(v28) The overlay is placed by measuring, not by CSS alone** (PX1).
+  - A CSS-only box (container units) would also line up on screen, but jsdom has no layout, so no test could tell a
+    right box from a wrong one.
+  - With the frame placed at `shownRect` of the measured box, the drawn position is a function of the box, which a test
+    can stub. It is the same function the click mapping already uses.
+  - Re-measured on `ResizeObserver` (the window, the side panel or the strip changing size), never polled.
+- **(v28) A second Done closes, even if something is still missing** (PX3 (c)), as the book's rule 3 says. The brief's
+  "a second Done with nothing changed closes" is the common case of it: a second Done that placed something more stores
+  it and closes too, so Place points never holds the photographer in a loop.
+- **(v28) Done that stored nothing closes as today** (PX3 (a)): the message answers "did my points count?", which only
+  arises after a store. Opening Place points and pressing Done at once is how the photographer leaves.
+- **(v28) The message names the first missing line and counts the rest** (§6 v28). Naming every missing part would make
+  a long line on a chest of drawers.
+- **(v28) As published's label for a line with no number becomes its name too** (PX4 (c)). It is the same field-key
+  defect on the example drawing (SV.2 says "the measurement's name"). The setup call's name for a sum line becomes the
+  members' labels for the same reason. Neither is a wire change.
+- **(v28) Schema / wire:** none. **Other tracks' documents made stale:** `master_plan_illustrator.md` PP, §4.1;
+  `master_plan_settings.md` EX / SV / TO (v28 notes; the orchestrator folds them).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -7688,13 +7895,14 @@ this table, the session updates it.
 | `CR40_cut_at_crossings` (v26) | E24 / book `08D` §24 rules 1–4: every composed drawing described as strokes; a guide line crossing another line's guide line, dimension line, tick or number drawn with a gap of 2.5 line weights, no mark; the longer guide line yields (the later line on a tie), a guide line always yields to a dimension line, tick or number; dimension lines, ticks and numbers never cut; stubs dropped but never the piece at the line; a drawing without a crossing unchanged; unpublished drawings recomposed once with no call (layout version 3), published ones untouched; Settings names the lines that cross on the example drawing and over Try on's pieces, with a side when it shortens the cut line's guides; nothing moved, nothing while shooting | 2 | 9 | 35 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR39 | the coffee table's Width guide line has a gap where Shelf height's guide lines cross it; Settings says "Width and Shelf height cross on n of m pieces. Put Width on top?" |
 | `CR41_lines_reach_drawings` (v27) | a defect (E25's last sentence): every Settings save of a Dimensions guide (23 commands, Accept, a line moved on the example) tells the illustrator the item type; the next runner turn scans that type's sessions exactly as the start-up scan does (unpublished drawings with changed lines recomposed with no call, approval kept; published ones as at start-up); saves between two turns are one scan; one index | 1 | 2 | 10 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR40 | a line changed in Settings shows on the session's drawing within seconds, without a restart |
 | `CR42_publish_approves_drawings` (v27) | E25 / book `08D` §25 rules 1–5: every to check and needs check drawing with its WebP is sent and approved by the confirmation in its own transaction (approval setting or not); needs points, drawing, out of date, failed, removed and waiting never approved by publishing, counted as not ready; the window says how many it approves, how many the check flagged, how many are not ready, Check one click away; a resumed publish sends without asking; "Approved by publishing" on the card, Unapprove on both | 2 | 9 | 34 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR41 | the owner publishes without approving each drawing by hand; the window says what the publish will approve |
+| `CR43_place_points_parts` (v28) | E26 / book `08D` §26 rules 1–4 (defects): Place points draws its handles and lines in the drawing's own box whatever the window's shape, measured again on resize; a part placed by hand is listed and drawn as placed while another part has no points (the drawing still waits); Done that stored something and leaves a line or part without a place stays open on it and says so, a second Done or Cancel closes; every name Settings gives a line (the example drawing's crossing note, As published) is the Lines list's, never a field key | 2 | 4 | 19 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR42 | the owner places an extending table's leaves by hand and sees each one land where tapped, stay placed and be counted; Settings names lines as the Lines list does |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 42 milestones, 130 units, 523 criteria, 1,614 rows (v27;
-v26 was 40, 127, 512, 1,570); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 43 milestones, 132 units, 527 criteria, 1,633 rows (v28;
+v27 was 42, 130, 523, 1,614; v26 was 40, 127, 512, 1,570); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
 CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
 4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5, CR26
 3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3, CR33 4/2, CR34 6/6/6/3/4/3, CR35 6/4, CR36
-5/4/4/4/4, CR37 7/4, CR38 6, CR39 5/4/3, CR40 5/4, CR41 2, CR42 7/2).
+5/4/4/4/4, CR37 7/4, CR38 6, CR39 5/4/3, CR40 5/4, CR41 2, CR42 7/2, CR43 2/2).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -7775,6 +7983,9 @@ check (on its new index); the same guide files (`02`–`04`).
 **CR42 (v27)** needs CR41 APPROVED: both edit research's illustrator (`trigger.rs` / `actions.rs`), the illustrator API
 and `lib.rs`'s test module; U1 re-derives ID4's publish tests and edits the publish service, `StoreTx` and the window's
 bridge CR29–CR30 made; new statements for CR32's plan check (by primary key and `session_id`); the same guide files.
+**CR43 (v28)** needs CR42 APPROVED: both edit `crates/research/src/illustrator/actions.rs` (CR42 the card, CR43 the points
+view) in the same tree on `feature/settings-kit`; U1 edits `setup.rs` (`lines_on_example`, `try_on`) CR38–CR40 changed;
+U2 edits `PlacePoints.tsx` IC4 and CR34 changed; no new statement for CR32's plan check; the same guide files (`02`–`04`).
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -7851,6 +8062,12 @@ To check and a Needs check drawing, neither approved: the window says "Dimension
 publish (1 flagged by the check)" with Check; after confirming both say "Approved by publishing" and the shop's field
 has both; a drawing that needs points is "not ready, not sent" and stays unapproved; Unapprove and a hand Approve;
 Remove keeps a drawing out.
+Then (v28, E26) `CR43_place_points_parts` on `feature/settings-kit`, with the same default implementer. Its try-out is on
+the work Mac with its real data, on the extending table whose "flat front extended" drawing needs points: in a narrow,
+tall window Place points draws Extension 1's handles exactly where they were tapped and keeps them there on a resize;
+Done stays open on Extension 2 with "Saved. Extension 2 still needs its points.", a second Done closes; reopened,
+Extension 1 reads placed and Reset points works on it; Extension 2 placed and Done closes and the drawing leaves Needs
+points; Settings' crossing note on that view names "Extensions" and "Width + Extensions", never `measurements.…`.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over
