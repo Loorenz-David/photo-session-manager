@@ -324,6 +324,22 @@ Adds §4.35, §5 **XG** (XG1–XG9) and the v26 notes, and the CR40 rows of §1,
 first:** the strokes (XG1), what counts as a crossing (XG2), which line is cut (XG3), the gap and the stubs with their
 numbers (XG4), the layout version (XG6), the pairs and the suggested side (XG7) and the texts (§6 v26) are written here
 before any row uses them.
+**v27 (2026-12-11, planner Opus 5.5, plan round 26 (prompt `corrections_e25_plan_r1`); changelog E25; book `08D` §25
+rules 1–5, and a defect found the same day):** two milestones on branch `feature/settings-kit`, after
+`CR40_cut_at_crossings`:
+- `CR41_lines_reach_drawings` (the defect): a view's lines saved in Settings reached existing drawings only after a
+  restart or a change to that session; every Settings save of a Dimensions guide now tells the illustrator the guide's
+  item type, and the next runner turn scans that type's sessions exactly as the start-up scan does (§5 **LN1–LN5**).
+- `CR42_publish_approves_drawings` (E25): what a publish sends no longer waits for a hand Approve (**PA1**); the
+  preview counts the drawings sent, approved by this publish, flagged by the check and not ready (**PA2**); the
+  confirmation approves in its own transaction exactly what it freezes (**PA3**), with an event and a log line (**PA4**);
+  a resumed publish sends them without asking again (**PA5**); who approved is stored and the card says "Approved by
+  publishing" (**PA6**); the Publish window's line, Check and the bridge (**PA7**).
+
+Adds §4.36–§4.37, §5 **LN** (LN1–LN5), **PA** (PA1–PA8) and the v27 notes, and the CR41/CR42 rows of §1, §2, §3, §6,
+§7, §8, §10. **Contract first:** which saves notify (LN1 (a)), what a turn scans (LN2), why by item type (LN4), what is
+sent and not ready (PA1), the counts (PA2), the per-entry approval rule and its transaction (PA3 (a)–(c)), who
+approved and how long it means anything (PA6 (a)) and the texts (§6 v27) are written here before any row uses them.
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -483,6 +499,14 @@ extension strokes, `place.rs` (`LAYOUT_VERSION`, `layout_outdated`, `Composed`),
 `ViewsPage.tsx`, `TryOnPanel.tsx`, `words.ts` and the query layer (`keys.ts`, `reads.ts`, `readGuard.ts`,
 `services/viewSetup.ts`). Sides, rows, placement, the calls, values, publishing, the session's cards and the phone stay
 as they are; no line is moved for a crossing.
+**v27:** also a defect against `08D` §6 step 5 / GS.7 (a Settings save reaches drawings at the next turn: §5 LN;
+milestone CR41) and E25 (book `08D` §25 rules 1–5, amending HD2 and M-DI2: confirming the publish approves the drawings,
+§5 PA; milestone CR42). They open to this track `illustrator/trigger.rs` (`IllustratorLive`, `illustrator_scan`; never
+`scan_session` or the redraws), `IllustratorApi`, the commands of `commands/dimension_guide.rs` and two of
+`view_setup.rs`; `mechanisms/illustrations.rs`, the publish service's partition, preview and confirm, `StoreTx`, the
+`illustrations` table's ensure step, research's `set_approved` and card, the preview and card DTOs with the bindings,
+`PublishPopover.tsx`, the bridge and `DimensionCard.tsx`. The upload and update steps, the damage report, condition
+photos, the calls, the hand Approve and the phone stay as they are.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -502,7 +526,9 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes; v21: ES and the v21 notes; v22: LA and the v22 notes; v23: NV and the v23 notes; v24: VS and the v24 notes; v25: BE and the v25 notes; v26: XG and the v26 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes; v21: ES and the v21 notes; v22: LA and the v22 notes; v23: NV and the v23 notes; v24: VS and the v24 notes; v25: BE and the v25 notes; v26: XG and the v26 notes; v27: LN, PA and the v27 notes) |
+| What E25 decides (CR42; v27) | changelog E25 (2026-12-11); book `08D` §25 (rules 1–5, amending HD2 and M-DI2), read with §6 step 4, §7.1 (Approve / Unapprove), §10 (publishing), §14 (M-DI2, M-DI5); `07A` MC-10 (the frozen confirmation), MC-H3.6 / `10H` (details only), `01` H4 (resume); `master_plan_illustrator.md` §5 PB (PB.1–PB.6), IS (IS1, IS2), DI3; §5 PA and the v27 notes of this file; §5 QC (QC3), PD (PD2) |
+| What CR41 fixes (v27; no book change) | changelog E25's last sentence (2026-12-11: a view's lines saved in Settings reached drawings only after a restart or a session change); book `08D` §6 step 5, §20 rule 4, §24 rule 4; `08E` (the Views page saves at once); `master_plan_illustrator.md` §5 DI5.2, DI5.6, DI5.7, GS.7; §5 LN and the v27 notes of this file; §5 PD (PD1), DB (DB1) |
 | What E24 decides (CR40; v26) | changelog E24 (2026-12-10); book `08D` §24 (rules 1–4), read with §16 rule 2 (catalogue lines: slash ticks, the number in a gap, light lines), §16 rule 4 (rows), §20 (export size, rule 4: recompose unpublished, published untouched), §21 (Outside / Across, extension lines that stop a gap outside the piece, sum lines), §23 (Beside the part lands per piece); `08E` VA-D14 (As published), VA-D15 (Try on); `master_plan_settings.md` §5 EX (SV.2, As published), TO (Try on); `master_plan_illustrator.md` §4.1 (`layer.rs`, `compose.rs`), DI2, LS.7; §5 XG and the v26 notes of this file; §5 LA (LA1, LA6 (f)–(h)), NV (NV6), BE (BE5, BE6), ES (ES4) |
 | What E23 decides (CR39; v25) | changelog E23 (2026-12-10); book `08D` §23 (rules 1–5), read with §3 "Line", §5.3 (rules, placement, rows), §16 rule 4 (no two lines share a side and row; next free row), §20 rule 4 (recompose unpublished, published untouched), §21 (Outside / Across, extension lines, sum lines), §22 (lines that count); `08E` VA-D11, VA-D12 (the setup agent's proposal, the line card); `master_plan_settings.md` §5 EX, XC (XC.4), TO, DR, SC, RC; `master_plan_illustrator.md` §5 DI2, GS (GS.3, GS.7), LS.7; §5 BE and the v25 notes of this file; §5 LA (LA1, LA2), NV (NV1, NV4), PD (PD1 (e)) |
 | What CR38 fixes (v24; no book change) | the owner's report of 2026-12-10 (Bedside Tables, set "Quantity is 1", view "flat front" on Shot 3: "Make the example drawing" did nothing, no `view_setup.example` line); `master_plan_settings.md` §5 EX (EX.2 (a)–(b), EX.4 "`example_path` of the effective template's container"), TO, DR, SC; `master_plan_illustrator.md` §5 GS (GS.2–GS.4: a set's own views, GS.4 a view may use a shot a set added); §5 OP (CR20: a set's own photo of a type shot); §5 VS and the v24 notes of this file |
@@ -528,7 +554,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md`, `plans/CR35_export_shape.md`, `plans/CR36_lines_across_and_sums.md`, `plans/CR37_nothing_to_draw.md`, `plans/CR38_set_view_examples.md`, `plans/CR39_beside_the_part.md`, `plans/CR40_cut_at_crossings.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md`, `plans/CR35_export_shape.md`, `plans/CR36_lines_across_and_sums.md`, `plans/CR37_nothing_to_draw.md`, `plans/CR38_set_view_examples.md`, `plans/CR39_beside_the_part.md`, `plans/CR40_cut_at_crossings.md`, `plans/CR41_lines_reach_drawings.md`, `plans/CR42_publish_approves_drawings.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -1185,6 +1211,44 @@ orchestrator folds them).
     (`viewExampleCrossings` resolving `[]`); `cr37_nothing_to_draw.rs` `cr37_c7a` (the literal `2` becomes
     `place::LAYOUT_VERSION`) and `cr37_c7c` (its fixture's `layout_version=1` becomes `place::LAYOUT_VERSION`: a version-1
     settled drawing is now recomposed, XG6 (b)); each named in the handoff.
+- **CR41 (v27, 2026-12-11, a defect found while answering the owner's E25; no book change).** One milestone on branch
+  `feature/settings-kit`, after CR40: `CR41_lines_reach_drawings`, one unit: the Settings saves call
+  `IllustratorApi::guide_saved`, the next turn scans the saved types' sessions as the start-up scan does (LN1–LN5).
+  2 criteria, 10 rows.
+  - **Gates and settings.** `depends_on: [CR40_cut_at_crossings]` (approved; the same tree, `trigger.rs` and the
+    commands CR38–CR40 changed). **`difficulty: medium`:** the failure is silent (old lines on a drawing, a command that
+    forgets the call), the mechanism reuses the start-up scan unchanged, and C2 enumerates every saving command.
+    **Implementer:** the runner default (Codex; Claude Opus when Codex is out); no `implementer:` key: Rust only.
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the research turn and its
+    fakes, our commands through Tauri's mock IPC as `va3a_command_tests` already drives them (`tauri::test`
+    `get_ipc_response`), a fake illustrator our own trait defines.
+  - **Schema.** One ensure-step index (`items_item_type`). **Wire.** None (a trait method; no command, DTO or binding).
+    **Texts.** One log line (§6 v27). **Threads.** None (the runner's turn).
+  - **Perimeter.** Expected beyond the plan's files: `BlockingFinish` and its literals (the recording field, the
+    `line_move` answer); each named in the handoff.
+- **CR42 (v27, 2026-12-11, changelog E25).** One milestone on branch `feature/settings-kit`, after CR41:
+  `CR42_publish_approves_drawings`, two units: U1 what is sent and counted, the approval inside the confirming
+  transaction, the event and log, resume, `approved_by` written, the preview's wire, the Publish window's line and the
+  bridge (PA1–PA5, PA6 (a), PA7) → U2 the card's `approved_by_publish` and its pill, the guide (PA6 (b)). 9 criteria
+  (7/2), 34 rows (28/6).
+  - **Split where the contract is stable:** U1 closes green on its own (the publish approves and sends; the card still
+    says "Approved"); U2 only reads what U1 stored. The preview's wire and the window's line are in U1 because the
+    retired `drawings_not_checked` would leave the window's typecheck red between units.
+  - **Gates and settings.** `depends_on: [CR41_lines_reach_drawings]` (the same tree; both edit research's illustrator
+    and `apps/desktop/src-tauri/src/lib.rs`). **`difficulty: high`:** every failure is silent and reaches the shop or
+    the owner's trust (a needs-points drawing sent, approvals left by a refused publish, a frozen drawing shown
+    unapproved, a resume that sends nothing). **Implementer:** the runner default (Codex; Claude Opus when Codex is
+    out); no `implementer:` key: the risk is in Rust; the window part is one line's words, a condition, one bridge
+    entry and a pill.
+  - **Why projection is off (rule 17).** Every fixture is this repo's: the testkit's fake shop (`FakeCommerce`), the
+    research fakes, our SQLite store, jsdom renders with our services mocked. Nothing at a row's boundary is owned by an
+    SDK or the shop.
+  - **Schema.** One ensure-step column (`illustrations.approved_by`). **Wire.** `PreviewItemDto` (three fields in, one
+    out), `IllustrationCardDto.approved_by_publish`, regenerated bindings. **Texts.** §6 v27. **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files: the declared re-derived tests (`id4_c6a`; `id4_publish.rs` `c7a`,
+    `c7b`, `c8a`, `c9a`, `c9b`, `c9c`, `c10a`, `c10c`, `c11b`, `c12b`, `c12c`; `ic2_sets.rs` ~1430, ~1490;
+    `id4_publish_line.test.tsx`; `cr30_conversations_labels_publish.test.tsx`'s fixture), every `IllustrationCard`
+    literal, `IllustratorPublishDrawings`; each named in the handoff with its old and new outcome.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -2428,6 +2492,46 @@ orchestrator folds them).
 - **Tests:** engine `crates/illustrate/tests/engine/cr40_crossings.rs` (`mod cr40_crossings;`; C1–C4, C6); research
   `crates/research/tests/engine/cr40_cut_at_crossings.rs` (`mod cr40_cut_at_crossings;`; C5, C7); vitest
   `apps/desktop/src/features/settings/__tests__/cr40_crossings.test.tsx` (C8–C9).
+
+### 4.36 CR41 — saved lines reach drawings without a restart (v27, 2026-12-11, a defect; changelog E25's last sentence)
+- **Research (`illustrator/trigger.rs`):** `IllustratorLive.guide_saved: BTreeSet<String>`; `ResearchService::
+  illustrator_guide_saved(&self, item_type: &str)` (LN2); `illustrator_scan` adds the saved types' sessions.
+- **API:** `IllustratorApi::guide_saved(&self, item_type: &str)` (`api_impl.rs` forwards to
+  `illustrator_guide_saved`; `BlockingFinish` in `apps/desktop/src-tauri/src/lib.rs` records it).
+- **Commands:** `commands/dimension_guide.rs` `guide_save` (the 23 saves; the 5 reads keep `guide`);
+  `view_draft_confirm`, `view_line_move` call `guide_saved` (LN1). No new command, DTO or binding.
+- **Infra:** index `items_item_type ON items(item_type)` in `ensure_illustrator_tables` (LN4).
+- **Log line:** `illustrator.guide_saved item_type=<Debug> sessions=<n>` (§6 v27).
+- **Tests:** testkit `crates/testkit/tests/suite/illustrator/cr41_lines_reach_drawings.rs` (`mod
+  cr41_lines_reach_drawings;`; C1); desktop inline `mod va3a_command_tests` in `apps/desktop/src-tauri/src/lib.rs`
+  (`cr41_c2*`; C2).
+
+### 4.37 CR42 — confirming the publish approves the drawings (v27, 2026-12-11, changelog E25)
+- **Core mechanism (`mechanisms/illustrations.rs`):** `pub fn sendable(state: Option<IllustrationState>, has_webp:
+  bool) -> bool`; `pub fn not_ready(state: Option<IllustrationState>, has_webp: bool) -> bool` (PA1; `not_checked`
+  retired).
+- **Core domain (`domain/publish.rs`):** `PublishPreviewItem.drawings_approved_now: usize`, `drawings_flagged_now:
+  usize`, `drawings_not_ready: usize` (`drawings_not_checked` retired); `#[derive(Debug, Clone, PartialEq, Eq,
+  Default)] pub struct PublishApprovals { pub kept: Vec<FrozenIllustration>, pub approved_now: Vec<i64>, pub
+  flagged_now: usize }`.
+- **Core port:** `StoreTx::illustrations_approve_for_publish(&mut self, sent: &[FrozenIllustration], at: i64) ->
+  Result<PublishApprovals>` (PA3; implemented by `SqliteTx`); `PublishDrawings` keeps `webp_path` only.
+- **Core service (`services/publish.rs`):** `drawing_partition` returns the sent list and the three counts; `confirm`
+  freezes `PublishApprovals.kept`, then emits `IllustrationsChanged` and logs (PA4).
+- **Infra:** ensure-step column `illustrations.approved_by TEXT` (`ensure_illustrator_tables`, `has_column` guard).
+- **Research:** `set_approved(true)` writes `approved_by='hand'`; `IllustrationCard.approved_by_publish: bool` (U2).
+- **Integrations:** `IllustratorPublishDrawings::needs_approval` removed.
+- **Commands:** `PreviewItemDto.drawings_approved_now`, `drawings_flagged_now`, `drawings_not_ready` (each
+  `skip_serializing_if = "is_zero"`, `#[serde(default)]`, specta `Number`), `drawings_not_checked` removed;
+  `IllustrationCardDto.approved_by_publish: bool` (U2); bindings regenerated.
+- **Window:** `PublishPopover.tsx` `drawingsLine`, the Check condition; `lib/query/bridge.ts` `illustrations_changed`
+  entry (also the kept `publishPreview` keys holding the session) and its header table; `DimensionCard.tsx` `pillOf`.
+- **Log line:** `publish.drawings_approved session=<id> approved=<n> flagged=<m>` (§6 v27).
+- **Tests:** core inline `mechanisms::illustrations` (C1, the re-derived `id4_c6a`); testkit
+  `crates/testkit/tests/suite/illustrator/cr42_publish_approves.rs` (`mod cr42_publish_approves;`; C2–C6 new rows, C8)
+  and the re-derived `id4_publish.rs` tests; vitest `features/publish/__tests__/id4_publish_line.test.tsx`
+  (re-derived, C7(a)–(e)), `features/publish/__tests__/cr42_publish_bridge.test.tsx` (C7(f)),
+  `features/workspace/__tests__/cr42_card.test.tsx` (C9).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -6250,6 +6354,136 @@ appearance (result order, then place in that result's list).
 - **QC8 (CR30's read guard).** `viewExampleCrossings` is a READ, read through `lib/query` only.
 - **DB1 (CR32's plan check).** No new statement (the recompose reuses `redraw_shape`'s reads and writes).
 
+### LN — Saved lines reach drawings at the next turn (v27, 2026-12-11; a defect against book `08D` §6 step 5, §20 rule 4, §24 rule 4, `08E` (the Views page saves at once) and `master_plan_illustrator.md` GS.7; changelog E25's last sentence; CR41)
+A save in Settings → Dimensions changes a view's effective lines at once, but the illustrator scans a session only when
+it is noted (a session event) or on its first turn, so unpublished drawings kept the old lines until a restart. LN makes
+every save do, within a runner turn, what the start-up scan does, and nothing more.
+
+**LN1 Which saves tell the illustrator (CR41·U1).**
+(a) After a Settings save of a Dimensions guide returned `Ok`, the command calls `IllustratorApi::guide_saved(&self,
+item_type: &str)` with the item type of the guide the save returned, then returns as today. The saves are the 23
+saving commands of `commands/dimension_guide.rs` (`dimension_guide_dimension_add`, `_dimension_update`,
+`_dimension_field`, `_set_dimension_field`, `_dimension_remove`, `_dimensions_reorder`, `_view_add`, `_view_update`,
+`_view_remove`, `_views_reorder`, `_line_add`, `_line_sum_add`, `_line_set`, `_line_remove`, `_reference_remove`,
+`_set_leave_out`, `_set_restore`, `_set_dimension_add`, `_set_view_add`, `_set_view_update`, `_set_line_add`,
+`_set_line_sum_add`, `_set_line_set`), all through one helper `guide_save` (item type = `DimensionGuide.item_type`, a
+set's save `GuideSetView.guide.item_type`), and `view_draft_confirm`, `view_line_move` of `commands/view_setup.rs`
+(`Confirmed.guide.item_type`). The 5 reads (`dimension_guide_get`, `_fields`, `_dimension_usage`, `_set_get`,
+`_shots`) and a save that returned `Err` call nothing. The command decides nothing else (thin): which sessions, when
+and what happens to them is research's.
+(b) Every save, not only line saves: a dimension's label or Required, a view's shot, a set's leave-out or restore also
+change a view's effective lines or its source; the scan decides what changed, and a save that changed nothing costs one
+scan of the type's sessions and recomposes nothing (LN4).
+(c) Not covered (§8 v27): a set's conditions changed in Shooting templates (RU's path: the set is chosen again per
+session, which reaches the drawing when that session changes or at the next start, as today); the guide import
+(`guide-set`, another process: the next start's scan); research's setup paths write drafts, never the guide.
+
+**LN2 What research does (CR41·U1).** `ResearchService::illustrator_guide_saved(&self, item_type: &str)`: in memory,
+never fails, inserts `item_type` into `IllustratorLive.guide_saved: BTreeSet<String>`. `illustrator_scan` takes it
+(leaving it empty) under the same lock as `noted`; for each type, `SELECT s.id FROM sessions s JOIN items i ON
+i.id=s.item_id WHERE i.item_type=?1 ORDER BY s.id`; those sessions join the turn's session set with `noted_at` = now (as
+the first-turn scan's do); one log line per type, `illustrator.guide_saved item_type=<the type, Debug-quoted>
+sessions=<n>` (§6 v27). Each session is scanned by `scan_session`, unchanged.
+
+**LN3 Coalescing (CR41·U1).** Saves between two turns note a type once (the set); a session noted by a type, an event
+and a timer is scanned once in the turn (the turn's `BTreeSet`). No timer or debounce beyond the turn. A drag in the
+Views page saves at release (one save).
+
+**LN4 By item type, and its cost (CR41·U1).** The sessions of the saved item type, not exactly those whose guide uses
+the view: `scan_session` reads each session's effective guide itself (`for_session`, the set in use), so a set's change
+reaches exactly the sessions it applies to, and an exact list would repeat RU's choice outside it. A session whose lines
+did not change costs the scan's reads only (`redraw_lines`' `lines_differ`) and recomposes nothing. The lookup gets an
+index, `CREATE INDEX IF NOT EXISTS items_item_type ON items(item_type)`, in `ensure_illustrator_tables`, so it passes
+CR32's plan check without an `ALLOWED` entry.
+
+**LN5 The outcome is the start-up scan's (CR41·U1).** For each noted session: a view whose source changed goes out of
+date (DI5.6); a view whose effective lines differ from its last compose is placed again and recomposed with **no call**,
+approval kept, `reason=lines calls=0` (GS.7 (b)); a named spot without an answer queues one `place` run only when
+`may_queue` (PD1 (c)); values and the layout version as `redraw_values` / `redraw_shape` do; a published session gets
+exactly what the start-up scan gives it today (CR41 changes none of these functions); a view that gained a shot whose
+photo is ready and never had a run starts its quiet timer and is drawn (DI5.2, as after a restart today: a paid call;
+§8 v27).
+**Invariant LN.** After a save and one runner turn, every session of the save's item type is as the start-up scan would
+leave it.
+
+### PA — Confirming the publish approves the drawings (v27, 2026-12-11; book `08D` §25 rules 1–5; changelog E25; CR42; amends `master_plan_illustrator.md` PB.1, PB.3, IS2 and, with the book, HD2 / M-DI2)
+**PA1 What a publish sends (CR42·U1; amends PB.1).** `mechanisms::illustrations::sendable(state:
+Option<IllustrationState>, has_webp: bool) -> bool` = state ∈ {`to_check`, `needs_check`} and `has_webp`, whatever
+`approved` and `illustrator.needs_approval`. `not_ready(state, has_webp) -> bool` = not `sendable` and state ∉
+{`removed`, `None`}: `drawing`, `needs_points`, `out_of_date`, `failed`, and `to_check` / `needs_check` without a WebP.
+A view with no illustration row (waiting) and a `removed` row are neither. Only rows of the session's effective guide
+are read (PB.1 as amended by IC2, unchanged). `PublishDrawings::needs_approval` is removed (no reader is left); the port
+keeps `webp_path`.
+
+**PA2 The preview's counts (CR42·U1; amends PB.3).** Per item: `drawings_sent` = the sendable rows;
+`drawings_approved_now` = the sendable rows with `approved` false; `drawings_flagged_now` = of those, state
+`needs_check`; `drawings_not_ready` = the `not_ready` rows. `drawings_not_checked` is retired (domain, DTO, bindings).
+All four are 0 while no drawings key is set (as today).
+
+**PA3 The approval at confirmation (CR42·U1; book rules 2, 5).**
+(a) `confirm` reads the partition before its transaction, as today. Inside the confirming transaction, for each item,
+`tx.illustrations_approve_for_publish(&sent, at)` (`at` = the confirmation's clock time); its `kept` is the item's
+`frozen_illustrations`, in the partition's order (guide view order).
+(b) Per entry, in order: read the row by `id` (`state`, `approved`, `webp_sha`). No row, another `webp_sha`, or a state
+outside {`to_check`, `needs_check`} → dropped (not approved, not frozen). `approved` = 1 → kept, row unchanged (its
+`approved_by` stays). Else `UPDATE illustrations SET approved=1, approved_by='publish', changed_at=?at WHERE id=?` →
+kept, its id in `approved_now`, counted in `flagged_now` when `needs_check`. Returns `PublishApprovals { kept:
+Vec<FrozenIllustration>, approved_now: Vec<i64>, flagged_now: usize }`.
+(c) A refused confirmation (`NeedsReview`, `SuggestionsChanged`, "publish preview changed", any error before the
+commit) writes no approval (the transaction).
+(d) Approvals = the frozen list, also when the shop's drawings field is missing or not a file list: the drawings are
+frozen and approved, not uploaded, and the run's notification says so (PB.2, unchanged).
+(e) What is approved is what the confirmation reads at the click. A drawing that became ready after the window was
+drawn is approved and sent too; PA7's bridge entry keeps the window's counts current, so the gap is a click's length.
+**Invariant PA3.** A row is in `frozen_illustrations` iff, at the commit, it is `to_check` / `needs_check` with that
+WebP and `approved` = 1.
+
+**PA4 After the commit (CR42·U1).** Per session whose `approved_now` is not empty: `AppEvent::IllustrationsChanged
+{session_id}` (the strip shows the approval) and the log line `publish.drawings_approved session=<id> approved=<n>
+flagged=<m>` (§6 v27). No session change is recorded (the WebP did not change; PB.6 and PD2 untouched).
+
+**PA5 Resume (CR42·U1; H4).** Unchanged: the upload and update steps read `frozen_illustrations` only; the approvals
+written at the confirmation stand; a resumed or retried publish neither confirms nor approves again.
+
+**PA6 Who approved (CR42·U1 storage, U2 reading).**
+(a) `illustrations.approved_by TEXT` (ensure-step column in `ensure_illustrator_tables`, NULL by default). It means
+something only while `approved` = 1: `publish` (PA3) or `hand`. Research's `set_approved(id, true)` writes
+`approved_by='hand'` in the same research transaction. Unapprove and every reset of `approved` (Redraw, out of date, a
+change into Needs points NV5, Remove, Use other attempt) leave it; no reader reads it while `approved` = 0. A no-call
+redraw keeps `approved` and `approved_by` (`put_illustration` never names the column). A row from before: NULL = by
+hand.
+(b) The card: `IllustrationCard.approved_by_publish: bool` = `approved` and `approved_by` = `publish`;
+`IllustrationCardDto.approved_by_publish`. The pill reads "Approved by publishing" (§6 v27). Unapprove is offered and
+works as for a hand approval (IS2 unchanged). After Unapprove the next confirmation approves it again (book rule 2:
+every `to_check` / `needs_check` drawing); Remove is how a drawing stays out of a publish.
+
+**PA7 The window (CR42·U1).** The Publish window's drawings line and the Check button (§6 v27); the publish button's
+count stays `drawings_sent`. The bridge: `illustrations_changed {s}` also re-reads the kept `publishPreview` keys
+holding `s` (now while shown, else marked stale), as `research_changed` does (QC3's table, one row amended).
+
+**PA8 What does not change.** Approve by hand and its states (IS2); a `needs_points` drawing is never approved by
+publishing (nor by hand); the upload, the update, the damage report, condition photos and texts; no provider call; a
+details-only publish (10H, MC-H3.6) goes through the same `confirm` and approves and sends the same way.
+**Invariant PA.** A drawing reaches the shop only through a confirmation that froze it approved: by hand before, or
+by that confirmation.
+
+### v27 notes on other contracts (2026-12-11, E25 and the CR41 defect)
+- **`master_plan_illustrator.md` DI5.2** (the trigger): a turn also scans the sessions of the item types saved in
+  Settings since the last turn (LN2). **GS.7**: "checked on every scan" now includes the scan a Settings save asks for
+  (LN5). **PB.1**: sendable no longer depends on `approved` or `needs_approval` (PA1); `not_checked` → `not_ready`.
+  **PB.3**: the four counts (PA2); `publish_confirm` approves what it freezes (PA3). **IS2**: "the only way a
+  `needs_check` drawing can ever be published" → Approve, or the publish confirmation (PA3). **§4.1**:
+  `mechanisms/illustrations.rs` `sendable(state, has_webp)`, `not_ready(state, has_webp)`. The orchestrator folds these
+  lines (this round does not edit that file).
+- **Book `14_measurement_ledger.md`** M-DI2 and M-DI5 if mirrored there: "never published without an approval" reads
+  "without an approval, by hand or by the publish confirmation" (book `08D` §14 is already amended). Stale until the
+  orchestrator folds it.
+- **QC3 (CR29's bridge table).** One row amended: `illustrations_changed {s}` → `drawings(s)` and the kept
+  `publishPreview` keys holding `s`. **QC8.** No new read.
+- **PD (CR33).** PD1 unchanged (LN5); PD2 unchanged (an approval records no session change, PA4).
+- **DB1 (CR32's plan check).** New statements: LN2's lookup (on `items_item_type`), PA3's read and update by
+  `illustrations.id`, PA6's read by `session_id`; none in `ALLOWED`.
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -6534,6 +6768,23 @@ appearance (result order, then place in that result's list).
     top?`).
   - The note's `aria-label`: `Lines that cross`. `<first>`, `<second>` are the names the Mac sends (a sum line's
     `A + B`). No other text; no log line.
+- **v27 (2026-12-11, CR41 and CR42, changelog E25).**
+  - **CR41** log line, once per saved item type per runner turn (LN2): `illustrator.guide_saved item_type="<item
+    type>" sessions=<n>` (the type Debug-quoted, e.g. `item_type="Coffee Tables" sessions=12`). No window text.
+  - **CR42, the Publish window's drawings line** (PA7, `drawingsLine(item)`; `sent` = `drawings_sent`, `now` =
+    `drawings_approved_now`, `flagged` = `drawings_flagged_now`, `notReady` = `drawings_not_ready`, each 0 when absent):
+    no line when `sent` and `notReady` are both 0; else `Dimension drawings: <sent> sent`, then, when `now` > 0,
+    `, <now> approved by this publish`, then, when `flagged` > 0, ` (<flagged> flagged by the check)`, then, when
+    `notReady` > 0, ` · <notReady> not ready, not sent`. Examples: `Dimension drawings: 2 sent, 1 approved by this
+    publish (1 flagged by the check)`; `Dimension drawings: 2 sent`; `Dimension drawings: 1 sent, 1 approved by this
+    publish · 1 not ready, not sent`; `Dimension drawings: 0 sent · 1 not ready, not sent`. The numbers are written as
+    digits, no plural forms change.
+  - **The Check button** (unchanged label `Check`, unchanged action: opens the session and closes the window) is shown
+    when `now` > 0 or `notReady` > 0.
+  - **The card's pill** (PA6 (b), `pillOf`): `Approved by publishing` (tone `ok`) for an approved `to_check` /
+    `needs_check` card with `approved_by_publish`; `Approved` otherwise, as today.
+  - **CR42 log line**, once per session after the confirmation's commit when it approved any (PA4):
+    `publish.drawings_approved session=<session id> approved=<n> flagged=<m>`. No other text.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -6567,6 +6818,8 @@ Tracker lines.)
 (2026-12-10, v24/v25: CR37 APPROVED per its Tracker line; `CR38_set_view_examples` and `CR39_beside_the_part`
 `NOT_STARTED`.)
 (2026-12-10, v26: CR38–CR39 APPROVED per their Tracker lines; `CR40_cut_at_crossings` `NOT_STARTED`.)
+(2026-12-11, v27: CR40 APPROVED per its Tracker line; `CR41_lines_reach_drawings` and `CR42_publish_approves_drawings`
+`NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -7332,6 +7585,40 @@ Tracker lines.)
 - **(v26) Schema / wire:** no schema; one command (`view_example_crossings`), `CrossingDto`, `TryResultDto.crossings`,
   regenerated bindings. **Other tracks' documents made stale:** `master_plan_illustrator.md` §4.1;
   `master_plan_settings.md` EX, TO; book `08D` §16 rule 2 (v26 notes; the orchestrator folds them).
+- **(v27) A save tells the illustrator the item type, not the sessions** (LN4): the scan already resolves each
+  session's set and skips views whose lines did not change, so noting the whole type is exact in outcome and simple; its
+  cost is one start-up-like scan of that type's sessions per runner turn in which something was saved.
+- **(v27) Every guide save notes, not only line saves** (LN1 (b)): a label, Required, a view's shot or a set's
+  leave-out can change what a drawing shows; the rule "every save but the 5 reads" is one a reviewer can check.
+- **(v27) Adding a view, or giving one a shot, draws it for unpublished sessions within seconds** (LN5): a ready photo
+  in that shot with no earlier run starts the quiet timer and is drawn, a paid style call per piece, exactly what the
+  next restart does today (DI5.2). Published sessions are never drawn on their own (PD1). The narrative says so.
+- **(v27) Not covered by CR41** (LN1 (c)): a set's conditions changed in Shooting templates (the set is chosen again
+  per session by RU; its drawings follow when that session changes or at the next start, as today) and the `guide-set`
+  import (another process). Say so if either should follow at once too.
+- **(v27) Not ready = what was drawn and cannot be sent** (PA1): drawing, needs points, out of date, failed, and a
+  drawing without its WebP. A view never drawn (waiting) and a removed drawing are not counted: a view whose shot is
+  never taken would otherwise say "1 not ready" on every publish.
+- **(v27) The approval is written in the confirmation's own transaction** (PA3), as an approval of exactly what it
+  freezes; a drawing that changed in between (a redraw, a new WebP, out of date) is neither approved nor sent. Through
+  the store port (`StoreTx`), not through the illustrator: the core already reads and deletes `illustrations` rows, and
+  only the shared transaction makes "frozen ⇔ approved" true when a confirmation is refused.
+- **(v27) Unapprove does not keep a drawing out** (PA6 (b)): book §25 rule 2 approves every to check / needs check
+  drawing at the confirmation, so an unapproved one is approved again by the next publish (the window counts it among
+  "approved by this publish"). Remove keeps a drawing out. The narrative says so.
+- **(v27) A missing drawings field still approves** (PA3 (d)): approvals follow the frozen list, which the missing-field
+  notification already relies on; the drawings are sent by the next publish once the field is fixed.
+- **(v27) Who approved is shown on the card** ("Approved by publishing", PA6), stored as `illustrations.approved_by`
+  beside `approved`, the only place approvals are recorded today (no history or log for a hand approval; none added).
+  One log line per publish that approved any (`publish.drawings_approved`).
+- **(v27) A lost update stays possible, as today for a hand Approve**: a no-call redraw that read a row before the
+  confirmation and writes it after can write `approved` back to 0; the frozen drawing is still sent (the frozen list
+  holds its WebP). Rare (a value or line change during the click); not guarded.
+- **(v27) Schema / wire:** one ensure-step index (`items_item_type`), one ensure-step column
+  (`illustrations.approved_by`); `PreviewItemDto` gains `drawings_approved_now`, `drawings_flagged_now`,
+  `drawings_not_ready` and loses `drawings_not_checked`; `IllustrationCardDto.approved_by_publish`; regenerated
+  bindings; no new command. **Other tracks' documents made stale:** `master_plan_illustrator.md` DI5.2, GS.7, PB.1,
+  PB.3, IS2, §4.1; book `14` M-DI2 / M-DI5 if mirrored (v27 notes; the orchestrator folds them).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -7399,13 +7686,15 @@ this table, the session updates it.
 | `CR38_set_view_examples` (v24) | a defect (owner 2026-12-10): a set's own view resolved like an Original view (its set's guide; its shot's photo as the set shows it: the set's own photo of a type shot, else the Original's, or a set-added shot's file; an Original view on a set-added shot too); making, using and offering example drawings, the example's lines, As published, Try on, Fix a rule, the assistant and a drawn line's confirmation on it; a shot with no photo says so in words | 1 | 6 | 20 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR37 | Make the example drawing works on a set's own view (Bedside Tables, "Quantity is 1", "flat front") |
 | `CR39_beside_the_part` (v25) | E23 / book `08D` §23 rules 1–5: Beside the part as a line side with its fallback; the side decided per piece from the ends (a whole-piece line from where the piece reaches furthest) with a dead zone, never with a call, kept with the ends; a moved line's row on its side; the example drawing, As published and Try on; a switch recomposes unpublished drawings with no call, leaves published ones untouched, never re-asks the example call; sets; the setup agent's proposal and the line card's third option with its hint | 3 | 12 | 46 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR38 | a bench's height stands beside its cabinet on every bench, left or right, at no cost |
 | `CR40_cut_at_crossings` (v26) | E24 / book `08D` §24 rules 1–4: every composed drawing described as strokes; a guide line crossing another line's guide line, dimension line, tick or number drawn with a gap of 2.5 line weights, no mark; the longer guide line yields (the later line on a tie), a guide line always yields to a dimension line, tick or number; dimension lines, ticks and numbers never cut; stubs dropped but never the piece at the line; a drawing without a crossing unchanged; unpublished drawings recomposed once with no call (layout version 3), published ones untouched; Settings names the lines that cross on the example drawing and over Try on's pieces, with a side when it shortens the cut line's guides; nothing moved, nothing while shooting | 2 | 9 | 35 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR39 | the coffee table's Width guide line has a gap where Shelf height's guide lines cross it; Settings says "Width and Shelf height cross on n of m pieces. Put Width on top?" |
+| `CR41_lines_reach_drawings` (v27) | a defect (E25's last sentence): every Settings save of a Dimensions guide (23 commands, Accept, a line moved on the example) tells the illustrator the item type; the next runner turn scans that type's sessions exactly as the start-up scan does (unpublished drawings with changed lines recomposed with no call, approval kept; published ones as at start-up); saves between two turns are one scan; one index | 1 | 2 | 10 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR40 | a line changed in Settings shows on the session's drawing within seconds, without a restart |
+| `CR42_publish_approves_drawings` (v27) | E25 / book `08D` §25 rules 1–5: every to check and needs check drawing with its WebP is sent and approved by the confirmation in its own transaction (approval setting or not); needs points, drawing, out of date, failed, removed and waiting never approved by publishing, counted as not ready; the window says how many it approves, how many the check flagged, how many are not ready, Check one click away; a resumed publish sends without asking; "Approved by publishing" on the card, Unapprove on both | 2 | 9 | 34 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR41 | the owner publishes without approving each drawing by hand; the window says what the publish will approve |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 40 milestones, 127 units, 512 criteria, 1,570 rows (v26;
-v24/v25 was 39, 125, 503, 1,535); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 42 milestones, 130 units, 523 criteria, 1,614 rows (v27;
+v26 was 40, 127, 512, 1,570); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
 CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
 4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5, CR26
 3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3, CR33 4/2, CR34 6/6/6/3/4/3, CR35 6/4, CR36
-5/4/4/4/4, CR37 7/4, CR38 6, CR39 5/4/3, CR40 5/4).
+5/4/4/4/4, CR37 7/4, CR38 6, CR39 5/4/3, CR40 5/4, CR41 2, CR42 7/2).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -7480,6 +7769,12 @@ CR38's new statements; the same guide files (`02`–`04`).
 U2's set rows use CR38's set views; U1 edits `place.rs`, `actions.rs` and the engine's `layer.rs` CR36–CR37 changed;
 CR32's plan check judges CR39's new statements; the same guide files (`02`–`04`).
 **CR40 (v26)** needs CR39 APPROVED: U1 edits the engine's `layer.rs` (`line_svg`, beside CR39's `stacked_rows`) and `place.rs`'s layout version CR36 made and CR39 used; U2 edits `setup.rs` (`try_on`, `published_drawn`'s users) and the Views page and Try on CR38–CR39 changed; branch `feature/settings-kit`; no new statement for CR32's plan check; the same guide files (`02`–`04`).
+**CR41 (v27)** needs CR40 APPROVED: the same tree; it edits `trigger.rs` (the scan CR33, CR35 and CR40's layout version
+use) and `apps/desktop/src-tauri/src/lib.rs` (`BlockingFinish`, which CR40 extended); one new statement for CR32's plan
+check (on its new index); the same guide files (`02`–`04`).
+**CR42 (v27)** needs CR41 APPROVED: both edit research's illustrator (`trigger.rs` / `actions.rs`), the illustrator API
+and `lib.rs`'s test module; U1 re-derives ID4's publish tests and edits the publish service, `StoreTx` and the window's
+bridge CR29–CR30 made; new statements for CR32's plan check (by primary key and `session_id`); the same guide files.
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -7548,6 +7843,14 @@ CR39's: Seating Benches → the Height line → Side → Beside the part (the hi
 cabinet, left or right; an unpublished bench session redrawn at no cost; a published one unchanged; the assistant
 proposing Beside the part for "the cabinet's height"; switching back to Right.
 Then (v26, E24) `CR40_cut_at_crossings` on `feature/settings-kit`, with the same default implementer. Its try-out is on the work Mac with its real data, on the owner's coffee tables: a few seconds after the start an unpublished "front side" drawing shows Width's guide line with a small gap where each Shelf height guide line crosses it (no mark, no AI cost); a published session's drawing unchanged; Settings → Dimensions → Coffee Tables → "front side" says "Width and Shelf height cross on the example drawing. Put Width on top?" and As published shows the gaps; Try on recent pieces says "… on n of 5 pieces. Put Width on top?"; Width put on top: the note goes and the drawings are redrawn at no cost; nothing about crossings in a session.
+Then (v27) `CR41_lines_reach_drawings` and (E25) `CR42_publish_approves_drawings` on `feature/settings-kit`, with the
+same default implementer. CR41's try-out is on the work Mac with its real data: a coffee table's Width set to Top in
+Settings shows on an unpublished session's drawing within seconds, no restart, no AI cost, approval kept; back to the
+bottom the same; the log's `illustrator.guide_saved`. CR42's is on the work Mac with Shopify connected: a session with a
+To check and a Needs check drawing, neither approved: the window says "Dimension drawings: 2 sent, 2 approved by this
+publish (1 flagged by the check)" with Check; after confirming both say "Approved by publishing" and the shop's field
+has both; a drawing that needs points is "not ready, not sent" and stays unapproved; Unapprove and a hand Approve;
+Remove keeps a drawing out.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over
