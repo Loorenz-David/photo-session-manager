@@ -52,7 +52,9 @@
 | R47 | **Manager integration (owner 2026-12-11, chapter 09D).** Session Manager finds pieces in Manager (transitional search behind an item supplier), tells Manager what the photographer chosen in the header works on (the active session; task work until this Mac published it or its shop product had photos, then published-item work; idle pause after 10 min, lock or sleep), sends a durable completion after every successful publish (outbox in the publish's transaction, accurate-time mark), wakes a sleeping Manager only for a waiting photographer, and never lets Manager block photography. H1 covers the shop; Manager calls are confirmed by the action causing them. UI from the Settings kit (no Claude Design). Live writes only against a local Manager. (09D, M-MG1…M-MG7) | 2026-12-11 |
 
 ## Open owner cards
-None open. CI1 (Capture One's browser on arrival) answered "always jump" on 2026-11-06: R46.
+**I1 (09D, mechanism inventory 2026-12-11)** — when a piece is republished, may Session Manager mark Manager's photo time as wrong? Card text in 09D §16; resolutions R-MG1…R-MG8 (09D §10A) await ratification with it.
+
+No other card open. CI1 (Capture One's browser on arrival) answered "always jump" on 2026-11-06: R46.
 
 I1 (retouch after publishing) answered Yes on 2026-10-25: R30.
 

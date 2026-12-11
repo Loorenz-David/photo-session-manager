@@ -870,3 +870,14 @@ E31. **2026-12-11 — Owner: 09D ratified** ("local it is. approved"). Surface: 
 chapter 14), the scope ladder with its non-goals (no backfill), no open decisions, the shaper's resolutions (launch
 never wakes; the outbox waits for Manager's hours), live writes against a local Manager (E30). Decision R47.
 Mechanism inventory next.
+
+E32. **2026-12-11 — 09D mechanism inventory** (inventory role, Opus; 09D §10A, §15 entry 6). Contracts MC-MG8…MC-MG16
+deepen MC-MG1…MC-MG7: the tracked session follows the screen (archived and shop-only items included), idle signals,
+published? from three stored facts (a new write-once shop-pictures fact), one activity sender (coalescing, causes,
+retry identity, a 60 s takeover window, latches, quit), the completion row inside `complete_publish_item`'s
+transaction with the worker frozen at confirmation, accepted task work and `photographyRef`, item reference and the
+fold, wake joiners, headers and the key. Ledger M-MG8…M-MG12 added; M-MG1, M-MG2, M-MG3, M-MG5, M-MG7 reworded so a
+test can decide them (intent unchanged). Probes on a local Manager (Manager's simulator machinery, isolated database,
+dropped afterwards): a late takeover retry from a superseded instance takes the time back; a republish without a
+reference marks a tracked step inaccurate. Resolutions R-MG1…R-MG8 for the owner's ratification; owner card I1 open
+(what a republish may mark). No material semantic change: 09D stays RATIFIED.

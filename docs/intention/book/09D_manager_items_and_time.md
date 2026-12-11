@@ -1,7 +1,9 @@
 # 09D — Manager: finding items and the photographer's time
 
 **Status: RATIFIED** (owner David Loorenz, 2026-12-11: "local it is. approved"; chapter 16 entry E31). Cards 1–9
-answered (§16); read-only live check done, live writes against a local Manager (§14). Next: the mechanism inventory.
+answered (§16); read-only live check done, live writes against a local Manager (§14). Mechanism inventory done
+2026-12-11 (§10A, chapter 16 E32): contracts MC-MG8…MC-MG16, resolutions R-MG1…R-MG8 for ratification, owner card I1
+open (§16).
 Owner David Loorenz. Shaper Claude. Branch `feature/manager-integration` (worktree
 `../Photo-Session-Manager-manager`).
 
@@ -246,6 +248,254 @@ tracking is confirmed by the action that causes it**, and a completion rides on 
   is retried with its original body and sequence, unless a newer `set` replaced it; the flow ends on `READY`,
   `FAILED`, 15 minutes, or nobody waiting.
 
+## 10A. Inventory additions (mechanism inventory, 2026-12-11; chapter 16 E32)
+
+The exact rules behind §5–§10. Where these and the sections above differ in detail, this section is the rule; the
+meaning stays with §1–§9. Each contract names what it deepens. The resolutions R-MG1…R-MG8 (end of this section) are
+listed for the owner's ratification; owner card I1 (§16) is open. Evidence for every Manager-side fact is the contract,
+Manager's code (read-only) or a probe on a local Manager (`evidence/manager_api.md` §Inventory probes).
+
+### MC-MG8 — The tracked session (deepens MC-MG1's "active session"; R-MG1, R-MG2)
+
+1. The **tracked session** is the window's capture target (09B MC-C3.2 `captureTarget`: the route's session, or during
+   a visit the visit's capture session) as last reported by the window, or the session a phone `open`, `leave`,
+   `finish` or `start` (10J, `session_actions`) last set, whichever reached the backend last. Session 1 (Unassigned), a
+   session without an item, or no session → no tracked item.
+2. It is **not** the stored camera target (`Store::active_session_id`). That value does not move for an archived or
+   shop-only item (10H MC-H3.4: `SessionsService::activate` returns before storing it, and the window never calls
+   `session_activate` for such an item), it is written only after Capture One accepted the switch, and it is restored
+   at launch. Card 4 books an open archived or shop-only item as published-item work, so the tracker follows the
+   screen (R-MG1).
+3. The window reports every change of its **own** capture target (a session, a remote item, or none on the Sessions
+   page, Settings or Health) through one thin command. A change the window makes only to follow the phone (CR23 MF2
+   `follow`) is not reported; the phone's action already set it. The backend applies reports and phone actions in
+   arrival order.
+4. Deleting the tracked session makes it none.
+5. At launch the tracked session is the session the window resumes (P04 startup), and the idle state starts idle
+   (MC-MG9), so the launch `set` (§6.5) names nothing (R-MG2).
+
+### MC-MG9 — Idle (deepens card 3)
+
+1. **Activity signals**, each refreshing `last_activity` (a monotonic instant held in the backend): (a) a key-down,
+   pointer-down or wheel event in any window of the app (the window reports the first one after idle at once, then at
+   most one per 15 s); (b) a phone request that is an action (`open`, `leave`, `finish`, `start`, capture, retake, set
+   field; never a live-view frame or a read); (c) a photo row committed to the tracked session's item (05A MC-2
+   arrival, a camera delivery of 10E MC-33).
+2. **Idle** becomes true when `now − last_activity ≥ idle_minutes` (Settings, whole minutes 1…120, default 10), and at
+   once on macOS "screen locked" (`com.apple.screenIsLocked` distributed notification) or "system will sleep"
+   (`NSWorkspaceWillSleepNotification`). Unlocking and waking do not clear it; the next activity signal does. Screens
+   sleeping without a lock are not a signal (the timer covers them). The no-sleep assertions of 10E and 10J change
+   nothing here.
+3. Idle → the desired activity is nothing (`takeOver: false`). Leaving idle → the tracked session's activity
+   (`takeOver: true`), unless a latch holds (MC-MG11 §8).
+4. At launch idle starts true.
+
+### MC-MG10 — Published? (deepens MC-MG5, card 4; R-MG3)
+
+For the tracked session's item, **published** ⇔ any of:
+- (a) the session's `published_at` is set (this Mac committed a successful publish run, `complete_publish_item`);
+- (b) `item_retention.cleared_at` or `restored_at` is set (archived by 10F, or brought back by 10H);
+- (c) the item's **shop-pictures fact** is set: a new stored, write-once fact, set in the same transaction in which the
+  first-open read (10H MC-H3.2, `ensure_record`) records **at least one** remote picture for an item with
+  `origin = linked`. It is never cleared: not by Refresh from Shopify, bring back, clearing or a SKU edit. Migration
+  backfill: set for every item with `origin = linked`, `remote_checked_at` set and at least one `archived_images` row.
+  (`archived_images` itself is not the fact: clearing and Refresh rewrite it, and after bring back the item's remote
+  state is `Local`, 10H MC-H3.1.)
+
+Otherwise unpublished, with one exception: an adopted item whose first-open read has not succeeded (remote state
+`Unknown`) reports **nothing** while that read is queued or running, and **published-item work** once it failed;
+recomputed when a later read succeeds (R-MG3). The value is recomputed on the publish success commit, the first-open
+read's commit, the bring-back commit and every change of tracked session. Manager is never asked; status
+`completedBefore` is shown only.
+
+### MC-MG11 — The activity sender (deepens MC-MG1, MC-MG2, MC-MG3; R-MG4, R-MG7)
+
+1. **Desired value D**, a pure function recomputed on every input change, is one of: *Off*, *Nothing*, *Task(item)*,
+   *Published(item reference)*, *Published-unlinked(description)*.
+   - *Off*: the tracking switch is off, or no key, photographer or pause reason is set, or tracking was stopped by an
+     answer (401; any 422, `WORKER_NOT_PHOTOGRAPHER` and `PAUSE_REASON_INVALID` included, an `INVALID_REQUEST` logged
+     with the request's shape; 404 `WORKER_NOT_FOUND`) until the next save of Settings → Manager. Off sends nothing. Switching tracking off in
+     Settings first sends one `set` nothing (`takeOver: true`) for the worker last reported, if anything was reported.
+   - *Nothing*: no tracked item, idle, or an `Unknown` item whose first read is pending (MC-MG10).
+   - *Task* / *Published* by MC-MG10. The §6.4 fallbacks are remembered in memory per item and its item reference:
+     after `NO_PHOTOGRAPHY_TASK` or `ITEM_NOT_FOUND` to task work, *Published(item reference)*; after
+     `ITEM_REF_CONFLICT` or `ITEM_AMBIGUOUS`, *Published-unlinked* with `description` `photographing <barcode, else
+     sku>`. Forgotten when the item reference changes and at relaunch.
+2. **One sender per app**, one activity request in flight at a time (sets, heartbeats, the photographer-change pair,
+   the quit set). The `sequence` is one counter per instance, starting at 1, taken when a request is first built;
+   requests leave in sequence order.
+3. **Coalescing, no debounce timer.** When D changes and the sender is free, one `set` naming D is built and sent.
+   While a `set` is in flight, waiting in a wake or waiting for a retry, further changes only update D. When the
+   sender is free again and D differs from the activity of the last `set` built, exactly one new `set` naming the
+   current D is built, and any pending retry is dropped. Example: A → B → A while B's `set` is in flight ends with one
+   more `set`, naming A.
+4. **Causes and `takeOver`.** `takeOver` is true iff at least one cause folded into the `set` is a photographer
+   action: the window's own target change, a phone `open`/`leave`/`finish`/`start`, leaving idle, Continue, Track
+   here, a photographer change, deleting the tracked session, switching tracking off. It is false for the launch
+   `set`, a published? change, a first-read result, recovery sets (reconnect, `connection_lost`, a heartbeat whose
+   `current` differs), going idle, and Settings saves other than the photographer.
+5. **Retry identity.** A retry re-sends the stored bytes of the request: same `sequence`, `takeOver`, `observedAt` and
+   `activity`. **Takeover window (R-MG4):** a `set` with `takeOver: true` that is still unanswered 60 s after it was
+   built is not sent again; it is replaced by a new `set` (new sequence) naming the current D with `takeOver: false`.
+   Manager accepts a late duplicate from an instance that is no longer the owner as a fresh takeover (probe P1); a
+   minute-old retry is no longer the photographer acting here.
+6. **Retry schedule** for a 5xx other than 502/503/504 (those, a connection error and the 15 s timeout are "asleep",
+   MC-MG15): 1, 2, 4, 8, 16, 30, 30 … s, while D still equals the request's activity. Any other answer ends it.
+7. **Heartbeats.** The *applied activity* is the `current` of the last 200 answer to a `set` of this instance whose
+   `ownerInstanceId` is this instance. While it is not null, no latch holds, no `set` is in flight or waiting, and no
+   wake runs: a heartbeat 60 s after the last activity request was sent, naming the applied activity. A failed
+   heartbeat is dropped; the next one is due 60 s after it was sent. A 200 heartbeat whose `current` differs from the
+   applied activity, or `applied: "ended"` with `ended` null (seen after a leave, probe P3), leads to a recovery
+   `set` (`takeOver: false`) only if D is not nothing.
+8. **Latches.** *Stopped in Manager* (`ended` · `changed_in_manager`) and *superseded* (409 `INSTANCE_SUPERSEDED`).
+   While one holds, no heartbeat and no `set` leaves, except a `set` caused by Continue or Track here, a target change
+   by the window or the phone, or a photographer change; that `set` (`takeOver: true`) clears the latch. Leaving idle
+   and a published? change do not clear it (R-MG7). A launch starts with no latch.
+9. **Photographer change.** If something was reported for the previous worker: `set` nothing for that worker
+   (`takeOver: true`); after its answer or its giving up, the new worker's D (`takeOver: true`). Heartbeats only ever
+   name the current worker.
+10. **Quit** (Quit in the menu, Cmd-Q, logout or shutdown; not a hidden or closed window while the app keeps running):
+    every retry, wake and heartbeat is abandoned; if the applied activity is not null and no latch holds, one `set`
+    nothing (new sequence, `takeOver: false`, `user`) with a 2 s total deadline, never waking and never retried; the
+    app then exits whatever the answer.
+
+### MC-MG12 — The completion row (deepens MC-MG4; R-MG8)
+
+1. **Seam.** The row is inserted in the transaction of `Store::complete_publish_item` (infra `sqlite/store.rs`), the
+   single commit that sets `published_at` and `published_seq` for every kind of publish: first, republish, changes
+   only, each item of a selection (each commits on its own), details only (10H MC-H3.6), archived and shop-only items,
+   a held item released (08B MC-A10). A failed, cancelled or unfinished item never reaches it. Core decides and builds
+   the row; the store inserts it in that transaction.
+2. **Written iff**, at that commit, the tracking switch is on, a key is stored, and the publish item carries a frozen
+   worker. The worker is frozen into the publish item in the confirming transaction: the photographer chosen on this
+   Mac at confirmation (§7). No photographer chosen at confirmation → no worker → no row (R-MG8).
+3. **Fields:** id (autoincrement, the delivery order), session id, item id, worker id, item reference built at the
+   commit (MC-MG14), `photographyRef` and `markTimeInaccurate` (MC-MG13), state `pending | held | final`, attempts,
+   next attempt at, held reason, final result, final at, created at.
+4. **Sender.** One row at a time, in id order over `pending` rows; `held` rows never block. `X-Beyo-Activity:
+   background`; never starts or joins a wake. `instanceId` = this launch's (logged only), `sessionRef` = the session
+   id.
+5. **Backoff** on a 5xx that is not "asleep": 1 s, doubling, at most 10 min, per row; later rows wait behind it.
+6. **Asleep** (502/503/504, connection error, 15 s timeout): the sender waits until the first of (a) any Manager call
+   of this app getting a non-asleep answer, or a wake flow reaching `READY`; (b) the next start of Manager's
+   always-awake hours, 07:00 Monday–Friday and 10:00 Saturday–Sunday in Europe/Stockholm civil time, from the IANA zone
+   database (chrono-tz, as `crates/research` already uses), whatever the Mac's own time zone. An asleep answer received
+   inside the always-awake hours (07:00–20:00, weekends 10:00–20:00) uses the backoff of 5 instead.
+7. **Answers.** Final: 200 `completed` / `already_completed`; 409 `NO_PHOTOGRAPHY_TASK`, `STEP_NOT_OPEN`; 404
+   `ITEM_NOT_FOUND`. 409 `PHOTOGRAPHY_REF_MISMATCH`: the row's reference is removed and the row resent at once (once);
+   that answer is then handled like any other. Held, with the code as the reason: 401; any 422; 404
+   `WORKER_NOT_FOUND`; 409 `ITEM_REF_CONFLICT` / `ITEM_AMBIGUOUS`; 404 `{"detail": "Not Found"}` (reason
+   `not_deployed`). Every save of Settings → Manager moves all held rows back to `pending`, once per save. With no key
+   stored the sender is idle and rows stay `pending`.
+8. On a 200 the answer's `photographyRef` is stored for the item (MC-MG13 §2).
+9. **Retention.** Final rows are deleted 30 days after their final answer (a local cleanup at launch and after each
+   delivery). Pending and held rows are never deleted.
+10. **Two Macs.** Each Mac has its own outbox; both may complete the same item (Manager answers `already_completed`);
+    nothing coordinates them.
+
+### MC-MG13 — Accepted task work, `photographyRef`, `markTimeInaccurate` (deepens §7, §8; card I1)
+
+1. **Accepted task work** on item X from this Mac: a 200 answer to a `set` or heartbeat of this instance whose
+   `activity.ownerInstanceId` is this instance, `activity.current.kind` is `photography_task`, and
+   `activity.current.sessionRef` names X's session (we send the session id as `sessionRef`). Recorded durably per item
+   (first and last accepted at, the answer's `photographyRef`); survives relaunch; never cleared. Any other answer
+   records nothing.
+2. **Stored `photographyRef`** per item: the most recent non-null `photographyRef` of a 200 about that item: accepted
+   task work, item status `open`, a completion answer or a correction answer. Never shown or interpreted.
+3. **Frozen into the completion row** at the publish commit: `photographyRef` = the stored one, or null;
+   `markTimeInaccurate` = no accepted task work is recorded for the item (§7 as ratified). Manager applies the mark
+   even when it answers `already_completed`, to the latest completed step when no reference is sent (Manager
+   `complete_photography.py`; probe P2): a republish from a Mac that never tracked the item marks real, tracked time as
+   inaccurate. Owner card I1 decides whether that stays.
+4. **Correction** (§8): the stored reference; `user`; may wake; a 5xx is retried with the same body while its dialog
+   waits.
+
+### MC-MG14 — Item reference and the Manager fold (deepens MC-MG6)
+
+1. **Item reference** of item X: `itemId` = X's `item_links` row with integration `manager`, if any; `articleNumber` =
+   `items.barcode`; `sku` = `items.sku`. Each is sent only when it is non-empty after trimming and at most 128
+   characters after trimming (Manager answers 422 otherwise), as stored. Built from the item's current values when a
+   request body or a completion row is built; a retry or a row keeps its own. (Manager trims, matches exactly then by
+   a unique case-insensitive match, ignores a field that matches nothing, and conflicts only when two fields resolve
+   to different items: `resolve_item_ref.py`, contract §4.1.)
+2. **Fold.** A Manager hit H folds into a Mac row or a shop row R iff (H.`sku` is not null and equals R's SKU) or
+   (H.`articleNumber` is not null and equals R's barcode), byte for byte, **and** no identifier contradicts (not both
+   SKUs set and different; not both barcode and article number set and different). A Mac row is preferred over a shop
+   row; a row takes at most one fold, and when two hits qualify for the same row neither folds. Unfolded hits stay in
+   "In Manager", in Manager's order. Only the answer to the box's current query is folded or shown.
+3. **Picking.** A folded Mac row reuses its item; a folded shop row is adopted as today (`item_adopt`); an unfolded hit
+   creates a local item under 05B (SKU collisions and the shop check are refused visibly, never merged). Then, in one
+   transaction: the `manager` link with H.`itemId` is added when the item has none (a different existing one is kept
+   and logged), and `barcode` = H.`articleNumber` when the item's barcode is empty. The item type is proposed when a
+   shop product type equals Manager's category name ignoring case and surrounding spaces; otherwise none.
+4. **Search call** only when the trimmed text has 3…128 characters. The preview photo's bytes are fetched by the
+   backend (no disk cache) and given to the window in memory (for example as a data URL), never as a remote address
+   the webview could keep in its disk cache; they are dropped with the result list.
+
+### MC-MG15 — The wake flow (deepens MC-MG7; R-MG6)
+
+1. **Joiners:** a `set`, a heartbeat, a search, an item status, Test connection, a correction. Never: the outbox, the
+   launch `GET` and launch `set`, the quit `set`, Settings' worker and reason lists.
+2. **Still waiting:** a `set` while it is the newest `set` and D is not Off; a heartbeat while the applied activity is
+   not null (it is not re-sent: the next heartbeat goes on rhythm after `READY`); a search while its query is still
+   the box's; Test connection and a correction while their screen waits. Nobody waiting → the flow stops.
+3. **After `READY`:** each waiting joiner is re-sent with its same bytes, up to 3 times 3 s apart while it gets
+   502/503/504; then it follows its own rule (a `set` → the schedule of MC-MG11 §6, without a new wake).
+4. **After a flow ends without `READY`** (`FAILED`, 15 minutes, 403/404 from the wake service, an unknown `version` or
+   `state`): retries and heartbeats never start a new flow. After `FAILED` only Try again does; after the others the
+   next photographer-caused call may (a `set` with `takeOver: true`, a search keystroke, Test connection, a
+   correction).
+5. The 15 minutes run on a monotonic clock from the flow's first `POST /system/wake`.
+
+### MC-MG16 — Calls, headers and the key
+
+| Call | `X-Beyo-Activity` | May wake |
+|---|---|---|
+| `set` (any cause) | `user` | yes, except the launch and quit `set` |
+| heartbeat | `user` | yes |
+| `GET` activity at launch | `user` | no |
+| item search, item status | `user` | yes |
+| workers and pause-reason lists (Settings) | `user` | no |
+| Test connection | `background` | yes |
+| `complete` from the outbox | `background` | no |
+| correction pressed by the photographer | `user` | yes |
+| `/system/wake`, `/system/status` | none (no key) | — |
+
+The key lives in the Keychain through the secrets port and is registered for log redaction when saved and on its first
+read (the 09B `RedactingSecrets` pattern). It is sent only as `X-API-KEY`, only to the configured https server address:
+never to the wake address, and Manager calls never follow a redirect (a custom header would go with it). It never
+appears in `settings.json`, an event, the window, an error text or a log. Every Manager call has a 15 s timeout.
+
+### Inventory ledger rows (registered in chapter 14)
+
+| ID | Contract | Measured true when | Guards |
+|---|---|---|---|
+| **M-MG8** | MC-MG8, MC-MG9 | For each enumerated input (window target with and without a visit, remote item, phone action, a follow, Unassigned, deleted session; idle by timer, lock, sleep; leaving idle by key, pointer, phone action, new photo; launch) the desired activity is that row's single outcome; an archived or shop-only item on screen is published-item work while the camera target did not move; the launch `set` names nothing. | time on what the camera points at instead of what is on screen; lunch booked; time started by a launch |
+| **M-MG9** | MC-MG10 | Published? equals its rule for every combination of `published_at`, cleared/restored, the shop-pictures fact and `Unknown` pending/failed; the fact survives Refresh, bring back and clearing. | a READY task reopened by a touch-up; first-time photography booked as published |
+| **M-MG10** | MC-MG11 | Requests leave one at a time in sequence order; quick changes end in one `set` naming the latest state; a `takeOver` `set` unanswered after 60 s is replaced by one with `takeOver: false`; under a latch no `set` or heartbeat leaves except on Continue, Track here, open, leave or a photographer change; quit sends at most one `set` and exits within 2 s. | a forgotten Mac pulling time back; undoing a manager's pause; quit hanging |
+| **M-MG11** | MC-MG12, MC-MG13 | A failure injected after the row's insert leaves neither the row nor `published_at`; held rows do not block; an asleep answer at night waits until 07:00 / 10:00 Stockholm (DST days included) or the next Manager answer; accepted task work is recorded only from a 200 owned by this instance whose `current` is task work for that session. | lost completions; night knocking; wrong accurate-time marks |
+| **M-MG12** | MC-MG14, MC-MG16 | Item references omit empty and over-128 values; a fold happens exactly under its rule (enumerated SKU / barcode / contradiction / two-hit rows); each call carries the table's header and wakes only where the table says; the key never reaches the wake address, a redirect, a log, an event or the window; a preview's bytes never reach the disk. | duplicate or wrong items; a leaked key; a cached preview |
+
+### Resolutions for ratification (inventory, 2026-12-11)
+
+- **R-MG1** — Card 4 books an open archived or shop-only item as published-item work, while §2 and §6.1 say time
+  follows "the active session", which for those items never moves (10H). Resolved for card 4: the tracker follows the
+  screen (MC-MG8).
+- **R-MG2** — §6.5 expects the launch `set` to be "normally nothing", but the app reopens the last session at launch.
+  Resolved: the app starts idle, so time starts at the photographer's first input, not when the app opens.
+- **R-MG3** — A shop product whose pictures could not be read yet: nothing while the read runs; published-item work if
+  it failed (never reopens a task on a guess); corrected when a read succeeds.
+- **R-MG4** — A photographer-action `set` retried more than 60 s after the action is sent as an automatic one
+  (`takeOver: false`), so a late retry cannot pull time back from the Mac the photographer moved to.
+- **R-MG5** — M-MG7's "zero calls for an hour after `activity: null`" contradicted §7's outbox backoff; the row now
+  excludes deliveries of due outbox rows.
+- **R-MG6** — §6.4's retry loop after a failed wake would start a new wake every 30 s (night alerts, wake §4). After a
+  failed or timed-out wake only the photographer's next action (or Try again) wakes Manager again.
+- **R-MG7** — Leaving idle does not override "stopped in Manager" or "continued on another device": a nudge on a
+  forgotten Mac never resumes or takes time (§6.4 needs Continue / Track here or opening a session).
+- **R-MG8** — The photographer named in a completion is frozen into the publish item when the publish is confirmed;
+  without a chosen photographer then, no completion row.
+
 ## 11. Scope ladder (proposal)
 
 | Must ship | Only if cheap | Deferred / non-goals |
@@ -260,13 +510,13 @@ tracking is confirmed by the action that causes it**, and a completion rides on 
 
 | ID | Source | Measured true when | Guards |
 |---|---|---|---|
-| **M-MG1** | §6.1–6.2, MC-MG1 | For every sequence of photographer actions in the scripted day (open A, switch B, back to A, publish A, keep working, Sessions page, quit), Manager's fake receives exactly one `set` per change, naming the right item and kind, never a nothing between two items, and nothing else but heartbeats. | time on the wrong item, on two items, or on none |
-| **M-MG2** | §7, MC-MG4 | Every successful publish (first, republish, selection, changes-only) leaves exactly one completion row committed with it, a failed or cancelled one none; a row is delivered across a restart and a network loss until a final answer, and `markTimeInaccurate` is true exactly when no task work on the item was accepted. | lost completions; completions for failed publishes; Manager learning zero-minute photography |
-| **M-MG3** | §6.3–6.5, MC-MG2, MC-MG3 | A new instance per launch; sequences strictly increase; a timed-out `set` is re-sent with the same body and sequence and a pending one is dropped when a newer `set` exists; failed heartbeats are not replayed; `takeOver` is true exactly on photographer actions. | double application; a forgotten Mac pulling time back |
+| **M-MG1** | §6.1–6.2, MC-MG1 | For every sequence of photographer actions in the scripted day (open A, switch B, back to A, publish A, keep working, Sessions page, quit), each taken after the previous call was answered, Manager's fake receives exactly one `set` per change of the desired activity (MC-MG11), naming the right item and kind, never a nothing between two items, and nothing else but heartbeats; changes made while a `set` is in flight lead to at most one further `set`, naming the state current when the sender is free. *(Reworded by the inventory, E32.)* | time on the wrong item, on two items, or on none |
+| **M-MG2** | §7, MC-MG4 | Every successful publish (first, republish, selection, changes-only) leaves exactly one completion row committed with it, a failed or cancelled one none; a row is delivered across a restart and a network loss until a final answer, and `markTimeInaccurate` is true exactly when no task work on the item was accepted ("accepted" as MC-MG13 defines it; owner card I1 may change this row). *(Reworded, E32.)* | lost completions; completions for failed publishes; Manager learning zero-minute photography |
+| **M-MG3** | §6.3–6.5, MC-MG2, MC-MG3 | A new instance per launch; sequences strictly increase; a timed-out `set` is re-sent with the same body and sequence and a pending one is dropped when a newer `set` exists; failed heartbeats are not replayed; `takeOver` is true exactly on photographer actions (MC-MG11's cause list) and never on a `set` sent more than 60 s after the action. *(Reworded, E32.)* | double application; a forgotten Mac pulling time back |
 | **M-MG4** | §6.4 | Each answer in §6.4's table (including `ended` by reason, `INSTANCE_SUPERSEDED`, `NO_PHOTOGRAPHY_TASK`/`ITEM_NOT_FOUND` fallback) leads to its stated next call or no call, and its indicator state; `changed_in_manager` is never followed by a `set` without a photographer action. | silently undoing a manager's pause; lost time on items Manager lacks |
-| **M-MG5** | §1, §4 | With no key, a 401, a 404 `Not Found`, or no network: capture, search (shop and Mac), and publish behave and pass exactly as without this chapter, and the indicator says why tracking is off. | photography blocked by Manager |
+| **M-MG5** | §1, §4 | With no key, a 401, a 404 `Not Found`, or no network: the capture, search (shop and Mac) and publish behaviour tests give the same outcomes as with the Manager integration absent, none of those operations waits on a Manager answer, and the indicator says why tracking is off. *(Reworded, E32.)* | photography blocked by Manager |
 | **M-MG6** | §5, MC-MG6 | A Manager hit appears from 3 characters, folds into a matching shop/Mac row, and picking it makes an item with the hit's SKU, barcode = article number and the Manager link; the preview photo is never written to disk; the key never appears in a log, an event or the window. | duplicate items; leaked key; a transitional API woven into the app |
-| **M-MG7** | §6.7 | Against stubbed answers (wake §5's table, every row): a 502/504 or timeout on a `set`, heartbeat or search starts exactly one shared wake flow and the waiting calls are retried with their same body and sequence after `READY`; the outbox and the launch reconciliation never wake; `FAILED`, 15 minutes, 429, unknown `version` behave as §6.7; every call carries the right `X-Beyo-Activity`; after `activity: null` an open app makes zero calls to Manager for an hour. | Manager sleeping mid-session; night wake storms; time lost after a wake |
+| **M-MG7** | §6.7 | Against stubbed answers (wake §5's table, every row): a 502/504 or timeout on a `set`, heartbeat or search starts exactly one shared wake flow and the waiting calls are retried with their same body and sequence after `READY`; the outbox and the launch reconciliation never wake; `FAILED`, 15 minutes, 429, unknown `version` behave as §6.7; every call carries the `X-Beyo-Activity` of MC-MG16's table; after `activity: null` an open app makes no call to Manager for an hour other than outbox deliveries of rows that are due. *(Reworded, E32, R-MG5.)* | Manager sleeping mid-session; night wake storms; time lost after a wake |
 
 ## 13. Owner's day, as Session Manager sees it
 
@@ -340,8 +590,31 @@ Macs as one photographer and for switching the photographer on one Mac (card 1).
    only if cheap / non-goals incl. no backfill), no open decisions, and the shaper's two resolutions (launch never
    wakes; the outbox waits for Manager's hours). Then the testing route changed to a local Manager (entry 4), accepted
    in the same answer.
+6. 2026-12-11 — **Mechanism inventory** (Opus, inventory role; chapter 16 E32). §10A added: MC-MG8 (the tracked
+   session follows the screen, not the camera target), MC-MG9 (idle signals and macOS sources), MC-MG10 (published?
+   from three stored facts, a new write-once shop-pictures fact), MC-MG11 (one activity sender: coalescing, causes,
+   retry identity, a 60 s takeover window, latches, photographer change, quit), MC-MG12 (the completion row in
+   `complete_publish_item`'s transaction, the worker frozen at confirmation, sender order, Stockholm hours, held rows,
+   retention), MC-MG13 (accepted task work, `photographyRef`, `markTimeInaccurate`), MC-MG14 (item reference, the
+   fold), MC-MG15 (wake joiners, no automatic re-wake), MC-MG16 (headers per call, the key). Ledger M-MG8…M-MG12; M-MG1,
+   M-MG2, M-MG3, M-MG5, M-MG7 reworded so a test can decide them (§12, chapter 14). Probes on a local Manager
+   (`evidence/manager_api.md`): a late takeover retry from a superseded instance takes the time back (P1); a republish
+   without a reference marks a tracked step inaccurate (P2). Resolutions R-MG1…R-MG8 listed for ratification; owner
+   card I1 open. Status stays RATIFIED (no material semantic change).
 
-## 16. ⚠ OWNER DECISIONS REQUIRED (0; cards 1–9 answered 2026-12-11)
+## 16. ⚠ OWNER DECISIONS REQUIRED (1: card I1, mechanism inventory 2026-12-11; cards 1–9 answered 2026-12-11)
+
+**Card I1 — When a piece is republished, may Session Manager mark Manager's photo time as wrong?**
+*Story.* You shoot the armchair on the studio Mac; Manager books 40 real minutes, and the first publish closes the
+step. Weeks later the work Mac fixes a typo and republishes. That Mac never tracked the armchair, so today's rule
+sends "time inaccurate", and Manager marks your 40 minutes as wrong; the armchair's cost falls back to the typical
+time. We made this happen on a local Manager.
+*Branches.* (a) Keep the rule: a publish from a Mac that did not track the piece always marks the time. (b) Mark only
+a step that this publish actually closes: send the completion, and only when Manager says it just closed a step this
+Mac never tracked, mark that step.
+*Recommendation.* (b): untracked new work is still marked, and real minutes recorded earlier are never undone.
+*On silence.* The gate holds for the completion sender; the rest can be planned.
+*Trace.* §7, §10A MC-MG13, M-MG2.
 
 Answers: cards 1–6 = the recommendation; card 7 = no Claude Design, the Settings layout and kit, minimal and modern,
 new parts reusable (§4); card 8 = Manager is live, read-only check done (§14); card 9 = writes only against a local
