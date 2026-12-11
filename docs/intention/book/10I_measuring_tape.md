@@ -83,8 +83,10 @@ registry at planning.
    (card MT9, owner 2026-12-11), because a retake is choosing the row (item 7).
 6. **Lists** (extensions, drawers, shelves, modules: 08D §19, `decimal_list`) are measured one entry per press
    ("Extension 1", "Extension 2"…), in the order the parts' line counts them (left to right, top to bottom; 08D
-   §19 rule 4). The number of entries is the list dimension's **count field**, filled before measuring (card MT7): "the shooting
-   template asks how many extensions, the user places two", so the Extensions step takes two readings and moves on.
+   §19 rule 4). The number of entries is the list dimension's **count field** (card MT7): "the shooting template asks how many
+   extensions, the user places two", so the Extensions step takes two readings and moves on. The count is usually
+   given in Properties, but **every property may be empty** (owner 2026-12-11): an empty count is asked for when the
+   list's step is reached ("How many extensions?", MC-MT2), never required before measuring.
 7. **The tape has one button that reaches the app: save.** The SDK reports only saved readings; the tape's other
    buttons (units, modes, menu) are not seen by the app, so the tape cannot send "next". Choosing a step and Done are on screen
    on the Mac panel and the phone page; from the tape, the only way on is a reading. Choosing a step in the list moves to it without changing anything; **Retake is
@@ -136,8 +138,8 @@ registry at planning.
 - **Each accepted reading is written at once** (owner design comment 2026-12-11) through the existing attribute write
   path (`AttributeService::set_value`, `crates/core/src/services/attributes.rs`) with provenance `human` (the
   photographer measured it deliberately). No new value table, nothing held back. A list step writes the whole list in
-  entry order after each entry; its count field is not written by the run (it was filled before measuring), except as
-  the list-step rule below says.
+  entry order after each entry; its count field is written by the run only when the step asks for it (the list-step rule
+  below).
 - **Each written reading is one undo step** (05A MC-30): ⌘Z on the Mac puts back the field's previous value.
 - The safety against stray presses is the armed run and the current step (MC-MT2), not a confirmation: with no open
   measuring screen, or on another item, a press writes nothing (M-MT1).
@@ -194,6 +196,28 @@ canvas; the layout authority for this chapter). Design comments folded in D36–
 - The canvas's "Demo · press tape" button stands in for the tape and is not part of the product. The phone design
   also offers a "one at a time" focus style (one step full screen) as a tweak; the build uses the list described
   above (the design's default).
+
+## Items from any source (09D, built in parallel)
+An item may come from the shop, from this Mac, or from Manager (09D: "In Manager" search; later Central Domain), and
+the owner builds that in parallel (2026-12-11). This chapter does not depend on it, but the Properties and Dimensions
+forms are built so that it needs no change here:
+- **Origin-blind.** Both forms work on the item (`items` row + its attribute values through `AttributeService`) and
+  its item type's template and guide, whatever `origin` and `item_links` say. Nothing reads Shopify, Manager or any
+  other supplier to show, prefill or write a field; a value is written only by the photographer (typed or measured).
+- **Every property may be empty** (owner 2026-12-11). An item picked from Manager arrives with SKU, article number
+  (`barcode`) and perhaps a proposed item type, and no attribute values (09D §5; its upholstery is shown, never
+  written). Empty set properties mean the template's base guide (10G §11); an empty count is asked when its step is
+  reached; nothing in either step is required to continue, and Done is never blocked.
+- **The fields come from the rules, not the source.** Properties lists the fields the item type's template rules
+  use plus the count fields (§The phone), described by the attribute schema (field key, kind, choices), so a field
+  is drawn by its kind: choices → dropdown, whole number → number with − / +, decimal → cm. A new source adds no
+  field kinds and no per-source form.
+- **No item type yet** (a Manager hit whose category matches no shop type): there is no template or guide, so
+  Properties shows only the item type to choose, and Dimensions says "No dimensions set for this item" until one is
+  chosen. Choosing the type uses the existing item-type write, as anywhere else.
+- **Header:** item type, then the SKU; with no SKU the article number (barcode); never a supplier's own id.
+- Later, a supplier offering values (for example Manager's upholstery or Central Domain properties) would be a
+  separate, confirmed prefill; not in this chapter (09D lists it as a non-goal).
 
 ## Device behaviour (REEKON BLE SDK Rev 1.5; facts cited in `evidence/reekon_t1m.md`)
 - **Find:** scan actively; keep devices whose scan-response manufacturer data carries REEKON's company ID and a
@@ -270,7 +294,8 @@ run · stored reading · tape memory loading · before arming · step already fi
 - **Quick second press** (a reading accepted in `reviewing` of step s): the pause ends at once and the reading is
   handled as in `ready` for the step (entry) the run would move to, the next one with no value; it never changes s.
   With none left (`at_done` next) it fills nothing and the UI says so. Card MT9 (owner 2026-12-11).
-- **List step:** its number of entries is the count field's value at arming. A count field that is empty (or a
+- **List step:** its number of entries is the count field's value when the step becomes current (Properties may
+  change it at any time before). A count field that is empty (or a
   list dimension with no count field) makes the step ask for the number first ("How many extensions?"); the answer
   is written to the count field, when there is one, at once. A count of 0 skips the step. Existing entries count
   as stored; more stored entries than the count are shown and kept until the photographer removes them (never
@@ -325,7 +350,7 @@ run (card MT9).
 Answered 2026-12-11: **MT1** the guide's fields (decimal cm, lists, legacy Dimension) · **MT2** whole cm, always up ·
 **MT3** second press per dimension: Retake or Next (superseded by MT9) · **MT4** no keyboard mode, SDK in hand · **MT5** REEKON allows
 publishing the adapter · **MT6** the phone measures in this build, beside the set properties · **MT7** a list's
-entries = its count field, filled before measuring (the template's set question) · **MT8** round and square tables
+entries = its count field (the template's set question; it may be empty, then the step asks) · **MT8** round and square tables
 are sets of one template; a set changes the guide's dimensions and count fields like any other difference · **MT9** no
 second-press rule: a quick second press fills the next empty step · **MT10** one order, the Dimensions list's ·
 **MT11** the phone types a value by tapping the current value (number keypad); and no explanation line on either

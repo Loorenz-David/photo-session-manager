@@ -696,6 +696,13 @@ keypad to type it. Neither screen shows an explanation line under the value (the
 08D §5.1 amended: the list's order is the measuring order, and a list dimension has a count field (cards MT7, MT8).
 Owner ratified 10I the same day; next the mechanism inventory.
 
+D39. **2026-12-11 — Owner, after ratification (10I).** Correction: the count of a list (Extensions Quantity) is not
+filled in advance; **every property may be empty**. An empty count is asked when the list's step is reached; nothing
+is required before measuring (10I item 6, MC-MT2; 08D §5.1 wording). And, with Manager items coming in parallel
+(09D), 10I gains §Items from any source: the Properties and Dimensions forms are origin-blind, read no supplier,
+draw each field from the attribute schema by its kind, handle an item with no item type, and show the article
+number when there is no SKU; a supplier's prefill stays out of this chapter.
+
 E1. **2026-12-06 — Shaper: chapter 08D Dimension illustrator drafted (COLLABORATING).** From the owner's description
 and the proposal the owner accepted. One Dimension guide per item type becomes the single home of "which dimensions,
 where" for the illustrator and the tape (10I's measuring order = the guide's order); code draws every line and

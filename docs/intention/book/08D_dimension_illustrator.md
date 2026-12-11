@@ -78,7 +78,7 @@ Per item type (same list as Shooting templates):
   required/optional, drag to order. Removing one that a view's line uses asks first and removes those lines.
   The list's order is also the tape's measuring order (10I card MT10). A list dimension (§19) has a **count field**:
   a whole-number field of the item type holding its number of entries (Extensions → Extensions Quantity; none by
-  default), filled before measuring; a set may change it (10I cards MT7, MT8; amended by 10I's ratification, D38).
+  default; it may be empty, then the tape's list step asks for the number); a set may change it (10I cards MT7, MT8; amended by 10I's ratification, D38).
 - **Views:** add a view, name it, pick its source container from the item type's template (shows the container's
   black-and-white example). A container may be the source of several views (a main view and its detail views); the drawing is made once per source photo and shared.
 - **Line editor** on the view's example picture (the template's example photo, black and white): choose a
