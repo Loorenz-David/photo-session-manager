@@ -10,6 +10,12 @@ blocked_on: none
 
 **Tracker:** NOT_STARTED
 
+> **Resume note (orchestrator, 2026-12-12).** The first implement session was cut off by a usage limit
+> during Unit 4. Units 1–3 are done and checkpointed: U1 `d816d82f`, U2 `85acf1c5`, U3 `5a0508fe`
+> (list these in the handoff). Unit 4 is partly written and uncommitted in the working tree: read
+> `git status` / `git diff`, keep what is right, finish Unit 4, checkpoint it, then close the phase
+> as usual. Do not redo Units 1–3.
+
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
 
