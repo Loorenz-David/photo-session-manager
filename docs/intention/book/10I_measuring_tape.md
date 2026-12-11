@@ -62,7 +62,8 @@ registry at planning.
    properties** (10J LV-D17) shows the properties that choose the item's set and the measuring (§The phone).
 3. The panel shows the current step large ("**1/4 — Height**"), the latest reading, what is already stored for each
    step, and the item's illustration (or the guide's reference drawing) with the current dimension's line
-   highlighted (08D §8). The run starts at the **first step with no value**; steps that already have a value show it
+   highlighted (08D §8), in a **square** frame because the drawings are 1:1 (08D §20; owner design comment
+   2026-12-11); the frame zooms to the area of the line being measured. The run starts at the **first step with no value**; steps that already have a value show it
    and are skipped by auto-advance.
 4. A press on the tape **writes the current step's field at once** (owner design comment 2026-12-11: "placing the
    measurement is placing the measurement on the field"); the value stays on screen for the **review pause** (setting,
