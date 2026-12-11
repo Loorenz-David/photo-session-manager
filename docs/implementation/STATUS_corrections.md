@@ -403,6 +403,13 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
   APPROVED r1 (e43123e0, notes in `backlog_corrections/CR40_…`: crossings computed on every compose but read only by Try
   on; one 20 ms absence wait in a window test). Stale cross-references folded (08D §16 rule 2, master_plan_illustrator
   §4.1, master_plan_settings SV/TO).
-- Zip `~/Desktop/Session Manager.zip` = build e43123e07316 (settings track + CR37–CR40; step 4 dyld workaround).
+- **CR41 (2026-12-11, defect found answering the owner):** a view's lines saved in Settings reached existing drawings
+  only after a restart or a session change; now a save notes its item type and the next runner turn scans its sessions
+  (same outcome as the start-up scan, no call). APPROVED r1 (notes in `backlog_corrections/CR41_…`).
+- **E25 / CR42 (2026-12-11, owner: no time to approve each drawing):** 08D §25 confirming the Publish window approves
+  every to-check / needs-check drawing and sends it (amends HD2, M-DI2); `approved_by` hand / publish; the window counts
+  what it will approve and what the check flagged. Codex out of usage → Opus; first review lost the network (ENOTFOUND),
+  resumed with RESUME=1; APPROVED r1 (notes in `backlog_corrections/CR42_…`).
+- Zip `~/Desktop/Session Manager.zip` = build 878933783f7c (settings track + CR37–CR42; step 4 dyld workaround).
 - Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
   before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.
