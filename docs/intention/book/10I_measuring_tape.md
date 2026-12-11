@@ -1,8 +1,10 @@
 # 10I — Measuring tape (dimensions from a Bluetooth tape)
 
-**Status: RATIFIED 2026-12-11 (owner; changelog D38), not planned.** Shaped 2026-11-21, parked 2026-11-23,
+**Status: RATIFIED 2026-12-11 (owner; changelog D38), inventory done 2026-12-11 (D40), not planned.** Shaped 2026-11-21, parked 2026-11-23,
 resumed 2026-12-11 with the tape and REEKON's SDK in hand (changelog D1, D2, D34–D38). Owner cards MT1–MT11 answered
-2026-12-11; the owner's design for the Mac and the phone is in (§The design, D37). Next: the mechanism inventory. Source: the owner's draft
+2026-12-11; the owner's design for the Mac and the phone is in (§The design, D37). Mechanism inventory 2026-12-11:
+contracts MC-MT4…MC-MT14 in §Inventory additions (where they are more exact than an earlier paragraph of this chapter,
+they win); ledger rows M-MT1…M-MT8 registered in chapter 14. Next: planning. Source: the owner's draft
 `docs/intention/messuring-tape-implementation/SESSION_MANAGER_REEKON_T1M_INTENTION.md` (raw input, unchanged).
 Evidence: `evidence/reekon_t1m.md` (protocol facts from *REEKON BLE Connection Guide and SDK, Rev 1.5, October 2026*).
 Works on the `feature/measuring-tape` branch.
@@ -38,8 +40,8 @@ Layers, mapped to this repo (`docs/guide/02_architecture.md`):
 
 | Layer | Owns | Must not know |
 |---|---|---|
-| Adapter (`psm-integrations`, e.g. `measuring/reekon/`) | scanning, connect, service check, subscription, the sync request, message decoding, duplicate and sync-window bookkeeping, disconnect detection, reconnect with backoff, device identity, battery, status | which item is open, which step is active |
-| Tape port + service (`psm-core`) | turning adapter output into MC-MT1 readings; status; the event to the UI | REEKON, BLE, message layouts |
+| Adapter (`psm-integrations`, e.g. `measuring/reekon/`) | scanning, connect, service check, subscription, the sync request, message decoding, disconnect detection, reconnect with backoff, device identity, battery, status (MC-MT5, MC-MT13) | which item is open, which step is active |
+| Tape port + service (`psm-core`) | turning adapter output into MC-MT1 readings, **including the duplicate memory and the sync window** (moved here from the adapter by the inventory, MC-MT4, so the fake tape exercises them on the production path); status; the event to the UI | REEKON, BLE, message layouts |
 | Measuring service (`psm-core`, application service) | MC-MT2: the run, its item, measuring order, current step, review pause, quick second press, retake, done; the **only** place a reading becomes a value | Tauri, React, the device, which screen asked |
 | Tauri commands/events (`psm-desktop`) and the phone API (embedded server, 10J) | thin calls into the measuring service; events for status, readings accepted/ignored, run state | any rule |
 | UI (`apps/desktop/src/features/…`, the phone entry) | the tape button, the measuring panel (desktop), the measuring page (phone), status display, typed entry | any rule |
@@ -122,7 +124,10 @@ registry at planning.
   The guide already follows the template's sets (08D §16 item 6; 10G §11 narrowest wins): a set may add or leave out a
   dimension and now also **change its count field**, stored as differences like everything a
   set changes. The run uses the guide of the set in use when it is armed (snapshot), so changing Shape during a run
-  changes the next run, not this one. No per-run switch in the panel.
+  changes the next run, not this one. No per-run switch in the panel. *(Inventory, MC-MT7: "armed" here means the
+  moment the run enters Dimensions — Continue to measure — so a Shape chosen on the Properties page of the same popup
+  applies to the Dimensions that follow; a change made elsewhere while Dimensions is shown applies after Back and
+  Continue, or to the next run.)*
 - An item type with no guide has no measuring order: the tape button says "No dimensions set for <type>" and links
   to Settings › Dimensions. (The draft's "default Height → Width → Depth" is dropped: the guide is the one home.)
 - A step whose field disappears from the schema (deleted in Shopify) is shown as unavailable and skipped, never
@@ -266,7 +271,7 @@ forms are built so that it needs no change here:
   identifiers live in the public repo; the SDK PDF itself is not committed (it is REEKON's document; the evidence
   file cites its figures). REEKON's logos and product images are not used (they need separate permission).
 
-## Mechanism contracts (to be deepened by the mechanism inventory)
+## Mechanism contracts (deepened by the mechanism inventory 2026-12-11: §Inventory additions, MC-MT4…MC-MT14)
 
 ### MC-MT1 — Tape reading
 A reading the tape service hands to the measuring service:
@@ -278,6 +283,8 @@ received_at: monotonic instant + wall time, origin: live | stored }`.
 - `origin` follows the sync-window rule above; a reading whose `reading_id` was already seen is not handed on.
 - An undecodable message, a too-short item or a negative length produces no reading, a log line and a status note,
   never a guess.
+- *Deepened by MC-MT4 (where origin and the duplicate memory are decided, exact window arithmetic, memory bound) and
+  MC-MT13 (the bytes).*
 
 ### MC-MT2 — Measuring run acceptance
 One run at most per app process. State: `item_id` (fixed at arming), `order` (snapshot of the measuring order at
@@ -304,6 +311,10 @@ run · stored reading · tape memory loading · before arming · step already fi
   button). There is no Skip. Done sets `closed`.
 - Readings are never queued for a later step. Commands from the Mac and the phone go through the same service and are
   applied in arrival order.
+- *Deepened by MC-MT6 (what opens and closes a run), MC-MT7 (the order's snapshot moment, the next-empty rule, the
+  total acceptance table, the review pause through the clock), MC-MT8 (list steps) and MC-MT11 (what each screen
+  receives). The `ready` flag of a step is replaced there by one rule: in phase `ready` the current step (entry) is
+  ready by construction, so "step already filled" is not a reason a reading can meet.*
 
 ### MC-MT3 — Reading to field value
 - **Decimal field (a guide length, cm) and each entry of a list of decimals:** `ceil(length_um / 10 000)` whole
@@ -311,6 +322,310 @@ run · stored reading · tape memory loading · before arming · step already fi
 - **Legacy Dimension field:** the same whole-centimetre number with unit `cm` (unit lengths as the commerce adapter
   declares them, 05A MC-9 and 08D MC-DI1).
 - Text fields are never targets (card MT1).
+- *Deepened by MC-MT10 (the exact JSON each kind receives, the write call, undo, typed values).*
+
+## Inventory additions (mechanism inventory 2026-12-11, changelog D40)
+
+Written by the mechanism inventory against the code on `feature/measuring-tape` at `99064f32`. Nothing here changes
+what the photographer sees in the owner's design or answers MT1–MT11; it fixes the mechanisms the chapter left to an
+implementer. Decisions the inventory took where the chapter was silent or two paragraphs disagreed are marked
+**(inventory decision)** and listed for ratification in D40. Names of types and functions are the planner's to register;
+where an existing code path is meant, it is named with its file.
+
+### MC-MT4 — Tape port, tape service and the reading pipeline
+- **Port (core trait, no device words).** Commands: `use_device(device_id: Option<String>)` (connect to and keep the
+  chosen tape; `None` = forget: disconnect, stop scanning), `scan(on: bool)` (candidate tapes for Settings › Tape),
+  `reconnect()` (the menu's Reconnect tape: MC-MT5's fast phase at once). Events, delivered in order on one channel:
+  `Candidate {device_id, name, model, battery: Option<u8>, keyboard_mode: bool}` · `Status(TapeStatus)` (MC-MT5) ·
+  `Battery(u8)` · `SyncRequested` (the adapter has subscribed and asked for stored readings) · `Item {device_id,
+  tape_uuid: u32, length_um: i64, flags: {relative, center, from_back}}` · `Malformed {detail}`. Declared capability
+  `marks_origin: bool` (REEKON T1M: `false`). The adapter decides nothing about live/stored or repeats.
+- **Tape service (core, one per process, MC-MT6 holder).** For each `Item` it stamps `received_at = (clock.mono(),
+  clock.now_ms())` at the moment it takes the event, then, in this order (first match wins):
+  1. `length_um < 0` → no reading; log `tape.refused` (device, uuid, length); a run that is open gets the notice
+     `negative` (MC-MT7). 
+  2. `(device_id, tape_uuid)` is in the duplicate memory → dropped silently (log at debug).
+  3. otherwise the pair enters the memory and a reading `{device_id, reading_id: "<device_id>:<uuid as 8 lowercase hex
+     digits>", length_um, modes, received_at, origin}` goes to the measuring service, `origin` as below.
+- **Origin (sync window, `marks_origin = false`).** A `SyncRequested` opens the window at its `mono`; every `Item`
+  received while the window is open (repeats and refused ones included) moves its end to `item.mono + 2000 ms`; the
+  window closes at the first instant `now ≥ end` (end = `SyncRequested.mono + 2000` when nothing arrives). An item with
+  `received_at.mono < end` is `stored`; one at `≥ end` (window closed) is `live`. Exact integers of milliseconds through
+  the clock port; a test advances `ManualClock` by 1999 (still stored) and by 2000 (live). While the window is open the
+  status is `syncing`; its close is applied by the service's `advance(now)` (called on every event and by one wake the
+  shell schedules at `end`), which sets `connected`. A `capable` adapter (`marks_origin = true`, none yet) would send the
+  origin itself and no window is kept.
+- **Duplicate memory.** Per device, the last **4 096** pairs in arrival order (the oldest leaves first), in memory,
+  kept across disconnects and reconnects for the life of the process, never persisted and not cleared by `use_device`
+  of the same tape. Not persisting is safe: after an app start every resent stored reading arrives inside the first
+  sync window and is `stored` anyway **(inventory decision)**.
+- **Malformed.** `Malformed` and decode failures (MC-MT13) produce no reading, the log line `tape.malformed` (opcode,
+  data length, at most 64 bytes in hex) and the tape state's `note` "A tape message could not be read" until the next
+  good item; never a guess, never a run notice.
+- **Why here (inventory decision, amends the layer table):** the duplicate memory and the sync window are generic (a
+  tape that resends its memory on subscribe) and live in the core service, so M-MT1 is proven with the fake tape on the
+  production path; the adapter only reports.
+
+### MC-MT5 — Tape status, reconnecting, texts and Health
+- **Status values** (one at a time, the whole state is sent on every change: `{status, reason?, battery?, name?,
+  device_id?, note?}`): `disconnected{reason: not_chosen | away}`, `connecting`, `syncing`, `connected`,
+  `reconnecting`, `needs_action{reason}`. Texts (the three-dot menu, the Mac and the phone alike; the mark on the
+  three-dot button shows for `needs_action` only):
+
+  | Status / reason | Text |
+  |---|---|
+  | disconnected · not_chosen | No tape chosen — pick one in Settings › Tape |
+  | disconnected · away | Tape away — press its button, or Reconnect tape |
+  | connecting | Connecting… |
+  | syncing | Loading tape memory… |
+  | connected | Connected (the design's "· also open on the phone" when a phone views the run, MC-MT6) |
+  | reconnecting | Reconnecting… |
+  | needs_action · bluetooth_off | Turn Bluetooth on |
+  | needs_action · bluetooth_denied | Allow Bluetooth for Session Manager in System Settings › Privacy & Security › Bluetooth |
+  | needs_action · keyboard_mode | Switch the tape to APP in its Bluetooth menu |
+  | needs_action · update_needed | Update the tape in REEKON's app (no Sync service, firmware below V1.5.0) |
+  | needs_action · protocol | This tape's software is newer than this app understands (Protocol Version ≠ 3) |
+  | needs_action · not_found | Not found — is another app connected? |
+  | needs_action · connect_failed | The tape would not connect — turn it off and on |
+- **Sleep is not a disconnect.** The T1M keeps the connection while asleep (S19): the status stays `connected`; nothing
+  is done. Only the platform's disconnect event moves to `reconnecting`.
+- **Reconnecting (bounded, inventory decision).** After a disconnect, or on Reconnect tape: a **fast phase** of at most
+  60 s scanning for the chosen device_id (service filter Battery 0x180F, which the tape advertises); at first sight it
+  connects (10 s timeout per attempt); failed attempts are retried after 1, 2, 4, 8, 16 s (5 attempts), then
+  `needs_action · connect_failed`. A fast phase that never sees the tape ends in `needs_action · not_found` when the
+  tape was never seen since the app started, else `disconnected · away`; then a **slow phase**: one 10 s scan every
+  60 s for as long as the tape is chosen (the tape advertises ~3 min after a press or power-on, S6/S19, so a returning
+  tape is found within a minute). Reconnect tape restarts the fast phase at once. While a keyboard-mode advertiser
+  (MC-MT13) is seen during a phase, the status is `needs_action · keyboard_mode`. The timings are a pure policy over the
+  clock port (unit-tested input → output); the real values are confirmed on the hardware (UNPROBED, M-MT5).
+- **Bluetooth state:** btleplug's `Error::PermissionDenied` at adapter creation → `bluetooth_denied`; central state
+  `PoweredOff` → `bluetooth_off`; back to `PoweredOn` → the fast phase.
+- **Health:** one entry, code `tape`, sentence "Measuring tape: <text>", set while the status is `needs_action`, cleared
+  on any other status and when no tape is chosen (`HealthService::set` / `clear`, as the camera does).
+- **Battery:** the scan response's Service Data (0x180F) while scanning, then Battery Level (0x2A19, read once and
+  notified); shown as "82%"; unknown → not shown.
+
+### MC-MT6 — The run's life: views, arming, closing, one holder per process
+- **Views.** A run exists only while at least one screen views it: the **Mac** (the popup open) and each **phone**
+  (by pairing id) on the Fill item properties page. Attach: opening the popup (the tape button) or the phone page.
+  Detach: the popup's × or the phone leaving the page; a phone whose pairing has had **no open socket for 60 s**
+  (clock port) is detached (a Wi-Fi blip shorter than that keeps it; a killed phone app cannot leave a run armed);
+  the Mac window, when it loads, detaches a Mac view left by an earlier load **(inventory decision)**.
+- **Arming and joining.** Attaching for the active session's item when a run of that item exists joins it (same
+  page, step and values). With no run, a new run is armed: `run_id` (process counter), `session_id`, `item_id`,
+  `armed_at = received_at`-clock now; its page is **Properties** when MC-MT12 gives it at least one field, otherwise
+  **Dimensions** (the order computed at once, MC-MT7). Attaching for another item closes the old run (`rearmed`) and
+  arms a new one. A session with no item (Unassigned) cannot arm.
+- **Closing** (the run becomes `closed`, the holder empties, the snapshot says why so every view leaves):
+  `done` (Done on either screen; the Mac popup closes, the phone goes to the session's photos) · `views_left` (the last
+  view detached) · `session_switched` (the active session changed, from the Mac or the phone, 10J LV-D26) ·
+  `rearmed` · app quit (no snapshot; the run is in memory only). Readings already written stay (no Cancel).
+- **One holder per process, carried across App rebuilds.** The run holder and the tape service are created once at
+  startup, outside `App`, and survive a settings save that rebuilds the App (`AppState::settings_set` →
+  `App::apply_settings` `Runtime`), as `camera_runtime` does; each command and reading runs against the App's
+  **current** handles (store, clock, history, integration). The tape setting itself is a simple change (MC-MT9 note).
+- **Order of actions.** One lock serialises readings, Mac commands and phone actions; arrival order is lock order.
+  Every action names its `run_id`; an action for a run that is not the current one is refused `run_changed` (the
+  phone: 409) and changes nothing. Phone actions carry their request id (10J RQ1): a resent id gets the first answer
+  and is never applied twice.
+
+### MC-MT7 — Steps, order, the next empty step, the pause and the total acceptance table
+- **The order is computed when the run enters Dimensions** (arming straight to Dimensions, or Continue to measure;
+  again after Back then Continue) from the session's effective guide (`DimensionGuideService::for_session`: the
+  guide of the set in use, 08D §16 item 6) and kept fixed while Dimensions is shown **(inventory decision: reconciles
+  "snapshot at arming" with the Properties → Dimensions sequence)**. Values are never kept in the run: each snapshot
+  reads them from the item, so a value changed elsewhere (the Mac form, undo) shows at once without changing the step.
+- **Steps.** One step per guide dimension, in guide order; a list dimension (`decimal_list`) is one step with entries.
+  A step is **unavailable** (shown dimmed with its reason, never current, never written) when its dimension is
+  `field_missing`, its field is not an active definition of the item, its kind is not `decimal`, `decimal_list` or
+  `dimension`, or (a Dimension field) its definition's units exist and lack `cm`.
+- **"Has a value"** (what auto-advance skips): a single step whose stored row is live and `valid`; a list step whose
+  count is known and whose valid stored list holds at least that many entries (MC-MT8). An invalid stored value counts
+  as empty.
+- **Next empty after position p** (forward only, no wrap; the design's rule): first the later missing entries of p's
+  own list step (MC-MT8), then the first later available step without a value (a list step with an unknown count
+  counts as without a value). None → `at_done`. On entering Dimensions the position is the first available step
+  without a value from the top, or `at_done`.
+- **Phases:** `ready(p, ready_since)` · `reviewing(p, until)` · `asking_count(step)` (MC-MT8) · `at_done`. Entering a
+  step without a value that is a list step of unknown count gives `asking_count`, otherwise `ready`.
+- **The review pause** is `until = reading.received_at.mono + 500 ms`. Time-driven moves are applied by
+  `advance(now)`: at the start of every reading and command, and by one wake the shell schedules at `until`; at
+  `now ≥ until` the run moves to next-empty(p). No timer port is added; a test advances `ManualClock` by 499 (still
+  reviewing) and 500 (moved).
+- **Acceptance of a reading — total, first matching row wins** (after `advance(now)`):
+
+  | # | Condition | Outcome | Notice to the screens (shown ~1.6 s where the value would appear) |
+  |---|---|---|---|
+  | 1 | no run | ignored, logged `tape.no_run` | none (no screen is open) |
+  | 2 | `origin = stored` | ignored | `syncing`: "Tape memory still loading" |
+  | 3 | `received_at.mono < armed_at` | ignored, logged | none |
+  | 4 | page = Properties | ignored | `properties`: "Continue to measure first" |
+  | 5 | `asking_count` | ignored | `count_needed`: "How many <label>? Enter the number first" |
+  | 6 | `at_done` | ignored | `at_done`: "Choose a dimension to measure it again" |
+  | 7 | `reviewing(p)`, next-empty(p) is none | the pause ends, `at_done`, nothing written | `nothing_left`: "Nothing left to measure" |
+  | 8 | `reviewing(p)`, next-empty(p) is a list step of unknown count | the pause ends, the run moves there (`asking_count`), nothing written | `count_needed` |
+  | 9 | `reviewing(p)`, next-empty(p) = q | written to q (MC-MT10); `reviewing(q, until)` | none |
+  | 10 | `ready(p)` and `received_at.mono < ready_since` | ignored, logged | none |
+  | 11 | `ready(p)` | written to p (MC-MT10); `reviewing(p, until)` | none |
+  A write that fails (the field vanished, a store error) leaves the run where it was, marks the step unavailable when
+  the field is gone and moves on to next-empty(p); notice `write_failed`: "<label> could not be saved". A negative
+  length (MC-MT4) gives notice `negative`: "A negative length is not used".
+- **Choosing** a step (entry) q, from any phase: `ready(q, now)` (or `asking_count` for a list step of unknown count);
+  this is Retake, nothing is written. Choosing a list entry beyond the first missing one chooses the first missing one
+  (no gaps, MC-MT8).
+- **Typed values** (the Mac card's Type field, the phone keypad) name their step (entry) q: the service chooses q, then
+  handles the typed value as row 11 with the typed number instead of a reading (written as typed, never rounded,
+  MC-MT10) — same write path, same undo, same pause. A text that is not a number ≥ 0 (comma or dot as decimal sign)
+  is refused `invalid_number` and nothing changes.
+- **Done** (any phase) closes the run (MC-MT6); its note counts the available steps (entries count once per step)
+  without a value: "<n> not measured · next: session photos" (phone) / "<n> not measured" (Mac), as the design writes.
+- **Undo while a run is open** (⌘Z on the Mac) restores the field as MC-30 says; the run does not move; the step shows
+  empty and is not revisited by itself.
+
+### MC-MT8 — List steps and their count
+- **The count** of a list step is read when the step becomes current (entering it, choosing it, or as a target of the
+  second press): the value of its count field (MC-MT9) in the set in use when it is a valid whole number ≥ 0. A count
+  field that is empty, invalid or negative, or a list dimension with no count field, makes the count **unknown**.
+- **Asking** (`asking_count`): "How many <label>?" with a whole-number field (− / +), prefilled with the stored list's
+  length when it is above 0. The answer is a whole number 0…99 (and within the count field's own min/max when its
+  definition has them); it is written to the count field when there is one (MC-MT10, label "Set <count label>"), else
+  kept by the run for this step until the run closes. Then: count 0, or a stored list already that long → the step
+  has a value and the run moves to next-empty; else `ready` on the first missing entry.
+- **Entries are contiguous (no gaps).** With stored valid list `L` (length `|L|`) and count `n`: entries `1…n` are
+  the step's targets; entry `i` is **missing** when `i > |L|`; the first missing entry is `|L| + 1`. Writing entry `i`
+  stores `L` with element `i` replaced when `i ≤ |L|`, or appended when `i = |L| + 1`; a larger `i` is never written
+  (the `decimal_list` value cannot hold a gap, `mechanisms/values.rs` `decimal_list`). Stored entries beyond `n` are
+  shown after the targets, marked "beyond the count", never written or removed by the run (removed only in the form).
+- **The second press inside a list** fills the next missing entry (`|L| + 1` when it is `≤ n`), else the next empty
+  step.
+- **One entry, one undo step:** the step's before/after is the whole list (MC-MT10), so undo restores the list as it
+  was before that entry.
+
+### MC-MT9 — The count field setting (08D §5.1)
+- **Stored** as `count_key TEXT NULL` on the guide's dimension rows (`dimension_guide_dimensions`, and
+  `dimension_guide_set_dimensions` for a dimension a set adds) and, for a set's change of an Original dimension's count
+  field, on its `dimension_guide_set_changes` row (`count_key TEXT NULL` + `count_changed INTEGER NOT NULL DEFAULT 0`:
+  `count_changed = 1` with `NULL` = "none in this set"). New columns, default "none"/"follows the Original"; no applied
+  migration is rewritten. The effective guide (`effective` of `mechanisms` used by `DimensionGuideService`) carries
+  the dimension's `count_key` after the set's difference; a set's change is marked `changed` like other differences.
+- **Valid** only on a dimension whose field is `decimal_list`, and only a key of a field of core type `integer` in the
+  item type's form (the active definitions the form shows); anything else is refused with a reason and nothing is
+  saved. Changing a dimension's field to a non-list clears its count field in the Original and every set in the same
+  transaction. A count key whose definition later disappears is treated as "no count field" (the step asks) and shown
+  as missing in Settings.
+- **Settings › Dimensions › Measurements** shows, for a list dimension only, "Count field" as a quiet select (settings
+  kit `FieldSelect`): None, then the item type's whole-number fields; saved at once (08D §5.1 "every change saves
+  immediately"); in a set, the set switcher's rules apply (change, marked; bring back).
+- **The tape setting** (chosen device) is the settings slot `tape: {device_id: string|null, name: string|null}` in
+  `settings.json`, added to the simple keys of `SettingsSetContext::prepare` so saving it never rebuilds the App; the
+  tape runtime is told the new device_id (`use_device`).
+
+### MC-MT10 — Writing a value (MC-MT3 made exact)
+- **Value forms (exact JSON handed to the attribute service):** a reading of `length_um ≥ 0` gives
+  `cm = (length_um + 9 999) / 10 000` in integer arithmetic (`i64`; 1 203 500 µm → 121; 1 200 000 → 120; 0 → 0).
+  `decimal` field → `"121"` (JSON string); `decimal_list` → the whole list as JSON strings with entry `i` set
+  (MC-MT8); `dimension` field → `{"value": "121", "unit": "cm"}`. A typed value is the person's number normalised as the
+  form does (comma → dot) and canonicalised by MC-9 (`"45.5"`), never rounded; for a Dimension field with unit `cm`.
+- **The call:** the attribute write path of `AttributesService::set_value` (`crates/core/src/services/attributes.rs`)
+  with `Provenance::Human`, through `with_history` so it is one step of the run's session history (MC-30), followed by
+  the same change notice the Mac form's write makes (`kept.item_changed(item_id)` after
+  `commands/attributes.rs::attribute_values_set`). **Undo labels and coalescing (inventory finding):** `set_value`
+  labels its step "Edit <label>" and `history::coalesces_into` merges consecutive "Edit " steps of one key — two list
+  entries, or a retake right after a reading, would become **one** undo step. The run therefore writes through the
+  same path with its own verb — "Measure <label>" (a reading), "Type <label>" (a typed value), "Set <count label>"
+  (the count answer) — which never coalesces (only "Edit " steps do); the planner names the variant. A value equal to
+  the stored one writes nothing and records no step (M16); the run still moves on as if written.
+- **Nothing for the shop:** the write only stores the value (H1, chapter 07); a published session becomes dirty as any
+  attribute edit does; no integration call is made.
+- **A remote (archived, shop-only) item** takes the write as `set_value` allows today (10H).
+
+### MC-MT11 — The run snapshot and how each screen receives it
+- **One snapshot**, rebuilt from the run and the item after every change: `{rev, run: null | {run_id, session_id,
+  item_id, header: {item_type, id_line}, page, phase, position: {step, entry?} | null, steps: [{index, dimension_id,
+  key, label, hint, required, kind, available, reason?, value?, entries?: [{index, value?, beyond_count}], count?,
+  count_key?}], empty_count, last_write?: {step, entry?, value, rev}, notice?: {id, code, text}, views: {mac, phones}},
+  closed?: {run_id, why}}`. `value` is the display form in cm ("121", "45.5"); `last_write` drives the 60 ms-a-digit
+  typing on the card and the drawing's line; `notice.id` lets a screen show each notice once.
+- **`rev`** is one process-wide counter, seeded as 10J SY1 (`max(1, now_ms) × 1000` at startup), +1 per emitted
+  snapshot; a screen keeps the snapshot with the highest `rev` and drops older ones. The snapshot is also rebuilt on any
+  `SessionChanged` of the run's session (an outside write or an undo) and emitted only when its content changed.
+- **Mac:** a Tauri event `measuring_changed` carrying the whole snapshot, written into the window's query client key
+  for the run (11 E14, the `bridge.ts` table: "written, the message is the whole state", like `camera_status_changed`);
+  the tape's state likewise as `tape_changed` → its own key. **Phone:** the socket messages `{"type": "measuring",
+  …snapshot}` and `{"type": "tape", …state}` (`phone/ws.rs`, appended to the bridge's events), `GET` of the snapshot
+  and of the tape state on every socket (re)open and page open, the feature name `measuring` appended to `FEATURES`.
+  Full snapshots, never deltas: a phone that missed messages is current after one read (M-MT6). D31 applies: a screen
+  may show its predicted result at the tap; the next snapshot replaces it.
+
+### MC-MT12 — The Properties page's fields
+- **Which fields, in order:** (1) the session's set fields exactly as the phone's start step gets them
+  (`session_actions::fields`, SX10: the type's rule condition keys, in rule order, that the item's form has), then
+  (2) the count field of each list dimension of the session's effective guide, in guide order, not already in (1) and
+  whose definition exists. With no item type: only the item type choice (the list and write of the Mac form's item type
+  picker, `ItemsService::set_type`); Dimensions says "No dimensions set for this item".
+- **Drawn by kind** (`session_actions::kind_of`): `choice` and `boolean` → dropdown (Yes / No); `integer` → whole
+  number with − / + (a count field never below 0); `decimal` → number (with "cm" when it is a guide length); `text`,
+  `choices`, `decimal_list`, `other` → as the phone's start step draws them. Empty is allowed everywhere; nothing is
+  required to Continue.
+- **Written** through the start step's path (`session_actions::set_field`, provenance human, the form's "Edit"
+  coalescing, `kept.item_changed`), extended to accept the count keys of (2); a key outside (1) ∪ (2) stays
+  `invalid_value`. A change re-chooses the set (10G §11 rule 4) and takes effect on Dimensions per MC-MT7.
+- **Header:** item type, then the SKU; without a SKU the article number (`barcode`); never a supplier id.
+
+### MC-MT13 — The REEKON T1M Bluetooth adapter (facts: `evidence/reekon_t1m.md` S1–S33)
+- **Library:** `btleplug` **0.13.5** (CoreBluetooth backend, MIT/Apache-2.0/BSD-3; the version in `~/.cargo/registry`
+  read for this inventory). It gives scan events with manufacturer data keyed by company ID **with the ID removed**
+  (`corebluetooth/central_delegate.rs:452–465`), service data keyed by 128-bit UUID, `subscribe` (CoreBluetooth
+  `setNotifyValue`, which writes the CCCD itself: S11's `0x0001` is done by the system), `notifications()`, `read`,
+  `write(WithResponse)`, `mtu()` (derived from `maximumWriteValueLength + 3` after discovery,
+  `corebluetooth/internal.rs:54–66, 569–576`), `Error::PermissionDenied` when Bluetooth is denied
+  (`internal.rs:2019–2025`), and it scans with duplicates allowed (`internal.rs:1940–1958`). macOS scans actively by
+  itself, so the scan response (REEKON's data) arrives.
+- **Find:** a candidate is an advertiser whose manufacturer data for company `0x0DF4` has ≥ 9 bytes with
+  `device_type` (byte 0) 2 or 3; `device_id` = bytes 1…8 reversed, as 16 lowercase hex digits; battery = Service Data
+  `0x180F` byte 0. **Keyboard mode:** an advertiser with service `0x1812` whose name ends in " [HID]" or starts with
+  "REEKON" (the T1M sends no scan response then, so no device_id): listed in Settings › Tape as "In keyboard mode —
+  switch it to APP" and not selectable; it sets `keyboard_mode` per MC-MT5.
+- **Connect sequence (each step's failure → the MC-MT5 status named):** connect (no pairing) → discover services →
+  Sync service `43744f76-…` absent → `update_needed` → read Serial Number 0x2A25: ≠ device_id → disconnect, treat as
+  not seen → read Firmware Revision 0x2A26 ("V1.5.0"): parsed below 1.5.0 → `update_needed`, unparsable → logged,
+  continue → read Protocol Version (uint32 LE) ≠ 3 → `protocol` → log `mtu()` (`tape.mtu`; below 45 is logged as a
+  warning, not blocked: UNPROBED whether the value is the negotiated one) → subscribe to Battery Level and to Comm →
+  write Request Unsynced, the 8 bytes `05 00 00 00 00 00 00 00`, with response → emit `SyncRequested` (status
+  `syncing`, MC-MT4). If the hardware shows live items arrive without that request (M-MT5 probe), the request stays
+  (its stored readings are then still filtered by the window) — removing it is a later owner choice, not the adapter's.
+- **Decode (pure function of the notification bytes, unit-tested with byte fixtures built from the SDK figures):**
+  message = opcode u32 LE ‖ data_len u32 LE ‖ data; `len < 8` or `data_len ≠ len − 8` → `Malformed`. Opcode 4
+  (legacy twin) → dropped (never a reading: the T1M follows it with item 13; firmware that sends only 4 is below the
+  minimum). Opcode 13 → tape item: `data_len < 34` or `data[0] ≠ 1` → `Malformed`; else `uuid = u32 LE @1`,
+  `position_um = i32 LE @8` (→ `length_um`), `flags = u16 LE @16` with **item** masks REL 0x0001, CENTER 0x0002,
+  MEASURE BACK 0x0004 (the legacy message's masks differ: never use Fig. 7 here); bytes after 34 ignored. Opcodes 14–24
+  (other item types, T1R only) and every other opcode → ignored (debug log), never `Malformed`.
+- **Never written or read:** Start/Cancel Update (1, 2), Tare Black Box (12), Set Laser (11), Request All (7), the
+  Device Name, the State service's other characteristics, the firmware service, Find My, HID. Live Measurement (only if
+  cheap) is read every 200 ms only while a Dimensions page is shown and the tape is `connected`; `< 4` bytes = no
+  value; a preview, never a reading.
+- **Lazy Bluetooth:** the adapter creates the btleplug `Manager` only when a tape is chosen or Settings › Tape scans,
+  never at start without a tape, so a photographer without a tape never sees the Bluetooth prompt; the test suite never
+  creates one (flow §6A).
+- **macOS:** `NSBluetoothAlwaysUsageDescription` ("Session Manager connects to your Bluetooth measuring tape to fill
+  in dimensions.") added to `apps/desktop/src-tauri/Info.plist`; Tauri bundles that file and, in development builds,
+  embeds it into the binary (`tauri-codegen` 2.7.6 `context.rs:283–326`, not in test builds). Whether an ad-hoc
+  re-signed build asks again is UNPROBED (M-MT5).
+
+### MC-MT14 — Fake tape and the development seam
+- **Fake tape** (`psm-testkit`): implements the port; a test injects `Item`s (any uuid, length, flags, repeats),
+  `SyncRequested`, `Status`, `Battery`, `Malformed`, keyboard-mode candidates; it records `use_device`, `scan` and
+  `reconnect` calls. `TestApp` binds it with its `ManualClock`, so every M-MT row runs on the production tape service,
+  run holder and write path.
+- **Development seam (debug builds only):** with `PSM_DEV_TAPE=1` a debug build binds a development tape (the port,
+  no Bluetooth) instead of the REEKON adapter, and a debug-only command `tape_dev_press {length_um, stored}` makes it emit
+  one item (a new uuid each time; `stored` sends a `SyncRequested` first). Both are behind `#[cfg(debug_assertions)]`,
+  registered in the command list only in debug builds, and the window shows the "press tape" button only when
+  `import.meta.env.DEV`; a release build contains neither (checked by building `--release`; the reviewer reads the
+  `cfg`).
+- **Hardware facts not checkable tonight** are listed as probes in `evidence/reekon_t1m.md` §Probes (UNPROBED) and are
+  the content of M-MT5.
 
 ## Development before the hardware tests
 - A **fake tape** in `psm-testkit` implements the port: inject live and stored readings, repeats of one uuid, a sync
