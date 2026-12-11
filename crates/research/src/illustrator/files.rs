@@ -89,6 +89,12 @@ impl GuideFiles {
     pub fn path(&self, sha: &str) -> PathBuf {
         self.0.path(sha, "webp")
     }
+    pub fn png_path(&self, sha: &str) -> PathBuf {
+        self.0.path(sha, "png")
+    }
+    pub fn put_png(&self, bytes: &[u8]) -> Result<String> {
+        self.0.put(bytes, "png")
+    }
     pub fn put(&self, bytes: &[u8]) -> Result<String> {
         self.0.put(bytes, "webp")
     }

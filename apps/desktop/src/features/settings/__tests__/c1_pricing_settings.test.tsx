@@ -12,7 +12,9 @@ vi.mock('@/services/conversations', () => ({
 vi.mock('@/services/events', () => ({ onConversationsChanged: vi.fn().mockResolvedValue(() => undefined) }));
 
 import { PricingSection } from '@/features/settings/PricingSection';
-import { SettingsNav } from '@/features/settings/SettingsNav';
+import { forgetViews } from '@/lib/instant/changes';
+import { SettingsNav } from '@/components/settings-kit';
+import { levelOne } from '@/features/settings/categories';
 import { conversationsKeySet, conversationsSettingsGet, conversationsSettingsSave, conversationsTest } from '@/services/conversations';
 
 const DEFAULT_SERVER = 'https://pricing.beyoworkaroundtheclock.com';
@@ -36,7 +38,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 it('c1_c20a_a_pricing_entry_after_shopify_and_the_defaults', async () => {
   for (const showResearch of [true, false]) {
-    const { unmount } = render(<SettingsNav active="capture-one" showResearch={showResearch} onSelect={() => undefined} />);
+    const { unmount } = render(<SettingsNav items={levelOne(showResearch)} active="capture-one" onSelect={() => undefined} detail={null} />);
     const labels = within(screen.getByRole('navigation', { name: 'Settings sections' })).getAllByRole('button').map(b => b.textContent);
     expect(labels.indexOf('Pricing')).toBe(labels.indexOf('Shopify') + 1);
     unmount();
@@ -86,6 +88,8 @@ it('c1_c20e_unmatched_and_no_shop_lines', async () => {
   await shown();
   expect(connectionText()).toBe(`This Pricing key isn't tied to ${SHOP}. It can see: One, Two.`);
   unmount();
+  // CR30 (QC2): a second app run (the window's kept answers are forgotten); within one run the kept answer shows.
+  forgetViews();
   vi.mocked(conversationsSettingsGet).mockResolvedValue(settings({ key_saved: true }, { state: 'no_shop', shop: null }));
   render(<PricingSection />);
   await shown();
@@ -111,6 +115,8 @@ it('c1_c20g_last_checked_time_then_a_newer_error', async () => {
   await shown();
   expect(screen.getByTestId('pricing-last-checked')).toHaveTextContent('Last checked: 14:02:05');
   unmount();
+  // CR30 (QC2): a second app run (the window's kept answers are forgotten); within one run the kept answer shows.
+  forgetViews();
   vi.mocked(conversationsSettingsGet).mockResolvedValue(settings({ key_saved: true }, {
     state: 'ready', store_name: 'Beyo', last_ok_at: okAt, last_error: 'Could not reach Pricing', last_error_at: okAt + 30_000,
   }));

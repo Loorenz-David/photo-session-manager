@@ -24,8 +24,8 @@ use crate::{
     files::ResearchFiles,
     images::{ResearchImage, eligible},
     ports::{
-        ImageEditReply, ImageEditRequest, ModelReply, ModelRequest, PageReply, Providers,
-        SearchReply,
+        EditSource, ImageEditReply, ImageEditRequest, ModelReply, ModelRequest, PageReply,
+        Providers, SearchReply,
     },
     rules::{
         calls::{CallAction, Redacted, action, classify, redact},
@@ -119,7 +119,10 @@ impl CallRequest {
     fn images(&self) -> Vec<ResearchImage> {
         match self {
             CallRequest::Model(m) => m.images.clone(),
-            CallRequest::ImageEdit(edit) => vec![edit.photo.clone()],
+            CallRequest::ImageEdit(edit) => match &edit.source {
+                EditSource::Photo(photo) => vec![photo.clone()],
+                EditSource::File(_) => Vec::new(),
+            },
             CallRequest::Search(image) => vec![image.clone()],
             CallRequest::Read { .. } => Vec::new(),
         }
@@ -145,11 +148,21 @@ impl CallRequest {
                 "listing_images": m.listing_images.iter().map(|s| image_ref(s)).collect::<Vec<_>>(),
             }),
             CallRequest::Search(image) => json!({ "image": image_ref(image.sha256()) }),
-            CallRequest::ImageEdit(edit) => json!({
-                "model": edit.model, "quality": edit.quality, "prompt": edit.prompt,
-                "photo": image_ref(edit.photo.sha256()),
-                "examples": edit.examples.iter().map(|s| image_ref(s)).collect::<Vec<_>>()
-            }),
+            CallRequest::ImageEdit(edit) => {
+                let source = match &edit.source {
+                    EditSource::Photo(photo) => json!({"photo": image_ref(photo.sha256())}),
+                    EditSource::File(sha) => json!({"file": image_ref(sha)}),
+                };
+                let mut record = json!({
+                    "model": edit.model, "quality": edit.quality, "prompt": edit.prompt,
+                    "examples": edit.examples.iter().map(|s| image_ref(s)).collect::<Vec<_>>()
+                });
+                record
+                    .as_object_mut()
+                    .unwrap()
+                    .extend(source.as_object().unwrap().clone());
+                record
+            }
             CallRequest::Read { url } => json!({ "url": url }),
         }
     }

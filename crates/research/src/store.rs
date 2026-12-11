@@ -36,6 +36,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS research_runs_one_running
     ON research_runs(session_id) WHERE state='running';
 CREATE UNIQUE INDEX IF NOT EXISTS research_runs_one_queued_v2
     ON research_runs(session_id) WHERE state='queued' AND trigger<>'illustrate';
+CREATE INDEX IF NOT EXISTS research_runs_session ON research_runs(session_id, id);
+CREATE INDEX IF NOT EXISTS research_runs_state ON research_runs(state, id);
+CREATE INDEX IF NOT EXISTS research_runs_item ON research_runs(item_id, id);
 CREATE TABLE IF NOT EXISTS research_steps (
     id INTEGER PRIMARY KEY,
     run_id INTEGER NOT NULL,
@@ -121,6 +124,15 @@ CREATE TABLE IF NOT EXISTS writer_findings (
     resolved_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS writer_findings_item ON writer_findings(item_id, identity);
+CREATE INDEX IF NOT EXISTS writer_findings_session ON writer_findings(session_id);
+CREATE INDEX IF NOT EXISTS writer_findings_state_type ON writer_findings(state, type);
+CREATE INDEX IF NOT EXISTS research_stage_outputs_reused_from_run_id ON research_stage_outputs(reused_from_run_id);
+CREATE INDEX IF NOT EXISTS research_outbound_call_id ON research_outbound(call_id);
+CREATE INDEX IF NOT EXISTS research_call_costs_run_id ON research_call_costs(run_id);
+CREATE INDEX IF NOT EXISTS research_call_costs_started_at ON research_call_costs(started_at);
+CREATE INDEX IF NOT EXISTS research_call_costs_session ON research_call_costs(session_id);
+CREATE INDEX IF NOT EXISTS research_calls_started_at ON research_calls(started_at);
+CREATE INDEX IF NOT EXISTS research_outbound_run_id ON research_outbound(run_id);
 ";
 
 pub fn create_tables(conn: &Connection) -> Result<()> {
@@ -223,14 +235,18 @@ pub fn run(conn: &Connection, id: i64) -> Result<Option<RunRow>> {
 /// call from the "Search this photo" window), look runs (W1) and writer runs (W2) are not
 /// research runs and are left out; see [`all_runs`].
 pub fn runs(conn: &Connection, session: Option<i64>) -> Result<Vec<RunRow>> {
-    let mut stmt = conn
-        .prepare(&format!(
-            "SELECT {RUN_COLUMNS} FROM research_runs WHERE (?1 IS NULL OR session_id=?1) \
-             AND trigger NOT IN ('browse','look','write','illustrate') ORDER BY id"
-        ))
-        .map_err(db)?;
+    let sql = if session.is_some() {
+        format!(
+            "SELECT {RUN_COLUMNS} FROM research_runs WHERE session_id=?1 AND trigger NOT IN ('browse','look','write','illustrate','setup') ORDER BY id"
+        )
+    } else {
+        format!(
+            "SELECT {RUN_COLUMNS} FROM research_runs WHERE trigger NOT IN ('browse','look','write','illustrate','setup') ORDER BY id"
+        )
+    };
+    let mut stmt = conn.prepare(&sql).map_err(db)?;
     let rows = stmt
-        .query_map([session], run_row)
+        .query_map(rusqlite::params_from_iter(session), run_row)
         .map_err(db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
@@ -239,13 +255,14 @@ pub fn runs(conn: &Connection, session: Option<i64>) -> Result<Vec<RunRow>> {
 
 /// Every run, browse runs included (the export), oldest first.
 pub fn all_runs(conn: &Connection, session: Option<i64>) -> Result<Vec<RunRow>> {
-    let mut stmt = conn
-        .prepare(&format!(
-            "SELECT {RUN_COLUMNS} FROM research_runs WHERE (?1 IS NULL OR session_id=?1) ORDER BY id"
-        ))
-        .map_err(db)?;
+    let sql = if session.is_some() {
+        format!("SELECT {RUN_COLUMNS} FROM research_runs WHERE session_id=?1 ORDER BY id")
+    } else {
+        format!("SELECT {RUN_COLUMNS} FROM research_runs ORDER BY id")
+    };
+    let mut stmt = conn.prepare(&sql).map_err(db)?;
     let rows = stmt
-        .query_map([session], run_row)
+        .query_map(rusqlite::params_from_iter(session), run_row)
         .map_err(db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
@@ -422,13 +439,14 @@ fn call_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<CallRow> {
 
 /// The calls of a run (every run when `None`), in insert order.
 pub fn calls(conn: &Connection, run_id: Option<i64>) -> Result<Vec<CallRow>> {
-    let mut stmt = conn
-        .prepare(&format!(
-            "SELECT {CALL_COLUMNS} FROM research_calls WHERE (?1 IS NULL OR run_id=?1) ORDER BY id"
-        ))
-        .map_err(db)?;
+    let sql = if run_id.is_some() {
+        format!("SELECT {CALL_COLUMNS} FROM research_calls WHERE run_id=?1 ORDER BY id")
+    } else {
+        format!("SELECT {CALL_COLUMNS} FROM research_calls ORDER BY id")
+    };
+    let mut stmt = conn.prepare(&sql).map_err(db)?;
     let rows = stmt
-        .query_map([run_id], call_row)
+        .query_map(rusqlite::params_from_iter(run_id), call_row)
         .map_err(db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
@@ -534,11 +552,17 @@ pub fn open_calls(conn: &Connection, run_id: i64) -> Result<Vec<CallRow>> {
 /// `(started_at, cost)` of every ledger row (detached included), for today's spend (MC-A8, SP4
 /// v2: the rows the spending report reads).
 pub fn ledger_costs(conn: &Connection) -> Result<Vec<(i64, i64)>> {
+    ledger_costs_since(conn, i64::MIN)
+}
+
+/// `(started_at, cost)` of the ledger rows started at or after `since_ms` (CR32: today's spend
+/// reads only the last days, answered by `research_call_costs_started_at`).
+pub fn ledger_costs_since(conn: &Connection, since_ms: i64) -> Result<Vec<(i64, i64)>> {
     let mut stmt = conn
-        .prepare("SELECT started_at,cost_micro_usd FROM research_call_costs")
+        .prepare("SELECT started_at,cost_micro_usd FROM research_call_costs WHERE started_at>=?1")
         .map_err(db)?;
     let rows = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_map([since_ms], |r| Ok((r.get(0)?, r.get(1)?)))
         .map_err(db)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(db)?;
@@ -583,14 +607,14 @@ pub fn delete_outbound(conn: &Connection, call_id: i64) -> Result<()> {
 }
 
 pub fn outbound(conn: &Connection, run_id: Option<i64>) -> Result<Vec<OutboundRow>> {
-    let mut stmt = conn
-        .prepare(
-            "SELECT id,run_id,call_id,photo_id,provider,sent_at,sha256 FROM research_outbound \
-             WHERE (?1 IS NULL OR run_id=?1) ORDER BY id",
-        )
-        .map_err(db)?;
+    let sql = if run_id.is_some() {
+        "SELECT id,run_id,call_id,photo_id,provider,sent_at,sha256 FROM research_outbound WHERE run_id=?1 ORDER BY id"
+    } else {
+        "SELECT id,run_id,call_id,photo_id,provider,sent_at,sha256 FROM research_outbound ORDER BY id"
+    };
+    let mut stmt = conn.prepare(sql).map_err(db)?;
     let rows = stmt
-        .query_map([run_id], |r| {
+        .query_map(rusqlite::params_from_iter(run_id), |r| {
             Ok(OutboundRow {
                 id: r.get(0)?,
                 run_id: r.get(1)?,
@@ -786,7 +810,7 @@ pub fn outputs(conn: &Connection, run_id: i64) -> Result<Vec<OutputRow>> {
 pub fn calls_started_by(conn: &Connection, cutoff: i64) -> Result<Vec<CallRow>> {
     let mut stmt = conn
         .prepare(&format!(
-            "SELECT {CALL_COLUMNS} FROM research_calls WHERE started_at<=?1 ORDER BY id"
+            "SELECT {CALL_COLUMNS} FROM research_calls WHERE started_at<=?1 ORDER BY started_at,id"
         ))
         .map_err(db)?;
     stmt.query_map([cutoff], call_row)
@@ -942,11 +966,36 @@ pub fn illustration(conn: &Connection, id: i64) -> Result<Option<Illustration>> 
     Ok(illustrations_where(conn, "id=?1", id)?.pop())
 }
 
+/// PD2 (CR33): what kind of session change a new WebP on a published session is. The write
+/// path decides it (never inferred from the row); a writer that never writes a new WebP passes
+/// `Redrawn`, which then writes nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrawingChange {
+    /// A run delivered the drawing (`draw`, `correct`, `place`): kind `drawing`.
+    Delivered,
+    /// The drawing was recomposed without a call (values, lines, points): kind `drawing_redrawn`.
+    Redrawn,
+}
+
+impl DrawingChange {
+    fn kind(self) -> &'static str {
+        match self {
+            Self::Delivered => psm_core::domain::session::SESSION_CHANGE_DRAWING,
+            Self::Redrawn => psm_core::domain::session::SESSION_CHANGE_DRAWING_REDRAWN,
+        }
+    }
+}
+
 /// Inserts the (session, view) row or replaces every column of it; returns its id.
 ///
-/// ID4 (PB.6): a new WebP version on a session that was published records one A10 session
-/// change (kind `app`), so the session shows "Changed after publishing".
-pub fn put_illustration(conn: &Connection, row: &Illustration) -> Result<i64> {
+/// ID4 (PB.6, PD2): a new WebP version on a session that was published records one A10 session
+/// change of `change`'s kind (`drawing` / `drawing_redrawn`), so the session shows "Changed after
+/// publishing" with the drawing's own reason.
+pub fn put_illustration(
+    conn: &Connection,
+    row: &Illustration,
+    change: DrawingChange,
+) -> Result<i64> {
     let before: Option<Option<String>> = conn
         .query_row(
             "SELECT webp_sha FROM illustrations WHERE session_id=?1 AND view_id=?2",
@@ -965,8 +1014,8 @@ pub fn put_illustration(conn: &Connection, row: &Illustration) -> Result<i64> {
         .map_err(db)?;
         conn.execute(
             "INSERT INTO session_changes(session_id,seq,kind,raw_path,at) \
-             SELECT id,change_seq,'app',NULL,?2 FROM sessions WHERE id=?1 AND published_at IS NOT NULL",
-            params![row.session_id, row.changed_at],
+             SELECT id,change_seq,?3,NULL,?2 FROM sessions WHERE id=?1 AND published_at IS NOT NULL",
+            params![row.session_id, row.changed_at, change.kind()],
         )
         .map_err(db)?;
     }
@@ -1121,6 +1170,22 @@ pub fn illustrate_runs(conn: &Connection, session_id: Option<i64>) -> Result<Vec
         .collect())
 }
 
+/// The `illustrate` runs of one item, in any state, oldest first (asked during work: the busy
+/// check, the trigger's scan, the daily correction limit; CR32 DB1 (g): indexed, never every run).
+pub fn illustrate_runs_of_item(conn: &Connection, item_id: i64) -> Result<Vec<RunRow>> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT {RUN_COLUMNS} FROM research_runs WHERE item_id=?1 AND trigger='illustrate' ORDER BY id"
+        ))
+        .map_err(db)?;
+    let rows = stmt
+        .query_map([item_id], run_row)
+        .map_err(db)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(db)?;
+    Ok(rows)
+}
+
 /// A run back to `running` after the gateway marked it failed inside an illustrator unit (DI5.4:
 /// a failed call is a fallback reason, not the run's end).
 pub fn resume_running(conn: &Connection, id: i64) -> Result<()> {
@@ -1142,4 +1207,91 @@ pub fn sha_in_use(conn: &Connection, sha: &str) -> Result<bool> {
         |r| r.get(0),
     )
     .map_err(db)
+}
+
+// IC4 (master plan illustrator §5 TP1): the photographer's tap on the piece, one per photo.
+
+/// A stored tap: where on the photo (0..1 of the whole, unturned preview) and the composition
+/// revision it was made on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PieceTap {
+    pub x: f64,
+    pub y: f64,
+    pub composition_rev: i64,
+}
+
+/// The photo's stored tap, valid or not.
+pub fn piece_tap(conn: &Connection, photo_id: i64) -> Result<Option<PieceTap>> {
+    conn.query_row(
+        "SELECT x,y,composition_rev FROM illustration_taps WHERE photo_id=?1",
+        [photo_id],
+        |r| {
+            Ok(PieceTap {
+                x: r.get(0)?,
+                y: r.get(1)?,
+                composition_rev: r.get(2)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(db)
+}
+
+/// TP1/TP2: stores the photo's tap; a new tap replaces the earlier one.
+pub fn put_piece_tap(conn: &Connection, photo_id: i64, tap: PieceTap, now_ms: i64) -> Result<()> {
+    conn.execute(
+        "INSERT INTO illustration_taps(photo_id,x,y,composition_rev,tapped_at) \
+         VALUES (?1,?2,?3,?4,?5) ON CONFLICT(photo_id) DO UPDATE SET x=excluded.x, \
+         y=excluded.y, composition_rev=excluded.composition_rev, tapped_at=excluded.tapped_at",
+        params![photo_id, tap.x, tap.y, tap.composition_rev, now_ms],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// TP3: the photo's tap while its revision is `composition_rev`; a tap of another revision is
+/// stale and deleted here.
+pub fn valid_piece_tap(
+    conn: &Connection,
+    photo_id: i64,
+    composition_rev: i64,
+) -> Result<Option<PieceTap>> {
+    conn.execute(
+        "DELETE FROM illustration_taps WHERE photo_id=?1 AND composition_rev!=?2",
+        params![photo_id, composition_rev],
+    )
+    .map_err(db)?;
+    piece_tap(conn, photo_id)
+}
+
+/// The photo's composition revision (0 without a composition row).
+pub fn composition_rev(conn: &Connection, photo_id: i64) -> Result<i64> {
+    Ok(conn
+        .query_row(
+            "SELECT revision FROM compositions WHERE photo_id=?1",
+            [photo_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?
+        .unwrap_or(0))
+}
+
+/// TP3: the valid taps of a session's photos, by photo.
+pub fn session_piece_taps(
+    conn: &Connection,
+    session_id: i64,
+) -> Result<std::collections::HashMap<i64, (f64, f64)>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT t.photo_id,t.x,t.y FROM illustration_taps t \
+             JOIN photos p ON p.id=t.photo_id \
+             LEFT JOIN compositions c ON c.photo_id=t.photo_id \
+             WHERE p.session_id=?1 AND COALESCE(c.revision,0)=t.composition_rev",
+        )
+        .map_err(db)?;
+    let rows = stmt
+        .query_map([session_id], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))
+        .map_err(db)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(db)
 }

@@ -8,7 +8,7 @@ export type Comparison = ComparisonDto_Serialize;
 export async function templateComparisonsList(templateId: number): Promise<Comparison[]> {
   return unwrap(await commands.templateComparisonsList(templateId));
 }
-/** The card (`ruleId` null = the Original) compares with a shot of another item type's template (set or Original). */
+/** The card (`ruleId` null = the Original) compares with another shot of this or another item's template (set or Original). */
 export async function templateComparisonSet(templateId: number, ruleId: number | null, containerId: number,
   otherTemplateId: number, otherRuleId: number | null, otherContainerId: number): Promise<Comparison[]> {
   return unwrap(await commands.templateComparisonSet(templateId, ruleId, containerId, otherTemplateId, otherRuleId, otherContainerId));

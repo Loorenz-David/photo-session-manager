@@ -4,8 +4,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/tooltip';
 import { ActionButton } from '@/components/ui/action-button';
-import { integrationKind, onExportProgress, openExportFolder, runExport } from '@/services/export';
-import { arrangeNext, sessionRow, type SessionRow } from '@/services/sessions';
+import { onExportProgress, openExportFolder, runExport } from '@/services/export';
+import { arrangeNext, type SessionRow } from '@/services/sessions';
 import { CameraDot } from './CameraDot';
 import { ThemeToggle, type Theme } from './ThemeToggle';
 import { PublishPopover } from '@/features/publish/PublishPopover';
@@ -19,7 +19,9 @@ import { ResearchPill, WriterPill, useResearchOverview } from '@/features/sessio
 import { ChangedPill } from '@/features/sessions/ChangedPill';
 import { SessionActionsMenu } from '@/features/sessions/DeleteSession';
 import { requestTexts, showsNextToReview } from '@/features/sessions/reviewQueue';
-import { onSessionRevision, rememberedRow, revisionedLoad } from '@/lib/instant/changes';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { reads } from '@/lib/query/reads';
 import { laneOf, Lane } from '@/lib/instant/lane';
 import type { ArrangeOnLane, LaneAction } from '@/features/workspace/useWorkspaceState';
 import { ConversationsButton } from '@/features/conversations/ConversationsButton';
@@ -79,53 +81,27 @@ function arrangeAtTap(sessionId: number, onNewSession: () => void): void {
 const identityOf = (row: SessionRow): SessionIdentity => ({ name: row.item_type || row.title, sku: row.sku, arranged: row.arranged, archived: row.label.kind === 'archived', changes: row.changes ?? null });
 
 /**
- * Item type (or title until a type is set) and SKU of the open session, read from the sessions list. CR22 (IA8): the
- * row a list last showed for it is shown at once, while the session's own row is on its way.
+ * Item type (or title until a type is set) and SKU of the open session. CR30 (QC2): the session's row key, which the
+ * lists' answers write too, so a row a list already brought shows at the first render; the bridge reads it again at
+ * the session's changes while it is shown (A10: "Changed after publishing" follows the session live). `reload` (after
+ * "Keep published") reads it again.
  */
 function useSessionIdentity(sessionId?: number): [SessionIdentity | null, () => void] {
-  const [identity, setIdentity] = useState<SessionIdentity | null>(null);
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    const listed = sessionId ? rememberedRow(sessionId) : undefined;
-    setIdentity(listed ? identityOf(listed) : null);
-  }, [sessionId]);
-  useEffect(() => {
-    if (!sessionId || sessionId === 1) return;
-    let alive = true;
-    const load = () => sessionRow(sessionId)
-      .then(row => {
-        if (alive && row) setIdentity(identityOf(row));
-      })
-      .catch(() => undefined);
-    void load();
-    // A10: "Changed after publishing" follows the session live (a late photo, an undo); IA8: at its session's signals,
-    // at most one read per change.
-    const follower = revisionedLoad(load);
-    const stop = onSessionRevision(sessionId, rev => follower.offer(rev));
-    return () => {
-      alive = false;
-      follower.stop();
-      stop();
-    };
-  }, [sessionId, version]);
-  return [identity, () => setVersion(v => v + 1)];
+  const target = sessionId && sessionId !== 1 ? sessionId : null;
+  const row = useWindowQuery({ ...reads.sessionRow(target ?? -1), enabled: target !== null }).data;
+  const identity = useMemo(() => (target !== null && row ? identityOf(row) : null), [target, row]);
+  const reload = () => {
+    if (target !== null) void windowClient().invalidateQueries({ queryKey: qk.sessionRow(target), exact: true, refetchType: 'active' });
+  };
+  return [identity, reload];
 }
 
 export const EXPORT_TOAST_ID = 'export';
 
-/** `settings.integration`: undefined while loading, null when none is configured. */
+/** `settings.integration`: undefined while loading, null when none is configured (CR30: the kept `integration()` key). */
 function useIntegration(): string | null | undefined {
-  const [integration, setIntegration] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    let alive = true;
-    integrationKind()
-      .then(kind => alive && setIntegration(kind))
-      .catch(() => alive && setIntegration(null));
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return integration;
+  const query = useWindowQuery(reads.integration());
+  return query.isError ? null : query.data;
 }
 
 function files(n: number): string {

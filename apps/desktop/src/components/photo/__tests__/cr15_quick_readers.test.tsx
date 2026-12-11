@@ -107,12 +107,10 @@ it('cr15_c2a_the_hover_peek_shows_the_quick_picture_before_the_embedded_jpeg', a
 it('cr15_c2b_the_pinned_photo_shows_the_quick_picture_then_the_adjusted_preview', async () => {
   vi.mocked(getSessionView).mockResolvedValue(view(photo(51, { adjusted_preview_path: null })));
   render(<SearchWindow sessionId={SESSION} initialPhotoId={51} />);
-  await waitFor(() => expect(screen.getByTestId('pinned-photo')).toBeInTheDocument());
-  expect(within(screen.getByTestId('pinned-photo')).getByRole('img')).toHaveAttribute('src', 'asset:/q/51.jpg');
+  await waitFor(() => expect(within(screen.getByTestId('pinned-photo')).getByRole('img')).toHaveAttribute('src', 'asset:/q/51.jpg'));
   cleanup();
 
   vi.mocked(getSessionView).mockResolvedValue(view(photo(51, { adjusted_preview_path: '/a.jpg' })));
   render(<SearchWindow sessionId={SESSION} initialPhotoId={51} />);
-  await waitFor(() => expect(screen.getByTestId('pinned-photo')).toBeInTheDocument());
-  expect(within(screen.getByTestId('pinned-photo')).getByRole('img')).toHaveAttribute('src', 'asset:/a.jpg');
+  await waitFor(() => expect(within(screen.getByTestId('pinned-photo')).getByRole('img')).toHaveAttribute('src', 'asset:/a.jpg'));
 });

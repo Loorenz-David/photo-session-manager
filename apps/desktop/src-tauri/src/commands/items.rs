@@ -135,8 +135,8 @@ pub async fn item_type_set(
 ) -> Result<ItemDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || {
-        ItemsService::new(app.store.as_ref(), &SystemClock)
-            .set_type(item_id.0, &item_type)
+        // CR28 review r1 B1-1: the body tells the kept views (the type sends no change message).
+        psm_integrations::session_actions::set_type(&app, item_id.0, &item_type)
             .map(Into::into)
             .map_err(Into::into)
     })
@@ -175,6 +175,8 @@ pub async fn item_update_identity(
         ItemsService::new(app.store.as_ref(), &SystemClock)
             .with_commerce(app.commerce.as_deref())
             .update_identity(item_id.0, sku.as_deref(), barcode.as_deref())
+            // CR28 review r1 B1-1: the kept views of the item's session are stale.
+            .inspect(|_| app.kept.item_changed(item_id.0))
             .map(Into::into)
             .map_err(Into::into)
     })

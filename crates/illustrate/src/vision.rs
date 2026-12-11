@@ -11,11 +11,9 @@ use objc2_core_video::{
 use objc2_foundation::{NSArray, NSDictionary, NSIndexSet, NSString, NSURL};
 use objc2_vision::{VNGenerateForegroundInstanceMaskRequest, VNImageRequestHandler, VNRequest};
 
-pub struct Cutout {
+pub struct Instance {
     pub soft: GrayImage,
     pub mask: GrayImage,
-    pub instances: usize,
-    pub chosen_area_share: f32,
 }
 
 /// Reads a one-component buffer (8-bit labels or 32-bit float) into rows of f32.
@@ -48,9 +46,8 @@ fn read_buffer(buf: &CVPixelBuffer) -> (usize, usize, Vec<f32>) {
     (w, h, out)
 }
 
-/// Runs the foreground-instance request on the file and keeps the largest instance only
-/// (a light stand or a reflector in the frame is a separate instance).
-pub fn cutout(path: &str) -> Result<Cutout, String> {
+/// Runs the foreground-instance request and returns every nonempty scaled instance.
+pub fn cutout(path: &str) -> Result<Vec<Instance>, String> {
     autoreleasepool(|_| {
         let url = NSURL::fileURLWithPath(&NSString::from_str(path));
         let handler = unsafe {
@@ -71,46 +68,41 @@ pub fn cutout(path: &str) -> Result<Cutout, String> {
             return Err("no foreground found".into());
         }
         let obs = results.objectAtIndex(0);
-        // Instance areas from the low-resolution label map.
-        let labels = unsafe { obs.instanceMask() };
-        let (_, _, lab) = read_buffer(&labels);
         let all = unsafe { obs.allInstances() };
-        let n = all.count();
-        let mut area = vec![0usize; 256];
-        for v in &lab {
-            area[*v as usize] += 1;
+        let mut instances = Vec::new();
+        let mut index = all.firstIndex();
+        // NSIndexSet answers NSNotFound (NSIntegerMax) past the last index.
+        while index < isize::MAX as usize {
+            let set = NSIndexSet::indexSetWithIndex(index);
+            let scaled = unsafe {
+                obs.generateScaledMaskForImageForInstances_fromRequestHandler_error(&set, &handler)
+            }
+            .map_err(|e| format!("scaled mask: {}", e.localizedDescription()))?;
+            let (w, h, vals) = read_buffer(&scaled);
+            let mut mask = GrayImage::new(w as u32, h as u32);
+            let mut soft = GrayImage::new(w as u32, h as u32);
+            for (i, v) in vals.iter().enumerate() {
+                soft.put_pixel(
+                    (i % w) as u32,
+                    (i / w) as u32,
+                    image::Luma([(v.clamp(0.0, 1.0) * 255.0) as u8]),
+                );
+                mask.put_pixel(
+                    (i % w) as u32,
+                    (i / w) as u32,
+                    image::Luma([if *v >= 0.5 { 255 } else { 0 }]),
+                );
+            }
+            if mask.pixels().any(|p| p[0] != 0) {
+                instances.push(Instance { soft, mask });
+            }
+            index = all.indexGreaterThanIndex(index);
         }
-        let total: usize = area[1..].iter().sum();
-        let (best, best_area) = area
-            .iter()
-            .enumerate()
-            .skip(1)
-            .max_by_key(|(_, a)| **a)
-            .map(|(i, a)| (i, *a))
-            .ok_or("no instance")?;
-        let set = NSIndexSet::indexSetWithIndex(best);
-        let scaled = unsafe {
-            obs.generateScaledMaskForImageForInstances_fromRequestHandler_error(&set, &handler)
+        if instances.is_empty() {
+            Err("no foreground found".into())
+        } else {
+            Ok(instances)
         }
-        .map_err(|e| format!("scaled mask: {}", e.localizedDescription()))?;
-        let (w, h, vals) = read_buffer(&scaled);
-        let mut mask = GrayImage::new(w as u32, h as u32);
-        let mut soft = GrayImage::new(w as u32, h as u32);
-        for (i, v) in vals.iter().enumerate() {
-            soft.put_pixel(
-                (i % w) as u32,
-                (i / w) as u32,
-                image::Luma([(v.clamp(0.0, 1.0) * 255.0) as u8]),
-            );
-            let p = if *v >= 0.5 { 255 } else { 0 };
-            mask.put_pixel((i % w) as u32, (i / w) as u32, image::Luma([p]));
-        }
-        Ok(Cutout {
-            soft,
-            mask,
-            instances: n,
-            chosen_area_share: best_area as f32 / total.max(1) as f32,
-        })
     })
 }
 
@@ -119,19 +111,34 @@ impl crate::cutout::Cutout for VisionCutout {
     fn cut(
         &self,
         photo: &std::path::Path,
-    ) -> Result<crate::mask::Mask, crate::error::IllustrateError> {
+        hint: &crate::choose::CutHint,
+    ) -> Result<crate::cutout::Cut, crate::error::IllustrateError> {
         let path = photo.to_str().ok_or_else(|| {
             crate::error::IllustrateError::BadInput("photo path is not UTF-8".into())
         })?;
         let rgb = image::open(photo)?.to_rgb8();
-        let result = cutout(path).map_err(crate::error::IllustrateError::Cutout)?;
-        let mask = crate::mask::Mask::from_gray(&result.mask);
+        let instances = cutout(path).map_err(crate::error::IllustrateError::Cutout)?;
+        let masks: Vec<_> = instances
+            .iter()
+            .map(|instance| crate::mask::Mask::from_gray(&instance.mask))
+            .collect();
+        let choice = crate::choose::choose(&masks, hint).ok_or(
+            crate::error::IllustrateError::NothingInFrame {
+                seen: masks.len() as u32,
+            },
+        )?;
+        let chosen = &instances[choice.index];
+        let mask = &masks[choice.index];
         let Some(b) = mask.bbox() else {
             return Err(crate::error::IllustrateError::Cutout(
                 "no foreground found".into(),
             ));
         };
-        let refined = crate::refine::refine(&rgb, &result.mask, b.width().max(b.height()));
-        Ok(crate::mask::Mask::from_gray(&refined.mask))
+        let refined = crate::refine::refine(&rgb, &chosen.mask, b.width().max(b.height()));
+        Ok(crate::cutout::Cut {
+            mask: crate::mask::Mask::from_gray(&refined.mask),
+            by: choice.by,
+            seen: choice.seen,
+        })
     }
 }

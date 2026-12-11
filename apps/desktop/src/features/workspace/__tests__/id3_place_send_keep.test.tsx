@@ -39,13 +39,13 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); });
 
 function card(partial: Partial<IllustrationCard>): IllustrationCard {
   return {
-    illustration_id: 22, view_id: 2, name: 'Side', shot: 2, detail_of: null, state: 'to_check', approved: false, reason: null, webp_path: '/data/illustrations/cd/cd34.webp',
+    illustration_id: 22, view_id: 2, name: 'Side', shot: 2, detail_of: null, state: 'to_check', approved: false, approved_by_publish: false, reason: null, webp_path: '/data/illustrations/cd/cd34.webp',
     other_attempt: false, unplaced: [], corrections_today: 2, max_corrections: 5, source_photo_id: 12, style_note: null, ...partial,
   };
 }
 const front = (partial: Partial<IllustrationCard> = {}) => card({ illustration_id: 21, view_id: 1, name: 'Front', shot: 1, webp_path: '/data/illustrations/ab/ab12.webp', source_photo_id: 11, ...partial });
 const strip = (cards: IllustrationCard[]): IllustrationsView => ({ needs_approval: true, item_type: 'Dining tables', cards });
-const line = (partial: Partial<PlaceLine>): PlaceLine => ({ line_id: 5, name: 'Seat height', side: 'right', direction: 'straight', a: null, b: null, origin: null, ...partial });
+const line = (partial: Partial<PlaceLine>): PlaceLine => ({ line_id: 5, name: 'Seat height', side: 'right', direction: 'straight', a: null, b: null, origin: null, part: null, ...partial });
 const place = (lines: PlaceLine[]): PlaceView => ({ drawing_path: '/data/illustrations/render/layer-22.webp', width: 1000, height: 1000, lines });
 
 function photo(id: number): Photo {
@@ -94,8 +94,10 @@ it('id3_c23a_place_points_opens_on_the_drawing_with_names_only', async () => {
   expect(within(group).getByText('Side · Seat height')).toBeInTheDocument();
   expect(within(group).getByText('Drag the two ends, or click where each end goes.')).toBeInTheDocument();
   expect(Array.from(group.querySelectorAll('.dimension-stage-actions button')).map(button => button.textContent)).toEqual(['Reset points', 'Cancel', 'Done']);
-  // Only the unplaced line is listed; its placed end is a handle, the other appears where it is put.
-  expect(within(group).queryByText(/Height$/, { selector: '.place-list span' })).toBeNull();
+  // IC4 (PP1, PP2; re-derived): every line is listed by name, the unplaced one picked; its placed end is a handle,
+  // the other appears where it is put.
+  expect(within(within(group).getByRole('group', { name: 'Lines' })).getAllByRole('button').map(button => button.textContent)).toEqual(['Height', 'Seat height · not placed']);
+  expect(within(group).getByRole('button', { name: 'Seat height · not placed' })).toHaveAttribute('aria-pressed', 'true');
   expect(position(handle(group, 1))).toEqual(['60%', '50%']);
   // A click fills the missing end; the placed one stays.
   fireEvent.click(surface(group), { clientX: 600, clientY: 900 });
@@ -114,6 +116,7 @@ it('id3_c23b_two_clicks_place_end_1_then_end_2', async () => {
   expect(position(handle(group, 1))).toEqual(['70%', '41%']);
   expect(position(handle(group, 2))).toEqual(['70%', '92%']);
   expect(illustrationPointsSet).not.toHaveBeenCalled();
+  vi.mocked(illustrationPointsGet).mockResolvedValue(place([line({ a: { x: 0.7, y: 0.41 }, b: { x: 0.7, y: 0.92 }, origin: 'human' })]));
   fireEvent.click(within(group).getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(illustrationPointsSet).toHaveBeenCalledTimes(1));
   expect(illustrationPointsSet).toHaveBeenCalledWith(22, 5, { x: 0.7, y: 0.41 }, { x: 0.7, y: 0.92 });
@@ -187,20 +190,20 @@ it('id3_c24c_cancel_sends_nothing_and_the_ends_are_back', async () => {
   await waitFor(() => expect(position(handle(again, 1))).toEqual(['30%', '40%']));
 });
 
-it('id3_c25a_two_unplaced_lines_are_stepped_through_and_done_sends_both', async () => {
+// IC4 (PP1–PP4; re-derived): the lines are picked by name instead of stepped through with Previous / Next.
+it('id3_c25a_two_unplaced_lines_are_picked_by_name_and_done_sends_both', async () => {
   const group = await placing(card({ state: 'needs_points', unplaced: ['Seat height', 'Arm height'] }), [line({}), line({ line_id: 6, name: 'Arm height' })]);
-  expect(within(group).getByText('1 of 2 · Seat height')).toBeInTheDocument();
-  expect(within(group).getByRole('button', { name: 'Previous line' })).toBeDisabled();
+  expect(within(group).getByRole('button', { name: 'Seat height · not placed' })).toHaveAttribute('aria-pressed', 'true');
+  expect(within(group).queryByRole('button', { name: 'Previous line' })).toBeNull();
   fireEvent.click(surface(group), { clientX: 700, clientY: 410 });
   fireEvent.click(surface(group), { clientX: 700, clientY: 920 });
-  fireEvent.click(within(group).getByRole('button', { name: 'Next line' }));
-  expect(within(group).getByText('2 of 2 · Arm height')).toBeInTheDocument();
+  fireEvent.click(within(group).getByRole('button', { name: 'Arm height · not placed' }));
   expect(within(group).getByText('Side · Arm height')).toBeInTheDocument();
-  expect(within(group).getByRole('button', { name: 'Next line' })).toBeDisabled();
+  expect(within(group).getByRole('button', { name: 'Arm height · not placed' })).toHaveAttribute('aria-pressed', 'true');
   expect(group.querySelectorAll('.place-handle')).toHaveLength(0);
   fireEvent.click(surface(group), { clientX: 200, clientY: 300 });
   fireEvent.click(surface(group), { clientX: 200, clientY: 920 });
-  fireEvent.click(within(group).getByRole('button', { name: 'Previous line' }));
+  fireEvent.click(within(group).getByRole('button', { name: 'Seat height' }));
   expect(position(handle(group, 1))).toEqual(['70%', '41%']);
   fireEvent.click(within(group).getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(illustrationPointsSet).toHaveBeenCalledTimes(2));

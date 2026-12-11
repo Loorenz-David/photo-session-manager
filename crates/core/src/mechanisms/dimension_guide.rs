@@ -4,6 +4,7 @@ use crate::domain::dimension_guide::{
 };
 
 pub const GUIDE_SET_ID_BASE: i64 = 1 << 40;
+pub const SUM_SLOT_BASE: i64 = 1 << 50;
 
 pub fn effective(original: &DimensionGuide, diff: Option<&GuideSetDiff>) -> DimensionGuide {
     let Some(diff) = diff else {
@@ -77,7 +78,15 @@ pub fn effective(original: &DimensionGuide, diff: Option<&GuideSetDiff>) -> Dime
     }
     guide.lines.retain(|l| {
         guide.views.iter().any(|v| v.id == l.view_id)
-            && guide.dimensions.iter().any(|d| d.id == l.dimension_id)
+            && (if l.dimension_id >= SUM_SLOT_BASE {
+                !l.spec.sum_of.is_empty()
+                    && l.spec
+                        .sum_of
+                        .iter()
+                        .all(|id| guide.dimensions.iter().any(|d| d.id == *id))
+            } else {
+                guide.dimensions.iter().any(|d| d.id == l.dimension_id)
+            })
     });
     guide
         .references
@@ -203,10 +212,11 @@ pub fn starting_lines(dimensions: &[(i64, bool)]) -> Vec<(i64, LineSide)> {
 
 pub fn next_free_row(lines: &[GuideLineSpec], side: LineSide) -> u32 {
     let mut row = 0;
-    while lines
-        .iter()
-        .any(|line| line.side == side && line.row == row)
-    {
+    while lines.iter().any(|line| {
+        line.side == side
+            && line.row == row
+            && line.placement() == crate::domain::dimension_guide::LinePlacement::Outside
+    }) {
         row += 1;
     }
     row

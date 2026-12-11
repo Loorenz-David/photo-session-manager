@@ -148,6 +148,216 @@ after Capture One's full photo replaced the preview; and a set condition could o
 Adds §4.23, §5 **FM, CU**, the dated v14 notes on **QF4, QF8, IA12, FR1, FR3, PH4b, RE1, RE3, PR6, NC3, NC7**, and the CR25 rows of
 §1, §2, §3, §6, §7, §8, §10. **Contract first:** the fit rule (FM2) and the unit rule (CU2–CU3) are written here before
 any row uses them.
+**v15 (2026-12-08, planner Opus 5.5, plan round 15; changelog E13):** two milestones of this track on branch
+`feature/corrections-e13` (from `origin/main` df9b7e0d), with the illustrator's `IC4_piece_and_points` between them
+(`master_plan_illustrator.md` v3):
+- `CR26_batch_and_compare` (E13 (1), (5); book 07 §Publish amendment, 10G §12 rule 6 amended 2026-12-08): every
+  unpublished session can be ticked, "Review & publish N" counts only the publishable ones, a ⋯ on the selection bar
+  queues Research again and Write texts again for the selection with exact queued/skipped counts (§5 **BA**, BP v15);
+  Compare also offers the shots of the same item type (§5 CP v15).
+- `CR27_page_view` (E13 (6); book 06 §Page view): the photo panel's page view — the photos the shop page will show, in
+  publish order, framed, two columns, the panel twice as wide; G and a button switch; remembered (§5 **PV**).
+
+Adds §4.24, §5 **BA, PV**, the dated v15 amendments of **CP** and **BP**, the v15 notes, and the CR26/CR27 rows of §1, §2,
+§3, §6, §7, §8, §10. **Contract first:** the batch rules (BA2–BA3: what is skipped and why) and the page's photo list
+(PV1: the publish rule's own derivation) are written here before any row uses them.
+**v16 (2026-12-08, planner Opus 5.5, plan round 16; changelog E14):** two more milestones on `feature/corrections-e13`,
+after `CR27_page_view` (book 11 "Instant actions, one standard" **rule 7**, "Screens open with what was last seen", and
+its amendment of the same day after the work Mac's log):
+- `CR28_screens_open_at_once` (the Mac side): every acquisition of the store's one connection timed, a line per read that
+  feeds a screen and per screen open on the Mac and the phone (§5 **ML**); a session view built under one acquisition, the
+  window and an overtaken switch never waiting, nothing holding the connection across Capture One, the camera or the
+  network, the session's pictures loaded ahead (§5 **OW**); every unpublished session's views kept ready from start-up,
+  current by the change messages, answering the Mac's open and the phone's Sessions screen and open (§5 **KV**).
+- `CR29_screens_kept_in_the_window`: one place in the window keeps each screen's last answer (§5 **KS**): the Sessions
+  page per question and page, Details and its AI review, the session views and drawings without the bound of eight.
+
+Adds §4.25, §5 **ML, OW, KV, KS**, the v16 notes on **IA8, SA2, DS2, DF2**, and the CR28/CR29 rows of §1, §2, §3, §6, §7,
+§8, §10. **Contract first:** what is kept, when it is stale and when it is served (KV3–KV4, KS2–KS3), and where the
+connection may be held (OW4), are written here before any row uses them.
+**v17 (2026-12-08, planner Opus 5.5, plan round 17 (prompt `corrections_e14_plan_r4`); changelog E14, second and third
+amendments; book 11 rule 7 bullets "The window keeps its answers with TanStack Query" and "All of the window's data, one
+understanding"; `CLAUDE.md` Frontend line):** the window's kept answers live in **one TanStack Query client**
+(`@tanstack/react-query` v5), not a homemade `kept.ts`; every read of the window's data goes through it; the phone's page
+gets its own. CR28 is unchanged (§5 ML, OW, KV untouched). Three milestones, strictly after CR28:
+- `CR29_screens_kept_in_the_window` (re-planned, same id): the foundation (the client, its keys, the revision rule inside
+  it, the one event bridge, the action bridge, the test reset) and the screens of rule 7 (the Sessions page with its
+  pills, badges, labels and covers; a session's views and drawings; Details and its AI review).
+- `CR30_window_reads_one_client`: every other read of the window, `usePageData` retired, and the read guard.
+- `CR31_phone_reads_one_client`: the phone's page on its own client.
+
+Adds §4.26, §5 **QC** (QC1–QC9), rewrites §5 **KS** (v17), adds the v17 notes (IA8, DS2, ML4, KS1's bound), and the
+CR29–CR31 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:** the client's settings (QC1), the revision rule inside
+it (QC4), the bridge's table (QC3), what an action writes into it (QC5) and what the guard counts as a read (QC8) are
+written here before any row uses them.
+**v18 (2026-12-09, planner Opus 5.5, plan round 18 (prompt `corrections_e15_plan_r1`); changelog E15; book 11 "The
+app's database stays fast as it grows", rules 1–5):** one more milestone on `feature/corrections-e13`, after
+`CR31_phone_reads_one_client`:
+- `CR32_database_stays_fast`: the indexes every frequent question needs (one numbered migration `023_query_indexes.sql`
+  and the ensure steps of the tables they make) and a suite check that asks SQLite for the plan of every query the app
+  runs on a year-sized database (§5 **DB1**); finished and failed jobs and the Capture One hook log cleared after two
+  weeks in small batches, keeping what is still needed, the hash question read from the result (**DB2**); a render retry
+  reusing its row (**DB3**); `synchronous=NORMAL`, `PRAGMA optimize`, a housekeeping thread once after the kept views
+  are ready and then daily (**DB4**); the jobs table's size, the clearing and a slow job claim logged (**DB5**).
+
+Adds §4.27, §5 **DB** (DB1–DB5) and the v18 notes, and the CR32 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
+what the plan check counts as a finding and what it may allow (DB1 (d)–(g)), the clearing's keep rules (DB2 (c)) and
+which render row a retry reuses (DB3) are written here before any row uses them.
+**v19 (2026-12-09, planner Opus 5.5, plan round 19 (prompt `corrections_e16_plan_r1`); changelog E16; book `08D` §18
+rules 1–2):** one more milestone on `feature/corrections-e13`, after `CR32_database_stays_fast`:
+- `CR33_published_not_drawn`: the illustrator's automatic trigger (the start-up scan, a photo's arrival, the quiet
+  timer, the `place` run of a line change) never starts a run for a session whose `published_at` is set, and says so once
+  per session in the log; the no-call line and value redraws go on; a person's Draw, Redraw, Send back still run (§5
+  **PD1**). A drawing's session change gets its own kinds, `drawing` (a run's delivery) and `drawing_redrawn` (a no-call
+  redraw), in place of `app` (**PD2**), counted in `PublishedChanges` and named in the "Changed after publishing" note
+  (**PD3**, §6 v19).
+
+Adds §4.28, §5 **PD** (PD1–PD3) and the v19 notes, and the CR33 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
+what counts as published and which paths are automatic (PD1 (a)–(d)), and which write path gives which kind (PD2) are
+written here before any row uses them.
+**v20 (2026-12-09, planner Opus 5.5, plan round 20 (prompt `corrections_e17_plan_r1`); changelog E17; book `08D` §19
+rules 1–5, MC-DI1 amended, `05A` MC-9 and `07A` type map rows `decimal_list`):** one more milestone on
+`feature/corrections-e13`, after `CR33_published_not_drawn`:
+- `CR34_lengths_in_cm`: the shop's `list.number_decimal` becomes the editable core type `decimal_list` (type map both
+  ways, canonical form, per-entry minimum, any-entry number conditions, the publish round trip, no defaults) (§5
+  **LC1**, **LC2**); a decimal or decimal-list field in a Dimensions guide is a length in centimetres: the guide offers
+  it, the form marks it, its line shows "120 cm" without a unit lookup (**LC3**, **LC5**); a guide dimension's field can
+  be changed keeping its id and every line, re-baselining the drawings' value snapshots so nothing is redrawn by the
+  change itself (**LC4**); a list dimension is drawn by one **repeated parts** line: a part name, a side, one segment per
+  entry on one row, an optional total, the ends asked in the spots call, a count mismatch never guessed, Place points per
+  part, count changes asking again (**LC6**, **LC7**); the form, the phone and the AI filters (**LC8**); research
+  converts a guide length to cm, never fills a list, and the writer states lengths with cm (**LC9**).
+
+Adds §4.29, §5 **LC** (LC1–LC9) and the v20 notes, and the CR34 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
+the list's canonical form and comparison (LC1 (e), (g)), what counts as a guide length (LC3 (b)), the field change's
+snapshot rewrite (LC4 (e)), the parts spec, question, answer and placement (LC6 (a)–(h)) and when a count change asks
+again (LC7 (c)) are written here before any row uses them.
+**v21 (2026-12-09, planner Opus 5.5, plan round 21 (prompt `corrections_e18_plan_r1`); changelog E18; book `08D` §20
+rules 1–5):** one more milestone on `feature/corrections-e13`, after `CR34_lengths_in_cm`:
+- `CR35_export_shape`: the engine fits the whole composed drawing (piece, lines, numbers, border) inside a frame at the
+  1600 px long edge, centred, the rest transparent, never cropped (§5 **ES1**); Settings → Illustrator → "Exported shape"
+  (`illustrator.export.shape`: `1:1` shipped default, `4:5`, `3:4`, `2:3`, `4:3`, `3:2`, `as_drawn`), read live (**ES2**);
+  every composition of a delivered drawing uses the setting and records it in `illustrations.export_shape`, while the
+  highlight and reference renders stay as drawn (**ES3**); a change of the setting recomposes the drawings of unpublished
+  sessions with no call, approval kept, never a published session or one being published (**ES4**); the card and the
+  large view show the frame (**ES5**).
+
+Adds §4.30, §5 **ES** (ES1–ES5) and the v21 notes, and the CR35 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
+the frame's size and the fitted composition (ES1 (b)–(c)), where the shape is recorded and who writes it (ES3 (c)), how
+a change is noticed and which drawings it recomposes (ES4 (a)–(h)) are written here before any row uses them.
+**v22 (2026-12-09, planner Opus 5.5, plan round 22 (prompt `corrections_e19_plan_r1`); changelog E19; book `08D` §21
+rules 1–4):** one more milestone on `feature/corrections-e13`, after `CR35_export_shape`:
+- `CR36_lines_across_and_sums`: extension lines start a small gap outside the drawing's outline and never cross the
+  piece, the measured ends unchanged (§5 **LA1**); each line is drawn Outside (today) or Across (on what it measures, no
+  extension lines), a gap line Across by default at a height in the opening chosen in the editor, the middle by default
+  (**LA2**); a sum line draws the sum in cm of two or more dimensions, named "A + B", in a slot of its own beside its
+  members' lines, not drawn while a member has no value (the card says which), redrawn with no call when a member changes
+  (**LA3**); the parts total is retired (**LA4**); the line editor (**LA5**); at the update, parts totals become sum lines
+  (Original and sets), every gap line reads Across with no write, and every unpublished settled drawing is recomposed once
+  without a call through CR35's path (**LA6**).
+
+Adds §4.31, §5 **LA** (LA1–LA6) and the v22 notes, and the CR36 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
+the extension start (LA1 (a)–(c)), the opening height (LA2 (d)–(e)), the stored keys and their defaults (LA2 (a)–(c)),
+the sum line's slot, value and caption (LA3 (a), (e)–(f)), which keys redraw a sum (LA3 (g)–(h)), the switch (LA6
+(a)–(e)) and the layout version (LA6 (f)–(h)) are written here before any row uses them.
+**v23 (2026-12-10, planner Opus 5.5, plan round 23 (prompt `corrections_e22_plan_r1`); changelog E22; book `08D` §22
+rules 1–3):** one more milestone, on branch `feature/settings-kit` (the Settings track VA1–VA5b is approved on it; CR36
+is on it too), after `CR36_lines_across_and_sums` and `VA5b_try_on_pieces`:
+- `CR37_nothing_to_draw`: a line **counts** only when its measurement has a value on the piece (a sum: every member) and
+  it is not left out; only counted lines decide Needs points, its reason and the card's unplaced list, are drawn and
+  are asked in a spots or example call (§5 **NV1**, **NV2**); a value that comes later places its line, a rule line at
+  once with no call, a named-spot or example line by one `place` run, or Needs points when no run may start (**NV3**);
+  "Not on this piece" for a measurement that is not required, stored per illustration as `{line id: the line's entry}`,
+  kept through Redraw, every recompose, a value change and a new photo, dropped at the first composition after its guide
+  line changes, undone by "Show it again" (**NV4**); a line that becomes Needs points asks for approval again (**NV5**);
+  unpublished drawings that were Needs points are recomposed once with no call (layout version 2, **NV6**); the card's
+  data, two commands and the window (**NV7**).
+
+Adds §4.32, §5 **NV** (NV1–NV7) and the v23 notes, and the CR37 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
+what "has a value" is (NV1 (a)), which line the reason and the offer name (NV1 (f)), which callers ask only counted lines
+(NV2 (a)), what a newly counted call line is (NV3 (a)), the mark's shape, when it applies and when it is dropped (NV4
+(a)–(b), (f)), the approval transition (NV5) and which drawings version 2 recomposes (NV6 (b)) are written here before
+any row uses them.
+**v24 (2026-12-10, planner Opus 5.5, plan round 24 (prompt `corrections_e23_plan_r1`); a defect against
+`master_plan_settings.md` §5 EX.2, EX.4 and `master_plan_illustrator.md` GS, no book change):** one milestone on branch
+`feature/settings-kit`, after `CR37_nothing_to_draw`:
+- `CR38_set_view_examples`: a view a set adds (stored in `dimension_guide_set_views`, ids from 2^40) is resolved like an
+  Original view everywhere the Settings Views page and its assistant read it: its guide is its set's effective guide (§5
+  **VS1**); its shot's photo is the photo that set shows for the shot (a type shot: the set's own photo, else the
+  Original's; a shot the set added: that shot's photo), and an Original view on a shot a set added finds that shot too
+  (**VS2**); making, using and offering example drawings, the lines on the example, As published, Try on, a drawn line's
+  confirmation and the assistant all go through them (**VS3**, **VS4**); a shot with no photo says so in words (**VS5**).
+
+Adds §4.33, §5 **VS** (VS1–VS5) and the v24 notes, and the CR38 rows of §1, §2, §3, §6, §7, §8, §10. **Contract first:**
+the view's home and guide (VS1 (a)–(d)), the shot's photo (VS2 (a)–(f)), which callers use them (VS3) and what the
+sources offer (VS4) are written here before any row uses them.
+**v25 (2026-12-10, planner Opus 5.5, plan round 24 (prompt `corrections_e23_plan_r1`); changelog E23; book `08D` §23
+rules 1–5):** one more milestone, after `CR38_set_view_examples`:
+- `CR39_beside_the_part`: a line's side can be **Beside the part**, stored as `beside: true` beside the line's side,
+  which stays its fallback (§5 **BE1**); on each piece the side is decided from where the line's ends landed (a whole-piece
+  line from where the piece reaches furthest), with a dead zone in the middle of the piece where the fallback is used,
+  and never with a call (**BE2**, **BE3**); the side it landed on is stored with its ends (**BE4**); a line that landed on
+  the other side takes that side's next free row after the lines already there (**BE5**); the example drawing in
+  Settings, As published and Try on show where it lands (**BE6**); a switch costs no call, recomposes unpublished
+  drawings and leaves published ones untouched (**BE7**); sets change it like any part of a line (**BE8**); the setup
+  agent proposes it (**BE9**); the line card offers it with a one-line hint (**BE10**).
+
+Adds §4.34, §5 **BE** (BE1–BE10) and the v25 notes, and the CR39 rows of §1, §2, §3, §6, §7, §8, §10. **Contract
+first:** how Beside is stored and how old rows read (BE1), what "nearer" is and the dead zone (BE2), where the side is
+decided and stored (BE3, BE4), the rows (BE5), what a switch does on published sessions and to the example call (BE7)
+and the texts (§6 v25) are written here before any row uses them.
+**v26 (2026-12-10, planner Opus 5.5, plan round 25 (prompt `corrections_e24_plan_r1`); changelog E24; book `08D` §24
+rules 1–4):** one milestone on branch `feature/settings-kit`, after `CR39_beside_the_part`:
+- `CR40_cut_at_crossings`: every drawing the engine composes is described as strokes (extension lines, dimension line,
+  ticks, number box) before it is drawn (§5 **XG1**); a crossing is an extension line meeting another line's extension
+  line, dimension line, tick or number, or two dimension lines meeting, never strokes of one line nor a guide two lines
+  share (**XG2**); the longer of two crossing extension lines is cut, an extension line always yields to a dimension line,
+  tick or number, and dimension lines, ticks and numbers are never cut (**XG3**); the cut is a gap of two line weights on
+  each side of the crossed stroke, with stubs shorter than four line weights dropped except the one that meets its own
+  dimension line (**XG4**); the line layer draws the pieces, nothing else changes, and a drawing with no crossing is
+  drawn exactly as before (**XG5**); unpublished drawings are recomposed once at layout version 3, published ones are
+  not touched (**XG6**); Settings names the lines that cross and suggests the other side when it would shorten the cut
+  line's guide lines (**XG7**), on the example drawing and over the pieces Try on tried, never while shooting, with no
+  call (**XG8**, **XG9**).
+
+Adds §4.35, §5 **XG** (XG1–XG9) and the v26 notes, and the CR40 rows of §1, §2, §3, §6, §7, §8, §10. **Contract
+first:** the strokes (XG1), what counts as a crossing (XG2), which line is cut (XG3), the gap and the stubs with their
+numbers (XG4), the layout version (XG6), the pairs and the suggested side (XG7) and the texts (§6 v26) are written here
+before any row uses them.
+**v27 (2026-12-11, planner Opus 5.5, plan round 26 (prompt `corrections_e25_plan_r1`); changelog E25; book `08D` §25
+rules 1–5, and a defect found the same day):** two milestones on branch `feature/settings-kit`, after
+`CR40_cut_at_crossings`:
+- `CR41_lines_reach_drawings` (the defect): a view's lines saved in Settings reached existing drawings only after a
+  restart or a change to that session; every Settings save of a Dimensions guide now tells the illustrator the guide's
+  item type, and the next runner turn scans that type's sessions exactly as the start-up scan does (§5 **LN1–LN5**).
+- `CR42_publish_approves_drawings` (E25): what a publish sends no longer waits for a hand Approve (**PA1**); the
+  preview counts the drawings sent, approved by this publish, flagged by the check and not ready (**PA2**); the
+  confirmation approves in its own transaction exactly what it freezes (**PA3**), with an event and a log line (**PA4**);
+  a resumed publish sends them without asking again (**PA5**); who approved is stored and the card says "Approved by
+  publishing" (**PA6**); the Publish window's line, Check and the bridge (**PA7**).
+
+Adds §4.36–§4.37, §5 **LN** (LN1–LN5), **PA** (PA1–PA8) and the v27 notes, and the CR41/CR42 rows of §1, §2, §3, §6,
+§7, §8, §10. **Contract first:** which saves notify (LN1 (a)), what a turn scans (LN2), why by item type (LN4), what is
+sent and not ready (PA1), the counts (PA2), the per-entry approval rule and its transaction (PA3 (a)–(c)), who
+approved and how long it means anything (PA6 (a)) and the texts (§6 v27) are written here before any row uses them.
+**v28 (2026-12-11, planner Opus 5.5, plan round 27 (prompt `corrections_e26_plan_r1`); changelog E26; book `08D` §26
+rules 1–4, defects):** one milestone on branch `feature/settings-kit`, after `CR42_publish_approves_drawings`:
+`CR43_place_points_parts`.
+- **PX2:** a part's stored points are listed while its line is still unplaced.
+- **PX4:** one helper names every line Settings shows with the fields' labels. The example drawing's crossing note
+  and As published stop showing field keys.
+- **PX1:** Place points draws the drawing, its lines and its handles in one box, where the drawing is shown, measured
+  again on every resize.
+- **PX3:** a Done that stored something reads the points again, and stays open once on the first line or part still
+  without a place, saying so.
+
+Adds §4.38, §5 **PX** (PX1–PX5) and the v28 notes, and the CR43 rows of §1, §2, §3, §6, §7, §8, §10. **Contract
+first:** these are written here before any row uses them:
+- the frame and its measurement (PX1 (a)–(c));
+- what the points view lists for an unplaced parts line (PX2 (a));
+- when Done reads again, stays open and closes (PX3 (a)–(c));
+- the one naming helper and its readers (PX4 (a)–(c));
+- the texts (§6 v28).
 
 ## 1. Goal
 Build A35 (1)–(9): the owner's corrections after daily use of research, the search window and publishing. Semantics live
@@ -205,6 +415,125 @@ with a default unit and conversion in set conditions (§5 CU; milestone CR25). D
 save path (`CompositionService::set_unrecorded` and its callers), the master sites of `ExportService`, the Mac's editor
 machine and framing saves, the phone's Reframe save, and the set editor's conditions. The 1 px tolerance, the quick
 picture's routes, resets and the phone's set-fields step stay as they are.
+**v15:** also E13 (1), (5), (6) (07 §Publish amendment, 10G §12 rule 6 amended, 06 §Page view): batch Research again and
+Write texts again on the sessions list and the selection of every unpublished session (§5 BA, BP v15), Compare within the
+item type (§5 CP v15; milestone CR26); the photo panel's page view (§5 PV; milestone CR27). E13 opens to this track the
+sessions list's selection and bar, two batch entries on the research engine (`run_many`, `request_many`, over the
+existing per-session paths), `TemplateComparisonsService::comparison_set`'s refusal and the Compare picker, one read on
+`PublishService` and the workspace's photo panel. A single session's Run again, writer request and publish, the
+publish rule (`frozen_main`), comparison storage and display, and the panel's normal view stay as they are. E13 (2)–(4)
+are the illustrator's (`IC4`).
+**v16:** also E14 (book 11 rule 7 and its 2026-12-08 amendment): measured screens and store (§5 ML), the open that never
+waits (§5 OW), the kept views of every unpublished session for the Mac and the phone (§5 KV; milestone CR28), and the
+window's kept screens (§5 KS; milestone CR29). E14 opens to this track every acquisition of the store's connection
+(`SqliteStore::locked`), the session and template view builds (one transaction), `SwitchOrder::claim`'s answer, the
+slow-step funnels (Capture One's `GatedScripting::call`, the HTTP transports, the camera providers, their testkit fakes)
+and any code the detector finds holding the connection across them, a new kept set on `AppHandles` with its start-up
+thread and hub observer, the serve points of `session_get`, `template_session_view`, `illustrations_list` and the phone's
+`/sessions` and open, the template commands' announcement, and in the window `lib/instant/`, the Sessions page and its
+side reads, Details' reads and the workspace's pictures. What is stored, published or exported, the instant actions
+(IA), the phone's wire and screens, Capture One's switch steps (A10, A16), and Settings, Health and the publish
+confirmation stay as they are.
+**v17:** also E14's second and third amendments (book 11 rule 7, last two bullets): the window's kept answers in one
+TanStack Query client, its change messages listened to once, an action's shown result written into it, a hovered
+session read ahead (§5 QC, KS v17; milestone CR29); every other read of the window through it, `usePageData` retired, a
+suite check refusing reads around it (§5 QC; milestone CR30); the phone's page on its own client (§5 QC9; milestone
+CR31). E14 (v17) opens to this track `apps/desktop/package.json` (one dependency), `main.tsx`, a new `lib/query/`, every
+window file that reads a service (the inventory of the CR30 plan) and, in CR31, the phone's `main.tsx`, `PhoneApp.tsx`,
+`sync.ts`, `query.ts` and Sessions screen. What is stored, published or written, the instant layer's ordering, ids,
+undo and predictions (IA), the phone's wire and Rust stay as they are.
+**v18:** also E15 (book 11 "The app's database stays fast as it grows", rules 1–5): every frequent question answered by
+an index and a suite check on every query's plan (§5 DB1), finished jobs and the hook log cleared after two weeks keeping
+what is still needed (DB2), a render retry reusing its row (DB3), SQLite kept in shape (DB4), measured (DB5); milestone
+CR32. E15 opens to this track the store's open (pragmas), a new numbered migration (indexes only) and the ensure steps'
+index lines (research's `TABLES`, the illustrator's tables, `research_feedback`), `job_due`'s statement,
+`new_render_job`, `arrival_insert`'s hash question, `timing.rs` (a per-scope work threshold), a new housekeeping thread on
+the App, `KeptViews::is_ready`, and the suite's new check (with `syn` as a test dependency). What the app shows, stores
+for an item or publishes, the job runners, the kept views' content and every screen stay as they are.
+**v19:** also E16 (book `08D` §18 rules 1–2): no automatic drawing run for a published session (§5 PD1) and the drawing's
+own reasons in "Changed after publishing" (PD2, PD3; milestone CR33). E16 opens to this track the illustrator's trigger
+(`scan_session`, `redraw_lines`' place run, `IllustratorLive`), `research::store::put_illustration` and its callers,
+`published_changes`, `PublishedChanges` and its response, and `changeReasons`. What is published, the person's illustrator
+actions, the drawings and `app` rows already written, the phone and the Sessions page's reads stay as they are.
+**v20:** also E17 (book `08D` §19 rules 1–5): the shop's `list.number_decimal` becomes the editable core type
+`decimal_list` (§5 LC1, LC2); a decimal or decimal-list field in a Dimensions guide is a length in cm (LC3, LC5); a guide
+dimension's field can be changed keeping its lines (LC4); a list is drawn by one repeated-parts line (LC6, LC7); the
+form, the phone, the filters, research and the writer follow (LC8, LC9); milestone CR34. E17 opens to this track
+`CoreType` and every exhaustive match on it, the Shopify type map and `core_definition`'s validations, `canonicalize`,
+`sameness`, `property_rules`, `takes_no_default`, `form_get`'s definitions, the guide's eligible fields and a new field
+change, `place.rs` (values, labels, drawn lines), the engine's `lines`, `spots`, `layer` and `ports`, the spots call, the
+human points' key, `redraw_values`, `IllustrationCard`, the line editor, Place points, the form's inputs, the phone's
+StartStep and `kind_of`, research's `field_class`, `value_schema`, `descriptor` and `map_output`, and the writer's values.
+What Dimension fields do, the drawings already delivered, the publish flow and every other line rule stay as they are.
+**v21:** also E18 (book `08D` §20 rules 1–5): the engine's frame (§5 ES1), the Exported shape setting (ES2), every
+composition in its shape and recorded (ES3), recomposed without a call on a change for unpublished sessions (ES4), the
+frame shown on the card and the large view (ES5); milestone CR35. E18 opens to this track the engine's `compose` and
+`ComposeOptions`, the illustrator settings slot and its Settings row, `place::{webp, compose_view}`, the run's result,
+`recomposed` / `store_redrawn`, the two renders, the `illustrations` table (one ensure-step column), the turn's scan
+(`IllustratorLive`, `illustrator_scan`, `scan_session`) and the card's and large view's markup and CSS. The style call,
+the long edge, Place points, Keep as guide, the publish flow, the phone and the drawings already in the shop stay as they
+are.
+**v22:** also E19 (book `08D` §21 rules 1–4): extension lines that stop at the piece (§5 LA1), Outside / Across with the
+height in the opening (LA2), sum lines (LA3), the parts total retired (LA4), the line editor (LA5), the update-time
+switch and the one recompose (LA6); milestone CR36. E19 opens to this track the engine's `lines` (`LineSpec`, a new
+`drawn_layout`), `layer` (`stacked_rows`, `canvas_margin`, `line_svg`) and `compose`, `GuideLineSpec` and its reader,
+`effective` / `marked`, the guide service's line API (a sum add, the place rule), `guide.rs` (`replace`, `set_replace`,
+`dimension_field`), the ensure steps (one column, one once-only switch), `place.rs` (`line_spec`, a line's keys, labels,
+drawn lines), `actions.rs` (`captions`, `line_name`, `redraw_shape`, `store_redrawn`), the run's result, two commands and
+the bindings, and the line editor. The spots call, the measured ends, the publish flow, the phone and the drawings
+already in the shop stay as they are.
+**v23:** also E22 (book `08D` §22 rules 1–3): lines that count (§5 NV1), no call for the others (NV2), the value that
+comes later (NV3), Not on this piece and Show it again (NV4), approval asked again (NV5), the one recompose of drawings
+that were Needs points (NV6), the card and the window (NV7); milestone CR37. E22 opens to this track `place.rs`
+(`compose_view`'s marks, the state's and reason's lines, `LAYOUT_VERSION`, the mark's storage), the run's `go` and
+`result`, `actions.rs` (`recomposed`, `store_redrawn`, `redraw_lines`, `redraw_values`, `redraw_shape`, the list's card,
+two new actions), Try on's one `compose_view` call (no marks), one ensure-step column, `IllustratorApi`, two commands and
+the bindings, `DimensionCard.tsx` and `DimensionStage.tsx`. Placement itself (`place_lines`), the spots and example
+calls' shapes, Place points, Keep as guide, the Settings Views page and Try on's behaviour, the publish flow and the
+phone stay as they are.
+**v24:** also the defect the owner found on 2026-12-10 (a set's own view could not get its example drawing): a set's view
+resolved like an Original view on every Settings read (§5 VS1), its shot's photo as its set shows it (VS2), the example
+reads and the draft confirmation through them (VS3), the free sources (VS4), the words for a shot with no photo (VS5);
+milestone CR38. It opens to this track `setup.rs` (`example_guide`, `example_photo`, `example_sources`, `example_use`),
+one new store read (`dimension_guide_set_of_view`), `DimensionGuideService::draft_guide` (made public as `view_guide`),
+`view_draft_confirm`, and in the window `ViewsPage.tsx`'s `makeExample` and `words.ts`. The example call, its prices,
+the piece's drawings, the guide's storage and the shooting templates stay as they are.
+**v25:** also E23 (book `08D` §23 rules 1–5): Beside the part stored beside the fallback side (§5 BE1), the side decided
+per piece from the ends with no call (BE2, BE3), stored with the ends (BE4), the rows on the side it lands (BE5), the
+example drawing, As published and Try on (BE6), a switch (BE7), sets (BE8), the setup agent (BE9), the line card (BE10);
+milestone CR39. E23 opens to this track `GuideLineSpec` and every literal of it, the engine's `LineSpec` (two fields) and
+`stacked_rows`, `place.rs` (`place_lines`, `settled_placements`, `geometry_json`, `placements_from`), `actions.rs`
+(`redraw_lines`' example re-ask and its published skip), `setup.rs` (`lines_on_example`, `published_drawn`, `line_move`,
+the setup schema, answer and instruction), the drafts (one ensure-step column, `DraftPatch`, `DraftProposal`,
+`draft_confirm`), their commands and bindings, and `LineCard.tsx` / `ViewsPage.tsx`. The calls, their prices, the
+spots call's parts question, Place points, the publish flow, the phone and every existing line and drawing stay as they
+are.
+**v26:** also E24 (book `08D` §24 rules 1–4): the strokes of a composed drawing (§5 XG1), crossings (XG2), which line is
+cut (XG3), the gap (XG4), the line layer draws the pieces (XG5), the one recompose at layout version 3 (XG6), the pairs
+and the suggested side (XG7), the crossings of the example drawing and of Try on (XG8), the notes in Settings (XG9);
+milestone CR40. E24 opens to this track a new engine module `crates/illustrate/src/cross.rs`, `layer::line_svg`'s
+extension strokes, `place.rs` (`LAYOUT_VERSION`, `layout_outdated`, `Composed`), `setup.rs` (`TryResult`, Try on, a new
+`example_crossings`), `IllustratorApi`, one new command and one DTO field with the bindings, and in the window
+`ViewsPage.tsx`, `TryOnPanel.tsx`, `words.ts` and the query layer (`keys.ts`, `reads.ts`, `readGuard.ts`,
+`services/viewSetup.ts`). Sides, rows, placement, the calls, values, publishing, the session's cards and the phone stay
+as they are; no line is moved for a crossing.
+**v27:** also a defect against `08D` §6 step 5 / GS.7 (a Settings save reaches drawings at the next turn: §5 LN;
+milestone CR41) and E25 (book `08D` §25 rules 1–5, amending HD2 and M-DI2: confirming the publish approves the drawings,
+§5 PA; milestone CR42). They open to this track `illustrator/trigger.rs` (`IllustratorLive`, `illustrator_scan`; never
+`scan_session` or the redraws), `IllustratorApi`, the commands of `commands/dimension_guide.rs` and two of
+`view_setup.rs`; `mechanisms/illustrations.rs`, the publish service's partition, preview and confirm, `StoreTx`, the
+`illustrations` table's ensure step, research's `set_approved` and card, the preview and card DTOs with the bindings,
+`PublishPopover.tsx`, the bridge and `DimensionCard.tsx`. The upload and update steps, the damage report, condition
+photos, the calls, the hand Approve and the phone stay as they are.
+**v28:** E26, defects against book `08D` §7.2, §17 item 3, §19 rule 4 and §24 rule 3 (book `08D` §26 rules 1–4: Place
+points with parts and the crossing note's names; §5 PX; milestone CR43). It opens to this track:
+- in research: `illustration_points_get`'s parts branch, `place::line_name` (moved from `actions.rs`), a
+  `field_labels` helper, and the names of `lines_on_example` and `try_on`;
+- in the window: `PlacePoints.tsx` and `workspace.css`'s `.place-*` rules.
+
+These stay as they are: placement and its precedence, `place_parts`, the drawing's states and reasons, how points are
+stored, the card, the large view, the Views page's own names, the notes' wording, the commands and DTOs, and the
+phone.
 
 **Not in this track:** live preview (10J untouched) and the phone, **except** CR5's measurements and hint removal (D22;
 nothing in the live picture's pacing, frames, hub, timings or reconnect rules changes, §5 LM0) and CR6's D23 changes
@@ -224,7 +553,22 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | Content | Where |
 |---|---|
 | What each correction means | changelog A35 (1)–(9) and the amended chapters named above |
-| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes) |
+| Exact rules of this track's silent-failure mechanisms | §5 of this file (HD, BP, SP, ZM, RL, SL, PN, PM, EK; v3: LM, NH; v4: LR, SW, PB, CK, LM6a, RV, HC, LM1a; v5: SV, DT, FP; v6: PR, ET, RU, RE, NS; v7: ET6, RE5, RE6, ZD, CP and the dated v7 amendments of PR, ET4, RU5, RU7, RE1, RE3, RE4; v8: CP5a, SY, RQ, PL, QP, DF and the v8 notes; v9: SF, SA, QF, SH, IR, WR, TK and the dated v9 amendments; v10: QT, HE, LO, IN, RS, SG and the M39 reading; v11: FH, NR, AX, NC and the dated v11 amendments; v12: FR, OP, IA and the dated v12 amendments; v13: SX, MF, PS and the v13 notes; v14: FM, CU and the v14 notes; v15: BA, PV, the v15 amendments of CP and BP, the v15 notes; v16: ML, OW, KV, KS and the v16 notes; v17: QC, KS rewritten, the v17 notes; v18: DB and the v18 notes; v19: PD and the v19 notes; v20: LC and the v20 notes; v21: ES and the v21 notes; v22: LA and the v22 notes; v23: NV and the v23 notes; v24: VS and the v24 notes; v25: BE and the v25 notes; v26: XG and the v26 notes; v27: LN, PA and the v27 notes; v28: PX and the v28 notes) |
+| What E26 decides (CR43; v28; defects) | changelog E26 (2026-12-11); book `08D` §26 (rules 1–4), read with §7.2 (Place points), §17 item 3 (the lines by name), §19 rule 4 (a parts line: each part listed, the drawing waits until every part has a place), §24 rule 3 (the crossing notes); `master_plan_illustrator.md` §5 DI2.7, PP; §5 PX and the v28 notes of this file; §5 QC (QC2, QC7), LC (LC7), XG (XG8, XG9) |
+| What E25 decides (CR42; v27) | changelog E25 (2026-12-11); book `08D` §25 (rules 1–5, amending HD2 and M-DI2), read with §6 step 4, §7.1 (Approve / Unapprove), §10 (publishing), §14 (M-DI2, M-DI5); `07A` MC-10 (the frozen confirmation), MC-H3.6 / `10H` (details only), `01` H4 (resume); `master_plan_illustrator.md` §5 PB (PB.1–PB.6), IS (IS1, IS2), DI3; §5 PA and the v27 notes of this file; §5 QC (QC3), PD (PD2) |
+| What CR41 fixes (v27; no book change) | changelog E25's last sentence (2026-12-11: a view's lines saved in Settings reached drawings only after a restart or a session change); book `08D` §6 step 5, §20 rule 4, §24 rule 4; `08E` (the Views page saves at once); `master_plan_illustrator.md` §5 DI5.2, DI5.6, DI5.7, GS.7; §5 LN and the v27 notes of this file; §5 PD (PD1), DB (DB1) |
+| What E24 decides (CR40; v26) | changelog E24 (2026-12-10); book `08D` §24 (rules 1–4), read with §16 rule 2 (catalogue lines: slash ticks, the number in a gap, light lines), §16 rule 4 (rows), §20 (export size, rule 4: recompose unpublished, published untouched), §21 (Outside / Across, extension lines that stop a gap outside the piece, sum lines), §23 (Beside the part lands per piece); `08E` VA-D14 (As published), VA-D15 (Try on); `master_plan_settings.md` §5 EX (SV.2, As published), TO (Try on); `master_plan_illustrator.md` §4.1 (`layer.rs`, `compose.rs`), DI2, LS.7; §5 XG and the v26 notes of this file; §5 LA (LA1, LA6 (f)–(h)), NV (NV6), BE (BE5, BE6), ES (ES4) |
+| What E23 decides (CR39; v25) | changelog E23 (2026-12-10); book `08D` §23 (rules 1–5), read with §3 "Line", §5.3 (rules, placement, rows), §16 rule 4 (no two lines share a side and row; next free row), §20 rule 4 (recompose unpublished, published untouched), §21 (Outside / Across, extension lines, sum lines), §22 (lines that count); `08E` VA-D11, VA-D12 (the setup agent's proposal, the line card); `master_plan_settings.md` §5 EX, XC (XC.4), TO, DR, SC, RC; `master_plan_illustrator.md` §5 DI2, GS (GS.3, GS.7), LS.7; §5 BE and the v25 notes of this file; §5 LA (LA1, LA2), NV (NV1, NV4), PD (PD1 (e)) |
+| What CR38 fixes (v24; no book change) | the owner's report of 2026-12-10 (Bedside Tables, set "Quantity is 1", view "flat front" on Shot 3: "Make the example drawing" did nothing, no `view_setup.example` line); `master_plan_settings.md` §5 EX (EX.2 (a)–(b), EX.4 "`example_path` of the effective template's container"), TO, DR, SC; `master_plan_illustrator.md` §5 GS (GS.2–GS.4: a set's own views, GS.4 a view may use a shot a set added); §5 OP (CR20: a set's own photo of a type shot); §5 VS and the v24 notes of this file |
+| What E22 decides (CR37; v23) | changelog E22 (2026-12-10); book `08D` §22 (rules 1–3), read with §6 steps 5–6 (no-call redraws keep approval; hand points and a new photo), §7.1 (the card's actions), §19 rule 3 (Required), §21 rule 3 (a sum with a member without value); `master_plan_illustrator.md` §5 DI3.7, DI4, DI5.6, DI5.7, IS1, IS5, GS.7 (as amended by the v23 notes); `master_plan_settings.md` §5 XC, TO; §5 NV and the v23 notes of this file; §5 ES (ES4's guards), LA (LA3 (e)–(f), LA6 (f)–(h)), LC (LC7 (c)), PD (`may_queue`); the owner's screenshots of 2026-12-10 (Side Tables › "side flat": Shelf height not required, Depth; a stool's drawing with only 46.5 cm, "Needs points", "Show where "Shelf height" goes", Place points, Remove) |
+| What E19 decides (CR36; v22) | changelog E19 (2026-12-09); book `08D` §21 (rules 1–4), read with §5.1 (one dimension per view), §5.3 (line rules, halo), §5.4 (numbers), §6 (no-call redraws keep approval), §19 rules 1 and 4 (cm, parts lines), §20 rule 4 (recompose unpublished only) and MC-DI1 (a Dimension's conversion); `master_plan_illustrator.md` §4.1, DI2, DI5.7, GS.7 (as amended by the v22 notes); §5 LA and the v22 notes of this file; §5 ES (CR35's recompose, extended), LC (CR34: LC4 (e), LC6, LC7), PD (CR33); the owner's screenshots of 2026-12-09 (front gap under the piece, side clearance across the leg, extended view's total) |
+| What E18 decides (CR35; v21) | changelog E18 (2026-12-09); book `08D` §20 (rules 1–5), read with §5.2 (settings read live), §6 step 5 (a value redraw keeps approval), §8 (reference drawings), §18 (published sessions) and §10's last bullet; `master_plan_illustrator.md` §4.1 (`compose.rs`), §4.5 (the settings slot), DI5.7, GS.7, §8 "Output size" (as amended by the v21 notes); §5 ES and the v21 notes of this file; §5 PD (CR33: what "published" is, the `session_changes` kinds) |
+| What E17 decides (CR34; v20) | changelog E17 (2026-12-09); book `08D` §19 (rules 1–5 and its last paragraph), MC-DI1 (amended), read with §5.1, §5.3, §5.4, §6 step 5, §7.1, §7.2, MC-DI2, MC-DI4; `05A` MC-9 (row `decimal_list`); `07A` type map (row `list.number_decimal`) and M20; `10G` §11, §14; `08B` MC-A2, MC-A4; `master_plan_illustrator.md` §5 DI1, DI2, DI4, DI5.7, GS, PP (as amended by the v20 notes); §5 LC and the v20 notes of this file; the owner's shop read of 2026-12-09 (the planning prompt: `list.number_decimal` value `["25.0","25.0","25.0"]`, validation `min` `0.0`) |
+| What E16 decides (CR33; v19) | changelog E16 (2026-12-09); book `08D` §18 (rules 1–2 and its last paragraph), read with §6 steps 1, 5, 6 and §10's last bullet, and book `07` "Dirty" (A10: `ChangedPill`, `published_changes`); `master_plan_illustrator.md` §5 DI5.2, DI5.6, DI5.7, PB.6 (as amended by the v19 notes); §5 PD and the v19 notes of this file |
+| What E15 decides (CR32; v18) | changelog E15 (2026-12-09); book `11` "The app's database stays fast as it grows" (rules 1–5; with rule 7's "the app's data is one shared connection" and "Measured"); guide `03` §Persistence rules, §Fast data, one understanding; §5 DB and the v18 notes of this file; SQLite's public documentation for `EXPLAIN QUERY PLAN` (eqp.html), `PRAGMA optimize` / `analysis_limit` / `synchronous` (pragma.html) and WAL (wal.html) |
+| What E14's second and third amendments decide (CR29 re-planned, CR30, CR31; v17) | changelog E14, second and third amendments (2026-12-08); book `11` rule 7 bullets "The window keeps its answers with TanStack Query" and "All of the window's data, one understanding"; `CLAUDE.md` Frontend line (TanStack Query, E14); §5 QC, KS (v17) and the v17 notes of this file; TanStack Query v5's public guides (Important Defaults, Network Mode, Query Invalidation, Updates from Mutation Responses) |
+| What E14 decides (CR28, CR29) | changelog E14 and its amendment (2026-12-08); book `11` "Instant actions, one standard" rule 7 (with rules 1–6 it extends: rule 4 "told once, read once", rule 5 "measured"); read with `10E` (A16: the filing target follows the request at once), `10J` LV-D26 (the phone's Sessions screen and open), `08D` §17 item 2 (drawings with the session); §5 ML, OW, KV, KS and the v16 notes of this file (IA8, SA2, DS2, DF2) |
+| What E13 decides (CR26, CR27) | changelog E13 (1), (5), (6); book `07` §Publish (the 2026-12-08 amendment: select every unpublished session, ⋯ Research again / Write texts again, exact counts, Publish N), `10G` §12 rule 6 (amended 2026-12-08: the same item type), `06` §Page view; read with `08B` "Run again" and its prerequisites, A19, `08C` (writer requests), `07A` MC-10 `frozen_main` and changelog 44 (1) (unreviewed photos published after the Main photos), `10D` ("every shortcut has a control"); §5 BA, PV, CP v15, BP v15 and the v15 notes of this file. E13 (2)–(4): `master_plan_illustrator.md` (IC4) |
 | What D33 decides (CR25) | changelog D33; book `10G` §16 (decisions 1–2; read with §11 rule 6, the editor's unit, and §15's last paragraph, a framing fitted, never refused), `10D` MC-27 (geometry and the 1 px rule, unchanged), `08B` MC-A1 (the unit factors, unchanged); §5 FM, CU and the v14 notes of this file (QF4, QF8, IA12, FR1, FR3, PH4b, RE1, RE3, PR6, NC3, NC7) |
 | What D32 decides (CR23, CR24) | changelog D32; book `10J` LV-D26 (1)–(8) (amends LV-D18's phone screens; append-only wire), `11` "Instant actions, one standard" (the phone's one lane), `04` S-B / S-E (where captures go with no session), `10H` §6 (a remote item is never the capture folder), `09` amendment (the shop's values at pick); §5 SX, MF, PS and the v13 notes of this file (IA1, IA9, PH4, SY, SH1, LV-D18) |
 | What D31 decides (CR20, CR21, CR22) | changelog D31; book `11_architecture_and_packaging.md` "Instant actions, one standard" (decisions 1–6), `06_photo_review_and_ordering.md` Classification amendment 2026-12-06, `10G` §15 (amends §11 rule 2, §12 rules 2–3); `10D` MC-27 (geometry, unchanged); §5 FR, OP, IA and the v12 amendments of this file (PL, RQ, SY1, IR, QF4 (d), QF5, ET1, ET2, RE1, RE4, SH1) |
@@ -238,7 +582,7 @@ the export of research files (MC-A11) does not gain the evidence kind; the measu
 | What D22 decides (CR5) | changelog D22; the live picture itself: book `10J`, `master_plan_live.md` §5 FC, HB, PH (unchanged by CR5) |
 | What D23 decides (CR6) | changelog D23; book `10J` MC-LV3 / M-LV4, `10E` R-I25/R-I26; `master_plan_live.md` §5 CS5 (narrowed by LR), PH5 (+ `clock`, CK), PH6a (placeholder until `load`, SW), PH7 (+ playout PB, probe RV); §5 LR, SW, PB, CK, RV, HC, LM1a, LM6a of this file |
 | Names (commands, DTOs, settings keys, tables, files, test stems) | §4 of this file |
-| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md` |
+| Phase-local tasks, criteria, Review log | `plans/CR1_quick_fixes.md`, `plans/CR2_search_window.md`, `plans/CR3_photos_while_checking.md`, `plans/CR4_photo_numbers_and_paid_cost.md`, `plans/CR5_live_measurements.md`, `plans/CR6_right_shot_and_smooth_live.md`, `plans/CR7_simple_view_and_frame_position.md`, `plans/CR8_property_rules.md`, `plans/CR9_rule_editor_and_session_fields.md`, `plans/CR10_rule_sets_and_order_per_set.md`, `plans/CR11_all_fields_and_comparison.md`, `plans/CR12_fewer_trips_and_fixes.md`, `plans/CR13_instant_actions.md`, `plans/CR14_quick_picture.md`, `plans/CR15_shutter_first.md`, `plans/CR16_framing_on_the_quick_picture.md`, `plans/CR17_shop_values_review_and_writer.md`, `plans/CR18_smooth_updates.md`, `plans/CR19_shutter_always_fires_and_number_conditions.md`, `plans/CR20_split_reframe_and_set_photos.md`, `plans/CR21_instant_standard.md`, `plans/CR22_instant_everywhere.md`, `plans/CR23_phone_sessions.md`, `plans/CR24_phone_start_session.md`, `plans/CR25_split_frame_and_rule_units.md`, `plans/CR26_batch_and_compare.md`, `plans/CR27_page_view.md`, `plans/CR28_screens_open_at_once.md`, `plans/CR29_screens_kept_in_the_window.md`, `plans/CR30_window_reads_one_client.md`, `plans/CR31_phone_reads_one_client.md`, `plans/CR32_database_stays_fast.md`, `plans/CR33_published_not_drawn.md`, `plans/CR34_lengths_in_cm.md`, `plans/CR35_export_shape.md`, `plans/CR36_lines_across_and_sums.md`, `plans/CR37_nothing_to_draw.md`, `plans/CR38_set_view_examples.md`, `plans/CR39_beside_the_part.md`, `plans/CR40_cut_at_crossings.md`, `plans/CR41_lines_reach_drawings.md`, `plans/CR42_publish_approves_drawings.md`, `plans/CR43_place_points_parts.md` |
 | Run order | `docs/implementation/phases_corrections.txt` |
 Fold-back rule: a semantic change amends the book (the orchestrator, with the owner); a name or contract change amends
 this file; a phase plan is never patched into divergence. Two book rows this track makes stale are listed in §8 (the
@@ -575,6 +919,386 @@ orchestrator folds them).
     `cr10_set_bar`, `cr11_picker`, `cr19_number_conditions` gain `default_unit: null`; generated `bindings.ts`. **No file
     under `apps/desktop/src/phone/__tests__/` changes except the new CR25 file and `lv10_save_and_guides.test.tsx`
     (`lv10_c14a`'s body gains `made_on`)**; `prediction_cases.json` and `mac_prediction_cases.json` stay as they are.
+- **CR26, CR27 (v15, 2026-12-08, changelog E13).** Two milestones on `feature/corrections-e13` (main checkout, from
+  `origin/main` df9b7e0d), with `IC4_piece_and_points` (illustrator track) between them, strictly in order:
+  `CR26_batch_and_compare` → `IC4_piece_and_points` → `CR27_page_view`.
+  - `CR26_batch_and_compare`, three units: U1 the batch entries in the engine (BA1–BA4) → U2 the sessions list (BA5–BA7,
+    BP v15) → U3 Compare within the item type (CP v15). 8 criteria, 29 rows (3/3/2). U2 needs U1's commands; U3 is
+    independent and comes last.
+  - `CR27_page_view`, two units: U1 the page's photos from the publish rule (PV1) → U2 the page view (PV2–PV6).
+    5 criteria, 19 rows (1/4).
+  - **Gates and settings.** CR26 `depends_on: []` (the first milestone of the branch; CR25 is APPROVED and merged);
+    CR27 `depends_on: [IC4_piece_and_points]` (one branch, one worktree; IC4·U3 and CR27·U2 both edit
+    `PhotoPanel.tsx` and `workspace.css`). `difficulty: medium` each. **Implementer:** the runner default (Codex; the
+    runner continues on Claude Opus when Codex is out, owner 2026-12-08); no `implementer:` key, no `fable`.
+    **Projection off.**
+  - **Why projection is off.** Every row's observable is this repo's own shape: the research engine's runs and the
+    writer's requests through `TestApp::with_research()` and its fakes; our sessions list, templates editor and
+    workspace mocked at `@/services/*` as their suites mock them; `PublishService`'s own preview. No row reads an
+    externally owned shape (no Shopify, model, search, Capture One, camera or phone payload).
+  - **Schema.** **None** (BA and PV read existing tables; CP v15 changes a refusal; the page view's choice is a
+    `localStorage` key). **Wire.** None (no phone change).
+  - **Perimeter.** Generated `bindings.ts`; the re-derived rows each plan names (`cr11_c14d`, `cr11_c18c`;
+    `cr1_batch_publish.test.tsx` only if it relies on in-progress rows having no checkbox). No file under
+    `apps/desktop/src/phone/` changes.
+- **CR28, CR29 (v16, 2026-12-08, changelog E14).** Two milestones on the same branch, after CR27, strictly in order:
+  `CR27_page_view` → `CR28_screens_open_at_once` → `CR29_screens_kept_in_the_window`.
+  - `CR28_screens_open_at_once`, three units: U1 measured (ML1–ML4) → U2 the open never waits (OW1–OW5) → U3 kept ready
+    for the Mac and the phone (KV1–KV6). 11 criteria, 46 rows (3/4/4). Measurement comes first so U2's detector and the
+    owner's log both have numbers; U3's serve points write the lines U1 made.
+  - `CR29_screens_kept_in_the_window`, two units: U1 the one place and the Sessions page (KS1–KS4) → U2 Details, its AI
+    review, and the views and drawings beyond eight (KS1, KS3, KS5). 7 criteria, 18 rows (4/3). **(Re-planned in v17,
+    below: the CR29 lines of this bullet, its gates and its perimeter line are replaced by the v17 bullet.)**
+  - Split where the contract is stable: CR28 is the Mac's data side (Rust, plus the window's three `screen.shown` calls,
+    its wait-free open and its picture preload) and closes green with every read fast and kept; CR29 is the window's
+    memory only (TypeScript) and uses CR28's reads unchanged. Recorded reason for more than 8 criteria per milestone
+    (charter): the planning prompt asks for one milestone or two; every unit stays ≤ 8 criteria.
+  - **Gates and settings.** CR28 `depends_on: [CR27_page_view]` (the same branch and worktree; both edit the workspace's
+    tests and guide files); CR29 `depends_on: [CR28_screens_open_at_once]` (it relies on CR28's `screen_shown` and on
+    the kept reads). CR28 `difficulty: high` (a stale kept part served silently, a lock held across a step, a test that
+    times threads); CR29 `difficulty: medium`. **Implementer:** the runner default (Codex; Claude Opus when Codex is
+    out); no `implementer:` key, no `fable`. **Projection off.**
+  - **Why projection is off.** Every row's observable is this repo's own shape: our store and its guard, our log lines,
+    our hub events and revisions, our phone routes through `TestPhone`, our fakes (`FakeCaptureOneScripting` with
+    `call_delay_ms`, `FakeDirectProvider`, `FakeCommerce`, `FakeTransport`, `FakePricing`, the research fakes), the
+    window's services mocked at `@/services/*`. The externally owned facts the rows rely on are public contracts:
+    `std::sync::Mutex` blocks a second locker until the guard drops; `#[track_caller]` gives the caller's location, and
+    through a `dyn` call the impl's own line (no row asserts a line number); jsdom's `HTMLImageElement` records `src`
+    without fetching (the preload rows replace `globalThis.Image` with a recording stub anyway); `performance.now()` in
+    jsdom (rows assert "a number", never a value).
+  - **Schema.** **None.** **Wire.** **None** (the phone's routes answer the same shapes; `phone.request`'s existing
+    `view=` field gains the value `kept`, a log value). **Threads.** One more: `kept-views` (KV2), started only with
+    `run_startup` (production and the rebuild after a settings save); tests start it with `kept::start`.
+  - **Perimeter.** Expected construction-only edits: `AppHandles { … }` literals gain `kept`; every `conn.lock()` in
+    `store.rs` becomes `locked()`; generated `bindings.ts` (`screen_shown`); CR29: tests that asserted the bound of eight
+    (CR22's view cache, IC4's DS2) re-derived to the bound of 100. No file under `apps/desktop/src/phone/` changes in
+    either milestone; `prediction_cases.json` and `mac_prediction_cases.json` stay as they are.
+- **CR29 (re-planned), CR30, CR31 (v17, 2026-12-08, changelog E14 second and third amendments).** Three milestones on
+  the same branch, after CR28, strictly in order: `CR28_screens_open_at_once` → `CR29_screens_kept_in_the_window` →
+  `CR30_window_reads_one_client` → `CR31_phone_reads_one_client`.
+  - `CR29_screens_kept_in_the_window`, three units: U1 the one client (QC1–QC5, KS1) → U2 the Sessions page (KS2–KS4,
+    QC3, QC6) → U3 Details and its AI review (KS5, QC3, QC5). 12 criteria, 41 rows (5/4/3).
+  - `CR30_window_reads_one_client`, four units: U1 lists, rows, the active session, camera status, per-session reads →
+    U2 conversations, labels, research spending, publish → U3 settings, templates, health, the search window,
+    `usePageData` retired → U4 the read guard (QC2, QC3, QC5, QC7, QC8). 14 criteria, 39 rows (4/4/4/2).
+  - `CR31_phone_reads_one_client`, two units: U1 the phone's client and session view → U2 the Sessions screen, searches,
+    a new item, the phone's guard (QC9, QC1, QC4, QC5, QC8). 7 criteria, 15 rows (4/3).
+  - **Split where the contract is stable:** CR29 closes green with the client, its bridge and the screens of rule 7;
+    CR30 moves the rest of the window onto it and only then turns the guard on (a guard before the moves would be
+    red); CR31 is the phone's page alone (its own client, no shared code path with the Mac window but the guard and
+    `lib/instant/`). Recorded reason for more than 8 criteria per milestone (charter): the planning prompt names the
+    three milestones; every unit stays ≤ 8 criteria.
+  - **Gates and settings.** CR29 `depends_on: [CR28_screens_open_at_once]` (unchanged: CR28's `screen_shown`,
+    `preloadSession` and kept reads); CR30 `depends_on: [CR29_screens_kept_in_the_window]` (the client, keys and
+    bridge); CR31 `depends_on: [CR30_window_reads_one_client]` (the guard it extends). CR29 **`difficulty: high`** (it
+    moves CR22's view cache under the workspace's lane and revision rule: a lowered revision or a stale part would show
+    silently); CR30, CR31 `difficulty: medium`. **Implementer:** the runner default (Codex; Claude Opus when Codex is
+    out); no `implementer:` key. **Projection off** for the three.
+  - **Why projection is off (rule 17).** The rows' externally owned shapes are TanStack Query v5's public contract:
+    `useQuery(options, queryClient)`, `setQueryData`, `fetchQuery` (a fetch of a key already fetching shares it),
+    `invalidateQueries({ refetchType })`, `refetchQueries({ type })`, `clear`, `removeQueries`, `gcTime` (an unobserved
+    query is removed after it; `Infinity` never), `networkMode` (`online`, the default, pauses while `onlineManager`
+    reports offline; `always` never does; `onlineManager` follows `window`'s `online`/`offline` events and starts online
+    in v5), `refetchOnWindowFocus` (`focusManager` follows `visibilitychange`). Planning could not open the installed
+    source (no network for files in this session; the package is not yet installed): the implementer's first task
+    installs it, and a row whose outcome contradicts the installed version is a stop-and-report (flow §6), not a
+    rewrite. Every other row's observable is this repo's own shape (services mocked at `@/services/*`, the phone's
+    `helpers.ts`).
+  - **Schema.** None. **Wire.** None. **Rust.** None (the closing gate still runs the Rust commands, §9).
+  - **Perimeter.** One dependency (`@tanstack/react-query`, lock file); `src/test/setup.ts` (the reset); tests that
+    asserted the bound of eight, a read at every mount, or an empty screen at a return, re-derived (each plan names its
+    expected ones). No devtools package.
+- **CR32 (v18, 2026-12-09, changelog E15).** One milestone on the same branch, after CR31: `CR32_database_stays_fast`,
+  three units: U1 the indexes and the plan check (DB1) → U2 the clearing, the hash question, the render retry's row
+  (DB2, DB3) → U3 the housekeeping thread, pragmas, log lines, the slow claim (DB4, DB5). 13 criteria, 59 rows (5/5/3).
+  - **Split where the contract is stable:** U1 closes green with every query indexed and the check on (nothing is
+    deleted yet); U2 adds the store calls whose statements the check already judges; U3 only wires them and the pragmas.
+    `023_query_indexes.sql` is complete in U1's checkpoint (it is never rewritten once committed).
+  - **Gates and settings.** `depends_on: [CR31_phone_reads_one_client]` (no shared code: the same branch, worktree and
+    guide files `01`–`05`). **`difficulty: high`** (the prompt allowed it): the clearing deletes rows that publishing
+    reads back by id (an export run, `store.job(export_id)`), and the retry reuse changes which row the render queue's
+    tracking id names; a wrong keep rule or a reused held row fails silently weeks later. **Implementer:** the runner
+    default (Codex; Claude Opus when Codex is out); no `implementer:` key. **Projection off.**
+  - **Why projection is off (rule 17).** The one externally owned shape is SQLite's `EXPLAIN QUERY PLAN` detail text.
+    No row invents it: the check judges the plans the bundled SQLite (rusqlite 0.40 `bundled`, `libsqlite3-sys` 0.38.2)
+    answers for the repo's own statements, and C2's probes are planted statements run through the same SQLite, so each
+    detector branch (a scan, a scan behind an alias, an automatic index) is proven on a plan SQLite really printed.
+    `synchronous` and `optimize` are SQLite's public pragma contract (one row reads `synchronous` back; no row asserts
+    what `optimize` analyzes). Planning could not run SQLite in its session (no approval for the CLI): index shapes are
+    predicted from SQLite's documented planner rules (an equality prefix plus a range, `ORDER BY` served by index order
+    with the rowid last) and the check is the arbiter; a statement the predicted index does not serve is rewritten or
+    gets another index by §4.27's rule, recorded in the handoff.
+  - **Schema.** One numbered migration, **`023_query_indexes.sql`** (indexes only, `CREATE INDEX IF NOT EXISTS`), as the
+    book says ("the missing indexes in one migration"); this amends the **Data** line below for CR32 (that line kept
+    numbered migrations off the A35 worktree while `main` moved; today `origin/main` and this branch both end at 022 and
+    no other branch exists, verified 2026-12-09). Tables made by an ensure step get their indexes in that step (they do
+    not exist when 023 runs on a fresh database). **Wire.** None. **Texts.** None. **Threads.** One more:
+    `db-housekeeping` (DB4), started only with `run_startup`, after `kept::start`; joined in `App::shutdown`.
+  - **Perimeter.** Expected beyond the plan's files: statements rewritten or indexes added because the check found them
+    (each named in the handoff, §4.27's naming rule); `crates/testkit/Cargo.toml` (two dev-dependencies already in
+    `Cargo.lock`). No file under `apps/desktop/src/` changes.
+- **CR33 (v19, 2026-12-09, changelog E16).** One milestone on the same branch, after CR32: `CR33_published_not_drawn`,
+  two units: U1 the trigger's skip, the log line, the drawing kinds written and counted (PD1–PD3; Rust) → U2 the
+  response, bindings, the note's texts and the guide (PD3, §6 v19; window). 6 criteria, 16 rows (4/2).
+  - **Split where the contract is stable:** U1 closes green on its own (the core fields are added and counted; the
+    desktop response does not have to map them yet); U2 maps them, regenerates `bindings.ts` and changes the window, so
+    the window's typecheck and tests move once.
+  - **Gates and settings.** `depends_on: [CR32_database_stays_fast]` (CR32 edits `crates/research/src/store.rs` and
+    `crates/infra/src/sqlite/store.rs` in the same tree, and its plan check judges CR33's new statements). **`difficulty:
+    medium`** (the prompt allowed low or medium): a missed automatic path fails silently (a published session is drawn
+    again at the next start), and the kind is written in one crate and read in another. **Implementer:** the runner
+    default (Codex; Claude Opus when Codex is out); no `implementer:` key. **Projection off.**
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the trigger, the runs, the
+    `session_changes` rows, `PublishedChanges`, the log line (`tracing`'s formatter prints our own text, captured as
+    `id2_after.rs`'s `logged` already captures it) and `changeReasons` are all ours; the illustrator's providers are the
+    harness's fakes.
+  - **Schema.** None (new values in `session_changes.kind`, a free text column, `017_session_changes.sql`). **Wire.**
+    None (the phone shows no reasons). **Texts.** §6 v19. **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files: none. The re-derived tests are named in the plan (`id4_c12a`; the
+    `none` constant of `a10_changed_after_publish.test.tsx`).
+- **CR34 (v20, 2026-12-09, changelog E17).** One milestone on the same branch, after CR33: `CR34_lengths_in_cm`, six
+  units: U1 the `decimal_list` type (LC1, LC2; Rust, bindings) → U2 lengths in cm and the field change (LC3–LC5;
+  Rust, Settings) → U3 the `parts` rule (LC6, LC7 (a)–(d); engine, research, one command) → U4 the parts screens (LC7
+  (e), LC8 (b)–(c)) → U5 the form, the phone and the AI filters (LC8 (d)–(i)) → U6 research and the writer, and the
+  guide (LC9). 28 criteria, 94 rows (24/17/22/7/14/10).
+  - **Why six units, not the prompt's three.** The prompt allowed U2 and U3 to split. Its U2 (cm, the guide, the field
+    change, the `parts` rule) holds three contracts of their own (LC3–LC5, LC6, LC7) and would carry about 17
+    criteria; split where each closes green: U2 (cm and the field change) needs nothing of `parts`; U3 (the rule in Rust)
+    changes no screen except a command's argument; U4 (its screens) reads U3's DTOs. The prompt's U3 splits the same way:
+    U5 (screens and the phone) and U6 (research and the writer, which read LC3 (c)'s mark). Each unit ≤ 8 criteria.
+  - **Gates and settings.** `depends_on: [CR33_published_not_drawn]` (CR33 adds `may_queue` to the trigger that LC7
+    (c)'s new automatic run must pass, and edits `actions.rs` / `trigger.rs` in the same tree). **`difficulty: high`**:
+    the type's comparison and the field change's snapshot rewrite fail silently (a needless publish write; every
+    drawing redrawn at the next start), the spots call's schema is strict and shared with existing drawings, and the
+    change crosses five crates and both apps. **Implementer:** the runner default (Codex; Claude Opus when Codex is
+    out); no `implementer:` key. **Projection off** (below).
+  - **Why projection is off (rule 17).** Two shapes at a test boundary are owned outside this repo. (1) The shop's
+    `list.number_decimal` value and validation: **grounded**, read from the owner's shop by the orchestrator on
+    2026-12-09 (read-only Admin API; the planning prompt): value `["25.0","25.0","25.0"]`, validation
+    `[{"name":"min","value":"0.0"}]`, access `PUBLIC_READ_WRITE`; the fixtures use exactly that. What the shop stores
+    after a write of `["25","25"]` is not observed; LC1 (g) compares canonical forms so the answer does not matter to
+    any row, and the try-out's last step publishes one test product (a refusal is loud: `metafieldsSet` userErrors fail
+    the publish step naming the key, `07A`). (2) The model's answer to the spots call: our own strict schema
+    (`spots_schema()`), held to OpenAI's strict-mode rules as the existing `points` schema is (every property required,
+    `additionalProperties: false`); the harness's fake answers it. Everything else is ours. The evidence fold (the shop's
+    shapes into `docs/intention/evidence/`) is the orchestrator's (§8 v20).
+  - **Schema.** No numbered migration and no ensure step: `core_type` is free text, the guide tables key by dimension id
+    and keep specs as JSON text, a part's human points live in `illustrations.human_points` (JSON text). **Wire.** The
+    phone's `FieldView.kind` gains the value `"decimal_list"` (append-only: an older phone shows it read-only as
+    "other" did). **Texts.** §6 v20. **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files: the exhaustive `CoreType` matches the compiler names (each listed in
+    the handoff with its arm); the mechanical test literals the plan names.
+- **CR35 (v21, 2026-12-09, changelog E18).** One milestone on the same branch, after CR34: `CR35_export_shape`, two
+  units: U1 the engine's frame, the setting and its Settings row, every composition in the setting's shape and recorded,
+  the renders as drawn (ES1–ES3; engine, research, ensure step, Settings) → U2 the recompose on a change, the card and the
+  large view, the guide (ES4, ES5). 10 criteria, 31 rows (6/4).
+  - **Split where the contract is stable:** U1 closes green on its own (every new composition is framed and recorded;
+    nothing yet notices a change); U2 adds the one new automatic path and the window's markup. U1's composition rows use
+    a published session so that U2's recompose can never be the reason they pass.
+  - **Gates and settings.** `depends_on: [CR34_lengths_in_cm]` (CR34 rewrote `place.rs`'s `drawn_view`, `redraw_values`'
+    signature and `actions.rs` / `trigger.rs` in the same tree, and both edit the same guide rows). **`difficulty:
+    medium`** (the prompt's): the record of the shape and the recompose fail silently (every drawing recomposed at every
+    start, a published session marked changed, a frozen upload's file deleted), but each is one function on paths CR33
+    and CR34 already shaped. **Implementer:** the runner default (Codex; Claude Opus when Codex is out); no `implementer:`
+    key. **Projection off.**
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the engine's output pixels are
+    our own composition (the `image` crate's Lanczos3 and `resvg` run inside `compose` exactly as today; the rows compare
+    our framed output with our own As drawn output, never with a third-party rendering), the settings slot, the runs, the
+    call record, the stored rows, the log lines (`tracing`'s formatter prints our text, captured as `id2_after.rs`'s
+    `logged` captures it) and the window's markup (jsdom, as `id3_strip` renders it). The style, check and spots calls are
+    the harness's fakes.
+  - **Schema.** One ensure-step column, `illustrations.export_shape TEXT NOT NULL DEFAULT 'as_drawn'`, beside
+    `lines_snapshot` (`ensure_guide_set_tables`); no numbered migration (§3 Data). **Wire.** None (the phone shows no
+    drawings; the window's slot is JSON text, not a generated DTO, so `bindings.ts` does not change). **Texts.** §6 v21.
+    **Threads.** None (the recompose runs in the runner's turn, as the value redraws do).
+  - **Perimeter.** Expected beyond the plan's files: the `ComposeOptions` literals (`cli.rs`, `id1_render.rs`) and the two
+    exact column lists of `illustrations` (`p01_storage_identity.rs`, `id2_guide.rs`) the plan names.
+- **CR36 (v22, 2026-12-09, changelog E19).** One milestone on the same branch, after CR35: `CR36_lines_across_and_sums`,
+  five units: U1 the engine's extension lines and Across (LA1, LA2 (d)–(g)) → U2 the stored placement in core, the
+  service and research (LA2 (a)–(c), (h)–(k)) → U3 sum lines and the parts total retired (LA3, LA4) → U4 the line editor
+  (LA5) → U5 the update-time switch, the one recompose and the guide (LA6). 21 criteria, 63 rows (5/4/4/4/4).
+  - **Split where the contract is stable:** U1 is the engine alone (its default Outside keeps every caller's output, so
+    it closes green with nothing above it changed); U2 makes the app ask for Across (gap lines change their look from
+    here); U3 adds the one new kind of line and its keys; U4 the window over U2–U3's commands; U5 the once-only data
+    step and the recompose that brings old drawings to the new layout, last, so its rows judge the finished layout.
+  - **Gates and settings.** `depends_on: [CR35_export_shape]` (U5 extends CR35's `redraw_shape` and `store_redrawn`, and
+    both edit `place.rs`, `actions.rs`, `run.rs` and `ensure_guide_set_tables` in the same tree). **`difficulty: high`**
+    (the prompt's): a sum line not redrawn on a member's change, an extension line still crossing the piece, a once-only
+    switch that runs twice or rewrites a set wrongly, or every drawing recomposed at every start all fail silently.
+    **Implementer:** the runner default (Codex; Claude Opus when Codex is out); no `implementer:` key. **Projection off.**
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the engine's masks are
+    synthetic and built in the tests, its outputs are our own layout, SVG and composition; the stored specs are our JSON;
+    the service, the runs, the call record, the log lines (captured as `cr34_parts.rs` `logged` captures them) and the
+    window's markup (jsdom, as `cr34_parts_editor.test.tsx` renders it) are ours. The style, check and spots calls are
+    the harness's fakes.
+  - **Schema.** One ensure-step column, `illustrations.layout_version INTEGER NOT NULL DEFAULT 0` (beside
+    `export_shape`), and one once-only ensure step, `ensure_lines_across_and_sums` (flag `guide_lines_e19` in `settings`,
+    as `mark_previews_stale_once` keeps its flag); no numbered migration (§3 Data). **Wire.** Two commands
+    (`dimension_guide_line_sum_add`, `dimension_guide_set_line_sum_add`) and regenerated bindings; the line spec stays
+    JSON text. **Texts.** §6 v22. **Threads.** None (the recompose runs in the runner's turn, as CR35's does).
+  - **Perimeter.** Expected beyond the plan's files: the engine `LineSpec` and core `GuideLineSpec` literals, the three
+    `line_svg` calls of `ic1_look.rs`, the two exact column lists of `illustrations`, and the re-derived `cr34_c15b`,
+    `cr34_c19a–c` the plan names.
+- **CR37 (v23, 2026-12-10, changelog E22).** One milestone on branch `feature/settings-kit`, after CR36 and VA5b:
+  `CR37_nothing_to_draw`, two units: U1 the rules in the research service (NV1–NV6: lines that count, no call for the
+  others, the value that comes later, Not on this piece / Show it again with their storage, lifetime and reset, approval
+  asked again, version 2 of the layout) → U2 the card's data, the two commands and bindings, the card and the large view,
+  the guide (NV7). 11 criteria, 36 rows (7/4).
+  - **Split where the contract is stable:** U1 closes green on its own (every rule is true at the research service and
+    the two actions exist there; nothing in the window yet); U2 adds the card's fields, the command layer and the window
+    over U1's service.
+  - **Gates and settings.** `depends_on: [CR36_lines_across_and_sums, VA5b_try_on_pieces]`: U1 edits `place.rs`,
+    `run.rs` and `actions.rs` where CR36 (the layout version, `settled_placements`, sums) and VA5a/VA5b (the example call,
+    `example::lines_for`, XC.4's `changed_examples`, Try on) wrote last, in the same tree. **`difficulty: high`:** every
+    NV rule must hold on every composition path, and each failure is silent (a paid call for a line with nothing to
+    draw, a mark lost at a Redraw or kept after its line changed, every drawing recomposed at every start).
+    **Implementer:** the runner default (Codex; Claude Opus when Codex is out); no `implementer:` key. The window part
+    (one button and one line of words in two components that already share `DimensionActions`) is small beside U1,
+    so not `fable`.
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the values snapshot, the
+    geometry, the marks and the card are our JSON; the runs, the call record and the log lines (captured as
+    `cr34_parts.rs` `logged` captures them) are ours; the window's markup is jsdom as `id3_strip.test.tsx` renders it.
+    The style, check, spots and example calls are the harness's fakes, answered with VA5a's recorded example answer
+    (`crates/illustrate/fixtures/responses/example/table_main__table_extended.json`, `master_plan_settings.md` §10 v9).
+  - **Schema.** One ensure-step column, `illustrations.not_on_piece TEXT NOT NULL DEFAULT '{}'` (beside
+    `layout_version`); no numbered migration (§3 Data). **Wire.** Two commands (`illustration_not_on_piece`,
+    `illustration_show_again`), two optional DTO fields, regenerated bindings. **Texts.** §6 v23. **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files: the two exact column lists of `illustrations`, the test calls of
+    `compose_view`, `cr36_lines.rs`'s literal `LAYOUT_VERSION` assertion, `BlockingFinish` and the command table in
+    `lib.rs`, the module mocks of `@/services/illustrations`, and any test asserting approval kept on a transition into
+    `needs_points` (NV5), each named in the handoff.
+- **CR38 (v24, 2026-12-10, a defect; no book change).** One milestone on branch `feature/settings-kit`, after CR37:
+  `CR38_set_view_examples`, one unit: a set's own view resolved like an Original view (VS1), its shot's photo (VS2), the
+  example reads, sources and the draft confirmation through them (VS3, VS4), the words for a shot without a photo (VS5).
+  6 criteria, 20 rows.
+  - **Gates and settings.** `depends_on: [CR37_nothing_to_draw]` (approved): both edit `setup.rs` in the same tree, and
+    the guide files. **`difficulty: medium`:** the change is a lookup used in eight places; each place fails loudly
+    today (`not_found`, "no example photo") and the risk is a silent wrong photo (VS2 (c)–(d)), which the rows pin.
+    **Implementer:** the runner default (Codex; Claude Opus when Codex is out); no `implementer:` key: the window part is
+    one refusal's words in `makeExample`.
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the views, sets, templates,
+    shot files and example rows are our tables and files; the style and check calls are the research harness's fakes
+    (`va3a_example.rs` `ready`), answered with fixture drawings; the window's alert is jsdom as `va3b_new_view.test.tsx`
+    renders it. The template folder layout (`<data>/templates/<template id>/<file>`) is our own
+    (`TemplateRulesService::file_path`, `core/src/services/template_rules.rs` ~260).
+  - **Schema.** None. **Wire.** None (the commands keep their signatures). **Texts.** §6 v24. **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files: none; `va3a_c8b`'s pinned refusal text is unchanged (VS2 (f)).
+- **CR39 (v25, 2026-12-10, changelog E23).** One milestone on branch `feature/settings-kit`, after CR38:
+  `CR39_beside_the_part`, three units: U1 the spec, the side decided per piece, the rows (BE1–BE5) → U2 switches,
+  published drawings, sets, the example in Settings and Try on (BE6–BE8) → U3 the setup agent, drafts and the line card,
+  the guide (BE9–BE10). 12 criteria (5/4/3), 46 rows (20/13/13).
+  - **Split where the contract is stable:** U1 closes green on its own (a Beside line is drawn on its side on every
+    piece; nothing switches it yet but `line_set`); U2 adds what a switch does to existing drawings and to the Settings
+    previews over U1's placement; U3 adds the agent's and the window's way of setting it.
+  - **Gates and settings.** `depends_on: [CR38_set_view_examples]`: both edit `setup.rs` (`example_guide`,
+    `lines_on_example`, `published_drawn`) in the same tree, and U2's set rows use CR38's set views. **`difficulty:
+    high`:** every failure is silent: a line on the wrong side of a piece, two lines on one row, a paid example call on
+    a side change, a published drawing recomposed by a switch, an existing drawing that changes at the update.
+    **Implementer:** the runner default (Codex; Claude Opus when Codex is out); no `implementer:` key: U1 and U2 are Rust
+    (engine, research, core) and carry the risk; U3's window part is one more option, a hint and two patches in the
+    line card that already sends `side` and `row`.
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the spec JSON, the geometry, the
+    rows and the drafts are ours; the drawings are PNGs the tests build (the style fake answers them, as `id2_runs.rs`
+    `style` does); the setup call's answer is our strict schema (`setup_schema`, `setup.rs` ~90: every property listed
+    in `required`, `additionalProperties: false`, the shape OpenAI's strict structured outputs accept and the existing
+    VA4a answers follow), answered by the model fake.
+  - **Schema.** One ensure-step column, `dimension_line_drafts.beside INTEGER NOT NULL DEFAULT 0`; no numbered
+    migration; the line spec stays JSON text (`beside` only when true). **Wire.** `LineDraftDto.beside`,
+    `NewDraftDto.beside`, `DraftPatchDto.beside`, regenerated bindings. **Texts.** §6 v25. **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files: every struct literal of `GuideLineSpec` (`Self { … }` in
+    `GuideLineSpec::extent` and the deserializer, `new_line_spec` ~1531 in `core/src/services/dimension_guide.rs`,
+    `ic2_sets.rs` ~1206) and of the engine's `LineSpec` (`layer.rs` ~258, `place.rs` ~63 and its test ~1312, `setup.rs`
+    ~974, and the engine tests `ic1_look.rs`, `cr35_frame.rs`, `cr36_lines.rs`, `id1_lines.rs`, `id1_render.rs`,
+    `va3a_lines.rs`) gains the new fields (`beside: false`; the engine's also `moved: false`), and every literal of
+    `LineDraft` / `NewDraft` / `DraftPatch` / `DraftProposal` gains `beside`; each file named in the handoff.
+- **CR40 (v26, 2026-12-10, changelog E24).** One milestone on branch `feature/settings-kit`, after CR39:
+  `CR40_cut_at_crossings`, two units: U1 the engine's strokes, crossings, cuts and gaps, the line layer, the one
+  recompose (XG1–XG6) → U2 the pairs and the suggested side, the example's and Try on's crossings, the command, the
+  notes in Settings, the guide (XG7–XG9). 9 criteria (5/4), 35 rows (18/17).
+  - **Split where the contract is stable:** U1 closes green on its own (every composed drawing is cut where lines cross;
+    nothing in Settings says so yet); U2 reads U1's crossings and adds the side suggestion, the backend reads and the
+    window's words.
+  - **Gates and settings.** `depends_on: [CR39_beside_the_part]` (approved): CR39 changed `layer.rs` (`stacked_rows`),
+    `place.rs` and `setup.rs` (`published_drawn`, `lines_on_example`, Try on) in the same tree, and a Beside line's
+    landed side is the side the strokes use (BE5, BE6). **`difficulty: high`:** every failure is silent and lands on every
+    drawing: the wrong line cut, a gap left in a dimension line or a number, a stub, a drawing without crossings
+    changed, a published drawing recomposed, a paid call for a note. **Implementer:** the runner default (Codex; Claude
+    Opus when Codex is out); no `implementer:` key: the risk is in Rust geometry (the engine and research); the window
+    part is two short notes and one count over Try on's results.
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the strokes, crossings and pairs
+    are our geometry on masks the tests build; Try on's and the example's drawings are the research harness's fakes;
+    the window's notes are jsdom renders with the services mocked (`va3b_mocks.ts`). The one dependency at a row's
+    boundary is resvg drawing the SVG in C4(c): an SVG `<path>` without `stroke-linecap` ends flat at its end point (the
+    SVG default `butt`, a public contract), which is all the row needs.
+  - **Schema.** None (`illustrations.layout_version` exists, LA6 (f)). **Wire.** One command
+    (`view_example_crossings`), `CrossingDto`, `TryResultDto.crossings`, regenerated bindings. **Texts.** §6 v26.
+    **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files: the `TryResult` literal in `setup.rs` and every `TryResult`
+    fixture of the window's tests (`va5b_try_on.test.tsx` `result`, `crossings: []`); `BlockingFinish` in
+    `apps/desktop/src-tauri/src/lib.rs` (`example_crossings`) and the two command lists there; `va3b_mocks.ts`
+    (`viewExampleCrossings` resolving `[]`); `cr37_nothing_to_draw.rs` `cr37_c7a` (the literal `2` becomes
+    `place::LAYOUT_VERSION`) and `cr37_c7c` (its fixture's `layout_version=1` becomes `place::LAYOUT_VERSION`: a version-1
+    settled drawing is now recomposed, XG6 (b)); each named in the handoff.
+- **CR41 (v27, 2026-12-11, a defect found while answering the owner's E25; no book change).** One milestone on branch
+  `feature/settings-kit`, after CR40: `CR41_lines_reach_drawings`, one unit: the Settings saves call
+  `IllustratorApi::guide_saved`, the next turn scans the saved types' sessions as the start-up scan does (LN1–LN5).
+  2 criteria, 10 rows.
+  - **Gates and settings.** `depends_on: [CR40_cut_at_crossings]` (approved; the same tree, `trigger.rs` and the
+    commands CR38–CR40 changed). **`difficulty: medium`:** the failure is silent (old lines on a drawing, a command that
+    forgets the call), the mechanism reuses the start-up scan unchanged, and C2 enumerates every saving command.
+    **Implementer:** the runner default (Codex; Claude Opus when Codex is out); no `implementer:` key: Rust only.
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the research turn and its
+    fakes, our commands through Tauri's mock IPC as `va3a_command_tests` already drives them (`tauri::test`
+    `get_ipc_response`), a fake illustrator our own trait defines.
+  - **Schema.** One ensure-step index (`items_item_type`). **Wire.** None (a trait method; no command, DTO or binding).
+    **Texts.** One log line (§6 v27). **Threads.** None (the runner's turn).
+  - **Perimeter.** Expected beyond the plan's files: `BlockingFinish` and its literals (the recording field, the
+    `line_move` answer); each named in the handoff.
+- **CR42 (v27, 2026-12-11, changelog E25).** One milestone on branch `feature/settings-kit`, after CR41:
+  `CR42_publish_approves_drawings`, two units: U1 what is sent and counted, the approval inside the confirming
+  transaction, the event and log, resume, `approved_by` written, the preview's wire, the Publish window's line and the
+  bridge (PA1–PA5, PA6 (a), PA7) → U2 the card's `approved_by_publish` and its pill, the guide (PA6 (b)). 9 criteria
+  (7/2), 34 rows (28/6).
+  - **Split where the contract is stable:** U1 closes green on its own (the publish approves and sends; the card still
+    says "Approved"); U2 only reads what U1 stored. The preview's wire and the window's line are in U1 because the
+    retired `drawings_not_checked` would leave the window's typecheck red between units.
+  - **Gates and settings.** `depends_on: [CR41_lines_reach_drawings]` (the same tree; both edit research's illustrator
+    and `apps/desktop/src-tauri/src/lib.rs`). **`difficulty: high`:** every failure is silent and reaches the shop or
+    the owner's trust (a needs-points drawing sent, approvals left by a refused publish, a frozen drawing shown
+    unapproved, a resume that sends nothing). **Implementer:** the runner default (Codex; Claude Opus when Codex is
+    out); no `implementer:` key: the risk is in Rust; the window part is one line's words, a condition, one bridge
+    entry and a pill.
+  - **Why projection is off (rule 17).** Every fixture is this repo's: the testkit's fake shop (`FakeCommerce`), the
+    research fakes, our SQLite store, jsdom renders with our services mocked. Nothing at a row's boundary is owned by an
+    SDK or the shop.
+  - **Schema.** One ensure-step column (`illustrations.approved_by`). **Wire.** `PreviewItemDto` (three fields in, one
+    out), `IllustrationCardDto.approved_by_publish`, regenerated bindings. **Texts.** §6 v27. **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files: the declared re-derived tests (`id4_c6a`; `id4_publish.rs` `c7a`,
+    `c7b`, `c8a`, `c9a`, `c9b`, `c9c`, `c10a`, `c10c`, `c11b`, `c12b`, `c12c`; `ic2_sets.rs` ~1430, ~1490;
+    `id4_publish_line.test.tsx`; `cr30_conversations_labels_publish.test.tsx`'s fixture), every `IllustrationCard`
+    literal, `IllustratorPublishDrawings`; each named in the handoff with its old and new outcome.
+- **CR43 (v28, 2026-12-11, changelog E26, defects).** One milestone on branch `feature/settings-kit`, after CR42:
+  `CR43_place_points_parts`, two units. 4 criteria (2/2), 19 rows (7/12).
+  - **U1:** the points view lists a part's stored points; one naming helper for example and Try on lines; the guide
+    (PX2, PX4).
+  - **U2:** Place points' frame and its measurement; Done says what is still missing; the guide (PX1, PX3).
+  - **Split where the contract is stable:** U1 is research only and closes green on its own (the window reads the
+    same `PlaceView` shape). U2 is the window only, with the bridge faked.
+  - **Gates and settings.** `depends_on: [CR42_publish_approves_drawings]`: the same tree, and both edit
+    `actions.rs`. **`difficulty: medium`:** each defect is local and owner-visible, and each row compares a click with
+    a drawn position or a store with what is listed. **Implementer:** the runner default (Codex; Claude Opus when
+    Codex is out); no `implementer:` key.
+  - **Why projection is off (rule 17).** No row's observable is owned outside this repo: the research harness and its
+    fakes, and jsdom renders with our bridge mocked. Layout is stubbed at our own seam (`getBoundingClientRect`, a
+    `ResizeObserver` whose callback the test runs), as `id3_place_send_keep.test.tsx` already stubs the box. No row
+    depends on how WebKit lays out a page; PX1 makes the drawn position a function of the measured box.
+  - **Schema.** None. **Wire.** None (`PlaceView`, `ExampleLine`, `Crossing` keep their shapes; only names change).
+    **Texts.** §6 v28. **Threads.** None.
+  - **Perimeter.** Expected beyond the plan's files, each named in the handoff with its old and new outcome:
+    - the declared re-derivations: `cr38_c3b`'s name, `id3_c23b`'s later fake answer, and
+      `cr40_cut_at_crossings.rs` `ready_table_example` made `pub(crate)`;
+    - any test that pinned a field key as a line's name (PX4 (c));
+    - any window test whose Done-then-close needs a later fake answer with the stored ends.
 - **Projection off for all three.** Reason: every criterion fixture is this repo's own shape (our commands and DTOs, our
   structured-output schema for the model, which the fake model answers; the research harness's fakes). The externally
   owned shapes at a test boundary are grounded, not invented: WebKit's trackpad events as this app already receives them
@@ -591,7 +1315,8 @@ orchestrator folds them).
   (new folder).
 - **Data.** No numbered migration on this branch: new columns and tables are idempotent `ensure` steps (precedent
   `ensure_research_columns`, `psm_research::schema::ensure`), so a build of this branch opens the owner's real data and
-  `main`'s migration numbers cannot collide.
+  `main`'s migration numbers cannot collide. (v18: CR32's indexes are the one numbered migration `023_query_indexes.sql`
+  the book asks for; see the CR32 bullet above.)
 - **Guide** (flow §7A): every milestone updates `docs/guide/` in the same change; each plan names the files. Where the
   code now leads the book, a row is added to `01_product.md` §Book pending updates (§8 lists the two known rows).
 - **Changed earlier tests** are listed in each plan (behaviour that A35 changed). Any other changed test is a declared
@@ -1388,6 +2113,497 @@ orchestrator folds them).
 - **Test stems:** `cr25_frame_change`, `cr25_rule_units` (suite); `cr25_frame_follow.test.tsx` (compose),
   `cr25_made_on.test.tsx` (workspace), `cr25_reframe_made_on.test.tsx` (phone), `cr25_unit_picker.test.tsx` (settings).
 
+### 4.24 CR26–CR27 — batch actions, Compare within the type, the page view (v15, 2026-12-08, changelog E13)
+- **Research (CR26·U1):** `psm_research::BatchQueued { queued: Vec<i64>, skipped: Vec<BatchSkip> }`, `BatchSkip {
+  session_id: i64, reason: String }` (`reason` = a code of BA2/BA3); `ResearchApi::run_many(&self, session_ids: &[i64]) ->
+  Result<BatchQueued>`; `WriterApi::request_many(&self, session_ids: &[i64]) -> Result<BatchQueued>`. Skip codes added by
+  this track: `NoItem`, `NoPhotos`, `ResearchBusy`, `ResearchNotFinished`; the others are the existing
+  `Prerequisite::code` / `WriterBlock::code` values (PascalCase).
+- **Tauri (CR26·U1):** commands `research_run_many(session_ids: Vec<CommandId>) -> BatchQueuedDto`,
+  `writer_request_many(session_ids: Vec<CommandId>) -> BatchQueuedDto`; `BatchQueuedDto { queued: Vec<CommandId>,
+  skipped: Vec<BatchSkipDto> }`, `BatchSkipDto { session_id: CommandId, reason: String }`. TS `researchRunMany(sessionIds)`
+  (`services/research.ts`), `writerRequestMany(sessionIds)` (`services/writer.ts`).
+- **TypeScript (CR26·U2):** `isSelectable(row)` = `status !== 'published'`, `isPublishable(row)` = `ready` or `failed`
+  (`features/sessions/SessionRow.tsx`); `BatchBar` props `publishable: number`, `onResearchAgain()`, `onWriteAgain()`.
+- **Core (CR26·U3):** `TemplateComparisonsService::comparison_set` refusal text `"compare with another shot"`. TS
+  `ComparePicker` props gain `ruleId: number | null`, `containerId: number` (the card).
+- **Core (CR27·U1):** `PublishService::page_photos(session_id: i64) -> Result<Vec<i64>>`. **Tauri:** command
+  `publish_page_photos(session_id: CommandId) -> Vec<CommandId>`; TS `publishPagePhotos(sessionId)` (`services/publish.ts`).
+- **TypeScript (CR27·U2):** `features/workspace/PageView.tsx`, `features/workspace/usePhotosView.ts`
+  (`{view: 'normal' | 'page', toggle()}`); `localStorage` key `photos.view` (value `'page'`, absent = normal);
+  `.workspace[data-photos-view="page"]`; `data-testid="page-view"`, cells `data-photo-id`, split halves `data-half`.
+- **Test stems:** `research/cr26_batch_actions` (suite), `cr26_compare_same_type` (suite, if a new file is made, else rows
+  `cr26_c7*` in `cr11_comparisons`), `cr27_page_view` (suite); `cr26_batch_actions.test.tsx` (sessions),
+  `cr26_compare_same_type.test.tsx` (settings), `cr27_page_view.test.tsx` (workspace).
+
+### 4.25 CR28–CR29 — measured, never waiting, kept (v16, 2026-12-08, changelog E14)
+- **Infra (CR28·U1–U2):** `crates/infra/src/sqlite/timing.rs` (re-exported as `psm_infra::sqlite::timing`):
+  `StoreGuard<'a>` (derefs to `rusqlite::Connection`), `STORE_SLOW_MS: u64 = 50`, `Tally { locks: u32, wait_us: u64,
+  work_us: u64 }`, `scope<T>(label: &'static str, f: impl FnOnce() -> T) -> T`, `measured<T>(f: impl FnOnce() -> T) ->
+  (T, Tally)`, `held_here() -> bool`, `slow_step(kind: &'static str)`, `held_across_count() -> u64`;
+  `SqliteStore::locked(&self) -> Result<StoreGuard<'_>>` (`#[track_caller]`; the only way to the connection).
+  Slow-step kinds: `capture_one`, `camera`, `shop`, `pricing`, `research_http`.
+- **Core (CR28·U2):** `psm_core::services::sessions::Claim { Claimed, NotClaimed, Overtaken }`; `SwitchOrder::claim(&self,
+  ticket: u64, claim: impl FnOnce() -> Result<bool>) -> Result<Claim>`. `StoreTx` gains the reads `SessionsService::view`
+  and `session_view_with_current` need (the `Store` names where they exist).
+- **Integrations (CR28):** `crates/integrations/src/views.rs` (`pub mod views;`): `drawings(h, session_id) ->
+  Result<IllustrationsView>`, `sessions_page(h, filter, query, created_from, only_ids, page) -> Result<SessionPage>`,
+  `form(h, item_id) -> Result<Form>` (the bodies of `illustrations_list`, `sessions_page`, `form_get`, moved),
+  `screen_shown(screen: &str, id: Option<i64>, ms: u32, from: &str) -> Result<()>`. `crates/integrations/src/kept.rs`
+  (`pub mod kept;`): `KeptViews` (`AppHandles.kept: Arc<KeptViews>`), `start(h: &AppHandles)`, `wait_idle(h, timeout:
+  Duration) -> bool`, `KeptViews::templates_changed(&self)`; parts `Session`, `Template`, `Drawings`, `Phone`; thread name
+  `kept-views`.
+- **Tauri (CR28·U1):** command `screen_shown(screen: String, id: Option<CommandId>, ms: u32, from: String) -> ()`;
+  TS `screenShown(screen: 'sessions' | 'session' | 'details', id: number | null, ms: number, from: 'kept' | 'read')`
+  (`services/screens.ts`; never throws).
+- **TypeScript (CR28·U2, CR29):** `features/workspace/preload.ts` `preloadSession(view)`; `lib/instant/kept.ts`: `keep(key,
+  value)`, `kept<T>(key)`, `useKept<T>({ key, load })` → `{ data, from: 'kept' | 'read' | null, loading, error, reload }`,
+  `KEPT_PER_KIND = 100`; kinds and keys `sessions:<question>:<page>` (question = the page's JSON of `[filter, query,
+  range, onlyIds]`), `overview`, `badges`, `labels:<ids>`, `covers`, `form:<item>`, `research:<session>`,
+  `writer:<session>`, `types`, `view:<session>:<session|template>`, `rows`, `drawings:<session>`. **(v17: the
+  `kept.ts` names are withdrawn; CR29's names are §4.26's.)**
+- **Log lines** (each documented in guide 05):
+  `store.slow at=<file>:<line> scope=<label>|- thread=<name>|- wait_ms=<int> work_ms=<int>` (target `psm::store`, info);
+  `store.held_across step=<kind> scope=<label>|- thread=<name>|-` (`psm::store`, warn);
+  `view.read kind=<session|template|drawings|sessions_page|form> id=<id>|- from=kept|store ms=<int> wait_ms=<int>
+  work_ms=<int> locks=<int>` (`psm::views`, info);
+  `screen.shown screen=<sessions|session|details|phone_sessions|phone_session> id=<id>|- ms=<int> from=kept|read`
+  (`psm::screens`, info); `kept.ready sessions=<int> ms=<int>` (`psm::views`, info, once per start).
+  `phone.request … view=` gains the value `kept`.
+- **Texts:** §6 v16.
+- **Test stems:** `cr28_measured`, `cr28_open_never_waits`, `cr28_kept_views` (suite); `cr28_screen_lines.test.tsx`,
+  `cr28_open_and_preload.test.tsx` (workspace); `cr29_kept.test.ts` (lib/instant), `cr29_sessions_kept.test.tsx`
+  (sessions), `cr29_details_kept.test.tsx` (form), `cr29_beyond_eight.test.tsx` (workspace); desktop inline tests named
+  `cr28_*`. **(v17: CR29's stems are §4.26's.)**
+
+### 4.26 CR29–CR31 — one query client for the window and one for the phone (v17, 2026-12-08, changelog E14 second and third amendments)
+- **Dependency:** `@tanstack/react-query` `^5.108.7` (npm `latest` on 2026-12-08) in `apps/desktop/package.json`
+  `dependencies`, with the lock file. No `@tanstack/react-query-devtools`.
+- **The window's client (CR29·U1):** `apps/desktop/src/lib/query/client.ts`: `createWindowClient(): QueryClient`,
+  `windowClient(): QueryClient` (the holder; one per webview), `resetWindowClient(): void` (clears and replaces it; called
+  by `forgetViews()`), `useWindowQuery<T>(options)` (= `useQuery(options, windowClient())`), `SEARCH_GC_MS = 600_000`.
+  `lib/query/keys.ts`: `qk` (the key builders below). `lib/query/revisions.ts`: `keepNewer<V extends { rev?: number |
+  null }>(key, answer: V): V` (writes and answers what is kept), `revisioned<V>(key, load: () => Promise<V>) => () =>
+  Promise<V>`. `lib/query/bridge.ts`: `ensureWindowBridge(): void`, `stopWindowBridge(): void`, `setShownSessionsPage(key)`.
+  `lib/query/shown.ts`: `publishShown<T>(subject: string, value: T): void`, `useShown<T>(subject: string): T |
+  undefined`. `lib/query/prefetch.ts` (CR29·U2): `prefetchSession(sessionId: number): void`, `preloadCovers(rows):
+  void`. `lib/query/index.ts` re-exports. `lib/query/readGuard.ts` (CR30·U4): `classify(services: SourceFile[]) →
+  findings`, `readsAround(files: SourceFile[], classes, allow) → findings` (`SourceFile = { path: string; text: string
+  }`); the classes `READ`, `ON_DEMAND`, `ACTION`, `HELPER`, `EVENT`; `ALLOW: { file, name, reason }[]`.
+- **Window keys (`qk`; arrays, first element the family):** `sessionsPage(filter, query, range, onlyIds, page)` →
+  `['sessions','page',filter,query,range,onlyIds,page]` (`range` the `TimeRange` token, never its timestamp);
+  `sessionsList(filter, query)` → `['sessions','list',filter,query]`; `sessionRow(s)` → `['session',s,'row']`;
+  `sessionView(s)` → `['session',s,'view']`; `templateView(s)` → `['session',s,'template']`; `drawings(s)` →
+  `['session',s,'drawings']`; `activeSession()` → `['session','active']`; `researchOverview(s|null)` →
+  `['research','overview',s]`; `researchStatus(s)` → `['research','status',s]`; `writerStatus(s)` →
+  `['writer','status',s]`; `form(item)` → `['form',item]` (query `meta: { session }`); `itemTypes(active)` →
+  `['items','types',active]`; `itemSearch(q)` → `['items','search',q]`; `conversationBadges()` →
+  `['conversations','badges']`; `labelsStatus(ids)` → `['labels','status',ids.join(',')]`; `covers()` → `['covers']`;
+  `shown(subject)` → `['shown',subject]`. CR30 adds, in the same form, the families its plan names (`conversations`,
+  `labels`, `publish`, `camera`, `settings`, `templates`, `health`, `search`, …), one builder per read of its inventory.
+- **The phone's client (CR31):** `apps/desktop/src/phone/query.ts`: `createPhoneClient()`, `phoneClient()`,
+  `resetPhoneClient()`, `usePhoneQuery`; keys `pk.session()` → `['phone','session']`, `pk.shown()` →
+  `['phone','shown']`, `pk.sessionsPage(n)` → `['phone','sessions',n]`, `pk.search(kind, q)` →
+  `['phone','search',kind,q]`, `pk.fields(s)` → `['phone','fields',s]`.
+- **Texts:** §6 v17.
+- **Test stems:** `cr29_client.test.tsx` (lib/query), `cr29_views_in_client.test.tsx` (workspace),
+  `cr29_sessions_kept.test.tsx` (sessions), `cr29_details_kept.test.tsx` (form); `cr30_lists_and_status.test.tsx`
+  (workspace), `cr30_conversations_labels_publish.test.tsx` (conversations), `cr30_settings_templates_health.test.tsx`
+  (settings), `cr30_read_guard.test.ts` (lib/query); `cr31_phone_client.test.tsx`, `cr31_sessions_kept.test.tsx`
+  (phone).
+
+### 4.27 CR32 — the database stays fast (v18, 2026-12-09, changelog E15)
+- **Migration (CR32·U1):** `crates/infra/src/sqlite/migrations/023_query_indexes.sql` (its `M::up` line after 022's).
+  Its indexes, each `CREATE INDEX IF NOT EXISTS`, named for the question they answer:
+  `jobs_due ON jobs(status, next_attempt_at)` (the claim of any kind but some; `requeue_running_jobs`);
+  `jobs_kind_due ON jobs(kind, status, next_attempt_at)` (the claim of one kind; `count_jobs`, `requeue_failed_jobs`);
+  `jobs_target ON jobs(target, kind)` (a file's or a session's jobs: the mirror-tag dedupe, the hash question, the
+  publish-step and export-waiting checks, the RAW rename, the session delete, the render reuse, DB2's newest row);
+  `photos_raw_path ON photos(raw_path)` (a photo by its file: arrival, render, hash, previews, the camera's deliveries);
+  `sessions_item ON sessions(item_id)`; `publish_items_session ON publish_items(session_id)`;
+  `publish_items_step ON publish_items(step)` (the active publish items at start); `photo_links_item ON
+  photo_links(item_id)`; `notifications_session ON notifications(session_id)`; `attribute_values_key ON
+  attribute_values(key)` (the writer's values of one field); and, moved from `ensure_view_indexes` (deleted with its
+  call), `camera_exposures_session ON camera_exposures(session_id, exposed_at)`, `camera_deliveries_exposure ON
+  camera_deliveries(exposure_id)`.
+- **Ensure-step indexes (CR32·U1),** beside the `CREATE TABLE IF NOT EXISTS` that makes their table: research's
+  `TABLES` (`crates/research/src/store.rs`): `research_runs_session ON research_runs(session_id, id)`,
+  `research_runs_state ON research_runs(state, id)`, `writer_findings_session ON writer_findings(session_id)`;
+  `ensure_illustrator_tables`: `illustrations_view ON illustrations(view_id)`, `illustrations_webp ON
+  illustrations(webp_sha)`, `illustration_drawings_session ON illustration_drawings(session_id)`,
+  `illustration_drawings_sha ON illustration_drawings(drawing_sha)`; `ensure_research_columns`: `research_feedback_step
+  ON research_feedback(step_token)`.
+- **Naming rule for an index the check finds missing:** `<table>_<column>[_<column>]`, or `<table>_<role>` where a role
+  word is clearer (`jobs_due`); in 023 when a numbered migration made the table, else in the ensure step that makes it.
+  Each is listed in the handoff; the coordinator folds it into this list.
+- **Infra (CR32·U2–U3):** `SqliteStore::clear_finished(&self, now_ms: i64, keep_going: impl Fn() -> bool) ->
+  Result<Cleared>`; `pub struct Cleared { pub jobs: u64, pub capture_events: u64, pub batches: u32 }`;
+  `pub const CLEAR_AFTER_MS: i64 = 14 * 86_400_000`; `pub const CLEAR_BATCH: i64 = 500`;
+  `SqliteStore::db_size(&self) -> Result<DbSize>`, `pub struct DbSize { pub jobs: i64, pub photos: i64 }`;
+  `SqliteStore::optimize(&self) -> Result<()>` (`PRAGMA optimize`); `SqliteStore::synchronous(&self) -> Result<i64>`
+  (all in `psm_infra::sqlite::store`). `timing::scope_slow<T>(label: &'static str, work_ms: u64, f: impl FnOnce() -> T)
+  -> T`; `timing::JOB_CLAIM_SLOW_MS: u64 = 5`; scope label `job_claim`.
+- **Integrations (CR32·U3):** `crates/integrations/src/housekeeping.rs` (`pub mod housekeeping;`):
+  `start(store: Arc<SqliteStore>, clock: Arc<dyn Clock>, stop: Arc<AtomicBool>, ready: Box<dyn Fn() -> bool + Send>) ->
+  std::io::Result<thread::JoinHandle<()>>`, `pass(store: &SqliteStore, now_ms: i64, keep_going: impl Fn() -> bool) ->
+  Result<Cleared>`; `HOUSEKEEPING_EVERY_MS: i64 = 86_400_000`, `HOUSEKEEPING_READY_WAIT_MS: i64 = 120_000`,
+  `HOUSEKEEPING_POLL: Duration = Duration::from_millis(200)`; thread name `db-housekeeping`. `KeptViews::is_ready(&self)
+  -> bool` (`kept.rs`). The App's field `housekeeping_background: Option<thread::JoinHandle<()>>`.
+- **Log lines** (each documented in guide 05): `db.size jobs=<int> photos=<int>` (target `psm::store`, info);
+  `db.cleared jobs=<int> capture_events=<int> ms=<int>` (`psm::store`, info); `db.housekeeping_failed error=<text>`
+  (`psm::store`, warn); `store.slow` (§4.25's format) gains the scope value `job_claim`.
+- **The check (CR32·U1):** in `crates/testkit/tests/suite/cr32_query_plans.rs`: the lists `GROWING: &[(&str, &str)]`
+  (table, reason), `SETTLED: &[(&str, &str)]`, `ALLOWED: &[(&str, &str, AllowKind, &str)]` (file, contains, kind,
+  reason), `UNEXPLAINED: &[(&str, &str, &str)]` (file, contains, reason); `enum AllowKind { List, Start, Housekeeping,
+  Report }`; the report line `query_plans collected=<n> explained=<n> allowed=<n> unexplained=<n> findings=<n>` (stdout).
+  Test dev-dependencies of `psm-testkit`: `syn = { version = "2", features = ["full", "visit"] }`, `proc-macro2 = "1"`.
+- **Test stems:** `cr32_query_plans`, `cr32_indexes`, `cr32_clearing`, `cr32_housekeeping` (suite; one `mod` line each).
+
+### 4.28 CR33 — published sessions are not drawn on their own (v19, 2026-12-09, changelog E16)
+- **Core (CR33·U1):** in `crates/core/src/domain/session.rs`: `pub const SESSION_CHANGE_DRAWING: &str = "drawing";`
+  `pub const SESSION_CHANGE_DRAWING_REDRAWN: &str = "drawing_redrawn";`; `PublishedChanges` gains `pub new_drawings:
+  i64` (drawings a run delivered since the publish) and `pub drawings_redrawn: bool` (a drawing redrawn without a call
+  since the publish), after `editor_edits`.
+- **Research store (CR33·U1):** `pub enum DrawingChange { Delivered, Redrawn }` and `pub fn put_illustration(conn:
+  &Connection, row: &Illustration, change: DrawingChange) -> Result<i64>` (in `psm_research::store`; `Delivered` →
+  kind `drawing`, `Redrawn` → `drawing_redrawn`).
+- **Illustrator (CR33·U1):** `IllustratorLive` gains `pub skipped_published: BTreeSet<i64>`;
+  `ResearchService::session_published(&self, session_id: i64) -> Result<bool>` (`pub(crate)`, in `trigger.rs`);
+  `redraw_lines(&self, session_id: i64, item_id: i64, guide: &DimensionGuide, may_queue: bool) -> Result<(bool, bool)>`
+  (changed, withheld: a `place` run it would have queued with `may_queue`).
+- **Log line (CR33·U1):** `illustrator.skipped session=<id> reason=published` (target `psm::illustrator`, info; PD1 (f));
+  documented in `docs/guide/05_working.md` §Where the logs are.
+- **Desktop (CR33·U2):** `PublishedChangesResponse` gains `new_drawings: i64` (`#[specta(type =
+  specta_typescript::Number)]`) and `drawings_redrawn: bool`; TS `new_drawings: number`, `drawings_redrawn: boolean`
+  (regenerated `bindings.ts`).
+- **Tests:** `crates/research/tests/engine/cr33_published.rs` (`mod cr33_published;` in `engine/main.rs`; C1, C2(a),
+  C2(c), C3, C4); the C2(b) test `cr33_c2b_…` in `crates/testkit/tests/suite/illustrator/ic2_sets.rs` (beside
+  `ic2_c7c_auto_off_new_named_spot_queues_nothing`); `apps/desktop/src/features/sessions/__tests__/
+  cr33_drawing_reasons.test.tsx` (C5, C6).
+
+### 4.29 CR34 — lengths are decimal fields in centimetres; extensions are a list (v20, 2026-12-09, changelog E17)
+- **Core type (CR34·U1):** `CoreType::DecimalList`, `as_str` `"decimal_list"`, appended last to `CoreType::ALL`
+  (`[CoreType; 19]`). The definition's validations for it: `"min"`, `"max"` (canonical decimal strings, each optional).
+- **Shopify (CR34·U1):** `type_map::to_core("list.number_decimal", …)` → `CoreType::DecimalList`; `core_definition`
+  writes `validations {"min": …, "max": …}` for `list.number_decimal` only (from the shop's `min` / `max` validations,
+  through `canonical_decimal`).
+- **Guide (CR34·U2):** `EligibleDimensionField` gains `pub core_type: CoreType` (after `unit_names`); `Store::
+  guide_length_keys(&self) -> Result<BTreeSet<String>>`; `Definition::is_length_cm(&self) -> bool` (reads
+  `validations["length_cm"] == true`); the form mark `definition.validations["length_cm"] = true` (set by `form_get`, never
+  stored); `DimensionGuideService::dimension_field(&self, id: i64, attribute_key: &str) -> Result<DimensionGuide>` and
+  `set_dimension_field(&self, set_id: i64, id: i64, attribute_key: &str) -> Result<DimensionGuideSet>` (return types as
+  `dimension_update` / `set_dimension_update` return today); store calls `Store::guide_dimension_field(&self, id: i64,
+  attribute_key: &str)` and `Store::guide_set_dimension_field(&self, set_id: i64, id: i64, attribute_key: &str)` (one
+  transaction each, LC4 (e)). `crates/core/src/mechanisms/lengths.rs`: `pub fn snapshot_value(core_type: CoreType, value:
+  &Json) -> Option<Json>` (LC5 (a)), `pub fn entries_cm(value: &Json) -> Vec<f64>` (a decimal → one entry, a list → its
+  entries, anything else → none).
+- **Desktop (CR34·U2):** `DimensionFieldDto` gains `core_type: String`; commands `dimension_guide_dimension_field(id:
+  i64, attribute_key: String) -> DimensionGuideDto` and `dimension_guide_set_dimension_field(set_id: i64, id: i64,
+  attribute_key: String) -> DimensionGuideSetDto` (the DTOs `dimension_guide_dimension_update` and its set variant return);
+  TS services `dimensionGuideDimensionField`, `dimensionGuideSetDimensionField` in `services/dimensionGuide.ts`.
+- **Line rule (CR34·U3):** core `LineRule::Parts { part: String, total: bool }` (serde tag `rule` = `"parts"`); engine
+  `lines::Rule::Parts { part: String, total: bool }`; `lines::PartEnds { start: (f64, f64), end: (f64, f64) }`
+  (normalised); `lines::PartsPlacement { Placed(Vec<Ends>), Unplaced(PartsUnplaced) }`; `lines::PartsUnplaced { Count {
+  found: usize, wanted: usize }, NotFound, NoOutline }`; `lines::place_parts(mask: &Mask, spec: &LineSpec, model:
+  Option<&[PartEnds]>, human: &[Option<NormEnds>], count: usize) -> PartsPlacement` (the mask type `place` takes).
+- **Spots (CR34·U3):** `spots::PartsQuestion { name: String, side: LineSide }`; `spots::PartAnswer { start_x, start_y,
+  end_x, end_y: f64 }`; `spots::PartsAnswer { name: String, side: String, found: Vec<PartAnswer> }`;
+  `spots::accept_parts(mask: &Mask, answers: &[PartsAnswer]) -> BTreeMap<(String, String), Vec<PartEnds>>` (keyed by
+  `(name, side)`; LC6 (e)); `ports::spots_input_text(names: &[String], parts: &[PartsQuestion]) -> String`;
+  `ports::spots_schema()` gains `parts` (LC6 (d)).
+- **Drawn lines (CR34·U3):** `layer::DrawnLine` gains `pub group: Option<String>` and `pub total: bool` (after
+  `highlight`); research `place::drawn_view(guide: &DimensionGuide, lines: &[&GuideLine], geometry: &Json, values: &Json,
+  lengths: &Json) -> Vec<DrawnLine>` (the drawn lines of one view with rows stacked, used by `compose_view` and every
+  recompose); `place::plural(part: &str, n: usize) -> String` (LC6 (j)).
+- **Points (CR34·U3):** the human points key of a part `"<line_id>:<i>"` (1-based); `illustration_points_set(&self, id:
+  i64, line_id: i64, part: Option<u32>, a: (f64, f64), b: (f64, f64))` and `illustration_points_reset(&self, id: i64,
+  line_id: i64, part: Option<u32>)` (the existing methods gain `part`); the desktop commands gain `part: Option<u32>`
+  (after `line_id`); `PlaceLine` gains `pub part: Option<u32>`, `PlaceLineDto` gains `part: Option<u32>`.
+- **Redraw (CR34·U3):** `redraw_values(&self, session_id: i64, item_id: i64, guide: &DimensionGuide, may_queue: bool) ->
+  Result<(bool, bool)>` (changed, withheld; the arguments it takes today plus `may_queue`).
+- **Card (CR34·U4):** `IllustrationCard` gains `pub captions: Vec<String>`; `IllustrationCardDto` gains `captions:
+  Vec<String>`.
+- **Form (CR34·U5):** kind `'decimal_list'` in `features/form/kinds.ts`; `apps/desktop/src/features/form/inputs/
+  DecimalListInput.tsx` (`INPUTS.decimal_list`); phone kind `"decimal_list"` (`session_actions::kind_of`).
+- **Research (CR34·U6):** descriptor key `"length_cm": true` (only on a guide length).
+- **Tests:** suite `crates/testkit/tests/suite/cr34_decimal_list.rs`, `cr34_guide_fields.rs` (one `mod` line each);
+  research engine `crates/research/tests/engine/cr34_lengths.rs`, `cr34_parts.rs`, `cr34_research.rs` (one `mod` line
+  each); vitest `features/settings/__tests__/cr34_guide_fields.test.tsx`, `cr34_parts_editor.test.tsx`,
+  `cr34_ai_filters.test.tsx`; `features/workspace/__tests__/cr34_parts_points.test.tsx`; `features/form/__tests__/
+  cr34_decimal_list.test.tsx`; `phone/__tests__/cr34_list_step.test.tsx`; inline tests in `type_map.rs`, `values.rs`,
+  `property_rules.rs`.
+
+### 4.30 CR35 — the exported drawing's shape (v21, 2026-12-09, changelog E18)
+- **Engine (CR35·U1):** in `crates/illustrate/src/compose.rs`: `#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum
+  Frame { AsDrawn, Ratio { width: u32, height: u32 } }`; `ComposeOptions` gains `pub frame: Frame` (after `max_edge`;
+  `Default` = `Frame::AsDrawn`); `pub fn frame_size(width: u32, height: u32, max_edge: u32) -> (u32, u32)` (ES1 (b)).
+- **Settings (CR35·U1):** in `crates/research/src/illustrator/config.rs`: `#[derive(Debug, Clone, Copy, PartialEq, Eq,
+  Serialize, Deserialize, Default)] pub enum ExportShape` with variants and serde names `OneOne` `"1:1"` (`#[default]`),
+  `FourFive` `"4:5"`, `TwoThree` `"2:3"`, `ThreeFour` `"3:4"`, `FourThree` `"4:3"`, `ThreeTwo` `"3:2"`, `AsDrawn`
+  `"as_drawn"`; `ExportShape::ALL: [ExportShape; 7]` (that order), `as_str(self) -> &'static str`, `from_name(&str) ->
+  Option<Self>`, `frame(self) -> psm_illustrate::compose::Frame`; `#[serde(default)] pub struct ExportSettings { pub
+  shape: ExportShape }`; `IllustratorSettings` gains `pub export: ExportSettings` (after `max_corrections`). Slot key
+  `illustrator.export.shape`.
+- **Research (CR35·U1):** `place::webp(drawing: &RgbaImage, lines: &[DrawnLine], numbers: bool, frame: Frame) -> Vec<u8>`;
+  `place::compose_view(guide, lines, drawing, cleared, placed, values, lengths, shape: ExportShape) -> Composed`;
+  `Composed` gains `pub shape: ExportShape`; `place::store_export_shape(conn: &rusqlite::Connection, session_id: i64,
+  view_id: i64, shape: ExportShape) -> Result<()>` and `place::stored_export_shape(conn: &rusqlite::Connection,
+  session_id: i64, view_id: i64) -> Result<Option<ExportShape>>` (`None` when there is no row; an unknown stored name
+  reads `AsDrawn`); `ResearchService::recomposed(…) -> Result<(Illustration, ExportShape)>`; `store_redrawn(&self, row,
+  lines, shape: ExportShape, old_webp, reason)`.
+- **Column (CR35·U1):** `illustrations.export_shape TEXT NOT NULL DEFAULT 'as_drawn'` (ensure step in
+  `crates/infra/src/sqlite/ensure.rs` `ensure_guide_set_tables`, beside `lines_snapshot`).
+- **Recompose (CR35·U2):** `IllustratorLive` gains `pub shape_seen: Option<ExportShape>`; `ResearchService::redraw_shape(
+  &self, session_id: i64, guide: &DimensionGuide, shape: ExportShape) -> Result<bool>` (`pub(crate)`, in `actions.rs`;
+  whether any illustration changed); `ResearchService::publish_under_way(&self, session_id: i64) -> Result<bool>`
+  (`pub(crate)`, in `trigger.rs`).
+- **Log lines (target `psm::illustrator`):** `illustrator.redrawn illustration=<id> reason=shape calls=0` (the existing
+  `store_redrawn` line with reason `shape`; info); `illustrator.shape_changed shape=<shape>` (info, once per noticed
+  change, never on a service's first turn); `illustrator.reshape_skipped illustration=<id> error=<e>` (warn). Documented in
+  `docs/guide/05_working.md` §Where the logs are.
+- **Window (CR35·U1):** `IllustratorSettings` (TS, `IllustratorSection.tsx`) gains `export: { shape: string }`; the
+  select's `aria-label` `Exported shape`; constant `EXPORT_SHAPES` (value, label) in the order of §6 v21.
+- **Tests:** engine `crates/illustrate/tests/engine/cr35_frame.rs` (`mod cr35_frame;`; C1, C2); research
+  `crates/research/tests/engine/cr35_shape.rs` (`mod cr35_shape;`; C3 (or inline in `config.rs`), C4, C5, C7–C9); vitest
+  `apps/desktop/src/features/settings/__tests__/cr35_exported_shape.test.tsx` (C6),
+  `apps/desktop/src/features/workspace/__tests__/cr35_frame_shown.test.tsx` (C10).
+
+### 4.31 CR36 — lines across what they measure, extension lines at the piece, sum lines (v22, 2026-12-09, changelog E19)
+- **Engine (CR36·U1):** in `crates/illustrate/src/lines.rs`: `#[derive(Debug, Clone, Copy, PartialEq, Eq, Default,
+  Serialize, Deserialize)] #[serde(rename_all = "snake_case")] pub enum LinePlacement { #[default] Outside, Across }`;
+  `LineSpec` gains `#[serde(default)] pub placement: LinePlacement` and `#[serde(default = "default_across_height")] pub
+  across_height: f64` (0.5); `pub const EXTENSION_GAP: f64 = 0.25` (in ticks); `#[derive(Debug, Clone, PartialEq)] pub
+  struct DrawnLayout { pub line: ((f64, f64), (f64, f64)), pub extensions: Vec<((f64, f64), (f64, f64))>, pub label_at:
+  (f64, f64), pub label_deg: f64 }`; `pub fn drawn_layout(ends: &Ends, spec: &LineSpec, outline: PxBox, metrics:
+  &Metrics, mask: Option<&Mask>) -> DrawnLayout` (`layout` unchanged). In `mask.rs`: `Mask::from_alpha(img: &RgbaImage)
+  -> Mask` (alpha > 0). In `layer.rs`: `line_svg(width, height, margin, lines, numbers, outline, mask: Option<&Mask>)`.
+- **Core (CR36·U2, U3):** in `crates/core/src/domain/dimension_guide.rs`: `#[derive(Debug, Clone, Copy, PartialEq, Eq,
+  Serialize, Deserialize)] #[serde(rename_all = "snake_case")] pub enum LinePlacement { Outside, Across }`;
+  `GuideLineSpec` gains `pub placement: Option<LinePlacement>`, `pub across_height: Option<f64>`, `pub sum_of: Vec<i64>`
+  (serde: `placement`, `across_height` skipped when `None`, `sum_of` skipped when empty; all read through `Raw`);
+  `GuideLineSpec::{placement(&self) -> LinePlacement, across_height(&self) -> f64, is_sum(&self) -> bool}`; `pub const
+  DEFAULT_ACROSS_HEIGHT: f64 = 0.5`. In `crates/core/src/mechanisms/dimension_guide.rs`: `pub const SUM_SLOT_BASE: i64 =
+  1 << 50` (above `GUIDE_SET_ID_BASE`, below 2^53 so the window's numbers stay exact).
+- **Service (CR36·U3):** `DimensionGuideService::line_sum_add(&self, view_id: i64, dimension_ids: &[i64]) ->
+  Result<DimensionGuide>`; `set_line_sum_add(&self, set_id: i64, view_id: i64, dimension_ids: &[i64]) -> Result<…>` (the
+  type `set_line_add` returns). Edited with `line_set` / `set_line_set` at `(view_id, slot)`.
+- **Commands (CR36·U3):** `dimension_guide_line_sum_add(view_id: CommandId, dimension_ids: Vec<CommandId>) ->
+  DimensionGuideDto`; `dimension_guide_set_line_sum_add(set_id: CommandId, view_id: CommandId, dimension_ids:
+  Vec<CommandId>) -> GuideSetViewDto`; bindings `dimensionGuideLineSumAdd`, `dimensionGuideSetLineSumAdd`.
+- **Research (CR36·U2, U3, U5):** in `place.rs`: `pub fn line_keys(guide: &DimensionGuide, line: &GuideLine) ->
+  Vec<String>` (a sum's members' keys in `sum_of` order, else `line_key`'s one); `pub enum SumValue { Missing(Vec<String>),
+  UnknownUnit, Cm(f64) }` and `pub fn sum_value(guide, line, values: &ValuesSnapshot, lengths: &HashMap<String, Json>,
+  labels: &HashMap<String, String>) -> SumValue` (`Missing` holds the missing members' names); `pub fn
+  dimension_name(guide, dimension_id: i64, labels: &HashMap<String, String>) -> String` (label, else field label, else
+  key); `pub fn sum_name(guide, line, labels) -> String`; `pub const LAYOUT_VERSION: i64 = 1`; `pub fn
+  store_layout_version(conn, session_id: i64, view_id: i64, version: i64) -> Result<()>`; `pub fn
+  stored_layout_version(conn, session_id: i64, view_id: i64) -> Result<Option<i64>>`; `pub fn settled_placements(…)`
+  (stored geometry for lines that have it, `place_lines` with no answer for the others).
+- **Column (CR36·U5):** `illustrations.layout_version INTEGER NOT NULL DEFAULT 0` (ensure step in
+  `ensure_guide_set_tables`, beside `export_shape`).
+- **Switch (CR36·U5):** `pub fn ensure_lines_across_and_sums(conn: &Connection) -> Result<()>` in
+  `crates/infra/src/sqlite/ensure.rs`, called by `open_with_default_shape` after `ensure_guide_set_tables`; flag key
+  `guide_lines_e19` in `settings` (value `done`).
+- **Log lines:** `guide.lines_switched sums=<n> views=<v>` (target `psm::guide`, info, once ever, only when the switch
+  wrote something); `illustrator.redrawn illustration=<id> reason=layout calls=0` (the existing `store_redrawn` line with
+  reason `layout`). Documented in `docs/guide/05_working.md` §Where the logs are.
+- **Window (CR36·U4):** `LineSpec` (TS) gains `placement?: 'outside' | 'across'`, `across_height?: number`, `sum_of?:
+  number[]`; `placementOf(spec: LineSpec): 'outside' | 'across'`; `LineOps` gains `sumAdd: (viewId: number, dimensionIds:
+  number[]) => Promise<DimensionGuide>`; test ids `guide-across-line`, `guide-extension`.
+- **Tests:** engine `crates/illustrate/tests/engine/cr36_lines.rs` (`mod cr36_lines;`; C1–C5); inline in
+  `crates/core/src/domain/dimension_guide.rs` (C6); suite `crates/testkit/tests/suite/illustrator/cr36_guide_lines.rs`
+  (`mod cr36_guide_lines;` in `illustrator/mod.rs`; C7, C10, C18, C19); research `crates/research/tests/engine/
+  cr36_lines.rs` (`mod cr36_lines;`; C8, C9, C11–C13, C20, C21); vitest `apps/desktop/src/features/settings/__tests__/
+  cr36_line_editor.test.tsx` (C14–C17).
+
+### 4.32 CR37 — a line with nothing to draw never blocks a drawing (v23, 2026-12-10, changelog E22)
+- **Research `place.rs` (CR37·U1):** `pub fn has_value(guide: &DimensionGuide, line: &GuideLine, values:
+  &ValuesSnapshot) -> bool`; `pub fn counts(guide: &DimensionGuide, line: &GuideLine, values: &ValuesSnapshot, marked:
+  &HashSet<i64>) -> bool` (`has_value && !marked.contains(&line.id)`); `pub fn line_entry(line: &GuideLine) -> Json`
+  (`{"line_id", "dimension_id", "spec"}`; `lines_snapshot` is the array of these, its text unchanged); `pub fn
+  asked_line(lines: &[GuideLine], placed: &[(LineSpec, Placed)], counted: &[bool]) -> Option<usize>`; `compose_view(…,
+  shape, marked: &HashSet<i64>)` (the marks last); `pub const LAYOUT_VERSION: i64 = 2`; `pub fn layout_outdated(version:
+  i64, state: IllustrationState) -> bool`; `pub fn stored_not_on_piece(conn, session_id: i64, view_id: i64) ->
+  Result<String>` (`'{}'` without a row); `pub fn store_not_on_piece(conn, session_id: i64, view_id: i64, text: &str) ->
+  Result<()>`; `pub fn not_on_piece_lines(text: &str, guide: &DimensionGuide, lines: &[GuideLine]) -> HashSet<i64>` (the
+  marks that apply, NV4 (b)); `pub fn kept_not_on_piece(text: &str, lines: &[GuideLine]) -> String` (NV4 (f)).
+- **Column (CR37·U1):** `illustrations.not_on_piece TEXT NOT NULL DEFAULT '{}'` (ensure step in `ensure_guide_set_tables`,
+  beside `layout_version`).
+- **Service (CR37·U1):** `ResearchService::illustration_not_on_piece(&self, id: i64, line_id: i64) -> Result<()>`,
+  `ResearchService::illustration_show_again(&self, id: i64, line_id: i64) -> Result<()>` (in `actions.rs`, beside
+  `illustration_points_reset`).
+- **Card (CR37·U2):** in `illustrator/api.rs`: `#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)] pub struct
+  CardLine { pub line_id: i64, pub name: String }`; `IllustrationCard` gains `pub offer_not_on_piece: Option<CardLine>`,
+  `pub left_out: Vec<CardLine>`; `IllustratorApi` gains `fn not_on_piece(&self, id: i64, line_id: i64) -> Result<()>` and
+  `fn show_again(&self, id: i64, line_id: i64) -> Result<()>`.
+- **Commands (CR37·U2):** `illustration_not_on_piece(id: CommandId, line_id: CommandId) -> ()`,
+  `illustration_show_again(id: CommandId, line_id: CommandId) -> ()` (`commands/illustrations.rs`); `CardLineDto {
+  line_id: Number, name: String }`; `IllustrationCardDto` gains `offer_not_on_piece` (skipped when `None`, specta
+  optional) and `left_out` (skipped when empty, specta optional), as `captions`; bindings `illustrationNotOnPiece`,
+  `illustrationShowAgain`; services `illustrationNotOnPiece(id, lineId)`, `illustrationShowAgain(id, lineId)` in
+  `services/illustrations.ts`.
+- **Window (CR37·U2):** `DimensionAction` gains `'not_on_piece'` (label `Not on this piece`); the left-out line's class
+  `dimension-left-out` (card and large view).
+- **Log lines:** `illustrator.redrawn illustration=<id> reason=not_on_piece calls=0` and `… reason=shown calls=0` (the
+  existing `store_redrawn` line). Documented in `docs/guide/05_working.md` §Where the logs are.
+- **Tests:** inline in `crates/research/src/illustrator/place.rs` (C1); research `crates/research/tests/engine/
+  cr37_nothing_to_draw.rs` (`mod cr37_nothing_to_draw;`; C2–C8); inline in `apps/desktop/src-tauri/src/commands/
+  illustrations.rs` and the command table of `lib.rs` `id2_c29c` (C9); vitest `apps/desktop/src/features/workspace/
+  __tests__/cr37_not_on_this_piece.test.tsx` (C10, C11).
+
+### 4.33 CR38 — a set's own views get their example drawing (v24, 2026-12-10, a defect)
+- **Store port (CR38):** `Store::dimension_guide_set_of_view(&self, view_id: i64) -> Result<Option<i64>>` (the
+  `set_id` of a `dimension_guide_set_views` row; `None` for any other id) in `crates/core/src/ports/store.rs` beside
+  `dimension_guide_owner`; infra `guide::set_of_view(conn, view_id)` (`crates/infra/src/sqlite/guide.rs`, beside
+  `owner`) and its `SqliteStore` impl.
+- **Core service (CR38):** `DimensionGuideService::view_guide(&self, view_id: i64, set_id: Option<i64>) ->
+  Result<DimensionGuide>` (public; today's private `draft_guide` renamed and widened by VS1; `drafts`, `draft_add` and the
+  other `draft_guide` callers call it).
+- **Research `setup.rs` (CR38):** `example_guide` calls `view_guide` (VS1); `example_photo(view_id, container_id) ->
+  Result<Option<PathBuf>>` keeps its name and signature and follows VS2; `example_sources` and `example_use` follow VS4.
+- **Desktop (CR38):** `view_draft_confirm` (`commands/view_setup.rs` ~710) reads its guide with `view_guide`.
+- **Window (CR38):** `words.ts`: `export const NO_SHOT_PHOTO = 'invalid_value: the shot has no example photo'` (the
+  refusal as the command reports it) and `exampleReason(NO_SHOT_PHOTO)` = §6 v24's words; `ViewsPage.tsx` `makeExample`
+  turns that refusal into the page alert (VS5).
+- **Log lines:** none new (the `view_setup.example` line of `master_plan_settings.md` §4.7, now also for a set's view).
+- **Tests:** research `crates/research/tests/engine/cr38_set_view_examples.rs` (`mod cr38_set_view_examples;`; C1–C5);
+  vitest `apps/desktop/src/features/settings/__tests__/cr38_set_view_example.test.tsx` (C6).
+
+### 4.34 CR39 — a line beside the part it measures (v25, 2026-12-10, changelog E23)
+- **Core `GuideLineSpec` (CR39·U1):** `#[serde(default, skip_serializing_if = "std::ops::Not::not")] pub beside: bool`
+  (the deserializer's `Raw` gains `#[serde(default)] beside: bool`); `GuideLineSpec::is_beside(&self) -> bool` (`beside
+  && placement() == Outside && direction == Straight`, BE1 (c)).
+- **Engine `LineSpec` (CR39·U1, `crates/illustrate/src/lines.rs`):** `#[serde(default)] pub beside: bool`,
+  `#[serde(default)] pub moved: bool`; `pub fn other_side(side: Side) -> Side` (Left↔Right, Top↔Bottom);
+  `stacked_rows` (`layer.rs`) per BE5.
+- **Research `place.rs` (CR39·U1):** `pub const DEAD_ZONE_TENTHS: (u32, u32) = (4, 6)` (BE2 (d)); `pub fn reach(silhouette: &Mask, side: Side) ->
+  Option<f64>` (BE2 (c), the cross-axis position of where the piece reaches furthest); `pub fn landed_side(silhouette:
+  &Mask, spec: &LineSpec, placed: &Placed) -> Side` (BE2); `pub fn land(spec: &mut LineSpec, side: Side)` (BE3 (c));
+  `place_lines`, `settled_placements`, `geometry_json`, `placements_from` per BE3–BE4.
+- **Research `setup.rs` (CR39·U2, U3):** `ExampleLine` gains `pub side: LineSide` (the side the line is drawn on on the
+  example drawing, BE6); `published_drawn` draws on it and becomes `pub` (its lines are what As published draws; C9 reads them); `line_move` keeps `beside` (BE9 (f)); `SETUP_INSTRUCTION`
+  (the constant of §6 v25, replacing the literal at ~1488); `SetupAnswer` gains `#[serde(default)] pub beside: bool`;
+  `setup_schema()` gains `"beside": {"type": "boolean"}`, listed in `required` (BE9).
+- **Research `actions.rs` (CR39·U2):** `place::side_free(spec: &serde_json::Value) -> serde_json::Value` (the spec JSON
+  without `beside`, `side`, `row`, `number_side`); `redraw_lines` uses it for XC.4's re-ask and BE7 (c)'s published skip,
+  and gains a `published: bool` parameter (`trigger.rs` `scan_session` passes its `published`).
+- **Drafts (CR39·U3):** `LineDraft.beside: bool`, `NewDraft.beside: bool` (serde default false), `DraftPatch.beside:
+  Option<bool>`, `DraftProposal.beside: bool` (serde default false); column `dimension_line_drafts.beside INTEGER NOT
+  NULL DEFAULT 0` (ensure step in `ensure_view_setup_tables`, as `last_proposal`); `draft_confirm` per BE9 (e).
+- **Commands (CR39·U3):** `LineDraftDto.beside: bool`, `NewDraftDto.beside` (optional, default false), `DraftPatchDto.beside:
+  Option<bool>`; bindings regenerated.
+- **Window (CR39·U3):** `lineModel.ts` `PageLine.beside: boolean`; `type SideChoice = Side | 'beside'`; `LineCard`'s
+  `onSide: (side: SideChoice) => void`; `words.ts` `besideHint(fallback: Side): string` (§6 v25).
+- **Log lines:** none new; a switch's recompose is the existing `illustrator.redrawn … reason=lines calls=0`.
+- **Tests:** inline in `crates/core/src/domain/dimension_guide.rs` (C1); inline in `crates/research/src/illustrator/
+  place.rs` (C2); engine `crates/illustrate/tests/engine/cr39_rows.rs` (`mod cr39_rows;`; C3); research
+  `crates/research/tests/engine/cr39_beside_the_part.rs` (`mod cr39_beside_the_part;`; C4–C10); vitest
+  `apps/desktop/src/features/settings/__tests__/cr39_beside_the_part.test.tsx` (C11–C12).
+
+### 4.35 CR40 — where lines cross, the guide line is cut (v26, 2026-12-10, changelog E24)
+- **Engine module (CR40·U1, new `crates/illustrate/src/cross.rs`, `pub mod cross;` in `lib.rs`):**
+  `pub const CROSSING_CLEARANCE: f64 = 2.0` (line weights each side of the crossed stroke, XG4 (a));
+  `pub const MIN_PIECE: f64 = 4.0` (line weights, XG4 (d)); `pub const MIN_CROSSING_SIN: f64 = 0.17` (XG2 (b));
+  `pub const SAME_LENGTH: f64 = 1.0` (px, XG3 (a)); `pub type Seg = ((f64, f64), (f64, f64))`;
+  `pub struct NumberBox { pub centre: (f64, f64), pub half: (f64, f64) }`;
+  `pub struct Extension { pub whole: Seg, pub pieces: Vec<Seg> }`;
+  `pub struct LineStrokes { pub extensions: Vec<Extension>, pub dimension: Vec<Seg>, pub ticks: Vec<Seg>, pub number:
+  Option<NumberBox> }`; `#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum CrossingKind { ExtensionExtension,
+  ExtensionDimension, ExtensionNumber, DimensionDimension }`; `pub struct Crossing { pub kind: CrossingKind, pub lines:
+  (usize, usize), pub cut: Option<usize>, pub at: (f64, f64) }` (`lines` = input indices, smaller first; `cut` = the
+  index whose extension is cut); `pub struct Strokes { pub lines: Vec<LineStrokes>, pub crossings: Vec<Crossing> }`
+  (one `LineStrokes` per input line, empty for an unplaced one); `pub fn strokes(width: u32, height: u32, lines:
+  &[DrawnLine], numbers: bool, outline: PxBox, mask: Option<&Mask>) -> Strokes` (XG1–XG4).
+- **Engine `layer.rs` (CR40·U1):** `line_svg` draws each extension's `pieces` from `cross::strokes` (XG5); nothing else
+  of its output changes.
+- **Engine `cross.rs` (CR40·U2):** `#[derive(Debug, Clone, PartialEq, Eq)] pub struct LinePair { pub first: String, pub
+  second: String, pub side: Option<Side> }` (`first`/`second` = `spec.id`s); `pub fn pairs(width: u32, height: u32,
+  lines: &[DrawnLine], numbers: bool, outline: PxBox, mask: Option<&Mask>) -> Vec<LinePair>` (XG7).
+- **Research `place.rs` (CR40·U1, U2):** `LAYOUT_VERSION` = 3; `layout_outdated(version, state)` = `version < 3` (XG6);
+  `Composed` gains `pub crossings: Vec<psm_illustrate::cross::LinePair>` (filled by `compose_view`, XG8 (a)).
+- **Research `setup.rs` (CR40·U2):** `#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] pub struct Crossing {
+  pub first: i64, pub second: i64, pub first_name: String, pub second_name: String, pub side: Option<psm_illustrate::
+  lines::Side> }`; `TryResult` gains `pub crossings: Vec<Crossing>`; `ResearchService::example_crossings(&self, view_id:
+  i64, set_id: Option<i64>) -> Result<Vec<Crossing>>` (XG8).
+- **API (CR40·U2):** `IllustratorApi::example_crossings(&self, view_id: i64, set_id: Option<i64>) ->
+  Result<Vec<Crossing>>` (`api_impl.rs` forwards; `BlockingFinish` in `lib.rs` answers `Ok(vec![])`).
+- **Commands (CR40·U2, `commands/view_setup.rs`):** `#[derive(Serialize, Type)] pub struct CrossingDto { first: Number,
+  second: Number, first_name: String, second_name: String, side: Option<String> }` (`"top"`, `"bottom"`, `"left"`,
+  `"right"`); `TryResultDto.crossings: Vec<CrossingDto>`; `view_example_crossings(view_id: CommandId, set_id:
+  Option<CommandId>) -> Result<Vec<CrossingDto>, CommandError>` (registered in both command lists of `lib.rs`);
+  bindings regenerated.
+- **Window (CR40·U2):** `services/viewSetup.ts` `viewExampleCrossings(viewId, setId)` and `type Crossing =
+  CrossingDto`; `readGuard.ts` lists `viewExampleCrossings` under READ; `keys.ts` `qk.viewCrossings(viewId, setId) =
+  ['view', 'lines', viewId, setId, 'crossings']` (under the `['view', 'lines', viewId]` prefix every line change already
+  invalidates); `reads.ts` `reads.viewCrossings(viewId, setId)`; `words.ts` `crossingSide(side): string`,
+  `exampleCrossingNote(c: Crossing): string`, `tryCrossingNote(c: Crossing, n: number, m: number): string` (§6 v26);
+  `TryOnPanel.tsx` `crossingRows(tried: readonly TryResult[]): { crossing: Crossing; n: number }[]` (XG9 (c)).
+- **Log lines:** none new; the recompose is the existing `illustrator.redrawn … reason=layout calls=0`.
+- **Tests:** engine `crates/illustrate/tests/engine/cr40_crossings.rs` (`mod cr40_crossings;`; C1–C4, C6); research
+  `crates/research/tests/engine/cr40_cut_at_crossings.rs` (`mod cr40_cut_at_crossings;`; C5, C7); vitest
+  `apps/desktop/src/features/settings/__tests__/cr40_crossings.test.tsx` (C8–C9).
+
+### 4.36 CR41 — saved lines reach drawings without a restart (v27, 2026-12-11, a defect; changelog E25's last sentence)
+- **Research (`illustrator/trigger.rs`):** `IllustratorLive.guide_saved: BTreeSet<String>`; `ResearchService::
+  illustrator_guide_saved(&self, item_type: &str)` (LN2); `illustrator_scan` adds the saved types' sessions.
+- **API:** `IllustratorApi::guide_saved(&self, item_type: &str)` (`api_impl.rs` forwards to
+  `illustrator_guide_saved`; `BlockingFinish` in `apps/desktop/src-tauri/src/lib.rs` records it).
+- **Commands:** `commands/dimension_guide.rs` `guide_save` (the 23 saves; the 5 reads keep `guide`);
+  `view_draft_confirm`, `view_line_move` call `guide_saved` (LN1). No new command, DTO or binding.
+- **Infra:** index `items_item_type ON items(item_type)` in `ensure_illustrator_tables` (LN4).
+- **Log line:** `illustrator.guide_saved item_type=<Debug> sessions=<n>` (§6 v27).
+- **Tests:** testkit `crates/testkit/tests/suite/illustrator/cr41_lines_reach_drawings.rs` (`mod
+  cr41_lines_reach_drawings;`; C1); desktop inline `mod va3a_command_tests` in `apps/desktop/src-tauri/src/lib.rs`
+  (`cr41_c2*`; C2).
+
+### 4.37 CR42 — confirming the publish approves the drawings (v27, 2026-12-11, changelog E25)
+- **Core mechanism (`mechanisms/illustrations.rs`):** `pub fn sendable(state: Option<IllustrationState>, has_webp:
+  bool) -> bool`; `pub fn not_ready(state: Option<IllustrationState>, has_webp: bool) -> bool` (PA1; `not_checked`
+  retired).
+- **Core domain (`domain/publish.rs`):** `PublishPreviewItem.drawings_approved_now: usize`, `drawings_flagged_now:
+  usize`, `drawings_not_ready: usize` (`drawings_not_checked` retired); `#[derive(Debug, Clone, PartialEq, Eq,
+  Default)] pub struct PublishApprovals { pub kept: Vec<FrozenIllustration>, pub approved_now: Vec<i64>, pub
+  flagged_now: usize }`.
+- **Core port:** `StoreTx::illustrations_approve_for_publish(&mut self, sent: &[FrozenIllustration], at: i64) ->
+  Result<PublishApprovals>` (PA3; implemented by `SqliteTx`); `PublishDrawings` keeps `webp_path` only.
+- **Core service (`services/publish.rs`):** `drawing_partition` returns the sent list and the three counts; `confirm`
+  freezes `PublishApprovals.kept`, then emits `IllustrationsChanged` and logs (PA4).
+- **Infra:** ensure-step column `illustrations.approved_by TEXT` (`ensure_illustrator_tables`, `has_column` guard).
+- **Research:** `set_approved(true)` writes `approved_by='hand'`; `IllustrationCard.approved_by_publish: bool` (U2).
+- **Integrations:** `IllustratorPublishDrawings::needs_approval` removed.
+- **Commands:** `PreviewItemDto.drawings_approved_now`, `drawings_flagged_now`, `drawings_not_ready` (each
+  `skip_serializing_if = "is_zero"`, `#[serde(default)]`, specta `Number`), `drawings_not_checked` removed;
+  `IllustrationCardDto.approved_by_publish: bool` (U2); bindings regenerated.
+- **Window:** `PublishPopover.tsx` `drawingsLine`, the Check condition; `lib/query/bridge.ts` `illustrations_changed`
+  entry (also the kept `publishPreview` keys holding the session) and its header table; `DimensionCard.tsx` `pillOf`.
+- **Log line:** `publish.drawings_approved session=<id> approved=<n> flagged=<m>` (§6 v27).
+- **Tests:** core inline `mechanisms::illustrations` (C1, the re-derived `id4_c6a`); testkit
+  `crates/testkit/tests/suite/illustrator/cr42_publish_approves.rs` (`mod cr42_publish_approves;`; C2–C6 new rows, C8)
+  and the re-derived `id4_publish.rs` tests; vitest `features/publish/__tests__/id4_publish_line.test.tsx`
+  (re-derived, C7(a)–(e)), `features/publish/__tests__/cr42_publish_bridge.test.tsx` (C7(f)),
+  `features/workspace/__tests__/cr42_card.test.tsx` (C9).
+
+### 4.38 CR43 — Place points with parts, and the crossing note's names (v28, 2026-12-11, changelog E26, defects)
+- **Research (`illustrator/place.rs`):** `pub fn line_name(guide: &DimensionGuide, line: &GuideLine, labels:
+  &HashMap<String, String>) -> String` (moved from `actions.rs`'s private `line_name`, body unchanged; PX4 (a)).
+- **Research (`ResearchService`):** `fn field_labels(&self) -> Result<HashMap<String, String>>`
+  (`DimensionGuideService::fields()`, key → label). It is used by `illustration_points_get`, `lines_on_example` and
+  `try_on`, and visible within the crate.
+- **Research (`illustrator/actions.rs`):** `illustration_points_get`'s `Placed::Parts` branch (PX2).
+- **Research (`illustrator/setup.rs`):** `lines_on_example` and `try_on` name lines with `place::line_name` and
+  `field_labels()` (PX4 (b)).
+- **Window (`features/workspace/PlacePoints.tsx`):**
+  - `export function shownRect(box: { width: number; height: number }, natural: { width: number; height: number }):
+    Box` (PX1 (a));
+  - the element `.place-frame` (PX1 (b)), with a `ResizeObserver` on `.place-surface` (PX1 (c));
+  - a `told` state and a `status` line (`role="status"`, in `.dimension-stage-notes`; PX3).
+- **Window (`features/workspace/workspace.css`):** the `.place-surface` size rules, plus `.place-frame { position:
+  absolute }` holding the `img` (100% × 100%), `svg.place-lines` and `.place-handle`.
+- **No command, DTO, binding, schema or log line.**
+- **Tests:**
+  - research `crates/research/tests/engine/cr43_place_points_parts.rs` (`mod cr43_place_points_parts;`; C1–C2);
+  - vitest `apps/desktop/src/features/workspace/__tests__/cr43_place_points.test.tsx` (C3–C4).
+
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
 ### HD — The session header does not move (A35 (9))
@@ -1423,6 +2639,8 @@ the dialog closes, the selection is cleared and the list reloads. **Cancel** (or
 and **keeps the selection**. The single-session Publish (header, row) is unchanged.
 **BP2 Heading.** Each preview item carries `name` (item type, else title) and `sku`; the popover heads each item block
 "<name> · <sku>" (`data-session=<id>` as today). Order of items = the order asked.
+**BP v15 (2026-12-08, changelog E13 (1)).** "Review & publish N" counts and opens only the publishable selected rows
+(BA5–BA6). See "v15 notes on other contracts".
 
 ### SP — AI spending (A35 (7); MC-A8, MC-A9, MC-A11)
 **Amended v2 (2026-11-29, changelog A35 follow-up (11) "paid AI cost stays counted"; CR4·U2):** SP1, SP2, SP4, SP5,
@@ -2503,6 +3721,8 @@ height. Neither `compare-own` nor `compare-other` holds a `.preset-result` then.
 (its result under its picture). The two columns are the same width: `.template-compare-other` loses its `padding-left:
 10px` and `border-left: 2px` (the "about 12 px narrower" of the CR11 backlog); the compared column is marked by its
 caption only. The crop of the own picture still drags (CP5); the compared one still does not.
+**CP v15 (2026-12-08, changelog E13 (5)).** CP2's refusal and CP5's Item type and Shot steps are amended: a shot of the
+same item type may be compared (the card's own shot excepted). See "v15 notes on other contracts".
 
 ### SY — Fewer trips between the phone and the Mac (v8, 2026-11-30; book 10J LV-D23 (4), changelog D27; CR12·U1–U2; amends `master_plan_live.md` PH4, PH5, PH6, PH7 in effect)
 **SY1 The session revision.** The phone server's existing counter `Feed.rev` (PH5's `rev`, `phone/ws.rs:103–159`) is the
@@ -3669,6 +4889,1778 @@ within 0.00005 of the new unit otherwise; kept as typed where MC-A1 has no facto
 - **RE1, RE3.** CU1 (the picker replaces the unit text), CU2 (a new condition's unit), CU3 (the unit change command).
 - **PR6, NC3, NC7.** Unchanged: the text and completeness rules read the stored unit; CU4.
 
+### BA — Batch actions on the selected sessions (v15, 2026-12-08; book 07 §Publish amendment, changelog E13 (1); CR26·U1–U2)
+**BA1 Scope.** A batch only asks: it queues research or writer runs, or says why it did not; it never publishes, never
+starts a run itself (the existing ticks start queued runs, `may_start` unchanged) and touches no session it was not
+asked about (A19: a failed run never restarts by itself). Each asked session is decided on its own, in the asked order;
+one session's skip or refusal never stops the others; an id asked twice counts once (its first place). A **research
+run** of a session is a run whose trigger is not `browse`, `look`, `write` or `illustrate` (the runs `runs.rs::overview`
+counts as the session's research); its **latest** is the one with the highest id. The answer is `BatchQueued`
+(§4.24): `queued` and `skipped` each in the asked order.
+**BA2 `ResearchApi::run_many(session_ids)`.** For each session, the first that holds:
+1. the session does not exist, is the Unassigned session (1), or has no item → skip `NoItem`;
+2. a research run of the session is `queued` or `running` → skip `ResearchBusy` (nothing changes: a queued `auto` run
+   stays `auto`; this is the book's "research queued or running", which a single Run again does not refuse);
+3. the session has no research photo (`ResearchService::session_photos` empty) → skip `NoPhotos`;
+4. the first failing prerequisite that blocks creation (`first_failing`, `Prerequisite::blocks_creation`) → skip with
+   its `Prerequisite::code` (`NoIntegration`, `NoModelKey`, `NoSearchKey`, `PriceMissing`, `NothingToResearch`,
+   `NoFieldChosen`);
+5. otherwise exactly what a single Run again does (`run_again`): one `manual` research run `queued` → `queued`. The day
+   limit and offline do not skip: the run waits at start, as a single Run again's does (07 amendment).
+**BA3 `WriterApi::request_many(session_ids)`.** For each session, the first that holds:
+1. as BA2 step 1 → `NoItem`;
+2. the session's latest research run is not `finished` or `stopped_at_cap` (none, or `queued`, `running`, `failed`,
+   `stopped`, any other state) → skip `ResearchNotFinished` ("whose research has finished", 07 amendment);
+3. otherwise the writer's single request with origin `write_texts` (`writer_request`'s own path, `request_decision`
+   unchanged): a refusal → skip with its code (`ResearchBusy` or the `WriterBlock::code`: `NoIntegration`, `NoModelKey`,
+   `PriceMissing`, `NothingToWrite`, …); a request accepted (a new queued `write` run, or the queued one taking the
+   origin as a single deliberate request does, A24) → `queued`.
+**BA4 Commands.** `research_run_many`, `writer_request_many` (§4.24) call BA2 / BA3 through the research engine's
+handle, as `research_run` and `writer_request` do; without the engine each answers `research_unavailable` (HA4). The
+call fails as a whole only on a store error (the per-session outcomes are in the answer, never an `Err`).
+**BA5 Selection** (`SessionsPage`, `SessionRow`). A row can be ticked when its status is not `published`
+(`in_progress`, `ready`, `publishing`, `failed`); the header box "Select all unpublished sessions" ticks every visible
+selectable row, and clears them when all are ticked; the selection keeps only visible selectable rows when the page
+changes (today's rule, the new predicate). A row is **publishable** when its status is `ready` or `failed` (P15,
+unchanged).
+**BA6 The bar** (`BatchBar`, dark). "<n> selected" as today. "Review & publish <p>", p = the publishable selected rows,
+opens BP1's confirmation with those ids in selection order; disabled (no popover) at p = 0. A white ⋯ button
+(`aria-label` "More actions for the selected sessions") opens a menu (Radix `DropdownMenu`, class `photo-menu`, as the
+row's ⋯) with exactly two items: "Research again (<n>)" and "Write texts again (<n>)", n = the selected count (every
+selected row is asked; the engine says which it skipped).
+**BA7 Calls and toasts.** A menu item calls `researchRunMany` / `writerRequestMany` once with the selected ids in
+selection order; on the answer, `toast` "<action>: <q> queued · <s> skipped", or "<action>: <q> queued" when s = 0
+(<action> = "Research again" / "Write texts again"); on a rejection `toast.error` "Could not queue: <message>". The
+selection is kept either way; nothing opens. The rows' research pills follow through the existing overview reads and
+events (no new reading).
+**Invariant BA.** A batch queues for a session exactly what a single request would, skips exactly the sessions BA2–BA3
+name with their reason, and publishes nothing; the counts in the toast are the engine's.
+
+### PV — The page view (v15, 2026-12-08; book 06 §Page view, changelog E13 (6); CR27)
+**PV1 The page's photos.** `PublishService::page_photos(session_id)` = the first part of `split(session_id)`:
+`frozen_main` over the session's photos (the Main photos in the workspace's order — position, capture time, id — then
+the unreviewed ones in the same order; changelog 44 (1)); never condition, deleted or other photos. It reads the
+session's local photos (not the details-only short cut `preview` takes for a remote-only session); for a session with
+the same inputs it equals `preview`'s item `main`. No other rule computes it, in Rust or TypeScript. Command
+`publish_page_photos` (§4.24).
+**PV2 The toggle.** In the photo panel's tools (`panel-tools`, after "Import photos", before "Fold panel"): a button
+`aria-label` "Page view", `aria-pressed` = page view on, with `Hint` {name "Page view", key "G", description §6 v15}.
+The key **G** (no ⌘, Ctrl, Alt; not while typing in a field; not while a dialog is open or a framing is being made —
+the D key's conditions) toggles it. Neither is shown or active in the Unassigned session (no page there).
+**PV3 The grid.** In page view the panel shows only `data-testid="page-view"`: a grid with inline style
+`grid-template-columns: repeat(2, minmax(0, 1fr))` and one cell per published picture, in PV1's order, as many rows as
+needed; a split photo is two cells, its first half then its second (`data-half` "1", "2"), as the shop gets them. Each
+cell (`data-photo-id`) shows the picture as it will be published: a composed photo through the framed thumbnail
+(`ComposedPicture`, as `TileComposition`), a half through the same with that half's rect, else the plain thumbnail. No
+headings, numbers, "Cover", badges, statuses, marks, checkboxes, buttons or Dimensions strip. The list is read when the
+view is shown and again when the session's photos change; a rejected read shows "The page could not be read."; an
+empty list shows "Nothing will be published yet."
+**PV4 The width.** While the page view shows, `.workspace` carries `data-photos-view="page"` and the CSS doubles
+`--photo-panel-width` (340px → 680px; under 1000px, 280px → 560px). Folding the panel (F) works as today; unfolded, the
+remembered view returns.
+**PV5 Remembered.** `localStorage['photos.view']` = `'page'` while on, the key removed when off; read at the workspace's
+mount, so the choice holds across sessions and restarts. Every access is inside `try`: storage that throws means the
+normal view at start and a toggle that still works for this run, no error shown.
+**PV6 View only.** A click on a cell makes that photo the active photo (the stage shows it), as a click on its tile does.
+Nothing else: no drag, no ⌘-click selection, no menu; the keys (A, C, ⌫, arrows, Space, F, I, D, R) act as in the normal
+view. Reordering, classifying and framing stay in the normal view.
+**Invariant PV.** The page view shows exactly the pictures publishing would send to the gallery, in that order, and
+changes nothing.
+
+### v15 notes on other contracts (2026-12-08, E13)
+- **CP (v15; 10G §12 rule 6 amended 2026-12-08; CR26·U3).** CP2: `comparison_set`'s refusal "another item type" becomes
+  **`other == card`** (same template, same set — `None` ≡ 0 — and same shot) → `InvalidValue("compare with another
+  shot")`; any other shot of the same template, in the same or another set, is stored like a shot of another type.
+  CP5: the picker receives the card (`ruleId`, `containerId`); the Item type step lists the open template's item type
+  **first**, then the others in `listTemplates()` order (each once); the Shot step, in the card's own set of the open
+  type, leaves out the card's own shot; the description reads §6 v15. CP1, CP3, CP4, CP5a and Invariant CP are unchanged.
+- **BP (v15; 07 §Publish amendment; CR26·U2).** BP1's "the N selected session ids" becomes **the publishable selected
+  ids** (BA5), in selection order; the button counts only them and is disabled at 0. Everything else in BP1–BP2 is
+  unchanged (Cancel keeps the whole selection, publishable or not).
+- **MC-A6 / 08B Run again.** Unchanged for one session: `run_again` still makes a queued run `manual` or queues one beside
+  a running one; only the batch skips busy sessions (BA2 step 2).
+- **WC3 (`master_plan_writer.md`).** Unchanged: `request_decision` does not ask whether research finished; only the batch
+  does (BA3 step 2).
+- **07A MC-10, changelog 44 (1).** Unchanged and read, not re-implemented: PV1 calls the same derivation.
+
+### ML — Measured (v16, 2026-12-08; book 11 rule 7 "Measured", changelog E14 and its amendment; CR28·U1)
+**ML1 The store's connection, timed.** Every acquisition of `SqliteStore`'s connection goes through
+`SqliteStore::locked()` (`#[track_caller]`), which returns a `StoreGuard`. The guard measures **wait** (from the call to
+the acquisition) and **work** (from the acquisition to the guard's drop) and knows **at** (the caller's location),
+**scope** (the label of the innermost `timing::scope` on this thread, else `-`) and **thread** (the thread's name, else
+`-`). When wait ≥ `STORE_SLOW_MS` or work ≥ `STORE_SLOW_MS`, the drop writes one `store.slow` line (§4.25). Below it, it
+writes nothing. The cost of a quick acquisition is two clock reads and a thread-local addition: no allocation, no line.
+The loops that use the store set a scope at their entry, at least the camera runtime's step, the arrival tick, the
+research runner's turn, the conversations sync, the labels refresh, each phone route (its route) and the kept thread.
+**ML2 Tally.** `timing::measured(f)` returns f's value with the sum of the acquisitions made **on this thread** while f
+ran: `locks`, `wait_us`, `work_us`. Nested `measured` scopes each count their own.
+**ML3 One line per read that feeds a screen.** `instant::session_view` (`session_get`), `instant::template_view`
+(`template_session_view`), `views::drawings` (`illustrations_list`), `views::sessions_page` (`sessions_page`) and
+`views::form` (`form_get`) each write one `view.read` line per call: `kind`, `id` (the session, or the item for `form`,
+`-` for the page), `from` (`kept` when KV4 served it, then `locks=0`; else `store`), `ms` (the body's time), and the
+tally's `wait_ms`, `work_ms` and `locks`. A failing read writes its line too.
+**ML4 One line per screen open.** `screen.shown` (§4.25). **The window's screens** (`sessions`, `session`, `details`)
+are measured in the window, from the screen's start to its first render that holds its data — the Sessions page from its
+mount to rows or its empty state; a session from the moment the route's session id became that session to the first
+render of its view's photos (or its empty state); Details from the dialog body's mount to its first render of fields —
+with `from=kept` when that data came from the window's kept answer (CR22's remembered view, CR29's `useKept`), else
+`read`; sent once per open through `screen_shown` (fire and forget; the screen never waits for it). `screen_shown`
+refuses an unknown `screen` or `from` with `invalid_value` and writes nothing. **The phone's screens** are logged by the
+Mac at their routes: `/api/phone/v1/sessions` → `phone_sessions` (id `-`), `/api/phone/v1/sessions/{id}/open` →
+`phone_session` (that id); `ms` is the route body's time, `from=kept` when KV4 served the page or the session view, else
+`read`. (The phone's own drawing time is not measured here; its `client_stats` stay as they are.)
+**Invariant ML.** Every screen open of rule 7 leaves one `screen.shown` line, every read that fed it a `view.read` line,
+and every acquisition that waited or worked 50 ms or more a `store.slow` line naming where, in which scope and on which
+thread.
+
+### OW — The open never waits (v16; book 11 rule 7 bullet 2 "A session opens without waiting for anything else"; CR28·U2)
+**OW1 One acquisition per view.** `SessionsService::view(id)` reads the session, its item, its remote input, its
+photos, its latest publish, each shown photo's composition, photo link and quick picture, the exposures and the
+compositions inside **one** `store.transaction`, then checks the quick pictures' files outside it.
+`template_placement::session_view_with_current` does the same for its reads and the current shot. Their answers are
+unchanged. (`view.read … locks=1` when built from the store.)
+**OW2 The window shows a session from its views, never from the open action.** The workspace reads `session_get` and
+`template_session_view` (or shows what it kept) when the session becomes the route's, whatever `activateSession` is doing;
+no screen waits for `activateSession`'s answer.
+**OW3 An overtaken switch returns at once.** `SwitchOrder::claim` answers `Claim::Overtaken` (the closure not called)
+when a newer ticket exists, `Claimed` / `NotClaimed` per the closure's `true` / `false`. `session_switch::switch`: on
+`Overtaken` it returns `Ok(())` without calling `run` (the newer request switches Capture One); on `NotClaimed` (a
+tethered camera, A16) it runs the Capture One part synchronously as today; on `Claimed`, on its thread as today.
+**OW4 Never across a slow step.** `timing::held_here()` is true while the current thread holds a `StoreGuard`.
+`timing::slow_step(kind)` is called at the entry of every **slow-step funnel**: `GatedScripting::call` (every Capture One
+script, `capture_one`); every method of the `HttpTransport` impls `ReqwestTransport` and `FakeTransport` (`shop`); of the
+`PricingHttp` impls `ReqwestPricing` and `FakePricing` (`pricing`); of the `ResearchHttp` impls `ReqwestResearchHttp`
+and `FakeResearchHttp` (`research_http`); every `CommerceAdapter` method of `FakeCommerce` (`shop`; the real adapter is
+covered by its transport); every `CameraProvider` method of `DirectCameraAdapter`, `CameraViaCaptureOne` and
+`FakeDirectProvider` that waits on the camera or Capture One (`camera`). When `held_here()`, it writes one
+`store.held_across` line and adds one to a process-wide count (`held_across_count()`). **No code may hold the
+connection across a slow step:** a site found (by the suite's flows or the work Mac's log) is fixed by reading what the
+step needs before it and writing its result after it, each in its own transaction; a step is never moved into a wider
+transaction.
+**OW5 Pictures ahead.** When the window first applies a session's view in this run (kept or read), it loads ahead
+(`new Image().src`) the picture each tile shows (`PhotoTile`'s `Thumb` URL: the 640 px `thumbnail_path`, or its
+existing fallbacks) in display order, then the stage's picture of the active photo and of the next photo in display
+order; each URL at most once per run. No new files, sizes or copies.
+**Invariant OW.** A session's view is answered without waiting for the open action, Capture One or the shop, and under
+at most one acquisition of the connection; no thread holds the connection while it waits on Capture One, the camera or
+the network.
+
+### KV — Kept views on the Mac (v16; book 11 rule 7 bullets 1–3 and "Nothing here changes what is stored…"; CR28·U3)
+**KV1 What is kept.** `KeptViews` (one per App, `AppHandles.kept`) holds, for every session that exists and is not
+published — the Unassigned included — four **parts**, each with the revision it was read at and a `fresh` flag:
+`Session` (`SessionsService::view`, as `session_get` answers it), `Template` (`session_view_with_current` with the
+examples' paths, as `template_session_view` answers it), `Drawings` (the illustrator's `list`, as `illustrations_list`
+answers it; absent without an illustrator) and `Phone` (`phone_view_build(…, Some(id), now)`'s serialized session and its
+`holds_until`); and the phone's open-sessions pages (`session_actions::open_sessions(h, page)` per page asked). Views
+only: paths, numbers and text, never image bytes. A published session is not kept (read on demand as today).
+**KV2 Filled at start.** `kept::start(h)` starts the thread `kept-views`, which queues every kept-eligible session (newest
+created first) and builds its parts with the same builders as the commands, one session at a time, each part under one
+acquisition (OW1), inside `timing::scope("kept")`; when the queue first empties it writes `kept.ready sessions=<n>
+ms=<n>` once. `App::open_with_adapter_bind` calls `kept::start` when `run_startup` is true (production start-up and the
+App rebuilt after a settings save); tests call it themselves. Without `start` the set stays empty and every read is built
+as today.
+**KV3 Kept current.** `KeptViews` observes the App's event hub (the hub has already bumped the revision when it calls the
+observer, IA4). The observer only marks parts and queues sessions: it never touches the store (an event may be emitted
+on a thread that holds the connection):
+- `SessionChanged`, `PhotoAdded`, `PhotoChanged` of s → every part of s stale; the open-sessions pages stale;
+- `IllustrationsChanged` of s → s's `Drawings` stale;
+- `ActiveSessionChanged { Some(s) }` → s's fresh parts **keep their content** and take `revisions.of(s)` as their revision
+  (CS7 forgets the current shot on every switch, so a part built while s was not active is what s shows right after it
+  becomes active); the previously active session's `Template` and `Phone` parts stale. `ActiveSessionChanged { None }`
+  → the previously active session's `Template` and `Phone` stale;
+- `KeptViews::templates_changed()` (KV5) → every `Template` and `Phone` part stale.
+A stale part is rebuilt by `kept-views` (each session queued once however many events; the revision read **before** the
+build, SY1's rule); its result is stored only if no event made that part stale again during the build (then it is built
+again). A rebuild that finds the session published or gone removes its entry; an event of a session not in the set adds
+it when it is kept-eligible. The pages are rebuilt after the sessions in the queue.
+**KV4 Served.** A part is served iff it is fresh and, for `Template`, its `incoming` is empty, and, for `Phone`, its
+`holds_until` is `None` (a shutter on its way ends by time without an event, SA3 (b)). Served parts answer with their own
+revision. Serve points: `instant::session_view` (`Session`), `instant::template_view` (`Template`), `views::drawings`
+(`Drawings`), the phone's `session_at` (`Phone`, before the one-entry cache of SA2; `phone.request … view=kept`; the
+served value is also put into that cache) and `/api/phone/v1/sessions` (the page). A served read writes its `view.read`
+/ `screen.shown` line with `from=kept` (`locks=0`). Otherwise the read is built from the store as today (OW1) and, for a
+kept-eligible session, stored as its fresh part when no event made it stale meanwhile.
+**KV5 Template writes announced.** Every command of `commands/templates.rs` that writes — all but `templates_list`,
+`template_get`, `template_session_view`, `template_rules_list`, `template_rule_fields`, `template_rule_keys`,
+`template_comparisons_list` (reads) and `template_drop`, `template_back`, `template_shift_back` (session actions, already
+announced): 28 of the 38 — calls `h.kept.templates_changed()` once it succeeded.
+**KV6 Never written from.** Only the serve points of KV4 read `KeptViews`. No action, save, publish, export, research or
+phone action reads it; their answers (revision, view, refusal) come from the store as today (IA).
+**Invariant KV.** A part served from the kept set equals what a build from the store would answer at the revision it
+carries; a published or deleted session is never served from it; nothing writes from it.
+
+### KS — Kept screens in the window (v16; **rewritten v17**, 2026-12-08, on the query client: changelog E14 second and third amendments; book 11 rule 7 bullets 1, 4, 5 and 6; CR29)
+(v16's `kept.ts`, `useKept`, followers and `KEPT_PER_KIND` are withdrawn; the client and its bridge are §5 QC.)
+**KS1 Kept for the life of the app.** The window's answers are kept in its query client (QC1) under their keys (QC2):
+nothing is dropped while the window lives (`gcTime: Infinity`), except a typed search's answers left unobserved for
+`SEARCH_GC_MS` (QC1); a reload of the window forgets (`forgetViews()` → `resetWindowClient()` in tests). CR22's view
+cache (the session view and template view with their `rev`), its remembered rows and IC4's drawings cache are keys of
+the client (`sessionView`, `templateView`, `sessionRow`, `drawings`); `VIEW_CACHE_SIZE`, `rememberView`, `rememberedView`,
+`rememberRows`, `rememberedRow` and DS2's eight go. (v16's bound of 100 per kind is dropped: §8 v17 says why.)
+**KS2 Shown at once, then read.** A screen of rule 7 shows its key's kept answer at the first render (`from=kept` in its
+`screen.shown`, ML4) and then: the Sessions page and Details read again at each mount (`refetchOnMount: 'always'`); a
+session's view and template view read iff nothing is kept, `revisionOf(s)` is higher than the kept part's `rev`, or the
+key is invalidated (CR22's rule, plus QC7); the drawings are read at each open (DS1). An answer replaces the kept one;
+TanStack's structural sharing keeps the unchanged parts the same objects, so only what changed moves. With nothing kept
+the screen shows its loading state of today (`from=read` when the answer comes). A failed read keeps what is shown and
+reports as the screen does today.
+**KS3 Current while away.** The bridge (QC3) keeps these screens' kept answers current whether the screen is mounted or
+not: the last shown Sessions page and the research overview on any session's change (one read in flight, one after);
+badges on the conversations' change; the last shown page's label markers on `labels_changed` without refresh (no Pricing
+call while away; a return asks as today, MC-L3.7); covers on `picture_ready`; a kept item's form, research status and
+writer status on `research_changed` of its session and on its session's revision; drawings on `illustrations_changed`;
+the session views by revision (KS2).
+**KS4 The Sessions page.** It starts with today's question (Open, no search, any time, not "To review") and page 1; every
+question and page shows its own kept answer at once when asked; its research pills, conversation badges, label markers
+and covers come from their keys. Each `sessionsPage` answer (shown or in the background) writes its rows to their
+`sessionRow` keys and loads the covers of its rows not yet loaded this run ahead (`new Image().src`). Hovering or
+focusing a row reads that session ahead (QC6).
+**KS5 Details.** The form (`form(item)`, the stored part the review lane folds over, IA2), the research status, the
+writer state and the item types show their kept answers at the first render; each stored answer (a read, a save's
+answer, a decision's answer row) replaces the kept form. With no kept form, the dialog shows its title, item type and
+steps, and "Loading the form…" where the fields go, until the form arrives. A kept answer is never the input of a write:
+saves and decisions go on the lane and commands over the stored form as today.
+**Invariant KS.** Going back to a screen shows its last answer at the first render and then the newest; a screen not on
+view is brought up to date by the change messages; nothing is written from a kept answer.
+
+### QC — The window's one query client (v17, 2026-12-08; book 11 rule 7 bullets "The window keeps its answers with TanStack Query" and "All of the window's data, one understanding"; changelog E14 second and third amendments; CR29 QC1–QC6, CR30 QC2–QC3, QC5, QC7–QC8, CR31 QC9)
+**QC1 One client per webview, its settings.** `createWindowClient()` sets `defaultOptions.queries` = `{ staleTime:
+Infinity, gcTime: Infinity, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, networkMode: 'always'
+}` and `defaultOptions.mutations` = `{ retry: false, networkMode: 'always' }` (no screen uses `useMutation`: writes stay
+on the commands, lanes and `useAction`). Why each: an answer changes only through the change messages and the window's
+own writes, which update the client (QC3, QC7), so it is never stale by age (keys that must be read again at a mount say
+so, KS2); the window's reads are local commands, so TanStack's default `online` mode must not pause them when macOS
+reports no network; a refused read is the Mac's answer, shown as today, never a fault worth retrying; the app has never
+read again on focus. **Search keys** (a typed text: `sessionsPage` with a non-empty query, `itemSearch`, CR30's search
+keys, the phone's `search`) set `gcTime: SEARCH_GC_MS` (10 min unobserved). The holder `windowClient()` gives one client
+per webview (the main window; each search window, which loads the same bundle, has its own); `main.tsx` wraps both
+branches in a `QueryClientProvider`; every hook of the client layer passes the client explicitly (`useQuery(options,
+windowClient())`), so components render without a provider in tests; `resetWindowClient()` (tests, through
+`forgetViews()`) clears it and makes a fresh one. No devtools in the bundle.
+**QC2 Keys.** One builder per read in `lib/query/keys.ts` (§4.26). A key holds exactly the read's arguments that change
+its answer, never a value computed from the clock (the Sessions page's `range` token, not `rangeStart(range)`). Two
+parts of the window that show the same thing use the same key, so they show the same answer and the second reads
+nothing ("opening a panel or dialog that shows data already brought reads nothing again").
+**QC3 The event bridge.** `lib/query/bridge.ts` subscribes to the window's change messages **once per window**
+(`ensureWindowBridge()`, called by the first hook of the client layer and kept; `stopWindowBridge()` only in tests); no
+screen subscribes to a message for its data any more. Each entry updates the keys it affects, mounted or not:
+
+| Message | Keys | What |
+|---|---|---|
+| any session's change (`onSessionsChanged`: `session_rev`, `publish_progress`, `research_changed`) | the last shown `sessionsPage` key; `researchOverview(null)`; (CR30) every kept `sessionsList` key, `activeSession()` | refetch through one `revisionedLoad` per key (one read in flight, one after, IA8); every other `sessionsPage` key `invalidateQueries({ refetchType: 'none' })` (read when shown) |
+| `session_rev {s, rev}` | the kept `form` keys with `meta.session = s`, `researchStatus(s)`, `writerStatus(s)`; (CR30) `publishPage(s)`, `remote(s)`, the kept `publishPreview` keys holding s | refetch through `revisionedLoad`. `sessionView(s)` / `templateView(s)`: no entry (the workspace's `RevisionedRead` and `revisionOf`, KS2) |
+| `research_changed {s}` | the kept `form` keys with `meta.session = s`, `researchStatus(s)`, `writerStatus(s)`; (CR30) `spending()` | refetch through `revisionedLoad` (`spending()`: `refetchType: 'active'`) |
+| `conversations_changed` | `conversationBadges()`; (CR30) every kept conversations, counts and thread key | refetch |
+| `labels_changed {product_ids, access}` | the last shown page's `labelsStatus` key, without refresh; (CR30) `labelsSummary()` (MC-L1.6's throttle), the kept `labelsList` keys | refetch |
+| `picture_ready` | kind `cover` → `covers()` (`setQueryData`: the map gains the path); kind `search` → the search pictures map; (CR30) kind `remote` → `remote(s)` | write / refetch |
+| `illustrations_changed {s}` | `drawings(s)` | `invalidateQueries({ refetchType: 'active' })` |
+| (CR30) `camera_status_changed` | `cameraStatus()` | `setQueryData` (the message is the whole status) |
+| (CR30) `history_changed {s}` | `history(s)` | refetch when kept |
+| (CR30) `camera_fingerprint_pending` | `fingerprint()` | refetch |
+| (CR30) `publish_progress` | `publishActivity()`, `notifications()` | refetch through `revisionedLoad` |
+
+**Stay at their consumers** (a notice, a progress stream or the revision channel itself, not a kept answer; each keeps a
+one-line comment saying so): `onCaptureNotTaken` (a toast), `onPhoneOpenedSession` (the route follows the phone, MF),
+`onPhotoAdded` and `onWorkspaceEvents`' `photo_added` (the arrival toast; the new capture becomes active),
+`onWorkspaceEvents`' `publish_progress` (the open session's publish state: a `RevisionedRead` message, IA10),
+`onFileDrop` (a drag on the window), `onBringBack` and `onExportProgress` (an action's progress, IA10), the publish
+progress bar (IA10; its data keys are the bridge's), `onEditMenu`, `onSearchEvents`, `onOpenAiReview` (menus,
+navigation, the search window's own stream), `onSessionRev` / `onSessionRevision` / `onAnyRevision` (`changes.ts`, the
+revision channel the bridge and the workspace read).
+**QC4 Revisions inside the client.** A key whose answer carries `rev` (`sessionView`, `templateView`; the phone's
+`session`) never holds an older answer after a newer one: `keepNewer(key, answer)` keeps `answer` iff nothing is kept,
+the kept value or the answer has no `rev`, or `answer.rev ≥ kept.rev` (SY3 rule 1, IA8), and returns what is kept; the
+query function of such a key is `revisioned(key, load)`, which returns `keepNewer`'s result (so TanStack's own write of
+the function's result never lowers the revision); every other write to such a key goes through `keepNewer`. Lists
+without a revision of their own follow IA8 through `revisionedLoad` (QC3). The workspace's `RevisionedRead` stays the
+rule of when to read (signals, actions in flight, IA8 rules 2–4); its reads are `fetchQuery`s of the key (a read already
+in flight for the key, e.g. a hover's, is shared).
+**QC5 An action's shown result in the client.** For each subject with a lane (`session:<id>`, `form:<item>`; CR30
+`template:<id>`; CR31 the phone's session), the lane's owner writes `fold(stored, pending)` (IA2: `foldShown`,
+`predictForm`, the editor's and the phone's folds) to `shown(subject)` whenever the stored part or the pending list
+changes, while its view is mounted; every part that shows the subject reads `useShown(subject)`. With nothing pending
+the value written is the stored one (the same object). A refusal leaves the lane as IA5 (b) says, and the new fold rolls
+back only that action and its dependants. Ordering, ids, undo, settling and predictions stay in `lib/instant/` (IA1–IA12);
+the stored keys hold only stored answers (QC4).
+**QC6 Read ahead.** Hovering or focusing a session row on the Sessions page calls `prefetchSession(id)`: its
+`sessionView`, `templateView` and `drawings` are fetched into their keys unless the view is kept and `revisionOf(id)` is
+not higher than its `rev` (then nothing is read). The covers of each `sessionsPage` answer are loaded ahead (KS4). CR28's
+kept set answers these reads on the Mac.
+**QC7 A write's answer.** A write never takes a kept answer as its input (KS5). When it answers, what it changed is
+updated in the client: its answer is written with `setQueryData` when it has the key's shape (`saveSettings` →
+`settings()`; a decision's answer row → `form(item)`; a framing's row → `sessionView(s)` through `keepNewer`), else the
+keys it changed are invalidated with `refetchType: 'active'` (a `reload()` after a write becomes that). A template write
+(every command KV5 counts) also invalidates every kept `templateView(*)` with `refetchType: 'none'`, and the workspace
+reads a part whose key is invalidated when its session opens (template edits announce no session change).
+**QC8 The read guard (CR30·U4; the phone in CR31).** `cr30_read_guard.test.ts` classifies every exported function of
+`apps/desktop/src/services/*.ts` (CR31: and of `phone/api.ts`) in exactly one of READ, ON_DEMAND, ACTION, HELPER, EVENT,
+and refuses, in any `.ts`/`.tsx` file under `apps/desktop/src` outside `lib/query/`, `services/`, `test/` and
+`__tests__/` (the Mac's list: also outside `phone/`; the phone's list: only inside `phone/`, outside `phone/query.ts`),
+an import of a READ function (named, aliased, through a namespace import or an `import()`), or of
+`commands` from `services/bindings`, unless `(file, name)` is in `ALLOW` with a non-empty reason; an `ALLOW` entry whose
+import no longer exists fails too. The scanner is proven on planted sources in the same test (a guard ships with proof
+that it can fail).
+- **READ (the Mac):** `getForm`, `listDefinitions`, `getPreset`, `cameraStatus`, `cameraTakeBackAvailability`,
+  `cameraSupportGet`, `cameraFtpPasswordGet`, `cameraFtpAddress`, `cameraFingerprintPending`, `cameraHelperLog`,
+  `integrationKind`, `dimensionGuideGet`, `dimensionGuideFields`, `dimensionGuideDimensionUsage`, `dimensionGuideSetGet`,
+  `dimensionGuideShots`, `searchItems`, `listItemTypes`, `conversationsSettingsGet`, `conversationsList`,
+  `conversationsCounts`, `conversationsSessionBadges`, `conversationGet`, `conversationThread`, `conversationAttachable`,
+  `illustrationsList`, `illustrationPointsGet`, `illustratorExamples`, `illustratorSettingsGet`, `getHealth`,
+  `getAppPaths`, `historyGet`, `getRetentionDays`, `getSessionView`, `phonePairingsList`, `phoneServerStatus`,
+  `labelsStatus`, `labelsList`, `labelsSummary`, `stockLocations`, `stockDefaultGet`, `itemStockGet`, `researchSpending`,
+  `researchStatus`, `researchOverview`, `researchSecretsState`, `getRemote`, `publishPreview`, `publishPagePhotos`,
+  `publishActivity`, `notificationsList`, `getSettings`, `templateRulesList`, `templateRuleFields`, `templateRuleKeys`,
+  `sessionRow`, `listSessions`, `sessionsPage`, `activeSession`, `templateComparisonsList`, `getStorage`, `listStyles`,
+  `writerStatus`, `writerSettingsGet`, `getTemplateView`, `listTemplates`, `getTemplate`, `savedPages`, `sourceField`,
+  `researchMatches`, `lensResults`. **READ (the phone, CR31):** `session`, `sessionsPage`, `searchSessions`,
+  `searchItems`, `sessionFields`.
+- **ON_DEMAND** (an answer to a person's request that only the asking dialog shows, or one that must be fresh each time;
+  never kept): `sessionDeletePreview`, `sessionFilesMisplaced`, `nextSku`, `searchItemsShop`, `readShopValues`,
+  `labelsCheck`, `labelsPreview`, `writerPreview`, `cameraTestConnection`, `conversationsTest`, `illustrationRender`,
+  `illustrationReferenceRender`; the phone's `hello`, `searchShop`, `newItem`. Every other export is ACTION, HELPER or
+  EVENT (the implementer files each; the test enforces completeness).
+- **ALLOW (starting entry):** `features/compose/ComposeMode.tsx` `getTemplateView` — the incoming framing is read as the
+  input of a framing save (QC7: a write never takes a kept answer). Every other entry carries its reason.
+**QC9 The phone's client (CR31).** `phone/query.ts`, QC1's settings (`networkMode: 'always'`: the phone reaches the Mac
+over a Wi-Fi often without internet), its holder reset per page load and per test. (a) The phone's session view is
+`pk.session()` under QC4, read by `SessionSync` through the client on the socket's `session` messages (SY3); (b) a socket
+open (`sync.opened()`, SY3 rule 5) removes the kept view before its read, so a relaunched Mac's lower revisions are
+taken; (c) the phone's shown session (its pending fold, PL, IA) is written to `pk.shown()` (QC5); (d) reads continue
+while the phone reports offline; (e) the Sessions screen reads `pk.sessionsPage(n)`, shown at once and read again at
+each open; (f) searches per text, kept `SEARCH_GC_MS`; (g) `hello`, `searchShop` and `newItem` are never kept (a kept
+`newItem` would give two new items one SKU). The Mac answers these reads from its kept views (KV, CR28); nothing changes
+on the wire.
+**Invariant QC.** Every read of the window's data goes through one client per webview (the phone's page: its own), keyed
+by what changes its answer; an answer that carries a revision is never replaced by an older one; the change messages are
+listened to once per window and update every kept answer they affect, shown or not; an action's shown result is in the
+client while it is pending; nothing is written from a kept answer.
+
+### v16 notes on other contracts (2026-12-08, E14)
+- **IA8 (view cache).** "Up to eight sessions" becomes KS1's bound of 100 per kind (CR29); the reading rule (show the
+  remembered parts, read only when `revisionOf` holds a higher revision) is unchanged. The Mac's reads behind it are now
+  served from KV when fresh (CR28).
+- **SA2 (the phone's view cache).** Unchanged as a one-entry cache; `session_at` asks KV4 first (`view=kept`) and keeps
+  the served view in the entry. SA3's bounds are unchanged; KV4 never serves a `Phone` part with `holds_until`.
+- **DS2 (`master_plan_illustrator.md`, IC4).** "Up to 8 sessions" becomes KS1's bound (CR29); DS1, DS3–DS5 unchanged.
+  The orchestrator folds the line into `master_plan_illustrator.md` (this round does not edit it).
+- **DF2 (CR12).** Unchanged for a request that holds: the open returns once the target is stored; an overtaken request
+  now returns at once too (OW3), where it waited for the switch in progress only to be skipped.
+
+### v17 notes on other contracts (2026-12-08, E14 second and third amendments)
+- **IA8 (view cache; replaces the v16 note).** The view cache is the client's `sessionView` / `templateView` keys (KS1),
+  kept for the life of the window with no bound; the reading rule (show the kept parts, read only when `revisionOf`
+  holds a higher revision) is unchanged, and a part whose key was invalidated by a template write is read too (QC7). The
+  remembered rows are the `sessionRow` keys.
+- **DS2 (`master_plan_illustrator.md`, IC4; replaces the v16 note).** "Up to 8 sessions" becomes "kept for the life of
+  the window in the client (`drawings(s)`, KS1)"; DS1 (one read per open, shared by the open and the strip; the newest
+  read wins) and DS3 (drawings loaded ahead once per path) unchanged. The orchestrator folds the line into
+  `master_plan_illustrator.md` (this round does not edit it).
+- **ML4.** "CR29's `useKept`" reads "the window's query client" (`from=kept` when a screen's first data came from a key
+  the client kept, KS2). ML4 is otherwise unchanged (CR28 is not re-planned).
+- **IA2 / IA5.** Unchanged; QC5 adds only where the shown result is put (the client), not how it is made.
+- **SY3 (the phone).** Unchanged; QC9 (b) makes rule 5 (a socket open starts over) also forget the kept view's revision.
+- **MC-L3.7, MC-L1.6 (labels).** Unchanged rules; their reads go through the client (KS3, QC3).
+
+### DB — The app's database stays fast as it grows (v18, 2026-12-09; book 11 "The app's database stays fast as it grows", rules 1–5; changelog E15; CR32)
+**DB1 Every frequent question answered by an index (rule 1; CR32·U1).**
+(a) **The indexes** are §4.27's: 023 for tables a numbered migration made, the ensure step for a table an ensure step
+makes (on a fresh database those tables do not exist when the numbered migrations run). `ensure_view_indexes` is
+deleted with its call; its two indexes are in 023 (`IF NOT EXISTS`: a database that has them opens unchanged).
+(b) **`023_query_indexes.sql`** holds only `CREATE INDEX IF NOT EXISTS` lines; no table, column or row changes; 001–022
+are not edited.
+(c) **The claim's two forms.** `job_due(now, Some(k), excluded)`: when `k` is in `excluded` it answers `None` without a
+query (today's answer); else `SELECT id FROM jobs WHERE kind=?2 AND status='queued' AND next_attempt_at<=?1 ORDER BY
+next_attempt_at,id LIMIT 1`. `job_due(now, None, excluded)`: `SELECT id FROM jobs WHERE status='queued' AND
+next_attempt_at<=?1 AND kind NOT IN (SELECT value FROM json_each(?2)) ORDER BY next_attempt_at,id LIMIT 1`. Then, in the
+same transaction, the row becomes `running` and is read, as today. The job picked is today's for every input.
+(d) **What the check collects.** Roots: `crates/core/src`, `crates/infra/src`, `crates/integrations/src`,
+`crates/research/src`, `apps/desktop/src-tauri/src` (not `crates/research-tool`: a dev tool that reads an export, never
+the app's database; not `crates/illustrate`: no SQL; not `crates/testkit`: tests). Every string literal, in code and
+inside macro token streams (parsed with `syn`), whose text, trimmed, starts with `SELECT `, `INSERT `, `UPDATE `,
+`DELETE `, `WITH ` or `REPLACE ` (upper case, as the code writes SQL), except inside an item carrying `#[cfg(test)]`. A
+format string's `{NAME}` (a bare identifier) is replaced by the text of a `const NAME: &str = "…"` of the same file;
+`{{` / `}}` become braces; any other placeholder leaves the statement **unresolved**. A literal is split at `;` outside
+quotes; each non-empty part is one statement. A statement is identified by (its file relative to the repository root,
+its text). A statement unresolved or that SQLite refuses to prepare is **unexplained**: it passes only when
+`UNEXPLAINED` lists it with a reason; nothing is skipped silently.
+(e) **The database.** `SqliteStore::open` plus `psm_research::schema::ensure` in a TempDir, then seeded in one
+transaction with recursive CTEs to a year's size: `sessions` 3,000, `items` 3,000, `photos` 60,000, `jobs` 400,000
+(queued and running ≤ 1 %, the rest `done` / `failed` over the job kinds), every other `GROWING` table ≥ 1,000 rows; then
+`ANALYZE`; plans asked on a second connection. Every table of the schema is in exactly one list, with a reason:
+`GROWING` (grows with work; starting list: `jobs`, `photos`, `sessions`, `items`, `item_links`, `photo_links`,
+`compositions`, `raw_state`, `photo_places`, `photo_denials`, `attribute_values`, `publish_runs`, `publish_items`,
+`publish_item_stock`, `notifications`, `item_retention`, `archived_images`, `item_stock`, `item_remote_titles`,
+`camera_exposures`, `camera_deliveries`, `quick_pictures`, `held_framings`, `capture_events`, `saved_pages`,
+`conversations`, `conversation_messages`, `research_runs`, `research_steps`, `research_calls`, `research_call_costs`,
+`research_outbound`, `research_stage_outputs`, `research_feedback`, `writer_findings`, `illustration_drawings`,
+`illustrations`, `illustration_links`, `illustration_taps`, `session_template_rules`) or `SETTLED` (bounded: `settings`,
+the attribute schema and saved values, shooting templates and their rules, the dimension guides, `phone_pairings`,
+`conversation_sync`, `session_changes` (deleted at publish: bounded by the open sessions)). The implementer completes the
+lists (e.g. `conversation_outbox`) with a reason each.
+(f) **A finding.** For each explained statement, every row of `EXPLAIN QUERY PLAN`: a detail that starts with `SCAN `
+whose object, after the statement's aliases are resolved (`FROM` / `JOIN <table> [AS] <alias>`), is a `GROWING` table,
+whatever follows (`USING [COVERING] INDEX …` included: a full index walk reads every row) → kind `scan`; a detail that
+contains `AUTOMATIC` (any table) → kind `automatic`. A `SCAN` of a CTE, a subquery, `json_each` or a `SETTLED` table is
+no finding.
+(g) **Allowed on purpose.** `ALLOWED` entries carry a kind: `List` (a list shown on purpose; the screen named, e.g. the
+Sessions page's sessions), `Start` (runs once per start, or once ever behind a flag, e.g. `mark_previews_stale_once`),
+`Housekeeping` (DB4's size line and DB2's own walk, in the housekeeping thread), `Report` (a total over every row shown
+on purpose, e.g. the spending's Total). Nothing the app asks during work (an arrival, a render, a job claim, a screen's
+view, an action, a phone route) is allowed: it gets an index, or a rewrite where no index can serve it as written. Every
+`ALLOWED` and `UNEXPLAINED` entry matches exactly one collected statement (a stale entry fails).
+(h) **The report** (stdout): the counts of (§4.27's line), then each finding (file, kind, table, the detail), each allowed
+and unexplained statement with its reason.
+**Invariant DB1.** On a year-sized database, no statement the app's code holds reads a whole growing table or builds an
+automatic index, except the listed ones with their reasons; a new statement or table that breaks this turns the suite red.
+
+**DB2 Jobs kept only as long as they are useful (rule 2; CR32·U2).**
+(a) **Removable:** a `jobs` row with `status` `done` or `failed`, `updated_at < now − CLEAR_AFTER_MS` (two weeks; a row
+exactly two weeks old stays), and no keep rule of (c).
+(b) `queued` and `running` rows are never removed.
+(c) **Keep rules.** A session is **settled** when `published_at IS NOT NULL AND change_seq <= published_seq` (published
+and unchanged since; the Unassigned never is). **K1** a `render_export` row whose target `session:<id>` names an
+existing session that is not settled (looked up by `id = CAST(substr(target, 9) AS INTEGER)`, so the primary key
+answers). **K2** a `render_export` row whose id is the value of a setting `publish_export:<item>` (publishing reads it
+by id). **K3** a `publish_step` row whose target names a publish item at a step other than `done` and `cancelled`.
+**K4** the newest row (highest id) of its (kind, target) when the target is the `raw_path` of a photo of a session that
+is not settled.
+(d) **Small batches.** The walk goes by id: each acquisition (one transaction) examines the next `CLEAR_BATCH` (500) rows
+after the last examined id, whatever their status, deletes the removable ones among them, commits and releases the
+connection; `keep_going()` is asked before each next batch (`false` ends the walk); the walk ends after the highest id.
+`capture_events` is walked the same way after `jobs`; its removable rows are those with `received_at < now −
+CLEAR_AFTER_MS` (no reader needs an old hook row). The answer is `Cleared { jobs, capture_events, batches }`.
+(e) **Nothing else is cleared** (no `VACUUM`: the file keeps its size and SQLite reuses the freed pages).
+(f) **The hash question at an arrival** (`arrival_insert`): a `hash` job is queued for file F unless a photo of F has a
+`raw_hash` or a `hash` job of F is `queued` or `running`. No reader asks whether a job ever existed.
+(g) **`requeue_failed_jobs`** is unchanged and has no production caller. A failed row it could still find for a photo of
+an open session is that photo's newest of its kind (K4); a cleared one belonged to a settled session or was an older
+attempt, so nothing it would retry is lost.
+**Invariant DB2.** Every reader of a job row (by id, or by kind and target) reads a `queued` or `running` row, a row at
+most two weeks old, or a row K1–K4 keep; nothing the clearing removes is read again.
+
+**DB3 A retry does not add a row (rule 3; CR32·U2).** `new_render_job(raw, now)`, in one transaction: the newest
+`render_preview` row of `raw` whose status is `done` or `failed`, if any, becomes `status='running', error=NULL,
+updated_at=now` (other columns as they are) and its id is answered; otherwise a new `running` row is inserted as today.
+A `queued` row (a worker's order) and a `running` row (held by the job runner, or an attempt in flight) are never reused:
+the runner would mark a held row `done` while its render is still out. The answer travels as today
+(`RenderCompletion.tracking_job_id`; `finish_render_job`, `expire_renders`, `refused_renders`). `render_master`,
+`render_output` and `render_export` rows are unchanged (each belongs to one export run).
+**Invariant DB3.** A file's retried renders add no `render_preview` row once one of its attempts has finished.
+
+**DB4 SQLite kept in shape (rule 4; CR32·U3).**
+(a) **At open** (`open_with_default_shape`): after `journal_mode=WAL`, `synchronous=NORMAL`; after the migrations and
+the ensure steps, `PRAGMA analysis_limit=1000` and `PRAGMA optimize=0x10002` (SQLite's advice for a connection that
+lives long; the meaning of `0x10002` needs SQLite ≥ 3.46: the implementer reads `rusqlite::version_number()` once and
+stops and reports if it is older).
+(b) **The housekeeping thread** `db-housekeeping` (`housekeeping::start`), started by the App when `run_startup`, after
+`kept::start`: it looks every `HOUSEKEEPING_POLL` at its stop flag; its first pass runs once `ready()` answers `true`
+(the App passes `KeptViews::is_ready`, true once `kept.ready` was written) or `HOUSEKEEPING_READY_WAIT_MS` after its
+start by the clock, whichever is first; then a pass whenever `clock.now_ms()` reaches the previous pass's start +
+`HOUSEKEEPING_EVERY_MS`. Its passes ask `keep_going = !stop`; it ends when the stop flag is set; `App::shutdown` joins
+it.
+(c) **A pass** (`housekeeping::pass`): `db.size jobs=<n> photos=<n>` (`db_size`, before), `clear_finished(now,
+keep_going)`, `optimize()` (`PRAGMA optimize`), `db.cleared jobs=<n> capture_events=<n> ms=<n>` (`ms` = the clearing's
+time). A failing step writes `db.housekeeping_failed error=<text>` and ends the pass; the next one is a day later.
+**Invariant DB4.** The clearing never runs before the kept views are ready (or two minutes have passed), never on a
+screen's or a job runner's thread, and never holds the connection for more than one batch.
+
+**DB5 Measured (rule 5; CR32·U3).**
+(a) The lines of DB4 (c).
+(b) **A slow claim.** `timing::scope_slow(label, work_ms, f)` is `scope(label, f)` with a work threshold: a guard dropped
+inside it writes `store.slow` when its work ≥ `work_ms`, or its wait ≥ `STORE_SLOW_MS` (the wait threshold is
+unchanged: a claim queued behind a view build is not the claim's cost). The innermost `scope_slow` wins; outside any,
+work keeps `STORE_SLOW_MS`. `job_due`'s acquisition runs inside `scope_slow("job_claim", JOB_CLAIM_SLOW_MS, …)`. The
+line's format is ML1's.
+**Invariant DB5.** A job claim that works 5 ms or more leaves one `store.slow … scope=job_claim` line; every pass leaves a
+`db.size` and a `db.cleared` line (or `db.housekeeping_failed`).
+
+### v18 notes on other contracts (2026-12-09, E15)
+- **ML1.** Unchanged, except a scope may lower the work threshold (`scope_slow`, DB5 (b)); only `job_claim` does.
+- **KV2.** Unchanged; `KeptViews::is_ready()` reads the flag that `kept.ready` is written with (DB4 (b)).
+- **§3 Data.** CR32's indexes are the one numbered migration the book asks for (§3, CR32 bullet).
+- **`master_plan_research.md` (research tables) and `master_plan_illustrator.md` (its tables).** Each gains the
+  ensure-step indexes of §4.27; the orchestrator folds the lines (this round does not edit them).
+
+### PD — Published sessions are not drawn on their own (v19, 2026-12-09; book `08D` §18 rules 1–2; changelog E16; CR33)
+**PD1 The automatic trigger skips a published session (rule 1; CR33·U1).**
+(a) **Published** = the session's `published_at IS NOT NULL` (its last publish confirmed, whatever changed since; the only
+writer is the publish's completion, `crates/infra/src/sqlite/store.rs` `SET published_at=…`). `scan_session` reads it
+once per scan of the session (`session_published`: `StoreTx::session(id).published_at.is_some()`), after
+`session_guide` and before the redraws.
+(b) **Automatic** = what the scan does without a person's request: the `draw` run of a candidate (DI5.2) whatever
+brought the session into the scan (noted after an arrival or a change, a pending quiet timer, or the first turn of a
+service, which scans every session with an item: the start-up scan), and the `place` run `redraw_lines` queues for a
+changed spots line (GS.7 (b)). These are the only two automatic `queue_illustrate` callers (inventory: CR33 plan "What
+planning found"). For a published session: no candidate is queued; its quiet timers are dropped
+(`clear_timers(session_id, &[])`), so a timer started before the publish never fires; nothing is kept for later (a
+session that is published stays published).
+(c) `redraw_lines` gets `may_queue` = `illustrator.auto` **and** not published. Without it, a spots line with no answer
+is handled exactly as with `auto` off today (08D §5.2): no `place` run, no spots call, the view recomposed with that line
+unplaced (`needs_points`, "Show where …"), its lines snapshot written. It returns `withheld` = true when `auto` was on and
+only publishing stopped the run.
+(d) **A person's request is never stopped by PD1:** `illustration_draw`, `illustration_redraw`,
+`illustration_use_other`, `illustration_send_back`, `illustration_tap_piece` queue as today on a published session,
+and their runs deliver as today.
+(e) **The no-call paths run as today on a published session:** `mark_out_of_date` (a view whose source photo changed
+becomes `out_of_date` and, being automatic, is not redrawn: it waits for Redraw), `redraw_lines` without a run,
+`redraw_values`, and Place points.
+(f) **Logged once.** The first time in a service's life (`IllustratorLive.skipped_published`, in memory; an app run, or
+until a settings save rebuilds the service) that a scan of a published session finds at least one candidate, or
+`redraw_lines` returns `withheld`, one line `illustrator.skipped session=<id> reason=published` is written. Later scans of
+that session write nothing. `auto` off writes nothing (nothing is withheld for being published).
+**Invariant PD1.** No `illustrate` run is ever inserted for a session with `published_at` set except by one of (d)'s
+actions; the no-call redraws of (e) are unchanged.
+
+**PD2 A drawing's session change has its own kind (rule 2; CR33·U1).**
+(a) `put_illustration(conn, row, change)` writes, exactly when today's condition holds (the row's `webp_sha` is a new
+`Some` and the session's `published_at IS NOT NULL`), `change_seq+1` and one `session_changes` row whose kind is
+`drawing` for `DrawingChange::Delivered` and `drawing_redrawn` for `DrawingChange::Redrawn` (the constants of §4.28,
+bound as parameters), `raw_path` NULL, `at` = the row's `changed_at`. It never writes `app` any more.
+(b) **The write path decides the kind, never an inference:** the result unit of a run (`run.rs`: `draw`, `correct`,
+`place`, so Use other attempt and Draw on a drawn photo are new drawings too) passes `Delivered`; `store_redrawn` (the
+value, line and points redraws, no call) passes `Redrawn`; the four callers that never write a new WebP
+(`set_approved`, `illustration_remove`, `mark_out_of_date`, `illustration_use_other`'s approval clear) pass `Redrawn`,
+which writes nothing for them. The argument is required so a future WebP writer must choose (fail closed: no default).
+(c) Unpublished sessions: unchanged (no row, no `change_seq` change).
+(d) Existing rows are never rewritten: `app` rows written by earlier builds (the three sessions of 2026-12-09) keep
+saying "edited in the app" until their session is published again (book §18 last paragraph).
+**Invariant PD2.** A drawing written to a published session leaves exactly one row of kind `drawing` or
+`drawing_redrawn`, never `app`; `app` rows are written only by `record_change`'s app edits.
+
+**PD3 The reasons counted (rule 2; CR33·U1–U2).** `published_changes` adds, over the rows with `seq > published_seq`:
+`new_drawings` = `COUNT(*)` of kind `drawing`; `drawings_redrawn` = `EXISTS` of kind `drawing_redrawn`. `app_edits`
+reads only `app` rows (unchanged), so a drawing no longer sets it; `unrecorded` unchanged (any row past the publish is a
+recorded reason). Both reads are served by `session_changes_session (session_id, seq)`. `PublishedChangesResponse` carries
+both fields; `changeReasons` words them (§6 v19).
+**Invariant PD3.** A published session changed only by drawings shows only the drawing reasons; one changed by an
+earlier build's drawing `app` row still shows "edited in the app".
+
+### v19 notes on other contracts (2026-12-09, E16)
+- **`master_plan_illustrator.md` DI5.2** (trigger): "and the session is not published (PD1)" joins the conditions of
+  the `draw` run; the scan of a published session drops its quiet timers. **DI5.6:** "with `auto` the new photo follows
+  DI5.2" — so not for a published session (it stays `out_of_date` until Redraw). **GS.7 (b):** the `place` run needs
+  `auto` and an unpublished session. **PB.6:** the kind is `drawing` / `drawing_redrawn` (PD2), not `app`. **§4.8:** the
+  line `illustrator.skipped session=<id> reason=published`. The orchestrator folds these lines (this round does not edit
+  that file).
+- **A10 (book `07` "Dirty"; guide 01's Session row).** Two more reasons beside new photos, Capture One edits and app
+  edits; "Keep as published" and the republish are unchanged (they remove rows by `seq`, whatever the kind).
+- **DB1 (CR32's plan check).** `session_changes` stays `SETTLED`; PD3's two reads use its existing index. Nothing is
+  added to the check's lists.
+
+### LC — Lengths are decimal fields in centimetres; extensions are a list (v20, 2026-12-09; book `08D` §19 rules 1–5; changelog E17; CR34)
+Book §19 decides what the owner sees; this section fixes what fails silently: the list's canonical form and comparison,
+what counts as a guide length, the field change's snapshot rewrite, the parts question and placement, and when a count
+change asks again.
+
+**LC1 The `decimal_list` core type (rule 3; CR34·U1).**
+(a) `CoreType::DecimalList`, stored as `"decimal_list"` in `attribute_definitions.core_type` (free text). It is a form
+field of the group the type map gives today (Details). Nothing else about existing types changes.
+(b) **Type map.** `list.number_decimal` → `DecimalList`, `writable` = the access rule every writable type uses today.
+`list.number_integer`, `list.dimension` and every other `list.*` not mapped today stay `Reference` (read-only).
+(c) **Validations.** `core_definition` gives `list.number_decimal` `{"min": canonical_decimal(min), "max":
+canonical_decimal(max)}`, each key present only when the shop has it (the shop's `"0.0"` → `"0"`). `number_decimal`
+keeps `{}` (a minimum on single decimals is not part of E17).
+(d) **From the shop** (`from_platform_string`): the string is parsed as JSON. An array → each element: a JSON string kept
+as it is, a JSON number → its decimal text (`25.5` → `"25.5"`, `30` → `"30"`), anything else makes the whole value
+`{"verbatim": s}`; not an array → `{"verbatim": s}`. The result then goes through `canonicalize` like every value.
+(e) **Canonical form** (`canonicalize(DecimalList, definition, raw)`): `raw` must be a JSON array of JSON strings; each
+string must be a decimal (`canonical_decimal` accepts it: digits, one optional dot, an optional leading minus; no comma,
+no exponent); each entry becomes `canonical_decimal(entry)`; order and duplicates are kept. `[]` → `[]` (stored as an
+empty value: `is_empty_json` is true, so it is "no value"). Bounds: an entry below `min` or above `max` (inclusive,
+compared as decimals) makes the value `Invalid`. Not an array, an entry that is a JSON number, or an entry that is not a
+decimal → `Invalid`. An invalid value is stored verbatim with `valid` false (MC-9, as every type).
+(f) **To the shop** (`to_platform_string`): `canonical.to_string()`, a JSON array of decimal strings (`["25","25"]`).
+(g) **Comparison.** `sameness` and `write_set` compare canonical forms: the shop's `["50.0","50.0"]` and the local
+`["50","50"]` are the same value (no write). A list differs from another when the canonical arrays differ (order and
+count count).
+(h) **Clearing** follows tags: emptying the field clears the local value (the form's existing rule); with no local value
+`write_set` sends nothing for the key and the shop keeps its list (M20: never clear a key without a local value).
+(i) **No defaults.** `takes_no_default` includes `DecimalList`: no template default value, no saved value
+(`saved_value_add` refuses with `InvalidValue`), no preset in the form.
+(j) **Exhaustive matches.** Every exhaustive `match` on `CoreType` gets a deliberate `DecimalList` arm; where a
+wildcard `_` already covers it, the implementer checks that the wildcard's behaviour is what LC names, and adds an arm
+where it is not.
+(k) **Never filled by AI** (rule 3): research's `map_output` fails it with `research does not fill this kind of field`;
+the search window and research's fill picker never offer it (LC8 (g)).
+**Invariant LC1.** A shop list read, stored and published back unchanged is never written (canonical forms equal); a
+list is never sent when the local value is absent.
+
+**LC2 Conditions on a list (rule 3; CR34·U1).**
+(a) `fits(DecimalList, t)` is true for `any_of` and the six number tests (`is`, `at_least`, `at_most`, `between`,
+`greater_than`, `less_than`) and false for every other test.
+(b) `holds` on a list: a number test holds when **any** entry passes it (each entry tested with today's per-number rule);
+`any_of` holds when any entry equals any of the condition's values **as numbers** (`50` = `50.0`); an empty list or no
+value passes none.
+(c) The template-rule validation treats `decimal_list` as a number kind without a unit (as `decimal` is); TS
+`NUMBER_KINDS` gains `'decimal_list'` (so `testsOf` offers the number tests and `any_of`).
+**Invariant LC2.** A condition on a list is true exactly when one entry satisfies it.
+
+**LC3 Which fields are guide lengths (rules 1–2; CR34·U2).**
+(a) **Eligible fields** of a guide (`fields()`, every add path and the field change) = `dimension` fields with
+`unit_lengths_dmm` (as today) **plus** every `decimal` and `decimal_list` field. `EligibleDimensionField` carries the
+`core_type`.
+(b) **A guide length** = a `decimal` or `decimal_list` field whose key is the `attribute_key` of a dimension of **any**
+guide: any item type, the Original (`dimension_guide_dimensions`) or a set's own dimension
+(`dimension_guide_set_dimensions`). One read, `guide_length_keys()`, a `UNION` of the two tables joined to
+`attribute_definitions` on `core_type IN ('decimal','decimal_list')`.
+(c) **The mark.** `form_get` sets `definition.validations["length_cm"] = true` on each guide length's definition in the
+form it returns (never stored; a Dimension field is never marked). This one seam feeds the form's `cm` (LC8 (d)–(e)),
+research's field class and descriptor (LC9) and the writer (LC9 (e)), which read the form's definitions.
+**Invariant LC3.** A decimal field no guide uses stays an ordinary number everywhere.
+
+**LC4 Changing a dimension's field (rule 2; CR34·U2).**
+(a) `dimension_field(id, key)` (Original) and `set_dimension_field(set_id, id, key)` (a set's own dimension) change the
+dimension's `attribute_key` only.
+(b) **Kept:** the dimension's id, position, hint, required flag and every line keyed by its id: the Original's lines, set
+lines and set changes (all key by the dimension id, never its field).
+(c) **The label:** when the stored label equals the old field's label (or is `None`), it becomes `None` (the row then
+shows the new field's name); any other label is kept.
+(d) **Refusals** (nothing changes): the key is already another dimension's of the same guide (the Original's, or for a
+set, the effective guide's) → `InvalidValue("duplicate dimension <key>")`; the key is not eligible (LC3 (a)) →
+`NotADimensionField(<key>)`; the same key → Ok, no change.
+(e) **No redraw by itself.** In the same store transaction, every `illustrations` row whose view has a line of this
+dimension (`view_id` in the guide's views with such a line, for every set; read through `illustrations_view`) has its
+`values_snapshot` rewritten: the old key's entry removed, and an entry for the new key = `lengths::snapshot_value` of the
+item's current value of the new field (no entry when it has none). Nothing else of the row changes (`webp_sha`, `state`,
+`approved`, `geometry`, `human_points`, `changed_at`), no `session_changes` row and no `change_seq` change are written,
+and nothing is queued. So the next scan's `redraw_values` finds shown = stored and leaves the drawing as it is; the next
+change of the new field's value redraws it (DI5.7) with the new number.
+**Invariant LC4.** A field change alone never changes a delivered drawing, its approval, or a published session's
+reasons.
+
+**LC5 The number on a line (rule 1; CR34·U2).**
+(a) **Snapshot shapes** (`snapshot_value`): a Dimension field `{value, unit}` (as today); a `decimal` its canonical
+string; a `decimal_list` its canonical array when it has at least one entry (`[]` → no entry).
+(b) `values_now` keeps these shapes for the dimension keys of the view.
+(c) **Label.** A decimal is centimetres: `cm_label(value × 100 tenths-of-mm per cm, …)` gives "120 cm", "45.5 cm" (08D
+§5.4: one decimal, a trailing `.0` dropped); `label_for` never answers "unknown unit" for it and never reads the
+field's unit lengths.
+(d) A non-parts line of a list dimension (an existing line kept by LC6 (b)) shows the **sum** of the entries; a parts
+line of a single-decimal field draws one segment (its one entry).
+**Invariant LC5.** No guide length is drawn in another unit or with a unit looked up.
+
+**LC6 The repeated-parts line (rule 4; CR34·U3).**
+(a) **Spec.** `{"rule":"parts","part":<name>,"total":<bool>,"side":…,"row":…,"direction":"straight","flip":false}`.
+Validation: `part` trimmed, not empty (`a part needs a name`), at most 40 characters (`a part name is at most 40
+characters`); `direction` must be `straight` (`repeated parts are straight`).
+(b) **Which dimensions.** `parts` only on a `decimal_list` dimension (`repeated parts need a list field`); a
+`decimal_list` dimension's new line or changed spec must be `parts` (`a list field is drawn as repeated parts`). Lines
+that exist are never rewritten. `line_add` of a list dimension makes `parts` with `part` = its shown name lower-cased,
+one trailing `s` dropped ("Extensions" → `extension`), `total` false, side top, the next free row on top.
+(c) **Entries.** `m` = the entries of the item's list (LC5 (a)); `m` = 0 → the line is not drawn and the view does not
+wait for it (no question, not "needs points").
+(d) **The question** (one spots call per drawing, MC-DI4): when some parts line of the drawing has `m ≥ 1` and some part
+has no human points, the input text gains one line per such line, `Parts: <part> — along the <side>, <order>` (`<order>`
+= `left to right` for top/bottom, `top to bottom` for left/right), after the spots names; the instruction gains one
+sentence (§6 v20). The count is **not** sent (the answer is an independent check). The schema `spots_schema()` becomes
+`{points: [...as today], parts: [{name, side, found: [{start_x, start_y, end_x, end_y}]}]}`, strict, every property
+required. A call is made when there are spots names **or** parts questions. The committed unit stores `{"answers":
+<points>, "parts": <parts>}`; a unit without `parts` (earlier runs, the fakes' recorded answers) reads as no parts found.
+(e) **Accepting.** Each found part's two points pass the existing point acceptance (inside the drawing with the 0.02
+tolerance); a part with a rejected point is dropped. The kept parts are sorted by their start along the side's axis (x
+for top/bottom, y for left/right); a part whose end is before its start on that axis has its ends swapped.
+(f) **Placement** (`place_parts`): with human points for **every** part 1..m → placed from them (each part `i` from its
+human key); otherwise with model parts: found `n` = m → placed, part `i` from the `i`th sorted part unless part `i` has
+human points (humans win per part); `n` ≠ m → `Count{found: n, wanted: m}`; none found or the call could not run →
+`NotFound`; no outline → `NoOutline`. Each part's segment lies on the line's side at its row (the engine's offset rule
+for a straight line), from the part's start to its end projected on the side's axis.
+(g) **Drawing.** Every segment of a line is one `DrawnLine` with `group` = the line id (text) and its entry's label;
+`stacked_rows` treats a group as one line (its segments share a row and never push each other). With `total` on, one more
+`DrawnLine` with `total` true, label = `cm_label` of the sum of the entries, from the first segment's start to the last
+segment's end, on the group's row + 1.
+(h) **Geometry.** A parts line's entry in the drawing's geometry: `{"line_id", "rule": "parts", "parts": [{"a", "b",
+"origin"}...], "model_parts": [{"start", "end"}...] | null}`; unplaced: `"unplaced": "parts_count:<n>:<m>"` or
+`"parts_not_found"` (or the existing no-outline value).
+(i) **The card.** A drawing with a parts line in `Count` → `needs_points`, reason `Found <n> <plural(part, n)>, the field
+has <m>`; in `NotFound` → `needs_points`, reason `Show where each <part> starts and ends`. Other lines are drawn as
+today; a view's first unplaced line (in line order) gives the reason, as today.
+(j) **Plural** (`plural(part, n)`): `n` = 1 → the part as it is; otherwise: ends in `s`, `x`, `z`, `ch`, `sh` → + `es`;
+a consonant + `y` → `y` → `ies`; ends in `fe` → `ves`; ends in `f` → `ves`; else + `s`.
+**Invariant LC6.** A count mismatch never draws a guessed part; every segment's number comes from the field (HD1).
+
+**LC7 Points, redraws and the strip (rule 4; CR34·U3–U4).**
+(a) **Human points per part**, key `"<line_id>:<i>"` (1-based); a non-parts line keeps the key `"<line_id>"`. Set and
+reset take `part: Option<u32>` (`None` for a non-parts line; `Some(i)` with `i` in 1..=m, else `InvalidValue`).
+Humans are never removed by a redraw (HD3); stale part keys (i > m) are ignored, not deleted.
+(b) **Place points** lists a parts line once per part, `part` = `i`, name `<Part> <i>` (the part name with its first letter
+upper-cased), its ends as `a` (start) and `b` (end), origin as the geometry says.
+(c) **Value changes** (`redraw_values`): when only the entries' values changed (same `m`) → recompose with the stored
+parts, no call. When `m` changed → the stored `model_parts` of that line are dropped (set to null) and, if `may_queue`
+(CR33's: `auto` **and** not published), one `place` run is queued (the spots call with the parts question); otherwise the
+view is recomposed with the line unplaced (`NotFound`, unless humans cover every part) and `withheld` = true when `auto`
+was on and only publishing stopped it (PD1 (c), (f): the log line). `scan_session` passes its `may_queue`.
+(d) A `place` run's delivery follows DI2.7 (human > model) and PD2 (`Delivered`).
+(e) **The strip's caption** (`IllustrationCard.captions`): one text per parts line of the view whose list has entries,
+`<dimension name>: <cm_label(e1)>, <cm_label(e2)>, …` in entry order; none otherwise.
+**Invariant LC7.** A changed count never keeps a model part from the old count; a value-only change never calls the model.
+
+**LC8 Screens (rules 1–4; CR34·U2, U4, U5).**
+(a) **Settings → Dimensions:** the "Add dimension" picker offers every eligible field (LC3 (a)); each dimension row has a
+"Field" select (`aria-label` `Field of <name>`) listing its current field and every eligible field not used by another
+dimension of that guide; choosing one calls the field change (LC4).
+(b) **The line editor** of a list dimension offers the one rule "Repeated parts" with "Part name", "Side", "Show the
+total" (no direction, no flip); the preview draws three segments (and a total). Summary `Repeated parts · <part> ·
+<side> · row <r+1>` + ` · total` when on.
+(c) **Place points** lists the parts by name; a part's handles are `<Part> <i> · start` and `<Part> <i> · end`; Done
+saves the moved part only (`illustrationPointsSet(id, line_id, i, a, b)`).
+(d) **The form's list editor** (`DecimalListInput`): one box per entry, in order (`<label> entry <i>`), "Add" at the end
+(`Add an entry to <label>`), a remove button per entry (`Remove entry <i> of <label>`); a comma typed is read as a dot;
+an entry below `min` / above `max` shows `At least <min>` / `At most <max>` and is not written; `cm` beside each box when
+`length_cm`; removing the last entry clears the field (as `TagsInput` does).
+(e) `DecimalInput` shows `cm` after the box when `length_cm`.
+(f) `takesPresets` and Customize's `NO_DEFAULT` exclude `decimal_list`.
+(g) The search window's `NOT_FILLABLE` and research's fill picker (`researchFillable`) exclude `decimal_list`; the
+writer's field list keeps it.
+(h) The rule editor's `NUMBER_KINDS` includes `decimal_list` (LC2 (c)).
+(i) **The phone:** `kind_of(DecimalList)` = `"decimal_list"`; StartStep shows one decimal box per entry with Add and
+remove, comma read as a dot, and sends the array (canonical text entries) or `null` when no entry is left.
+
+**LC9 Research and the writer (rules 3, 5; CR34·U6).**
+(a) `field_class`: a guide length (`definition.is_length_cm()`) of kind `decimal` is `Measured`; a `decimal_list` is never
+offered (LC1 (k)).
+(b) **Request.** Its descriptor gains `"length_cm": true` (only for guide lengths, so other fields' descriptors are
+byte-for-byte as before); its value schema is the measurement object (`value` number or string, `unit` in `mm`, `cm`,
+`m`, `in`), as a Dimension's is.
+(c) **Answer.** `map_output` for a guide length takes only a measurement and converts it to cm by MC-A2's factors in
+tenths of a centimetre, half-even, then `canonical_decimal` (47 in → `"119.4"`, 1.2 m → `"120"`, 455 mm → `"45.5"`); a
+bare number or another unit fails (`expected a measurement`, as a Dimension's does).
+(d) A `decimal_list` always fails (`research does not fill this kind of field`).
+(e) **The writer's facts:** a guide length's value is written with `cm` (`120 cm`); a guide-length list its entries
+joined `, `, each with `cm` (`50 cm, 50 cm`); any other list its entries joined `, ` (`1, 2`). The label is the field's.
+**Invariant LC9.** A length is never stored as found in another unit; the writer never states a guide length without
+`cm`.
+
+### v20 notes on other contracts (2026-12-09, E17)
+- **`master_plan_illustrator.md` DI1** (the guide): eligible fields per LC3 (a); a dimension's field may be changed
+  (LC4); the rule `parts` joins `extent`, `gap`, `spots` (LC6 (a)–(b)). **DI2** (placement and geometry): LC6 (f)–(h);
+  human points key per part (LC7 (a)). **DI4** (spots): the parts question in the same call (LC6 (d)–(e)). **GS** (guide
+  screens): LC8 (a)–(b). **PP** (Place points): LC7 (b), LC8 (c). **DI5.7** (value redraw): LC7 (c). The orchestrator
+  folds these lines (this round does not edit that file).
+- **Evidence.** The shop's `list.number_decimal` shapes (value and validation, the read of 2026-12-09) belong in
+  `docs/intention/evidence/`; the orchestrator folds them.
+- **CR11's NC / CR19's number conditions.** Unchanged for every existing kind; LC2 adds the list.
+- **PD (CR33).** LC7 (c)'s run is automatic and passes `may_queue`; PD1's invariant holds.
+- **DB1 (CR32's plan check).** LC3 (b) and LC4 (e)'s statements read `SETTLED` tables or use existing indexes
+  (`illustrations_view`; `attribute_values`' key). Nothing is added to the check's lists.
+
+### ES — The exported drawing's shape (v21, 2026-12-09; book `08D` §20 rules 1–5; changelog E18; CR35)
+Book §20 decides what the owner sees; this section fixes what fails silently: the frame's arithmetic, where the shape a
+drawing was composed with is recorded, how a change is noticed, and which drawings a change may recompose.
+
+**ES1 The frame (rules 1–2; CR35·U1).**
+(a) `ComposeOptions.frame` (`Frame::AsDrawn` by default, so the engine's CLI and its other callers compose exactly as
+today; HD7: the engine knows ratios, never the setting). `AsDrawn` is today's `compose`, unchanged.
+(b) **The frame's size** for `Ratio { width: w, height: h }` at `max_edge` E: `w ≥ h` → (E, round(E·h/w)); `w < h` →
+(round(E·w/h), E); `round` = `f64::round` (half away from zero), at least 1. At E = 1600: 1:1 → 1600 × 1600, 4:5 →
+1280 × 1600, 2:3 → 1067 × 1600, 3:4 → 1200 × 1600, 4:3 → 1600 × 1200, 3:2 → 1600 × 1067.
+(c) **The fit.** The canvas is today's (drawing + `canvas_margin` on every side: w_c × h_c). With (F_w, F_h) the frame's
+size, `s = min(F_w / w_c, F_h / h_c)` and the fitted long edge `L = floor(max(w_c, h_c) · s + 1e-9)` (at least 1). The
+composition is made **exactly as `AsDrawn` makes it with `max_edge = L`** (resize, palette snap, line layer at the same
+scale, labels and halo; size i_w × i_h, each ≤ the frame's side) and placed at (`(F_w − i_w) / 2`, `(F_h − i_h) / 2`),
+integer division, on a fully transparent F_w × F_h image. Nothing is cropped; the piece, its lines and its numbers move
+together (one image), so no label leaves its line; their size relative to the piece is today's.
+**Invariant ES1.** A framed output is a transparent frame of exactly the frame's size holding the As drawn composition
+at the fitted edge, centred, pixel for pixel.
+
+**ES2 The setting (rule 1; CR35·U1).**
+(a) `illustrator.export.shape`, one of `1:1` (shipped default), `4:5`, `2:3`, `3:4`, `4:3`, `3:2`, `as_drawn`; read live
+through `illustrator_settings()` like every illustrator field (book §5.2); the slot stays in the no-rebuild list.
+(b) `ExportShape::frame`: `1:1` → `Ratio{1,1}`, `4:5` → `Ratio{4,5}`, `2:3` → `Ratio{2,3}`, `3:4` → `Ratio{3,4}`, `4:3` →
+`Ratio{4,3}`, `3:2` → `Ratio{3,2}`, `as_drawn` → `AsDrawn`. The long edge stays 1600.
+(c) **Validation** (`IllustratorSettings::validate`): `export`, when present, must be an object (`export must be an
+object`); `export.shape`, when present, must be one of the seven names (`export.shape must be one of 1:1, 4:5, 2:3, 3:4,
+4:3, 3:2, as_drawn`).
+(d) **Tolerant read** (`from_slot`): `export` is read per field like `style`; a damaged `export.shape` reads as `1:1` and
+every other saved field is kept. No `DEFAULTS_VERSION` change and no `migrate_patch` change: a slot without `export`
+reads `1:1`, which is the intended upgrade (ES4 recomposes the unpublished drawings once).
+(e) **Settings → Illustrator** gets the row "Exported shape" after "Numbers" (§6 v21): a select of the seven choices; a
+choice saves `{ "export": { "shape": <name> } }` through `illustrator_settings_save`; the select shows what the answer
+holds; a refusal is shown and put back as the other fields' are.
+
+**ES3 Every composition of a delivered drawing (rules 1, 3, 4, 5; CR35·U1).**
+(a) `place::webp` and `place::compose_view` take the frame / shape as a **required** argument: no default in the research
+crate, so a new composer must choose.
+(b) The two composers of a delivered WebP read `illustrator_settings().export.shape` at compose time and pass it: the
+run's result (`run.rs`; every run kind: Draw, Redraw, Send back, tap the piece, Use other attempt, a line change's `place`
+run, a count change's `place` run) and `recomposed` (value redraws, line redraws, Place points, ES4).
+(c) **The record.** `illustrations.export_shape` holds the shape the stored WebP was composed with. Every write of a
+composed WebP writes it **in the same transaction** (`place::store_export_shape`: the run's result beside
+`store_lines_snapshot`, and `store_redrawn`). A row written before CR35 reads `as_drawn` (the column default), which is
+true: every earlier drawing was composed as drawn. A row without a WebP keeps whatever it has (it is never compared).
+(d) **Not exports, never framed** (rule 5): `illustration_render` (KG.2's highlight render, for the tape later) and
+`reference_render` (the guide's reference in Settings → Dimensions) pass `Frame::AsDrawn`. Keep as guide stores the
+cleared drawing as today (no composition).
+(e) **Published sessions** get the current shape at their next composition for another reason (a value change, Place
+points, a person's Draw / Redraw / Send back, a line change), written with PD2's kinds as today (`drawing_redrawn`,
+`drawing`). Nothing else of PD changes.
+**Invariant ES3.** The stored `export_shape` always names the shape of the stored WebP; only the two renders compose as
+drawn regardless of the setting.
+
+**ES4 A change recomposes unpublished sessions without a call (rule 4; CR35·U2).**
+(a) **Noticing.** The slot never rebuilds the service, so each `illustrator_scan` reads the shape once; when it differs
+from `IllustratorLive.shape_seen` (`None` on a service's first turn), every session with an item joins this turn's scan
+(the first turn's query), and `shape_seen` is set. When `shape_seen` was `Some`, one line `illustrator.shape_changed
+shape=<new>`.
+(b) **Which drawings.** In `scan_session`, after `redraw_values`, when the session is **not published** (PD1 (a)) and has
+**no publish under way** (`publish_under_way`: its `latest_publish` exists and its step is `held`, `prepare`, `upload`,
+`update` or `describe`), `redraw_shape` recomposes each illustration of the session that has a WebP, a state `to_check`,
+`needs_check` or `needs_points`, a view in the session's effective guide, a drawing row, lines equal to its lines
+snapshot (GS.7: a differing one waits for its `place` run), no queued or running run of its photo (that run composes in
+the current shape), and a recorded shape (ES3 (c)) different from the setting. It runs whatever `illustrator.auto` says
+(it makes no call, like the value redraws).
+(c) **The recompose** places nothing again: the stored geometry (`placements_from_geometry`), the values of now,
+`recomposed`, `store_redrawn(…, "shape")`. No call, no run, no spots question; `approved` and `human_points` kept; state
+and reason as the compose gives (the same inputs as the last compose, so the same).
+(d) **Unpublished sessions record nothing**: `put_illustration` writes no `session_changes` row and no `change_seq` for a
+session with `published_at` NULL (PD2 (c)).
+(e) **Idempotent**: a drawing whose recorded shape equals the setting is never recomposed; a later turn, a relaunch or a
+rebuilt service with the same setting recomposes nothing.
+(f) **A drawing that cannot be recomposed** (its drawing file missing or unreadable, or the compose fails) is skipped with
+`illustrator.reshape_skipped illustration=<id> error=<e>` (warn); the next drawings and the rest of the session's scan
+(the candidates) go on. It is tried again at the next scan of the session.
+(g) **Never a published session** (rule 4): `redraw_shape` is not called for it, so the setting alone never writes its
+WebP, a `session_changes` row or "Changed after publishing".
+(h) **Not recomposed:** `out_of_date` (it would read as current), `failed`, `removed` and `drawing` rows; their next
+drawing composes in the current shape (ES3 (b)).
+**Invariant ES4.** After a turn that saw the setting, every `to_check` / `needs_check` / `needs_points` drawing of an
+unpublished session with no publish under way, whose lines and photo are settled, has the setting's shape; no published
+session's WebP or `session_changes` changed because of the setting.
+
+**ES5 The card and the large view show the frame (rule 3; CR35·U2).**
+(a) The transparency pattern (`checker`) is drawn on the drawing image's own box, never on its container: the card's
+image `<name> drawing` and the large view's image `<name> drawing, large` carry `checker`; `.dimension-card-open` and
+`.dimension-stage-body` (drawing shown) do not.
+(b) CSS: `.dimension-card-open` centres its image (flex, `align-items` / `justify-content: center`), keeps
+`aspect-ratio: 1` and a plain background; `.dimension-card-image` is `max-width: 100%; max-height: 100%; width: auto;
+height: auto` (the image keeps its own ratio, so the pattern outlines exactly the exported frame); the large view's image
+already sizes by its ratio (`max-width` / `max-height: 100%`).
+(c) Unchanged: the faded look of `out_of_date` and `drawing` cards, Place points (it shows the drawing, not the export)
+and the Keep as guide dialog.
+
+### v21 notes on other contracts (2026-12-09, E18)
+- **`master_plan_illustrator.md` §4.1** (`compose.rs`): `ComposeOptions` gains `frame` (ES1). **§4.5** (settings slot):
+  `export.shape` (ES2). **DI5.7** (value redraw) and **GS.7** (line redraw): they compose in the current shape and record
+  it (ES3). **§8 "Output size"**: the long edge stays 1600 px; the short edge follows the frame. The orchestrator folds
+  these lines (this round does not edit that file).
+- **PD (CR33).** ES4 is a no-call path like PD1 (e)'s; it never runs for a published session, so PD1's invariant and
+  PD2's kinds are unchanged; a published session's later composition writes `drawing_redrawn` / `drawing` as today.
+- **LC (CR34).** `drawn_view` and the parts segments are composed inside the frame like any line (ES1 (c)); LC7 (c)'s
+  count-change path keeps its `place` run; a value-only change composes in the current shape.
+- **DB1 (CR32's plan check).** `export_shape`'s read and write key by `(session_id, view_id)` (the table's unique index),
+  as `lines_snapshot`'s do; `publish_under_way` uses the existing `latest_publish`. Nothing is added to the check's
+  lists.
+
+### LA — Lines across what they measure, extension lines at the piece, sum lines (v22, 2026-12-09; book `08D` §21 rules 1–4; changelog E19; CR36)
+Book §21 decides what the owner sees; this section fixes what fails silently: where an extension line starts, where an
+Across gap sits, what is stored and what an absent key means, a sum line's identity, value and redraws, and the
+once-only switch with its recompose.
+
+**LA1 Extension lines stop at the piece (rule 1; CR36·U1).**
+(a) **The start.** For each end p of a placed Outside line with its point u on the dimension line (today's extension
+`(p, u)`), with `len = |u − p|` and `dir = (u − p) / len`: sample s = 0, 1, …, floor(len); a sample is the pixel
+(round(p.x + s·dir.x), round(p.y + s·dir.y)) of the drawing's mask (`round` half away from zero; outside the mask counts
+as transparent). With s* the largest sample that is opaque, the extension starts at `p + dir·(s* + g)`; with no opaque
+sample, at `p + dir·g`. When `s* + g ≥ len` the end has no extension line.
+(b) So an end outside the outline starts at end + gap, and an end inside starts at the last piece pixel on its way out
+plus the gap: nothing is drawn across the piece between the end and the line.
+(c) **The gap** `g = EXTENSION_GAP · metrics.tick` = 0.25 tick = 0.0025 × the drawing's longer side: today's start offset,
+so an end already outside draws exactly as today. No setting.
+(d) The measured ends, the dimension line, its ticks and its label are unchanged (`drawn_layout(…).line`, `.label_at`,
+`.label_deg` = `layout`'s): only where the extension lines begin moves.
+(e) With no mask (`mask: None`) the start is `p + dir·g` (today's); the app's composition always passes the drawing's
+mask (`Mask::from_alpha`, alpha > 0, the same pixels the outline is taken from).
+(f) The extension's outer end is unchanged: `u + dir·0.4·tick`.
+**Invariant LA1.** No extension line of a composed drawing starts on or crosses an opaque pixel of the drawing between
+its measured end and its dimension line.
+
+**LA2 Outside and Across (rule 2; CR36·U1, U2).**
+(a) **Values and defaults.** A line is `outside` (today's: beside the outline at its side and row, with extension lines)
+or `across` (on what it measures). Absent, a gap line is Across and every other rule Outside; `across_height` absent is
+0.5.
+(b) **The stored shape.** In the spec JSON: `"placement": "outside" | "across"`, `"across_height": <number>` (a share of
+the opening, measured up from the floor); both written only when they differ from the default (`skip_serializing_if`), so
+every stored spec reads and writes byte-equal to today, every stored gap line reads Across with **no write**, and every
+lines snapshot (GS.7) stays equal at the update.
+(c) **`trimmed()`** drops a `placement` equal to the rule's default, an `across_height` of 0.5, an `across_height` on a
+line that is not a gap Across, and both keys on a parts line.
+(d) **An Across gap whose ends were found by the rule** (`Origin::Rule`; the measured ends at row y_g = a.y): x_m =
+round((a.x + b.x) / 2); scanning up from y_g − 1 at x_m, the first opaque pixel's row + 1 is the **underside** (none:
+the outline's top y0); the **floor** is the outline's bottom y1; the line's row is y = round(floor − h·(floor −
+underside)), h = `across_height`; scanning left from x_m on row y, the first opaque pixel + 1 is the left end, scanning
+right the first opaque pixel − 1 the right end. The line is drawn between them, its number on it with its halo.
+(e) **Fallback:** when (x_m, y_g) or (x_m, y) is opaque, or no opaque pixel lies on a side of row y, the line is drawn
+between the measured ends (`a`, `b`).
+(f) **Any other Across line** (spots, or a gap placed by hand: `Origin::Human`) is drawn between its ends. An Across line
+has no extension lines; its label sits at the line's middle, its angle and slash ticks as today, the line split around
+the number as today.
+(g) **An Across line takes no row:** `stacked_rows` returns its row unchanged and occupies nothing; `canvas_margin`,
+the service's place rule (`LinePlaceTaken`) and `next_free_row` ignore it.
+(h) **Validation:** extent and parts lines are always Outside (`extent and repeated parts lines are drawn outside`);
+`across_height` must satisfy 0 < h < 1 (`the height in the opening must be between 0 and 1`).
+(i) **Back to Outside on a taken row:** a `line_set` / `set_line_set` that makes a line Outside at a side and row another
+Outside line of the view (the set's effective view in a set) holds stores the next free row on that side instead (no
+refusal); the answer shows it.
+(j) **Research → engine:** `place::line_spec` writes the resolved `placement` and `across_height` into the engine's
+`LineSpec`. The engine's own default is Outside for every rule (HD7: its callers and its CLI keep today's output).
+(k) **Redraws:** a placement or height change changes the spec, so GS.7's line redraw recomposes the view with no call
+(gap and extent lines are placed by rule; a spots line keeps its answered ends). Nothing new.
+**Invariant LA2.** A stored spec without the new keys draws a gap line Across and every other line as today; no
+Across line moves another line's row.
+
+**LA3 Sum lines (rule 3; CR36·U3).**
+(a) **Identity.** A sum line is a guide line whose `dimension_id` is a **slot** `SUM_SLOT_BASE + k` (no dimension has
+such an id) and whose spec has `sum_of` (two or more member dimension ids at its add, stored in the guide's dimension
+order). k = 1 + the largest slot offset on that view in the Original and every set (0 when none), so a slot is never
+reused within a view. "One dimension per view" (book §5.1, `UNIQUE(view_id, dimension_id)`) therefore holds unchanged
+for single lines, and a sum may sit beside its members' lines. Added by `line_sum_add` / `set_line_sum_add` with the
+spec `{"rule":"extent","side":"bottom","row":<next free Outside row on the bottom>,"sum_of":[…]}` (direction straight,
+flip false); edited by `line_set` / `set_line_set` at `(view_id, slot)`; removed by `line_remove` as any line.
+(b) **Refusals:** the same member set (any order) already summed on the view → `this sum is already on the view`; fewer
+than two at the add → `a sum needs two or more dimensions`; an edit with no member → `a sum needs a dimension` (an edit
+may leave one: the switch's sums have one); a member twice → `a dimension is in the sum once`; an id not a dimension of
+the guide (the set's effective guide in a set) → `NotFound`; a sum with the parts rule → `a sum line cannot be repeated
+parts`. Any other rule and either placement are allowed.
+(c) **The effective guide** (`effective`) keeps a sum line only while every member is a dimension of it (a set that
+leaves a member out shows no sum); `marked` marks it by its line id as any line.
+(d) **A member removed** (`dimension_remove`) removes the sum lines naming it, in the Original and in every set, in the
+same write; `dimension_usage` lists the views of those sum lines too; `replace` / `set_replace` (and infra's
+`guide::replace`, `set_replace`) pass a slot's `dimension_id` through untouched.
+(e) **The value and the name** (`place::sum_value`): each member's value as research reads it today (`label_for`'s
+rules: a decimal is cm; a list is the sum of its entries; a Dimension converted with its unit lengths, MC-DI1); all
+present → `Cm(sum)`, drawn as `cm_text(sum)` (one decimal, `.0` dropped); a Dimension member whose unit has no length →
+`UnknownUnit` (drawn without a number, the view's unknown-unit reason as for a single line). The name (`sum_name`) is
+the members' names joined ` + `, each its dimension's label, else its field's label, else its key (`dimension_name`);
+`line_name` of a sum line (Place points, the card's unplaced list) uses the same joining over `line_name`'s own rule
+(label, else key).
+(f) **A member without a value** (`Missing`): the sum line is not drawn, and the card's `captions` gains `<sum name>:
+<missing> has no value` (one) or `<sum name>: <a> and <b> have no value`, `<a>, <b> and <c> have no value` (members in
+`sum_of` order). Captions keep line order (LC7 (e)'s parts captions and these, as the view's lines come).
+(g) **Redraws:** `place::line_keys` gives a sum line all its members' keys, and every caller that reads a line's value
+uses it (`shown_values`, `recomposed`, the run's result), so a change of any member's value differs from the drawing's
+`values_snapshot` and DI5.7's value redraw recomposes the view with no call. A list member's count change re-asks only
+for its own parts line (LC7 (c)); the sum has no parts.
+(h) **A member's field changed** (LC4 (e)): `guide::dimension_field` re-keys the `values_snapshot` of the views whose sum
+lines name the dimension too, so the change alone redraws nothing.
+(i) **Placement** as any line of its rule (extent and gap by the mask; a spots sum line asks its two spots as any spots
+line does, under the sum's name).
+**Invariant LA3.** A drawn sum line's number is the sum of its members' current values in cm; a sum with a member
+missing is never drawn and the card names the missing members; any member's change redraws it with no call.
+
+**LA4 The parts total retired (rule 4; CR36·U3, U4).**
+(a) `validate` refuses a parts spec with `total` true (`the total is now a sum line`). The key stays in stored parts
+specs as `false` (serialized as today, so their snapshots stay equal).
+(b) Research never draws a total (the branch of `drawn_lines` goes); the engine keeps `DrawnLine.total` and its stacking
+(HD7: a package capability the app no longer uses).
+(c) The editor has no "Show the total" (LA5 (g)).
+
+**LA5 The line editor (rules 2–4; CR36·U4).**
+(a) The line form shows the group **Placement** (`Outside`, `Across`) for gap and named-spot lines only (extent and parts
+are always Outside); its pressed button is `placementOf(spec)` (the rule's default when absent).
+(b) A choice saves the spec with `placement` set (`trimmed` on the service drops a default).
+(c) A gap Across shows **Height in the opening**: a slider (`role=slider`, 5–95, step 5, arrow keys ±5) whose value is
+round(h·100); a change saves `across_height` = value / 100. Side and Row are hidden for any Across line.
+(d) The example picture's preview draws an Across gap across at its height (`guide-across-line`) and no extension
+strokes for an Across line; Outside lines as today, their extension strokes marked `guide-extension`.
+(e) **Add line** offers `Sum of…` (last, after the dimensions without a line): a checklist of the view's guide dimensions
+and **Add sum line**, enabled at two ticks, calling `ops.sumAdd(view, ids)` (the Original's `dimensionGuideLineSumAdd`, a
+set's `dimensionGuideSetLineSumAdd`).
+(f) A sum line's name in the list and its form's title is the members' names joined ` + `; its form shows the group
+**Sum of** (a tick per guide dimension; ticking or unticking saves `sum_of`; the last ticked member is disabled); its
+"Placed by" offers `Outer edges`, `Gap`, `Named spot` (never `Repeated parts`).
+(g) A parts line has no "Show the total"; its saves keep `total: false`.
+(h) A rule change drops `placement` and `across_height` (the new rule's default applies).
+
+**LA6 The update-time switch and the one recompose (rules 2, 4; CR36·U5).**
+(a) **The switch** (`ensure_lines_across_and_sums`), in one transaction:
+  - each Original parts line L with `total` true → its spec `total` false, and a new Original sum line S on L's view:
+    slot (LA3 (a)), `{"rule":"extent","side":<L's side>,"row":<r>,"sum_of":[<L's dimension>]}`, position = the view's
+    largest + 1; every set whose change of L sets `total` false, or that leaves L (or its dimension, or its view) out,
+    gets a `left_out` change of S (so no set's view changes);
+  - each set change of an Original parts line L with `total` true → that change's `total` false; when the Original L has
+    `total` false, the set gets its own sum line (`dimension_guide_set_lines`) on L's view as above;
+  - each set's own parts line with `total` true → `total` false and a set sum line beside it.
+  r = the smallest row ≥ L's row + 1 not held by an Outside line on L's side in that view (the set's effective view for
+  a set line).
+(b) **Gap lines are not written** (LA2 (b) makes them Across); no other spec is touched.
+(c) For each view it changed, `UPDATE illustrations SET lines_snapshot='' WHERE view_id=?1`, so GS.7 never redraws them
+for the switch (a stored `''` reads as equal); nothing else of `illustrations`, no WebP, geometry, `values_snapshot`,
+`session_changes` or `change_seq`.
+(d) **Once:** the flag `guide_lines_e19` is inserted in the same transaction; with it present the step reads nothing
+else. A failed step rolls back and fails the store's open as any ensure step does. When it wrote anything, one line
+`guide.lines_switched sums=<n> views=<v>`.
+(e) The switch writes no guide row a service would refuse: S's row is free, its slot new, its `sum_of` one existing
+dimension (LA3 (b) allows one at an edit).
+(f) **The layout version.** `illustrations.layout_version` holds the layout a stored WebP was composed with; every write
+of a composed WebP writes `LAYOUT_VERSION` (1) in the same transaction (the run's result beside `store_export_shape`,
+and `store_redrawn`). Rows from before read 0. Raise `LAYOUT_VERSION` when a change to the drawn layout must reach
+unpublished drawings.
+(g) **The recompose** is CR35's `redraw_shape` (ES4 (b)–(h) unchanged: unpublished, no publish under way, the states,
+settled lines and photo, no call, approval kept, `session_changes` untouched for an unpublished session), taking a
+drawing whose recorded shape differs from the setting **or** whose `layout_version` < `LAYOUT_VERSION`; its log reason is
+`shape` when the shape differs, else `layout`. It places with `settled_placements`: stored geometry for lines that have
+it, `place_lines` with no answer (no call) for the rest, so a sum line added by the switch is placed by its rule; the
+row's stored geometry then includes it. `redraw_values` and Place points use `settled_placements` too, so a published
+converted view draws its sum line at its next value redraw.
+(h) **Idempotent:** a drawing at the current version and shape is never recomposed; the first start after the update
+recomposes each unpublished settled drawing once (the first turn scans every session, ES4 (a)); published ones keep their
+WebP until a composition for another reason.
+**Invariant LA6.** After the first start of this version, every parts total is a sum line in each guide where it was
+shown, no set's view changed, no published session's WebP or `session_changes` changed, and every settled drawing of an
+unpublished session is composed at `LAYOUT_VERSION`.
+
+### v22 notes on other contracts (2026-12-09, E19)
+- **`master_plan_illustrator.md` §4.1** (`lines.rs`, `layer.rs`): `LineSpec.placement`, `across_height`, `drawn_layout`,
+  `line_svg`'s mask. **DI2** (line rules): extension lines start at the outline + gap (LA1); Outside / Across (LA2); sum
+  lines (LA3). **DI5.7**: a sum line's members all count (LA3 (g)). **GS** (GS.3, GS.7): sum lines in sets, slots passed
+  through, the switch's blanked snapshots. The orchestrator folds these lines (this round does not edit that file).
+- **ES (CR35).** ES4 gains the layout version (LA6 (f)–(h)); its guards are unchanged; `store_redrawn` writes
+  `layout_version` beside `export_shape`.
+- **LC (CR34).** LC6 (g)'s total is retired (LA4); LC4 (e) re-keys sum views (LA3 (h)); LC7 (e)'s captions are joined by
+  the missing-member text (LA3 (f)).
+- **PD (CR33).** The recompose never runs for a published session; a published converted view writes `drawing_redrawn`
+  at its next value redraw as today.
+- **DB1 (CR32's plan check).** The switch scans SETTLED guide tables and writes `illustrations` by `view_id`
+  (`illustrations_view`); `layout_version` keys by `(session_id, view_id)`. If the check flags a switch statement, an
+  `AllowKind::Start` entry (once ever), named in the handoff.
+
+### NV — A line with nothing to draw never blocks a drawing (v23, 2026-12-10; book `08D` §22 rules 1–3; changelog E22; CR37)
+Book §22 decides what the owner sees; this section fixes what fails silently: which lines decide a drawing's state, which
+lines a call asks for, when a value that comes later costs a call, where the "Not on this piece" mark lives and when it
+is dropped, and which drawings from before are recomposed.
+
+**NV1 Lines that count (rule 1; CR37·U1).**
+(a) **Has a value.** A line has a value on a piece when its field key is in the piece's values snapshot (`values_now`:
+absent for no row, a cleared row, an invalid row, and a value `lengths::snapshot_value` refuses: a Dimension without
+value and unit, a decimal that is not a number, a list with no entries). A sum line has a value when **every** member's
+key is in it (book §21 rule 3; `sum_value` is not `Missing`). A parts line is a single line (its list has at least one
+entry). Zero is a value; a Dimension whose unit has no length is a value (drawn without a number, DI1.5).
+`place::has_value`.
+(b) **Counts.** A line counts when it has a value and no mark applies to it (NV4 (b)). `place::counts`.
+(c) **Only counted lines decide the state.** `view_outcome`'s "a line is unplaced → `needs_points`" (DI3.7) looks at
+counted lines only; so do the reason, the card's `unplaced` names (NV7 (a)) and the asked line (f). A line that does not
+count is never "unplaced", whatever its stored geometry says.
+(d) **Only counted lines are drawn** (a line without a value never was, 08D §5.4; a marked line with a value is not
+drawn either), and only they can add "unknown unit" to the reason.
+(e) **Placement is unchanged.** `place_lines` places every line as today (a rule line by its rule, no call; a call line
+from the answers at hand, which a line that does not count never has, NV2). The stored geometry keeps an entry for every
+line, so a line placed before its value was cleared is drawn at once when the value comes back, and a marked line's ends
+are there for Show it again. The values snapshot keeps every line's value as today (a marked line's value change
+recomposes; nothing visible changes).
+(f) **The asked line** (`place::asked_line`): among the counted lines that are not placed, in line order, the first
+`example` line; else the first line `first_unplaced_reason` has a text for; else the first. The `needs_points` reason is
+that line's text: `Show where "<name>" goes` for an `example` line, `first_unplaced_reason`'s text for the others, else
+`Place the points of a line`. `<name>` is the dimension's label, else its field's label, else its key, in **every**
+composition (`recomposed` fills missing labels from the fields as the run's `go` does, `run.rs` ~660–667). When every
+line counts, the reason is today's.
+**Invariant NV1.** A view is `needs_points` only for a counted line that is not placed; a line with no value or with a
+mark that applies is never drawn and never named by the card.
+
+**NV2 No call for a line that does not count (rule 1; CR37·U1).**
+(a) Every session caller asks only counted lines: the run's `go` (`run.rs`: `needed_spots`, `parts_questions` and
+`example::lines_for`'s lines), the GS.7 line redraw's `unanswered` (`redraw_lines`: `needed_spots`, `parts_questions`
+and `changed_examples`), and the value redraw's newly counted call lines (NV3). The human-points filter stays.
+(b) So a view whose only call lines do not count makes no spots call (the unit commits "no spots to find") and no
+example call (`example` returns before the gate), and a guide edit never queues a `place` run for a line that does not
+count (XC.4 re-asks only a line that counts).
+(c) Try on (TO.2) and the Settings example (EX) are unchanged: they ask every example line of the view and pass no marks
+(book §22 rule 3).
+
+**NV3 The value comes later (rule 1; CR37·U1).** In `redraw_values` (DI5.7), for a view whose shown values changed:
+(a) A **newly counted call line** is a line L of the view that counts now, has no value in the row's stored
+`values_snapshot` (NV1 (a) read on it), whose stored geometry entry is absent or not placed, and that needs a call: a
+`spots` line with a named spot and no human points, or an `example` line that `example::lines_for` returns (a ready
+example, its ends, no human points). A parts line's 0 → m entries is LC7 (c)'s count change, unchanged.
+(b) With one or more and `may_queue`: one `place` run for the drawing's source photo is queued and the view is not
+recomposed now (as LC7 (c)); the run asks every counted call line without human points (DI4, XC.2) and composes the view.
+(c) Without `may_queue` (auto off, or a published session, PD1): the view is recomposed now with no call, L unplaced, so
+`needs_points` with L's reason; `withheld` as LC7 (c) when auto is on.
+(d) Rule lines (extent, gap; a sum line by its rule) need nothing: their stored rule ends, or `settled_placements`' rule
+placement when they have no entry, are drawn in this recompose, with no call.
+(e) A marked line whose value comes is not newly counted (it does not count): no run, no call.
+
+**NV4 Not on this piece (rule 2; CR37·U1 service, U2 card and commands).**
+(a) **Storage.** `illustrations.not_on_piece TEXT NOT NULL DEFAULT '{}'` (ensure step beside `layout_version`; no
+migration; rows from before read `{}`): a JSON object `{"<line id>": <line_entry of that line when it was marked>}`,
+`line_entry` = `{"line_id", "dimension_id", "spec"}`, the element `lines_snapshot` writes. Read and written by
+`(session_id, view_id)` (`stored_not_on_piece`, `store_not_on_piece`). `put_illustration` does not name the column, so no
+row write (run results, recomposes, approve, unapprove, remove, out of date) touches it. It is not in `human_points`:
+`place::human_points` drops the whole map on a parse error.
+(b) **Applies.** A mark applies to line L when the object has L's id with an entry equal (as JSON) to `line_entry(L)` of
+the view's effective line now, and L's measurement is **not required** in the session's effective guide (a sum line:
+none of its members is required). `not_on_piece_lines`.
+(c) **Not on this piece** (`illustration_not_on_piece(id, line_id)`). Refused `IllustrationActionRefused`: the row is
+`removed`, has no drawing or no WebP, or its state is not `needs_points`, `to_check` or `needs_check`; L's measurement is
+required; a mark already applies to L. `NotFound("line <id>")`: L is not a line of the row's view in the effective
+guide. Otherwise, in this order: L's entry written into the object; the view recomposed with no call (`settled_placements`
+on the stored geometry, the values of now), approval kept; `store_redrawn(…, "not_on_piece")` (log `illustrator.redrawn
+illustration=<id> reason=not_on_piece calls=0`); one `IllustrationsChanged`.
+(d) **Show it again** (`illustration_show_again(id, line_id)`). Refused `IllustrationActionRefused` as (c) for the row,
+and when no mark applies to L (none, stale, or L required); `NotFound` as (c). Otherwise: L's entry removed; the view
+recomposed with no call: L's stored ends drawn when placed, else by its rule (`settled_placements` for a line with no
+entry), else L unplaced → `needs_points`; never a call or a run. Approval per NV5. `reason=shown`.
+(e) **Kept.** Redraw, Send back, tap the piece, Use other attempt, every `place` run, the value, line, shape and layout
+recomposes, Place points, approve and remove keep the object, and so does a source change (a new photo of the same
+piece): book §22 rule 2 "reset only when the guide line itself changes" (unlike hand points, DI5.6).
+(f) **Reset.** Every write of a composed WebP (the run's result transaction beside `lines_snapshot`; `store_redrawn`)
+writes the object kept to the entries that still equal their line's `line_entry` in the view's effective lines
+(`kept_not_on_piece`): a mark whose line changed or was removed is dropped at the first composition after the change
+(GS.7 (b) composes, or queues a `place` run that composes, every view whose lines changed). A mark whose measurement
+became required is kept but does not apply (b); it applies again if Required is switched off with the line unchanged.
+(g) A marked line is not asked (NV2), not drawn and not counted (NV1); publishing is unchanged (book §22 rule 3: the
+shop receives the measurement's value; PB.1 unchanged).
+**Invariant NV4.** A mark changes only by Not on this piece, Show it again, or the first composition after its line
+changed; while it applies, its line costs no call and never makes the drawing `needs_points`.
+
+**NV5 Approval asked again (rule 1 "a line that becomes Needs points asks again"; CR37·U1).** In `redraw_values`, in Show
+it again, and in the result of a `place` run: when the row's stored state was not `needs_points` and the new state is
+`needs_points`, `approved` is stored false. Every other composition keeps `approved` as today: a value change, a line,
+shape or layout recompose, Place points, Not on this piece, a `place` run that ends `to_check` or `needs_check` (08D §6
+step 5, ES4, DI3.7).
+
+**NV6 Drawings from before (rule 1; CR37·U1).**
+(a) `LAYOUT_VERSION` becomes 2; every composition writes it (LA6 (f), unchanged).
+(b) `redraw_shape`'s layout reason is taken when `place::layout_outdated(version, state)`: `version < 1 || (version < 2
+&& state == needs_points)`. Version 2 matters only to a drawing that was `needs_points`: NV changes no other drawing's
+state, lines or pixels (a line that does not count was never drawn).
+(c) So the first start after the update recomposes once, with no call and approval kept, each settled `needs_points`
+drawing of an unpublished session (ES4 (b)–(h)'s guards unchanged; log reason `layout`); one blocked only by lines that
+do not count becomes `to_check`. A published session's drawings keep theirs until composed for another reason (as book
+§20 rule 4).
+(d) Idempotent: the recompose writes version 2; a drawing still `needs_points` after it is not recomposed again; a
+settled drawing at version 1 that is not `needs_points` stays at version 1 until its next composition.
+
+**NV7 The card and the window (rules 1–2; CR37·U2).**
+(a) `IllustrationCard.unplaced`: the names of the counted lines whose stored geometry is not placed (the values of now,
+the marks of now).
+(b) `IllustrationCard.offer_not_on_piece`: `Some(CardLine)` when the card's state is `needs_points`, the asked line (NV1
+(f), on the stored geometry) exists and its measurement is not required; else `None`.
+(c) `IllustrationCard.left_out`: the lines whose mark applies, in line order. A `CardLine`'s name is
+`place::dimension_name` (label, else the field's label, else the key), a sum line's `place::sum_name`.
+(d) The DTO carries both as optional fields (absent when `None` / empty, as `captions`).
+(e) Commands `illustration_not_on_piece`, `illustration_show_again` → `IllustratorApi::{not_on_piece, show_again}` →
+NV4 (c), (d); `research_unavailable` without the engine, as every illustrator command.
+(f) **The third button.** `actionsOf` of `needs_points`: `['place', 'not_on_piece', 'remove']` when
+`offer_not_on_piece` is set, else `['place', 'remove']`; `Not on this piece` runs `illustrationNotOnPiece(id,
+offer_not_on_piece.line_id)` through `handlers.run` (the strip reloads). The large view gets it through
+`DimensionActions`.
+(g) **The left-out line.** On the card (under its words) and in the large view's notes, for each `left_out` entry while
+the state is `to_check`, `needs_check` or `needs_points`: a paragraph `<name> is left out · ` followed by the button `Show
+it again`, which runs `illustrationShowAgain(id, line_id)` through `handlers.run`. Nothing in other states.
+
+### v23 notes on other contracts (2026-12-10, E22)
+- **`master_plan_illustrator.md` DI3.7** (a view's state): "a line is unplaced" reads "a counted line is unplaced" (NV1
+  (c)). **DI4** (the spots call) and **`master_plan_settings.md` XC.1–XC.2** (the example call): their lines are the
+  counted ones (NV2). **DI5.7** (value redraws): a newly counted call line queues one `place` run (NV3); approval per
+  NV5. **IS1** (the card): `unplaced` counted only, `offer_not_on_piece`, `left_out` (NV7). **IS5** (Place points):
+  Not on this piece and Show it again beside it (NV4); Place points itself unchanged. **GS.7** (b): `unanswered` over
+  counted lines; a composition drops stale marks (NV4 (f)). **DI5.6**: a source change keeps the marks (NV4 (e)). The
+  orchestrator folds these lines (this round does not edit those files).
+- **ES / LA (CR35, CR36).** LA6 (f)'s `LAYOUT_VERSION` is 2 and `redraw_shape`'s layout test is NV6 (b); ES4's guards are
+  unchanged. LA3 (f)'s missing-member caption of a sum line stays (it is a caption, not an unplaced name).
+- **LC (CR34).** LC7 (c) (a parts line's count change) is how a list's first entry asks for its parts; NV3 adds nothing
+  for parts lines.
+- **PD (CR33).** NV3's `place` run needs `may_queue`; a published session's value that comes later recomposes with no
+  call (NV3 (c)).
+- **DB1 (CR32's plan check).** `not_on_piece`'s read and write key by `(session_id, view_id)` (the table's
+  `UNIQUE(session_id, view_id)`); nothing is added to the check's lists.
+
+### VS — A set's own view is resolved like an Original view (v24, 2026-12-10; a defect against EX.2, EX.4 and GS; CR38)
+The defect (owner, 2026-12-10, Bedside Tables, set "Quantity is 1", a view the set added on Shot 3): "Make the example
+drawing" did nothing. Every Settings read of a view went through `Store::dimension_guide_owner(View, id)`, which reads
+`dimension_guide_views` only, so a set's own view (a `dimension_guide_set_views` row, ids from `GUIDE_SET_ID_BASE` =
+2^40) was `not_found`; `example_photo` joined `dimension_guide_views` with `template_containers`, so it found no photo for
+a set's view, nor for a shot a set added (`template_rule_shots`). Nothing here changes what an Original view on an
+Original shot does.
+
+**VS1 The view's guide (CR38·U1).**
+(a) **Home.** A view's home is the set that added it (`Store::dimension_guide_set_of_view(view_id)` = the `set_id` of its
+`dimension_guide_set_views` row) or, with none, the Original.
+(b) `DimensionGuideService::view_guide(view_id, set_id)`: with `set_id = Some(s)`, set `s`'s effective guide (`set_context`
+then `set_get`, as `draft_guide` does today); with `None`, the home set's effective guide when the view has one, else the
+Original guide of `owner(View, view_id)`. In every case the view must be among the guide's views, else
+`NotFound("view")` (so a set's view asked with another set is `NotFound`; an Original view asked with a set is found
+when the set keeps it, as today).
+(c) `example_guide(view_id, set_id)` (research) is `view_guide`; so is the guide of `view_draft_confirm` (`commands/
+view_setup.rs`), of `drafts`, `draft_add`, `draft_update` and `draft_confirm` (they call `draft_guide` today).
+(d) An unknown view id: `NotFound` as today (the `owner` text `guide View <id>`).
+**Invariant VS1.** A view id the Views page shows always resolves to the guide it is shown in.
+
+**VS2 The shot's photo (CR38·U1).** `example_photo(view_id, container_id) -> Option<PathBuf>` is the photo the view's
+guide shows for that shot:
+(a) the item type is `view_guide(view_id, None)`'s; the template is `template_get(type_key(item_type))`; no template →
+`None`.
+(b) **A set's view** (home set `s`): the shots are `mechanisms::template::effective(template, Some(rule s))`'s containers
+(OP: a type shot with the set's own photo shows it, else the Original's; a shot the set added shows its own file).
+(c) **An Original view:** the template's own containers first (the Original's photo, unchanged); a container id no
+template container has is looked up among every rule's added shots (`Rule::added`), so an Original view a set keeps on a
+shot it added (GS.4) finds that shot's file.
+(d) The path is `<data>/templates/<template id>/<file>` (`TemplateRulesService::file_path`'s layout) whether or not the
+file is on disk (a missing file fails in `example_finish` as today).
+(e) A view that is not found (`view_guide` `NotFound`), a shot that is not found, or a shot found with no file →
+`None` (so an unknown view gets today's refusal, not a new error).
+(f) `example_begin` and `example_finish` refuse `None` with today's `InvalidValue("the shot has no example photo")`
+(the command's text `invalid_value: the shot has no example photo`, pinned by `va3a_c8b`): no row, no run, no call.
+**Invariant VS2.** The example drawing of a view is made from the photo that view's guide shows for its shot, never
+another set's and never the Original's when the set has its own.
+
+**VS3 Every reader goes through VS1–VS2 (CR38·U1).** `lines_on_example`, `rule_for`, `line_move`, `published`,
+`example_render`, `setup_render`, `example_view_mask`, `example_outline`, the setup agent (`setup_finish_inner`,
+`setup_fix`), `try_candidates` and `try_on` read the guide with `example_guide` (VS1); `example_begin` and
+`example_finish` read the photo with VS2; `view_draft_confirm` reads the guide with `view_guide`. No reader looks a
+view up in `dimension_guide_views` alone. `reference_render` (not used by the window) is left as it is.
+
+**VS4 The free sources of a set's view (EX.2 (b); CR38·U1).**
+(a) **The reference.** `example_sources` offers the view's `dimension_guide_references` row (by `view_id`) when the
+view's shot in its home table (`dimension_guide_views.container_id` for an Original view,
+`dimension_guide_set_views.container_id` for a set's) equals the asked container.
+(b) **The pieces.** The illustrations of the view's item type (`items.item_type`) whose view (in either table) has the
+asked container, newest first, as today.
+(c) `example_use` reads the item type through `view_guide` (VS1), so "Use a drawing" works on a set's view: `Ready`,
+`source = piece` (or `reference`), no call (`calls=0` on the `view_setup.example` line).
+(d) An Original view whose shot a set changed to its own photo is offered the pieces of that shot as today (noted, not
+changed: the pieces' photos are the sessions', not the template's).
+
+**VS5 A shot with no photo says so (CR38·U1).**
+(a) `words.ts` `exampleReason` maps `invalid_value: the shot has no example photo` to §6 v24's words.
+(b) `ViewsPage.tsx` `makeExample` catches that refusal (from `viewExampleMake`) and sets the page alert to `The example
+drawing could not be made: <words>` (the existing prefix of line 356) and returns `null`; every other failure as today.
+(c) The create flow (`create`: add the view, move to it, make the example) shows the alert **after** the move, so the
+move's `leave()` does not clear it; the Make button on a view shows the same alert.
+**Invariant VS5.** A refused example is never silent: the page says why in words.
+
+### v24 notes on other contracts (2026-12-10, CR38)
+- **`master_plan_settings.md` EX.4** ("`example_path` of the effective template's container") reads VS2 for a set's
+  view and an Original view on a set-added shot; **EX.2 (b)** (sources) reads VS4. **TO.1** (Try on's candidates),
+  **DR.4–DR.5** (drafts, `line_move`) and **SC** (the setup agent) take a set's view through VS1. The orchestrator folds
+  these lines (this round does not edit those files).
+- **`master_plan_illustrator.md` GS.2–GS.4** (a set's own views): unchanged; VS1 is how Settings reads them.
+- **DB1 (CR32's plan check).** `set_of_view` reads `dimension_guide_set_views` by its primary key; `example_sources`'
+  queries read the two view tables by `container_id`. The check judges them (no list is edited by planning).
+
+### BE — A line can stand beside the part it measures (v25, 2026-12-10; book `08D` §23 rules 1–5; changelog E23; CR39)
+Book §23 decides what the owner sees; this section fixes what fails silently: how Beside is stored and how old rows read,
+what "nearer" is, the dead zone, where the side is decided and kept, which row a moved line takes, and what a switch does
+to existing drawings and to the example call.
+
+**BE1 Storage (rule 1, rule 4; CR39·U1).**
+(a) `GuideLineSpec.beside: bool`: Beside the part when true; `side` stays and is the **fallback** (the side it was
+drawn on in Settings, book rule 1). Serialized only when true (`skip_serializing_if`); read as false when absent. So every
+stored spec, `lines_snapshot`, `line_entry` (NV4's marks) and set diff written before CR39 reads and writes back
+byte-identically, and no drawing is recomposed by the update (rule 4).
+(b) `validate` refuses `beside` with `placement = across` (`a line drawn across has no side to choose`) and with
+`direction = aligned` (`an aligned line has no side to choose`); `trimmed` keeps `beside`.
+(c) `is_beside()` = `beside && placement() == Outside && direction == Straight` (after (b), the same as `beside` for a
+valid spec).
+(d) The engine `LineSpec` gains `beside` (copied by `place::line_spec`'s JSON round-trip) and `moved` (never stored in a
+guide; set by BE3); both serde default false.
+**Invariant BE1.** A spec without `beside` is today's spec, byte for byte.
+
+**BE2 "Nearer" (rule 1; CR39·U1).** `place::landed_side(silhouette, spec, placed) -> Side` for an engine spec with
+`beside`:
+(a) **Axis.** A fallback of Left or Right is an up-down line: its two sides are Left (low) and Right (high) and the
+cross axis is x. A fallback of Top or Bottom is a left-right line: Top (low), Bottom (high), cross axis y. `lo`, `hi` are
+the silhouette's bbox on the cross axis (`x0`, `x1` or `y0`, `y1`).
+(b) **Where it measures** (`p`, a cross-axis coordinate in drawing pixels):
+  - a line whose rule is `extent` and whose ends came from the rule (not human points; a sum line whose rule is extent
+    too): `reach(silhouette, fallback)` (c);
+  - a parts line placed: the midpoint of its first segment's `a` and its last segment's `b`;
+  - every other placed line (gap, spots, example, a sum line by another rule, any line with human points): the midpoint
+    of its ends `a`, `b`;
+  - an unplaced line: none → the fallback.
+(c) **Reach.** Up-down line (a height): the mean x of the solid pixels in the rows `y0 ..= y0 + k`, `k = max(0,
+round(0.02 · (y1 − y0)))` (the piece's highest point). Left-right line (a width): the mean y of the rows whose solid
+span (last solid x − first solid x of the row) is at least `maxspan − max(1, round(0.02 · (x1 − x0)))` (the widest row).
+No solid pixel → none → the fallback.
+(d) **The dead zone.** With `d = p − lo` and `w = hi − lo`: `10·d < 4·w` → the low side; `10·d > 6·w` → the high side;
+otherwise (the middle fifth, `0.4 ≤ d/w ≤ 0.6`) the fallback. `w = 0` → the fallback. Compared in these integer
+multiples (`DEAD_ZONE_TENTHS = (4, 6)`) so the boundaries are exact.
+(e) **Why this zone.** A part that decides the side must sit at least a tenth of the piece away from its middle; a
+symmetric piece's reach (a table's top, a cabinet's widest row) sits in the middle, so noise of a few pixels never flips
+it, and a line measuring a part at one end (the bench's cabinet) sits in an outer two fifths.
+**Invariant BE2.** The side is a function of the silhouette and the line's ends alone: no call, no randomness, the same
+answer on every composition of the same drawing.
+
+**BE3 Where the side is decided (rule 1; CR39·U1).** In `place::place_lines`, for each line with `is_beside`:
+(a) an `extent` line without human points: `side = landed_side` from its reach first, then `place` with that side (its
+ends on that bbox edge);
+(b) every other line: `place` / `place_parts` with the fallback (its ends do not depend on the side), then `side =
+landed_side` from the ends;
+(c) `land(spec, side)`: when `side` differs from the fallback, `spec.side = side`, `spec.moved = true`, and a
+`number_side` on the cross axis is mirrored (Left ↔ Right for an up-down line, Above ↔ Below for a left-right line);
+else the spec is unchanged (`moved` false).
+(d) Every caller of `place_lines` (the run, `redraw_lines`, Place points, Try on, `settled_placements`' fresh
+placements) gets the landed spec; the spots call's parts question (`parts_questions`, `spots_input_text`) and the XC
+example question keep the fallback side (the measured ends do not depend on it).
+**Invariant BE3.** No call is ever made to decide a side.
+
+**BE4 The side is kept with the ends (rule 1; CR39·U1).**
+(a) `geometry_json` writes `"side": "<side>"` into the entry of each line whose spec has `beside` (placed or not; a
+parts entry too); no other entry changes (a drawing of fixed-side lines stores byte-identical geometry).
+(b) `placements_from` (so `drawn_view`, `settled_placements`' kept entries, `illustration_render`) gives a line with
+`is_beside` and a stored `"side"` on its fallback's axis that side through `land` (BE3 (c)); a stored side on the other
+axis, or on a line without `is_beside`, is ignored.
+(c) `settled_placements`: a kept entry of a line with `is_beside` and no `"side"` (stored before the switch) is decided
+now: an `extent` rule line with origin `rule` is placed again by its rule with the landed side (BE3 (a)); any other with
+`landed_side` from its stored ends.
+**Invariant BE4.** A recompose with no call draws each line on the side it landed on when it was placed.
+
+**BE5 Rows follow the side (rule 2; CR39·U1; extends LS.7).** `layer::stacked_rows` runs in two passes over the drawn
+lines (order kept in the result): first every line with `moved = false`, exactly as today; then each line with `moved =
+true`, in line order, starting at row 0 and taking the first row of its side no line holds (a parts line's segments share
+the row of its first segment and its total the next row out, as today, inside the pass of its line). Extension lines,
+ticks and the number follow the row (`layout`, unchanged). With no moved line the rows are today's for every input, so
+no `LAYOUT_VERSION` change (NV6) and no drawing changes.
+**Invariant BE5.** Two drawn Outside lines never share a side and row on a piece.
+
+**BE6 The example drawing in Settings, As published and Try on (rule 1, rule 4; CR39·U2).**
+(a) `lines_on_example`: an `extent` line with `is_beside` and no stored ends is placed on the example's silhouette with
+the side landed by reach (BE3 (a)); `ExampleLine.side` (new) is the side the line is drawn on on the example (the landed
+side, or the line's `side` for every other line). The DTO (`ExampleLineDto`) is unchanged: the window draws lines
+between their ends.
+(b) `published_drawn` (As published, `example_render`, `setup_render`) draws each line with `land(spec,
+example.side)`; its rows stack by BE5. A line whose ends sit in the dead zone is drawn on its fallback (book rule 1).
+(c) Try on (`try_on`) places through `place_lines` (BE3), so its drawing and its `TryLine` ends show where the line lands
+on each recent piece.
+
+**BE7 Switching (rule 4; CR39·U2).** A switch is any guide or set change that sets or clears `beside` on a line.
+(a) **The example call.** XC.4's re-ask (`redraw_lines`' `changed_examples`) compares `side_free(spec)`: the spec JSON
+without `beside`, `side`, `row` and `number_side` (where the line is drawn, not what it measures). A side change never
+asks again; a change of the ends or their words does, as today.
+(b) **Unpublished sessions.** `redraw_lines` places the view's lines again and recomposes with no call (`illustrator.
+redrawn … reason=lines calls=0`), approval kept, as GS.7 (b) does for any line change.
+(c) **Published sessions.** `redraw_lines` gains `published: bool` (the scan's `session_published`). For a published
+session, a view whose changed lines (old snapshot entry vs new, by line id) all have equal `side_free` specs and at least
+one changed `beside` is skipped: no recompose, no snapshot write, no event for it (book rule 4, as §20 rule 4). The next
+composition of that view for another reason draws the switch (BE4 (c)).
+(d) Every other change, on any session, is handled as today.
+**Invariant BE7.** A switch never costs a call and never changes a published drawing.
+
+**BE8 Sets (rule 5; CR39·U2).** A set's line change (GS.3, `set_line_set`) stores the whole spec, so `beside` is set,
+cleared and overridden per set like `side`; `marked` (the set view's change marks) shows a changed line when `beside`
+differs from the Original. A set's view (VS1) behaves as an Original view in BE6.
+
+**BE9 The setup agent and the drafts (rule 3; CR39·U3; extends `master_plan_settings.md` SC and DR).**
+(a) `setup_schema()`'s proposal gains `"beside": {"type": "boolean"}`, listed in `required` (strict: every property
+required; `additionalProperties: false` unchanged); `SetupAnswer` reads it with `#[serde(default)]` (an answer from
+before reads false).
+(b) The instruction is `SETUP_INSTRUCTION` (§6 v25): today's text followed by the Beside sentence.
+(c) `accept_answer`: `draft.beside = answer.beside && placement == Outside` (an Across proposal never carries it).
+(d) `LineDraft.beside` (stored in `dimension_line_drafts.beside`, ensure step, `DEFAULT 0`), `NewDraft.beside`,
+`DraftPatch.beside` (`draft_update` sets it), `DraftProposal.beside` (`last_proposal`, so Undo restores it; serde
+default false for proposals stored before).
+(e) `draft_confirm` sets `spec.beside = draft.beside && spec.placement() == Outside && spec.direction == Straight`
+before `validate` (a draft switched to Across or Aligned drops it, never refuses); the row is taken on the fallback side
+as today (DR.4).
+(f) `line_move` (DR.5) keeps `beside` with the row, sum, distance, number side, direction and flip.
+
+**BE10 The line card (rule 3; CR39·U3).**
+(a) The Side control of an Outside, Straight line (confirmed or proposed) has three options: `Left`, `Right`, `Beside
+the part` for an up-down line (`Top`, `Bottom`, `Beside the part` for a left-right line); its value is `beside` when the
+line has `beside`, else its side. Across and Aligned lines show no `Beside the part` (as they show no side today).
+(b) Under the control while `beside` is on: the hint `besideHint(side)` (§6 v25).
+(c) Choosing `Beside the part` on a confirmed line sends `{beside: true}` merged into its spec (side and row
+unchanged; the old side is the fallback). Choosing a fixed side on a Beside line sends `{side, row: firstFree(side),
+number_side: undefined, beside: undefined}` (`beside` dropped, so the stored spec is a fixed-side spec again).
+Choosing the other fixed side on a fixed line: as today.
+(d) On a draft (a proposal or an unconfirmed line) the choice goes through `draftUpdate(id, {beside})` (and `{side,
+beside: false}` for a fixed side).
+(e) In a set the change goes through the set's line change, as every line edit there.
+(f) Choosing `Across` clears `beside` (the spec sent has no `beside`).
+
+### v25 notes on other contracts (2026-12-10, E23)
+- **`master_plan_illustrator.md` DI2** (placing a line): a Beside line's side per BE2–BE3; **LS.7** (rows): BE5; **GS.3**
+  (set line changes): carries `beside` (BE8); **GS.7** (b): a switch on a published session per BE7 (c). The
+  orchestrator folds these lines (this round does not edit those files).
+- **`master_plan_settings.md` EX** (the example's lines, As published): BE6; **XC.4** (asked again only when its spec
+  changed): "its spec apart from where it is drawn" (BE7 (a)); **TO** (Try on): BE6 (c); **SC**, **DR** (the setup
+  agent, drafts): BE9; **RC**: unchanged (the rule's ends do not depend on the side; RC's `side` is the fallback).
+- **Book `08D` §3 "Line"** (a line's side is one of four) and **§5.3**: a line's side may be Beside the part with a
+  fallback (book §23). Stale until the orchestrator folds it.
+- **LA (CR36).** An Across line has no Beside (BE1 (b)); a sum line follows its rule (BE2 (b)). **NV (CR37).** A
+  marked line is not drawn, so it takes no row; NV4's `line_entry` of a line without `beside` is unchanged (BE1 (a)).
+  **PD (CR33).** BE7 (c) is PD1 (e)'s one exception: a side switch does not recompose a published drawing.
+- **DB1 (CR32's plan check).** One ensure-step column; no new query shape.
+
+### XG — Where lines cross, the guide line is cut (v26, 2026-12-10; book `08D` §24 rules 1–4; changelog E24; CR40)
+Book §24 decides what the owner sees; this section fixes what fails silently: what the drawn strokes are, what counts as
+a crossing, which stroke yields, how big the gap is and what a short leftover does, which drawings are recomposed, and
+what Settings counts and suggests. Everything is pure geometry in the drawing's own pixels (the long side `d`, before
+the export scaling of §20), on the lines one composition draws, after sides (§23, BE3) and rows (`stacked_rows`, BE5)
+are known: the same input always gives the same strokes. "Extension line" is the book's guide line.
+
+**XG1 The strokes (rule 1; CR40·U1).** `cross::strokes(width, height, lines, numbers, outline, mask)` describes what
+`line_svg` draws today, per input line (index `i`), with `metrics = Metrics::for_drawing(width, height)`, `lw =
+metrics.line_width`, `tick = metrics.tick`, `font = metrics.font`:
+(a) A line whose placement is not `Placed` has empty strokes. Otherwise its row is `stacked_rows(lines)[i]` and `l =
+drawn_layout(ends, spec with that row, outline, &metrics, mask)`.
+(b) **Extensions:** for each `(start, to)` of `l.extensions`, with `dir = (to − start) / max(|to − start|, 1)`: the
+drawn start is `start` (with a mask) or `start + dir·0.25·tick` (no mask, today's `line_svg`); the drawn end is `to +
+dir·0.4·tick`. `whole` = (drawn start, drawn end); `pieces` = XG4's.
+(c) **Dimension line:** `(a, b) = l.line`; when `|b − a| ≤ 1` the line has no dimension, ticks or number (today's
+`continue`). Else the number gap is today's (`numbers`, no `number_side`, a label: `min(chars·font·0.70 + font·0.75,
+0.8·|b − a|)`, else 0); `dimension` = `[(a, left), (right, b)]` around the middle when the gap is above 0, else `[(a,
+b)]` (one segment where today's SVG draws two halves that meet).
+(d) **Ticks:** for each end `e` of `(a, b)`, with `u = (b − a)/|b − a|`, `v = ((u.x − u.y)·tick, (u.y + u.x)·tick)`: the
+segment `((e.x − v.x, e.y + v.y), (e.x + v.x, e.y − v.y))` (today's slash).
+(e) **Number box:** when `numbers` and the label has a character that is not whitespace: centre `l.label_at`, `half =
+(n·font·0.42 + font·0.15, font·0.55)` with `n` the label's characters, swapped to `(font·0.55, n·font·0.42 + font·0.15)`
+when `|l.label_deg| > 45` (the halo box `compose` already uses, in drawing pixels).
+**Invariant XG1.** With no crossing, each extension has one piece equal to `whole`, which is the stroke `line_svg` drew
+before CR40.
+
+**XG2 What counts as a crossing (rule 1; CR40·U1).** Found on the whole strokes of two lines `i < j`:
+(a) **One line never crosses itself.** Lines with the same `spec.id` (a parts line's segments, LC6 (g)) are one line:
+nothing between their strokes counts.
+(b) **Two segments cross** when they meet in exactly one point `X` (closed segments; parallel or overlapping segments do
+not cross) and `|sin θ| ≥ MIN_CROSSING_SIN` (0.17, about 10°), θ the angle between them.
+(c) **An extension crosses a number** when it meets that line's closed number box.
+(d) **The kinds:** an extension of one × an extension of the other (`ExtensionExtension`); an extension × the other's
+dimension segment or tick (`ExtensionDimension`); an extension × the other's number box (`ExtensionNumber`); a dimension
+segment × the other's dimension segment (`DimensionDimension`). Nothing else is a crossing (a tick or a number against a
+dimension line, tick or number).
+(e) **A shared guide is not a crossing.** An extension E of one line is not crossed by the other line's dimension
+segments or ticks when E passes within `tick` of an end of that dimension line (`a` or `b`; point-to-segment distance)
+and runs across it (`|cos θ| < MIN_CROSSING_SIN` between E and `b − a`): E is that end's guide too, as a sum line's
+extension through a parts line's end on the row inside it (§21 rule 3).
+(f) Each pair of strokes gives at most one crossing; `Crossing.at` is `X` (for a number, the middle of E's stretch inside
+the box). `Strokes.crossings` lists them by `(i, j)`, then E's stroke order (extensions of `i`, then of `j`, as in
+`l.extensions`), then the other stroke's order (extensions, dimension segments, ticks, number).
+**Invariant XG2.** Strokes of one line, a near-parallel pair and a shared guide never count; every other meeting does.
+
+**XG3 Which is cut (rule 1; CR40·U1).**
+(a) `ExtensionExtension`: the extension whose `whole` is longer is cut; when their lengths differ by `SAME_LENGTH` (1
+px) or less, the extension of the later line (larger index) is cut.
+(b) `ExtensionDimension`, `ExtensionNumber`: the extension is cut, whatever the lengths (an extension line always yields
+to a dimension line, its ticks and its number).
+(c) `DimensionDimension`: nothing is cut (book rule 1: dimension lines, ticks and numbers are never cut); `cut` is
+`None`. It still counts for Settings (XG7).
+(d) Crossings are found on whole strokes before any cut, so the order of the lines never changes which strokes cross.
+**Invariant XG3.** Only extension lines are ever cut.
+
+**XG4 The gap and the pieces (rule 1; CR40·U1).** For an extension E with `L = |whole|`, measured by `t` (distance from
+its drawn start):
+(a) `H = (0.5 + CROSSING_CLEARANCE)·lw` = 2.5 line weights: half the crossed stroke's weight plus two line weights of
+clear space on each side of it (book rule 1, "about twice the line's weight on each side").
+(b) A crossing with a segment at `X = E(tX)` and angle θ removes `[tX − H/|sin θ|, tX + H/|sin θ|]` (so the clear
+space measured square to the crossed stroke is the same at any angle).
+(c) A crossing with a number box removes E's stretch inside that box grown by `CROSSING_CLEARANCE·lw` on every side.
+(d) The removed stretches are clipped to `[0, L]` and merged where they overlap or touch; `pieces` are what is left, in
+order from the drawn start. A piece shorter than `MIN_PIECE·lw` (4 line weights) is dropped, **except** the piece that
+reaches `t = L` (it ties the guide to its own dimension line), which is kept whatever its length.
+(e) **The sizes.** `lw = max(0.0025·d, 1.5)` (§16), so on a drawing of 1024–1536 px the gap is 2.5·lw = 6.4–9.6 px each
+side of the crossed line's middle, about 15 px of opening around a 3 px line at the 1600 px export (§20: the canvas
+and its border are scaled together), the same share of the stroke on every drawing. No setting.
+**Invariant XG4.** A cut extension is its whole stroke less the gaps; no piece but its last is shorter than four line
+weights.
+
+**XG5 Drawing it (rule 1; CR40·U1).** `line_svg` draws each extension as one `<path>` per piece (the colour, width and
+highlight of today); dimension lines, ticks and numbers exactly as today. No circle or other mark. Every WebP the engine
+composes goes through it (pieces, Try on, As published, the example panels, the assistant's picture, the CLI); the
+measured ends, rows, `canvas_margin` and the halo are unchanged.
+**Invariant XG5.** A drawing with no crossing is drawn byte for byte as before.
+
+**XG6 Drawings from before (rule 4; CR40·U1).**
+(a) `LAYOUT_VERSION` becomes 3; every composition writes it (LA6 (f), unchanged).
+(b) `layout_outdated(version, state)` is `version < 3` (whatever the state; NV6's narrower test is superseded: any
+settled drawing may have a crossing).
+(c) So the first start after the update recomposes once, with no call and approval kept, each settled drawing of an
+unpublished session (ES4 (b)–(h)'s guards unchanged; log reason `layout`); a published session's drawings keep their
+WebP and version until composed for another reason (book rule 4, §20 rule 4).
+(d) Idempotent: a drawing at version 3 is not recomposed for the layout.
+**Invariant XG6.** No published drawing and no call change at the update; every settled unpublished drawing is composed
+at version 3 once.
+
+**XG7 The pairs and the suggested side (rule 3; CR40·U2).** `cross::pairs(…)` (same arguments as `strokes`):
+(a) **A pair** is two lines (by `spec.id`) with at least one crossing of any kind. **First** is the line whose extensions
+are cut at more of the pair's crossings; on a tie (none cut included), the line that comes first in `lines`. Pairs are
+listed by the first index of `first`, then of `second`.
+(b) **The side.** Only when `first` is Outside and Straight (else `None`). With `S` its drawn side (the landed side for
+a Beside line) and `S'` the other side of the same axis (Top ↔ Bottom, Left ↔ Right): `r'` = the lowest row of `S'` that
+no other drawn Outside line holds after `stacked_rows`; `total(side, row)` = the sum of the `whole` lengths (XG1 (b))
+of every extension of `first`'s drawn lines (all its segments) laid out at that side and row; for an `extent` line
+whose ends came from its rule (origin `Rule`), the ends are placed again on `S'` with `lines::place` first (as BE3 (a)).
+`side = Some(S')` when `total(S', r') < total(S, its row) − tick`; else `None`.
+(c) Nothing is moved: the suggestion is words for the owner (book rule 2).
+**Invariant XG7.** The side is a function of the drawing and its lines alone; no call.
+
+**XG8 Where Settings reads them (rule 3; CR40·U2).**
+(a) **Composed.** `compose_view` fills `Composed.crossings` with `cross::pairs` over the `drawn` lines it composes (the
+cleared drawing's size and mask, its bbox as outline, `numbers` true). No other caller reads it; nothing is stored.
+(b) **Try on.** Each `TryResult.crossings` is its `Composed.crossings` as `Crossing`s: `first`/`second` the line ids
+(`spec.id` parsed), names as that result's `TryLine.name`s (§21 sum names included), `side` as given.
+(c) **The example drawing.** `example_crossings(view_id, set_id)`: the guide as `example_guide` reads it (VS1); when the
+view has no shot or its example is not `ready`, `Ok(vec![])`; else `cross::pairs` over `published_drawn(view_id, set_id,
+w, h, None)` on the example drawing (its size, its alpha mask, the mask's bbox), names as `lines_on_example` names the
+lines. What As published draws is what is counted.
+(d) **No call.** Neither adds a call, a run or a write: Try on's calls are unchanged (TO.2); `example_crossings` reads
+only.
+(e) **Not while shooting.** No card, DTO, event or phone read of a session gains crossings (book rule 3).
+**Invariant XG8.** A crossing is reported to Settings only, at no cost.
+
+**XG9 The notes (rule 3; CR40·U2).**
+(a) **The example drawing.** On the Views page, while a view is shown (not Try on) and its example is `ready` (Drawing,
+Shot or As published), under the stage: a `role="note"` with `aria-label="Lines that cross"` holding one paragraph per
+pair of `viewExampleCrossings`, in its order, `exampleCrossingNote(pair)` (§6 v26). No pair, or no ready example: no
+note. Read with `reads.viewCrossings(viewId, setId)` (`staleTime: 0`), whose key every line change already invalidates.
+(b) **Try on.** Above the results grid, while results are shown: the same `role="note"` with one paragraph per row of
+`crossingRows(results)`, `tryCrossingNote(row.crossing, row.n, m)`, `m` = the number of results.
+(c) **`crossingRows`:** a pair is the unordered `{first, second}`; `n` = the results whose `crossings` hold it; its names
+and order (`first`, `second`) are the ones it has on the most of those results (a tie: the earliest result's); its side
+is the one every one of those results gives with that same `first`, else `null`. Rows by `n` descending, then by first
+appearance (result order, then place in that result's list).
+(d) Nothing is shown or asked in sessions, the large view or on the phone; no button moves a line (book rules 2–3).
+**Invariant XG9.** The notes say only what XG7–XG8 computed.
+
+### v26 notes on other contracts (2026-12-10, E24)
+- **`master_plan_illustrator.md` §4.1** (`layer.rs` `line_svg`, `compose.rs`): extension strokes are drawn in pieces
+  (XG1–XG5, new module `cross.rs`); **DI2 / LS.7**: placement and rows unchanged. **`master_plan_settings.md` EX** (SV.2,
+  As published) and **TO** (Try on, TO.2): their drawings show the cuts; `TryResult.crossings`; the Views page's note.
+  The orchestrator folds these lines (this round does not edit those files).
+- **LA (CR36).** LA1's extension start is XG1 (b)'s drawn start; LA6 (f)'s `LAYOUT_VERSION` is 3. **NV (CR37).** NV6
+  (b)'s layout test is XG6 (b) (`cr37_c7a`, `cr37_c7c` re-derived, §3 CR40). **ES (CR35).** ES4's guards unchanged.
+  **BE (CR39).** The strokes use the landed side and the stacked rows (BE3, BE5); a Beside line's suggested side is the
+  other side of where it landed.
+- **Book `08D` §16 rule 2** (catalogue lines): an extension line is cut where it crosses (book §24). Stale until the
+  orchestrator folds it.
+- **QC8 (CR30's read guard).** `viewExampleCrossings` is a READ, read through `lib/query` only.
+- **DB1 (CR32's plan check).** No new statement (the recompose reuses `redraw_shape`'s reads and writes).
+
+### LN — Saved lines reach drawings at the next turn (v27, 2026-12-11; a defect against book `08D` §6 step 5, §20 rule 4, §24 rule 4, `08E` (the Views page saves at once) and `master_plan_illustrator.md` GS.7; changelog E25's last sentence; CR41)
+A save in Settings → Dimensions changes a view's effective lines at once, but the illustrator scans a session only when
+it is noted (a session event) or on its first turn, so unpublished drawings kept the old lines until a restart. LN makes
+every save do, within a runner turn, what the start-up scan does, and nothing more.
+
+**LN1 Which saves tell the illustrator (CR41·U1).**
+(a) After a Settings save of a Dimensions guide returned `Ok`, the command calls `IllustratorApi::guide_saved(&self,
+item_type: &str)` with the item type of the guide the save returned, then returns as today. The saves are the 23
+saving commands of `commands/dimension_guide.rs` (`dimension_guide_dimension_add`, `_dimension_update`,
+`_dimension_field`, `_set_dimension_field`, `_dimension_remove`, `_dimensions_reorder`, `_view_add`, `_view_update`,
+`_view_remove`, `_views_reorder`, `_line_add`, `_line_sum_add`, `_line_set`, `_line_remove`, `_reference_remove`,
+`_set_leave_out`, `_set_restore`, `_set_dimension_add`, `_set_view_add`, `_set_view_update`, `_set_line_add`,
+`_set_line_sum_add`, `_set_line_set`), all through one helper `guide_save` (item type = `DimensionGuide.item_type`, a
+set's save `GuideSetView.guide.item_type`), and `view_draft_confirm`, `view_line_move` of `commands/view_setup.rs`
+(`Confirmed.guide.item_type`). The 5 reads (`dimension_guide_get`, `_fields`, `_dimension_usage`, `_set_get`,
+`_shots`) and a save that returned `Err` call nothing. The command decides nothing else (thin): which sessions, when
+and what happens to them is research's.
+(b) Every save, not only line saves: a dimension's label or Required, a view's shot, a set's leave-out or restore also
+change a view's effective lines or its source; the scan decides what changed, and a save that changed nothing costs one
+scan of the type's sessions and recomposes nothing (LN4).
+(c) Not covered (§8 v27): a set's conditions changed in Shooting templates (RU's path: the set is chosen again per
+session, which reaches the drawing when that session changes or at the next start, as today); the guide import
+(`guide-set`, another process: the next start's scan); research's setup paths write drafts, never the guide.
+
+**LN2 What research does (CR41·U1).** `ResearchService::illustrator_guide_saved(&self, item_type: &str)`: in memory,
+never fails, inserts `item_type` into `IllustratorLive.guide_saved: BTreeSet<String>`. `illustrator_scan` takes it
+(leaving it empty) under the same lock as `noted`; for each type, `SELECT s.id FROM sessions s JOIN items i ON
+i.id=s.item_id WHERE i.item_type=?1 ORDER BY s.id`; those sessions join the turn's session set with `noted_at` = now (as
+the first-turn scan's do); one log line per type, `illustrator.guide_saved item_type=<the type, Debug-quoted>
+sessions=<n>` (§6 v27). Each session is scanned by `scan_session`, unchanged.
+
+**LN3 Coalescing (CR41·U1).** Saves between two turns note a type once (the set); a session noted by a type, an event
+and a timer is scanned once in the turn (the turn's `BTreeSet`). No timer or debounce beyond the turn. A drag in the
+Views page saves at release (one save).
+
+**LN4 By item type, and its cost (CR41·U1).** The sessions of the saved item type, not exactly those whose guide uses
+the view: `scan_session` reads each session's effective guide itself (`for_session`, the set in use), so a set's change
+reaches exactly the sessions it applies to, and an exact list would repeat RU's choice outside it. A session whose lines
+did not change costs the scan's reads only (`redraw_lines`' `lines_differ`) and recomposes nothing. The lookup gets an
+index, `CREATE INDEX IF NOT EXISTS items_item_type ON items(item_type)`, in `ensure_illustrator_tables`, so it passes
+CR32's plan check without an `ALLOWED` entry.
+
+**LN5 The outcome is the start-up scan's (CR41·U1).** For each noted session: a view whose source changed goes out of
+date (DI5.6); a view whose effective lines differ from its last compose is placed again and recomposed with **no call**,
+approval kept, `reason=lines calls=0` (GS.7 (b)); a named spot without an answer queues one `place` run only when
+`may_queue` (PD1 (c)); values and the layout version as `redraw_values` / `redraw_shape` do; a published session gets
+exactly what the start-up scan gives it today (CR41 changes none of these functions); a view that gained a shot whose
+photo is ready and never had a run starts its quiet timer and is drawn (DI5.2, as after a restart today: a paid call;
+§8 v27).
+**Invariant LN.** After a save and one runner turn, every session of the save's item type is as the start-up scan would
+leave it.
+
+### PA — Confirming the publish approves the drawings (v27, 2026-12-11; book `08D` §25 rules 1–5; changelog E25; CR42; amends `master_plan_illustrator.md` PB.1, PB.3, IS2 and, with the book, HD2 / M-DI2)
+**PA1 What a publish sends (CR42·U1; amends PB.1).** `mechanisms::illustrations::sendable(state:
+Option<IllustrationState>, has_webp: bool) -> bool` = state ∈ {`to_check`, `needs_check`} and `has_webp`, whatever
+`approved` and `illustrator.needs_approval`. `not_ready(state, has_webp) -> bool` = not `sendable` and state ∉
+{`removed`, `None`}: `drawing`, `needs_points`, `out_of_date`, `failed`, and `to_check` / `needs_check` without a WebP.
+A view with no illustration row (waiting) and a `removed` row are neither. Only rows of the session's effective guide
+are read (PB.1 as amended by IC2, unchanged). `PublishDrawings::needs_approval` is removed (no reader is left); the port
+keeps `webp_path`.
+
+**PA2 The preview's counts (CR42·U1; amends PB.3).** Per item: `drawings_sent` = the sendable rows;
+`drawings_approved_now` = the sendable rows with `approved` false; `drawings_flagged_now` = of those, state
+`needs_check`; `drawings_not_ready` = the `not_ready` rows. `drawings_not_checked` is retired (domain, DTO, bindings).
+All four are 0 while no drawings key is set (as today).
+
+**PA3 The approval at confirmation (CR42·U1; book rules 2, 5).**
+(a) `confirm` reads the partition before its transaction, as today. Inside the confirming transaction, for each item,
+`tx.illustrations_approve_for_publish(&sent, at)` (`at` = the confirmation's clock time); its `kept` is the item's
+`frozen_illustrations`, in the partition's order (guide view order).
+(b) Per entry, in order: read the row by `id` (`state`, `approved`, `webp_sha`). No row, another `webp_sha`, or a state
+outside {`to_check`, `needs_check`} → dropped (not approved, not frozen). `approved` = 1 → kept, row unchanged (its
+`approved_by` stays). Else `UPDATE illustrations SET approved=1, approved_by='publish', changed_at=?at WHERE id=?` →
+kept, its id in `approved_now`, counted in `flagged_now` when `needs_check`. Returns `PublishApprovals { kept:
+Vec<FrozenIllustration>, approved_now: Vec<i64>, flagged_now: usize }`.
+(c) A refused confirmation (`NeedsReview`, `SuggestionsChanged`, "publish preview changed", any error before the
+commit) writes no approval (the transaction).
+(d) Approvals = the frozen list, also when the shop's drawings field is missing or not a file list: the drawings are
+frozen and approved, not uploaded, and the run's notification says so (PB.2, unchanged).
+(e) What is approved is what the confirmation reads at the click. A drawing that became ready after the window was
+drawn is approved and sent too; PA7's bridge entry keeps the window's counts current, so the gap is a click's length.
+**Invariant PA3.** A row is in `frozen_illustrations` iff, at the commit, it is `to_check` / `needs_check` with that
+WebP and `approved` = 1.
+
+**PA4 After the commit (CR42·U1).** Per session whose `approved_now` is not empty: `AppEvent::IllustrationsChanged
+{session_id}` (the strip shows the approval) and the log line `publish.drawings_approved session=<id> approved=<n>
+flagged=<m>` (§6 v27). No session change is recorded (the WebP did not change; PB.6 and PD2 untouched).
+
+**PA5 Resume (CR42·U1; H4).** Unchanged: the upload and update steps read `frozen_illustrations` only; the approvals
+written at the confirmation stand; a resumed or retried publish neither confirms nor approves again.
+
+**PA6 Who approved (CR42·U1 storage, U2 reading).**
+(a) `illustrations.approved_by TEXT` (ensure-step column in `ensure_illustrator_tables`, NULL by default). It means
+something only while `approved` = 1: `publish` (PA3) or `hand`. Research's `set_approved(id, true)` writes
+`approved_by='hand'` in the same research transaction. Unapprove and every reset of `approved` (Redraw, out of date, a
+change into Needs points NV5, Remove, Use other attempt) leave it; no reader reads it while `approved` = 0. A no-call
+redraw keeps `approved` and `approved_by` (`put_illustration` never names the column). A row from before: NULL = by
+hand.
+(b) The card: `IllustrationCard.approved_by_publish: bool` = `approved` and `approved_by` = `publish`;
+`IllustrationCardDto.approved_by_publish`. The pill reads "Approved by publishing" (§6 v27). Unapprove is offered and
+works as for a hand approval (IS2 unchanged). After Unapprove the next confirmation approves it again (book rule 2:
+every `to_check` / `needs_check` drawing); Remove is how a drawing stays out of a publish.
+
+**PA7 The window (CR42·U1).** The Publish window's drawings line and the Check button (§6 v27); the publish button's
+count stays `drawings_sent`. The bridge: `illustrations_changed {s}` also re-reads the kept `publishPreview` keys
+holding `s` (now while shown, else marked stale), as `research_changed` does (QC3's table, one row amended).
+
+**PA8 What does not change.** Approve by hand and its states (IS2); a `needs_points` drawing is never approved by
+publishing (nor by hand); the upload, the update, the damage report, condition photos and texts; no provider call; a
+details-only publish (10H, MC-H3.6) goes through the same `confirm` and approves and sends the same way.
+**Invariant PA.** A drawing reaches the shop only through a confirmation that froze it approved: by hand before, or
+by that confirmation.
+
+### v27 notes on other contracts (2026-12-11, E25 and the CR41 defect)
+- **`master_plan_illustrator.md` DI5.2** (the trigger): a turn also scans the sessions of the item types saved in
+  Settings since the last turn (LN2). **GS.7**: "checked on every scan" now includes the scan a Settings save asks for
+  (LN5). **PB.1**: sendable no longer depends on `approved` or `needs_approval` (PA1); `not_checked` → `not_ready`.
+  **PB.3**: the four counts (PA2); `publish_confirm` approves what it freezes (PA3). **IS2**: "the only way a
+  `needs_check` drawing can ever be published" → Approve, or the publish confirmation (PA3). **§4.1**:
+  `mechanisms/illustrations.rs` `sendable(state, has_webp)`, `not_ready(state, has_webp)`. The orchestrator folds these
+  lines (this round does not edit that file).
+- **Book `14_measurement_ledger.md`** M-DI2 and M-DI5 if mirrored there: "never published without an approval" reads
+  "without an approval, by hand or by the publish confirmation" (book `08D` §14 is already amended). Stale until the
+  orchestrator folds it.
+- **QC3 (CR29's bridge table).** One row amended: `illustrations_changed {s}` → `drawings(s)` and the kept
+  `publishPreview` keys holding `s`. **QC8.** No new read.
+- **PD (CR33).** PD1 unchanged (LN5); PD2 unchanged (an approval records no session change, PA4).
+- **DB1 (CR32's plan check).** New statements: LN2's lookup (on `items_item_type`), PA3's read and update by
+  `illustrations.id`, PA6's read by `session_id`; none in `ALLOWED`.
+
+### PX — Place points with parts, and the crossing note's names (v28, 2026-12-11; book `08D` §26 rules 1–4; changelog E26; defects against §7.2, §17 item 3, §19 rule 4, §24 rule 3; CR43)
+The owner placed an extending table's leaves by hand and saw four defects:
+- the handles were drawn away from the taps;
+- a stored part read "not placed";
+- Done said nothing;
+- Settings' crossing note printed field keys.
+
+What is stored, how a drawing is placed and when it waits stay as they are. PX changes what is drawn, listed, said and
+named.
+
+**PX1 One box for the drawing, its lines and its handles (CR43·U2; rule 1).**
+(a) `shownRect(box, natural)` is the rect the drawing occupies when shown whole and centred inside `box`, relative to
+the box's top-left corner:
+- `scale = min(box.width / natural.width, box.height / natural.height)`;
+- `width = natural.width × scale`, `height = natural.height × scale`;
+- `left = (box.width − width) / 2`, `top = (box.height − height) / 2`;
+- `{0, 0, 0, 0}` when any side is ≤ 0.
+
+`toNormalised(x, y, box, natural)` maps into `box.left + shownRect.left`, `box.top + shownRect.top`. Its results are
+exactly today's.
+(b) `.place-surface` fills the stage body and keeps the click handler. Inside it, one `.place-frame` is absolutely
+positioned, with inline `left`, `top`, `width` and `height` in px equal to `shownRect(surface.getBoundingClientRect(),
+{ width: view.width, height: view.height })`. The frame holds:
+- the drawing's `<img>`, filling it;
+- `svg.place-lines` (`viewBox="0 0 1 1"`, `preserveAspectRatio="none"`, filling it);
+- every `.place-handle` (`left` / `top` = the point × 100 %, of the frame).
+
+The photo toggle hides the surface as today.
+(c) The frame is measured in a layout effect once the view is there, and again on every `ResizeObserver` callback on
+the surface. The observer is created on mount and disconnected on unmount. No other trigger, and no polling.
+**Invariant PX1.** For any surface box and any drawing size, a point `p` of the drawing's frame is drawn at client
+`(box.left + frame.left + p.x × frame.width, box.top + frame.top + p.y × frame.height)`, and a click there maps back to
+`p` (`toNormalised`). The click and the drawing agree for every window shape.
+
+**PX2 The points view lists stored parts (CR43·U1; rule 2).**
+(a) In `illustration_points_get`, for a parts line whose placement is `PartsPlacement::Unplaced(_)` (none found, the
+count differs, no outline), part `i` (1..=m) is listed:
+- with the stored human points of `place::part_key(<line id>, i)` when there are any, as stored (`a`, `b`, clamped
+  0..1 as every listed end is), with origin `"human"`;
+- otherwise with no ends (`a`, `b`, `origin` all absent), as today.
+
+`PartsPlacement::Placed(segments)` is listed as today (each segment with its own origin). Single lines are unchanged.
+(b) A part listed with origin `human` can be reset. `illustration_points_reset(id, line, Some(i))` is unchanged: it
+removes the key, and the part is listed with no ends again.
+(c) Unchanged: `place_parts` (`Placed` only when every part has a place, the model's parts otherwise), the drawing's
+state and reason (Needs points until every part has a place, §19 rule 4), the card's `unplaced`, the geometry, and how
+points are stored (`illustration_points_set`, `replace_points`, the `<line>:<i>` keys).
+
+**PX3 Done says what is still missing (CR43·U2; rule 3).**
+(a) Done stores every changed complete line or part as today (one `illustration_points_set` each, in list order).
+- When **nothing** was stored, it closes as today (`onDone()`), with no read.
+- When something was stored, it reads the points again: `windowClient().fetchQuery({ ...reads.points(id), staleTime:
+  0 })`. This puts the answer in the kept `points(id)` key (QC7) and replaces today's `invalidateQueries(…,
+  refetchType: 'none')`.
+(b) `missing` is the lines of that answer with no `a` or no `b`, in the answer's order.
+- If `missing` is empty, Done closes (`onDone()`).
+- Otherwise, the first time in this opening, Place points stays open:
+  - `told` becomes true;
+  - the picked line is `missing[0]`, and the next click places its first missing end;
+  - the drafts of the lines just stored are dropped, and every other draft, a half-placed part's included, is kept;
+  - the status line shows §6 v28's text;
+  - Done is enabled again.
+(c) Once `told`, the next Done stores what changed and closes, whatever is still missing (book: "a second Done (or
+Cancel) closes it"). Cancel closes at any time; what was stored stays stored. The status line disappears when Place
+points closes; it is not shown again in a later opening.
+(d) A store or the read that fails shows the error as today (`role="alert"`) and stays open, with `told` unchanged.
+Reset points is unchanged (its own `refetchType: 'active'` read).
+
+**PX4 One name for a line (CR43·U1; rule 4).**
+(a) A line's name for the owner is `place::line_name(guide, line, labels)`. For a sum line it is `sum_name` (the
+members' names joined ` + `). Otherwise it is `dimension_name`: the guide dimension's own label, else its field's label,
+else the field key. `labels` is always `field_labels()`, the shop fields' key → label, and never an empty map.
+(b) Every `ExampleLine.name` (`lines_on_example`) and every `TryLine.name` (`try_on`, keeping its fallback that turns
+an empty name into the line id) is that name. `PlaceLine.name` already is (`illustration_points_get`, unchanged
+outcome).
+(c) The readers follow, each with that name and nothing else changed:
+- `example_crossings` (the Views page note, XG9 (a));
+- `published`' fallback label for a line with no number to show (As published and the example drawing, SV.2), and
+  `published_labels`;
+- the setup call's `lines[].name` (`setup.rs` ~1559 keeps its own label lookup; a sum line now gets the members'
+  labels joined instead of their keys).
+
+The window's Views page keeps its own names (`lineModel.ts` `lineName`; it reads `ExampleLine` for ends only), and they
+agree with (a). The notes' wording (§6 v26) is unchanged.
+
+**PX5 What stays.** Placement precedence (MC-DI2, DI2.7), `place_parts`, §19 rule 4, the drawing's states and reasons,
+how points are stored, the calls (no call anywhere in PX), and the large view's own picture. Place points for single
+lines behaves as today except PX1's alignment and PX3's status line.
+
+### v28 notes on other contracts (2026-12-11, E26)
+- **`master_plan_illustrator.md` PP (IC4's Place points), §4.1:**
+  - PP's Done "stores every line that changed" now also reads the points again and may stay open once (PX3).
+  - `PlaceLine` of a part may carry human ends while its line is unplaced (PX2).
+  - `place::line_name` is the naming helper (PX4).
+
+  The orchestrator folds these lines; this round does not edit that file.
+- **`master_plan_settings.md` EX / SV / TO** (the example drawing's lines, As published, Try on): `ExampleLine.name`
+  is the field-labelled name (PX4). The orchestrator folds it.
+- **QC7 (a write's answer).** Place points' Done now reads `points(id)` at once (`fetchQuery`, `staleTime: 0`)
+  instead of invalidating it with `refetchType: 'none'`, since it may stay open on the answer. Reset points is
+  unchanged. **QC8.** No new READ import (`reads.points` and `windowClient` are the query layer's).
+- **XG8 / XG9 (CR40).** `cr40_c7b` compared `example_crossings` with `lines_on_example`'s own names, which is circular.
+  CR43·C2(a) pins the names. `cr40_c7b` stays as it is.
+- **LC7 (CR34, points per part).** LC7 (b) "one entry per part" now lists stored human ends on an unplaced line too
+  (PX2 (a)).
+
 ## 6. Texts (exact; UI)
 - Header: unchanged labels ("Arranged — next", "Arranged ✓ — next", "Next to review (n left)").
 - Spending: section title "AI spending"; period headings "Today", "This month", "Total"; sources "Research", "Writer",
@@ -3848,6 +6840,139 @@ within 0.00005 of the new unit otherwise; kept as typed where MC-A1 has no facto
     ("mm", "cm", "m", "in", "kg", "lb", "g"; a unit without a short name shows its code). No other new text: the set's
     title and sentence keep PR6 / NC7's words with the chosen unit.
   - Framing (FM): no new text; a refusal still reads "Not saved: <message>" (Mac) and the PL5 notice (phone).
+- **v15 (2026-12-08, CR26–CR27, changelog E13).**
+  - Sessions list (BA5–BA7): the header box's `aria-label` "Select all unpublished sessions" (was "Select all
+    publishable sessions"); the bar "Review & publish <p>"; the ⋯ `aria-label` "More actions for the selected
+    sessions"; menu items "Research again (<n>)", "Write texts again (<n>)"; toasts "Research again: <q> queued · <s>
+    skipped" / "Research again: <q> queued", "Write texts again: <q> queued · <s> skipped" / "Write texts again: <q>
+    queued"; `toast.error` "Could not queue: <message>".
+  - Compare (CP v15): the description "Show another shot beside this one, of this item type or another. It changes
+    neither template." The title "Compare with another shot", the steps and "Back" unchanged. The service's refusal
+    text "compare with another shot".
+  - Page view (PV): the button `aria-label` "Page view"; its `Hint` name "Page view", key "G", description "Shows the
+    photos as the shop page will: two per row, in publish order"; "The page could not be read."; "Nothing will be
+    published yet."
+- **v16 (2026-12-08, CR28–CR29, changelog E14).**
+  - Details (KS5): "Loading the form…" where the fields go on a first open. No other new text: the Sessions page keeps
+    its loading state and messages of today; the log lines are §4.25's.
+- **v17 (2026-12-08, CR29–CR31, changelog E14 second and third amendments).** No new text. Details' "Loading the form…"
+  (v16) stands; every other screen keeps its loading state, errors and toasts of today (shown only when nothing is kept).
+- **v18 (2026-12-09, CR32, changelog E15).** None. No screen, setting or message changes; the log lines are §4.27's.
+- **v19 (2026-12-09, CR33, changelog E16).** "Changed after publishing" reasons (`changeReasons`, PD3), words as book
+  `08D` §18 rule 2 writes them: `new_drawings` = 1 → "New dimension drawing"; `new_drawings` = n ≥ 2 → "<n> new
+  dimension drawings"; `drawings_redrawn` → "Dimension drawing redrawn". Order of the reasons: new photos · Capture One
+  edits · new dimension drawings · Dimension drawing redrawn · "edited in the app"; the fallback ("changed before this
+  version noted why" / "changed") only when there is no reason. The pill reads "Changed after publishing · <reasons
+  joined by ' · '>" as today. No other text; the log line is §4.28's.
+- **v20 (2026-12-09, CR34, changelog E17).**
+  - **The drawing's card** (LC6 (i)): `Found <n> <plural>, the field has <m>` (n = 1: `Found 1 extension, the field has
+    2`); `Show where each <part> starts and ends`.
+  - **The spots instruction** gains, after its existing text: "For each Parts line, find every separate <part> of the
+    piece along the named side and give where each one starts and ends, in the order given. Return none if you cannot
+    see them." The input line: `Parts: <part> — along the <side>, <left to right | top to bottom>`.
+  - **The line editor** (LC8 (b)): rule label `Repeated parts`; fields `Part name`, `Side`, `Show the total`; summary
+    `Repeated parts · <part> · <side> · row <r+1>` and ` · total` when on. Refusals shown as today (the service's
+    texts, LC6 (a)–(b)).
+  - **Settings → Dimensions** (LC8 (a)): the row's select `Field` (`aria-label` `Field of <name>`); the duplicate refusal
+    `duplicate dimension <key>` shown as today's add refusal is.
+  - **Place points** (LC8 (c)): `<Part> <i>` (`Extension 2`), `· not placed` as today, handles `<Part> <i> · start`,
+    `<Part> <i> · end`.
+  - **The Dimensions strip** (LC7 (e)): `<dimension name>: 50 cm, 50 cm` under the view's drawing.
+  - **The form** (LC8 (d)–(e)): `cm` after a length's box; the list's `Add` (`Add an entry to <label>`), remove
+    (`Remove entry <i> of <label>`), boxes `<label> entry <i>`; `At least <min>`, `At most <max>`. **The phone:** the same
+    `Add` and remove, no "Change this on the Mac" for a list.
+  - **The writer's facts** (LC9 (e)): `120 cm`; `50 cm, 50 cm`.
+- **v21 (2026-12-09, CR35, changelog E18).**
+  - **Settings → Illustrator** (ES2 (e)): the row title `Exported shape`, its line `The drawing's frame in the shop.
+    Nothing is cropped; the space around the drawing stays transparent.`; the select (`aria-label` `Exported shape`)
+    with, in this order: `Square (1:1)` (`1:1`), `Portrait (4:5)` (`4:5`), `Portrait (3:4)` (`3:4`), `Portrait (2:3)`
+    (`2:3`), `Landscape (4:3)` (`4:3`), `Landscape (3:2)` (`3:2`), `As drawn` (`as_drawn`). A refusal: `Not saved:
+    <the service's text>` as the other fields (ES2 (c)'s texts).
+  - No other text: the card, the large view and the strip keep theirs; the log lines are §4.30's.
+- **v22 (2026-12-09, CR36, changelog E19).**
+  - **The line form** (LA5): the group `Placement` with `Outside`, `Across`; the slider `Height in the opening` (its
+    value shown as `<n> %`, its line `From the floor up; 50 % is the middle of the opening.`). `lineSummary` of an Across
+    line: `Gap · across · <n> %`, `Named spot · across`; Outside lines as today (`Outer edges · bottom · row 1`).
+  - **Sum lines** (LA5 (e)–(f)): the "Add line" choice `Sum of…`; its panel `Sum of` with a checkbox per dimension
+    (`aria-label` = the dimension's name) and the button `Add sum line`; a sum line's name `<A> + <B>`; its form `Line <A>
+    + <B>` with the group `Sum of`.
+  - **The card** (LA3 (f)): `<A> + <B>: <A> has no value`; `<A> + <B>: <A> and <B> have no value`; `<A> + <B> + <C>: <A>,
+    <B> and <C> have no value`.
+  - **Refusals** (LA2 (h), LA3 (b), LA4 (a)), shown as the editor shows a refusal today: `extent and repeated parts lines
+    are drawn outside`; `the height in the opening must be between 0 and 1`; `this sum is already on the view`; `a sum
+    needs two or more dimensions`; `a sum needs a dimension`; `a dimension is in the sum once`; `a sum line cannot be
+    repeated parts`; `the total is now a sum line`.
+  - **Removed:** the checkbox `Show the total` and the summary's ` · total`.
+  - The log lines are §4.31's.
+- **v23 (2026-12-10, CR37, changelog E22).**
+  - **The Needs points card and the large view** (NV7 (f)): the button `Not on this piece`, between `Place points` and
+    `Remove`.
+  - **The left-out line** (NV7 (g)): `<name> is left out · ` and the button `Show it again` (`Shelf height is left out ·
+    Show it again`).
+  - **The reason** (NV1 (f)): unchanged texts (`Show where "<name>" goes`, `Show where "<spot>" is`, the parts texts,
+    `Place the points of a line`); `<name>` is the label, else the field's label, else the key, in every composition.
+  - Refusals are the existing codes (`illustration_action_refused`, `not_found`), shown as the card shows a refused
+    action today. The log lines are §4.32's.
+- **v24 (2026-12-10, CR38, a defect).**
+  - **A shot with no photo** (VS5): `exampleReason('invalid_value: the shot has no example photo')` = `this shot has no
+    photo yet; add it in Shooting templates`; the page alert `The example drawing could not be made: this shot has no
+    photo yet; add it in Shooting templates`.
+  - The service's refusal text is unchanged (`the shot has no example photo`, `va3a_c8b`). No other text; the log line
+    is the existing `view_setup.example`.
+- **v25 (2026-12-10, CR39, changelog E23).**
+  - **The line card's Side** (BE10 (a)): `Left`, `Right`, `Beside the part` (an up-down line); `Top`, `Bottom`, `Beside
+    the part` (a left-right line); `aria-label` `Side` as today.
+  - **The hint** (BE10 (b)), `besideHint(side)`: `Stands beside the part it measures on each piece; otherwise <side>.`
+    with `<side>` the fallback in lower case (`Stands beside the part it measures on each piece; otherwise right.`).
+  - **Refusals** (BE1 (b)), shown as the editor shows a refusal today: `a line drawn across has no side to choose`; `an
+    aligned line has no side to choose`.
+  - **The setup agent's instruction** (BE9 (b)), `SETUP_INSTRUCTION`, exactly: `Identify the drawn measurement line.
+    Give one proposal, one question, or say you cannot tell. Use only the supplied fields and answer the strict schema.
+    Set beside to true when the line measures one part of the piece that stands away from the piece's middle (its ends
+    lie on that part, for example the height of a cabinet at one end of a bench) or when the person's words name a part
+    ("the cabinet", "the drawer unit"), and then say in the sentence that the line will stand beside that part on each
+    piece, whichever side it is on; otherwise false.` The proposal's sentence is the model's (no fixed text).
+  - No other text; no new log line (a switch's recompose is `illustrator.redrawn … reason=lines calls=0`).
+- **v26 (2026-12-10, CR40, changelog E24).**
+  - **Where** (`crossingSide(side)`): `top` → `on top`; `bottom` → `at the bottom`; `left` → `on the left`; `right` →
+    `on the right`.
+  - **The example drawing** (XG9 (a)), `exampleCrossingNote(c)`: `<first> and <second> cross on the example drawing.
+    Put <first> <where>?` when `c.side` is set; else `<first> and <second> cross on the example drawing. Try <first> on
+    another side or row?` (`Width and Shelf height cross on the example drawing. Put Width on top?`).
+  - **Try on** (XG9 (b)), `tryCrossingNote(c, n, m)`: `<first> and <second> cross on <n> of <m> pieces. Put <first>
+    <where>?`, else `… Try <first> on another side or row?`; `piece` instead of `pieces` when `m` is 1 (`Width and
+    Shelf height cross on 4 of 5 pieces. Put Width on top?`; `Leg gap and Width cross on 1 of 1 piece. Put Leg gap on
+    top?`).
+  - The note's `aria-label`: `Lines that cross`. `<first>`, `<second>` are the names the Mac sends (a sum line's
+    `A + B`). No other text; no log line.
+- **v27 (2026-12-11, CR41 and CR42, changelog E25).**
+  - **CR41** log line, once per saved item type per runner turn (LN2): `illustrator.guide_saved item_type="<item
+    type>" sessions=<n>` (the type Debug-quoted, e.g. `item_type="Coffee Tables" sessions=12`). No window text.
+  - **CR42, the Publish window's drawings line** (PA7, `drawingsLine(item)`; `sent` = `drawings_sent`, `now` =
+    `drawings_approved_now`, `flagged` = `drawings_flagged_now`, `notReady` = `drawings_not_ready`, each 0 when absent):
+    no line when `sent` and `notReady` are both 0; else `Dimension drawings: <sent> sent`, then, when `now` > 0,
+    `, <now> approved by this publish`, then, when `flagged` > 0, ` (<flagged> flagged by the check)`, then, when
+    `notReady` > 0, ` · <notReady> not ready, not sent`. Examples: `Dimension drawings: 2 sent, 1 approved by this
+    publish (1 flagged by the check)`; `Dimension drawings: 2 sent`; `Dimension drawings: 1 sent, 1 approved by this
+    publish · 1 not ready, not sent`; `Dimension drawings: 0 sent · 1 not ready, not sent`. The numbers are written as
+    digits, no plural forms change.
+  - **The Check button** (unchanged label `Check`, unchanged action: opens the session and closes the window) is shown
+    when `now` > 0 or `notReady` > 0.
+  - **The card's pill** (PA6 (b), `pillOf`): `Approved by publishing` (tone `ok`) for an approved `to_check` /
+    `needs_check` card with `approved_by_publish`; `Approved` otherwise, as today.
+  - **CR42 log line**, once per session after the confirmation's commit when it approved any (PA4):
+    `publish.drawings_approved session=<session id> approved=<n> flagged=<m>`. No other text.
+- **v28 (2026-12-11, CR43, changelog E26).**
+  - **Place points' status line after Done** (PX3 (b); `<name>` is the first missing `PlaceLine.name`, e.g.
+    `Extension 2`, `Depth`; `<n>` is the number of the other missing lines, in digits):
+    - one missing: `Saved. <name> still needs its points.` (`Saved. Extension 2 still needs its points.`);
+    - more: `Saved. <name> and <n> more still need their points.` (`Saved. Extension 2 and 1 more still need their
+      points.`).
+
+    In `.dimension-stage-notes`, `role="status"`, above the error line.
+  - **The crossing notes** (§6 v26) keep their words; `<first>` and `<second>` are now always PX4's names (`Extensions
+    and Width + Extensions cross on the example drawing. …`).
+  - No other text; no log line.
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current (2026-11-28): all
@@ -3867,6 +6992,23 @@ lines; `CR20_split_reframe_and_set_photos`, `CR21_instant_standard` and `CR22_in
 (2026-12-06, v13: CR1–CR22 APPROVED per their Tracker lines; `CR23_phone_sessions` and `CR24_phone_start_session`
 `NOT_STARTED`.)
 (2026-12-06, v14: CR1–CR24 APPROVED per their Tracker lines; `CR25_split_frame_and_rule_units` `NOT_STARTED`.)
+(2026-12-08, v15: CR1–CR25 APPROVED per their Tracker lines; `CR26_batch_and_compare` and `CR27_page_view` `NOT_STARTED`.)
+(2026-12-08, v16: `CR28_screens_open_at_once` and `CR29_screens_kept_in_the_window` `NOT_STARTED`; CR26–CR27 per their
+Tracker lines.)
+(2026-12-08, v17: `CR29_screens_kept_in_the_window` (re-planned), `CR30_window_reads_one_client` and
+`CR31_phone_reads_one_client` `NOT_STARTED`; CR26–CR28 per their Tracker lines.)
+(2026-12-09, v18: CR26–CR31 APPROVED per their Tracker lines; `CR32_database_stays_fast` `NOT_STARTED`.)
+(2026-12-09, v19: `CR33_published_not_drawn` `NOT_STARTED`; CR32 per its Tracker line.)
+(2026-12-09, v20: CR32–CR33 APPROVED per their Tracker lines; `CR34_lengths_in_cm` `NOT_STARTED`.)
+(2026-12-09, v21: CR32–CR34 APPROVED per their Tracker lines; `CR35_export_shape` `NOT_STARTED`.)
+(2026-12-09, v22: CR32–CR35 APPROVED per their Tracker lines; `CR36_lines_across_and_sums` `NOT_STARTED`.)
+(2026-12-10, v23: CR32–CR36 APPROVED per their Tracker lines; `CR37_nothing_to_draw` `NOT_STARTED`.)
+(2026-12-10, v24/v25: CR37 APPROVED per its Tracker line; `CR38_set_view_examples` and `CR39_beside_the_part`
+`NOT_STARTED`.)
+(2026-12-10, v26: CR38–CR39 APPROVED per their Tracker lines; `CR40_cut_at_crossings` `NOT_STARTED`.)
+(2026-12-11, v27: CR40 APPROVED per its Tracker line; `CR41_lines_reach_drawings` and `CR42_publish_approves_drawings`
+`NOT_STARTED`.)
+(2026-12-11, v28: CR41–CR42 APPROVED per their Tracker lines; `CR43_place_points_parts` `NOT_STARTED`.)
 
 ## 8. Points recorded by planning (no card; each is a delegated choice the narratives state)
 - **Book rows the code will lead** (added to `docs/guide/01_product.md` §Book pending updates by the milestone that
@@ -4223,6 +7365,467 @@ lines; `CR20_split_reframe_and_set_photos`, `CR21_instant_standard` and `CR22_in
   the orchestrator folds it if the owner agrees.
 - **(v14) Other tracks' documents CR25 makes stale** (the orchestrator folds them; this milestone does not edit them):
   `master_plan_live.md` PH4b (the optional `made_on`), §4.6 (the `composition.refused` line).
+- **(v15) One engine call per batch, not a loop in the UI** (the planning prompt left it open): a single Run again never
+  refuses a busy session (it makes a queued run `manual`, or queues one beside a running one), and the writer's request
+  never asks whether research finished; a UI loop could not report the skips the book names without copying those rules
+  into TypeScript. BA2–BA3 apply them once, in the engine, over the existing per-session paths.
+- **(v15) The planning prompt's "unreviewed photos excluded (N2)" is the older rule.** Changelog 44 (1) replaced it for
+  publishing: unreviewed photos are published after the Main photos, and `frozen_main` does that; so the page view shows
+  them after the Main photos (PV1), as the shop page will.
+- **(v15) "Research again (n)" and "Write texts again (n)" count every selected row**; the toast then says how many were
+  queued and skipped. Counting ahead would need the engine's rules in the UI.
+- **(v15) "Research has finished"** = the latest research run is `finished` or `stopped_at_cap` (a run that stopped at
+  its spending cap delivered its results); `failed`, `stopped` and never-researched sessions are skipped
+  (`ResearchNotFinished`). **Write texts again uses origin `write_texts`** (the session's own "Write texts" button), so
+  no new writer origin.
+- **(v15) The day limit and offline are not skips:** the queued run waits at start, as a single Run again's does (07
+  amendment's "the day limit as a single Run again does").
+- **(v15) Compare lists the own item type first, unmarked**; the card's own shot is left out only in its own set (the
+  same shot in another set can be compared: its presets may differ).
+- **(v15) The page view shows a split photo as two cells** (the shop gets two pictures) and hides the Dimensions strip
+  (book: "no headings, statuses, badges or buttons"); the drawings stay in the normal view.
+- **(v15) The page view's choice is kept in `localStorage`** (`photos.view`), the pattern of the Tools panel
+  (`tools.hidden`) and the theme: per Mac user and webview, across sessions and restarts; not a setting in the database.
+- **(v15) No page view in the Unassigned session** (nothing there is published).
+- **(v15) Schema:** none. **Wire:** none. **Book rows the code leads:** none.
+- **(v16) Two milestones, not one** (the planning prompt allowed the split): CR28 is the Mac's data side and closes
+  green with every read fast, measured and kept; CR29 is the window's memory and only uses CR28's reads.
+- **(v16) Two layers keep views, each for its reader:** the window keeps what it showed (first render on a return); the
+  Mac keeps every unpublished session's views (an answer in milliseconds for a session the window has not seen this run,
+  and for the phone). Both are refreshed by the same change messages; neither is written from.
+- **(v16) The Unassigned is kept** (it is never published, and the Mac opens it).
+- **(v16) Store timing logs only what is slow** (an acquisition that waited or worked 50 ms or more), plus one
+  `view.read` line per screen read and one `screen.shown` line per screen open; a line per acquisition would outnumber
+  the camera's lines that already fill the log.
+- **(v16) The phone's time to show is the Mac's route time**; the phone's own drawing time is not measured in this
+  round (its `client_stats` stay as they are), and the phone loads its pictures as today (no preload on the phone).
+- **(v16) "Find what holds the connection"** is two instruments: `store.slow` (who waited and who worked, where, on
+  which thread) and `store.held_across` (a lock held while Capture One, the camera or the network is asked). The suite's
+  flows must report no `held_across`; a site seen only on the work Mac is fixed in a follow-up from the owner's log.
+- **(v16) An overtaken open returns at once** (OW3): before, when two opens raced, the older one could wait for the
+  Capture One switch in progress only to be skipped.
+- **(v16) A template write refreshes every kept template view**, not only those of the template's sessions (at most ~60
+  quick rebuilds in the background; no store read to find which sessions use the template).
+- **(v16) A settings save refills the kept set** (the App is rebuilt): one more `kept.ready` line.
+- **(v16) The Sessions page opens on its starting question** (Open, no search, page 1), as today, and shows its kept
+  answer; another filter, search or page shows its own kept answer at once when chosen. It does not reopen on the last
+  filter used.
+- **(v16) Kept for the life of the window, 100 per kind** (KS1): more than a week's ~60 open sessions; the oldest is
+  dropped beyond it. A reload of the window forgets (the Mac's kept set does not).
+- **(v16) Labels in the background are asked without refresh** (no Pricing call while the Sessions page is away); a
+  return asks as today.
+- **(v16) Settings, Health and the publish confirmation still read on every visit** (rule 7 names the Sessions page, an
+  open session and Details).
+- **(v16) Other tracks' documents CR29 makes stale** (the orchestrator folds them; these milestones do not edit them):
+  `master_plan_illustrator.md` §5 DS2 (the bound of eight, v16 note).
+- **(v16) Schema:** none. **Wire:** none (the phone's answers keep their shapes). **Book rows the code leads:** none.
+- **(v17) The v16 points "Kept for the life of the window, 100 per kind" and "Settings, Health and the publish
+  confirmation still read on every visit" are replaced** by the two points below (E14's second and third amendments).
+- **(v17) Kept for the life of the app, without a count bound** (`gcTime: Infinity`), except typed searches (10 minutes
+  unobserved). Why: a working day's answers are small (≤ ~60 open sessions' views, a few dozen pages and forms, tens of
+  kilobytes each); a bound by count would drop a session the photographer comes back to, which rule 7 forbids; the only
+  answers that grow without end are one key per typed text, and those are rarely asked again.
+- **(v17) Every read of the window through the client, including Settings, Health and the publish confirmation**
+  (third amendment). `usePageData` is retired (CR30): an arbitrary loader is a read the guard cannot see. Health reads
+  again at each visit (its numbers move without a message) but shows the last answer at once; the others read nothing
+  again until a change message or a write marks them.
+- **(v17) An answer is never stale by age** (`staleTime: Infinity`): it changes only by a change message or the window's
+  own write, and both update the client. The rule-7 screens (Sessions page, Details) still read again at each visit, as
+  the owner asked ("brought up to date in the background"); a session reads again only when its revision moved (CR22).
+- **(v17) No refetch on focus or reconnect, no retry, reads never paused offline** (QC1): the app never re-read on focus;
+  a refused read is shown as today; the window's reads are local, and TanStack's default would stop them whenever macOS
+  reports no network.
+- **(v17) The action's shown result is a key of its own** (`shown(subject)`), next to the stored answer, not written over
+  it: writing a prediction over the stored answer would let a background read erase a pending action, and a refusal
+  could only roll back to a snapshot (dropping later actions too). The fold stays the one rule (IA2); every reader reads
+  the shown key, so all parts show the action at once and a refusal rolls back only it.
+- **(v17) No `useMutation`.** Writes stay on the commands, the instant layer's lanes and `useAction`; QC7 says what a
+  write's answer updates. Adopting TanStack's mutations would duplicate the lanes' ordering, ids and undo.
+- **(v17) No React provider needed in tests:** the client layer passes its client explicitly; the shared test setup
+  replaces it after each test. The app still puts the client in a `QueryClientProvider` (`main.tsx`).
+- **(v17) The search window and the phone each have their own client** (separate webviews / a separate page; they
+  cannot share the main window's memory). The Mac keeps all in step (change messages, KV).
+- **(v17) A template edit now refreshes a session's kept template view** (QC7): before, the window showed the old template
+  view after an edit until the session's revision moved (a pre-existing staleness the CR28 plan records).
+- **(v17) Hovering a session row reads it ahead** (QC6); a row already kept and current reads nothing.
+- **(v17) CR29 is `difficulty: high`** (the prompt allowed it): it moves CR22's view cache under the workspace's lane and
+  revision rule, where a lowered revision or a stale part would show silently.
+- **(v17) A new item's SKU and the phone's handshake are never kept** (QC9 (g)): a kept answer would give two items one SKU,
+  or hide a relaunched Mac.
+- **(v17) Planning could not read TanStack Query's installed source** (not installed yet; no file downloads in the
+  planning session). The rows rely on v5's public contract (§3 v17); the implementer installs `^5.108.7` first and
+  stops and reports a row the installed version contradicts.
+- **(v17) Schema:** none. **Wire:** none. **Rust:** none. **Book rows the code leads:** none. **Other tracks' documents
+  made stale:** `master_plan_illustrator.md` §5 DS2 (v17 note; the orchestrator folds it).
+- **(v18) One milestone of three units** (the prompt's order): U1 closes green with every query indexed and the check on;
+  U2 adds the deletions under a check that already judges their statements; U3 wires them. `difficulty: high` (§3 CR32).
+- **(v18) A numbered migration, as the book says** (`023_query_indexes.sql`, indexes only). Consequence for the owner,
+  the same as for each of 018–022: **a build from before CR32 no longer opens a database a CR32 build has opened**
+  (rusqlite_migration refuses a database whose version is ahead of the build's migrations; from its public contract,
+  planning could not open the installed source); going back to an older build means restoring the copy made at start
+  (ch12 §Backup). Tables made by ensure steps get their indexes in those steps (they do not exist when 023 runs on a fresh
+  database).
+- **(v18) The check reads the sources, not a registry.** A registry would need every one of ~400 call sites to register
+  its statement, and a statement someone forgot would escape the check, the exact failure rule 1 forbids. Reading the
+  sources finds a new statement without anyone's help; what it cannot read (a placeholder, a refused statement) must be
+  listed with a reason. SQL is recognised by its upper-case first keyword, as the code writes it.
+- **(v18) The claim is split into its two forms** (one kind; every kind but some): an index cannot use `kind` through
+  `(?2 IS NULL OR kind=?2)`. The job picked is unchanged (C4). Three job indexes, not partial ones: `count_jobs` and
+  `requeue_failed_jobs` take the status as a parameter, which a partial index on a written status cannot serve.
+- **(v18) Kept rows (DB2 (c)), and why each:** an export publishing still reads by id (K2) or of a session still open
+  (K1, the book's "export of a session not yet published"); a step of a publish not finished (K3, wider than "not yet
+  confirmed": a failed item can be retried); the last row of each kind for a photo of an open session (K4, the book's
+  "retry failed renders"). **The app's own retry of a failed preview reads no job row** (it is in the previews
+  service's memory and the Health line); `requeue_failed_jobs` has no production caller (DB2 (g)). K4 is kept anyway, as
+  the book says: it is cheap and keeps the record a person would look at. **"Not yet published" is read as "not
+  settled"** (published and unchanged since); a session changed after publishing keeps its rows.
+- **(v18) Age is counted from `updated_at`** (when the job finished), two weeks inclusive.
+- **(v18) The clearing walks the table by id, 500 rows examined per hold** (not "500 deletions"): each hold is bounded
+  whatever the mix of kept and removable rows; a job claim waits at most one batch.
+- **(v18) The Capture One hook log is cleared too** (`capture_events`, two weeks): it grows by about 15 rows per photo
+  (1,549 for 99 photos in dev, about 900,000 a year) and nothing reads an old row (only `event_rows`, with no production
+  caller, and the row's own update right after its insert). The planning prompt asked to include it if it grows per
+  photo. **Book row the code leads:** book 11 rule 2 names jobs; the hook log cleared after two weeks is added to
+  `docs/guide/01_product.md` §Book pending updates by CR32·U2 (the orchestrator folds it into the book).
+- **(v18) `session_changes` is not cleared** and is `SETTLED`: its rows are deleted when their session is published, so
+  it holds only the open sessions' changes. Its RAW-rename update is not indexed for the same reason.
+- **(v18) The hash question reads the photo's hash or a waiting hash job.** Today's rule ("a hash job ever existed")
+  answers the same in every reachable case (a hash job never ends failed, and a done one has hashed every photo of its
+  file), so the change is the book's reading, not a new behaviour.
+- **(v18) A render retry reuses the file's newest finished row**, never a waiting or held one (DB3): the file's first
+  attempt, made while the runner holds the order row, still adds one tracking row; later attempts add none.
+- **(v18) A thread of its own** (`db-housekeeping`), not the background loop: a first clearing of a year's table takes
+  seconds of batches and would delay the job claims of that loop. It starts after the kept views are ready (or two
+  minutes), so never before the first screen; it also runs after a settings save (the App is rebuilt, as the kept views
+  are refilled); daily by the clock while the app runs (a Mac asleep through the hour clears at the next look).
+- **(v18) `optimize` at open with `analysis_limit=1000` and `0x10002`** (SQLite's advice for a long-lived connection:
+  bounded work at open, every table looked at), plain `PRAGMA optimize` after each pass. `synchronous=NORMAL` in WAL mode
+  keeps the file intact if the app stops; a power cut can lose the last moments of writes (the book's words).
+- **(v18) A slow claim is 5 ms of work** ("longer than a few milliseconds"); its wait keeps the 50 ms threshold, else
+  every claim queued behind a view build would write a line three times a second.
+- **(v18) No `VACUUM`:** the file does not shrink after the first clearing; SQLite reuses the freed pages, so it stops
+  growing.
+- **(v18) Schema:** one migration (indexes only) and ensure-step indexes. **Wire:** none. **Texts:** none. **Book rows the
+  code leads:** the hook log (above). **Other tracks' documents made stale:** `master_plan_research.md` and
+  `master_plan_illustrator.md` (their tables' indexes; v18 notes; the orchestrator folds them).
+- **(v19) One milestone of two units** (Rust, then the window), `difficulty: medium`, projection off (§3 CR33).
+- **(v19) Two kinds, not one kind plus a flag:** `drawing` (a run delivered a drawing) and `drawing_redrawn` (a drawing
+  redrawn without a call). The kind column already is the reason; a flag would need a new column.
+- **(v19) The write path decides the kind** (PD2 (b)), passed to `put_illustration` as a required argument. It cannot be
+  inferred from the stored row: Use other attempt keeps the drawing's id and changes its picture.
+- **(v19) A run's delivery is a "New dimension drawing" whatever the run** (`draw`, `correct`, `place`): the buyer sees
+  another picture. Value, line and points redraws are "Dimension drawing redrawn": the same drawing with other lines.
+- **(v19) "n new dimension drawings" counts deliveries since the publish:** a view drawn, then redrawn by a person before
+  the next publish, counts twice (`session_changes` has no view column; counting views would need one). The start-up
+  case of 2026-12-09 (two views per session) reads "2 new dimension drawings".
+- **(v19) "Dimension drawing redrawn" is a flag, not a count** (the book gives one text; a width typed in steps would
+  count each step).
+- **(v19) The words are the book's, with its capitals** ("New dimension drawing", "Dimension drawing redrawn") beside the
+  existing lower-case reasons ("1 new photo", "edited in the app"). Order: after Capture One edits, before "edited in the
+  app".
+- **(v19) Published = `published_at` set** (book: "its last publish confirmed, whatever changed since"); a session changed
+  after publishing is still published, so it is not drawn on its own either.
+- **(v19) A run queued before the publish is not cancelled by it.** The book's rule is about starting a run; a run already
+  queued while the session was unpublished runs, and its drawing reads "New dimension drawing". (The job does not record
+  who queued it; a publish takes minutes and drawing runs seconds, so this is rare.)
+- **(v19) An out-of-date drawing of a published session waits for Redraw** (PD1 (e)): §6 step 6's "with `auto` redrawn" is
+  an automatic run.
+- **(v19) The skip is logged once per session per service life** (in memory); a settings save rebuilds the service, so a
+  published session may be logged again after one. No line when `auto` is off.
+- **(v19) The first turn still visits published sessions** (their no-call redraws run as today); only the queueing is
+  skipped, so the start-up stays as quick as today.
+- **(v19) The phone is unchanged:** it shows no reasons (nothing under `apps/desktop/src/phone/` reads `changes`).
+- **(v19) Schema:** none (new values in a free-text column). **Wire:** none. **Book rows the code leads:** none (book §18
+  is the authority). **Other tracks' documents made stale:** `master_plan_illustrator.md` DI5.2, DI5.6, GS.7 (b), PB.6,
+  §4.8 (v19 notes; the orchestrator folds them).
+- **(v20) One milestone of six units**, `difficulty: high`, projection off (§3 CR34). The prompt's three units became six
+  where each closes green on its own (§3 CR34, "Why six units").
+- **(v20) The list's minimum and maximum are checked per entry**, from the shop's validations; the single decimal keeps
+  `{}` (book §19 rule 3 names the list's minimum only; adding one to every decimal would change today's behaviour).
+- **(v20) A comma is converted by the screens, never by the core** (LC1 (e)): the core rejects `12,5`, so a value written
+  by any other path (research, the phone's older build) is never misread.
+- **(v20) Entries are canonical decimal strings with the trailing zeros dropped** (`25.0` → `25`), like every decimal
+  in the app; the comparison with the shop uses canonical forms, so the shop's own spelling never causes a write.
+- **(v20) A list condition holds when any entry passes** (book: "true when any entry passes"); `any_of` compares numbers,
+  not text, so `50` matches `50.0`.
+- **(v20) A guide length is a field used by any guide**, of any item type, the Original or a set (book: "a decimal field
+  in a Dimensions guide"): a field is one field everywhere, so its unit cannot depend on the item. The mark is computed
+  when the form is read (`form_get`), never stored, so adding or removing a guide dimension changes it at once.
+- **(v20) The field change keeps the label when it was a person's** (LC4 (c)) and re-baselines the drawings' snapshots in
+  the same transaction (LC4 (e)), so the change itself never redraws a delivered drawing (book: "never redraws a delivered
+  drawing by itself"): without the rewrite the start-up scan would recompose every drawing whose field changed and mark
+  every published session "Dimension drawing redrawn". The value under the new key is the item's current value of the
+  new field: the drawing shows the old field's number until the next change of the new field (the owner moved the
+  values, so they are equal).
+- **(v20) A list dimension takes only repeated parts for new lines**, and existing lines are kept (book: "the field change
+  keeps every line"): a line kept from a Dimension field shows the sum of the entries (LC5 (d)) until the owner changes
+  its rule.
+- **(v20) The default part name** is the dimension's shown name, lower-cased, one trailing `s` dropped ("Extensions" →
+  `extension`); the default side is the top (an extended table's leaves are seen from the front along the top edge),
+  total off.
+- **(v20) The model is not told the count** (LC6 (d)): it reports what it sees, and the count check against the field is
+  what catches a wrong reading (book: "if the call's count differs, nothing is guessed").
+- **(v20) Parts are numbered left to right** (or top to bottom) by their start, whatever order the model gives (book:
+  "counted left to right").
+- **(v20) Humans win per part, and humans for every part settle a mismatch**: the owner placing each extension by hand is
+  the book's way out of "Found 3 extensions" (Place points), so a count mismatch with every part placed by hand draws.
+- **(v20) The total is optional and drawn one row further out**, from the first part's start to the last part's end (book:
+  "and the total"; the owner switches it on per line).
+- **(v20) A count change drops the model's parts and asks again**, through CR33's `may_queue` (auto and not published);
+  with `auto` off or a published session the line waits for Place points or Redraw. A value-only change never calls the
+  model (book rule 4).
+- **(v20) The strip states the entries** under the drawing (`Extensions: 50 cm, 50 cm`): the book's "the entries are shown
+  in order" on the strip; the segments already show each one.
+- **(v20) The phone edits the list** (it edits decimals today; a read-only list would be a step back on the session's
+  own phone screen). Older phones show the new kind read-only, as any unknown kind.
+- **(v20) Research treats a guide length like a Dimension** (Measured, a measurement answer, converted to cm in tenths,
+  half-even, MC-A2): book rule 5 ("converted to centimetres … never copied as found"). The descriptor gains `length_cm`
+  only for those fields, so no other field's request identity changes (no needless re-research).
+- **(v20) The writer states lengths with cm** (book: "Extensions: 50 cm, 50 cm"); a list that is not a guide length is
+  its entries joined by commas.
+- **(v20) Inches on the drawing, other list types, a single decimal's minimum, a new template shot:** not here (book §19
+  and its last paragraph).
+- **(v20) Schema:** none. **Wire:** the phone's `FieldView.kind` value `"decimal_list"` (append-only). **Book rows the
+  code leads:** none (book §19 is the authority). **Other tracks' documents made stale:** `master_plan_illustrator.md`
+  DI1, DI2, DI4, DI5.7, GS, PP (v20 notes); the shop's shapes into `docs/intention/evidence/` (the orchestrator folds
+  them).
+- **(v21) One milestone of two units**, `difficulty: medium`, projection off (§3 CR35).
+- **(v21) The labels** are the prompt's: "Square (1:1)", "Portrait (4:5)", "Portrait (3:4)", "Portrait (2:3)",
+  "Landscape (4:3)", "Landscape (3:2)", "As drawn". **Their order** goes from square outward (4:5, 3:4, 2:3 are ever
+  taller; 4:3, 3:2 ever wider) instead of the book's list order, so the choices read as a scale; the stored names and the
+  refusal text keep the book's order.
+- **(v21) 2:3 and 3:2 give 1067 px** (1066.67 rounded half away from zero), as the book writes (1600 × 1067).
+- **(v21) The frame is applied after today's composition** (ES1 (c)): the whole composed drawing (piece, lines,
+  numbers, the even border) is scaled to fit and centred. The border is kept, so the frame adds transparent space only on
+  the two sides the shape needs; a drawing whose composed shape already matches gets none. Lines and numbers keep their
+  size relative to the piece (book rule 2); when the fit is by the short side (a tall drawing in a wide frame) the
+  whole drawing, numbers included, is drawn smaller in pixels.
+- **(v21) The engine's default is As drawn; the app's is 1:1.** The engine is a package for other apps (HD7): its callers
+  and its CLI keep today's output unless they ask for a frame. Inside the app no default exists: every composer passes
+  the shape (ES3 (a)).
+- **(v21) The renders are not exports** (ES3 (d)): the highlight render (KG.2, for the tape's help page later) and the
+  reference render (Settings → Dimensions) stay as drawn, like the reference drawing itself (book rule 5). Keep as guide
+  already stores the bare drawing.
+- **(v21) The shape is recorded per drawing, not read from the WebP's size** (ES3 (c)): a chair's drawing as drawn is
+  already 1600 × 1600, so the size cannot tell a square frame from a square drawing; the record makes "needs a
+  recompose" exact and idempotent. Drawings from before CR35 read `as_drawn`.
+- **(v21) How a change is noticed** (ES4 (a)): the slot is read live and never rebuilds the service, so the runner's turn
+  compares the setting with the last one it saw; on a change every session is visited once, as at start-up. No settings
+  hook and no new thread.
+- **(v21) The first start after this update recomposes every unpublished drawing to 1:1** (the shipped default reaching
+  old drawings): no call, no cost, a few seconds of the runner's time once, each drawing logged `reason=shape`. Published
+  sessions, the 2026-12-09 drawings in the shop among them, keep their shape (book rule 4).
+- **(v21) The recompose runs whether "Draw automatically" is on or off**: it makes no call, like a value redraw.
+- **(v21) A session with a publish under way is left until it ends** (ES4 (b)): its upload reads the frozen WebP by its
+  sha, and a recompose deletes the replaced file. When the publish completes the session is published and keeps its
+  shape; when it fails or is cancelled the session's next scan (any change, or the next start) recomposes it. A held
+  publish counts as under way (it froze its drawings).
+- **(v21) Out-of-date, failed, removed and in-progress drawings are not recomposed** (ES4 (h)): a recomposed out-of-date
+  drawing would read as current. A drawing whose lines changed, or whose photo has a run under way, is left to that run,
+  which composes in the current shape.
+- **(v21) A drawing that cannot be read is skipped with a line** (ES4 (f)), and the scan goes on; without that, a missing
+  file would stop the session's scan (and its automatic drawing) at every start.
+- **(v21) The card and the large view draw the transparency pattern on the drawing's own box** (ES5): today the pattern
+  fills the card's square, so a 4:5 drawing inside it would look the same as a square one. Place points (it shows the
+  drawing, not the export) and the Keep as guide dialog are unchanged.
+- **(v21) No new size target:** the frame's transparent space compresses to almost nothing in a lossless WebP; the
+  ≤ 16-colour reduction and the 1600 px edge are unchanged.
+- **(v21) Not changed, noted for the orchestrator:** a value redraw during a session's first publish can already delete
+  the frozen WebP today (`forget_files` / `sha_in_use` do not look at publish items); CR35 guards only its own path
+  (ES4 (b)). A backlog row, not this milestone.
+- **(v21) Schema:** one ensure-step column (`illustrations.export_shape`). **Wire:** none. **Book rows the code leads:**
+  none (book §20 is the authority). **Other tracks' documents made stale:** `master_plan_illustrator.md` §4.1, §4.5,
+  DI5.7, GS.7, §8 "Output size" (v21 notes; the orchestrator folds them).
+- **(v22) One milestone of five units**, `difficulty: high`, projection off (§3 CR36).
+- **(v22) The gap of rule 1 is 0.25 tick** (0.0025 × the drawing's longer side, about 3 px at 1254 px): today's start
+  offset, so lines whose ends are already outside the piece look exactly as before; only ends inside the piece move out
+  (LA1 (c)). No setting, as the book says.
+- **(v22) "Outside the outline" is measured on the extension's own path** (the last piece pixel between the end and the
+  line, LA1 (a)), not on the outline's box: the side view's upper clearance line starts just past the leg it would have
+  crossed, and an end under an overhang does not jump to the box's edge.
+- **(v22) The opening's height** (LA2 (d)): measured in the gap's middle column, from the floor (the outline's bottom)
+  up to the underside of the part above the gap; stored as `across_height`, a share 0–1 from the floor, default 0.5 (the
+  middle). The editor's slider runs 5–95 % in steps of 5. When the opening is not clear in its middle (a centre leg), the
+  line stays at the measured ends (LA2 (e)) rather than guessing.
+- **(v22) Across is a drawing-time placement**: the measured ends and the stored geometry do not change, so a switch
+  between Outside and Across, or a new height, recomposes with no call (LA2 (k)), and the spots question is unchanged.
+- **(v22) Absent means the rule's default** (LA2 (a)–(b)): every stored gap line becomes Across at the update with no
+  data write, and nothing else's stored text changes. The engine's own default is Outside (HD7).
+- **(v22) An Across line takes no row** (LA2 (g)); a line switched back to Outside on a taken row moves to the next free
+  row instead of being refused (LA2 (i)), since the person did not pick that row.
+- **(v22) A sum line has a slot of its own** (LA3 (a)): the rule "one dimension per view" is a database key today
+  (`UNIQUE(view_id, dimension_id)`), and every line command is addressed by (view, dimension). A slot id no dimension can
+  have keeps the key, the commands and the sets' changes as they are, and lets a sum sit beside its members' lines (the
+  book allows it). The same members twice on one view are refused.
+- **(v22) The JSON** is `"placement"`, `"across_height"`, `"sum_of": [dimension ids]` (members in the guide's order).
+- **(v22) The missing-member text is a caption** (LA3 (f)): captions show in every state of the card, while the reason
+  line shows only for needs points / needs check / failed. With two or more missing: "Width and Extensions have no value".
+- **(v22) The name** uses each dimension's label, else its field's label (the book's "Width + Extensions").
+- **(v22) An edit may leave a sum of one** (LA3 (b)): the update's converted totals are sums of one list, and the book
+  keeps them; a new sum needs two.
+- **(v22) The converted total is an `extent` line**, as the book says: it spans the whole piece, not only from the first
+  part's start to the last part's end as the old total did. The owner can make it a Width + Extensions sum, or remove it.
+- **(v22) Sets keep their look at the update** (LA6 (a)): a set that had turned the total off, or left the line out,
+  leaves the new sum line out; a set that had turned it on gets its own sum line.
+- **(v22) The recompose reuses CR35's path** (LA6 (g)): a stored layout version beside the export shape tells which
+  drawings are from before, so the first start recomposes each unpublished settled drawing once (no call, approval
+  kept), and never again. Published drawings keep theirs until a composition for another reason, as rule 2 says.
+- **(v22) Residual, noted for the orchestrator:** the switch blanks the lines snapshot of the views it converted, so a
+  published converted drawing ignores a later line edit until its next composition (any value change, Place points or a
+  person's Redraw composes it with the current lines). Unpublished drawings are recomposed at once, so they are not
+  affected.
+- **(v22) Schema:** one ensure-step column (`illustrations.layout_version`) and one once-only ensure step (flag
+  `guide_lines_e19`). **Wire:** two commands and regenerated bindings. **Book rows the code leads:** none (book §21 is the
+  authority). **Other tracks' documents made stale:** `master_plan_illustrator.md` §4.1, DI2, DI5.7, GS (v22 notes; the
+  orchestrator folds them).
+- **(v23) One milestone of two units**, `difficulty: high`, projection off (§3 CR37): U1 the service (which lines count,
+  no call for the others, the value that comes later, the marks, approval, the one recompose), U2 the card, the commands
+  and the window.
+- **(v23) "Not placed" read as not asked and not counted** (NV1 (e)): rule lines keep being placed by their rule (no
+  call, no cost), so a value that comes later draws them at once; only call lines wait for a call. Nothing a line without
+  a value had placed is ever drawn.
+- **(v23) A mark is kept through a new photo** (NV4 (e)): book §22 rule 2 says "reset only when the guide line itself
+  changes"; its parenthetical "(as hand points are, §6)" does not hold in the code (hand points are cleared by a source
+  change, DI5.6, and kept through a guide-line change). The rule's "only" wins. **Book row for the orchestrator:** §22
+  rule 2's parenthetical reads as if hand points reset on a line change; they do not.
+- **(v23) Required switched on keeps the mark but ignores it** (NV4 (b), (f)): the line counts again (a required
+  measurement is never left out); switching Required off with the line unchanged makes the mark apply again. Dropping it
+  would make a toggle back and forth lose the person's choice.
+- **(v23) The asked line** (NV1 (f)): the reason and the third button name the same line, the first counted unplaced
+  `example` line, else the line today's reason names; so "Not on this piece" always leaves out the line the card asks
+  about, and a second unplaced line is asked next.
+- **(v23) Approval is asked again only on the transition into Needs points** (NV5): a drawing that already was Needs
+  points and stays so keeps its (false) approval; a place run that ends To check or Needs check keeps approval as today.
+- **(v23) Version 2 recomposes only Needs points drawings** (NV6): no other drawing's state, lines or pixels change, so
+  the one-time recompose touches only drawings that may unblock. A published one blocked only by lines without a value
+  stays Needs points until its next composition (book §20 rule 4); its card then names no unplaced line and offers no
+  third button (the asked line is computed over counted lines only, NV7 (a)–(b)), and Redraw or a value change composes
+  it.
+- **(v23) Place points, Keep as guide, the highlight render and Try on are unchanged**: Place points draws over the
+  counted lines' stored geometry; Try on asks every example line (book §22 rule 3, the Settings preview is not a piece).
+- **(v23) The sum caption stays** (LA3 (f)): "Width + Extensions: Width has no value" explains a sum not drawn; it is a
+  caption, never an unplaced name, so it does not block.
+- **(v23) A place run asks every counted call line** (NV3 (b)), one call per kind (spots, example), as today: a value
+  that comes later costs one run for the view, not one call per line.
+- **(v23) Button order on Needs points:** `Place points`, `Not on this piece`, `Remove` (the main action first, the
+  destructive one last).
+- **(v23) Schema:** one ensure-step column (`illustrations.not_on_piece`), no flag. **Wire:** two commands, two card
+  fields, regenerated bindings. **Other tracks' documents made stale:** `master_plan_illustrator.md` DI3.7, DI4, DI5.6,
+  DI5.7, IS1, IS5, GS.7 and `master_plan_settings.md` XC.1–XC.2 (v23 notes; the orchestrator folds them).
+- **(v24) The fix covers the whole family, not only the button.** The prompt names make, finish, use and sources; the
+  same lookup broke the lines on the example, As published, Try on, Fix a rule, the assistant and a drawn line's
+  confirmation on a set's view (each `not_found` today). VS3 lists them all and CR38·C3, C5 pin them; nothing outside
+  the Views page changes.
+- **(v24) An Original view on a shot a set added** (GS.4 allows it) takes that shot's own file (VS2 (c)): the only file
+  there is. Rule shots' ids are unique across rules (`RULE_SHOT_ID_BASE`), so the lookup is unambiguous.
+- **(v24) The refusal text stays the service's** (`the shot has no example photo`, pinned by `va3a_c8b`); the owner's
+  words are made in the window (VS5), as `exampleReason` does for the AV codes.
+- **(v24) Schema / wire:** none (one store read added; the commands keep their signatures).
+- **(v25) A sum line follows its rule** (BE2 (b)): the prompt lists sum lines with those that use their ends; a sum line
+  whose rule is `extent` measures the whole piece (book rule 1's "a line that measures the whole piece"), and its rule
+  ends sit on the fallback's edge, so its ends would always say "fallback". It lands by reach; a sum line by any other
+  rule uses its ends.
+- **(v25) The dead zone is the middle fifth** (`0.4 ≤ d/w ≤ 0.6`) and the reach band 2 % of the piece (BE2 (c)–(e)):
+  a part that decides the side sits at least a tenth of the piece's width from its middle; the band smooths a top
+  with a few stray pixels. Both are constants in `place.rs`, tuned by the owner's try-out if needed (the rows pin the
+  rule, not the number's wisdom).
+- **(v25) A moved line's number side is mirrored** (BE3 (c)): "number right" on a right-side line reads "outside"; on
+  the left side it stays outside (left). A line without a number side is unchanged.
+- **(v25) A moved line takes the lowest free row of its new side** (BE5) after every line that did not move has its
+  rows as today: with no moved line nothing changes (no layout version), and the order is fixed (line order).
+- **(v25) XC.4 ignores where a line is drawn** (BE7 (a)): `side`, `row`, `number_side` and `beside` are left out of the
+  "spec changed" test. This also stops a paid re-ask when a fixed side is changed (Left → Right) on an example line:
+  the example question asks for the measured ends, which do not depend on the side.
+- **(v25) Published drawings skip only a pure side switch** (BE7 (c)): a change that also changes what a line measures
+  redraws as today (PD1 (e)); a fixed side change that is not a switch (Left → Right) is redrawn as today.
+- **(v25) Across and Aligned lines have no Beside** (BE1 (b), BE10 (a)): an Across line is inside the piece; an Aligned
+  line already chooses its side from the piece's middle (`layout`).
+- **(v25) The window keeps drawing lines between their ends** (BE6 (a)): the example's Beside extent line shows its
+  ends on the landed edge; the side itself is drawn in As published and Try on, which are engine renders.
+- **(v25) Schema / wire:** one ensure-step column (`dimension_line_drafts.beside`); `LineDraftDto.beside`,
+  `NewDraftDto.beside`, `DraftPatchDto.beside`, regenerated bindings. **Other tracks' documents made stale:**
+  `master_plan_illustrator.md` DI2, LS.7, GS.3, GS.7; `master_plan_settings.md` EX, XC.4, TO, SC, DR; book `08D` §3
+  "Line" and §5.3 (v25 notes; the orchestrator folds them).
+- **(v26) Two dimension lines that cross are both drawn whole** (XG3 (c)): the prompt offered "the line nearer the
+  piece stays whole"; the book's rule 1 says dimension lines, ticks and numbers are never cut, so neither is. It happens
+  only with Across or Aligned lines; Settings still names the pair, so the owner can move one.
+- **(v26) The gap is 2.5 line weights from the crossed stroke's middle** (XG4 (a)): its half weight plus the book's "about
+  twice the line's weight on each side"; at an angle the gap grows by `1/|sin θ|` so the clear space square to the
+  crossed line stays the same. About 15 px of opening at the 1600 px export. A constant in `cross.rs`.
+- **(v26) Stubs shorter than four line weights are dropped, the last piece never** (XG4 (d)): a 3–10 px dash reads as a
+  dot, so it goes and two gaps merge; the piece that meets its own dimension line stays whatever its length, so a
+  guide is never cut off from its line.
+- **(v26) Near-parallel strokes do not cross** (XG2 (b), under about 10°): cutting along a near-parallel line would remove
+  a long stretch; it only happens with Aligned or Across lines.
+- **(v26) A shared guide is not a crossing** (XG2 (e)): a sum line's extension running through a parts line's end on
+  the row inside it (Width + Extensions over the extended table's leaves, §21 rule 3) is that end's guide too; without
+  this rule the outer guide would get a gap at every leaf's tick.
+- **(v26) Equal lengths: the later line's extension is cut** (XG3 (a)): within 1 px the lengths are equal; line order is
+  the tie-break the owner controls.
+- **(v26) The suggestion names the other side only when the cut line's guides get shorter by more than a tick there**
+  (XG7 (b)); else it asks to try another side or row. It is computed per drawing; Try on names a side only when every
+  piece where the two cross agrees (XG9 (c)). Nothing is moved (book rule 2).
+- **(v26) Every settled unpublished drawing is recomposed once** (XG6 (b)), not only those with a crossing: which ones
+  cross is known only by composing; a drawing without one comes out byte-identical (XG5), at no cost and with approval
+  kept.
+- **(v26) The Settings editing canvas is unchanged** (XG9 (a)): it draws each line between its measured ends (no guide
+  lines), so there is nothing to cut there; the cuts show in As published and Try on, which are engine renders. The
+  assistant's picture (`setup_render`) is composed by the engine too and shows the cuts.
+- **(v26) Schema / wire:** no schema; one command (`view_example_crossings`), `CrossingDto`, `TryResultDto.crossings`,
+  regenerated bindings. **Other tracks' documents made stale:** `master_plan_illustrator.md` §4.1;
+  `master_plan_settings.md` EX, TO; book `08D` §16 rule 2 (v26 notes; the orchestrator folds them).
+- **(v27) A save tells the illustrator the item type, not the sessions** (LN4): the scan already resolves each
+  session's set and skips views whose lines did not change, so noting the whole type is exact in outcome and simple; its
+  cost is one start-up-like scan of that type's sessions per runner turn in which something was saved.
+- **(v27) Every guide save notes, not only line saves** (LN1 (b)): a label, Required, a view's shot or a set's
+  leave-out can change what a drawing shows; the rule "every save but the 5 reads" is one a reviewer can check.
+- **(v27) Adding a view, or giving one a shot, draws it for unpublished sessions within seconds** (LN5): a ready photo
+  in that shot with no earlier run starts the quiet timer and is drawn, a paid style call per piece, exactly what the
+  next restart does today (DI5.2). Published sessions are never drawn on their own (PD1). The narrative says so.
+- **(v27) Not covered by CR41** (LN1 (c)): a set's conditions changed in Shooting templates (the set is chosen again
+  per session by RU; its drawings follow when that session changes or at the next start, as today) and the `guide-set`
+  import (another process). Say so if either should follow at once too.
+- **(v27) Not ready = what was drawn and cannot be sent** (PA1): drawing, needs points, out of date, failed, and a
+  drawing without its WebP. A view never drawn (waiting) and a removed drawing are not counted: a view whose shot is
+  never taken would otherwise say "1 not ready" on every publish.
+- **(v27) The approval is written in the confirmation's own transaction** (PA3), as an approval of exactly what it
+  freezes; a drawing that changed in between (a redraw, a new WebP, out of date) is neither approved nor sent. Through
+  the store port (`StoreTx`), not through the illustrator: the core already reads and deletes `illustrations` rows, and
+  only the shared transaction makes "frozen ⇔ approved" true when a confirmation is refused.
+- **(v27) Unapprove does not keep a drawing out** (PA6 (b)): book §25 rule 2 approves every to check / needs check
+  drawing at the confirmation, so an unapproved one is approved again by the next publish (the window counts it among
+  "approved by this publish"). Remove keeps a drawing out. The narrative says so.
+- **(v27) A missing drawings field still approves** (PA3 (d)): approvals follow the frozen list, which the missing-field
+  notification already relies on; the drawings are sent by the next publish once the field is fixed.
+- **(v27) Who approved is shown on the card** ("Approved by publishing", PA6), stored as `illustrations.approved_by`
+  beside `approved`, the only place approvals are recorded today (no history or log for a hand approval; none added).
+  One log line per publish that approved any (`publish.drawings_approved`).
+- **(v27) A lost update stays possible, as today for a hand Approve**: a no-call redraw that read a row before the
+  confirmation and writes it after can write `approved` back to 0; the frozen drawing is still sent (the frozen list
+  holds its WebP). Rare (a value or line change during the click); not guarded.
+- **(v27) Schema / wire:** one ensure-step index (`items_item_type`), one ensure-step column
+  (`illustrations.approved_by`); `PreviewItemDto` gains `drawings_approved_now`, `drawings_flagged_now`,
+  `drawings_not_ready` and loses `drawings_not_checked`; `IllustrationCardDto.approved_by_publish`; regenerated
+  bindings; no new command. **Other tracks' documents made stale:** `master_plan_illustrator.md` DI5.2, GS.7, PB.1,
+  PB.3, IS2, §4.1; book `14` M-DI2 / M-DI5 if mirrored (v27 notes; the orchestrator folds them).
+- **(v28) The overlay is placed by measuring, not by CSS alone** (PX1).
+  - A CSS-only box (container units) would also line up on screen, but jsdom has no layout, so no test could tell a
+    right box from a wrong one.
+  - With the frame placed at `shownRect` of the measured box, the drawn position is a function of the box, which a test
+    can stub. It is the same function the click mapping already uses.
+  - Re-measured on `ResizeObserver` (the window, the side panel or the strip changing size), never polled.
+- **(v28) A second Done closes, even if something is still missing** (PX3 (c)), as the book's rule 3 says. The brief's
+  "a second Done with nothing changed closes" is the common case of it: a second Done that placed something more stores
+  it and closes too, so Place points never holds the photographer in a loop.
+- **(v28) Done that stored nothing closes as today** (PX3 (a)): the message answers "did my points count?", which only
+  arises after a store. Opening Place points and pressing Done at once is how the photographer leaves.
+- **(v28) The message names the first missing line and counts the rest** (§6 v28). Naming every missing part would make
+  a long line on a chest of drawers.
+- **(v28) As published's label for a line with no number becomes its name too** (PX4 (c)). It is the same field-key
+  defect on the example drawing (SV.2 says "the measurement's name"). The setup call's name for a sum line becomes the
+  members' labels for the same reason. Neither is a wire change.
+- **(v28) Schema / wire:** none. **Other tracks' documents made stale:** `master_plan_illustrator.md` PP, §4.1;
+  `master_plan_settings.md` EX / SV / TO (v28 notes; the orchestrator folds them).
 
 ## 9. Environment (verified in this worktree, 2026-11-28)
 | What | Command (repo root unless stated) | Measured |
@@ -4275,11 +7878,31 @@ this table, the session updates it.
 | `CR23_phone_sessions` (v13) | D32 / 10J LV-D26: one set of session actions for both apps; the Mac follows the phone; the phone's Sessions screen (search by SKU, title or barcode, open sessions with covers), ‹ SKU, Done after the last shot, the Menu's Arranged — next and Sessions | 4 | 16 | 51 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR22 | the owner finishes a session and opens the next one from the phone; the Mac window follows |
 | `CR24_phone_start_session` (v13) | D32 / 10J LV-D26: starting a session from the phone (a Mac item, a shop product, a New item), the set-fields step with "Set in use", the photo barcode scan; the Mac's item commands on the same actions | 2 | 11 | 27 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR23 | a new item's session is started at the item, from the phone, with its set chosen |
 | `CR25_split_frame_and_rule_units` (v14) | D33 / 10G §16: a framing made on the frame the person saw is fitted to the photo as stored, never refused for a frame change; the change announced and followed by the Mac's editor; the refusal logged with photo, reason and both frames; a unit picker, a default unit and the conversion in set conditions | 3 | 13 | 35 | Claude (`PSM_IMPLEMENTER=claude`), `difficulty: high` | no | CR24 | a split photo reframes on both apps right after the full photo arrives; set conditions in cm; the Sideboards set applies to a 190 cm sideboard |
+| `CR26_batch_and_compare` (v15) | E13 (1), (5) / 07 §Publish amendment, 10G §12 rule 6 amended: every unpublished session can be ticked; Review & publish counts the publishable ones; ⋯ Research again / Write texts again for the selection with exact queued/skipped counts; Compare with shots of the same item type | 3 | 8 | 29 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | — (first of `feature/corrections-e13`) | stopped sessions are researched again in one go; a Sideboards shot is compared with another Sideboards set's shot |
+| `CR27_page_view` (v15) | E13 (6) / 06 §Page view: the photos the shop page will show, in publish order, framed, two columns, the panel twice as wide; G and a button switch; remembered across sessions and restarts; a click shows the photo | 2 | 5 | 19 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | IC4 (`master_plan_illustrator.md`) | the owner checks a session's page before publishing |
+| `CR28_screens_open_at_once` (v16) | E14 / book 11 rule 7 (the Mac side): the store's connection timed, a line per screen read and per screen open on the Mac and the phone; a session view under one acquisition, the open never waiting for the open action, Capture One or the shop, nothing held across a slow step, the session's pictures ahead; every unpublished session kept ready from start-up for the Mac and the phone | 3 | 11 | 46 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR27 | a session shows at the tap, before Capture One switches, on the Mac and from the phone; the log says which screen took how long and who held the app's data |
+| `CR29_screens_kept_in_the_window` (v16; re-planned v17) | E14 / book 11 rule 7 (the window), second and third amendments: one TanStack Query client for the window (settings, keys, the revision rule, the one event bridge, an action's shown result in it); the Sessions page per question and page with its pills, badges, labels and covers, a session's views and drawings beyond eight, Details with its AI review, shown at once, current while away; a hovered row read ahead | 3 | 12 | 41 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR28 | going back to the list, to a session and pressing D show what was there at once |
+| `CR30_window_reads_one_client` (v17) | E14 third amendment: every other read of the window through the client (lists and rows, the active session, camera status, history, the remote item, the page view, conversations, labels, research spending, publish, settings, templates and the editor's shown result, health, the search window); writes update what they changed; `usePageData` retired; the read guard | 4 | 14 | 39 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR29 | panels and Settings open at once; two parts never disagree; a template edit shows in its sessions |
+| `CR31_phone_reads_one_client` (v17) | E14 third amendment: the phone's page on its own client (its session view under the revision rule, reset on reconnect; its shown result; the Sessions screen and searches kept; a new item's SKU never kept; the phone's guard) | 2 | 7 | 15 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR30 | the phone's Sessions screen and searches show at once |
+| `CR32_database_stays_fast` (v18) | E15 / book 11 "The app's database stays fast as it grows" rules 1–5: the missing indexes (023 and the ensure steps), the claim in two forms, a suite check on every query's plan at a year's size; finished jobs and the hook log cleared after two weeks in small batches keeping what is still needed, the hash question on the result, a render retry reusing its row; `synchronous=NORMAL`, `PRAGMA optimize`, the housekeeping thread; `db.size`, `db.cleared` and a slow claim logged | 3 | 13 | 59 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR31 | a year of work answers as fast as today; the log says how big the jobs table is and what was cleared |
+| `CR33_published_not_drawn` (v19) | E16 / book `08D` §18 rules 1–2: the illustrator's automatic trigger (start-up scan, arrival, quiet timer, a line change's place run) skips a published session, logged once; the no-call redraws go on; a drawing's session change of kind `drawing` / `drawing_redrawn`, counted and named "New dimension drawing", "n new dimension drawings", "Dimension drawing redrawn" | 2 | 6 | 16 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR32 | opening the app no longer draws published sessions; a drawing made on a published session says so in its own words |
+| `CR34_lengths_in_cm` (v20) | E17 / book `08D` §19 rules 1–5: the shop's `list.number_decimal` as the editable type `decimal_list` (type map, canonical form, per-entry minimum, any-entry conditions, publish round trip, no defaults); a decimal or decimal-list field in a guide is a length in cm (drawn "120 cm", `cm` in the form); a dimension's field changed keeping its lines, without a redraw; the repeated-parts line (part name, side, one segment per entry, optional total, ends from the spots call, count mismatch never guessed, Place points per part); the form's and the phone's list editor; research converts a guide length to cm, never fills a list; the writer's "50 cm, 50 cm" | 6 | 28 | 94 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR33 | the guides point at the shop's `measurements` fields and draw in cm; an extended table's leaves are typed as a list and drawn one segment each; the list publishes back |
+| `CR35_export_shape` (v21) | E18 / book `08D` §20 rules 1–5: the engine's frame (fitted, centred, transparent, never cropped, long edge 1600); Settings → Illustrator → Exported shape (1:1 default, 4:5, 3:4, 2:3, 4:3, 3:2, As drawn); every composition of a delivered drawing in the setting's shape, recorded per drawing; the renders and reference drawings as drawn; a change recomposes unpublished sessions' drawings with no call, approval kept, never a published session or one being published; the frame shown on the card and the large view | 2 | 10 | 31 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR34 | the shop gets square drawings; the owner can pick another frame and see it on the card at once, at no cost |
+| `CR36_lines_across_and_sums` (v22) | E19 / book `08D` §21 rules 1–4: extension lines start a small gap outside the outline (never across the piece; measured ends unchanged); Outside / Across, gap lines Across by default at a height in the opening (the middle by default, a slider in the editor); sum lines ("Sum of…", the sum in cm, "A + B", not drawn with a member missing and the card says which, redrawn with no call on a member's change); the parts total becomes a sum line; at the update gap lines read Across and every unpublished drawing is recomposed once with no call | 5 | 21 | 63 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR35 | the table's leg gap is drawn across the legs, the side clearance's lines stay outside the legs, and the extended view reads Width + Extensions |
+| `CR37_nothing_to_draw` (v23) | E22 / book `08D` §22 rules 1–3: only lines with a value (and not left out) decide a drawing's state and are asked of the AI; a value that comes later costs one place run (or Needs points with no call); "Not on this piece" on a Needs points card for a measurement that is not required, kept per piece until the line changes, "<name> is left out · Show it again"; approval asked again on a change into Needs points; Needs points drawings from before recomposed once with no call (unpublished only) | 2 | 11 | 36 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR36, VA5b | a stool without a shelf is drawn and approved without placing points; a shelf the piece does not have is left out with one click |
+| `CR38_set_view_examples` (v24) | a defect (owner 2026-12-10): a set's own view resolved like an Original view (its set's guide; its shot's photo as the set shows it: the set's own photo of a type shot, else the Original's, or a set-added shot's file; an Original view on a set-added shot too); making, using and offering example drawings, the example's lines, As published, Try on, Fix a rule, the assistant and a drawn line's confirmation on it; a shot with no photo says so in words | 1 | 6 | 20 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR37 | Make the example drawing works on a set's own view (Bedside Tables, "Quantity is 1", "flat front") |
+| `CR39_beside_the_part` (v25) | E23 / book `08D` §23 rules 1–5: Beside the part as a line side with its fallback; the side decided per piece from the ends (a whole-piece line from where the piece reaches furthest) with a dead zone, never with a call, kept with the ends; a moved line's row on its side; the example drawing, As published and Try on; a switch recomposes unpublished drawings with no call, leaves published ones untouched, never re-asks the example call; sets; the setup agent's proposal and the line card's third option with its hint | 3 | 12 | 46 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR38 | a bench's height stands beside its cabinet on every bench, left or right, at no cost |
+| `CR40_cut_at_crossings` (v26) | E24 / book `08D` §24 rules 1–4: every composed drawing described as strokes; a guide line crossing another line's guide line, dimension line, tick or number drawn with a gap of 2.5 line weights, no mark; the longer guide line yields (the later line on a tie), a guide line always yields to a dimension line, tick or number; dimension lines, ticks and numbers never cut; stubs dropped but never the piece at the line; a drawing without a crossing unchanged; unpublished drawings recomposed once with no call (layout version 3), published ones untouched; Settings names the lines that cross on the example drawing and over Try on's pieces, with a side when it shortens the cut line's guides; nothing moved, nothing while shooting | 2 | 9 | 35 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR39 | the coffee table's Width guide line has a gap where Shelf height's guide lines cross it; Settings says "Width and Shelf height cross on n of m pieces. Put Width on top?" |
+| `CR41_lines_reach_drawings` (v27) | a defect (E25's last sentence): every Settings save of a Dimensions guide (23 commands, Accept, a line moved on the example) tells the illustrator the item type; the next runner turn scans that type's sessions exactly as the start-up scan does (unpublished drawings with changed lines recomposed with no call, approval kept; published ones as at start-up); saves between two turns are one scan; one index | 1 | 2 | 10 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR40 | a line changed in Settings shows on the session's drawing within seconds, without a restart |
+| `CR42_publish_approves_drawings` (v27) | E25 / book `08D` §25 rules 1–5: every to check and needs check drawing with its WebP is sent and approved by the confirmation in its own transaction (approval setting or not); needs points, drawing, out of date, failed, removed and waiting never approved by publishing, counted as not ready; the window says how many it approves, how many the check flagged, how many are not ready, Check one click away; a resumed publish sends without asking; "Approved by publishing" on the card, Unapprove on both | 2 | 9 | 34 | default (Codex; Claude Opus when Codex is out), `difficulty: high` | no | CR41 | the owner publishes without approving each drawing by hand; the window says what the publish will approve |
+| `CR43_place_points_parts` (v28) | E26 / book `08D` §26 rules 1–4 (defects): Place points draws its handles and lines in the drawing's own box whatever the window's shape, measured again on resize; a part placed by hand is listed and drawn as placed while another part has no points (the drawing still waits); Done that stored something and leaves a line or part without a place stays open on it and says so, a second Done or Cancel closes; every name Settings gives a line (the example drawing's crossing note, As published) is the Lines list's, never a field key | 2 | 4 | 19 | default (Codex; Claude Opus when Codex is out), `difficulty: medium` | no | CR42 | the owner places an extending table's leaves by hand and sees each one land where tapped, stay placed and be counted; Settings names lines as the Lines list does |
 Totals (counted with `grep` in the plan files: rows = lines matching `^| CR<n>·C<k>(<row>)`, criteria = the distinct
-`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 25 milestones, 84 units, 339 criteria, 981 rows (v14; v13 was 24,
-81, 326, 946); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6, CR8
-7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
-4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5).
+`CR<n>·C<k>`, units = the distinct `` `CR<n>·U<k>` ``): 43 milestones, 132 units, 527 criteria, 1,633 rows (v28;
+v27 was 42, 130, 523, 1,614; v26 was 40, 127, 512, 1,570); every unit ≤ 8 criteria (CR1 3/2/4, CR2 1/2/3/5, CR3 4/3/4/3, CR4 4/6, CR5 7/2, CR6 4/2/6, CR7 3/2/6,
+CR8 7/8/8, CR9 7/4/2, CR10 7/6/3, CR11 8/5/4/2, CR12 6/4/4/3/1, CR13 3/3/8, CR14 6/3/5, CR15 2/5/3/4, CR16 7/4/3, CR17
+4/3/3/5/1, CR18 4/2/2, CR19 3/4/1/4, CR20 5/5, CR21 7/6/3, CR22 3/6/2/2/2/1, CR23 7/2/5/2, CR24 7/4, CR25 5/3/5, CR26
+3/3/2, CR27 1/4, CR28 3/4/4, CR29 5/4/3, CR30 4/4/4/2, CR31 4/3, CR32 5/5/3, CR33 4/2, CR34 6/6/6/3/4/3, CR35 6/4, CR36
+5/4/4/4/4, CR37 7/4, CR38 6, CR39 5/4/3, CR40 5/4, CR41 2, CR42 7/2, CR43 2/2).
 
 `CR1_quick_fixes` → `CR2_search_window` → `CR3_photos_while_checking`, strictly (each needs the previous APPROVED, gate =
 the Tracker line of the plan named in `depends_on`). CR2 needs CR1 because both edit `features/form/ResearchPanel.tsx`
@@ -4318,6 +7941,51 @@ module sits beside `instant`'s seam and memory. **CR24 (v13)** needs CR23 APPROV
 routes and Sessions screen.
 **CR25 (v14)** needs CR24 APPROVED: the same worktree and guide files (`02`, `04`, `05`); C12 drives CR24's
 `session_actions::start` and `fields`; U1 edits the composition paths CR20 and CR22 changed.
+**CR26 (v15)** has no gate inside the track (CR25 is APPROVED and merged to `main`); it opens branch
+`feature/corrections-e13`. **IC4** (`master_plan_illustrator.md`) needs CR26 APPROVED: the same branch and guide files.
+**CR27 (v15)** needs IC4 APPROVED: both edit `PhotoPanel.tsx`, `workspace.css` and the workspace's tests, and IC4·U3's
+read at open sits in the same session effect.
+**CR28 (v16)** needs CR27 APPROVED: the same branch, worktree and guide files; U2 edits the workspace's session effect
+and tests CR27 and IC4 changed. **CR29 (v16)** needs CR28 APPROVED: it uses CR28's `screen_shown` and kept reads, and
+stores IC4's drawings cache in `kept.ts` (v17: in the query client). **CR30 (v17)** needs CR29 APPROVED: it moves the
+rest of the window onto CR29's client, keys and bridge, and its guard is green only once every read has moved. **CR31
+(v17)** needs CR30 APPROVED: it extends CR30's guard to the phone and reuses QC1/QC4's helpers.
+**CR32 (v18)** needs CR31 APPROVED: no shared code, but the same branch, worktree and guide files (`01`–`05`); its
+housekeeping thread waits on CR28's kept views (`KeptViews::is_ready`) and its slow-claim line extends CR28's
+`store.slow`.
+**CR33 (v19)** needs CR32 APPROVED: both edit `crates/research/src/store.rs` and `crates/infra/src/sqlite/store.rs` in the
+same worktree (CR32 rewrites research's run reads and indexes the illustrator's tables), CR32's plan check judges CR33's
+new statements, and the same guide files (`01`–`05`).
+**CR34 (v20)** needs CR33 APPROVED: LC7 (c)'s new automatic run passes CR33's `may_queue` and joins its log line, both
+edit `crates/research/src/illustrator/{actions.rs, trigger.rs}` in the same worktree, CR32's plan check judges CR34's new
+statements, and the same guide files (`01`–`04`).
+**CR35 (v21)** needs CR34 APPROVED: both edit `crates/research/src/illustrator/{place.rs, actions.rs, trigger.rs}` in the
+same worktree (CR34 changed `drawn_view`, `redraw_values`' signature and the parts segments that ES1 now frames), CR32's
+plan check judges CR35's new statements, and the same guide files (`01`–`05`).
+**CR36 (v22)** needs CR35 APPROVED: U5 extends CR35's `redraw_shape`, `store_redrawn` and the run's result write (the
+layout version beside the export shape) and its ensure step, all units edit `crates/research/src/illustrator/{place.rs,
+actions.rs}` and the engine's `layer.rs` / `compose.rs` CR35 changed, CR32's plan check judges CR36's new statements,
+and the same guide files (`01`–`05`).
+**CR37 (v23)** needs CR36 and VA5b APPROVED (`master_plan_settings.md`): U1 edits `crates/research/src/illustrator/
+{place.rs, run.rs, actions.rs}` where CR36 put the layout version, `settled_placements` and sum lines and VA5a/VA5b the
+example call and Try on; U2 edits the card (`DimensionCard.tsx`, `DimensionStage.tsx`) VA5b and CR36 changed; branch
+`feature/settings-kit`; CR32's plan check judges CR37's new statements; the same guide files (`02`–`05`).
+**CR38 (v24)** needs CR37 APPROVED: both edit `crates/research/src/illustrator/setup.rs` (CR37 Try on's marks; CR38
+`example_guide`, `example_photo`, the sources) in the same tree on `feature/settings-kit`; CR32's plan check judges
+CR38's new statements; the same guide files (`02`–`04`).
+**CR39 (v25)** needs CR38 APPROVED: both edit `setup.rs` (`example_guide`, `lines_on_example`, `published_drawn`) and
+U2's set rows use CR38's set views; U1 edits `place.rs`, `actions.rs` and the engine's `layer.rs` CR36–CR37 changed;
+CR32's plan check judges CR39's new statements; the same guide files (`02`–`04`).
+**CR40 (v26)** needs CR39 APPROVED: U1 edits the engine's `layer.rs` (`line_svg`, beside CR39's `stacked_rows`) and `place.rs`'s layout version CR36 made and CR39 used; U2 edits `setup.rs` (`try_on`, `published_drawn`'s users) and the Views page and Try on CR38–CR39 changed; branch `feature/settings-kit`; no new statement for CR32's plan check; the same guide files (`02`–`04`).
+**CR41 (v27)** needs CR40 APPROVED: the same tree; it edits `trigger.rs` (the scan CR33, CR35 and CR40's layout version
+use) and `apps/desktop/src-tauri/src/lib.rs` (`BlockingFinish`, which CR40 extended); one new statement for CR32's plan
+check (on its new index); the same guide files (`02`–`04`).
+**CR42 (v27)** needs CR41 APPROVED: both edit research's illustrator (`trigger.rs` / `actions.rs`), the illustrator API
+and `lib.rs`'s test module; U1 re-derives ID4's publish tests and edits the publish service, `StoreTx` and the window's
+bridge CR29–CR30 made; new statements for CR32's plan check (by primary key and `session_id`); the same guide files.
+**CR43 (v28)** needs CR42 APPROVED: both edit `crates/research/src/illustrator/actions.rs` (CR42 the card, CR43 the points
+view) in the same tree on `feature/settings-kit`; U1 edits `setup.rs` (`lines_on_example`, `try_on`) CR38–CR40 changed;
+U2 edits `PlacePoints.tsx` IC4 and CR34 changed; no new statement for CR32's plan check; the same guide files (`02`–`04`).
 Runner: `tools/pipeline/run_phase.sh phase CR1_quick_fixes`, then the same for CR2, CR3, CR4, CR5, CR6, CR7, CR8,
 CR9, CR10, CR11, CR12, CR13, CR14, CR15, CR16, CR17, CR18 and CR19 (CR4–CR19 launched with `PSM_IMPLEMENTER=claude`). Then CR20, CR21 and CR22 (v12), also with `PSM_IMPLEMENTER=claude`. CR20's try-out is a real session with a split
 template on the work Mac and the phone (a build made with `tools/release/release.sh --sdk <root>`) and a set's own photo
@@ -4331,6 +7999,75 @@ scanned, and the Mac's New session as before.
 Then CR25 (v14), also with `PSM_IMPLEMENTER=claude`. Its try-out is on the work Mac and the phone (Shopify connected):
 reframing a split shot on both apps right after the full photo arrives, a Sideboards set condition in cm, a unit switched
 from mm to cm, and the Sideboards set applying to a 190 cm sideboard.
+Then (v15, E13) `tools/pipeline/run_phase.sh phase CR26_batch_and_compare`, then `IC4_piece_and_points` (illustrator
+track), then `CR27_page_view`, with the runner's default implementer (Codex; Claude Opus when Codex is out). CR26's
+try-out is on the work Mac: several stopped sessions ticked → ⋯ → Research again, seen to queue; a Sideboards shot
+compared with another Sideboards set's shot. CR27's: G in a session shows the two-column page, G again the normal view;
+after a restart the choice is kept.
+Then (v16, E14) `CR28_screens_open_at_once`, then `CR29_screens_kept_in_the_window`, with the same default implementer.
+CR28's try-out is on the work Mac and the phone: a session opened from the list shows before Capture One switches, quick
+opens one after another, a session opened from the phone, and the day's log read for `screen.shown`, `view.read`,
+`store.slow` and `store.held_across`. CR29's: back to the Sessions page (and its other filters and pages) at once, D at
+once, the first of a dozen sessions opened again at once.
+Then (v17) `CR30_window_reads_one_client`, then `CR31_phone_reads_one_client`, with the same default implementer. CR29's
+try-out adds a hovered row opening at once and the Mac's Wi-Fi off; CR30's: Settings, the conversations panel and the
+page view at once on a return, a template edit seen in its session, the camera dot and Settings → Camera agreeing;
+CR31's: the phone's Sessions screen and a repeated search at once, two New items with two SKUs, the phone after the Mac
+is relaunched.
+Then (v18, E15) `CR32_database_stays_fast`, with the same default implementer. Its try-out is on the work Mac with its
+real data: the app opens (the migration runs) and shows the Sessions page as before; the log then has `db.size` and
+`db.cleared`; a working session with previews and a publish leaves no `store.slow … scope=job_claim` line; a held or
+failed publish from before still resumes.
+Then (v19, E16) `CR33_published_not_drawn`, with the same default implementer. Its try-out is on the work Mac with its
+real data: a restart leaves published sessions undrawn (one `illustrator.skipped … reason=published` line each, no new
+"Changed after publishing" mark); Draw on a published session's card gives "Changed after publishing · New dimension
+drawing"; a width changed on a published drawing gives "Dimension drawing redrawn"; an unpublished session is drawn on
+its own as before.
+Then (v20, E17) `CR34_lengths_in_cm`, with the same default implementer. Its try-out is on the work Mac with its real
+data and the shop connected: the shop's fields refreshed (Extensions editable); every guide's Width, Height, Depth and
+Seat height changed to the `measurements` fields with no drawing changing; a width changed by a centimetre redrawn in
+cm; a Tables view from the extended shot with an Extensions repeated-parts line; a table with `50`, `50` drawn as two
+segments (Place points per extension if the count differs); one test product published, its Extensions reading 50, 50.
+Then (v21, E18) `CR35_export_shape`, with the same default implementer. Its try-out is on the work Mac with its real
+data: Settings → Illustrator shows Exported shape = Square (1:1); an unpublished session's earlier drawing is square a
+few seconds after the start, still approved, with no AI cost; a published session's drawing keeps its shape and no
+"Changed after publishing" mark; Portrait (4:5) and back to Square recompose the unpublished drawings within seconds; a
+width changed on the published session redraws it square ("Dimension drawing redrawn"); a publish sends a square
+drawing.
+Then (v22, E19) `CR36_lines_across_and_sums`, with the same default implementer. Its try-out is on the work Mac with its
+real data, on the table of the owner's 9 December screenshots: a few seconds after the start its unpublished drawings
+are recomposed (no AI cost, approval kept); the front view's leg gap is drawn across the legs at mid-height; the side
+view's floor clearance has its extension lines outside the legs; the extended view's old total is a sum line, and a
+"Sum of…" Width + Extensions line reads the extended length; a gap line's height moved in the editor; a cleared width
+gives "Width + Extensions: Width has no value" and no sum line, and typing it back redraws at once; a published session
+keeps its drawings with no new "Changed after publishing" mark.
+Then (v23, E22) `CR37_nothing_to_draw` on `feature/settings-kit`, with the same default implementer. Its try-out is on the
+work Mac with its real data: a few seconds after the start, an unpublished stool's drawing that was Needs points only for
+an empty Shelf height reads To check (no AI cost); approved, then the shelf height typed gives one AI run and Needs points
+or To check; "Not on this piece" on that card gives To check and "Shelf height is left out · Show it again"; Show it
+again brings the line back; a guide line edited drops the mark; Required on the measurement removes the third button.
+Then (v24) `CR38_set_view_examples`, then (v25, E23) `CR39_beside_the_part`, on `feature/settings-kit`, with the same
+default implementer. CR38's try-out is on the work Mac with its real data: Bedside Tables → set "Quantity is 1" → the
+view "flat front" on Shot 3 → Make the example drawing gives the drawing; a line drawn and confirmed there stays in the
+set; As published and Try on open; a view on a shot without a photo says so in words; an Original view as before.
+CR39's: Seating Benches → the Height line → Side → Beside the part (the hint); Try on shows the height beside the
+cabinet, left or right; an unpublished bench session redrawn at no cost; a published one unchanged; the assistant
+proposing Beside the part for "the cabinet's height"; switching back to Right.
+Then (v26, E24) `CR40_cut_at_crossings` on `feature/settings-kit`, with the same default implementer. Its try-out is on the work Mac with its real data, on the owner's coffee tables: a few seconds after the start an unpublished "front side" drawing shows Width's guide line with a small gap where each Shelf height guide line crosses it (no mark, no AI cost); a published session's drawing unchanged; Settings → Dimensions → Coffee Tables → "front side" says "Width and Shelf height cross on the example drawing. Put Width on top?" and As published shows the gaps; Try on recent pieces says "… on n of 5 pieces. Put Width on top?"; Width put on top: the note goes and the drawings are redrawn at no cost; nothing about crossings in a session.
+Then (v27) `CR41_lines_reach_drawings` and (E25) `CR42_publish_approves_drawings` on `feature/settings-kit`, with the
+same default implementer. CR41's try-out is on the work Mac with its real data: a coffee table's Width set to Top in
+Settings shows on an unpublished session's drawing within seconds, no restart, no AI cost, approval kept; back to the
+bottom the same; the log's `illustrator.guide_saved`. CR42's is on the work Mac with Shopify connected: a session with a
+To check and a Needs check drawing, neither approved: the window says "Dimension drawings: 2 sent, 2 approved by this
+publish (1 flagged by the check)" with Check; after confirming both say "Approved by publishing" and the shop's field
+has both; a drawing that needs points is "not ready, not sent" and stays unapproved; Unapprove and a hand Approve;
+Remove keeps a drawing out.
+Then (v28, E26) `CR43_place_points_parts` on `feature/settings-kit`, with the same default implementer. Its try-out is on
+the work Mac with its real data, on the extending table whose "flat front extended" drawing needs points: in a narrow,
+tall window Place points draws Extension 1's handles exactly where they were tapped and keeps them there on a resize;
+Done stays open on Extension 2 with "Saved. Extension 2 still needs its points.", a second Done closes; reopened,
+Extension 1 reads placed and Reset points works on it; Extension 2 placed and Done closes and the drawing leaves Needs
+points; Settings' crossing note on that view names "Extensions" and "Width + Extensions", never `measurements.…`.
 CR19's try-out is a real wireless session on the work Mac and the phone (tap then shoot, wait 12 s, the lens cap) and a
 table set in Settings. CR18's
 try-out starts on the build Mac (the signing identity, once; the release command) and ends on the work Mac (install over

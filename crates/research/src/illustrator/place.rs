@@ -3,26 +3,30 @@
 //! drawing's silhouette, the spots answer or the photographer's points (HD3); the WebP is derived
 //! and rebuilt whenever a value or a point changes.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use psm_core::{
     Error, Result,
     domain::{
-        attribute::AiStatus,
+        attribute::{AiStatus, CoreType},
         dimension_guide::{DimensionGuide, GuideLine},
         illustration::{CheckOutcome, DrawingSource, IllustrationDrawing, IllustrationState},
     },
+    mechanisms::lengths,
     ports::store::StoreTx,
 };
 use psm_illustrate::{
     clear::{Cleared, clear_white},
-    compose::{ComposeOptions, compose},
+    compose::{ComposeOptions, Frame, compose},
     encode::{MAX_COLOURS, reduce_colours, webp_lossless},
     label::cm_label,
-    layer::DrawnLine,
-    lines::{Ends, LineSpec, NormEnds, Origin, Placement, Rule, SpotRef, Unplaced, place},
+    layer::{DrawnLine, stacked_rows},
+    lines::{
+        Ends, LineSpec, NormEnds, Origin, PartEnds, PartsPlacement, PartsUnplaced, Placement, Rule,
+        Side, SpotRef, Unplaced, place, place_parts,
+    },
     mask::Mask,
-    spots::SpotMap,
+    spots::{PartsQuestion, SpotMap},
 };
 use rusqlite::OptionalExtension;
 use serde_json::{Value as Json, json};
@@ -56,14 +60,153 @@ pub fn line_spec(line: &GuideLine) -> LineSpec {
     if let Some(object) = value.as_object_mut() {
         object.insert("id".into(), json!(line.id.to_string()));
     }
-    serde_json::from_value(value).unwrap_or(LineSpec {
+    let mut spec = serde_json::from_value(value).unwrap_or(LineSpec {
         id: line.id.to_string(),
         rule: Rule::Extent,
         side: psm_illustrate::lines::Side::Bottom,
+        beside: false,
+        moved: false,
         row: 0,
         direction: psm_illustrate::lines::Direction::Straight,
         flip: false,
-    })
+        placement: psm_illustrate::lines::LinePlacement::Outside,
+        across_height: 0.5,
+        distance: 0.0,
+        number_side: None,
+    });
+    spec.placement = match line.spec.placement() {
+        psm_core::domain::dimension_guide::LinePlacement::Outside => {
+            psm_illustrate::lines::LinePlacement::Outside
+        }
+        psm_core::domain::dimension_guide::LinePlacement::Across => {
+            psm_illustrate::lines::LinePlacement::Across
+        }
+    };
+    spec.across_height = line.spec.across_height();
+    spec
+}
+
+pub const DEAD_ZONE_TENTHS: (u32, u32) = (4, 6);
+
+fn same_axis(a: Side, b: Side) -> bool {
+    matches!(
+        (a, b),
+        (Side::Left | Side::Right, Side::Left | Side::Right)
+            | (Side::Top | Side::Bottom, Side::Top | Side::Bottom)
+    )
+}
+
+/// The reach of the whole piece on the line's cross axis.
+pub fn reach(mask: &Mask, fallback: Side) -> Option<f64> {
+    let b = mask.bbox()?;
+    match fallback {
+        Side::Left | Side::Right => {
+            let k = ((b.y1 - b.y0) as f64 * 0.02).round() as u32;
+            let mut sum = 0u64;
+            let mut count = 0u64;
+            for y in b.y0..=b.y0 + k {
+                for x in b.x0..=b.x1 {
+                    if mask.get(x, y) {
+                        sum += x as u64;
+                        count += 1;
+                    }
+                }
+            }
+            (count > 0).then(|| sum as f64 / count as f64)
+        }
+        Side::Top | Side::Bottom => {
+            let spans: Vec<Option<u32>> = (b.y0..=b.y1)
+                .map(|y| {
+                    let first = (b.x0..=b.x1).find(|&x| mask.get(x, y))?;
+                    let last = (b.x0..=b.x1).rev().find(|&x| mask.get(x, y))?;
+                    Some(last - first)
+                })
+                .collect();
+            let maxspan = spans.iter().flatten().copied().max()?;
+            let tolerance = 1u32.max(((b.x1 - b.x0) as f64 * 0.02).round() as u32);
+            let rows: Vec<u32> = spans
+                .iter()
+                .enumerate()
+                .filter_map(|(i, span)| {
+                    span.filter(|&s| s >= maxspan.saturating_sub(tolerance))
+                        .map(|_| b.y0 + i as u32)
+                })
+                .collect();
+            (!rows.is_empty())
+                .then(|| rows.iter().map(|&y| y as f64).sum::<f64>() / rows.len() as f64)
+        }
+    }
+}
+
+/// Choose the side from an extent's reach or from the ends that were actually placed.
+pub fn landed_side(mask: &Mask, spec: &LineSpec, placed: &Placed) -> Side {
+    let fallback = spec.side;
+    let Some(b) = mask.bbox() else {
+        return fallback;
+    };
+    let p = match placed {
+        Placed::One(Placement::Placed(ends))
+            if matches!(spec.rule, Rule::Extent) && ends.origin == Origin::Rule =>
+        {
+            reach(mask, fallback)
+        }
+        Placed::One(Placement::Placed(ends)) => Some(match fallback {
+            Side::Left | Side::Right => (ends.a.0 + ends.b.0) / 2.0,
+            Side::Top | Side::Bottom => (ends.a.1 + ends.b.1) / 2.0,
+        }),
+        Placed::Parts {
+            placement: PartsPlacement::Placed(ends),
+            ..
+        } if !ends.is_empty() => {
+            let a = ends.first().unwrap().a;
+            let z = ends.last().unwrap().b;
+            Some(match fallback {
+                Side::Left | Side::Right => (a.0 + z.0) / 2.0,
+                Side::Top | Side::Bottom => (a.1 + z.1) / 2.0,
+            })
+        }
+        _ => None,
+    };
+    let Some(p) = p else { return fallback };
+    let (lo, hi, low, high) = match fallback {
+        Side::Left | Side::Right => (b.x0 as f64, b.x1 as f64, Side::Left, Side::Right),
+        Side::Top | Side::Bottom => (b.y0 as f64, b.y1 as f64, Side::Top, Side::Bottom),
+    };
+    let w = hi - lo;
+    if w == 0.0 {
+        return fallback;
+    }
+    let d = p - lo;
+    if 10.0 * d < DEAD_ZONE_TENTHS.0 as f64 * w {
+        low
+    } else if 10.0 * d > DEAD_ZONE_TENTHS.1 as f64 * w {
+        high
+    } else {
+        fallback
+    }
+}
+
+pub fn land(mut spec: LineSpec, side: Side) -> LineSpec {
+    if spec.beside && same_axis(spec.side, side) && spec.side != side {
+        spec.side = side;
+        spec.moved = true;
+        spec.number_side = match spec.number_side {
+            Some(psm_illustrate::lines::NumberSide::Left) => {
+                Some(psm_illustrate::lines::NumberSide::Right)
+            }
+            Some(psm_illustrate::lines::NumberSide::Right) => {
+                Some(psm_illustrate::lines::NumberSide::Left)
+            }
+            Some(psm_illustrate::lines::NumberSide::Above) => {
+                Some(psm_illustrate::lines::NumberSide::Below)
+            }
+            Some(psm_illustrate::lines::NumberSide::Below) => {
+                Some(psm_illustrate::lines::NumberSide::Above)
+            }
+            None => None,
+        };
+    }
+    spec
 }
 
 /// The lines of one view, in guide order.
@@ -81,13 +224,116 @@ pub fn view_lines(guide: &DimensionGuide, view_id: i64) -> Vec<GuideLine> {
 /// GS.7: the canonical text of a view's effective lines, `[{line_id, dimension_id, spec}]` in
 /// order; compared with the one stored at the illustration's last compose.
 pub fn lines_snapshot(lines: &[GuideLine]) -> String {
-    Json::Array(
-        lines
-            .iter()
-            .map(|l| json!({"line_id": l.id, "dimension_id": l.dimension_id, "spec": l.spec}))
-            .collect(),
+    Json::Array(lines.iter().map(line_entry).collect()).to_string()
+}
+
+pub fn line_entry(line: &GuideLine) -> Json {
+    json!({"line_id": line.id, "dimension_id": line.dimension_id, "spec": line.spec})
+}
+
+/// A line's measured meaning, excluding where its strokes are drawn.
+pub fn side_free(spec: &Json) -> Json {
+    let mut value = spec.clone();
+    if let Some(fields) = value.as_object_mut() {
+        for key in ["beside", "side", "row", "number_side"] {
+            fields.remove(key);
+        }
+    }
+    value
+}
+
+pub fn has_value(guide: &DimensionGuide, line: &GuideLine, values: &ValuesSnapshot) -> bool {
+    let keys = line_keys(guide, line);
+    !keys.is_empty() && keys.iter().all(|key| values.contains_key(key))
+}
+
+pub fn line_required(guide: &DimensionGuide, line: &GuideLine) -> bool {
+    let ids = if line.spec.is_sum() {
+        &line.spec.sum_of
+    } else {
+        std::slice::from_ref(&line.dimension_id)
+    };
+    ids.iter()
+        .any(|id| guide.dimensions.iter().any(|d| d.id == *id && d.required))
+}
+
+pub fn stored_not_on_piece(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+) -> Result<Json> {
+    let text: Option<String> = conn
+        .query_row(
+            "SELECT not_on_piece FROM illustrations WHERE session_id=?1 AND view_id=?2",
+            rusqlite::params![session_id, view_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    Ok(text
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_else(|| json!({})))
+}
+
+pub fn store_not_on_piece(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+    marks: &Json,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE illustrations SET not_on_piece=?3 WHERE session_id=?1 AND view_id=?2",
+        rusqlite::params![session_id, view_id, marks.to_string()],
     )
-    .to_string()
+    .map_err(db)?;
+    Ok(())
+}
+
+pub fn kept_not_on_piece(marks: &Json, lines: &[GuideLine]) -> Json {
+    let mut kept = serde_json::Map::new();
+    for line in lines {
+        let key = line.id.to_string();
+        if marks.get(&key) == Some(&line_entry(line)) {
+            kept.insert(key, line_entry(line));
+        }
+    }
+    Json::Object(kept)
+}
+
+pub fn not_on_piece_lines(
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    marks: &Json,
+) -> HashSet<i64> {
+    lines
+        .iter()
+        .filter(|line| {
+            !line_required(guide, line) && marks.get(line.id.to_string()) == Some(&line_entry(line))
+        })
+        .map(|line| line.id)
+        .collect()
+}
+
+pub fn counts(
+    guide: &DimensionGuide,
+    line: &GuideLine,
+    values: &ValuesSnapshot,
+    marked: &HashSet<i64>,
+) -> bool {
+    has_value(guide, line, values) && !marked.contains(&line.id)
+}
+
+pub fn counted_lines(
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    values: &ValuesSnapshot,
+    marked: &HashSet<i64>,
+) -> Vec<GuideLine> {
+    lines
+        .iter()
+        .filter(|l| counts(guide, l, values, marked))
+        .cloned()
+        .collect()
 }
 
 /// GS.7: the lines snapshot of the (session, view) illustration at its last compose (`''` when
@@ -123,6 +369,136 @@ pub fn store_lines_snapshot(
     Ok(())
 }
 
+pub fn stored_export_shape(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+) -> Result<Option<super::config::ExportShape>> {
+    let name: Option<String> = conn
+        .query_row(
+            "SELECT export_shape FROM illustrations WHERE session_id=?1 AND view_id=?2",
+            rusqlite::params![session_id, view_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    Ok(name.map(|name| {
+        super::config::ExportShape::from_name(&name).unwrap_or(super::config::ExportShape::AsDrawn)
+    }))
+}
+
+pub fn store_export_shape(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+    shape: super::config::ExportShape,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE illustrations SET export_shape=?3 WHERE session_id=?1 AND view_id=?2",
+        rusqlite::params![session_id, view_id, shape.as_str()],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// LA6 (f) (CR36): the drawn layout a WebP composed now has. Raise it when a change to the drawn
+/// layout must reach unpublished drawings: `redraw_shape` then recomposes each settled drawing of
+/// an unpublished session once, with no call.
+/// XG6 (CR40): 3, where crossing guide lines are cut.
+pub const LAYOUT_VERSION: i64 = 3;
+
+/// XG6 (b) (CR40): any settled drawing composed before version 3 may have a crossing, whatever
+/// its state (NV6's narrower test is superseded).
+pub fn layout_outdated(version: i64, _state: IllustrationState) -> bool {
+    version < 3
+}
+
+/// LA6 (f): the layout version the view's stored WebP was composed with (rows from before read 0).
+pub fn stored_layout_version(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+) -> Result<Option<i64>> {
+    conn.query_row(
+        "SELECT layout_version FROM illustrations WHERE session_id=?1 AND view_id=?2",
+        rusqlite::params![session_id, view_id],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(db)
+}
+
+/// LA6 (f): written with every composed WebP, in the same transaction.
+pub fn store_layout_version(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    view_id: i64,
+    version: i64,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE illustrations SET layout_version=?3 WHERE session_id=?1 AND view_id=?2",
+        rusqlite::params![session_id, view_id, version],
+    )
+    .map_err(db)?;
+    Ok(())
+}
+
+/// LA6 (g) (CR36): the placements of a settled drawing with no call: the stored geometry for the
+/// lines that have an entry in it, and the rule (`place_lines` with no model answer, the human
+/// points kept) for the others (a sum line the update added has none).
+pub fn settled_placements(
+    geometry: &str,
+    silhouette: &Mask,
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> Vec<(LineSpec, Placed)> {
+    let stored: Json = serde_json::from_str(geometry).unwrap_or(Json::Null);
+    let kept = placements_from(&stored, lines);
+    if lines.iter().all(|line| {
+        let id = line.id.to_string();
+        !stored[&id].is_null() && (!line.spec.is_beside() || !stored[&id]["side"].is_null())
+    }) {
+        return kept;
+    }
+    let fresh = place_lines(
+        silhouette,
+        guide,
+        lines,
+        &SpotMap::new(),
+        &ModelParts::new(),
+        human,
+        values,
+    );
+    kept.into_iter()
+        .zip(fresh)
+        .zip(lines)
+        .map(|((kept, fresh), line)| {
+            if stored[&kept.0.id].is_null() {
+                fresh
+            } else if line.spec.is_beside() && stored[&kept.0.id]["side"].is_null() {
+                if matches!(kept.0.rule, Rule::Extent)
+                    && matches!(
+                        &kept.1,
+                        Placed::One(Placement::Placed(Ends {
+                            origin: Origin::Rule,
+                            ..
+                        }))
+                    )
+                {
+                    fresh
+                } else {
+                    let side = landed_side(silhouette, &kept.0, &kept.1);
+                    (land(kept.0, side), kept.1)
+                }
+            } else {
+                kept
+            }
+        })
+        .collect()
+}
+
 /// The field key a line shows.
 pub fn line_key(guide: &DimensionGuide, line: &GuideLine) -> Option<String> {
     guide
@@ -131,27 +507,303 @@ pub fn line_key(guide: &DimensionGuide, line: &GuideLine) -> Option<String> {
         .find(|d| d.id == line.dimension_id)
         .map(|d| d.attribute_key.clone())
 }
+pub fn line_keys(guide: &DimensionGuide, line: &GuideLine) -> Vec<String> {
+    let ids: Vec<i64> = if line.spec.is_sum() {
+        line.spec.sum_of.clone()
+    } else {
+        vec![line.dimension_id]
+    };
+    ids.into_iter()
+        .filter_map(|id| {
+            guide
+                .dimensions
+                .iter()
+                .find(|d| d.id == id)
+                .map(|d| d.attribute_key.clone())
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum SumValue {
+    Missing(Vec<String>),
+    UnknownUnit,
+    Cm(f64),
+}
+pub fn dimension_name(
+    guide: &DimensionGuide,
+    dimension_id: i64,
+    labels: &HashMap<String, String>,
+) -> String {
+    guide
+        .dimensions
+        .iter()
+        .find(|d| d.id == dimension_id)
+        .map(|d| {
+            d.label
+                .clone()
+                .or_else(|| labels.get(&d.attribute_key).cloned())
+                .unwrap_or_else(|| d.attribute_key.clone())
+        })
+        .unwrap_or_default()
+}
+pub fn sum_name(
+    guide: &DimensionGuide,
+    line: &GuideLine,
+    labels: &HashMap<String, String>,
+) -> String {
+    line.spec
+        .sum_of
+        .iter()
+        .map(|id| dimension_name(guide, *id, labels))
+        .collect::<Vec<_>>()
+        .join(" + ")
+}
+
+/// The name shown to the photographer for a guide line.
+pub fn line_name(
+    guide: &DimensionGuide,
+    line: &GuideLine,
+    labels: &HashMap<String, String>,
+) -> String {
+    if line.spec.is_sum() {
+        return sum_name(guide, line, labels);
+    }
+    dimension_name(guide, line.dimension_id, labels)
+}
+pub fn sum_value(
+    guide: &DimensionGuide,
+    line: &GuideLine,
+    values: &ValuesSnapshot,
+    lengths: &HashMap<String, Json>,
+    labels: &HashMap<String, String>,
+) -> SumValue {
+    let mut missing = Vec::new();
+    let mut unknown = false;
+    let mut total = 0.0;
+    for id in &line.spec.sum_of {
+        let Some(d) = guide.dimensions.iter().find(|d| d.id == *id) else {
+            continue;
+        };
+        let Some(value) = values.get(&d.attribute_key) else {
+            missing.push(dimension_name(guide, *id, labels));
+            continue;
+        };
+        if value.is_string() || value.is_array() {
+            let entries = lengths::entries_cm(value);
+            if entries.is_empty() {
+                missing.push(dimension_name(guide, *id, labels));
+            } else {
+                total += entries.iter().sum::<f64>();
+            }
+        } else if let (Some(text), Some(unit)) = (value["value"].as_str(), value["unit"].as_str()) {
+            if let (Ok(number), Some(dmm)) = (
+                text.parse::<f64>(),
+                lengths
+                    .get(&d.attribute_key)
+                    .and_then(|v| v.get(unit))
+                    .and_then(Json::as_u64),
+            ) {
+                total += number * dmm as f64 / 100.0;
+            } else {
+                unknown = true;
+            }
+        } else {
+            missing.push(dimension_name(guide, *id, labels));
+        }
+    }
+    if !missing.is_empty() {
+        SumValue::Missing(missing)
+    } else if unknown {
+        SumValue::UnknownUnit
+    } else {
+        SumValue::Cm(total)
+    }
+}
 
 /// The photographer's points of an illustration, by line id (normalised 0..1 of the drawing).
 pub fn human_points(text: &str) -> HashMap<String, NormEnds> {
     serde_json::from_str(text).unwrap_or_default()
 }
 
-/// DI2.7 precedence per line: human, else the model's spots, else the rule.
+/// One line placed (DI2, LC6 (f)): a single segment, or a parts line's segments with the
+/// model's sorted parts it was placed from (`None`: none found, the call could not run, or the
+/// parts were dropped by a count change, LC7 (c)).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Placed {
+    One(Placement),
+    Parts {
+        placement: PartsPlacement,
+        model: Option<Vec<PartEnds>>,
+    },
+}
+
+impl Placed {
+    pub fn is_placed(&self) -> bool {
+        matches!(
+            self,
+            Self::One(Placement::Placed(_))
+                | Self::Parts {
+                    placement: PartsPlacement::Placed(_),
+                    ..
+                }
+        )
+    }
+}
+
+/// The model's sorted parts per parts line (by line id).
+pub type ModelParts = HashMap<String, Vec<PartEnds>>;
+
+/// LC6 (d), (e): the accepted parts of one spots answer, by `(part name, side)`.
+pub type FoundParts = BTreeMap<(String, String), Vec<PartEnds>>;
+
+/// A side as the spots call and its answer name it.
+pub fn side_name(side: Side) -> &'static str {
+    match side {
+        Side::Top => "top",
+        Side::Bottom => "bottom",
+        Side::Left => "left",
+        Side::Right => "right",
+    }
+}
+
+/// LC7 (a): the human points key of part `i` (1-based) of a parts line.
+pub fn part_key(line_id: &str, i: usize) -> String {
+    format!("{line_id}:{i}")
+}
+
+/// LC6 (c): `m`, the entries of the line's field now (0 without a value).
+pub fn part_count(guide: &DimensionGuide, line: &GuideLine, values: &ValuesSnapshot) -> usize {
+    line_key(guide, line)
+        .and_then(|key| values.get(&key))
+        .map_or(0, |value| lengths::entries_cm(value).len())
+}
+
+/// LC7 (a): the human points of parts 1..=m of a line (a key past `m` is ignored).
+pub fn part_humans(
+    human: &HashMap<String, NormEnds>,
+    line_id: &str,
+    m: usize,
+) -> Vec<Option<NormEnds>> {
+    (1..=m)
+        .map(|i| human.get(&part_key(line_id, i)).copied())
+        .collect()
+}
+
+/// DI2.7 precedence per line: human, else the model's spots, else the rule; a parts line by
+/// `place_parts` with the model's parts of that line and its `m` entries (LC6 (f)).
 pub fn place_lines(
     silhouette: &Mask,
+    guide: &DimensionGuide,
     lines: &[GuideLine],
     spots: &SpotMap,
+    parts: &ModelParts,
     human: &HashMap<String, NormEnds>,
-) -> Vec<(LineSpec, Placement)> {
+    values: &ValuesSnapshot,
+) -> Vec<(LineSpec, Placed)> {
     lines
         .iter()
         .map(|line| {
             let spec = line_spec(line);
-            let placement = place(silhouette, &spec, spots, human.get(&spec.id).copied());
-            (spec, placement)
+            let placed = if matches!(spec.rule, Rule::Parts { .. }) {
+                let m = part_count(guide, line, values);
+                let model = parts.get(&spec.id).cloned();
+                Placed::Parts {
+                    placement: place_parts(
+                        silhouette,
+                        &spec,
+                        model.as_deref(),
+                        &part_humans(human, &spec.id, m),
+                        m,
+                    ),
+                    model,
+                }
+            } else {
+                Placed::One(place(
+                    silhouette,
+                    &spec,
+                    spots,
+                    human.get(&spec.id).copied(),
+                ))
+            };
+            if !spec.beside {
+                return (spec, placed);
+            }
+            let side = landed_side(silhouette, &spec, &placed);
+            let landed = land(spec.clone(), side);
+            let placed = if matches!(spec.rule, Rule::Extent)
+                && human.get(&spec.id).is_none()
+                && side != spec.side
+            {
+                Placed::One(place(silhouette, &landed, spots, None))
+            } else {
+                placed
+            };
+            (landed, placed)
         })
         .collect()
+}
+
+/// LC6 (d): the parts questions of a view: each parts line with at least one entry and some part
+/// without human points.
+pub fn parts_questions(
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    human: &HashMap<String, NormEnds>,
+    values: &ValuesSnapshot,
+) -> Vec<PartsQuestion> {
+    lines
+        .iter()
+        .filter_map(|line| {
+            let spec = line_spec(line);
+            let Rule::Parts { part, .. } = &spec.rule else {
+                return None;
+            };
+            let m = part_count(guide, line, values);
+            let open = part_humans(human, &spec.id, m).iter().any(Option::is_none);
+            (m >= 1 && open).then(|| PartsQuestion {
+                name: part.clone(),
+                side: spec.side,
+            })
+        })
+        .collect()
+}
+
+/// The model's parts of each parts line from one answer, by the line's `(part, side)`.
+pub fn model_parts_of(lines: &[GuideLine], found: &FoundParts) -> ModelParts {
+    lines
+        .iter()
+        .filter_map(|line| {
+            let spec = line_spec(line);
+            let Rule::Parts { part, .. } = &spec.rule else {
+                return None;
+            };
+            found
+                .get(&(part.clone(), side_name(spec.side).to_owned()))
+                .map(|parts| (spec.id.clone(), parts.clone()))
+        })
+        .collect()
+}
+
+/// LC6 (h): the model parts a stored geometry keeps per parts line (`None`: dropped or none
+/// found). A line with no parts entry is absent.
+pub fn stored_model_parts(geometry: &str) -> HashMap<String, Option<Vec<PartEnds>>> {
+    let geometry: Json = serde_json::from_str(geometry).unwrap_or(Json::Null);
+    geometry
+        .as_object()
+        .map(|entries| {
+            entries
+                .iter()
+                .filter(|(_, entry)| entry["rule"] == "parts")
+                .map(|(id, entry)| {
+                    (
+                        id.clone(),
+                        serde_json::from_value(entry["model_parts"].clone()).ok(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn origin_name(origin: Origin) -> &'static str {
@@ -159,6 +811,14 @@ fn origin_name(origin: Origin) -> &'static str {
         Origin::Rule => "rule",
         Origin::Model => "model",
         Origin::Human => "human",
+    }
+}
+
+fn origin_of(name: Option<&str>) -> Origin {
+    match name {
+        Some("human") => Origin::Human,
+        Some("model") => Origin::Model,
+        _ => Origin::Rule,
     }
 }
 
@@ -170,21 +830,57 @@ fn unplaced_name(reason: &Unplaced) -> String {
     }
 }
 
-/// DI2.9: `{"<line id>": {"a": [x, y], "b": [x, y], "origin", "unplaced"}}` in drawing pixels.
-pub fn geometry_json(placed: &[(LineSpec, Placement)]) -> String {
+fn parts_unplaced_name(reason: &PartsUnplaced) -> String {
+    match reason {
+        PartsUnplaced::Count { found, wanted } => format!("parts_count:{found}:{wanted}"),
+        PartsUnplaced::NotFound => "parts_not_found".into(),
+        PartsUnplaced::NoOutline => "no_outline".into(),
+    }
+}
+
+/// DI2.9: `{"<line id>": {"a": [x, y], "b": [x, y], "origin", "unplaced"}}` in drawing pixels;
+/// a parts line's entry (LC6 (h)): `{"line_id", "rule": "parts", "parts": [{"a", "b",
+/// "origin"}…], "model_parts": [{"start", "end"}…] | null, "unplaced"}`.
+pub fn geometry_json(placed: &[(LineSpec, Placed)]) -> String {
     let mut out = serde_json::Map::new();
-    for (spec, placement) in placed {
-        let entry = match placement {
-            Placement::Placed(ends) => json!({
+    for (spec, placed) in placed {
+        let mut entry = match placed {
+            Placed::One(Placement::Placed(ends)) => json!({
                 "a": [ends.a.0, ends.a.1],
                 "b": [ends.b.0, ends.b.1],
                 "origin": origin_name(ends.origin),
                 "unplaced": null,
             }),
-            Placement::Unplaced(reason) => json!({
+            Placed::One(Placement::Unplaced(reason)) => json!({
                 "a": null, "b": null, "origin": null, "unplaced": unplaced_name(reason),
             }),
+            Placed::Parts { placement, model } => {
+                let (parts, unplaced) = match placement {
+                    PartsPlacement::Placed(ends) => (
+                        ends.iter()
+                            .map(|e| {
+                                json!({"a": [e.a.0, e.a.1], "b": [e.b.0, e.b.1],
+                                       "origin": origin_name(e.origin)})
+                            })
+                            .collect::<Vec<_>>(),
+                        Json::Null,
+                    ),
+                    PartsPlacement::Unplaced(reason) => {
+                        (Vec::new(), json!(parts_unplaced_name(reason)))
+                    }
+                };
+                json!({
+                    "line_id": spec.id.parse::<i64>().map_or_else(|_| json!(spec.id), |id| json!(id)),
+                    "rule": "parts",
+                    "parts": parts,
+                    "model_parts": model,
+                    "unplaced": unplaced,
+                })
+            }
         };
+        if spec.beside {
+            entry["side"] = json!(side_name(spec.side));
+        }
         out.insert(spec.id.clone(), entry);
     }
     Json::Object(out).to_string()
@@ -192,23 +888,73 @@ pub fn geometry_json(placed: &[(LineSpec, Placement)]) -> String {
 
 /// The stored geometry back as placements, for the given lines (a line with no entry is
 /// unplaced).
-pub fn placements_from_geometry(text: &str, lines: &[GuideLine]) -> Vec<(LineSpec, Placement)> {
-    let geometry: Json = serde_json::from_str(text).unwrap_or(Json::Null);
+pub fn placements_from_geometry(text: &str, lines: &[GuideLine]) -> Vec<(LineSpec, Placed)> {
+    placements_from(&serde_json::from_str(text).unwrap_or(Json::Null), lines)
+}
+
+fn placements_from(geometry: &Json, lines: &[GuideLine]) -> Vec<(LineSpec, Placed)> {
     let point = |v: &Json| -> Option<(f64, f64)> { Some((v[0].as_f64()?, v[1].as_f64()?)) };
     lines
         .iter()
         .map(|line| {
             let spec = line_spec(line);
             let entry = &geometry[&spec.id];
+            let spec = if spec.beside {
+                entry["side"]
+                    .as_str()
+                    .and_then(|side| match side {
+                        "left" => Some(Side::Left),
+                        "right" => Some(Side::Right),
+                        "top" => Some(Side::Top),
+                        "bottom" => Some(Side::Bottom),
+                        _ => None,
+                    })
+                    .map_or(spec.clone(), |side| land(spec, side))
+            } else {
+                spec
+            };
+            if matches!(spec.rule, Rule::Parts { .. }) {
+                let model = serde_json::from_value(entry["model_parts"].clone()).ok();
+                let placement = if entry["rule"] != "parts" {
+                    PartsPlacement::Unplaced(PartsUnplaced::NoOutline)
+                } else {
+                    match entry["unplaced"].as_str() {
+                        Some(text) if text.starts_with("parts_count:") => {
+                            let mut numbers = text["parts_count:".len()..]
+                                .split(':')
+                                .map(|n| n.parse::<usize>().unwrap_or(0));
+                            PartsPlacement::Unplaced(PartsUnplaced::Count {
+                                found: numbers.next().unwrap_or(0),
+                                wanted: numbers.next().unwrap_or(0),
+                            })
+                        }
+                        Some("parts_not_found") => {
+                            PartsPlacement::Unplaced(PartsUnplaced::NotFound)
+                        }
+                        Some(_) => PartsPlacement::Unplaced(PartsUnplaced::NoOutline),
+                        None => PartsPlacement::Placed(
+                            entry["parts"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|p| {
+                                    Some(Ends {
+                                        a: point(&p["a"])?,
+                                        b: point(&p["b"])?,
+                                        origin: origin_of(p["origin"].as_str()),
+                                    })
+                                })
+                                .collect(),
+                        ),
+                    }
+                };
+                return (spec, Placed::Parts { placement, model });
+            }
             let placement = match (point(&entry["a"]), point(&entry["b"])) {
                 (Some(a), Some(b)) => Placement::Placed(Ends {
                     a,
                     b,
-                    origin: match entry["origin"].as_str() {
-                        Some("human") => Origin::Human,
-                        Some("model") => Origin::Model,
-                        _ => Origin::Rule,
-                    },
+                    origin: origin_of(entry["origin"].as_str()),
                 }),
                 _ => Placement::Unplaced(match entry["unplaced"].as_str() {
                     Some(text) if text.starts_with("spot_not_found:") => {
@@ -218,7 +964,7 @@ pub fn placements_from_geometry(text: &str, lines: &[GuideLine]) -> Vec<(LineSpe
                     _ => Unplaced::NoOutline,
                 }),
             };
-            (spec, placement)
+            (spec, Placed::One(placement))
         })
         .collect()
 }
@@ -233,26 +979,112 @@ pub fn needed_spots(lines: &[GuideLine], human: &HashMap<String, NormEnds>) -> V
     psm_illustrate::spots::spot_names(&specs)
 }
 
-/// The first spot name an unplaced line waits for, for the card's "Show where …".
-fn first_missing_spot(placed: &[(LineSpec, Placement)]) -> Option<String> {
-    placed.iter().find_map(|(spec, placement)| match placement {
-        Placement::Unplaced(Unplaced::SpotNotFound(name)) => Some(name.clone()),
-        Placement::Unplaced(_) => match &spec.rule {
-            Rule::Spots { a, .. } => match a {
-                SpotRef::Named(name) => Some(name.clone()),
-                SpotRef::Floor => None,
-            },
+/// LC6 (j): the plural of a part name for `n` parts.
+pub fn plural(part: &str, n: usize) -> String {
+    if n == 1 {
+        return part.to_owned();
+    }
+    let consonant_y = part.len() >= 2
+        && part.ends_with('y')
+        && !matches!(part.chars().rev().nth(1), Some('a' | 'e' | 'i' | 'o' | 'u'));
+    if ["s", "x", "z", "ch", "sh"]
+        .iter()
+        .any(|end| part.ends_with(end))
+    {
+        format!("{part}es")
+    } else if consonant_y {
+        format!("{}ies", &part[..part.len() - 1])
+    } else if let Some(stem) = part.strip_suffix("fe") {
+        format!("{stem}ves")
+    } else if let Some(stem) = part.strip_suffix('f') {
+        format!("{stem}ves")
+    } else {
+        format!("{part}s")
+    }
+}
+
+/// The card's reason for the first unplaced line that names one (in line order): the spot a
+/// line waits for (`Show where "…" is`), or a parts line's count or not-found text (LC6 (i)).
+fn first_unplaced_reason(placed: &[(LineSpec, Placed)]) -> Option<String> {
+    placed.iter().find_map(|(spec, placed)| match placed {
+        Placed::One(Placement::Unplaced(Unplaced::SpotNotFound(name))) => Some(show_where(name)),
+        Placed::One(Placement::Unplaced(_)) => match &spec.rule {
+            Rule::Spots {
+                a: SpotRef::Named(name),
+                ..
+            } => Some(show_where(name)),
             _ => None,
         },
-        Placement::Placed(_) => None,
+        Placed::Parts {
+            placement: PartsPlacement::Unplaced(reason),
+            ..
+        } => {
+            let Rule::Parts { part, .. } = &spec.rule else {
+                return None;
+            };
+            match reason {
+                PartsUnplaced::Count { found, wanted } => Some(format!(
+                    "Found {found} {}, the field has {wanted}",
+                    plural(part, *found)
+                )),
+                PartsUnplaced::NotFound => Some(format!("Show where each {part} starts and ends")),
+                PartsUnplaced::NoOutline => None,
+            }
+        }
+        _ => None,
     })
 }
 
-/// The values the drawing shows: per field key, `{"value", "unit"}` (DI1.3), absent when the
-/// item has no value for it (no row, a cleared row, an invalid row).
+pub fn asked_line<'a>(
+    lines: &'a [GuideLine],
+    placed: &[(LineSpec, Placed)],
+) -> Option<&'a GuideLine> {
+    let unplaced: Vec<&GuideLine> = lines
+        .iter()
+        .zip(placed)
+        .filter(|(_, (_, p))| !p.is_placed())
+        .map(|(l, _)| l)
+        .collect();
+    unplaced
+        .iter()
+        .copied()
+        .find(|l| matches!(line_spec(l).rule, Rule::Example))
+        .or_else(|| {
+            unplaced.iter().copied().find(|l| {
+                placed
+                    .iter()
+                    .find(|(spec, _)| spec.id == l.id.to_string())
+                    .is_some_and(|p| first_unplaced_reason(std::slice::from_ref(p)).is_some())
+            })
+        })
+        .or_else(|| unplaced.first().copied())
+}
+
+/// The values the drawing shows: per field key, a Dimension's `{"value", "unit"}` (DI1.3), a
+/// decimal's canonical string or a list's canonical array (LC5 (a)), absent when the item has no
+/// value for it (no row, a cleared row, an invalid row, an empty list).
 pub type ValuesSnapshot = BTreeMap<String, Json>;
 
-/// DI1.3: the current values of `keys` for the item.
+/// The core type of a field key (the definition's, first integration); `None` when unknown.
+fn core_type_of(
+    tx: &psm_infra::sqlite::store::SqliteTx<'_>,
+    key: &str,
+) -> Result<Option<CoreType>> {
+    let kind: Option<String> = tx
+        .conn()
+        .query_row(
+            "SELECT core_type FROM attribute_definitions WHERE key=?1 ORDER BY integration LIMIT 1",
+            [key],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(db)?;
+    Ok(kind.as_deref().and_then(CoreType::parse))
+}
+
+/// DI1.3, LC5 (b): the current values of `keys` for the item, each in its snapshot shape
+/// (`lengths::snapshot_value`; a key whose definition is unknown is read as a Dimension, as
+/// before).
 pub fn values_now(
     tx: &psm_infra::sqlite::store::SqliteTx<'_>,
     item_id: i64,
@@ -268,11 +1100,9 @@ pub fn values_now(
             continue;
         }
         let Some(value) = row.json() else { continue };
-        if value["value"].is_string() && value["unit"].is_string() {
-            out.insert(
-                key.clone(),
-                json!({"value": value["value"], "unit": value["unit"]}),
-            );
+        let core_type = core_type_of(tx, key)?.unwrap_or(CoreType::Dimension);
+        if let Some(shown) = lengths::snapshot_value(core_type, &value) {
+            out.insert(key.clone(), shown);
         }
     }
     Ok(out)
@@ -312,11 +1142,24 @@ pub enum LineLabel {
     Label(String),
 }
 
-/// DI1.4–DI1.5.
+/// A length in centimetres as the drawing writes it (08D §5.4: one decimal, `.0` dropped).
+pub fn cm_text(cm: f64) -> Option<String> {
+    cm_label(&format!("{cm}"), 100)
+}
+
+/// DI1.4–DI1.5; LC5 (c), (d): a decimal is centimetres (no unit looked up); a list on a line that
+/// is not a parts line shows the sum of its entries.
 pub fn label_for(value: Option<&Json>, lengths: &Json) -> LineLabel {
     let Some(value) = value else {
         return LineLabel::NoValue;
     };
+    if value.is_string() || value.is_array() {
+        let entries = lengths::entries_cm(value);
+        if entries.is_empty() {
+            return LineLabel::NoValue;
+        }
+        return cm_text(entries.iter().sum()).map_or(LineLabel::NoValue, LineLabel::Label);
+    }
     let (Some(text), Some(unit)) = (value["value"].as_str(), value["unit"].as_str()) else {
         return LineLabel::NoValue;
     };
@@ -344,23 +1187,57 @@ pub struct Drawn {
 }
 
 /// The lines to draw: a placed line with a value (a number, or none for an unknown unit); a line
-/// without a value is not drawn (08D §5.4).
+/// without a value is not drawn (08D §5.4). A parts line draws one segment per placed part with
+/// its entry's number, grouped by the line (LA4: never a total; a sum line draws it).
 pub fn drawn_lines(
     guide: &DimensionGuide,
     lines: &[GuideLine],
-    placed: &[(LineSpec, Placement)],
+    placed: &[(LineSpec, Placed)],
     values: &ValuesSnapshot,
     lengths: &HashMap<String, Json>,
     highlight: Option<i64>,
 ) -> Drawn {
     let mut out = Vec::new();
     let mut unknown_unit = false;
-    for (line, (spec, placement)) in lines.iter().zip(placed) {
-        if !matches!(placement, Placement::Placed(_)) {
-            continue;
-        }
+    for (line, (spec, placed)) in lines.iter().zip(placed) {
         let key = line_key(guide, line).unwrap_or_default();
-        let label = match label_for(values.get(&key), lengths.get(&key).unwrap_or(&Json::Null)) {
+        let highlighted = highlight == Some(line.id);
+        let placement = match placed {
+            Placed::One(placement @ Placement::Placed(_)) => placement,
+            Placed::One(Placement::Unplaced(_)) => continue,
+            Placed::Parts {
+                placement: PartsPlacement::Placed(segments),
+                ..
+            } => {
+                let entries = values
+                    .get(&key)
+                    .map(lengths::entries_cm)
+                    .unwrap_or_default();
+                let drawn_line = |ends: &Ends, label: Option<String>, total: bool| DrawnLine {
+                    spec: spec.clone(),
+                    placement: Placement::Placed(ends.clone()),
+                    label,
+                    highlight: highlighted,
+                    group: Some(spec.id.clone()),
+                    total,
+                };
+                for (ends, entry) in segments.iter().zip(&entries) {
+                    out.push(drawn_line(ends, cm_text(*entry), false));
+                }
+                continue;
+            }
+            Placed::Parts { .. } => continue,
+        };
+        let resolved = if line.spec.is_sum() {
+            match sum_value(guide, line, values, lengths, &HashMap::new()) {
+                SumValue::Missing(_) => LineLabel::NoValue,
+                SumValue::UnknownUnit => LineLabel::UnknownUnit,
+                SumValue::Cm(cm) => cm_text(cm).map_or(LineLabel::NoValue, LineLabel::Label),
+            }
+        } else {
+            label_for(values.get(&key), lengths.get(&key).unwrap_or(&Json::Null))
+        };
+        let label = match resolved {
             LineLabel::NoValue => continue,
             LineLabel::UnknownUnit => {
                 unknown_unit = true;
@@ -372,7 +1249,9 @@ pub fn drawn_lines(
             spec: spec.clone(),
             placement: placement.clone(),
             label,
-            highlight: highlight == Some(line.id),
+            highlight: highlighted,
+            group: None,
+            total: false,
         });
     }
     Drawn {
@@ -381,14 +1260,42 @@ pub fn drawn_lines(
     }
 }
 
+/// §4.29: the drawn lines of one view from its stored geometry, with their rows stacked (LS.7,
+/// a parts line's segments sharing one row, LC6 (g)): what `compose_view` and every recompose
+/// draw. `values` is a values snapshot object, `lengths` the unit lengths by field key.
+pub fn drawn_view(
+    guide: &DimensionGuide,
+    lines: &[GuideLine],
+    geometry: &Json,
+    values: &Json,
+    lengths: &Json,
+) -> Vec<DrawnLine> {
+    let placed = placements_from(geometry, lines);
+    let values: ValuesSnapshot = serde_json::from_value(values.clone()).unwrap_or_default();
+    let lengths: HashMap<String, Json> =
+        serde_json::from_value(lengths.clone()).unwrap_or_default();
+    let mut drawn = drawn_lines(guide, lines, &placed, &values, &lengths, None).lines;
+    let rows = stacked_rows(&drawn);
+    for (line, row) in drawn.iter_mut().zip(rows) {
+        line.spec.row = row;
+    }
+    drawn
+}
+
 /// Drawing + lines → reduced colours → lossless WebP (the engine's pipeline, ID1 §4.1).
-pub fn webp(drawing: &image::RgbaImage, lines: &[DrawnLine], numbers: bool) -> Vec<u8> {
+pub fn webp(
+    drawing: &image::RgbaImage,
+    lines: &[DrawnLine],
+    numbers: bool,
+    frame: Frame,
+) -> Vec<u8> {
     let composed = compose(
         drawing,
         lines,
         ComposeOptions {
             numbers,
             max_edge: 1600,
+            frame,
         },
     );
     webp_lossless(&reduce_colours(&composed, MAX_COLOURS))
@@ -399,7 +1306,7 @@ pub fn webp(drawing: &image::RgbaImage, lines: &[DrawnLine], numbers: bool) -> V
 /// points; else to check. A code drawing's reason says it was drawn without style.
 pub fn view_outcome(
     drawing: Option<&IllustrationDrawing>,
-    placed: &[(LineSpec, Placement)],
+    placed: &[(LineSpec, Placed)],
     unknown_unit: bool,
 ) -> (IllustrationState, Option<String>) {
     let Some(drawing) = drawing else {
@@ -409,18 +1316,13 @@ pub fn view_outcome(
         CheckOutcome::Findings | CheckOutcome::Backstop | CheckOutcome::NotRun => {
             (IllustrationState::NeedsCheck, drawing.reason.clone())
         }
-        _ if placed
-            .iter()
-            .any(|(_, p)| matches!(p, Placement::Unplaced(_))) =>
-        {
-            (
-                IllustrationState::NeedsPoints,
-                Some(first_missing_spot(placed).map_or_else(
-                    || "Place the points of a line".to_owned(),
-                    |name| show_where(&name),
-                )),
-            )
-        }
+        _ if placed.iter().any(|(_, p)| !p.is_placed()) => (
+            IllustrationState::NeedsPoints,
+            Some(
+                first_unplaced_reason(placed)
+                    .unwrap_or_else(|| "Place the points of a line".to_owned()),
+            ),
+        ),
         _ => (
             IllustrationState::ToCheck,
             match drawing.source {
@@ -445,7 +1347,7 @@ pub fn shown_values(
 ) -> ValuesSnapshot {
     lines
         .iter()
-        .filter_map(|l| line_key(guide, l))
+        .flat_map(|l| line_keys(guide, l))
         .filter_map(|k| values.get(&k).map(|v| (k, v.clone())))
         .collect()
 }
@@ -458,33 +1360,147 @@ pub struct Composed {
     pub geometry: String,
     pub values_snapshot: String,
     pub webp: Vec<u8>,
+    pub shape: super::config::ExportShape,
+    /// XG8 (a) (CR40): the lines that cross on this composition, for Settings only (not stored).
+    pub crossings: Vec<psm_illustrate::cross::LinePair>,
 }
 
+#[allow(clippy::too_many_arguments)] // The export shape is required at every composition boundary.
 pub fn compose_view(
     guide: &DimensionGuide,
     lines: &[GuideLine],
     drawing: &IllustrationDrawing,
     cleared: &Cleared,
-    placed: &[(LineSpec, Placement)],
+    placed: &[(LineSpec, Placed)],
     values: &ValuesSnapshot,
     lengths: &HashMap<String, Json>,
+    shape: super::config::ExportShape,
+    marked: &HashSet<i64>,
 ) -> Composed {
     let shown = shown_values(guide, lines, values);
-    let drawn = drawn_lines(guide, lines, placed, &shown, lengths, None);
-    let webp = webp(&cleared.drawing, &drawn.lines, true);
-    let (state, reason) = view_outcome(Some(drawing), placed, drawn.unknown_unit);
+    let counted = counted_lines(guide, lines, values, marked);
+    let counted_placed: Vec<(LineSpec, Placed)> = lines
+        .iter()
+        .zip(placed)
+        .filter(|(l, _)| counts(guide, l, values, marked))
+        .map(|(_, p)| p.clone())
+        .collect();
+    let unknown_unit =
+        drawn_lines(guide, &counted, &counted_placed, &shown, lengths, None).unknown_unit;
+    let geometry = geometry_json(placed);
+    let drawn = drawn_view(
+        guide,
+        &counted,
+        &serde_json::from_str(&geometry).unwrap_or(Json::Null),
+        &json!(shown),
+        &json!(lengths),
+    );
+    let webp = webp(&cleared.drawing, &drawn, true, shape.frame());
+    // XG8 (a): the pairs over what was just drawn: the cleared drawing's size and mask, its bbox.
+    let mask = Mask::from_alpha(&cleared.drawing);
+    let crossings = psm_illustrate::cross::pairs(
+        cleared.drawing.width(),
+        cleared.drawing.height(),
+        &drawn,
+        true,
+        mask.bbox().unwrap_or(psm_illustrate::mask::PxBox {
+            x0: 0,
+            y0: 0,
+            x1: 0,
+            y1: 0,
+        }),
+        Some(&mask),
+    );
+    let (state, mut reason) = view_outcome(Some(drawing), &counted_placed, unknown_unit);
+    if state == IllustrationState::NeedsPoints
+        && let Some(line) = asked_line(&counted, &counted_placed)
+    {
+        reason = if matches!(line_spec(line).rule, Rule::Example) {
+            Some(format!(
+                "Show where \"{}\" goes",
+                dimension_name(guide, line.dimension_id, &HashMap::new())
+            ))
+        } else {
+            counted_placed
+                .iter()
+                .find(|(spec, _)| spec.id == line.id.to_string())
+                .and_then(|p| first_unplaced_reason(std::slice::from_ref(p)))
+                .or_else(|| Some("Place the points of a line".to_owned()))
+        };
+    }
     Composed {
         state,
         reason,
-        geometry: geometry_json(placed),
+        geometry,
         values_snapshot: serde_json::to_string(&shown).unwrap_or_default(),
         webp,
+        shape,
+        crossings,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn value_guide() -> (DimensionGuide, GuideLine, GuideLine, GuideLine) {
+        use psm_core::domain::dimension_guide::{GuideDimension, GuideLineSpec};
+        let mut guide = DimensionGuide::empty("test");
+        for (id, key) in [(1, "w"), (2, "l")] {
+            guide.dimensions.push(GuideDimension {
+                id,
+                item_type: "test".into(),
+                position: id,
+                attribute_key: key.into(),
+                label: None,
+                hint: None,
+                required: false,
+                field_missing: false,
+            });
+        }
+        let mk = |id, dimension_id, spec: Json| GuideLine {
+            id,
+            view_id: 1,
+            dimension_id,
+            position: id,
+            spec: serde_json::from_value::<GuideLineSpec>(spec).unwrap(),
+        };
+        let w = mk(1, 1, json!({"rule":"extent","side":"bottom"}));
+        let l = mk(2, 2, json!({"rule":"extent","side":"right"}));
+        let sum = mk(3, 1, json!({"rule":"extent","side":"top","sum_of":[1,2]}));
+        (guide, w, l, sum)
+    }
+
+    #[test]
+    fn cr37_c1a_single_line_value() {
+        let (guide, w, l, _) = value_guide();
+        let values =
+            ValuesSnapshot::from([("w".into(), json!({"value":"45","unit":"CENTIMETERS"}))]);
+        assert!(has_value(&guide, &w, &values));
+        assert!(!has_value(&guide, &l, &values));
+    }
+
+    #[test]
+    fn cr37_c1b_list_and_zero() {
+        let (guide, _, l, _) = value_guide();
+        for value in [json!(["50.0"]), json!("0")] {
+            assert!(has_value(
+                &guide,
+                &l,
+                &ValuesSnapshot::from([("l".into(), value)])
+            ));
+        }
+        assert!(!has_value(&guide, &l, &ValuesSnapshot::new()));
+    }
+
+    #[test]
+    fn cr37_c1c_sum_requires_every_member() {
+        let (guide, _, _, sum) = value_guide();
+        let mut values = ValuesSnapshot::from([("w".into(), json!("45"))]);
+        assert!(!has_value(&guide, &sum, &values));
+        values.insert("l".into(), json!("50"));
+        assert!(has_value(&guide, &sum, &values));
+    }
 
     fn drawing(
         source: DrawingSource,
@@ -512,21 +1528,21 @@ mod tests {
         serde_json::from_value(json!({"id": "1", "rule": "extent", "side": "bottom"})).unwrap()
     }
 
-    fn placed() -> Vec<(LineSpec, Placement)> {
+    fn placed() -> Vec<(LineSpec, Placed)> {
         vec![(
             spec(),
-            Placement::Placed(Ends {
+            Placed::One(Placement::Placed(Ends {
                 a: (0.0, 0.0),
                 b: (1.0, 0.0),
                 origin: Origin::Rule,
-            }),
+            })),
         )]
     }
 
-    fn unplaced() -> Vec<(LineSpec, Placement)> {
+    fn unplaced() -> Vec<(LineSpec, Placed)> {
         vec![(
             spec(),
-            Placement::Unplaced(Unplaced::SpotNotFound("seat".into())),
+            Placed::One(Placement::Unplaced(Unplaced::SpotNotFound("seat".into()))),
         )]
     }
 
@@ -588,5 +1604,195 @@ mod tests {
         assert_eq!(a, b);
         b.insert("w".into(), json!({"value": "50", "unit": "CENTIMETERS"}));
         assert_ne!(a, b);
+    }
+}
+
+#[cfg(test)]
+mod cr39_tests {
+    use super::*;
+    use psm_core::domain::dimension_guide::{DimensionGuide, GuideLineSpec, LineSide};
+
+    fn bench(left: bool) -> Mask {
+        let mut m = Mask::new(400, 300);
+        for y in 40..=259 {
+            for x in 40..=359 {
+                let xx = if left { x } else { 399 - x };
+                if (xx <= 139) || (y >= 160 && xx >= 140) {
+                    m.set(x, y, true);
+                }
+            }
+        }
+        m
+    }
+    fn pillar(p: u32) -> Mask {
+        let mut m = Mask::new(101, 60);
+        for y in 0..60 {
+            for x in 0..=100 {
+                if y >= 50 || x == p {
+                    m.set(x, y, true);
+                }
+            }
+        }
+        m
+    }
+    fn table(top: bool) -> Mask {
+        let mut m = Mask::new(101, 101);
+        for y in 0..=100 {
+            for x in 0..=100 {
+                let yy = if top { y } else { 100 - y };
+                if yy <= 9 || ((10..=19).contains(&x) || (81..=90).contains(&x)) && yy >= 10 {
+                    m.set(x, y, true);
+                }
+            }
+        }
+        m
+    }
+    fn extent(side: LineSide) -> GuideLine {
+        let mut spec = GuideLineSpec::extent(side);
+        spec.beside = true;
+        GuideLine {
+            id: 1,
+            view_id: 1,
+            dimension_id: 1,
+            position: 0,
+            spec,
+        }
+    }
+    fn put(mask: &Mask, line: &GuideLine, human: Option<NormEnds>) -> (LineSpec, Placed) {
+        let mut humans = HashMap::new();
+        if let Some(h) = human {
+            humans.insert("1".into(), h);
+        }
+        place_lines(
+            mask,
+            &DimensionGuide::empty("t"),
+            std::slice::from_ref(line),
+            &SpotMap::new(),
+            &ModelParts::new(),
+            &humans,
+            &ValuesSnapshot::new(),
+        )
+        .remove(0)
+    }
+    fn ends(a: (f64, f64), b: (f64, f64), origin: Origin) -> Placed {
+        Placed::One(Placement::Placed(Ends { a, b, origin }))
+    }
+    #[test]
+    fn cr39_c1d_engine_reads_beside() {
+        let line = extent(LineSide::Right);
+        let spec = line_spec(&line);
+        assert_eq!(spec.side, Side::Right);
+        assert!(spec.beside && !spec.moved);
+        let mut fixed = line;
+        fixed.spec.beside = false;
+        let spec = line_spec(&fixed);
+        assert!(!spec.beside && !spec.moved);
+    }
+    #[test]
+    fn cr39_c2a_height_reach() {
+        let line = extent(LineSide::Right);
+        let (s, p) = put(&bench(true), &line, None);
+        assert_eq!(s.side, Side::Left);
+        assert!(s.moved);
+        assert!(matches!(
+            p,
+            Placed::One(Placement::Placed(Ends {
+                a: (40.0, 40.0),
+                b: (40.0, 259.0),
+                ..
+            }))
+        ));
+        let (s, p) = put(&bench(false), &line, None);
+        assert_eq!(s.side, Side::Right);
+        assert!(!s.moved);
+        assert!(matches!(
+            p,
+            Placed::One(Placement::Placed(Ends {
+                a: (359.0, 40.0),
+                b: (359.0, 259.0),
+                ..
+            }))
+        ));
+    }
+    #[test]
+    fn cr39_c2b_dead_zone_edges() {
+        let mut line = extent(LineSide::Right);
+        assert_eq!(put(&pillar(39), &line, None).0.side, Side::Left);
+        assert_eq!(put(&pillar(40), &line, None).0.side, Side::Right);
+        line.spec.side = LineSide::Left;
+        assert_eq!(put(&pillar(60), &line, None).0.side, Side::Left);
+        assert_eq!(put(&pillar(61), &line, None).0.side, Side::Right);
+    }
+    #[test]
+    fn cr39_c2c_width_widest_row() {
+        let line = extent(LineSide::Bottom);
+        assert_eq!(put(&table(true), &line, None).0.side, Side::Top);
+        let mut line = line;
+        line.spec.side = LineSide::Top;
+        assert_eq!(put(&table(false), &line, None).0.side, Side::Bottom);
+    }
+    #[test]
+    fn cr39_c2d_other_lines_from_ends() {
+        let mask = bench(true);
+        let mut spec = line_spec(&extent(LineSide::Right));
+        spec.rule = Rule::Spots {
+            a: SpotRef::Named("a".into()),
+            b: SpotRef::Named("b".into()),
+        };
+        assert_eq!(
+            landed_side(
+                &mask,
+                &spec,
+                &ends((60.0, 40.0), (60.0, 259.0), Origin::Model)
+            ),
+            Side::Left
+        );
+        spec.side = Side::Left;
+        spec.rule = Rule::Parts {
+            part: "extension".into(),
+            total: false,
+        };
+        let parts = Placed::Parts {
+            placement: PartsPlacement::Placed(vec![
+                Ends {
+                    a: (300.0, 171.0),
+                    b: (300.0, 201.0),
+                    origin: Origin::Model,
+                },
+                Ends {
+                    a: (300.0, 210.0),
+                    b: (300.0, 249.0),
+                    origin: Origin::Model,
+                },
+            ]),
+            model: None,
+        };
+        assert_eq!(landed_side(&mask, &spec, &parts), Side::Right);
+        assert!(land(spec, Side::Right).moved);
+    }
+    #[test]
+    fn cr39_c2e_human_ends_and_unplaced() {
+        let mask = bench(true);
+        let human = NormEnds {
+            a: (0.85, 0.2),
+            b: (0.85, 0.85),
+        };
+        let (spec, _) = put(&mask, &extent(LineSide::Left), Some(human));
+        assert_eq!(spec.side, Side::Right);
+        assert!(spec.moved);
+        let mut spots = extent(LineSide::Right);
+        spots.spec.rule = psm_core::domain::dimension_guide::LineRule::Spots {
+            a: psm_core::domain::dimension_guide::SpotEnd::Named("a".into()),
+            b: psm_core::domain::dimension_guide::SpotEnd::Named("b".into()),
+        };
+        let (spec, p) = put(&mask, &spots, None);
+        assert_eq!(spec.side, Side::Right);
+        assert!(!spec.moved && !p.is_placed());
+        let (spec, p) = put(&Mask::new(400, 300), &extent(LineSide::Right), None);
+        assert_eq!(spec.side, Side::Right);
+        assert!(matches!(
+            p,
+            Placed::One(Placement::Unplaced(Unplaced::NoOutline))
+        ));
     }
 }

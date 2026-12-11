@@ -1,8 +1,11 @@
 use crate::{
-    lines::{LineSpec, Placement, layout},
-    mask::PxBox,
+    lines::{LinePlacement, LineSpec, Placement, drawn_layout},
+    mask::{Mask, PxBox},
 };
-use std::{collections::HashSet, fmt::Write};
+use std::{
+    collections::{HashMap, HashSet},
+    fmt::Write,
+};
 
 pub const FONT_REGULAR: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
 pub const FONT_MEDIUM: &[u8] = include_bytes!("../assets/fonts/Inter-Medium.ttf");
@@ -40,32 +43,67 @@ pub struct DrawnLine {
     pub placement: Placement,
     pub label: Option<String>,
     pub highlight: bool,
+    /// LC6 (g): the parts line a segment (or its total) belongs to; `None` for any other line.
+    pub group: Option<String>,
+    /// LC6 (g): the sum of a parts line, drawn one row past its segments.
+    pub total: bool,
 }
 fn drawn(line: &DrawnLine) -> bool {
     matches!(line.placement, Placement::Placed(_)) && line.label.is_some()
 }
+/// LS.7: two drawn lines sharing a side and row move apart. A group (one parts line) counts as
+/// one line: its segments share the row its first segment takes; its total takes the next row
+/// out from there.
 pub fn stacked_rows(lines: &[DrawnLine]) -> Vec<u32> {
     let mut occupied = HashSet::new();
-    lines
-        .iter()
-        .map(|line| {
-            let mut row = line.spec.row;
-            if drawn(line) {
-                while occupied.contains(&(line.spec.side, row)) {
-                    row += 1;
-                }
-                occupied.insert((line.spec.side, row));
+    let mut groups = HashMap::<&str, u32>::new();
+    let mut result: Vec<u32> = lines.iter().map(|line| line.spec.row).collect();
+    for moved in [false, true] {
+        for (i, line) in lines
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| l.spec.moved == moved)
+        {
+            let mut row = if moved { 0 } else { line.spec.row };
+            if !drawn(line) || line.spec.placement == LinePlacement::Across {
+                continue;
             }
-            row
-        })
-        .collect()
+            let group = line.group.as_deref();
+            if let Some(g) = group {
+                match (groups.get(g), line.total) {
+                    (Some(taken), false) => {
+                        result[i] = *taken;
+                        continue;
+                    }
+                    (Some(taken), true) => row = taken + 1,
+                    (None, _) => {}
+                }
+            }
+            while occupied.contains(&(line.spec.side, row)) {
+                row += 1;
+            }
+            occupied.insert((line.spec.side, row));
+            if let Some(g) = group
+                && !line.total
+            {
+                groups.insert(g, row);
+            }
+            result[i] = row;
+        }
+    }
+    result
 }
 pub fn canvas_margin(width: u32, height: u32, lines: &[DrawnLine]) -> u32 {
     let d = width.max(height) as f64;
     let metrics = Metrics::for_drawing(width, height);
-    let row = stacked_rows(lines).into_iter().max().unwrap_or(0);
+    let row = lines
+        .iter()
+        .zip(stacked_rows(lines))
+        .filter(|(line, _)| drawn(line) && line.spec.placement == LinePlacement::Outside)
+        .map(|(line, row)| row as f64 + line.spec.distance)
+        .fold(0.0, f64::max);
     (d * 0.16)
-        .max(metrics.base + metrics.step * row as f64 + d * 0.05)
+        .max(metrics.base + metrics.step * row + d * 0.05)
         .ceil() as u32
 }
 fn escape(text: &str) -> String {
@@ -99,6 +137,7 @@ pub fn line_svg(
     lines: &[DrawnLine],
     numbers: bool,
     outline: PxBox,
+    mask: Option<&Mask>,
 ) -> String {
     let cw = width + margin * 2;
     let ch = height + margin * 2;
@@ -107,13 +146,15 @@ pub fn line_svg(
     );
     let metrics = Metrics::for_drawing(width, height);
     let rows = stacked_rows(lines);
-    for (line, row) in lines.iter().zip(rows) {
+    // XG5 (CR40): extension strokes come from `cross::strokes`, cut where lines cross.
+    let strokes = crate::cross::strokes(width, height, lines, numbers, outline, mask);
+    for ((line, row), drawn) in lines.iter().zip(rows).zip(&strokes.lines) {
         let Placement::Placed(e) = &line.placement else {
             continue;
         };
         let mut spec = line.spec.clone();
         spec.row = row;
-        let l = layout(e, &spec, outline, &metrics);
+        let l = drawn_layout(e, &spec, outline, &metrics, mask);
         let highlight = line.highlight;
         let line_colour = if highlight {
             LineStyle::HIGHLIGHT
@@ -131,19 +172,16 @@ pub fn line_svg(
             LineStyle::TEXT
         };
         let m = margin as f64;
-        for (from, to) in l.extensions {
-            let dx = to.0 - from.0;
-            let dy = to.1 - from.1;
-            let len = dx.hypot(dy).max(1.0);
-            let start = (
-                from.0 + dx / len * metrics.tick * 0.25,
-                from.1 + dy / len * metrics.tick * 0.25,
+        for (start, end) in drawn.extensions.iter().flat_map(|e| &e.pieces) {
+            path(
+                &mut svg,
+                *start,
+                *end,
+                m,
+                line_colour,
+                metrics.line_width,
+                "",
             );
-            let end = (
-                to.0 + dx / len * metrics.tick * 0.4,
-                to.1 + dy / len * metrics.tick * 0.4,
-            );
-            path(&mut svg, start, end, m, line_colour, metrics.line_width, "");
         }
         let (a, b) = l.line;
         let dx = b.0 - a.0;
@@ -155,7 +193,7 @@ pub fn line_svg(
         let ux = dx / len;
         let uy = dy / len;
         let id = escape(&line.spec.id);
-        let gap = if numbers {
+        let gap = if numbers && line.spec.number_side.is_none() {
             line.label
                 .as_ref()
                 .map(|label| {
@@ -224,9 +262,15 @@ mod tests {
                 id: format!("{side:?}{row}"),
                 rule: Rule::Extent,
                 side,
+                beside: false,
+                moved: false,
                 row,
                 direction: Direction::Straight,
                 flip: false,
+                placement: LinePlacement::Outside,
+                across_height: 0.5,
+                distance: 0.0,
+                number_side: None,
             },
             placement: Placement::Placed(crate::lines::Ends {
                 a: (0.0, 0.0),
@@ -235,6 +279,8 @@ mod tests {
             }),
             label: Some("1 cm".into()),
             highlight: false,
+            group: None,
+            total: false,
         }
     }
     #[test]

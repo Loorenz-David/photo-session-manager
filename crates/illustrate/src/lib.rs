@@ -1,8 +1,10 @@
 pub mod backstop;
+pub mod choose;
 pub mod clear;
 pub mod cli;
 pub mod code_drawing;
 pub mod compose;
+pub mod cross;
 pub mod cutout;
 pub mod encode;
 pub mod error;

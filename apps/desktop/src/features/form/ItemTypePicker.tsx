@@ -1,24 +1,17 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
-import { listItemTypes } from '@/services/items';
+import { useWindowQuery } from '@/lib/query/client';
+import { reads } from '@/lib/query/reads';
 
+/**
+ * The shop's item types while `active`. CR29 (KS5): kept in the window's client (`qk.itemTypes`), shown at once and read
+ * again at each use (the shop's types change without a message). Without an integration the list is empty, not failed.
+ */
 export function useItemTypes(active: boolean) {
-  const [types, setTypes] = useState<string[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (!active) return;
-    let alive = true;
-    setTypes(null);
-    setFailed(false);
-    listItemTypes().then(value => {
-      if (alive) setTypes(value);
-    }).catch(error => {
-      if (alive && (error as { code?: string }).code !== 'no_integration') setFailed(true);
-    });
-    return () => { alive = false; };
-  }, [active]);
-  return { types, failed };
+  const query = useWindowQuery({ ...reads.itemTypes(active), enabled: active, refetchOnMount: 'always' });
+  const failed = !!query.error && (query.error as { code?: string }).code !== 'no_integration';
+  return { types: active ? query.data ?? null : null, failed: active && failed };
 }
 
 /** The types shown for `typed`: all of them while the field holds a listed type or nothing, else those containing it. */

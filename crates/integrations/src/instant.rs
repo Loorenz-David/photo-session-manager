@@ -18,7 +18,6 @@ use psm_core::{
         quick_framing::QuickFraming,
         requests::{Outcome, RequestOrigin, check_request_id},
         review::{ReviewResult, ReviewService},
-        sessions::SessionsService,
         template_placement::{self, HandAction},
     },
 };
@@ -316,39 +315,20 @@ pub fn arrange(
 }
 
 /// `session_get`: the session's view and its revision, read **before** the view is built (SY1's
-/// reading rule: the view holds every change announced up to it).
+/// reading rule: the view holds every change announced up to it). KV4 (CR28): the kept view when
+/// it is fresh at that revision (`from=kept`, no store), else built from the store.
 pub fn session_view(h: &AppHandles, session_id: i64) -> psm_core::Result<(SessionView, u64)> {
-    let rev = h.revisions().of(session_id);
-    let view = SessionsService::new(h.store.as_ref(), h.clock.as_ref())
-        .with_commerce(h.commerce.as_deref())
-        .view(session_id)?;
-    Ok((view, rev))
+    crate::views::read_kept("session", Some(session_id), || {
+        crate::kept::session_view(h, session_id).map(|(view, rev, kept)| ((view, rev), kept))
+    })
 }
 
 /// `template_session_view`: the session's template view (with its examples' paths) and its
-/// revision, read before it is built.
+/// revision, read before it is built; KV4: kept when fresh and nothing is on its way.
 pub fn template_view(h: &AppHandles, session_id: i64) -> psm_core::Result<(TemplateView, u64)> {
-    let rev = h.revisions().of(session_id);
-    let mut view = template_placement::session_view_with_current(
-        h.store.as_ref(),
-        h.camera_runtime.current_shots().as_ref(),
-        h.clock.now_ms(),
-        session_id,
-    )?;
-    if let Some(template_id) = view.template_id {
-        for c in &mut view.containers {
-            c.example_path = c.example_file.as_ref().map(|file| {
-                h.paths
-                    .root
-                    .join("templates")
-                    .join(template_id.to_string())
-                    .join(file)
-                    .to_string_lossy()
-                    .into_owned()
-            });
-        }
-    }
-    Ok((view, rev))
+    crate::views::read_kept("template", Some(session_id), || {
+        crate::kept::template_view(h, session_id).map(|(view, rev, kept)| ((view, rev), kept))
+    })
 }
 
 // ---- CR22·U1: the remaining commands of the photographer's flow ----

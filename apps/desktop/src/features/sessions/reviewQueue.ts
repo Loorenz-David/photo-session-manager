@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { revisionedLoad } from '@/lib/instant/changes';
-import { onSessionsChanged } from '@/services/events';
+import { useMemo } from 'react';
+import { useWindowQuery } from '@/lib/query/client';
+import { reads } from '@/lib/query/reads';
 import type { SessionResearch } from '@/services/research';
-import { listSessions } from '@/services/sessions';
 import { writerRequest, type WriterOrigin } from '@/services/writer';
 import { useResearchOverview } from './ResearchPill';
 
@@ -58,33 +57,9 @@ export type ReviewQueue = {
 /** A19: the review queue, in the sessions list's order, kept current as sessions and research change. */
 export function useReviewQueue(current?: number): ReviewQueue {
   const research = useResearchOverview(null);
-  const [order, setOrder] = useState<number[]>([]);
-  const latest = useRef(0);
-  useEffect(() => {
-    let alive = true;
-    let off: (() => void) | undefined;
-    const load = async () => {
-      const mine = ++latest.current;
-      try {
-        const list = await listSessions({ filter: 'all', query: null });
-        if (alive && mine === latest.current) setOrder(list.groups.flatMap(group => group.rows).map(row => row.id));
-      } catch {
-        // Keep the last order.
-      }
-    };
-    void load();
-    // IA8: at most one read in flight and one more after it.
-    const follower = revisionedLoad(load);
-    Promise.resolve()
-      .then(() => onSessionsChanged(rev => follower.offer(rev)))
-      .then(unlisten => (alive ? (off = unlisten) : unlisten()))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-      follower.stop();
-      off?.();
-    };
-  }, []);
+  // CR30 (QC2, QC3): the sessions list's kept key (kept current by the bridge); a failed read keeps the last order.
+  const list = useWindowQuery(reads.sessionsList('all', null)).data;
+  const order = useMemo(() => list?.groups.flatMap(group => group.rows).map(row => row.id) ?? [], [list]);
   return useMemo(() => {
     const waits = (id: number) => waitingForReview(research.get(id));
     const waiting = order.filter(waits);

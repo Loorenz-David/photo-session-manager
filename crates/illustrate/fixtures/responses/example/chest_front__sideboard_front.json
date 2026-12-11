@@ -1,0 +1,58 @@
+{
+ "answer": {
+  "lines": [
+   {
+    "name": "Width",
+    "found": true,
+    "a": {
+     "x": 0.037,
+     "y": 0.308
+    },
+    "b": {
+     "x": 0.962,
+     "y": 0.308
+    }
+   },
+   {
+    "name": "Height",
+    "found": true,
+    "a": {
+     "x": 0.225,
+     "y": 0.282
+    },
+    "b": {
+     "x": 0.225,
+     "y": 0.7
+    }
+   },
+   {
+    "name": "Leg gap",
+    "found": true,
+    "a": {
+     "x": 0.234,
+     "y": 0.696
+    },
+    "b": {
+     "x": 0.766,
+     "y": 0.696
+    }
+   }
+  ]
+ },
+ "usage": {
+  "input_tokens": 2766,
+  "input_tokens_details": {
+   "cache_write_tokens": 2763,
+   "cache_write_tokens_details": {
+    "ttl_12h_tokens": 0,
+    "ttl_30m_tokens": 2763
+   },
+   "cached_tokens": 0
+  },
+  "output_tokens": 256,
+  "output_tokens_details": {
+   "reasoning_tokens": 131
+  },
+  "total_tokens": 3022
+ }
+}

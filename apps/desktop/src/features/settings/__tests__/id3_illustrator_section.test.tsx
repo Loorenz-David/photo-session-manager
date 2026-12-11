@@ -18,7 +18,7 @@ vi.mock('../PricingSection', () => ({ PricingSection: () => <h2>Pricing</h2> }))
 vi.mock('../PhoneSection', () => ({ PhoneSection: () => <h2>Phone</h2> }));
 vi.mock('../ResearchSection', () => ({ ResearchSection: () => <h2>Research</h2> }));
 vi.mock('../WriterSection', () => ({ WriterSection: () => <h2>Writer</h2> }));
-vi.mock('../DimensionsSection', () => ({ DimensionsSection: () => <h2>Dimensions</h2> }));
+vi.mock('../dimensions/MeasurementsPage', () => ({ MeasurementsPage: () => <h2>Measurements</h2> }));
 vi.mock('../TemplatesSection', () => ({ TemplatesSection: () => <h2>Shooting templates</h2> }));
 vi.mock('@/features/conversations/ConversationsButton', () => ({ ConversationsButton: () => null }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -29,10 +29,12 @@ import { getSettings, saveSettings } from '@/services/settings';
 import { chooseValue } from '@/test/select';
 import { IllustratorSection, type IllustratorSettings } from '../IllustratorSection';
 import { SettingsPage } from '../SettingsPage';
+import { forgetViews } from '@/lib/instant/changes';
 
 const SHIPPED = 'Redraw only the furniture piece in this photo as a clean, minimalist technical product illustration.';
 const slot = (patch: Partial<IllustratorSettings> = {}): IllustratorSettings => ({
   auto: true, needs_approval: true, max_corrections: 5,
+  export: { shape: '1:1' },
   style: { instruction: SHIPPED, examples: [] },
   models: { style: { model: 'gpt-image-2', quality: 'medium' }, check: { model: 'gpt-5.4-mini', effort: 'low' }, spots: { model: 'gpt-5.4-mini', effort: 'low' } },
   prices: [{ provider: 'openai', model: 'gpt-image-2', unit: 'image', usd_per_million: null, fallback_call_usd: '0.04' }],
@@ -76,6 +78,8 @@ it('id3_c12a_illustrator_listed_after_writer_and_hidden_without_research', async
   expect(labels).toContain('Illustrator');
   expect(labels.indexOf('Illustrator')).toBeGreaterThan(labels.indexOf('Writer'));
   page.unmount();
+  // CR30 (re-derived): the settings are the window's kept answer; another app's settings need a fresh window (a reload).
+  forgetViews();
 
   vi.mocked(getSettings).mockResolvedValue({ ...shown, research: undefined } as Settings);
   render(<SettingsPage />);
@@ -140,6 +144,8 @@ it('id3_c13b_example_added_with_its_thumbnail_and_no_fourth', async () => {
   expect(saves()).toEqual([{ style: { instruction: SHIPPED, examples: ['abc123'] } }]);
   expect(group.getByRole('button', { name: '＋ Example' })).toBeEnabled();
   cleanup();
+  // CR30 (re-derived): the illustrator settings are the window's kept answer; other stored settings need a fresh window.
+  forgetViews();
 
   stored = slot({ style: { instruction: SHIPPED, examples: ['a1', 'b2', 'c3'] } });
   await open();

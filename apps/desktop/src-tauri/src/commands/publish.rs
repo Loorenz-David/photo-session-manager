@@ -44,14 +44,20 @@ pub struct PreviewItemDto {
     /// the shop. Left out when false.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub details_only: bool,
-    /// ID4 (PB.3): the dimension drawings this publish sends, and those left out unchecked.
+    /// PA2: the dimension drawings this publish sends and approves, and those not ready.
     /// Left out when 0.
     #[serde(default, skip_serializing_if = "is_zero")]
     #[specta(type = specta_typescript::Number)]
     pub drawings_sent: usize,
     #[serde(default, skip_serializing_if = "is_zero")]
     #[specta(type = specta_typescript::Number)]
-    pub drawings_not_checked: usize,
+    pub drawings_approved_now: usize,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[specta(type = specta_typescript::Number)]
+    pub drawings_flagged_now: usize,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[specta(type = specta_typescript::Number)]
+    pub drawings_not_ready: usize,
 }
 fn is_zero(n: &usize) -> bool {
     *n == 0
@@ -119,7 +125,9 @@ impl From<PublishPreview> for PreviewDto {
                     researching: false,
                     details_only: p.details_only,
                     drawings_sent: p.drawings_sent,
-                    drawings_not_checked: p.drawings_not_checked,
+                    drawings_approved_now: p.drawings_approved_now,
+                    drawings_flagged_now: p.drawings_flagged_now,
+                    drawings_not_ready: p.drawings_not_ready,
                 })
                 .collect(),
             summary: preview.summary,
@@ -277,6 +285,27 @@ pub async fn publish_activity(
                 .map(Into::into))
         },
     )
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
+}
+/// PV1 (CR27): the photo ids the shop page's gallery will show, in publish order (the page view).
+#[tauri::command]
+#[specta::specta]
+pub async fn publish_page_photos(
+    state: State<'_, AppState>,
+    session_id: CommandId,
+) -> Result<Vec<CommandId>, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<CommandId>, CommandError> {
+        Ok(app
+            .publish
+            .as_ref()
+            .ok_or(CommandError::from(Error::NoIntegration))?
+            .page_photos(session_id.0)?
+            .into_iter()
+            .map(CommandId)
+            .collect())
+    })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }

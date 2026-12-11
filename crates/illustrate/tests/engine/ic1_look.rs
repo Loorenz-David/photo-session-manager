@@ -26,15 +26,23 @@ fn lines(c: &psm_illustrate::clear::Cleared, highlight: bool) -> Vec<DrawnLine> 
             id: id.into(),
             rule: Rule::Extent,
             side,
+            beside: false,
+            moved: false,
             row: 0,
             direction: Direction::Straight,
             flip: false,
+            placement: psm_illustrate::lines::LinePlacement::Outside,
+            across_height: 0.5,
+            distance: 0.0,
+            number_side: None,
         };
         DrawnLine {
             placement: place(&c.silhouette, &spec, &SpotMap::new(), None),
             spec,
             label: Some(label.into()),
             highlight,
+            group: None,
+            total: false,
         }
     })
     .collect()
@@ -185,6 +193,7 @@ fn ic1_c2c_slash_ticks_and_gap() {
         &ls,
         true,
         c.silhouette.bbox().unwrap(),
+        None,
     );
     let paths = svg_paths(&svg);
     let ticks: Vec<_> = paths
@@ -278,6 +287,7 @@ fn ic1_c2d_vertical_label_bottom_to_top() {
         &ls,
         true,
         c.silhouette.bbox().unwrap(),
+        None,
     );
     assert!(svg.contains("rotate(-90 "));
 }
@@ -307,6 +317,7 @@ fn ic1_c3a_extent_and_gap_stack_and_compose_clears_the_drawn_row() {
         &ls,
         true,
         c.silhouette.bbox().unwrap(),
+        None,
     );
     let paths = svg_paths(&svg);
     for (id, row) in [("width", 0.0), ("gap", 1.0)] {
@@ -590,15 +601,23 @@ fn ic1_c3c_three_rows_fit_output() {
             id: format!("width-{row}"),
             rule: Rule::Extent,
             side: Side::Bottom,
+            beside: false,
+            moved: false,
             row,
             direction: Direction::Straight,
             flip: false,
+            placement: psm_illustrate::lines::LinePlacement::Outside,
+            across_height: 0.5,
+            distance: 0.0,
+            number_side: None,
         };
         ls.push(DrawnLine {
             placement: place(&c.silhouette, &spec, &SpotMap::new(), None),
             spec,
             label: Some("120 cm".into()),
             highlight: false,
+            group: None,
+            total: false,
         });
     }
     let img = encoded(&compose(&c.drawing, &ls, ComposeOptions::default()));

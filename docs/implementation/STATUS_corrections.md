@@ -256,6 +256,20 @@ tracker `STATUS.md` and other tracks' files are not edited by this track. Wake p
 | CR19_shutter_always_fires_and_number_conditions | tap focus held, retry with AF, advance only on exposure; greater/less/equal on numeric choices | APPROVED |
 | CR17_shop_values_review_and_writer | picked product brings shop values; research re-reads them; barcode search; instant AI review; publisher rules; template arrow keys | APPROVED |
 
+## Round E13 (2026-12-08, branch `feature/corrections-e13` from origin/main df9b7e0d, main checkout)
+- Before it: E11/E12 (PR #38, merged df9b7e0d): research goes on without SerpApi; automatic web search off by default.
+  Signed zip on Desktop = build df9b7e0db6e7 (release.sh step 4 still fails on the signed helper: checked with
+  `strings`, packed with `--package`; `npm ci` was needed in apps/desktop first).
+- Owner corrections (book E13: 07 batch actions, 08D §17, 10G §12 rule 6, 06 §Page view): batch ⋯ Research again /
+  Write texts again (11 sessions stopped 5–7 Dec by SerpApi credit); illustrator piece by framing + tap the piece
+  (T1-051226 stool); drawings open with the session; Place points picks the dimension; Compare same item type; page
+  view (2 columns, G, remembered, panel ×2). No Claude Design. Codex out → continue on Opus (owner).
+- Planning prompt `prompts/reviewer/corrections_e13_plan_r1.md` → CR26_batch_and_compare, IC4_piece_and_points,
+  CR27_page_view (sequential).
+- Planner r1 DONE, 0 owner cards (CR26 3 units/8 criteria, IC4 3/12 high, CR27 2/5); plans committed 14a0d0f2.
+- Chain launched 2026-12-08 ~15:40: `run_phase.sh phase` CR26 → IC4 → CR27, stop at first non-zero; runner logs
+  `.pipeline/runs/e13_<id>.runner.log`. Don't use DRY_RUN in the real tree: it writes prompts and an APPROVED state file.
+
 ## Run in flight
 None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zip` = CR25 (build `2ecdf16c`, signed Session Manager Local Signing); CR24, CR22, CR19, CR17, CR14, CR11 zips kept.
 
@@ -268,3 +282,138 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
    and CR6/CR7 in work; brings the log (per phone).
 2. Backlog for a small settings polish round if wanted: money typed values; Compare width; set-priority drag if it fails.
 3. PR #34 open (body to update for CR10/CR11); the owner merges.
+
+### Paused by the owner (2026-12-08 ~17:15)
+- **Approved:** CR26_batch_and_compare (5611fd17), IC4_piece_and_points (17:06; narrative `narratives/IC4_piece_and_points.md`, not yet relayed to the owner).
+- **CR27_page_view:** stopped mid-run. U1 (c384023a) and U2 (05779530) are `CHECKPOINT (not approved)` commits; the implementer (Opus fallback, Codex out of usage) was in its closing (guide/handoff) when stopped; no review yet. Resume: `tools/pipeline/run_phase.sh phase CR27_page_view` (the implementer continues from the checkpoints), then relay both narratives.
+- **E14 (book 11 rule 7, three amendments; changelog E14):** CR28_screens_open_at_once planned (984b80d1, unchanged). CR29 must be re-planned with CR30/CR31: run `claude -p --agent pipeline-planner --model opus < docs/implementation/prompts/reviewer/corrections_e14_plan_r4.md` (r3 and r4 were stopped before writing anything). Then CR28 → CR29 → CR30 → CR31.
+- After all: push `feature/corrections-e13`, PR to main, signed release zip (release.sh; step 4 workaround).
+
+### Done overnight (2026-12-09 ~02:10)
+- Resumed after the pause: CR27 APPROVED (4fa8730b); CR28 implement r1 BLOCKED on C11(a)'s bound under a held store → orchestrator amended the row (bound dropped; pairing check from memory → `backlog_corrections/CR28_…`), RESUME=1 → APPROVED (r2); CR29 APPROVED; CR30 re-review r2 MUST (test-only race CR30-R2-B4) → FIX2_AUTHORISED → APPROVED (r3); CR31 APPROVED (3ab1dcc4).
+- All seven E13/E14 milestones approved. Branch pushed; **PR #39** to main (not merged; waits for the owner). Signed release built for the work Mac (see the zip on the Desktop).
+- Narratives of IC4 and CR27 relayed in the conversation; CR28–CR31 relayed in the morning report.
+
+### E15/E16 (2026-12-09 morning)
+- **E15 (book 11 "The app's database stays fast as it grows"):** the jobs table had no index and was never cleared; three
+  job workers poll it every 50 ms under the store mutex (8 ms an ask at a year's 400k rows). CR32_database_stays_fast
+  APPROVED (76c65275; review r1 B1 → fix r2 → APPROVED_WITH_NOTES; notes in `backlog_corrections/CR32_…`).
+- **E16 (08D §18):** the work Mac's start-up (07:33 UTC) drew eight drawings for four older sessions of newly set-up
+  types; three published ones showed "changed after publishing · edited in the app" (T2-201126, T3-201126,
+  Ch9-011226). CR33_published_not_drawn APPROVED (fd8f90ff; r1 APPROVED_WITH_NOTES).
+- Zip `~/Desktop/Session Manager.zip` = build fd8f90ff5f6e (step 4 dyld workaround: build id via `strings`, codesign
+  verified, `--package`). Owner to try on the work Mac: `db.size` / `db.cleared` lines; `illustrator.skipped … reason=published`.
+
+### E17 (2026-12-09 afternoon)
+- **E17 (08D §19):** the owner moved the shop's measurements to `measurements.*` (`number_decimal`, cm) and keeps
+  extensions as `measurements.extensions` (`list.number_decimal`, 1 294 products, up to six entries); values already
+  moved in the shop. Owner asked for a general rule instead of numbered extension lines → the **repeated parts** line
+  (rule `parts`). CR34_lengths_in_cm planned (master plan v20, LC1–LC9), built on Claude Opus (Codex out of usage at
+  13:16; owner redeemed Codex later), APPROVED r1 (4d886402, APPROVED_WITH_NOTES; notes in `backlog_corrections/CR34_…`).
+- Owner found after approval: the shop's Extensions list never reached the form (apply_remote skipped `takes_no_default`
+  kinds, LC1 added decimal_list) → fixed aaaafef6 with regression test `cr34_shop_read`; suite 2289 green.
+- Zip `~/Desktop/Session Manager.zip` = build aaaafef62c3b (step 4 dyld workaround again).
+- Not observed yet: what the shop stores after the app writes `["25","25"]` (narrative step 10, one test product).
+
+### E18 (2026-12-09 late afternoon)
+- **E18 (08D §20):** the exported drawing's shape is a setting (1:1 default). The first planner run stopped at the
+  monthly spend limit (partial files discarded); re-run → CR35_export_shape planned (v21), built on Codex, APPROVED
+  r1 (15ecf476, APPROVED_WITH_NOTES; notes in `backlog_corrections/CR35_…`). Zip = build 15ecf476c69f.
+- Owner's next request (not yet decided): gap lines placed across the opening, extension lines that never cross the
+  piece, sum lines (Width + Extensions) — proposed as E19 — and a view-setup assistant (the owner draws on the example,
+  an agent asks and builds the view's setup; drawing by example) as a new chapter, with a live test first.
+
+### E19 and E20–E21 (2026-12-09 evening)
+- **E19 (08D §21):** gap lines Across at the middle of the opening, extension lines that stop at the piece, sum lines
+  replacing the parts total. CR36_lines_across_and_sums planned (v22), built on Codex then Claude Opus (Codex out of
+  usage at 18:19), APPROVED r1 (a7268bea, APPROVED_WITH_NOTES; four notes in `backlog_corrections/CR36_…`).
+- Zip `~/Desktop/Session Manager.zip` = build a7268bea9e35 (step 4 dyld workaround again).
+- **E20–E21:** chapter 08E (view assistant and Settings kit, from the owner's Claude Design) RATIFIED; planned as track
+  `settings` (master_plan_settings.md, phases_settings.txt: VA1 … VA5b), to run on `feature/settings-kit`.
+- Drive: 23 GB free, 72 GB of `target/debug`. Runner now tidies before each phase (`tidy_space`); dev profile debug
+  info reduced (line tables only for our crates, none for dependencies).
+
+### Settings track (2026-12-09 night, branch `feature/settings-kit`)
+- Drive: owner removed `target/debug` → 91 GB free; the runner's tidy step kept the new debug build.
+- **VA1_kit_and_shell:** first run stopped at Fable's monthly spend limit (afa14725); re-run after the reset, built by
+  Fable, APPROVED r1 (ccbbc116, APPROVED_WITH_NOTES; five notes in `backlog_settings/VA1_kit_and_shell.md`).
+  Folded before VA2 (master plan v2, b57032ed): SH.1 shell is a frame (state in `SettingsPage`); UD.1/UD.2 built
+  signatures; ⌘Z inside a dialog → VA2 task 6; Assistant registration loop and Esc order → VA3b tasks 1 and 4.
+- Zip `~/Desktop/Session Manager.zip` = build b57032eda731 (VA1 + folds; step 4 dyld workaround again).
+- **VA2_measurements:** built by Fable, APPROVED r1 (aef00220, APPROVED_WITH_NOTES; seven notes in
+  `backlog_settings/VA2_measurements.md`). Folded (master plan v3, 20a94f3a): UD.4 set row; candidate tests accepted;
+  notes 3, 4, 6, 7 → VA3b "Carried from VA2". **For the owner:** in a set, leaving out a measurement the set added and
+  its lines draw deletes those lines without a question (as before); say "ask first in a set too" to change it.
+- Zip `~/Desktop/Session Manager.zip` = build 20a94f3af561 (VA2; step 4 dyld workaround).
+- **VA3a_views_backend:** Codex at capacity then out of usage (23:04) → built by Claude Opus; r1 CHANGES (F1: a drawn
+  line on a side that already has one could not be confirmed) → fix r2 → APPROVED (eea2286c, APPROVED_WITH_NOTES;
+  twelve notes in `backlog_settings/VA3a_views_backend.md`). Folded (master plan v4, 866b4f0d): five small fixes →
+  VA3b "Carried from VA3a"; a legacy `parts` line's place on the example deferred to VA5a planning (until then it opens
+  as "Place it on the drawing"). No zip: nothing visible until VA3b.
+- **VA3b_views_by_hand:** stopped at 00:10 — Fable's implementer exited 1 after 5 minutes (state MISSING; most likely
+  the spend limit again, as on VA1's first run). Nothing built. Next: rerun `run_phase.sh phase VA3b_views_by_hand`
+  when Fable is available (or set the plan's implementer to opus), then VA4a, VA4b; stop before VA5a.
+- **VA3b_views_by_hand:** rerun at 02:11 after the usage reset; built by Fable, APPROVED r1 (b9b6f7d8,
+  APPROVED_WITH_NOTES; seven notes in `backlog_settings/VA3b_views_by_hand.md`). Folded (master plan v5, eed392fd):
+  UD.1 dropped change untracked; As published keeps editing (owner can say "no editing while As published is on");
+  notes 1, 3, 4, 5 → VA4b "Carried from VA3b". Try-out costs about 10¢ (example drawings, ~3¢ each).
+- Zip `~/Desktop/Session Manager.zip` = build eed392fd19b3 (VA3b; step 4 dyld workaround).
+- **VA4a_setup_agent:** built by Codex; r1 implementer BLOCKED on a plan conflict (AV `no_research` vs §4.6
+  `research_unavailable`) → orchestrator resolved it (master plan v6: the status answers, the rest refuse; fix
+  c6125803) and resumed at review; r1 CHANGES (F1 the picture marked the line off its place, F2 two red tests, F3 C11(a)
+  bypassed the confirm command) → Codex fix r2 → APPROVED (APPROVED_WITH_NOTES). Vision ANE failures were environmental
+  (re-run green). Folded (v7): SC.3 mixed answers refused; VA4b "Carried from VA4a". No zip: nothing visible until VA4b.
+- **VA4b_assistant_on_views:** stopped at 04:59 — Fable's implementer exited 1 after 47 s (state MISSING; usage limit
+  again). Nothing built. Next: rerun `run_phase.sh phase VA4b_assistant_on_views` when usage resets; then stop before
+  VA5a (record the paid example call's answers first).
+- **VA4b_assistant_on_views:** rerun 07:11 after the usage reset; built by Fable, APPROVED r1 (c5c29025,
+  APPROVED_WITH_NOTES; four notes). Folded (v8, 97ffc939): failed turn's reason and `thinking` freed on error → VA5a.
+  Try-out costs about 5¢ (½¢ per line read).
+- Zip `~/Desktop/Session Manager.zip` = build c5c290252f7f (VA4b; step 4 dyld workaround).
+- **Stopped before VA5a** as planned: the example call's answers must be recorded first (paid, about $0.02, master
+  plan §9) — waiting for the owner.
+- **Example call recorded** (owner-approved 2026-12-10, ≈ $0.02, 29acecf1): three pairs, all lines found; table gap at
+  0.30 (v9).
+- **VA5a_drawing_by_example:** built by Codex, APPROVED r1 (APPROVED_WITH_NOTES; six notes). Folded (v10): re-ask only
+  when that line changes, card words, Try on names → VA5b. No zip (final zip after VA5b). Owner waits for the whole
+  track before installing on the work Mac.
+- **VA5b_try_on_pieces:** built by Fable, APPROVED r1 (7a375482, APPROVED_WITH_NOTES; four small notes in
+  `backlog_settings/VA5b_try_on_pieces.md`). Carried VA5a fixes done (XC.4 re-ask per line, card words, names).
+- **Track complete (08E).** Zip `~/Desktop/Session Manager.zip` = build 7a375482 (VA1–VA5b; step 4 dyld workaround).
+  One try-out list and every choice: `narratives/settings_track_summary.md`. Owner installs on the work Mac after
+  trying it. Next: PR `feature/settings-kit` → main only when the owner asks; the owner merges.
+- **E22 (2026-12-10, owner testing side tables):** a stool with no shelf stayed Needs points for Shelf height. 08D §22:
+  no value → no line, no call, never Needs points; "Not on this piece" for not-required measurements (kept like hand
+  points, "Show it again"). Planned CR37 (corrections v23), Codex at capacity/out → Claude Opus, APPROVED r1 (e143ec8c,
+  APPROVED_WITH_NOTES; four notes in `backlog_corrections/CR37_…`, incl. a run finishing can overwrite a left-out mark
+  made during it).
+- **CR38 (2026-12-10, owner's Bedside Tables report):** a view a set adds ("Quantity is 1" › flat front) could not get
+  its example drawing (lookups read only `dimension_guide_views`; set views live in `dimension_guide_set_views`).
+  Planned with CR39 (corrections v24), Codex built it; its closing suite was BLOCKED by the sandbox refusing `/bin/ps`
+  (installer tests) — rerun outside: 19/19 + 10/10, clippy clean; APPROVED r1 (5d994ea3, four test notes in
+  `backlog_corrections/CR38_…`).
+- **E23 / CR39 (2026-12-10, owner testing seating benches):** 08D §23 "Beside the part" side (decided from the ends, no
+  call, fallback = the drawn side, middle fifth dead zone). Corrections v25; Codex U1–U2, then out of usage → Claude Opus
+  U3; APPROVED r1 (eb854a1f, notes in `backlog_corrections/CR39_…`, main one: a Beside line switched off on a published
+  session keeps its old extension-line start until redrawn).
+- **E24 / CR40 (2026-12-10, owner testing coffee tables):** 08D §24 where lines cross, the guide line is cut (plain gap,
+  no mark; the longer guide line is cut; the owner places lines, the app never moves them; Settings names crossings with a
+  suggested side, shooting never asks; LAYOUT_VERSION 3 recomposes unpublished drawings once, no call). Planned as master
+  plan v26 (XG); Codex out of usage → Opus built U1+U2; paused before review at the owner's request, resumed with RESUME=1;
+  APPROVED r1 (e43123e0, notes in `backlog_corrections/CR40_…`: crossings computed on every compose but read only by Try
+  on; one 20 ms absence wait in a window test). Stale cross-references folded (08D §16 rule 2, master_plan_illustrator
+  §4.1, master_plan_settings SV/TO).
+- **CR41 (2026-12-11, defect found answering the owner):** a view's lines saved in Settings reached existing drawings
+  only after a restart or a session change; now a save notes its item type and the next runner turn scans its sessions
+  (same outcome as the start-up scan, no call). APPROVED r1 (notes in `backlog_corrections/CR41_…`).
+- **E25 / CR42 (2026-12-11, owner: no time to approve each drawing):** 08D §25 confirming the Publish window approves
+  every to-check / needs-check drawing and sends it (amends HD2, M-DI2); `approved_by` hand / publish; the window counts
+  what it will approve and what the check flagged. Codex out of usage → Opus; first review lost the network (ENOTFOUND),
+  resumed with RESUME=1; APPROVED r1 (notes in `backlog_corrections/CR42_…`).
+- **E26 / CR43 (2026-12-11, owner placing an extending table's leaves):** 08D §26 defects: Place points handles drawn
+  in the drawing's own box; a stored part shows placed; Done stays open on what is missing; line names, never field
+  keys, in Settings. APPROVED r1 (notes in `backlog_corrections/CR43_…`: the card's `Show where "…" goes` reason can
+  still show a field key; after Done stays open the next click places the start).
+- Zip `~/Desktop/Session Manager.zip` = build 1a43d2b500ee (settings track + CR37–CR43; step 4 dyld workaround).
+- Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
+  before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.

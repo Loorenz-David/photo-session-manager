@@ -20,7 +20,7 @@ use crate::{
         attribute_write::{merge_tags, write_set},
         backoff::{EDITOR_WAIT_EXPIRED, WAITING_FOR_EDITOR},
         hash::sha256_file,
-        illustrations::{not_checked, sendable},
+        illustrations::{not_ready, sendable},
         naming::{ExportGroup, folder_key, output_names, review_label},
         publish::{frozen_main, publish_summary, replacement_candidates, upload_waves},
         publish_partition::{Partition, partition},
@@ -50,12 +50,9 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-/// ID4 (PB.1, PB.4): what publishing reads from the illustrator: its approval setting (read live)
-/// and where a delivered WebP version is stored. The wiring sets it; a service without it
+/// What publishing reads from the illustrator: where a delivered WebP version is stored. The wiring sets it; a service without it
 /// publishes no dimension drawings.
 pub trait PublishDrawings: Send + Sync {
-    /// `illustrator.needs_approval`.
-    fn needs_approval(&self) -> bool;
     /// The stored WebP of that SHA-256.
     fn webp_path(&self, webp_sha: &str) -> PathBuf;
 }
@@ -326,34 +323,40 @@ impl PublishService {
             .collect())
     }
 
-    /// ID4 (PB.1, PB.3): the session's sendable drawings in guide view order and how many are
-    /// left out unchecked. Nothing while no drawings key is set.
-    fn drawing_partition(&self, session_id: i64) -> Result<(Vec<FrozenIllustration>, usize)> {
-        let (Some(_), Some(source)) = (self.drawings_key_set(), self.drawings.get()) else {
-            return Ok((Vec::new(), 0));
-        };
-        let needs_approval = source.needs_approval();
+    /// PA1–PA2: sendable drawings and their approval/readiness counts in guide view order.
+    fn drawing_partition(
+        &self,
+        session_id: i64,
+    ) -> Result<(Vec<FrozenIllustration>, usize, usize, usize)> {
+        if self.drawings_key_set().is_none() || self.drawings.get().is_none() {
+            return Ok((Vec::new(), 0, 0, 0));
+        }
         let mut sent = Vec::new();
-        let mut unchecked = 0;
+        let mut approved_now = 0;
+        let mut flagged_now = 0;
+        let mut not_ready_count = 0;
         for row in self.effective_illustrations(session_id)? {
             let state = Some(row.state);
+            let has_webp = row.webp_sha.is_some();
             match row.webp_sha {
-                Some(webp_sha) if sendable(state, row.approved, needs_approval) => {
+                Some(webp_sha) if sendable(state, has_webp) => {
+                    // PA2: approved by this publish when not yet approved; flagged when needs check.
+                    if !row.approved {
+                        approved_now += 1;
+                        if row.state == crate::domain::illustration::IllustrationState::NeedsCheck {
+                            flagged_now += 1;
+                        }
+                    }
                     sent.push(FrozenIllustration {
                         illustration_id: row.illustration_id,
                         webp_sha,
                     });
                 }
-                // PB.1: a row without a WebP is never sent.
-                _ if not_checked(state, row.approved, needs_approval)
-                    || sendable(state, row.approved, needs_approval) =>
-                {
-                    unchecked += 1
-                }
+                _ if not_ready(state, has_webp) => not_ready_count += 1,
                 _ => {}
             }
         }
-        Ok((sent, unchecked))
+        Ok((sent, approved_now, flagged_now, not_ready_count))
     }
 
     /// ID4 (PB.4): the item's frozen drawings with their view's guide index; a drawing whose
@@ -749,6 +752,12 @@ impl PublishService {
             unreviewed,
         ))
     }
+    /// PV1 (CR27): the photos the shop page's gallery will show, in publish order: the first
+    /// part of [`Self::split`] (`frozen_main` over the session's local photos), never a second
+    /// rule. Unlike `preview`, it does not take the details-only short cut of a remote session.
+    pub fn page_photos(&self, session_id: i64) -> Result<Vec<i64>> {
+        Ok(self.split(session_id)?.0)
+    }
     fn frozen_attributes(&self, item_id: i64) -> Result<BTreeMap<String, serde_json::Value>> {
         let mut out = BTreeMap::new();
         self.store.transaction(&mut |tx| {
@@ -862,7 +871,8 @@ impl PublishService {
                         && attributes.contains_key(&d.key)
                 })
                 .count();
-            let (drawings, drawings_not_checked) = self.drawing_partition(session_id)?;
+            let (drawings, drawings_approved_now, drawings_flagged_now, drawings_not_ready) =
+                self.drawing_partition(session_id)?;
             let item = self.store.item(item_id)?;
             items.push(PublishPreviewItem {
                 session_id,
@@ -885,7 +895,9 @@ impl PublishService {
                 conflicts: shown_conflicts(&suggestions, &all_definitions),
                 details_only,
                 drawings_sent: drawings.len(),
-                drawings_not_checked,
+                drawings_approved_now,
+                drawings_flagged_now,
+                drawings_not_ready,
             });
         }
         let mut preview = PublishPreview {
@@ -944,8 +956,10 @@ impl PublishService {
         let at = self.clock.now_ms();
         let mut run_id = 0;
         let mut item_ids = Vec::new();
+        let mut approvals = Vec::new();
         self.store.transaction(&mut |tx| {
             item_ids.clear();
+            approvals.clear();
             run_id = tx.insert_publish_run("shopify", at, summary_text)?;
             for p in &preview.items {
                 let session = tx.session(p.session_id)?;
@@ -1019,6 +1033,20 @@ impl PublishService {
                         "publish preview changed; review again".into(),
                     ));
                 }
+                let approved = tx.illustrations_approve_for_publish(
+                    drawings
+                        .get(&p.session_id)
+                        .map(Vec::as_slice)
+                        .unwrap_or_default(),
+                    at,
+                )?;
+                if !approved.approved_now.is_empty() {
+                    approvals.push((
+                        p.session_id,
+                        approved.approved_now.len(),
+                        approved.flagged_now,
+                    ));
+                }
                 let row = PublishItem {
                     id: 0,
                     run_id,
@@ -1047,13 +1075,20 @@ impl PublishService {
                     error: None,
                     export_run_id: None,
                     details_only: p.details_only,
-                    frozen_illustrations: drawings.get(&p.session_id).cloned().unwrap_or_default(),
+                    frozen_illustrations: approved.kept,
                 };
                 let held = row.step == PublishStep::Held;
                 item_ids.push((tx.insert_publish_item(&row)?, p.session_id, held));
             }
             Ok(())
         })?;
+        for (session_id, approved, flagged) in approvals {
+            self.events
+                .emit(AppEvent::IllustrationsChanged { session_id });
+            tracing::info!(
+                "publish.drawings_approved session={session_id} approved={approved} flagged={flagged}"
+            );
+        }
         for (id, session_id, held) in item_ids {
             if let Some(choice) = stocks.get(&session_id) {
                 self.store.set_publish_item_stock(id, choice)?;

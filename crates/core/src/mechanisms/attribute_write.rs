@@ -119,4 +119,69 @@ mod tests {
             Some(vec!["y".into(), "x".into()])
         );
     }
+
+    // ---------------------------------------------------------------- CR34 LC1 (g), (h)
+
+    fn extensions() -> Vec<Definition> {
+        vec![Definition {
+            integration: "shopify".into(),
+            key: "measurements.extensions".into(),
+            label: "Extensions".into(),
+            core_type: CoreType::DecimalList,
+            choices: vec![],
+            validations: serde_json::json!({"min": "0"}),
+            group: AttributeGroup::Details,
+            description: None,
+            writable: true,
+        }]
+    }
+
+    fn frozen(value: Option<Json>) -> BTreeMap<String, Json> {
+        value
+            .map(|v| BTreeMap::from([("measurements.extensions".to_owned(), v)]))
+            .unwrap_or_default()
+    }
+
+    fn remote(value: Json) -> Vec<(String, Json)> {
+        vec![("measurements.extensions".into(), value)]
+    }
+
+    #[test]
+    fn cr34_c4a_a_changed_list_is_written() {
+        assert_eq!(
+            write_set(
+                &frozen(Some(serde_json::json!(["50", "50"]))),
+                &extensions(),
+                &remote(serde_json::json!(["42.0", "42.0"]))
+            ),
+            vec![(
+                "measurements.extensions".into(),
+                serde_json::json!(["50", "50"])
+            )]
+        );
+    }
+
+    #[test]
+    fn cr34_c4b_the_same_list_written_differently_is_not_written() {
+        assert_eq!(
+            write_set(
+                &frozen(Some(serde_json::json!(["50", "50"]))),
+                &extensions(),
+                &remote(serde_json::json!(["50.0", "50.0"]))
+            ),
+            vec![]
+        );
+    }
+
+    #[test]
+    fn cr34_c4c_no_local_value_never_clears_the_shop() {
+        assert_eq!(
+            write_set(
+                &frozen(None),
+                &extensions(),
+                &remote(serde_json::json!(["42.0"]))
+            ),
+            vec![]
+        );
+    }
 }

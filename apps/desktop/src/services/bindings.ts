@@ -25,6 +25,8 @@ export const commands = {
 	 *  are requested and fetched in the background (a `picture_ready` per cover).
 	 */
 	sessionsPage: (filter: SessionFilter, query: string | null, createdFrom: CommandId | null, onlyIds: CommandId[] | null, page: number) => typedError<SessionPageResponse_Serialize, CommandError>(__TAURI_INVOKE("sessions_page", { filter, query, createdFrom, onlyIds, page })),
+	/**  A screen reports when its first data-bearing render appeared. The report never delays it. */
+	screenShown: (screen: string, id: CommandId | null, ms: number, from: string) => __TAURI_INVOKE<void>("screen_shown", { screen, id, ms, from }),
 	/**
 	 *  DF2 (CR12): returns once the filing target is stored when the camera does not shoot through
 	 *  Capture One; Capture One follows on its own thread (`psm_integrations::session_switch`).
@@ -170,6 +172,7 @@ export const commands = {
 	/**  A6: the research state of every session that has one (or of `session_id` only), in one call. */
 	researchOverview: (sessionId: CommandId | null) => typedError<SessionResearchDto_Serialize[], CommandError>(__TAURI_INVOKE("research_overview", { sessionId })),
 	researchRun: (sessionId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("research_run", { sessionId })),
+	researchRunMany: (sessionIds: CommandId[]) => typedError<BatchQueuedDto, CommandError>(__TAURI_INVOKE("research_run_many", { sessionIds })),
 	researchSettingsReset: () => typedError<string, CommandError>(__TAURI_INVOKE("research_settings_reset")),
 	researchSecretsSet: (input: SecretsInputDto_Deserialize) => typedError<null, CommandError>(__TAURI_INVOKE("research_secrets_set", { input })),
 	researchSecretsState: () => typedError<SecretsStateDto, CommandError>(__TAURI_INVOKE("research_secrets_state")),
@@ -188,6 +191,7 @@ export const commands = {
 	 *  `all_checked` or `write_texts`.
 	 */
 	writerRequest: (sessionId: CommandId, origin: string) => typedError<RequestedDto_Serialize, CommandError>(__TAURI_INVOKE("writer_request", { sessionId, origin })),
+	writerRequestMany: (sessionIds: CommandId[]) => typedError<BatchQueuedDto, CommandError>(__TAURI_INVOKE("writer_request_many", { sessionIds })),
 	/**  W3 (WC6): answers an open writer question or finding; the texts are written again. */
 	writerFindingAnswer: (findingId: CommandId, answer: string) => typedError<RequestedDto_Serialize, CommandError>(__TAURI_INVOKE("writer_finding_answer", { findingId, answer })),
 	/**  W3 (WC6): dismisses an open writer note or question; nothing is written again. */
@@ -225,6 +229,13 @@ export const commands = {
 	dimensionGuideFields: () => typedError<DimensionFieldDto[], CommandError>(__TAURI_INVOKE("dimension_guide_fields")),
 	dimensionGuideDimensionAdd: (itemType: string, attributeKey: string) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_dimension_add", { itemType, attributeKey })),
 	dimensionGuideDimensionUpdate: (id: CommandId, label: string | null, hint: string | null, required: boolean) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_dimension_update", { id, label, hint, required })),
+	/**
+	 *  LC4 (CR34): the dimension shows another field; everything else of it stays, no drawing is
+	 *  redrawn by the change itself.
+	 */
+	dimensionGuideDimensionField: (id: CommandId, attributeKey: string) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_dimension_field", { id, attributeKey })),
+	/**  LC4 (CR34): a set's own dimension shows another field. */
+	dimensionGuideSetDimensionField: (setId: CommandId, id: CommandId, attributeKey: string) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_dimension_field", { setId, id, attributeKey })),
 	/**  The names of the views whose lines use the dimension. */
 	dimensionGuideDimensionUsage: (id: CommandId) => typedError<string[], CommandError>(__TAURI_INVOKE("dimension_guide_dimension_usage", { id })),
 	dimensionGuideDimensionRemove: (id: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_dimension_remove", { id })),
@@ -235,6 +246,7 @@ export const commands = {
 	dimensionGuideViewsReorder: (itemType: string, ids: CommandId[]) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_views_reorder", { itemType, ids })),
 	/**  Adds the dimension's line to the view; `spec` is the line's rule as JSON text. */
 	dimensionGuideLineAdd: (viewId: CommandId, dimensionId: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_add", { viewId, dimensionId })),
+	dimensionGuideLineSumAdd: (viewId: CommandId, dimensionIds: CommandId[]) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_sum_add", { viewId, dimensionIds })),
 	/**  Adds or edits the dimension's line in the view. */
 	dimensionGuideLineSet: (viewId: CommandId, dimensionId: CommandId, spec: string) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_set", { viewId, dimensionId, spec })),
 	dimensionGuideLineRemove: (id: CommandId) => typedError<DimensionGuideDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_line_remove", { id })),
@@ -251,6 +263,7 @@ export const commands = {
 	dimensionGuideSetViewAdd: (setId: CommandId, name: string, containerId: CommandId | null, detailOf: CommandId | null) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_view_add", { setId, name, containerId, detailOf })),
 	dimensionGuideSetViewUpdate: (setId: CommandId, viewId: CommandId, name: string, containerId: CommandId | null) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_view_update", { setId, viewId, name, containerId })),
 	dimensionGuideSetLineAdd: (setId: CommandId, viewId: CommandId, dimensionId: CommandId) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_line_add", { setId, viewId, dimensionId })),
+	dimensionGuideSetLineSumAdd: (setId: CommandId, viewId: CommandId, dimensionIds: CommandId[]) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_line_sum_add", { setId, viewId, dimensionIds })),
 	/**  `spec` is the line's rule (`GuideLineSpec`) as JSON text. */
 	dimensionGuideSetLineSet: (setId: CommandId, viewId: CommandId, dimensionId: CommandId, spec: string) => typedError<GuideSetViewDto_Serialize, CommandError>(__TAURI_INVOKE("dimension_guide_set_line_set", { setId, viewId, dimensionId, spec })),
 	/**
@@ -258,6 +271,28 @@ export const commands = {
 	 *  priority order).
 	 */
 	dimensionGuideShots: (itemType: string) => typedError<ShotGroupDto_Serialize[], CommandError>(__TAURI_INVOKE("dimension_guide_shots", { itemType })),
+	viewExampleGet: (viewId: CommandId, containerId: CommandId) => typedError<ViewExampleDto_Serialize | null, CommandError>(__TAURI_INVOKE("view_example_get", { viewId, containerId })),
+	viewExampleSources: (itemType: string, viewId: CommandId | null, containerId: CommandId) => typedError<ExampleSourceDto_Serialize[], CommandError>(__TAURI_INVOKE("view_example_sources", { itemType, viewId, containerId })),
+	viewExampleMake: (viewId: CommandId, containerId: CommandId) => typedError<ViewExampleDto_Serialize, CommandError>(__TAURI_INVOKE("view_example_make", { viewId, containerId })),
+	viewExampleUse: (viewId: CommandId, containerId: CommandId, source: ExampleSourceDto_Deserialize) => typedError<ViewExampleDto_Serialize, CommandError>(__TAURI_INVOKE("view_example_use", { viewId, containerId, source })),
+	viewExampleOutline: (viewId: CommandId, containerId: CommandId) => typedError<OutlineDto, CommandError>(__TAURI_INVOKE("view_example_outline", { viewId, containerId })),
+	viewLinesOnExample: (viewId: CommandId, setId: CommandId | null) => typedError<ExampleLineDto_Serialize[], CommandError>(__TAURI_INVOKE("view_lines_on_example", { viewId, setId })),
+	/**  XG8 (c) (CR40): the lines that cross on the view's ready example drawing (a read; no call). */
+	viewExampleCrossings: (viewId: CommandId, setId: CommandId | null) => typedError<CrossingDto_Serialize[], CommandError>(__TAURI_INVOKE("view_example_crossings", { viewId, setId })),
+	viewTryCandidates: (viewId: CommandId, setId: CommandId | null) => typedError<TryCandidateDto[], CommandError>(__TAURI_INVOKE("view_try_candidates", { viewId, setId })),
+	viewTryOn: (viewId: CommandId, setId: CommandId | null, illustrationIds: CommandId[]) => typedError<TryResultDto_Serialize[], CommandError>(__TAURI_INVOKE("view_try_on", { viewId, setId, illustrationIds })),
+	viewExampleRender: (viewId: CommandId, setId: CommandId | null, highlight: CommandId | null) => typedError<string, CommandError>(__TAURI_INVOKE("view_example_render", { viewId, setId, highlight })),
+	viewDrafts: (viewId: CommandId, setId: CommandId | null) => typedError<LineDraftDto_Serialize[], CommandError>(__TAURI_INVOKE("view_drafts", { viewId, setId })),
+	viewDraftAdd: (viewId: CommandId, setId: CommandId | null, draft: NewDraftDto_Deserialize) => typedError<LineDraftDto_Serialize, CommandError>(__TAURI_INVOKE("view_draft_add", { viewId, setId, draft })),
+	viewDraftUpdate: (id: CommandId, patch: DraftPatchDto_Deserialize) => typedError<LineDraftDto_Serialize, CommandError>(__TAURI_INVOKE("view_draft_update", { id, patch })),
+	viewDraftRemove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("view_draft_remove", { id })),
+	viewDraftConfirm: (id: CommandId) => typedError<ConfirmedDto_Serialize, CommandError>(__TAURI_INVOKE("view_draft_confirm", { id })),
+	viewLineMove: (viewId: CommandId, setId: CommandId | null, dimensionId: CommandId, a: EndDto_Deserialize, b: EndDto_Deserialize) => typedError<ConfirmedDto_Serialize, CommandError>(__TAURI_INVOKE("view_line_move", { viewId, setId, dimensionId, a, b })),
+	viewAssistantStatus: () => typedError<AssistantStatusDto_Serialize, CommandError>(__TAURI_INVOKE("view_assistant_status")),
+	viewSetupAsk: (draftId: CommandId) => typedError<LineDraftDto_Serialize, CommandError>(__TAURI_INVOKE("view_setup_ask", { draftId })),
+	viewSetupAnswer: (draftId: CommandId, answer: SetupAnswerDto_Deserialize) => typedError<LineDraftDto_Serialize, CommandError>(__TAURI_INVOKE("view_setup_answer", { draftId, answer })),
+	viewSetupByHand: (draftId: CommandId) => typedError<LineDraftDto_Serialize, CommandError>(__TAURI_INVOKE("view_setup_by_hand", { draftId })),
+	viewSetupFix: (viewId: CommandId, setId: CommandId | null, dimensionId: CommandId, illustrationId: CommandId, at: EndDto_Deserialize) => typedError<LineDraftDto_Serialize, CommandError>(__TAURI_INVOKE("view_setup_fix", { viewId, setId, dimensionId, illustrationId, at })),
 	illustrationsList: (sessionId: CommandId) => typedError<IllustrationsViewDto_Serialize, CommandError>(__TAURI_INVOKE("illustrations_list", { sessionId })),
 	illustrationApprove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_approve", { id })),
 	illustrationUnapprove: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_unapprove", { id })),
@@ -266,9 +301,16 @@ export const commands = {
 	illustrationRedraw: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_redraw", { id })),
 	illustrationCancel: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_cancel", { id })),
 	illustrationUseOther: (id: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_use_other", { id })),
-	illustrationPointsSet: (id: CommandId, lineId: CommandId, a: PointDto, b: PointDto) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_set", { id, lineId, a, b })),
-	illustrationPointsReset: (id: CommandId, lineId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_reset", { id, lineId })),
+	illustrationPointsSet: (id: CommandId, lineId: CommandId, part: number | null, a: PointDto, b: PointDto) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_set", { id, lineId, part, a, b })),
+	illustrationPointsReset: (id: CommandId, lineId: CommandId, part: number | null) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_points_reset", { id, lineId, part })),
+	illustrationNotOnPiece: (id: CommandId, lineId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_not_on_piece", { id, lineId })),
+	illustrationShowAgain: (id: CommandId, lineId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_show_again", { id, lineId })),
 	illustrationSendBack: (id: CommandId, note: string) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_send_back", { id, note })),
+	/**
+	 *  IC4 (TP2): redraw from the object at `(x, y)` on the source photo (0..1 of the whole photo),
+	 *  as a correction; the note is optional.
+	 */
+	illustrationTapPiece: (id: CommandId, x: number | null, y: number | null, note: string | null) => typedError<null, CommandError>(__TAURI_INVOKE("illustration_tap_piece", { id, x, y, note })),
 	illustrationKeepAsGuide: (id: CommandId, replace: boolean) => typedError<KeepResultDto, CommandError>(__TAURI_INVOKE("illustration_keep_as_guide", { id, replace })),
 	/**
 	 *  The drawing with its lines (the `highlight` line in the highlight colour, numbers only with
@@ -446,6 +488,8 @@ export const commands = {
 	publishConfirm: (sessionIds: CommandId[], summaryText: string, shown: ShownSuggestionsDto[]) => typedError<CommandId, CommandError>(__TAURI_INVOKE("publish_confirm", { sessionIds, summaryText, shown })),
 	publishRetry: (itemId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("publish_retry", { itemId })),
 	publishActivity: (sessionId: CommandId) => typedError<PublishActivityDto_Serialize | null, CommandError>(__TAURI_INVOKE("publish_activity", { sessionId })),
+	/**  PV1 (CR27): the photo ids the shop page's gallery will show, in publish order (the page view). */
+	publishPagePhotos: (sessionId: CommandId) => typedError<CommandId[], CommandError>(__TAURI_INVOKE("publish_page_photos", { sessionId })),
 	/**  Changelog 44 (P64): Cancel publish, after the photographer confirmed it in the popover. */
 	publishCancel: (itemId: CommandId) => typedError<null, CommandError>(__TAURI_INVOKE("publish_cancel", { itemId })),
 	/**  P65: the shop's locations (read once per app run). */
@@ -623,6 +667,18 @@ export type AskSuggestionDto = {
 	value: string,
 };
 
+export type AssistantStatusDto = AssistantStatusDto_Serialize | AssistantStatusDto_Deserialize;
+
+export type AssistantStatusDto_Deserialize = {
+	available: boolean,
+	reason?: string | null,
+};
+
+export type AssistantStatusDto_Serialize = {
+	available: boolean,
+	reason: string | null,
+};
+
 /**
  *  The photos a reply may attach, or why none is: `reason` = `not_on_this_mac` or
  *  `nothing_published`.
@@ -766,6 +822,16 @@ export type AuthorDto = {
 	name: string,
 };
 
+export type BatchQueuedDto = {
+	queued: CommandId[],
+	skipped: BatchSkipDto[],
+};
+
+export type BatchSkipDto = {
+	session_id: CommandId,
+	reason: string,
+};
+
 /**  What a finished bring back did: the new photos, and whether Capture One listed the folder. */
 export type BringBackOutcomeDto = {
 	photo_ids: number[],
@@ -809,6 +875,11 @@ export type CameraSupportDto = {
 /**  The id `camera_capture` answers (MC-31 §Capture; the exposure row carries it). */
 export type CaptureResponse = {
 	capture_id: string,
+};
+
+export type CardLineDto = {
+	line_id: number,
+	name: string,
 };
 
 /**  One group of the check (`template` null = the products without a template, always last). */
@@ -1021,6 +1092,20 @@ export type ConditionLevelDto_Deserialize = {
 export type ConditionLevelDto_Serialize = {
 	level: string,
 	choice: string | null,
+};
+
+export type ConfirmedDto = ConfirmedDto_Serialize | ConfirmedDto_Deserialize;
+
+export type ConfirmedDto_Deserialize = {
+	guide: DimensionGuideDto_Deserialize,
+	set_view?: GuideSetViewDto_Deserialize | null,
+	line_id: number,
+};
+
+export type ConfirmedDto_Serialize = {
+	guide: DimensionGuideDto_Serialize,
+	set_view: GuideSetViewDto_Serialize | null,
+	line_id: number,
 };
 
 /**  The three actions on a conflict (MC-A10, MC-A12). */
@@ -1314,10 +1399,40 @@ export type ConversationsSettingsPatchDto_Serialize = {
 	banner: boolean | null,
 };
 
-/**  One definition. `core_type` is one of the 18 core types (ch08); `validations` is JSON text. */
+/**
+ *  XG8 (CR40): two lines that cross on a drawing; `side` is `"top"`, `"bottom"`, `"left"` or
+ *  `"right"` when another side would shorten `first`'s guide lines.
+ */
+export type CrossingDto = CrossingDto_Serialize | CrossingDto_Deserialize;
+
+/**
+ *  XG8 (CR40): two lines that cross on a drawing; `side` is `"top"`, `"bottom"`, `"left"` or
+ *  `"right"` when another side would shorten `first`'s guide lines.
+ */
+export type CrossingDto_Deserialize = {
+	first: number,
+	second: number,
+	first_name: string,
+	second_name: string,
+	side?: string | null,
+};
+
+/**
+ *  XG8 (CR40): two lines that cross on a drawing; `side` is `"top"`, `"bottom"`, `"left"` or
+ *  `"right"` when another side would shorten `first`'s guide lines.
+ */
+export type CrossingDto_Serialize = {
+	first: number,
+	second: number,
+	first_name: string,
+	second_name: string,
+	side: string | null,
+};
+
+/**  One definition. `core_type` is one of the 19 core types (ch08); `validations` is JSON text. */
 export type DefinitionDto = DefinitionDto_Serialize | DefinitionDto_Deserialize;
 
-/**  One definition. `core_type` is one of the 18 core types (ch08); `validations` is JSON text. */
+/**  One definition. `core_type` is one of the 19 core types (ch08); `validations` is JSON text. */
 export type DefinitionDto_Deserialize = {
 	integration: string,
 	key: string,
@@ -1330,7 +1445,7 @@ export type DefinitionDto_Deserialize = {
 	writable: boolean,
 };
 
-/**  One definition. `core_type` is one of the 18 core types (ch08); `validations` is JSON text. */
+/**  One definition. `core_type` is one of the 19 core types (ch08); `validations` is JSON text. */
 export type DefinitionDto_Serialize = {
 	integration: string,
 	key: string,
@@ -1360,6 +1475,8 @@ export type DimensionFieldDto = {
 	label: string,
 	/**  The field's unit names (JSON text). */
 	unit_names: string,
+	/**  LC3 (a): `dimension`, `decimal` or `decimal_list`. */
+	core_type: string,
 };
 
 export type DimensionGuideDto = DimensionGuideDto_Serialize | DimensionGuideDto_Deserialize;
@@ -1380,6 +1497,34 @@ export type DimensionGuideDto_Serialize = {
 	references: ReferenceDrawingDto[],
 };
 
+export type DraftPatchDto = DraftPatchDto_Serialize | DraftPatchDto_Deserialize;
+
+export type DraftPatchDto_Deserialize = {
+	dimension_id?: number | null,
+	sum_of?: number[] | null,
+	kind?: string | null,
+	placement?: string | null,
+	side?: string | null,
+	beside?: boolean | null,
+	a?: EndDto_Deserialize | null,
+	b?: EndDto_Deserialize | null,
+	state?: string | null,
+	part?: string | null,
+};
+
+export type DraftPatchDto_Serialize = {
+	dimension_id: number | null,
+	sum_of: number[] | null,
+	kind: string | null,
+	placement: string | null,
+	side: string | null,
+	beside: boolean | null,
+	a: EndDto_Serialize | null,
+	b: EndDto_Serialize | null,
+	state: string | null,
+	part: string | null,
+};
+
 /**  ID4 (PB.2): what Settings → Shopify shows beside the dimension drawings key. */
 export type DrawingsFieldStatusDto = 
 /**  No key set: no pill. */
@@ -1398,6 +1543,70 @@ export type DrawingsFieldStatusDto =
 export type EditorStylesDto = {
 	user: string[],
 	built_in: string[],
+};
+
+export type EndDto = EndDto_Serialize | EndDto_Deserialize;
+
+export type EndDto_Deserialize = {
+	x: number | null,
+	y: number | null,
+	words?: string | null,
+};
+
+export type EndDto_Serialize = {
+	x: number | null,
+	y: number | null,
+	words: string | null,
+};
+
+export type EndsDto = EndsDto_Serialize | EndsDto_Deserialize;
+
+export type EndsDto_Deserialize = {
+	a: EndDto_Deserialize,
+	b: EndDto_Deserialize,
+};
+
+export type EndsDto_Serialize = {
+	a: EndDto_Serialize,
+	b: EndDto_Serialize,
+};
+
+export type ExampleLineDto = ExampleLineDto_Serialize | ExampleLineDto_Deserialize;
+
+export type ExampleLineDto_Deserialize = {
+	line_id: number,
+	dimension_id: number,
+	name: string,
+	rule: string,
+	kind: string,
+	ends?: EndsDto_Deserialize | null,
+	origin: string,
+};
+
+export type ExampleLineDto_Serialize = {
+	line_id: number,
+	dimension_id: number,
+	name: string,
+	rule: string,
+	kind: string,
+	ends: EndsDto_Serialize | null,
+	origin: string,
+};
+
+export type ExampleSourceDto = ExampleSourceDto_Serialize | ExampleSourceDto_Deserialize;
+
+export type ExampleSourceDto_Deserialize = {
+	kind: string,
+	illustration_id?: number | null,
+	sku?: string | null,
+	label: string,
+};
+
+export type ExampleSourceDto_Serialize = {
+	kind: string,
+	illustration_id: number | null,
+	sku: string | null,
+	label: string,
 };
 
 export type ExportRunResponse = {
@@ -1743,17 +1952,30 @@ export type IllustrationCardDto_Deserialize = {
 	 */
 	state: string,
 	approved: boolean,
+	approved_by_publish: boolean,
 	reason?: string | null,
 	/**  The drawing's WebP file (shown through the asset protocol). */
 	webp_path?: string | null,
 	other_attempt: boolean,
 	unplaced: string[],
+	offer_not_on_piece?: CardLineDto | null,
+	left_out?: CardLineDto[],
 	corrections_today: number,
 	max_corrections: number,
 	/**  ID3: the photo the view is (or will be) drawn from. */
 	source_photo_id?: number | null,
 	/**  ID3: "Drawn without style — …" for a code drawing, else `None`. */
 	style_note?: string | null,
+	/**
+	 *  IC4 (TP3): the photographer's valid tap on the source photo (0..1 of the whole photo);
+	 *  absent when there is none.
+	 */
+	piece_tap?: PointDto | null,
+	/**
+	 *  LC7 (e): `Extensions: 50 cm, 50 cm` per repeated-parts line with entries, in order;
+	 *  absent when there is none.
+	 */
+	captions?: string[],
 };
 
 /**  One card of the strip (IS1). */
@@ -1771,17 +1993,30 @@ export type IllustrationCardDto_Serialize = {
 	 */
 	state: string,
 	approved: boolean,
+	approved_by_publish: boolean,
 	reason: string | null,
 	/**  The drawing's WebP file (shown through the asset protocol). */
 	webp_path: string | null,
 	other_attempt: boolean,
 	unplaced: string[],
+	offer_not_on_piece?: CardLineDto,
+	left_out?: CardLineDto[],
 	corrections_today: number,
 	max_corrections: number,
 	/**  ID3: the photo the view is (or will be) drawn from. */
 	source_photo_id: number | null,
 	/**  ID3: "Drawn without style — …" for a code drawing, else `None`. */
 	style_note: string | null,
+	/**
+	 *  IC4 (TP3): the photographer's valid tap on the source photo (0..1 of the whole photo);
+	 *  absent when there is none.
+	 */
+	piece_tap?: PointDto,
+	/**
+	 *  LC7 (e): `Extensions: 50 cm, 50 cm` per repeated-parts line with entries, in order;
+	 *  absent when there is none.
+	 */
+	captions?: string[],
 };
 
 /**  The strip of one session (IS1): no card, no strip. */
@@ -2230,6 +2465,54 @@ export type LatestPublishResponse_Serialize = {
 	total: number,
 };
 
+export type LineDraftDto = LineDraftDto_Serialize | LineDraftDto_Deserialize;
+
+export type LineDraftDto_Deserialize = {
+	id: number,
+	view_id: number,
+	set_id?: number | null,
+	line_id?: number | null,
+	dimension_id?: number | null,
+	sum_of: number[],
+	kind: string,
+	placement: string,
+	side: string,
+	beside: boolean,
+	a: EndDto_Deserialize,
+	b: EndDto_Deserialize,
+	state: string,
+	sentence?: string | null,
+	question?: string | null,
+	add_field?: string | null,
+	part?: string | null,
+	reason?: string | null,
+	history: string,
+	created_at: number,
+};
+
+export type LineDraftDto_Serialize = {
+	id: number,
+	view_id: number,
+	set_id: number | null,
+	line_id: number | null,
+	dimension_id: number | null,
+	sum_of: number[],
+	kind: string,
+	placement: string,
+	side: string,
+	beside: boolean,
+	a: EndDto_Serialize,
+	b: EndDto_Serialize,
+	state: string,
+	sentence: string | null,
+	question: string | null,
+	add_field: string | null,
+	part: string | null,
+	reason: string | null,
+	history: string,
+	created_at: number,
+};
+
 export type MessageDto = MessageDto_Serialize | MessageDto_Deserialize;
 
 export type MessageDto_Deserialize = {
@@ -2257,6 +2540,36 @@ export type MessageDto_Serialize = {
 /**  A21: photos of the session whose files are in another folder. */
 export type MisplacedFilesResponse = {
 	photos: number,
+};
+
+export type NewDraftDto = NewDraftDto_Serialize | NewDraftDto_Deserialize;
+
+export type NewDraftDto_Deserialize = {
+	line_id?: number | null,
+	dimension_id?: number | null,
+	sum_of: number[],
+	kind: string,
+	placement: string,
+	side: string,
+	/**  BE9 (d): absent reads false (a client from before CR39 sends none). */
+	beside?: boolean,
+	a: EndDto_Deserialize,
+	b: EndDto_Deserialize,
+	part?: string | null,
+};
+
+export type NewDraftDto_Serialize = {
+	line_id: number | null,
+	dimension_id: number | null,
+	sum_of: number[],
+	kind: string,
+	placement: string,
+	side: string,
+	/**  BE9 (d): absent reads false (a client from before CR39 sends none). */
+	beside: boolean,
+	a: EndDto_Serialize,
+	b: EndDto_Serialize,
+	part: string | null,
 };
 
 /**  What research saw on the session's photos, and whether the photos changed since. */
@@ -2336,6 +2649,12 @@ export type ObservationDto_Serialize = {
 	owner: boolean,
 	decisions: KeyDecisionDto[],
 	in_writer_input: boolean,
+};
+
+export type OutlineDto = {
+	width: number,
+	height: number,
+	rows: (([number, number])[])[],
 };
 
 /**
@@ -2557,6 +2876,8 @@ export type PlaceLineDto_Deserialize = {
 	b?: PointDto | null,
 	/**  `rule`, `model`, `human`; `null` while unplaced. */
 	origin?: string | null,
+	/**  LC7 (b): the part (1-based) of a repeated-parts line; `null` for any other line. */
+	part?: number | null,
 };
 
 /**  ID3 (08D §7.2): one line of a view for Place points; `a`/`b` are `null` while unplaced. */
@@ -2572,6 +2893,8 @@ export type PlaceLineDto_Serialize = {
 	b: PointDto | null,
 	/**  `rule`, `model`, `human`; `null` while unplaced. */
 	origin: string | null,
+	/**  LC7 (b): the part (1-based) of a repeated-parts line; `null` for any other line. */
+	part: number | null,
 };
 
 /**  ID3 (08D §7.2): the drawing layer alone (the frame points are normalised to) and the lines. */
@@ -2757,11 +3080,13 @@ export type PreviewItemDto_Deserialize = {
 	 */
 	details_only?: boolean,
 	/**
-	 *  ID4 (PB.3): the dimension drawings this publish sends, and those left out unchecked.
+	 *  PA2: the dimension drawings this publish sends and approves, and those not ready.
 	 *  Left out when 0.
 	 */
 	drawings_sent?: number,
-	drawings_not_checked?: number,
+	drawings_approved_now?: number,
+	drawings_flagged_now?: number,
+	drawings_not_ready?: number,
 };
 
 export type PreviewItemDto_Serialize = {
@@ -2788,11 +3113,13 @@ export type PreviewItemDto_Serialize = {
 	 */
 	details_only?: boolean,
 	/**
-	 *  ID4 (PB.3): the dimension drawings this publish sends, and those left out unchecked.
+	 *  PA2: the dimension drawings this publish sends and approves, and those not ready.
 	 *  Left out when 0.
 	 */
 	drawings_sent?: number,
-	drawings_not_checked?: number,
+	drawings_approved_now?: number,
+	drawings_flagged_now?: number,
+	drawings_not_ready?: number,
 };
 
 /**  P64: what the publish progress popover shows (step in words, elapsed time, last error). */
@@ -2832,6 +3159,10 @@ export type PublishActivityDto_Serialize = {
 export type PublishedChangesResponse = {
 	new_photos: number,
 	editor_edits: number,
+	/**  PD3 (CR33): dimension drawings a run delivered since the publish. */
+	new_drawings: number,
+	/**  PD3 (CR33): a dimension drawing was redrawn without a call since the publish. */
+	drawings_redrawn: boolean,
 	app_edits: boolean,
 	unrecorded: boolean,
 };
@@ -3794,6 +4125,18 @@ export type SettingsPatchDto_Serialize = {
 	phone?: PhoneSettingsPatchDto_Serialize,
 };
 
+export type SetupAnswerDto = SetupAnswerDto_Serialize | SetupAnswerDto_Deserialize;
+
+export type SetupAnswerDto_Deserialize = {
+	choice?: string | null,
+	text?: string | null,
+};
+
+export type SetupAnswerDto_Serialize = {
+	choice: string | null,
+	text: string | null,
+};
+
 export type ShotChangeInputDto = ShotChangeInputDto_Serialize | ShotChangeInputDto_Deserialize;
 
 export type ShotChangeInputDto_Deserialize = {
@@ -4097,6 +4440,48 @@ export type TestConnectionResponse_Serialize = {
 	sentence: string | null,
 };
 
+export type TryCandidateDto = {
+	illustration_id: number,
+	session_id: number,
+	sku: string,
+	name: string,
+	drawing: string,
+};
+
+export type TryLineDto = TryLineDto_Serialize | TryLineDto_Deserialize;
+
+export type TryLineDto_Deserialize = {
+	line_id: number,
+	name: string,
+	a?: EndDto_Deserialize | null,
+	b?: EndDto_Deserialize | null,
+	found: boolean,
+};
+
+export type TryLineDto_Serialize = {
+	line_id: number,
+	name: string,
+	a: EndDto_Serialize | null,
+	b: EndDto_Serialize | null,
+	found: boolean,
+};
+
+export type TryResultDto = TryResultDto_Serialize | TryResultDto_Deserialize;
+
+export type TryResultDto_Deserialize = {
+	illustration_id: number,
+	path: string,
+	lines: TryLineDto_Deserialize[],
+	crossings: CrossingDto_Deserialize[],
+};
+
+export type TryResultDto_Serialize = {
+	illustration_id: number,
+	path: string,
+	lines: TryLineDto_Serialize[],
+	crossings: CrossingDto_Serialize[],
+};
+
 /**  A product Pricing did not find ("Not found in Pricing", left out). */
 export type UnresolvedDto = UnresolvedDto_Serialize | UnresolvedDto_Deserialize;
 
@@ -4112,6 +4497,34 @@ export type UnresolvedDto_Serialize = {
 	product_id: string | null,
 	sku: string | null,
 	message: string,
+};
+
+export type ViewExampleDto = ViewExampleDto_Serialize | ViewExampleDto_Deserialize;
+
+export type ViewExampleDto_Deserialize = {
+	view_id: number,
+	container_id: number,
+	state: string,
+	drawing_sha?: string | null,
+	source?: string | null,
+	reason?: string | null,
+	run_id?: number | null,
+	updated_at: number,
+	/**  The ready drawing's file, for the Views page's canvas (VA3b); `None` unless `ready`. */
+	drawing_path?: string | null,
+};
+
+export type ViewExampleDto_Serialize = {
+	view_id: number,
+	container_id: number,
+	state: string,
+	drawing_sha: string | null,
+	source: string | null,
+	reason: string | null,
+	run_id: number | null,
+	updated_at: number,
+	/**  The ready drawing's file, for the Views page's canvas (VA3b); `None` unless `ready`. */
+	drawing_path: string | null,
 };
 
 export type VisualMatchDto = VisualMatchDto_Serialize | VisualMatchDto_Deserialize;

@@ -300,6 +300,10 @@ shots and place it side by side the shot i want of the shooting template i'm cur
    *Amended 2026-11-30 (owner, after first use; changelog D27):* the two **crop previews** (the small pictures of
    what each shot's crop gives) sit **together, side by side and touching, at the same size**, in one place under the
    two shots, not each under its own shot: "it is hard for me to align things correctly when they are that separate".
+   *Amended 2026-12-08 (owner, changelog E13):* the picker also offers **the same item type**: any shot of its
+   Original or of one of its sets, except the card's own shot in the set being edited ("i can select a shooting
+   template from the same item type, with the same rule to compare the shot"). The item type being edited is listed
+   first.
 
 **Non-goals (for now):** comparing with a photo from a real session; comparisons on the phone; editing the compared
 template from the comparison.

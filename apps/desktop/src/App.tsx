@@ -19,13 +19,15 @@ import { useHistoryKeys } from './features/history/useHistoryKeys';
 import { useKeyboard } from './lib/keyboard';
 import { leaveThen } from './lib/routes';
 export { parentRoute, routeLabel } from './lib/routes';
-import { activateSession, activeSession, deactivateSession } from './services/sessions';
+import { activateSession, deactivateSession } from './services/sessions';
+import { activeSessionSwitched, keptOrRead, reads } from './lib/query/reads';
 import { useReviewFromSearch } from './features/search/useReviewFromSearch';
 import { useReviewQueue } from './features/sessions/reviewQueue';
 import { ConversationsContext, useConversations } from './features/conversations/useConversations';
 import { ConversationsPanel } from './features/conversations/ConversationsPanel';
 import { ConversationToasts } from './features/conversations/ConversationToasts';
 import { VisitBar } from './features/conversations/VisitBar';
+import { Assistant, AssistantProvider } from './components/settings-kit';
 import { RemoteItemContext, activatable, useRemoteItem } from './features/workspace/remote/useRemoteItem';
 import {
   captureTarget,
@@ -136,17 +138,23 @@ function useCaptureTarget(sessionId: number | undefined, canActivate: boolean): 
       track(activateSession(sessionId))
         .then(() => {
           active.current = true;
+          // CR30 (QC7): the switch's answer is the active session the window keeps (no read).
+          activeSessionSwitched(sessionId);
         })
         .catch(error => toast.error(`Captures will not reach this session: ${(error as Error).message}`));
       return;
     }
     if (active.current) {
       active.current = false;
-      track(deactivateSession()).catch(error => toast.error(`Could not switch captures to Unassigned: ${(error as Error).message}`));
+      track(deactivateSession())
+        .then(() => activeSessionSwitched(null))
+        .catch(error => toast.error(`Could not switch captures to Unassigned: ${(error as Error).message}`));
     }
   }, [sessionId, canActivate, track]);
   const follow = useCallback((target: number | null) => {
     followed.current = { target };
+    // CR30 (QC7): the phone already switched; the Mac's active session is the followed target.
+    activeSessionSwitched(target);
   }, []);
   const whenIdle = useCallback(
     () => (inFlight.current === 0 ? Promise.resolve() : new Promise<void>(resolve => waiters.current.push(resolve))),
@@ -165,7 +173,8 @@ function useCaptureTarget(sessionId: number | undefined, canActivate: boolean): 
 function useResumeActiveSession(navigate: (sessionId?: number) => void) {
   useEffect(() => {
     let cancelled = false;
-    activeSession()
+    // CR30 (QC2): the active session's key (the visit bar reads the same one).
+    keptOrRead(reads.activeSession())
       .then(session => {
         const atDefaultRoute = window.location.hash === '' || window.location.hash === '#/';
         if (!cancelled && session && atDefaultRoute) navigate(session.id);
@@ -176,6 +185,9 @@ function useResumeActiveSession(navigate: (sessionId?: number) => void) {
     };
   }, [navigate]);
 }
+
+/** VA1 (AS.1): toasts stay above the Assistant's 48 px circle (fixed at the bottom right) on every route. */
+const TOAST_OFFSET = { bottom: 80 };
 
 export default function App() {
   const { state: nav, navigate, openSession, visitBack, shootHere } = useNav();
@@ -225,7 +237,11 @@ export default function App() {
   const withConversations = (page: ReactNode) => (
     <ConversationsContext.Provider value={conversations}>
       <RemoteItemContext.Provider value={screenRemote}>
-        {page}
+        {/* VA1 (AS.1, MC-VA5): one Assistant for the window; it shows only while a page below has registered. */}
+        <AssistantProvider>
+          {page}
+          <Assistant />
+        </AssistantProvider>
         <ConversationsPanel />
         <ConversationToasts />
       </RemoteItemContext.Provider>
@@ -248,8 +264,8 @@ export default function App() {
   }, [changeDetailsOpen, navigate, nextToReview]);
 
   // Health (ch12) and settings screens: plain pages reached from the header gear.
-  if (health) return withConversations(<><HealthPage /><Toaster theme={theme} position="bottom-right" visibleToasts={3} closeButton /></>);
-  if (settings) return withConversations(<><SettingsPage /><Toaster theme={theme} position="bottom-right" visibleToasts={3} closeButton /></>);
+  if (health) return withConversations(<><HealthPage /><Toaster theme={theme} position="bottom-right" offset={TOAST_OFFSET} visibleToasts={3} closeButton /></>);
+  if (settings) return withConversations(<><SettingsPage /><Toaster theme={theme} position="bottom-right" offset={TOAST_OFFSET} visibleToasts={3} closeButton /></>);
 
   return withConversations(
     <>
@@ -291,7 +307,7 @@ export default function App() {
           navigate(id);
         }}
       />
-      <Toaster theme={theme} position="bottom-right" visibleToasts={3} closeButton />
+      <Toaster theme={theme} position="bottom-right" offset={TOAST_OFFSET} visibleToasts={3} closeButton />
     </>
   );
 }

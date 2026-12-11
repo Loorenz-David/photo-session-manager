@@ -1,14 +1,18 @@
 //! `impl ResearchApi for ResearchService` (the surface frozen in R2·U2): status with its derived
 //! counts, Run again, keys into the secrets port, trusted-site editing and settings validation.
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+};
 
 use psm_core::{Error, Result};
 use serde_json::Value as Json;
 
 use crate::{
     api::{
-        ExportSelection, ResearchApi, ResearchStatus, SecretsInput, SecretsState, SessionResearch,
+        BatchQueued, BatchSkip, ExportSelection, ResearchApi, ResearchStatus, SecretsInput,
+        SecretsState, SessionResearch,
     },
     config::{ResearchSettings, validate},
     rules::sites::TrustedSites,
@@ -77,6 +81,51 @@ impl ResearchApi for ResearchService {
 
     fn run(&self, session_id: i64) -> Result<()> {
         self.run_again(session_id)
+    }
+
+    fn run_many(&self, session_ids: &[i64]) -> Result<BatchQueued> {
+        use crate::{domain::RunState, store};
+        let mut answer = BatchQueued::default();
+        let mut seen = HashSet::new();
+        for &id in session_ids {
+            if !seen.insert(id) {
+                continue;
+            }
+            let item = match self.session_item(id) {
+                Ok(item) => item,
+                Err(Error::NotFound(_)) => None,
+                Err(err) => return Err(err),
+            };
+            let reason = if let Some(item_id) = item {
+                let runs = self
+                    .store
+                    .research_transaction(|tx| store::runs(tx.conn(), Some(id)))?;
+                if runs
+                    .iter()
+                    .any(|r| matches!(r.state, RunState::Queued | RunState::Running))
+                {
+                    Some("ResearchBusy".to_owned())
+                } else if self.session_photos(id, item_id)?.is_empty() {
+                    Some("NoPhotos".to_owned())
+                } else {
+                    self.first_failing(id)?
+                        .filter(|p| p.blocks_creation())
+                        .map(|p| p.code().to_owned())
+                }
+            } else {
+                Some("NoItem".to_owned())
+            };
+            if let Some(reason) = reason {
+                answer.skipped.push(BatchSkip {
+                    session_id: id,
+                    reason,
+                });
+            } else {
+                self.run_again(id)?;
+                answer.queued.push(id);
+            }
+        }
+        Ok(answer)
     }
 
     fn session_changed(&self, session_id: i64) {
@@ -206,6 +255,56 @@ impl crate::writer::api::WriterApi for ResearchService {
         ResearchService::writer_request(self, session_id, origin)
     }
 
+    fn request_many(&self, session_ids: &[i64]) -> Result<BatchQueued> {
+        use crate::{domain::RunState, store, writer::run::Origin};
+        let mut answer = BatchQueued::default();
+        let mut seen = HashSet::new();
+        for &id in session_ids {
+            if !seen.insert(id) {
+                continue;
+            }
+            let item = match self.session_item(id) {
+                Ok(item) => item,
+                Err(Error::NotFound(_)) => None,
+                Err(err) => return Err(err),
+            };
+            let reason = if item.is_none() {
+                Some("NoItem".to_owned())
+            } else {
+                let latest = self
+                    .store
+                    .research_transaction(|tx| Ok(store::runs(tx.conn(), Some(id))?.pop()))?;
+                if !latest
+                    .is_some_and(|r| matches!(r.state, RunState::Finished | RunState::StoppedAtCap))
+                {
+                    Some("ResearchNotFinished".to_owned())
+                } else {
+                    None
+                }
+            };
+            if let Some(reason) = reason {
+                answer.skipped.push(BatchSkip {
+                    session_id: id,
+                    reason,
+                });
+            } else {
+                let requested = self.writer_request(id, Origin::WriteTexts)?;
+                if requested.queued {
+                    answer.queued.push(id);
+                } else {
+                    answer.skipped.push(BatchSkip {
+                        session_id: id,
+                        reason: requested
+                            .reason
+                            .map(|r| r.code)
+                            .unwrap_or_else(|| "NothingToWrite".into()),
+                    });
+                }
+            }
+        }
+        Ok(answer)
+    }
+
     fn answer(&self, finding_id: i64, answer: &str) -> Result<crate::writer::api::Requested> {
         ResearchService::writer_answer(self, finding_id, answer)
     }
@@ -233,6 +332,152 @@ impl crate::writer::api::WriterApi for ResearchService {
 
 /// ID2: the illustrator's surface, on the same service (master plan illustrator §4.3).
 impl crate::illustrator::api::IllustratorApi for ResearchService {
+    fn try_candidates(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<Vec<crate::illustrator::setup::TryCandidate>> {
+        ResearchService::try_candidates(self, view_id, set_id)
+    }
+    fn try_on(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        ids: &[i64],
+    ) -> Result<Vec<crate::illustrator::setup::TryResult>> {
+        ResearchService::try_on(self, view_id, set_id, ids)
+    }
+    fn assistant_status(&self) -> Result<crate::illustrator::setup::AssistantStatus> {
+        ResearchService::assistant_status(self)
+    }
+    fn setup_begin(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft> {
+        ResearchService::setup_begin(self, draft_id)
+    }
+    fn setup_finish(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft> {
+        ResearchService::setup_finish(self, draft_id)
+    }
+    fn setup_answer_begin(
+        &self,
+        draft_id: i64,
+        answer: crate::illustrator::setup::SetupUserAnswer,
+    ) -> Result<psm_core::domain::dimension_guide::LineDraft> {
+        ResearchService::setup_answer_begin(self, draft_id, answer)
+    }
+    fn setup_by_hand(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft> {
+        ResearchService::setup_by_hand(self, draft_id)
+    }
+    fn setup_fix_begin(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        dimension_id: i64,
+        illustration_id: i64,
+        at: psm_core::domain::dimension_guide::SetupEnd,
+    ) -> Result<psm_core::domain::dimension_guide::LineDraft> {
+        ResearchService::setup_fix_begin(self, view_id, set_id, dimension_id, illustration_id, at)
+    }
+    fn example_outline(
+        &self,
+        view_id: i64,
+    ) -> Result<Option<crate::illustrator::setup::ExampleOutline>> {
+        ResearchService::example_outline(self, view_id)
+    }
+    fn example_outline_for(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<Option<crate::illustrator::setup::ExampleOutline>> {
+        ResearchService::example_outline_for(self, view_id, container_id)
+    }
+    fn lines_on_example(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<Vec<crate::illustrator::setup::ExampleLine>> {
+        ResearchService::lines_on_example(self, view_id, set_id)
+    }
+    fn example_crossings(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<Vec<crate::illustrator::setup::Crossing>> {
+        ResearchService::example_crossings(self, view_id, set_id)
+    }
+    fn rule_for(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        draft: &crate::illustrator::setup::RuleDraft,
+    ) -> Result<psm_core::domain::dimension_guide::GuideLineSpec> {
+        ResearchService::rule_for(self, view_id, set_id, draft)
+    }
+    fn line_move(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        dimension_id: i64,
+        a: psm_core::domain::dimension_guide::SetupEnd,
+        b: psm_core::domain::dimension_guide::SetupEnd,
+    ) -> Result<psm_core::domain::dimension_guide::Confirmed> {
+        ResearchService::line_move(self, view_id, set_id, dimension_id, a, b)
+    }
+    fn example_path(&self, view_id: i64, container_id: i64) -> Result<Option<std::path::PathBuf>> {
+        ResearchService::example_path(self, view_id, container_id)
+    }
+    fn sample_values(
+        &self,
+        item_type: &str,
+    ) -> Result<std::collections::BTreeMap<String, serde_json::Value>> {
+        ResearchService::sample_values(self, item_type)
+    }
+    fn published_labels(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<(String, String)>> {
+        ResearchService::published_labels(self, view_id, set_id)
+    }
+    fn example_render(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        highlight: Option<i64>,
+    ) -> Result<std::path::PathBuf> {
+        ResearchService::example_render(self, view_id, set_id, highlight)
+    }
+    fn example_get(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<Option<psm_core::domain::dimension_guide::ViewExample>> {
+        ResearchService::example_get(self, view_id, container_id)
+    }
+    fn example_sources(
+        &self,
+        item_type: &str,
+        view_id: Option<i64>,
+        container_id: i64,
+    ) -> Result<Vec<crate::illustrator::setup::ExampleSourceOption>> {
+        ResearchService::example_sources(self, item_type, view_id, container_id)
+    }
+    fn example_begin(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<psm_core::domain::dimension_guide::ViewExample> {
+        ResearchService::example_begin(self, view_id, container_id)
+    }
+    fn example_finish(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<psm_core::domain::dimension_guide::ViewExample> {
+        ResearchService::example_finish(self, view_id, container_id)
+    }
+    fn example_use(
+        &self,
+        view_id: i64,
+        container_id: i64,
+        source: &crate::illustrator::setup::ExampleSourceOption,
+    ) -> Result<psm_core::domain::dimension_guide::ViewExample> {
+        ResearchService::example_use(self, view_id, container_id, source)
+    }
     fn list(&self, session_id: i64) -> Result<crate::illustrator::api::IllustrationsView> {
         self.illustrations_list(session_id)
     }
@@ -281,16 +526,35 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
         self.illustrator_examples()
     }
 
-    fn points_set(&self, id: i64, line_id: i64, a: (f64, f64), b: (f64, f64)) -> Result<()> {
-        self.illustration_points_set(id, line_id, a, b)
+    fn points_set(
+        &self,
+        id: i64,
+        line_id: i64,
+        part: Option<u32>,
+        a: (f64, f64),
+        b: (f64, f64),
+    ) -> Result<()> {
+        self.illustration_points_set(id, line_id, part, a, b)
     }
 
-    fn points_reset(&self, id: i64, line_id: i64) -> Result<()> {
-        self.illustration_points_reset(id, line_id)
+    fn points_reset(&self, id: i64, line_id: i64, part: Option<u32>) -> Result<()> {
+        self.illustration_points_reset(id, line_id, part)
+    }
+
+    fn not_on_piece(&self, id: i64, line_id: i64) -> Result<()> {
+        self.illustration_not_on_piece(id, line_id)
+    }
+
+    fn show_again(&self, id: i64, line_id: i64) -> Result<()> {
+        self.illustration_show_again(id, line_id)
     }
 
     fn send_back(&self, id: i64, note: &str) -> Result<()> {
         self.illustration_send_back(id, note)
+    }
+
+    fn tap_piece(&self, id: i64, x: f64, y: f64, note: Option<String>) -> Result<()> {
+        self.illustration_tap_piece(id, x, y, note.as_deref())
     }
 
     fn keep_as_guide(&self, id: i64, replace: bool) -> Result<crate::illustrator::api::KeepResult> {
@@ -307,6 +571,10 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
 
     fn noted(&self, session_id: i64) {
         self.illustrator_noted(session_id);
+    }
+
+    fn guide_saved(&self, item_type: &str) {
+        self.illustrator_guide_saved(item_type);
     }
 
     fn settings(&self) -> crate::illustrator::config::IllustratorSettings {

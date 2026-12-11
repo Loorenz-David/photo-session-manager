@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { conversationsSessionBadges, type ConversationSessionBadge } from '@/services/conversations';
-import { useConversationsChanged } from './useConversations';
+import { useMemo } from 'react';
+import type { ConversationSessionBadge } from '@/services/conversations';
+import { useWindowQuery } from '@/lib/query/client';
+import { reads } from '@/lib/query/reads';
 
 /** C2 (09B §6): a session's conversations badge: "N open", or amber "Pricing is waiting" when one is blocking. */
 export function SessionBadge({ badge }: { badge?: ConversationSessionBadge }) {
@@ -12,20 +13,11 @@ export function SessionBadge({ badge }: { badge?: ConversationSessionBadge }) {
   );
 }
 
-/** The badges of every session, by session id, re-read on `conversations_changed`. */
+/**
+ * The badges of every session, by session id. CR29 (KS4, QC3): kept in the window's client (`qk.conversationBadges`) and
+ * read again by the window's bridge on `conversations_changed`, mounted or not.
+ */
 export function useSessionBadges(): Map<number, ConversationSessionBadge> {
-  const [badges, setBadges] = useState<Map<number, ConversationSessionBadge>>(() => new Map());
-  const latest = useRef(0);
-  const load = useCallback(() => {
-    const mine = ++latest.current;
-    Promise.resolve()
-      .then(() => conversationsSessionBadges())
-      .then(next => {
-        if (mine === latest.current) setBadges(new Map(next.map(badge => [badge.session_id, badge])));
-      })
-      .catch(() => undefined);
-  }, []);
-  useEffect(load, [load]);
-  useConversationsChanged(load);
-  return badges;
+  const { data } = useWindowQuery(reads.conversationBadges());
+  return useMemo(() => new Map((data ?? []).map(badge => [badge.session_id, badge])), [data]);
 }

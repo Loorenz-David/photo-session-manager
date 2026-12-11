@@ -434,6 +434,7 @@ fn read_error(error: std::io::Error) -> HttpFailure {
 
 impl ResearchHttp for ReqwestResearchHttp {
     fn send(&self, request: &HttpRequest) -> Result<HttpReply, HttpFailure> {
+        psm_infra::sqlite::timing::slow_step("research_http");
         let url = url::Url::parse(&request.url).map_err(|e| HttpFailure {
             sent: false,
             kind: FailureKind::Connect,

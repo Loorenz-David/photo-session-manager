@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Progress } from '@/components/ui/progress';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { publishActivity, publishCancel, type PublishActivityDto } from '@/services/publish';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { reads } from '@/lib/query/reads';
+import { publishCancel } from '@/services/publish';
 
 /** `m:ss` (or `h:mm:ss`) of an elapsed time in milliseconds. */
 export function formatElapsed(ms: number): string {
@@ -17,19 +20,16 @@ const RETRY_TEXT: Record<string, string> = {
   retry_available: 'Stopped · press Retry to continue',
 };
 
-/** P64: what the publish is doing now, its elapsed time and last error; Cancel publish with a confirmation. */
+/**
+ * P64: what the publish is doing now, its elapsed time and last error; Cancel publish with a confirmation. CR30 (QC2,
+ * QC3): the session's `publishActivity` key, read again by the bridge at each `publish_progress` (one read in flight,
+ * one after) and every second while shown (the elapsed time moves without a message); a failed read keeps the last.
+ */
 export function PublishActivityPanel({ sessionId }: { sessionId: number }) {
-  const [activity, setActivity] = useState<PublishActivityDto | null>(null);
+  const activity = useWindowQuery({ ...reads.publishActivity(sessionId), refetchInterval: 1000 }).data ?? null;
   const [confirming, setConfirming] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const load = useCallback(async () => {
-    try { setActivity(await publishActivity(sessionId)); } catch { /* keep the last reading */ }
-  }, [sessionId]);
-  useEffect(() => {
-    void load();
-    const timer = window.setInterval(() => void load(), 1000);
-    return () => window.clearInterval(timer);
-  }, [load]);
+  const load = () => windowClient().invalidateQueries({ queryKey: qk.publishActivity(sessionId), exact: true, refetchType: 'active' });
   if (!activity) return <p className="text-muted-foreground">Reading the publish…</p>;
   const cancel = async () => {
     setCancelling(true);

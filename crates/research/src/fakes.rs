@@ -35,6 +35,7 @@ pub struct FakeCall {
     pub input: Json,
     pub language: String,
     pub model: String,
+    pub instructions: String,
     pub url: Option<String>,
 }
 
@@ -273,6 +274,7 @@ impl ModelProvider for FakeModel {
             input: request.input.clone(),
             language: request.language.clone(),
             model: request.model.clone(),
+            instructions: request.instructions.clone(),
             url: None,
         };
         let key = model_key(request.stage, &request.unit_key);
@@ -370,6 +372,7 @@ impl VisualSearchProvider for FakeVisualSearch {
             input: Json::Null,
             language: String::new(),
             model: String::new(),
+            instructions: String::new(),
             url: None,
         };
         let candidates = self.core.0.arrive(call, "")?.unwrap_or_default();
@@ -483,6 +486,7 @@ impl PageReader for FakePageReader {
             input: Json::Null,
             language: String::new(),
             model: String::new(),
+            instructions: String::new(),
             url: Some(url.to_owned()),
         };
         let page = self
@@ -574,6 +578,7 @@ impl FakeResearchHttp {
 
 impl crate::adapters::http::ResearchHttp for FakeResearchHttp {
     fn send(&self, request: &crate::adapters::http::HttpRequest) -> HttpScript {
+        psm_infra::sqlite::timing::slow_step("research_http");
         let mut state = self.state.lock().unwrap();
         state.log.push(request.clone());
         let found = state.rules.iter().position(|rule| {
@@ -674,12 +679,18 @@ impl ImageEditProvider for FakeImageEdit {
             port: "image",
             stage: Some(Stage::Style),
             unit_key: request.unit_key.clone(),
-            images: vec![(request.photo.sha256().into(), request.photo.long_edge())],
+            images: match &request.source {
+                crate::ports::EditSource::Photo(photo) => {
+                    vec![(photo.sha256().into(), photo.long_edge())]
+                }
+                crate::ports::EditSource::File(sha) => vec![(sha.clone(), 0)],
+            },
             listing_images: request.examples.clone(),
             drawings: Vec::new(),
             input: json!({ "prompt": request.prompt, "quality": request.quality }),
             language: String::new(),
             model: request.model.clone(),
+            instructions: request.prompt.clone(),
             url: None,
         };
         let script = self
@@ -692,8 +703,14 @@ impl ImageEditProvider for FakeImageEdit {
             png: script.png,
             usage: script.usage,
             exchange: Exchange {
-                request: json!({ "photo": { "image_sha256": request.photo.sha256() },
-                "examples": request.examples.iter().map(|s| json!({ "image_sha256": s })).collect::<Vec<_>>() }),
+                request: match &request.source {
+                    crate::ports::EditSource::Photo(photo) => {
+                        json!({ "photo": { "image_sha256": photo.sha256() },
+                        "examples": request.examples.iter().map(|s| json!({ "image_sha256": s })).collect::<Vec<_>>() })
+                    }
+                    crate::ports::EditSource::File(sha) => json!({ "file": { "image_sha256": sha },
+                        "examples": request.examples.iter().map(|s| json!({ "image_sha256": s })).collect::<Vec<_>>() }),
+                },
                 response: json!({ "image_sha256": sha }),
             },
         })

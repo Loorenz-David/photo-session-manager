@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { isTyping } from '@/lib/keyboard';
-import { illustrationUrl, type IllustrationCard } from '@/services/illustrations';
-import { PlacePoints } from './PlacePoints';
-import { DimensionActions, DimensionPill, ProgressDots, wordsOf, type DimensionHandlers } from './DimensionCard';
+import { illustrationTapPiece, illustrationUrl, type IllustrationCard, type Point } from '@/services/illustrations';
+import { PlacePoints, toNormalised } from './PlacePoints';
+import { CORRECTION_LIMIT } from './SendBackPopover';
+import { DimensionActions, DimensionPill, LeftOutLines, ProgressDots, wordsOf, type DimensionHandlers } from './DimensionCard';
 
 /** Where the large view mounts: over the photo stage (`Stage` renders the root), else over the window. */
 export const DIMENSION_STAGE_ROOT = 'dimension-stage-root';
@@ -23,19 +24,43 @@ type DimensionStageProps = {
   placing: boolean;
   onPlacing: (placing: boolean) => void;
   onClose: () => void;
+  /** IC4 (TP4): opened from Send back's "Tap the piece on the photo" — Photo in tap mode, with this note. */
+  tapRequest?: { note: string | null } | null;
 };
+
+/** The words of a refused tap: the day's limit as Send back says it, else the engine's message. */
+function refusal(cause: unknown): string {
+  const failure = cause as { code?: string; message?: string };
+  return failure.code === 'correction_limit' ? CORRECTION_LIMIT : cause instanceof Error ? cause.message : failure.message ?? String(cause);
+}
 
 /**
  * ID3 (08D §7.1, design page §1): one view's drawing large over the photo stage, on a light checkerboard. "Photo"
  * switches to the photo it was drawn from; the state's reason and "Drawn without style — …" sit under it; the
  * state's actions below, Approve the only dark button.
  */
-export function DimensionStage({ card, index, total, photoUrl, handlers, placing, onPlacing, onClose }: DimensionStageProps) {
-  const [showing, setShowing] = useState<'drawing' | 'photo'>('drawing');
+export function DimensionStage({ card, index, total, photoUrl, handlers, placing, onPlacing, onClose, tapRequest = null }: DimensionStageProps) {
+  const [showing, setShowing] = useState<'drawing' | 'photo'>(tapRequest ? 'photo' : 'drawing');
+  /** IC4 (TP4): tap mode on the photo, the point marked, and the note that goes with it. */
+  const [tapping, setTapping] = useState(tapRequest !== null);
+  const [tapped, setTapped] = useState<Point | null>(null);
+  const [tapNote, setTapNote] = useState<string | null>(tapRequest?.note ?? null);
+  const [tapBusy, setTapBusy] = useState(false);
+  const [tapError, setTapError] = useState<string | null>(null);
+  const photoImage = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    if (!tapRequest) return;
+    setShowing('photo');
+    setTapping(true);
+    setTapped(null);
+    setTapNote(tapRequest.note);
+    setTapError(null);
+  }, [tapRequest]);
   const root = useRef<HTMLElement>(null);
-  // Esc leaves Place points first, then the large view.
+  const stopTapping = () => { setTapping(false); setTapped(null); setTapError(null); };
+  // Esc leaves Place points or tap mode first, then the large view.
   const close = useRef(onClose);
-  close.current = placing ? () => onPlacing(false) : onClose;
+  close.current = placing ? () => onPlacing(false) : tapping ? stopTapping : onClose;
 
   useEffect(() => { root.current?.focus(); }, []);
   useEffect(() => {
@@ -57,13 +82,40 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
   const words = wordsOf(card);
   const drawn = card.webp_path !== null && card.state !== 'removed';
   const photo = showing === 'photo' && photoUrl !== null;
+  // TP2 / IS9: a drawing can be redrawn from a tapped piece where Send back can (not removed, not while drawing).
+  const tappable = card.illustration_id !== null && drawn && card.state !== 'drawing';
+  const atLimit = card.corrections_today >= card.max_corrections;
+  // TP3: the stored tap of the source photo, shown on Photo without tap mode.
+  const stored = card.piece_tap;
+  const storedTap: Point | null = stored && stored.x !== null && stored.y !== null ? { x: stored.x, y: stored.y } : null;
+  const marker = tapping ? tapped : storedTap;
+  const onPhotoClick = (event: ReactMouseEvent) => {
+    const image = photoImage.current;
+    if (!tapping || !image) return;
+    setTapped(toNormalised(event.clientX, event.clientY, image.getBoundingClientRect(), { width: image.naturalWidth, height: image.naturalHeight }));
+  };
+  const redrawFromPiece = async () => {
+    if (!tapped || card.illustration_id === null) return;
+    setTapBusy(true);
+    setTapError(null);
+    try {
+      await illustrationTapPiece(card.illustration_id, tapped.x, tapped.y, tapNote);
+      stopTapping();
+      setShowing('drawing');
+      handlers.reload();
+    } catch (cause) {
+      setTapError(refusal(cause));
+    } finally {
+      setTapBusy(false);
+    }
+  };
   return createPortal(
     <section ref={root} className="dimension-stage" role="dialog" aria-label={`${card.name} drawing`} tabIndex={-1} data-state={card.state}>
       <div className="stage-bar">
         <span className="stage-place"><strong>{card.name}</strong> · {index} of {total}</span>
         <DimensionPill card={card} />
         {!placing && <span className="dimension-switch" role="group" aria-label="Show">
-          <button type="button" aria-pressed={!photo} onClick={() => setShowing('drawing')}>Drawing</button>
+          <button type="button" aria-pressed={!photo} onClick={() => { stopTapping(); setShowing('drawing'); }}>Drawing</button>
           <button type="button" aria-pressed={photo} disabled={photoUrl === null} onClick={() => setShowing('photo')}>Photo</button>
         </span>}
         <button type="button" className="stage-icon-button" aria-label="Close" onClick={onClose}><X /></button>
@@ -71,18 +123,35 @@ export function DimensionStage({ card, index, total, photoUrl, handlers, placing
       {placing && card.illustration_id !== null
         ? <PlacePoints card={card} photoUrl={photoUrl} onCancel={() => onPlacing(false)} onDone={() => { onPlacing(false); handlers.reload(); }} />
         : <>
-      <div className={`dimension-stage-body${photo ? '' : ' checker'}`}>
+      <div className="dimension-stage-body">
         {photo
-          ? <img src={photoUrl} alt={`${card.name} photo`} />
+          ? <div className="tap-surface" data-tapping={tapping || undefined} onClick={onPhotoClick}>
+              <img ref={photoImage} src={photoUrl} alt={`${card.name} photo`} draggable={false} />
+              {marker && <span className="tap-marker" role="img" aria-label="The piece you tapped" style={{ left: `${marker.x * 100}%`, top: `${marker.y * 100}%` }} />}
+            </div>
           : drawn
-            ? <img src={illustrationUrl(card.webp_path!)} alt={`${card.name} drawing, large`} data-faded={card.state === 'out_of_date' || card.state === 'drawing' || undefined} />
+            ? <img className="checker" src={illustrationUrl(card.webp_path!)} alt={`${card.name} drawing, large`} data-faded={card.state === 'out_of_date' || card.state === 'drawing' || undefined} />
             : <p className="dimension-stage-empty">{card.state === 'removed' ? 'No drawing' : words}{card.state === 'drawing' && <ProgressDots />}</p>}
       </div>
       <div className="dimension-stage-notes">
         {words && (drawn || photo) && <p className="dimension-stage-reason" data-state={card.state}>{words}{card.state === 'drawing' && <ProgressDots />}</p>}
+        <LeftOutLines card={card} handlers={handlers} />
         {card.style_note && <p className="dimension-stage-style">{card.style_note}</p>}
+        {photo && tapping && <p className="dimension-stage-tap">{tapped ? 'Redraw from the piece you tapped.' : 'Tap the piece to draw on the photo.'}</p>}
+        {photo && tapping && atLimit && <p className="dimension-stage-tap-limit">{CORRECTION_LIMIT}</p>}
+        {tapError && <p role="alert">{tapError}</p>}
       </div>
-      <DimensionActions card={card} handlers={handlers} primary className="dimension-stage-actions" />
+      {photo && tapping
+        ? <div className="dimension-stage-actions">
+            <button type="button" disabled={tapBusy} onClick={stopTapping}>Cancel</button>
+            <button type="button" data-primary disabled={tapBusy || tapped === null || atLimit} onClick={() => void redrawFromPiece()}>Redraw from this piece</button>
+          </div>
+        : <>
+            {photo && tappable && <div className="dimension-stage-actions dimension-stage-tap-actions">
+              <button type="button" disabled={handlers.busy} onClick={() => { setTapping(true); setTapped(null); setTapNote(null); setTapError(null); }}>Tap the piece</button>
+            </div>}
+            <DimensionActions card={card} handlers={handlers} primary className="dimension-stage-actions" />
+          </>}
         </>}
     </section>,
     document.getElementById(DIMENSION_STAGE_ROOT) ?? document.body,

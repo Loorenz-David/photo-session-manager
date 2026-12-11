@@ -7,14 +7,14 @@ use std::collections::{BTreeSet, HashMap};
 
 use psm_core::{
     Error, Result,
-    domain::dimension_guide::DimensionGuide,
+    domain::{dimension_guide::DimensionGuide, session::PublishStep},
     ports::store::StoreTx,
     services::{dimension_guide::DimensionGuideService, template_placement::session_view_at},
 };
 use rusqlite::params;
 use serde_json::json;
 
-use super::{IllustratorJob, LOG, RunKind, SNAPSHOT_KEY};
+use super::{IllustratorJob, LOG, RunKind, SNAPSHOT_KEY, config::ExportShape};
 use crate::{
     domain::{RunState, RunTrigger},
     images::source,
@@ -27,8 +27,12 @@ use crate::{
 #[derive(Debug, Default)]
 pub struct IllustratorLive {
     pub noted: HashMap<i64, i64>,
+    pub guide_saved: BTreeSet<String>,
     pub quiet: HashMap<(i64, i64), i64>,
     pub scanned_once: bool,
+    pub shape_seen: Option<ExportShape>,
+    /// PD1 (f): the published sessions whose skip was logged in this service's life.
+    pub skipped_published: BTreeSet<i64>,
 }
 
 /// The job of a queued or running `illustrate` run, from its settings snapshot (queued: the job
@@ -63,6 +67,13 @@ impl ResearchService {
         }
     }
 
+    /// A saved guide notes all sessions of its item type on the next turn (LN2).
+    pub fn illustrator_guide_saved(&self, item_type: &str) {
+        if let Ok(mut state) = self.state.lock() {
+            state.illustrator.guide_saved.insert(item_type.to_owned());
+        }
+    }
+
     /// Each container of the session's template → the photo placed in it now (DI5.2: the
     /// template view's `slot` = the container's `final_no`), or `None`.
     pub(crate) fn container_sources(&self, session_id: i64) -> Result<HashMap<i64, Option<i64>>> {
@@ -90,15 +101,29 @@ impl ResearchService {
         item_id: i64,
         job: IllustratorJob,
     ) -> Result<Option<i64>> {
+        self.queue_illustrate_with(session_id, item_id, job, |_| Ok(()))
+    }
+
+    /// `queue_illustrate` with `also` written in the same transaction, whether or not the run
+    /// is queued (IC4 TP2: the tap is stored with its run).
+    pub(crate) fn queue_illustrate_with(
+        &self,
+        session_id: i64,
+        item_id: i64,
+        job: IllustratorJob,
+        also: impl FnOnce(&rusqlite::Connection) -> Result<()>,
+    ) -> Result<Option<i64>> {
         let now = self.clock.now_ms();
         let snapshot = json!({ SNAPSHOT_KEY: job }).to_string();
         let id = self.store.research_transaction(|tx| {
             let conn = tx.conn();
-            let busy = store::illustrate_runs(conn, None)?.into_iter().any(|r| {
-                r.item_id == item_id
-                    && matches!(r.state, RunState::Queued | RunState::Running)
-                    && job_of(&r).is_some_and(|j| j.photo_id == job.photo_id)
-            });
+            also(conn)?;
+            let busy = store::illustrate_runs_of_item(conn, item_id)?
+                .into_iter()
+                .any(|r| {
+                    matches!(r.state, RunState::Queued | RunState::Running)
+                        && job_of(&r).is_some_and(|j| j.photo_id == job.photo_id)
+                });
             if busy {
                 return Ok(None);
             }
@@ -146,19 +171,40 @@ impl ResearchService {
     /// sessions with a quiet timer, and on the first turn every session.
     pub fn illustrator_scan(&self) -> Result<()> {
         let now = self.clock.now_ms();
-        let (noted, timers, first) = {
+        let shape = self.illustrator_settings().export.shape;
+        let (noted, saved_types, timers, first) = {
             let mut state = self
                 .state
                 .lock()
                 .map_err(|e| Error::InvalidData(e.to_string()))?;
             let live = &mut state.illustrator;
-            let first = !live.scanned_once;
+            let first = !live.scanned_once || live.shape_seen != Some(shape);
+            if let Some(old) = live.shape_seen
+                && old != shape
+            {
+                tracing::info!(target: LOG, "illustrator.shape_changed shape={}", shape.as_str());
+            }
+            live.shape_seen = Some(shape);
             live.scanned_once = true;
             let noted = std::mem::take(&mut live.noted);
+            let saved_types = std::mem::take(&mut live.guide_saved);
             let timers: BTreeSet<i64> = live.quiet.keys().map(|(s, _)| *s).collect();
-            (noted, timers, first)
+            (noted, saved_types, timers, first)
         };
         let mut sessions: BTreeSet<i64> = noted.keys().copied().chain(timers).collect();
+        for item_type in saved_types {
+            let ids: Vec<i64> = self.store.research_transaction(|tx| {
+                let mut stmt = tx.conn().prepare(
+                    "SELECT s.id FROM sessions s JOIN items i ON i.id=s.item_id WHERE i.item_type=?1 ORDER BY s.id"
+                ).map_err(store::db)?;
+                stmt.query_map(params![item_type], |r| r.get(0))
+                    .map_err(store::db)?
+                    .collect::<rusqlite::Result<Vec<i64>>>()
+                    .map_err(store::db)
+            })?;
+            tracing::info!(target: LOG, "illustrator.guide_saved item_type={item_type:?} sessions={}", ids.len());
+            sessions.extend(ids);
+        }
         if first {
             let all: Vec<i64> = self.store.research_transaction(|tx| {
                 let mut stmt = tx
@@ -204,31 +250,65 @@ impl ResearchService {
         Ok(Some((item_id, guide)))
     }
 
+    /// PD1 (a): whether the session is published (its last publish confirmed, whatever changed
+    /// since): the automatic trigger never starts a run for it.
+    pub(crate) fn session_published(&self, session_id: i64) -> Result<bool> {
+        self.store
+            .research_transaction(|tx| Ok(tx.session(session_id)?.published_at.is_some()))
+    }
+
+    pub(crate) fn publish_under_way(&self, session_id: i64) -> Result<bool> {
+        self.store.research_transaction(|tx| {
+            Ok(tx.latest_publish(session_id)?.is_some_and(|p| {
+                matches!(
+                    p.step,
+                    PublishStep::Held
+                        | PublishStep::Prepare
+                        | PublishStep::Upload
+                        | PublishStep::Update
+                        | PublishStep::Describe
+                )
+            }))
+        })
+    }
+
     fn scan_session(&self, session_id: i64, noted_at: i64, now: i64) -> Result<()> {
         let Some((item_id, guide)) = self.session_guide(session_id)? else {
             self.clear_timers(session_id, &[])?;
             return Ok(());
         };
+        // PD1 (a): read once per scan; only a person's action starts a run for it.
+        let published = self.session_published(session_id)?;
+        let settings = self.illustrator_settings();
         let sources = self.container_sources(session_id)?;
         // DI5.6, GS.7, DI5.7: the source change and the line and value redraws need no call.
         let out_of_date = self.mark_out_of_date(session_id, &guide, &sources)?;
-        let lines = self.redraw_lines(session_id, item_id, &guide)?;
-        let redrawn = self.redraw_values(session_id, &guide)?;
-        if out_of_date || lines || redrawn {
+        let (lines, withheld) = self.redraw_lines(
+            session_id,
+            item_id,
+            &guide,
+            settings.auto && !published,
+            published,
+        )?;
+        let (redrawn, withheld_values) =
+            self.redraw_values(session_id, item_id, &guide, settings.auto && !published)?;
+        let reshaped = if !published && !self.publish_under_way(session_id)? {
+            self.redraw_shape(session_id, &guide, settings.export.shape)?
+        } else {
+            false
+        };
+        let withheld = withheld || withheld_values;
+        if out_of_date || lines || redrawn || reshaped {
             self.events
                 .emit(psm_core::events::AppEvent::IllustrationsChanged { session_id });
         }
-        let settings = self.illustrator_settings();
         let candidates = self.store.research_transaction(|tx| {
             let conn = tx.conn();
             let rows = store::illustrations(conn, session_id)?;
             // Every `illustrate` run of the item, in any state (review r1 R1-1): a photo that
             // already had one — open, finished, failed or cancelled — is never queued again by
             // the trigger; only Draw, Redraw or Send back queue it.
-            let item_runs: Vec<RunRow> = store::illustrate_runs(conn, None)?
-                .into_iter()
-                .filter(|r| r.item_id == item_id)
-                .collect();
+            let item_runs: Vec<RunRow> = store::illustrate_runs_of_item(conn, item_id)?;
             let mut out: Vec<i64> = Vec::new();
             for view in &guide.views {
                 let Some(container) = view.container_id else {
@@ -261,10 +341,31 @@ impl ResearchService {
             }
             Ok(out)
         })?;
-        self.clear_timers(session_id, &candidates)?;
         if !settings.auto {
+            self.clear_timers(session_id, &candidates)?;
             return Ok(());
         }
+        if published {
+            // PD1 (b): nothing queued and no timer kept; PD1 (f): logged once per service life.
+            self.clear_timers(session_id, &[])?;
+            if !candidates.is_empty() || withheld {
+                let first = self
+                    .state
+                    .lock()
+                    .map_err(|e| Error::InvalidData(e.to_string()))?
+                    .illustrator
+                    .skipped_published
+                    .insert(session_id);
+                if first {
+                    tracing::info!(
+                        target: LOG,
+                        "illustrator.skipped session={session_id} reason=published"
+                    );
+                }
+            }
+            return Ok(());
+        }
+        self.clear_timers(session_id, &candidates)?;
         let quiet_ms = i64::from(settings.quiet_seconds).saturating_mul(1_000);
         for photo in candidates {
             let since = {

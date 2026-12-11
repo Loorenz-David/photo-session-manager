@@ -25,6 +25,11 @@ pub struct SessionDto {
     pub condition_count: i64,
 }
 
+/// PD2 (CR33): the `session_changes` kind of a drawing a run delivered on a published session.
+pub const SESSION_CHANGE_DRAWING: &str = "drawing";
+/// PD2 (CR33): the `session_changes` kind of a drawing redrawn without a call on a published session.
+pub const SESSION_CHANGE_DRAWING_REDRAWN: &str = "drawing_redrawn";
+
 /// Owner correction A10 (2026-11-18): what changed in a published session since it was
 /// published, so it never reopens without a reason on screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -33,6 +38,10 @@ pub struct PublishedChanges {
     pub new_photos: i64,
     /// Photos of the session whose adjustments changed in Capture One after the publish.
     pub editor_edits: i64,
+    /// PD3: dimension drawings a run delivered since the publish (kind `drawing`).
+    pub new_drawings: i64,
+    /// PD3: a dimension drawing was redrawn without a call since the publish (kind `drawing_redrawn`).
+    pub drawings_redrawn: bool,
     /// Something was changed in the app (review, move, crop by hand, template action, undo).
     pub app_edits: bool,
     /// Changed before this version recorded reasons: the reason is not known.

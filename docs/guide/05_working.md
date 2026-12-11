@@ -74,8 +74,28 @@ Log file: `~/Library/Application Support/com.loorenz.sessionmanager/logs/psm.<yy
 (or `<PSM_DATA_DIR>/logs/`). Secrets are redacted. Useful greps:
 | Line | Meaning |
 |---|---|
+| `store.slow at=<file>:<line> scope=<label> thread=<name> wait_ms=<n> work_ms=<n>` (`psm::store`) | A store connection acquisition waited or held the one connection for at least 50 ms. `at` names its caller. With `scope=job_claim` (CR32 DB5): a job worker's claim of its next job **worked** 5 ms or more (`timing::scope_slow`; its wait keeps 50 ms) — the jobs table has grown or lost its index (`cr32_query_plans`). |
+| `db.size jobs=<n> photos=<n>` (`psm::store`, CR32 DB4) | The housekeeping pass's start (first after `kept.ready`, then daily): the rows of the jobs and photos tables before the clearing. |
+| `db.cleared jobs=<n> capture_events=<n> ms=<n>` (`psm::store`, CR32 DB4) | What the pass removed (finished/failed jobs and hook-log rows older than two weeks, minus the kept ones) and how long the clearing took, in batches of 500 rows. |
+| `db.housekeeping_failed error=<text>` (`psm::store`, warn) | A step of the pass failed (or its thread did not start); the next pass is a day later. |
+| `store.held_across step=<kind> scope=<label> thread=<name>` (`psm::store`) | A slow provider call began while this thread held the store connection. The `step` names Capture One, camera, shop, Pricing or research; this site needs a transaction split. |
+| `view.read kind=<kind> id=<id> from=store\|kept ms=<n> wait_ms=<n> work_ms=<n> locks=<n>` (`psm::views`) | A read feeding a screen ended, including failed reads. `locks` counts connection acquisitions made by that read on its thread. `from=kept` means no store read. |
+| `screen.shown screen=<screen> id=<id> ms=<n> from=read\|kept` (`psm::screens`) | A Mac or phone screen first showed its data. `from=kept` means its first data was remembered. The phone measurement ends at the route response. |
+| `kept.ready sessions=<n> ms=<n>` (`psm::views`, CR28 KV2) | The kept views of every unpublished session (and the phone's first Sessions page) were built after start-up (or after a settings save rebuilt the App), `n` sessions in `ms`. Before it, reads are built from the store as before. **A screen is slow:** read its `screen.shown` (`from=kept` or `read`, `ms`), then the `view.read` lines just before it (`from=kept … locks=0` = no store; `from=store` with high `wait_ms` = it queued for the connection), then the `store.slow` / `store.held_across` lines around it (who held the connection, where, for how long). |
 | `action.done kind=session_open\|session_leave\|session_finish\|session_start\|session_field_set subject=sessions request=<id>\|- ms=<n> outcome=ok\|refused:<code>[ repeat=true] by=mac\|phone` (`psm::instant`, CR23 SX7) | one session action ended, from the Mac (`by=mac`, `request=-`) or the phone (`by=phone`, its `X-PSM-Request` id; the phone's routes `GET /sessions`, `/sessions/search`, `/sessions/{id}/cover`, `POST /sessions/{id}/open`, `/session/leave`, `/session/finish`; CR24: `POST /sessions/start` → `session_start`, `POST /sessions/{id}/fields/{key}` → `session_field_set`, and the reads `GET /items/search`, `/items/search/shop`, `/items/new`, `/sessions/{id}/fields`). **The phone switched a session and the Mac did not follow:** find this line with `by=phone`. **A start from the phone made no item:** its `session_start` line ends `outcome=refused:sku_collision` (the SKU was taken meanwhile) or `refused:remote_item` |
 | `action.done kind=<command> subject=session:<id> request=<id>\|- ms=<n> outcome=ok\|refused:<code>[ repeat=true]` (`psm::instant`, CR21 IA9) | one Mac instant command ended (`photos_classify`, `photos_delete`, `history_undo`, `history_redo`, `session_arrange_next`): `ms` is its time in the background from the command's start; `repeat=true` = a remembered id answered again without acting. **An action felt slow:** find its `action.done` line and read `ms` |
+| `illustrator.shape_changed shape=<shape>` | the Exported shape setting changed; unpublished drawings are recomposed now, each with an `illustrator.redrawn … reason=shape calls=0` line |
+| `illustrator.reshape_skipped illustration=<id> error=<e>` | a drawing could not be recomposed in the new shape, usually because its drawing file is missing; Redraw on its card draws it again |
+| `guide.lines_switched sums=<n> views=<v>` (`psm::guide`, CR36 LA6) | once, at the first start of this version: parts totals became sum lines (`n` sum lines added, on `v` views); no line when there was nothing to switch |
+| `view_setup.example view=<id> shot=<container> source=<style\|reference\|piece> state=<ready\|failed> calls=<n>` (VA3a) | a view's example drawing ended: made by the style and check calls (`source=style`, `calls` 2, or 1 when the style call failed) or reused free from the kept reference or a piece (`calls=0`). A refusal before any call (no key, day limit) writes `failed` with no line. |
+| `view_setup.asked draft=<id> state=<proposed\|question\|unplaced> calls=<0\|1>` (VA4a; `calls` VA4b) | one setup turn ended; `calls=1` when its call was sent, `calls=0` when the turn ended before any call (no ready example drawing); a refusal at the start of a turn (no key, day limit, offline) has no line |
+| `view_setup.confirmed view=<id> line=<id> rule=<rule> proposed=<bool> changed=<bool>` (VA4a) | a draft was accepted into the guide; `proposed` says the assistant last proposed it, `changed` says the confirmed measurement, sum, kind, placement or ends differed from that proposal (M-VA1) |
+| `illustrator.example lines=<n> found=<k> illustration=<id>` (VA5a, M-VA2) | the example call for this piece ended; `found` counts lines whose returned ends were accepted on its outline |
+| `view_setup.tried view=<id> drawings=<n> calls=<n>` (VA5a) | Try on completed for the selected piece drawings; `calls` counts example calls, and rule-only placement costs nothing |
+| `illustrator.redrawn illustration=<id> reason=layout calls=0` (CR36 LA6) | a drawing of an unpublished session recomposed once in the new line layout (extension lines outside the piece, gap lines Across, sum lines), no AI call, approval kept; published sessions keep theirs |
+| `illustrator.redrawn illustration=<id> reason=not_on_piece calls=0` / `reason=shown calls=0` (CR37 NV4) | Not on this piece left a line out of one piece's drawing, or Show it again put it back; recomposed with no AI call |
+| `illustrator.skipped session=<id> reason=published` (`psm::illustrator`, E16, CR33 PD1) | a published session had a view ready and never drawn (or a changed line needing the model), and the app did not draw it on its own; press Draw or Redraw on the card to draw it. Once per session per app run (again after a settings save rebuilds the service) |
+| `illustrator.listed session=<id> cards=<n> ms=<integer>` (`psm::illustrator`, IC4 DS4) | one read of a session's drawings (`illustrations_list`) and how long it took. **The drawings appear late:** find the session's lines and read `ms` (measured on fixtures: about 1 ms). The cut-out's choice is in the run's trace, step "Cut out the piece: kept the object inside the framing \| nearest the photo's centre \| you tapped (<n> seen)" or "…: no object inside the framing (<n> seen)"; the log line `illustrator.stage run=<id> stage=cutout outcome=ok\|failed` is unchanged |
 | `app.quit clean=<true\|false> ms=<n> left=<names\|->` (`psm::app`, CR18 QT2) | the app quit: whether every stop (`phone`, `camera`) finished within 4 s, how long it took, and which were still running (the process ended anyway). No line at all means the quit did not reach the exit hook (a crash or a force quit) |
 | `app.quit forced after_ms=<n>` (`psm::app`, CR18 QT2) | the hard bound (6 s) ended the process while something was still running; the line is flushed before the end |
 | `app.quit terminate signal` (`psm::app`, CR18 QT4) | a terminate signal (the installer's polite ask) started the quit, as ⌘Q would |
@@ -221,10 +241,60 @@ A new action the photographer makes follows the standard by default:
    leaves with what the prediction now refuses, and the subject is read again where the stored view may have moved.
 6. **A vitest with a never-resolving command**: the result shows at once, the call is made once with a request id,
    and a refusal puts the stored state back.
+7. **Reads and actions meet in the window's one client (CR29 KS2, QC5).** A screen reads its data with
+   `useWindowQuery` and a key of `lib/query/keys.ts` (`qk`), never its own cache; a change message refreshes that key
+   through `lib/query/bridge.ts` only. An action never writes the client from the UI: the lane's fold publishes the
+   shown result with `publishShown('<lane>', value)`, a part beside it reads it with `useShown('<lane>')`, and a
+   decision's answer lays itself over the kept read (`keepNewer` for a revisioned view). The template editor (CR30,
+   `TemplatesSection.tsx`, lane `template:<id>`) publishes `fold(stored template, pending)` to
+   `qk.shown('template:<id>')` whenever either changes; a part that shows the template being edited reads
+   `useShown('template:<id>')` (an "Add without a photo" shows the new container there before its answer).
+
+**A screen reads through `lib/query`; `cr30_read_guard` refuses any other read (CR30, QC8).** A screen (any file of
+`apps/desktop/src` outside `lib/query/`, `services/`, `phone/`, `test/`, `__tests__/`) reads the app's data only through
+`lib/query` (`useWindowQuery(reads.x(…))`, `keptOrRead`, `freshRead`); it never imports a READ function of `services/`
+(named, aliased, through `import * as`, or an `import()`) nor `commands` from `services/bindings`. A new read is a key
+in `keys.ts`, its options in `reads.ts`, and its service function filed READ in `readGuard.ts`'s `CLASSES`; a new
+service export of any kind is filed in exactly one class (READ, ON_DEMAND, ACTION, HELPER, EVENT) or the guard fails.
+A real exception is an `ALLOW` entry `(file, name, reason)`; an entry with no reason, or whose import is gone, fails too.
+Check: `npx vitest run src/lib/query/__tests__/cr30_read_guard.test.ts`.
 **Never instant (IA10):** publishing and its steps; export; research runs and their progress; the camera's capture
 (the phone keeps `taking` until the exposure; the Mac's "Take photo"); Capture One's own work (session switch, tags,
 renders, masters); the shop's reads and writes (SH1's read before the properties step); AI calls; deleting a session;
 Settings saves other than the template editor. They keep showing their real progress.
+
+### How to add a capability on the fast system (E14; CR28–CR31; rules: `03_rules_and_principles.md` §Fast data)
+A new screen, panel or piece of data uses the same system; do not build a cache, a poll or a store of its own.
+1. **Rust — the read.** A command (`apps/desktop/src-tauri/src/commands/`, thin, `spawn_blocking`) over a service in
+   `psm_integrations` / `psm_core`. Build the answer under **one** connection use (a store transaction, OW1); never call
+   Capture One, the camera, the shop, the network or an AI while holding it (OW4). Log it through `views.rs`
+   (`view.read kind=<new kind>`) if a screen opens on it.
+   **Index the read** (CR32 DB1): its statement must pass the plan check (`cargo test -p psm-testkit --test suite --
+   --nocapture cr32_query_plans::`); a missing index goes in the next numbered migration (023's successor) when a
+   numbered migration made the table, else in the ensure step that makes it (named `<table>_<column>`); the check names
+   the statement that reads a whole growing table.
+2. **Rust — the change.** Whatever changes the data emits an `AppEvent` (or raises the session's revision, IA4) that
+   `TauriEvents` forwards; per-session data the screens open on joins the kept views (`kept.rs`, marked stale by the
+   hub; KV), so the Mac and the phone answer from memory.
+3. **Bindings:** `cargo test -p psm-desktop export_bindings`; the service function in `apps/desktop/src/services/<area>.ts`.
+4. **Client — key and read:** a builder in `lib/query/keys.ts` (`qk.<name>(…)`), its query options in `lib/query/reads.ts`
+   (`reads.<name>(…)`: a revisioned view uses `revisioned`), and the service function filed `READ` in
+   `lib/query/readGuard.ts` `CLASSES` (every new service export gets exactly one class).
+5. **Client — the change:** one entry in `lib/query/bridge.ts` mapping the message to the keys it refreshes
+   (`setQueryData` when the message carries the data, else invalidate). If the Mac cannot announce it, say so in
+   `bridge.ts` and read again when the screen opens.
+6. **The screen:** `const { data } = useWindowQuery(reads.<name>(…))` — shows the kept answer at once and refreshes
+   in the background; `keptOrRead` / `freshRead` outside React; `prefetchSession`-style prefetch where the next screen is
+   likely. First visit: show what you have in place ("Loading …"), never an empty dialog.
+7. **Writes:** a photographer action goes through its lane and the instant layer (§How to make an action instant),
+   publishing its shown result with `publishShown`; a save's answer goes in with `writeAnswer(key, answer)` or
+   `writeChanged(key)`.
+8. **The screen's time:** report `screen.shown` (command `screen_shown`) when its data shows.
+9. **Tests (vitest):** each test gets a fresh client (`resetWindowClient()` through the shared setup); assert the kept
+   answer shows before a new read, and that the change message updates a screen not on view. Run
+   `npx vitest run src/lib/query/__tests__/cr30_read_guard.test.ts`.
+On the phone: the same steps with `phone/query.ts` (its keys, its reads, its guard list `PHONE_CLASSES`) and the phone's
+change channel; never keep what must be fresh per request (a new item's SKU).
 
 ### How to read a freeze (CR12 DF4)
 Every hop reports, per 10-s window, its longest gap between two frames and how many gaps were ≥ 400 ms. A gap counts in

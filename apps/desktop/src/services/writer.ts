@@ -37,6 +37,9 @@ export async function writerStatus(sessionId: number): Promise<WriterStatus> {
 export async function writerRequest(sessionId: number, origin: WriterOrigin): Promise<Requested> {
   return unwrap(await commands.writerRequest(sessionId, origin));
 }
+export async function writerRequestMany(sessionIds: number[]): Promise<import('./research').BatchQueued> {
+  return unwrap(await commands.writerRequestMany(sessionIds));
+}
 /** W3: answers an open writer question or finding; the texts are written again. */
 export async function writerFindingAnswer(findingId: number, answer: string): Promise<Requested> {
   return unwrap(await commands.writerFindingAnswer(findingId, answer));

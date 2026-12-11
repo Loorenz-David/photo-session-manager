@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
-import { getAppPaths, getHealth } from '../../services/health';
 import { ActionButton } from '@/components/ui/action-button';
 import { SkeletonRows } from '@/components/pending/SkeletonRows';
 import { Skeleton } from '@/components/ui/skeleton';
-import { usePageData } from '@/lib/pending';
+import { qk, reads, useWindowQuery, writeChanged } from '@/lib/query';
 import { PageHeader } from '@/features/shell/PageHeader';
 import { ConversationsButton } from '@/features/conversations/ConversationsButton';
-import { cameraFilesNotReceivedDismiss, cameraTakeBack, cameraTakeBackAvailability } from '@/services/camera';
+import { cameraFilesNotReceivedDismiss, cameraTakeBack } from '@/services/camera';
 import { HelperLog } from './HelperLog';
 import { toast } from 'sonner';
-import { takeBackError } from '@/features/shell/CameraCard';
+import { takeBackError, useTakeBackBlocked } from '@/features/shell/CameraCard';
 
 const names: Record<string, string> = {
   data_dir: 'Data directory', hooks_compiled: 'Capture One hooks', nudge_listening: 'Event listener',
@@ -30,21 +29,18 @@ const names: Record<string, string> = {
 };
 
 export function HealthPage() {
-  const { data, loading, error, reload } = usePageData(() => Promise.all([getHealth(), getAppPaths()]));
-  const health = data?.[0];
-  const paths = data?.[1];
+  // CR30 (QC2, KS2): Health shows its kept answer at once and reads again at each open; the paths are kept.
+  const report = useWindowQuery(reads.health());
+  const health = report.data;
+  const paths = useWindowQuery(reads.appPaths()).data;
+  const loading = report.isPending;
+  const error = report.error;
+  const reload = () => writeChanged(qk.health());
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
-  const [takeBackBlocked, setTakeBackBlocked] = useState<string | null>('Checking…');
-  useEffect(() => { if (health) setCheckedAt(new Date().toLocaleTimeString()); }, [health]);
+  useEffect(() => { if (report.dataUpdatedAt) setCheckedAt(new Date(report.dataUpdatedAt).toLocaleTimeString()); }, [report.dataUpdatedAt]);
   const hasHeldCamera = health?.items.some(item => item.code === 'camera_held') ?? false;
-  useEffect(() => {
-    if (!hasHeldCamera) return;
-    let active = true;
-    const check = () => { void cameraTakeBackAvailability().then(reason => { if (active) setTakeBackBlocked(reason); }).catch(() => { if (active) setTakeBackBlocked('Could not check the camera'); }); };
-    check();
-    const interval = setInterval(check, 1000);
-    return () => { active = false; clearInterval(interval); };
-  }, [hasHeldCamera]);
+  // CR30 (QC2): the take-back key, shared with the header's camera card.
+  const takeBackBlocked = useTakeBackBlocked(hasHeldCamera);
   const refresh = async () => { await reload(); };
   const takeBack = async () => { try { const result = await cameraTakeBack(); toast.success(result.camera_held ? 'Camera back on the cable' : 'Capture One reopened; the camera is still held'); await reload(); } catch (e) { toast.error(takeBackError(e)); } };
 

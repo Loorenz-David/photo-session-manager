@@ -95,6 +95,15 @@ pub fn delete_illustration_rows(conn: &Connection, sessions: &[i64]) -> Result<V
         )
         .map_err(db)?;
     }
+    // IC4 (KG.3 amended, TP1): the photographer's taps on the sessions' photos go with them.
+    if table_exists(conn, "illustration_taps")? {
+        conn.execute(
+            "DELETE FROM illustration_taps WHERE photo_id IN (SELECT id FROM photos WHERE \
+             session_id IN (SELECT value FROM json_each(?1)))",
+            [&sessions],
+        )
+        .map_err(db)?;
+    }
     for table in ["illustrations", "illustration_drawings"] {
         conn.execute(
             &format!("DELETE FROM {table} WHERE session_id IN (SELECT value FROM json_each(?1))"),
@@ -197,21 +206,15 @@ pub fn delete_session_rows(tx: &Transaction<'_>, session_id: i64) -> Result<Dele
     // research runs, and any job whose payload names one of its photos.
     let session_target = format!("session:{session_id}");
     tx.execute(
-        "DELETE FROM jobs WHERE target IN (SELECT value FROM json_each(?1)) \
-         OR target=?2 \
-         OR (kind='publish_step' AND target IN (SELECT CAST(value AS TEXT) FROM json_each(?3))) \
-         OR (kind='research' AND target IN (SELECT CAST(value AS TEXT) FROM json_each(?4))) \
-         OR (CASE WHEN json_valid(payload) THEN json_extract(payload,'$.photo_id') END) \
-            IN (SELECT value FROM json_each(?5))",
-        params![
-            raws_json,
-            session_target,
-            publish_json,
-            runs_json,
-            photos_json
-        ],
+        "DELETE FROM jobs WHERE target IN (SELECT value FROM json_each(?1))",
+        [&raws_json],
     )
     .map_err(db)?;
+    tx.execute("DELETE FROM jobs WHERE target=?1", [&session_target])
+        .map_err(db)?;
+    tx.execute("DELETE FROM jobs WHERE kind='publish_step' AND target IN (SELECT CAST(value AS TEXT) FROM json_each(?1))", [&publish_json]).map_err(db)?;
+    tx.execute("DELETE FROM jobs WHERE kind='research' AND target IN (SELECT CAST(value AS TEXT) FROM json_each(?1))", [&runs_json]).map_err(db)?;
+    tx.execute("DELETE FROM jobs WHERE (CASE WHEN json_valid(payload) THEN json_extract(payload,'$.photo_id') END) IN (SELECT value FROM json_each(?1))", [&photos_json]).map_err(db)?;
 
     if research
         && table_exists(tx, "research_call_costs")?

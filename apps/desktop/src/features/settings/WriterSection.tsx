@@ -5,11 +5,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { ChoiceSelect } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { listDefinitions, type Definition } from '@/services/attributes';
+import type { Definition } from '@/services/attributes';
 import type { ResearchSettings } from '@/services/settings';
-import { writerSettingsExport, writerSettingsGet, writerSettingsImport, writerSettingsSave, type WriterSettings } from '@/services/writer';
+import { writerSettingsExport, writerSettingsImport, writerSettingsSave, type WriterSettings } from '@/services/writer';
 import { WriterExamples } from './WriterExamples';
 import { WriterInstruction } from './WriterInstruction';
+import { freshRead, keptOrRead, reads } from '@/lib/query';
 
 /** The research model provider when none is chosen (`psm_research::config::DEFAULT_MODEL_PROVIDER`). */
 const DEFAULT_MODEL_PROVIDER = 'openai';
@@ -69,12 +70,14 @@ export function WriterSection({ research, active }: { research: ResearchSettings
   useEffect(() => {
     if (!opened) return;
     let alive = true;
-    writerSettingsGet().then(loaded => {
+    // CR30: the writer's settings through the window's client, fresh at each open (a reset or an import changes them);
+    // the definitions are the window's kept answer (QC2, shared with Details and Research).
+    freshRead(reads.writerSettings()).then(loaded => {
       if (!alive) return;
       setSettings(loaded);
       setBanned(loaded.banned_extra.join('\n'));
     }).catch(failure => { if (alive) setError(message(failure)); });
-    listDefinitions().then(fields => { if (alive) setDefinitions(fields); }).catch(() => undefined);
+    keptOrRead(reads.definitions()).then(fields => { if (alive) setDefinitions(fields); }).catch(() => undefined);
     return () => { alive = false; };
   }, [opened]);
 

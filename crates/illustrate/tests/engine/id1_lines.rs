@@ -16,9 +16,15 @@ fn spec(id: &str, rule: Rule, side: Side) -> LineSpec {
         id: id.into(),
         rule,
         side,
+        beside: false,
+        moved: false,
         row: 0,
         direction: Direction::Straight,
         flip: false,
+        placement: psm_illustrate::lines::LinePlacement::Outside,
+        across_height: 0.5,
+        distance: 0.0,
+        number_side: None,
     }
 }
 fn ends(p: Placement) -> Ends {

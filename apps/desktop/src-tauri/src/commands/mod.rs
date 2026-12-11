@@ -18,4 +18,5 @@ pub mod search;
 pub mod sessions;
 pub mod settings;
 pub mod templates;
+pub mod view_setup;
 pub mod writer;

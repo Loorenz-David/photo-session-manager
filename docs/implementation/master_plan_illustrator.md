@@ -42,7 +42,11 @@ from `origin/main` 9f27a4a1):**
 | `IC2_guide_sets` | the guide's set differences (GS): storage, effective guide, set edits, cascades; the session's guide from the template's set in use; set shots as sources; redraws when the set changes; publishing in the effective order; Settings → Dimensions with a set switcher, marks and a shot picker by picture | 3 | 12 | 42 | default | high | IC1 | a Sideboards set with its own side shot and an extra dimension is drawn for wide sideboards |
 | `IC3_simple_colours` | the simpler house palette (two fills, no metal grey) and style text v4 (HL.5); saved settings with an earlier shipped text follow it (MIG.6) | 1 | 2 | 9 | default | normal | IC2 | a Redraw gives cream handles shown by outline only and light greige upholstery |
 
-Counted the same way with `IC<n>`: **2 milestones, 7 units, 23 criteria, 83 rows**; every unit has at most 8 criteria.
+| `IC4_piece_and_points` (E13, 2026-12-08) | the piece chosen by the framing (PC) or by the photographer's tap (TP), the cut-out's trace step; the drawings asked with the session, remembered, preloaded and logged (DS); Place points lists every line by name and moves the one picked (PP) | 3 | 12 | 45 | default | high | `CR26_batch_and_compare` (`master_plan_corrections.md`) | the wide shot draws the table, not the stool; a wrong piece is fixed with one tap; drawings appear with the photos |
+
+Counted the same way with `IC<n>`: **4 milestones, 11 units, 37 criteria, 137 rows** (2026-12-08, with IC3 and IC4; it
+read 2, 7, 23, 83 for IC1–IC2); every unit has at most 8 criteria. **IC4** is on branch `feature/corrections-e13` (from
+`origin/main` df9b7e0d, main checkout), between the corrections track's `CR26_batch_and_compare` and `CR27_page_view`.
 
 ## 3. Process deltas (flow §10 applies; these add to it)
 - **No mechanism-inventory session** (owner 2026-12-06, planning prompt). §5 stands in for it, as
@@ -90,6 +94,19 @@ Counted the same way with `IC<n>`: **2 milestones, 7 units, 23 criteria, 83 rows
   text, `medium` or the old line editor rules are **re-derived, never deleted** (list in the IC1 plan). Additive schema
   only (`ensure`), never a numbered migration; an item type without sets behaves exactly as before. Join: after IC2
   the orchestrator pushes the branch and opens the PR into `main`.
+- **IC4 (2026-12-08, E13; planning prompt `prompts/reviewer/corrections_e13_plan_r1.md`).** Book 08D §17 items 1–3.
+  Same process: three ordered units (≤ 8 criteria each), a `CHECKPOINT (not approved):` commit per unit, one review, one
+  fix budget, one narrative; Codex by default (Claude Opus when Codex is out; no `fable`); projection off;
+  `difficulty: high`. Trace cells cite 08D §17, E13 and the new contracts PC, TP, DS, PP (§5) and the E13 amendments of
+  DI5.4, IS9, KG.3. The piece's rules are **Core mechanisms** (`psm_illustrate::choose`, `mechanisms::composition::
+  source_box`: unit tests on the real functions with synthetic masks and values). Apple Vision runs in `IC4·C4(c)`–`(d)`
+  only; a failure inside the Codex sandbox is environmental, not a block. Additive schema only (`illustration_taps` by
+  `ensure`). A photo without a framing, a guide without views, an item type without sets behave as before, except the
+  one change the book names (no framing: the whole photo is the frame, so the object nearest its centre, PC3). Rows
+  `id1_c2a`, `id1_c2b` and the `id3` Place points rows are **re-derived, never deleted**. Projection is off because every
+  row's observable is this repo's own shape (our masks, compositions, runs, unit outputs, commands and DTOs mocked as the
+  workspace suites mock them); the one external shape, Vision's instance masks, is grounded by `id1_c2b` (a mask at the
+  photo's size) and exercised for real on this Mac.
 
 ## 4. Names (registry; exact)
 
@@ -116,7 +133,7 @@ of the drawing; `layout(&Ends, &LineSpec, outline: PxBox) -> LineLayout` = the d
 label anchor and `label_deg`), `spots.rs` (`SPOT_TOLERANCE_SHARE = 0.02`, `SpotMap`, `spot_names(&[LineSpec]) -> Vec<String>`,
 `accept(silhouette: &Mask, answers: &[SpotAnswer]) -> SpotMap`), `label.rs` (`cm_label(value: &str, unit_dmm: u32) ->
 Option<String>`), `layer.rs` (`LineStyle` constants, `DrawnLine {spec, placement, label: Option<String>, highlight:
-bool}`, `line_svg(width, height, margin, lines: &[DrawnLine], numbers: bool) -> String`, `FONT_REGULAR`, `FONT_MEDIUM`
+bool}`, `line_svg(width, height, margin, lines: &[DrawnLine], numbers: bool) -> String` (since CR40 it draws each line as pieces: an extension line is cut with a gap where it crosses another line, master plan v26 XG), `FONT_REGULAR`, `FONT_MEDIUM`
 = `include_bytes!` of `assets/fonts/Inter-{Regular,Medium}.ttf`), `compose.rs` (`ComposeOptions {numbers: bool,
 max_edge: u32 /*1600*/}`, `compose(drawing: &RgbaImage, lines: &[DrawnLine], opts) -> RgbaImage`), `encode.rs`
 (`MAX_COLOURS = 16`, `reduce_colours(&RgbaImage, max) -> RgbaImage`, `webp_lossless(&RgbaImage) -> Vec<u8>`),
@@ -135,6 +152,9 @@ CLI: `psm-illustrate draw --drawing <png> --view <view.json> [--values <values.j
 (message on stderr).
 Tests (one program): `crates/illustrate/tests/engine/{main.rs, common.rs, id1_clearing.rs, id1_lines.rs,
 id1_render.rs, id1_cli.rs}`; fixtures read from `env!("CARGO_MANIFEST_DIR")/fixtures`.
+*Amended 2026-12-08 (E13, IC4):* the port becomes `Cutout::cut(&self, photo: &Path, hint: &CutHint) -> Result<Cut,
+IllustrateError>`; `FakeCutout` gains `instances(Vec<Mask>)`; new `choose.rs`; `IllustrateError::NothingInFrame {seen}`
+(§4.10, §5 PC1). The CLI's `cutout` passes `CutHint::default()`.
 
 ### 4.2 Core (`crates/core/`) — ID2 (ID4 where marked)
 - New `src/domain/dimension_guide.rs`: `GuideDimension {id, item_type, position, attribute_key, label: Option<String>,
@@ -185,6 +205,9 @@ long_edge)`, `ResearchImage::crop_of` (crate-private) · `rules/cost.rs` `next_c
 `FakeImageEdit` · `service.rs` `ResearchDeps.{illustrator_settings, cutout}`.
 Tests: `crates/research/tests/engine/{id2_calls.rs, id2_runs.rs, id2_after.rs}` (registered in `main.rs`); harness gains
 `illustrator_settings`, `cutout`, `FakeImageEdit`.
+*Amended 2026-12-08 (E13, IC4):* `run.rs`'s `cutout` unit takes its hint from the photo's composition and valid tap
+(PC5, TP3); `IllustratorApi::tap_piece(id, x, y, note)` (TP2, IS9) in `actions.rs`; `IllustrationCard.piece_tap:
+Option<(f64, f64)>`; `illustrations_list` logs `illustrator.listed` (DS4).
 
 ### 4.4 Storage (`crates/infra/src/sqlite/ensure.rs`, new fn `ensure_illustrator_tables`, called beside `ensure_live_columns`) — ID2 (ID4 where marked)
 ```
@@ -209,6 +232,9 @@ illustration_links (illustration_id INTEGER NOT NULL, integration TEXT NOT NULL,
 publish_items + frozen_illustrations TEXT                                                                    -- ID4
 ```
 `p01_storage_identity`'s table list gains the new tables (the schema tripwire). Files: §4.3 `files.rs`.
+*Amended 2026-12-08 (E13, IC4):* `ensure_illustrator_tables` also creates `illustration_taps (photo_id INTEGER PRIMARY
+KEY, x REAL NOT NULL, y REAL NOT NULL, composition_rev INTEGER NOT NULL, tapped_at INTEGER NOT NULL)` (`IF NOT EXISTS`;
+§5 TP1); `p01_storage_identity` lists it.
 
 ### 4.5 Settings
 - `psm_infra::settings_file::Settings.illustrator: Option<serde_json::Value>` (opaque slot; ID2), patched field by field
@@ -262,6 +288,10 @@ UI files: ID2 `apps/desktop/src/features/workspace/{DimensionsStrip.tsx, useIllu
 `features/settings/{DimensionsSection.tsx, DimensionLineEditor.tsx, IllustratorSection.tsx}`,
 `features/workspace/{DimensionCard.tsx, DimensionStage.tsx, PlacePoints.tsx, SendBackPopover.tsx,
 KeepAsGuideDialog.tsx}`; ID4 `features/publish/PublishPopover.tsx` line, `features/settings/` Shop field status.
+*Amended 2026-12-08 (E13, IC4):* command `illustration_tap_piece(id, x: f64, y: f64, note: Option<String>) ->
+()` (answers `research_unavailable` without the engine, HD5); `IllustrationCardDto.piece_tap: Option<PointDto>`
+(`{x, y}`); TS `illustrationTapPiece(id, x, y, note)` (`services/illustrations.ts`). New UI module
+`features/workspace/illustrationsCache.ts` (§5 DS).
 
 ### 4.7 Dev tool — ID2
 `crates/research-tool` command `guide-set --data-dir <dir> --item-type <type> --file <guide.json>` (and `guide-show`):
@@ -275,6 +305,9 @@ writes the whole guide of one item type through `DimensionGuideService` (§5 IS7
 `illustrator.delivered session= drawing= source=styled|code check= views=` · `illustrator.redrawn illustration=
 reason=values|points|other_attempt calls=0` · `illustrator.out_of_date session= view= photo=`.
 *Amended 2026-12-07 (E9, IC2):* `illustrator.redrawn … reason=lines calls=0` (GS.7).
+*Amended 2026-12-08 (E13, IC4):* `illustrator.listed session=<id> cards=<n> ms=<integer>` (target `psm::illustrator`,
+info, once per `illustrations_list` call; DS4); `illustrator.stage … stage=cutout outcome=` unchanged (its outcome names
+`by` in the step summary, PC6). Documented in `docs/guide/05_working.md` §Where the logs are.
 
 ### 4.9 Corrections after first use (added 2026-12-07, book 08D §16, changelog E9) — IC1, IC2
 **Engine (IC1).** New `crates/illustrate/src/palette.rs`: `OUTLINE = [59, 52, 48]` (`#3B3430`), `WOOD = [239, 232,
@@ -327,6 +360,31 @@ illustrations + lines_snapshot TEXT NOT NULL DEFAULT ''          -- ALTER TABLE 
 Original row's id. `p01_storage_identity` lists the four tables. Tests: `crates/testkit/tests/suite/illustrator/
 ic2_sets.rs`, frontend `features/settings/__tests__/ic2_guide_sets.test.tsx`; UI `features/settings/{GuideSetBar.tsx,
 ShotPicker.tsx}`.
+
+### 4.10 The piece, the session's drawings, Place points (added 2026-12-08, book 08D §17, changelog E13) — IC4
+**Engine (IC4·U1).** New `crates/illustrate/src/choose.rs`: `TIE_SHARE: f64 = 0.05`, `NormBox {x0, y0, x1, y1}` (0..1 of
+the photo, `x0 ≤ x1`, `y0 ≤ y1`), `CutHint {frame: Option<NormBox>, tap: Option<(f64, f64)>}` (`Default` = neither),
+`ChosenBy {Framing, Photo, Tap}` (snake_case `framing`, `photo`, `tap`), `Choice {index: usize, by: ChosenBy, seen:
+u32}`, `choose(instances: &[Mask], hint: &CutHint) -> Option<Choice>`. `cutout.rs`: `Cut {mask: Mask, by: ChosenBy,
+seen: u32}`, the trait of §4.1 (amended), `FakeCutout::{new(Mask), instances(Vec<Mask>), failing(text)}`. `error.rs`:
+`IllustrateError::NothingInFrame {seen: u32}` (text "no object inside the framing (<seen> seen)"). Tests:
+`crates/illustrate/tests/engine/ic4_piece.rs`; `choose`'s unit tests inline.
+**Core (IC4·U1).** `crates/core/src/mechanisms/composition.rs`: `source_box(values: &CompositionValues, frame: Frame) ->
+Rect` (the framing rect in fractions of the unturned photo `frame`; §5 PC4).
+**Research (IC4·U2).** `PIECE_RULE: u32 = 1` (the cut-out unit's rule version, PC5); `IllustratorApi::tap_piece(id: i64,
+x: f64, y: f64, note: Option<String>) -> Result<()>`; `IllustrationCard.piece_tap: Option<(f64, f64)>`. Store functions
+for taps (names delegated). Tests: `crates/testkit/tests/suite/illustrator/ic4_piece.rs`.
+**Frontend (IC4·U3).** `apps/desktop/src/features/workspace/illustrationsCache.ts` (`illustrationsFor(sessionId)`,
+`rememberIllustrations`, `preloadIllustrations`; internal shape delegated, DS2's numbers fixed); Place points' line list
+in `PlacePoints.tsx` (`data-testid` `place-line`, `place-line-other`); the tap in `DimensionStage.tsx` and
+`SendBackPopover.tsx`. Tests: `features/workspace/__tests__/{ic4_drawings_with_session, ic4_place_points,
+ic4_tap_piece}.test.tsx`.
+**Texts (exact).** Trace step summaries: "Cut out the piece: kept the object inside the framing (<n> seen)", "Cut out the
+piece: kept the object nearest the photo's centre (<n> seen)", "Cut out the piece: kept the object you tapped (<n>
+seen)", "Cut out the piece: no object inside the framing (<n> seen)". Large view (Photo): "Tap the piece", "Redraw from
+this piece", the marker's `aria-label` "The piece you tapped". Send back: "Tap the piece on the photo". Place points: a
+line's button "<name>", or "<name> · not placed". The day's limit: `CORRECTION_LIMIT` "No corrections left today for
+this drawing." (unchanged).
 
 ## 5. Contracts (stand in for the mechanism inventory; plans implement them verbatim)
 
@@ -497,6 +555,10 @@ within 1 px of its silhouette (planner probe). The call cannot run (no key, offl
    attempt, Draw on a view whose photo already has a drawing) runs only `spots` and `result` on the existing drawing.
    The run's state ends `failed` only when nothing was delivered (DI3.5 last case); a gateway `RunFailed` inside a
    style or check unit is a fallback reason, not the run's end.
+   *Amended 2026-12-08 (E13, IC4; 08D §17 item 1):* the `cutout` unit cuts the whole photo (as before) **with a hint**:
+   the photo's framing (`source_box`) and its valid tap; its identity carries the framing's revision, the tap and the
+   rule version, and its output and step say which object was kept (§5 PC5–PC6, TP3). A `correct` run from
+   `tap_piece` (TP2) is a `correct` run like Send back's (the note optional).
 5. **Gates per call**, checked in this order before the gateway: model key set (`MODEL_ACCOUNT`) → day limit
    (`day_limit_reached`) → price present for (provider, model) → the gateway's own stop rule (`next_call`, the
    illustrator stages like `Decide`: call iff run cost < cap). Each refusal gives DI3.5 / DI3.6 / DI4's reason.
@@ -554,6 +616,10 @@ within 1 px of its silhouette (planner probe). The call cannot run (no key, offl
    key/shot refuses the whole file with the reason.
 8. **Strip events:** every change to a session's illustrations emits `AppEvent::IllustrationsChanged {session_id}`
    after its commit.
+9. *Added 2026-12-08 (E13, IC4; 08D §17 item 1):* **Tap the piece:** `tap_piece(id, x, y, note)` (§5 TP2) is allowed
+   where Send back is (a drawing, not `removed`; else `IllustrationActionRefused`) and counts against the same day's
+   corrections (DI5.8; `CorrectionLimit`); unlike Send back it needs no note. The card carries `piece_tap` (TP3); the
+   strip offers it in the large view's Photo and from Send back (TP4).
 
 ### KG — Keep as guide, references, retention (08D §8, §9; M-DI7)
 1. `illustration_keep_as_guide(id, replace)`: allowed when the illustration has a drawing and is not `removed`. Copies
@@ -567,6 +633,8 @@ within 1 px of its silhouette (planner probe). The call cannot run (no key, offl
    `illustration_drawings` (and ID4 `illustration_links`) rows and their files no other row references. **Retention**
    (`StorageService::clear_item`) clears the same for the item's sessions. Neither touches `dimension_guide_*` rows or
    `GuideFiles`.
+   *Amended 2026-12-08 (E13, IC4):* both also delete the `illustration_taps` rows of the photos of the deleted or
+   cleared sessions (TP1), in the same transaction.
 
 ### PB — Publishing the drawings (08D §10; M-DI5; 09A M30 amended; 07A MC-14 pattern) — ID4
 1. **Partition** (`mechanisms::illustrations`): `sendable` = state ∈ {`to_check`, `needs_check`} and a WebP exists
@@ -754,6 +822,91 @@ Values from the owner-approved sample (`evidence/local_illustrator/house_look_sa
    and name, grouped by set (Original first), a set's own photo where it replaced one; in the Original every group, in a
    set only that set's group.
 
+### PC — The piece (added 2026-12-08; 08D §17 item 1, E13) — IC4
+**Evidence that shaped it** (the owner's export `research-export-20261208-145629`, read by the orchestrator; not in the
+repo): item T1-051226, runs 329 and 331 drew a stool; the style call's input image showed only the stool and a
+reflector, cropped by `style_rect(mask)` from the largest object of the whole photo; run 330, another photo of the item,
+drew the table.
+1. **The port.** `Cutout::cut(photo, hint) -> Cut {mask, by, seen}`. An adapter finds every foreground instance of the
+   whole photo as a mask **at the photo's size** (Vision: one `generateScaledMaskForImageForInstances` per instance),
+   counts `seen` = the instances with at least one pixel, and keeps the one `choose` returns; Vision then applies
+   `refine` to that mask only. `choose` → `None` with `seen > 0` → `Err(NothingInFrame {seen})`; no instance at all →
+   the adapter's error of today (unchanged). `FakeCutout::new(mask)` = one instance through the same rule;
+   `FakeCutout::instances(masks)` = those instances through `choose`; `failing(text)` → `Err(Cutout(text))`.
+2. **A tap** (`hint.tap = (x, y)`, clamped to 0..1): the pixel `(min(⌊x·W⌋, W−1), min(⌊y·H⌋, H−1))`. The instance whose
+   mask holds that pixel is kept (several → the larger area, then the lower index); none → the instance with the
+   nearest pixel (Euclidean distance between pixel centres), ties → the larger area, then the lower index. `by: Tap`.
+   **A tap ignores the framing.**
+3. **The framing** (no tap): the box F = `hint.frame`, or the whole photo `(0, 0)–(1, 1)` when none. A pixel `(x, y)` is
+   inside F when its centre `((x + 0.5)/W, (y + 0.5)/H)` lies in F (edges included). Each instance's **share** = its
+   pixels inside F ÷ its area. Instances with share 0 are never the piece ("objects outside the framing are never the
+   piece"); none left → `None`. Among the rest, those whose share is within `TIE_SHARE` (0.05) of the best share tie,
+   and the tie goes to the one whose centroid (mean of its pixel centres, in pixels) is nearest F's centre (in pixels);
+   then the larger area; then the lower index. `by: Framing` with a frame, `Photo` without one ("without a framing,
+   the whole photo is the frame": the object nearest the photo's centre — before E13 the largest).
+4. **The framing in the photo's coordinates** (`mechanisms::composition::source_box(values, frame)`): the framing rect
+   is in fractions of the turned, flipped and straightened frame the renderer crops (`10D` MC-27); `source_box` maps its
+   four corners back to the unturned photo with the renderer's exact conventions (`crates/infra/src/imaging/render.rs`:
+   straighten about the turned frame's centre, `s = c + (cos·dx + sin·dy, −sin·dx + cos·dy)`; then flip in the turned
+   frame, `x' = Wt − u`; then the turns, `Turned::source`: 1 → `(v, H0 − u)`, 2 → `(W0 − u, H0 − v)`, 3 → `(W0 − v, u)`)
+   and answers the axis-aligned box of the four points, clamped to `(0, 0, 1, 1)`. A split photo's whole rect (both
+   halves) is the framing. Nothing else in the code inverts the renderer.
+5. **The run's cut-out unit** (DI5.4 amended): hint `frame` = `source_box(composition values, the cut image's pixel
+   size)` when the photo's composition has a rect, else none; `tap` = the photo's valid tap (TP3), else none. Identity
+   `{"photo": <id>, "framing": <the photo's composition revision, 0 without one>, "tap": [x, y] | null, "rule":
+   PIECE_RULE}` — so a committed unit of an earlier run is reused only when the photo, its framing, its tap and the rule
+   are the same. Output `{"mask": <sha> | null, "by": "framing" | "photo" | "tap" | null, "seen": <n>, "error": <text>?}`.
+   The style input stays the whole photo cropped to the kept object (`style_rect(mask)`, IMG.2); with no mask the whole
+   photo and no backstop (DI3.3), as before.
+6. **The trace step.** The unit's step summary is §4.10's text for its `by` (or for `NothingInFrame`), with `seen`.
+   `IllustrateError::NothingInFrame`'s text is "no object inside the framing (<seen> seen)".
+**Invariant PC.** The kept object is decided only by `choose` over every instance, from the framing in whole-photo
+coordinates and the tap; the same photo, framing, tap and rule always give the same object; a changed framing or tap is
+never answered from an earlier choice.
+
+### TP — The tap on the piece (added 2026-12-08; 08D §17 item 1, E13) — IC4
+1. **Storage.** `illustration_taps` (§4.4 amended): one row per photo, a new tap replaces it; `x`, `y` in 0..1 of the
+   photo's adjusted (else original) preview, whole and unturned — the picture the large view's Photo shows and the
+   cut-out cuts; `composition_rev` = the photo's composition revision when tapped (0 without one).
+2. **The action** `tap_piece(id, x, y, note)`: refused as Send back is (IS9); `x`, `y` clamped to 0..1; one write stores
+   the tap for the illustration's source photo and queues a `correct` run for it with the note (`None` or blank = no
+   note) under DI5.8's count; `illustrator.queued … kind=correct` logged; `IllustrationsChanged` emitted.
+3. **Lifetime.** A tap is **valid** while its `composition_rev` equals the photo's current composition revision. Every
+   later run of that photo (draw, correct) uses a valid tap (PC5); an invalid tap is ignored and its row deleted by the
+   next cut-out unit of that photo (in the unit's transaction). The card's `piece_tap` = the valid tap of its source
+   photo, else `null`. Only `tap_piece` writes a tap; KG.3 (amended) deletes them with the session or item.
+4. **On screen.** The large view's **Photo** has "Tap the piece": in tap mode a click marks the point (marker
+   `aria-label` "The piece you tapped", at the normalised position on the shown photo) and "Redraw from this piece"
+   calls `illustrationTapPiece(id, x, y, note | null)` once, then the view returns to Drawing and the strip reloads.
+   Disabled with `CORRECTION_LIMIT` when `corrections_today ≥ max_corrections`; a `correction_limit` refusal shows the
+   same text. Send back's "Tap the piece on the photo" opens the large view on Photo in tap mode carrying the typed note
+   (Send back itself is not called then). A card with `piece_tap` shows its marker on Photo without tap mode.
+
+### DS — The drawings with the session (added 2026-12-08; 08D §17 item 2, E13) — IC4
+1. **Asked at open.** Opening a session (≠ the Unassigned) asks `illustrationsList(session)` in the same step that asks
+   its photos and view — not when the strip mounts; the strip reads it from `illustrationsCache.ts`. `IllustrationsChanged`
+   re-reads as today.
+2. **Remembered.** The last answered list of up to **8** sessions is kept in memory for this run only (not across
+   restarts; the 9th drops the least recent), as the session views are (`lib/instant/changes.ts` `rememberView`).
+   Opening a remembered session shows its cards and images at once; the new answer replaces them. A session never seen
+   shows no card of another session while its answer is pending.
+3. **Preloaded.** On each answer, every card's WebP path not yet preloaded in this run is loaded once
+   (`new Image().src = illustrationUrl(path)`), before the cards render it.
+4. **Logged.** Each `illustrations_list` call logs `illustrator.listed session=<id> cards=<n> ms=<integer>` (§4.8).
+5. **Measured before fixing.** IC4·U3 task 0 measures the list on fixtures (median and slowest of 20, the share in
+   `guide_of_session` and in `session_view_at`) and records it; above 30 ms median the session's template view is
+   computed once per list and passed to the effective guide. The list's answer is unchanged either way.
+
+### PP — Place points picks the line (added 2026-12-08; 08D §17 item 3, E13) — IC4
+1. **The list.** Place points lists **every** line of the view (the effective guide's lines of that view, in its order)
+   as a button named by its dimension ("<name>", or "<name> · not placed" while it has no ends). No Previous / Next.
+2. **The pick.** On open the first unplaced line is picked, else the first line; the picked button has
+   `aria-pressed="true"`; any button picks its line.
+3. **The drawing.** The picked line is drawn highlighted (`data-testid="place-line"`, `data-picked`); the other placed
+   lines plain (`data-testid="place-line-other"`); clicks and drags move only the picked line's ends.
+4. **Done** sends `illustrationPointsSet` once for each line whose ends changed while Place points was open (as today);
+   Cancel sends nothing. A line's Named spots in the guide (08D §5.3) are unchanged.
+
 ## 6. Delegated choices decided once (each is one sentence in a narrative's "Choices made for you")
 - **The fill problem** (CL): lines and the shape check use the drawing's silhouette; the delivered drawing is
   transparent wherever the model painted pure white, inside the piece too. On a white shop page it looks the same.
@@ -774,11 +927,27 @@ Values from the owner-approved sample (`evidence/local_illustrator/house_look_sa
 - **Removing a view** deletes its illustrations in every session; removing a template container leaves the view
   without a source (never drawn).
 - **The `dimensions` group** is not a step in the product form; the strip is its editor (ID4).
+- *(E13, IC4)* **"Lies most within the framing"** = the object's share inside the framing; shares within 5 points tie and
+  the tie goes to the object nearest the framing's centre (PC3). A small object wholly inside and nearer the centre can
+  win over the piece: a tap fixes it.
+- *(E13, IC4)* **Without a framing the whole photo is the frame**: with several objects the one nearest the photo's
+  centre is drawn (before: the largest). The book names it (08D §17 item 1); the narrative says it.
+- *(E13, IC4)* **A tap ignores the framing** (the photographer pointed at it) and is shown on the whole photo, the
+  picture the cut-out looks at; **a tap redraws as a correction** (it counts toward today's corrections) with or
+  without a note.
+- *(E13, IC4)* **The cut-out still cuts the whole photo**; only the choice of object uses the framing (the planning
+  prompt: "keep drawing from the whole photo").
+- *(E13, IC4)* **The last drawings of up to eight sessions are remembered while the app runs**, not across restarts (the
+  session views' pattern).
+- *(E13, IC4)* **The planning prompt's "the strip is requested together with the photos"** is met by asking the list in
+  the session-open step (DS1); the engine's double computation of the template view (`guide_of_session` and
+  `session_view_at`) is fixed only if the measurement says it matters (DS5).
 
 ## 7. Tracker
 Each plan file's **Tracker** line is that milestone's row (sessions change only that line). Current: all four
 `NOT_STARTED` (2026-12-07). *Amended 2026-12-07 (E9):* ID1–ID4 APPROVED (their plan files); `IC1_look_and_defects` and
-`IC2_guide_sets` `NOT_STARTED`.
+`IC2_guide_sets` `NOT_STARTED`. *Amended 2026-12-08 (E13):* IC1–IC3 APPROVED (their plan files);
+`IC4_piece_and_points` `NOT_STARTED`.
 
 ## 8. Environment (verified on this Mac, 2026-12-07, worktree `Photo-Session-Manager-illustrator`, cold at the start)
 | What | Command (repo root unless stated) | Measured |
@@ -809,6 +978,12 @@ shop.
 *Amended 2026-12-07 (E9):* then `IC1_look_and_defects` → `IC2_guide_sets`, strictly (IC1 needs ID4 APPROVED, IC2 needs
 IC1 APPROVED). IC2 builds on IC1's `line_add`, `line_set` and SL rules for the set edits. A stop after IC1 leaves the new
 look and the fixed editor and large view.
+*Amended 2026-12-08 (E13):* `IC4_piece_and_points` runs on branch `feature/corrections-e13` between the corrections
+track's milestones: `CR26_batch_and_compare` → `IC4_piece_and_points` → `CR27_page_view`, strictly. IC4 needs CR26
+APPROVED (one branch, one worktree, the same guide files); CR27 needs IC4 APPROVED (both edit `PhotoPanel.tsx`,
+`workspace.css` and the workspace's session-open step). Start with `tools/pipeline/run_phase.sh phase
+IC4_piece_and_points`; its try-out is on the work Mac with T1-051226 (the wide shot's drawing, the tap, the drawings with
+the session, Place points).
 
 ## 10. Log
 - **v1 (2026-12-07, planner).** Created from 08D (RATIFIED E8) and the planning prompt
@@ -818,3 +993,9 @@ look and the fixed editor and large view.
   added; §5 DI2.6, DI2.8, IS1, IS6, PB.1 amended and HL, LS, SL, MIG, GS added; §6 line style superseded; §7, §9
   amended. Two planning findings beyond the shaper's: `line_set` refused every edit of an existing line (SL.4), and
   `publish_illustrations` joins the Original's views only (GS.6, PB.1 amended).
+- **v3 (2026-12-08, planner, E13).** The piece, the drawings with the session and Place points, 08D §17 items 1–3
+  (changelog E13), prompt `prompts/reviewer/corrections_e13_plan_r1.md`: §2 IC4 row and the IC counts (now with IC3);
+  §3 IC4 bullet; §4.1, §4.3, §4.4, §4.6, §4.8 amended; §4.10 added; §5 DI5.4, IS9, KG.3 amended and PC, TP, DS, PP added;
+  §6, §7, §9 amended. Planning findings beyond the orchestrator's: the cut-out unit's identity `{"photo": id}` would
+  reuse a wrong choice across runs (PC5); no inverse of the renderer's turn/flip/straighten exists (PC4 adds the one);
+  the list computes the session's template view twice (DS5 measures before fixing).

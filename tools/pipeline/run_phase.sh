@@ -204,6 +204,26 @@ stop_for_orchestrator() {  # phase reason
   log "STOP ($1): $2"; exit 10
 }
 
+# tidy_space → keeps the Mac's drive from filling (owner 2026-12-09: builds and test results clutter the drive).
+# Before each phase: the debug build (compiled test programs + incremental cache, rebuilt in ~10 min) is removed when
+# it passes PSM_DEBUG_MAX_GB (default 30) or the drive has less than PSM_MIN_FREE_GB (default 20) free; run logs older
+# than 30 days are removed. The release build (used for the zip) is never touched. PSM_TIDY=0 turns it off.
+tidy_space() {
+  [[ "${PSM_TIDY:-1}" == 1 && "$DRY_RUN" != 1 ]] || return 0
+  local debug="$ROOT/apps/desktop/src-tauri/target/debug" max_gb="${PSM_DEBUG_MAX_GB:-30}" min_free_gb="${PSM_MIN_FREE_GB:-20}"
+  local debug_gb=0 free_gb
+  [[ -d "$debug" ]] && debug_gb=$(( $(du -sk "$debug" 2>/dev/null | cut -f1) / 1048576 ))
+  free_gb=$(( $(df -k "$ROOT" | awk 'NR==2 {print $4}') / 1048576 ))
+  if (( debug_gb > max_gb || free_gb < min_free_gb )); then
+    log "tidy: debug build ${debug_gb} GB, ${free_gb} GB free → removing the debug build"
+    rm -rf "$debug"
+    log "tidy: now $(( $(df -k "$ROOT" | awk 'NR==2 {print $4}') / 1048576 )) GB free"
+  else
+    log "tidy: debug build ${debug_gb} GB, ${free_gb} GB free → kept"
+  fi
+  find "$RUNS" -type f -mtime +30 -delete 2>/dev/null || true
+}
+
 run_phase() {
   local phase="$1" plan="$IMPL/plans/$1.md"
   [[ -f "$plan" ]] || die "plan file not found: $plan"
@@ -212,6 +232,7 @@ run_phase() {
   effort=medium; [[ "$difficulty" == high ]] && effort=high
   PHASE_IMPLEMENTER="$(frontmatter "$plan" implementer)"
   log "=== phase $phase: $title (difficulty=${difficulty:-normal}, projection=${projection:-no}, implementer=${PHASE_IMPLEMENTER:-$IMPLEMENTER})"
+  tidy_space
   local H="$IMPL/handoffs" P="$IMPL/prompts" narrative="$IMPL/narratives/$phase.md"
 
   # 0. projection (opt-in)

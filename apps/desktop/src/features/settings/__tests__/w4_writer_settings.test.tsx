@@ -18,7 +18,8 @@ vi.mock('@/services/attributes', () => ({ listDefinitions: vi.fn() }));
 vi.mock('@/services/settings', () => ({}));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { SettingsNav } from '@/features/settings/SettingsNav';
+import { SettingsNav } from '@/components/settings-kit';
+import { levelOne } from '@/features/settings/categories';
 import { WriterSection } from '@/features/settings/WriterSection';
 import { listDefinitions } from '@/services/attributes';
 import { toast } from 'sonner';
@@ -83,7 +84,7 @@ async function saved(): Promise<WriterSettings> {
 const editor = () => screen.getByRole('textbox', { name: 'Instruction (English)' });
 
 it('w4_c6a_writer_entry_and_the_defaults_with_the_priced_models', async () => {
-  render(<SettingsNav active="writer" showResearch onSelect={() => undefined} />);
+  render(<SettingsNav items={levelOne(true)} active="writer" onSelect={() => undefined} detail={null} />);
   const entries = within(screen.getByRole('navigation', { name: 'Settings sections' })).getAllByRole('button').map(b => b.textContent);
   expect(entries.slice(entries.indexOf('Research'), entries.indexOf('Research') + 2)).toEqual(['Research', 'Writer']);
   cleanup();

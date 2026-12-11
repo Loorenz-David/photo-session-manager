@@ -6,9 +6,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { saveSettings } from '@/services/settings';
 import {
-  phonePairingCreate, phonePairingRename, phonePairingRevoke, phonePairingsList, phoneServerStatus,
+  phonePairingCreate, phonePairingRename, phonePairingRevoke,
   type Pairing, type PairingCreated, type PhoneServerStatus,
 } from '@/services/phone';
+import { freshRead, qk, reads, writeAnswer } from '@/lib/query';
 
 /** The line under the QR code (master_plan_live §5 PH, LV2·U3 task 5). */
 export const PAIR_INSTRUCTIONS = 'Open the camera on the phone and scan this code. On iPhone, then Share → Add to Home Screen; on Android, add a shortcut and tap Full screen in the app.';
@@ -40,7 +41,8 @@ export function PhoneSection() {
 
   const reload = useCallback(async () => {
     try {
-      const [found, server] = await Promise.all([phonePairingsList(), phoneServerStatus()]);
+      // CR30: through the window's client (`qk.pairings()`, `qk.phoneServer()`), fresh at each read (phones pair meanwhile).
+      const [found, server] = await Promise.all([freshRead(reads.pairings()), freshRead(reads.phoneServer())]);
       setPairings(found);
       setStatus(server);
       setPort(String(server.port));
@@ -53,7 +55,7 @@ export function PhoneSection() {
   useEffect(() => {
     let mounted = true;
     const timer = window.setInterval(() => {
-      void phonePairingsList().then(found => { if (mounted) setPairings(found); }).catch(error => {
+      void freshRead(reads.pairings()).then(found => { if (mounted) setPairings(found); }).catch(error => {
         if (mounted) toast.error(`Phone settings not read: ${(error as Error).message ?? String(error)}`);
       });
     }, 5_000);
@@ -65,7 +67,7 @@ export function PhoneSection() {
     try {
       setCreated(await phonePairingCreate(name.trim() || null));
       setByAddress(false);
-      setPairings(await phonePairingsList());
+      setPairings(await freshRead(reads.pairings()));
     } catch (error) {
       toast.error(`Not paired: ${(error as Error).message ?? String(error)}`);
     } finally { setBusy(false); }
@@ -75,7 +77,7 @@ export function PhoneSection() {
     try {
       await phonePairingRename(renaming.id, renaming.name.trim());
       setRenaming(null);
-      setPairings(await phonePairingsList());
+      setPairings(await freshRead(reads.pairings()));
     } catch (error) {
       toast.error(`Not renamed: ${(error as Error).message ?? String(error)}`);
     }
@@ -83,7 +85,7 @@ export function PhoneSection() {
   const remove = async (target: Pairing) => {
     try {
       await phonePairingRevoke(target.id);
-      setPairings(await phonePairingsList());
+      setPairings(await freshRead(reads.pairings()));
     } catch (error) {
       toast.error(`Not removed: ${(error as Error).message ?? String(error)}`);
     }
@@ -93,8 +95,8 @@ export function PhoneSection() {
     if (!Number.isInteger(value) || value < 1 || value > 65535) { toast.error('Enter a port number'); return; }
     setBusy(true);
     try {
-      await saveSettings({ phone: { enabled, port: value } });
-      setStatus(await phoneServerStatus());
+      writeAnswer(qk.settings(), await saveSettings({ phone: { enabled, port: value } }));
+      setStatus(await freshRead(reads.phoneServer()));
       toast.success('Phone server saved');
     } catch (error) {
       toast.error(`Not saved: ${(error as Error).message ?? String(error)}`);

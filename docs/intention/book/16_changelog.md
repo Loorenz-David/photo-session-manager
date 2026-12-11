@@ -708,3 +708,133 @@ The owner: vintage furniture has many replicas and small deviations that an untr
 verifies by hand with Google Lens anyway, and the plan is a model trained on this product rather than SerpApi. The
 search stays available (free plan) for the "Search this photo" window and can be turned back on; out of credit it
 does not disturb the flow (E11).
+
+E13. **2026-12-08 — Owner: corrections after using research without the search, the illustrator and the templates.**
+(1) **Batch actions** (07 amended): every unpublished session can be ticked; a white ⋯ on the dark selection bar
+offers **Research again** and **Write texts again** for the selection (the 11 sessions stopped by SerpApi's credit,
+5–7 Dec, are restarted this way; a failed run still never restarts by itself, A19). (2) **The illustrator draws the
+piece** (08D §17 item 1): the piece is chosen inside the shot's framing, nearest its centre, and the photographer can
+tap it on the photo (defect: T1's foreground stool was larger than the table, so the model received and drew the
+stool; the Send back note could not reach the cut-out). (3) **Drawings open with the session** (08D §17 item 2).
+(4) **Place points picks the dimension** (08D §17 item 3); the automatic way stays the Named spot lines of the guide.
+(5) **Compare within the same item type** (10G §12 rule 6 amended). (6) **Page view**: two-column grid of the
+published Main photos, panel twice as wide, shortcut G, remembered (06 new section). No Claude Design (owner: "follow
+the minimalistic approach we have"). If Codex runs out, the build continues on Claude Opus.
+
+E14. **2026-12-08 — Owner: screens open with what was last seen** (11 "Instant actions, one standard", rule 7). Going
+back to the Sessions page re-reads every row; opening a session is slow on its pictures, and Details is slow to open.
+Each screen keeps its last answer for the life of the app, shows it at once on return and refreshes in the background,
+updated by the existing change messages; the session's photos and the list's cover pictures are loaded ahead; Details
+opens at once with the last known form; each screen's time to show its data is logged. Added to the E13 round as a
+fourth milestone after the page view.
+    *Amended the same day (owner, after the orchestrator read the work Mac's log):* the tiles already use the 640 px
+    thumbnails (the full-size `original.jpg` is only a placeholder before Capture One's preview), so no new small copies.
+    The defect is that a session shows only after Capture One has switched, although by design neither waits for the
+    other (the app's data is one shared connection; the open action takes ~0.9 s before Capture One is asked). Decided:
+    the session shows at the tap from kept data and never waits for the open action, Capture One or the shop; every
+    unpublished session (at most ~60 a week, owner) is kept ready from start-up, on the Mac and for the phone; reads log
+    their wait for the shared connection.
+    *Amended again the same day (owner):* the window keeps its answers in **TanStack Query** (one query client: kept
+    answers, background refresh, change messages update or invalidate them, prefetch), not a homemade store; the instant
+    layer for actions is unchanged; no Zustand. Step CR29 is re-planned on it.
+    *Amended a third time (owner):* not only the screens of rule 7 — **every read of the window's data** goes through
+    the one query client (pills, research, AI review, drawings, labels, conversations, templates, settings, health,
+    publish), action results are written into it, a suite check refuses reads around it, and the phone's page gets its
+    own client. Planned as CR29 (foundation and the screens of rule 7), CR30 (the rest of the window), CR31 (the phone).
+
+
+E15. **2026-12-09 — Owner: the app's database stays fast as it grows** (11 "The app's database stays fast as it
+grows", rules 1–5). The orchestrator checked the plan of every query the app runs and timed the frequent ones on a copy
+the size of a year's work (3,000 sessions, 60,000 photos, 400,000 job rows). Opening a session is indexed and fast. The
+background job table has no index and is never cleared, and three job workers ask it for their next job every 50 ms
+while holding the shared connection: 8 ms an ask at a year's size, about half of every second during which no screen can
+read. Finding a photo by its file reads the whole photos table. Decided ("let's fix it"): the missing indexes in one
+migration and a suite check on every query's plan; finished and failed jobs cleared after two weeks, keeping those still
+needed; a render retry reuses its row; `PRAGMA optimize` and `synchronous=NORMAL`; the jobs table's size logged. Added to
+the E13 round as CR32, after CR31.
+
+E16. **2026-12-09 — Owner: published sessions are not drawn on their own** (08D §18). The work Mac's log showed the
+illustrator's start-up scan ordering eight drawings for four older sessions of types newly set up for drawings, three
+of them published; each delivered drawing marked its session "changed after publishing" and the note said only "edited
+in the app". Decided: the automatic trigger never starts a drawing for a published session (Draw, Redraw and Send back
+still do); the changed note names drawings in their own line ("New dimension drawing", "Dimension drawing redrawn").
+Added to the E13 round as CR33, after CR32.
+
+E17. **2026-12-09 — Owner: lengths are decimal fields in centimetres; extensions are a list** (08D §19; amends 05A
+MC-9, the 07A type map, 08D §5.1 and MC-DI1). The owner moved every measurement in the shop from Shopify's Dimension
+type to plain decimal fields in centimetres (`measurements.*`, values moved by the owner) and keeps a table's
+extensions as a list of decimals (`measurements.extensions`, one entry per extension; 1 294 products, up to six
+entries). The app could neither draw a decimal field (the guide took Dimension fields only) nor edit a list of
+decimals (it fell to `reference`). Decided: a decimal field in a Dimensions guide is a length in cm (number as typed,
+`cm` beside it on the form); a guide dimension's field can be changed keeping its lines; `list.number_decimal` becomes
+the editable core type `decimal_list` (form list, any-entry number tests, published as a JSON array, writer facts,
+never filled by AI); a list dimension is drawn by a general **repeated parts** line (rule `parts`: set up once with
+the part's name and a side, one segment per entry on one row, touching or apart, optional total; for extensions,
+drawers, shelves, modules) on a view made from a new extended shot the owner will take; research converts a guide length found in other units to cm. Added to the E13 round as CR34,
+after CR33.
+
+E18. **2026-12-09 — Owner: the exported drawing's shape is a setting, square by default** (08D §20). The delivered
+drawings took the drawing's own shape (about 4:3 for tables, 1:1 for chairs, 3:4 for cabinets), because the style call
+answers at `size: auto` and the line layer adds an even border. Decided ("we should have the setting to choose an end
+formating, defaults to 1:1"): Settings → Illustrator → Exported shape (1:1 default, 4:5, 2:3, 3:4, 4:3, 3:2, As drawn),
+long edge 1600 px, the composed drawing fitted and centred with transparent space, never cropped; the card shows the
+exported shape; a change recomposes the drawings of unpublished sessions without a call, and published sessions keep
+theirs until recomposed for another reason. Added to the E13 round as CR35, after CR34.
+
+E19. **2026-12-09 — Owner: lines across what they measure, extension lines that stop at the piece, sum lines**
+(08D §21). Drawing a table with the new fields, the owner found the leg gap drawn under the piece with long extension
+lines, a floor clearance whose extension line ran across a leg, and an extended-view total that summed only the
+extensions; asked for general fixes. Decided: extension lines start just outside the outline; each line is Outside
+or Across (gap lines Across by default, at the middle of the opening, existing gap lines switched, unpublished drawings
+recomposed without a call); sum lines (two or more dimensions, e.g. Width + Extensions) replace the parts line's total
+(existing totals become a sum line of the list alone). The view-setup assistant the owner proposed is shaped as its
+own chapter. Added to the E13 round as CR36, after CR35.
+
+E20. **2026-12-09 — Owner: the view assistant and the Settings kit (draft)** (new chapter 08E). The owner proposed
+replacing the line editor's settings with an assistant: the owner draws lines on an example drawing, a setup agent
+works out what each measures, asks when unsure and writes the view's setup, which a drawing agent follows on new
+pieces. A live test (drawing by example, 24/24 lines found on four drawings, across item types) supported it. The owner
+designed it in Claude Design as the first page of a Settings redesign (full-window pages, a shared kit, an app-wide
+assistant); adaptations: shot pickers show the shot's photo, the canvas can show the selected shot. UI by Fable.
+DRAFT with three owner cards.
+
+E21. **2026-12-09 — Owner: 08E ratified.** Cards: the new Settings shell for every category now, pages not yet
+redesigned shown inside it (1 = yes); the assistant only on pages that use it (2 = yes); "As published" numbers from
+the most recent piece of the item type, the measurement's name when there is none (3 = a).
+
+E22. **2026-12-10 — Owner (testing the Settings track on side tables): a line with nothing to draw never blocks a
+drawing** (08D §22). A stool with no shelf stayed Needs points for its Shelf height line. Decided: a line whose
+measurement has no value on the piece is not placed or drawn and does not ask for points (placed when the value comes:
+rule lines without a call, spots/example lines with one call); a line of a measurement that is not required can be
+left out of one piece's drawing with "Not on this piece", kept like hand points and undone with "Show it again".
+Publishing unchanged. Ratified with the decision ("yes 1 is correct"; part 2 "yes, not-required only").
+
+E23. **2026-12-10 — Owner (testing seating benches): a line can stand beside the part it measures** (08D §23). A
+bench's Height line was set on the right, but the cabinet it is read on is on the left on some benches and on the
+right on others. Decided: a line's side can be "Beside the part": on each piece the line goes on the side nearer to
+its measured ends (for a whole-piece line, nearer to where the piece reaches furthest), decided with no call; the side
+it was drawn on is the fallback; rows follow the side it lands on; the setup agent proposes it for a line on one part;
+existing lines keep their side, a switch recomposes unpublished drawings without a call. Ratified with the decision
+("yes lets doit").
+
+E24. **2026-12-10 — Owner (testing coffee tables): where lines cross, the guide line is cut** (08D §24). Width's long
+guide line crossed both Shelf height guide lines. After a sample: avoiding a crossing is the owner's setup of the view
+(e.g. Width on top), the app never moves a line for it; a crossing that remains is drawn with a small gap in the guide
+line ("just the spacing", no circle); the longer of two crossing guide lines is cut, dimension lines and numbers never;
+Settings (example drawing, Try on) points out crossings with a suggestion, shooting never asks; unpublished drawings
+recomposed once without a call. Ratified with the decision.
+
+E25. **2026-12-11 — Owner (no time to approve each drawing): confirming the publish approves the drawings** (08D §25).
+Approving by hand stays; when the owner confirms a session's Publish window, every drawing that is to check or needs
+check is approved and sent in that publish. Asked: the step is the Publish window (not the writer's Accept), and
+drawings the check flagged are approved too (amends HD2, M-DI2). The window says how many it will approve and how many
+the check flagged, with Check one click away; drawings that need points or are not ready are left out as today.
+Ratified with the decision. Same day, a defect found while answering the owner: a view's lines saved in Settings
+reached existing drawings only after the app was restarted or the session changed (§6, GS.7); fixed as CR41.
+
+E26. **2026-12-11 — Owner (placing an extending table's leaves by hand): Place points and the crossing note** (08D §26,
+defects). The spots call found no extensions on one drawing; the owner placed Extension 1 and pressed Done: the handles
+were drawn above the taps (the drawing letterboxed in its frame, the stored points right), the part read "not placed"
+on reopening (a part was listed as placed only once every part was), and Done closed without saying Extension 2 was
+still missing. Now: handles follow the drawing as shown, a stored part shows as placed, Done stays open on what is
+missing and says so, and the Settings crossing note names lines by their names, not field keys. Fixed as CR43.

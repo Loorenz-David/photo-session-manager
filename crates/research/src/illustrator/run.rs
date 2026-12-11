@@ -15,21 +15,27 @@ use psm_core::{
     },
     events::AppEvent,
 };
+use psm_core::{
+    domain::composition::Frame, mechanisms::composition::source_box, ports::store::StoreTx,
+};
 use psm_illustrate::{
     backstop::{IOU_MIN, iou_by_box},
+    choose::{ChosenBy, CutHint, NormBox},
     code_drawing::code_drawing,
+    error::IllustrateError,
     mask::Mask,
     ports::{
         CHECK_INSTRUCTION, CheckAnswer, SPOTS_INSTRUCTION, SpotAnswer, spots_input_text,
         style_prompt,
     },
-    spots::accept,
+    spots::{PartsAnswer, PartsQuestion, accept, accept_parts},
 };
 use serde_json::{Value as Json, json};
 
 use super::{
     IllustratorJob, LOG, RunKind,
     config::IllustratorSettings,
+    example,
     files::IllustrationFiles,
     images::{DrawingImage, mask_from_png, mask_png, rgb_png, style_rect},
     place,
@@ -43,6 +49,9 @@ use crate::{
     stages::{Ctx, ExecuteOutcome, Flow, Work, step},
     store::{self, OutputRow, RunRow},
 };
+
+/// PC5: the version of the rule that chooses the piece; part of the cut-out unit's identity.
+pub const PIECE_RULE: u32 = 1;
 
 /// The `result` unit's key (stage `spots`).
 pub const RESULT_UNIT: &str = "result";
@@ -143,6 +152,12 @@ fn commit(output: Json, summary: &str, stage: Stage) -> Result<Work> {
     })
 }
 
+/// PC6: why the cut-out unit kept no object.
+enum NoCut {
+    NothingInFrame(u32),
+    Other(String),
+}
+
 /// One styled attempt's outputs.
 struct Attempt {
     png: Option<String>,
@@ -187,35 +202,94 @@ impl Runner<'_> {
         self.ctx.run.id
     }
 
+    /// PC4–PC6, TP3: the photo's framing (in whole-photo fractions) and its valid tap decide
+    /// which object is cut out; the unit's identity carries both and the rule, so a changed
+    /// framing or tap is never answered from an earlier run's choice.
     fn cutout(&self) -> Result<Option<Mask>> {
         let svc = self.ctx.svc;
-        let output = committed(self.ctx.unit(
-            Stage::Style,
-            "cutout",
-            json!({"photo": self.job.photo_id}),
-            |_| {
-                let copy = svc
-                    .images
-                    .render_whole(self.job.photo_id, self.run_id(), 2048);
-                let output = match copy {
-                    Err(error) => json!({"mask": null, "error": error.to_string()}),
-                    Ok(copy) => match svc.cutout.cut(copy.path()) {
-                        Ok(mask) => json!({"mask": svc.files.put(&mask_png(&mask)?)?}),
-                        Err(error) => json!({"mask": null, "error": error.to_string()}),
-                    },
-                };
-                log_stage(
-                    self.run_id(),
-                    "cutout",
-                    if output["mask"].is_null() {
-                        "failed"
-                    } else {
-                        "ok"
-                    },
-                );
-                commit(output, "cut out the piece", Stage::Style)
-            },
-        )?);
+        let photo_id = self.job.photo_id;
+        let (composition, tap) = svc.store.research_transaction(|tx| {
+            let composition = tx.composition(photo_id)?;
+            let tap = store::valid_piece_tap(tx.conn(), photo_id, composition.revision)?;
+            Ok((composition, tap))
+        })?;
+        let identity = json!({
+            "photo": photo_id,
+            "framing": composition.revision,
+            // A unit's identity holds no float (MA fingerprint rule): the tap in millionths.
+            "tap": tap.map(|t| [(t.x * 1e6).round() as i64, (t.y * 1e6).round() as i64]),
+            "rule": PIECE_RULE,
+        });
+        let output = committed(self.ctx.unit(Stage::Style, "cutout", identity, |_| {
+            let copy = svc.images.render_whole(photo_id, self.run_id(), 2048);
+            let cut = copy
+                .map_err(|e| NoCut::Other(e.to_string()))
+                .and_then(|copy| {
+                    let (w, h) = image::image_dimensions(copy.path())
+                        .map_err(|e| NoCut::Other(e.to_string()))?;
+                    let frame = composition.values().map(|values| {
+                        let b = source_box(
+                            &values,
+                            Frame {
+                                w: i64::from(w),
+                                h: i64::from(h),
+                            },
+                        );
+                        NormBox {
+                            x0: b.x,
+                            y0: b.y,
+                            x1: b.x + b.w,
+                            y1: b.y + b.h,
+                        }
+                    });
+                    let hint = CutHint {
+                        frame,
+                        tap: tap.map(|t| (t.x, t.y)),
+                    };
+                    svc.cutout
+                        .cut(copy.path(), &hint)
+                        .map_err(|error| match error {
+                            IllustrateError::NothingInFrame { seen } => NoCut::NothingInFrame(seen),
+                            other => NoCut::Other(other.to_string()),
+                        })
+                });
+            let (output, summary) = match cut {
+                Ok(cut) => {
+                    let by = store::name_of(&cut.by);
+                    let kept = match cut.by {
+                        ChosenBy::Framing => "kept the object inside the framing",
+                        ChosenBy::Photo => "kept the object nearest the photo's centre",
+                        ChosenBy::Tap => "kept the object you tapped",
+                    };
+                    (
+                        json!({"mask": svc.files.put(&mask_png(&cut.mask)?)?, "by": by,
+                               "seen": cut.seen}),
+                        format!("Cut out the piece: {kept} ({} seen)", cut.seen),
+                    )
+                }
+                Err(NoCut::NothingInFrame(seen)) => {
+                    let text = IllustrateError::NothingInFrame { seen }.to_string();
+                    (
+                        json!({"mask": null, "by": null, "seen": seen, "error": text}),
+                        format!("Cut out the piece: {text}"),
+                    )
+                }
+                Err(NoCut::Other(error)) => (
+                    json!({"mask": null, "by": null, "seen": 0, "error": error}),
+                    format!("Cut out the piece: {error}"),
+                ),
+            };
+            log_stage(
+                self.run_id(),
+                "cutout",
+                if output["mask"].is_null() {
+                    "failed"
+                } else {
+                    "ok"
+                },
+            );
+            commit(output, &summary, Stage::Style)
+        })?);
         match output["mask"].as_str() {
             Some(sha) => {
                 let bytes = std::fs::read(svc.files.path(sha))
@@ -269,7 +343,7 @@ impl Runner<'_> {
             model: stage.model,
             quality: self.settings.models.style.quality.clone(),
             prompt: style_prompt(&self.settings.style.instruction, note),
-            photo,
+            source: crate::ports::EditSource::Photo(photo),
             examples: self.settings.style.examples.clone(),
         };
         let called = svc.gateway.call(
@@ -407,58 +481,110 @@ impl Runner<'_> {
         Ok(output["png"].as_str().map(str::to_owned))
     }
 
-    fn spots(&self, png: &str, names: &[String]) -> Result<Vec<SpotAnswer>> {
+    /// DI4, LC6 (d): one spots call per drawing, made when there are spot names or parts
+    /// questions; the committed unit keeps `{"answers", "parts"}` (a unit without `parts` reads
+    /// as no parts found).
+    fn spots(
+        &self,
+        png: &str,
+        names: &[String],
+        parts: &[PartsQuestion],
+    ) -> Result<(Vec<SpotAnswer>, Vec<PartsAnswer>)> {
         let svc = self.ctx.svc;
-        let output = committed(self.ctx.unit(
-            Stage::Spots,
-            "spots",
-            json!({"png": png, "names": names}),
-            |ctx| {
-                if names.is_empty() {
-                    return commit(json!({"answers": []}), "no spots to find", Stage::Spots);
-                }
-                let output = match gate(ctx, Stage::Spots) {
-                    Some(why) => json!({"answers": [], "not_run": why}),
-                    None => {
-                        let cleared = place::cleared_drawing(&self.files.png_path(png))?;
-                        let drawing =
-                            DrawingImage::on_white(&svc.files, &cleared.drawing, 1024, 88)?;
-                        let stage = ctx.config.stage(Stage::Spots);
-                        let request = ModelRequest {
-                            stage: Stage::Spots,
-                            unit_key: "spots".into(),
-                            model: stage.model,
-                            effort: stage.effort,
-                            language: ctx.config.language.clone(),
-                            instructions: SPOTS_INSTRUCTION.to_owned(),
-                            input: json!(spots_input_text(names)),
-                            images: Vec::new(),
-                            drawings: vec![drawing.sha256().to_owned()],
-                            listing_images: Vec::new(),
-                        };
-                        let called = svc.gateway.call(
-                            self.run_id(),
-                            Stage::Spots,
-                            "spots",
-                            CallRequest::Model(request),
-                        )?;
-                        match called.outcome {
-                            GatewayOutcome::Answered(Answer::Model(reply)) => {
-                                json!({"answers": reply.output["points"].clone()})
-                            }
-                            other => json!({"answers": [], "not_run": refused(ctx, Stage::Spots, other)?}),
+        let mut identity = json!({"png": png, "names": names});
+        if !parts.is_empty() {
+            identity["parts"] = Json::Array(
+                parts
+                    .iter()
+                    .map(|q| json!({"name": q.name, "side": place::side_name(q.side)}))
+                    .collect(),
+            );
+        }
+        let output = committed(self.ctx.unit(Stage::Spots, "spots", identity, |ctx| {
+            if names.is_empty() && parts.is_empty() {
+                return commit(json!({"answers": []}), "no spots to find", Stage::Spots);
+            }
+            let output = match gate(ctx, Stage::Spots) {
+                Some(why) => json!({"answers": [], "not_run": why}),
+                None => {
+                    let cleared = place::cleared_drawing(&self.files.png_path(png))?;
+                    let drawing = DrawingImage::on_white(&svc.files, &cleared.drawing, 1024, 88)?;
+                    let stage = ctx.config.stage(Stage::Spots);
+                    let request = ModelRequest {
+                        stage: Stage::Spots,
+                        unit_key: "spots".into(),
+                        model: stage.model,
+                        effort: stage.effort,
+                        language: ctx.config.language.clone(),
+                        instructions: SPOTS_INSTRUCTION.to_owned(),
+                        input: json!(spots_input_text(names, parts)),
+                        images: Vec::new(),
+                        drawings: vec![drawing.sha256().to_owned()],
+                        listing_images: Vec::new(),
+                    };
+                    let called = svc.gateway.call(
+                        self.run_id(),
+                        Stage::Spots,
+                        "spots",
+                        CallRequest::Model(request),
+                    )?;
+                    match called.outcome {
+                        GatewayOutcome::Answered(Answer::Model(reply)) => {
+                            json!({"answers": reply.output["points"].clone(),
+                                       "parts": reply.output["parts"].clone()})
+                        }
+                        other => {
+                            json!({"answers": [], "not_run": refused(ctx, Stage::Spots, other)?})
                         }
                     }
-                };
-                log_stage(
-                    self.run_id(),
-                    "spots",
-                    output["not_run"].as_str().unwrap_or("ok"),
-                );
-                commit(output, "found the named spots", Stage::Spots)
-            },
-        )?);
-        Ok(serde_json::from_value(output["answers"].clone()).unwrap_or_default())
+                }
+            };
+            log_stage(
+                self.run_id(),
+                "spots",
+                output["not_run"].as_str().unwrap_or("ok"),
+            );
+            commit(output, "found the named spots", Stage::Spots)
+        })?);
+        Ok((
+            serde_json::from_value(output["answers"].clone()).unwrap_or_default(),
+            serde_json::from_value(output["parts"].clone()).unwrap_or_default(),
+        ))
+    }
+
+    fn example(&self, png: &str, lines: &[example::Line]) -> Result<(Vec<example::Answer>, bool)> {
+        if lines.is_empty() {
+            return Ok((Vec::new(), false));
+        }
+        let svc = self.ctx.svc;
+        let identity = json!({"png": png, "lines": lines.iter().map(|l| json!({"id":l.line.id,"spec":serde_json::to_string(&l.line.spec).unwrap_or_default(),"example":l.drawing})).collect::<Vec<_>>()});
+        let output = committed(self.ctx.unit(Stage::Example, "example", identity, |ctx| {
+            let output = match gate(ctx, Stage::Example) {
+                Some(why) => json!({"answers": [], "not_run": why}),
+                None => {
+                    let annotated = example::annotated(lines)?;
+                    let first = DrawingImage::on_white(&svc.files, &annotated, 1024, 88)?;
+                    let cleared = place::cleared_drawing(&self.files.png_path(png))?;
+                    let second = DrawingImage::on_white(&svc.files, &cleared.drawing, 1024, 88)?;
+                    let stage = ctx.config.stage(Stage::Example);
+                    let called = svc.gateway.call(self.run_id(), Stage::Example, "example", CallRequest::Model(ModelRequest {
+                        stage: Stage::Example, unit_key: "example".into(), model: stage.model, effort: stage.effort,
+                        language: ctx.config.language.clone(), instructions: example::EXAMPLE_INSTRUCTION.into(),
+                        input: json!(example::input_text(lines)), images: Vec::new(),
+                        drawings: vec![first.sha256().into(), second.sha256().into()], listing_images: Vec::new(),
+                    }))?;
+                    match called.outcome {
+                        GatewayOutcome::Answered(Answer::Model(reply)) => json!({"answers": reply.output["lines"], "called": true}),
+                        other => json!({"answers": [], "not_run": refused(ctx, Stage::Example, other)?, "called": true}),
+                    }
+                }
+            };
+            commit(output, "placed lines from the example", Stage::Example)
+        })?);
+        Ok((
+            serde_json::from_value(output["answers"].clone()).unwrap_or_default(),
+            output["called"] == true,
+        ))
     }
 }
 
@@ -527,7 +653,18 @@ impl Runner<'_> {
             },
             None => self.draw()?,
         };
-        let guide = svc.effective_guide(session_id)?;
+        let mut guide = svc.effective_guide(session_id)?;
+        let fields =
+            psm_core::services::dimension_guide::DimensionGuideService::new(svc.store.as_ref())
+                .fields()?;
+        for dimension in &mut guide.dimensions {
+            if dimension.label.is_none() {
+                dimension.label = fields
+                    .iter()
+                    .find(|f| f.key == dimension.attribute_key)
+                    .map(|f| f.label.clone());
+            }
+        }
         let views = views_of_photo(svc, &guide, session_id, self.job.photo_id)?;
         let rows = svc
             .store
@@ -538,22 +675,78 @@ impl Runner<'_> {
                 .map(|r| place::human_points(&r.human_points))
                 .unwrap_or_default()
         };
-        let answers = match &delivery.drawing {
+        let keys: Vec<String> = views
+            .iter()
+            .flat_map(|v| place::view_lines(&guide, v.id))
+            .flat_map(|l| place::line_keys(&guide, &l))
+            .collect();
+        let values = svc
+            .store
+            .research_transaction(|tx| place::values_now(tx, self.ctx.run.item_id, &keys))?;
+        let (answers, parts) = match &delivery.drawing {
             Some(drawing) => {
                 let mut names: Vec<String> = Vec::new();
+                let mut questions: Vec<PartsQuestion> = Vec::new();
                 for view in &views {
-                    names.extend(place::needed_spots(
-                        &place::view_lines(&guide, view.id),
-                        &human(view),
-                    ));
+                    let lines = place::view_lines(&guide, view.id);
+                    let marks = rows
+                        .iter()
+                        .find(|r| r.view_id == view.id)
+                        .map(|r| {
+                            svc.store.research_transaction(|tx| {
+                                place::stored_not_on_piece(tx.conn(), r.session_id, r.view_id)
+                            })
+                        })
+                        .transpose()?
+                        .unwrap_or_else(|| serde_json::json!({}));
+                    let marked = place::not_on_piece_lines(&guide, &lines, &marks);
+                    let counted = place::counted_lines(&guide, &lines, &values, &marked);
+                    names.extend(place::needed_spots(&counted, &human(view)));
+                    for question in place::parts_questions(&guide, &counted, &human(view), &values)
+                    {
+                        if !questions.contains(&question) {
+                            questions.push(question);
+                        }
+                    }
                 }
                 names.sort();
                 names.dedup();
-                self.spots(&drawing.drawing_sha, &names)?
+                self.spots(&drawing.drawing_sha, &names, &questions)?
             }
-            None => Vec::new(),
+            None => (Vec::new(), Vec::new()),
         };
-        self.result(&delivery, &guide, &views, &rows, &answers)
+        let mut example_lines = example::lines_for(svc, &guide, &views, &rows, self.job.photo_id)?;
+        example_lines.retain(|l| {
+            let marks = rows
+                .iter()
+                .find(|r| r.view_id == l.line.view_id)
+                .and_then(|r| {
+                    svc.store
+                        .research_transaction(|tx| {
+                            place::stored_not_on_piece(tx.conn(), r.session_id, r.view_id)
+                        })
+                        .ok()
+                })
+                .unwrap_or_else(|| serde_json::json!({}));
+            !place::not_on_piece_lines(&guide, std::slice::from_ref(&l.line), &marks)
+                .contains(&l.line.id)
+                && place::has_value(&guide, &l.line, &values)
+        });
+        let (example_answers, example_called) = match &delivery.drawing {
+            Some(drawing) => self.example(&drawing.drawing_sha, &example_lines)?,
+            None => (Vec::new(), false),
+        };
+        self.result(
+            &delivery,
+            &guide,
+            &views,
+            &rows,
+            &answers,
+            &parts,
+            &example_lines,
+            &example_answers,
+            example_called,
+        )
     }
 
     /// Cut-out, styled attempts with their checks, or the code drawing (DI3).
@@ -644,6 +837,7 @@ impl Runner<'_> {
 
     /// The `result` unit: the drawing row, every view's illustration and WebP, the run's end, in
     /// one transaction; then the event (DI5.4, IS8).
+    #[allow(clippy::too_many_arguments)] // The inputs keep each placement source explicit at this transaction boundary.
     fn result(
         &self,
         delivery: &Delivery,
@@ -651,6 +845,10 @@ impl Runner<'_> {
         views: &[GuideView],
         rows: &[Illustration],
         answers: &[SpotAnswer],
+        parts: &[PartsAnswer],
+        example_lines: &[example::Line],
+        example_answers: &[example::Answer],
+        example_called: bool,
     ) -> Result<ExecuteOutcome> {
         let svc = self.ctx.svc;
         let run = &self.ctx.run;
@@ -661,14 +859,24 @@ impl Runner<'_> {
             )?),
             None => None,
         };
-        let spots = cleared
+        let mut spots = cleared
             .as_ref()
             .map(|c| accept(&c.silhouette, answers))
+            .unwrap_or_default();
+        let example_found = cleared
+            .as_ref()
+            .map(|c| example::counted(&c.silhouette, example_lines, example_answers));
+        if let Some((accepted, _)) = &example_found {
+            spots.extend(accepted.clone());
+        }
+        let found = cleared
+            .as_ref()
+            .map(|c| accept_parts(&c.silhouette, parts))
             .unwrap_or_default();
         let keys: Vec<String> = views
             .iter()
             .flat_map(|v| place::view_lines(guide, v.id))
-            .filter_map(|l| place::line_key(guide, &l))
+            .flat_map(|l| place::line_keys(guide, &l))
             .collect();
         let (values, lengths) = svc.store.research_transaction(|tx| {
             Ok((
@@ -676,7 +884,9 @@ impl Runner<'_> {
                 place::unit_lengths(tx, &keys)?,
             ))
         })?;
+        let shape = svc.illustrator_settings().export.shape;
         let mut planned: Vec<Illustration> = Vec::new();
+        let mut planned_marks = Vec::new();
         for view in views {
             let previous = rows.iter().find(|r| r.view_id == view.id);
             let same_photo = previous.is_some_and(|r| r.source_photo_id == Some(self.job.photo_id));
@@ -684,6 +894,11 @@ impl Runner<'_> {
                 .filter(|_| same_photo)
                 .map_or_else(|| "{}".to_owned(), |r| r.human_points.clone());
             let lines = place::view_lines(guide, view.id);
+            let marks = svc.store.research_transaction(|tx| {
+                place::stored_not_on_piece(tx.conn(), run.session_id, view.id)
+            })?;
+            let kept = place::kept_not_on_piece(&marks, &lines);
+            let marked = place::not_on_piece_lines(guide, &lines, &kept);
             let mut row = Illustration {
                 id: previous.map_or(0, |r| r.id),
                 session_id: run.session_id,
@@ -707,18 +922,27 @@ impl Runner<'_> {
                 (Some(drawing), Some(cleared)) => {
                     let placed = place::place_lines(
                         &cleared.silhouette,
+                        guide,
                         &lines,
                         &spots,
+                        &place::model_parts_of(&lines, &found),
                         &place::human_points(&human_text),
+                        &values,
                     );
                     let composed = place::compose_view(
-                        guide, &lines, drawing, cleared, &placed, &values, &lengths,
+                        guide, &lines, drawing, cleared, &placed, &values, &lengths, shape, &marked,
                     );
                     row.state = composed.state;
                     row.reason = composed.reason;
                     row.geometry = composed.geometry;
                     row.values_snapshot = composed.values_snapshot;
                     row.webp_sha = Some(self.files.put_webp(&composed.webp)?);
+                    if self.job.kind == RunKind::Place
+                        && previous.is_some_and(|p| p.state != IllustrationState::NeedsPoints)
+                        && row.state == IllustrationState::NeedsPoints
+                    {
+                        row.approved = false;
+                    }
                 }
                 _ => {
                     let (state, reason) = place::view_outcome(None, &[], false);
@@ -727,6 +951,7 @@ impl Runner<'_> {
                 }
             }
             planned.push(row);
+            planned_marks.push(kept);
         }
         let delivered = delivery.drawing.is_some();
         let finished = svc.store.research_transaction(|tx| {
@@ -742,10 +967,10 @@ impl Runner<'_> {
                 Some(d) => Some(store::insert_drawing(conn, d)?),
                 None => None,
             };
-            for row in &planned {
+            for (row, marks) in planned.iter().zip(&planned_marks) {
                 let mut row = row.clone();
                 row.drawing_id = drawing_id;
-                store::put_illustration(conn, &row)?;
+                store::put_illustration(conn, &row, store::DrawingChange::Delivered)?;
                 // GS.7: the lines this compose drew.
                 if row.webp_sha.is_some() {
                     place::store_lines_snapshot(
@@ -753,6 +978,15 @@ impl Runner<'_> {
                         row.session_id,
                         row.view_id,
                         &place::lines_snapshot(&place::view_lines(guide, row.view_id)),
+                    )?;
+                    place::store_not_on_piece(conn, row.session_id, row.view_id, marks)?;
+                    place::store_export_shape(conn, row.session_id, row.view_id, shape)?;
+                    // LA6 (f): the layout this WebP was composed with.
+                    place::store_layout_version(
+                        conn,
+                        row.session_id,
+                        row.view_id,
+                        place::LAYOUT_VERSION,
                     )?;
                 }
             }
@@ -788,6 +1022,16 @@ impl Runner<'_> {
         })?;
         if !finished {
             return Ok(ExecuteOutcome::NotRunning);
+        }
+        if example_called {
+            let id = svc.store.research_transaction(|tx| {
+                let illustrations = store::illustrations(tx.conn(), run.session_id)?;
+                Ok(illustrations
+                    .iter()
+                    .find(|r| example_lines.iter().any(|l| l.line.view_id == r.view_id))
+                    .map_or(0, |r| r.id))
+            })?;
+            tracing::info!(target: LOG, "illustrator.example lines={} found={} illustration={}", example_lines.len(), example_found.as_ref().map_or(0, |(_, n)| *n), id);
         }
         svc.events.emit(AppEvent::IllustrationsChanged {
             session_id: run.session_id,

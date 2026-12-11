@@ -3,7 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The 18 core types of ch08 §Schema. Integrations translate their own types into these.
+/// The 19 core types of ch08 §Schema (CR34 LC1: `decimal_list` appended). Integrations translate
+/// their own types into these.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CoreType {
@@ -25,10 +26,13 @@ pub enum CoreType {
     MultiChoice,
     MediaList,
     Reference,
+    /// LC1 (CR34): a list of decimals, one canonical decimal string per entry, order and
+    /// duplicates kept (Shopify `list.number_decimal`).
+    DecimalList,
 }
 
 impl CoreType {
-    pub const ALL: [CoreType; 18] = [
+    pub const ALL: [CoreType; 19] = [
         Self::Text,
         Self::Textarea,
         Self::RichText,
@@ -47,6 +51,7 @@ impl CoreType {
         Self::MultiChoice,
         Self::MediaList,
         Self::Reference,
+        Self::DecimalList,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -69,6 +74,7 @@ impl CoreType {
             Self::MultiChoice => "multi_choice",
             Self::MediaList => "media_list",
             Self::Reference => "reference",
+            Self::DecimalList => "decimal_list",
         }
     }
 
@@ -208,6 +214,12 @@ impl Definition {
             .get("units")
             .and_then(|u| u.as_array())
             .map(|units| units.iter().filter_map(|u| u.as_str()).collect())
+    }
+
+    /// LC3 (c): a guide length (a decimal or decimal-list field some Dimensions guide uses), as
+    /// `form_get` marks it in `validations["length_cm"]` (never stored).
+    pub fn is_length_cm(&self) -> bool {
+        self.validations.get("length_cm") == Some(&serde_json::Value::Bool(true))
     }
 }
 

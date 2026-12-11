@@ -19,6 +19,8 @@ export function DimensionsStrip({ sessionId, photos = [], photoChoice = 0 }: { s
   const [openView, setOpenView] = useState<number | null>(null);
   const [placing, setPlacing] = useState(false);
   const [keeping, setKeeping] = useState<IllustrationCard | null>(null);
+  /** IC4 (TP4): Send back asked to tap the piece on the photo (a new object each time, so the large view re-enters tap mode). */
+  const [tapRequest, setTapRequest] = useState<{ note: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const previousChoice = useRef(photoChoice);
   useEffect(() => {
@@ -26,6 +28,7 @@ export function DimensionsStrip({ sessionId, photos = [], photoChoice = 0 }: { s
       previousChoice.current = photoChoice;
       setOpenView(null);
       setPlacing(false);
+      setTapRequest(null);
     }
   }, [photoChoice]);
   if (!view || view.cards.length === 0) return null;
@@ -37,11 +40,12 @@ export function DimensionsStrip({ sessionId, photos = [], photoChoice = 0 }: { s
       .catch(() => undefined)
       .finally(() => { setBusy(false); return reload(); });
   };
-  const open = (card: IllustrationCard) => { setOpenView(card.view_id); setPlacing(false); };
+  const open = (card: IllustrationCard) => { setOpenView(card.view_id); setPlacing(false); setTapRequest(null); };
   const handlers: DimensionHandlers = {
     sessionId, needsApproval: view.needs_approval, busy, run, reload: () => void reload(), onRemove: setRemoving, onKeep: setKeeping,
     // Points are placed on the large drawing: the card's button opens it there.
     onPlace: card => { setOpenView(card.view_id); setPlacing(true); },
+    onTapPiece: (card, note) => { setOpenView(card.view_id); setPlacing(false); setTapRequest({ note }); },
   };
 
   const toCheck = view.cards.filter(card => !card.approved && (card.state === 'to_check' || card.state === 'needs_check')).length;
@@ -61,7 +65,8 @@ export function DimensionsStrip({ sessionId, photos = [], photoChoice = 0 }: { s
       </div>
       {opened && (
         <DimensionStage key={opened.view_id} card={opened} index={openIndex + 1} total={view.cards.length} photoUrl={sourcePath ? previewUrl(sourcePath) : null}
-          handlers={handlers} placing={placing} onPlacing={setPlacing} onClose={() => { setOpenView(null); setPlacing(false); }} />
+          handlers={handlers} placing={placing} onPlacing={setPlacing} tapRequest={tapRequest}
+          onClose={() => { setOpenView(null); setPlacing(false); setTapRequest(null); }} />
       )}
       {keeping && <KeepAsGuideDialog key={keeping.illustration_id} card={keeping} itemType={view.item_type} onDone={() => { setKeeping(null); void reload(); }} />}
       <Dialog open={removing !== null} onOpenChange={next => { if (!next) setRemoving(null); }}>

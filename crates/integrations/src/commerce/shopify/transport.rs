@@ -147,6 +147,7 @@ impl ReqwestTransport {
         &self,
         build: impl FnOnce(&reqwest::Client) -> reqwest::RequestBuilder + Send + 'static,
     ) -> Result<HttpReply> {
+        psm_infra::sqlite::timing::slow_step("shop");
         let (reply_tx, reply_rx) = mpsc::channel::<Result<HttpReply>>();
         let task: Task = Box::new(move |runtime, client| {
             let request = build(client);
@@ -199,6 +200,7 @@ fn map_error(error: reqwest::Error) -> Error {
 
 impl ReqwestTransport {
     fn get_file(&self, url: String) -> Result<Download> {
+        psm_infra::sqlite::timing::slow_step("shop");
         let (reply_tx, reply_rx) = mpsc::channel::<Result<Download>>();
         let task: Task = Box::new(move |runtime, client| {
             let request = client.get(url);

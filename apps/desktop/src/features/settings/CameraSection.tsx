@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { cameraFtpAddress, cameraFtpPasswordGenerate, cameraFtpPasswordGet, cameraStatus, cameraSupportGet, cameraSupportInstall, cameraTestConnection, type CameraStatus } from '@/services/camera';
+import { cameraFtpPasswordGenerate, cameraSupportInstall, cameraTestConnection, type CameraStatus } from '@/services/camera';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { freshRead, reads } from '@/lib/query/reads';
 import { cameraCheckLine } from '@/features/shell/CameraDot';
 import { clock } from '@/features/conversations/connectionLine';
 import type { CameraSettingsDto, CameraSupportDto, TestConnectionResponse } from '@/services/bindings';
@@ -24,26 +27,21 @@ export function CameraSection({ ports, onPortsChange, login: givenLogin, onLogin
   ports: CameraSettingsDto; onPortsChange: (ports: CameraSettingsDto) => void;
   login?: CameraLogin; onLoginChange?: (login: CameraLogin) => void;
 }) {
-  const [support, setSupport] = useState<CameraSupportDto | null>(null);
+  // CR30 (QC2): the camera support key (QC7: an install's answer is written to it).
+  const support = useWindowQuery(reads.cameraSupport()).data ?? null;
+  const setSupport = (installed: CameraSupportDto) => windowClient().setQueryData(qk.cameraSupport(), installed);
   const [password, setPassword] = useState<string | null>(null);
   const [fresh, setFresh] = useState(false);
   const [ownLogin, setOwnLogin] = useState<CameraLogin>(EMPTY_LOGIN);
   const login = givenLogin ?? ownLogin;
   const setLogin = onLoginChange ?? setOwnLogin;
-  const [address, setAddress] = useState<string | null>(null);
+  // CR30 (QC2): this Mac's address, the header's key, read again every `ADDRESS_REFRESH_MS` (P68).
+  const address = useWindowQuery({ ...reads.cameraFtpAddress(), refetchInterval: ADDRESS_REFRESH_MS }).data?.address ?? null;
   // A28: the check says the camera's state first, then what holds or could take it, then when it was checked.
   const [check, setCheck] = useState<{ status: CameraStatus; holders: TestConnectionResponse; at: number } | null>(null);
   const [testing, setTesting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<'password' | 'address' | null>(null);
-  useEffect(() => {
-    let alive = true;
-    Promise.resolve().then(cameraSupportGet).then(value => { if (alive) setSupport(value); }).catch(() => undefined);
-    const readAddress = () => { Promise.resolve().then(() => cameraFtpAddress()).then(value => { if (alive) setAddress(value.address); }).catch(() => undefined); };
-    readAddress();
-    const timer = window.setInterval(readAddress, ADDRESS_REFRESH_MS);
-    return () => { alive = false; window.clearInterval(timer); };
-  }, []);
   const run = async (task: () => Promise<void>) => {
     setBusy(true);
     try { await task(); } catch (error) {
@@ -68,9 +66,10 @@ export function CameraSection({ ports, onPortsChange, login: givenLogin, onLogin
     {support && <>
       <h3>Transfer from the camera</h3><p>User: sessionmanager</p>
       <div className="flex gap-2">
-        <Button type="button" disabled={busy} onClick={() => void run(async () => { const value = await cameraFtpPasswordGenerate(); setPassword(value.password); setFresh(true); })}>Generate password</Button>
+        <Button type="button" disabled={busy} onClick={() => void run(async () => { const value = await cameraFtpPasswordGenerate(); windowClient().setQueryData(qk.ftpPassword(), value.password); setPassword(value.password); setFresh(true); })}>Generate password</Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => void run(async () => {
-          const stored = await cameraFtpPasswordGet();
+          // QC7: Show password reads the stored one fresh (a generate elsewhere may have changed it).
+          const stored = await freshRead(reads.ftpPassword());
           if (stored) { setPassword(stored); setFresh(false); } else toast.error('No password yet: use Generate password');
         })}>Show password</Button>
       </div>
@@ -92,7 +91,7 @@ export function CameraSection({ ports, onPortsChange, login: givenLogin, onLogin
       <FingerprintBox />
     </>}
     <h3>Check</h3>
-    <Button type="button" disabled={busy} onClick={() => { setTesting(true); setCheck(null); void run(async () => { const [status, holders] = await Promise.all([cameraStatus(), cameraTestConnection()]); setCheck({ status, holders, at: Date.now() }); }).finally(() => setTesting(false)); }}>{testing ? 'Checking…' : 'Test camera connection'}</Button>
+    <Button type="button" disabled={busy} onClick={() => { setTesting(true); setCheck(null); void run(async () => { const [status, holders] = await Promise.all([freshRead(reads.cameraStatus()), cameraTestConnection()]); setCheck({ status, holders, at: Date.now() }); }).finally(() => setTesting(false)); }}>{testing ? 'Checking…' : 'Test camera connection'}</Button>
     {check && <div role="status" data-testid="camera-check">
       <p>{cameraCheckLine(check.status)}</p>
       {/* The status line already names a holder the camera needs back; the holder report then adds nothing. */}

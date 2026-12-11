@@ -97,7 +97,7 @@ it('cr11_c18a_the_picker_steps_through_type_set_and_shot', async () => {
   await open();
   fireEvent.click(within(card(2)).getByRole('button', { name: 'Compare Side' }));
   await within(dialog()).findByRole('button', { name: 'Dining chair' });
-  expect(buttonNames(dialog()).filter(n => ['Armchairs', 'Dining chair', 'Table'].includes(n))).toEqual(['Dining chair', 'Table']);
+  expect(buttonNames(dialog()).filter(n => ['Armchairs', 'Dining chair', 'Table'].includes(n))).toEqual(['Armchairs', 'Dining chair', 'Table']);
   fireEvent.click(within(dialog()).getByRole('button', { name: 'Dining chair' }));
   await within(dialog()).findByRole('button', { name: 'Original' });
   expect(within(dialog()).getByRole('button', { name: 'Quantity 7–12' })).toBeInTheDocument();
@@ -121,13 +121,17 @@ it('cr11_c18b_a_set_of_the_other_type_offers_its_shots_without_left_out_ones', a
   await waitFor(() => expect(templateComparisonSet).toHaveBeenCalledExactlyOnceWith(8, null, 2, 9, 51, 203));
 });
 
-it('cr11_c18c_no_other_type_says_so', async () => {
+it('cr11_c18c_only_the_own_type_can_still_be_compared', async () => {
   vi.mocked(listTemplates).mockResolvedValue([{ id: 8, item_type: 'Armchairs', container_count: 3 }]);
   await open();
   fireEvent.click(within(card(2)).getByRole('button', { name: 'Compare Side' }));
-  expect(await within(dialog()).findByText('No other item type has a template yet.')).toBeInTheDocument();
-  expect(within(dialog()).queryByRole('button', { name: 'Armchairs' })).not.toBeInTheDocument();
-  expect(buttonNames(dialog()).filter(n => n !== 'Close' && n !== 'Back')).toEqual([]);
+  expect(await within(dialog()).findByRole('button', { name: 'Armchairs' })).toBeInTheDocument();
+  expect(within(dialog()).queryByText('No other item type has a template yet.')).not.toBeInTheDocument();
+  fireEvent.click(within(dialog()).getByRole('button', { name: 'Armchairs' }));
+  fireEvent.click(await within(dialog()).findByRole('button', { name: 'Original' }));
+  fireEvent.click(await within(dialog()).findByRole('button', { name: '1 · Front' }));
+  await waitFor(() => expect(templateComparisonSet).toHaveBeenCalledExactlyOnceWith(8, null, 2, 8, null, 1));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
 
 it('cr11_c19a_the_comparison_shows_beside_the_own_shot', async () => {

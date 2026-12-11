@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { ChoiceSelect } from '@/components/ui/select';
-import { itemStockGet, itemStockSet, stockLocations, type StockChoiceDto, type StockLocationsDto } from '@/services/stock';
+import { itemStockSet, type StockChoiceDto, type StockLocationsDto } from '@/services/stock';
+import { freshRead, keptOrRead, reads } from '@/lib/query';
 
 /** Shown when no location is chosen: the product is created without stock tracking. */
 export const CHOOSE_LOCATION = 'Choose a location to track stock';
@@ -43,7 +44,9 @@ export function StockFields({ itemId }: { itemId: number }) {
   const [value, setValue] = useState<{ locationId: string; quantity: string } | null>(null);
   useEffect(() => {
     let alive = true;
-    Promise.all([stockLocations(), itemStockGet(itemId)]).then(([found, stock]) => {
+    // CR30: the shop's locations are the window's kept answer (QC2, shared with Settings → Stock); the item's own stock is
+    // read fresh at each open.
+    Promise.all([keptOrRead(reads.stockLocations()), freshRead(reads.itemStock(itemId))]).then(([found, stock]) => {
       if (!alive) return;
       if (!stock.new_item) { setUnavailable(true); return; }
       setLocations(found);

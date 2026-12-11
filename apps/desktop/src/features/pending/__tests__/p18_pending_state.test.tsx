@@ -1,9 +1,7 @@
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ActionButton } from '@/components/ui/action-button';
-import { SkeletonRows } from '@/components/pending/SkeletonRows';
-import { usePageData } from '@/lib/pending';
 import { SessionsPage } from '@/features/sessions/SessionsPage';
 import { WorkspacePage } from '@/features/workspace/WorkspacePage';
 import { HealthPage } from '@/features/health/HealthPage';
@@ -63,25 +61,23 @@ it('C1(b) a rejected action reports its error and enables the button again', asy
   expect(button).not.toHaveAttribute('aria-busy');
 });
 
+// CR30 (re-derived): `usePageData` is retired (QC8); the page data under test is Health's kept answer in the window's
+// client — skeletons only before its first result, its content kept while "Retry checks" reads again.
 it('C2(a) page data shows skeletons only before its first result and keeps content on reload', async () => {
-  const first = deferred<{ n: number }>();
-  const second = deferred<{ n: number }>();
-  const loader = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-  function Page() {
-    const { data, loading, reload } = usePageData<{ n: number }>(loader);
-    return <section aria-label="Data" aria-busy={loading ? 'true' : undefined}>{loading ? <SkeletonRows n={2} /> : <><p>Value {data?.n}</p><button onClick={() => void reload()}>Reload</button></>}</section>;
-  }
-  render(<Page />);
-  const page = screen.getByRole('region', { name: 'Data' });
-  expect(page).toHaveAttribute('aria-busy', 'true');
-  expect(page.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(2);
-  await act(async () => first.resolve({ n: 1 }));
+  const first = deferred<Awaited<ReturnType<typeof getHealth>>>();
+  const second = deferred<Awaited<ReturnType<typeof getHealth>>>();
+  vi.mocked(getHealth).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  vi.mocked(getAppPaths).mockResolvedValue({ data_dir: '/tmp/psm', database: '/tmp/psm/session_manager.db', settings: '/tmp/psm/settings.json' });
+  render(<HealthPage />);
+  const page = screen.getByRole('region', { name: 'System status' });
+  expect(page.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(4);
+  await act(async () => first.resolve({ items: [{ code: 'nudge_listening', ok: true, detail: 'Value 1' }] }));
   expect(screen.getByText('Value 1')).toBeInTheDocument();
   expect(page.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0);
-  fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Retry checks' }));
   expect(screen.getByText('Value 1')).toBeInTheDocument();
   expect(page.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0);
-  await act(async () => second.resolve({ n: 2 }));
+  await act(async () => second.resolve({ items: [{ code: 'nudge_listening', ok: true, detail: 'Value 2' }] }));
   expect(screen.getByText('Value 2')).toBeInTheDocument();
 });
 
@@ -95,7 +91,8 @@ it('C2(b) sessions list shows rows only after the first list result', async () =
   expect(document.querySelectorAll('[data-testid^="session-row-"]')).toHaveLength(0);
   const row = (id: number, title: string) => ({ id, sku: `SKU-${id}`, item_type: '', title, main_count: 0, condition_count: 0, unreviewed_count: 0, status: 'in_progress', label: { kind: 'in_progress', value: 0 }, progress: null, last_activity_at: Date.now(), created_at: Date.now(), cover_preview_path: null, publish: null });
   await act(async () => pending.resolve({ groups: [{ label: 'Today', rows: [row(2, 'Oak chair'), row(3, 'Walnut desk')] }], counts: { open: 2, published: 0, all: 2 }, unassigned_count: 0 } as SessionList));
-  expect(document.querySelectorAll('[data-testid^="session-row-"]')).toHaveLength(2);
+  // CR29·C6 (KS1, QC1): the page reads through the window's client, which tells it of the answer on its next tick.
+  await waitFor(() => expect(document.querySelectorAll('[data-testid^="session-row-"]')).toHaveLength(2));
   expect(screen.getByText('Oak chair')).toBeInTheDocument();
   expect(screen.getByText('Walnut desk')).toBeInTheDocument();
   expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0);

@@ -171,10 +171,8 @@ impl<'a> TemplateComparisonsService<'a> {
         self.run(|tx| {
             self.resolve(tx, &card)?.map_err(Missing::error)?;
             self.resolve(tx, &other)?.map_err(Missing::error)?;
-            if other.template_id == card.template_id {
-                return Err(Error::InvalidValue(
-                    "compare with a shot of another item type".into(),
-                ));
+            if other == card {
+                return Err(Error::InvalidValue("compare with another shot".into()));
             }
             tx.template_comparison_put(&card, &other, now)?;
             self.view(tx, card.template_id)

@@ -7,11 +7,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
-  templateRuleAdd, templateRuleConditionUnitSet, templateRuleConditionsSet, templateRuleDelete, templateRuleFields, templateRuleNameSet, templateRulesReorder,
+  templateRuleAdd, templateRuleConditionUnitSet, templateRuleConditionsSet, templateRuleDelete, templateRuleNameSet, templateRulesReorder,
   type Rule, type RuleField,
 } from '@/services/templateRules';
 import { RuleConditions } from './RuleConditions';
 import { moved, type WriteOptions } from './TemplatesSection';
+import { freshRead, reads } from '@/lib/query';
 
 // CR10 RE5 (book 10G §12 rules 1–2): the set bar above the cards. The Original first, then the
 // template's sets (code: rules) in priority order; the open set's name, conditions and delete are
@@ -74,7 +75,8 @@ export function SetBar({ templateId, itemType, sets, failed, open, onOpen, chang
   useEffect(() => {
     let live = true;
     setFieldsFailed(false);
-    void templateRuleFields(itemType).then(found => { if (live) setFields(found); })
+    // CR30: through the window's client (`qk.ruleFields(type)`), fresh at each type (the shop's fields may change).
+    void freshRead(reads.ruleFields(itemType)).then(found => { if (live) setFields(found); })
       .catch(() => { if (live) { setFields([]); setFieldsFailed(true); } });
     return () => { live = false; };
   }, [itemType]);

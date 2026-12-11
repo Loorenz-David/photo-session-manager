@@ -119,6 +119,89 @@ Decided:
 5. **Measured:** the log tells how long each action took in the background, so a slow one can be found and fixed.
 6. **Not faked:** work whose outcome the person must see happen (publishing to Shopify, a research run's progress,
    the camera taking a photo) keeps showing its real progress.
+7. **Screens open with what was last seen (owner 2026-12-08, changelog E14).** Owner: "every time I go back to the
+   session listing it reloads the items — why, when it already loaded them once? If something new changes it should
+   update"; "opening a session is slow on the images, and opening the Details tab is slow: can we implement the
+   optimistic principle here?" Today every screen starts empty and reads everything again each time it opens
+   (orchestrator's reading: `lib/pending.ts` `usePageData` keeps nothing between visits). Decided:
+   - **One place keeps the last answer of each screen** (the Sessions page per search, filter and page; an open
+     session's photos, drawings and header; an item's Details and its AI review), for the life of the app. Going back to
+     a screen shows that answer **at once**, and it is brought up to date in the background; only what changed moves.
+     The change messages that already exist (rule 4) update the kept answers, so a screen not on view is current when it
+     comes back. A screen seen for the first time loads as fast as it can and shows what it has as soon as it has it.
+   - **A session opens without waiting for anything else (defect, owner 2026-12-08: "capture one opens the session
+     after about one and a half second, then the session manager shows the session after about half more second — why
+     does session manager need to wait on capture one? can't it open the images first independently?").** By design
+     the Capture One switch runs in the background and the session's view is read from the app's own data, yet on the
+     work Mac (log of 2026-12-08, 51 opens) the open action takes ~0.9 s (median; up to 2.8 s) before Capture One is
+     even asked, and the window shows the session only after Capture One has switched. The app's data is one shared
+     connection, so a read waits behind any other work holding it (the switch's bookkeeping, the camera, the phone).
+     From now on the session shows at the tap from what is kept (below), is never held by the open action, the Capture
+     One switch or the shop, and a fresh read follows without queueing behind them; whatever holds the shared data
+     across a slow step (Capture One, the camera, the network) stops doing so.
+   - **Open sessions are kept ready (owner: "caching open sessions because they will 100 % be opened constantly until
+     resolved, and there are no more than 60 sessions open in a week").** Every unpublished session's view (photos,
+     template, drawings, header) is read once when the app starts and kept current by the change messages, on the Mac
+     and for the phone (the phone's Sessions screen and session open answer from the same kept views, so the phone
+     opens a session as fast as the Mac). Their small pictures (the existing 640 px thumbnails; the stage's picture of
+     the likely next photo) are loaded ahead. A session leaves the kept set when it is published; a published one is
+     read on demand as today.
+   - **Details opens at once** with the item's last known form, values and suggestions; anything still loading shows
+     in place, never as an empty dialog.
+   - **Measured:** the log says, per screen open (Sessions page, a session on the Mac, a session on the phone,
+     Details), how long until its data showed, whether it came from what was kept, and for each read of the app's data
+     how long it waited for the shared connection and how long it worked, so a slow one is found from the log.
+   - **The window keeps its answers with TanStack Query (owner 2026-12-08: "this sounds like a state machine issue,
+     where the frontend uses something like TanStack and Zustand to manage the obtained info, caching and keeping data
+     fast accessible while still being capable of updating any new incoming data from the backend").** The window's
+     kept answers (bullet 1, Details, the drawings) live in one TanStack Query client: shown at once, refreshed in the
+     background, updated or invalidated by the change messages, prefetched where a next screen is likely. The instant
+     layer of rules 1–3 (actions shown at the tap) stays as it is; Zustand is not added.
+   - **All of the window's data, one understanding (owner 2026-12-08: "shouldn't we treat the whole frontend with that?
+     the status pills, AI research, the AI illustrations, everything handled through frontend state, so that a new
+     window somewhere doesn't fetch data again but uses what is already brought, all having the same understanding,
+     nothing drifts apart, all fast and responsive").** Every read of the app's data in the window goes through the
+     one query client: sessions and their pills, an open session, research and AI review, drawings, labels, badges and
+     conversations, templates, settings, health, publish. Two parts of the window showing the same thing read the same
+     kept answer, so they never disagree; opening a panel or dialog that shows data already brought reads nothing
+     again. The change messages are listened to once for the whole window and update the kept answers. An action's
+     shown result (rules 1–3) is written into the same kept answers, so every part of the window shows it at once. A
+     check in the test suite refuses a screen that reads the app's data around the client. The phone's page does the
+     same with its own client (it cannot share the Mac window's memory; the Mac keeps both in step, bullet 3).
+   Nothing here changes what is stored or published; a kept answer is never used to write.
+
+## The app's database stays fast as it grows (owner 2026-12-09, changelog E15)
+
+The app's data is one SQLite file on the Mac (WAL mode, one shared connection: every read and write takes turns,
+rule 7). A year of work is about 3,000 sessions, 60,000 photos and several hundred thousand background-job rows
+(~60 sessions a week, owner). Measured by the orchestrator on a copy of that size (2026-12-09): opening a session is
+fast because its questions are indexed, but the background job table has no index and is never cleared, and three
+job workers each ask it for their next job every 50 ms. Each ask reads the whole table while holding the shared
+connection: 0.13 ms at today's 6,000 rows, 8 ms at a year's 400,000 rows, about half of every second during which no
+screen can read. Finding a photo by its file (each arrival, render, hash) reads the whole photos table too. The owner
+decided ("let's fix it"):
+
+1. **Every question the app asks often is answered by an index.** No query the app runs during work reads a whole
+   table that grows with work (jobs, photos, sessions, items, links, publish, notifications, research, drawings). A
+   check in the test suite asks SQLite for the plan of every query the app runs, on a database the size of a year's
+   work, and fails on such a read. A list shown on purpose (all sessions, all templates) is allowed with a written
+   reason.
+2. **Background jobs are kept only as long as they are useful.** Waiting and running jobs are never cleared.
+   Finished and failed jobs are cleared after two weeks, except a job still needed: the export of a session not yet
+   published, a publish step not yet confirmed, and the last job of each kind for a photo of a session not yet
+   published, so "retry failed renders" still finds it. A question that asked "was this ever done?" (has this file
+   been hashed) reads the result itself (the photo's hash, the preview's file), never an old job row. Clearing runs
+   in small batches in the background, never in one long hold of the connection. The Capture One hook log (about
+   15 rows a photo, never read once handled) is cleared after two weeks the same way.
+3. **A retry does not add a row.** Rendering a preview again for the same file reuses its job row, so a file that
+   keeps failing does not grow the table (one test photo had 1,131 rows).
+4. **SQLite is kept in shape.** It refreshes what it knows about the tables (`PRAGMA optimize`) at start-up and after
+   clearing. Writes use SQLite's usual setting for WAL mode (`synchronous=NORMAL`), which keeps the file intact
+   if the app stops. A Mac power cut can lose at most the last moments of writes.
+5. **Measured.** At start-up the log states the size of the jobs table and how many rows were cleared. A job worker's
+   ask that takes longer than a few milliseconds is logged like any slow store call (`store.slow`).
+
+Nothing here changes what the app shows, stores for an item or publishes.
 
 ## Not in the MVP
 Signed or notarised installer, auto-update, licensing, multi-window, Python component.

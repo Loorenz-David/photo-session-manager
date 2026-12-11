@@ -4,8 +4,9 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
 import { cn } from '@/lib/utils';
-import { getForm, type FormField } from '@/services/attributes';
-import { getSessionView, type Photo, type SessionView } from '@/services/photos';
+import type { FormField } from '@/services/attributes';
+import type { Photo, SessionView } from '@/services/photos';
+import { freshRead, reads } from '@/lib/query';
 import { previewUrl } from '@/services/sessions';
 import {
   askAi,
@@ -15,17 +16,13 @@ import {
   putBack,
   giveUpLens,
   goTo,
-  lensResults,
   onSearchEvents,
   placeBrowser,
   putText,
   putValue,
   readSelection,
   removePage,
-  researchMatches,
-  savedPages,
   savePage,
-  sourceField,
   keepLink,
   startLens,
   visualSearch,
@@ -101,7 +98,7 @@ export function hostOf(url: string): string {
   }
 }
 
-const NOT_FILLABLE = new Set(['media_list', 'reference', 'rich_text', 'money', 'rating', 'tags']);
+const NOT_FILLABLE = new Set(['media_list', 'reference', 'rich_text', 'money', 'rating', 'tags', 'decimal_list']);
 const FIRST = /manufactur|designer|maker|brand|producer/i;
 
 /** The fields "Put in" offers: writable fields that take text, Manufacturer and Designer (and the like) first. */
@@ -243,15 +240,16 @@ export function SearchWindow({ sessionId, initialPhotoId, initialUrl }: { sessio
 
   useEffect(() => {
     let alive = true;
-    void Promise.resolve().then(() => sourceField(sessionId)).then(field => { if (alive) setSource(field); }).catch(() => undefined);
-    getSessionView(sessionId)
+    // CR30 (QC1): the search window reads through its own client (this webview's `windowClient()`), fresh at its open.
+    void freshRead(reads.sourceField(sessionId)).then(field => { if (alive) setSource(field); }).catch(() => undefined);
+    freshRead(reads.sessionView(sessionId))
       .then(next => {
         if (!alive) return;
         setView(next);
         document.title = `Search this photo — ${next.item ? `${next.item.item_type || next.item.title} · ${next.item.sku}` : ''}`;
         if (next.item) {
-          void getForm(next.item.id).then(form => alive && setFields(form.groups.flatMap(g => g.fields))).catch(() => undefined);
-          void savedPages(next.item.id).then(list => alive && setPages(list)).catch(() => undefined);
+          void freshRead(reads.form(next.item.id)).then(form => alive && setFields(form.groups.flatMap(g => g.fields))).catch(() => undefined);
+          void freshRead(reads.savedPages(next.item.id)).then(list => alive && setPages(list)).catch(() => undefined);
         }
       })
       .catch(error => toast.error(`Could not load the session: ${(error as Error).message}`));
@@ -291,7 +289,7 @@ export function SearchWindow({ sessionId, initialPhotoId, initialUrl }: { sessio
   const showList = useCallback(async (id: number, forPhoto: number) => {
     updateTab(id, { mode: 'list', searching: true, waiting: false });
     try {
-      const known = await researchMatches(sessionId).catch(() => [] as VisualMatch[]);
+      const known = await freshRead(reads.matches(sessionId)).catch(() => [] as VisualMatch[]);
       if (known.length > 0) {
         updateTab(id, { matches: known, matchesOrigin: 'research' });
       } else if (!searchedPhotos.current.has(forPhoto)) {
@@ -465,7 +463,7 @@ export function SearchWindow({ sessionId, initialPhotoId, initialUrl }: { sessio
 
   async function backToResults() {
     if (!active) return;
-    if (await lensResults(sessionId, active.id).catch(() => false)) {
+    if (await freshRead(reads.lens(sessionId, active.id)).catch(() => false)) {
       updateTab(active.id, { mode: 'web' });
       return;
     }
@@ -480,6 +478,8 @@ export function SearchWindow({ sessionId, initialPhotoId, initialUrl }: { sessio
       const saved = await savePage(itemId, page.url, page.title);
       setPages(current => (current.some(p => p.id === saved.id) ? current.map(p => (p.id === saved.id ? saved : p)) : [...current, saved]));
       toast.success('Page saved');
+      // QC7: the save's answer is one page, not the list's shape: the item's saved pages are read again.
+      void freshRead(reads.savedPages(itemId)).then(setPages).catch(() => undefined);
     } catch (error) {
       toast.error(`Could not save the page: ${(error as Error).message}`);
     }
@@ -536,7 +536,7 @@ export function SearchWindow({ sessionId, initialPhotoId, initialUrl }: { sessio
       if (result.outcome === 'already') { toast.message(`Already in ${source.label}`); return; }
       toast.success(`Link kept in ${source.label}`, { action: { label: 'Undo', onClick: () => {
         void putBack(sessionId, source.key, result.previous).then(() => {
-          if (itemId !== undefined) void getForm(itemId).then(form => setFields(form.groups.flatMap(g => g.fields)));
+          if (itemId !== undefined) void freshRead(reads.form(itemId)).then(form => setFields(form.groups.flatMap(g => g.fields)));
         }).catch(error => toast.error(`Could not undo: ${(error as Error).message}`));
       } } });
     } catch (error) { toast.error(`Could not keep the link: ${(error as Error).message}`); }

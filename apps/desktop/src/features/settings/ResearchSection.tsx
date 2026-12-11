@@ -5,11 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { ChoiceSelect } from '@/components/ui/select';
-import { listDefinitions, type Definition } from '@/services/attributes';
-import { searchItems, type Item } from '@/services/items';
-import { addResearchSite, exportResearch, removeResearchSite, reorderResearchSites, researchSecretsState, resetResearchSettings, setResearchSecrets, type ResearchSecretsState } from '@/services/research';
+import type { Definition } from '@/services/attributes';
+import type { Item } from '@/services/items';
+import { addResearchSite, exportResearch, removeResearchSite, reorderResearchSites, resetResearchSettings, setResearchSecrets, type ResearchSecretsState } from '@/services/research';
 import { pickFolder, saveResearchSettings, type ResearchSettings } from '@/services/settings';
 import { ShopFieldPicker, shopFieldsOf } from './ShopFieldPicker';
+import { freshRead, keptOrRead, reads } from '@/lib/query';
 
 /** The three research keys, by the account each is stored under (master_plan_research §3, §6.6). */
 const KEYS = [
@@ -28,7 +29,7 @@ export const NO_ATTRIBUTION_FIELD = 'No designer or maker field is chosen: resea
 export const RESET_KEEPS = ['Trusted sites', 'Designer and maker fields', 'Fields research fills', 'Extra shop addresses', 'The detailed-condition table', 'Language'];
 export const DETAILED_CONDITION_UNSET = 'Not set: Detailed condition is filled like any other field.';
 const researchFillable = (definition: Definition) => definition.group !== 'product' && definition.writable
-  && !['media_list', 'reference', 'rich_text', 'money', 'rating'].includes(definition.core_type);
+  && !['media_list', 'reference', 'rich_text', 'money', 'rating', 'decimal_list'].includes(definition.core_type);
 /** Select values of a detailed-condition row that are not a choice of the field. */
 const UNSET = '__unset__';
 const COUNTS_FOR_NOTHING = '__nothing__';
@@ -66,7 +67,7 @@ function ExportResearch() {
 
   const find = async () => {
     try {
-      setFound(await searchItems(query.trim()));
+      setFound(await freshRead(reads.itemSearch(query.trim())));
     } catch (error) {
       setFailure(message(error));
     }
@@ -164,8 +165,9 @@ export function ResearchSection({ research: loaded, shopDomain }: ResearchSectio
   useEffect(() => setResearch(JSON.parse(loadedText) as ResearchSettings), [loadedText]);
   useEffect(() => {
     let alive = true;
-    researchSecretsState().then(state => { if (alive) setSecrets(state); }).catch(() => { if (alive) setSecrets({ model: false, search: false, reader: false }); });
-    listDefinitions().then(fields => {
+    // CR30: which keys are saved, fresh at each open; the definitions are the window's kept answer (QC2).
+    freshRead(reads.researchSecrets()).then(state => { if (alive) setSecrets(state); }).catch(() => { if (alive) setSecrets({ model: false, search: false, reader: false }); });
+    keptOrRead(reads.definitions()).then(fields => {
       if (!alive) return;
       setDefinitions(fields);
       if (shopDomain && loaded.attribution_keys.length === 0) {
@@ -206,7 +208,7 @@ export function ResearchSection({ research: loaded, shopDomain }: ResearchSectio
     try {
       await setResearchSecrets(input);
       setTyped(NO_KEYS);
-      setSecrets(await researchSecretsState());
+      setSecrets(await freshRead(reads.researchSecrets()));
       toast.success('Research keys saved');
     } catch (failure) {
       setError(message(failure));

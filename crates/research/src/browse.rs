@@ -245,6 +245,7 @@ fn askable(core_type: CoreType) -> bool {
             | CoreType::Rating
             | CoreType::MediaList
             | CoreType::Reference
+            | CoreType::DecimalList
     )
 }
 

@@ -8,15 +8,16 @@ import { Button } from '@/components/ui/button';
 import { ActionButton } from '@/components/ui/action-button';
 import { SkeletonFields } from '@/components/pending/SkeletonFields';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { FIXED_KEYS, PRODUCT_DESCRIPTION, getPreset, setPreset, type Definition, type Group, type PresetEntry } from '@/services/attributes';
+import { FIXED_KEYS, PRODUCT_DESCRIPTION, setPreset, type Definition, type Group, type PresetEntry } from '@/services/attributes';
 import { kindOf } from './kinds';
 import { INPUTS } from './MetafieldInput';
 import { TextareaInput } from './inputs/TextareaInput';
 import { isEmptyValue } from './useFormState';
 import { STEP_LABEL } from './StepTabs';
+import { freshRead, reads } from '@/lib/query';
 
-/** Kinds without a default value: the damage report is per session, references are never written. */
-const NO_DEFAULT = new Set(['files', 'unsupported']);
+/** Kinds without a default value: the damage report is per session, references are never written, a list is per item (LC8 (f)). */
+const NO_DEFAULT = new Set(['files', 'unsupported', 'decimal_list']);
 
 type RowProps = {
   entry: PresetEntry;
@@ -86,7 +87,8 @@ export function CustomizeMode({ itemType, group, definitions, onDone }: Customiz
 
   useEffect(() => {
     let live = true;
-    getPreset(itemType, group)
+    // CR30: through the window's client (`qk.preset(type, group)`), fresh at each open of the layout.
+    freshRead(reads.preset(itemType, group))
       .then(preset => live && setLayout(preset))
       .catch(error => toast.error(`Could not load the layout: ${(error as Error).message}`));
     return () => {

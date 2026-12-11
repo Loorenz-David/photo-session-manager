@@ -29,7 +29,7 @@ package reusable in other apps.
 | # | Constraint | Why |
 |---|---|---|
 | HD1 | **No number and no dimension line is ever drawn by a model.** Lines, ticks and numbers are drawn by code from the item's field values at render time. | A wrong number on a dimension drawing is a false claim to a buyer; image models invent text. |
-| HD2 | **The drawing is checked against the photo.** Every styled drawing gets one **drawing check**: a model compares it with the photo and lists missing parts, invented parts and shape differences (MC-DI3). A drawing with any finding is marked **needs check** with the findings as the reason and is never published until the photographer approves it, **even when approval is turned off**. | Hallucinated parts (an extra leg, an invented handle) destroy the trust the drawing is for. Live test: the check caught an erased leg and an invented handle; the cutout-based checks flagged 12 of 15 correct drawings. |
+| HD2 | **The drawing is checked against the photo.** Every styled drawing gets one **drawing check**: a model compares it with the photo and lists missing parts, invented parts and shape differences (MC-DI3). A drawing with any finding is marked **needs check** with the findings as the reason and is never published until the photographer approves it, **even when approval is turned off**. *(Amended by §25, E25: confirming the publish is that approval.)* | Hallucinated parts (an extra leg, an invented handle) destroy the trust the drawing is for. Live test: the check caught an erased leg and an invented handle; the cutout-based checks flagged 12 of 15 correct drawings. |
 | HD3 | **Points the photographer set are never moved by an automatic run.** Only the photographer (Reset points) removes them. | A checked placement must stay checked (HA1's spirit). |
 | HD4 | Images leave the Mac only through the research call gateway: recorded, counted toward the same day cap, exported, never a RAW or a `deleted` photo (HA3, HA6, MC-A5, MC-A9). | One budget, one record. |
 | HD5 | With no key, no network or no integration, everything else works; the illustrator says why it does not run. A code-drawn illustration needs no key and no network. | H6, HA4. |
@@ -74,7 +74,7 @@ package reusable in other apps.
 
 ### 5.1 Dimensions section (new section of the Settings drawer)
 Per item type (same list as Shooting templates):
-- **Dimensions list:** add a dimension by picking a field — only fields of the shop's **Dimension** type (Shopify `dimension`, core type `Dimension`; owner card 2 = a, 2026-12-06), edit label and hint,
+- **Dimensions list:** add a dimension by picking a field — only fields of the shop's **Dimension** type (Shopify `dimension`, core type `Dimension`; owner card 2 = a, 2026-12-06; *E17 §19: also decimal fields and lists of decimals, read as centimetres, and a dimension's field can be changed*), edit label and hint,
   required/optional, drag to order. Removing one that a view's line uses asks first and removes those lines.
 - **Views:** add a view, name it, pick its source container from the item type's template (shows the container's
   black-and-white example). A container may be the source of several views (a main view and its detail views); the drawing is made once per source photo and shared.
@@ -108,6 +108,9 @@ Per item type (same list as Shooting templates):
 | `gap` (`at` = height above the floor as a share of the piece's height, default 0.10; `pick` = **outermost** (default: the span between the first and last solid part's inner edges), widest, or nth) | the inner edges of the two solid parts around the chosen empty span on that row. Clearance between legs. |
 
 | `spots` (two ends, each a **named spot** such as "top left corner of the backrest", or **floor** = the outline's bottom below the other end) | spots that cannot be found from the outline alone: backrest width and height, seat width, seat height, seat depth, armrest height. The spots call (MC-DI4) proposes them on the drawing; when it cannot, the illustration waits for the photographer's points. Live test 2026-12-06: 21 of 21 spots found on six chair drawings, by eye on target. |
+
+*E17 (§19 rule 4): a fourth rule, `parts`, for a list dimension: one segment per entry, the ends of each part found by
+the spots call along the side's axis, all on one row, with an optional total.*
 
 **Direction (owner 2026-12-06: "why can't that line be rotated to match that angle?").** Each line has a direction:
 - **straight** — horizontal on the top or bottom side, vertical on the left or right side (extent and gap lines; heights);
@@ -170,7 +173,7 @@ line (the other lines are drawn); publishing is not blocked (owner 2026-12-06: "
       WebP. The styled drawing is colour-reduced first (≤ 16 colours; its anti-aliasing noise made 250–800 KB files
       in the live test against 15–59 KB for clean code drawings); target ≤ 150 KB at 1600 px (delegated detail).
 4. **Delivered.** The card appears in the **Dimensions** strip with its state (§7.1). If `needs_approval` is on,
-   it waits for Approve.
+   it waits for Approve, or for the publish confirmation, which approves it (§25).
 5. **Values change.** Any change of a dimension field shown on an illustration (typed, accepted suggestion, tape,
    undo) redraws **only the line layer**, with no model call, within a second. An approved illustration stays
    approved (its drawing did not change).
@@ -276,7 +279,8 @@ The commerce adapter declares in each length definition's `validations` the leng
 a millimetre (Shopify: `mm` 10, `cm` 100, `m` 10000, `in` 254, `ft` 3048, `yd` 9144; 10I MC-MT3 uses the same
 declaration). `cm(value, unit) = decimal(value) × unit_dmm ÷ 100`, exact decimal arithmetic, rounded half away
 from zero to one decimal, written per §5.4. A unit code without a declaration → the line is drawn without a number
-and the card says "unknown unit". Text fields are never read (owner card 2 = a).
+and the card says "unknown unit". Text fields are never read (owner card 2 = a). *E17 (§19 rule 1): a decimal field (or a list of decimals) is read as centimetres, `cm(value) = value`, rounded
+and written the same way; no unit is looked up for it.*
 
 ### MC-DI2 — Line placement
 Input: the drawing's alpha outline (binary, threshold 50 %), the line spec, the points. Output per line: two end
@@ -391,6 +395,7 @@ The owner tried the built illustrator (PR #35, build 9f27a4a1) on sideboards and
    short **slash ticks** in the outline colour at both ends instead of arrowheads; the number **centred in a gap** of
    the line, mid warm grey, larger than today (about 3 % of the image's long side); vertical numbers read bottom to
    top. The highlight colour for a selected line, the label halo for aligned lines and the rows outward stay.
+   Where an extension line crosses another line, it is cut with a plain gap (§24, E24).
 3. **Style quality `low` by default** (evidence `dimension_illustrator_spike.md` §Cheaper style call: $0.020 against
    $0.075, half the time, the same judge findings). A saved `medium` from the old default becomes `low`; a quality the
    owner chose stays.
@@ -419,7 +424,365 @@ The owner tried the built illustrator (PR #35, build 9f27a4a1) on sideboards and
 
 Unchanged: approval, Send back, Place points, Keep as guide, publishing, the judge (drawing check) and its retry.
 
+## 17. Corrections after the second use (owner 2026-12-08, changelog E13)
+
+The owner used the illustrator on real sessions (export `research-export-20261208-145629`, item T1-051226).
+
+1. **The drawing is of the piece, not of what is largest in the photo (defect).** Today the cut-out runs on the whole,
+   unframed photo and keeps the largest foreground object (Apple Vision instance mask), and the style call is cropped
+   to that object (`illustrator/images.rs` `style_rect`). On T1's wide shot (photo 3461) a photographer's stool and a
+   reflector in the foreground were larger than the table: the model received a picture of the stool only and drew
+   it, and the owner's Send back note ("the subject is a table, the object in the centre") could not help because the
+   table was no longer in the picture the model saw. From now on:
+   - **The framing decides.** The piece is the foreground object that lies most within the shot's framing (the crop
+     of 10D the photo is shown with), the one nearest the framing's centre on a tie; objects outside the framing are
+     never the piece. Without a framing, the whole photo is the frame.
+   - **Tap the piece.** In the drawing's large view (and from Send back) the photographer can show the photo and
+     **tap the piece**; the cut-out then keeps the object under the tap (the nearest one when the tap falls between
+     objects) and the drawing is made again from it, as a correction run (counts toward `max_corrections`). The tap is
+     kept for that photo, so later redraws of the same photo use it, until the photo's framing changes. A note is still
+     sent with it when typed.
+   - The step "cut out the piece" in the run's trace says which object was kept (by the framing, or by the tap) and how
+     many it saw.
+   Pointing at **parts** of the piece is the existing Place points (item 3); no new pointing is added for parts.
+2. **The drawings open with the session (owner: "after some seconds the illustrations appear").** Opening a session
+   shows its drawings together with its photos, not seconds later: the drawings are asked for at the same time as the
+   photos, the last drawings of a session already seen are shown at once while they refresh, and the drawing images
+   are loaded ahead so the strip does not pop in. A log line records how long the list took (session, ms, cards), so a
+   slow opening can be read from the log.
+3. **Place points says which dimension is moved.** Place points is the correction tool (the automatic way is the
+   guide's **Named spot** lines in Settings → Dimensions, §5.3); today it steps through lines with small arrows only
+   when there are several. It now lists **every line of the view by its dimension's name** (unplaced ones marked)
+   and the person picks the one to place; the picked line is highlighted on the drawing and is the only one a click or
+   drag changes. Done stores every line that changed, as today.
+
+## 18. Published sessions are not drawn on their own (owner 2026-12-09, changelog E16)
+
+Found on the work Mac (log 2026-12-09): the day after the owner set up drawings for tables and chairs, the app's start
+(first scan, §6 step 1, DI5.2 "on the first turn every session") ordered eight new drawings for four older sessions of
+those types that had never been drawn (T1, T2, T3 of 20 Nov, Ch9 of 1 Dec), three of them already published. Each
+delivered drawing marked its published session "changed after publishing" (§10, last bullet), and the session's note
+said only "edited in the app", so the owner could not tell what had changed. Decided:
+
+1. **The automatic trigger never starts a drawing for a published session.** A session that has been published (its
+   last publish confirmed, whatever changed since) gets no automatic run: not at a photo's arrival, not at the start-up
+   scan, not after its quiet time. The automatic line and value redraws of a drawing it already has (no call, §6) go on
+   as today. The photographer can still press **Draw**, **Redraw** or **Send back** on a published session; those runs
+   are theirs, and their delivered drawing marks the session changed after publishing as today (§10).
+2. **The note names the drawing.** A session changed after publishing because of its drawings says so in its own line,
+   **"New dimension drawing"** (or "n new dimension drawings"), next to the existing lines for new photos, Capture One
+   edits and edits in the app; a drawing no longer counts as "edited in the app". A value change that redraws a
+   published drawing says "Dimension drawing redrawn".
+
+Nothing here changes what is published, nor the drawings already delivered: the sessions marked by the start-up of
+2026-12-09 keep their mark until they are published again, and their note keeps saying "edited in the app" (those
+records do not say they came from a drawing).
+
+## 19. Lengths are decimal fields in centimetres; extensions are a list (owner 2026-12-09, changelog E17)
+
+The owner moved every measurement in the shop from Shopify's Dimension type to plain decimal fields, all in
+centimetres ("in real life the value inputed is in cm and that is granted"): the namespace `measurements` (`width`,
+`depth`, `height`, `seat_height`, `seat_width`, `seat_depth`, `armrest_height`, `armrest_depth`, `floor_clearance`,
+`upper_height`, `upper_width`, `upper_depth`, `shelf_height`, `leg_gap`, `extended_leg_gap`, `end_leg_gap`), each
+`number_decimal` with a minimum of 0, and `measurements.extensions`, a **list of decimals** with one entry per
+extension in order, because one table's extensions may differ (`["42.0","42.0","50.0"]`). The owner moved every
+product's values in the shop; the old `custom.*_dimension` fields are marked deprecated there. Read in the shop on
+2026-12-09: 1 294 products have extensions (one entry: 169, two: 1 050, three: 39, four: 35, six: 1); where
+`custom.extensions_quantity` (integer) is set it equals the list's length; `custom.extension_type` is "Inside
+Extension" (leaves placed in the middle) or "Outside Extension" (pulled out at the ends). Today the app cannot use
+them: the Dimensions guide offers only Dimension fields (§5.1, card 2 of E4), and a list of decimals falls to
+`reference` (07A type map): shown, never edited or sent, tested in conditions only as text, never drawn. Decided:
+
+1. **A decimal field in a Dimensions guide is a length in centimetres.** Settings → Dimensions offers decimal fields
+   and lists of decimals beside Dimension fields (which keep working as before). The number on a line is the field's
+   value read as centimetres and written per §5.4 (`120 cm`, `45.5 cm`); no unit is looked up, so "unknown unit" never
+   applies to it (amends MC-DI1). On the form, a decimal field that is a length in its item type's guide shows `cm`
+   beside its input. A decimal field that no guide uses stays an ordinary number.
+2. **A dimension's field can be changed.** In Settings → Dimensions a dimension's field can be changed (Width from
+   `custom.width_dimension` to `measurements.width`) and everything else of it stays: its lines in every view and every
+   set (§16 item 6), its hint, required and order; its label follows the new field only when it was the old field's
+   own name. Changing the field never redraws a delivered drawing by itself (like the style, §5.2): a drawing shows the
+   new field's number the next time it is redrawn (a value change, Redraw, a new drawing). The picker offers only
+   fields a line can show (Dimension, decimal, list of decimals).
+3. **A list of decimals is a field of its own** (Shopify `list.number_decimal`, core type `decimal_list`; amends 05A
+   MC-9 and the 07A type map). Other list number types (`list.number_integer`, `list.dimension`…) stay `reference`.
+   - **Form:** the entries in order, each a number (a comma or a dot as the decimal sign, 10G); add an entry at the
+     end, remove any one; `cm` beside each when the field is a guide length. Duplicates are kept (two leaves of 50 cm
+     are two entries). The shop's minimum is checked per entry. Removing every entry clears the field the way
+     clearing a tags field does today. Required (in a guide or a template) means at least one entry.
+   - **Conditions** (shooting templates and field rules, 10G): the number tests (is, at least, at most, between, more
+     than, less than) hold when **any entry** passes; a field with no entries passes none. ("Show the Extended shot
+     when Extensions Quantity is more than 0" already works with the integer field.)
+   - **Shop:** published as a JSON array of decimal strings, read back the same; a round trip is the identity (M20).
+   - **AI:** never filled by research or Lens (08A, like tags in the search window); never a template default value
+     (like references); given to the description writer as facts, with `cm` when it is a guide length
+     ("Extensions: 50 cm, 50 cm").
+   - Everywhere a field's value is shown (the phone's session, the Dimensions strip §7.1), the entries are shown in
+     order.
+4. **Repeated parts: one line set up once, one segment per entry** (owner 2026-12-09: "something more flexible and
+   general so that it can be used for other case scenarios"; the proposal below accepted: "perfect, i like that").
+   Many pieces have several parts of one kind, each with its own size: a table's extensions, a chest's drawers, a
+   bookcase's shelves, a sofa's modules, a sideboard's compartments. Each is a list-of-decimals field, one entry per
+   part in order. A view's line of a list dimension uses the new rule **`parts`** (amends §5.3, and "a dimension
+   appears at most once per view" of §5.1 still holds: the one line covers every entry):
+   - **What the part is called:** a word the owner types ("extension", "drawer", "shelf", "module"), used by the
+     spots call to find each part, and in Place points.
+   - **Side and order:** top or bottom → a horizontal row of segments counted **left to right**; left or right → a
+     vertical column counted **top to bottom**. The line is always straight.
+   - **All segments sit on one row** of their side: parts that touch make a continuous chain (leaves in the middle of
+     an Inside extension), parts apart get separate segments on the same row (pull-outs at both ends of an Outside
+     extension). Each segment shows its entry's number (§5.4).
+   - **Ends:** the spots call (MC-DI4) is asked for the start and the end of each part along the side's axis, in that
+     order; entry n's value is drawn on the n-th part found. When the number of parts found differs from the number
+     of entries, nothing is guessed: the view waits for points (as an unplaced line does) and the card says "found n
+     extensions, the field has m". Place points lists each part's two ends by name ("Extension 2 · start", "Extension
+     2 · end", §17 item 3); the photographer's points win (MC-DI2 precedence).
+   - **Total (option, off by default):** a further straight line on the next row of the same side, from the first
+     part's start to the last part's end, showing the **sum** of the entries.
+   - An empty list draws no line (§5.4); a change of any entry redraws the numbers without a call, like any value
+     (§6); a change in the number of entries asks the spots call again (the ends are no longer known).
+   - The line editor shows the line on the view's example picture as a row of segments; the Dimensions strip (§7.1)
+     lists the entries in order.
+   The owner shoots tables with extensions **extended** (owner 2026-12-09: "yes i will take a shot of the table with
+   the extensions"), as a shot of the Tables template (leaves in for Inside, pulled out for Outside) that the
+   photographer skips for tables without; a view takes it as its source like any view. Drawers, shelves or modules
+   need their own list fields in the shop when the owner wants them; nothing else is needed in the app.
+5. **Research reads a guide length as centimetres.** A decimal field that is a length in a guide is a measurement for
+   research (08B, field class "measured", like Dimension and Weight): a size found in inches or millimetres is
+   converted to centimetres before it is proposed, never copied as found.
+
+Not tested before the build: whether the spots call finds the parts' edges on a drawing (extensions of an extended
+table, drawers, shelves; chairs gave 21 of 21 spots, §5.3). The owner tries it on the first extended shots; where it
+misses, Place points is the correction. The measuring tape (10I, parked) reads lengths by the same rule when it is built.
+
+## 20. The exported drawing's shape is a setting, square by default (owner 2026-12-09, changelog E18)
+
+Today the delivered WebP takes the drawing's own shape: the style call answers at `size: auto` (1024×1024,
+1536×1024 or 1024×1536, nearest to the crop around the piece), the line layer adds an even border on all four sides
+(`canvas_margin`: at least 16 % of the longer side, more with more rows) and the result is scaled to 1600 px on its
+long edge, so a table comes out about 1600×1200, a chair 1600×1600, a cabinet about 1200×1600. The owner asked for
+one shape in the shop ("we should have the setting to choose an end formating, defaults to 1:1"). Decided:
+
+1. **Setting "Exported shape"** in Settings → Illustrator (`illustrator.export.shape` in `settings.json`, read live
+   like the other illustrator settings): **1:1** (shipped default), **4:5**, **2:3**, **3:4**, **4:3**, **3:2**, or
+   **As drawn** (today's behaviour). The long edge stays 1600 px (1:1 → 1600×1600, 4:5 → 1280×1600, 3:2 → 1600×1067).
+2. **Nothing is cropped.** The composed drawing (the piece, its lines and numbers, its border) is scaled to fit
+   inside the chosen frame and centred in it; the space left over is transparent. Lines and numbers keep their size
+   relative to the piece.
+3. **The card and the large view show the exported shape**, so what is approved is what is published.
+4. **Changing the setting recomposes without a call.** The drawings of **unpublished** sessions are recomposed in the
+   background (no style, check or spots call; approval kept, as a value change keeps it, §6); drawings of
+   **published** sessions keep their shape until they are recomposed for another reason (a value change, Redraw, a
+   new drawing), so the setting alone never marks a session "changed after publishing" (§18). The 2026-12-09 drawings
+   already in the shop keep their shape until then.
+5. Reference drawings kept for the guide (§8) are not exports and are not reshaped.
+
+## 21. Lines across what they measure, extension lines that stop at the piece, sum lines (owner 2026-12-09, changelog E19)
+
+The owner drew a table with the new fields (work Mac, 2026-12-09, views Flat front, Flat side, Flat front extended) and
+asked for general fixes, not table ones ("I don't need specific fixes for the table i need general fixes so that when
+i move to shoot another type of item i don't run into this issues"):
+- the leg gap (109 cm front, 68.5 cm side) is placed under the piece with long extension lines down from the legs,
+  crowding the width line: "there is no need of the extended line just the line that cuts across what is being
+  measured";
+- the floor clearance (62.5 cm, right side) has its upper extension line starting at the apron's bottom in the middle
+  of the piece and running across the leg: "the height clearance measurement bottom line is growing too much inside";
+- the extended view's total (95 cm) is the sum of the extensions (§19 rule 4), while the owner wants the extended
+  length, "a combination between two dimensions" (width + extensions).
+The owner's way of setting up the views was right; these are layout rules. Decided ("that sounds great"; "yes let's
+continue"):
+
+1. **Extension lines never cross the piece.** An Outside line's extension line starts a small gap outside the
+   drawing's outline on the line's side, at its end's position (the last opaque pixel of the outline between the end
+   and the line, then the gap), and reaches just past the dimension line. An end already outside the outline starts at
+   the end plus the gap. The measured ends do not move; only the drawn extension line is shorter. No setting.
+2. **Placement: Outside or Across.** Every line has a placement:
+   - **Outside** (as before): on its side and row, with extension lines (rule 1).
+   - **Across**: drawn where the measurement is, between its two ends, with no extension lines; the number sits on
+     the line with its halo (§5.3). A `gap` line Across is drawn across the opening at a height chosen in the line
+     editor, by default the **middle of the opening** (between the outline's bottom and the underside of the part
+     above the gap, in the gap's middle), its ends on the solid parts' inner edges at that height. A `spots` line Across
+     is drawn between its two ends (a clearance from a spot to the floor stands in the open space below the spot).
+     `extent` and `parts` lines are always Outside.
+   - **Defaults:** a new `gap` line starts Across; every other new line Outside; the line editor has an
+     Outside/Across switch per line and, for an Across gap, a handle to drag its height on the example picture.
+   - **Existing lines:** every `gap` line of every guide becomes Across at this update (none was chosen Outside: it
+     was the only placement). The drawings of unpublished sessions are recomposed without a call (approval kept, §6);
+     published sessions keep their drawing until it is recomposed for another reason (as §20 rule 4).
+3. **Sum lines.** A line can show the **sum of several dimensions** instead of one: in the line editor "Sum of…" picks
+   two or more of the guide's dimensions (for example Width + Extensions). The number is the sum of their values in
+   centimetres (§19 rule 1; a Dimension field is converted first, MC-DI1; a list counts as the sum of its entries),
+   written per §5.4; the line's name is the dimensions' names joined by " + ". When any of them has no value the line
+   is not drawn and the card says which ("Width + Extensions: Width has no value"); an unknown unit draws no number
+   (MC-DI1). A sum line takes any rule and placement (typically `extent`, Outside). It may sit in a view beside the
+   lines of the dimensions it adds. Any value change of its dimensions redraws it without a call (§6).
+4. **The parts line's "Show the total" is replaced by sum lines.** The switch leaves the line editor. A parts line
+   whose total was on gets, at this update, a sum line of that list dimension alone, `extent`, Outside, on the same side
+   one row further out (where the total was); the owner adds Width to it once in the guide. Its drawings are recomposed
+   as in rule 2.
+
+The view-setup assistant the owner proposed the same day (the owner draws lines on the example picture, an agent
+reads the intention, asks when unsure and builds the view's setup; drawing new pieces from that example) is shaped as
+its own chapter; placement and sum lines are part of the setup that assistant will write.
+
+## 22. A line with nothing to draw never blocks a drawing (owner 2026-12-10, changelog E22)
+
+Testing the Settings track on side tables (work Mac, 2026-12-10): a stool drawn from the "side flat" view, whose
+guide has a **Shelf height** line (a measurement marked not required), stayed **Needs points** with "Show where
+"Shelf height" goes": the stool has no shelf, yet the drawing could not be approved without placing points, and the
+only other button, **Remove**, removes the whole drawing. The owner: "it is good to have a way to tell not need to
+draw … the photographer can also dismiss on the session itself". Today a view's state (DI3.7) counts every guide line
+as unplaced when it has no ends, whether or not the piece has a value for it or the measurement is required.
+Decided ("yes 1 is correct"; part 2 "yes, not-required only"):
+
+1. **No value, no line.** A line whose measurement has **no value on this piece** (for a sum line: any member without
+   a value, as §21 rule 3) is not placed, not drawn and **never makes the drawing Needs points**; no spots or example
+   call is made for it. The card lists nothing for it. When the value is filled in later, the line is placed then: a
+   rule line at once without a call; a `spots` or `example` line by one place run for that piece (one call), as a new
+   line would be; the drawing's approval follows §6 (a value change keeps it; a line that becomes Needs points asks
+   again).
+2. **"Not on this piece"** — for a line whose measurement is **not required** (§19, the guide's Required switch), the
+   Needs points card offers a third button beside Place points and Remove: **Not on this piece**. It leaves that line
+   out of this piece's drawing only (not drawn, not counted as unplaced), so the drawing can reach To check and be
+   approved. It is kept like points placed by hand: a Redraw, a recompose or a value change keep it; it is reset only
+   when the guide line itself changes (as hand points are, §6). The card shows **"Shelf height is left out · Show it
+   again"**; Show it again puts the line back (placed by its rule, or Needs points). A required measurement's line
+   never offers it: it is placed, or its value is fixed.
+3. The shop still receives the measurement's **value** (publishing is unchanged); only the drawing leaves the line
+   out. The guide and the example drawing in Settings are unchanged.
+
+## 23. A line can stand beside the part it measures, whichever side that is (owner 2026-12-10, changelog E23)
+
+Testing on seating benches (work Mac, 2026-12-10): the owner put the bench's **Height** line on the right side, then
+saw in a published drawing that the bench's cabinet (the tall part the height is read on) stood on the **left**; on
+some benches it is on the right. A line's side is fixed today (top, bottom, left, right; §5.3, the Line in §3), so the
+line stood beside the low seat, away from what it measures, and nothing in Settings could say "beside the cabinet,
+wherever it is". The owner asked for a general fix ("not only tuned for seating benches"). Decided ("yes lets doit"
+to the proposal):
+
+1. **"Beside the part" is a side.** Besides Left, Right, Top and Bottom, a line can be set to **Beside the part**: on
+   each piece the line is drawn on whichever of its two sides (left or right for an up-down line, top or bottom for
+   a left-right line) is **nearer to what it measures on that piece**, judged from the line's measured ends there
+   (found by its rule, the example call, the spots call or placed by hand). For a line that measures the whole piece
+   (`extent`), what it measures is where the piece reaches furthest: for a height its highest point, for a width its
+   widest row. The side the line was drawn on in Settings is its **fallback**: used when the ends sit about the middle
+   of the piece (no side clearly nearer) and on the example drawing when they do. No extra call is ever made for it:
+   the side is decided by the app from where the ends landed.
+2. **Rows follow the side it lands on.** Two lines still never share a side and row (§16): on each piece, a line
+   that lands on a side takes that side's next free row there. Extension lines, ticks and the number follow it.
+3. **The setup agent proposes it** (08E VA-D11): when a drawn line's ends lie on one part away from the piece's middle,
+   or its words name a part ("the cabinet", "the drawer unit"), the proposal says Beside the part and why; the owner
+   can change it like any other part of a proposal. The line editor offers it with the other sides.
+4. **Existing lines keep their fixed side**; nothing changes until the owner switches a line. Switching a line's side
+   (to or from Beside the part) never needs a call: unpublished drawings from that view are recomposed without one,
+   published ones are not touched (as §20 rule 4). "Try on recent pieces" and "As published" show where it lands.
+5. Sets (IC2) can change a line's side like any other part of the line.
+
+## 24. Where lines cross, the guide line is cut (owner 2026-12-10, changelog E24)
+
+Testing on coffee tables (work Mac, 2026-12-10): on the "front side" view, the Width line at the bottom has a long
+guide line (extension line) from the edge of the top down past the legs, and the Shelf height line on the right has
+two guide lines from the leg; they cross twice, which reads crowded and confusing. More measurements are coming, so
+lines crossing each other must stay readable. The owner saw a sample (today; avoided by putting Width on top; a gap
+where a crossing stays; more lines) and decided: avoiding a crossing is the owner's setup of the view (e.g. Width on
+top), the app never moves a line for it; where a crossing cannot be avoided the guide line is **cut**, "just the
+spacing", **no circle or other mark**.
+
+1. **A guide line is cut where it crosses.** On every drawing (pieces, the example drawing in Settings, Try on, As
+   published), where an extension line crosses another line's extension line, its dimension line or its number, the
+   extension line is drawn with a small **gap** there: nothing is added, the line simply stops and starts again.
+   Dimension lines, their ticks and numbers are never cut. Where two extension lines cross, the **longer** one is cut
+   and the shorter one, which leads to its own measurement nearby, stays whole. The gap is small (a delegated choice,
+   about twice the line's weight on each side) and the same on every drawing.
+2. **The owner places the lines; the app does not move them for a crossing.** Sides and rows stay as set in Settings
+   (Beside the part still lands as §23 says). Rule 1 only changes how a crossing that remains is drawn.
+3. **Settings shows crossings, shooting never asks.** While the owner sets up or checks a view (the example drawing,
+   Try on recent pieces), the page says which lines cross and on how many pieces, with a plain suggestion (e.g. "Width
+   and Shelf height cross on 4 of 5 pieces. Put Width on top?"); following it is the owner's choice. Nothing about
+   crossings is shown or asked while shooting; no call is made for any of this.
+4. Drawings change only in how they are drawn: unpublished drawings are recomposed once without a call; published
+   ones are not touched (as §20 rule 4).
+
+## 25. Confirming the publish approves the drawings (owner 2026-12-11, changelog E25)
+
+The owner cannot spend time approving each drawing. Decided (2026-12-11): approval is also derived from an action
+the owner already takes, the **publish confirmation**: "i can approve it manually (as today) or if i forget, it will be
+approved when i approve the ai publisher step". Asked which step that is: the Publish window (not the writer's
+Accept). Asked about drawings the check flagged: **approve them too**, knowing a drawing with a missing or invented
+part can then reach the shop without a look.
+
+1. **Approve by hand stays** as today (§7.1), at any time before the publish.
+2. **Confirming the publish approves every ready drawing.** When the owner confirms the Publish window of a session,
+   each of its drawings that is **to check** or **needs check** is approved (the same approved state as by hand:
+   Unapprove still works, a later redraw resets it as §6.6) and is sent in that publish. This **amends HD2 and M-DI2**:
+   a needs-check drawing is no longer kept out until the photographer's own Approve; confirming the publish is that
+   approval. A details-only publish (10H) approves and sends the same way.
+3. **The window says so before the confirmation.** Its drawings line names how many drawings confirming will approve
+   and how many of those the check flagged (words delegated, in the spirit of "Dimension drawings: 2 sent, 1 approved
+   by this publish (flagged by the check)"); the **Check** button stays, so a look is one click away but never
+   required.
+4. **Not approved by publishing:** a drawing that is still drawing, waiting, needs points (a line still has no
+   place; it cannot be approved by hand either), out of date, failed or removed. It is left out as today and the line
+   says how many are not ready.
+5. Nothing else changes: approved drawings are sent as today; with `needs_approval` off every delivered drawing is
+   sent and needs-check ones now too (rule 2); no call is made; the approval is written when the owner confirms, so a
+   publish that stops later and resumes (H4) sends them without asking again.
+
+## 26. Place points with parts, and the crossing note's names (owner 2026-12-11, changelog E26)
+
+The owner placed an extending table's leaves by hand (the spots call found no extensions on that drawing) and it
+seemed that nothing happened. Three defects in Place points (§7.2, §17 item 3, §19 rule 4) and one in Settings (§24
+rule 3). Decided with the owner (2026-12-11, "yes"):
+
+1. **The points show where they were tapped.** The handles and lines of Place points are drawn on the drawing as it
+   is shown, whatever the window's shape (today, when the drawing is letterboxed in its frame, they are drawn too high
+   or too far left while the stored points are right).
+2. **A part's points are shown once stored.** A part placed by hand is listed and drawn as placed when Place points
+   opens again, even while another part of the same line has no points yet (today it reads "not placed" until every
+   part is placed). The drawing still waits until every part has a place (§19 rule 4 unchanged).
+3. **Done says what is still missing.** When Done stores the points and a line or part of the view still has no
+   place, Place points stays open on the first such one and says so (e.g. "Saved. Extension 2 still needs its
+   points."); a second Done (or Cancel) closes it. When nothing is missing, Done closes as today.
+4. **The crossing note uses the lines' names** (the dimension's label, a sum line's joined labels), never a field key
+   (today: "measurements.extensions and measurements.width + measurements.extensions cross …").
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E26 (2026-12-11, owner placing an extending table's leaves).** §26 (defects): Place points draws the handles where
+  they were tapped whatever the window's shape; a part placed by hand shows as placed before the other parts are;
+  Done stays open on what is still missing and says so; the crossing note names lines by their names.
+- **E25 (2026-12-11, owner: no time to approve each drawing).** §25: confirming the Publish window approves every
+  drawing that is to check or needs check and sends it (amends HD2, M-DI2); approving by hand stays; the window says how
+  many it will approve and how many the check flagged; drawings that need points or are not ready are left out.
+- **E24 (2026-12-10, owner testing coffee tables).** §24: where a guide line crosses another line it is cut with a small
+  gap (no mark); the longer of two crossing guide lines is cut; dimension lines and numbers never; the owner places
+  the lines (no automatic move); Settings points out crossings, shooting never asks.
+- **E23 (2026-12-10, owner testing seating benches).** §23: a line's side can be "Beside the part": on each piece it
+  stands on the side nearer to what it measures (the bench's cabinet, left or right), decided from its ends with no
+  call; the drawn side is the fallback; the setup agent proposes it for lines on one part; existing lines unchanged.
+- **E22 (2026-12-10, owner testing side tables).** §22: a line whose measurement has no value on the piece is not
+  placed or drawn and never makes the drawing Needs points (placed when the value comes, one call for spots/example
+  lines); a not-required measurement's line can be left out of one piece's drawing with "Not on this piece" (kept like
+  hand points, undone with "Show it again").
+- **E19 (2026-12-09, owner after drawing a table with the new fields).** §21: extension lines stop at the piece's
+  outline; a line is placed Outside or Across (gap lines Across by default, at the middle of the opening, existing gap
+  lines too); sum lines (e.g. Width + Extensions) replace the parts line's total.
+- **E18 (2026-12-09, owner: "we should have the setting to choose an end formating, defaults to 1:1").** §20: the
+  exported drawing's shape is a setting (1:1 default, 4:5, 2:3, 3:4, 4:3, 3:2, As drawn), long edge 1600 px, fitted
+  and centred with transparent space, never cropped; a change recomposes unpublished sessions' drawings without a call
+  and never marks a published session changed.
+- **E17 (2026-12-09, owner moved the shop's measurements to decimal fields in cm).** §19: a decimal field in a
+  Dimensions guide is a length in cm; a guide dimension's field can be changed keeping its lines; a list of decimals
+  (`list.number_decimal`) becomes an editable field (form, any-entry number tests, publish, writer facts; not filled by
+  AI); a list dimension is drawn by one `parts` line set up once (part name, side, order), one segment per entry on
+  one row, with an optional total, on a view made from the new extended-table shot (also drawers, shelves, modules);
+  research converts a guide length found in other units to cm. Supersedes card 2's "Dimension fields only".
+- **E16 (2026-12-09, owner after a start-up drew published sessions).** §18: the automatic trigger never starts a
+  drawing for a published session (Draw, Redraw and Send back still do); a session changed after publishing by its
+  drawings says "New dimension drawing" in its own line instead of "edited in the app".
+- **E13 (2026-12-08, owner after the second use).** §17: the piece is chosen by the shot's framing (nearest its centre),
+  and the photographer can tap the piece on the photo to redraw from it (defect: a larger foreground stool was drawn
+  instead of the table); drawings open together with the session's photos; Place points lists the view's lines by
+  dimension name and moves only the one picked.
 - **E9 (2026-12-07, owner after first use).** §16: the house look from the owner's example (dark warm outlines,
   cream wood, greige upholstery, grey metal, no ground shadow; the drawing snapped to that palette so outlines are never
   lost); catalogue dimension lines (slash ticks, number in a gap, light lines); style quality low by default; new
@@ -472,4 +835,5 @@ Unchanged: approval, Send back, Place points, Keep as guide, publishing, the jud
 ## ⚠ OWNER DECISIONS REQUIRED (0)
 
 None open. Card 1 (an unapproved drawing at publish) → (a) left out, confirmation says so. Card 2 (field kinds) → (a)
-Shopify Dimension fields only. Both owner 2026-12-06, changelog E4.
+Shopify Dimension fields only. Both owner 2026-12-06, changelog E4. Card 2 is widened by E17 (§19, owner 2026-12-09): decimal fields
+and lists of decimals, in centimetres, too.

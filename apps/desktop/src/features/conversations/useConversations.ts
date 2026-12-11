@@ -1,12 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { onConversationsChanged } from '@/services/events';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useWindowQuery } from '@/lib/query/client';
+import { reads } from '@/lib/query/reads';
 import type { Visit } from './visit';
-import {
-  conversationsCounts,
-  type ConversationCounts,
-  type ConversationListRow,
-  type ConversationScope,
-} from '@/services/conversations';
+import type { ConversationCounts, ConversationListRow, ConversationScope } from '@/services/conversations';
 
 /** The selected conversation: its id, and its row when it was picked from the list. */
 export type SelectedConversation = { id: string; row?: ConversationListRow };
@@ -64,47 +60,15 @@ function routeScope(sessionId: number | undefined): ConversationScope {
   return sessionId === undefined ? { kind: 'all' } : { kind: 'session', session_id: sessionId };
 }
 
-/**
- * Calls `refresh` on every `conversations_changed` while mounted. A missing listener never breaks the page (the same
- * guarded pattern as `useResearchOverview`).
- */
-export function useConversationsChanged(refresh: () => void) {
-  const latest = useRef(refresh);
-  latest.current = refresh;
-  useEffect(() => {
-    let alive = true;
-    let off: (() => void) | undefined;
-    Promise.resolve()
-      .then(() => onConversationsChanged(() => latest.current()))
-      .then(unlisten => (alive ? (off = unlisten) : unlisten()))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-      off?.();
-    };
-  }, []);
-}
-
 const NO_COUNTS: ConversationCounts = { here: 0, elsewhere: 0 };
 
-/** The header count of the session on screen (all sessions off a session), re-read on `conversations_changed`. */
+/**
+ * The header count of the session on screen (all sessions off a session). CR30 (QC2, QC3): its `conversationCounts`
+ * key, read again by the bridge at `conversations_changed` (`useConversationsChanged` is the bridge's entry now).
+ */
 function useCounts(sessionId: number | undefined): ConversationCounts {
-  const [counts, setCounts] = useState<ConversationCounts>(NO_COUNTS);
-  const latest = useRef(0);
-  const load = useCallback(() => {
-    const mine = ++latest.current;
-    Promise.resolve()
-      .then(() => conversationsCounts(sessionId ?? null))
-      .then(next => {
-        if (mine === latest.current) setCounts(next);
-      })
-      .catch(() => {
-        if (mine === latest.current) setCounts(NO_COUNTS);
-      });
-  }, [sessionId]);
-  useEffect(load, [load]);
-  useConversationsChanged(load);
-  return counts;
+  const query = useWindowQuery(reads.conversationCounts(sessionId ?? null));
+  return query.isError ? NO_COUNTS : query.data ?? NO_COUNTS;
 }
 
 export function useConversations(sessionId: number | undefined, jump: Jump = NO_JUMP): ConversationsState {

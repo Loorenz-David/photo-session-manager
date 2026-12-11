@@ -1,20 +1,19 @@
-import { useEffect, useState } from 'react';
 import { money } from '@/lib/money';
-import { researchSpending, type SpendingReport } from '@/services/research';
+import { useWindowQuery } from '@/lib/query/client';
+import { reads } from '@/lib/query/reads';
 
 const sourceNames: Record<string, string> = { research: 'Research', writer: 'Writer', search_window: 'Search window' };
 const stageNames: Record<string, string> = { observe: 'Look at photos', find: 'Visual search', read: 'Read pages', compare: 'Compare', labels: 'Labels', condition: 'Condition', decide: 'Decide', write: 'Write texts' };
 
-/** A read on opening, over the durable cost ledger (a deleted session's cost stays, shown as "Deleted session"). */
+/**
+ * Over the durable cost ledger (a deleted session's cost stays, shown as "Deleted session"). CR30 (QC2, QC3): the kept
+ * `spending()` key, read when shown and nothing is kept; `research_changed` marks it stale (read now while shown, else
+ * when it is shown again).
+ */
 export function SpendingSection({ active }: { active: boolean }) {
-  const [report, setReport] = useState<SpendingReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (!active) return;
-    let live = true;
-    void researchSpending().then(value => { if (live) { setReport(value); setError(null); } }, cause => { if (live) setError((cause as Error).message); });
-    return () => { live = false; };
-  }, [active]);
+  const query = useWindowQuery({ ...reads.spending(), enabled: active });
+  const report = query.data ?? null;
+  const error = query.isError ? (query.error as Error).message : null;
   return <div className="flex flex-col gap-5">
     <h2>AI spending</h2>
     {error && <p role="alert">Could not read AI spending: {error}</p>}

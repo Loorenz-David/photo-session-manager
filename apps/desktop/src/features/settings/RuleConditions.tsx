@@ -19,7 +19,7 @@ const TEST_LABELS: Record<RuleTest, string> = {
   any_of: 'is any of', yes: 'is yes', no: 'is no', is: 'is', at_least: 'at least', at_most: 'at most', between: 'between',
   greater_than: 'greater than', less_than: 'less than',
 };
-const NUMBER_KINDS = ['integer', 'decimal', 'rating', 'dimension', 'weight'];
+const NUMBER_KINDS = ['integer', 'decimal', 'decimal_list', 'rating', 'dimension', 'weight'];
 const MEASURE_KINDS = ['dimension', 'weight'];
 
 /**

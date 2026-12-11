@@ -32,6 +32,7 @@ import { openSearchWindowOnUrl } from '@/services/search';
 import { FormDialog, type FormPosition } from '@/features/form/FormDialog';
 import { emptyReason } from '@/features/form/AiReviewTab';
 import { acceptSuggestion, clearAttribute, getForm, resolveConflict } from '@/services/attributes';
+import { forgetViews } from '@/lib/instant/changes';
 import { researchStatus } from '@/services/research';
 
 globalThis.ResizeObserver ??= class {
@@ -266,12 +267,15 @@ it('a19_details_opens_on_ai_review_when_suggestions_wait_and_on_details_otherwis
   renderDetails();
   expect(await screen.findByRole('region', { name: 'AI review' })).toBeInTheDocument();
   expect(screen.getByRole('tab', { name: /AI review/ })).toHaveAttribute('aria-selected', 'true');
+  // CR29 (KS5): each part opens in a fresh run (a form kept from the open before would show first).
   cleanup();
+  forgetViews();
   vi.mocked(getForm).mockResolvedValue(form([field(def('designer', 'Designer'), ai('designer', 'Hans J. Wegner', { ai_status: 'accepted' }))]));
   renderDetails();
   expect(await screen.findByRole('region', { name: 'Details fields' })).toBeInTheDocument();
   // Without reviewFirst (a publish batch's form) the form keeps opening on Details.
   cleanup();
+  forgetViews();
   vi.mocked(getForm).mockResolvedValue(mixed());
   renderForm();
   expect(await screen.findByRole('region', { name: 'Details fields' })).toBeInTheDocument();

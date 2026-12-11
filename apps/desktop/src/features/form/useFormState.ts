@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { clearAttribute, getForm, setAttributeValue, type Form, type FormField } from '@/services/attributes';
+import { clearAttribute, setAttributeValue, type FormField } from '@/services/attributes';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { readForm, reads } from '@/lib/query/reads';
 import { kindOf } from './kinds';
 
 /** Quiet time after the last keystroke before a field is written (delegated choice; ch08 "values save as typed"). */
@@ -26,10 +29,14 @@ export function storedValue(field: FormField): unknown {
 
 /**
  * The form of one item: `form_get`, local edits shown at once, each field written 300 ms after its last edit
- * (`attribute_values_set`), and the whole form re-fetched when a field loses focus (counts, provenance).
+ * (`attribute_values_set`), and the whole form re-fetched when a field loses focus (counts, provenance). CR29 (KS5, KS2,
+ * QC3): the stored form is kept in the window's client (`qk.form(item)`, with `meta.session`): a kept form shows at the
+ * first render and is read again at each mount; every stored answer (a read, `reload`, a decision's answer row) replaces
+ * it; the window's bridge reads it again on its session's changes while Details is closed.
  */
-export function useFormState(itemId: number) {
-  const [form, setForm] = useState<Form | null>(null);
+export function useFormState(itemId: number, sessionId?: number) {
+  const query = useWindowQuery({ ...reads.form(itemId, sessionId), refetchOnMount: 'always' });
+  const form = query.data ?? null;
   const [drafts, setDrafts] = useState<Record<string, unknown>>({});
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const timers = useRef(new Map<string, number>());
@@ -37,28 +44,31 @@ export function useFormState(itemId: number) {
   const inFlight = useRef(new Set<Promise<unknown>>());
   const alive = useRef(true);
 
+  useEffect(() => {
+    if (query.error) toast.error(`Could not load the product details: ${(query.error as Error).message}`);
+  }, [query.error]);
+
   // Only the latest re-fetch is shown (P67: the read of the linked product reloads while the first fetch may still run).
-  const latestReload = useRef(0);
   const reload = useCallback(async () => {
-    const mine = ++latestReload.current;
     try {
-      const next = await getForm(itemId);
-      if (!alive.current || mine !== latestReload.current) return;
-      setForm(next);
-      // Drafts already written are now in the form; only edits still waiting keep their draft.
-      setDrafts(current => Object.fromEntries(Object.entries(current).filter(([key]) => pending.current.has(key))));
+      const next = await readForm(itemId);
+      windowClient().setQueryData(qk.form(itemId), next);
     } catch (error) {
       toast.error(`Could not load the product details: ${(error as Error).message}`);
     }
   }, [itemId]);
 
+  // Drafts already written are now in the form; only edits still waiting keep their draft.
+  useEffect(() => {
+    if (form) setDrafts(current => Object.fromEntries(Object.entries(current).filter(([draft]) => pending.current.has(draft))));
+  }, [form]);
+
   useEffect(() => {
     alive.current = true;
-    void reload();
     return () => {
       alive.current = false;
     };
-  }, [reload]);
+  }, []);
 
   const write = useCallback(
     (key: string) => {

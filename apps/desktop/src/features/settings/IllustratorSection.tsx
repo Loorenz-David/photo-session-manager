@@ -6,9 +6,10 @@ import { Input } from '@/components/ui/input';
 import { ChoiceSelect } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  illustrationUrl, illustratorExampleAdd, illustratorExamples, illustratorSettingsGet, illustratorSettingsSave, pickStyleExample,
+  illustrationUrl, illustratorExampleAdd, illustratorSettingsSave, pickStyleExample,
   type StyleExample,
 } from '@/services/illustrations';
+import { freshRead, keptOrRead, qk, reads, writeAnswer } from '@/lib/query';
 
 type PriceRow = { provider: string; model: string; unit: string | null; usd_per_million: string | null; fallback_call_usd: string | null };
 type Models = { style: { model: string; quality: string }; check: { model: string; effort: string }; spots: { model: string; effort: string } };
@@ -20,8 +21,9 @@ export type IllustratorSettings = {
   models: Models;
   prices: PriceRow[];
   max_corrections: number;
+  export: { shape: string };
 };
-type ErrorAt = 'auto' | 'needs_approval' | 'style' | 'examples' | 'max_corrections' | 'models';
+type ErrorAt = 'auto' | 'needs_approval' | 'style' | 'examples' | 'max_corrections' | 'models' | 'export';
 
 const MAX_EXAMPLES = 3;
 const QUALITIES = ['low', 'medium', 'high'];
@@ -54,8 +56,9 @@ export function IllustratorSection({ active }: { active: boolean }) {
   useEffect(() => {
     if (!opened) return;
     let alive = true;
-    illustratorSettingsGet().then(loaded => { if (alive) setSettings(loaded as IllustratorSettings); }).catch(cause => { if (alive) setLoadError(message(cause)); });
-    illustratorExamples().then(list => { if (alive) setExamples(list); }).catch(() => undefined);
+    // CR30 (QC2): the window's kept illustrator settings and examples; a save's answer becomes the kept settings (QC7).
+    keptOrRead(reads.illustratorSettings()).then(loaded => { if (alive) setSettings(loaded as IllustratorSettings); }).catch(cause => { if (alive) setLoadError(message(cause)); });
+    keptOrRead(reads.illustratorExamples()).then(list => { if (alive) setExamples(list); }).catch(() => undefined);
     return () => { alive = false; };
   }, [opened]);
 
@@ -70,7 +73,7 @@ export function IllustratorSection({ active }: { active: boolean }) {
   /** One field's save: the slot the engine answers is what is shown; a refusal leaves the saved value. */
   const save = async (patch: Partial<IllustratorSettings>, at: ErrorAt): Promise<IllustratorSettings | null> => {
     try {
-      const saved = await illustratorSettingsSave(patch) as IllustratorSettings;
+      const saved = writeAnswer(qk.illustratorSettings(), await illustratorSettingsSave(patch)) as IllustratorSettings;
       setSettings(saved);
       setError(null);
       return saved;
@@ -83,7 +86,7 @@ export function IllustratorSection({ active }: { active: boolean }) {
     }
   };
   const errorAt = (at: ErrorAt) => error?.at === at && <p role="alert" className="guide-field-error">{error.text}</p>;
-  const reloadExamples = () => { void illustratorExamples().then(setExamples).catch(() => undefined); };
+  const reloadExamples = () => { void freshRead(reads.illustratorExamples()).then(setExamples).catch(() => undefined); };
   const addExample = async () => {
     try {
       const path = await pickStyleExample();
@@ -148,6 +151,16 @@ export function IllustratorSection({ active }: { active: boolean }) {
     <div className="illustrator-row">
       <div className="illustrator-row-text"><b>Numbers</b><span>Centimetres, plain number — &quot;120 cm&quot;.</span></div>
       <span className="health-detail">cm</span>
+    </div>
+
+    <div className="illustrator-row">
+      <div className="illustrator-row-text"><b>Exported shape</b><span>The drawing&apos;s frame in the shop. The whole drawing fits inside it; the space is transparent.</span>{errorAt('export')}</div>
+      <ChoiceSelect aria-label="Exported shape" value={settings.export?.shape ?? '1:1'} choices={[
+        { value: '1:1', label: 'Square (1:1)' }, { value: '4:5', label: 'Portrait (4:5)' },
+        { value: '3:4', label: 'Portrait (3:4)' }, { value: '2:3', label: 'Portrait (2:3)' },
+        { value: '4:3', label: 'Landscape (4:3)' }, { value: '3:2', label: 'Landscape (3:2)' },
+        { value: 'as_drawn', label: 'As drawn' },
+      ]} onValueChange={shape => void save({ export: { shape } }, 'export')} />
     </div>
 
     <div className="illustrator-row">

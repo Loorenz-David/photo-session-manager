@@ -9,12 +9,14 @@ impl CameraProvider for FakeDirectProvider {
         &["arw"]
     }
     fn status(&self) -> Result<CameraStatus> {
+        psm_infra::sqlite::timing::slow_step("camera");
         Ok(CameraStatus::Connected {
             name: "X".into(),
             link: Link::Wireless,
         })
     }
     fn capture(&self) -> Result<CaptureId> {
+        psm_infra::sqlite::timing::slow_step("camera");
         Ok(CaptureId("fake-capture".into()))
     }
     fn capabilities(&self) -> CameraCapabilities {

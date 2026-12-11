@@ -11,3 +11,5 @@ IC1_look_and_defects
 IC2_guide_sets
 # Simpler colours (book 08D §16 item 1 amended, changelog E10; branch feature/illustrator-colours, owner 2026-12-07).
 IC3_simple_colours
+# The piece, the drawings with the session, Place points (book 08D §17, changelog E13; branch feature/corrections-e13 from origin/main df9b7e0d, added 2026-12-08). Codex by default (Claude Opus when Codex is out), no fable, projection off; difficulty: high. Needs CR26_batch_and_compare approved (phases_corrections.txt); CR27_page_view follows it. Units U1 (the choice of the piece, the port, source_box) → U2 (the run's cut-out, the tap) → U3 (drawings with the session, Place points, the tap on screen).
+IC4_piece_and_points

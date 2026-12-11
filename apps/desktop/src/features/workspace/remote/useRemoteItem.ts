@@ -1,13 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { onSessionRevision, revisionedLoad } from '@/lib/instant/changes';
-import { onBringBack, onPictureReady } from '@/services/events';
-import { bringBack as bringBackCommand, getRemote, isRemote, refreshRemote, type RemoteState, type RemoteView } from '@/services/remote';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { reads } from '@/lib/query/reads';
+import { onBringBack, type BringBack } from '@/services/events';
+import { bringBack as bringBackCommand, isRemote, refreshRemote, type RemoteState, type RemoteView } from '@/services/remote';
 
 /** The Unassigned workspace has no item, so no remote state. */
 const UNASSIGNED = 1;
-
-/** A loaded answer, kept with the session it was loaded for (`RemoteViewDto` carries no session id). */
-type Loaded = { sessionId: number; view: RemoteView | null };
 
 export type RemoteItem = {
   /** The session this instance follows (`undefined` = none). */
@@ -30,67 +29,47 @@ export function activatable(item: Pick<RemoteItem, 'view' | 'loaded'> | undefine
 }
 
 /**
- * H4 (10H §6, MC-H3.5): the remote view of one session: `getRemote` on mount and at its session's signals (IA8: read
- * through `RevisionedRead`, at most once per change), the
- * `picture_ready {kind: 'remote'}` paths and `bring_back_progress` merged in place. Keyed by session id.
+ * H4 (10H §6, MC-H3.5): the remote view of one session. CR30 (QC2, QC3): the session's `remote(s)` key, read when not
+ * kept; the bridge reads it again at the session's revisions and writes a `picture_ready {kind: 'remote'}` path into it.
+ * A bring back's progress (`bring_back_progress`) stays here: an action's progress, not data (IA10); it is merged over
+ * the kept view until the next answer. A view that cannot be read behaves as before this change (`null`: the backend
+ * still refuses to point the camera at a remote product, MC-H3.4).
  */
 export function useRemoteItem(sessionId: number | undefined): RemoteItem {
   const target = sessionId === undefined || sessionId === UNASSIGNED ? undefined : sessionId;
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const latest = useRef(0);
+  const query = useWindowQuery({ ...reads.remote(target ?? -1), enabled: target !== undefined });
+  const stored: RemoteView | null | undefined = target === undefined ? undefined : query.data !== undefined ? query.data : query.isError ? null : undefined;
+  const [progress, setProgress] = useState<{ sessionId: number; event: BringBack } | null>(null);
 
   const reload = useCallback(async () => {
     if (target === undefined) return;
-    const ticket = ++latest.current;
-    let view: RemoteView | null;
-    try {
-      view = await getRemote(target);
-    } catch {
-      // A view that cannot be read behaves as before this change (the backend still refuses to point the camera at a
-      // remote product, MC-H3.4).
-      view = null;
-    }
-    if (ticket === latest.current) setLoaded({ sessionId: target, view });
+    setProgress(null);
+    await windowClient().refetchQueries({ queryKey: qk.remote(target), exact: true });
   }, [target]);
 
   useEffect(() => {
     if (target === undefined) return;
-    void reload();
     let alive = true;
-    const stops: (() => void)[] = [];
-    const keep = (stop: () => void) => (alive ? stops.push(stop) : stop());
-    const follower = revisionedLoad(reload);
-    keep(follower.stop);
-    keep(onSessionRevision(target, rev => follower.offer(rev)));
-    Promise.resolve()
-      .then(() => onPictureReady(event => {
-        if (event.kind !== 'remote' || event.session_id !== target) return;
-        setLoaded(current => current?.sessionId !== target || !current.view ? current : {
-          ...current,
-          view: {
-            ...current.view,
-            pictures: current.view.pictures.map(picture =>
-              picture.role === event.role && picture.position === event.position ? { ...picture, path: event.path } : picture),
-          },
-        });
-      }))
-      .then(keep)
-      .catch(() => undefined);
+    let off: (() => void) | undefined;
+    // IA10: the bring back's progress, an action's progress stream (not a kept answer).
     Promise.resolve()
       .then(() => onBringBack(event => {
-        if (event.session_id !== target) return;
-        setLoaded(current => current?.sessionId !== target || !current.view ? current : {
-          ...current,
-          view: { ...current.view, bring_back: event.state === 'running' ? { done: event.done, total: event.total } : null },
-        });
+        if (alive && event.session_id === target) setProgress({ sessionId: target, event });
       }))
-      .then(keep)
+      .then(stop => (alive ? (off = stop) : stop()))
       .catch(() => undefined);
     return () => {
       alive = false;
-      stops.forEach(stop => stop());
+      off?.();
     };
-  }, [target, reload]);
+  }, [target]);
+
+  // The last progress heard is merged over the kept view until the next read (a reload after the action).
+  const view = useMemo(() => {
+    if (!stored || !progress || progress.sessionId !== target) return stored;
+    const event = progress.event;
+    return { ...stored, bring_back: event.state === 'running' ? { done: event.done, total: event.total } : null };
+  }, [stored, progress, target]);
 
   const refresh = useCallback(async () => {
     if (target === undefined) return;
@@ -104,7 +83,6 @@ export function useRemoteItem(sessionId: number | undefined): RemoteItem {
     await reload();
   }, [target, reload]);
 
-  const view = loaded !== null && loaded.sessionId === target ? loaded.view : undefined;
   return { sessionId: target, view, loaded: view !== undefined, remote: isRemote(view?.state), reload, refresh, bringBack };
 }
 

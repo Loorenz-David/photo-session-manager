@@ -12,11 +12,17 @@ import type { ConversationSessionBadge } from '@/services/conversations';
 import type { LabelsAccess, SessionLabel } from '@/services/labels';
 import { LabelPill } from '@/features/labels/LabelPill';
 import { markerText } from '@/features/labels/labelWords';
+import { prefetchSession } from '@/lib/query/prefetch';
 
 type Row = SessionList['groups'][number]['rows'][number];
 
-/** Sessions that a batch publish could take (P15): ready, or failed and waiting for a retry. */
+/** Every unpublished session can be selected for a batch action (BA5). */
 export function isSelectable(row: Row): boolean {
+  return row.status !== 'published';
+}
+
+/** The selected rows that can enter the publish confirmation (BA5). */
+export function isPublishable(row: Row): boolean {
   return row.status === 'ready' || row.status === 'failed';
 }
 
@@ -49,7 +55,8 @@ export function SessionRow({ row, selected, onToggle, onOpen, onPublish, onRetry
   const shown = picture ?? row.cover_preview_path;
   const marked = markerText(label?.marker, now) !== null;
   return (
-    <div className="session-row" data-testid={`session-row-${row.id}`} data-selected={selected || undefined}>
+    // QC6: a row hovered or focused reads its session ahead (nothing when it is kept and current).
+    <div className="session-row" data-testid={`session-row-${row.id}`} data-selected={selected || undefined} onMouseEnter={() => prefetchSession(row.id)} onFocus={() => prefetchSession(row.id)}>
       <div className="row-check">
         {isSelectable(row) && <Checkbox checked={selected} onCheckedChange={onToggle} aria-label={`Select ${name}`} />}
       </div>

@@ -56,6 +56,8 @@ pub fn fits(kind: CoreType, test: TestKind) -> bool {
         T::MediaList => false,
         T::Boolean => matches!(test, TestKind::AnyOf | TestKind::Yes | TestKind::No),
         T::Choice | T::Text => test == TestKind::AnyOf || number_test(test),
+        // LC2 (a): a list of decimals takes `any_of` and the six number tests.
+        T::DecimalList => test == TestKind::AnyOf || number_test(test),
         _ if numeric(kind) => test == TestKind::AnyOf || number_test(test),
         _ => test == TestKind::AnyOf,
     }
@@ -99,6 +101,8 @@ fn complete(c: &Condition) -> bool {
                 && c.values.iter().all(|v| match c.kind {
                     CoreType::Boolean => v == "yes" || v == "no",
                     CoreType::Money => canonical(v),
+                    // LC2 (b): a list's `any_of` values are compared as numbers (`50.0` = `50`).
+                    CoreType::DecimalList => canonical_decimal(v).is_some(),
                     kind if numeric(kind) => canonical(v),
                     _ => !v.trim().is_empty(),
                 })
@@ -299,6 +303,21 @@ fn holds_money(c: &Condition, value: &Json) -> Option<bool> {
     Some(false)
 }
 
+/// LC2 (b): a list holds when any entry, read as a decimal, passes the test (`any_of`: equals one
+/// of the values as numbers); an empty list or a non-list passes none.
+fn holds_list(c: &Condition, field: &Field, value: &Json) -> bool {
+    let Some(entries) = value.as_array() else {
+        return false;
+    };
+    let as_decimal = Condition {
+        kind: CoreType::Decimal,
+        ..c.clone()
+    };
+    entries
+        .iter()
+        .any(|entry| holds_number(&as_decimal, field, entry).unwrap_or(false))
+}
+
 fn holds_field(c: &Condition, field: &Field) -> bool {
     if state_of(c, Some(field)) != ConditionState::Ready {
         return false;
@@ -306,6 +325,9 @@ fn holds_field(c: &Condition, field: &Field) -> bool {
     let Some(value) = field.value.as_ref() else {
         return false;
     };
+    if c.kind == CoreType::DecimalList {
+        return holds_list(c, field, value);
+    }
     match c.test {
         TestKind::AnyOf => holds_any_of(c, field, value),
         TestKind::Yes => value.as_bool() == Some(true),
@@ -505,6 +527,14 @@ mod tests {
                 CoreType::Dimension,
                 &[],
                 json!({"units": ["CENTIMETERS", "METERS"], "unit_names": {"cm": "CENTIMETERS", "m": "METERS"}}),
+            ),
+            // CR34: a list of decimals (the shop's `list.number_decimal`).
+            def(
+                "custom.leaves",
+                "Extensions",
+                CoreType::DecimalList,
+                &[],
+                json!({"min": "0"}),
             ),
         ]
     }
@@ -866,6 +896,8 @@ mod tests {
                 | T::Money => vec![K::AnyOf],
                 T::Boolean => vec![K::AnyOf, K::Yes, K::No],
                 T::Integer | T::Decimal | T::Rating | T::Dimension | T::Weight => numbers.clone(),
+                // CR34 LC2 (a): a list of decimals takes `any_of` and the six number tests.
+                T::DecimalList => numbers.clone(),
                 T::MediaList => vec![],
             };
             let got: Vec<TestKind> = TestKind::ALL
@@ -1235,5 +1267,59 @@ mod tests {
         };
         assert_eq!(choose(&candidates, &item("1")), Some(1));
         assert_eq!(choose(&candidates, &item("2")), Some(0));
+    }
+
+    // ---------------------------------------------------------------- CR34 LC2: conditions on a list
+
+    #[test]
+    fn cr34_c5a_a_list_fits_any_of_and_the_number_tests() {
+        let got: Vec<TestKind> = TestKind::ALL
+            .into_iter()
+            .filter(|t| fits(CoreType::DecimalList, *t))
+            .collect();
+        let mut want = vec![
+            TestKind::AnyOf,
+            TestKind::Is,
+            TestKind::AtLeast,
+            TestKind::AtMost,
+            TestKind::Between,
+            TestKind::GreaterThan,
+            TestKind::LessThan,
+        ];
+        want.sort_by_key(|t| TestKind::ALL.iter().position(|k| k == t));
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn cr34_c5b_greater_than_holds_when_any_entry_passes() {
+        let gt = n("leaves", TestKind::GreaterThan, &["45"]);
+        assert!(holds_with(&gt, "leaves", json!(["42", "50"])));
+    }
+
+    #[test]
+    fn cr34_c5c_no_entry_passes() {
+        let gt = n("leaves", TestKind::GreaterThan, &["45"]);
+        assert!(!holds_with(&gt, "leaves", json!(["42", "45"])));
+    }
+
+    #[test]
+    fn cr34_c5d_an_empty_list_or_no_value_passes_none() {
+        let gt = n("leaves", TestKind::GreaterThan, &["0"]);
+        assert!(!holds_with(&gt, "leaves", json!([])));
+        assert!(!holds(&gt, &props(&[])));
+    }
+
+    #[test]
+    fn cr34_c5e_any_of_compares_numbers() {
+        assert!(holds_with(
+            &any("leaves", &["50.0"]),
+            "leaves",
+            json!(["42", "50"])
+        ));
+        assert!(!holds_with(
+            &any("leaves", &["5"]),
+            "leaves",
+            json!(["42", "50"])
+        ));
     }
 }

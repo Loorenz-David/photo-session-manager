@@ -1,7 +1,7 @@
 use crate::{
     layer::{DrawnLine, FONT_MEDIUM, FONT_REGULAR, Metrics, canvas_margin, line_svg},
-    lines::{Placement, layout},
-    mask::PxBox,
+    lines::{Placement, drawn_layout},
+    mask::{Mask, PxBox},
     palette::snap_house,
 };
 use image::{Rgba, RgbaImage, imageops};
@@ -9,36 +9,67 @@ use image::{Rgba, RgbaImage, imageops};
 pub struct ComposeOptions {
     pub numbers: bool,
     pub max_edge: u32,
+    pub frame: Frame,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Frame {
+    AsDrawn,
+    Ratio { width: u32, height: u32 },
+}
+pub fn frame_size(width: u32, height: u32, max_edge: u32) -> (u32, u32) {
+    let edge = max_edge.max(1);
+    if width >= height {
+        (
+            edge,
+            (edge as f64 * height as f64 / width.max(1) as f64)
+                .round()
+                .max(1.0) as u32,
+        )
+    } else {
+        (
+            (edge as f64 * width as f64 / height.max(1) as f64)
+                .round()
+                .max(1.0) as u32,
+            edge,
+        )
+    }
 }
 impl Default for ComposeOptions {
     fn default() -> Self {
         Self {
             numbers: true,
             max_edge: 1600,
+            frame: Frame::AsDrawn,
         }
     }
 }
 pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -> RgbaImage {
-    let mut outline: Option<PxBox> = None;
-    for (x, y, pixel) in drawing.enumerate_pixels() {
-        if pixel[3] > 0 {
-            outline = Some(match outline {
-                None => PxBox {
-                    x0: x,
-                    y0: y,
-                    x1: x,
-                    y1: y,
-                },
-                Some(b) => PxBox {
-                    x0: b.x0.min(x),
-                    y0: b.y0.min(y),
-                    x1: b.x1.max(x),
-                    y1: b.y1.max(y),
-                },
-            });
-        }
+    if let Frame::Ratio { width, height } = opts.frame {
+        let margin = canvas_margin(drawing.width(), drawing.height(), lines);
+        let (cw, ch) = (drawing.width() + margin * 2, drawing.height() + margin * 2);
+        let (fw, fh) = frame_size(width, height, opts.max_edge);
+        let scale = (fw as f64 / cw as f64).min(fh as f64 / ch as f64);
+        let edge = ((cw.max(ch) as f64 * scale + 1e-9).floor() as u32).max(1);
+        let inner = compose(
+            drawing,
+            lines,
+            ComposeOptions {
+                max_edge: edge,
+                frame: Frame::AsDrawn,
+                ..opts
+            },
+        );
+        let mut framed = RgbaImage::new(fw, fh);
+        imageops::overlay(
+            &mut framed,
+            &inner,
+            ((fw - inner.width()) / 2) as i64,
+            ((fh - inner.height()) / 2) as i64,
+        );
+        return framed;
     }
-    let outline = outline.unwrap_or(PxBox {
+    let mask = Mask::from_alpha(drawing);
+    let outline = mask.bbox().unwrap_or(PxBox {
         x0: 0,
         y0: 0,
         x1: 0,
@@ -53,6 +84,7 @@ pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -
         lines,
         opts.numbers,
         outline,
+        Some(&mask),
     );
     let mut options = resvg::usvg::Options::default();
     options.fontdb_mut().load_font_data(FONT_REGULAR.to_vec());
@@ -112,7 +144,7 @@ pub fn compose(drawing: &RgbaImage, lines: &[DrawnLine], opts: ComposeOptions) -
                 };
                 let mut spec = line.spec.clone();
                 spec.row = row;
-                let l = layout(ends, &spec, outline, &metrics);
+                let l = drawn_layout(ends, &spec, outline, &metrics, Some(&mask));
                 let cx = (l.label_at.0 + margin as f64) * scale_x as f64;
                 let cy = (l.label_at.1 + margin as f64) * scale_y as f64;
                 let half_width = (label.chars().count() as f64 * metrics.font * 0.42

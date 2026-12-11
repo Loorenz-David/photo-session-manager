@@ -79,6 +79,8 @@ pub enum Stage {
     Style,
     Check,
     Spots,
+    Setup,
+    Example,
 }
 
 impl Stage {
@@ -106,6 +108,8 @@ impl Stage {
             Self::Style => 9,
             Self::Check => 10,
             Self::Spots => 11,
+            Self::Setup => 12,
+            Self::Example => 13,
         }
     }
 }
@@ -167,6 +171,8 @@ impl Stage {
             Self::Style => "style",
             Self::Check => "check",
             Self::Spots => "spots",
+            Self::Setup => "setup",
+            Self::Example => "example",
         }
     }
 
@@ -175,7 +181,14 @@ impl Stage {
     pub fn parse(text: &str) -> Option<Self> {
         Self::ALL
             .into_iter()
-            .chain([Self::Write, Self::Style, Self::Check, Self::Spots])
+            .chain([
+                Self::Write,
+                Self::Style,
+                Self::Check,
+                Self::Spots,
+                Self::Setup,
+                Self::Example,
+            ])
             .find(|s| s.as_str() == text)
     }
 }
@@ -245,6 +258,7 @@ pub enum RunTrigger {
     /// correct or place in its snapshot). Not one of the session's research runs; it shares the
     /// research runner (one run at a time app-wide) and starts in tier 0.
     Illustrate,
+    Setup,
 }
 
 stored_names!(RunTrigger {
@@ -256,6 +270,7 @@ stored_names!(RunTrigger {
     Look => "look",
     Write => "write",
     Illustrate => "illustrate",
+    Setup => "setup",
 });
 
 impl RunTrigger {

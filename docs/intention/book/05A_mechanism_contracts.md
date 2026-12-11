@@ -276,6 +276,7 @@ equality of canonical JSON.
 | rating | `{"value": decimal string, "min": decimal string, "max": decimal string}` | |
 | choice | string, exactly one of `choices` | case-sensitive; numbers in choices stay strings (`"1"`…`"8"` in the shop) |
 | multi_choice, tags | array of strings, de-duplicated, in the user's order | |
+| decimal_list | array of decimal strings, each in the decimal form above, in the user's order, duplicates kept | E17 (08D §19); `[]` is no value |
 | media_list | `{"excluded": [photo ids]}` | 07A MC-14 |
 | reference | the platform's raw value, opaque | never written |
 

@@ -138,6 +138,8 @@ fn draw(o: &HashMap<String, String>) -> Result<(), IllustrateError> {
                 spec,
                 placement,
                 label,
+                group: None,
+                total: false,
             });
         }
     }
@@ -147,6 +149,7 @@ fn draw(o: &HashMap<String, String>) -> Result<(), IllustrateError> {
         ComposeOptions {
             numbers: !o.contains_key("--no-numbers"),
             max_edge: 1600,
+            frame: crate::compose::Frame::AsDrawn,
         },
     );
     let reduced = reduce_colours(&output, MAX_COLOURS);
@@ -174,8 +177,9 @@ pub fn run(args: &[String]) -> Result<(), IllustrateError> {
         "cutout" => {
             #[cfg(target_os = "macos")]
             {
-                let mask = crate::vision::VisionCutout.cut(path(&o, "--photo")?)?;
-                mask.to_gray().save(path(&o, "--out")?)?;
+                let cut = crate::vision::VisionCutout
+                    .cut(path(&o, "--photo")?, &crate::choose::CutHint::default())?;
+                cut.mask.to_gray().save(path(&o, "--out")?)?;
                 Ok(())
             }
             #[cfg(not(target_os = "macos"))]

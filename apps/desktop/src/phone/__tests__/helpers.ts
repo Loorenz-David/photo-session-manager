@@ -10,6 +10,7 @@ import { createElement } from 'react';
 import { afterEach, vi } from 'vitest';
 import type { Hello, PhoneSession, PhoneSessionView } from '../api';
 import { PhoneApp } from '../PhoneApp';
+import { resetPhoneClient } from '../query';
 
 /** CR13: `request` is the `X-PSM-Request` header (the action's request id, RQ1), `null` without one. */
 export type SentRequest = { method: string; path: string; authorization: string | null; request: string | null; body: unknown };
@@ -334,6 +335,8 @@ const watching: MutationObserver[] = [];
 afterEach(() => {
   watching.splice(0).forEach(observer => observer.disconnect());
   cleanup();
+  // CR31 QC9: each test is a fresh page load (the phone's client forgets).
+  resetPhoneClient();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });

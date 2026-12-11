@@ -220,7 +220,7 @@ afterEach(() => {
 });
 
 function illustrations() { return { needs_approval:true, item_type:'Chair', cards:[{
-  illustration_id:21, view_id:1, name:'Front', shot:1, detail_of:null, state:'to_check', approved:false,
+  illustration_id:21, view_id:1, name:'Front', shot:1, detail_of:null, state:'to_check', approved:false, approved_by_publish:false,
   reason:null, webp_path:'/drawings/front.webp', other_attempt:false, unplaced:[], corrections_today:0,
   max_corrections:5, source_photo_id:1, style_note:null,
 } satisfies IllustrationCard]}; }
@@ -300,7 +300,7 @@ it('ic1_c11b_photo_review_keys_stay_held_by_large_view',async()=>{
 it('ic1_c11b_place_points_arrow_nudge_keeps_large_view_and_photo',async()=>{
   vi.mocked(illustrationPointsGet).mockResolvedValue({
     drawing_path:'/drawings/front.webp',width:100,height:100,
-    lines:[{line_id:1,name:'Width',side:'bottom',direction:'straight',a:{x:0.2,y:0.8},b:{x:0.8,y:0.8},origin:'human'}],
+    lines:[{line_id:1,name:'Width',side:'bottom',direction:'straight',a:{x:0.2,y:0.8},b:{x:0.8,y:0.8},origin:'human',part:null}],
   });
   const cards=illustrations();
   cards.cards[0].illustration_id=21;

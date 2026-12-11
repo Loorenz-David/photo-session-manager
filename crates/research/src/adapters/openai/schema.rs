@@ -62,6 +62,10 @@ fn value_schema(field: &Json) -> Json {
         Some("choice") => choice(),
         Some("multi_choice") => json!({ "type": "array", "items": choice() }),
         Some("integer") => json!({ "type": "integer" }),
+        // CR34 LC9 (b): a guide length is answered as a measurement, as a Dimension is.
+        Some("decimal") if field["length_cm"] == Json::Bool(true) => {
+            measurement(&["mm", "cm", "m", "in"])
+        }
         Some("decimal") => json!({ "type": "number" }),
         Some("dimension") => measurement(&["mm", "cm", "m", "in"]),
         Some("weight") => measurement(&["g", "kg", "lb"]),
@@ -163,6 +167,8 @@ pub fn schema_for(request: &ModelRequest) -> Json {
     match request.stage {
         Stage::Check => psm_illustrate::ports::check_schema(),
         Stage::Spots => psm_illustrate::ports::spots_schema(),
+        Stage::Setup => crate::illustrator::setup::setup_schema(),
+        Stage::Example => crate::illustrator::example::example_schema(),
         Stage::Style => object(Vec::new()),
         Stage::Observe if request.input.get("photos").is_some() => object(vec![
             reads_naming_photos(),

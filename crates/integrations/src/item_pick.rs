@@ -50,6 +50,8 @@ fn read_values(h: &AppHandles, item_id: i64) {
     let read = AttributesService::new(h.store.as_ref(), h.clock.as_ref(), integration.as_deref())
         .with_history(h.history.as_ref())
         .read_integration_values(h.commerce.as_deref(), item_id);
+    // CR28 review r1 B1-1: the read may have written the item's type, title and values.
+    h.kept.item_changed(item_id);
     let ms = started.elapsed().as_millis();
     let sku = h
         .store

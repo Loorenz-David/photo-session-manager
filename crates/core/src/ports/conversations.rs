@@ -110,6 +110,8 @@ pub trait ConversationStore: Send + Sync {
     fn outbox_insert(&self, message: &OutboxMessage, now: i64) -> Result<()>;
     /// Every outbox row, oldest first.
     fn outbox(&self) -> Result<Vec<OutboxMessage>>;
+    /// CR32: the outbox rows not yet sent (`sending`, `failed`), oldest first.
+    fn outbox_pending(&self) -> Result<Vec<OutboxMessage>>;
     /// MC-C2.1 Accept: the row with `message.client_mutation_id` when one exists (nothing is
     /// written), otherwise `message` inserted; `true` when it was inserted.
     fn outbox_accept(&self, message: &OutboxMessage, now: i64) -> Result<(OutboxMessage, bool)>;
@@ -137,6 +139,7 @@ pub trait ConversationStore: Send + Sync {
     /// Each item's SKU with the session of that item (the item's latest session, as
     /// `Store::session_for_item`); items without a session are left out (09B §3).
     fn item_sessions(&self) -> Result<Vec<(String, i64)>>;
+    fn session_for_sku(&self, sku: &str) -> Result<Option<i64>>;
     /// C4 (projection L3): the field keys of the form of the item of `session_id` for
     /// `integration` (`services::attributes::form_keys`); empty when the session has no item.
     fn form_keys(

@@ -380,9 +380,41 @@ fn is_empty_json(value: &Json) -> bool {
     }
 }
 
+/// LC3 (c): the definition with `validations["length_cm"] = true` when it is a guide length (a
+/// `decimal` or `decimal_list` field whose key a guide's dimension shows); otherwise unchanged.
+fn marked_length(
+    definition: &Definition,
+    length_keys: &std::collections::BTreeSet<String>,
+) -> Definition {
+    let mut definition = definition.clone();
+    if matches!(
+        definition.core_type,
+        CoreType::Decimal | CoreType::DecimalList
+    ) && length_keys.contains(&definition.key)
+    {
+        if !definition.validations.is_object() {
+            definition.validations = Json::Object(serde_json::Map::new());
+        }
+        if let Some(map) = definition.validations.as_object_mut() {
+            map.insert("length_cm".into(), Json::Bool(true));
+        }
+    }
+    definition
+}
+
 /// Kinds that never take a default or a saved value: the damage report is per session, a
-/// reference is never written (MC-9).
+/// reference is never written (MC-9), a list of decimals is per piece (LC1 (i)).
 fn takes_no_default(definition: &Definition) -> bool {
+    matches!(
+        definition.core_type,
+        CoreType::MediaList | CoreType::Reference | CoreType::DecimalList
+    ) || definition.key == PRODUCT_TITLE
+}
+
+/// The fields `apply_remote` never takes from the shop: photo lists and references (local or opaque)
+/// and the title (it has its own home). A `decimal_list` takes no default (CR34 LC1) but is read like
+/// any value (08D §19 rule 3; owner 2026-12-09: a table's Extensions set in the shop showed empty).
+fn never_read_from_shop(definition: &Definition) -> bool {
     matches!(
         definition.core_type,
         CoreType::MediaList | CoreType::Reference
@@ -1409,7 +1441,7 @@ impl<'a> AttributesService<'a> {
                 .collect();
             let defaults = defaults_for(tx, &item.item_type)?;
             for definition in active_definitions(tx, self.integration)? {
-                if takes_no_default(&definition) {
+                if never_read_from_shop(&definition) {
                     continue;
                 }
                 let current = stored.get(&definition.key);
@@ -1663,6 +1695,8 @@ impl<'a> AttributesService<'a> {
             None => Vec::new(),
         };
         let link = self.store.item_link(item_id, LINK_INTEGRATION)?;
+        // LC3 (c): the guide lengths are marked on the definitions this form returns.
+        let length_keys = self.store.guide_length_keys()?;
         let mut groups = Vec::new();
         let mut item_type_from_integration = false;
         self.store.transaction(&mut |tx| {
@@ -1749,7 +1783,7 @@ impl<'a> AttributesService<'a> {
                                 .is_some_and(|v| v.provenance == Provenance::Default),
                             is_severity: definition.core_type == CoreType::Choice
                                 && is_severity_set(&definition.choices),
-                            definition: definition.clone(),
+                            definition: marked_length(definition, &length_keys),
                             value,
                             selected,
                             default: default.filter(|_| !takes_no_default(definition)),

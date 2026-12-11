@@ -3,10 +3,12 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { SkeletonRows } from '@/components/pending/SkeletonRows';
-import { useAction, usePageData } from '@/lib/pending';
+import { useAction } from '@/lib/pending';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { reads } from '@/lib/query/reads';
 import { previewUrl } from '@/services/sessions';
-import { onResearchChanged } from '@/services/events';
-import { SUGGESTIONS_CHANGED, confirmedText, publishConfirm, publishPreview, shownOf, withheldLine, type PreviewDto } from '@/services/publish';
+import { SUGGESTIONS_CHANGED, confirmedText, publishConfirm, shownOf, withheldLine, type PreviewDto } from '@/services/publish';
 import { ConflictList } from './ConflictList';
 
 /** A refused confirmation: `needs_review` carries the backend's own naming of the photos ("Re-frame first: Main 02", MC-27 §Revisions); the popover stays open. */
@@ -15,12 +17,14 @@ function publishFailureText(error: unknown): string {
   return (error as { code?: string }).code === 'needs_review' ? message : `Could not publish: ${message}`;
 }
 
-/** ID4 (08D §10): "Dimension drawings 1 sent · 1 not checked, not sent"; null without drawings. */
+/** PA7: explain what confirmation approves and what remains out. */
 function drawingsLine(item: PreviewDto['items'][number]): string | null {
   const sent = item.drawings_sent ?? 0;
-  const unchecked = item.drawings_not_checked ?? 0;
-  if (sent === 0 && unchecked === 0) return null;
-  return unchecked > 0 ? `Dimension drawings ${sent} sent · ${unchecked} not checked, not sent` : `Dimension drawings ${sent} sent`;
+  const now = item.drawings_approved_now ?? 0;
+  const flagged = item.drawings_flagged_now ?? 0;
+  const notReady = item.drawings_not_ready ?? 0;
+  if (sent === 0 && notReady === 0) return null;
+  return `Dimension drawings: ${sent} sent${now > 0 ? `, ${now} approved by this publish` : ''}${flagged > 0 ? ` (${flagged} flagged by the check)` : ''}${notReady > 0 ? ` · ${notReady} not ready, not sent` : ''}`;
 }
 
 /** H4 (MC-H3.6, projection r0 L21): `Publish details` only when every item publishes its details only. */
@@ -34,18 +38,14 @@ function detailsOnlyLabel(preview: PreviewDto | null | undefined): string | null
  * a selection from the Sessions page.
  */
 export function PublishPopover({ sessionIds, onClose, onConfirmed, modal = false }: { sessionIds: number[]; onClose: () => void; onConfirmed?: () => void; modal?: boolean }) {
-  const key = sessionIds.join(',');
-  const { data: preview, error, reload } = usePageData<PreviewDto>(() => publishPreview(sessionIds), [key]);
-  useEffect(() => {
-    let alive = true;
-    let stop: (() => void) | undefined;
-    onResearchChanged(id => { if (sessionIds.includes(id)) void reload(); })
-      .then(unlisten => { if (alive) stop = unlisten; else unlisten(); })
-      .catch(() => undefined);
-    return () => { alive = false; stop?.(); };
-    // `key` is the selection identity; reload is stable in usePageData.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, reload]);
+  // CR30 (QC2, QC3): the selection's `publishPreview` key: shown at once when opened again (nothing read); the bridge
+  // reads it again at a revision or a research change of one of its sessions (now while shown, else when shown again).
+  const query = useWindowQuery(reads.publishPreview(sessionIds));
+  const preview = query.data ?? null;
+  const error = query.error;
+  const previewKey = qk.publishPreview(sessionIds);
+  // QC7: what changed the preview (a conflict resolved, the suggestions changed) is read again now.
+  const reload = () => windowClient().invalidateQueries({ queryKey: previewKey, exact: true, refetchType: 'active' });
   // MC-A10: the suggestions changed while the photographer was confirming; the popover says so and rebuilds.
   const [changed, setChanged] = useState<string | null>(null);
   useEffect(() => { if (error) toast.error(`Could not preview publish: ${(error as Error).message}`); }, [error]);
@@ -79,7 +79,7 @@ export function PublishPopover({ sessionIds, onClose, onConfirmed, modal = false
         {item.create_item && <p>A new product will be created</p>}
         {item.researching && <p>Research is still running for this item. Its suggestions are not in this publish unless you wait.</p>}
         {item.n_withheld > 0 && <p data-withheld>{withheldLine(item.n_withheld)}</p>}
-        {drawingsLine(item) && <p data-drawings className="flex items-center gap-2"><span>{drawingsLine(item)}</span>{(item.drawings_not_checked ?? 0) > 0 && <Button variant="outline" size="sm" onClick={() => { window.location.hash = `#/session/${item.session_id}`; onClose(); }}>Check</Button>}</p>}
+        {drawingsLine(item) && <p data-drawings className="flex items-center gap-2"><span>{drawingsLine(item)}</span>{((item.drawings_approved_now ?? 0) > 0 || (item.drawings_not_ready ?? 0) > 0) && <Button variant="outline" size="sm" onClick={() => { window.location.hash = `#/session/${item.session_id}`; onClose(); }}>Check</Button>}</p>}
         {item.conflicts.length > 0 && <ConflictList sessionId={item.session_id} conflicts={item.conflicts} onResolved={() => { setChanged(null); void reload(); }} />}
       </div>)}
       {changed && <p role="alert">{changed}</p>}

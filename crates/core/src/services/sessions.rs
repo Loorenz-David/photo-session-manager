@@ -391,85 +391,99 @@ impl<'a> SessionsService<'a> {
     }
     /// The workspace view of one session: its item and its photos without the deleted ones.
     pub fn view(&self, id: i64) -> Result<crate::domain::session::SessionView> {
-        let session = self.store.session(id)?;
-        let item = match session.session.item_id {
-            Some(item_id) => Some(self.store.item(item_id)?),
-            None => None,
-        };
-        // MC-H3.5 (M-H4): a remote item's photo rows never reach the screen (an archived item's
-        // cleared rows name deleted previews); its pictures come from `RemoteItems::view`.
-        let remote = self.is_remote(id)?;
-        let photos: Vec<_> = self
-            .store
-            .photos_in_session(id)?
-            .into_iter()
-            .filter(|_| !remote)
-            .filter(|photo| {
-                photo.classification != crate::domain::photo::Classification::Deleted
-                    && photo.integrity != crate::domain::photo::Integrity::RawMissing
-            })
-            .collect();
-        let publish = self.store.latest_publish(id)?;
-        let upload_states = photos
-            .iter()
-            .map(|photo| {
-                let Some(commerce) = self.commerce else {
-                    return Ok(None);
-                };
-                let Some(item_id) = session.session.item_id else {
-                    return Ok(None);
-                };
-                let role = match photo.classification {
-                    crate::domain::photo::Classification::Main => "gallery".to_string(),
-                    crate::domain::photo::Classification::Condition => {
-                        format!("attribute:{}", commerce.condition_photos_key())
-                    }
-                    _ => return Ok(None),
-                };
-                // The photo's first output slot (`single` or `left`) stands for its upload.
-                let slot = self.store.composition(photo.id)?.kind.slots()[0];
-                Ok(self
-                    .store
-                    .photo_link(photo.id, item_id, &role, slot)?
-                    .map(|link| link.upload_state))
-            })
-            .collect::<Result<Vec<_>>>()?;
-        // QP4 (CR14): the quick picture each photo shows until Capture One's preview exists.
-        let quick_previews = photos
-            .iter()
-            .map(|photo| {
-                Ok(self
-                    .store
-                    .quick_picture_of_photo(photo.id)?
-                    .map(|q| q.file)
-                    .filter(|file| std::path::Path::new(file).is_file()))
-            })
-            .collect::<Result<Vec<_>>>()?;
-        // QF3 (CR16): the exposure of each photo (the Mac's editor follows it onto the photo).
-        let mut by_photo = std::collections::HashMap::new();
+        // The metadata the commerce adapter owns is a string, not an external call. Read it
+        // before taking the store connection so the transaction contains only store reads.
+        let condition_role = self
+            .commerce
+            .map(|c| format!("attribute:{}", c.condition_photos_key()));
+        let mut built = None;
         self.store.transaction(&mut |tx| {
-            by_photo = tx.session_photo_exposures(id)?;
+            let session = tx.session_dto(id)?;
+            let item = session
+                .session
+                .item_id
+                .map(|item_id| tx.item(item_id))
+                .transpose()?;
+            // MC-H3.5: remote photo rows are not shown; their pictures come from RemoteItems.
+            // Whether an item can be remote is `remote_state`'s rule: `with_remote`'s connection
+            // when attached, else the service's commerce integration.
+            let remote = self
+                .remote
+                .map_or(self.commerce.is_some(), |remote| remote.connected())
+                && matches!(
+                    crate::mechanisms::remote::remote_state(tx.remote_input(id)?),
+                    crate::domain::remote::RemoteState::Remote(_)
+                );
+            let photos: Vec<_> = tx
+                .photos(id)?
+                .into_iter()
+                .filter(|p| {
+                    !remote
+                        && p.classification != crate::domain::photo::Classification::Deleted
+                        && p.integrity != crate::domain::photo::Integrity::RawMissing
+                })
+                .collect();
+            let publish = tx.latest_publish(id)?;
+            let compositions_by_photo = tx.session_compositions(id)?;
+            let upload_states = photos
+                .iter()
+                .map(|photo| {
+                    let Some(item_id) = session.session.item_id else {
+                        return Ok(None);
+                    };
+                    let Some(role) = (match photo.classification {
+                        crate::domain::photo::Classification::Main if self.commerce.is_some() => {
+                            Some("gallery")
+                        }
+                        crate::domain::photo::Classification::Condition => {
+                            condition_role.as_deref()
+                        }
+                        _ => None,
+                    }) else {
+                        return Ok(None);
+                    };
+                    let slot = tx.composition(photo.id)?.kind.slots()[0];
+                    Ok(tx
+                        .photo_link(photo.id, item_id, role, slot)?
+                        .map(|link| link.upload_state))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let quick_previews = photos
+                .iter()
+                .map(|p| tx.quick_picture_for_photo(p.id).map(|q| q.map(|q| q.file)))
+                .collect::<Result<Vec<_>>>()?;
+            let by_photo = tx.session_photo_exposures(id)?;
+            let exposures = photos
+                .iter()
+                .map(|p| by_photo.get(&p.id).copied())
+                .collect();
+            let compositions = photos
+                .iter()
+                .filter_map(|p| compositions_by_photo.get(&p.id).cloned())
+                .collect();
+            built = Some(crate::domain::session::SessionView {
+                session,
+                item,
+                compositions,
+                photos,
+                publish,
+                upload_states,
+                quick_previews,
+                exposures,
+            });
             Ok(())
         })?;
-        let exposures = photos
-            .iter()
-            .map(|p| by_photo.get(&p.id).copied())
-            .collect();
-        Ok(crate::domain::session::SessionView {
-            session,
-            item,
-            compositions: self
-                .store
-                .compositions_in_session(id)?
-                .into_iter()
-                .filter(|c| photos.iter().any(|p| p.id == c.photo_id))
-                .collect(),
-            photos,
-            publish,
-            upload_states,
-            quick_previews,
-            exposures,
-        })
+        let mut view = built.expect("transaction built the session view");
+        // File-system checks happen after the connection is released.
+        for quick in &mut view.quick_previews {
+            if quick
+                .as_ref()
+                .is_some_and(|file| !std::path::Path::new(file).is_file())
+            {
+                *quick = None;
+            }
+        }
+        Ok(view)
     }
     pub fn unassigned(&self) -> Result<SessionDto> {
         self.get(1)
@@ -867,6 +881,12 @@ pub struct SwitchOrder {
     claim_lock: std::sync::Mutex<()>,
     latest: std::sync::atomic::AtomicU64,
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Claim {
+    Claimed,
+    NotClaimed,
+    Overtaken,
+}
 impl SwitchOrder {
     pub const fn new() -> Self {
         Self {
@@ -879,12 +899,18 @@ impl SwitchOrder {
     /// one"): sets where photos are filed for this request at once, without waiting for the
     /// Capture One switches before it (which held the lock for minutes). A claim a newer request
     /// has overtaken is skipped, so the last request asked for holds here too.
-    pub fn claim(&self, ticket: u64, claim: impl FnOnce() -> Result<bool>) -> Result<bool> {
+    pub fn claim(&self, ticket: u64, claim: impl FnOnce() -> Result<bool>) -> Result<Claim> {
         let _turn = self.claim_lock.lock().unwrap_or_else(|e| e.into_inner());
         if self.latest.load(std::sync::atomic::Ordering::SeqCst) != ticket {
-            return Ok(false);
+            return Ok(Claim::Overtaken);
         }
-        claim()
+        claim().map(|claimed| {
+            if claimed {
+                Claim::Claimed
+            } else {
+                Claim::NotClaimed
+            }
+        })
     }
     /// Taken when the request is made (before any waiting).
     pub fn ticket(&self) -> u64 {
@@ -917,3 +943,38 @@ impl Default for SwitchOrder {
 }
 /// The one order every capture-target switch of the app goes through.
 pub static CAPTURE_TARGET_ORDER: SwitchOrder = SwitchOrder::new();
+
+#[cfg(test)]
+mod cr28_tests {
+    use super::{Claim, SwitchOrder};
+
+    #[test]
+    fn cr28_c5b_overtaken_does_not_claim() {
+        let order = SwitchOrder::new();
+        let first = order.ticket();
+        let _second = order.ticket();
+        let mut called = false;
+        assert_eq!(
+            order
+                .claim(first, || {
+                    called = true;
+                    Ok(true)
+                })
+                .unwrap(),
+            Claim::Overtaken
+        );
+        assert!(!called);
+    }
+
+    #[test]
+    fn cr28_c5c_claimed_and_not_claimed() {
+        let order = SwitchOrder::new();
+        let first = order.ticket();
+        assert_eq!(order.claim(first, || Ok(true)).unwrap(), Claim::Claimed);
+        let second = order.ticket();
+        assert_eq!(
+            order.claim(second, || Ok(false)).unwrap(),
+            Claim::NotClaimed
+        );
+    }
+}

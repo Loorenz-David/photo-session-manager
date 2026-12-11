@@ -3,8 +3,10 @@ pub mod camera;
 pub mod commerce;
 pub mod conversations;
 pub mod editing;
+pub mod housekeeping;
 pub mod instant;
 pub mod item_pick;
+pub mod kept;
 pub mod labels;
 pub mod phone;
 pub mod photo_files;
@@ -13,6 +15,7 @@ pub mod render_output;
 pub mod session_actions;
 pub mod session_delete;
 pub mod session_switch;
+pub mod views;
 
 use psm_research::{api::ResearchApi, illustrator::api::IllustratorApi, writer::api::WriterApi};
 
@@ -169,6 +172,10 @@ pub struct App {
     conversations_background: Option<thread::JoinHandle<()>>,
     /// H1: `RemoteItems::run_pending`, sleeping 250 ms when idle or waiting for the call budget.
     remote_background: Option<thread::JoinHandle<()>>,
+    /// KV1 (CR28): the views of every unpublished session, kept ready.
+    pub kept: Arc<kept::KeptViews>,
+    /// DB4 (CR32): `db-housekeeping`, started after the kept views when `run_startup`.
+    housekeeping_background: Option<thread::JoinHandle<()>>,
 }
 
 #[derive(Clone)]
@@ -205,6 +212,8 @@ pub struct AppHandles {
     pub remote: Arc<RemoteItems>,
     pub hooks_compiled: bool,
     pub nudge_running: bool,
+    /// KV1 (CR28): the kept views (read only by the serve points of KV4).
+    pub kept: Arc<kept::KeptViews>,
 }
 
 /// The Capture One scripting lanes and what guards them, created once per app process in
@@ -545,6 +554,7 @@ impl App {
             remote: self.remote.clone(),
             hooks_compiled: self.hooks_compiled,
             nudge_running: self.nudge_port() != 0,
+            kept: self.kept.clone(),
         }
     }
     pub fn open(paths: AppPaths) -> Result<Self> {
@@ -750,6 +760,9 @@ impl App {
         events.observe(Arc::new(CurrentShotObserver(
             camera_runtime.current_shots(),
         )));
+        // KV3 (CR28): the kept views hear every change (after CS7 forgot the current shot).
+        let kept = Arc::new(kept::KeptViews::default());
+        kept.observe(&events);
         let history = Arc::new(match history_store {
             Some(store) => History::with_store(store, events.clone()),
             None => History::new(events.clone()),
@@ -1356,7 +1369,7 @@ impl App {
                 .as_deref()
                 .is_some_and(|id| !id.is_empty()),
         });
-        Ok(Self {
+        let mut app = Self {
             paths,
             settings,
             provision,
@@ -1411,7 +1424,28 @@ impl App {
             research_background,
             conversations_background,
             remote_background,
-        })
+            kept,
+            housekeeping_background: None,
+        };
+        // KV2 (CR28): production start-up and the App rebuilt after a settings save fill the kept
+        // views on their own thread, after the background loops; tests start them themselves.
+        if run_startup {
+            kept::start(&app.handles());
+            // DB4 (b): the database's housekeeping, its first pass once the kept views are ready.
+            let kept = app.kept.clone();
+            match housekeeping::start(
+                app.store.clone(),
+                app.clock.clone(),
+                app.stop.clone(),
+                Box::new(move || kept.is_ready()),
+            ) {
+                Ok(handle) => app.housekeeping_background = Some(handle),
+                Err(error) => {
+                    tracing::warn!(target: "psm::store", "db.housekeeping_failed error={error}")
+                }
+            }
+        }
+        Ok(app)
     }
     /// One turn of the research runner (what its thread does; `false` while a turn is running).
     pub fn research_tick(&self, now_ms: i64) -> Result<bool> {
@@ -1481,6 +1515,7 @@ impl App {
     /// Stops the background workers (idempotent; also run on drop).
     pub fn shutdown(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
+        self.kept.stop();
         if let Some(bg) = self.background.take() {
             // P63 (backlog P62 r3): starting a macOS folder watcher can take tens of seconds; a
             // thread still inside it leaves on its own (it checks `stop` first), so shutdown does
@@ -1508,6 +1543,10 @@ impl App {
             }
         }
         if let Some(bg) = self.camera_background.take() {
+            let _ = bg.join();
+        }
+        // DB4 (b): it looks at `stop` every `HOUSEKEEPING_POLL` and between clearing batches.
+        if let Some(bg) = self.housekeeping_background.take() {
             let _ = bg.join();
         }
         if let Some(bg) = self.publish_background.take() {
@@ -1852,19 +1891,11 @@ struct PublishJob {
 
 /// Changelog 45 (P65): the stock default for new items, `commerce.inventory_default` in
 /// settings.json (read from the file each time; written in place, other keys unchanged).
-/// ID4 (PB.1, PB.4): the illustrator's side of publishing: `illustrator.needs_approval` read
-/// live from settings.json, and the WebP files under `<data>/illustrations/`.
+/// The illustrator's WebP files under `<data>/illustrations/`.
 struct IllustratorPublishDrawings {
     paths: AppPaths,
 }
 impl psm_core::services::publish::PublishDrawings for IllustratorPublishDrawings {
-    fn needs_approval(&self) -> bool {
-        let slot = Settings::open(&self.paths)
-            .ok()
-            .and_then(|settings| settings.illustrator);
-        psm_research::illustrator::config::IllustratorSettings::from_slot(slot.as_ref())
-            .needs_approval
-    }
     fn webp_path(&self, webp_sha: &str) -> std::path::PathBuf {
         psm_research::illustrator::files::IllustrationFiles::new(&self.paths.root)
             .webp_path(webp_sha)

@@ -1,5 +1,5 @@
 import { Input } from '@/components/ui/input';
-import { validationsOf, type FieldInputProps } from '../MetafieldInput';
+import { isLengthCm, validationsOf, type FieldInputProps } from '../MetafieldInput';
 
 /** Currency of a money field: the stored one, else the definition's, else the shop's kronor (delegated). */
 function currencyOf(props: FieldInputProps): string {
@@ -20,5 +20,8 @@ export function DecimalInput(props: FieldInputProps) {
       </div>
     );
   }
-  return <Input id={id} inputMode="decimal" className="w-48" value={typeof value === 'string' ? value : ''} onChange={event => onChange(event.target.value)} onBlur={onBlur} />;
+  const input = <Input id={id} inputMode="decimal" className="w-48" value={typeof value === 'string' ? value : ''} onChange={event => onChange(event.target.value)} onBlur={onBlur} />;
+  // LC8 (e): a guide length is in centimetres.
+  if (!isLengthCm(props.definition)) return input;
+  return <div className="flex items-center gap-2">{input}<span className="text-xs text-muted-foreground">cm</span></div>;
 }

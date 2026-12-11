@@ -45,11 +45,21 @@ export async function illustrationCancelSource(sessionId: number, photoId: numbe
 export async function illustrationUseOther(id: number): Promise<void> {
   unwrap(await commands.illustrationUseOther(id));
 }
-export async function illustrationPointsSet(id: number, lineId: number, a: Point, b: Point): Promise<void> {
-  unwrap(await commands.illustrationPointsSet(id, lineId, a, b));
+/** The photographer's points of a line; LC7 (a), LC8 (c): of part `part` (1-based) of a repeated-parts line. */
+export async function illustrationPointsSet(id: number, lineId: number, part: number, a: Point, b: Point): Promise<void>;
+export async function illustrationPointsSet(id: number, lineId: number, a: Point, b: Point): Promise<void>;
+export async function illustrationPointsSet(id: number, lineId: number, first: number | Point, second: Point, third?: Point): Promise<void> {
+  if (typeof first === 'number') unwrap(await commands.illustrationPointsSet(id, lineId, first, second, third!));
+  else unwrap(await commands.illustrationPointsSet(id, lineId, null, first, second));
 }
-export async function illustrationPointsReset(id: number, lineId: number): Promise<void> {
-  unwrap(await commands.illustrationPointsReset(id, lineId));
+export async function illustrationPointsReset(id: number, lineId: number, part?: number): Promise<void> {
+  unwrap(await commands.illustrationPointsReset(id, lineId, part ?? null));
+}
+export async function illustrationNotOnPiece(id: number, lineId: number): Promise<void> {
+  unwrap(await commands.illustrationNotOnPiece(id, lineId));
+}
+export async function illustrationShowAgain(id: number, lineId: number): Promise<void> {
+  unwrap(await commands.illustrationShowAgain(id, lineId));
 }
 /** ID3 (08D §7.2): the drawing layer alone and the view's lines, in the frame `illustrationPointsSet` takes. */
 export async function illustrationPointsGet(id: number): Promise<PlaceView> {
@@ -59,6 +69,10 @@ export async function illustrationPointsGet(id: number): Promise<PlaceView> {
 }
 export async function illustrationSendBack(id: number, note: string): Promise<void> {
   unwrap(await commands.illustrationSendBack(id, note));
+}
+/** IC4 (TP2): redraw from the object at (x, y) of the whole photo (0..1), as a correction; the note is optional. */
+export async function illustrationTapPiece(id: number, x: number, y: number, note: string | null): Promise<void> {
+  unwrap(await commands.illustrationTapPiece(id, x, y, note));
 }
 export async function illustrationKeepAsGuide(id: number, replace: boolean): Promise<KeepResult> {
   return unwrap(await commands.illustrationKeepAsGuide(id, replace));

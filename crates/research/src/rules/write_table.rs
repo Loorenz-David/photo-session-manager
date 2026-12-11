@@ -24,6 +24,7 @@ pub fn never_written(definition: &Definition, step: Option<AttributeGroup>) -> b
                 | CoreType::RichText
                 | CoreType::Money
                 | CoreType::Rating
+                | CoreType::DecimalList
         )
         || !definition.writable
         || definition.key == PRODUCT_TITLE

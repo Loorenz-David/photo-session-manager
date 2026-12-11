@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   conversationsKeySet,
-  conversationsSettingsGet,
   conversationsSettingsSave,
   conversationsTest,
   type ConversationsConnection,
   type ConversationsSettings,
 } from '@/services/conversations';
-import { onConversationsChanged } from '@/services/events';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { reads } from '@/lib/query/reads';
 import { clock, connectionLine } from '@/features/conversations/connectionLine';
 import { LABELS_ALLOWED, LABELS_DENIED, LABELS_UNKNOWN } from '@/features/labels/labelWords';
 import type { LabelsAccessState } from '@/services/labels';
@@ -59,7 +60,11 @@ function Switch({ id, label, on, disabled, onChange }: { id: string; label: stri
  * Every control saves by itself, so the section is outside the Settings page's unsaved-changes guard (like the research keys).
  */
 export function PricingSection() {
-  const [settings, setSettings] = useState<ConversationsSettings | null>(null);
+  // CR30 (QC2, QC3, QC7): Pricing's key, shared with the conversations panel and the labels; read again every
+  // `REFRESH_MS` while shown (a quiet check emits nothing, MC-C1.9) and by the bridge at `conversations_changed`; a
+  // save's answer is the kept settings.
+  const settings = useWindowQuery({ ...reads.pricingSettings(), refetchInterval: REFRESH_MS }).data ?? null;
+  const setSettings = (value: ConversationsSettings) => windowClient().setQueryData(qk.pricingSettings(), value);
   const [server, setServer] = useState<string | null>(null);
   const [typedKey, setTypedKey] = useState('');
   const [replacing, setReplacing] = useState(false);
@@ -70,20 +75,9 @@ export function PricingSection() {
   const [testing, setTesting] = useState(false);
   const [checkedAt, setCheckedAt] = useState<number | null>(null);
 
-  const load = useCallback(() => {
-    Promise.resolve().then(conversationsSettingsGet).then(value => { setSettings(value); setProblem(null); }).catch(() => undefined);
-  }, []);
-  useEffect(() => {
-    load();
-    let unlisten: (() => void) | undefined;
-    let alive = true;
-    Promise.resolve().then(() => onConversationsChanged(() => load()))
-      .then(stop => { if (alive) unlisten = stop; else stop(); })
-      .catch(() => undefined);
-    // A quiet check emits nothing (MC-C1.9); "Last checked" is re-read as often as the checks run.
-    const timer = setInterval(load, REFRESH_MS);
-    return () => { alive = false; unlisten?.(); clearInterval(timer); };
-  }, [load]);
+  // A read answer clears a provider problem shown before it (as each re-read did).
+  const readAt = useWindowQuery(reads.pricingSettings()).dataUpdatedAt;
+  useEffect(() => { setProblem(null); }, [readAt]);
 
   /** Runs one save; a `provider` failure (Pricing unreachable or answering oddly) is shown in the connection line. */
   const run = async (work: () => Promise<ConversationsSettings>, after?: () => void) => {

@@ -3,7 +3,12 @@ import { toast } from 'sonner';
 import { onWorkspaceEvents } from '@/services/events';
 import { historyRedo, historyUndo as historyUndoCommand } from '@/services/history';
 import { announce, historyRefusalText, registerActivePhoto, registerUndo, undo as historyUndo } from '@/features/history/useHistory';
-import { onSessionRevision, rememberedView, rememberView, revisionOf } from '@/lib/instant/changes';
+import { onSessionRevision, revisionOf } from '@/lib/instant/changes';
+import { windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { keepNewer } from '@/lib/query/revisions';
+import { publishShown } from '@/lib/query/shown';
+import { reads } from '@/lib/query/reads';
 import { Lane, registerLane } from '@/lib/instant/lane';
 import { dropWithDependants, fold, type Pending } from '@/lib/instant/pending';
 import { RevisionedRead } from '@/lib/instant/revisioned';
@@ -11,7 +16,6 @@ import {
   classifyPhoto,
   copyPhotos,
   deletePhoto,
-  getSessionView,
   movePhotos,
   reorderPhoto,
   type Classification,
@@ -21,10 +25,11 @@ import {
 } from '@/services/photos';
 import { applyComposition, resetComposition, setComposition, type Composition, type CompositionApplyItem, type CompositionValues, type Frame } from '@/services/compositions';
 import { arrangeNext, ServiceError } from '@/services/sessions';
-import { getTemplateView, templateBack as templateBackCommand, templateDrop as templateDropCommand, templateShiftBack as templateShiftBackCommand, type TemplateView } from '@/services/templates';
+import { templateBack as templateBackCommand, templateDrop as templateDropCommand, templateShiftBack as templateShiftBackCommand, type TemplateView } from '@/services/templates';
 import { setPendingCompositions } from '@/features/compose/useCompositionSaves';
 import { placeOf, predictWorkspace, type PhotoPlace, type WorkspaceAction, type WorkspaceShown } from './instantWorkspace';
 import { displayOrder, displaySequence } from './order';
+import { preloadSession } from './preload';
 
 export type ViewMode = 'adjusted' | 'original';
 
@@ -168,28 +173,39 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     setPhotoChoice(count => count + 1);
   }, []);
 
-  // The stored parts, each read by revision (IA8's reading rule; SY3). CR22 (IA8 view cache): a session this window
-  // read before shows its remembered parts at once; each part's first "read" is the remembered one (so the reader
-  // holds its `rev`), and the Mac is read only when a higher revision was signalled for the session meanwhile.
+  // The stored parts, each read by revision (IA8's reading rule; SY3). CR22 (IA8 view cache), CR29 (KS1, KS2, QC4): a
+  // session this window read before shows the parts its query client keeps (`qk.sessionView`, `qk.templateView`, no
+  // bound) at once; each part's first "read" is the kept one (so the reader holds its `rev`), and the Mac is read only
+  // when a higher revision was signalled for the session meanwhile or the key was marked stale (QC7). Every read is a
+  // `fetchQuery` of the key through `revisioned` (a read already in flight for it, e.g. a hover's, is shared; the kept
+  // revision is never lowered).
   useEffect(() => {
     let alive = true;
-    let rememberedSession = rememberedView<SessionView>(sessionId, 'session');
-    let rememberedTemplate = rememberedView<TemplateView | null>(sessionId, 'template');
-    setView(rememberedSession?.view ?? null);
-    setStoredTemplate(rememberedTemplate?.view ?? null);
-    storedRef.current = { view: rememberedSession?.view ?? null, template: rememberedTemplate?.view ?? null };
+    const client = windowClient();
+    const sessionKey = qk.sessionView(sessionId);
+    const templateKey = qk.templateView(sessionId);
+    const keptSession = client.getQueryData<SessionView>(sessionKey);
+    const keptTemplate = client.getQueryData<TemplateView | null>(templateKey);
+    let firstSession = keptSession !== undefined && !client.getQueryState(sessionKey)?.isInvalidated;
+    let firstTemplate = keptTemplate !== undefined && !client.getQueryState(templateKey)?.isInvalidated;
+    setView(keptSession ?? null);
+    setStoredTemplate(keptTemplate ?? null);
+    storedRef.current = { view: keptSession ?? null, template: keptTemplate ?? null };
+    if (keptSession) preloadSession(keptSession);
     const sessionRead = new RevisionedRead<SessionView>({
       read: async () => {
-        const remembered = rememberedSession;
-        rememberedSession = undefined;
-        if (remembered) return { session: remembered.view, rev: remembered.rev };
-        const next = await getSessionView(sessionId);
+        if (firstSession && keptSession) {
+          firstSession = false;
+          return { session: keptSession, rev: keptSession.rev };
+        }
+        firstSession = false;
+        const next = await client.fetchQuery({ ...reads.sessionView(sessionId), staleTime: 0 });
         return { session: next, rev: next?.rev };
       },
       apply: answer => {
         const next = answer.session;
         if (!alive || !next) return;
-        rememberView(sessionId, 'session', next, answer.rev);
+        preloadSession(next);
         storedRef.current = { ...storedRef.current, view: next };
         setView(next);
         setLoadError(null);
@@ -210,15 +226,16 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     });
     const templateRead = new RevisionedRead<TemplateView>({
       read: async () => {
-        const remembered = rememberedTemplate;
-        rememberedTemplate = undefined;
-        if (remembered) return { session: remembered.view, rev: remembered.rev };
-        const next = await getTemplateView(sessionId);
+        if (firstTemplate && keptTemplate !== undefined) {
+          firstTemplate = false;
+          return { session: keptTemplate, rev: keptTemplate?.rev };
+        }
+        firstTemplate = false;
+        const next = await client.fetchQuery({ ...reads.templateView(sessionId), staleTime: 0 });
         return { session: next ?? null, rev: next?.rev };
       },
       apply: answer => {
         if (!alive) return;
-        rememberView(sessionId, 'template', answer.session, answer.rev);
         storedRef.current = { ...storedRef.current, template: answer.session };
         setStoredTemplate(answer.session);
       },
@@ -232,7 +249,7 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     templateReadRef.current = templateRead;
     void sessionRead.read();
     void templateRead.read();
-    // A revision signalled while the session was not open: read after the remembered parts (nothing when they hold it).
+    // A revision signalled while the session was not open: read after the kept parts (nothing when they hold it).
     const known = revisionOf(sessionId);
     if (known !== undefined) {
       sessionRead.message(known);
@@ -261,16 +278,19 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
     });
   }, []);
 
-  /** CR22 IA5 (a): a framing's stored row becomes the stored view's (unless the view already holds a newer one). */
+  /**
+   * CR22 IA5 (a): a framing's stored row becomes the stored view's (unless the view already holds a newer one). CR29
+   * (QC4, QC7): written to the session's kept view through `keepNewer` (its `rev` unchanged).
+   */
   const storeComposition = useCallback((photoId: number, composition: Composition) => {
     const patch = (current: SessionView | null) => (current ? {
       ...current,
       photos: current.photos.map(photo => (photo.id === photoId && composition.revision >= photo.composition.revision ? { ...photo, composition } : photo)),
     } : current);
-    storedRef.current = { ...storedRef.current, view: patch(storedRef.current.view) };
-    setView(patch);
-    const stored = storedRef.current.view;
-    if (stored) rememberView(sessionId, 'session', stored, rememberedView<SessionView>(sessionId, 'session')?.rev ?? stored.rev);
+    const stored = patch(storedRef.current.view);
+    const kept = stored ? keepNewer(qk.sessionView(sessionId), stored) : stored;
+    storedRef.current = { ...storedRef.current, view: kept };
+    setView(kept);
   }, [sessionId]);
   /** Apply framing's answer (P34): how many took it, and the refused ones by their place in the sequence. */
   const appliedToast = useCallback((skipped: readonly number[], result: { applied: number[]; refused: { photo_id: number }[] }) => {
@@ -423,6 +443,11 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
 
   const stored: Shown | null = useMemo(() => (view ? { view, template: storedTemplate } : null), [view, storedTemplate]);
   const shownSession = useMemo(() => (stored ? foldShown(stored, pending) : null), [stored, pending]);
+  // QC5: the lane's shown result is written into the window's client whenever the stored parts or the pending list
+  // change, so every part of the window that shows the session (`useShown('session:<id>')`) shows the action at once.
+  useEffect(() => {
+    if (shownSession && shownSession.view.session.id === sessionId) publishShown(`session:${sessionId}`, shownSession);
+  }, [shownSession, sessionId]);
   const shownView = shownSession?.view ?? null;
   const template = shownSession ? shownSession.template : storedTemplate;
   const photos = useMemo(() => (shown ? [...shown] : shownView?.photos ?? []), [shown, shownView]);
@@ -694,8 +719,13 @@ export function useWorkspaceState(sessionId: number, shown: readonly Photo[] | n
 
   /** Writes a backend answer for one photo into the view in place (no reload): the Compose saves (P31) use it. */
   const patchPhoto = useCallback((photoId: number, patch: Partial<Photo>) => {
-    setView(current => current ? { ...current, photos: current.photos.map(photo => photo.id === photoId ? { ...photo, ...patch } : photo) } : current);
-  }, []);
+    const current = storedRef.current.view;
+    if (!current) return;
+    // CR29 (QC4): the answer is stored, so it is the session's kept view too (its `rev` unchanged).
+    const kept = keepNewer(qk.sessionView(sessionId), { ...current, photos: current.photos.map(photo => photo.id === photoId ? { ...photo, ...patch } : photo) });
+    storedRef.current = { ...storedRef.current, view: kept };
+    setView(kept);
+  }, [sessionId]);
 
   return {
     patchPhoto,

@@ -22,7 +22,7 @@ The session header reads `session_row(id)` through `SessionsService::row`; it sh
 
 ## Crates and their key modules
 ### `crates/illustrate` (psm-illustrate)
-Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `palette` snaps the drawing to the six house colours (outline, cream for every part including handles and metal, light greige for upholstery, white, and the outline's blend with each fill) before the dimension layer is added; the line-only colours stay on that layer. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres. `layer`, `compose`, and `encode` draw catalogue lines with slash ticks, gaps behind larger labels, outward row stacking, and a bottom-to-top height label, then produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring is in `psm-research::illustrator` (§Dimension illustrator).
+Standalone drawing engine with no Session Manager crate dependency. `clear` turns a white-background drawing into a transparent image and a filled silhouette; `vision` supplies a macOS cut-out, while `cutout` exposes a fake for callers and tests. `palette` snaps the drawing to the six house colours (outline, cream for every part including handles and metal, light greige for upholstery, white, and the outline's blend with each fill) before the dimension layer is added; the line-only colours stay on that layer. `lines`, `spots`, and `label` place dimensions and convert field values to centimetres. `layer`, `compose` (with an As drawn or fitted ratio `Frame`), and `encode` draw catalogue lines with slash ticks, gaps behind larger labels, outward row stacking, and a bottom-to-top height label, (`line_svg` takes the drawing's mask: an extension line starts a small gap past the piece's last pixel on its way out, and an Across gap is drawn between the opening's inner edges at its height), then produce a small lossless WebP. `ports` holds the recorded request and answer shapes for style, check, and spots calls. The `psm-illustrate` CLI can draw, clear, or cut out a fixture image. The app wiring is in `psm-research::illustrator` (§Dimension illustrator).
 
 ### `crates/core` (psm-core)
 | Module | Holds |
@@ -267,7 +267,7 @@ wrapper `services/search.ts`. Saved pages:
   the template's `ComparisonView`s in `(rule_id, container_id)` order) resolves both sides live: the Original's
   container, or the set's shot from `sequences` with its effective presets (a left-out one numbered 0), `example_path`
   as `TemplatesService` presents it, `other_set_name` "Original" or the set's name; a row whose card or compared shot no
-  longer resolves is skipped. Same item type → "compare with a shot of another item type"; a shot not in its set →
+  longer resolves is skipped. The card's own shot in its own set → "compare with another shot"; another shot of the same item type is allowed; a shot not in its set →
   `NotFound("container")`. The store deletes comparison rows in the deleting transaction (CP3): `template_delete`
   (either side's template), `template_rule_rows_delete` (either side's set), `template_rules_forget_container` (a removed
   type container on either side; rowids are reused) and `template_rule_save` (added shots it drops). Commands
@@ -278,8 +278,8 @@ wrapper `services/search.ts`. Saved pages:
   "Compare <title>" (not on a left-out card), `data-comparing`, `compare-own` (its own preview, crop drag unchanged) and
   `ComparedShot` (`compare-other`: a `PresetPreview` without `onPosition`, the caption `compare-caption`, × "Remove
   comparison"). `features/settings/ComparePicker.tsx` (`ComparePicker`) is the dialog "Compare with another shot": Item
-  type (`listTemplates()` minus the open type) → Set (`getTemplate` + `templateRulesList`: Original, then the sets) → Shot
-  (`TemplateExample` thumbnails "<final_no> · <title>", a set's left-out shots omitted), "Back" between steps. CSS
+  type (the open type first, then the others from `listTemplates()`) → Set (`getTemplate` + `templateRulesList`: Original, then the sets) → Shot
+  (`TemplateExample` thumbnails "<final_no> · <title>", a set's left-out shots and the card's own shot in its own set omitted), "Back" between steps. CSS
   `.template-card[data-comparing]` spans two grid columns, `.template-compare` puts the two previews side by side.
   **The crop previews together (CR12 CP5a; 10G §12 rule 6 amended).** `PresetPreview` takes `result` (default true) and
   `onShown` (`PresetShown`: the example's frame and the crop's position, a drag's draft included); the "Result" block is
@@ -510,6 +510,7 @@ wrapper `services/search.ts`. Saved pages:
 (`services/sessions.rs`, `SwitchOrder`) when called and run one at a time; a request a newer one
 has overtaken is skipped, so overlapping switches (opening sessions one after another) cannot end on
 a stale session. Each Capture One step logs `capture_one.switch_step`, each switch `capture_one.switch`.
+An overtaken request returns immediately from `claim`; a switch that did not claim a camera-independent target keeps the synchronous tethered path.
 
 **A switch from the phone (CR23 SX1, SX5–SX7).** `psm_integrations::session_actions` is the one set of session
 actions both sides call: the Mac's `sessions_page`, `session_activate` (`open(h, Mac, None, id)`) and
@@ -732,6 +733,9 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
 1. `publish_preview` builds the confirmation (frozen main/condition lists, attribute diff, removals);
    `publish_confirm` writes `publish_runs` + `publish_items` (H1) and queues `publish_step` jobs on
    the **publish runner** (`App.publish_jobs`, own thread).
+1a. **The page view (CR27 PV1).** `publish_page_photos` → `PublishService::page_photos(session_id)` = the first
+   part of `split` (`frozen_main` over the session's local photos: Main in workspace order, then unreviewed; no
+   details-only short cut). It is the only rule for what the workspace's page view shows; none in TypeScript.
 2. `PublishService` (`services/publish.rs`) runs the steps `prepare` (create the product for a local
    item, with stock if chosen; export = masters + outputs) → `upload` (`staged_uploads_create_many`,
    4 uploads at a time, `product_create_media_many`, `file_create_many` for condition files, poll) →
@@ -761,13 +765,16 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
    it shows through, its status is `derive_status` as for any row.
 2b. **Dimension drawings (ID4, master plan illustrator §5 PB).** Only while
    `integration.dimension_illustrations_key` is set (the adapter's `dimension_illustrations_key()`; the
-   wiring hands `PublishService::set_drawings` the illustrator's `needs_approval` and WebP folder).
+   wiring hands `PublishService::set_drawings` the illustrator's WebP folder).
    The adapter maps that key, when it is a `list.file_reference`, to `media_list` in group
    `dimensions` (no form step; the session's Dimensions strip is its editor); health says
    `dimension_drawings_field_missing` / `_not_file_list` otherwise, and Settings → Shopify shows the
    status pill (`dimension_drawings_field_status`). `preview` counts `drawings_sent` /
-   `drawings_not_checked` (`mechanisms/illustrations.rs` `sendable` / `not_checked`, PB.1); `confirm`
-   freezes `publish_items.frozen_illustrations` (`[{illustration_id, webp_sha}]`, guide view order). The
+   `drawings_approved_now` / `drawings_flagged_now` / `drawings_not_ready`
+   (`mechanisms/illustrations.rs` `sendable` / `not_ready`, PA1). `confirm` approves each kept drawing
+   in its transaction (`StoreTx::illustrations_approve_for_publish`, `approved_by='publish'`) and freezes
+   `publish_items.frozen_illustrations` (`[{illustration_id, webp_sha}]`, guide view order). After commit it emits
+   `IllustrationsChanged` and logs `publish.drawings_approved`. The
    `upload` step, after the condition photos and also for a details-only item, sends each frozen drawing
    without a `ready` link one after the other: `staged_uploads_create_as(.., Webp)` with
    `upload_name::illustration_stem` (`<folder key>-dim-<NN>-<12 hex>.webp`), PUT, `file_create_many`,
@@ -776,8 +783,9 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
    key's file list (link ids in frozen order) beside the damage report only when it differs from
    `file_list_readback`, and verifies through that readback; an empty frozen list writes nothing. A key not
    mapped in the shop skips the drawings and the done notification adds "Dimension drawings were not
-   published: <health sentence>". A new `webp_sha` on a published session records one A10 change (kind
-   `app`) in `research::store::put_illustration` (PB.6).
+   published: <health sentence>". A new `webp_sha` on a published session records one A10 change in
+   `research::store::put_illustration` (PB.6, CR33 PD2): kind `drawing` for a run's delivery
+   (`DrawingChange::Delivered`), `drawing_redrawn` for a no-call redraw (`DrawingChange::Redrawn`); never `app`.
 3. Waiting: a Capture One "not ready" error (`mechanisms/backoff.rs::editor_wait`) requeues with
    backoff 1/2/4/8 s then 15 s, label "Waiting for Capture One…", gives up after 10 min with a plain
    sentence. `publish_cancel` stops after the request in flight; `publish_activity` feeds the popover.
@@ -1387,10 +1395,10 @@ Core: `domain/research.rs` (`Feedback`, `FeedbackAction`), `mechanisms/{name_key
 publish_partition.rs}`, `PublishStep::Held`, `RowLabel::WaitingForYou`, `AppEvent::ResearchChanged`,
 `Imaging::render_research` (implemented in `crates/infra/src/imaging/research.rs`),
 `CommerceAdapter::public_listing`. Commands: `apps/desktop/src-tauri/src/commands/research.rs`
-(`research_status`, `research_run`, `research_settings_reset`, `research_secrets_set`,
+(`research_status`, `research_run`, `research_run_many`, `research_settings_reset`, `research_secrets_set`,
 `research_secrets_state`, `research_site_add`, `research_site_remove`, `research_sites_reorder`,
 `research_export`; each answers `research_unavailable` when the engine could not be built, and the
-rest of the app works: HA4), `commands/writer.rs` (W1 `writer_note`, `writer_look_again`; W3 `writer_status`, `writer_request(session_id, origin)` with origins `next_to_review` / `all_checked` / `write_texts`, `writer_finding_answer`, `writer_finding_dismiss`; W4 `writer_settings_get`, `writer_settings_save(value)` (the whole slot; the versions rule `WriterSettings::saved_over` / `push_version`), `writer_instruction_reset(language)`, `writer_preview(language)` (built by `writer::run::request_of`, the function a run's call uses, over `writer::input::assemble`); same refusal), `session_arrange_next` in `commands/sessions.rs`, `ResearchSettingsDto`
+rest of the app works: HA4), `commands/writer.rs` (W1 `writer_note`, `writer_look_again`; W3 `writer_status`, `writer_request(session_id, origin)`, `writer_request_many(session_ids)` with origins `next_to_review` / `all_checked` / `write_texts`, `writer_finding_answer`, `writer_finding_dismiss`; W4 `writer_settings_get`, `writer_settings_save(value)` (the whole slot; the versions rule `WriterSettings::saved_over` / `push_version`), `writer_instruction_reset(language)`, `writer_preview(language)` (built by `writer::run::request_of`, the function a run's call uses, over `writer::input::assemble`); same refusal), `session_arrange_next` in `commands/sessions.rs`, `ResearchSettingsDto`
 in `commands/settings.rs`, `researching` / `n_withheld` / `conflicts` in `commands/publish.rs`.
 Frontend: wrapper `apps/desktop/src/services/research.ts` (W1: `services/writer.ts`; the note block
 `features/form/ProductNote.tsx` under the panel's steps, re-read with the panel's status; W3: `features/form/WriterBlock.tsx`
@@ -1432,6 +1440,17 @@ recorded stage of one run, optionally with another model, effort or instructions
 `bench-search`, `bench-models` are R1's benchmarks. Commands: `05_working.md` §Research tool.
 
 ## Dimension illustrator (book `08D`; `docs/implementation/master_plan_illustrator.md` §4–§5; ID1–ID3)
+
+**View setup (VA3a).** `crates/research/src/illustrator/setup.rs` owns the view's **example drawing** (one row per view and shot in `dimension_view_examples`: `generating` → `ready` | `failed`, a `generating` row left by a quit becomes `failed` `interrupted` at store open; made by one style call and one check in a finished `setup` run of session 0, or reused free from the view's kept reference or a recent piece's drawing; files in `GuideFiles`), and the reads on it with no call: the outline (`example_outline_for`, 512 px), the lines on the example (`lines_on_example`: stored ends, rule lines placed on the silhouette, a kept reference's geometry, or none), the rule choice for drawn ends (`rule_for`), sample values and the As published render (`example_render`). The spec keys `ends`, `distance`, `number_side` and the rule `example` are read by core's `GuideLineSpec`, handed to the engine by `place::line_spec` (`layout` offsets by `distance` rows and moves the number to `number_side`; `Rule::Example` is placed from the `SpotMap` keys `example:<line id>:a|b`; until VA5a an example line on a piece waits for points). Core's `DimensionGuideService` owns the **line drafts** (`dimension_line_drafts`: `drafts`, `draft_add`, `draft_update`, `draft_remove`, `draft_confirm`, `line_move`); confirming writes the guide line and deletes the draft in one SQLite transaction (`guide.rs::draft_commit`); readers of the guide never read drafts. `apps/desktop/src-tauri/src/commands/view_setup.rs` exposes the 13 `view_*` commands (`view_example_make` answers `generating` and finishes on a blocking task, then emits); `apps/desktop/src/services/viewSetup.ts`, `qk.view*` keys and `reads.view*` carry them to the window. VA3b:
+`ViewExampleDto.drawing_path` is the ready drawing's file (`IllustratorApi::example_path`), so the window shows it
+without a second command; `rule_for` takes the set (a set's shot decides the rule), and moving a confirmed line's ends
+is the service's `IllustratorApi::line_move` (the command only passes it on; `part`, `direction` and `flip` are
+carried); a refused Redraw (`no_key`, `day_limit`, `offline`) leaves a `ready` row as it is; a tilted Across line's
+height is the mean of its two ends; As published draws a legacy Across gap at its across height, as a piece does.
+**Setup turns (VA4a).** `IllustratorApi::assistant_status` checks key, day cap and connectivity. `setup_begin` marks a draft thinking; `setup_finish` makes one finished session-0 `setup` run and one gateway call with the highlighted example only. The setup picture is composed with its margin; `drawn` and answer `ends` use that same picture frame, and answer ends are converted back to example-drawing coordinates before `accept_answer` checks and snaps them through `snap_end`. The checked result is stored as a proposal, question or unplaced draft. Answers and landed-wrong corrections start later turns; only `draft_confirm` writes a guide line. The Tauri ask/answer/fix commands return thinking and finish on a blocking task. `dimension_line_drafts.last_proposal` preserves the last accepted proposal for the confirmation log.
+
+**Drawing by example (VA5a).** A piece's `illustrate` run places rule and spots lines, then `illustrator/example.rs` makes one `example` call for its remaining example lines using the annotated view example and the new piece drawing. Accepted ends enter the spot map as `example:<line id>:a|b` before composition. `setup.rs::try_candidates` lists recent piece drawings for a view; `try_on` places its current lines on selected drawings, makes one session-0 setup run for any example calls, and puts the WebP results in the render cache without changing the pieces.
+
 - **Guide** (core): `services/dimension_guide.rs` (`DimensionGuideService`) over the tables
   `dimension_guide_dimensions`, `_views`, `_lines`, `_references` (`infra/sqlite/ensure.rs`, `guide.rs`). One guide per
   item type: dimensions (each an eligible Dimension field), views (each on a template container = a shot, or a detail of
@@ -1440,6 +1459,31 @@ recorded stage of one run, optionally with another model, effort or instructions
   `dimension_guide` chooses starting sides by meaning (height on the right, width and depth below) and the next free
   row. `line_add` creates a line; `line_set` updates the existing line for a dimension and refuses an occupied side and
   row. A view cannot hold two lines at the same side and row.
+- **Lines: Beside the part** (CR39; book `08D` §23; `master_plan_corrections.md` §5 BE): an Outside, Straight line's
+  spec may carry `beside` (serialized only when true; its `side` stays and is the fallback). `place::place_lines` lands
+  it per piece (`place::{reach, landed_side, land}`): an `extent` line by where the piece reaches furthest (a height's
+  highest point, a width's widest row), any other line from its placed ends; the middle fifth keeps the fallback; never
+  a call. The landed side is stored with the ends (the geometry entry's `"side"`, read back by `placements_from` and
+  `settled_placements`), and a moved line takes the lowest free row of its new side after every fixed line keeps its
+  row (`layer::stacked_rows`' second pass). The example's lines (`ExampleLine.side`), As published (`published_drawn`)
+  and Try on show the landed side. A switch recomposes unpublished drawings with no call (`redraw_lines`), never asks
+  the example call again (`place::side_free`) and skips a published view whose only change is the switch.
+- **Lines: cut where they cross** (CR40; book `08D` §24; `master_plan_corrections.md` §5 XG): between the layout and
+  the SVG, `illustrate::cross::strokes` describes every composed drawing as strokes (each line's extension lines,
+  dimension segments, ticks and number box), finds the crossings (one line never crosses itself; near-parallel strokes
+  and a shared guide do not count), cuts the yielding extension line with a gap of 2.5 line weights and drops stubs
+  shorter than four line weights (never the piece at its own line); `layer::line_svg` draws the pieces. A drawing
+  without a crossing is drawn as before. `place::LAYOUT_VERSION` 3 recomposes every settled unpublished drawing once,
+  with no call. `cross::pairs` names the lines that cross (the one cut more often first) with a side that would
+  shorten its guide lines; `compose_view` fills `Composed.crossings` (not stored).
+- **Settings Views: lines that cross** (CR40): under the stage, while the view's example is ready, a note
+  (`role="note"`, "Lines that cross") says which lines cross on the example drawing (`view_example_crossings` →
+  `ResearchService::example_crossings`, over what As published draws); Try on's results carry `crossings` and the
+  panel counts them over the pieces tried (`crossingRows`). Words only: nothing is moved, nothing in sessions.
+- **Settings Views: Beside the part** (CR39): the line card's Side control has a third option, `Beside the part`, for
+  an Outside, Straight line (confirmed or proposed) with the hint `besideHint(side)`; a draft carries `beside`
+  (`dimension_line_drafts.beside`, `DraftPatch.beside`, `last_proposal`), the setup agent's schema answers `beside`
+  (`SETUP_INSTRUCTION`) and `accept_answer` keeps it only for Outside; `draft_confirm` drops it for Across or Aligned.
 - **Guide sets** (IC2; master plan illustrator §4.9, §5 GS): the guide follows the shooting template's sets (the
   template's set choice is the only choice; the guide has no conditions). A set stores only its differences, keyed by
   `template_rules.id`: `dimension_guide_set_changes` (an Original row left out, a view's shot, a line's spec) and the
@@ -1454,12 +1498,31 @@ recorded stage of one run, optionally with another model, effort or instructions
   the set rows on it; `rule_delete` deletes the set's guide rows and its added views' illustrations in the same write.
 - **Illustrations** (research crate, `illustrator/`): tables `illustration_drawings` (one per (session, source photo):
   the drawing PNG and an other attempt, check outcome) and `illustrations` (one per (session, view): state, approved,
-  geometry, human points, values snapshot, WebP), files under `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and
+  `approved_by` (`hand` or `publish`, read only while approved; older NULL means hand),
+  geometry, human points, values snapshot, WebP, and `not_on_piece`: the Not on this piece marks, `{line id: the line's
+  entry}`, CR37), files under `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and
   renders in `<data>/illustrations/render/`.
 - **Runs**: a research run with trigger `illustrate` (`trigger.rs` queues it after the quiet time once the shot's photo
   has its adjusted preview; `runs.rs` starts it first, tier 0, ignoring research prerequisites; `run.rs` commits the
   units cutout → style:n → check:n → code → spots → result through the call gateway; a fallback draws the code drawing).
+  The spots call also asks for every **Repeated parts** line's parts (CR34: `Parts: <name> — along the <side>`); the
+  geometry keeps such a line as `{line_id, rule: "parts", parts: [{a, b, origin}], model_parts, unplaced}`, and a
+  changed entry count drops `model_parts` and asks again (only when `may_queue`).
   Illustrate runs never show in research lists or the overview.
+- **The piece** (IC4; master plan illustrator §5 PC, TP; book 08D §17 item 1): the cut-out finds every object of the
+  whole photo (Vision: one scaled mask per instance, at the photo's size) and `psm_illustrate::choose` keeps one: a
+  **tap** keeps the object under it (else the nearest; the tap ignores the framing); otherwise the object with the
+  largest **share inside the framing** (shares within `TIE_SHARE` 0.05 tie; the tie goes to the object nearest the
+  framing's centre; an object wholly outside is never kept; no framing = the whole photo, so the object nearest the
+  photo's centre). The framing is mapped back to the unturned photo by `mechanisms::composition::source_box` — the only
+  inverse of the renderer's turn / flip / straighten (`infra/imaging/render.rs`). The `cutout` unit's identity is
+  `{photo, framing: composition revision, tap (millionths), rule: PIECE_RULE}`; its output `{mask, by, seen, error?}`
+  and its step "Cut out the piece: kept the object …" say which object and how many were seen. The style input stays
+  the whole photo cropped to the kept object (IMG.2). **The tap** (`illustration_tap_piece`, TP2) is stored in
+  `illustration_taps` (one per photo, with the photo's composition revision), queues a `correct` run (it counts toward
+  the day's corrections), is used by every later run of that photo while the revision is the same, and is deleted by
+  the next cut-out after a framing save; the card carries the valid tap as `piece_tap`.
+- **Settings saves reach drawings** (CR41): every successful Dimensions guide save calls `IllustratorApi::guide_saved` with its item type. `IllustratorLive.guide_saved` collects types until the next runner turn, which uses the `items_item_type` index to add every session of those types to the normal scan. This gives each session the same scan as at start-up.
 - **The set in use changes** (IC2 GS.7, `actions.rs::redraw_lines`): each illustration keeps `lines_snapshot` (its
   view's effective lines at its last compose; `''` before IC2 = equal, filled at the next compose). On a scan, a view
   whose shot changed goes out of date (DI5.6); a view whose lines changed has them placed again on the stored drawing
@@ -1468,7 +1531,9 @@ recorded stage of one run, optionally with another model, effort or instructions
   the view is recomposed with no call, that spot's line left unplaced (`needs_points` "Show where …", Place points on
   the card), and the snapshot written so value redraws go on. A view the set leaves out keeps its illustration, unlisted
   and never published.
-- **After the run** (`actions.rs`): value redraws (no call), out of date on a source change, the card actions,
+- **After the run** (`actions.rs`): value redraws (no call; a value that comes later places its line: a rule line at
+  once, a spots or example line by one `place` run, CR37), out of date on a source change, the card actions (Not on this
+  piece and Show it again recompose with no call; CR37, book `08D` §22),
   corrections per local day, keep as guide, render. The wiring (`integrations/src/lib.rs`) notes a session on
   `PhotoAdded`, `PhotoChanged`, `SessionChanged`, `HistoryChanged` (a form save), `ResearchChanged`, and tells the
   engine at the runner's next turn with the time it heard it. Delete session and retention drop the session's
@@ -1484,14 +1549,25 @@ recorded stage of one run, optionally with another model, effort or instructions
     photo); a photo choice closes it, including a choice of the current photo. Arrow keys reach the workspace and
     change photos; while open it holds back the workspace's other keys (A, C, ⌫, Space, F, I) and Esc closes it.
     `PlacePoints.tsx` works on the drawing layer alone (`illustration_points_get`: the delivered WebP has a margin, the
-    stored points do not) and maps the pointer with the pure `toNormalised`. `SendBackPopover.tsx` and
-    `KeepAsGuideDialog.tsx` are the two remaining actions.
-  - *Settings* (`features/settings/`): `DimensionsSection.tsx` (the guide per item type: dimensions, views, the
-    reference drawing; IC2: when the template has sets, `GuideSetBar.tsx` steps through the Original and the sets,
-    read-only, and `ShotPicker.tsx` picks a view's shot by its picture, grouped by set; in a set the screen shows the
-    set's effective guide with its marks, × leaves out, Bring back / "Use the Original's" restore, through the
-    `dimensionGuideSet*` wrappers; an item type without sets shows the ID3 screen), `DimensionLineEditor.tsx` (a
-    view's lines; `parseSpec` / `lineSummary` read a `GuideLineSpec`; its `ops` prop carries a set's commands), `IllustratorSection.tsx` (the `illustrator` slot, one save per field; a patch's top-level
+    stored points do not) and maps the pointer with the pure `toNormalised`. `illustration_points_get` lists a part's
+    stored human points even while its parts line is unplaced (CR43). The drawing, lines and handles share one
+    `.place-frame` at `shownRect`, the same rect `toNormalised` maps into, measured again on resize. After a store,
+    Done reads the points again and stays open once on the first line or part without a place (CR43).
+    `SendBackPopover.tsx` and
+    `KeepAsGuideDialog.tsx` are the two remaining actions. CR37: a Needs points card whose asked line's measurement is
+    not required has a third button, Not on this piece; a left-out line shows "<name> is left out · Show it again" under
+    the card's words and in the large view's notes (`LeftOutLines`). IC4: Place points lists every line of the view by name
+    ("· not placed" while it has no ends), the picked line highlighted and the only one that moves (PP); the large
+    view's Photo has "Tap the piece" → "Redraw from this piece", and Send back has "Tap the piece on the photo" (the
+    note goes with the tap; TP4). **The drawings travel with the session** (DS): `illustrationsCache.ts` asks the list
+    when `WorkspacePage` opens a session (not the Unassigned), shares a read already on its way with the strip,
+    remembers the last answer of up to eight sessions for this run (a session seen before shows its cards at once; a
+    session never seen shows none of another's) and loads each answer's WebPs ahead once per path; `useIllustrations`
+    reads it.
+  - *Settings* (`features/settings/`): the Dimensions category lives in the Settings shell (VA2; see "Settings kit and
+    shell" below): `dimensions/MeasurementsPage.tsx` (what an item type is measured for; with sets, the header's "Set"
+    select) and `dimensions/ViewsPage.tsx` (VA3b: one view's lines, set up by hand on its example drawing; the old
+    `DimensionsSection.tsx`, `DimensionLineEditor.tsx`, `GuideSetBar.tsx` and `ShotPicker.tsx` are gone), `IllustratorSection.tsx` (the `illustrator` slot, one save per field; a patch's top-level
     field replaces the stored one, so `style` and `models` travel whole). "Dimension drawings key" sits in the
     Shopify block of `SettingsPage.tsx`. Illustrator is hidden with Research.
   - Commands added for the screens: `illustration_cancel_source` (a view's first drawing has no illustration id),
@@ -1499,6 +1575,29 @@ recorded stage of one run, optionally with another model, effort or instructions
     (example display copies in `<data>/dimension_guide/examples/`).
 
 ## Persistence
+The SQLite store has one shared connection. Every acquisition records wait and hold time through `StoreGuard`; `store.slow` names the caller and current scope when either takes at least 50 ms. Session and template screen views each use one acquisition. Provider calls to Capture One, the camera, the shop, Pricing and research mark `store.held_across` if a store transaction still holds the connection at their entry; move such calls between read and write transactions.
+
+**The kept views (CR28 KV; `crates/integrations/src/kept.rs`).** `AppHandles.kept` (`KeptViews`) holds, for every
+session that exists and is not published (the Unassigned included), its session view, template view, drawings list and
+phone view, each with the revision it was read at, plus the phone's open-sessions pages (page 1 built at start, others
+as asked). The thread `kept-views` (started by `App::build` when `run_startup` is on: production start-up and the
+rebuild after a settings save; tests call `kept::start` and `kept::wait_idle`) builds them one session at a time with
+the commands' own builders, writes `kept.ready sessions=<n> ms=<n>` once, then rebuilds what the hub marks stale. A part
+is served (`session_get`, `template_session_view`, `illustrations_list`, the phone's `/sessions` and session view) only
+when fresh at the session's revision now, and never a template view with something on its way or a phone view with
+`holds_until`; otherwise the read is built from the store as before and offered back. Nothing writes from it (KV6):
+actions, saves, publish and export read the store. Views only, never image bytes.
+
+**The database's housekeeping (CR32 DB4; `crates/integrations/src/housekeeping.rs`).** The thread `db-housekeeping`
+(started by `App::build` right after `kept::start` when `run_startup` is on; joined by `App::shutdown`) runs its first
+pass once `KeptViews::is_ready` (after `kept.ready`) or two minutes after its start, then one a day while the app runs
+(`HOUSEKEEPING_EVERY_MS`, by the App's clock; it looks at the App's stop flag every `HOUSEKEEPING_POLL`). A pass writes
+`db.size`, runs `SqliteStore::clear_finished` (finished and failed jobs and hook-log rows older than two weeks, keep
+rules K1–K4, batches of 500 rows examined, one acquisition each, stopping between batches when the App stops), runs
+`PRAGMA optimize` and writes `db.cleared`. The store opens with `synchronous=NORMAL` and, after the migrations and
+ensure steps, `PRAGMA analysis_limit=1000; PRAGMA optimize=0x10002`. The job claim (`Store::job_due`, two statements
+served by `jobs_kind_due` / `jobs_due`) runs inside `timing::scope_slow("job_claim", 5 ms)`.
+
 | Where | What |
 |---|---|
 | `~/Library/Application Support/com.loorenz.sessionmanager/` (`PSM_DATA_DIR` overrides; `AppPaths`, master plan §6.3) | `session_manager.db` (SQLite, WAL) · `settings.json` (0600) · `previews/<pk[0..2]>/<pk>/{original.jpg, adjusted-<g>.jpg, thumb-<g>.jpg}` · `masters/…/master-<g>.tif` · `outputs/…` · `hooks/*.scpt` + `hooks/jxa/*.js` · `spool/`, `spool/bad/` · `logs/psm.<yyyy-mm-dd>.log` · `backup/session_manager-<stamp>.db` (last 30) · `camera/sony/<ver>/` (support package + sidecar copy) · `camera/fingerprints/` · `camera/staging/` · `research/images/<sha[0..2]>/<sha>.jpg` (research copies of photos, listing images) · `templates/<template id>/<uuid>.jpg` (shooting-template examples) · `quick/<exposure id>.jpg` (CR14: the live frame
@@ -1515,6 +1614,13 @@ updated_at)`, QF1) (`SqliteStore::migrations()`); numbering is sequential, files
 | `settings` table | app state, not user config (`mechanisms_version`, `active_session_id`, spool dedupe keys) |
 
 ## Events: Rust → UI
+**The kept views observe the hub (CR28 KV3).** `SessionChanged`, `PhotoAdded`, `PhotoChanged` of a session make all
+its kept parts stale (and the open-sessions pages); `IllustrationsChanged` its drawings; `ActiveSessionChanged` gives the
+new active session's fresh parts its new revision (their content is what it shows after CS7) and makes the previous
+active session's template and phone views stale. Template edits emit no session message, so the 28 write commands of
+`commands/templates.rs` call `h.kept.templates_changed()`; a deleted session (A17, no message) is forgotten by
+`session_delete::delete` (`kept.session_deleted`). The observer only marks: it never touches the store.
+
 **The session revision (CR21 IA4).** One counter in core (`psm_core::services::revisions::Revisions`, seeded
 `max(1, now_ms) × 1000` at the App's build, carried by the `EventHub` across rebuilds with the request memory). The hub
 bumps it **before** its observers hear `SessionChanged`, `PhotoAdded`, `PhotoChanged` (their session) or
@@ -1555,7 +1661,7 @@ adopted first (its local id is needed).
 `psm_core::events::AppEvent` → `EventHub` (integrations `lib.rs`) → `TauriEvents::emit` (desktop
 `lib.rs`) → Tauri event names: `session_changed`, `photo_added`, `photo_changed`, `publish_progress`,
 `export_progress`, `health_changed`, `camera_status_changed` (payload `CameraStatusResponse`),
-`camera_fingerprint_pending`, `history_changed`, `active_session_changed` (LV2, payload the session id or null), `research_changed`, `picture_ready {kind: 'cover' | 'search', session_id?, external_id?, path}` (H2; listener `onPictureReady`), `conversations_changed {toasts: [{conversation_id, text}], more}` (C1; built by `conversation_rules::notice_lines`, listener `onConversationsChanged`; C2: the same arm plays the chime and shows the Mac banners through `alerts.rs`); `labels_changed {product_ids, access}` (L1; listener `onLabelsChanged`); `phone_opened_session {session_id}` (CR23 MF1: a phone opened (`number`) or left (`null`) the active session; listener `onPhoneOpenedSession`, used by `usePhoneFollow`); `illustrations_changed {session_id}` (ID2; listener `onIllustrationsChanged`, defined in `services/illustrations.ts`, re-exported by `events.ts`); plus `edit_menu` emitted by the menu handler. The UI
+`camera_fingerprint_pending`, `history_changed`, `active_session_changed` (LV2, payload the session id or null), `research_changed`, `picture_ready {kind: 'cover' | 'search', session_id?, external_id?, path}` (H2; listener `onPictureReady`), `conversations_changed {toasts: [{conversation_id, text}], more}` (C1; built by `conversation_rules::notice_lines`, listener `onConversationsChanged`; C2: the same arm plays the chime and shows the Mac banners through `alerts.rs`); `labels_changed {product_ids, access}` (L1; listener `onLabelsChanged`); `phone_opened_session {session_id}` (CR23 MF1: a phone opened (`number`) or left (`null`) the active session; listener `onPhoneOpenedSession`, used by `usePhoneFollow`); `illustrations_changed {session_id}` (ID2; listener `onIllustrationsChanged`, defined in `services/illustrations.ts`, re-exported by `events.ts`); `guide_example_changed {view_id, container_id}` (VA3a; emitted by `view_example_make` after the drawing is finished or failed and by `view_example_use`; listener `onGuideExampleChanged` in `services/viewSetup.ts`; the bridge invalidates `qk.viewExample`, `qk.viewOutline` of that view and shot, every `qk.viewExampleSources` of the shot and `qk.viewLines` of the view); `guide_drafts_changed {view_id}` (VA3a; every draft command, confirm and `view_line_move`; listener `onGuideDraftsChanged`; the bridge invalidates `qk.viewDrafts(view, *)` and `qk.viewLines(view, *)`); plus `edit_menu` emitted by the menu handler. The UI
 subscribes in `apps/desktop/src/services/events.ts` (and `history.ts`). Events are **not** in the
 specta builder: adding one means a new `AppEvent` variant, a new match arm in `TauriEvents`, and a
 listener in `events.ts`.
@@ -1571,7 +1677,51 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
 - `App.tsx`: hash routes `#/` (sessions), `#/session/:id` (workspace), `#/health`, `#/settings`;
   opening a session activates it (`session_activate` switches Capture One's capture folder); back on
   the list deactivates (captures → Unassigned). `lib/routes.ts`: `goTo` + leave guard (Settings
-  unsaved-changes prompt). `lib/keyboard.ts`, `lib/pending.ts` (`useAction` lock), `lib/format.ts`, `lib/instant/` (the instant standard shared by the Mac and the phone, §Review and history).
+  unsaved-changes prompt). `lib/keyboard.ts`, `lib/pending.ts` (`useAction` lock; CR30: `usePageData` is gone, a page's data is a key of the client), `lib/format.ts`, `lib/instant/` (the instant standard shared by the Mac and the phone, §Review and history).
+- **`lib/query/` — the window's one TanStack Query client (CR29, `master_plan_corrections.md` §5 QC, KS; book 11
+  rule 7).** `client.ts`: `windowClient()` is the one client per webview (the main window; each search window has its
+  own), made and mounted at the first call, put in a `QueryClientProvider` by `main.tsx`; `resetWindowClient()` (tests,
+  through `forgetViews()`) replaces it. Its settings (QC1): `staleTime`/`gcTime` `Infinity` (kept for the life of the
+  app; a typed search's keys `SEARCH_GC_MS` = 10 min unobserved), `retry: false`, no refetch on focus or reconnect,
+  `networkMode: 'always'` (the window's reads are local commands). `useWindowQuery(options)` = `useQuery(options,
+  windowClient())` (no provider needed in tests) and starts the bridge. `keys.ts`: `qk`, one builder per read (§4.26).
+  `revisions.ts` (QC4): `keepNewer(key, answer)` (an older `rev` never replaces a newer one) and `revisioned(key,
+  load)` (the query function of a revisioned key). `bridge.ts` (QC3): `ensureWindowBridge()` subscribes to the change
+  messages once per window and updates the keys they affect, mounted or not (guide 04 "change messages ↔ query keys").
+  `shown.ts` (QC5): `publishShown(subject, value)` / `useShown(subject)` on `qk.shown(subject)`: a lane's owner writes
+  `fold(stored, pending)` there (the workspace for `session:<id>`); the stored keys hold only stored answers. CR22's
+  views (`qk.sessionView`, `qk.templateView`, with their `rev`), the rows a list showed (`qk.sessionRow`, which the
+  header shows first) and IC4's drawings (`qk.drawings`) are keys of the client, kept with **no bound** (the bound of
+  eight is gone). The workspace still decides when to read (`RevisionedRead`, `revisionOf`: a kept part is read again
+  only when a higher revision was signalled or its key was marked stale); its reads are `fetchQuery`s of the key.
+  **CR30: every read of the window goes through `lib/query`.** `reads.ts` holds each read as the query options of its
+  key (`reads.settings()`, `reads.sessionsList(filter, q)`, `reads.conversations(scope, tab)`, `reads.template(type)`, …,
+  the key families of `master_plan_corrections.md` §4.26: sessions and rows, the active session, camera and phone
+  status, history, the remote item, the page view, conversations, labels, research spending, publish, settings,
+  templates, health, the search window's reads); a screen reads with `useWindowQuery(reads.x(…))` (shown at once when
+  kept), `keptOrRead(reads.x(…))` (the kept answer or a read) or `freshRead(reads.x(…))` (a read that must be fresh,
+  QC7), and never imports a data-reading service (`readGuard.ts`, `cr30_read_guard.test.ts`, QC8: every service export
+  classified READ / ON_DEMAND / ACTION / HELPER / EVENT; an exception needs an `ALLOW` entry with its reason). A write's
+  answer updates what it changed (QC7): `writeAnswer(key, answer)` when it has the key's shape (`saveSettings` →
+  `qk.settings()`), else `writeChanged(key)` (`invalidateQueries`, `refetchType: 'active'`); a template write also calls
+  `templateWritten()` (every kept `templateView(*)` stale, so the next open of a session reads it). The template
+  editor publishes its shown template to `qk.shown('template:<id>')` (QC5). The search window, which loads the same
+  bundle in its own webview, reads through its own `windowClient()`.
+- **`phone/query.ts` — the phone's own TanStack Query client (CR31, `master_plan_corrections.md` §5 QC9).** The
+  phone's page runs in Safari and cannot share the Mac window's memory; it has its own client with QC1's settings
+  (`networkMode: 'always'` matters here: the phone reaches the Mac over a Wi-Fi often without internet, and TanStack's
+  default would pause reads while the phone reports offline). `phoneClient()` (made per page load; `main.tsx` puts it
+  in a `QueryClientProvider`), `resetPhoneClient()` (tests, `__tests__/helpers.ts` after each test), `usePhoneQuery`.
+  Keys `pk`: `pk.session()` (the session view, kept under QC4: `readPhoneSession` is `SessionSync`'s read, a
+  `fetchQuery` whose answer goes through `keepNewerSession`; `SessionSync.opened()` first calls `forgetPhoneSession()`,
+  so a relaunched Mac's lower revisions are kept), `pk.shown()` (the reducer's fold of the view and the pending actions,
+  written by `PhoneApp` at each change and read back as the one `view` the screens get, QC5), `pk.sessionsPage(n)` (the
+  Sessions screen's page, shown at once and read again at each opening), `pk.search(kind, q)` (`sessions` / `items`,
+  kept `SEARCH_GC_MS` unobserved, read again when typed again), `pk.fields(s)`. `phoneReads` holds the query options.
+  `hello`, `searchShop` and `newItem` are never kept (a kept `newItem` would give two new items one SKU). The read guard
+  (`lib/query/readGuard.ts` `PHONE_CLASSES`, `phoneReadsAround`, `classifyPhone`) refuses an import of a phone READ
+  of `phone/api.ts` in any `phone/` file but `phone/query.ts`. The Mac keeps both clients' answers in step through its
+  kept views (KV) and the change messages; nothing changed on the wire.
 - `features/`: `shell` (Header, CameraDot/CameraCard, NotificationsBell, ArrivalToasts, ThemeToggle),
   `sessions` (list, filters, batch bar, NewSessionDialog), `workspace` (Stage, PhotoGrid, PhotoPanel,
   SessionsPanel, review buttons/keys/swipe, ArchivedView, `useWorkspaceState.ts`, `order.ts`,
@@ -1586,7 +1736,147 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   form; no `getForm` follows a decision. A refusal drops that decision only, toasts `<failure>: <message>` (IR3) and
   reads the form once. The page-local action queue is gone), `publish` (PublishPopover, PublishProgress,
   FailurePopover, NotificationsDrawer, `usePublish.ts`), `settings` (SettingsPage, CameraSection,
-  FingerprintBox, StorageSection, StockSection, ResearchSection, ShopFieldPicker, `cameraSteps.ts`; a drawer of sections: SettingsNav, TemplatesSection, TemplateExample; the Dimensions screens: see §Dimension illustrator), `health`, `history`, `pending`.
+  FingerprintBox, StorageSection, StockSection, ResearchSection, ShopFieldPicker, `cameraSteps.ts`; the shell and drawer: see "Settings kit and shell" below (`categories.tsx`, `LegacyPages.tsx`; `SettingsNav.tsx` keeps the helpers); TemplatesSection, TemplateExample; the Dimensions screens: see §Dimension illustrator), `health`, `history`, `pending`.
+- **Settings kit and shell (VA1; book `08E` VA-D1–VA-D4, MC-VA5, MC-VA6; `docs/implementation/master_plan_settings.md`
+  §4.1, §5 KT, SH, LY, AS, UD).** `components/settings-kit/` is the one set of parts every Settings page is composed
+  from, re-exported by its `index.ts` (which imports `kit.css` once; every class starts with `sk-`, values from
+  `tokens.css`): `SettingsShell`, `SettingsNav`, `PageHeader` (+ `PageHeader.Divider`; not the app's header
+  `features/shell/PageHeader`, imported as `AppHeader` where both are needed), `UndoButton`, `SaveStatus`, `QuietButton`,
+  `PrimaryButton`, `DangerTextButton`, `QuietSelect`, `FieldSelect`, `Segmented`, `Switch`, `Menu`, `Disclosure`,
+  `FormGrid`, `ItemList`, `CanvasStage`, `Dialog`, `Assistant`. They wrap `components/ui/*` or Radix (`radix-ui`).
+  `features/settings/SettingsPage.tsx` renders the app header, then `SettingsShell` with the kit's `SettingsNav`:
+  **Level 1** = `levelOne(showResearch)` from `features/settings/categories.tsx` (`CATEGORIES`, the 13 in order;
+  Research, Writer, AI spending and Illustrator only when research is set up); **Level 2** = `levelTwo(category, ctx)`,
+  a small config (`{title, onBack, scope?, items: link | group | rich | add}`) the drawer slides to; Dimensions has
+  the first (VA2, below), every other category has `null`. A category without a Level 2 shows its old page in the slot:
+  `features/settings/LegacyPages.tsx` holds the old sections unchanged, all mounted, the active one shown by
+  `data-active` (`.settings-panes [data-active="false"]`, `globals.css`), with the shared form over `settings.json`,
+  its Save footer (Capture One, Camera, Export and previews, Shopify) and the unsaved-changes leave guard.
+  `features/settings/SettingsNav.tsx` keeps only `openSettingsSection`, `SETTINGS_SECTION_EVENT`,
+  `takeRequestedSection` and the type `SettingsSection` (its old component is gone).
+  **The Dimensions category (VA2; book `08E` VA-D3, VA-D5, VA-D6; master plan settings §5 SH.3, SH.6, UD).**
+  `SettingsPage` holds where Dimensions is (SH.1: `{itemType, subPage: 'measurements' | 'views', viewId, setId}`) and
+  hides `LegacyPages` while Dimensions is shown (`LegacyPages` has no dimensions section any more).
+  `features/settings/dimensions/useDimensionsNav.ts` builds the Level 2: the `Item type` scope (the types with a
+  shooting template, from the kept template list; the first one when none is chosen), `Measurements` with the
+  guide's count, the `Views` group (one row per view, "Shot n · name") and `+ New view`; it reads the guide and the
+  shots again at each choice of a type (`staleTime: 0`) and follows the page's writes through the kept guide
+  (`writeAnswer(qk.dimensionGuide(type), …)`); with a set chosen it lists the set's views (the set's effective guide;
+  the Measurements count stays the Original's). A Views row shows the Views page of that view in the slot; `+ New view`
+  asks the page to open its New view dialog (`newView` + `onNewViewOpened`) and keeps the view shown.
+  `dimensions/MeasurementsPage.tsx` is the first redesigned page: only kit parts (`PageHeader`, `ItemList` with its
+  ↑/↓ `order`, `Menu` "+ Add from the shop", `FormGrid`, `Switch`, `FieldSelect`, `Dialog`), a 560 px column
+  (`.sk-page-column`), **always saved**: each change is one existing guide command run in turn (a queue, built from
+  the guide the Mac last answered) and tracked by `useSaveStatus`; texts save on Enter, on leaving the field and
+  600 ms after the last keystroke (UD.6). **Undo** (`useUndoStack`, ⌘Z, not while a dialog is open): each change
+  pushes its inverse from `dimensions/guideUndo.ts` (`inverseOf` for the Original, `inverseOfSet` for a set): the
+  inverse is the existing commands computed from the guide before the change, measurements addressed by their field
+  key and resolved to ids when the undo runs (an undone removal re-adds under a new id). The stack is cleared by a
+  removal confirmed in the dialog (its lines cannot come back), by another item type and by another set (UD.5). With
+  sets, the page's "Set" select (`reads.rules` of the type's template) shows a set's guide (`reads.dimensionSet`):
+  rows marked "Added in this set" / "Changed in this set", the left-out ones faded with Restore; in a set only the
+  set's commands run (add, the field of a measurement it added, leave out, restore) and name, hint, Required and
+  the order are the Original's.
+  Views reads a view’s guide through `DimensionGuideService::view_guide` and the shot’s photo through the effective template of its home set (CR38).
+  **The Views page (VA3b; book `08E` VA-D7–VA-D12, VA-D14, VA-D16–VA-D19; master plan settings §4.9, §5 EX, OE, RC,
+  SN, SV, DR, LX, LY, UD.4–UD.5).** `dimensions/ViewsPage.tsx` shows one view of the item type the drawer chose and is
+  the only module that writes: its header (the name as the title, renamed in place; `ShotSelect.tsx`, the shot chosen
+  by its photo; the "Set" select when the template has sets; "⋯": move, remove, forget the kept drawing; Undo and
+  the save status), `ViewCanvas.tsx` in a kit `CanvasStage` and the "Lines" `ItemList` beside it
+  (`clamp(290px, 26vw, 340px)`). `ViewCanvas` shows the example's states (no shot · the shot's photo with "Make the
+  example drawing (about 3¢)" and "Use a drawing from a recent piece" · making · failed with Try again · ready) and,
+  when ready, the drawing with an SVG layer of the lines: each line lies between its two ends (normalised 0–1 of the
+  drawing; the outside offset is only seen with "As published"), the selected one has a handle per end. A drag on
+  the drawing makes a line, a drag on a handle moves an end; ends snap to the piece's outline with `snap.ts`
+  `snapEnd` (radius 9 display px, ⌥ = free; the outline is `reads.viewOutline`); a drag under 16 px is a click.
+  `lineModel.ts` (`pageLines`) merges the guide's lines, where the Mac places them on the example
+  (`reads.viewLines`) and the view's line drafts (`reads.viewDrafts`) into the list's rows; `words.ts` holds the
+  page's texts (§4.9) and `useStageSize.ts` the stage's size. A line drawn with no measurement armed is a **draft**
+  ("Pick measurement"); picking its measurement in the card confirms it at once (`viewDraftUpdate` then
+  `viewDraftConfirm`); with a measurement armed from "+ Add line" the drawn line is added and confirmed in one go.
+  The selected line's card is `LineCard.tsx`, registered with the window's Assistant
+  (`useAssistantRegistration('views', …)`): Measures (a measurement, "Sum of…", "Add from shop: <field>"), Between,
+  Drawn (Across / Outside), Kind, then "Fine placement" (Side, Distance, Number, and "Drawn at" for a gap drawn
+  Across) and "Delete line" (in a set "Leave out of this set"). `NewViewDialog.tsx` creates a view (name, detail of,
+  the shot by its photo, and a free drawing to use when the shot has one). **Always saved and undoable:** every
+  change goes through the page's `change(label, step)` (one at a time, built from the guide the Mac last answered);
+  the step answers a `ViewsChange`, whose inverse `guideUndo.ts` `inverseOfViews` builds from the page's
+  `GuideCommands` (the Original's commands, or the open set's: an undo in a set never calls an Original command),
+  or `'clear'` for what cannot be put back (a made example drawing, a removed view, the kept drawing). The stack
+  is also cleared by another item type, set or view; a change still waiting its turn when the page moved on is not
+  made and not followed by the save status at all (it answers the kit's `NOT_MADE`; UD.1 v5: no "Not saved", no Retry). Two Outside lines swap rows through a free row (`swapRows`: the Mac refuses a taken
+  side and row). **In a set** a banner counts the view's differences, rows carry "Added / Changed in this set", the
+  Original lines the set leaves out are listed faded with "↺". **As published** (a kit `Switch` in the canvas tools)
+  shows `viewExampleRender(view, set, null)` instead of the drawing and its lines, asked again when the view's lines
+  change while it is on. The example drawing is only ever made by `makeExample` (New view's Create without a free
+  source, a shot change to a shot with no drawing, Redraw, Make, Try again).
+  **The assistant on the Views page (VA4b; book `08E` VA-D4, VA-D10, VA-D11, VA-D17; master plan settings §4.6, §4.9,
+  §5 AS, AV, SC, DR, UD.5).** The page reads `reads.viewAssistant()` (AV: `{available, reason}`; read at open, again
+  after every turn through the bridge's `guide_drafts_changed`). **Available:** a drawn line, armed or not, is a draft
+  that is asked at once (`viewDraftAdd` then `viewSetupAsk(id)`; an armed line's draft carries its measurement and is
+  not confirmed); the turn is paid, so the undo stack is cleared (UD.5); a refused ask leaves the draft to be set up
+  by hand. The Mac answers later by itself: the bridge invalidates `qk.viewDrafts(view, *)`, the page's lines follow
+  the read, nothing is polled and nothing opens. `LineCard` shows one card per draft state: `thinking` → "Assistant
+  is reading the line…" and no control (a line being read cannot be deleted); `proposed` → the assistant's sentence,
+  the card's one `PrimaryButton` "Accept" (`viewDraftConfirm`, undoable as `line_confirmed`), then the by-hand
+  controls, which only change the draft (`viewDraftUpdate`; it stays a proposal) and a "Fine placement" with the
+  Side; `question` → the question (`LineDraft.question` is JSON `{text, choices}`, `words.ts` `questionOf`), one
+  `QuietButton` per choice (`viewSetupAnswer(id, {choice})`), a text field answered with Enter (`{text}`; absent for
+  the offer to add a shop field, `add_field`), "Set it by hand instead" (`viewSetupByHand`); `unplaced` whose last
+  history turn is the assistant's (`words.ts` `assistantTurn`: not `by_hand`) → the "I can't tell…" sentence over the
+  by-hand controls (picking a measurement confirms). `ViewCanvas` draws `thinking` and `unplaced` lines dashed and a
+  "?" at the middle of a `question` line (`data-testid="line-question-badge"`). **The registration:** `pending` = the
+  drafts the assistant answered (`question`, `proposed`, `unplaced` with an assistant turn), each `{id, name (the
+  measurement, or "Line"), state, at (the last turn's time)}`; `select` selects the line on the page; `unavailable` =
+  "Assistant is off · <reason>. Everything still works by hand." **Unavailable (VA-D17):** no line is asked (by hand
+  as VA3b), the canvas hint says why, "Redraw example" and "Make the example drawing" are disabled with the reason
+  as their title (free drawings stay on offer).
+  **Try on recent pieces (VA5b; book `08E` VA-D15, VA-D17, VA-D18; master plan settings §4.9, §5 TO, UD.5).** The
+  header's text action "Try on recent pieces" ↔ "← Back to the drawing" (disabled with "Assistant is off · <reason>"
+  as its title while the assistant is off) puts `dimensions/TryOnPanel.tsx` in the stage's place; Esc closes it before
+  the armed measurement and the selection. **Page state only (TO.3):** the panel's ticks, results and marks are its
+  own React state; `ViewsPage` keeps it mounted (it renders nothing while closed) under `key` = the page's scope (item
+  type, set, view), so they survive "Back to the drawing" and are gone when the page is left or shows another view.
+  The pick reads `reads.viewTryCandidates(view, set)` (checkbox cards: the drawing, SKU, name); the panel's one
+  `PrimaryButton` "Try on <n> drawings" with the cost note beside it calls the page's `tryOn` → `viewTryOn(view, set,
+  ids in the candidates' order)` in the page's turn queue, then clears the undo stack (paid, UD.5); a refusal is shown
+  in words (`words.ts` `refusalWords`: `invalid_value: day_limit` → "Assistant is off · today's spending limit is
+  reached") and keeps the ticks. **Results** (`repeat(auto-fill, minmax(340px, 1fr))`): each card shows the piece's own
+  drawing (`TryCandidate.drawing`) with the result's lines drawn between their ends (`TryResult.lines[].a/b` are
+  shares of **the drawing**, not of the framed render, so the click targets are exact on the drawing only); the
+  panel's "As published" switch shows `TryResult.path` (the composed render) instead, with no marking. A click on a
+  line marks it (`data-marked="true"`, red) with the clicked point as a share of the drawing (4 decimals); a second
+  click unmarks; a new run drops the marks. Each mark is a row "<line> landed wrong on <piece name, else SKU>" with
+  "Fix on the example": the page closes the panel, selects the line and runs one change `viewSetupFix(view, set, the
+  line's dimension, illustration, {x, y})`; the answered revision draft (`line_id` = the line) is written into
+  `qk.viewDrafts` and selected, the stack is cleared (a paid turn). The panel calls no write command itself.
+  **Backend rules carried from the VA5a review (VA5b):** `try_on` names a line by the measurement's label, else its
+  field's label, else the key (a sum by its members); `redraw_lines` (GS.7 (b), XC.4) queues a `place` run for an
+  `example` line only when **that line's** spec changed since the piece's last compose: a line an earlier example
+  call did not find stays "needs points" through edits of the view's other lines; `LineCard` words an `unplaced`
+  draft's reason that is one of AV's codes ("Assistant is off · <reason>. Pick what this line measures, …").
+  **Backend rules the page relies on (VA4b, carried from the VA4a review):** a draft never stays `thinking` across a
+  start (`ensure_view_setup_tables` turns it `unplaced` with the reason "The app closed while the assistant was
+  reading this line."); `setup_by_hand` on a `thinking` draft is refused (`this line is not waiting for the
+  assistant`), which is why the card offers nothing while a line is read; a turn's unit key `setup:<draft>:<turn>`
+  numbers turns by the assistant's earlier replies + 1 (an answer, and asking again after "by hand", are new
+  numbers); `GuideDraftsChanged` arrives more than once per finished turn (never count on exactly one).
+  **The Assistant** is mounted once per window: `App.tsx` `withConversations` wraps each route in `AssistantProvider`
+  and renders `<Assistant />` (fixed bottom right, z-index 40: above pages, below dialogs and toasts; the Toaster's
+  `offset` keeps toasts above its circle). It renders nothing until a page registers with
+  `useAssistantRegistration(page, registration)` (or `registerAssistant`; `Registration = {contextLabel, emptyText,
+  unavailable, pending, selection, select, renderSubject, renderBody, layer?}`; `layer: true` says the page has a
+  selection of its own that Esc should leave first, so the card does not take Esc; Esc typed in a field never
+  closes the card); folded it shows the circle, the badge (all
+  waiting items) and the pill (the newest); the card opens when the shown page's selection changes or the pill/circle
+  is clicked, never because something waits. The Views page is the first page that registers (VA3b: the selected
+  line's card; VA4b: the setup agent's proposals and questions as `pending`, and `unavailable`).
+  **Always saved:** `useSaveStatus()` (`track(promise, retry)` → Saving… / Saved / Undone / Not saved + Retry) and
+  `useUndoStack(save)` (entries are inverse commands, at most 40, ⌘Z outside fields) are the helpers of redesigned
+  pages; their callers are the Measurements page (VA2) and the Views page (VA3b). Kit parts the Views page added to:
+  `Menu` (`aria-label`, `open` / `onOpenChange`), `CanvasStage` (`aspect`: the frame follows the picture's shape). VA4b added
+  `ShotChoice` (the New view dialog's shot tile: a photo with `aria-pressed`), `ItemList`'s `action.name` (the
+  accessible name of a glyph action: "↺" is "Bring back <line>") and `NOT_MADE`.
 - **What a photo shows on the Mac (CR14 QP4, QP8):** `Thumb` (`PhotoTile.tsx`) and `StageImage` take Capture One's
   thumbnail/adjusted preview, else `quick_preview_path` (the live frame, no EXIF orientation), else the embedded JPEG;
   while the quick picture shows, `PhotoWait` (`.photo-wait[data-over]`, `workspace.css`) runs the sweep over it with no
@@ -1606,6 +1896,14 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   with `resetExposureComposition` (then reads the template view's framing back). When `state.photos` holds the photo whose
   `exposure_id` is the stand-in's, the workspace makes it the active photo and drops the stand-in: the editor switches
   to it (`SwitchPhoto`, its stored values) and saves go to `setComposition`.
+- **The page view (CR27 PV2–PV6).** `features/workspace/PageView.tsx` replaces the photo panel's sections while on:
+  `data-testid="page-view"`, two columns (inline `grid-template-columns`), one cell (`data-photo-id`) per picture of
+  `publishPagePhotos(session)` in its order, a split photo as two cells (`data-half` 1, 2: `splitHalves(pixelRect(…))`
+  back to fractions), each through `ComposedPicture` like the tile; read when shown and when the photos' ids,
+  classifications or positions change. A click makes the photo active; nothing else (no drag, no selection). The
+  choice is `usePhotosView.ts` (`localStorage` `photos.view` = `'page'`, absent = normal; every access in `try`);
+  toggled by the panel's "Page view" button and the key **G** (the D key's conditions), neither in Unassigned. While it
+  shows, `.workspace[data-photos-view="page"]` doubles `--photo-panel-width` (`workspace.css`: 680 px, 560 px under 1000 px).
 - `components/ui/` shadcn primitives; `components/pending/` skeletons; `styles/tokens.css` from the
   design handoff. **Drop-downs** are `components/ui/select.tsx` (Radix Select; `ChoiceSelect` for plain
   value/label lists, "" = none), never a native `<select>` (owner 2026-11-16). A typed field with
@@ -1634,6 +1932,8 @@ publish `publish.timing`; Capture One sync `capture_one.sync` / `capture_one.var
 The quit (CR18) logs `app.quit …` (target `psm::app`) and flushes the file (`logging::flush`, the guard is held
 process-wide because `tauri::App::run` never returns on macOS).
 The camera helper's own stderr is kept in memory for the Health page (`camera_helper_log`).
+CR28: targets `psm::store` (`store.slow`, `store.held_across`), `psm::views` (`view.read`, `kept.ready`) and
+`psm::screens` (`screen.shown`); `guide 05` says what each field means.
 
 ## Live camera frames (LV1; book 10J, master_plan_live §5 FC/HB)
 `camera-sidecar auto --frame-socket <path>` connects to a private Unix socket before the camera
@@ -1690,6 +1990,10 @@ exposure= container=`); its photo goes where CS3 puts a later photo of one bindi
 moves only at an exposure's binding (CS5) or the person's choice (CS7).
 
 ## The phone server (LV2; book 11 §Phone remote, 10J; `master_plan_live.md` §5 PH)
+- **Kept answers (CR28 KV4).** `GET /sessions` answers the kept page when fresh (`screen.shown … from=kept`), and
+  `session_at` (every answer that carries the session) asks the kept phone view first (`phone.request … view=kept`, then
+  put into SA2's one-entry cache), then the cache (`cached`), then builds (`built`, offered back to the kept set). The
+  pairing check (`verify` → `phone_pairing_seen`) and `ensure_fed` still read the store before every route body.
 - **Session routes (CR23 §4.22, SX2–SX6; feature `sessions`).** `GET /sessions?page=<n>` → `{rows, page, pages}` (the
   Mac's Sessions page with its Open filter, `PAGE_SIZE` 25), `GET /sessions/search?q=` → `{rows}` (SKU, title or the
   item's barcode, any status, newest created first, ≤ 25), `GET /sessions/{id}/cover?v=` (Main photo 1's

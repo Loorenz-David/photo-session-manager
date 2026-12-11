@@ -64,7 +64,7 @@ pub fn numeric_keys(
     let mut keys = Vec::new();
     for field in rule_fields(tx, item_type, integration)? {
         let numeric = match field.core_type {
-            T::Integer | T::Decimal | T::Rating | T::Dimension | T::Weight => true,
+            T::Integer | T::Decimal | T::Rating | T::Dimension | T::Weight | T::DecimalList => true,
             T::Choice if !field.choices.is_empty() => {
                 numeric_texts(field.choices.iter().map(String::as_str))
             }

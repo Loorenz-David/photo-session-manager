@@ -4,27 +4,18 @@
 //! "A WebP exists" is the caller's part of PB.1: a row without a WebP is never sent.
 use crate::domain::illustration::IllustrationState;
 
-/// PB.1: state ∈ {`to_check`, `needs_check`} and (`approved` or (`!needs_approval` and state =
-/// `to_check`)). A `needs_check` drawing is sent only once approved, whatever the setting.
-pub fn sendable(state: Option<IllustrationState>, approved: bool, needs_approval: bool) -> bool {
-    match state {
-        Some(IllustrationState::ToCheck) => approved || !needs_approval,
-        Some(IllustrationState::NeedsCheck) => approved,
-        _ => false,
-    }
+/// PA1: both delivered states are sent when their WebP exists.
+pub fn sendable(state: Option<IllustrationState>, has_webp: bool) -> bool {
+    has_webp
+        && matches!(
+            state,
+            Some(IllustrationState::ToCheck | IllustrationState::NeedsCheck)
+        )
 }
 
-/// PB.1: state ∈ {`to_check`, `needs_check`, `needs_points`} and not sendable (a drawing with a
-/// missing line is never sent). `drawing`, `out_of_date`, `failed`, `removed`, waiting: neither.
-pub fn not_checked(state: Option<IllustrationState>, approved: bool, needs_approval: bool) -> bool {
-    matches!(
-        state,
-        Some(
-            IllustrationState::ToCheck
-                | IllustrationState::NeedsCheck
-                | IllustrationState::NeedsPoints
-        )
-    ) && !sendable(state, approved, needs_approval)
+/// PA1: any existing drawing that cannot be sent is not ready; removed and waiting count as none.
+pub fn not_ready(state: Option<IllustrationState>, has_webp: bool) -> bool {
+    !sendable(state, has_webp) && !matches!(state, None | Some(IllustrationState::Removed))
 }
 
 #[cfg(test)]
@@ -32,7 +23,7 @@ mod tests {
     use super::*;
     use IllustrationState as S;
 
-    /// ID4·C6(a): every state (the seven stored ones and waiting) × approved × needs_approval.
+    /// CR42·C1 and re-derived ID4·C6(a): every state with and without a WebP.
     #[test]
     fn id4_c6a_partition_of_every_state() {
         let states = [
@@ -46,38 +37,20 @@ mod tests {
             Some(S::Removed),
         ];
         for state in states {
-            for approved in [false, true] {
-                for needs_approval in [false, true] {
-                    // PB.1 as written in the master plan.
-                    let in_checkable = matches!(state, Some(S::ToCheck) | Some(S::NeedsCheck));
-                    let expected_sendable = in_checkable
-                        && (approved || (!needs_approval && state == Some(S::ToCheck)));
-                    let expected_not_checked =
-                        (in_checkable || state == Some(S::NeedsPoints)) && !expected_sendable;
-                    let case = format!("{state:?} approved={approved} needs={needs_approval}");
-                    assert_eq!(
-                        sendable(state, approved, needs_approval),
-                        expected_sendable,
-                        "sendable {case}"
-                    );
-                    assert_eq!(
-                        not_checked(state, approved, needs_approval),
-                        expected_not_checked,
-                        "not_checked {case}"
-                    );
-                    assert!(
-                        !(sendable(state, approved, needs_approval)
-                            && not_checked(state, approved, needs_approval)),
-                        "{case}"
-                    );
-                }
+            for has_webp in [false, true] {
+                let ready = has_webp && matches!(state, Some(S::ToCheck | S::NeedsCheck));
+                let pending = !ready && !matches!(state, None | Some(S::Removed));
+                assert_eq!(
+                    sendable(state, has_webp),
+                    ready,
+                    "{state:?} webp={has_webp}"
+                );
+                assert_eq!(
+                    not_ready(state, has_webp),
+                    pending,
+                    "{state:?} webp={has_webp}"
+                );
             }
         }
-        // The rows' named cases.
-        assert!(!sendable(Some(S::NeedsPoints), true, false));
-        assert!(!sendable(Some(S::NeedsCheck), false, false));
-        assert!(sendable(Some(S::NeedsCheck), true, true));
-        assert!(sendable(Some(S::ToCheck), false, false));
-        assert!(!sendable(Some(S::ToCheck), false, true));
     }
 }

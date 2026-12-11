@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { ITEM_SEARCH_DEBOUNCE_MS, SHOP_SEARCH_DEBOUNCE_MS } from '@/features/sessions/NewSessionDialog';
 import { useDebounced } from '@/lib/keyboard';
 import { useAction } from '@/lib/pending';
-import { searchItems, searchItemsShop, type Item } from '@/services/items';
-import { listSessions } from '@/services/sessions';
+import { useWindowQuery } from '@/lib/query/client';
+import { reads } from '@/lib/query/reads';
+import { searchItemsShop, type Item } from '@/services/items';
 import { ResultThumb } from '@/features/sessions/ResultThumb';
 import { usePictures } from '@/features/sessions/usePictures';
 import { acceptsPhotos, type SessionRow } from './SessionsPanel';
+
+const NO_ITEMS: Item[] = [];
 
 type PickerProps<T> = {
   open: boolean;
@@ -20,7 +23,6 @@ type PickerProps<T> = {
 /** "Move to session…" / "Copy to session…": pick a target session; published sessions are listed but disabled (MC-2). */
 export function SessionPickerDialog({ open, title, onOpenChange, onPick, excludeSessionId }: PickerProps<SessionRow> & { excludeSessionId: number }) {
   const [query, setQuery] = useState('');
-  const [rows, setRows] = useState<SessionRow[]>([]);
   const debounced = useDebounced(query.trim(), ITEM_SEARCH_DEBOUNCE_MS);
   const pick = useAction(async (row: SessionRow) => { await onPick(row); });
 
@@ -28,16 +30,9 @@ export function SessionPickerDialog({ open, title, onOpenChange, onPick, exclude
     if (open) setQuery('');
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    let alive = true;
-    listSessions({ filter: 'all', query: debounced || null })
-      .then(list => alive && setRows(list.groups.flatMap(group => group.rows).filter(row => row.id !== excludeSessionId)))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [open, debounced, excludeSessionId]);
+  // CR30 (QC2): the sessions panel's key: a list already brought shows at the first render and reads nothing again.
+  const list = useWindowQuery({ ...reads.sessionsList('all', debounced || null), enabled: open, placeholderData: previous => previous }).data;
+  const rows = useMemo(() => list?.groups.flatMap(group => group.rows).filter(row => row.id !== excludeSessionId) ?? [], [list, excludeSessionId]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -78,7 +73,6 @@ export function SessionPickerDialog({ open, title, onOpenChange, onPick, exclude
 export function ItemPickerDialog({ open, title, onOpenChange, onPick }: PickerProps<Item>) {
   const pictures = usePictures();
   const [query, setQuery] = useState('');
-  const [local, setLocal] = useState<Item[]>([]);
   const [shop, setShop] = useState<Item[]>([]);
   const [shopFor, setShopFor] = useState<string | null>(null);
   const [shopFailedFor, setShopFailedFor] = useState<string | null>(null);
@@ -92,25 +86,13 @@ export function ItemPickerDialog({ open, title, onOpenChange, onPick }: PickerPr
   useEffect(() => {
     if (!open) return;
     setQuery('');
-    setLocal([]);
     setShop([]);
     setShopFor(null);
     setShopFailedFor(null);
   }, [open]);
 
-  useEffect(() => {
-    if (!open || !debounced) {
-      setLocal([]);
-      return;
-    }
-    let alive = true;
-    searchItems(debounced)
-      .then(found => alive && setLocal(found))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [open, debounced]);
+  // CR30 (QC2): the local items per typed text (a search key, shared with the New session dialog).
+  const local = useWindowQuery({ ...reads.itemSearch(debounced), enabled: open && debounced !== '' }).data ?? NO_ITEMS;
 
   useEffect(() => {
     if (!open || !debouncedShop) { setShop([]); setShopFor(null); setShopFailedFor(null); return; }

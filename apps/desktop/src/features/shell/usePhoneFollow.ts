@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { leaveThen } from '@/lib/routes';
 import { onPhoneOpenedSession } from '@/services/events';
-import { activeSession } from '@/services/sessions';
+import { freshRead, reads } from '@/lib/query/reads';
 
 export const OPENED_ON_THE_PHONE_TEXT = 'Opened on the phone';
 export const OPENED_ON_THE_PHONE_TOAST_ID = 'opened-on-the-phone';
@@ -75,7 +75,8 @@ export function usePhoneFollow({ target, capture, navigate, onFollow }: Options)
       // MF2 (b): the window's own switch is answering: wait, then follow what the Mac says is active.
       control
         .whenIdle()
-        .then(() => activeSession())
+        // CR30 (QC7): what the Mac says is active now (fresh: the window's own switches just answered), kept under its key.
+        .then(() => freshRead(reads.activeSession()))
         .then(session => {
           if (alive) followTo(session ? asTarget(session.id) : null);
         })

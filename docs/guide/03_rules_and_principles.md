@@ -183,9 +183,36 @@ The source-link write is triggered only by a click in the app's own search page.
   writes): one action at a time per subject, in the order made, each with its request id; never awaited by the UI. A
   newer action replacing an unsent older one on the same thing (a photo's framing, a card's presets, a label, an
   order) withdraws it (IA12). A new photographer action follows `05_working.md` "How to make an action instant".
-- **Opening a session reads only what changed (CR22 IA8).** A session read before in this run shows its remembered
-  views at once and is read only when a higher revision was signalled for it; starting a session awaits only local
-  steps (a linked item's shop read only where the properties step needs it, SH1).
+- **Opening a session reads only what changed (CR22 IA8; since CR29 through the window's client).** A session read
+  before in this run shows its kept views at once and is read only when a higher revision was signalled for it;
+  starting a session awaits only local steps (a linked item's shop read only where the properties step needs it, SH1).
+
+## Fast data, one understanding (book `11` "Instant actions, one standard" rule 7; changelog E14; `master_plan_corrections.md` §5 ML, OW, KV, KS, QC; CR28–CR31)
+Reads are the other half of the instant standard: actions show at the tap (above), data shows at once.
+- **The window reads only through `apps/desktop/src/lib/query`** (`useWindowQuery(reads.x(…))`, `keptOrRead`,
+  `freshRead`); the phone page only through `phone/query.ts`. No screen keeps its own copy of the app's data, calls a
+  READ service in a `useEffect`, or uses `usePageData` (retired). Two parts showing the same thing read the same key, so
+  they cannot disagree. `cr30_read_guard` (and its phone half) fails the suite otherwise; an exception is an `ALLOW`
+  entry with its reason.
+- **A change reaches the screens only through the change messages** (`AppEvent` → `lib/query/bridge.ts`, subscribed
+  once per window): a new piece of data that can change has a message (or rides a session's revision) and a bridge
+  entry for its keys. A screen never polls for something the Mac can announce; what the Mac cannot announce (listed in
+  `bridge.ts`) is read again when its screen opens.
+- **An older answer never replaces a newer one** (`lib/query/revisions.ts`: `keepNewer`, `revisioned`); the phone starts
+  over on a reconnect to a relaunched Mac (QC9).
+- **An action's shown result is published, never written over a kept answer** (`publishShown` / `useShown`, QC5);
+  a write's own answer updates its keys (`writeAnswer`) or invalidates them (`writeChanged`). Nothing read from the
+  client is used to write (KS5).
+- **Never hold the app's data across a slow step** (Capture One, the camera, the shop, the network, an AI call): read
+  what you need, release the connection, then do the slow step. `store.held_across` in the log is a defect (OW4); a
+  screen's view is built under one connection use (OW1).
+- **Every unpublished session is kept ready in Rust** (`crates/integrations/src/kept.rs`, `AppHandles.kept`): the Mac's
+  open and the phone answer from it; a new per-session view the screens open on joins it (KV) and is marked stale by
+  the hub's change messages. Nothing kept is used to write (KV6).
+- **Measured:** a new screen writes `screen.shown` and its reads `view.read` (`05_working.md` log table), so a slow one is
+  found from the log, not guessed.
+- Never instant (IA10) still holds: publishing, research runs, the capture, Capture One's own work, the shop, AI calls
+  keep showing their real progress.
 - **One set of actions for the Mac and the phone (book 10J LV-D26 (7), changelog D32; CR23–CR24).** An action both
   screens offer lives once, Tauri-free, in `psm_integrations` (sessions: `session_actions` — search, open, leave,
   finish, start); the Mac's Tauri command and the phone's route are thin callers of the same function, with the same
@@ -199,13 +226,48 @@ The source-link write is triggered only by a click in the app's own search page.
   `composition.refused` with the photo and both frames.
 
 ## Dimension illustrator rules (book `08D`; `docs/implementation/master_plan_illustrator.md` §5)
+- **A line's name for the owner is the Lines list's** (CR43): `place::line_name` uses the fields' labels from `ResearchService::field_labels`, never an empty labels map. Every new place that names a line uses it.
+- **Lines (CR36, `08D` §21).** Extension lines never cross the piece: they start a small gap outside the drawing's outline, and the measured ends never move. A line is drawn Outside (beside the outline, with extension lines) or Across (on what it measures, no extension lines, no row taken); gap lines are Across by default, at a height in the opening. A sum line is never drawn while a member has no value (the card names it), and any member's change redraws it with no call.
+- A delivered WebP fits the whole composed drawing in the Exported shape setting, centred with transparent space and never cropped. A change recomposes unpublished drawings without a call; published sessions and sessions being published are left alone. Reference drawings and the highlight and reference renders stay as drawn.
 - **Numbers come only from fields.** A drawing's numbers are the item's Dimension values at the time it is composed
   (`values_snapshot`); the illustrator never reads a number from an image or a model answer and **never writes a value**
   (`attribute_values` is read only to it). A changed value redraws the WebP without a call (DI5.7).
+- **A line with nothing to draw never blocks a drawing** (E22, book `08D` §22): a line whose measurement has no value (a sum: any member) or that is left out is not asked, not drawn and never makes a drawing Needs points; its value coming later places it (rule lines with no call, a call line by one place run); "Not on this piece" is only for a measurement that is not required, kept until its guide line changes; publishing never looks at it.
+- **Example lines (VA5a).** A ready view example lets the `example` call place its lines on a new piece after spots. Human points take precedence over model points, then rule placement. Model ends are accepted only on the piece outline; an unusable answer leaves the line asking for points. A line the call did not find is asked again only when that line's own spec (its ends or their words) changes, never because another line of its view was edited (XC.4, VA5b). Try on writes its result only to the render cache, never to the piece's drawing or illustration row.
 - Every illustrator call goes through the call gateway (`CallGateway::call`), never a provider directly; no run writes or
-  removes `human` points (DI2.7); a needs-check drawing becomes sendable only by Approve.
+  removes `human` points (DI2.7). A drawing reaches the shop only through an approval: by hand, or by the publish
+  confirmation, which approves in its own transaction exactly what it freezes (E25, book `08D` §25; CR42). Needs points,
+  drawing, out of date, failed and removed are never approved by publishing.
+- **A line's side may be Beside the part** (E23, book `08D` §23; CR39): decided per piece by the app from where the
+  line's ends landed (a whole-piece line from where the piece reaches furthest), the fallback in the middle fifth,
+  never with a call; kept with the ends; a switch never asks again and never touches a published drawing.
+- **Where lines cross, the guide line is cut** (E24, book `08D` §24; CR40): a gap of 2.5 line weights each side of the
+  crossed stroke's middle, no mark; the longer of two crossing guide lines yields (the later line on a tie), a guide
+  line always yields to a dimension line, tick or number; dimension lines, ticks and numbers are never cut; the app
+  never moves a line for a crossing; Settings says which lines cross (the example drawing, Try on), shooting never does;
+  no call.
 - Two lines of a view never share a side and row; the drawing stacks older rows outward. A move onto an occupied
   place is refused instead of replacing either line.
+- **A published session is never drawn on its own** (E16, book `08D` §18 rule 1; CR33 PD1): automatic illustrator work
+  (the start-up scan, a photo's arrival, the quiet timer, a line change's `place` run) never starts a run for a session
+  with `published_at` set; only a person's Draw, Redraw, Send back, tap the piece or Use other attempt does. The no-call
+  line and value redraws (and Place points) go on.
+- **Lengths are centimetres** (E17, book `08D` §19): a `decimal` or `decimal_list` field in a Dimensions guide is a
+  length in cm (no unit is looked up); research converts a found length to cm, never stores it as found. A list is
+  drawn by one repeated-parts line whose part count must match the entries; a count is never guessed (a mismatch asks
+  for points), and AI never fills a list.
+- **View setup (VA3a, `master_plan_settings.md` §5 EX, SR, DR).** A view's example drawing is made only when the owner starts it (`view_example_make`: New view's Create, the shot change, Redraw example, Make the example drawing, Try again); changing a shot's example photo, a set or a guide line never makes or remakes one, and a made one is never retried by itself (the check's findings are kept as its reason). Settings' AI calls are `setup` runs of session 0, finished, through the gateway: they count in the day's, the month's and the total spending and in the day limit, and are never listed among the costliest sessions. The example's input is the owner's file (`EditSource::File`, no `research_outbound` row). Line drafts are never read by research, publish, sets or `illustrations_list`; only `draft_confirm` turns one into a guide line.
+- **A Settings save of a guide tells the illustrator** (CR41): every saving command in `commands/dimension_guide.rs` uses `guide_save`; a new command that writes a guide or its lines calls `guide_saved` with the guide’s item type after success. Reads never do.
+- **A view is read through its home (CR38).** Resolve its guide with `view_guide`, including a set’s own views; resolve its shot’s photo through the set’s effective template. Looking only in `dimension_guide_views` misses set views.
+- **Setup answers (VA4a).** The assistant proposes or asks on a draft only; Accept confirms into the guide. `setup_schema()` and `accept_answer` must agree. A field, sum, repeat kind, question, offered shop field or end outside the drawing that fails its check leaves the draft unplaced with “The assistant’s answer could not be used”; it is never guessed. The Rust `snap_end` and the page’s `snapEnd` share `snap_cases.json`.
+- **The Views page (VA3b, book `08E` VA-D9–VA-D11, `master_plan_settings.md` §5 EX.6, DR, UD).** In the window the
+  example drawing is made from exactly five places, all through `ViewsPage.tsx` `makeExample`: New view's Create
+  (when no free drawing was chosen), a shot change to a shot the view has no drawing of (or a failed one), Redraw
+  example, Make the example drawing, Try again. Opening a view, choosing a set, drawing or changing a line, "As
+  published" and undo never make one. **Settings lines are drawn on the example, never typed:** a line's place is
+  its two ends on the drawing (a drag, or its dots), its measurement is picked from the guide's measurements; there
+  is no form for a line's rule. Every write of the page goes through `change` with an inverse or clears the undo
+  stack (UD.4, UD.5); in a set only the set's commands run.
 
 ## Stack and boundaries (`CLAUDE.md`; book `11`; master plan §6.1)
 - The reusable dimension illustrator engine (`crates/illustrate`) knows no Session Manager type and depends on no `psm-*` crate (HD7, book `08D`).
@@ -227,6 +289,31 @@ The source-link write is triggered only by a click in the app's own search page.
   than the Shopify client pair are Keychain only (`12`; `10E` R-I21).
 - Derived values (session status, counts, fill counts, the publish summary) are never stored
   except as frozen into a confirmed run (`05` §Facts vs derived).
+- **Every query the app runs passes the plan check** (book `11` "The app's database stays fast as it
+  grows" rule 1; CR32 DB1): `cr32_query_plans` asks the bundled SQLite for the plan of every SQL
+  literal in `crates/{core,infra,integrations,research}/src` and `apps/desktop/src-tauri/src` on a
+  year-sized database (3,000 sessions, 60,000 photos, 400,000 jobs). A read of a whole growing table
+  (`SCAN <table>`, whatever follows) or an automatic index fails it, unless `ALLOWED` names the
+  statement with its kind (`List` a list shown on purpose, `Start` once per start, `Housekeeping`
+  the housekeeping thread, `Report` a total over every row) and reason. Nothing asked during work
+  (an arrival, a render, a job claim, a screen's view, an action, a phone route) is allowed: it gets
+  an index (`023_query_indexes.sql`'s successor, or the ensure step that makes its table) or a
+  rewrite. A statement the check cannot plan (a runtime `{table}` / `{filter}`) is listed in
+  `UNEXPLAINED` with its reason; nothing is skipped silently.
+- **Jobs are kept only as long as they are useful** (rule 2; CR32 DB2): `SqliteStore::clear_finished`
+  removes `done` / `failed` rows older than two weeks (`CLEAR_AFTER_MS`) and hook-log rows
+  (`capture_events`) of the same age, in batches of `CLEAR_BATCH` rows examined, one transaction
+  each. `queued` and `running` rows are never removed. Kept: K1 the export of a session not settled
+  (settled = published and unchanged since), K2 an export a `publish_export:<item>` setting names,
+  K3 a `publish_step` of a publish item not `done` / `cancelled`, K4 the newest row of its (kind,
+  target) for a file of a photo of a session not settled.
+- **A question about the past reads the result, never a job row** (rule 2): the photo's hash, the
+  preview's file. A job row is read only while `queued` / `running`, by id while two weeks old, or
+  when K1–K4 keep it (e.g. the arrival's hash question asks for a hash waiting or under way; a
+  finished one shows in `photos.raw_hash`).
+- **A retry reuses its row** (rule 3; DB3): `new_render_job` takes the file's newest `done` /
+  `failed` `render_preview` row back (`running`, error cleared); a `queued` or `running` row is never
+  taken.
 
 ## The naming registry is binding (master plan §6)
 Crate, module, table, column, enum, error code, health code, command, event, settings key and test
@@ -272,3 +359,19 @@ Field kinds, timings (undo toast 4.5 s, crossfade 700 ms), keyboard map, compone
 come from the handoff; `styles/tokens.css` is copied from `claude_design/tokens/tokens.css`. Owner
 2026-11-04/05: frontend implementation is not run on Fable; the Tools panel is a left collapsible
 panel, the browser stays on the right (`10D`).
+
+**The Settings kit (VA1; book `08E` VA-D1–VA-D4; `claude_design/settings_views/…/SETTINGS_KIT.md`;
+`master_plan_settings.md` §5 KT, AS, UD).**
+- A Settings page **composes the kit** (`components/settings-kit/`) and defines no variant of its parts: no second
+  button, select, list row, floating card, segmented control, switch or menu in a page module. A new need extends the
+  kit part.
+- **One primary per context:** a page or a card shows at most one `PrimaryButton` at a time.
+- **Redesigned pages have no Save button:** every change saves by itself, `SaveStatus` says so, ⌘Z undoes the last
+  change (`useSaveStatus`, `useUndoStack`; a failed save stays on screen with Retry). Pages not redesigned yet
+  (`LegacyPages`) keep their behaviour, including the shared form's Save footer and the leave guard.
+- **The Assistant is mounted once** (`App.tsx`) and only pages that register show it; it never opens because
+  something waits (badge and pill instead). Slate blue (`--ai*`) only for what the assistant did or asks; red only
+  for failure.
+- A navigation row's `›` is CSS, so the row's name is the category's label (tests and screen readers read it).
+- Nothing overflows sideways at 924 × 640: the nav is `clamp(190px, 17vw, 230px)`, the page column
+  `flex: 1; min-width: 0`, the page header wraps (LY; checked by reading the CSS and by hand, jsdom has no layout).

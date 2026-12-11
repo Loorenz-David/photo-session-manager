@@ -1,8 +1,7 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { revisionedLoad } from '@/lib/instant/changes';
-import { onSessionsChanged } from '@/services/events';
-import { activeSession, listSessions } from '@/services/sessions';
+import { useWindowQuery } from '@/lib/query/client';
+import { reads } from '@/lib/query/reads';
 import { RemoteItemContext, activatable } from '@/features/workspace/remote/useRemoteItem';
 import { useConversationsContext } from './useConversations';
 import type { Route, Visit } from './visit';
@@ -15,42 +14,14 @@ type Facts = { skus: Map<number, string> | undefined; capture: number | null | u
 
 /**
  * The SKUs of the sessions list and the session the backend reports active (MC-C3.5: the bar shows the backend's
- * truth, not `visit.capture`), read when the bar appears and at the sessions' signals (IA8: at most one read per change).
+ * truth, not `visit.capture`). CR30 (QC2, QC3): both are the window's kept keys (the sessions panel's list, the App's
+ * active session), kept current by the bridge at the sessions' changes.
  */
 function useFacts(): Facts {
-  const [facts, setFacts] = useState<Facts>({ skus: undefined, capture: undefined });
-  const latest = useRef(0);
-  const load = useCallback(() => {
-    const mine = ++latest.current;
-    const capture = Promise.resolve()
-      .then(() => activeSession())
-      .then(session => mine === latest.current && setFacts(prior => ({ ...prior, capture: session?.id ?? null })))
-      .catch(() => undefined);
-    const skus = Promise.resolve()
-      .then(() => listSessions({ filter: 'all', query: null }))
-      .then(list => {
-        const bySession = new Map(list.groups.flatMap(group => group.rows).map(row => [row.id, row.sku] as const));
-        if (mine === latest.current) setFacts(prior => ({ ...prior, skus: bySession }));
-      })
-      .catch(() => undefined);
-    return Promise.all([capture, skus]);
-  }, []);
-  useEffect(() => {
-    void load();
-    let alive = true;
-    let off: (() => void) | undefined;
-    const follower = revisionedLoad(load);
-    Promise.resolve()
-      .then(() => onSessionsChanged(rev => follower.offer(rev)))
-      .then(unlisten => (alive ? (off = unlisten) : unlisten()))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-      follower.stop();
-      off?.();
-    };
-  }, [load]);
-  return facts;
+  const list = useWindowQuery(reads.sessionsList('all', null)).data;
+  const active = useWindowQuery(reads.activeSession());
+  const skus = useMemo(() => list && new Map(list.groups.flatMap(group => group.rows).map(row => [row.id, row.sku] as const)), [list]);
+  return { skus, capture: active.data === undefined ? undefined : active.data?.id ?? null };
 }
 
 /** A session's label: "Unassigned" for the Unassigned workspace, else its SKU (empty until its row has loaded). */

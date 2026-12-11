@@ -48,6 +48,7 @@ few places (listed in `01_product.md` §Book pending updates).
 |---|---|
 | Any task | this file; `CLAUDE.md`; `03_rules_and_principles.md`; `04_change_impact.md` rows for what you touch |
 | Debug a publish failure | `05_working.md` §Debugging recipes; `02_architecture.md` §Publish; `crates/core/src/services/publish.rs`; `crates/integrations/src/commerce/shopify/adapter.rs`; book `07`, `07A`, `09A`; narratives P64, P65, P69 |
+| Add a screen, panel or piece of data (fast-data system) | `03_rules_and_principles.md` §Fast data, one understanding; `05_working.md` §How to add a capability on the fast system; `02_architecture.md` `lib/query/` and §The kept views; `04_change_impact.md` rows "A change message", "A write the window makes", "A new data-reading service function" |
 | Change the UI | `02_architecture.md` §Frontend; `docs/intention/evidence/design_handoff.md`; the feature folder under `apps/desktop/src/features/`; `04_change_impact.md` rows "Tauri command/DTO", "AppEvent", "settings field" |
 | Touch the camera (sidecar, FTP, ledger, take-back) | `02_architecture.md` §Camera runtime and §Take-back; book `10E` (MC-31…MC-34); `native/camera-sidecar/README.md`; `crates/integrations/src/camera/`; narratives P53–P57, P60, P63, P68; `03_rules_and_principles.md` §Camera hard rules |
 | Touch Capture One | `02_architecture.md` §Arrival, §Compose/render; book `10A`, `10C`, `10D`; `docs/intention/evidence/capture_one_16.8.6.md`; `crates/integrations/src/editing/capture_one/`; `docs/reference/capture_one_16.8.6.sdef` for property names |

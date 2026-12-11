@@ -1747,6 +1747,7 @@ impl PricingHttp for FakePricing {
     /// L3: as `send` (held, scripted, dropped alike); a file answers `application/pdf` bytes,
     /// JSON answers its text.
     fn fetch(&self, request: PricingRequest, _timeout: Duration) -> Result<RawReply> {
+        psm_infra::sqlite::timing::slow_step("pricing");
         Ok(match self.answer(&request)? {
             Answer::Json(reply) => RawReply {
                 status: reply.status,
@@ -1762,6 +1763,7 @@ impl PricingHttp for FakePricing {
     }
 
     fn send(&self, request: PricingRequest) -> Result<HttpReply> {
+        psm_infra::sqlite::timing::slow_step("pricing");
         Ok(match self.answer(&request)? {
             Answer::Json(reply) => reply,
             Answer::File(bytes) => HttpReply::new(

@@ -166,6 +166,18 @@ pub trait StoreTx {
     fn default_shape(&self) -> crate::domain::composition::Shape;
     fn enqueue_mirror_tag(&mut self, raw_path: &str, photo_id: i64, now_ms: i64) -> Result<()>;
     fn session(&self, id: i64) -> Result<Session>;
+    /// CR28: the screen's complete session row, in the caller's one transaction.
+    fn session_dto(&self, id: i64) -> Result<SessionDto>;
+    fn active_session_id(&self) -> Result<Option<i64>>;
+    fn latest_publish(&self, session_id: i64) -> Result<Option<LatestPublish>>;
+    fn remote_input(&self, session_id: i64) -> Result<RemoteInput>;
+    fn photo_link(
+        &self,
+        photo_id: i64,
+        item_id: i64,
+        role: &str,
+        slot: crate::domain::composition::OutputSlot,
+    ) -> Result<Option<PhotoLink>>;
     fn photo(&self, id: i64) -> Result<Photo>;
     fn photos(&self, session_id: i64) -> Result<Vec<Photo>>;
     fn set_photo_review(
@@ -195,6 +207,18 @@ pub trait StoreTx {
     /// "Keep as published" (A10): the session's current changes count as published.
     fn set_published_seq(&mut self, session_id: i64, seq: i64) -> Result<()>;
     fn items(&self) -> Result<Vec<Item>>;
+    /// CR32: the items whose SKU lies in `[from, to)` (byte order), e.g. one SKU prefix.
+    fn items_by_sku_range(&self, from: &str, to: &str) -> Result<Vec<Item>>;
+    /// CR32: the items that may collide with `sku` and the folder key `key`: the same SKU, a
+    /// `folder_key` equal to `key` ignoring ASCII case, or an ASCII-lower-cased SKU in
+    /// `[lower_from, lower_to)`. A superset; the caller decides.
+    fn items_colliding(
+        &self,
+        sku: &str,
+        key: &str,
+        lower_from: &str,
+        lower_to: &str,
+    ) -> Result<Vec<Item>>;
     fn item(&self, id: i64) -> Result<Item>;
     fn insert_item(&mut self, item: NewItem<'_>) -> Result<i64>;
     fn update_item_identity(
@@ -224,6 +248,12 @@ pub trait StoreTx {
     ) -> Result<()>;
     fn insert_publish_run(&mut self, integration: &str, at: i64, summary: &str) -> Result<i64>;
     fn insert_publish_item(&mut self, item: &PublishItem) -> Result<i64>;
+    /// PA3: recheck each frozen candidate and approve it in this transaction.
+    fn illustrations_approve_for_publish(
+        &mut self,
+        sent: &[crate::domain::publish::FrozenIllustration],
+        at: i64,
+    ) -> Result<crate::domain::publish::PublishApprovals>;
     /// MC-A10 (R5·U2): the `held` publish item of the product `item_id`: among the item's
     /// sessions, the session's latest publish item (as the row label reads it) when it is held.
     fn held_publish_item_for_item(&self, item_id: i64) -> Result<Option<PublishItem>>;
@@ -310,11 +340,45 @@ pub trait StoreTx {
 }
 
 pub trait Store: Send + Sync {
+    fn guide_drafts(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<Vec<crate::domain::dimension_guide::LineDraft>>;
+    fn guide_draft_get(&self, id: i64)
+    -> Result<Option<crate::domain::dimension_guide::LineDraft>>;
+    fn guide_draft_put(
+        &self,
+        draft: &crate::domain::dimension_guide::LineDraft,
+    ) -> Result<crate::domain::dimension_guide::LineDraft>;
+    fn guide_draft_remove(&self, id: i64) -> Result<()>;
+    fn guide_draft_commit(
+        &self,
+        draft: &crate::domain::dimension_guide::LineDraft,
+        spec: &crate::domain::dimension_guide::GuideLineSpec,
+    ) -> Result<i64>;
+    fn view_example_get(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<Option<crate::domain::dimension_guide::ViewExample>>;
+    fn view_example_set(&self, example: &crate::domain::dimension_guide::ViewExample)
+    -> Result<()>;
     fn dimension_guide_get(&self, item_type: &str) -> Result<DimensionGuide>;
     /// Replace one guide atomically. Non-positive ids denote new rows and are assigned here.
     fn dimension_guide_replace(&self, guide: &DimensionGuide) -> Result<DimensionGuide>;
     fn eligible_dimension_fields(&self) -> Result<Vec<EligibleDimensionField>>;
+    /// LC3 (b): the keys of the `decimal` and `decimal_list` fields some guide's dimension uses
+    /// (any item type, the Original or a set's own dimension).
+    fn guide_length_keys(&self) -> Result<std::collections::BTreeSet<String>>;
+    /// LC4 (a)–(c), (e): the Original dimension `id` shows `attribute_key` from now on (its label
+    /// cleared when it was the old field's own name), and every drawing of a view with a line of
+    /// it has its values snapshot re-keyed, in one transaction. The caller has checked the key.
+    fn guide_dimension_field(&self, id: i64, attribute_key: &str) -> Result<()>;
+    /// LC4: the same for the set `set_id`'s own dimension `id`.
+    fn guide_set_dimension_field(&self, set_id: i64, id: i64, attribute_key: &str) -> Result<()>;
     fn dimension_guide_owner(&self, entity: GuideEntity, id: i64) -> Result<Option<String>>;
+    fn dimension_guide_set_of_view(&self, view_id: i64) -> Result<Option<i64>>;
     fn dimension_guide_set_get(&self, set_id: i64, item_type: &str) -> Result<GuideSetDiff>;
     fn dimension_guide_set_replace(
         &self,
@@ -473,7 +537,7 @@ pub trait Store: Send + Sync {
         path_key: &str,
         classification: Classification,
     ) -> Result<(Photo, bool)>;
-    fn session_folders(&self) -> Result<Vec<(String, i64)>>;
+    fn session_folder_candidates(&self, folder_key: &str) -> Result<Vec<(String, i64)>>;
     fn session_for_item(&self, item_id: i64) -> Result<Option<i64>>;
     fn photos_in_session(&self, session_id: i64) -> Result<Vec<Photo>>;
     fn record_arrival_event(
@@ -590,6 +654,7 @@ pub trait Store: Send + Sync {
     -> Result<usize>;
     /// Exposures with that status (all when `None`), oldest `exposed_at` first, then id.
     fn exposures(&self, status: Option<ExposureStatus>) -> Result<Vec<Exposure>>;
+    fn exposure(&self, id: i64) -> Result<Option<Exposure>>;
     fn set_delivery_done(&self, id: i64) -> Result<()>;
     /// Delivery rows (any state) whose `file_key` equals `file_key`, in id order.
     fn deliveries_by_key(&self, file_key: &str) -> Result<Vec<DeliveryRow>>;

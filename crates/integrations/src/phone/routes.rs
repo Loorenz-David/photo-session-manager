@@ -238,9 +238,18 @@ fn session_at(
 ) -> Result<(serde_json::Value, &'static str)> {
     let now = h.clock.now_ms();
     let active = h.store.active_session_id()?;
+    // KV4 (CR28): the kept view first (fresh at `rev`, nothing on its way); it goes into SA2's
+    // entry too.
+    if let Some(s) = active
+        && let Some(session) = crate::kept::phone_served(h, s, rev)
+    {
+        shared.view_cache.put(s, rev, session.clone(), now, None);
+        return Ok((session, "kept"));
+    }
     if let Some(session) = active.and_then(|s| shared.view_cache.get(s, rev, now)) {
         return Ok((session, "cached"));
     }
+    let ticket = active.and_then(|s| crate::kept::phone_ticket(h, s));
     let built = phone_view_build(
         h.store.as_ref(),
         h.camera_runtime.current_shots().as_ref(),
@@ -265,6 +274,7 @@ fn session_at(
         shared
             .view_cache
             .put(s, rev, session.clone(), now, built.holds_until);
+        crate::kept::phone_offer(h, s, ticket, rev, session.clone(), built.holds_until);
     }
     Ok((session, "built"))
 }
@@ -477,7 +487,9 @@ where
                 repeat,
                 view,
             );
-            (StatusCode::OK, Json(value)).into_response()
+            let mut response = (StatusCode::OK, Json(value)).into_response();
+            response.extensions_mut().insert(ViewOf(view));
+            response
         }
         Outcome::Refused { status, body } => {
             let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
@@ -486,6 +498,10 @@ where
         }
     }
 }
+
+/// The `view=` an action's answer carried (KV4: `kept` when its session view was kept).
+#[derive(Clone, Copy)]
+struct ViewOf(&'static str);
 
 /// The `v` of a picture's URL (SY4), if any.
 fn version_of(query: Option<&str>) -> Option<String> {
@@ -689,7 +705,7 @@ async fn hello(State(shared): Shared_, headers: HeaderMap, RawQuery(q): RawQuery
 }
 
 fn default_shape(handles: &AppHandles) -> Shape {
-    Shape::parse(&handles.settings.default_shape).unwrap_or(Shape::Square)
+    crate::kept::default_shape(handles)
 }
 
 /// SY2: `{session, rev}` (the revision read before the view, SY1).
@@ -1185,17 +1201,40 @@ async fn sessions_open(
     RawQuery(q): RawQuery,
     Query(params): Params,
 ) -> Response {
+    let started = Instant::now();
     let page = params
         .get("page")
         .and_then(|p| p.parse::<u32>().ok())
         .unwrap_or(1);
-    api(
+    // KV4 (CR28): the kept page when it is fresh.
+    let kept = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let served = kept.clone();
+    let answer = api(
         shared,
         "/api/phone/v1/sessions",
         token_of(&headers, q.as_deref()),
-        move |h, _| session_actions::open_sessions(h, page),
+        move |h, _| {
+            crate::kept::open_sessions(h, page).map(|(page, kept)| {
+                served.store(kept, std::sync::atomic::Ordering::SeqCst);
+                page
+            })
+        },
     )
-    .await
+    .await;
+    if answer.status().is_success() {
+        let from = if kept.load(std::sync::atomic::Ordering::SeqCst) {
+            "kept"
+        } else {
+            "read"
+        };
+        let _ = crate::views::screen_shown(
+            "phone_sessions",
+            None,
+            started.elapsed().as_millis() as u32,
+            from,
+        );
+    }
+    answer
 }
 
 /// SX2 `GET /sessions/search?q=`: `{rows}` (SKU, title or barcode; any status).
@@ -1240,8 +1279,9 @@ async fn session_open(
     RawQuery(q): RawQuery,
     UrlPath(session_id): UrlPath<i64>,
 ) -> Response {
+    let started = Instant::now();
     let route = "/api/phone/v1/sessions/{id}/open";
-    action_by(
+    let answer = action_by(
         shared,
         route,
         &headers,
@@ -1252,7 +1292,20 @@ async fn session_open(
             Ok(OK())
         },
     )
-    .await
+    .await;
+    if answer.status().is_success() {
+        let from = match answer.extensions().get::<ViewOf>() {
+            Some(ViewOf("kept")) => "kept",
+            _ => "read",
+        };
+        let _ = crate::views::screen_shown(
+            "phone_session",
+            Some(session_id),
+            started.elapsed().as_millis() as u32,
+            from,
+        );
+    }
+    answer
 }
 
 /// SX6 `POST /session/leave {session_id}` (guarded: the active session only).

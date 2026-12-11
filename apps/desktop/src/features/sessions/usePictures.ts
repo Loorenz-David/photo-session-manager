@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { onPictureReady, type PictureReady } from '@/services/events';
+import { useCallback, useMemo } from 'react';
+import { skipToken } from '@tanstack/react-query';
+import { useWindowQuery } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
 
 export type Pictures = {
   /** The cover kept on this Mac for a session since the list was answered (`picture_ready` kind `cover`). */
@@ -8,30 +10,17 @@ export type Pictures = {
   search: (externalId: string) => string | undefined;
 };
 
+const NO_COVERS: ReadonlyMap<number, string> = new Map();
+const NO_SEARCHES: ReadonlyMap<string, string> = new Map();
+
 /**
- * H2 (MC-H1.3, MC-H2.5): the pictures that arrived after an answer was shown, by session id and by shop product id.
- * One `picture_ready` listener per mount; a picture updates its row without asking the list again. A missing listener
- * never breaks the page (the row keeps what the answer carried).
+ * H2 (MC-H1.3, MC-H2.5): the pictures that arrived after an answer was shown, by session id and by shop product id; a
+ * picture updates its row without asking the list again. CR29 (KS3, QC3): the maps are keys of the window's client
+ * (`qk.covers`, `qk.searchPictures`), written by the window's bridge on `picture_ready`, mounted or not.
  */
 export function usePictures(): Pictures {
-  const [covers, setCovers] = useState<ReadonlyMap<number, string>>(() => new Map());
-  const [searches, setSearches] = useState<ReadonlyMap<string, string>>(() => new Map());
-  useEffect(() => {
-    let alive = true;
-    let off: (() => void) | undefined;
-    const take = (event: PictureReady) => {
-      if (event.kind === 'cover') setCovers(previous => new Map(previous).set(event.session_id, event.path));
-      else if (event.kind === 'search') setSearches(previous => new Map(previous).set(event.external_id, event.path));
-    };
-    Promise.resolve()
-      .then(() => onPictureReady(take))
-      .then(unlisten => (alive ? (off = unlisten) : unlisten?.()))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-      off?.();
-    };
-  }, []);
+  const covers = useWindowQuery<ReadonlyMap<number, string>>({ queryKey: qk.covers(), queryFn: skipToken }).data ?? NO_COVERS;
+  const searches = useWindowQuery<ReadonlyMap<string, string>>({ queryKey: qk.searchPictures(), queryFn: skipToken }).data ?? NO_SEARCHES;
   const cover = useCallback((sessionId: number) => covers.get(sessionId), [covers]);
   const search = useCallback((externalId: string) => searches.get(externalId), [searches]);
   return useMemo(() => ({ cover, search }), [cover, search]);

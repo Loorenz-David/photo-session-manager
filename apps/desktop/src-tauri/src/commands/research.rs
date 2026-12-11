@@ -3,7 +3,7 @@
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 use psm_research::api::{
-    ExportSelection, ResearchApi, ResearchStatus, SecretsInput, SessionResearch,
+    BatchQueued, ExportSelection, ResearchApi, ResearchStatus, SecretsInput, SessionResearch,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -28,6 +28,34 @@ fn engine(state: &State<'_, AppState>) -> Result<Arc<dyn ResearchApi>, CommandEr
         .map_err(CommandError::from)?
         .research
         .ok_or_else(unavailable)
+}
+
+#[derive(Serialize, Type)]
+pub struct BatchSkipDto {
+    pub session_id: CommandId,
+    pub reason: String,
+}
+
+#[derive(Serialize, Type)]
+pub struct BatchQueuedDto {
+    pub queued: Vec<CommandId>,
+    pub skipped: Vec<BatchSkipDto>,
+}
+
+impl From<BatchQueued> for BatchQueuedDto {
+    fn from(value: BatchQueued) -> Self {
+        Self {
+            queued: value.queued.into_iter().map(CommandId).collect(),
+            skipped: value
+                .skipped
+                .into_iter()
+                .map(|s| BatchSkipDto {
+                    session_id: CommandId(s.session_id),
+                    reason: s.reason,
+                })
+                .collect(),
+        }
+    }
 }
 
 #[derive(Serialize, Type)]
@@ -319,6 +347,18 @@ pub async fn research_run(
     session_id: CommandId,
 ) -> Result<(), CommandError> {
     engine(&state)?.run(session_id.0).map_err(Into::into)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn research_run_many(
+    state: State<'_, AppState>,
+    session_ids: Vec<CommandId>,
+) -> Result<BatchQueuedDto, CommandError> {
+    engine(&state)?
+        .run_many(&session_ids.into_iter().map(|id| id.0).collect::<Vec<_>>())
+        .map(Into::into)
+        .map_err(Into::into)
 }
 #[tauri::command]
 #[specta::specta]

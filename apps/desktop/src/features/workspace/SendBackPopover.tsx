@@ -10,7 +10,7 @@ export const CORRECTION_LIMIT = 'No corrections left today for this drawing.';
  * ID3 (08D §7.3): "Send back" — a popover from the button with a note saying what is wrong in the drawing, and the
  * day's counter. The note never changes a number. A refusal keeps the note and says why.
  */
-export function SendBackPopover({ card, disabled, onSent }: { card: IllustrationCard; disabled: boolean; onSent: () => void }) {
+export function SendBackPopover({ card, disabled, onSent, onTapPiece }: { card: IllustrationCard; disabled: boolean; onSent: () => void; onTapPiece?: (note: string | null) => void }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,6 +41,12 @@ export function SendBackPopover({ card, disabled, onSent }: { card: Illustration
         <p className="send-back-help">Say what is wrong in the drawing. Numbers come from the fields and cannot be changed here.</p>
         <Textarea aria-label="What is wrong in the drawing" value={note} onChange={event => setNote(event.target.value)} />
         {error && <p role="alert" className="send-back-error">{error}</p>}
+        {onTapPiece && (
+          // IC4 (TP4): the drawing shows the wrong object — point at the right one; the note goes with it.
+          <button type="button" className="send-back-tap" onClick={() => { const typed = note.trim(); setOpen(false); setNote(''); onTapPiece(typed === '' ? null : typed); }}>
+            Tap the piece on the photo
+          </button>
+        )}
         <div className="send-back-foot">
           <span className="send-back-count">{card.corrections_today} of {card.max_corrections} today</span>
           <button type="button" onClick={() => setOpen(false)}>Cancel</button>

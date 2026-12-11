@@ -14,6 +14,9 @@ import {
   type DropAnimation,
 } from '@dnd-kit/core';
 import { toast } from 'sonner';
+import { screenShown } from '@/services/screens';
+import { windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SkeletonTiles } from '@/components/pending/SkeletonTiles';
 import { assignUnassigned, type Photo } from '@/services/photos';
@@ -47,10 +50,12 @@ import { SessionsPanel } from './SessionsPanel';
 import { Stage } from './Stage';
 import type { SwipeAction } from './SwipeLayer';
 import { useWorkspaceKeyboard } from './useKeyboard';
+import { usePhotosView } from './usePhotosView';
 import { useWorkspaceState, type FramingEnds, type WorkspaceState } from './useWorkspaceState';
 import { dropAction } from './templateDrop';
 import type { TemplateView } from '@/services/templates';
 import type { IncomingShot } from './PhotoGrid';
+import { requestIllustrations } from './illustrationsCache';
 import './workspace.css';
 
 export const UNASSIGNED_SESSION_ID = 1;
@@ -151,6 +156,10 @@ function useDrop(state: WorkspaceState, templateView: TemplateView | null) {
 
 /** The session workspace (NOTES.md §Screens 4–5): stage, photo panel or strip, and in Unassigned the sessions panel. */
 export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detailsOpen = false, onDetailsOpenChange = () => undefined, detailsStep = null, detailsField = null, navigate, reviewQueue }: WorkspacePageProps) {
+  // CR28 ML4, CR29 KS2: `from=kept` when the session's view came from what the window's client kept.
+  const keptView = () => windowClient().getQueryData(qk.sessionView(sessionId)) !== undefined;
+  const open = useRef({ id: sessionId, at: performance.now(), reported: false, remembered: keptView() });
+  if (open.current.id !== sessionId) open.current = { id: sessionId, at: performance.now(), reported: false, remembered: keptView() };
   const unassigned = sessionId === UNASSIGNED_SESSION_ID;
   // H4 (10H §6, MC-H3.5): where the item's pictures are; the app shell's instance when it follows this session.
   const shared = useSharedRemoteItem(sessionId);
@@ -162,6 +171,16 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
   // details form: its damage-report picker would offer them).
   const shown = useMemo(() => (remote && remoteView ? remotePhotos(remoteView) : null), [remote, remoteView]);
   const workspace = useWorkspaceState(sessionId, shown);
+  useEffect(() => {
+    if (workspace.view?.session.id === sessionId && !open.current.reported) {
+      open.current.reported = true;
+      screenShown('session', sessionId, performance.now() - open.current.at, open.current.remembered ? 'kept' : 'read');
+    }
+  }, [workspace.view, sessionId]);
+  // IC4 (DS1): the session's drawings are asked in the same step as its photos and view, not when the strip mounts.
+  useEffect(() => {
+    if (!unassigned) void requestIllustrations(sessionId);
+  }, [sessionId, unassigned]);
   const sessionPhotos = workspace.view?.photos ?? [];
   // The edit gate: while the product is remote every photo-changing action asks to bring the photos back first and
   // calls no photo command (the pseudo-photos' negative ids never reach the backend).
@@ -189,6 +208,9 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
   // IA2 (CR21): the template view as shown (the stored one with the lane's pending actions predicted on it).
   const templateView = workspace.template;
   const [folded, setFolded] = useState(false);
+  // PV2, PV5: the page view, remembered across sessions and restarts; none in the Unassigned session (no page there).
+  const photosView = usePhotosView();
+  const pageView = !unassigned && photosView.view === 'page';
   const [sessionsOpen, setSessionsOpen] = useState(unassigned);
   const [itemCardOpen, setItemCardOpen] = useState(false);
   const [picker, setPicker] = useState<Picker>(null);
@@ -406,6 +428,8 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
   useKeyboard({ d: () => onDetailsOpenChange(true) }, !dialogOpen && item !== null && !composing);
   // R opens Compose on the stage photo (10D); while composing the workspace keys are off and the editor owns the keyboard.
   useKeyboard({ r: () => { if (active) enterCompose(active); } }, !dialogOpen && !composing && active !== null && !bringBackOpen);
+  // G toggles the page view (PV2), on the D key's conditions.
+  useKeyboard({ g: photosView.toggle }, !dialogOpen && !composing && !unassigned);
   useWorkspaceKeyboard(
     {
       approve: () => review('approve'),
@@ -474,7 +498,7 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
   return (
     <PublishFailedContext.Provider value={failure !== null}>
     <DndContext sensors={sensors} collisionDetection={collisions} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={() => { setDraggingId(null); setOverId(null); }}>
-      <main className="workspace" data-folded={folded || undefined} data-composing={composing || undefined}>
+      <main className="workspace" data-folded={folded || undefined} data-composing={composing || undefined} data-photos-view={pageView && !folded && !composing ? 'page' : undefined}>
         {composing && subject && canCompose(subject) ? (
           // The editor owns its folded strip while composing; workspace folding is restored when it closes.
           <ComposeMode
@@ -513,7 +537,7 @@ export function WorkspacePage({ sessionId, assignOpen, onAssignOpenChange, detai
         {composing ? null : folded ? (
           <FoldedStrip photos={state.photos} onUnfold={() => setFolded(false)} sessionsOpen={sessionsOpen} onToggleSessions={() => setSessionsOpen(open => !open)} {...tileHandlers} />
         ) : (
-          <PhotoPanel photos={state.photos} photoChoice={state.photoChoice} templateView={templateView} sessionId={sessionId} onTemplateBack={state.templateBack} onTemplateShiftBack={state.templateShiftBack} onFold={() => setFolded(true)} onImport={() => pickAndImport()} sessionsOpen={sessionsOpen} onToggleSessions={() => setSessionsOpen(open => !open)} {...tileHandlers} />
+          <PhotoPanel photos={state.photos} photoChoice={state.photoChoice} templateView={templateView} sessionId={sessionId} onTemplateBack={state.templateBack} onTemplateShiftBack={state.templateShiftBack} onFold={() => setFolded(true)} onImport={() => pickAndImport()} sessionsOpen={sessionsOpen} onToggleSessions={() => setSessionsOpen(open => !open)} pageView={pageView} onTogglePageView={unassigned ? undefined : photosView.toggle} {...tileHandlers} />
         )}
         {sessionsOpen && <SessionsPanel currentSessionId={sessionId} onClose={() => setSessionsOpen(false)} />}
         <ImportDropZone />

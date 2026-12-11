@@ -1,41 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bell, BellOff, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  conversationsList,
-  conversationsSettingsGet,
-  conversationsSettingsSave,
-  type ConversationList,
-  type ConversationTab,
-} from '@/services/conversations';
+import { conversationsSettingsSave, type ConversationList, type ConversationTab } from '@/services/conversations';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { reads } from '@/lib/query/reads';
 import { openSettingsSection } from '@/features/settings/SettingsNav';
 import { CONNECT_PRICING, connectionLine } from './connectionLine';
 import { ConversationRow } from './ConversationRow';
 import { ConversationView } from './ConversationView';
-import { useConversationsChanged, useConversationsContext, type ConversationsState } from './useConversations';
+import { useConversationsContext, type ConversationsState } from './useConversations';
 
 /** The states in which the copy is hidden and the panel asks to connect (09B §4). */
 const HIDDEN = new Set(['no_key', 'no_shop', 'store_unmatched']);
 
 /** 09B §4, §9: the mute button is the Settings → Pricing sound switch. Pressed = muted. */
 function MuteButton() {
-  const [sound, setSound] = useState<boolean | null>(null);
-  useEffect(() => {
-    let alive = true;
-    Promise.resolve()
-      .then(() => conversationsSettingsGet())
-      .then(settings => alive && setSound(settings.sound))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, []);
+  // CR30 (QC2): Settings → Pricing's key (QC7: the save's answer is the kept settings).
+  const sound = useWindowQuery(reads.pricingSettings()).data?.sound ?? null;
   const muted = sound === false;
   const toggle = async () => {
     if (sound === null) return;
     try {
       const saved = await conversationsSettingsSave({ sound: !sound });
-      setSound(saved.sound);
+      windowClient().setQueryData(qk.pricingSettings(), saved);
     } catch {
       // The switch stays as it was; Settings → Pricing shows the stored value.
     }
@@ -55,23 +43,12 @@ function MuteButton() {
   );
 }
 
-/** The panel's list for the state's scope and the tab, re-read on `conversations_changed`. */
+/**
+ * The panel's list for the state's scope and the tab. CR30 (QC2, QC3): its `conversations` key, shown at once when the
+ * panel opens again (nothing read) and read again by the bridge at `conversations_changed`, open or closed.
+ */
 function useList(state: ConversationsState, tab: ConversationTab): ConversationList | null {
-  const [list, setList] = useState<ConversationList | null>(null);
-  const latest = useRef(0);
-  const { scope } = state;
-  const load = useCallback(() => {
-    const mine = ++latest.current;
-    Promise.resolve()
-      .then(() => conversationsList(scope, tab))
-      .then(next => {
-        if (mine === latest.current) setList(next);
-      })
-      .catch(() => undefined);
-  }, [scope, tab]);
-  useEffect(load, [load]);
-  useConversationsChanged(load);
-  return list;
+  return useWindowQuery(reads.conversations(state.scope, tab)).data ?? null;
 }
 
 /** A28: the way to Settings → Pricing (switches section when Settings is already on screen). */
@@ -83,18 +60,10 @@ function OpenPricingSettings() {
  * A28 (09B §4): why the panel cannot show conversations, in the same words as Settings → Pricing (the key's store does
  * not match the shop, no Shopify connection); "Connect Pricing in Settings → Pricing" only when there is no key.
  */
-function ConnectHint({ state }: { state: string }) {
-  const [line, setLine] = useState<string | null>(null);
-  useEffect(() => {
-    let alive = true;
-    Promise.resolve()
-      .then(() => conversationsSettingsGet())
-      .then(settings => alive && setLine(connectionLine(settings.connection)))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [state]);
+function ConnectHint(_props: { state: string }) {
+  // CR30 (QC2, QC3): Settings → Pricing's key; the connection's change comes with `conversations_changed` (bridge).
+  const settings = useWindowQuery(reads.pricingSettings()).data;
+  const line = settings?.connection ? connectionLine(settings.connection) : null;
   return (
     <div className="conversations-connect">
       <p role="status">{line ?? CONNECT_PRICING}</p>

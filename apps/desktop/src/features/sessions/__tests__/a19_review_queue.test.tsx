@@ -87,16 +87,17 @@ it('a19_the_sessions_page_lists_only_the_sessions_waiting_for_review_and_opens_t
   await screen.findByText('Chair');
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  // CR29 (KS4): a question never asked shows the loading state until its answer (the table is drawn again).
+  await waitFor(() => expect(within(screen.getByRole('table', { name: 'Sessions' })).getByText('Desk')).toBeInTheDocument());
   const table = screen.getByRole('table', { name: 'Sessions' });
-  await waitFor(() => expect(within(table).queryByText('Chair')).not.toBeInTheDocument());
-  expect(within(table).getByText('Desk')).toBeInTheDocument();
+  expect(within(table).queryByText('Chair')).not.toBeInTheDocument();
   expect(within(table).getByText('Lamp')).toBeInTheDocument();
   // Opening one goes to its session page (to retouch), not into Details.
   fireEvent.click(within(table).getByText('Desk'));
   expect(navigate).toHaveBeenCalledWith(4);
   // Off again: every session.
   fireEvent.click(toggle);
-  expect(await within(table).findByText('Chair')).toBeInTheDocument();
+  expect(await within(screen.getByRole('table', { name: 'Sessions' })).findByText('Chair')).toBeInTheDocument();
 });
 
 it('a19_with_nothing_waiting_there_is_no_to_review_control', async () => {

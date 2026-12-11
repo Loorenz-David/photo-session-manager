@@ -83,14 +83,18 @@ impl<'a> ItemsService<'a> {
         let Some(adapter) = self.commerce else {
             return Ok(Vec::new());
         };
-        let mut local = Vec::new();
-        self.store.transaction(&mut |tx| {
-            local = tx.items()?;
-            Ok(())
-        })?;
         let links = self.store.all_item_links("shopify")?;
         let mut items = Vec::new();
         let hits = adapter.item_find(query)?;
+        // CR32: the local items of the hits' SKUs only (each answered by the SKU's index).
+        let mut local: Vec<Item> = Vec::new();
+        self.store.transaction(&mut |tx| {
+            local.clear();
+            for sku in hits.iter().filter_map(|hit| hit.sku.as_deref()) {
+                local.extend(tx.items_by_sku_range(sku, &format!("{sku}\0"))?);
+            }
+            Ok(())
+        })?;
         {
             for hit in hits {
                 if links.iter().any(|link| link.external_id == hit.external_id) {
@@ -141,8 +145,10 @@ impl<'a> ItemsService<'a> {
             return Ok(None);
         };
         let mut largest = 0_u64;
+        let from = format!("{prefix}-");
+        let to = format!("{prefix}.");
         self.store.transaction(&mut |tx| {
-            for item in tx.items()? {
+            for item in tx.items_by_sku_range(&from, &to)? {
                 let number = item
                     .sku
                     .strip_prefix(prefix)
@@ -228,7 +234,24 @@ impl<'a> ItemsService<'a> {
     }
 
     fn collision(tx: &dyn StoreTx, item_id: Option<i64>, sku: &str, key: &str) -> Result<()> {
-        for other in tx.items()? {
+        // CR32: only the items that can match are read. A SKU whose folder key equals `key`
+        // starts, ASCII-lower-cased, with the part of `key` before its first `_` (the characters
+        // `folder_key` keeps are kept as they are; a leading `-` may stand for another one).
+        let lower = key.to_ascii_lowercase();
+        let fixed: String = if lower.starts_with('-') {
+            String::new()
+        } else {
+            lower.chars().take_while(|c| *c != '_').collect()
+        };
+        let upper = match fixed.chars().last() {
+            Some(last) => {
+                let mut upper: String = fixed.chars().take(fixed.chars().count() - 1).collect();
+                upper.push(char::from_u32(last as u32 + 1).unwrap_or(char::MAX));
+                upper
+            }
+            None => char::MAX.to_string(),
+        };
+        for other in tx.items_colliding(sku, key, &fixed, &upper)? {
             if Some(other.id) == item_id {
                 continue;
             }

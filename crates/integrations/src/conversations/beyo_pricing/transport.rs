@@ -172,6 +172,7 @@ fn builder(
 
 impl PricingHttp for ReqwestPricing {
     fn send(&self, request: PricingRequest) -> Result<HttpReply> {
+        psm_infra::sqlite::timing::slow_step("pricing");
         let (reply_tx, reply_rx) = mpsc::channel::<Result<HttpReply>>();
         let task: Task = Box::new(move |runtime, client| {
             let builder = builder(client, &request, "application/json");
@@ -200,6 +201,7 @@ impl PricingHttp for ReqwestPricing {
     }
 
     fn fetch(&self, request: PricingRequest, timeout: Duration) -> Result<RawReply> {
+        psm_infra::sqlite::timing::slow_step("pricing");
         let (reply_tx, reply_rx) = mpsc::channel::<Result<RawReply>>();
         let task: Task = Box::new(move |runtime, client| {
             let builder =

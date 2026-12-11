@@ -15,6 +15,7 @@ impl CameraProvider for CameraViaCaptureOne {
         &["arw"]
     }
     fn status(&self) -> Result<CameraStatus> {
+        psm_infra::sqlite::timing::slow_step("camera");
         Ok(self
             .scripting
             .document_info(&self.document_id)?
@@ -26,6 +27,7 @@ impl CameraProvider for CameraViaCaptureOne {
             .unwrap_or(CameraStatus::Disconnected))
     }
     fn capture(&self) -> Result<CaptureId> {
+        psm_infra::sqlite::timing::slow_step("camera");
         self.scripting.capture()?;
         Ok(CaptureId(uuid::Uuid::new_v4().to_string()))
     }

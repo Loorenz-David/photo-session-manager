@@ -120,7 +120,8 @@ it('h2_c9c_a_filter_or_a_search_goes_to_page_one', async () => {
   await waitFor(() => expect(calls()).toHaveLength(1));
   expect(calls()).toEqual([{ filter: 'published', query: null, created_from: null, only_ids: null, page: 1 }]);
 
-  fireEvent.click(pageButton(2));
+  // CR29 (KS4): a question never asked shows the loading state until its answer.
+  fireEvent.click(await screen.findByRole('button', { name: 'Page 2' }));
   await waitFor(() => expect(pageButton(2)).toHaveAttribute('aria-current', 'page'));
   vi.mocked(sessionsPage).mockClear();
   fireEvent.change(screen.getByLabelText('Search sessions by title or SKU'), { target: { value: 'oak' } });
@@ -143,7 +144,8 @@ it('h2_c9d_the_time_filter_and_to_review_go_to_page_one', async () => {
   start.setDate(start.getDate() - 6);
   expect(calls()).toEqual([{ filter: 'open', query: null, created_from: start.getTime(), only_ids: null, page: 1 }]);
 
-  fireEvent.click(pageButton(2));
+  // CR29 (KS4): a question never asked shows the loading state until its answer.
+  fireEvent.click(await screen.findByRole('button', { name: 'Page 2' }));
   await waitFor(() => expect(pageButton(2)).toHaveAttribute('aria-current', 'page'));
   vi.mocked(sessionsPage).mockClear();
   fireEvent.click(screen.getByRole('button', { name: /To review · 2/ }));
@@ -159,11 +161,20 @@ it('h2_c9e_sessions_changed_asks_for_the_page_shown', async () => {
 });
 
 it('h2_c9f_a_clamped_answer_is_the_current_page', async () => {
-  vi.mocked(sessionsPage).mockImplementation(async args => (args.page === 3 ? answer(twentyFive.slice(0, 5), 2, 2, 30) : answer(twentyFive, args.page, 3, 60)));
+  let clamped = false;
+  vi.mocked(sessionsPage).mockImplementation(async args => {
+    if (args.page === 3) {
+      clamped = true;
+      return answer(twentyFive.slice(0, 5), 2, 2, 30);
+    }
+    return clamped ? answer(twentyFive, args.page, 2, 30) : answer(twentyFive, args.page, 3, 60);
+  });
   render(<SessionsPage navigate={() => undefined} />);
   await screen.findByTestId('session-row-100');
   fireEvent.click(pageButton(3));
   await waitFor(() => expect(pageButton(2)).toHaveAttribute('aria-current', 'page'));
+  // CR29 (KS4): the clamped answer is kept as page 2's too, so page 2 is not asked again.
+  expect(sessionsPage).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole('button', { name: 'Page 3' })).not.toBeInTheDocument();
 });
 

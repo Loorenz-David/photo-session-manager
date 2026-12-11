@@ -222,6 +222,7 @@ impl HttpTransport for FakeTransport {
         query: &str,
         variables: &Json,
     ) -> Result<HttpReply> {
+        psm_infra::sqlite::timing::slow_step("shop");
         let operation = operation_name(query).unwrap_or_default();
         self.requests.lock().unwrap().push(Recorded::Graphql {
             url: url.to_owned(),
@@ -238,6 +239,7 @@ impl HttpTransport for FakeTransport {
     }
 
     fn post_form(&self, url: &str, fields: &[(&str, &str)]) -> Result<HttpReply> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.requests.lock().unwrap().push(Recorded::Form {
             url: url.to_owned(),
             fields: fields
@@ -254,6 +256,7 @@ impl HttpTransport for FakeTransport {
         headers: &[(String, String)],
         bytes: &[u8],
     ) -> Result<HttpReply> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.requests.lock().unwrap().push(Recorded::Put {
             url: url.to_owned(),
             headers: headers.to_vec(),
@@ -263,6 +266,7 @@ impl HttpTransport for FakeTransport {
     }
 
     fn download(&self, url: &str) -> Result<Download> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.requests.lock().unwrap().push(Recorded::Download {
             url: url.to_owned(),
         });

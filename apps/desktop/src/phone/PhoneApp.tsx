@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import type { OverlayKind } from '@/features/compose/useComposePrefs';
 import {
   ApiError, capture, classifyPhoto, deletePhoto, exposureCompositionReset, exposureCompositionSave, type FieldView, finishSession, focus, focusClear, forgetToken, hello, leaveSession, movePhoto,
-  openSession, type PhoneComposition, type PhoneImage, type PhoneSession, quickUrl, resetComposition, retake, saveComposition, session, type SessionRow, setCurrent, setField, type StartFrom,
+  openSession, type PhoneComposition, type PhoneImage, type PhoneSession, quickUrl, resetComposition, retake, saveComposition, type SessionRow, setCurrent, setField, type StartFrom,
   type Started, startSession, takeToken, Unpaired,
 } from './api';
 import { type Drop, nextPhoto, type SwipeAction } from './arrange';
@@ -26,6 +26,7 @@ import { isRotated, type Point } from './geometry';
 import { buzz, DRAG, HAPTIC } from './gestures';
 import { type CaptureMessage, type FocusMessage, PhoneSocket, type ServerMessage } from './socket';
 import { isSessionAction, type PendingAction, type PhoneAction, predict, type SessionAction, shownOf, STARTING } from './predict';
+import { publishPhoneShown, readPhoneSession } from './query';
 import { targetOf, targetSku, ViewCache } from './sessions';
 import { SessionSync, type SyncView } from './sync';
 import { nextToSend, requestIds } from '@/lib/instant/lane';
@@ -109,7 +110,9 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   const canvas = useRef<LiveCanvasHandle>(null);
   const socket = useRef<PhoneSocket | null>(null);
   const isConnected = connected(state);
-  const view = state.view ?? null;
+  // CR31 QC9 (c), QC5: the shown session (the reducer's fold of the Mac's view and the pending actions) is written to
+  // the phone's client at each change and read from there (the same object), so the client holds what the screen shows.
+  const view = publishPhoneShown(state.view) ?? null;
   const toast = useCallback((text: string) => dispatch({ type: 'toast', text }), []);
 
   // Capture feedback is reconciled with the camera (10J, C3: an acknowledgement is not an
@@ -152,7 +155,8 @@ function Companion({ token, onRemoved }: { token: string; onRemoved: () => void 
   const syncRef = useRef<SessionSync | null>(null);
   if (syncRef.current === null) {
     syncRef.current = new SessionSync({
-      read: () => session(token),
+      // CR31 QC9 (a): a `fetchQuery` of `pk.session()` under the revision rule (QC4).
+      read: () => readPhoneSession(token),
       apply: view => applyView.current(view),
       failed: error => readFailed.current(error),
     });

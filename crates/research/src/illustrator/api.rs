@@ -7,7 +7,14 @@ use std::path::PathBuf;
 use psm_core::Result;
 use serde::{Deserialize, Serialize};
 
-use super::config::IllustratorSettings;
+use super::{
+    config::IllustratorSettings,
+    setup::{
+        AssistantStatus, ExampleLine, ExampleOutline, ExampleSourceOption, RuleDraft,
+        SetupUserAnswer, TryCandidate, TryResult,
+    },
+};
+use psm_core::domain::dimension_guide::ViewExample;
 
 /// One card of the strip (IS1): one per guide view of the session's item type, guide order.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -23,12 +30,16 @@ pub struct IllustrationCard {
     /// for its source photo is queued or running.
     pub state: String,
     pub approved: bool,
+    /// True only for a currently approved drawing approved by a publish confirmation.
+    pub approved_by_publish: bool,
     pub reason: Option<String>,
     pub webp_path: Option<PathBuf>,
     /// "Use other attempt" is possible (the drawing kept a second attempt).
     pub other_attempt: bool,
     /// The names of the view's lines that could not be placed.
     pub unplaced: Vec<String>,
+    pub offer_not_on_piece: Option<CardLine>,
+    pub left_out: Vec<CardLine>,
     pub corrections_today: u32,
     pub max_corrections: u32,
     /// ID3: the photo the view is (or will be) drawn from: the illustration's source photo,
@@ -37,6 +48,17 @@ pub struct IllustrationCard {
     /// ID3: why the drawing was made by code instead of the style ("Drawn without style — …"),
     /// `None` for a styled drawing.
     pub style_note: Option<String>,
+    /// IC4 (TP3): the valid tap on the source photo (0..1 of the whole, unturned preview).
+    pub piece_tap: Option<(f64, f64)>,
+    /// LC7 (e): one text per repeated-parts line of the view whose list has entries,
+    /// `<dimension name>: 50 cm, 50 cm` (entries in order); none otherwise.
+    pub captions: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CardLine {
+    pub line_id: i64,
+    pub name: String,
 }
 
 /// The strip of one session (IS1). No card: the strip is not shown.
@@ -77,6 +99,8 @@ pub struct PlaceLine {
     pub b: Option<(f64, f64)>,
     /// `rule`, `model` or `human`; `None` while unplaced.
     pub origin: Option<String>,
+    /// LC7 (b): the part (1-based) of a parts line, listed once per part; `None` otherwise.
+    pub part: Option<u32>,
 }
 
 /// ID3 (08D §7.2): the drawing layer (no lines, no numbers) and the view's lines.
@@ -97,6 +121,82 @@ pub struct StyleExample {
 }
 
 pub trait IllustratorApi: Send + Sync {
+    fn try_candidates(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<TryCandidate>>;
+    fn try_on(&self, view_id: i64, set_id: Option<i64>, ids: &[i64]) -> Result<Vec<TryResult>>;
+    fn assistant_status(&self) -> Result<AssistantStatus>;
+    fn setup_begin(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft>;
+    fn setup_finish(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft>;
+    fn setup_answer_begin(
+        &self,
+        draft_id: i64,
+        answer: SetupUserAnswer,
+    ) -> Result<psm_core::domain::dimension_guide::LineDraft>;
+    fn setup_by_hand(&self, draft_id: i64) -> Result<psm_core::domain::dimension_guide::LineDraft>;
+    fn setup_fix_begin(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        dimension_id: i64,
+        illustration_id: i64,
+        at: psm_core::domain::dimension_guide::SetupEnd,
+    ) -> Result<psm_core::domain::dimension_guide::LineDraft>;
+    fn example_outline(&self, view_id: i64) -> Result<Option<ExampleOutline>>;
+    fn example_outline_for(
+        &self,
+        view_id: i64,
+        container_id: i64,
+    ) -> Result<Option<ExampleOutline>>;
+    fn lines_on_example(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<ExampleLine>>;
+    /// XG8 (c) (CR40): the lines that cross on the view's ready example drawing; no call.
+    fn example_crossings(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+    ) -> Result<Vec<crate::illustrator::setup::Crossing>>;
+    /// RC on the view's ready example; in a set, on the example of the set's shot (EX.1).
+    fn rule_for(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        draft: &RuleDraft,
+    ) -> Result<psm_core::domain::dimension_guide::GuideLineSpec>;
+    /// DR.5: a confirmed line's ends moved (RC again; the line's own choices stay).
+    fn line_move(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        dimension_id: i64,
+        a: psm_core::domain::dimension_guide::SetupEnd,
+        b: psm_core::domain::dimension_guide::SetupEnd,
+    ) -> Result<psm_core::domain::dimension_guide::Confirmed>;
+    /// The ready example drawing's file, or `None` (VA3b: the Views page's canvas shows it).
+    fn example_path(&self, view_id: i64, container_id: i64) -> Result<Option<PathBuf>>;
+    fn sample_values(
+        &self,
+        item_type: &str,
+    ) -> Result<std::collections::BTreeMap<String, serde_json::Value>>;
+    fn published_labels(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<(String, String)>>;
+    fn example_render(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        highlight: Option<i64>,
+    ) -> Result<PathBuf>;
+    fn example_get(&self, view_id: i64, container_id: i64) -> Result<Option<ViewExample>>;
+    fn example_sources(
+        &self,
+        item_type: &str,
+        view_id: Option<i64>,
+        container_id: i64,
+    ) -> Result<Vec<ExampleSourceOption>>;
+    fn example_begin(&self, view_id: i64, container_id: i64) -> Result<ViewExample>;
+    fn example_finish(&self, view_id: i64, container_id: i64) -> Result<ViewExample>;
+    fn example_use(
+        &self,
+        view_id: i64,
+        container_id: i64,
+        source: &ExampleSourceOption,
+    ) -> Result<ViewExample>;
     fn list(&self, session_id: i64) -> Result<IllustrationsView>;
     fn approve(&self, id: i64) -> Result<()>;
     fn unapprove(&self, id: i64) -> Result<()>;
@@ -112,13 +212,25 @@ pub trait IllustratorApi: Send + Sync {
     /// ID3: the saved examples with a file the screen can show.
     fn examples(&self) -> Result<Vec<StyleExample>>;
     fn use_other(&self, id: i64) -> Result<()>;
-    fn points_set(&self, id: i64, line_id: i64, a: (f64, f64), b: (f64, f64)) -> Result<()>;
-    fn points_reset(&self, id: i64, line_id: i64) -> Result<()>;
+    fn points_set(
+        &self,
+        id: i64,
+        line_id: i64,
+        part: Option<u32>,
+        a: (f64, f64),
+        b: (f64, f64),
+    ) -> Result<()>;
+    fn points_reset(&self, id: i64, line_id: i64, part: Option<u32>) -> Result<()>;
+    fn not_on_piece(&self, id: i64, line_id: i64) -> Result<()>;
+    fn show_again(&self, id: i64, line_id: i64) -> Result<()>;
     fn send_back(&self, id: i64, note: &str) -> Result<()>;
+    /// IC4 (TP2, IS9): redraw from the object at `(x, y)` on the source photo, as a correction.
+    fn tap_piece(&self, id: i64, x: f64, y: f64, note: Option<String>) -> Result<()>;
     fn keep_as_guide(&self, id: i64, replace: bool) -> Result<KeepResult>;
     fn render(&self, id: i64, highlight: Option<i64>, numbers: bool) -> Result<PathBuf>;
     fn reference_render(&self, view_id: i64, highlight: Option<i64>) -> Result<PathBuf>;
     /// A session's photos, values or placement may have changed (the wiring's value events).
     fn noted(&self, session_id: i64);
+    fn guide_saved(&self, item_type: &str);
     fn settings(&self) -> IllustratorSettings;
 }

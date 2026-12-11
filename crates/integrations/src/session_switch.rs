@@ -8,7 +8,7 @@
 //! reaches the person as before, through the health item `editor_not_following`.
 use psm_core::{
     Result,
-    services::sessions::{CAPTURE_TARGET_ORDER, SessionsService},
+    services::sessions::{CAPTURE_TARGET_ORDER, Claim, SessionsService},
 };
 
 use crate::AppHandles;
@@ -41,8 +41,11 @@ fn switch(h: &AppHandles, id: Option<i64>) -> Result<()> {
     // A10: switches apply in the order they were asked for (the ticket is taken now).
     let ticket = CAPTURE_TARGET_ORDER.ticket();
     // A16: photos are filed to this session (or Unassigned) from now on, whatever Capture One does.
-    let claimed =
-        CAPTURE_TARGET_ORDER.claim(ticket, || service(h, id.is_some()).claim_target(id))?;
+    let claim = CAPTURE_TARGET_ORDER.claim(ticket, || service(h, id.is_some()).claim_target(id))?;
+    if claim == Claim::Overtaken {
+        return Ok(());
+    }
+    let claimed = claim == Claim::Claimed;
     let request = match id {
         Some(id) => format!("open session {id}"),
         None => "leave session".to_owned(),

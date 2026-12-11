@@ -4,9 +4,11 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { SkeletonRows } from '@/components/pending/SkeletonRows';
 import { useKeyboard } from '@/lib/keyboard';
-import { conversationsSettingsGet, type ConversationSessionBadge } from '@/services/conversations';
-import { onLabelsChanged } from '@/services/events';
-import { labelsList, labelsSelectAll, type LabelCounts, type LabelFilter, type LabelPage, type LabelRunResult } from '@/services/labels';
+import type { ConversationSessionBadge } from '@/services/conversations';
+import { labelsSelectAll, type LabelCounts, type LabelFilter, type LabelPage, type LabelRunResult } from '@/services/labels';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { keptOrRead, reads } from '@/lib/query/reads';
 import type { SessionResearch } from '@/services/research';
 import { CONNECT_PRICING, connectionLine } from '@/features/conversations/connectionLine';
 import { openSettingsSection } from '@/features/settings/SettingsNav';
@@ -14,7 +16,7 @@ import { usePictures } from '@/features/sessions/usePictures';
 import { LabelDialog } from './LabelDialog';
 import { LabelRow } from './LabelRow';
 import { LabelsBatchBar } from './LabelsBatchBar';
-import { INITIAL_PAGES, LABELS_REFRESH_MS, askCursor, canNext, pageLabel, pageStep, type PageAction, type PageState } from './labelPages';
+import { INITIAL_PAGES, askCursor, canNext, pageLabel, pageStep, type PageAction, type PageState } from './labelPages';
 import { DENIED_HINT, workFromLine } from './labelWords';
 
 const SUB_FILTERS: { value: LabelFilter; label: string; count: keyof LabelCounts }[] = [
@@ -82,7 +84,8 @@ export function LabelsBox({
 }) {
   const [filter, setFilter] = useState<LabelFilter>('missing_price_tag');
   const [pages, setPages] = useState<PageState>(INITIAL_PAGES);
-  const [page, setPage] = useState<LabelPage | null>(null);
+  // CR30 (QC2): the page this box showed last for its question (first page) shows at once when it comes back.
+  const [page, setPage] = useState<LabelPage | null>(() => windowClient().getQueryData<LabelPage>(qk.labelsList('missing_price_tag', query, null)) ?? null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [offWords, setOffWords] = useState<string | null>(null);
   const [selection, setSelection] = useState<Map<string, string>>(() => new Map());
@@ -91,6 +94,8 @@ export function LabelsBox({
   const [batch, setBatch] = useState<string[] | null>(null);
   const pictures = usePictures();
   const ticket = useRef(0);
+  /** When the box last took an answer or a failure: the bridge's reads after it are applied, its own asks are not again. */
+  const settledAt = useRef(0);
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
   const question = useRef({ filter, query });
@@ -103,7 +108,8 @@ export function LabelsBox({
     if (error.code !== 'labels_off') return;
     setOffWords(null);
     try {
-      conversationsSettingsGet().then(
+      // CR30 (QC2): Pricing's kept settings (read when not kept).
+      keptOrRead(reads.pricingSettings()).then(
         settings => setOffWords(connectionLine(settings.connection) ?? CONNECT_PRICING),
         () => setOffWords(CONNECT_PRICING),
       );
@@ -117,8 +123,10 @@ export function LabelsBox({
     const current = ++ticket.current;
     const { filter: asked, query: searched } = question.current;
     const cursor = askCursor(state);
-    labelsList({ filter: asked, query: searched || null, cursor }).then(
+    // CR30 (QC2): through the client, so each page's answer is kept under its key (a fresh ask each time: MC-L1.9).
+    windowClient().fetchQuery({ ...reads.labelsList(asked, searched || null, cursor), staleTime: 0 }).then(
       answer => {
+        settledAt.current = Date.now();
         if (current !== ticket.current) return;
         const stepped = pageStep(pagesRef.current, { type: 'answer', index: state.index, nextCursor: answer.next_cursor, rows: answer.rows.length });
         pagesRef.current = stepped;
@@ -132,6 +140,7 @@ export function LabelsBox({
         numberRef.current(answer.counts.missing_price_tag);
       },
       (error: Failure) => {
+        settledAt.current = Date.now();
         if (current !== ticket.current) return;
         if (error.code === 'labels_rejected' && cursor !== null && backToFirst) {
           pagesRef.current = INITIAL_PAGES;
@@ -155,22 +164,29 @@ export function LabelsBox({
     latestAsk.current(INITIAL_PAGES);
   }, [filter, query]);
 
-  const refresh = useThrottled(() => latestAsk.current(pagesRef.current), LABELS_REFRESH_MS);
+  const refresh = () => latestAsk.current(pagesRef.current);
+  // CR30 (QC3): `labels_changed` reads the kept pages again in the bridge (MC-L1.9's throttle there); the page shown
+  // takes that answer as an answer of its own ask (the rows, the page and the selection are kept).
+  const shownQuery = useWindowQuery({ ...reads.labelsList(filter, query || null, askCursor(pages)), enabled: false });
+  const { data: bridged, dataUpdatedAt, error: failedWith, errorUpdatedAt } = shownQuery;
   useEffect(() => {
-    let alive = true;
-    let unlisten: (() => void) | undefined;
-    try {
-      onLabelsChanged(() => refresh())
-        .then(off => (alive ? (unlisten = off) : off()))
-        .catch(() => undefined);
-    } catch {
-      // No listener: the box follows the next ask.
-    }
-    return () => {
-      alive = false;
-      unlisten?.();
-    };
-  }, [refresh]);
+    if (!bridged || dataUpdatedAt <= settledAt.current) return;
+    settledAt.current = dataUpdatedAt;
+    const stepped = pageStep(pagesRef.current, { type: 'answer', index: pagesRef.current.index, nextCursor: bridged.next_cursor, rows: bridged.rows.length });
+    pagesRef.current = stepped;
+    setPages(stepped);
+    setPage(bridged);
+    setFailure(null);
+    numberRef.current(bridged.counts.missing_price_tag);
+  }, [bridged, dataUpdatedAt]);
+  // A failed read of the page shown keeps the rows and offers Try again (as a failed ask does).
+  useEffect(() => {
+    if (!failedWith || errorUpdatedAt <= settledAt.current) return;
+    settledAt.current = errorUpdatedAt;
+    showFailure(failedWith as unknown as Failure);
+    // `showFailure` is this render's; the failure is applied once per failed read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [failedWith, errorUpdatedAt]);
 
   function move(action: PageAction) {
     const next = pageStep(pages, action);

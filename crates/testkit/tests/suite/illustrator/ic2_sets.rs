@@ -1189,6 +1189,16 @@ mod u2 {
     /// With `auto` false, automatic drawing is turned off before the change.
     /// Returns the fixture, Side's photo, Side's WebP and the style and check calls before.
     fn spots_line_on_side(answer: Json, auto: bool) -> (S, i64, Option<String>, i64, i64) {
+        spots_line_on_side_with(answer, auto, false)
+    }
+
+    /// As [`spots_line_on_side`]; with `published`, the session is published (the two columns a
+    /// publish's completion writes) after Side is delivered and before the width change (CR33).
+    fn spots_line_on_side_with(
+        answer: Json,
+        auto: bool,
+        published: bool,
+    ) -> (S, i64, Option<String>, i64, i64) {
         let mut s = sets("120");
         guide(&s.a)
             .set_restore(s.set, GuideEntity::View, s.side)
@@ -1199,9 +1209,16 @@ mod u2 {
                 b: SpotEnd::Floor,
             },
             side: LineSide::Right,
+            beside: false,
             row: 1,
             direction: LineDirection::Straight,
             flip: false,
+            placement: None,
+            across_height: None,
+            sum_of: Vec::new(),
+            ends: None,
+            distance: None,
+            number_side: None,
         };
         guide(&s.a)
             .set_line_set(s.set, s.side, s.dims[3], spec)
@@ -1216,6 +1233,14 @@ mod u2 {
             .reply(Stage::Spots, "spots", answer);
         if !auto {
             s.a.settings_set(&json!({"illustrator": {"auto": false}}))
+                .unwrap();
+        }
+        if published {
+            s.db()
+                .execute(
+                    "UPDATE sessions SET published_at=?2, published_seq=change_seq WHERE id=?1",
+                    rusqlite::params![s.session, s.a.clock.now_ms()],
+                )
                 .unwrap();
         }
         s.change(W, "190");
@@ -1312,6 +1337,48 @@ mod u2 {
         assert_eq!(s.calls("spots"), 0, "still no spots call");
     }
 
+    /// CR33·C2(b) (PD1 (c), 08D §18 rule 1): on a published session a changed spots line with no
+    /// answer queues no `place` run, as with automatic drawing off; Side is recomposed with the
+    /// spot unplaced. In this fixture that recompose is byte-identical (the only new line is the
+    /// unplaced spot), so it records nothing (PD2 (a)); the next value change (Depth, as in the
+    /// auto-off test above) is a no-call redraw and the session says "Dimension drawing redrawn".
+    #[test]
+    fn cr33_c2b_published_line_change_withholds_the_place_run() {
+        let (x, y) = inside();
+        let answer = json!({"points": [{"name": TOP_OF_BACK, "found": true, "x": x, "y": y}]});
+        let (s, photo, ..) = spots_line_on_side_with(answer, true, true);
+        assert_eq!(s.runs(), [("draw".to_owned(), photo)], "no place run");
+        assert_eq!(s.calls("spots"), 0, "no spots call");
+        let (state, _, after, _, _, lines) = s.row(s.side);
+        assert_eq!(state, "needs_points");
+        let reason: Option<String> = s
+            .db()
+            .query_row(
+                "SELECT reason FROM illustrations WHERE session_id=?1 AND view_id=?2",
+                [s.session, s.side],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(reason.as_deref(), Some("Show where \"top of the back\" is"));
+        let g = s.effective();
+        assert_eq!(
+            lines,
+            place::lines_snapshot(&place::view_lines(&g, s.side)),
+            "snapshot written"
+        );
+        s.change(D, "60");
+        assert_ne!(s.row(s.side).2, after, "Side redrawn with no call");
+        assert_eq!(s.runs(), [("draw".to_owned(), photo)], "still no run");
+        assert_eq!(s.calls("spots"), 0, "still no spots call");
+        let changes =
+            s.a.store()
+                .session(s.session)
+                .unwrap()
+                .changes
+                .expect("changed after publishing");
+        assert!(changes.drawings_redrawn, "{changes:?}");
+    }
+
     #[test]
     fn ic2_c7d_old_illustration_without_snapshot_is_left_alone() {
         let s = sets("120");
@@ -1360,7 +1427,7 @@ mod u2 {
             s.api().approve(s.illustration(view)).unwrap();
         }
         let item = s.preview();
-        assert_eq!((item.drawings_sent, item.drawings_not_checked), (2, 0));
+        assert_eq!((item.drawings_sent, item.drawings_not_ready), (2, 0));
         let publish = s.a.app.publish.as_ref().unwrap();
         publish
             .confirm_as_shown(&[s.session], "Publish images")
@@ -1420,7 +1487,7 @@ mod u2 {
         assert_eq!(s.preview().drawings_sent, 2);
         s.change(W, "190");
         let item = s.preview();
-        assert_eq!((item.drawings_sent, item.drawings_not_checked), (1, 0));
+        assert_eq!((item.drawings_sent, item.drawings_not_ready), (1, 0));
         let publish = s.a.app.publish.as_ref().unwrap();
         publish
             .confirm_as_shown(&[s.session], "Publish images")

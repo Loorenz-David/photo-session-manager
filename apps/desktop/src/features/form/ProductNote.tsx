@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActionButton } from '@/components/ui/action-button';
 import { MentionText, PhotoChip } from '@/components/photo/PhotoMention';
-import { writerLookAgain, writerNote, type ProductNote as Note } from '@/services/writer';
+import { writerLookAgain, type ProductNote as Note } from '@/services/writer';
+import { freshRead, reads } from '@/lib/query/reads';
 
 /**
  * "What research saw" (book 08C §4, W1): the short factual note research's two photo looks wrote, one line per
@@ -16,7 +17,8 @@ export function ProductNote({ sessionId, refresh }: { sessionId: number; refresh
 
   const reload = useCallback(async () => {
     try {
-      setNote(await writerNote(sessionId));
+      // CR30: through the window's client (`qk.writerNote(s)`), fresh at each refresh.
+      setNote(await freshRead(reads.writerNote(sessionId)));
     } catch {
       // Research not available (or the session has no item): the block stays hidden.
       setNote(null);

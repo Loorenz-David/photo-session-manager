@@ -110,6 +110,18 @@ fn table(a: &TestApp) -> Template {
     s.container_presets_set(t.containers[1].id, presets(false, Some(Shape::Square), 30))
         .unwrap()
 }
+fn sideboards(a: &TestApp) -> Template {
+    let s = templates(a);
+    let t = s.create("Sideboards").unwrap();
+    for _ in 0..3 {
+        s.container_add(t.id, None).unwrap();
+    }
+    let t = s.get("Sideboards").unwrap().unwrap();
+    for (c, name) in t.containers.iter().zip(["Front", "Side", "Detail"]) {
+        s.container_label_set(c.id, name, "").unwrap();
+    }
+    s.get("Sideboards").unwrap().unwrap()
+}
 fn abc(t: &Template) -> (i64, i64, i64) {
     (t.containers[0].id, t.containers[1].id, t.containers[2].id)
 }
@@ -305,11 +317,11 @@ fn cr11_c14d_refusals_store_nothing() {
     let t = table(&a);
     let (r, _) = r2(&a, &t);
     let (ch, rq, d) = chair(&a);
-    let (ca, cb, _) = abc(&t);
+    let (_, cb, _) = abc(&t);
     two(&a, &t, r, &ch, rq, d);
     let before = listed(&a, &t);
-    match comparisons(&a).comparison_set(card(t.id, None, cb), card(t.id, None, ca)) {
-        Err(Error::InvalidValue(m)) => assert_eq!(m, "compare with a shot of another item type"),
+    match comparisons(&a).comparison_set(card(t.id, None, cb), card(t.id, None, cb)) {
+        Err(Error::InvalidValue(m)) => assert_eq!(m, "compare with another shot"),
         other => panic!("{other:?}"),
     }
     assert_eq!(listed(&a, &t), before);
@@ -318,6 +330,59 @@ fn cr11_c14d_refusals_store_nothing() {
         other => panic!("{other:?}"),
     }
     assert_eq!(listed(&a, &t), before);
+}
+
+#[test]
+fn cr26_c7a_same_type_original_and_set_shots_are_stored() {
+    let a = app();
+    shop(&a);
+    let t = sideboards(&a);
+    let (r, d) = r2(&a, &t);
+    let (ca, cb, _) = abc(&t);
+    let svc = comparisons(&a);
+    svc.comparison_set(card(t.id, None, cb), card(t.id, None, ca))
+        .unwrap();
+    svc.comparison_set(card(t.id, Some(r), d), card(t.id, None, cb))
+        .unwrap();
+    let views = listed(&a, &t);
+    assert_eq!(
+        pairs(&views),
+        vec![
+            (card(t.id, None, cb), card(t.id, None, ca)),
+            (card(t.id, Some(r), d), card(t.id, None, cb))
+        ]
+    );
+    assert_eq!(
+        views
+            .iter()
+            .map(|v| (
+                &*v.other_item_type,
+                &*v.other_set_name,
+                v.other_shot.name.as_deref()
+            ))
+            .collect::<Vec<_>>(),
+        vec![
+            ("Sideboards", "Original", Some("Front")),
+            ("Sideboards", "Original", Some("Side"))
+        ]
+    );
+}
+
+#[test]
+fn cr26_c7b_same_shot_in_another_set_is_allowed() {
+    let a = app();
+    shop(&a);
+    let t = sideboards(&a);
+    let (r, _) = r2(&a, &t);
+    let (_, cb, _) = abc(&t);
+    let views = comparisons(&a)
+        .comparison_set(card(t.id, Some(r), cb), card(t.id, None, cb))
+        .unwrap();
+    assert_eq!(
+        pairs(&views),
+        vec![(card(t.id, Some(r), cb), card(t.id, None, cb))]
+    );
+    assert_eq!(views[0].other_set_name, "Original");
 }
 
 #[test]

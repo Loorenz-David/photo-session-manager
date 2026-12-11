@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { getSettings, saveSettings } from '@/services/settings';
-import { getStorage, setMinFreeGb, type Storage } from '@/services/storage';
-import { getRetentionDays, setRetentionDays } from '@/services/retention';
+import { qk, reads, useWindowQuery, writeAnswer } from '@/lib/query';
+import { saveSettings } from '@/services/settings';
+import { setMinFreeGb, type Storage } from '@/services/storage';
+import { setRetentionDays } from '@/services/retention';
 
 /** Bytes as the photographer reads them: GB with one decimal from 1 GB, else whole MB. */
 export function formatBytes(bytes: number | null | undefined): string {
@@ -13,17 +14,13 @@ export function formatBytes(bytes: number | null | undefined): string {
   return value >= 1e9 ? `${(value / 1e9).toFixed(1)} GB` : `${Math.round(value / 1e6)} MB`;
 }
 
-/** Re-reads the storage report every `everyMs` while mounted (the sizes are computed in the background). */
+/**
+ * Re-reads the storage report every `everyMs` while mounted (the sizes are computed in the background). CR30 (QC2): one
+ * kept answer (`qk.storage()`) for Settings → Storage and the header's warning; a save's answer is written to it (QC7).
+ */
 function useStorage(everyMs: number): [Storage | null, (value: Storage) => void] {
-  const [storage, setStorage] = useState<Storage | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const load = () => { Promise.resolve().then(getStorage).then(value => { if (alive) setStorage(value); }).catch(() => undefined); };
-    load();
-    const timer = setInterval(load, everyMs);
-    return () => { alive = false; clearInterval(timer); };
-  }, [everyMs]);
-  return [storage, setStorage];
+  const storage = useWindowQuery({ ...reads.storage(), refetchInterval: everyMs }).data ?? null;
+  return [storage, value => { writeAnswer(qk.storage(), value); }];
 }
 
 /** Settings → Storage (10F §4): one line per kind of file, and the minimum free space in GB. */
@@ -73,20 +70,14 @@ export function StorageSection() {
  * background while it is idle, so publishing starts with them ready. On by default.
  */
 export function PrepareMastersSetting() {
-  const [on, setOn] = useState<boolean | null>(null);
+  // CR30 (QC2): the window's kept settings; the save's answer becomes them (QC7).
+  const settings = useWindowQuery(reads.settings()).data;
+  const on = settings ? settings.export?.prepare_masters ?? true : null;
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    Promise.resolve().then(getSettings)
-      .then(settings => { if (alive) setOn(settings.export?.prepare_masters ?? true); })
-      .catch(() => undefined);
-    return () => { alive = false; };
-  }, []);
   const change = async (next: boolean) => {
     setBusy(true);
     try {
-      const saved = await saveSettings({ export: { prepare_masters: next } });
-      setOn(saved.export?.prepare_masters ?? next);
+      writeAnswer(qk.settings(), await saveSettings({ export: { prepare_masters: next } }));
       toast.success(next ? 'Masters are prepared in advance' : 'Masters are made when publishing');
     } catch (error) {
       toast.error(`Not saved: ${(error as Error).message ?? String(error)}`);
@@ -107,21 +98,16 @@ export function PrepareMastersSetting() {
  * Shopify is verified to hold every published image. Items marked "Keep files on this Mac" are never cleared.
  */
 export function RetentionSetting() {
-  const [days, setDays] = useState<number | null>(null);
+  const days = useWindowQuery(reads.retention()).data ?? null;
   const [edited, setEdited] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    Promise.resolve().then(getRetentionDays).then(value => { if (alive) setDays(value); }).catch(() => undefined);
-    return () => { alive = false; };
-  }, []);
   const shown = edited ?? (days === null ? '' : String(days));
   const save = async () => {
     const value = Math.round(Number(shown));
     if (shown.trim() === '' || !Number.isFinite(value) || value < 0) { toast.error('Enter the number of days'); return; }
     setBusy(true);
     try {
-      setDays(await setRetentionDays(value));
+      writeAnswer(qk.retention(), await setRetentionDays(value));
       setEdited(null);
       toast.success(`Published items keep their files for ${value} ${value === 1 ? 'day' : 'days'}`);
     } catch (error) {

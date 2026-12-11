@@ -10,6 +10,13 @@ pub enum AppEvent {
     IllustrationsChanged {
         session_id: i64,
     },
+    GuideExampleChanged {
+        view_id: i64,
+        container_id: i64,
+    },
+    GuideDraftsChanged {
+        view_id: i64,
+    },
     HistoryChanged {
         session_id: i64,
         undo: Option<String>,

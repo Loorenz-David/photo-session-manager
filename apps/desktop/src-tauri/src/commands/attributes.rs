@@ -51,7 +51,7 @@ impl From<AttributeGroup> for AttributeGroupDto {
     }
 }
 
-/// One definition. `core_type` is one of the 18 core types (ch08); `validations` is JSON text.
+/// One definition. `core_type` is one of the 19 core types (ch08); `validations` is JSON text.
 #[derive(Serialize, Type)]
 pub struct DefinitionDto {
     pub integration: String,
@@ -311,6 +311,8 @@ fn decision<T: serde::Serialize + serde::de::DeserializeOwned>(
     let service = AttributesService::new(app.store.as_ref(), &SystemClock, integration.as_deref())
         .with_history(app.history.as_ref());
     psm_integrations::instant::decision(app, kind, item_id, request_id, || op(&service))
+        // CR28 review r1 B1-1: a decided value changes what the item's kept views show.
+        .inspect(|_| app.kept.item_changed(item_id))
         .map(|answered| answered.value)
         .map_err(Into::into)
 }
@@ -373,6 +375,8 @@ pub async fn attribute_values_set(
         with_service(&app, |s| {
             s.set_value(item_id.0, &key, raw, Provenance::Human)
         })
+        // CR28 review r1 B1-1: the kept views of the item's session are stale.
+        .inspect(|_| app.kept.item_changed(item_id.0))
         .map(Into::into)
     })
     .await
@@ -547,7 +551,9 @@ pub async fn form_get(
 ) -> Result<FormDto, CommandError> {
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<FormDto, CommandError> {
-        with_service(&app, |s| s.form_get(item_id.0)).map(Into::into)
+        psm_integrations::views::form(&app, item_id.0)
+            .map(Into::into)
+            .map_err(Into::into)
     })
     .await
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
@@ -581,6 +587,8 @@ pub async fn form_read_integration(
             let read = with_service(&app, |s| {
                 s.read_integration_values(app.commerce.as_deref(), item_id.0)
             })?;
+            // CR28 review r1 B1-1: the read may have written the item's type, title and values.
+            app.kept.item_changed(item_id.0);
             let (state, error) = match read {
                 RemoteRead::Read => ("read", None),
                 RemoteRead::NotLinked => ("not_linked", None),
@@ -671,6 +679,8 @@ pub async fn attribute_fill_defaults(
     let app = state.handles().map_err(CommandError::from)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<u32, CommandError> {
         with_service(&app, |s| s.fill_defaults(item_id.0))
+            // CR28 review r1 B1-1: the kept views of the item's session are stale.
+            .inspect(|_| app.kept.item_changed(item_id.0))
             .map(|n| u32::try_from(n).unwrap_or(u32::MAX))
     })
     .await

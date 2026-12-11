@@ -1,10 +1,11 @@
 //! Validated, whole-guide edits. Each public mutation commits one replacement transaction.
 use crate::{
     Error, Result,
+    domain::attribute::CoreType,
     domain::dimension_guide::{
-        DimensionGuide, EligibleDimensionField, GuideDimension, GuideEntity, GuideLine,
-        GuideLineSpec, GuideSetChange, GuideSetDiff, GuideSetView, GuideShot, GuideShotGroup,
-        GuideView, LineSide,
+        Confirmed, DimensionGuide, DraftPatch, DraftState, EligibleDimensionField, GuideDimension,
+        GuideEntity, GuideLine, GuideLineSpec, GuideSetChange, GuideSetDiff, GuideSetView,
+        GuideShot, GuideShotGroup, GuideView, LineDraft, LineRule, LineSide, NewDraft, SetupEnd,
     },
     mechanisms::{
         dimension_guide::{
@@ -21,12 +22,394 @@ pub struct DimensionGuideService<'a> {
 }
 
 impl<'a> DimensionGuideService<'a> {
+    pub fn view_guide(&self, view_id: i64, set_id: Option<i64>) -> Result<DimensionGuide> {
+        let home = if set_id.is_none() {
+            self.store.dimension_guide_set_of_view(view_id)?
+        } else {
+            None
+        };
+        let guide = if let Some(set_id) = set_id.or(home) {
+            let (template, _) = self.set_context(set_id)?;
+            self.set_get(&template.item_type, set_id)?.guide
+        } else {
+            self.get(&self.owner(GuideEntity::View, view_id)?)?
+        };
+        if !guide.views.iter().any(|v| v.id == view_id) {
+            return Err(Error::NotFound("view".into()));
+        }
+        Ok(guide)
+    }
+    fn draft_end(end: &SetupEnd) -> Result<()> {
+        if !end.x.is_finite()
+            || !end.y.is_finite()
+            || !(0.0..=1.0).contains(&end.x)
+            || !(0.0..=1.0).contains(&end.y)
+        {
+            Err(Error::InvalidValue("an end must lie on the drawing".into()))
+        } else {
+            Ok(())
+        }
+    }
+    pub fn drafts(&self, view_id: i64, set_id: Option<i64>) -> Result<Vec<LineDraft>> {
+        self.view_guide(view_id, set_id)?;
+        self.store.guide_drafts(view_id, set_id)
+    }
+    pub fn draft_get(&self, id: i64) -> Result<LineDraft> {
+        self.store
+            .guide_draft_get(id)?
+            .ok_or_else(|| Error::NotFound("draft".into()))
+    }
+    pub fn draft_add(&self, new: NewDraft) -> Result<LineDraft> {
+        let guide = self.view_guide(new.view_id, new.set_id)?;
+        for id in new
+            .dimension_id
+            .into_iter()
+            .chain(new.sum_of.iter().copied())
+        {
+            if !guide.dimensions.iter().any(|d| d.id == id) {
+                return Err(Error::NotFound("dimension".into()));
+            }
+        }
+        if let Some(id) = new.line_id
+            && !guide
+                .lines
+                .iter()
+                .any(|l| l.id == id && l.view_id == new.view_id)
+        {
+            return Err(Error::NotFound("line".into()));
+        }
+        Self::draft_end(&new.a)?;
+        Self::draft_end(&new.b)?;
+        self.store.guide_draft_put(&LineDraft {
+            id: 0,
+            view_id: new.view_id,
+            set_id: new.set_id,
+            line_id: new.line_id,
+            dimension_id: new.dimension_id,
+            sum_of: new.sum_of,
+            kind: new.kind,
+            placement: new.placement,
+            side: new.side,
+            beside: new.beside,
+            a: new.a,
+            b: new.b,
+            state: DraftState::Unplaced,
+            sentence: None,
+            question: None,
+            add_field: None,
+            part: new.part,
+            reason: None,
+            history: Vec::new(),
+            last_proposal: None,
+            created_at: 0,
+        })
+    }
+    pub fn draft_update(&self, id: i64, patch: DraftPatch) -> Result<LineDraft> {
+        let mut d = self
+            .store
+            .guide_draft_get(id)?
+            .ok_or_else(|| Error::NotFound("draft".into()))?;
+        let guide = self.view_guide(d.view_id, d.set_id)?;
+        if let Some(value) = patch.dimension_id {
+            d.dimension_id = value;
+        }
+        if let Some(value) = patch.sum_of {
+            d.sum_of = value;
+        }
+        for id in d.dimension_id.into_iter().chain(d.sum_of.iter().copied()) {
+            if !guide.dimensions.iter().any(|dimension| dimension.id == id) {
+                return Err(Error::NotFound("dimension".into()));
+            }
+        }
+        if let Some(value) = patch.kind {
+            d.kind = value;
+        }
+        if let Some(value) = patch.placement {
+            d.placement = value;
+        }
+        if let Some(value) = patch.side {
+            d.side = value;
+        }
+        if let Some(value) = patch.beside {
+            d.beside = value;
+        }
+        if let Some(mut value) = patch.a {
+            Self::draft_end(&value)?;
+            if (value.x, value.y) != (d.a.x, d.a.y) {
+                value.words = None;
+            }
+            d.a = value;
+        }
+        if let Some(mut value) = patch.b {
+            Self::draft_end(&value)?;
+            if (value.x, value.y) != (d.b.x, d.b.y) {
+                value.words = None;
+            }
+            d.b = value;
+        }
+        if let Some(value) = patch.state
+            && value == DraftState::Unplaced
+        {
+            d.state = value;
+        }
+        if let Some(value) = patch.part {
+            d.part = value;
+        }
+        self.store.guide_draft_put(&d)
+    }
+    pub fn draft_remove(&self, id: i64) -> Result<()> {
+        if self.store.guide_draft_get(id)?.is_none() {
+            return Err(Error::NotFound("draft".into()));
+        }
+        self.store.guide_draft_remove(id)
+    }
+    pub fn draft_confirm(&self, id: i64, mut spec: GuideLineSpec) -> Result<Confirmed> {
+        let draft = self
+            .store
+            .guide_draft_get(id)?
+            .ok_or_else(|| Error::NotFound("draft".into()))?;
+        if draft.dimension_id.is_none() && draft.sum_of.is_empty() {
+            return Err(Error::InvalidValue("pick a measurement first".into()));
+        }
+        let guide = self.view_guide(draft.view_id, draft.set_id)?;
+        if !draft.sum_of.is_empty() {
+            spec.sum_of =
+                ordered_sum_members_for_draft(&guide, draft.view_id, &draft.sum_of, draft.line_id)?;
+        }
+        spec.beside = draft.beside
+            && spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside
+            && spec.direction == crate::domain::dimension_guide::LineDirection::Straight;
+        spec.validate().map_err(Error::InvalidValue)?;
+        spec = spec.trimmed();
+        let target = draft.dimension_id;
+        if let Some(dimension_id) = target {
+            let dimension = guide
+                .dimensions
+                .iter()
+                .find(|d| d.id == dimension_id)
+                .ok_or_else(|| Error::NotFound("dimension".into()))?;
+            let existing = guide
+                .lines
+                .iter()
+                .find(|l| l.view_id == draft.view_id && l.dimension_id == dimension_id);
+            if existing.is_some_and(|l| Some(l.id) != draft.line_id) {
+                return Err(Error::DimensionAlreadyInView);
+            }
+            rule_allowed(
+                &self.fields()?,
+                &dimension.attribute_key,
+                &spec,
+                existing.map(|l| &l.spec),
+            )?;
+        }
+        if let Some(line_id) = draft.line_id
+            && !guide
+                .lines
+                .iter()
+                .any(|l| l.id == line_id && l.view_id == draft.view_id)
+        {
+            return Err(Error::NotFound("line".into()));
+        }
+        // DR.4 (review r1 F1): the drawn line has a side, never a row. A new Outside line takes
+        // the next free row of its side among the view's effective lines; a revision keeps its
+        // line's row unless its side or placement changed (then the next free row, as `line_set`).
+        if spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside {
+            let revised = draft.line_id.and_then(|line_id| {
+                guide
+                    .lines
+                    .iter()
+                    .find(|l| l.id == line_id && l.view_id == draft.view_id)
+            });
+            spec.row = match revised {
+                Some(line)
+                    if line.spec.placement()
+                        == crate::domain::dimension_guide::LinePlacement::Outside
+                        && line.spec.side == spec.side =>
+                {
+                    line.spec.row
+                }
+                _ => next_free_row(
+                    &guide
+                        .lines
+                        .iter()
+                        .filter(|l| l.view_id == draft.view_id && Some(l.id) != draft.line_id)
+                        .map(|l| l.spec.clone())
+                        .collect::<Vec<_>>(),
+                    spec.side,
+                ),
+            };
+        }
+        if spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside
+            && let Some(taken) = guide.lines.iter().find(|l| {
+                l.view_id == draft.view_id
+                    && Some(l.id) != draft.line_id
+                    && l.spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside
+                    && l.spec.side == spec.side
+                    && l.spec.row == spec.row
+            })
+        {
+            return Err(Error::LinePlaceTaken {
+                side: format!("{:?}", spec.side).to_lowercase(),
+                row: spec.row,
+                line_id: taken.id,
+            });
+        }
+        let line_id = self.store.guide_draft_commit(&draft, &spec)?;
+        let (guide, set_view) = if let Some(set_id) = draft.set_id {
+            let set = self.set_get(&guide.item_type, set_id)?;
+            (set.guide.clone(), Some(set))
+        } else {
+            (self.get(&guide.item_type)?, None)
+        };
+        Ok(Confirmed {
+            guide,
+            set_view,
+            line_id,
+        })
+    }
+    pub fn line_move(
+        &self,
+        view_id: i64,
+        set_id: Option<i64>,
+        dimension_id: i64,
+        spec: GuideLineSpec,
+    ) -> Result<Confirmed> {
+        let guide = self.view_guide(view_id, set_id)?;
+        let line = guide
+            .lines
+            .iter()
+            .find(|l| l.view_id == view_id && l.dimension_id == dimension_id)
+            .ok_or_else(|| Error::NotFound("line".into()))?;
+        let line_id = line.id;
+        if let Some(set_id) = set_id {
+            let set = self.set_line_set(set_id, view_id, dimension_id, spec)?;
+            Ok(Confirmed {
+                guide: set.guide.clone(),
+                set_view: Some(set),
+                line_id,
+            })
+        } else {
+            Ok(Confirmed {
+                guide: self.line_set(view_id, dimension_id, spec)?,
+                set_view: None,
+                line_id,
+            })
+        }
+    }
     pub fn new(store: &'a dyn Store) -> Self {
         Self { store }
     }
 
     pub fn fields(&self) -> Result<Vec<EligibleDimensionField>> {
         self.store.eligible_dimension_fields()
+    }
+
+    fn next_sum_slot(&self, item_type: &str, view_id: i64) -> Result<i64> {
+        use crate::mechanisms::dimension_guide::SUM_SLOT_BASE;
+        let mut largest = self
+            .get(item_type)?
+            .lines
+            .iter()
+            .filter(|l| l.view_id == view_id && l.dimension_id >= SUM_SLOT_BASE)
+            .map(|l| l.dimension_id)
+            .max()
+            .unwrap_or(SUM_SLOT_BASE - 1);
+        if let Some(template) = self.store.template_get(&type_key(item_type))? {
+            let mut ids = Vec::new();
+            self.store.transaction(&mut |tx| {
+                ids = tx
+                    .template_rules(template.id)?
+                    .into_iter()
+                    .map(|r| r.id)
+                    .collect();
+                Ok(())
+            })?;
+            for set_id in ids {
+                let diff = self.store.dimension_guide_set_get(set_id, item_type)?;
+                for line in diff
+                    .lines
+                    .iter()
+                    .filter(|l| l.view_id == view_id && l.dimension_id >= SUM_SLOT_BASE)
+                {
+                    largest = largest.max(line.dimension_id);
+                }
+            }
+        }
+        Ok(largest + 1)
+    }
+
+    pub fn line_sum_add(&self, view_id: i64, dimension_ids: &[i64]) -> Result<DimensionGuide> {
+        let item_type = self.owner(GuideEntity::View, view_id)?;
+        let slot = self.next_sum_slot(&item_type, view_id)?;
+        self.mutate(&item_type, |guide| {
+            let members = ordered_sum_members(guide, view_id, dimension_ids)?;
+            let mut spec = GuideLineSpec::extent(LineSide::Bottom);
+            spec.sum_of = members;
+            spec.row = next_free_row(
+                &guide
+                    .lines
+                    .iter()
+                    .filter(|l| l.view_id == view_id)
+                    .map(|l| l.spec.clone())
+                    .collect::<Vec<_>>(),
+                LineSide::Bottom,
+            );
+            let position = guide
+                .lines
+                .iter()
+                .filter(|l| l.view_id == view_id)
+                .map(|l| l.position)
+                .max()
+                .map_or(0, |p| p + 1);
+            guide.lines.push(GuideLine {
+                id: -1,
+                view_id,
+                dimension_id: slot,
+                position,
+                spec,
+            });
+            Ok(())
+        })
+    }
+
+    pub fn set_line_sum_add(
+        &self,
+        set_id: i64,
+        view_id: i64,
+        dimension_ids: &[i64],
+    ) -> Result<GuideSetView> {
+        let (template, _) = self.set_context(set_id)?;
+        let slot = self.next_sum_slot(&template.item_type, view_id)?;
+        self.mutate_set(set_id, |original, diff, _, _| {
+            let guide = effective_guide(original, Some(diff));
+            let members = ordered_sum_members(&guide, view_id, dimension_ids)?;
+            let mut spec = GuideLineSpec::extent(LineSide::Bottom);
+            spec.sum_of = members;
+            spec.row = next_free_row(
+                &guide
+                    .lines
+                    .iter()
+                    .filter(|l| l.view_id == view_id)
+                    .map(|l| l.spec.clone())
+                    .collect::<Vec<_>>(),
+                LineSide::Bottom,
+            );
+            let position = guide
+                .lines
+                .iter()
+                .filter(|l| l.view_id == view_id)
+                .map(|l| l.position)
+                .max()
+                .map_or(0, |p| p + 1);
+            diff.lines.push(GuideLine {
+                id: -1,
+                view_id,
+                dimension_id: slot,
+                position,
+                spec,
+            });
+            Ok(())
+        })
     }
 
     pub fn get(&self, item_type: &str) -> Result<DimensionGuide> {
@@ -182,7 +565,8 @@ impl<'a> DimensionGuideService<'a> {
                 match entity {
                     GuideEntity::Dimension => {
                         diff.dimensions.retain(|d| d.id != id);
-                        diff.lines.retain(|l| l.dimension_id != id);
+                        diff.lines
+                            .retain(|l| l.dimension_id != id && !l.spec.sum_of.contains(&id));
                     }
                     GuideEntity::View => {
                         diff.views.retain(|v| v.id != id);
@@ -300,6 +684,7 @@ impl<'a> DimensionGuideService<'a> {
                 &guide
                     .dimensions
                     .iter()
+                    .filter(|d| !is_list(&fields, &d.attribute_key))
                     .map(|d| {
                         let label = d.label.as_deref().or_else(|| {
                             fields
@@ -375,33 +760,69 @@ impl<'a> DimensionGuideService<'a> {
         spec: GuideLineSpec,
     ) -> Result<GuideSetView> {
         spec.validate().map_err(Error::InvalidValue)?;
+        let spec = spec.trimmed();
+        let fields = self.fields()?;
         self.mutate_set(set_id, |original, diff, _, _| {
             let guide = effective_guide(original, Some(diff));
             if !guide.views.iter().any(|v| v.id == view_id) {
                 return Err(Error::NotFound("view".into()));
             }
-            if !guide.dimensions.iter().any(|d| d.id == dimension_id) {
+            let dimension = guide.dimensions.iter().find(|d| d.id == dimension_id);
+            if dimension_id < crate::mechanisms::dimension_guide::SUM_SLOT_BASE
+                && dimension.is_none()
+            {
                 return Err(Error::NotFound("dimension".into()));
             }
+            validate_sum(&guide, dimension_id, &spec)?;
             let existing = guide
                 .lines
                 .iter()
                 .find(|l| l.view_id == view_id && l.dimension_id == dimension_id);
-            let changed_place =
-                existing.is_none_or(|l| l.spec.side != spec.side || l.spec.row != spec.row);
+            if let Some(dimension) = dimension {
+                rule_allowed(
+                    &fields,
+                    &dimension.attribute_key,
+                    &spec,
+                    existing.map(|l| &l.spec),
+                )?;
+            }
+            let mut spec = spec.clone();
+            let changed_place = existing.is_none_or(|l| {
+                l.spec.side != spec.side
+                    || l.spec.row != spec.row
+                    || l.spec.placement() != spec.placement()
+            });
             if changed_place
+                && spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside
                 && let Some(taken) = guide.lines.iter().find(|l| {
                     l.view_id == view_id
                         && l.dimension_id != dimension_id
+                        && l.spec.placement()
+                            == crate::domain::dimension_guide::LinePlacement::Outside
                         && l.spec.side == spec.side
                         && l.spec.row == spec.row
                 })
             {
-                return Err(Error::LinePlaceTaken {
-                    side: format!("{:?}", spec.side).to_lowercase(),
-                    row: spec.row,
-                    line_id: taken.id,
-                });
+                if existing.is_some_and(|l| {
+                    l.spec.placement() == crate::domain::dimension_guide::LinePlacement::Across
+                }) {
+                    while guide.lines.iter().any(|l| {
+                        l.view_id == view_id
+                            && l.dimension_id != dimension_id
+                            && l.spec.placement()
+                                == crate::domain::dimension_guide::LinePlacement::Outside
+                            && l.spec.side == spec.side
+                            && l.spec.row == spec.row
+                    }) {
+                        spec.row += 1;
+                    }
+                } else {
+                    return Err(Error::LinePlaceTaken {
+                        side: format!("{:?}", spec.side).to_lowercase(),
+                        row: spec.row,
+                        line_id: taken.id,
+                    });
+                }
             }
             if let Some(line) = diff
                 .lines
@@ -472,12 +893,7 @@ impl<'a> DimensionGuideService<'a> {
                 .find(|f| f.key == dimension.attribute_key)
                 .map(|f| f.label.as_str())
         });
-        let side = if is_height(&dimension.attribute_key, label) {
-            LineSide::Right
-        } else {
-            LineSide::Bottom
-        };
-        let mut spec = GuideLineSpec::extent(side);
+        let mut spec = new_line_spec(&fields, &dimension.attribute_key, label);
         spec.row = next_free_row(
             &guide
                 .lines
@@ -485,7 +901,7 @@ impl<'a> DimensionGuideService<'a> {
                 .filter(|l| l.view_id == view_id)
                 .map(|l| l.spec.clone())
                 .collect::<Vec<_>>(),
-            side,
+            spec.side,
         );
         self.set_line_set(set_id, view_id, dimension_id, spec)
     }
@@ -560,6 +976,84 @@ impl<'a> DimensionGuideService<'a> {
         })
     }
 
+    /// LC4 (CR34; book `08D` §19 rule 2): the Original dimension `id` shows `attribute_key` from now
+    /// on; its id, position, hint, required flag and every line keyed by it stay, its label
+    /// follows the new field only when it was the old field's own name, and no delivered drawing
+    /// is redrawn by the change itself (the store re-keys their snapshots). Refused, nothing
+    /// changed: a key not eligible (`NotADimensionField`), a key another dimension of the guide
+    /// shows (`duplicate dimension <key>`). The same key: no change.
+    pub fn dimension_field(&self, id: i64, attribute_key: &str) -> Result<DimensionGuide> {
+        let item_type = self.owner(GuideEntity::Dimension, id)?;
+        let guide = self.get(&item_type)?;
+        let dimension = guide
+            .dimensions
+            .iter()
+            .find(|d| d.id == id)
+            .ok_or_else(|| Error::NotFound("dimension".into()))?;
+        if dimension.attribute_key == attribute_key {
+            return Ok(guide);
+        }
+        self.field_change_allowed(&guide, id, attribute_key)?;
+        self.store.guide_dimension_field(id, attribute_key)?;
+        self.get(&item_type)
+    }
+
+    /// LC4: the same for a set's own dimension `id` (one the set added); the duplicate check reads
+    /// the set's effective guide.
+    pub fn set_dimension_field(
+        &self,
+        set_id: i64,
+        id: i64,
+        attribute_key: &str,
+    ) -> Result<GuideSetView> {
+        let (template, rule) = self.set_context(set_id)?;
+        let original = self.get(&template.item_type)?;
+        let diff = self
+            .store
+            .dimension_guide_set_get(set_id, &template.item_type)?;
+        let dimension = diff
+            .dimensions
+            .iter()
+            .find(|d| d.id == id)
+            .ok_or_else(|| Error::NotFound("dimension".into()))?;
+        if dimension.attribute_key != attribute_key {
+            let guide = effective_guide(&original, Some(&diff));
+            self.field_change_allowed(&guide, id, attribute_key)?;
+            self.store
+                .guide_set_dimension_field(set_id, id, attribute_key)?;
+        }
+        let diff = self
+            .store
+            .dimension_guide_set_get(set_id, &template.item_type)?;
+        self.set_view_of(
+            &template.item_type,
+            rule.name.as_deref().unwrap_or(&rule.auto_name),
+            &diff,
+        )
+    }
+
+    /// LC4 (d): the new key is eligible (LC3 (a)) and no other dimension of `guide` shows it.
+    fn field_change_allowed(
+        &self,
+        guide: &DimensionGuide,
+        id: i64,
+        attribute_key: &str,
+    ) -> Result<()> {
+        if !self.fields()?.iter().any(|f| f.key == attribute_key) {
+            return Err(Error::NotADimensionField(attribute_key.into()));
+        }
+        if guide
+            .dimensions
+            .iter()
+            .any(|d| d.id != id && d.attribute_key == attribute_key)
+        {
+            return Err(Error::InvalidValue(format!(
+                "duplicate dimension {attribute_key}"
+            )));
+        }
+        Ok(())
+    }
+
     pub fn dimension_usage(&self, id: i64) -> Result<Vec<String>> {
         let item_type = self.owner(GuideEntity::Dimension, id)?;
         let guide = self.get(&item_type)?;
@@ -567,10 +1061,10 @@ impl<'a> DimensionGuideService<'a> {
             .views
             .iter()
             .filter(|view| {
-                guide
-                    .lines
-                    .iter()
-                    .any(|line| line.view_id == view.id && line.dimension_id == id)
+                guide.lines.iter().any(|line| {
+                    line.view_id == view.id
+                        && (line.dimension_id == id || line.spec.sum_of.contains(&id))
+                })
             })
             .map(|view| view.name.clone())
             .collect())
@@ -580,7 +1074,9 @@ impl<'a> DimensionGuideService<'a> {
         let item_type = self.owner(GuideEntity::Dimension, id)?;
         self.mutate(&item_type, |guide| {
             guide.dimensions.retain(|d| d.id != id);
-            guide.lines.retain(|line| line.dimension_id != id);
+            guide
+                .lines
+                .retain(|line| line.dimension_id != id && !line.spec.sum_of.contains(&id));
             for (position, dimension) in guide.dimensions.iter_mut().enumerate() {
                 dimension.position = position as i64;
             }
@@ -633,6 +1129,7 @@ impl<'a> DimensionGuideService<'a> {
                 &guide
                     .dimensions
                     .iter()
+                    .filter(|d| !is_list(&fields, &d.attribute_key))
                     .map(|d| {
                         let label = d.label.as_deref().or_else(|| {
                             fields
@@ -717,30 +1214,63 @@ impl<'a> DimensionGuideService<'a> {
     ) -> Result<DimensionGuide> {
         let item_type = self.owner(GuideEntity::View, view_id)?;
         spec.validate().map_err(Error::InvalidValue)?;
+        let spec = spec.trimmed();
+        let fields = self.fields()?;
         self.mutate(&item_type, |guide| {
-            if !guide.dimensions.iter().any(|d| d.id == dimension_id) {
+            let key = guide
+                .dimensions
+                .iter()
+                .find(|d| d.id == dimension_id)
+                .map(|d| d.attribute_key.clone());
+            if dimension_id < crate::mechanisms::dimension_guide::SUM_SLOT_BASE && key.is_none() {
                 return Err(Error::NotFound("dimension".into()));
             }
+            validate_sum(guide, dimension_id, &spec)?;
             let existing = guide
                 .lines
                 .iter()
                 .position(|line| line.view_id == view_id && line.dimension_id == dimension_id);
+            if let Some(key) = &key {
+                rule_allowed(&fields, key, &spec, existing.map(|i| &guide.lines[i].spec))?;
+            }
+            let mut spec = spec.clone();
             let changed_place = existing.is_none_or(|i| {
-                guide.lines[i].spec.side != spec.side || guide.lines[i].spec.row != spec.row
+                guide.lines[i].spec.side != spec.side
+                    || guide.lines[i].spec.row != spec.row
+                    || guide.lines[i].spec.placement() != spec.placement()
             });
             if changed_place
+                && spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside
                 && let Some(taken) = guide.lines.iter().find(|line| {
                     line.view_id == view_id
                         && Some(line.dimension_id) != existing.map(|_| dimension_id)
+                        && line.spec.placement()
+                            == crate::domain::dimension_guide::LinePlacement::Outside
                         && line.spec.side == spec.side
                         && line.spec.row == spec.row
                 })
             {
-                return Err(Error::LinePlaceTaken {
-                    side: format!("{:?}", spec.side).to_lowercase(),
-                    row: spec.row,
-                    line_id: taken.id,
-                });
+                if existing.is_some_and(|i| {
+                    guide.lines[i].spec.placement()
+                        == crate::domain::dimension_guide::LinePlacement::Across
+                }) {
+                    while guide.lines.iter().any(|line| {
+                        line.view_id == view_id
+                            && line.dimension_id != dimension_id
+                            && line.spec.placement()
+                                == crate::domain::dimension_guide::LinePlacement::Outside
+                            && line.spec.side == spec.side
+                            && line.spec.row == spec.row
+                    }) {
+                        spec.row += 1;
+                    }
+                } else {
+                    return Err(Error::LinePlaceTaken {
+                        side: format!("{:?}", spec.side).to_lowercase(),
+                        row: spec.row,
+                        line_id: taken.id,
+                    });
+                }
             }
             if let Some(index) = existing {
                 guide.lines[index].spec = spec;
@@ -784,12 +1314,7 @@ impl<'a> DimensionGuideService<'a> {
                     .find(|f| f.key == dimension.attribute_key)
                     .map(|f| f.label.as_str())
             });
-            let side = if is_height(&dimension.attribute_key, label) {
-                LineSide::Right
-            } else {
-                LineSide::Bottom
-            };
-            let mut spec = GuideLineSpec::extent(side);
+            let mut spec = new_line_spec(&fields, &dimension.attribute_key, label);
             spec.row = next_free_row(
                 &guide
                     .lines
@@ -797,7 +1322,7 @@ impl<'a> DimensionGuideService<'a> {
                     .filter(|l| l.view_id == view_id)
                     .map(|l| l.spec.clone())
                     .collect::<Vec<_>>(),
-                side,
+                spec.side,
             );
             let position = guide.lines.iter().filter(|l| l.view_id == view_id).count() as i64;
             guide.lines.push(GuideLine {
@@ -868,14 +1393,18 @@ impl<'a> DimensionGuideService<'a> {
             if !guide.views.iter().any(|v| v.id == line.view_id) {
                 return Err(Error::ViewSourceInvalid(line.view_id.to_string()));
             }
-            if !guide.dimensions.iter().any(|d| d.id == line.dimension_id) {
+            if line.dimension_id < crate::mechanisms::dimension_guide::SUM_SLOT_BASE
+                && !guide.dimensions.iter().any(|d| d.id == line.dimension_id)
+            {
                 return Err(Error::NotFound("dimension".into()));
             }
+            validate_sum(guide, line.dimension_id, &line.spec)?;
             if !seen_lines.insert((line.view_id, line.dimension_id)) {
                 return Err(Error::DimensionAlreadyInView);
             }
-            if let Some(line_id) =
-                seen_places.insert((line.view_id, line.spec.side as u8, line.spec.row), line.id)
+            if line.spec.placement() == crate::domain::dimension_guide::LinePlacement::Outside
+                && let Some(line_id) =
+                    seen_places.insert((line.view_id, line.spec.side as u8, line.spec.row), line.id)
             {
                 let view = guide
                     .views
@@ -894,6 +1423,133 @@ impl<'a> DimensionGuideService<'a> {
         self.store.dimension_guide_replace(guide)?;
         self.get(&guide.item_type)
     }
+}
+
+/// LC6 (b): is `key` a `decimal_list` field (drawn as repeated parts)?
+fn is_list(fields: &[EligibleDimensionField], key: &str) -> bool {
+    fields
+        .iter()
+        .any(|f| f.key == key && f.core_type == CoreType::DecimalList)
+}
+
+/// LC6 (b): `parts` only on a list field; a list field's new line or changed spec is `parts`.
+/// A line that exists and keeps its spec is never refused.
+fn validate_sum(guide: &DimensionGuide, dimension_id: i64, spec: &GuideLineSpec) -> Result<()> {
+    use crate::mechanisms::dimension_guide::SUM_SLOT_BASE;
+    if dimension_id >= SUM_SLOT_BASE {
+        if spec.sum_of.is_empty() {
+            return Err(Error::InvalidValue("a sum needs a dimension".into()));
+        }
+        if spec
+            .sum_of
+            .iter()
+            .any(|id| !guide.dimensions.iter().any(|d| d.id == *id))
+        {
+            return Err(Error::NotFound("dimension".into()));
+        }
+    } else if spec.is_sum() {
+        return Err(Error::InvalidValue("a sum needs its own slot".into()));
+    }
+    Ok(())
+}
+
+fn ordered_sum_members(guide: &DimensionGuide, view_id: i64, ids: &[i64]) -> Result<Vec<i64>> {
+    if !guide.views.iter().any(|v| v.id == view_id) {
+        return Err(Error::NotFound("view".into()));
+    }
+    if ids.len() < 2 {
+        return Err(Error::InvalidValue(
+            "a sum needs two or more dimensions".into(),
+        ));
+    }
+    if ids.iter().collect::<HashSet<_>>().len() != ids.len() {
+        return Err(Error::InvalidValue("a dimension is in the sum once".into()));
+    }
+    for id in ids {
+        if !guide.dimensions.iter().any(|d| d.id == *id) {
+            return Err(Error::NotFound("dimension".into()));
+        }
+    }
+    let mut members = ids.to_vec();
+    members.sort_by_key(|id| {
+        guide
+            .dimensions
+            .iter()
+            .find(|d| d.id == *id)
+            .map_or(i64::MAX, |d| d.position)
+    });
+    if guide
+        .lines
+        .iter()
+        .any(|l| l.view_id == view_id && l.spec.sum_of == members)
+    {
+        return Err(Error::InvalidValue(
+            "this sum is already on the view".into(),
+        ));
+    }
+    Ok(members)
+}
+
+fn ordered_sum_members_for_draft(
+    guide: &DimensionGuide,
+    view_id: i64,
+    ids: &[i64],
+    revising: Option<i64>,
+) -> Result<Vec<i64>> {
+    let mut copy = guide.clone();
+    if let Some(id) = revising {
+        copy.lines.retain(|line| line.id != id);
+    }
+    ordered_sum_members(&copy, view_id, ids)
+}
+
+fn rule_allowed(
+    fields: &[EligibleDimensionField],
+    key: &str,
+    spec: &GuideLineSpec,
+    existing: Option<&GuideLineSpec>,
+) -> Result<()> {
+    let list = is_list(fields, key);
+    let parts = matches!(spec.rule, LineRule::Parts { .. });
+    if parts && !list {
+        return Err(Error::InvalidValue(
+            "repeated parts need a list field".into(),
+        ));
+    }
+    if list && !parts && existing != Some(spec) {
+        return Err(Error::InvalidValue(
+            "a list field is drawn as repeated parts".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// The spec `line_add` starts a line with: a list field → `parts` named after the dimension
+/// (lower-cased, one trailing `s` dropped) along the top (LC6 (b)); otherwise an `extent` at the
+/// bottom, or on the right for a height. The caller picks the row.
+fn new_line_spec(
+    fields: &[EligibleDimensionField],
+    key: &str,
+    label: Option<&str>,
+) -> GuideLineSpec {
+    if is_list(fields, key) {
+        let name = label.unwrap_or(key).trim().to_lowercase();
+        let part: String = name
+            .strip_suffix('s')
+            .unwrap_or(&name)
+            .chars()
+            .take(40)
+            .collect();
+        return GuideLineSpec {
+            rule: LineRule::Parts { part, total: false },
+            ..GuideLineSpec::extent(LineSide::Top)
+        };
+    }
+    GuideLineSpec::extent(if is_height(key, label) {
+        LineSide::Right
+    } else {
+        LineSide::Bottom
+    })
 }
 
 /// GS.9 (§4.6 `dimension_guide_shots`): the shots a view of `item_type` can be drawn from,

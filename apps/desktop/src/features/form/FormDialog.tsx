@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ClipboardList, PenLine, SlidersHorizontal, Sparkles, Wand2, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { screenShown } from '@/services/screens';
 import { Button } from '@/components/ui/button';
 import { ActionButton } from '@/components/ui/action-button';
 import { SkeletonFields } from '@/components/pending/SkeletonFields';
@@ -13,7 +14,6 @@ import {
   addSavedValue,
   clearAttribute,
   fillDefaults,
-  listDefinitions,
   readShopValues,
   removeSavedValue,
   resolveConflict,
@@ -25,8 +25,10 @@ import {
 } from '@/services/attributes';
 import { setItemType, type Item } from '@/services/items';
 import type { Photo } from '@/services/photos';
-import { onResearchChanged } from '@/services/events';
-import { researchStatus, runResearch, type ResearchStatus } from '@/services/research';
+import { useWindowQuery, windowClient } from '@/lib/query/client';
+import { qk } from '@/lib/query/keys';
+import { keptOrRead, reads } from '@/lib/query/reads';
+import { runResearch } from '@/services/research';
 import { writerRequest } from '@/services/writer';
 import { requestTexts } from '@/features/sessions/reviewQueue';
 import { displayOrder } from '@/features/workspace/order';
@@ -98,41 +100,29 @@ export function toReview(fields: FormField[]): number {
 }
 
 /**
- * The session's research status, re-read on `research_changed` for the session. Null while research is not available
- * (before the engine is wired every `research_*` command answers `research_unavailable`): the form works as before.
+ * The session's research status. Null while research is not available (before the engine is wired every `research_*`
+ * command answers `research_unavailable`): the form works as before. CR29 (KS5, QC3): kept in the window's client
+ * (`qk.researchStatus`), shown at once and read again at each open; the window's bridge reads it again on
+ * `research_changed` and the session's revision, Details open or not.
  */
-function useResearchStatus(sessionId: number | undefined, onChanged: () => void) {
-  const [status, setStatus] = useState<ResearchStatus | null>(null);
-  const changed = useRef(onChanged);
-  changed.current = onChanged;
-  const latest = useRef(0);
-  const reload = useMemo(() => async () => {
-    if (sessionId === undefined) return;
-    const mine = ++latest.current;
-    try {
-      const next = await researchStatus(sessionId);
-      if (mine === latest.current) setStatus(next);
-    } catch {
-      if (mine === latest.current) setStatus(null);
-    }
-  }, [sessionId]);
-  useEffect(() => {
-    if (sessionId === undefined) return;
-    let alive = true;
-    let off: (() => void) | undefined;
-    void reload();
-    // Without the event (no Tauri runtime) the panel still re-reads the status when it opens.
-    Promise.resolve()
-      .then(() => onResearchChanged(changedId => {
-        if (changedId !== sessionId) return;
-        void reload();
-        changed.current();
-      }))
-      .then(unlisten => { if (alive) off = unlisten; else unlisten(); })
-      .catch(() => undefined);
-    return () => { alive = false; off?.(); };
-  }, [sessionId, reload]);
-  return { status, reload };
+function useResearchStatus(sessionId: number | undefined) {
+  const query = useWindowQuery({ ...reads.researchStatus(sessionId), refetchOnMount: 'always' });
+  const refetch = query.refetch;
+  const reload = useCallback(async () => { await refetch(); }, [refetch]);
+  return { status: sessionId === undefined ? null : query.data ?? null, reload };
+}
+
+/** KS5 (§6 v16): where the fields go while a form never kept is on its way: the steps, and "Loading the form…". */
+function PendingSteps() {
+  // Not tabs yet: nothing can be chosen until the form has come.
+  return (
+    <ol aria-label="Steps" className="flex gap-5 border-b px-5" data-pending-steps>
+      {STEPS.map(step => (
+        <li key={step} className="-mb-px flex items-center gap-1.5 border-b-2 border-transparent py-2.5 text-sm text-muted-foreground">{STEP_LABEL[step]}</li>
+      ))}
+      <li className="-mb-px ml-auto flex items-center gap-1.5 border-b-2 border-transparent py-2.5 text-sm text-muted-foreground">{REVIEW_LABEL}</li>
+    </ol>
+  );
 }
 
 /** The product details form (NOTES §Screens 6–7): a dialog over the workspace. */
@@ -169,7 +159,12 @@ type FormBodyProps = Omit<FormDialogProps, 'open' | 'onOpenChange'> & {
 };
 
 function FormBody({ item, photos, onItemChanged, close, registerClose, largePhotoId, onLargePhoto, dialogContent, remoteRead, position, onPosition, sessionId, reviewFirst = false, review, field = null }: FormBodyProps) {
-  const state = useFormState(item.id);
+  const openedAt = useRef(performance.now());
+  const reported = useRef(false);
+  // CR28 ML4, CR29 KS2: `from=kept` when the first fields came from the form the window's client kept.
+  const keptAtOpen = useRef<boolean | null>(null);
+  if (keptAtOpen.current === null) keptAtOpen.current = windowClient().getQueryData(qk.form(item.id)) !== undefined;
+  const state = useFormState(item.id, sessionId);
   // CR17 IR: the form shown is the stored form with the pending AI review decisions applied; everything reads it.
   // CR22: the decisions and the dialog's other writes go on the item's lane (`form:<item>`), which outlives the dialog.
   const decisions = useReviewDecisions(item.id, state.form, state.reload);
@@ -178,6 +173,12 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
   const [step, setStep] = useState<Step>(position?.step ?? 'details');
   const linked = item.origin === 'linked';
   const [reading, setReading] = useState(linked);
+  useEffect(() => {
+    if (form && !reading && !reported.current) {
+      reported.current = true;
+      screenShown('details', item.id, performance.now() - openedAt.current, keptAtOpen.current ? 'kept' : 'read');
+    }
+  }, [form, reading, item.id]);
   const [readFailed, setReadFailed] = useState(false);
   const fieldsSection = useRef<HTMLElement | null>(null);
   const restoredScroll = useRef(!position || position.scroll === 0);
@@ -187,9 +188,9 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
   const [customizing, setCustomizing] = useState(false);
   const [definitions, setDefinitions] = useState<Definition[]>([]);
   const [research, setResearch] = useState<{ open: boolean; focus: string | null }>({ open: false, focus: null });
-  const researchState = useResearchStatus(sessionId, () => void state.reload());
-  // W3: the writer's state, re-read with the research status (every writer change emits `research_changed`).
-  const writer = useWriterStatus(sessionId, researchState.status);
+  const researchState = useResearchStatus(sessionId);
+  // W3: the writer's state (every writer change emits `research_changed`, which the window's bridge follows).
+  const writer = useWriterStatus(sessionId);
   /** A6: the field chosen in the "to review" list; `n` changes on every choice so the same field opens again. */
   const [reveal, setReveal] = useState<{ key: string | null; n: number }>({ key: null, n: 0 });
   /**
@@ -256,7 +257,8 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
 
   useEffect(() => {
     if (!customizing) return;
-    listDefinitions()
+    // CR30 (QC2): the window's kept definitions (shared with Settings → Writer and Research).
+    keptOrRead(reads.definitions())
       .then(setDefinitions)
       .catch(error => toast.error(`Could not load the fields: ${(error as Error).message}`));
   }, [customizing]);
@@ -448,7 +450,7 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
         </div>
       </header>
 
-      {form && <StepTabs groups={form.groups} step={step} onStep={next => { if (next === REVIEW_STEP) setCustomizing(false); setStep(next); }} toReview={reviewEntries.length} />}
+      {form ? <StepTabs groups={form.groups} step={step} onStep={next => { if (next === REVIEW_STEP) setCustomizing(false); setStep(next); }} toReview={reviewEntries.length} /> : <PendingSteps />}
 
       {customizing && step !== REVIEW_STEP ? (
         <CustomizeMode key={step} itemType={itemType} group={step} definitions={definitions} onDone={finishCustomizing} />
@@ -462,7 +464,8 @@ function FormBody({ item, photos, onItemChanged, close, registerClose, largePhot
                   {READ_FAILED}
                 </p>
               )}
-              {(!form || reading) && <SkeletonFields n={5} />}
+              {!form && <p role="status" className="text-sm text-muted-foreground">Loading the form…</p>}
+              {form && reading && <SkeletonFields n={5} />}
               {form && !reading && reviewing && (
                 <AiReviewTab
                   entries={reviewEntries}

@@ -12,6 +12,18 @@ pub struct Reason {
     pub sentence: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BatchSkip {
+    pub session_id: i64,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BatchQueued {
+    pub queued: Vec<i64>,
+    pub skipped: Vec<BatchSkip>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StepView {
     pub seq: i64,
@@ -118,6 +130,7 @@ pub trait ResearchApi: Send + Sync {
     /// A6: the research state of every session that has one (or of `session` only), in one call.
     fn overview(&self, session: Option<i64>) -> Result<Vec<SessionResearch>>;
     fn run(&self, session_id: i64) -> Result<()>;
+    fn run_many(&self, session_ids: &[i64]) -> Result<BatchQueued>;
     fn session_changed(&self, session_id: i64);
     fn arranged(&self, session_id: i64) -> Result<bool>;
     fn settings_changed(&self);

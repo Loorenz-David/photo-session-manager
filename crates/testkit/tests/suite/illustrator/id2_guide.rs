@@ -18,7 +18,9 @@ fn app() -> TestApp {
         ("custom.width", "Width", CoreType::Dimension),
         ("custom.height", "Height", CoreType::Dimension),
         ("custom.seat_height", "Seat height", CoreType::Dimension),
-        ("custom.volume", "Volume", CoreType::Decimal),
+        // CR34: a Dimension field that declares no unit lengths (a decimal is a length in cm since
+        // LC3 (a), so the field that is not eligible is a Dimension without them).
+        ("custom.volume", "Volume", CoreType::Dimension),
         ("custom.designer", "Designer", CoreType::Text),
     ]
     .into_iter()
@@ -28,7 +30,7 @@ fn app() -> TestApp {
         label: label.into(),
         core_type,
         choices: vec![],
-        validations: if core_type == CoreType::Dimension {
+        validations: if core_type == CoreType::Dimension && key != "custom.volume" {
             json!({"unit_lengths_dmm":{"CENTIMETERS":100},"unit_names":{"cm":"CENTIMETERS"}})
         } else {
             json!({})
@@ -167,7 +169,11 @@ fn id2_c1a_fresh_and_second_open_keep_six_tables() {
                 "values_snapshot",
                 "webp_sha",
                 "changed_at",
-                "lines_snapshot"
+                "approved_by",
+                "lines_snapshot",
+                "export_shape",
+                "layout_version",
+                "not_on_piece"
             ],
         ]
     );

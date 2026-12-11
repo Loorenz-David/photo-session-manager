@@ -19,7 +19,7 @@ use tauri::State;
 use crate::{
     commands::{
         items::{CommandError, CommandId},
-        research::{ReasonDto, RunViewDto, StepViewDto},
+        research::{BatchQueuedDto, ReasonDto, RunViewDto, StepViewDto},
     },
     state::AppState,
 };
@@ -388,6 +388,18 @@ pub async fn writer_request(
         })?;
     engine(&state)?
         .request(session_id.0, origin)
+        .map(Into::into)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn writer_request_many(
+    state: State<'_, AppState>,
+    session_ids: Vec<CommandId>,
+) -> Result<BatchQueuedDto, CommandError> {
+    engine(&state)?
+        .request_many(&session_ids.into_iter().map(|id| id.0).collect::<Vec<_>>())
         .map(Into::into)
         .map_err(Into::into)
 }

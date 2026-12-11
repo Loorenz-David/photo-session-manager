@@ -453,12 +453,14 @@ impl FakeCommerce {
 }
 impl CommerceAdapter for FakeCommerce {
     fn public_listing(&self, _external_id: &str) -> Result<PublicListing> {
+        psm_infra::sqlite::timing::slow_step("shop");
         Ok(self.state.lock().unwrap().public_listing.clone())
     }
     fn render_description(&self, paragraphs: &str) -> String {
         psm_integrations::commerce::shopify::adapter::description_html(paragraphs)
     }
     fn check_token(&self) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("check_token")?;
         if self.state.lock().unwrap().token_app_not_installed {
             Err(Error::AppNotInstalled)
@@ -476,6 +478,7 @@ impl CommerceAdapter for FakeCommerce {
         ALL_CAPABILITIES.to_vec()
     }
     fn item_search(&self, sku: &str) -> Result<Vec<RemoteItem>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("item_search")?;
         Ok(self
             .state
@@ -488,6 +491,7 @@ impl CommerceAdapter for FakeCommerce {
             .collect())
     }
     fn item_find(&self, query: &str) -> Result<Vec<RemoteItem>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("item_find")?;
         let q = query.to_lowercase();
         Ok(self
@@ -508,6 +512,7 @@ impl CommerceAdapter for FakeCommerce {
             .collect())
     }
     fn item_get(&self, id: &str) -> Result<RemoteItem> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("item_get")?;
         self.state
             .lock()
@@ -519,6 +524,7 @@ impl CommerceAdapter for FakeCommerce {
             .ok_or_else(|| Error::NotFound(id.into()))
     }
     fn item_types(&self) -> Result<Vec<String>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("item_types")?;
         let mut types: Vec<_> = self
             .state
@@ -536,6 +542,7 @@ impl CommerceAdapter for FakeCommerce {
     /// One read op `product_values` (P67): the product's title, type, tags, description (stored
     /// as HTML, returned as paragraphs) and metafield values.
     fn product_values(&self, id: &str) -> Result<RemoteValues> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("product_values")?;
         let s = self.state.lock().unwrap();
         let product = s
@@ -563,6 +570,7 @@ impl CommerceAdapter for FakeCommerce {
         })
     }
     fn product_fields(&self, id: &str) -> Result<(Vec<String>, Option<String>)> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("product_fields")?;
         let s = self.state.lock().unwrap();
         Ok((
@@ -578,6 +586,7 @@ impl CommerceAdapter for FakeCommerce {
         title: &str,
         item_type: &str,
     ) -> Result<String> {
+        psm_infra::sqlite::timing::slow_step("shop");
         let id = self.add_product(sku, title, barcode);
         if !item_type.is_empty() {
             self.state
@@ -593,6 +602,7 @@ impl CommerceAdapter for FakeCommerce {
         Ok(id)
     }
     fn stock_locations(&self) -> Result<StockLocations> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("stock_locations")?;
         let mut s = self.state.lock().unwrap();
         s.location_reads += 1;
@@ -619,6 +629,7 @@ impl CommerceAdapter for FakeCommerce {
         item_type: &str,
         stock: &StockChoice,
     ) -> Result<(String, StockOutcome)> {
+        psm_infra::sqlite::timing::slow_step("shop");
         let denied = {
             let mut s = self.state.lock().unwrap();
             s.stock_requests
@@ -650,6 +661,7 @@ impl CommerceAdapter for FakeCommerce {
         sku: &str,
         barcode: Option<&str>,
     ) -> Result<RemoteIdentity> {
+        psm_infra::sqlite::timing::slow_step("shop");
         let mut s = self.state.lock().unwrap();
         let p = s
             .products
@@ -670,6 +682,7 @@ impl CommerceAdapter for FakeCommerce {
         Ok(out)
     }
     fn attributes_schema(&self) -> Result<Vec<(Definition, DefinitionLink)>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("attributes_schema")?;
         let s = self.state.lock().unwrap();
         if s.schema_error {
@@ -678,6 +691,7 @@ impl CommerceAdapter for FakeCommerce {
         Ok(s.definitions.clone())
     }
     fn attributes_read(&self, id: &str) -> Result<Vec<(String, Json)>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("attributes_read")?;
         let mut values = self
             .state
@@ -696,6 +710,7 @@ impl CommerceAdapter for FakeCommerce {
         Ok(values)
     }
     fn condition_photos_readback(&self, id: &str) -> Result<Option<Json>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("condition_photos_readback")?;
         let state = self.state.lock().unwrap();
         if let Some((key, value)) = &state.readback_override
@@ -711,6 +726,7 @@ impl CommerceAdapter for FakeCommerce {
     }
     /// ID4: one read op `file_list_readback`; `readback_override` for `key` answers instead.
     fn file_list_readback(&self, id: &str, key: &str) -> Result<Option<Json>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("file_list_readback")?;
         let state = self.state.lock().unwrap();
         if let Some((k, value)) = &state.readback_override
@@ -725,6 +741,7 @@ impl CommerceAdapter for FakeCommerce {
             .map(|(_, value)| value.clone()))
     }
     fn attributes_write(&self, run: &ConfirmedRun, id: &str, values: &[WriteValue]) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("shop");
         let mut s = self.state.lock().unwrap();
         s.attribute_writes.push(values.to_vec());
         let rows = s.values.entry(id.into()).or_default();
@@ -744,6 +761,7 @@ impl CommerceAdapter for FakeCommerce {
         stem: &str,
         size: u64,
     ) -> Result<StagedTarget> {
+        psm_infra::sqlite::timing::slow_step("shop");
         Ok(self
             .staged_uploads_create_many(run, &[(stem.to_owned(), size)])?
             .remove(0))
@@ -754,6 +772,7 @@ impl CommerceAdapter for FakeCommerce {
         run: &ConfirmedRun,
         files: &[(String, u64)],
     ) -> Result<Vec<StagedTarget>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.staged_uploads_create_as(run, files, UploadFormat::Jpeg)
     }
     /// ID4: one `staged_uploads_create` mutation, each file `<stem>.<extension>`.
@@ -763,6 +782,7 @@ impl CommerceAdapter for FakeCommerce {
         files: &[(String, u64)],
         format: UploadFormat,
     ) -> Result<Vec<StagedTarget>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.before("staged_uploads_create")?;
         let mut s = self.state.lock().unwrap();
         let mut targets = Vec::new();
@@ -785,6 +805,7 @@ impl CommerceAdapter for FakeCommerce {
         Ok(targets)
     }
     fn upload(&self, run: &ConfirmedRun, target: &StagedTarget, bytes: &[u8]) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.call("upload");
         let now = self.uploads_in_flight.fetch_add(1, Ordering::SeqCst) + 1;
         self.max_uploads_in_flight.fetch_max(now, Ordering::SeqCst);
@@ -812,6 +833,7 @@ impl CommerceAdapter for FakeCommerce {
         resource_url: &str,
         alt: &str,
     ) -> Result<String> {
+        psm_infra::sqlite::timing::slow_step("shop");
         Ok(self
             .product_create_media_many(run, id, &[resource_url.to_owned()], alt)?
             .remove(0))
@@ -824,6 +846,7 @@ impl CommerceAdapter for FakeCommerce {
         resource_urls: &[String],
         _alt: &str,
     ) -> Result<Vec<String>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.before("product_create_media")?;
         let mut s = self.state.lock().unwrap();
         let mut ids = Vec::new();
@@ -853,6 +876,7 @@ impl CommerceAdapter for FakeCommerce {
         Ok(ids)
     }
     fn poll_media_ready(&self, _id: &str) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("poll_media_ready")?;
         let (lock, ready) = &self.media_poll;
         let mut gate = lock.lock().unwrap();
@@ -871,6 +895,7 @@ impl CommerceAdapter for FakeCommerce {
         id: &str,
         media_ids: &[String],
     ) -> Result<String> {
+        psm_infra::sqlite::timing::slow_step("shop");
         let mut s = self.state.lock().unwrap();
         let wrong = s.wrong_order;
         let p = s
@@ -897,13 +922,16 @@ impl CommerceAdapter for FakeCommerce {
         Ok("job-1".into())
     }
     fn poll_job(&self, _job_id: &str) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("poll_job")
     }
     fn list_media(&self, id: &str) -> Result<Vec<RemoteMedia>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("list_media")?;
         Ok(self.item_get(id)?.media)
     }
     fn media_readback(&self, id: &str) -> Result<MediaReadback> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("media_readback")?;
         let media = self.item_get(id)?.media;
         let state = self.state.lock().unwrap();
@@ -943,6 +971,7 @@ impl CommerceAdapter for FakeCommerce {
         self.state.lock().unwrap().budget
     }
     fn fetch_image(&self, url: &str, max_edge: u32) -> Result<Vec<u8>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("fetch_image")?;
         let now = self.fetches_in_flight.fetch_add(1, Ordering::SeqCst) + 1;
         self.max_fetches_in_flight.fetch_max(now, Ordering::SeqCst);
@@ -962,6 +991,7 @@ impl CommerceAdapter for FakeCommerce {
     /// H3: one read op `fetch_original`; consumes the URL's `image_faults` and honours the fetch
     /// delay as `fetch_image` does; serves the media's `set_image` bytes, else `fake_image_bytes`.
     fn fetch_original(&self, url: &str) -> Result<Vec<u8>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("fetch_original")?;
         self.state
             .lock()
@@ -987,6 +1017,7 @@ impl CommerceAdapter for FakeCommerce {
     /// H2: one read op `media_urls`; a fresh address for each id the shop holds (gallery media
     /// or file), `None` for one it does not.
     fn media_urls(&self, media_ids: &[String]) -> Result<Vec<Option<MediaImage>>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("media_urls")?;
         let mut s = self.state.lock().unwrap();
         s.url_reads.push(media_ids.to_vec());
@@ -1014,6 +1045,7 @@ impl CommerceAdapter for FakeCommerce {
         Ok(answers)
     }
     fn list_files_by_name(&self, stem: &str) -> Result<Vec<RemoteMedia>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("list_files_by_name")?;
         Ok(self
             .state
@@ -1026,6 +1058,7 @@ impl CommerceAdapter for FakeCommerce {
             .collect())
     }
     fn product_delete_media(&self, run: &ConfirmedRun, id: &str, ids: &[String]) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("shop");
         let mut s = self.state.lock().unwrap();
         if s.delete_not_found {
             s.not_found_delivered = true;
@@ -1046,6 +1079,7 @@ impl CommerceAdapter for FakeCommerce {
         resource_url: &str,
         filename: &str,
     ) -> Result<String> {
+        psm_infra::sqlite::timing::slow_step("shop");
         Ok(self
             .file_create_many(run, &[(resource_url.to_owned(), filename.to_owned())])?
             .remove(0))
@@ -1056,6 +1090,7 @@ impl CommerceAdapter for FakeCommerce {
         run: &ConfirmedRun,
         files: &[(String, String)],
     ) -> Result<Vec<String>> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.before("file_create")?;
         let mut s = self.state.lock().unwrap();
         let mut ids = Vec::new();
@@ -1081,9 +1116,11 @@ impl CommerceAdapter for FakeCommerce {
         Ok(ids)
     }
     fn poll_file(&self, _file_id: &str) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("poll_file")
     }
     fn update_title(&self, run: &ConfirmedRun, id: &str, title: &str) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("shop");
         let mut s = self.state.lock().unwrap();
         if let Some(p) = s.products.iter_mut().find(|p| p.external_id == id) {
             p.title = title.into()
@@ -1092,6 +1129,7 @@ impl CommerceAdapter for FakeCommerce {
         self.effect(run, "update_title")
     }
     fn update_item_type(&self, run: &ConfirmedRun, id: &str, item_type: &str) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("shop");
         let mut s = self.state.lock().unwrap();
         if let Some(p) = s.products.iter_mut().find(|p| p.external_id == id) {
             p.item_type = Some(item_type.into());
@@ -1100,6 +1138,7 @@ impl CommerceAdapter for FakeCommerce {
         self.effect(run, "update_item_type")
     }
     fn update_description(&self, run: &ConfirmedRun, id: &str, paragraphs: &str) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.state.lock().unwrap().descriptions.insert(
             id.into(),
             psm_integrations::commerce::shopify::adapter::description_html(paragraphs),
@@ -1108,12 +1147,14 @@ impl CommerceAdapter for FakeCommerce {
     }
     /// WC8: one read op `product_seo`.
     fn product_seo(&self, id: &str) -> Result<Seo> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.read("product_seo")?;
         Ok(shop_seo(&self.state.lock().unwrap(), id))
     }
     /// WC8.4: stores the search texts (a title cut when `seo_title_cut` is set), then the effect
     /// (so `fail_after_effect("update_seo")` leaves the write applied).
     fn update_seo(&self, run: &ConfirmedRun, id: &str, seo: &Seo) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("shop");
         let mut s = self.state.lock().unwrap();
         s.seo_writes.push(seo.clone());
         let cut = s.seo_title_cut;
@@ -1129,6 +1170,7 @@ impl CommerceAdapter for FakeCommerce {
         self.effect(run, "update_seo")
     }
     fn update_tags(&self, run: &ConfirmedRun, id: &str, tags: &[String]) -> Result<()> {
+        psm_infra::sqlite::timing::slow_step("shop");
         self.state
             .lock()
             .unwrap()

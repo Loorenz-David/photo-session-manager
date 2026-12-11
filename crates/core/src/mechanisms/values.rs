@@ -162,6 +162,53 @@ fn string_list(core_type: CoreType, raw: &Json) -> Result<Vec<String>, Invalid> 
     Ok(out)
 }
 
+/// `a` compared with `b`, both decimal strings, exactly (cross-multiplied rationals).
+fn decimal_order(a: &str, b: &str) -> Option<std::cmp::Ordering> {
+    let (an, ad) = crate::mechanisms::sameness::decimal(a)?;
+    let (bn, bd) = crate::mechanisms::sameness::decimal(b)?;
+    Some(an.checked_mul(bd)?.cmp(&bn.checked_mul(ad)?))
+}
+
+/// LC1 (e): a JSON array of decimal strings, each canonical, order and duplicates kept; every
+/// entry within the definition's inclusive `min` / `max` (canonical decimal strings, optional).
+fn decimal_list(
+    core_type: CoreType,
+    definition: &Definition,
+    raw: &Json,
+) -> Result<Vec<String>, Invalid> {
+    let items = raw
+        .as_array()
+        .ok_or_else(|| invalid(core_type, "not an array"))?;
+    let bound = |name: &str| {
+        definition
+            .validations
+            .get(name)
+            .and_then(Json::as_str)
+            .and_then(canonical_decimal)
+    };
+    let (min, max) = (bound("min"), bound("max"));
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        let entry = item
+            .as_str()
+            .and_then(canonical_decimal)
+            .ok_or_else(|| invalid(core_type, "an entry is not a decimal string"))?;
+        // Inclusive bounds; a comparison that overflows counts as out of bounds.
+        if let Some(min) = &min
+            && decimal_order(&entry, min).is_none_or(|o| o == std::cmp::Ordering::Less)
+        {
+            return Err(invalid(core_type, &format!("an entry is below {min}")));
+        }
+        if let Some(max) = &max
+            && decimal_order(&entry, max).is_none_or(|o| o == std::cmp::Ordering::Greater)
+        {
+            return Err(invalid(core_type, &format!("an entry is above {max}")));
+        }
+        out.push(entry);
+    }
+    Ok(out)
+}
+
 /// MC-9: the canonical JSON of `raw` for a definition of `core_type`, or `Invalid` when the value
 /// does not fit (stored verbatim with `valid = false` by the caller).
 pub fn canonicalize(
@@ -262,6 +309,7 @@ pub fn canonicalize(
             serde_json::json!({ "excluded": ids })
         }
         T::Reference => raw,
+        T::DecimalList => Json::from(decimal_list(core_type, definition, &raw)?),
     };
     Ok(CanonicalJson(canonical_json(&canonical)))
 }
@@ -460,5 +508,44 @@ mod tests {
         assert_eq!(selected_condition_photos(&[4, 2, 9], &[]), vec![4, 2, 9]);
         assert_eq!(selected_condition_photos(&[4, 2, 9], &[2, 77]), vec![4, 9]);
         assert_eq!(selected_condition_photos(&[], &[1]), Vec::<PhotoId>::new());
+    }
+
+    // ---------------------------------------------------------------- CR34 LC1: a list of decimals
+
+    fn list(validations: Json) -> Definition {
+        def(CoreType::DecimalList, &[], validations)
+    }
+
+    #[test]
+    fn cr34_c2a_entries_canonical_order_and_duplicates_kept() {
+        assert_eq!(
+            canon_with(list(json!({"min": "0"})), json!(["25.0", "25.0", "50.50"])).unwrap(),
+            r#"["25","25","50.5"]"#
+        );
+    }
+
+    #[test]
+    fn cr34_c2b_an_empty_list_is_an_empty_list() {
+        assert_eq!(
+            canon_with(list(json!({"min": "0"})), json!([])).unwrap(),
+            "[]"
+        );
+    }
+
+    #[test]
+    fn cr34_c2c_bounds_are_inclusive_per_entry() {
+        let min = list(json!({"min": "0"}));
+        assert_eq!(canon_with(min.clone(), json!(["0"])).unwrap(), r#"["0"]"#);
+        assert!(canon_with(min, json!(["-0.5"])).is_err());
+        let both = list(json!({"min": "0", "max": "300"}));
+        assert!(canon_with(both, json!(["300.5"])).is_err());
+    }
+
+    #[test]
+    fn cr34_c2d_only_decimal_strings_in_an_array() {
+        let min = list(json!({"min": "0"}));
+        assert!(canon_with(min.clone(), json!(["12,5"])).is_err());
+        assert!(canon_with(min.clone(), json!([12.5])).is_err());
+        assert!(canon_with(min, json!("25")).is_err());
     }
 }

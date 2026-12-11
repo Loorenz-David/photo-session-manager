@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { Search, X } from 'lucide-react';
 import { useDebounced } from '@/lib/keyboard';
-import { rememberRows, revisionedLoad } from '@/lib/instant/changes';
-import { onSessionsChanged } from '@/services/events';
-import { listSessions } from '@/services/sessions';
+import { useWindowQuery } from '@/lib/query/client';
+import { reads } from '@/lib/query/reads';
 import { Thumb } from '@/features/sessions/HoverPreview';
 import type { SessionRowResponse_Serialize } from '@/services/bindings';
 
@@ -47,42 +46,10 @@ function SessionDropRow({ row }: { row: SessionRow }) {
 /** Sessions panel (NOTES.md §Screens 5): drag photos onto a session to move them there. */
 export function SessionsPanel({ currentSessionId, onClose }: { currentSessionId: number; onClose: () => void }) {
   const [query, setQuery] = useState('');
-  const [rows, setRows] = useState<SessionRow[]>([]);
   const debounced = useDebounced(query.trim(), 200);
-  const load = useRef<() => Promise<void>>(async () => undefined);
-
-  useEffect(() => {
-    let alive = true;
-    load.current = () => listSessions({ filter: 'all', query: debounced || null })
-      .then(list => {
-        if (!alive) return;
-        rememberRows(list.groups.flatMap(group => group.rows));
-        setRows(list.groups.flatMap(group => group.rows).filter(row => row.id !== currentSessionId));
-      })
-      .catch(() => undefined);
-    void load.current();
-    return () => {
-      alive = false;
-    };
-  }, [debounced, currentSessionId]);
-
-  // IA8: at most one read in flight and one more after it, however many sessions changed meanwhile.
-  useEffect(() => {
-    let stop: (() => void) | undefined;
-    let alive = true;
-    const follower = revisionedLoad(() => load.current());
-    onSessionsChanged(rev => follower.offer(rev))
-      .then(unlisten => {
-        if (alive) stop = unlisten;
-        else unlisten();
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-      follower.stop();
-      stop?.();
-    };
-  }, []);
+  // CR30 (QC2, QC3): the sessions list's key, shared with the pickers and kept current by the bridge.
+  const list = useWindowQuery({ ...reads.sessionsList('all', debounced || null), placeholderData: previous => previous }).data;
+  const rows = useMemo(() => list?.groups.flatMap(group => group.rows).filter(row => row.id !== currentSessionId) ?? [], [list, currentSessionId]);
 
   return (
     <aside className="sessions-panel" aria-label="Sessions">

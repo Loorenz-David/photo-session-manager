@@ -98,15 +98,16 @@ impl psm_research::illustrate::cutout::Cutout for TestCutout {
     fn cut(
         &self,
         photo: &std::path::Path,
+        hint: &psm_research::illustrate::choose::CutHint,
     ) -> std::result::Result<
-        psm_research::illustrate::mask::Mask,
+        psm_research::illustrate::cutout::Cut,
         psm_research::illustrate::error::IllustrateError,
     > {
         let cutout =
             self.0.lock().map(|c| c.clone()).map_err(|e| {
                 psm_research::illustrate::error::IllustrateError::Cutout(e.to_string())
             })?;
-        cutout.cut(photo)
+        cutout.cut(photo, hint)
     }
 }
 

@@ -52,7 +52,7 @@ function card(partial: Partial<IllustrationCard>): IllustrationCard {
     shot: 1,
     detail_of: null,
     state: 'waiting',
-    approved: false,
+    approved: false, approved_by_publish: false,
     reason: null,
     webp_path: null,
     other_attempt: false,

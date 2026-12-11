@@ -107,7 +107,13 @@ pub enum NextCall {
 pub fn next_call(run_cost: i64, cap: i64, reserve: i64, stage: Stage) -> NextCall {
     if matches!(
         stage,
-        Stage::Decide | Stage::Write | Stage::Style | Stage::Check | Stage::Spots
+        Stage::Decide
+            | Stage::Write
+            | Stage::Style
+            | Stage::Check
+            | Stage::Spots
+            | Stage::Setup
+            | Stage::Example
     ) {
         if run_cost < cap {
             NextCall::Call
