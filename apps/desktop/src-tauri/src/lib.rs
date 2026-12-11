@@ -3507,6 +3507,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::work::work_target_report,
         commands::work::work_input,
         commands::work::work_continue,
+        commands::work::work_wake_retry,
+        commands::work::work_test_stop,
         commands::labels::labels_status,
         commands::labels::labels_list,
         commands::labels::labels_summary,

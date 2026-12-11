@@ -62,3 +62,11 @@ export async function workInput(): Promise<void> {
 export async function workContinue(): Promise<void> {
   unwrap(await commands.workContinue());
 }
+/** MG4 (MC-MG15 §4): Try again after Manager couldn't start. Only recorded; the backend sends the wake. */
+export async function workWakeRetry(): Promise<void> {
+  unwrap(await commands.workWakeRetry());
+}
+/** MG4 (MC-MG15 §2): Settings → Manager closed; Test connection stops waiting for Manager to wake. */
+export async function workTestStop(): Promise<void> {
+  unwrap(await commands.workTestStop());
+}

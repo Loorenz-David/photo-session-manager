@@ -5,7 +5,7 @@ import {
 } from '@/components/settings-kit';
 import { qk, reads, useWindowQuery, writeAnswer } from '@/lib/query';
 import {
-  workKeyClear, workKeySet, workPauseReasons, workSettingsSave, workTest, workWorkers,
+  workKeyClear, workKeySet, workPauseReasons, workSettingsSave, workTest, workTestStop, workWorkers,
   type ManagerPauseReason, type ManagerPhotographer, type WorkSettings, type WorkSettingsPatch, type WorkTest,
 } from '@/services/work';
 import { IDLE_MAX, IDLE_MIN, TESTING, TEXTS, connectionPill, offText, testPill } from './texts';
@@ -113,6 +113,8 @@ export function ManagerPage() {
     );
     return () => { current = false; };
   }, [keyStored, reasonsOf, reasonsAsk]);
+  // MG4 (MC-MG15 §2): Test connection waits for a sleeping Manager only while this page is open.
+  useEffect(() => () => { workTestStop().catch(() => undefined); }, []);
 
   if (!settings) return <div className="sk-page mg-page">
     <PageHeader title={TEXTS.page} />

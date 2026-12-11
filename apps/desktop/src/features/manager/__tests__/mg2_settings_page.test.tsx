@@ -11,6 +11,7 @@ import type { WorkSettings, WorkSettingsPatch } from '@/services/work';
 vi.mock('@/services/work', () => ({
   workSettingsGet: vi.fn(), workSettingsSave: vi.fn(), workKeySet: vi.fn(), workKeyClear: vi.fn(), workTest: vi.fn(),
   workWorkers: vi.fn(), workPauseReasons: vi.fn(), workPhotographerSet: vi.fn(),
+  workTestStop: vi.fn(async () => undefined), // MG4: the page's unmount cleanup
 }));
 vi.mock('@/services/settings', () => ({ getSettings: vi.fn(), saveSettings: vi.fn(), pickFolder: vi.fn(), pickSessionFile: vi.fn() }));
 vi.mock('@/services/styles', () => ({ listStyles: vi.fn().mockResolvedValue({ user: [], built_in: [] }) }));

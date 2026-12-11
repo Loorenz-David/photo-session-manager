@@ -71,6 +71,7 @@ export const CLASSES: ClassTable = {
     'conversationMarkAnswered',
     'workSettingsSave', 'workKeySet', 'workKeyClear', 'workPhotographerSet', // MG1: Settings → Manager
     'workTargetReport', 'workInput', 'workContinue', // MG3: the window's two reports (WR), Continue / Track here
+    'workWakeRetry', 'workTestStop', // MG4: Try again; Test connection's page closed
     'dimensionGuideDimensionAdd', 'dimensionGuideDimensionUpdate', 'dimensionGuideDimensionRemove', 'dimensionGuideDimensionsReorder',
     'dimensionGuideViewAdd', 'dimensionGuideViewUpdate', 'dimensionGuideViewRemove', 'dimensionGuideViewsReorder', 'dimensionGuideLineAdd',
     'dimensionGuideLineSet', 'dimensionGuideLineRemove', 'dimensionGuideReferenceRemove', 'dimensionGuideSetLeaveOut', 'dimensionGuideSetRestore',

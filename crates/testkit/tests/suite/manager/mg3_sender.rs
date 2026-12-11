@@ -258,7 +258,9 @@ fn mg3_c6b_one_request_in_flight() {
     let (sb, _) = session(&a, "PSMT-02", None);
     a.app.work.input().unwrap();
     report(&a, Some(sa));
-    a.fake_manager().script(ROUTE_A, vec![FakeAnswer::Hang]);
+    // MG4 (declared in its handoff): a 500, not a time-out; an asleep answer now makes A wait in
+    // the wake flow and B wait in its place (MG4·C8(b)), which is not this row's subject.
+    a.fake_manager().script(ROUTE_A, vec![server_error()]);
     let from = gate.entered();
     gate.in_flight(&a, || {
         report(&a, Some(sb));
@@ -549,7 +551,9 @@ fn mg3_c9c_a_newer_set_drops_the_retry() {
 }
 
 #[test]
-fn mg3_c9d_interim_asleep_is_retried_without_a_wake() {
+fn mg3_c9d_asleep_starts_the_wake_flow() {
+    // Re-derived by MG4 (`plans/MG4_wake_flow.md`, MG4·C1): the same input; asleep now waits in
+    // the wake flow instead of being retried.
     let a = launched();
     let (sa, _) = session(&a, "PSMT-01", None);
     a.fake_manager()
@@ -560,15 +564,15 @@ fn mg3_c9d_interim_asleep_is_retried_without_a_wake() {
     a.tick(0).unwrap();
     a.tick(1_000).unwrap();
     let calls = sent_since(&a, from);
-    assert_eq!(calls.len(), 2);
-    assert_eq!(calls[0].body, calls[1].body);
-    let wake = a
+    assert_eq!(calls.len(), 1, "the set waits in the flow: not sent again");
+    let wake: Vec<String> = a
         .fake_manager()
         .calls()
         .into_iter()
         .filter(|c| c.path.starts_with("/system/"))
-        .count();
-    assert_eq!(wake, 0, "no call to the wake service");
+        .map(|c| format!("{} {}", c.method, c.path))
+        .collect();
+    assert_eq!(wake, ["POST /system/wake"], "one wake flow");
 }
 
 #[test]

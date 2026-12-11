@@ -8,7 +8,10 @@
 //!
 //! The tracker's memory ([`Tracker`]) belongs to the process (`WorkRuntime`): it survives a
 //! settings rebuild of the app, which makes a new `WorkService` over the same memory.
-use super::WorkService;
+use super::{
+    WorkService,
+    wake::{Bar, Joiner, RESEND_EVERY, RESENDS, WakeFlow},
+};
 use crate::{
     Result,
     domain::{remote::RemoteState, work::*},
@@ -186,6 +189,20 @@ pub(super) struct Pending {
     pub built: Instant,
     pub retry_at: Instant,
     pub attempt: u32,
+    pub hold: Hold,
+}
+
+/// A pending `set` and the wake flow (MC-MG15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Hold {
+    /// MC-MG11's own rule: its first send, the §6 retries.
+    Free,
+    /// Waits for Manager: in the running flow, or parked while a bar holds (never sent then).
+    Wake,
+    /// Re-sent after `READY`; the re-sends after the first that were answered asleep (§3).
+    Resend(u32),
+    /// Had its wake: asleep answers follow MC-MG11 §6 without a new wake (§3).
+    Woken,
 }
 
 /// MC-MG11 §8: what holds every `set` and heartbeat until a photographer acts.
@@ -298,6 +315,12 @@ pub(super) struct Inner {
     pub resumed: bool,
     /// The route is not deployed; until the next `set` is built (09D §6.4).
     pub not_ready: bool,
+    /// MG4 (WJ.1): the app's one wake flow.
+    pub wake: WakeFlow,
+    /// Test connection waits for a wake (its page is open, MC-MG15 §2).
+    pub test_wait: bool,
+    /// Test connection's re-send after `READY`: when, and the re-sends answered asleep so far.
+    pub test_resend: Option<(Instant, u32)>,
 }
 
 impl Default for Inner {
@@ -329,12 +352,15 @@ impl Default for Inner {
             off_logged: Vec::new(),
             resumed: false,
             not_ready: false,
+            wake: WakeFlow::default(),
+            test_wait: false,
+            test_resend: None,
         }
     }
 }
 
 impl WorkService {
-    fn inner(&self) -> std::sync::MutexGuard<'_, Inner> {
+    pub(super) fn inner(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.tracker.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
@@ -642,6 +668,19 @@ impl WorkService {
             Some(Latch::Superseded) => return TrackerState::Superseded,
             None => {}
         }
+        // MG4 (09D §6.7): a `set` or heartbeat waits in the flow; a flow ended without `READY`.
+        if inner.wake.running()
+            && inner.wake.joiners.iter().any(|j| {
+                matches!(j, Joiner::Set(_) | Joiner::Heartbeat) && Self::still_waiting(inner, *j)
+            })
+        {
+            return TrackerState::Waking {
+                phase: inner.wake.phase,
+            };
+        }
+        if let Some(state) = inner.wake.barred_state() {
+            return state;
+        }
         if inner.resumed {
             return TrackerState::Resumed;
         }
@@ -667,7 +706,7 @@ impl WorkService {
     }
 
     /// Releases the memory and emits `WorkChanged` when what the indicator shows changed.
-    fn settle(&self, mut inner: std::sync::MutexGuard<'_, Inner>) {
+    pub(super) fn settle(&self, mut inner: std::sync::MutexGuard<'_, Inner>) {
         let view = Self::shown(&inner);
         let changed = view != inner.state;
         inner.state = view;
@@ -787,12 +826,14 @@ impl WorkService {
                 built: mono,
                 retry_at: mono,
                 attempt: 0,
+                hold: Hold::Free,
             });
         }
         Send { req, want, kind }
     }
 
-    /// What the lane does next, if anything (MC-MG11 §2–§9, §6.5). At most one request.
+    /// What the lane does next, if anything (MC-MG11 §2–§9, §6.5). At most one request. While a
+    /// wake flow runs, or a bar holds, MC-MG15 decides what may leave (`hold_sets`).
     fn next_step(&self, inner: &mut Inner) -> Result<Option<Step>> {
         if inner.quitting {
             return Ok(None);
@@ -809,10 +850,14 @@ impl WorkService {
             inner.launched = true;
             return Ok(Some(Step::Launch));
         }
+        // MC-MG15: while a flow runs or `FAILED` bars the next one, no `set` leaves (it waits); a
+        // `set` naming nothing never waits (WJ.4). Any bar holds retries and heartbeats (§4).
+        let hold_sets = inner.wake.running() || inner.wake.barred == Some(Bar::Failed);
+        let barred = inner.wake.barred.is_some();
         if let Some((worker, cause)) = inner.farewell.take() {
             let key = self.key(inner)?;
             let latched = inner.latch.is_some() && cause != Cause::Photographer;
-            if key && !latched {
+            if key && !latched && !hold_sets {
                 let want = Want::nothing(worker);
                 let req = self.build(inner, &want, Intent::Set, true);
                 tracing::info!(
@@ -848,30 +893,43 @@ impl WorkService {
             }
             inner.latch = None;
             inner.causes.insert(Cause::Continue);
-            return Ok(Some(Step::Send(Box::new(self.new_set(
-                inner,
-                want,
-                Some(true),
-                Kind::Set,
-            )))));
+            if hold_sets && want.activity.is_none() {
+                Self::nothing_waits(inner, want);
+                return Ok(None);
+            }
+            let send = self.new_set(inner, want, Some(true), Kind::Set);
+            return Ok(self.dispatch(inner, send, hold_sets));
         }
         if let Some(pending) = inner.pending.clone() {
+            let waiting = pending.hold == Hold::Wake;
             if !pending.want.same(&want) {
-                // §3: a newer `set` drops the pending retry.
+                // §3: a newer `set` drops the pending retry; WJ.5: it replaces a waiting one.
                 inner.pending = None;
             } else if pending.req.take_over
                 && mono.saturating_duration_since(pending.built) >= TAKEOVER_WINDOW
             {
-                // §5 (R-MG4): the takeover window closed.
+                // §5 (R-MG4): the takeover window closed; a waiting `set`'s replacement waits.
                 inner.pending = None;
                 inner.causes.clear();
                 inner.causes.insert(Cause::Recovery);
-                return Ok(Some(Step::Send(Box::new(self.new_set(
-                    inner,
-                    want,
-                    Some(false),
-                    Kind::Set,
-                )))));
+                let send = self.new_set(inner, want, Some(false), Kind::Set);
+                return Ok(self.dispatch(inner, send, hold_sets || (waiting && barred)));
+            } else if waiting {
+                // Sent once no flow runs and no bar holds (Manager answered meanwhile).
+                if inner.wake.running() || barred {
+                    return Ok(None);
+                }
+                if let Some(p) = inner.pending.as_mut() {
+                    p.hold = Hold::Free;
+                }
+                return Ok(Some(Step::Send(Box::new(Send {
+                    req: pending.req,
+                    want: pending.want,
+                    kind: Kind::Set,
+                }))));
+            } else if barred && pending.attempt > 0 {
+                // MC-MG15 §4: retries make no call while a bar holds.
+                return Ok(None);
             } else if mono >= pending.retry_at {
                 return Ok(Some(Step::Send(Box::new(Send {
                     req: pending.req,
@@ -883,16 +941,20 @@ impl WorkService {
             }
         }
         if inner.last_built.as_ref().is_none_or(|b| !b.same(&want)) {
-            return Ok(Some(Step::Send(Box::new(self.new_set(
-                inner,
-                want,
-                None,
-                Kind::Set,
-            )))));
+            if hold_sets && want.activity.is_none() {
+                Self::nothing_waits(inner, want);
+                return Ok(None);
+            }
+            let send = self.new_set(inner, want, None, Kind::Set);
+            return Ok(self.dispatch(inner, send, hold_sets));
         }
         inner.causes.clear();
         inner.carry_take_over = false;
-        // §7: heartbeats while an applied activity runs.
+        // §7: heartbeats while an applied activity runs; none while a flow runs or a bar holds
+        // (09D §6.7, MC-MG15 §4).
+        if inner.wake.running() || barred {
+            return Ok(None);
+        }
         let due = inner
             .last_sent
             .is_none_or(|at| mono.saturating_duration_since(at) >= HEARTBEAT_EVERY);
@@ -906,6 +968,40 @@ impl WorkService {
             }))));
         }
         Ok(None)
+    }
+
+    /// WJ.4: a `set` naming nothing never waits for a wake: a sleeping Manager has already
+    /// stopped all time, so the applied activity becomes null and nothing is sent.
+    fn nothing_waits(inner: &mut Inner, want: Want) {
+        inner.pending = None;
+        inner.applied = None;
+        inner.last_built = Some(want);
+        inner.causes.clear();
+        inner.carry_take_over = false;
+        inner.not_ready = false;
+    }
+
+    /// A new `set` leaves now, or (`wait`) waits for Manager in the flow (WJ.5), parked while
+    /// `FAILED` bars it (MC-MG15 §4).
+    fn dispatch(&self, inner: &mut Inner, send: Send, wait: bool) -> Option<Step> {
+        if !wait || send.kind != Kind::Set {
+            return Some(Step::Send(Box::new(send)));
+        }
+        self.wait_for_wake(inner, send.req.sequence, send.req.take_over);
+        None
+    }
+
+    /// The pending `set` `seq` waits for Manager: it joins the running flow, starts one when it
+    /// may (MC-MG15 §4: a photographer's `set` after a flow that did not end `FAILED`), or is
+    /// parked.
+    fn wait_for_wake(&self, inner: &mut Inner, seq: u64, take_over: bool) {
+        if let Some(p) = inner.pending.as_mut().filter(|p| p.req.sequence == seq) {
+            p.hold = Hold::Wake;
+        }
+        let may_start = inner.wake.may_start(take_over);
+        inner
+            .wake
+            .join(Joiner::Set(seq), may_start, self.clock.mono());
     }
 
     /// The launch reconciliation (09D §6.5): `GET` the activity (`user`), then one `set` of D
@@ -953,9 +1049,21 @@ impl WorkService {
 
     /// Sends one request (outside the memory's lock) and takes its answer.
     fn send(&self, send: Send) -> Result<()> {
-        self.inner().last_sent = Some(self.clock.mono());
+        {
+            let mut inner = self.inner();
+            inner.last_sent = Some(self.clock.mono());
+            // MC-MG15 §4: the photographer's `set` may wake again after a flow that did not
+            // end `FAILED`.
+            if send.kind == Kind::Set && send.req.take_over {
+                inner.wake.lift();
+            }
+        }
         let result = self.tracker_port.put_activity(&send.req, CallKind::User);
         let mut inner = self.inner();
+        if !matches!(result, Err(WorkError::Asleep)) {
+            // Manager answered: it is awake.
+            inner.wake.lift();
+        }
         self.answer(&mut inner, &send, result)?;
         self.recompute(&mut inner, Some(Cause::Recovery))?;
         self.settle(inner);
@@ -1122,14 +1230,25 @@ impl WorkService {
                 inner.not_ready = true;
                 inner.pending = None;
             }
-            WorkError::Server(_) | WorkError::Asleep if send.kind == Kind::Set => {
-                // MC-MG11 §6 (interim until MG4: asleep too).
+            WorkError::Asleep if send.kind == Kind::Set => self.set_asleep(inner, send),
+            WorkError::Asleep if send.kind == Kind::Heartbeat => {
+                // MC-MG15 §1: a heartbeat may wake (never after a bar: it is not sent then).
+                let may_start = inner.wake.may_start(false);
+                inner
+                    .wake
+                    .join(Joiner::Heartbeat, may_start, self.clock.mono());
+            }
+            WorkError::Server(_) if send.kind == Kind::Set => {
+                // MC-MG11 §6; after a wake's re-sends it follows its own rule (MC-MG15 §3).
                 let mono = self.clock.mono();
                 if let Some(p) = inner
                     .pending
                     .as_mut()
                     .filter(|p| p.req.sequence == send.req.sequence)
                 {
+                    if matches!(p.hold, Hold::Resend(_)) {
+                        p.hold = Hold::Woken;
+                    }
                     p.attempt += 1;
                     p.retry_at =
                         mono + Duration::from_secs(u64::from(set_retry_delay_s(p.attempt)));
@@ -1144,6 +1263,41 @@ impl WorkService {
         Ok(())
     }
 
+    /// 09D §6.4's last row, MC-MG15: a `set` answered 502/503/504, a connection error or the
+    /// 15 s time-out.
+    fn set_asleep(&self, inner: &mut Inner, send: &Send) {
+        let mono = self.clock.mono();
+        let Some(p) = inner
+            .pending
+            .as_mut()
+            .filter(|p| p.req.sequence == send.req.sequence)
+        else {
+            return;
+        };
+        match p.hold {
+            // §3: after `READY`, up to 3 more re-sends 3 s apart…
+            Hold::Resend(n) if n < RESENDS => {
+                p.hold = Hold::Resend(n + 1);
+                p.retry_at = mono + RESEND_EVERY;
+            }
+            // …then MC-MG11 §6, without a new wake.
+            Hold::Resend(_) | Hold::Woken => {
+                p.hold = Hold::Woken;
+                p.attempt += 1;
+                p.retry_at = mono + Duration::from_secs(u64::from(set_retry_delay_s(p.attempt)));
+            }
+            Hold::Free | Hold::Wake => {
+                if send.want.activity.is_none() {
+                    // WJ.4: done; a sleeping Manager has already stopped all time.
+                    inner.pending = None;
+                    inner.applied = None;
+                } else {
+                    self.wait_for_wake(inner, send.req.sequence, send.req.take_over);
+                }
+            }
+        }
+    }
+
     /// 09D §6.4: the refused item's fallback, remembered per item and item reference; the next
     /// `set` keeps the refused one's `takeOver`.
     fn fall_back(&self, inner: &mut Inner, send: &Send, fallback: Fallback) {
@@ -1155,7 +1309,9 @@ impl WorkService {
     }
 
     /// One turn of the activity lane (master plan §5 TK.1): D is recomputed from the inputs now
-    /// and at most one request leaves. A turn that finds the lane busy only recomputes D.
+    /// and at most one activity request leaves; then the wake flow's turn (MG4), and after its
+    /// `READY` the re-sends of its joiners. Calls are one after the other, never two at once. A
+    /// turn that finds the lane busy only recomputes D.
     pub fn tick(&self) -> Result<()> {
         let Ok(_lane) = self.tracker.lane.try_lock() else {
             let mut inner = self.inner();
@@ -1163,6 +1319,15 @@ impl WorkService {
             self.settle(inner);
             return Ok(());
         };
+        self.tracker_turn()?;
+        if self.wake_turn()? {
+            self.tracker_turn()?;
+        }
+        self.test_turn()
+    }
+
+    /// The tracker's part of a lane turn.
+    fn tracker_turn(&self) -> Result<()> {
         let mut inner = self.inner();
         self.recompute(&mut inner, None)?;
         let step = self.next_step(&mut inner)?;
@@ -1184,6 +1349,9 @@ impl WorkService {
             inner.quitting = true;
             inner.pending = None;
             inner.farewell = None;
+            inner.wake.stop("nobody");
+            inner.test_wait = false;
+            inner.test_resend = None;
             match inner.applied.clone().filter(|_| inner.latch.is_none()) {
                 Some(applied) => {
                     let want = Want::nothing(applied.worker);

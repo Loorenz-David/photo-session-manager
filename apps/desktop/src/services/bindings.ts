@@ -372,6 +372,16 @@ export const commands = {
 	/**  `work_continue`: Continue (stopped in Manager) or Track here (superseded); D3. */
 	workContinue: () => typedError<null, CommandError>(__TAURI_INVOKE("work_continue")),
 	/**
+	 *  `work_wake_retry`: Try again after Manager couldn't start (MC-MG15 §4). It only records the
+	 *  request; the activity lane sends the wake (TK.3). Without a failed wake it does nothing.
+	 */
+	workWakeRetry: () => typedError<null, CommandError>(__TAURI_INVOKE("work_wake_retry")),
+	/**
+	 *  `work_test_stop`: Settings → Manager closed; Test connection stops waiting for a wake
+	 *  (MC-MG15 §2).
+	 */
+	workTestStop: () => typedError<null, CommandError>(__TAURI_INVOKE("work_test_stop")),
+	/**
 	 *  The label markers of `session_ids` (in that order), with the labels access. `refresh` asks
 	 *  Pricing for products without a fresh answer; without it only what this Mac already knows is
 	 *  answered.

@@ -457,6 +457,22 @@ pub async fn work_continue(state: State<'_, AppState>) -> Result<(), CommandErro
     blocking(state, |app| app.work.continue_here()).await
 }
 
+/// `work_wake_retry`: Try again after Manager couldn't start (MC-MG15 §4). It only records the
+/// request; the activity lane sends the wake (TK.3). Without a failed wake it does nothing.
+#[tauri::command]
+#[specta::specta]
+pub async fn work_wake_retry(state: State<'_, AppState>) -> Result<(), CommandError> {
+    blocking(state, |app| app.work.wake_retry()).await
+}
+
+/// `work_test_stop`: Settings → Manager closed; Test connection stops waiting for a wake
+/// (MC-MG15 §2).
+#[tauri::command]
+#[specta::specta]
+pub async fn work_test_stop(state: State<'_, AppState>) -> Result<(), CommandError> {
+    blocking(state, |app| app.work.test_stop()).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

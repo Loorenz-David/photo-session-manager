@@ -1,8 +1,9 @@
 //! The work tracker's service (book 09D §4; master plan §4.1): settings, the key, Test connection,
 //! the worker and pause-reason lists, and the photographer choice; the activity tracker
-//! (`tracker.rs`, MG3). MG4 adds the wake, MG6 the supplier, MG7 the outbox. A command never waits
-//! on anything but its own call.
+//! (`tracker.rs`, MG3); the wake flow (`wake.rs`, MG4). MG6 adds the supplier, MG7 the outbox. A
+//! command never waits on anything but its own call.
 pub mod tracker;
+pub mod wake;
 
 pub use tracker::{Cause, Tracker, WorkView};
 
@@ -213,12 +214,19 @@ impl WorkService {
                 test.detail,
             ),
         };
+        // MG4: a refused wake address is a settings error (09D §6.7, AD.5).
+        let refused = self.inner().wake.refused();
         WorkConnection {
             connection,
-            detail,
+            detail: refused.map(wake::refused_text).or(detail),
             off: None,
-            wake_refused: false,
+            wake_refused: refused.is_some(),
         }
+    }
+
+    /// Test connection's answer, kept for the settings status (the caller emits `work_changed`).
+    fn set_tested(&self, test: WorkTest) {
+        *self.tested.lock().unwrap_or_else(|e| e.into_inner()) = Some(test);
     }
 
     /// `work_settings_get`.
@@ -341,31 +349,44 @@ impl WorkService {
         self.settings()
     }
 
-    /// `work_test`: one `background` read of the workers (09D §4). Until MG4 an asleep Manager
-    /// answers `network` with `Manager did not answer` (no wake).
+    /// `work_test`: one `background` read of the workers (09D §4). Asleep, it joins the wake flow
+    /// and answers `waking` at once; its answer after `READY` lands in the settings status
+    /// (MC-MG15 §1). After a flow ended `FAILED` it starts none (`Manager couldn't start`).
     pub fn test(&self) -> Result<WorkTest> {
         if !self.key_stored()? {
             return Err(Error::InvalidValue(TEXT_NOT_CONNECTED.into()));
         }
-        let test = match self.tracker_port.workers(CallKind::Background) {
-            Ok(_) => WorkTest {
-                result: TestResult::Connected,
-                detail: None,
-            },
-            Err(WorkError::Refused) => WorkTest {
-                result: TestResult::KeyRefused,
-                detail: None,
-            },
-            Err(WorkError::NotDeployed) => WorkTest {
-                result: TestResult::NotReady,
-                detail: None,
-            },
-            Err(error) => WorkTest {
-                result: TestResult::Network,
-                detail: Some(network_detail(&error)),
-            },
+        // The photographer's call lifts a bar other than `FAILED` (MC-MG15 §4).
+        self.inner().wake.lift();
+        let answer = self.tracker_port.workers(CallKind::Background);
+        let mut inner = self.inner();
+        let test = match answer {
+            Err(WorkError::Asleep) => {
+                let mono = self.clock.mono();
+                let may_start = inner.wake.may_start(true);
+                if inner.wake.join(wake::Joiner::Test, may_start, mono) {
+                    inner.test_wait = true;
+                    inner.test_resend = None;
+                    WorkTest {
+                        result: TestResult::Waking,
+                        detail: None,
+                    }
+                } else {
+                    inner.wake.joiners.retain(|j| *j != wake::Joiner::Test);
+                    WorkTest {
+                        result: TestResult::Network,
+                        detail: Some(wake::TEXT_COULD_NOT_START.into()),
+                    }
+                }
+            }
+            other => {
+                inner.test_wait = false;
+                inner.test_resend = None;
+                test_answer(other)
+            }
         };
-        *self.tested.lock().unwrap_or_else(|e| e.into_inner()) = Some(test.clone());
+        self.settle(inner);
+        self.set_tested(test.clone());
         self.changed();
         Ok(test)
     }
@@ -400,6 +421,28 @@ impl WorkService {
             },
             Cause::Photographer,
         )
+    }
+}
+
+/// Test connection's answer to its workers read.
+pub(super) fn test_answer(answer: std::result::Result<Vec<Photographer>, WorkError>) -> WorkTest {
+    match answer {
+        Ok(_) => WorkTest {
+            result: TestResult::Connected,
+            detail: None,
+        },
+        Err(WorkError::Refused) => WorkTest {
+            result: TestResult::KeyRefused,
+            detail: None,
+        },
+        Err(WorkError::NotDeployed) => WorkTest {
+            result: TestResult::NotReady,
+            detail: None,
+        },
+        Err(error) => WorkTest {
+            result: TestResult::Network,
+            detail: Some(network_detail(&error)),
+        },
     }
 }
 

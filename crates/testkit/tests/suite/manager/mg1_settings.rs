@@ -265,7 +265,9 @@ fn mg1_c13b_key_refused_and_not_ready() {
 }
 
 #[test]
-fn mg1_c13c_no_answer_is_a_network_error_without_waking() {
+fn mg1_c13c_no_answer_starts_a_wake() {
+    // Re-derived by MG4 (`plans/MG4_wake_flow.md`): the same input; Test connection now answers
+    // `waking` at once and waits in the wake flow, whose first call the lane makes.
     for failure in [FakeAnswer::Hang, FakeAnswer::Refuse] {
         let a = app();
         a.app.work.key_set(MANAGER_KEY).unwrap();
@@ -273,11 +275,22 @@ fn mg1_c13c_no_answer_is_a_network_error_without_waking() {
         let test = a.app.work.test().unwrap();
         assert_eq!(
             (test.result, test.detail.as_deref()),
-            (TestResult::Network, Some("Manager did not answer"))
+            (TestResult::Waking, None)
         );
+        assert_eq!(
+            a.app.work.settings().unwrap().status.connection,
+            Connection::Waking
+        );
+        assert_eq!(a.fake_manager().calls().len(), 1);
+        a.tick(0).unwrap();
         let calls = a.fake_manager().calls();
-        assert_eq!(calls.len(), 1);
-        assert!(calls.iter().all(|c| !c.path.starts_with("/system/")));
+        assert_eq!(
+            calls
+                .iter()
+                .map(|c| (c.method.as_str(), c.path.as_str(), c.key_sent))
+                .collect::<Vec<_>>(),
+            [("GET", WORKERS, true), ("POST", "/system/wake", false)]
+        );
     }
 }
 
