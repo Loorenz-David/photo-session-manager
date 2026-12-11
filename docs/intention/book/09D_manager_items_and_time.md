@@ -65,7 +65,7 @@ costs. Until now a piece could only be photographed after Manager had created it
 ## 4. Connection and settings
 
 **Settings → Manager** (a new page in the Settings shell, 08E):
-- **Server address**, prefilled `https://api-manager.beyoworkaroundtheclock.com` (https only; calls go to `…/api/v1`),
+- **Server address**, prefilled `https://api-manager.beyoworkaroundtheclock.com` (https only, or http to this Mac's own address — `localhost`, `127.0.0.1`, `[::1]` — for the local Manager of §14; calls go to `…/api/v1`),
   and the **wake address**, prefilled `https://manager.beyoworkaroundtheclock.com` (wake §3.1; never sent the key).
 - **API key**, pasted by the owner, stored in the Keychain, shown masked; never logged, never sent to the window.
 - **Test connection**: reads `GET /photography/workers` (`background`); answers "Connected", "Key refused" (401),
@@ -452,7 +452,7 @@ read's commit, the bring-back commit and every change of tracked session. Manage
    launch `GET` and launch `set`, the quit `set`, Settings' worker and reason lists.
 2. **Still waiting:** a `set` while it is the newest `set` and D is not Off; a heartbeat while the applied activity is
    not null (it is not re-sent: the next heartbeat goes on rhythm after `READY`); a search while its query is still
-   the box's; Test connection and a correction while their screen waits. Nobody waiting → the flow stops.
+   the box's; Test connection and a correction while their screen waits. Nobody waiting → the flow stops. A `set` naming nothing never joins a wake (a sleeping Manager has already stopped all time, §6.5), and a change of D replaces a `set` waiting in a wake at once (planning, E34).
 3. **After `READY`:** each waiting joiner is re-sent with its same bytes, up to 3 times 3 s apart while it gets
    502/503/504; then it follows its own rule (a `set` → the schedule of MC-MG11 §6, without a new wake).
 4. **After a flow ends without `READY`** (`FAILED`, 15 minutes, 403/404 from the wake service, an unknown `version` or
@@ -619,6 +619,10 @@ Macs as one photographer and for switching the photographer on one Mac (card 1).
    as R-MG9 (MC-MG13 §3): the inventory's two-call note fails on never-worked steps (`NO_RECORDED_TIME`, Manager's
    code), so the sender reads the item status first and puts the mark on the completion only for an open, pending
    step on an item this Mac never tracked. M-MG2 reworded in §12 and chapter 14.
+8. 2026-12-11 — Planning fold-backs (orchestrator, from the planner's handoff; neither changes what the owner
+   ratified): §4 accepts http only to this Mac's own address, for the local Manager the owner chose (§14); MC-MG15 §2:
+   a `set` naming nothing never joins a wake, and a change of D replaces a waiting `set`. Track planned as MG1…MG9
+   (`docs/implementation/master_plan_manager.md`).
 
 ## 16. ⚠ OWNER DECISIONS REQUIRED (0; card I1 answered (b) 2026-12-11, R-MG1…R-MG8 ratified; cards 1–9 answered 2026-12-11)
 

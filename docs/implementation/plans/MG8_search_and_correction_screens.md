@@ -1,0 +1,159 @@
+---
+phase: MG8_search_and_correction_screens
+title: Manager on screen — the "In Manager" group in the New session search (from 3 characters, Manager's order, category, upholstery and swatch, the preview as data, "· in Manager" on folded rows, waking, unavailable), picking a hit, the session menu's "Time on this item was wrong…" dialog, held completions on Settings → Manager and their Health name
+difficulty: normal
+projection: no
+depends_on: [MG7_completion_outbox]
+blocked_on: none
+implementer: fable
+---
+# MG8 — Search group and correction screens (book `09D` §5, §7 (held rows shown), §8, card 5, card 7; M-MG6)
+
+**Tracker:** NOT_STARTED
+
+(This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
+the Tracker line of the plan named there.)
+
+## Goal
+The photographer finds a piece in Manager while creating a session and picks it; a wrong time is corrected from the
+session's ⋯ menu; the owner sees completions that wait on Settings → Manager and in Health. Everything uses MG6's and
+MG7's commands and the kit's parts and tokens (card 7).
+**Not here:** any backend change (a missing DTO field is an Assumption and a declared addition); the phone's search.
+
+## How to work this plan (flow.md §10, master_plan_manager.md §3)
+One runner phase of 2 units, **in order**. After each unit, run its **Unit test commands**, then make a
+`CHECKPOINT (not approved):` commit of that unit's paths.
+- **Row ids** are `MG8·C<n>(<row>)`. Tests are named after their row (`mg8_c2a_<slug>`).
+- **Open details:** book `09D` §5, §7, §8, cards 5 and 7; `master_plan_manager.md` §4.6 (MG6–MG7 commands), §4.9
+  (Search, Correction, Held), §6 D10, D11; the New session dialog's current behaviour (book `05B`); then the smallest
+  option. Record each under **Assumptions**.
+- §3's Perimeter rule applies. Existing New session and session-menu tests stay green unchanged (the group is absent
+  when `searchItemsSupplier` answers `off`, which their mocks get by default: add `@/services/work` to their mocks only
+  if a test fails on an unmocked call — declared re-derivation, named in the handoff).
+- **Never in the suite:** the network. Tests mock `@/services/work`, `@/services/items`.
+- **Test homes:** `apps/desktop/src/features/manager/__tests__/{mg8_search_group.test.tsx, mg8_correction.test.tsx,
+  mg8_held.test.tsx}`.
+- **Reviewer notes** go to `docs/implementation/backlog_manager/MG8_search_and_correction_screens.md`.
+- **Implementer:** `fable` (Claude Fable). Look: the group reads like the dialog's existing result groups; kit parts
+  and tokens only.
+
+| Unit | What it builds | Criteria | Rows | Changes app files |
+|---|---|---|---|---|
+| U1 | The "In Manager" group, fold marks, states, picking | 5 | 14 | yes (features/manager, features/sessions) |
+| U2 | Correction dialog; held rows on the page; Health name; guide | 4 | 9 | yes (features/manager, features/sessions, features/health, guide) |
+| **Total** | | **9** | **23** | |
+
+## Read first (whole milestone)
+- `master_plan_manager.md` §4.6 (`items_search_supplier`, `items_search_supplier_stop`, `items_supplier_fold`,
+  `items_supplier_image`, `item_pick_supplier`, `work_item`, `work_correct`, `work_correction_get`,
+  `work_correction_stop`, `work_settings_get().held`), §4.9, §6 D10, D11.
+- Code: `apps/desktop/src/features/sessions/NewSessionDialog.tsx` (debounces ~76–77, the shop search ~134, the SKU
+  check ~151, `openAction` ~195 (adopt), `createAction` ~213, `nextSku` ~98); `apps/desktop/src/features/sessions/
+  DeleteSession.tsx` (`SessionActionsMenu` ~31); `apps/desktop/src/features/health/HealthPage.tsx` (`names`, the rows
+  ~49); `apps/desktop/src/features/manager/{ManagerPage.tsx, texts.ts}`; `apps/desktop/src/components/settings-kit/
+  {Dialog.tsx, ItemList.tsx, StatusPill.tsx}`; `apps/desktop/src/services/events.ts` (`onWorkSearchReady`).
+
+## What planning found (verified, 2026-12-11)
+- The dialog keeps the Mac and shop answers in its own state (`localResults`, `shopResults`) per query; the fold is
+  asked of the backend with those lists (`items_supplier_fold`), so the rule has one home (MG6).
+- Health shows any item by `names[item.code] ?? item.code`: a name for `work_completions_held` is the only change there.
+- Images come only as `data:` URLs (MG6): an `<img src>` with an `https:` address would break MC-MG14 §4.
+
+## Unit 1 — "In Manager"
+
+**Unit id:** `MG8·U1` · **Rows:** MG8·C1–C5 · **Changes app files:** yes
+
+### Goal
+`features/manager/ManagerGroup.tsx` inside `NewSessionDialog`: asks `searchItemsSupplier(text)` with the shop's
+debounce once the trimmed text has 3…128 characters; renders the group per §4.9; asks `foldItemsSupplier` whenever the
+Mac, shop or Manager answer for the current text changes; marks folded rows of the Mac and shop groups with
+`· in Manager`; images via `itemsSupplierImage`; picking per MC-MG14 §3 through `itemPickSupplier`; on close
+`searchItemsSupplierStop()`.
+
+### Files
+New: `apps/desktop/src/features/manager/{ManagerGroup.tsx, __tests__/mg8_search_group.test.tsx}`. Edited:
+`apps/desktop/src/features/sessions/NewSessionDialog.tsx`, `apps/desktop/src/features/manager/texts.ts`.
+
+### Criteria (5 criteria, 14 rows)
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| MG8·C1(a) | from three characters | type `PS`, then `PSM` (fake timers past 300 ms) | no `searchItemsSupplier` call for `PS`; one for `PSM` | 09D §5, M-MG6 |
+| MG8·C1(b) | the group's rows | answer with two hits (`PSMT-01` `PSMA-01` Armchair, upholstery `Velvet Moss`, preview and swatch; `PSMT-03` no category) | heading `In Manager`; rows in that order showing SKU, article number, category (none for the second), upholstery name and swatch; the preview image | 09D §5 |
+| MG8·C1(c) | more, nothing | `truncated: true`; `hits: []` | the line `More in Manager: type more`; the text `Nothing in Manager` | 09D §5 |
+| MG8·C2(a) | folded rows | Mac answer has `PSMT-01`; fold answer `{ folded: [{ row_key: <mac PSMT-01>, supplier_id: 'itm_1' }], left: ['itm_3'] }` | the Mac row reads `… · in Manager`; the group shows only `PSMT-03` | MC-MG14 §2, M-MG6 |
+| MG8·C2(b) | only the current text | an answer for `PSM` arrives after the text became `PSMT-0` | it is not shown or folded | MC-MG14 §2 |
+| MG8·C3(a) | off and unavailable | `{ state: 'off' }`; `{ state: 'unavailable' }` | no group at all; a small `Manager unavailable` note in place of the group; the Mac and shop groups unchanged | 09D §5, M-MG5 |
+| MG8·C3(b) | waking | `{ state: 'waking' }`, then `work_search_ready { query: 'PSMT' }` while the text is `PSMT`, and the re-ask answers hits | `Starting Manager…` in the group; then the hits | D11, MC-MG15 |
+| MG8·C3(c) | closing stops the wait | close the dialog while waking | `searchItemsSupplierStop()` once | MC-MG15 §2 |
+| MG8·C4(a) | pick an unfolded hit | pick `PSMT-03` (`proposed_type` `Chair`) | the dialog's new-item step opens prefilled: SKU `PSMT-03`, barcode `PSMA-03`, type `Chair`; confirming calls `itemPickSupplier({ supplier_id: 'itm_3', folded: 'none', sku: 'PSMT-03', barcode: 'PSMA-03', item_type: 'Chair', title })` and opens the session as `createAction` does | card 5, MC-MG14 §3 |
+| MG8·C4(b) | a hit without SKU | hit `{ sku: null, articleNumber: 'PSMA-05' }` | SKU prefilled from `nextSku()`; barcode `PSMA-05` | 09D §5 |
+| MG8·C4(c) | pick a folded row | pick the Mac row `PSMT-01 · in Manager`; separately a folded shop row | `itemPickSupplier` with `folded: { mac: <item_id> }` / `{ shop: <external_id> }`; the session opens as for that row today | MC-MG14 §3 |
+| MG8·C4(d) | 05B refusals shown | `itemPickSupplier` rejects with 05B's SKU-taken text | the text shown where the dialog shows `createItem`'s refusals; nothing opens | 05B |
+| MG8·C5(a) | images only as data | the rendered group | every `<img>` in it has a `src` starting `data:`; no element has an `https:` image source | MC-MG14 §4, M-MG6 |
+| MG8·C5(b) | a lost image | `itemsSupplierImage` resolves `null` | a neutral placeholder; no broken image | card 7 |
+
+### Unit test commands
+`cd apps/desktop && npx vitest run src/features/manager src/features/sessions` · `npm run typecheck`
+
+## Unit 2 — Correction, held rows, Health
+
+**Unit id:** `MG8·U2` · **Rows:** MG8·C6–C9 · **Changes app files:** yes
+
+### Goal
+`SessionActionsMenu` gains `Time on this item was wrong…` when `workItem(sessionId).correctable`; it opens
+`CorrectionDialog` (kit `Dialog`) with §4.9's texts; the answer shown per state; `workCorrectionStop` on close.
+`ManagerPage` shows `Completions waiting` from `held`. Health names `work_completions_held` `Manager completions`.
+
+### Files
+New: `apps/desktop/src/features/manager/{CorrectionDialog.tsx, HeldList.tsx}`,
+`__tests__/{mg8_correction.test.tsx, mg8_held.test.tsx}`. Edited: `apps/desktop/src/features/sessions/
+DeleteSession.tsx` (`SessionActionsMenu`), `apps/desktop/src/features/manager/{ManagerPage.tsx, texts.ts}`,
+`apps/desktop/src/features/health/HealthPage.tsx` (`names`), `apps/desktop/src/lib/query/{keys.ts, reads.ts}`
+(`workItem`), guide files below.
+
+### Criteria (4 criteria, 9 rows)
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| MG8·C6(a) | offered only when it can work | `workItem(7)` → `{ correctable: true }`; then `false` | the menu shows `Time on this item was wrong…`; with `false` it does not | 09D §8 |
+| MG8·C7(a) | confirm and done | open it; the dialog shows the title, the body with the session's SKU, `Mark time as wrong`, `Cancel`; press `Mark time as wrong`; `workCorrect(7)` → `done` | text `Manager will use the typical time`; one call | 09D §8 |
+| MG8·C7(b) | no time, failed | `no_time`; `failed` | `Manager has no time for this item`; `Manager unavailable` | 09D §8, D10 |
+| MG8·C7(c) | waking | `waking`; then `work_changed` and `workCorrectionGet(7)` → `done` | `Starting Manager…`, then `Manager will use the typical time` | MC-MG13 §4, MC-MG15 |
+| MG8·C7(d) | cancel and close | `Cancel` before confirming; closing while waking | no `workCorrect`; `workCorrectionStop(7)` once | MC-MG15 §2 |
+| MG8·C8(a) | held rows | `held: [{ sku: 'PSMT-02', reason: 'key_refused' }, { sku: 'PSMT-03', reason: 'item_unclear' }]` | section `Completions waiting`, rows `PSMT-02 · Manager refused the key`, `PSMT-03 · Manager can't tell which item`, footnote `Saving this page sends them again.` | MC-MG12 §7, §4.9 |
+| MG8·C8(b) | none | `held: []` | no section | MC-MG12 §7 |
+| MG8·C9(a) | Health | `getHealth` returns `{ code: 'work_completions_held', ok: false, detail: '2 completion(s) to Manager waiting · Settings → Manager' }` | row named `Manager completions` with that detail | D9 |
+| MG8·C9(b) | kit only | the dialog and the held list | kit `Dialog`, `ItemList`, buttons; no inline colour | card 7, KT.1 |
+
+### Unit test commands
+`cd apps/desktop && npx vitest run src/features/manager src/features/sessions src/features/health src/lib/query` ·
+`npm run typecheck`
+
+## Closing gate (once, after the last unit; master_plan_manager.md §8)
+`cd apps/desktop && npm run build` · `npm run typecheck` · `npm test` (one after the other, never in the background,
+never piped into `head`).
+
+## Guide files (flow §7A)
+- `docs/guide/02_architecture.md` §Frontend structure: `ManagerGroup` in `NewSessionDialog`, `CorrectionDialog` in the
+  session menu, `HeldList` on the Manager page.
+- `docs/guide/04_change_impact.md`: row **New session search ↔** the Manager group (fold by the backend, images as
+  data URLs).
+
+## Review mode
+The reviewer runs, once: `cd apps/desktop && npx vitest run src/features/manager src/features/sessions
+src/features/health src/lib/query` · `npm run typecheck`. The implementer's closing stamp stands. Also check by
+reading: no `https:` image source in `features/manager/`; the fold is never computed in TypeScript.
+
+## Manual try-out (the narrative is built from this)
+With the local Manager up and the dev app configured as in MG2:
+1. New session: type `PSM`. A group **In Manager** lists `PSMT-01`…`PSMT-05` with their article numbers; `PSMT-01`
+   shows **Armchair** and its upholstery.
+2. Pick `PSMT-03`: the new item form is filled (SKU `PSMT-03`, barcode `PSMA-03`); confirm and shoot.
+3. Make a local item `PSMT-02` the usual way first, then type `PSMT-02` in New session: the Mac row says
+   **· in Manager** and the group does not repeat it.
+4. After tracking time on `PSMT-01` (MG3's steps), open its session's ⋯ menu: **Time on this item was wrong…** →
+   **Mark time as wrong**: **Manager will use the typical time**. `tools/manager_local/run.sh read PSMT-01` shows the
+   step marked. Do the same on `PSMT-05` after tracking nothing: the menu item is not there (no recorded time known).
+5. Replace the key with `wrong` and publish something: Settings → Manager shows **Completions waiting**; Health shows
+   **Manager completions**. Paste the right key back and save: the list empties.
+
+## Review log

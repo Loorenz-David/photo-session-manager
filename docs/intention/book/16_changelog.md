@@ -887,3 +887,7 @@ fine"). A publish never marks Manager time that was recorded; only a step it clo
 item this Mac never tracked, is marked. Carried out as R-MG9 (09D MC-MG13 §3): the sender reads the item status and
 puts the mark on the completion itself, because Manager refuses a separate mark on a never-worked step
 (`NO_RECORDED_TIME`). M-MG2 reworded. Decision R48. Planning next.
+
+E34. **2026-12-11 — 09D planned; two fold-backs** (09D §4, MC-MG15 §2, §15 entry 8). Nine milestones MG1…MG9
+(`master_plan_manager.md`, `phases_manager.txt`). The server address accepts http only to this Mac's own address, for
+the local Manager; a `set` naming nothing never joins a wake. Neither changes what the owner ratified.
