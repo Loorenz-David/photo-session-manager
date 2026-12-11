@@ -728,7 +728,28 @@ part can then reach the shop without a look.
    sent and needs-check ones now too (rule 2); no call is made; the approval is written when the owner confirms, so a
    publish that stops later and resumes (H4) sends them without asking again.
 
+## 26. Place points with parts, and the crossing note's names (owner 2026-12-11, changelog E26)
+
+The owner placed an extending table's leaves by hand (the spots call found no extensions on that drawing) and it
+seemed that nothing happened. Three defects in Place points (§7.2, §17 item 3, §19 rule 4) and one in Settings (§24
+rule 3). Decided with the owner (2026-12-11, "yes"):
+
+1. **The points show where they were tapped.** The handles and lines of Place points are drawn on the drawing as it
+   is shown, whatever the window's shape (today, when the drawing is letterboxed in its frame, they are drawn too high
+   or too far left while the stored points are right).
+2. **A part's points are shown once stored.** A part placed by hand is listed and drawn as placed when Place points
+   opens again, even while another part of the same line has no points yet (today it reads "not placed" until every
+   part is placed). The drawing still waits until every part has a place (§19 rule 4 unchanged).
+3. **Done says what is still missing.** When Done stores the points and a line or part of the view still has no
+   place, Place points stays open on the first such one and says so (e.g. "Saved. Extension 2 still needs its
+   points."); a second Done (or Cancel) closes it. When nothing is missing, Done closes as today.
+4. **The crossing note uses the lines' names** (the dimension's label, a sum line's joined labels), never a field key
+   (today: "measurements.extensions and measurements.width + measurements.extensions cross …").
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E26 (2026-12-11, owner placing an extending table's leaves).** §26 (defects): Place points draws the handles where
+  they were tapped whatever the window's shape; a part placed by hand shows as placed before the other parts are;
+  Done stays open on what is still missing and says so; the crossing note names lines by their names.
 - **E25 (2026-12-11, owner: no time to approve each drawing).** §25: confirming the Publish window approves every
   drawing that is to check or needs check and sends it (amends HD2, M-DI2); approving by hand stays; the window says how
   many it will approve and how many the check flagged; drawings that need points or are not ready are left out.

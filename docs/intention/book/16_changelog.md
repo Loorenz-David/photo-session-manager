@@ -831,3 +831,10 @@ drawings the check flagged are approved too (amends HD2, M-DI2). The window says
 the check flagged, with Check one click away; drawings that need points or are not ready are left out as today.
 Ratified with the decision. Same day, a defect found while answering the owner: a view's lines saved in Settings
 reached existing drawings only after the app was restarted or the session changed (§6, GS.7); fixed as CR41.
+
+E26. **2026-12-11 — Owner (placing an extending table's leaves by hand): Place points and the crossing note** (08D §26,
+defects). The spots call found no extensions on one drawing; the owner placed Extension 1 and pressed Done: the handles
+were drawn above the taps (the drawing letterboxed in its frame, the stored points right), the part read "not placed"
+on reopening (a part was listed as placed only once every part was), and Done closed without saying Extension 2 was
+still missing. Now: handles follow the drawing as shown, a stored part shows as placed, Done stays open on what is
+missing and says so, and the Settings crossing note names lines by their names, not field keys. Fixed as CR43.
