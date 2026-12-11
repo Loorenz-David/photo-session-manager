@@ -1,9 +1,8 @@
 # 10I — Measuring tape (dimensions from a Bluetooth tape)
 
-**Status: COLLABORATING, resumed 2026-12-11 (not ratified, not planned).** Shaped 2026-11-21, parked 2026-11-23,
-resumed 2026-12-11 with the tape and REEKON's SDK in hand (changelog D1, D2, D34–D37). Owner cards MT1–MT8 answered
-2026-12-11. **The owner's design for the Mac and the phone is in** (finished 2026-12-11, §The design, D37); cards
-MT9–MT11 are open; then ratification. Source: the owner's draft
+**Status: RATIFIED 2026-12-11 (owner; changelog D38), not planned.** Shaped 2026-11-21, parked 2026-11-23,
+resumed 2026-12-11 with the tape and REEKON's SDK in hand (changelog D1, D2, D34–D38). Owner cards MT1–MT11 answered
+2026-12-11; the owner's design for the Mac and the phone is in (§The design, D37). Next: the mechanism inventory. Source: the owner's draft
 `docs/intention/messuring-tape-implementation/SESSION_MANAGER_REEKON_T1M_INTENTION.md` (raw input, unchanged).
 Evidence: `evidence/reekon_t1m.md` (protocol facts from *REEKON BLE Connection Guide and SDK, Rev 1.5, October 2026*).
 Works on the `feature/measuring-tape` branch.
@@ -23,7 +22,7 @@ In this book **M-n** and "measurement" mean the measurement ledger (chapter 14).
 | **Tape** | A measuring device integration. Core knows only "tape"; the brand lives in its adapter (H7). |
 | **Reading** | One deliberate capture from the tape (one press of its save button): a length, a time, a device. MC-MT1. REEKON calls it a "measurement"; the adapter translates. |
 | **Measuring order** | The ordered dimensions of an item type: the **Dimension guide**'s order (08D §4). No order of its own. |
-| **Step** | One dimension of the measuring order during a run: the field it fills, its label, required or optional, its second-press rule. A step on a list field has **entries**. |
+| **Step** | One dimension of the measuring order during a run: the field it fills, its label, required or optional. A step on a list field has **entries**. |
 | **Measuring run** | One measuring of one item: armed state, current step, review pause. MC-MT2. |
 | **Review pause** | The short time after a reading during which the value stays on screen before the run moves on. |
 
@@ -41,7 +40,7 @@ Layers, mapped to this repo (`docs/guide/02_architecture.md`):
 |---|---|---|
 | Adapter (`psm-integrations`, e.g. `measuring/reekon/`) | scanning, connect, service check, subscription, the sync request, message decoding, duplicate and sync-window bookkeeping, disconnect detection, reconnect with backoff, device identity, battery, status | which item is open, which step is active |
 | Tape port + service (`psm-core`) | turning adapter output into MC-MT1 readings; status; the event to the UI | REEKON, BLE, message layouts |
-| Measuring service (`psm-core`, application service) | MC-MT2: the run, its item, measuring order, current step, review pause, second press, retake, done; the **only** place a reading becomes a value | Tauri, React, the device, which screen asked |
+| Measuring service (`psm-core`, application service) | MC-MT2: the run, its item, measuring order, current step, review pause, quick second press, retake, done; the **only** place a reading becomes a value | Tauri, React, the device, which screen asked |
 | Tauri commands/events (`psm-desktop`) and the phone API (embedded server, 10J) | thin calls into the measuring service; events for status, readings accepted/ignored, run state | any rule |
 | UI (`apps/desktop/src/features/…`, the phone entry) | the tape button, the measuring panel (desktop), the measuring page (phone), status display, typed entry | any rule |
 
@@ -76,26 +75,25 @@ registry at planning.
    pause has no visible timer: the reading **types itself into the field and onto the drawing's line** digit by digit
    (owner design comments 2026-12-11), with no explanation line under it ("no need of this extra explanation") and the focus moves on when the pause ends. Retaking is mostly done by choosing the row again ("if
    the user wants to tap again to retake it can go back on the interface easily"); a second press inside the 0.5 s
-   still follows the dimension's rule (item 5).
-5. **A second press during the review pause** does what the dimension says (owner 2026-12-11, card MT3): **Retake**
-   (the default) replaces the value just taken and restarts the pause; **Next** fills the next step (or the next
-   entry of a list) with the new reading. "I could double tap round tables for depth and width, or extensions which
-   measure the same … but a double tap on a square table on width is certainly a retake." Set per dimension in
-   Settings › Dimensions (08D §5.1, amended at ratification), and a set may change it (card MT8): round tables
-   are their own set of the Tables template, so their Width can be Next while square tables keep Retake.
+   goes to the next empty step (item 5).
+5. **A second press during the review pause never waits for it:** the pause ends and the reading fills the **next
+   empty step** (or the next empty entry of a list), the step the run was about to move to; with no empty step left
+   it fills nothing. That is the owner's double tap ("I could double tap round tables for depth and width, or
+   extensions which measure the same"), with no setting: the per-dimension Retake | Next rule of card MT3 is dropped
+   (card MT9, owner 2026-12-11), because a retake is choosing the row (item 7).
 6. **Lists** (extensions, drawers, shelves, modules: 08D §19, `decimal_list`) are measured one entry per press
    ("Extension 1", "Extension 2"…), in the order the parts' line counts them (left to right, top to bottom; 08D
    §19 rule 4). The number of entries is the list dimension's **count field**, filled before measuring (card MT7): "the shooting
    template asks how many extensions, the user places two", so the Extensions step takes two readings and moves on.
 7. **The tape has one button that reaches the app: save.** The SDK reports only saved readings; the tape's other
    buttons (units, modes, menu) are not seen by the app, so the tape cannot send "next". Choosing a step and Done are on screen
-   on the Mac panel and the phone page; from the tape, the only way on is a reading (or a
-   second press on a Next dimension). Choosing a step in the list moves to it without changing anything; **Retake is
+   on the Mac panel and the phone page; from the tape, the only way on is a reading. Choosing a step in the list moves to it without changing anything; **Retake is
    choosing the step** (owner design comment 2026-12-11: "there is no need for retake button, the user moves to the
    measurement for re-taking"): the chosen step (or entry) is ready for one reading, which replaces its value. There is no Skip:
    choosing another step leaves this one as it is (owner: "if the user moves to the next dimension it already
-   skipped the current one"). A value can always be typed
-   into the panel instead of measured.
+   skipped the current one"). A value can always be typed instead of measured: on the Mac in the current
+   card's **Type** field, on the phone by tapping the current card's value, which opens the phone's number keypad
+   (card MT11).
 8. **Done** at the end of the list ends the measuring and moves on: on the phone to the next page of the item's
    sequence (Properties → Dimensions → the session's photos, owner 2026-12-11), on the Mac back to the session. Done is
    never blocked; it says how many dimensions are still empty. There is no Save, Confirm or Cancel: what was measured
@@ -112,13 +110,15 @@ registry at planning.
 - **Which fields the tape fills (card MT1):** the field each guide dimension points at — a decimal field
   (`measurements.*`, read as centimetres, 08D §19), a list of decimals (`measurements.extensions`), or a legacy
   Dimension field while a guide still uses one. Text fields are never tape targets.
-- **What each dimension gains** (amend 08D §5.1 at ratification; shown in Settings › Dimensions):
-  **second press** = Retake (default) | Next (card MT3); and, for a list dimension only, its **count field**: a
-  whole-number field of the item type (Extensions → Extensions Quantity; none by default) (card MT7).
+- **One order (card MT10, owner 2026-12-11: "for now only one order"):** there is no separate measuring order
+  like a template's shooting order; the Dimensions list's order in Settings › Dimensions is the order.
+- **What a list dimension gains** (08D §5.1, amended with this ratification; shown in Settings › Dimensions): its
+  **count field**, a whole-number field of the item type (Extensions → Extensions Quantity; none by default) (card
+  MT7). Nothing else per dimension (card MT9 dropped the second-press rule).
 - **Sets (card MT8, owner 2026-12-11: "the user creates a shooting template for dining tables that have shape of
   rectangular and one for circle, they both shoot differently and the interface demands and reacts differently").**
   The guide already follows the template's sets (08D §16 item 6; 10G §11 narrowest wins): a set may add or leave out a
-  dimension and now also **change its second press and its count field**, stored as differences like everything a
+  dimension and now also **change its count field**, stored as differences like everything a
   set changes. The run uses the guide of the set in use when it is armed (snapshot), so changing Shape during a run
   changes the next run, not this one. No per-run switch in the panel.
 - An item type with no guide has no measuring order: the tape button says "No dimensions set for <type>" and links
@@ -138,8 +138,7 @@ registry at planning.
   photographer measured it deliberately). No new value table, nothing held back. A list step writes the whole list in
   entry order after each entry; its count field is not written by the run (it was filled before measuring), except as
   the list-step rule below says.
-- **Each written reading is one undo step** (05A MC-30): ⌘Z on the Mac puts back the field's previous value. A second
-  press that replaces the value just taken (Retake rule) is a second undo step.
+- **Each written reading is one undo step** (05A MC-30): ⌘Z on the Mac puts back the field's previous value.
 - The safety against stray presses is the armed run and the current step (MC-MT2), not a confirmation: with no open
   measuring screen, or on another item, a press writes nothing (M-MT1).
 - Switching to another session (from the Mac or the phone, 10J LV-D26) or quitting ends the run; everything measured
@@ -156,7 +155,7 @@ registry at planning.
     guide in use. Editable at any time during the session; a change re-chooses the set as 10G §11 rule 4 says (shots
     not taken yet follow the new set). Written as typing on the Mac would be (provenance human, undoable).
   - **Measuring:** the guided list (current step large, the latest reading, the review pause; choosing a row
-    measures it again), typed entry, **Done** at the end of the list, and the three-dot menu (tape status, battery,
+    measures it again), typed entry (tap the current value: number keypad, card MT11), **Done** at the end of the list, and the three-dot menu (tape status, battery,
     Reconnect tape).
   Layout: the owner's phone design. The rest of the item form stays on the Mac.
 - There is **one run** per app process (MC-MT2). The Mac panel and the phone page are two views of it: an action on
@@ -185,11 +184,13 @@ canvas; the layout authority for this chapter). Design comments folded in D36–
   goes and never moves while the person scrolls it. A reading types in at 60 ms a digit in the card and on the
   drawing's line; 0.5 s after the press the next empty step becomes the card. Choosing a row makes it the card.
 - **Phone:** the Fill item properties page as above, the drawing on top and the list below it; the three-dot menu
-  opens a drawer from the bottom with the tape's status, battery and Reconnect tape; Done goes to the session's photos.
+  opens a drawer from the bottom with the tape's status, battery and Reconnect tape; tapping the current card's
+  value opens the number keypad to type it (card MT11, not drawn yet); Done goes to the session's photos.
 - **Mac:** a **popup** (about 1000 × 620) over the dimmed session, not the whole window; the drawing on the left and
   the list on the right; a close button (×) besides the back arrow and the three-dot menu (a small menu with the
   tape's status, battery and Reconnect tape); the current step's card has a **Type** field for a value in cm; Done
-  (and ×) go back to the session, and Done's note says how many steps are still empty.
+  (and ×) go back to the session, and Done's note says how many steps are still empty. The Mac design's line under
+  the card ("Taken. Press again…") is **not** built: neither screen shows an explanation line (owner 2026-12-11).
 - The canvas's "Demo · press tape" button stands in for the tape and is not part of the product. The phone design
   also offers a "one at a time" focus style (one step full screen) as a tweak; the build uses the list described
   above (the design's default).
@@ -256,21 +257,19 @@ received_at: monotonic instant + wall time, origin: live | stored }`.
 
 ### MC-MT2 — Measuring run acceptance
 One run at most per app process. State: `item_id` (fixed at arming), `order` (snapshot of the measuring order at
-arming, with each step's second-press rule), `step` (index) and `entry` (index within a list step), per step
+arming), `step` (index) and `entry` (index within a list step), per step
 `{value?, ready: bool}` (per entry for a list step; `value` is the field's current value), `armed_at`, `phase ∈
 {ready, reviewing(until, step, entry), at_done, closed}`.
 A reading is **accepted** only when all hold: a run exists and is not closed; `origin = live`; `received_at ≥ armed_at`
 (and ≥ the moment the current step became ready); and either (a) `phase = ready` and the current step (entry) is
-ready, or (b) `phase = reviewing` (the second-press rule below). Otherwise it is **ignored**, the UI is told why (no
+ready, or (b) `phase = reviewing` (a quick second press, below). Otherwise it is **ignored**, the UI is told why (no
 run · stored reading · tape memory loading · before arming · step already filled · at Done), and nothing changes.
 - Accepting in `ready` **writes** the step's (entry's) field (§Writing the values), clears its `ready`, enters
   `reviewing` for the review pause, then moves to the next step (entry) with no value, or to `at_done` (Done in focus)
   when none is left.
-- **Second press** (a reading accepted in `reviewing` of step s): if s's rule is **Retake**, the reading replaces s's
-  value (the same entry for a list) and the pause restarts; nothing else changes. If s's rule is **Next**, the pause
-  ends and the reading fills the next step (or the next entry of s, for a list) **only if it is empty**, then that
-  step's own pause and rule apply; when there is no empty next step (entry) it behaves as Retake. Shaper decision on
-  the edge; the rule itself is the owner's.
+- **Quick second press** (a reading accepted in `reviewing` of step s): the pause ends at once and the reading is
+  handled as in `ready` for the step (entry) the run would move to, the next one with no value; it never changes s.
+  With none left (`at_done` next) it fills nothing and the UI says so. Card MT9 (owner 2026-12-11).
 - **List step:** its number of entries is the count field's value at arming. A count field that is empty (or a
   list dimension with no count field) makes the step ask for the number first ("How many extensions?"); the answer
   is written to the count field, when there is one, at once. A count of 0 skips the step. Existing entries count
@@ -302,7 +301,7 @@ run · stored reading · tape memory loading · before arming · step already fi
 | ID | Contract | Observable outcome | Defect family guarded |
 |---|---|---|---|
 | **M-MT1** | MC-MT1, MC-MT2 | With no armed run, or for a run on another item, a reading changes no attribute value of any item; a stored reading, one arriving in the sync window, a repeat of a seen reading id, or one received before arming never fills a step. | a stray press or a memory sync silently editing an item |
-| **M-MT2** | MC-MT2 | A step (entry) that holds a value changes only after it is chosen again (Retake), or by a second press within its own review pause when its rule is Retake; a second press on a Next dimension fills only the next empty step (entry); a reading while Done is in focus fills nothing. | a quick second press overwriting the wrong dimension |
+| **M-MT2** | MC-MT2 | A step (entry) that holds a value changes only after it is chosen again (the retake); a second press within a review pause fills only the next empty step (entry), never the step just taken; a reading while Done is in focus fills nothing. | a quick second press overwriting the wrong dimension |
 | **M-MT3** | MC-MT2, MC-MT3, MC-30 | Each accepted reading writes exactly its step's mapped field, rounded up to whole centimetres (1 203.5 mm → 121, 1 200.0 mm → 120), lists in entry order with exactly the count's number of entries, provenance human, one undo step per reading; an ignored reading writes nothing; nothing reaches the shop outside a confirmed publish. | wrong field, wrong rounding, ghost writes |
 | **M-MT4** | MC-MT1, MC-MT2 | A disconnect, sleep, reconnect or adapter restart during a run leaves its item, step and values unchanged; reconnect attempts are bounded; typed entry works with no tape. | losing work when the tape sleeps; reconnect storms |
 | **M-MT5** | MC-MT1 (hardware acceptance, operational) | On the work Mac with the real T1M: 100 presses give exactly 100 readings, each equal to the tape's display; a sync burst after power-on fills nothing; sleep/wake, out-of-range and power-cycle reconnect; MTU and live-without-sync observed; results recorded, not assumed. | a protocol reading that passes every fake-based test |
@@ -310,40 +309,29 @@ run · stored reading · tape memory loading · before arming · step already fi
 
 ## Scope
 **Ships with this chapter:** tape port and service, fake tape, measuring through the Dimension guide with the
-second-press rule and list steps, the run writing each reading through the attribute write path, Done, the tape button and
+quick second press and list steps, the run writing each reading through the attribute write path, Done, the tape button and
 desktop measuring panel, the phone's Fill item properties page (set properties and measuring), tape status and battery and a Health entry, Settings › Tape
-(pick/forget the tape) and the two dimension settings in Settings › Dimensions (settings kit,
+(pick/forget the tape) and the list dimension's count field in Settings › Dimensions (settings kit,
 08E), the REEKON T1M BLE adapter, hardware acceptance (M-MT5).
 **Only if cheap:** the live blade value in the panel.
 **Non-goals:** keyboard mode; inferring which dimension was measured; other REEKON tools (T1, T1R) and other brands
 (the boundary is kept for them); the T1R's laser, level, area and volume items; REEKON's groups and labels;
 the rest of the item form on the phone; replacing or redesigning the product form; cloud processing or the vendor's apps in the loop; writing to Shopify
-outside a confirmed publish; Save/Confirm/Cancel and Skip (owner design comments 2026-12-11); a per-run switch of the second-press
-rule (sets do it).
+outside a confirmed publish; Save/Confirm/Cancel and Skip (owner design comments 2026-12-11); a second-press rule per dimension or per
+run (card MT9).
 
-## ⚠ OWNER DECISIONS REQUIRED (3) — then ratification
-
-- **MT9 — Keep the per-dimension second-press rule?** With the 0.5 s move-on and "choosing the row is the retake", the
-  rule (Retake | Next, card MT3) only decides what a second press **within 0.5 s** does. Options: (a) **drop it**: a
-  quick second press always fills the next empty step with the same reading (round tables, equal extensions), and
-  retaking is choosing the row; one setting less in Settings › Dimensions and nothing for sets to change; (b) keep it
-  as card MT3 says. Recommended: (a).
-- **MT10 — Measuring order.** (a) the Dimension guide's order of the item type (Settings › Dimensions), as card MT1
-  settled: one order to keep; (b) a separate measuring order, like a template's shooting order. Recommended: (a).
-- **MT11 — Typing a value on the phone.** The Mac design has a **Type** field on the current step's card; the phone
-  design has none, so a missing tape (away, battery) leaves the phone unable to fill a step. Options: (a) tapping the
-  current card's value opens the phone's number keypad (no extra field); (b) the phone only measures, typing stays
-  on the Mac. Recommended: (a).
-
+## Owner decisions (none open)
 
 Answered 2026-12-11: **MT1** the guide's fields (decimal cm, lists, legacy Dimension) · **MT2** whole cm, always up ·
-**MT3** second press per dimension: Retake or Next · **MT4** no keyboard mode, SDK in hand · **MT5** REEKON allows
+**MT3** second press per dimension: Retake or Next (superseded by MT9) · **MT4** no keyboard mode, SDK in hand · **MT5** REEKON allows
 publishing the adapter · **MT6** the phone measures in this build, beside the set properties · **MT7** a list's
 entries = its count field, filled before measuring (the template's set question) · **MT8** round and square tables
-are sets of one template; a set changes the second-press rule like any other difference.
+are sets of one template; a set changes the guide's dimensions and count fields like any other difference · **MT9** no
+second-press rule: a quick second press fills the next empty step · **MT10** one order, the Dimensions list's ·
+**MT11** the phone types a value by tapping the current value (number keypad); and no explanation line on either
+screen.
 
-Shaper decisions open to the owner: typed values are not rounded up; no-count list asks "How many?" first; a
-second press on a Next dimension with no empty next step acts as Retake; relative/center readings accepted and
+Shaper decisions open to the owner: typed values are not rounded up; no-count list asks "How many?" first; relative/center readings accepted and
 labelled, negative refused.
 
 Design comments folded in (owner, 2026-12-11, on the design canvas; the full design in §The design, D37): no Properties/Measure switch (a sequence:

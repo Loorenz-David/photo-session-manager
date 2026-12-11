@@ -688,6 +688,14 @@ phone; the list has no blank space and scrolls straight to Done. Open before rat
 per-dimension second-press rule?), **MT10** (measuring order = the guide's order?), **MT11** (typing a value on the
 phone).
 
+D38. **2026-12-11 — Owner, cards MT9–MT11; 10I RATIFIED.** **MT9** yes: the per-dimension second-press rule (MT3's
+Retake | Next) is dropped; a second press within the 0.5 s review pause fills the next empty step (entry), never the
+step just taken; a retake is choosing the row. **MT10** "for now only one order": the Dimensions list's order in
+Settings › Dimensions is the measuring order. **MT11**: on the phone, tapping the current value opens the number
+keypad to type it. Neither screen shows an explanation line under the value (the Mac design's line is not built).
+08D §5.1 amended: the list's order is the measuring order, and a list dimension has a count field (cards MT7, MT8).
+Owner ratified 10I the same day; next the mechanism inventory.
+
 E1. **2026-12-06 — Shaper: chapter 08D Dimension illustrator drafted (COLLABORATING).** From the owner's description
 and the proposal the owner accepted. One Dimension guide per item type becomes the single home of "which dimensions,
 where" for the illustrator and the tape (10I's measuring order = the guide's order); code draws every line and
