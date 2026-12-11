@@ -75,10 +75,12 @@ registry at planning.
    §19 rule 4). The number of entries is the list dimension's **count field**, filled before measuring (card MT7): "the shooting
    template asks how many extensions, the user places two", so the Extensions step takes two readings and moves on.
 7. **The tape has one button that reaches the app: save.** The SDK reports only saved readings; the tape's other
-   buttons (units, modes, menu) are not seen by the app, so the tape cannot send "next". Next, Back, Retake, Skip and
-   Done are on-screen buttons on the Mac panel and the phone page; from the tape, the only way on is a reading (or a
-   second press on a Next dimension). Back / Next move between steps without changing anything. **Retake** on a step (or one entry) makes it ready for
-   one reading, replacing its draft or its stored value. Optional steps can be skipped. A value can always be typed
+   buttons (units, modes, menu) are not seen by the app, so the tape cannot send "next". Choosing a step, Skip and Save are
+   on screen on the Mac panel and the phone page; from the tape, the only way on is a reading (or a
+   second press on a Next dimension). Choosing a step in the list moves to it without changing anything; **Retake is
+   choosing the step** (owner design comment 2026-12-11: "there is no need for retake button, the user moves to the
+   measurement for re-taking"): the chosen step (or entry) is ready for one reading, which replaces its draft or its
+   stored value. Optional steps can be skipped. A value can always be typed
    into the panel instead of measured.
 8. **Confirm** shows what will be saved (old → new per field) and writes it. **Cancel**, closing the panel,
    switching to another session, or quitting writes nothing; the item keeps its values.
@@ -138,8 +140,8 @@ registry at planning.
     same list the phone's start step shows, 10J LV-D26 item 4), plus the count field of each list dimension of the
     guide in use. Editable at any time during the session; a change re-chooses the set as 10G §11 rule 4 says (shots
     not taken yet follow the new set). Written as typing on the Mac would be (provenance human, undoable).
-  - **Measuring:** current step large, the latest reading, the review pause, Back / Next / Retake / Skip / Done, typed
-    entry, Confirm / Cancel, and the tape's status and battery.
+  - **Measuring:** the guided list (current step large, the latest reading, the review pause; choosing a row
+    measures it again), Skip, typed entry, Save, and the tape's status and battery.
   Layout: the owner's phone design. The rest of the item form stays on the Mac.
 - There is **one run** per app process (MC-MT2). The Mac panel and the phone page are two views of it: an action on
   either has the same effect, and both show the same step and drafts at once (book 11 instant standard, D31; no
@@ -230,7 +232,8 @@ run · stored reading · tape memory loading · before arming · step already fi
   is written to the count field, when there is one, on Confirm. A count of 0 skips the step. Existing entries count
   as stored; more stored entries than the count are shown and kept until the photographer removes them (never
   dropped silently). Shaper decisions.
-- Retake sets `ready` on the chosen step (entry) and phase `ready`. Back/Next change only `step`/`entry`.
+- Choosing a step (entry) sets `step`/`entry` to it, `ready` on it and phase `ready` (this is Retake; no separate
+  button). Skip changes only `step`/`entry`.
 - Readings are never queued for a later step. Commands from the Mac and the phone go through the same service and are
   applied in arrival order.
 
@@ -255,11 +258,11 @@ run · stored reading · tape memory loading · before arming · step already fi
 | ID | Contract | Observable outcome | Defect family guarded |
 |---|---|---|---|
 | **M-MT1** | MC-MT1, MC-MT2 | With no armed run, or for a run on another item, a reading changes no attribute value of any item; a stored reading, one arriving in the sync window, a repeat of a seen reading id, or one received before arming never fills a step. | a stray press or a memory sync silently editing an item |
-| **M-MT2** | MC-MT2 | A step (entry) that holds a draft or a stored value changes only after Retake on it, or by a second press within its own review pause when its rule is Retake; a second press on a Next dimension fills only the next empty step (entry); a reading during the summary fills nothing. | a quick second press overwriting the wrong dimension |
+| **M-MT2** | MC-MT2 | A step (entry) that holds a draft or a stored value changes only after it is chosen again (Retake), or by a second press within its own review pause when its rule is Retake; a second press on a Next dimension fills only the next empty step (entry); a reading during the summary fills nothing. | a quick second press overwriting the wrong dimension |
 | **M-MT3** | MC-MT2, MC-MT3, MC-30 | Confirm writes exactly the changed steps to their mapped fields, each tape reading rounded up to whole centimetres (1 203.5 mm → 121, 1 200.0 mm → 120), lists in entry order with exactly the count's number of entries, provenance human, as one undo step; Cancel, close, session switch or quit write nothing; nothing reaches the shop outside a confirmed publish. | wrong field, wrong rounding, partial or ghost writes |
 | **M-MT4** | MC-MT1, MC-MT2 | A disconnect, sleep, reconnect or adapter restart during a run leaves its item, step and drafts unchanged; reconnect attempts are bounded; typed entry works with no tape. | losing work when the tape sleeps; reconnect storms |
 | **M-MT5** | MC-MT1 (hardware acceptance, operational) | On the work Mac with the real T1M: 100 presses give exactly 100 readings, each equal to the tape's display; a sync burst after power-on fills nothing; sleep/wake, out-of-range and power-cycle reconnect; MTU and live-without-sync observed; results recorded, not assumed. | a protocol reading that passes every fake-based test |
-| **M-MT6** | MC-MT2 | An action from the phone (Retake, Next, Skip, typed value, Confirm, Cancel) has the same effect as on the Mac; the Mac and the phone never show different steps or drafts of the run. | two screens disagreeing about what will be saved |
+| **M-MT6** | MC-MT2 | An action from the phone (choosing a step, Skip, typed value, Save, leaving) has the same effect as on the Mac; the Mac and the phone never show different steps or drafts of the run. | two screens disagreeing about what will be saved |
 
 ## Scope
 **Ships with this chapter:** tape port and service, fake tape, measuring through the Dimension guide with the
