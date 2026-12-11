@@ -674,7 +674,8 @@ Cancel and in-memory drafts are dropped (the armed run and current step stay the
 user moves to the next dimension it already skipped the current one". Done at the end of the list moves on (phone: the
 session's photos; Mac: back to the session), never blocked. Tape status and battery leave the header for a three-dot
 menu (drawer on the phone) with Reconnect tape, the home for later options. The review pause has no visible timer: the reading types
-itself in over a fixed 1 s (no longer a setting), then the next empty dimension opens; the drawing sits in a square
+itself in quickly (about 60 ms a digit) and the next empty dimension opens a fixed 0.8 s after the press (no longer a
+setting); the drawing sits in a square
 frame (1:1 illustrations).
 
 E1. **2026-12-06 — Shaper: chapter 08D Dimension illustrator drafted (COLLABORATING).** From the owner's description
