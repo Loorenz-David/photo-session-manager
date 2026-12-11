@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR42 — Confirming the publish approves the drawings (changelog E25, book `08D` §25 rules 1–5)
 
-**Tracker:** IMPLEMENTED (2026-12-11, codex (run finished on Claude Opus after Codex ran out): 2 units, 34 rows; CR42 + ID4 + IC2 + CR32 + ID2 targeted 88 passed; closing gate green: workspace tests 0 failed, suite 2,328 passed + `p01_storage_identity` (a pinned column list, fixed) re-run 20 passed, clippy, fmt, typecheck, `npm test` 2,113 passed.)
+**Tracker:** APPROVED (2026-12-11, opus: review r1 APPROVED_WITH_NOTES; perimeter `b6b96d82^..43a7a9d9` = the handoff's declared paths (41 files), no code change after the closing checkpoint; Review-mode commands green (core `mechanisms::illustrations` 1, testkit `cr42_` + `id4_publish::` 26, vitest publish + `cr42_card` 34); all 34 rows have a boundary test that fails on a wrong outcome; Review-mode reading checks hold (approval only inside `confirm`'s transaction, frozen = `kept`, no `approved=1` without `approved_by`, `put_illustration` does not name it, partition reads no setting, no re-derived ID4 test deleted, no provider call from `confirm`); implementer's full-suite stamp stands; H1–H8 hold; 3 notes in `backlog_corrections/CR42_publish_approves_drawings.md`.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/CR41_lines_reach_drawings.md`: APPROVED on branch `feature/settings-kit`.)
@@ -326,3 +326,48 @@ behaviour change): `illustrator/id2_guide.rs` `id2_c1a` and `p01_storage_identit
 left out, which is now false; the `id4_c12c` prefix is kept); `id4_c9b`'s panic text says Side. (3) `id4_publish.rs`
 fixtures made `pub(super)` so the new file reuses them; the new file's `by` is `pub(super)` for the re-derived tests.
 **Observations.** This run the three Vision tests and `cr18_smooth_updates` passed (no known failure appeared).
+
+### 2026-12-11 — review r1 (opus): APPROVED_WITH_NOTES
+**Gate.** Tracker `IMPLEMENTED`; checkpoints `b6b96d82` (U1), `43740692` (U2), `43a7a9d9` (closing) exist on
+`feature/settings-kit`; `git diff 43a7a9d9 HEAD` touches pipeline files only (handoff, prompt, state).
+**Perimeter.** `git diff --stat b6b96d82^ 43a7a9d9` = 41 paths, exactly the handoff's list (U1, U2, closing). Beyond the
+plan's Files: 12 workspace vitest fixtures (`approved_by_publish: false`, forced by the new DTO field) and the two
+pinned schema lists (`id2_c1a`, `p01 c1a`); declared as deviations, no behaviour; note 2.
+**Checks (Review mode, once).** `cargo test -p psm-core --lib mechanisms::illustrations` 1 passed;
+`cargo test -p psm-testkit --test suite -- illustrator::cr42_ illustrator::id4_publish::` 26 passed;
+`npx vitest run src/features/publish src/features/workspace/__tests__/cr42_card.test.tsx` 8 files, 34 passed. The
+implementer's full-suite stamp (closing gate) stands; the tree is unchanged since.
+**Verified correct.**
+- PA1: `sendable(state, has_webp)` / `not_ready` match PA1 exactly; C1's test enumerates the 7 stored states and waiting × WebP (16 cases)
+  against the row table. `drawing_partition` reads only the drawings key and the rows; `needs_approval` is gone from
+  the port and the wiring.
+- PA2: approved_now = sendable ∧ ¬approved, flagged_now ⊆ it with `needs_check`, not_ready from `not_ready`; all 0
+  without a key (C2(d)).
+- PA3: partition read before the transaction; `illustrations_approve_for_publish` called per item inside
+  `store.transaction`, after every refusal check of that item; its per-entry rule = PA3 (b) (gone / other WebP / other
+  state → dropped; approved → kept unchanged; else UPDATE `approved=1, approved_by='publish', changed_at=at`);
+  `frozen_illustrations = approved.kept`. `NeedsReview` returns before the transaction; `SuggestionsChanged` and
+  "preview changed" return inside it (rolled back, C4(c) proves rollback at the store). `approvals` is cleared at the
+  top of the closure.
+- PA4: event + log line after the commit, only for sessions with `approved_now` non-empty; the UPDATE records no
+  session change (no `change_seq` / `session_changes` write).
+- PA5: upload/update unchanged (`frozen_drawings` reads `frozen_illustrations` only); C5(a) asserts one `publish_items`
+  row and Side `publish` after the kill and resume.
+- PA6: ensure-step column with `has_column` guard; `set_approved(true)` writes `hand` in the same research transaction;
+  `put_illustration`'s upsert does not name `approved_by`; the only `approved=1` writers are `set_approved` (→ `hand`)
+  and the store method (→ `publish`); card `approved_by_publish = approved ∧ approved_by='publish'`.
+- PA7: `drawingsLine` and the Check condition match §6 v27 word for word; the bridge's `illustrations_changed` also
+  calls `previewsChanged(s)` (the `research_changed` path); header table row amended.
+- Rows → tests: every row C1–C9 has a test at its boundary asserting the exact outcome; none couples to internals.
+  Re-derived ID4 tests: none deleted; `id4_c8a`, `id4_c9b`, `id4_c12c` now send Side (needs check) only through the
+  confirmation's approval, asserted by `by(p,1)` = (true, `publish`) or the frozen list; `id4_c7a` keeps the hand
+  approval of Front distinct (approved_now 1).
+- No provider call from `confirm` (store + events only); C6(e) confirms the count.
+- H1 (approval only at the recorded confirmation), H4 (resume), H7 (`illustrations` is a core-neutral table; the shop
+  stays in the adapter), H8 (commands map fields only); H2, H3, H5, H6 untouched. Guide 02/03/04 updated (§7A).
+**Assumptions.** (1)–(4) are test-fixture choices; none contradicts book `08D` §25 or PA; reported to the owner in
+plain words.
+**Findings.** None blocking (B1–B4).
+**Notes** (`backlog_corrections/CR42_publish_approves_drawings.md`): (1) `approved_by` read/written by inline SQL in
+`actions.rs` rather than through `research::store`; (2) plan perimeter did not list the forced fixture/schema-list
+edits (planning lesson); (3) `drawing_partition`'s duplicated `has_webp` / `webp_sha` match (cosmetic).
