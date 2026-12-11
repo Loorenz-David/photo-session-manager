@@ -22,7 +22,7 @@ backfill of completions for items published before this track; any time computed
 task or step states in the UI; the measuring tape and shooting templates (untouched). From the "only if cheap" column:
 the **Health row** for held completions ships (one `HealthService::set`, MG7); the **item status line** in the session
 header and the **category → item type mapping table** do not (recorded in §6 D9; the owner can ask for them later).
-The phone's item search does not gain "In Manager" (inventory handoff: not given by the book).
+The phone's item search **does** gain "In Manager" (owner 2026-12-11, 09D §5, E35): MG6·U4 (routes, the shared pick in `start`) and MG8·U3 (the phone's group). No category mapping table: Manager's categories are the shop's product types (09D §5).
 
 ## 2. Sources of truth
 | Content | Where |
@@ -525,3 +525,26 @@ has a row for it).
 ## 10. Log
 - v1 2026-12-11 — planned from 09D (RATIFIED, inventory E32–E33). Nine milestones; launcher moved into MG1; tracker and
   wake split; loopback http (AD.1) proposed as a fold-back to 09D §4.
+
+## 11. The phone's Manager search (owner 2026-12-11, 09D §5, E35) — MG6·U4, MG8·U3
+Names (exact; new):
+- `GET /api/phone/v1/items/search/manager?q=` → `{ state: "hits"|"waking"|"unavailable"|"off", items: PhoneSupplierHit[],
+  truncated, phase }`; `PhoneSupplierHit = { kind: "manager", supplier_id, sku, barcode, category, upholstery: {name, code}|null,
+  proposed_type, folded: null | {kind: "item", item_id} | {kind: "shop", external_id} }`. It calls the same
+  `WorkService` search as `items_search_supplier` (header `user`, joins a wake) and the same `fold` against the phone's
+  own Mac and shop answers for that query (`session_actions::search_items` / `search_shop`); never a URL.
+- `GET /api/phone/v1/items/search/manager/image?q=&supplier_id=&which=preview|swatch` → `{ data_url: string|null }`
+  (`items_supplier_image`'s bytes, from memory).
+- `StartFrom::Supplier { supplier_id, folded, sku, title, item_type, barcode }` (serde `kind: "supplier"`) in
+  `session_actions::start`: runs the MG6·U2 pick (`item_pick_supplier`'s service) and then `start`'s usual session
+  step; a pick refusal answers as `start` refuses today (05B texts, `sku_collision` / `sku_in_shop`).
+- Phone `api.ts`: `searchManager(token, q, signal)`, `managerImage(token, q, supplier_id, which)`; `StartFrom` gains
+  `{ kind: 'supplier', … }`; `ItemHit`-like rows rendered by `apps/desktop/src/phone/components/ManagerGroup.tsx` (new)
+  inside `SessionsScreen.tsx`'s start list.
+- Waking on the phone: the route answers `waking` with `phase`; the phone asks the same route again every 3 s while the
+  box still holds that text and the answer is `waking` (a call to this Mac only: a waiting search joins the one wake
+  flow and sends nothing to Manager, MC-MG15); a phone search counts as "still waiting" (MC-MG15 §2) while it was
+  asked within the last 10 s.
+- Texts: as §4.9's Mac group (`In Manager`, `More in Manager: type more`, `Nothing in Manager`, `Manager unavailable`,
+  `Starting Manager…`, `· in Manager`).
+

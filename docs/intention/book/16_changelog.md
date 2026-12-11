@@ -891,3 +891,8 @@ puts the mark on the completion itself, because Manager refuses a separate mark 
 E34. **2026-12-11 — 09D planned; two fold-backs** (09D §4, MC-MG15 §2, §15 entry 8). Nine milestones MG1…MG9
 (`master_plan_manager.md`, `phases_manager.txt`). The server address accepts http only to this Mac's own address, for
 the local Manager; a `set` naming nothing never joins a wake. Neither changes what the owner ratified.
+
+E35. **2026-12-11 — Owner: Manager search on the phone; categories are product types** (09D §5, §11, §15 entry 9).
+"The phone should be capable of searching in manager results just like the pc": the phone's New session search gets
+the "In Manager" group and the same pick. Manager's categories are the shop's product types ("the same system"): the
+type is proposed by name, no mapping table. Added to the plan as MG6·U4 (backend) and MG8·U3 (phone screen).

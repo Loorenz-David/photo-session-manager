@@ -18,7 +18,7 @@ the Tracker line of the plan named there.)
 The photographer finds a piece in Manager while creating a session and picks it; a wrong time is corrected from the
 session's ⋯ menu; the owner sees completions that wait on Settings → Manager and in Health. Everything uses MG6's and
 MG7's commands and the kit's parts and tokens (card 7).
-**Not here:** any backend change (a missing DTO field is an Assumption and a declared addition); the phone's search.
+**Not here:** any backend change (a missing DTO field is an Assumption and a declared addition). **Also here (owner 2026-12-11):** the phone's "In Manager" group (Unit 3, master plan §11).
 
 ## How to work this plan (flow.md §10, master_plan_manager.md §3)
 One runner phase of 2 units, **in order**. After each unit, run its **Unit test commands**, then make a
@@ -128,6 +128,37 @@ DeleteSession.tsx` (`SessionActionsMenu`), `apps/desktop/src/features/manager/{M
 `cd apps/desktop && npx vitest run src/features/manager src/features/sessions src/features/health src/lib/query` ·
 `npm run typecheck`
 
+## Unit 3 — The phone's "In Manager" group (owner 2026-12-11; 09D §5, E35; master plan §11)
+
+**Unit id:** `MG8·U3` · **Rows:** MG8·C10–C13 · **Changes app files:** yes
+
+### Goal
+`apps/desktop/src/phone/components/ManagerGroup.tsx` (new) in `SessionsScreen.tsx`'s start list, beside the Mac and
+shop groups, in the phone's own look (`phone.css` tokens): the same rows and texts as the Mac group, `· in Manager` on
+the folded Mac/shop rows, images from `managerImage` as data, tap → `startSession` with `{kind: 'supplier', …}` (an
+unfolded hit first opens the phone's New item sheet prefilled, as `NewItemSheet` does for a new item).
+
+### Files
+New: `apps/desktop/src/phone/components/ManagerGroup.tsx`, `apps/desktop/src/phone/__tests__/mg8_phone_manager.test.tsx`.
+Edited: `apps/desktop/src/phone/{api.ts, components/SessionsScreen.tsx, components/NewItemSheet.tsx (prefill), phone.css}`.
+
+### Criteria (4 criteria, 10 rows)
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| MG8·C10(a) | from three characters, at the shop's pace | type `PS`, then `PSM` (fake timers past the shop search delay) | no `searchManager` for `PS`; one for `PSM`; a stale answer for an older text is dropped | 09D §5 |
+| MG8·C10(b) | the rows | answer `PSMT-01` (Armchair, upholstery, folded onto the Mac row) and `PSMT-03` (no category) | heading `In Manager`; only `PSMT-03` in the group; the Mac row reads `… · in Manager` | 09D §5, MC-MG14 §2 |
+| MG8·C10(c) | more, nothing, unavailable, off | `truncated`; `items: []`; `state: 'unavailable'`; `state: 'off'` | `More in Manager: type more`; `Nothing in Manager`; `Manager unavailable`; no group | 09D §5, M-MG5 |
+| MG8·C11(a) | waking | `state: 'waking'`, then hits on a re-ask | `Starting Manager…`; re-asked every 3 s while the box holds the text; no re-ask after the text changes | master plan §11, MC-MG15 |
+| MG8·C11(b) | images as data | the rendered group | every `<img>` `src` starts `data:`; a `null` image → a neutral placeholder | MC-MG14 §4 |
+| MG8·C12(a) | tap an unfolded hit | tap `PSMT-03` (`proposed_type` `Chair`) | the New item sheet opens prefilled (SKU `PSMT-03`, barcode `PSMA-03`, type `Chair`); confirming calls `startSession` with `{kind: 'supplier', supplier_id: 'itm_3', folded: null, sku: 'PSMT-03', title, item_type: 'Chair', barcode: 'PSMA-03'}` | card 5 |
+| MG8·C12(b) | a hit without SKU | `{sku: null, articleNumber: 'PSMA-05'}` | SKU prefilled from the phone's `newItem` answer (next SKU); barcode `PSMA-05` | 09D §5 |
+| MG8·C12(c) | tap a folded row | tap the Mac row `PSMT-01 · in Manager` | `startSession` with `{kind: 'supplier', folded: {kind: 'item', item_id}}`; the session opens as a Mac-row tap does | MC-MG14 §3 |
+| MG8·C13(a) | refusals | `startSession` rejects `sku_in_shop` | the phone's existing refusal text for that code; nothing opens | 05B |
+| MG8·C13(b) | the phone's look | the group | uses `phone.css` classes and tokens only; no inline colour | card 7 |
+
+### Unit test commands
+`cd apps/desktop && npx vitest run src/phone` · `npm run typecheck`
+
 ## Closing gate (once, after the last unit; master_plan_manager.md §8)
 `cd apps/desktop && npm run build` · `npm run typecheck` · `npm test` (one after the other, never in the background,
 never piped into `head`).
@@ -153,7 +184,9 @@ With the local Manager up and the dev app configured as in MG2:
 4. After tracking time on `PSMT-01` (MG3's steps), open its session's ⋯ menu: **Time on this item was wrong…** →
    **Mark time as wrong**: **Manager will use the typical time**. `tools/manager_local/run.sh read PSMT-01` shows the
    step marked. Do the same on `PSMT-05` after tracking nothing: the menu item is not there (no recorded time known).
-5. Replace the key with `wrong` and publish something: Settings → Manager shows **Completions waiting**; Health shows
+5. On the paired phone: start a session, type `PSM`: the same **In Manager** group; tap `PSMT-04`, confirm, and the
+   session opens on the phone and the Mac.
+6. Replace the key with `wrong` and publish something: Settings → Manager shows **Completions waiting**; Health shows
    **Manager completions**. Paste the right key back and save: the list empties.
 
 ## Review log

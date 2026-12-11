@@ -18,7 +18,7 @@ Everything the New session search and the correction need from the backend: the 
 `WorkService` (MC-MG14 §4, wake joiner), the fold (MC-MG14 §2) as a pure function exposed to the window, picking a hit
 (MC-MG14 §3), images as data URLs from memory (never disk, never a remote address in the webview), and the correction
 (09D §8, MC-MG13 §4) with its wake join. Only the item reference crosses from the supplier into the tracker (MC-MG6).
-**Not here:** the screens (MG8); the shop's search (unchanged, D8).
+**Not here:** the screens (MG8); the shop's search (unchanged, D8). **Also here (owner 2026-12-11):** the phone's routes and the shared pick in `start` (Unit 4, master plan §11).
 
 ## How to work this plan (flow.md §10, master_plan_manager.md §3)
 One runner phase of 3 units, **in order**. After each unit, run its **Unit test commands**, then make a
@@ -186,6 +186,40 @@ bindings, `readGuard.ts`, guide files below.
 `cargo test -p psm-testkit --test suite -- manager::mg6_correction::` · `cargo test -p psm-desktop --lib` ·
 `cd apps/desktop && npm run build && cd ../.. && cargo test -p psm-desktop export_bindings` ·
 `cd apps/desktop && npx vitest run src/lib/query` · `npm run typecheck`
+
+## Unit 4 — The phone's Manager search (owner 2026-12-11; 09D §5, E35; master plan §11)
+
+**Unit id:** `MG6·U4` · **Rows:** MG6·C15–C19 · **Changes app files:** yes
+
+### Goal
+The phone gets what the Mac's New session dialog gets: `GET /api/phone/v1/items/search/manager`, the image route, and
+`StartFrom::Supplier` in `session_actions::start` running the same pick as `item_pick_supplier`. No second search or
+pick path: both sides call the Unit 1–2 services.
+
+### Files
+New: `crates/testkit/tests/suite/manager/mg6_phone.rs`. Edited: `crates/integrations/src/phone/routes.rs` (two routes),
+`crates/integrations/src/session_actions.rs` (`StartFrom::Supplier`), `crates/integrations/src/phone/wire.rs` if the
+hit shape lives there.
+
+### Criteria (5 criteria, 13 rows)
+| Row | Boundary | Input | Exact outcome | Trace |
+|---|---|---|---|---|
+| MG6·C15(a) | same search as the Mac | paired phone token; fake Manager answers `PSMT` with `PSMT-01`, `PSMT-03`; Mac has item `PSMT-01` without a session | `GET /api/phone/v1/items/search/manager?q=PSMT` → `state: "hits"`; `items` = both hits in Manager's order, `PSMT-01` with `folded: {kind: "item", item_id}`, `PSMT-03` with `folded: null`; exactly one Manager search call, header `X-Beyo-Activity: user` | 09D §5, MC-MG14 §2 |
+| MG6·C15(b) | under 3 characters, off | `q=PS`; tracking off (no key) | `PS` → `state: "hits"`, `items: []`, no Manager call; no key → `state: "off"`, no call | 09D §5, M-MG5 |
+| MG6·C15(c) | no URL ever | any hit with preview and swatch | the JSON contains no `http` string anywhere | MC-MG14 §4 |
+| MG6·C16(a) | image as data | `GET …/items/search/manager/image?q=PSMT&supplier_id=itm_1&which=preview` after C15(a) | `{data_url: "data:image/jpeg;base64,…"}` of the fake's bytes; nothing written to disk (C10(b)'s check) | MC-MG14 §4 |
+| MG6·C16(b) | a query no longer kept | the same with `q=OTHER` | `{data_url: null}`, no call | MC-MG14 §4 |
+| MG6·C17(a) | start from an unfolded hit | `POST /api/phone/v1/sessions/start {from: {kind: "supplier", supplier_id: "itm_3", folded: null, sku: "PSMT-03", title: "", item_type: "Chair", barcode: "PSMA-03"}, open_when_no_fields: true}` | a local item `PSMT-03`, barcode `PSMA-03`, type `Chair`, `manager` link `itm_3`; its session created; answer as `start` answers today (opened per its set fields) | card 5, MC-MG14 §3 |
+| MG6·C17(b) | start from a folded Mac row | `folded: {kind: "item", item_id: <PSMT-01>}` | the same item id gains the link and barcode (C7(a)); its session started | MC-MG14 §3 |
+| MG6·C17(c) | start from a folded shop row | `folded: {kind: "shop", external_id}` | adopted as `StartFrom::Shop` does, then linked | MC-MG14 §3 |
+| MG6·C18(a) | refusals as today | the SKU taken on this Mac; taken in the shop | 409 `sku_collision` / `sku_in_shop` as `StartFrom::New`; nothing created, no link | 05B |
+| MG6·C18(b) | one pick for both sides | the same input through `item_pick_supplier` and through the phone | identical item rows and links (field by field) | MC-MG14 §3 |
+| MG6·C19(a) | waking | the Manager search answers 503; wake `STARTING` | the route answers `{state: "waking", phase}` without waiting; one wake flow; after `READY` a new ask returns hits | MC-MG15 |
+| MG6·C19(b) | a phone search keeps waiting only while asked | waking; the phone asks at t=0 and stops | the search leaves the flow 10 s after the last ask (no other joiner → the flow stops) | MC-MG15 §2, master plan §11 |
+| MG6·C19(c) | the phone's start counts as photographer action | C17(a) with tracking on | the session's open sends one `set` with `takeOver: true` (MG3's rule for phone opens) | MC-MG11, 10J |
+
+### Unit test commands
+`cargo test -p psm-testkit --test suite -- manager::mg6_phone::` · `cargo test -p psm-integrations --lib phone`
 
 ## Closing gate (once, after the last unit; master_plan_manager.md §8)
 One command after the other, never in the background, never piped into `head`: `cd apps/desktop && npm run build` ·

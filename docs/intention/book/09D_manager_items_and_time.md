@@ -101,6 +101,12 @@ page with the reason.
   The preview photo is **never** stored, cached on disk or published (contract §5.1); upholstery is shown only.
 - Manager unreachable or not configured: the group is absent (a small "Manager unavailable" note when configured);
   shop and Mac results are unaffected.
+- **On the phone too** (owner 2026-12-11: "the phone should be capable of searching in manager results just like the
+  pc"). The phone's New session search (10J, CR24 SX8) shows the same **"In Manager"** group: the same search, fold,
+  order, texts, images as data (never a remote address), "type more", unavailable and waking states; picking a hit
+  starts its session exactly as the Mac's pick does (one shared action), then the phone's usual set-fields step.
+- **Item types** (owner 2026-12-11): Manager's categories are the shop's product types ("the same system"), so the
+  proposed type is the shop type whose name equals the category (trimmed, ignoring case); no mapping table is needed.
 - A piece found through the shop or the Mac works with the work tracker too: its item reference is `sku` +
   `barcode`; Manager matches by them (contract §4.1, scenario 11).
 
@@ -515,7 +521,7 @@ appears in `settings.json`, an event, the window, an error text or a log. Every 
 | Must ship | Only if cheap | Deferred / non-goals |
 |---|---|---|
 | Settings → Manager (address, key, test, photographers, reason, on/off) | Item status before opening (contract §5.4): a line in the session header "Photography step waiting / will be added / no task" | Central Domain as a supplier (later; replaces Manager search) |
-| Manager hits in New session search; picking one | Manager's category → item type mapping table in Settings (beyond same-name) | Writing Manager's upholstery into a form field |
+| Manager hits in New session search on the Mac and the phone; picking one | — (categories are the shop's product types: same-name proposal, §5) | Writing Manager's upholstery into a form field |
 | Activity: set, heartbeat, answers, indicator, launch/quit, several Macs; the activity header and the wake flow | Health row for the outbox and the tracker | **Backfill**: completions for items published before this chapter (proposed non-goal: each republish completes them; say if you want a one-time run) |
 | Completion outbox with `markTimeInaccurate` | | Any time computed or shown from our clock; Manager's task/step states in the UI |
 | "Time on this item was wrong…" | | The measuring tape and shooting templates: untouched (contract §11) |
@@ -623,6 +629,9 @@ Macs as one photographer and for switching the photographer on one Mac (card 1).
    ratified): §4 accepts http only to this Mac's own address, for the local Manager the owner chose (§14); MC-MG15 §2:
    a `set` naming nothing never joins a wake, and a change of D replaces a waiting `set`. Track planned as MG1…MG9
    (`docs/implementation/master_plan_manager.md`).
+9. 2026-12-11 — Owner: the phone's New session search gets "In Manager" like the Mac (§5; the plan had left it out
+   because the chapter did not name the phone); Manager's categories are the shop's product types, so the same-name
+   proposal suffices and the mapping table leaves the scope ladder. Planned as MG6·U4 and MG8·U3.
 
 ## 16. ⚠ OWNER DECISIONS REQUIRED (0; card I1 answered (b) 2026-12-11, R-MG1…R-MG8 ratified; cards 1–9 answered 2026-12-11)
 
