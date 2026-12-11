@@ -1771,9 +1771,13 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   `tokens.css`): `SettingsShell`, `SettingsNav`, `PageHeader` (+ `PageHeader.Divider`; not the app's header
   `features/shell/PageHeader`, imported as `AppHeader` where both are needed), `UndoButton`, `SaveStatus`, `QuietButton`,
   `PrimaryButton`, `DangerTextButton`, `QuietSelect`, `FieldSelect`, `Segmented`, `Switch`, `Menu`, `Disclosure`,
-  `FormGrid`, `ItemList`, `CanvasStage`, `Dialog`, `Assistant`. They wrap `components/ui/*` or Radix (`radix-ui`).
+  `FormGrid`, `ItemList`, `CanvasStage`, `Dialog`, `Assistant`, and (MG2; book `09D` card 7) the two generic parts
+  `StatusPill` (`tone: neutral | ok | warn | error | busy`, the pill is the `role="status"` element, `busy` shows the
+  small `.sk-spinner`, optional `action` button and `detail` line) and `SecretField` (a secret kept outside the
+  window: `stored` draws eight dots with `Replace key` / `Remove key`, else a `type="password"` input; it never
+  receives or keeps a stored value). They wrap `components/ui/*` or Radix (`radix-ui`).
   `features/settings/SettingsPage.tsx` renders the app header, then `SettingsShell` with the kit's `SettingsNav`:
-  **Level 1** = `levelOne(showResearch)` from `features/settings/categories.tsx` (`CATEGORIES`, the 13 in order;
+  **Level 1** = `levelOne(showResearch)` from `features/settings/categories.tsx` (`CATEGORIES`, the 14 in order;
   Research, Writer, AI spending and Illustrator only when research is set up); **Level 2** = `levelTwo(category, ctx)`,
   a small config (`{title, onBack, scope?, items: link | group | rich | add}`) the drawer slides to; Dimensions has
   the first (VA2, below), every other category has `null`. A category without a Level 2 shows its old page in the slot:
@@ -1782,6 +1786,24 @@ hand-edit. Components never import `bindings.ts` directly: `services/*.ts` wrap 
   its Save footer (Capture One, Camera, Export and previews, Shopify) and the unsaved-changes leave guard.
   `features/settings/SettingsNav.tsx` keeps only `openSettingsSection`, `SETTINGS_SECTION_EVENT`,
   `takeRequestedSection` and the type `SettingsSection` (its old component is gone).
+  **Settings → Manager and "Who's shooting?" (MG2; book `09D` §4, cards 1 and 7; `master_plan_manager.md` §4.6, §4.9).**
+  `features/manager/` holds the window's Manager screens. `ManagerPage.tsx` is the `manager` category's page (after
+  Pricing; `SettingsPage` hides `LegacyPages` while it shows, as for Dimensions; no Level 2): kit parts only
+  (`PageHeader` with the connection `StatusPill` and `Test connection`, `FormGrid`, `SecretField`, `ItemList`,
+  `QuietSelect`, `FieldSelect`, `Switch`, `SaveStatus`; `manager.css` is layout only), **always saved**: each change is
+  one `workSettingsSave` of that field (addresses and idle minutes on Enter or on leaving the field), its answer
+  written to the kept settings (`writeAnswer(qk.workSettings(), …)`). It reads `reads.workSettings()` (key
+  `['work','settings']`); `work_changed` (`services/events.ts` `onWorkChanged`) makes the bridge mark every
+  `['work']` key changed. The key goes in through `workKeySet` and never comes back (the page learns only
+  `key_stored`). Manager's lists are ON_DEMAND and asked only at a person's step: the pause reasons when the page
+  opens (and again when the photographer they belong to changes, or after a Test connection that connected), the
+  workers when `Add photographer` is pressed; a list that cannot be read shows the Mac's text and is not asked again
+  by itself (never a timer: a list never wakes Manager). The Time tracking switch is disabled, with its hint, until a
+  key, a photographer **chosen as shooting** and a pause reason exist (`WorkService::save` refuses otherwise).
+  `texts.ts` holds §4.9's page texts and the pill's state → text map. `PhotographerPicker.tsx` is the header's
+  picker, mounted in both variants of `features/shell/Header.tsx` before `CameraDot`: a kit `Menu` named by the
+  photographer shooting now, else `Who's shooting?`; items are the chosen photographers, then `Nobody`
+  (`workPhotographerSet`, remembered by the Mac); it renders nothing while Settings → Manager has no photographers.
   **The Dimensions category (VA2; book `08E` VA-D3, VA-D5, VA-D6; master plan settings §5 SH.3, SH.6, UD).**
   `SettingsPage` holds where Dimensions is (SH.1: `{itemType, subPage: 'measurements' | 'views', viewId, setId}`) and
   hides `LegacyPages` while Dimensions is shown (`LegacyPages` has no dimensions section any more).

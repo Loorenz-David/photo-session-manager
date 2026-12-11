@@ -367,6 +367,9 @@ panel, the browser stays on the right (`10D`).
 - A Settings page **composes the kit** (`components/settings-kit/`) and defines no variant of its parts: no second
   button, select, list row, floating card, segmented control, switch or menu in a page module. A new need extends the
   kit part.
+- **A part the kit lacks is added to the kit** (book `09D` card 7, MG2): generic, named for what it is and not for
+  the page that needed it, exported from `index.ts`, styled in `kit.css` with tokens, with its own test in
+  `components/settings-kit/__tests__/`; never page-local (`StatusPill` and `SecretField` name nothing of Manager).
 - **One primary per context:** a page or a card shows at most one `PrimaryButton` at a time.
 - **Redesigned pages have no Save button:** every change saves by itself, `SaveStatus` says so, ⌘Z undoes the last
   change (`useSaveStatus`, `useUndoStack`; a failed save stays on screen with Retry). Pages not redesigned yet
