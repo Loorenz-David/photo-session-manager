@@ -34,7 +34,7 @@ const TYPE: &str = "Sideboards";
 const W: &str = "custom.width";
 const H: &str = "custom.height";
 const DAMAGE: &str = "custom.damage_report";
-const DRAWINGS: &str = "custom.test_illustration_drawings";
+pub(super) const DRAWINGS: &str = "custom.test_illustration_drawings";
 const SKU: &str = "VF-2310";
 
 fn fx(path: &str) -> Vec<u8> {
@@ -113,18 +113,18 @@ fn shop_schema(a: &TestApp, drawings: Option<CoreType>) {
         .unwrap();
 }
 
-struct Pub {
-    a: TestApp,
-    session: i64,
-    item: i64,
-    views: Vec<i64>,
+pub(super) struct Pub {
+    pub(super) a: TestApp,
+    pub(super) session: i64,
+    pub(super) item: i64,
+    pub(super) views: Vec<i64>,
 }
 
 /// A Sideboards item (width 180, height 75 cm) with a template of `views.len()` shots and a guide
 /// whose views (named `views`, in that order) each sit on their own shot: the first with the
 /// width and height lines, the others with the height line only (so a width change redraws the
 /// first view alone); the shop maps the drawings key as a file list; research is off.
-fn setup(views: &[&str], needs_approval: bool) -> Pub {
+pub(super) fn setup(views: &[&str], needs_approval: bool) -> Pub {
     let a = TestApp::with_research().unwrap();
     a.clock.advance(1_765_000_000_000);
     a.secrets
@@ -211,12 +211,12 @@ fn setup(views: &[&str], needs_approval: bool) -> Pub {
 }
 
 impl Pub {
-    fn api(&self) -> Arc<dyn IllustratorApi> {
+    pub(super) fn api(&self) -> Arc<dyn IllustratorApi> {
         self.a.app.illustrator.clone().expect("the illustrator")
     }
     /// Shot `n` (1-based) taken with the fixture photo `photo`, drawn as `drawing` with the check
     /// answer `check`; a real RAW (hash, editor image) so that the photo publishes too.
-    fn draw(&self, n: usize, photo: &str, drawing_name: &str, check: &str) {
+    pub(super) fn draw(&self, n: usize, photo: &str, drawing_name: &str, check: &str) {
         let fakes = self.a.research_fakes();
         fakes.cutout.set(FakeCutout::new(silhouette(drawing_name)));
         fakes.image.reply(drawing(drawing_name), None);
@@ -264,12 +264,12 @@ impl Pub {
             .unwrap();
         self.research_tick(1_100);
     }
-    fn research_tick(&self, ms: i64) {
+    pub(super) fn research_tick(&self, ms: i64) {
         self.a.clock.advance(ms);
         self.a.app.research_tick(self.a.clock.now_ms()).unwrap();
     }
     /// The card of view `i`: (illustration id, state).
-    fn card(&self, i: usize) -> (i64, String) {
+    pub(super) fn card(&self, i: usize) -> (i64, String) {
         let view = self.api().list(self.session).unwrap();
         let card = view
             .cards
@@ -278,10 +278,10 @@ impl Pub {
             .unwrap();
         (card.illustration_id.unwrap_or(0), card.state.clone())
     }
-    fn id(&self, i: usize) -> i64 {
+    pub(super) fn id(&self, i: usize) -> i64 {
         self.card(i).0
     }
-    fn webp_sha(&self, i: usize) -> String {
+    pub(super) fn webp_sha(&self, i: usize) -> String {
         rusqlite::Connection::open(self.a.app.paths.db())
             .unwrap()
             .query_row(
@@ -291,7 +291,7 @@ impl Pub {
             )
             .unwrap()
     }
-    fn preview(&self) -> PublishPreviewItem {
+    pub(super) fn preview(&self) -> PublishPreviewItem {
         self.a
             .app
             .publish
@@ -302,7 +302,7 @@ impl Pub {
             .items
             .remove(0)
     }
-    fn confirm(&self) {
+    pub(super) fn confirm(&self) {
         self.a
             .app
             .publish
@@ -311,18 +311,18 @@ impl Pub {
             .confirm_as_shown(&[self.session], "Publish images")
             .unwrap();
     }
-    fn drain(&self) {
+    pub(super) fn drain(&self) {
         for _ in 0..12 {
             self.a.tick(1100).unwrap();
             self.a.complete_all_renders().unwrap();
         }
     }
-    fn publish(&self) -> PublishItem {
+    pub(super) fn publish(&self) -> PublishItem {
         self.confirm();
         self.drain();
         self.latest()
     }
-    fn latest(&self) -> PublishItem {
+    pub(super) fn latest(&self) -> PublishItem {
         let conn = rusqlite::Connection::open(self.a.app.paths.db()).unwrap();
         let id: i64 = conn
             .query_row(
@@ -341,10 +341,10 @@ impl Pub {
             .unwrap()
             .external_id
     }
-    fn shop_list(&self) -> Option<Json> {
+    pub(super) fn shop_list(&self) -> Option<Json> {
         self.a.fake_shop().file_list(&self.external(), DRAWINGS)
     }
-    fn webp_staged(&self) -> Vec<String> {
+    pub(super) fn webp_staged(&self) -> Vec<String> {
         self.a
             .fake_shop()
             .staged_filenames()
@@ -352,7 +352,7 @@ impl Pub {
             .filter(|f| f.ends_with(".webp"))
             .collect()
     }
-    fn links(&self) -> Vec<(i64, String, String, Option<String>, String)> {
+    pub(super) fn links(&self) -> Vec<(i64, String, String, Option<String>, String)> {
         let conn = rusqlite::Connection::open(self.a.app.paths.db()).unwrap();
         let mut stmt = conn
             .prepare(
@@ -368,7 +368,7 @@ impl Pub {
         .collect()
     }
     /// A condition photo with a real RAW (as p14's `photo`).
-    fn condition_photo(&self, name: &str) -> i64 {
+    pub(super) fn condition_photo(&self, name: &str) -> i64 {
         let folder = self.a.dir.path().join("Capture/raws");
         std::fs::create_dir_all(&folder).unwrap();
         let path = folder.join(format!("{name}.ARW"));
@@ -398,11 +398,11 @@ impl Pub {
             .unwrap();
         p.id
     }
-    fn remote_value(&self, key: &str) -> Option<Json> {
+    pub(super) fn remote_value(&self, key: &str) -> Option<Json> {
         self.a.fake_shop().file_list(&self.external(), key)
     }
     /// The attribute writes that named `key`, in order: their values.
-    fn writes_of(&self, key: &str) -> Vec<Json> {
+    pub(super) fn writes_of(&self, key: &str) -> Vec<Json> {
         self.a
             .fake_shop()
             .state
@@ -415,7 +415,7 @@ impl Pub {
             .map(|w| w.value.clone())
             .collect()
     }
-    fn jpeg_staged(&self) -> Vec<String> {
+    pub(super) fn jpeg_staged(&self) -> Vec<String> {
         self.a
             .fake_shop()
             .staged_filenames()
@@ -423,7 +423,7 @@ impl Pub {
             .filter(|f| f.ends_with(".jpg"))
             .collect()
     }
-    fn notification(&self) -> String {
+    pub(super) fn notification(&self) -> String {
         self.a
             .app
             .publish
@@ -447,7 +447,7 @@ impl Pub {
             )
             .unwrap()
     }
-    fn set_width(&self, cm: &str) {
+    pub(super) fn set_width(&self, cm: &str) {
         self.a
             .attributes(Some("shopify"))
             .set_value(
@@ -459,7 +459,7 @@ impl Pub {
             .unwrap();
         self.research_tick(0);
     }
-    fn link_id(&self, i: usize) -> String {
+    pub(super) fn link_id(&self, i: usize) -> String {
         let id = self.id(i);
         let sha = self.webp_sha(i);
         self.links()
@@ -470,7 +470,7 @@ impl Pub {
     }
 }
 
-fn front_side_preview(needs_approval: bool) -> Pub {
+pub(super) fn front_side_preview(needs_approval: bool) -> Pub {
     let p = setup(&["Front", "Side"], needs_approval);
     p.draw(1, "sideboard_front", "sideboard_front", "sideboard_front");
     p.draw(
@@ -491,7 +491,15 @@ fn id4_c7a_preview_counts_with_approval_on() {
     assert_eq!(p.card(1).1, "needs_check");
     p.api().approve(p.id(0)).unwrap();
     let item = p.preview();
-    assert_eq!((item.drawings_sent, item.drawings_not_checked), (1, 1));
+    assert_eq!(
+        (
+            item.drawings_sent,
+            item.drawings_approved_now,
+            item.drawings_flagged_now,
+            item.drawings_not_ready
+        ),
+        (2, 1, 1, 0)
+    );
 }
 
 #[test]
@@ -500,12 +508,19 @@ fn id4_c7b_preview_counts_with_approval_off() {
     assert_eq!(p.card(0).1, "to_check");
     assert_eq!(p.card(1).1, "needs_check");
     let item = p.preview();
-    // Front to_check is sent without Approve; Side needs check: never sent without Approve.
-    assert_eq!((item.drawings_sent, item.drawings_not_checked), (1, 1));
+    assert_eq!(
+        (
+            item.drawings_sent,
+            item.drawings_approved_now,
+            item.drawings_flagged_now,
+            item.drawings_not_ready
+        ),
+        (2, 2, 1, 0)
+    );
 }
 
 /// Front, Side, Back in guide order; Front and Back `to_check` and approved, Side `needs_check`.
-fn three_views() -> Pub {
+pub(super) fn three_views() -> Pub {
     let p = setup(&["Front", "Side", "Back"], true);
     p.draw(1, "sideboard_front", "sideboard_front", "sideboard_front");
     p.draw(
@@ -538,6 +553,10 @@ fn id4_c8a_confirm_freezes_the_sendable_drawings_in_view_order() {
                 webp_sha: p.webp_sha(0)
             },
             FrozenIllustration {
+                illustration_id: p.id(1),
+                webp_sha: p.webp_sha(1)
+            },
+            FrozenIllustration {
                 illustration_id: p.id(2),
                 webp_sha: p.webp_sha(2)
             },
@@ -558,16 +577,17 @@ fn id4_c9a_two_webp_uploads_two_files_two_ready_links() {
             .count();
     let item = p.publish();
     assert_eq!(item.step, PublishStep::Done, "{:?}", item.error);
-    let (front, back) = (p.webp_sha(0), p.webp_sha(2));
+    let (front, side, back) = (p.webp_sha(0), p.webp_sha(1), p.webp_sha(2));
     assert_eq!(
         p.webp_staged(),
         [
             format!("{SKU}-dim-01-{}.webp", &front[..12]),
+            format!("{SKU}-dim-02-{}.webp", &side[..12]),
             format!("{SKU}-dim-03-{}.webp", &back[..12]),
         ]
     );
     let mimes = p.a.fake_shop().staged_mime_types();
-    assert_eq!(mimes.iter().filter(|m| *m == "image/webp").count(), 2);
+    assert_eq!(mimes.iter().filter(|m| *m == "image/webp").count(), 3);
     assert_eq!(
         p.a.fake_shop()
             .mutation_ops()
@@ -575,12 +595,12 @@ fn id4_c9a_two_webp_uploads_two_files_two_ready_links() {
             .filter(|op| op.as_str() == "file_create")
             .count()
             - files_before,
-        2
+        3
     );
     let role = format!("attribute:{DRAWINGS}");
     let links = p.links();
-    assert_eq!(links.len(), 2);
-    for (link, (i, sha)) in links.iter().zip([(0, &front), (2, &back)]) {
+    assert_eq!(links.len(), 3);
+    for (link, (i, sha)) in links.iter().zip([(0, &front), (1, &side), (2, &back)]) {
         assert_eq!(
             (link.0, &link.1, &link.2, link.4.as_str()),
             (p.id(i), &role, sha, "ready")
@@ -609,7 +629,7 @@ fn id4_c9b_resume_after_a_kill_between_the_two_drawings() {
             .unwrap();
         if ready == 1 {
             flag.store(true, std::sync::atomic::Ordering::SeqCst);
-            panic!("simulated process kill before Back is staged");
+            panic!("simulated process kill before Side is staged");
         }
     })));
     p.confirm();
@@ -622,27 +642,30 @@ fn id4_c9b_resume_after_a_kill_between_the_two_drawings() {
     p.drain();
     let item = p.latest();
     assert_eq!(item.step, PublishStep::Done, "{:?}", item.error);
-    let (front, back) = (p.webp_sha(0), p.webp_sha(2));
+    let (front, side, back) = (p.webp_sha(0), p.webp_sha(1), p.webp_sha(2));
     assert_eq!(
         p.webp_staged(),
         [
             format!("{SKU}-dim-01-{}.webp", &front[..12]),
+            format!("{SKU}-dim-02-{}.webp", &side[..12]),
             format!("{SKU}-dim-03-{}.webp", &back[..12]),
         ],
         "no second staging of Front; Back once"
     );
     assert_eq!(p.writes_of(DRAWINGS).len(), 1, "one value written");
-    assert_eq!(p.shop_list(), Some(json!([p.link_id(0), p.link_id(2)])));
+    assert_eq!(
+        p.shop_list(),
+        Some(json!([p.link_id(0), p.link_id(1), p.link_id(2)]))
+    );
 }
 
 #[test]
 fn id4_c9c_details_only_item_publishes_its_drawing() {
     let p = setup(&["Front"], true);
     p.draw(1, "sideboard_front", "sideboard_front", "sideboard_front");
-    // A first publish creates the product (the drawing waits for Approve).
+    // A first publish creates the product and approves the drawing.
     assert_eq!(p.publish().step, PublishStep::Done);
-    assert!(p.webp_staged().is_empty());
-    p.api().approve(p.id(0)).unwrap();
+    p.api().unapprove(p.id(0)).unwrap();
     // The item is archived (10H): its retention cleared, so it publishes its details only.
     rusqlite::Connection::open(p.a.app.paths.db())
         .unwrap()
@@ -654,6 +677,7 @@ fn id4_c9c_details_only_item_publishes_its_drawing() {
     let preview = p.preview();
     assert!(preview.details_only);
     assert_eq!(preview.drawings_sent, 1);
+    assert_eq!(preview.drawings_approved_now, 1);
     let jpeg_before = p.jpeg_staged();
     let item = p.publish();
     assert!(item.details_only);
@@ -666,7 +690,7 @@ fn id4_c9c_details_only_item_publishes_its_drawing() {
 // ---- C10: update ---------------------------------------------------------------------------------
 
 /// C9(a) with a condition photo: published once.
-fn published_three_views() -> Pub {
+pub(super) fn published_three_views() -> Pub {
     let p = three_views();
     p.condition_photo("scratch");
     let item = p.publish();
@@ -677,7 +701,7 @@ fn published_three_views() -> Pub {
 #[test]
 fn id4_c10a_field_holds_front_then_back_and_the_damage_report_is_unchanged() {
     let p = published_three_views();
-    let list = json!([p.link_id(0), p.link_id(2)]);
+    let list = json!([p.link_id(0), p.link_id(1), p.link_id(2)]);
     assert_eq!(p.shop_list(), Some(list.clone()));
     assert_eq!(
         p.a.fake_shop()
@@ -705,7 +729,8 @@ fn id4_c10b_nothing_changed_nothing_uploaded_or_written() {
 fn id4_c10c_no_sendable_drawing_leaves_the_shop_list() {
     let p = setup(&["Front"], true);
     p.draw(1, "sideboard_front", "sideboard_front", "sideboard_front");
-    // The product exists and holds an earlier list; Front waits for Approve.
+    // The product exists and holds an earlier list; Front was removed.
+    p.api().remove(p.id(0)).unwrap();
     let product = p.a.fake_shop().add_product(SKU, "Sideboard", None);
     p.a.items().link(p.item, "shopify", &product, None).unwrap();
     p.a.fake_shop()
@@ -779,8 +804,13 @@ fn id4_c11b_no_key_no_drawing_no_message() {
     p.a.fake_shop().set_drawings_key("");
     let preview = p.preview();
     assert_eq!(
-        (preview.drawings_sent, preview.drawings_not_checked),
-        (0, 0)
+        (
+            preview.drawings_sent,
+            preview.drawings_approved_now,
+            preview.drawings_flagged_now,
+            preview.drawings_not_ready
+        ),
+        (0, 0, 0, 0)
     );
     let item = p.publish();
     assert_eq!(item.step, PublishStep::Done, "{:?}", item.error);
@@ -821,27 +851,26 @@ fn id4_c12b_republish_replaces_front() {
         &format!("{SKU}-dim-01-{}.webp", &new_front[..12]),
         "Front uploaded under a new stem"
     );
-    assert_eq!(p.webp_staged().len(), 3);
-    assert_eq!(p.shop_list(), Some(json!([p.link_id(0), back])));
+    assert_eq!(p.webp_staged().len(), 4);
+    assert_eq!(
+        p.shop_list(),
+        Some(json!([p.link_id(0), p.link_id(1), back]))
+    );
 }
 
 #[test]
-fn id4_c12c_unapproved_later_is_left_out_and_an_empty_list_writes_nothing() {
+fn id4_c12c_unapproved_later_is_approved_by_publish_again() {
     let p = published_three_views();
-    let back = p.link_id(2);
+    let before = p.writes_of(DRAWINGS).len();
+    let staged = p.webp_staged();
     p.api().unapprove(p.id(0)).unwrap();
     assert_eq!(p.publish().step, PublishStep::Done);
-    assert_eq!(p.shop_list(), Some(json!([back.clone()])));
-    let writes = p.writes_of(DRAWINGS).len();
-    p.api().unapprove(p.id(2)).unwrap();
-    let item = p.publish();
-    assert_eq!(item.step, PublishStep::Done, "{:?}", item.error);
-    assert!(item.frozen_illustrations.is_empty());
-    assert_eq!(p.writes_of(DRAWINGS).len(), writes, "nothing written");
+    assert_eq!(p.latest().frozen_illustrations.len(), 3);
+    assert_eq!(p.webp_staged(), staged);
+    assert_eq!(p.writes_of(DRAWINGS).len(), before);
     assert_eq!(
         p.shop_list(),
-        Some(json!([back])),
-        "the shop keeps its list"
+        Some(json!([p.link_id(0), p.link_id(1), p.link_id(2)]))
     );
 }
 

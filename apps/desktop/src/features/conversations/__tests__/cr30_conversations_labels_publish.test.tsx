@@ -132,7 +132,7 @@ const A = 31, B = 32, S = 40;
 function preview(name: string): PreviewDto {
   const item = (sessionId: number, sku: string) => ({
     session_id: sessionId, name, sku, main: [1], condition: [], main_thumbnails: [null], condition_thumbnails: [], details_filled: 3, details_total: 4,
-    unreviewed: 0, announced_removals: [], create_item: false, researching: false, n_withheld: 0, conflicts: [], details_only: false, drawings_sent: 0, drawings_not_checked: 0,
+    unreviewed: 0, announced_removals: [], create_item: false, researching: false, n_withheld: 0, conflicts: [], details_only: false, drawings_sent: 0, drawings_approved_now: 0, drawings_flagged_now: 0, drawings_not_ready: 0,
   });
   return { items: [item(A, 'SKU-A'), item(B, 'SKU-B')], summary: `${name}: 2 products` } as unknown as PreviewDto;
 }

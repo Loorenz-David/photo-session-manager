@@ -157,6 +157,9 @@ pub fn ensure_illustrator_tables(conn: &Connection) -> rusqlite::Result<()> {
             [],
         )?;
     }
+    if !has_column(conn, "illustrations", "approved_by")? {
+        conn.execute("ALTER TABLE illustrations ADD COLUMN approved_by TEXT", [])?;
+    }
     Ok(())
 }
 

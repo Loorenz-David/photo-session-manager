@@ -1060,7 +1060,16 @@ impl ResearchService {
         row.approved = approved;
         row.changed_at = self.clock.now_ms();
         self.store.research_transaction(|tx| {
-            store::put_illustration(tx.conn(), &row, DrawingChange::Redrawn).map(|_| ())
+            store::put_illustration(tx.conn(), &row, DrawingChange::Redrawn)?;
+            if approved {
+                tx.conn()
+                    .execute(
+                        "UPDATE illustrations SET approved_by='hand' WHERE id=?1",
+                        [id],
+                    )
+                    .map_err(|e| Error::InvalidData(e.to_string()))?;
+            }
+            Ok(())
         })?;
         self.illustrations_changed(row.session_id);
         Ok(())

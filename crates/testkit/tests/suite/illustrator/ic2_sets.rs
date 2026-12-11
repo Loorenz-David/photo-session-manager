@@ -1427,7 +1427,7 @@ mod u2 {
             s.api().approve(s.illustration(view)).unwrap();
         }
         let item = s.preview();
-        assert_eq!((item.drawings_sent, item.drawings_not_checked), (2, 0));
+        assert_eq!((item.drawings_sent, item.drawings_not_ready), (2, 0));
         let publish = s.a.app.publish.as_ref().unwrap();
         publish
             .confirm_as_shown(&[s.session], "Publish images")
@@ -1487,7 +1487,7 @@ mod u2 {
         assert_eq!(s.preview().drawings_sent, 2);
         s.change(W, "190");
         let item = s.preview();
-        assert_eq!((item.drawings_sent, item.drawings_not_checked), (1, 0));
+        assert_eq!((item.drawings_sent, item.drawings_not_ready), (1, 0));
         let publish = s.a.app.publish.as_ref().unwrap();
         publish
             .confirm_as_shown(&[s.session], "Publish images")

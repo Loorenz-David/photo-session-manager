@@ -11,7 +11,7 @@
  * | `labels_changed {product_ids, access}` | the last shown page's `labelsStatus` key (without refresh while the page is away); every other shown `labelsStatus` key | read again (refresh = `access` while shown, MC-L3.7) |
  * | (CR30) `labels_changed` | `labelsSummary()` (read now while the Sessions page shows the number, else marked stale); the `labelsList` page the Labels box shows (the other kept pages marked stale) | read again at once, then at most once more per `LABELS_REFRESH_MS` (MC-L1.6, MC-L1.9) |
  * | `picture_ready` | kind `cover` → `covers()`; kind `search` → `searchPictures()` | the map gains the path |
- * | `illustrations_changed {s}` | `drawings(s)` | marked stale; read again now (the newest read wins, DS1) while a strip shows it |
+ * | `illustrations_changed {s}` | `drawings(s)` and kept `publishPreview` keys holding s | drawings read while shown; preview read now while shown, else marked stale |
  * | `session_rev {s, rev}`, `research_changed {s}` | the kept `form` keys with `meta.session = s`, `researchStatus(s)`, `writerStatus(s)` | read again through one `revisionedLoad` per key (one read in flight, one after; the form has no revision of its own, so each change during a read asks one more after it) |
  * | (CR30) any session's change | every kept `sessionsList` key, `activeSession()`, and each kept `sessionRow` shown now (the others marked stale: read when shown) | read again through one `revisionedLoad` per key |
  * | (CR30) `session_rev {s, rev}` | the kept `publishPage(s)`, `remote(s)` | read again through one `revisionedLoad` per key |
@@ -309,7 +309,10 @@ export function ensureWindowBridge(): void {
     labelsDataChanged();
   }));
   subscribe(() => onPictureReady(pictureReady));
-  subscribe(() => onIllustrationsChanged(drawingsChanged));
+  subscribe(() => onIllustrationsChanged(sessionId => {
+    drawingsChanged(sessionId);
+    previewsChanged(sessionId);
+  }));
   subscribe(() => onGuideExampleChanged((viewId, containerId) => { void guideExampleChanged(viewId, containerId); }));
   subscribe(() => onGuideDraftsChanged(viewId => { void guideDraftsChanged(viewId); }));
   subscribe(() => onResearchChanged(sessionId => {

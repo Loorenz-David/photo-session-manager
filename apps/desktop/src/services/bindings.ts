@@ -3078,11 +3078,13 @@ export type PreviewItemDto_Deserialize = {
 	 */
 	details_only?: boolean,
 	/**
-	 *  ID4 (PB.3): the dimension drawings this publish sends, and those left out unchecked.
+	 *  PA2: the dimension drawings this publish sends and approves, and those not ready.
 	 *  Left out when 0.
 	 */
 	drawings_sent?: number,
-	drawings_not_checked?: number,
+	drawings_approved_now?: number,
+	drawings_flagged_now?: number,
+	drawings_not_ready?: number,
 };
 
 export type PreviewItemDto_Serialize = {
@@ -3109,11 +3111,13 @@ export type PreviewItemDto_Serialize = {
 	 */
 	details_only?: boolean,
 	/**
-	 *  ID4 (PB.3): the dimension drawings this publish sends, and those left out unchecked.
+	 *  PA2: the dimension drawings this publish sends and approves, and those not ready.
 	 *  Left out when 0.
 	 */
 	drawings_sent?: number,
-	drawings_not_checked?: number,
+	drawings_approved_now?: number,
+	drawings_flagged_now?: number,
+	drawings_not_ready?: number,
 };
 
 /**  P64: what the publish progress popover shows (step in words, elapsed time, last error). */

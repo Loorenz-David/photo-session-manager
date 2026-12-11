@@ -1891,19 +1891,11 @@ struct PublishJob {
 
 /// Changelog 45 (P65): the stock default for new items, `commerce.inventory_default` in
 /// settings.json (read from the file each time; written in place, other keys unchanged).
-/// ID4 (PB.1, PB.4): the illustrator's side of publishing: `illustrator.needs_approval` read
-/// live from settings.json, and the WebP files under `<data>/illustrations/`.
+/// The illustrator's WebP files under `<data>/illustrations/`.
 struct IllustratorPublishDrawings {
     paths: AppPaths,
 }
 impl psm_core::services::publish::PublishDrawings for IllustratorPublishDrawings {
-    fn needs_approval(&self) -> bool {
-        let slot = Settings::open(&self.paths)
-            .ok()
-            .and_then(|settings| settings.illustrator);
-        psm_research::illustrator::config::IllustratorSettings::from_slot(slot.as_ref())
-            .needs_approval
-    }
     fn webp_path(&self, webp_sha: &str) -> std::path::PathBuf {
         psm_research::illustrator::files::IllustrationFiles::new(&self.paths.root)
             .webp_path(webp_sha)

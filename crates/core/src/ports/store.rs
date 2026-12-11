@@ -248,6 +248,12 @@ pub trait StoreTx {
     ) -> Result<()>;
     fn insert_publish_run(&mut self, integration: &str, at: i64, summary: &str) -> Result<i64>;
     fn insert_publish_item(&mut self, item: &PublishItem) -> Result<i64>;
+    /// PA3: recheck each frozen candidate and approve it in this transaction.
+    fn illustrations_approve_for_publish(
+        &mut self,
+        sent: &[crate::domain::publish::FrozenIllustration],
+        at: i64,
+    ) -> Result<crate::domain::publish::PublishApprovals>;
     /// MC-A10 (R5·U2): the `held` publish item of the product `item_id`: among the item's
     /// sessions, the session's latest publish item (as the row label reads it) when it is held.
     fn held_publish_item_for_item(&self, item_id: i64) -> Result<Option<PublishItem>>;

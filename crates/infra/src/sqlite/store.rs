@@ -2352,6 +2352,45 @@ impl StoreTx for SqliteTx<'_> {
             params![item.run_id,item.session_id,item.create_item,item.title,to_json(&item.frozen_main)?,to_json(&item.frozen_condition)?,to_json(&item.frozen_attributes)?,to_json(&item.announced_removals)?,item.confirmed_change_seq,step_name(item.step),item.total,item.frozen_item_type,to_json(&item.frozen_attribute_origin)?,to_json(&item.pending_conflicts)?,to_json(&item.resolved_attributes)?,item.released_at,item.details_only,to_json(&item.frozen_illustrations)?]).map_err(db)?;
         Ok(self.tx.last_insert_rowid())
     }
+    fn illustrations_approve_for_publish(
+        &mut self,
+        sent: &[psm_core::domain::publish::FrozenIllustration],
+        at: i64,
+    ) -> Result<psm_core::domain::publish::PublishApprovals> {
+        use psm_core::domain::publish::PublishApprovals;
+        let mut result = PublishApprovals::default();
+        for drawing in sent {
+            let row: Option<(String, bool, Option<String>)> = self
+                .tx
+                .query_row(
+                    "SELECT state,approved,webp_sha FROM illustrations WHERE id=?1",
+                    [drawing.illustration_id],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .optional()
+                .map_err(db)?;
+            let Some((state, approved, sha)) = row else {
+                continue;
+            };
+            if !matches!(state.as_str(), "to_check" | "needs_check")
+                || sha.as_deref() != Some(drawing.webp_sha.as_str())
+            {
+                continue;
+            }
+            if !approved {
+                self.tx.execute(
+                    "UPDATE illustrations SET approved=1,approved_by='publish',changed_at=?2 WHERE id=?1",
+                    params![drawing.illustration_id, at],
+                ).map_err(db)?;
+                result.approved_now.push(drawing.illustration_id);
+                if state == "needs_check" {
+                    result.flagged_now += 1;
+                }
+            }
+            result.kept.push(drawing.clone());
+        }
+        Ok(result)
+    }
     fn attribute_definitions(&self, integration: &str) -> Result<Vec<Definition>> {
         let mut stmt = self.tx.prepare("SELECT integration,key,label,core_type,choices,validations,grp,description,writable FROM attribute_definitions WHERE integration=?1 ORDER BY rowid").map_err(db)?;
         let rows = stmt

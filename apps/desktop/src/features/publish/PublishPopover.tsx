@@ -17,12 +17,14 @@ function publishFailureText(error: unknown): string {
   return (error as { code?: string }).code === 'needs_review' ? message : `Could not publish: ${message}`;
 }
 
-/** ID4 (08D §10): "Dimension drawings 1 sent · 1 not checked, not sent"; null without drawings. */
+/** PA7: explain what confirmation approves and what remains out. */
 function drawingsLine(item: PreviewDto['items'][number]): string | null {
   const sent = item.drawings_sent ?? 0;
-  const unchecked = item.drawings_not_checked ?? 0;
-  if (sent === 0 && unchecked === 0) return null;
-  return unchecked > 0 ? `Dimension drawings ${sent} sent · ${unchecked} not checked, not sent` : `Dimension drawings ${sent} sent`;
+  const now = item.drawings_approved_now ?? 0;
+  const flagged = item.drawings_flagged_now ?? 0;
+  const notReady = item.drawings_not_ready ?? 0;
+  if (sent === 0 && notReady === 0) return null;
+  return `Dimension drawings: ${sent} sent${now > 0 ? `, ${now} approved by this publish` : ''}${flagged > 0 ? ` (${flagged} flagged by the check)` : ''}${notReady > 0 ? ` · ${notReady} not ready, not sent` : ''}`;
 }
 
 /** H4 (MC-H3.6, projection r0 L21): `Publish details` only when every item publishes its details only. */
@@ -77,7 +79,7 @@ export function PublishPopover({ sessionIds, onClose, onConfirmed, modal = false
         {item.create_item && <p>A new product will be created</p>}
         {item.researching && <p>Research is still running for this item. Its suggestions are not in this publish unless you wait.</p>}
         {item.n_withheld > 0 && <p data-withheld>{withheldLine(item.n_withheld)}</p>}
-        {drawingsLine(item) && <p data-drawings className="flex items-center gap-2"><span>{drawingsLine(item)}</span>{(item.drawings_not_checked ?? 0) > 0 && <Button variant="outline" size="sm" onClick={() => { window.location.hash = `#/session/${item.session_id}`; onClose(); }}>Check</Button>}</p>}
+        {drawingsLine(item) && <p data-drawings className="flex items-center gap-2"><span>{drawingsLine(item)}</span>{((item.drawings_approved_now ?? 0) > 0 || (item.drawings_not_ready ?? 0) > 0) && <Button variant="outline" size="sm" onClick={() => { window.location.hash = `#/session/${item.session_id}`; onClose(); }}>Check</Button>}</p>}
         {item.conflicts.length > 0 && <ConflictList sessionId={item.session_id} conflicts={item.conflicts} onResolved={() => { setChanged(null); void reload(); }} />}
       </div>)}
       {changed && <p role="alert">{changed}</p>}

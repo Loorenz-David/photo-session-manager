@@ -187,11 +187,11 @@ pub struct PublishPreviewItem {
     pub conflicts: Vec<PreviewConflict>,
     /// H4 (MC-H3.6): a remote item publishes its details only (no photos, no media change).
     pub details_only: bool,
-    /// ID4 (PB.3): the session's dimension drawings this publish sends (PB.1 `sendable`), and
-    /// those left out because nobody checked them (`not_checked`). Both 0 without a mapped
-    /// drawings field.
+    /// PA2: sent, newly approved, flagged newly approved, and not ready drawings.
     pub drawings_sent: usize,
-    pub drawings_not_checked: usize,
+    pub drawings_approved_now: usize,
+    pub drawings_flagged_now: usize,
+    pub drawings_not_ready: usize,
 }
 
 /// One dimension drawing frozen at confirmation (ID4, PB.3): the illustration and the WebP
@@ -200,6 +200,14 @@ pub struct PublishPreviewItem {
 pub struct FrozenIllustration {
     pub illustration_id: i64,
     pub webp_sha: String,
+}
+
+/// PA3: the exact drawings kept at confirmation and the approvals it committed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PublishApprovals {
+    pub kept: Vec<FrozenIllustration>,
+    pub approved_now: Vec<i64>,
+    pub flagged_now: usize,
 }
 
 /// One illustration as publishing reads it (ID4, PB.1/PB.4): its state, approval, WebP and the
