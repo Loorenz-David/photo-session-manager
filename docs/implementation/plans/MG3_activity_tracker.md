@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MG3 — The activity tracker (book `09D` §6.1–§6.6, MC-MG1–MC-MG3, MC-MG5, MC-MG8–MC-MG11, MC-MG13 §1–§2; M-MG1, M-MG3, M-MG4, M-MG5, M-MG8–M-MG10)
 
-**Tracker:** IMPLEMENTED (2026-12-12, codex (run on Claude Opus), units U1 `d816d82f` · U2 `85acf1c5` · U3 `5a0508fe` · U4 `97bad952`: the activity tracker (inputs, D, one sender, every 09D §6.4 answer, launch/quit, the lanes, phone hooks, screen lock, the window's two reports, `work_state`); handoff_MG3_activity_tracker_implement_r1.md)
+**Tracker:** APPROVED (2026-12-12, opus, review r1 APPROVED_WITH_NOTES: perimeter = the declared paths over `d816d82f^..7a4d17f1` (U1–U4 + close; `session_delete.rs` disclosed); Review mode green (`manager::` 91, core `work` 10, h1/h3/cr23/a17/p01/cr32 118, vitest 8 files / 47); implementer's full-suite stamp stands; all 68 rows have a boundary test that fails on a wrong outcome; no timer in `services/work/`, `takeOver` only from causes, no `active_session_id`, launch/quit never wake, no body or key logged; H1–H8 hold; no assumption contradicts 09D; 1 owner card (crash relaunch stays superseded); 5 backlog notes in `backlog_manager/MG3_activity_tracker.md`; handoff_MG3_activity_tracker_review_r1.md)
 
 > **Resume note (orchestrator, 2026-12-12).** The first implement session was cut off by a usage limit
 > during Unit 4. Units 1–3 are done and checkpointed: U1 `d816d82f`, U2 `85acf1c5`, U3 `5a0508fe`
@@ -389,4 +389,53 @@ without Manager settings never reads the Keychain. Clippy: `Step::Send` boxed; f
 **Stamp.** `npm run build` ✓ · `cargo test --workspace` 1 failure (p50 c5e, above) → fixed, `manager::` + `p50…` re-run
 green (113) · `cargo clippy --workspace --all-targets -- -D warnings` ✓ · `cargo fmt --all -- --check` ✓ ·
 `npm run typecheck` ✓ · `npm test` 301 files / 2153 tests ✓.
+
+### 2026-12-12 — review r1 (opus, pipeline-reviewer): APPROVED_WITH_NOTES
+**Gate.** Tracker IMPLEMENTED; U1 `d816d82f`, U2 `85acf1c5`, U3 `5a0508fe`, U4 `97bad952`, close `7a4d17f1` all in
+`git log`; working tree clean.
+**Perimeter.** `git diff --stat d816d82f^ 7a4d17f1` = the handoff's declared list (plus the runner's prompt/state files).
+`session_delete.rs` is the disclosed deviation (`work_items` deleted with the item, master plan §4.4); `events.ts`
+unchanged as disclosed. No extra or missing path.
+**Checks (Review mode, once each, in order).** `cargo test -p psm-testkit --test suite -- manager::` 91 ✓ ·
+`cargo test -p psm-core --lib work` 10 ✓ · `… -- h1_remote_record h3_bring_back cr23_session_actions a17_delete_session
+p01_storage_identity cr32_query_plans` 118 ✓ · `npx vitest run src/features/manager src/lib/query` 8 files / 47 ✓. The
+implementer's full-suite, clippy, fmt, typecheck and `npm test` stamp stands (tree unchanged since `7a4d17f1`).
+**Verified correct (by reading the code, then its test).**
+- D (`mechanisms::work::desired`, `published`): Off before everything; Nothing for no item, idle or Pending; fallbacks
+  per (item id, item reference) so a SKU edit or a relaunch forgets them (C15(c)); C3(a) table asserted exactly.
+- Inputs: tracked session from the window's reports and phone `open`/`leave`/`finish`/`start` (`tell_the_mac`, origin
+  Phone only) in arrival order; a gone session row → none with `Deleted`; idle by `mono`, lock/sleep forced until the
+  next signal; photo signal only for the tracked item; `Store::active_session_id` never read by the tracker.
+- Shop-pictures fact: set only with `first_read` (from `ensure_record`), for `origin = linked` with ≥ 1 picture, `IS
+  NULL` guard (write-once); backfill inside the column-adding step only; Refresh passes `false`.
+- Sender: one request per tick under the lane lock, the memory lock released during the call (C24(b) holds); sequence
+  taken at build; coalescing compares with the last `set` built (A → B → A ends naming A; back to the in-flight value
+  sends nothing); `takeOver` = any photographer cause in the folded set, the fallback carrying the refused one's,
+  forced `false` for launch and the takeover-window replacement, `true` for a latch-clearing `set` and the farewell;
+  retries resend the stored request (same bytes) at 1, 2, 4, 8, 16, 30 s, dropped when D moves; 60 s takeover window;
+  heartbeats 60 s after the last send, only with an applied activity and no pending `set` or latch; a failed heartbeat
+  is dropped.
+- Answers (09D §6.4): reconcile to `current`; `stale_ignored` resends only when D differs; `connection_lost` →
+  Resumed + recovery; `changed_in_manager` / `INSTANCE_SUPERSEDED` latch, cleared only by Window, Phone, Continue or
+  Photographer causes (not leaving idle, not a publish); `completed` → published-item work; `NO_PHOTOGRAPHY_TASK` /
+  `ITEM_NOT_FOUND` and `ITEM_REF_CONFLICT` / `ITEM_AMBIGUOUS` fallbacks; 401 / worker / reason / `INVALID_REQUEST` → Off
+  until the next save, logged once; `Not Found` → NotReady, no timer; accepted task work only for this instance, kind
+  task and the request's own `sessionRef`.
+- Launch: GET (`user`) then one `set` of D with `takeOver: false`, after the window's first report or 5 s; a failed GET
+  sends nothing and never wakes. Quit: abandons retries, one `set` nothing (`takeOver: false`) only with an applied
+  activity and no latch, bounded by 2 s; `work` quit step present.
+- Window: `useCaptureTarget` reports before the activatable gate and not on a follow; `useWorkInput` leading edge, 15 s.
+- Logs carry sequences, labels and field names only; no body, no key. No `sleep`/timer/debounce in `services/work/`
+  (the quit's `recv_timeout` is its 2 s deadline). H1–H8 hold (core names no Manager wire words; commands thin).
+- Every row's test asserts the exact outcome at the row's boundary (exact call shapes, bodies, sequences, states, rows)
+  and would fail on a wrong one; none asserts the fixture or accepts several outcomes.
+**Assumptions.** None contradicts 09D. Assumption 8 (a quick relaunch after a crash is refused as superseded) follows
+09D §6.5 and MC-MG11 §8 literally, but shows that §6.5's "a `current` left from a crash is thereby stopped" does not
+hold on the same Mac (probe P4): owner card in the review handoff.
+**Notes** (5, `backlog_manager/MG3_activity_tracker.md`): crash relaunch stays superseded (card); search window input
+is not a signal (plan WR.2 narrower than MC-MG9 §1 (a)); quit `set` waits behind an in-flight call; MG2's pill note
+still open (→ MG5); `set_work_ref` has no production caller yet (→ MG7).
+**Lessons for the plans.** WR.2 should have named every window that renders the app's own pages (MC-MG9 §1 (a) "any
+window"). A plan that cites a probe whose answer contradicts a book sentence (P4 vs 09D §6.5) should carry the
+contradiction to the owner before implementation.
 
