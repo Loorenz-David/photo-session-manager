@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR43 — Place points with parts, and the crossing note's names (changelog E26, defects)
 
-**Tracker:** IMPLEMENTED (2026-12-11, codex: 19/19 boundary rows tested; U1/U2 checkpoints 5b3bd6ab, 7d1d07c8; build, clippy, fmt, typecheck and UI suite green; documented Vision and process-isolation Rust failures.)
+**Tracker:** APPROVED (2026-12-11, opus: review r1 APPROVED_WITH_NOTES; perimeter = the 14 declared paths (`5b3bd6ab^..7d1d07c8`); Review mode green (Rust 32/32, workspace UI 269/269); 19/19 rows have a boundary test that fails on the wrong outcome; H1–H8 hold; 4 notes in `backlog_corrections/CR43_place_points_parts.md`.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/CR42_publish_approves_drawings.md`: APPROVED on branch `feature/settings-kit`.)
@@ -346,3 +346,38 @@ On the work Mac, with its real data.
 - Declared re-derivations: `cr38_c3b` expected `ill.width`, now expects `Width`; `id3_c23b`'s later fake read now returns its stored human ends, with the same one-store-and-close outcome. `cr40`'s `ready_table_example` became `pub(crate)`. No other existing test needed a name or Done re-derivation.
 - Deviations: the bare root `npm test` in the closing list found no root `package.json`; ran it in `apps/desktop`, where the npm package and all 2,125 tests live. The full Rust suite failed only on the documented three Vision model-load tests and five `cr18_smooth_updates` process-isolation tests; a targeted `cr18_c6a` rerun reproduced its process cleanup assertion. No product deviation.
 - Unit checkpoints: `5b3bd6ab` (U1), `7d1d07c8` (U2).
+
+### Review r1 — 2026-12-11 (opus) — APPROVED_WITH_NOTES
+- **Gate and perimeter.** Tracker IMPLEMENTED; checkpoints `5b3bd6ab` (U1), `7d1d07c8` (U2) exist.
+  `git diff --stat 5b3bd6ab^ 7d1d07c8` = the 14 declared code, test and guide paths (the plan and handoff came in
+  `31cb6ea6`). No extra or missing path.
+- **Checks (Review mode).** `cargo test -p psm-research --test engine -- cr43_ cr38_set_view_examples::
+  cr40_cut_at_crossings::`: 32 passed. `npx vitest run src/features/workspace`: 40 files, 269 tests passed. The
+  implementer's full-suite stamp stands (known Vision and `cr18` process-isolation failures only; clippy, fmt,
+  typecheck, build green).
+- **Verified correct, by reading.**
+  - PX2: the `Unplaced(_)` parts branch lists `human[part_key(line, i)]` clamped, origin `human`, else no ends;
+    `Placed(segments)` listed as before. `place_parts`, `settled_placements`, `illustration_points_set` / `_reset` and
+    `replace_points` are not in the diff. C1(a)–(d) assert exact parts, names, ends, origin and the state/reason.
+  - PX4: `place::line_name` is the moved body unchanged; `field_labels()` replaces the three inline copies;
+    `lines_on_example` and `try_on` both name with it. No `ExampleLine` / `TryLine` name uses an empty labels map. The
+    setup call's sum line now falls back to the labelled `l.name`. C2(a) pins the crossing names (no longer circular),
+    C2(b) the sum and parts lines, C2(c) `published_labels`.
+  - PX1: `shownRect` is the contract formula; `toNormalised` gives the same results (same offsets, same zero guard;
+    `id3_c24a` untouched). One `.place-frame` holds img, svg and handles; measured in a layout effect and on every
+    `ResizeObserver` callback, disconnected on unmount. C3(a)–(d) compare `drawnAt` with the clicks for a tall, a wide
+    off-corner, a wide-drawing and a resized surface; each fails on the old surface-relative drawing.
+  - PX3: nothing stored → closes with no read; stored → `fetchQuery(staleTime 0)`; missing empty → close; else first
+    time: `told`, pick `missing[0]`, drop only the stored drafts, §6 v28 text, enabled again; once told → store and
+    close. The removed `invalidateQueries(refetchType 'none')` is covered: the read writes the key, and the view reads
+    again at every open (`refetchOnMount: 'always'`). C4(a)–(h) assert the calls, the open/closed state, the exact
+    texts and the pressed line.
+  - Declared re-derivations: exactly `cr38_c3b` (`W` → `"Width"`) and `id3_c23b` (later read carries the stored ends);
+    plus `ready_table_example` → `pub(crate)`. `cr40` also made `LEG` `pub(crate)` (undeclared, harmless; note).
+  - H1–H8: no external write, no pixel work (CSS layout only), no Tauri dependency in the research changes, no live
+    service in the suite.
+- **Assumptions** (first missing = service order; half-placed draft kept; second Done closes regardless) agree with
+  PX3 and book `08D` §26 rule 3. None contradicts the intention.
+- **Notes** (`backlog_corrections/CR43_place_points_parts.md`): the card reason `Show where "<key>" goes` still uses
+  an empty labels map (kept by PX5); after the stay-open Done a half-placed part's next click moves its start;
+  `cr40`'s `LEG` visibility; the closing gate's bare `npm test`.
