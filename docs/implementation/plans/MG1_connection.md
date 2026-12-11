@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MG1 — Manager connection (book `09D` §3, §4, MC-MG14 §1, MC-MG16; master plan §4.1–§4.8, §5 AD)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-11, codex → claude-opus, U1–U4 built, closing gate green, local Manager check 36 passed 0 failed; handoff_MG1_connection_implement_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -334,3 +334,30 @@ Nothing new is on screen. In Terminal:
 3. Press Ctrl-C in the first Terminal: the local Manager stops and its database is removed.
 
 ## Review log
+
+### 2026-12-11 · implement r1 (codex → claude-opus)
+**Built.** U1 the work types, ports and helpers (`domain/work.rs`, `ports/work.rs`, `mechanisms/work.rs`). U2 the
+Manager adapter (`integrations/src/work/manager/`: `wire.rs` the envelope and code mapping, `transport.rs` reqwest with
+no redirects and 10 s connect / 15 s total, `address.rs`, `hours.rs` Stockholm's awake hours) and the HTTP-level fake
+(`testkit/src/fake_manager.rs`) with a contract model including the observed quirks P1, P3 and P4. U3 `WorkService`
+(settings, Keychain key, Test connection, workers, pause reasons, photographer), the `work_tracker` slot, the eight
+`work_*` commands with bindings, wrappers and read-guard classes, and the four guide files. U4 `tools/manager_local/`
+(`up`/`key`/`sleep`/`read`/`check`); `run.sh check`: 36 passed, 0 failed.
+**Who.** Codex committed U1 and U2 and left U3 half-done, then stopped (capacity, then usage limit); the runner
+relaunched the session on Claude Opus. The U2 corrections commit fixes Codex's code: the wake POST's 202 was read as
+unavailable; a 3xx with an empty body was read as invalid JSON rather than a redirect; the `pause-reasons` query was
+not encoded; test hosts were hard-coded in production `build_work`; Test connection without a key reported a network
+error; `instance_id` lacked `psm-`; the fake had no model and no key check; C5(c) went through `workers` rather than
+the activity PUT; C10(a) lacked the Saturday case.
+**Assumptions.** An empty key is refused with "Paste the API key"; Test connection without a key answers "Not
+connected" and makes no call; removing the current photographer from the list clears the choice; a setup that lacks
+key, photographer or reason saves `enabled: false`; the live transport is created on the first call; the activity body
+is cached per (instance, sequence) so a retry sends the same bytes (AD.4); the fake answers any host; C15(c) compares
+against `TestApp::with_fake_shop()` (an app with a document, so a photo can arrive) rather than `TestApp::new()`;
+the launcher's `up` always recreates the database (`--keep-db` keeps it only after exit); the stub's READY carries
+`message_code: "ready"`; the launcher runs from Manager's `app/` folder because Manager's settings read `.env`
+relative to the working folder (nothing is written there).
+**Deviations.** Row C3(b) lists 12 values for 11 inputs; the test checks 1..=12 (n = 12 is the second 600000). Manager's
+git repository is `ManagerBeyo-app/backend`, not `ManagerBeyo-app` (that folder is not a repository): the
+before/after status checks run against `backend` (empty both times, HEAD `944cb02c`). `X-API-KEY` appears in the
+adapter, its transport test and the fake (which reads it), not only in the adapter.
