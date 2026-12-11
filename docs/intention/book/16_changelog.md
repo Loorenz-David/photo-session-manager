@@ -865,3 +865,8 @@ Manager's hours when it is asleep. 09D READY_FOR_RATIFICATION.
 E30. **2026-12-11 — Owner: live write checks against a local Manager** (09D §14). Not production: a local Manager
 (Manager's own simulator machinery: isolated database, server, key, sweeper workers) seeded with the scenario items,
 or the owner's staging as an optional last run. Manager's simulator ran on the dev Mac, 55/55.
+
+E31. **2026-12-11 — Owner: 09D ratified** ("local it is. approved"). Surface: the outcome, M-MG1…M-MG7 (entered in
+chapter 14), the scope ladder with its non-goals (no backfill), no open decisions, the shaper's resolutions (launch
+never wakes; the outbox waits for Manager's hours), live writes against a local Manager (E30). Decision R47.
+Mechanism inventory next.

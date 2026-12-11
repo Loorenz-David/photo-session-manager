@@ -1,8 +1,7 @@
 # 09D — Manager: finding items and the photographer's time
 
-**Status: READY_FOR_RATIFICATION** (shaped 2026-12-11 from Manager's published contract and its wake addendum; cards
-1–9 answered the same day, §16; the read-only live check done, `evidence/manager_api.md`; waits for the owner's
-ratification).
+**Status: RATIFIED** (owner David Loorenz, 2026-12-11: "local it is. approved"; chapter 16 entry E31). Cards 1–9
+answered (§16); read-only live check done, live writes against a local Manager (§14). Next: the mechanism inventory.
 Owner David Loorenz. Shaper Claude. Branch `feature/manager-integration` (worktree
 `../Photo-Session-Manager-manager`).
 
@@ -257,7 +256,7 @@ tracking is confirmed by the action that causes it**, and a completion rides on 
 | Completion outbox with `markTimeInaccurate` | | Any time computed or shown from our clock; Manager's task/step states in the UI |
 | "Time on this item was wrong…" | | The measuring tape and shooting templates: untouched (contract §11) |
 
-## 12. Measurement ledger entries (proposed; enter chapter 14 on ratification)
+## 12. Measurement ledger entries (ratified 2026-12-11; copied verbatim into chapter 14)
 
 | ID | Source | Measured true when | Guards |
 |---|---|---|---|
@@ -335,6 +334,12 @@ Macs as one photographer and for switching the photographer on one Mac (card 1).
    the outbox waits for Manager's hours when asleep (§7). Status READY_FOR_RATIFICATION.
 4. 2026-12-11 — Owner: live writes against a **local Manager** (or the owner's staging), never production; Manager's
    simulator ran here, 55/55 (§14). The scenario items are seeded locally, not created by the owner.
+5. 2026-12-11 — **Ratified** by the owner ("local it is. approved"). Surface presented: the outcome (find pieces in
+   Manager; tell Manager what the photographer works on, task vs published-item work; a durable completion after every
+   successful publish; photography never depends on Manager), measurements M-MG1…M-MG7, the scope ladder (must ship /
+   only if cheap / non-goals incl. no backfill), no open decisions, and the shaper's two resolutions (launch never
+   wakes; the outbox waits for Manager's hours). Then the testing route changed to a local Manager (entry 4), accepted
+   in the same answer.
 
 ## 16. ⚠ OWNER DECISIONS REQUIRED (0; cards 1–9 answered 2026-12-11)
 
