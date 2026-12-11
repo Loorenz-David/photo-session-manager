@@ -314,4 +314,20 @@ button.sk-page-title:hover { background: var(--sk-fill); }
 .sk-assistant-empty { margin: 0; padding: 14px 0 4px; color: var(--muted); line-height: 1.45; }
 .sk-assistant-body { padding-top: 8px; }
 .sk-assistant-body:empty { display: none; }
-@media (prefers-reduced-motion: reduce) { .sk-nav-track, .sk-switch-track, .sk-switch-knob { transition: none; } .sk-canvas-spinner { animation-duration: 2.4s; } }
+/* ── StatusPill, SecretField, the small spinner (MG2; 09D card 7: generic parts) ───────────────────────── */
+.sk-spinner { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--sk-hair-22); border-top-color: currentColor; animation: sk-spin 900ms linear infinite; }
+.sk-status { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.sk-status-line { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.sk-status-pill { --sk-tone: var(--sk-ink-45); display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 12px; line-height: 1.4; color: var(--sk-ink-70); background: color-mix(in srgb, var(--sk-tone) 12%, transparent); }
+.sk-status-pill[data-tone="ok"] { --sk-tone: var(--ok); }
+.sk-status-pill[data-tone="warn"] { --sk-tone: var(--warn); }
+.sk-status-pill[data-tone="error"] { --sk-tone: var(--danger); color: var(--danger-700); }
+.sk-status-pill[data-tone="busy"] { --sk-tone: var(--sk-thinking); }
+.sk-status-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--sk-tone); }
+.sk-status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-status-detail { font-size: 12px; color: var(--muted); padding-left: 8px; }
+.sk-secret { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sk-secret-mask { color: var(--sk-ink-70); letter-spacing: 2px; padding: 0 6px 0 0; user-select: none; }
+.sk-secret-input { flex: 1; min-width: 0; }
+
+@media (prefers-reduced-motion: reduce) { .sk-nav-track, .sk-switch-track, .sk-switch-knob { transition: none; } .sk-canvas-spinner, .sk-spinner { animation-duration: 2.4s; } }
