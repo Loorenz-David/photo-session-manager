@@ -25,8 +25,7 @@ In this book **M-n** and "measurement" mean the measurement ledger (chapter 14).
 | **Reading** | One deliberate capture from the tape (one press of its save button): a length, a time, a device. MC-MT1. REEKON calls it a "measurement"; the adapter translates. |
 | **Measuring order** | The ordered dimensions of an item type: the **Dimension guide**'s order (08D §4). No order of its own. |
 | **Step** | One dimension of the measuring order during a run: the field it fills, its label, required or optional, its second-press rule. A step on a list field has **entries**. |
-| **Measuring run** | One measuring of one item: armed state, current step, drafts. MC-MT2. |
-| **Draft** | A value a run holds for a step (or an entry) and has not yet written. |
+| **Measuring run** | One measuring of one item: armed state, current step, review pause. MC-MT2. |
 | **Review pause** | The short time after a reading during which the value stays on screen before the run moves on. |
 
 ## The integration family
@@ -43,7 +42,7 @@ Layers, mapped to this repo (`docs/guide/02_architecture.md`):
 |---|---|---|
 | Adapter (`psm-integrations`, e.g. `measuring/reekon/`) | scanning, connect, service check, subscription, the sync request, message decoding, duplicate and sync-window bookkeeping, disconnect detection, reconnect with backoff, device identity, battery, status | which item is open, which step is active |
 | Tape port + service (`psm-core`) | turning adapter output into MC-MT1 readings; status; the event to the UI | REEKON, BLE, message layouts |
-| Measuring service (`psm-core`, application service) | MC-MT2: the run, its item, measuring order, current step, drafts, review pause, second press, retake, cancel, confirm; the **only** place a reading becomes a value | Tauri, React, the device, which screen asked |
+| Measuring service (`psm-core`, application service) | MC-MT2: the run, its item, measuring order, current step, review pause, second press, retake, done; the **only** place a reading becomes a value | Tauri, React, the device, which screen asked |
 | Tauri commands/events (`psm-desktop`) and the phone API (embedded server, 10J) | thin calls into the measuring service; events for status, readings accepted/ignored, run state | any rule |
 | UI (`apps/desktop/src/features/…`, the phone entry) | the tape button, the measuring panel (desktop), the measuring page (phone), status display, typed entry | any rule |
 
@@ -62,7 +61,8 @@ registry at planning.
    step, and the item's illustration (or the guide's reference drawing) with the current dimension's line
    highlighted (08D §8). The run starts at the **first step with no value**; steps that already have a value show it
    and are skipped by auto-advance.
-4. A press on the tape fills the current step's draft; the value stays on screen for the **review pause** (setting,
+4. A press on the tape **writes the current step's field at once** (owner design comment 2026-12-11: "placing the
+   measurement is placing the measurement on the field"); the value stays on screen for the **review pause** (setting,
    default 1.5 s, range 0.5–5 s), then the run advances to the next empty step.
 5. **A second press during the review pause** does what the dimension says (owner 2026-12-11, card MT3): **Retake**
    (the default) replaces the value just taken and restarts the pause; **Next** fills the next step (or the next
@@ -75,16 +75,19 @@ registry at planning.
    §19 rule 4). The number of entries is the list dimension's **count field**, filled before measuring (card MT7): "the shooting
    template asks how many extensions, the user places two", so the Extensions step takes two readings and moves on.
 7. **The tape has one button that reaches the app: save.** The SDK reports only saved readings; the tape's other
-   buttons (units, modes, menu) are not seen by the app, so the tape cannot send "next". Choosing a step, Skip and Save are
-   on screen on the Mac panel and the phone page; from the tape, the only way on is a reading (or a
+   buttons (units, modes, menu) are not seen by the app, so the tape cannot send "next". Choosing a step and Done are on screen
+   on the Mac panel and the phone page; from the tape, the only way on is a reading (or a
    second press on a Next dimension). Choosing a step in the list moves to it without changing anything; **Retake is
    choosing the step** (owner design comment 2026-12-11: "there is no need for retake button, the user moves to the
-   measurement for re-taking"): the chosen step (or entry) is ready for one reading, which replaces its draft or its
-   stored value. Optional steps can be skipped. A value can always be typed
+   measurement for re-taking"): the chosen step (or entry) is ready for one reading, which replaces its value. There is no Skip:
+   choosing another step leaves this one as it is (owner: "if the user moves to the next dimension it already
+   skipped the current one"). A value can always be typed
    into the panel instead of measured.
-8. **Confirm** shows what will be saved (old → new per field) and writes it. **Cancel**, closing the panel,
-   switching to another session, or quitting writes nothing; the item keeps its values.
-9. Disconnecting the tape (out of range, power-off, battery) keeps the run, its drafts and its step; the panel says
+8. **Done** at the end of the list ends the measuring and moves on: on the phone to the next page of the item's
+   sequence (Properties → Dimensions → the session's photos, owner 2026-12-11), on the Mac back to the session. Done is
+   never blocked; it says how many dimensions are still empty. There is no Save, Confirm or Cancel: what was measured
+   is in the item already, and leaving any other way (back arrow, switching session, quitting) keeps it.
+9. Disconnecting the tape (out of range, power-off, battery) keeps the run and its step; the panel says
    the tape is away and typed entry stays available; when the tape returns the run continues.
 10. Nothing reaches Shopify until the photographer publishes as today (H1). The tape writes into the item exactly as
     typing would; publishing is unchanged.
@@ -109,7 +112,7 @@ registry at planning.
   to Settings › Dimensions. (The draft's "default Height → Width → Depth" is dropped: the guide is the one home.)
 - A step whose field disappears from the schema (deleted in Shopify) is shown as unavailable and skipped, never
   written.
-- Required/optional affects only the display and the confirm summary ("Seat height not measured"). **Confirm is
+- Required/optional affects only the display and the note under Done ("Seat height not measured"). **Done is
   never blocked** by a missing step, matching "the form never blocks publishing" (chapter 08). Shaper decision.
 
 ## Writing the values (fits MC-9, no competing persistence)
@@ -117,18 +120,17 @@ registry at planning.
   1 203.5 mm is saved as 121; exactly 1 200.0 mm stays 120. MC-MT3.
 - **Shaper decision:** rounding up applies to **tape readings** only. A value the photographer types (in the panel or
   the form) is kept as typed, as today. Open to the owner.
-- On Confirm the measuring service writes each step whose draft differs from the stored value through the existing
-  attribute write path (`AttributeService::set_value`, `crates/core/src/services/attributes.rs`) with provenance
-  `human` (the photographer measured it deliberately). No new value table; drafts are never stored in
-  `attribute_values`. A list step writes the whole list in entry order;
-  its count field is not written by the run (it was filled before measuring).
-- All writes of one Confirm are **one undo step** (05A MC-30, ⌘Z restores every field the confirm changed).
-- **Drafts live in memory in the measuring service.** They survive tape disconnects, panel minimising, window focus
-  changes and moving between the Mac and the phone; they do not survive quitting the app (nothing half-measured is
-  ever on disk). Shaper decision; the owner may ask for persistence.
-- Switching to another session (from the Mac or the phone, 10J LV-D26) while a run holds unsaved drafts disarms the
-  run at once and asks, on the device that switched, "Save n dimensions to <SKU>? Save / Discard"; Save writes to the
-  run's item, never to the newly shown one.
+- **Each accepted reading is written at once** (owner design comment 2026-12-11) through the existing attribute write
+  path (`AttributeService::set_value`, `crates/core/src/services/attributes.rs`) with provenance `human` (the
+  photographer measured it deliberately). No new value table, nothing held back. A list step writes the whole list in
+  entry order after each entry; its count field is not written by the run (it was filled before measuring), except as
+  the list-step rule below says.
+- **Each written reading is one undo step** (05A MC-30): ⌘Z on the Mac puts back the field's previous value. A second
+  press that replaces the value just taken (Retake rule) is a second undo step.
+- The safety against stray presses is the armed run and the current step (MC-MT2), not a confirmation: with no open
+  measuring screen, or on another item, a press writes nothing (M-MT1).
+- Switching to another session (from the Mac or the phone, 10J LV-D26) or quitting ends the run; everything measured
+  is already in the item; nothing is asked.
 - A value change re-numbers the item's illustrations without a call (08D §6); a change in a list's number of entries
   asks the spots call again (08D §19 rule 4).
 
@@ -141,10 +143,10 @@ registry at planning.
     guide in use. Editable at any time during the session; a change re-chooses the set as 10G §11 rule 4 says (shots
     not taken yet follow the new set). Written as typing on the Mac would be (provenance human, undoable).
   - **Measuring:** the guided list (current step large, the latest reading, the review pause; choosing a row
-    measures it again), Skip, typed entry, Save, and the tape's status and battery.
+    measures it again), typed entry, **Done** at the end of the list, and the tape's status and battery.
   Layout: the owner's phone design. The rest of the item form stays on the Mac.
 - There is **one run** per app process (MC-MT2). The Mac panel and the phone page are two views of it: an action on
-  either has the same effect, and both show the same step and drafts at once (book 11 instant standard, D31; no
+  either has the same effect, and both show the same step and values at once (book 11 instant standard, D31; no
   polling). Arming from the phone when the Mac already holds a run for the same item joins it; for another item, the
   switch rule above applies.
 - The phone follows the Mac's open session (10J LV-D18): the page measures that session's item.
@@ -214,26 +216,27 @@ received_at: monotonic instant + wall time, origin: live | stored }`.
 ### MC-MT2 — Measuring run acceptance
 One run at most per app process. State: `item_id` (fixed at arming), `order` (snapshot of the measuring order at
 arming, with each step's second-press rule), `step` (index) and `entry` (index within a list step), per step
-`{draft?, stored?, ready: bool}` (per entry for a list step), `armed_at`, `phase ∈ {ready, reviewing(until, step,
-entry), summary, closed}`.
+`{value?, ready: bool}` (per entry for a list step; `value` is the field's current value), `armed_at`, `phase ∈
+{ready, reviewing(until, step, entry), at_done, closed}`.
 A reading is **accepted** only when all hold: a run exists and is not closed; `origin = live`; `received_at ≥ armed_at`
 (and ≥ the moment the current step became ready); and either (a) `phase = ready` and the current step (entry) is
 ready, or (b) `phase = reviewing` (the second-press rule below). Otherwise it is **ignored**, the UI is told why (no
-run · stored reading · tape memory loading · before arming · step already filled · summary), and nothing changes.
-- Accepting in `ready` sets the step's (entry's) draft, clears its `ready`, enters `reviewing` for the review pause,
-  then moves to the next step (entry) with neither draft nor stored value, or to `summary` when none is left.
+run · stored reading · tape memory loading · before arming · step already filled · at Done), and nothing changes.
+- Accepting in `ready` **writes** the step's (entry's) field (§Writing the values), clears its `ready`, enters
+  `reviewing` for the review pause, then moves to the next step (entry) with no value, or to `at_done` (Done in focus)
+  when none is left.
 - **Second press** (a reading accepted in `reviewing` of step s): if s's rule is **Retake**, the reading replaces s's
-  draft (the same entry for a list) and the pause restarts; nothing else changes. If s's rule is **Next**, the pause
+  value (the same entry for a list) and the pause restarts; nothing else changes. If s's rule is **Next**, the pause
   ends and the reading fills the next step (or the next entry of s, for a list) **only if it is empty**, then that
   step's own pause and rule apply; when there is no empty next step (entry) it behaves as Retake. Shaper decision on
   the edge; the rule itself is the owner's.
 - **List step:** its number of entries is the count field's value at arming. A count field that is empty (or a
   list dimension with no count field) makes the step ask for the number first ("How many extensions?"); the answer
-  is written to the count field, when there is one, on Confirm. A count of 0 skips the step. Existing entries count
+  is written to the count field, when there is one, at once. A count of 0 skips the step. Existing entries count
   as stored; more stored entries than the count are shown and kept until the photographer removes them (never
   dropped silently). Shaper decisions.
 - Choosing a step (entry) sets `step`/`entry` to it, `ready` on it and phase `ready` (this is Retake; no separate
-  button). Skip changes only `step`/`entry`.
+  button). There is no Skip. Done sets `closed`.
 - Readings are never queued for a later step. Commands from the Mac and the phone go through the same service and are
   applied in arrival order.
 
@@ -258,15 +261,15 @@ run · stored reading · tape memory loading · before arming · step already fi
 | ID | Contract | Observable outcome | Defect family guarded |
 |---|---|---|---|
 | **M-MT1** | MC-MT1, MC-MT2 | With no armed run, or for a run on another item, a reading changes no attribute value of any item; a stored reading, one arriving in the sync window, a repeat of a seen reading id, or one received before arming never fills a step. | a stray press or a memory sync silently editing an item |
-| **M-MT2** | MC-MT2 | A step (entry) that holds a draft or a stored value changes only after it is chosen again (Retake), or by a second press within its own review pause when its rule is Retake; a second press on a Next dimension fills only the next empty step (entry); a reading during the summary fills nothing. | a quick second press overwriting the wrong dimension |
-| **M-MT3** | MC-MT2, MC-MT3, MC-30 | Confirm writes exactly the changed steps to their mapped fields, each tape reading rounded up to whole centimetres (1 203.5 mm → 121, 1 200.0 mm → 120), lists in entry order with exactly the count's number of entries, provenance human, as one undo step; Cancel, close, session switch or quit write nothing; nothing reaches the shop outside a confirmed publish. | wrong field, wrong rounding, partial or ghost writes |
-| **M-MT4** | MC-MT1, MC-MT2 | A disconnect, sleep, reconnect or adapter restart during a run leaves its item, step and drafts unchanged; reconnect attempts are bounded; typed entry works with no tape. | losing work when the tape sleeps; reconnect storms |
+| **M-MT2** | MC-MT2 | A step (entry) that holds a value changes only after it is chosen again (Retake), or by a second press within its own review pause when its rule is Retake; a second press on a Next dimension fills only the next empty step (entry); a reading while Done is in focus fills nothing. | a quick second press overwriting the wrong dimension |
+| **M-MT3** | MC-MT2, MC-MT3, MC-30 | Each accepted reading writes exactly its step's mapped field, rounded up to whole centimetres (1 203.5 mm → 121, 1 200.0 mm → 120), lists in entry order with exactly the count's number of entries, provenance human, one undo step per reading; an ignored reading writes nothing; nothing reaches the shop outside a confirmed publish. | wrong field, wrong rounding, ghost writes |
+| **M-MT4** | MC-MT1, MC-MT2 | A disconnect, sleep, reconnect or adapter restart during a run leaves its item, step and values unchanged; reconnect attempts are bounded; typed entry works with no tape. | losing work when the tape sleeps; reconnect storms |
 | **M-MT5** | MC-MT1 (hardware acceptance, operational) | On the work Mac with the real T1M: 100 presses give exactly 100 readings, each equal to the tape's display; a sync burst after power-on fills nothing; sleep/wake, out-of-range and power-cycle reconnect; MTU and live-without-sync observed; results recorded, not assumed. | a protocol reading that passes every fake-based test |
-| **M-MT6** | MC-MT2 | An action from the phone (choosing a step, Skip, typed value, Save, leaving) has the same effect as on the Mac; the Mac and the phone never show different steps or drafts of the run. | two screens disagreeing about what will be saved |
+| **M-MT6** | MC-MT2 | An action from the phone (choosing a step, typed value, Done, leaving) has the same effect as on the Mac; the Mac and the phone never show different steps or values of the run. | two screens disagreeing about the item |
 
 ## Scope
 **Ships with this chapter:** tape port and service, fake tape, measuring through the Dimension guide with the
-second-press rule and list steps, the run and Confirm through the attribute write path, the tape button and
+second-press rule and list steps, the run writing each reading through the attribute write path, Done, the tape button and
 desktop measuring panel, the phone's Fill item properties page (set properties and measuring), tape status and battery and a Health entry, Settings › Tape
 (pick/forget the tape, the review pause) and the two dimension settings in Settings › Dimensions (settings kit,
 08E), the REEKON T1M BLE adapter, hardware acceptance (M-MT5).
@@ -274,7 +277,7 @@ desktop measuring panel, the phone's Fill item properties page (set properties a
 **Non-goals:** keyboard mode; inferring which dimension was measured; other REEKON tools (T1, T1R) and other brands
 (the boundary is kept for them); the T1R's laser, level, area and volume items; REEKON's groups and labels;
 the rest of the item form on the phone; replacing or redesigning the product form; cloud processing or the vendor's apps in the loop; writing to Shopify
-outside a confirmed publish; persisting drafts across quit (unless the owner asks); a per-run switch of the second-press
+outside a confirmed publish; Save/Confirm/Cancel and Skip (owner design comments 2026-12-11); a per-run switch of the second-press
 rule (sets do it).
 
 ## ⚠ OWNER DECISIONS REQUIRED (0) — the design handoff (desktop + phone) is still needed before ratification
@@ -287,4 +290,9 @@ are sets of one template; a set changes the second-press rule like any other dif
 
 Shaper decisions open to the owner: typed values are not rounded up; no-count list asks "How many?" first; a
 second press on a Next dimension with no empty next step acts as Retake; relative/center readings accepted and
-labelled, negative refused; drafts in memory only.
+labelled, negative refused.
+
+Design comments folded in (owner, 2026-12-11, on the design canvas): no Properties/Measure switch (a sequence:
+Properties → Dimensions → the session's photos, the header's back arrow goes back); no Retake button (choosing the row
+is the retake); no Save and no Skip (a reading is written at once, moving on leaves a step empty); Done at the end of
+the list.

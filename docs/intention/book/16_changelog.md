@@ -666,6 +666,14 @@ that have shape of rectangular and one for circle": round and square tables are 
 Dimension guide (08D §16 item 6) may change a dimension's second press and count field. No card open; ratification
 waits for the owner's desktop and phone design.
 
+D36. **2026-12-11 — Owner, comments on the first design canvas (10I).** The phone's Fill item properties page is a
+sequence, Properties → Dimensions → the session's photos, with the header's back arrow (no tab switch). No Retake
+button: "the user moves to the measurement for re-taking". No Save: "placing the measurement is placing the
+measurement on the field", so each accepted reading is written at once, one undo step each; the chapter's Confirm,
+Cancel and in-memory drafts are dropped (the armed run and current step stay the safeguard, M-MT1). No Skip: "if the
+user moves to the next dimension it already skipped the current one". Done at the end of the list moves on (phone: the
+session's photos; Mac: back to the session), never blocked.
+
 E1. **2026-12-06 — Shaper: chapter 08D Dimension illustrator drafted (COLLABORATING).** From the owner's description
 and the proposal the owner accepted. One Dimension guide per item type becomes the single home of "which dimensions,
 where" for the illustrator and the tape (10I's measuring order = the guide's order); code draws every line and
