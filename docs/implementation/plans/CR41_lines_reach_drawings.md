@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR41 — Saved lines reach drawings without a restart (a defect; no book change)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-11, codex: 10 boundary rows passed; unit gate 55 testkit + 9 desktop + 70 research; closing gate has only the documented Vision and sandbox process-test failures.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/CR40_cut_at_crossings.md`: APPROVED on branch `feature/settings-kit`.)
@@ -195,3 +195,10 @@ On the work Mac, with its real data.
 6. The app's log has `illustrator.guide_saved item_type="Coffee Tables" sessions=<n>` once per change.
 
 ## Review log
+
+### 2026-12-11 — implement r1 (codex)
+Saved Dimensions guides now notify the illustrator with their item type after each successful command save. The next research turn coalesces saved types, looks up their sessions through `items_item_type`, and sends them through the unchanged scan. The fake illustrator records command notifications, and ten boundary tests cover unpublished and published drawings, set lines, coalescing, all 25 save commands, and reads or refused saves. The guide now describes the coupling.
+
+**Assumptions.** A typed `guide_save` closure extracts `DimensionGuide.item_type` or `GuideSetView.guide.item_type` before DTO conversion; this keeps the command thin and preserves the existing response. Saved types use the turn's current timestamp when merged with existing noted sessions, as LN2 specifies. The Wide fixture gets an Extension value so moving its line changes the actual WebP.
+
+**Deviations / observations.** No product behavior deviates. The full suite's three Apple Vision tests fail because the system model file cannot load; five `cr18_smooth_updates` process tests fail under sandbox process restrictions (including `/bin/ps: operation not permitted`). These are the plan's documented baseline groups. Clippy initially flagged one complex test return type; a type alias fixed it, and targeted clippy passed. The architecture graph MCP service reported this repo's changed paths as missing, so no graph delta was written to that mismatched workspace.
