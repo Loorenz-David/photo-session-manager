@@ -29,6 +29,14 @@ Each rule names its source. When a rule here and the source disagree, the source
   photographer acts.
 - **Launch and quit never wake Manager** (no wake call, no retry); quit sends at most one `set` nothing and waits at most
   2 s.
+- **No timed calls to Manager** (09D §6.7, wake §2.3; MG4): the only repeating calls are heartbeats while an activity is
+  applied, status checks while a wake flow runs, and the outbox's backoff (MG7). No keep-alive, refresh, prefetch or
+  scheduled check.
+- **Who may wake** (MC-MG15 §1, MC-MG16): a `set`, a heartbeat, Test connection (search and correction in MG6), all
+  through the one `WakeFlow`; never the launch, the quit, Settings' lists or the outbox; a `set` naming nothing never
+  waits for a wake.
+- **A failed wake never wakes again by itself** (R-MG6, MC-MG15 §4): after `FAILED` only Try again; after 15 minutes,
+  a refused wake address or an unknown answer only the photographer's next call; retries and heartbeats stay silent.
 - **The shop-pictures fact is write-once** (`item_retention.shop_pictures_at`): only the first-open read sets it, nothing
   clears it.
 - **Manager off changes nothing else** (M-MG5): no key, a refused key, an undeployed route or no network never alters

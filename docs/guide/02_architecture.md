@@ -1142,8 +1142,8 @@ of that folder (`variant_background` → `resync_folder`).
   - *The sender* (MC-MG11 §2–§7): one request in flight; one sequence counter per instance from 1; coalescing without a
     timer (a change while a `set` is in flight leads to one `set` naming D when free); `takeOver` = any photographer
     cause folded since the last `set` (`Window`, `Phone`, `LeftIdle`, `Continue`, `Photographer`, `Deleted`,
-    `SwitchOff`); a failed `set` (5xx other than 502–504; interim until MG4 also asleep) is retried with its stored
-    request at +1, 2, 4, 8, 16, 30 s; a `takeOver` `set` unanswered 60 s after it was built is replaced by a new one with
+    `SwitchOff`); a failed `set` (5xx other than 502–504) is retried with its stored request at +1, 2, 4, 8, 16, 30 s
+    (asleep: the wake flow below); a `takeOver` `set` unanswered 60 s after it was built is replaced by a new one with
     `takeOver: false`; heartbeats 60 s after the last request while an activity is applied (a failed one is dropped).
   - *Answers* (09D §6.4, one `match`): `TrackerState` (13 kinds; `work_state`, `WorkChanged` only on a change);
     latches `StoppedInManager` (`ended · changed_in_manager`) and `Superseded` (409) hold every request until Continue,
@@ -1156,6 +1156,25 @@ of that folder (`variant_background` → `resync_folder`).
   - *The activity lane* (TK.2): `work::start_activity_lane` in `App::build` (only with `run_startup`) ticks
     `WorkService::tick` every 250 ms; joined in `shutdown` within `BACKGROUND_JOIN_BOUND`. Tests tick it through
     `TestApp::tick`.
+- **The wake flow (MG4; 09D §6.7, MC-MG15, wake addendum §3; master plan §5 WJ):** `services/work/wake.rs`. **One**
+  `WakeFlow` per app, in the tracker's memory (`Inner.wake`); never a second instance or a flow per caller.
+  - *Joiners* (`Joiner`): a `set` (`Set(seq)`), a heartbeat, Test connection (`WorkService::test` answers `waking` at
+    once; its answer after `READY` lands in the settings status, `work_changed`); MG6 adds search and correction. Never
+    the launch `GET` / `set`, the quit `set`, Settings' lists or the outbox. A `set` naming nothing never joins (WJ.4):
+    asleep, it is done (applied = null); while a flow runs it is not even sent.
+  - *Still waiting* (`still_waiting`): a `set` while it is the pending one held `Hold::Wake` and D is not Off; a
+    heartbeat while an activity is applied (it is not re-sent: the next one goes on rhythm); Test while its page is open
+    (`work_test_stop` on the page's unmount). Nobody left → `work.wake end outcome=nobody`.
+  - *The status machine* (`WakeFlow::answer`, over `mono`): `POST /system/wake` once at start; `STARTING` → status
+    after `retry_after_seconds`; `SLEEPING` → wake again; 429 / 5xx / time-out → the same call 5 s later; `READY` →
+    each waiting `set` re-sent with its stored bytes (`Hold::Resend`: up to 3 more times 3 s apart on 502/503/504, then
+    MC-MG11 §6 without a new wake, `Hold::Woken`); `FAILED` → `Bar::Failed` (only `work_wake_retry`, Try again,
+    starts a flow); 403/404 → `WakeRefused` (Settings' `wake_refused`), unknown → `Unavailable`, 15 min → `WakeTooLong`
+    (`Bar::Other`: retries and heartbeats stay silent; the photographer's next `set` with `takeOver`, or Test
+    connection, may wake again). While a flow runs or `FAILED` bars it, a new `set` waits in it (a newer one replaces
+    a waiting one, WJ.5) and no heartbeat leaves.
+  - *The lane's turn* (`WorkService::tick`): the tracker's request, then the flow's call, then (after `READY`) the
+    re-sends; calls one after the other.
 
 ### Price labels (book `09C`; contracts ACC, MC-L3, MC-L4 in `docs/implementation/master_plan_labels.md` §5; L1)
 - **Port and vocabulary:** `crates/core/src/domain/label.rs` (label state, access, list, plan and run vocabulary,
