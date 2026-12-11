@@ -410,6 +410,10 @@ None. CR25 APPROVED_WITH_NOTES (no fix round). Zip `~/Desktop/Session Manager.zi
   every to-check / needs-check drawing and sends it (amends HD2, M-DI2); `approved_by` hand / publish; the window counts
   what it will approve and what the check flagged. Codex out of usage → Opus; first review lost the network (ENOTFOUND),
   resumed with RESUME=1; APPROVED r1 (notes in `backlog_corrections/CR42_…`).
-- Zip `~/Desktop/Session Manager.zip` = build 878933783f7c (settings track + CR37–CR42; step 4 dyld workaround).
+- **E26 / CR43 (2026-12-11, owner placing an extending table's leaves):** 08D §26 defects: Place points handles drawn
+  in the drawing's own box; a stored part shows placed; Done stays open on what is missing; line names, never field
+  keys, in Settings. APPROVED r1 (notes in `backlog_corrections/CR43_…`: the card's `Show where "…" goes` reason can
+  still show a field key; after Done stays open the next click places the start).
+- Zip `~/Desktop/Session Manager.zip` = build 1a43d2b500ee (settings track + CR37–CR43; step 4 dyld workaround).
 - Overnight plan (owner away): VA2 → VA3a → VA3b → VA4a → VA4b in order, a zip and a push after each approval; stop
   before VA5a (the paid example call's answers must be recorded first, master plan §9) or at any owner decision.
