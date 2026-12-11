@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MG1 — Manager connection (book `09D` §3, §4, MC-MG14 §1, MC-MG16; master plan §4.1–§4.8, §5 AD)
 
-**Tracker:** IMPLEMENTED (2026-12-11, codex → claude-opus, U1–U4 built, closing gate green, local Manager check 36 passed 0 failed; handoff_MG1_connection_implement_r1.md)
+**Tracker:** APPROVED (2026-12-11, opus, review r1 APPROVED_WITH_NOTES: perimeter = the 43 declared paths over `4ba7a8f0^..e297f862` + close commit; Review mode green (core 9, integrations 1, suite `manager::` 31, desktop 154, vitest query 25) and `run.sh check` 36/0 re-run by the reviewer; all 48 rows have a boundary test that fails on a wrong outcome; H1–H8 hold, key never leaves the server/Keychain, Manager repo clean at `944cb02c`; 6 backlog notes in `backlog_manager/MG1_connection.md`; handoff_MG1_connection_review_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -361,3 +361,40 @@ relative to the working folder (nothing is written there).
 git repository is `ManagerBeyo-app/backend`, not `ManagerBeyo-app` (that folder is not a repository): the
 before/after status checks run against `backend` (empty both times, HEAD `944cb02c`). `X-API-KEY` appears in the
 adapter, its transport test and the fake (which reads it), not only in the adapter.
+
+### 2026-12-11 · review r1 (opus) · APPROVED_WITH_NOTES
+**Gate.** Tracker `IMPLEMENTED`; checkpoints `4ba7a8f0`, `05cdf4e2`, `73f6287d`, `a25c92cc`, `e297f862`, close `b61a13fc`
+in `git log`. **Perimeter.** `git diff --stat 4ba7a8f0^ e297f862` = the handoff's 43 code/tool/guide paths exactly; the
+close commit adds only this plan (Tracker + Review log) and the implementer handoff. No existing test file changed.
+**Checks (Review mode, reviewer run on code tree `e297f862`).** `cargo test -p psm-core --lib work` 9/0 ·
+`cargo test -p psm-integrations --lib work::` 1/0 · `cargo test -p psm-testkit --test suite -- manager::` 31/0 ·
+`cargo test -p psm-desktop --lib` 154/0 · `npx vitest run src/lib/query` 25/0 · `tools/manager_local/run.sh check`
+36 passed 0 failed (reviewer re-run, Docker up, 13 s). Closing-gate stamp (workspace, clippy, fmt, typecheck, npm
+test) stands. Read checks: `X-API-KEY` only in the adapter (`manager/mod.rs:86`), its transport unit test and the fake;
+the only `Policy::` in `transport.rs` is `none()`; no contract code or field name outside `wire.rs` except the header
+name `X-Beyo-Activity` in the adapter's `mod.rs` (adapter folder, H7 holds); Manager's repository
+(`ManagerBeyo-app/backend`) status empty, HEAD `944cb02c`.
+**Verified correct.** C1–C4: helpers read against MC-MG14 §1/§4, MC-MG11 §1/§6, MC-MG12 §5 (char counts, trim, caps);
+C4(c) scans the three core files for split-literal words. C5: `wire::classify` order (5xx/401/3xx before parse; 404
+bare `detail` → NotDeployed; 422 without `ok` → InvalidRequest; 404/409/422 envelope code before `:`) = AD.3 table;
+C5(c) drives all 13 codes through the activity PUT. C6: key read per call, attached only under `<server>/`; wake calls
+carry neither header; the real `ReqwestManager` test would panic on a followed 307 (destination never answers →
+timeout) and asserts 307 returned. C7: bodies compared as JSON, `activity: null` key present on heartbeat. C8: AD.5
+(200/202 parse, 429/5xx/transport → RateLimited, 403/404 → Refused). C9: `checked_server` (scheme, loopback host,
+path, query, fragment, userinfo). C10: `hours.rs` in `chrono_tz::Europe::Stockholm` only; DST cases re-derived. C11–C15:
+`WorkService` merge/validate/write (address refusal in `SettingsFileSlot::write` before the file is touched), key via a
+second `RedactingSecrets`, log captured unredacted in C12(a), Test connection `background`, lists `user` and no
+`/system` call, no-key paths make no call; C15(c) zero fake calls and equal outcomes. Desktop: 8 commands thin
+(`spawn_blocking` → service), registered; `CLASSES` gains the 8 exports; `WorkSettingsPatchDto_Deserialize` keeps
+every field optional, so an absent `current` never clears the photographer. Guide: four files updated as listed.
+**Assumptions** (none contradicts 09D): read against §4, card 1, MC-MG11 §1, MC-MG16. The one with a product
+consequence — a save that leaves the key, photographer or reason unset also saves the switch off (so "Nobody" → a
+photographer leaves tracking off) — is reported to the owner in the narrative and noted for MG3 (backlog note 1).
+**Findings.** None blocking (B1–B4: none).
+**Notes** (→ `docs/implementation/backlog_manager/MG1_connection.md`): (1) switch coupled to photographer/reason and
+MG3·C5(a)'s "no current, switch on" state unreachable through the service; (2) Test connection's remembered answer is
+lost on any `App::build` rebuild; (3) `wake_call` maps `NetError::Other` to `RateLimited` (AD.5: Unavailable);
+(4) `--keep-db` (C16(c) parenthesis) not exercised by `check`; (5) `check`'s "exited after SIGINT" also passes after the
+fallback kill; (6) plan step 3's `git -C ManagerBeyo-app` path is not a repository (`backend` is) — fold into later plans.
+**Lessons for the plans.** C3(b) lists 12 outputs for 11 inputs. MG3·C5(a) should say how its "switch on, no
+photographer" fixture is made (seeded `settings.json`) or the coupling be revisited first.
