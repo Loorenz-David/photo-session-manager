@@ -861,3 +861,7 @@ Settings layout and kit, minimal and modern, new parts made reusable in the kit.
 items `PSMT-01…05` and a test worker for the live write check. The read-only live check passed
 (`evidence/manager_api.md`). Shaper's resolutions: the launch reconciliation never wakes; the outbox waits for
 Manager's hours when it is asleep. 09D READY_FOR_RATIFICATION.
+
+E30. **2026-12-11 — Owner: live write checks against a local Manager** (09D §14). Not production: a local Manager
+(Manager's own simulator machinery: isolated database, server, key, sweeper workers) seeded with the scenario items,
+or the owner's staging as an optional last run. Manager's simulator ran on the dev Mac, 55/55.

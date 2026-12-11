@@ -27,6 +27,18 @@ with `X-Beyo-Activity: background` on every call (so none counted as activity). 
 
 The scripts are not kept in the repo (they read the Keychain); they printed shapes only.
 
+## Local Manager — 2026-12-11
+
+Manager's backend (`ManagerBeyo-app/backend`, `main` at `944cb02c` "Session Manager calls keep production awake; wake
+addendum") runs on the dev Mac: Postgres and Redis in Docker (healthy), the app from `app/.venv`. Its contract
+simulator, `python -m scripts.session_manager_simulator` from `app/` (own database `beyo_sm_simulator`, own server,
+key and Redis prefix, database dropped afterwards), ran every fast scenario: **55 passed, 0 failed** — canonical flow,
+switch to published, READY item, published with open step, retry after timeout, second tablet, no-task fallback,
+historical steps, worker-app work running, identifiers (article number, case, conflict), unknown item, normal close,
+mark after complete. Not run yet: `--crash` / `--with-workers` (the sweeper, ~5 min). The local `.env` has no
+Session Manager key of its own; the simulator sets one for its server.
+
 ## Live writes — owed
 
-On the owner's test items `PSMT-01…05` and a test worker (book `09D` §14.1), before merge.
+Against a local Manager seeded with `PSMT-01…05` and test photographers (book `09D` §14.1), before merge; staging
+optional.

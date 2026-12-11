@@ -283,12 +283,23 @@ Manager is **live** (owner, 2026-12-11; the contract's "not deployed" line is ou
   `q` (hits, `truncated`, a value under 3 characters → 422), `GET /photography/items/status` for one item of each
   kind (`open`, `addable`, `unavailable` where they exist), `GET /photography/workers/{id}/activity`, a wrong key → 401
   body. These reads change nothing in Manager. The key is read from the Keychain, never pasted into chat or files.
-- **Live writes: owed before merge**, on the owner's test items and test worker (card 9, §14.1); a stubbed wake
-  (wake §5) in the suite, because production cannot be put to sleep on demand.
+- **Live writes: against a local Manager, never production** (owner, 2026-12-11: "start the manager app locally …
+  you can create and modify the local data"). Manager's repo (`~/Desktop/Developer/BeyoApps_2025/ManagerBeyo-app/
+  backend`, read-only for this track) ships `app/scripts/session_manager_simulator.py`, which creates its own
+  database on the local Postgres (refuses a non-localhost `DATABASE_URL`), migrates it, seeds a workspace,
+  photographers and items, starts its own server with its own Session Manager key and Redis prefix (and with
+  `--with-workers` the scheduler and worker that run the 3-minute sweeper), and drops the database afterwards unless
+  `--keep-db`. Run on the dev Mac 2026-12-11: **55 passed, 0 failed** (evidence `manager_api.md`). Session Manager's
+  live checks use the same isolation: a local Manager seeded with the scenarios below, our app pointed at it through
+  Settings → Manager's address, and Manager's own records read back to see the time it booked. How the launcher is
+  built (a script in our `tools/`, reusing the simulator's setup) is the plan's call; Manager's repo is not edited.
+- **Staging** (the owner may set one up for these changes): an optional last run before merge, same scenarios.
+- **Waking** has no local service: stubbed in our suite (wake §5's table); production's `/system/status` is read
+  only.
 
-### 14.1 Test items for the live write check (card 9)
+### 14.1 Scenario items for the live write check (card 9)
 
-The owner creates in Manager (2026-12-11 answer: "I can create test tasks with test items"):
+Seeded in the local Manager (the owner need not create them; on staging, created by the owner the same way):
 | SKU | Article number | Set up in Manager | Checks |
 |---|---|---|---|
 | `PSMT-01` | `PSMA-01` | Category Armchair (seat), an upholstery; a task whose **only** open step is a Photography step, pending | `open`; start, heartbeat, leave, switch, resume; completion → task READY; published-item work after; completion again → `already_completed`; correction → `marked`, again `already_marked`; the owner pauses the step in Manager once → `changed_in_manager` |
@@ -299,8 +310,8 @@ The owner creates in Manager (2026-12-11 answer: "I can create test tasks with t
 
 Not created: `PSMT-99` (an item Manager lacks → `ITEM_NOT_FOUND` → published-item work). `PSMT-01` with `PSMA-02`
 gives `ITEM_REF_CONFLICT`. A **test worker** in the Photography section (e.g. username `psm-test`), allowed the pause
-reason chosen for published-item work, receives all the time, so no real timeline moves; the check ends with
-`activity: null` and a correction on every item that got minutes.
+reason chosen for published-item work, receives the time. Locally a second photographer is seeded too, for two
+Macs as one photographer and for switching the photographer on one Mac (card 1).
 
 ## 15. Changelog (this chapter; mirrored in chapter 16)
 
@@ -322,12 +333,14 @@ reason chosen for published-item work, receives all the time, so no real timelin
    created by the owner (§14.1, five items and a test worker). Read-only live check done (evidence
    `manager_api.md`). Shaper's resolutions, for the ratification surface: launch reconciliation never wakes (§6.5),
    the outbox waits for Manager's hours when asleep (§7). Status READY_FOR_RATIFICATION.
+4. 2026-12-11 — Owner: live writes against a **local Manager** (or the owner's staging), never production; Manager's
+   simulator ran here, 55/55 (§14). The scenario items are seeded locally, not created by the owner.
 
 ## 16. ⚠ OWNER DECISIONS REQUIRED (0; cards 1–9 answered 2026-12-11)
 
 Answers: cards 1–6 = the recommendation; card 7 = no Claude Design, the Settings layout and kit, minimal and modern,
-new parts reusable (§4); card 8 = Manager is live, read-only check done (§14); card 9 = the owner's test items and a
-test worker (§14.1).
+new parts reusable (§4); card 8 = Manager is live, read-only check done (§14); card 9 = writes only against a local
+Manager seeded with the scenario items (§14, §14.1), staging optional.
 
 **Card 9 — May the live check write to Manager?** (answered: on test items the owner creates, §14.1)
 *Story.* Reads change nothing. A test of time tracking starts and pauses a real Photography step and books minutes to
