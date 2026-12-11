@@ -16,13 +16,13 @@ use crate::{
         remote::remote_state,
         work::{
             DesiredInputs, Fallback, Published, PublishedFacts, TrackedItem, desired, item_ref,
-            published,
+            published, set_retry_delay_s,
         },
     },
 };
 use std::{
     collections::{BTreeSet, HashMap},
-    sync::Mutex,
+    sync::{Mutex, mpsc},
     time::{Duration, Instant},
 };
 
@@ -30,6 +30,10 @@ use std::{
 pub const UNASSIGNED_SESSION: i64 = 1;
 /// The launch reconciliation waits for the window's first report at most this long (§6.5).
 pub const LAUNCH_WAIT: Duration = Duration::from_secs(5);
+/// MC-MG11 §7: a heartbeat 60 s after the last activity request was sent.
+pub const HEARTBEAT_EVERY: Duration = Duration::from_secs(60);
+/// MC-MG11 §5 (R-MG4): a `takeOver` `set` unanswered this long after it was built is replaced.
+pub const TAKEOVER_WINDOW: Duration = Duration::from_secs(60);
 
 /// Why D changed (MC-MG11 §4). The first seven are photographer actions (`takeOver: true`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -112,6 +116,96 @@ pub(super) struct Seen {
     pub published: Published,
 }
 
+/// What a request names: the worker, the activity and the session reference; with the item it
+/// is about (accepted task work, fallbacks) and what the indicator shows.
+#[derive(Debug, Clone)]
+pub(super) struct Want {
+    pub worker: String,
+    pub activity: Option<Activity>,
+    pub session_ref: Option<String>,
+    pub item_id: Option<i64>,
+    pub item: Option<ItemRef>,
+    pub sku: String,
+    pub note: Option<TrackNote>,
+}
+
+impl Want {
+    fn nothing(worker: String) -> Self {
+        Self {
+            worker,
+            activity: None,
+            session_ref: None,
+            item_id: None,
+            item: None,
+            sku: String::new(),
+            note: None,
+        }
+    }
+
+    /// The same request content (worker, activity, session reference).
+    fn same(&self, other: &Want) -> bool {
+        self.worker == other.worker
+            && self.activity == other.activity
+            && self.session_ref == other.session_ref
+    }
+
+    /// An answer's `current` is this want (kind and session reference; none for nothing).
+    fn is(&self, current: Option<&CurrentActivity>) -> bool {
+        match (current, &self.activity) {
+            (None, None) => true,
+            (Some(c), Some(a)) => c.kind == a.kind && c.session_ref == self.session_ref,
+            _ => false,
+        }
+    }
+
+    fn label(&self) -> &'static str {
+        match &self.activity {
+            None => "nothing",
+            Some(a) if a.kind == WorkKind::Task => "task",
+            Some(a) if a.item.is_some() => "published",
+            Some(_) => "unlinked",
+        }
+    }
+}
+
+/// A `set` built and not finally answered: its first send, or a retry of its stored request
+/// (same sequence, `takeOver`, `observedAt`, activity: MC-MG11 §5).
+#[derive(Debug, Clone)]
+pub(super) struct Pending {
+    pub req: ActivityRequest,
+    pub want: Want,
+    pub built: Instant,
+    pub retry_at: Instant,
+    pub attempt: u32,
+}
+
+/// MC-MG11 §8: what holds every `set` and heartbeat until a photographer acts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Latch {
+    StoppedInManager,
+    Superseded,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Set,
+    Heartbeat,
+    /// The `set` nothing for the previous worker (a photographer change, switching off).
+    Farewell,
+    Launch,
+}
+
+struct Send {
+    req: ActivityRequest,
+    want: Want,
+    kind: Kind,
+}
+
+enum Step {
+    Launch,
+    Send(Send),
+}
+
 /// The process's tracker memory (master plan §5 TK.4): created once per launch by `WorkRuntime`
 /// with the launch's `instanceId`; shared by every `WorkService` the app builds.
 pub struct Tracker {
@@ -160,6 +254,33 @@ pub(super) struct Inner {
     pub answer_off: Option<OffReason>,
     /// MC-MG11 §1: per item id, the item reference an answer was about and what it taught.
     pub fallbacks: HashMap<i64, (ItemRef, Fallback)>,
+    /// The launch reconciliation ran (§6.5).
+    pub launched: bool,
+    /// MC-MG11 §2: the next sequence (one counter per instance, from 1).
+    pub next_seq: u64,
+    /// The `set` waiting for its send or a retry.
+    pub pending: Option<Pending>,
+    /// What the last `set` built named (`None`: unknown, a `set` is due).
+    pub last_built: Option<Want>,
+    /// MC-MG11 §7: the applied activity (not nothing).
+    pub applied: Option<Want>,
+    /// When the last activity request was sent.
+    pub last_sent: Option<Instant>,
+    pub latch: Option<Latch>,
+    /// A refused `set`'s `takeOver`, carried to the fallback `set` (09D §6.4).
+    pub carry_take_over: bool,
+    /// The `set` nothing owed to a previous worker, and why (MC-MG11 §1, §9).
+    pub farewell: Option<(String, Cause)>,
+    /// The quit began: nothing more is sent (MC-MG11 §10).
+    pub quitting: bool,
+    /// What the indicator shows (master plan §4.1).
+    pub state: TrackerState,
+    /// The Off reasons logged since the last save (`work.off` once per cause).
+    pub off_logged: Vec<OffReason>,
+    /// `ended` · `connection_lost` was seen; shown until the recovery is answered (09D §6.4).
+    pub resumed: bool,
+    /// The route is not deployed; until the next `set` is built (09D §6.4).
+    pub not_ready: bool,
 }
 
 impl Default for Inner {
@@ -177,6 +298,20 @@ impl Default for Inner {
             causes: BTreeSet::new(),
             answer_off: None,
             fallbacks: HashMap::new(),
+            launched: false,
+            next_seq: 1,
+            pending: None,
+            last_built: None,
+            applied: None,
+            last_sent: None,
+            latch: None,
+            carry_take_over: false,
+            farewell: None,
+            quitting: false,
+            state: TrackerState::Idle,
+            off_logged: Vec::new(),
+            resumed: false,
+            not_ready: false,
         }
     }
 }
@@ -329,27 +464,31 @@ impl WorkService {
 
     /// MC-MG8 §1, §3: the window's own capture target (`Cause::Window`) or a phone `open`,
     /// `leave`, `finish` or `start` (`Cause::Phone`); applied in arrival order. Session 1 and
-    /// `None` track no item.
+    /// `None` track no item. The cause is recorded even when D stays (it may clear a latch,
+    /// MC-MG11 §8).
     pub fn target(&self, session_id: Option<i64>, cause: Cause) -> Result<()> {
         let mut inner = self.inner();
         if cause == Cause::Window {
             inner.reported = true;
         }
         inner.tracked = session_id;
+        inner.causes.insert(cause);
         self.recompute(&mut inner, Some(cause))?;
+        self.settle(inner);
         Ok(())
     }
 
     /// MC-MG9 §1 (a): a key-down, pointer-down or wheel event in the window.
     pub fn input(&self) -> Result<()> {
         let mut inner = self.inner();
-        self.signal(&mut inner)
+        self.signal(&mut inner)?;
+        self.settle(inner);
+        Ok(())
     }
 
     /// MC-MG9 §1 (b): a phone request that is an action.
     pub fn phone_action(&self) -> Result<()> {
-        let mut inner = self.inner();
-        self.signal(&mut inner)
+        self.input()
     }
 
     /// MC-MG9 §1 (c): a photo row committed to `session_id`; a signal only for the tracked
@@ -366,6 +505,7 @@ impl WorkService {
         if same_item {
             self.signal(&mut inner)?;
         }
+        self.settle(inner);
         Ok(())
     }
 
@@ -375,6 +515,17 @@ impl WorkService {
         let mut inner = self.inner();
         inner.idle_forced = true;
         self.recompute(&mut inner, Some(Cause::WentIdle))?;
+        self.settle(inner);
+        Ok(())
+    }
+
+    /// `work_continue`: Continue (stopped in Manager) or Track here (superseded); the latch held
+    /// decides which (D3). Without a latch it changes nothing.
+    pub fn continue_here(&self) -> Result<()> {
+        let mut inner = self.inner();
+        inner.causes.insert(Cause::Continue);
+        self.recompute(&mut inner, Some(Cause::Continue))?;
+        self.settle(inner);
         Ok(())
     }
 
@@ -383,23 +534,674 @@ impl WorkService {
         self.inner().desired.clone()
     }
 
+    /// What the indicator shows (master plan §4.1).
+    pub fn state(&self) -> TrackerState {
+        self.inner().state.clone()
+    }
+
+    /// The worker something non-null was last reported for (MC-MG11 §1, §9).
+    fn reported_worker(inner: &Inner) -> Option<String> {
+        let built = inner
+            .last_built
+            .as_ref()
+            .filter(|w| w.activity.is_some())
+            .map(|w| w.worker.clone());
+        built.or_else(|| inner.applied.as_ref().map(|w| w.worker.clone()))
+    }
+
     /// A save of Settings → Manager changed the settings or the key: they are read again, an
-    /// answer's Off ends (MC-MG11 §1, D7), and D is recomputed with `cause`.
+    /// answer's Off ends (MC-MG11 §1, D7), and D is recomputed with `cause`. A new photographer,
+    /// or the switch turned off, owes the worker last reported a `set` nothing (§1, §9).
     pub(super) fn settings_changed(&self, cause: Cause) -> Result<()> {
         let mut inner = self.inner();
+        let reported = Self::reported_worker(&inner);
+        let before = inner.cached.as_ref().map(|c| c.settings.clone());
+        let was_on = before.as_ref().is_none_or(|s| s.enabled);
         inner.cached = None;
         inner.answer_off = None;
+        inner.off_logged.clear();
+        let now = self.cached(&mut inner)?.settings;
+        // A save from the page that turns the switch off, or names another photographer, is
+        // that photographer action (MC-MG11 §4).
+        let cause = if cause != Cause::Settings {
+            cause
+        } else if was_on && !now.enabled {
+            Cause::SwitchOff
+        } else if before.is_some_and(|b| b.current != now.current) {
+            Cause::Photographer
+        } else {
+            cause
+        };
+        if let Some(old) = reported {
+            let gone = !now.enabled || now.current.as_deref() != Some(old.as_str());
+            if gone && matches!(cause, Cause::SwitchOff | Cause::Photographer) {
+                inner.farewell = Some((old, cause));
+                inner.applied = None;
+                inner.pending = None;
+            }
+        }
+        if cause.photographer() {
+            inner.causes.insert(cause);
+        }
         self.recompute(&mut inner, Some(cause))?;
+        self.settle(inner);
         Ok(())
     }
 
-    /// One turn of the activity lane (master plan §5 TK.1): D is recomputed from the inputs now.
+    /// What the indicator shows now (master plan §4.1).
+    fn view(inner: &Inner) -> TrackerState {
+        if let Desired::Off(reason) = inner.desired {
+            return TrackerState::Off(reason);
+        }
+        match inner.latch {
+            Some(Latch::StoppedInManager) => return TrackerState::StoppedInManager,
+            Some(Latch::Superseded) => return TrackerState::Superseded,
+            None => {}
+        }
+        if inner.resumed {
+            return TrackerState::Resumed;
+        }
+        if inner.not_ready {
+            return TrackerState::NotReady;
+        }
+        if inner.pending.as_ref().is_some_and(|p| p.attempt > 0) {
+            return TrackerState::Offline;
+        }
+        match &inner.applied {
+            Some(Want {
+                activity: Some(activity),
+                sku,
+                note,
+                ..
+            }) => TrackerState::Tracking {
+                sku: sku.clone(),
+                kind: activity.kind,
+                note: *note,
+            },
+            _ => TrackerState::Idle,
+        }
+    }
+
+    /// Releases the memory and emits `WorkChanged` when what the indicator shows changed.
+    fn settle(&self, mut inner: std::sync::MutexGuard<'_, Inner>) {
+        let view = Self::view(&inner);
+        let changed = view != inner.state;
+        inner.state = view;
+        drop(inner);
+        if changed {
+            self.changed();
+        }
+    }
+
+    /// The request D asks for now (`None` while Off).
+    fn want(&self, inner: &mut Inner) -> Result<Option<Want>> {
+        let worker = match &self.cached(inner)?.settings.current {
+            Some(worker) => worker.clone(),
+            None => return Ok(None),
+        };
+        let seen = inner.seen.clone();
+        let note = seen.as_ref().and_then(|s| {
+            inner
+                .fallbacks
+                .get(&s.item_id)
+                .filter(|(about, _)| *about == s.item)
+                .and_then(|(_, fallback)| match fallback {
+                    Fallback::NoTask => Some(TrackNote::NoTask),
+                    Fallback::CannotTell => Some(TrackNote::CannotTell),
+                    Fallback::Completed => None,
+                })
+        });
+        let about = |session_id: i64, activity: Activity| Want {
+            worker: worker.clone(),
+            item: activity.item.clone(),
+            activity: Some(activity),
+            session_ref: Some(session_id.to_string()),
+            item_id: seen.as_ref().map(|s| s.item_id),
+            sku: seen.as_ref().map(|s| s.sku.clone()).unwrap_or_default(),
+            note,
+        };
+        Ok(match &inner.desired {
+            Desired::Off(_) => None,
+            Desired::Nothing => Some(Want::nothing(worker.clone())),
+            Desired::Task { session_id, item } => Some(about(
+                *session_id,
+                Activity {
+                    kind: WorkKind::Task,
+                    item: Some(item.clone()),
+                    description: None,
+                },
+            )),
+            Desired::Published { session_id, item } => Some(about(
+                *session_id,
+                Activity {
+                    kind: WorkKind::Published,
+                    item: Some(item.clone()),
+                    description: None,
+                },
+            )),
+            Desired::PublishedUnlinked {
+                session_id,
+                description,
+            } => Some(about(
+                *session_id,
+                Activity {
+                    kind: WorkKind::Published,
+                    item: None,
+                    description: Some(description.clone()),
+                },
+            )),
+        })
+    }
+
+    /// MC-MG11 §2: a request with the next sequence, its `observedAt` now.
+    fn build(
+        &self,
+        inner: &mut Inner,
+        want: &Want,
+        intent: Intent,
+        take_over: bool,
+    ) -> ActivityRequest {
+        let sequence = inner.next_seq;
+        inner.next_seq += 1;
+        ActivityRequest {
+            instance_id: self.tracker.instance_id.clone(),
+            sequence,
+            intent,
+            take_over,
+            session_ref: want.session_ref.clone(),
+            observed_at_ms: self.clock.now_ms(),
+            activity: want.activity.clone(),
+            worker_id: want.worker.clone(),
+        }
+    }
+
+    /// MC-MG11 §3–§5: a new `set` naming `want`; the causes folded so far decide `takeOver`
+    /// (`forced`: the takeover window's replacement, always `false`).
+    fn new_set(&self, inner: &mut Inner, want: Want, forced: Option<bool>, kind: Kind) -> Send {
+        let take_over = forced.unwrap_or_else(|| {
+            inner.causes.iter().any(|c| c.photographer()) || inner.carry_take_over
+        });
+        let req = self.build(inner, &want, Intent::Set, take_over);
+        let causes: Vec<&str> = inner.causes.iter().map(|c| c.as_str()).collect();
+        tracing::info!(
+            target: "psm::work",
+            "work.set seq={} take_over={} activity={} causes={}",
+            req.sequence,
+            take_over,
+            want.label(),
+            if causes.is_empty() { "-".to_owned() } else { causes.join(",") }
+        );
+        inner.causes.clear();
+        inner.carry_take_over = false;
+        inner.not_ready = false;
+        inner.last_built = Some(want.clone());
+        let mono = self.clock.mono();
+        if kind == Kind::Set {
+            inner.pending = Some(Pending {
+                req: req.clone(),
+                want: want.clone(),
+                built: mono,
+                retry_at: mono,
+                attempt: 0,
+            });
+        }
+        Send { req, want, kind }
+    }
+
+    /// What the lane does next, if anything (MC-MG11 §2–§9, §6.5). At most one request.
+    fn next_step(&self, inner: &mut Inner) -> Result<Option<Step>> {
+        if inner.quitting {
+            return Ok(None);
+        }
+        let mono = self.clock.mono();
+        let off = matches!(inner.desired, Desired::Off(_));
+        if !inner.launched {
+            let waited = inner
+                .opened
+                .is_some_and(|at| mono.saturating_duration_since(at) >= LAUNCH_WAIT);
+            if off || !(inner.reported || waited) {
+                return Ok(None);
+            }
+            inner.launched = true;
+            return Ok(Some(Step::Launch));
+        }
+        if let Some((worker, cause)) = inner.farewell.take() {
+            let key = self.cached(inner)?.key;
+            let latched = inner.latch.is_some() && cause != Cause::Photographer;
+            if key && !latched {
+                let want = Want::nothing(worker);
+                let req = self.build(inner, &want, Intent::Set, true);
+                tracing::info!(
+                    target: "psm::work",
+                    "work.set seq={} take_over=true activity=nothing causes={}",
+                    req.sequence,
+                    cause.as_str()
+                );
+                return Ok(Some(Step::Send(Send {
+                    req,
+                    want,
+                    kind: Kind::Farewell,
+                })));
+            }
+        }
+        let Some(want) = self.want(inner)?.filter(|_| !off) else {
+            inner.pending = None;
+            inner.applied = None;
+            inner.resumed = false;
+            inner.causes.clear();
+            inner.carry_take_over = false;
+            return Ok(None);
+        };
+        if inner.latch.is_some() {
+            let clearing = inner.causes.iter().any(|c| {
+                matches!(
+                    c,
+                    Cause::Window | Cause::Phone | Cause::Continue | Cause::Photographer
+                )
+            });
+            if !clearing {
+                return Ok(None);
+            }
+            inner.latch = None;
+            inner.causes.insert(Cause::Continue);
+            return Ok(Some(Step::Send(self.new_set(
+                inner,
+                want,
+                Some(true),
+                Kind::Set,
+            ))));
+        }
+        if let Some(pending) = inner.pending.clone() {
+            if !pending.want.same(&want) {
+                // §3: a newer `set` drops the pending retry.
+                inner.pending = None;
+            } else if pending.req.take_over
+                && mono.saturating_duration_since(pending.built) >= TAKEOVER_WINDOW
+            {
+                // §5 (R-MG4): the takeover window closed.
+                inner.pending = None;
+                inner.causes.clear();
+                inner.causes.insert(Cause::Recovery);
+                return Ok(Some(Step::Send(self.new_set(
+                    inner,
+                    want,
+                    Some(false),
+                    Kind::Set,
+                ))));
+            } else if mono >= pending.retry_at {
+                return Ok(Some(Step::Send(Send {
+                    req: pending.req,
+                    want: pending.want,
+                    kind: Kind::Set,
+                })));
+            } else {
+                return Ok(None);
+            }
+        }
+        if inner.last_built.as_ref().is_none_or(|b| !b.same(&want)) {
+            return Ok(Some(Step::Send(self.new_set(inner, want, None, Kind::Set))));
+        }
+        inner.causes.clear();
+        inner.carry_take_over = false;
+        // §7: heartbeats while an applied activity runs.
+        let due = inner
+            .last_sent
+            .is_none_or(|at| mono.saturating_duration_since(at) >= HEARTBEAT_EVERY);
+        if let Some(applied) = inner.applied.clone().filter(|_| due) {
+            let req = self.build(inner, &applied, Intent::Heartbeat, false);
+            tracing::info!(target: "psm::work", "work.heartbeat seq={}", req.sequence);
+            return Ok(Some(Step::Send(Send {
+                req,
+                want: applied,
+                kind: Kind::Heartbeat,
+            })));
+        }
+        Ok(None)
+    }
+
+    /// The launch reconciliation (09D §6.5): `GET` the activity (`user`), then one `set` of D
+    /// (`takeOver: false`); an asleep Manager is left alone (never woken, never retried).
+    fn launch(&self) -> Result<()> {
+        let worker = {
+            let mut inner = self.inner();
+            self.cached(&mut inner)?.settings.current
+        };
+        let Some(worker) = worker else {
+            return Ok(());
+        };
+        let read = self.tracker_port.read_activity(&worker, CallKind::User);
+        let mut inner = self.inner();
+        let want = self.want(&mut inner)?;
+        match read {
+            Ok(_) => {}
+            Err(error) => {
+                tracing::info!(target: "psm::work", "work.launch read={}", error_label(&error));
+                // Nobody waits: whatever Manager holds is left to its sweeper.
+                inner.last_built = want;
+                match error {
+                    WorkError::Refused => self.answer_off(&mut inner, OffReason::KeyRefused),
+                    WorkError::Rejected {
+                        refusal: Refusal::WorkerUnknown | Refusal::WorkerNotAllowed,
+                        ..
+                    } => self.answer_off(&mut inner, OffReason::WorkerRefused),
+                    WorkError::NotDeployed => inner.not_ready = true,
+                    _ => {}
+                }
+                self.recompute(&mut inner, Some(Cause::Launch))?;
+                self.settle(inner);
+                return Ok(());
+            }
+        }
+        let Some(want) = want else {
+            self.settle(inner);
+            return Ok(());
+        };
+        inner.causes.insert(Cause::Launch);
+        let send = self.new_set(&mut inner, want, Some(false), Kind::Launch);
+        drop(inner);
+        self.send(send)
+    }
+
+    /// Sends one request (outside the memory's lock) and takes its answer.
+    fn send(&self, send: Send) -> Result<()> {
+        self.inner().last_sent = Some(self.clock.mono());
+        let result = self.tracker_port.put_activity(&send.req, CallKind::User);
+        let mut inner = self.inner();
+        self.answer(&mut inner, &send, result)?;
+        self.recompute(&mut inner, Some(Cause::Recovery))?;
+        self.settle(inner);
+        Ok(())
+    }
+
+    /// Off by an answer (MC-MG11 §1), logged once per reason until the next save.
+    fn answer_off(&self, inner: &mut Inner, reason: OffReason) {
+        inner.answer_off = Some(reason);
+        inner.pending = None;
+        inner.applied = None;
+        if !inner.off_logged.contains(&reason) {
+            inner.off_logged.push(reason);
+            tracing::info!(target: "psm::work", "work.off reason={}", off_label(reason));
+        }
+    }
+
+    /// A recovery `set` (`takeOver: false`) only if D is not nothing (MC-MG11 §7, 09D §6.4).
+    fn recover(&self, inner: &mut Inner) -> Result<()> {
+        let want = self.want(inner)?;
+        match want {
+            Some(w) if w.activity.is_some() => {
+                inner.last_built = None;
+                inner.causes.insert(Cause::Recovery);
+            }
+            other => inner.last_built = other,
+        }
+        Ok(())
+    }
+
+    /// 09D §6.4: one answer → the next step and what the indicator shows.
+    fn answer(
+        &self,
+        inner: &mut Inner,
+        send: &Send,
+        result: std::result::Result<ActivityAnswer, WorkError>,
+    ) -> Result<()> {
+        let seq = send.req.sequence;
+        let is_set = matches!(send.kind, Kind::Set | Kind::Launch);
+        if send.kind == Kind::Set {
+            let ours = inner
+                .pending
+                .as_ref()
+                .is_some_and(|p| p.req.sequence == seq);
+            if ours && result.is_ok() {
+                inner.pending = None;
+            }
+        }
+        let answer = match result {
+            Ok(answer) => answer,
+            Err(error) => {
+                tracing::info!(target: "psm::work", "work.answer seq={seq} refusal={}", error_label(&error));
+                return self.refused(inner, send, error);
+            }
+        };
+        tracing::info!(target: "psm::work", "work.answer seq={seq} applied={:?}", answer.applied);
+        inner.not_ready = false;
+        if send.kind == Kind::Farewell {
+            return Ok(());
+        }
+        inner.resumed = false;
+        let ours =
+            answer.state.owner_instance_id.as_deref() == Some(self.tracker.instance_id.as_str());
+        let current = answer.state.current.as_ref();
+        if answer.applied == Applied::Ended {
+            inner.applied = None;
+            match answer.state.ended {
+                Some(EndedReason::ChangedInManager) => {
+                    inner.latch = Some(Latch::StoppedInManager);
+                    inner.pending = None;
+                }
+                Some(EndedReason::Completed) => {
+                    if let (Some(item_id), Some(item)) = (send.want.item_id, send.want.item.clone())
+                    {
+                        inner.fallbacks.insert(item_id, (item, Fallback::Completed));
+                    }
+                    inner.causes.insert(Cause::Recovery);
+                }
+                Some(EndedReason::ConnectionLost) => {
+                    inner.resumed = true;
+                    self.recover(inner)?;
+                }
+                None => self.recover(inner)?,
+            }
+            return Ok(());
+        }
+        if send.want.is(current) {
+            inner.applied = (ours && current.is_some()).then(|| send.want.clone());
+            return Ok(());
+        }
+        // The answer's `current` is not what this request named.
+        inner.applied = None;
+        if is_set && answer.applied == Applied::StaleIgnored {
+            let want = self.want(inner)?;
+            if want.as_ref().is_some_and(|w| w.is(current)) {
+                inner.last_built = want;
+                return Ok(());
+            }
+            inner.last_built = None;
+            inner.causes.insert(Cause::Recovery);
+            return Ok(());
+        }
+        self.recover(inner)
+    }
+
+    /// 09D §6.4's refusals and failures.
+    fn refused(&self, inner: &mut Inner, send: &Send, error: WorkError) -> Result<()> {
+        if send.kind == Kind::Farewell {
+            return Ok(());
+        }
+        match error {
+            WorkError::Refused => self.answer_off(inner, OffReason::KeyRefused),
+            WorkError::Rejected { refusal, .. } => match refusal {
+                Refusal::WorkerUnknown | Refusal::WorkerNotAllowed => {
+                    self.answer_off(inner, OffReason::WorkerRefused)
+                }
+                Refusal::ReasonInvalid => self.answer_off(inner, OffReason::ReasonRefused),
+                Refusal::InvalidRequest => {
+                    tracing::info!(
+                        target: "psm::work",
+                        "work.request_shape intent,instance_id,sequence,take_over,session_ref,observed_at,activity{}",
+                        activity_fields(send.req.activity.as_ref())
+                    );
+                    self.answer_off(inner, OffReason::InvalidRequest)
+                }
+                Refusal::Superseded => {
+                    inner.latch = Some(Latch::Superseded);
+                    inner.pending = None;
+                    inner.applied = None;
+                    inner.last_built = None;
+                }
+                Refusal::NoTask | Refusal::ItemUnknown
+                    if send.kind != Kind::Heartbeat
+                        && send
+                            .want
+                            .activity
+                            .as_ref()
+                            .is_some_and(|a| a.kind == WorkKind::Task) =>
+                {
+                    self.fall_back(inner, send, Fallback::NoTask);
+                }
+                Refusal::ItemUnclear
+                    if send.kind != Kind::Heartbeat && send.want.item.is_some() =>
+                {
+                    if let Some(item_id) = send.want.item_id {
+                        tracing::info!(target: "psm::work", "work.item_unclear item_id={item_id}");
+                    }
+                    self.fall_back(inner, send, Fallback::CannotTell);
+                }
+                _ => inner.pending = None,
+            },
+            WorkError::NotDeployed => {
+                inner.not_ready = true;
+                inner.pending = None;
+            }
+            WorkError::Server(_) | WorkError::Asleep if send.kind == Kind::Set => {
+                // MC-MG11 §6 (interim until MG4: asleep too).
+                let mono = self.clock.mono();
+                if let Some(p) = inner
+                    .pending
+                    .as_mut()
+                    .filter(|p| p.req.sequence == send.req.sequence)
+                {
+                    p.attempt += 1;
+                    p.retry_at =
+                        mono + Duration::from_secs(u64::from(set_retry_delay_s(p.attempt)));
+                }
+            }
+            _ => {
+                if send.kind == Kind::Set {
+                    inner.pending = None;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// 09D §6.4: the refused item's fallback, remembered per item and item reference; the next
+    /// `set` keeps the refused one's `takeOver`.
+    fn fall_back(&self, inner: &mut Inner, send: &Send, fallback: Fallback) {
+        inner.pending = None;
+        if let (Some(item_id), Some(item)) = (send.want.item_id, send.want.item.clone()) {
+            inner.fallbacks.insert(item_id, (item, fallback));
+        }
+        inner.carry_take_over = send.req.take_over;
+    }
+
+    /// One turn of the activity lane (master plan §5 TK.1): D is recomputed from the inputs now
+    /// and at most one request leaves. A turn that finds the lane busy only recomputes D.
     pub fn tick(&self) -> Result<()> {
         let Ok(_lane) = self.tracker.lane.try_lock() else {
+            let mut inner = self.inner();
+            self.recompute(&mut inner, None)?;
+            self.settle(inner);
             return Ok(());
         };
         let mut inner = self.inner();
         self.recompute(&mut inner, None)?;
-        Ok(())
+        let step = self.next_step(&mut inner)?;
+        self.settle(inner);
+        match step {
+            None => Ok(()),
+            Some(Step::Launch) => self.launch(),
+            Some(Step::Send(send)) => self.send(send),
+        }
     }
+
+    /// MC-MG11 §10: the quit. Every retry and heartbeat is abandoned; if an activity is applied
+    /// and no latch holds, one `set` nothing (`takeOver: false`, `user`) waits at most
+    /// `deadline_ms`, never retried. Returns whether it was answered in time.
+    pub fn quit(&self, deadline_ms: u64) -> bool {
+        let started = self.clock.mono();
+        let request = {
+            let mut inner = self.inner();
+            inner.quitting = true;
+            inner.pending = None;
+            inner.farewell = None;
+            match inner.applied.clone().filter(|_| inner.latch.is_none()) {
+                Some(applied) => {
+                    let want = Want::nothing(applied.worker);
+                    inner.applied = None;
+                    Some(self.build(&mut inner, &want, Intent::Set, false))
+                }
+                None => None,
+            }
+        };
+        let Some(req) = request else {
+            tracing::info!(target: "psm::work", "work.quit sent=false ms=0");
+            return false;
+        };
+        let (tx, rx) = mpsc::channel();
+        let port = self.tracker_port.clone();
+        let memory = self.tracker.clone();
+        let spawned = std::thread::Builder::new()
+            .name("psm-work-quit".into())
+            .spawn(move || {
+                // One request in flight (MC-MG11 §2): after the lane's call, if one runs.
+                let _lane = memory.lane.lock().unwrap_or_else(|e| e.into_inner());
+                let _ = tx.send(port.put_activity(&req, CallKind::User));
+            });
+        let answered =
+            spawned.is_ok() && rx.recv_timeout(Duration::from_millis(deadline_ms)).is_ok();
+        let ms = self
+            .clock
+            .mono()
+            .saturating_duration_since(started)
+            .as_millis();
+        tracing::info!(target: "psm::work", "work.quit sent=true ms={ms}");
+        answered
+    }
+}
+
+fn error_label(error: &WorkError) -> String {
+    match error {
+        WorkError::Refused => "key_refused".into(),
+        WorkError::NotDeployed => "not_deployed".into(),
+        WorkError::Asleep => "asleep".into(),
+        WorkError::Server(status) => format!("server_{status}"),
+        WorkError::Rejected { status, refusal } => format!("{status}_{refusal:?}").to_lowercase(),
+        WorkError::BadReply(_) => "bad_reply".into(),
+        WorkError::NotConfigured => "not_configured".into(),
+    }
+}
+
+fn off_label(reason: OffReason) -> &'static str {
+    match reason {
+        OffReason::Disabled => "disabled",
+        OffReason::NotConfigured => "not_configured",
+        OffReason::KeyRefused => "key_refused",
+        OffReason::WorkerRefused => "worker_refused",
+        OffReason::ReasonRefused => "reason_refused",
+        OffReason::InvalidRequest => "invalid_request",
+    }
+}
+
+/// The activity's field names (never its values) for `work.request_shape`.
+fn activity_fields(activity: Option<&Activity>) -> String {
+    let Some(activity) = activity else {
+        return String::new();
+    };
+    let mut fields = vec!["kind"];
+    if let Some(item) = &activity.item {
+        fields.push("item");
+        if item.supplier_id.is_some() {
+            fields.push("item.supplier_id");
+        }
+        if item.barcode.is_some() {
+            fields.push("item.barcode");
+        }
+        if item.sku.is_some() {
+            fields.push("item.sku");
+        }
+    }
+    if activity.description.is_some() {
+        fields.push("description");
+    }
+    format!("({})", fields.join(","))
 }

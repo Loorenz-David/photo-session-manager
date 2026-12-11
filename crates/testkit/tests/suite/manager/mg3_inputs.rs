@@ -3,6 +3,7 @@
 //! published? and the shop-pictures fact (MC-MG10, ST.2), Off (MC-MG11 §1). Rows MG3·C1–C5
 //! (C3(a) is a unit test of `mechanisms::work`). The helpers here are shared by the other MG3
 //! files.
+use super::mg3_sender::{launched, sent, set, shape};
 use crate::h3_bring_back::adopted;
 use psm_core::{
     domain::{
@@ -230,14 +231,20 @@ fn mg3_c1d_no_item_reports_nothing() {
 
 #[test]
 fn mg3_c1e_deleting_the_tracked_session_tracks_nothing() {
-    let a = configured();
+    let a = launched();
     let (s7, _) = session(&a, "PSMT-01", None);
     report(&a, Some(s7));
     a.app.work.input().unwrap();
     assert_eq!(a.app.work.desired(), task(s7, "PSMT-01"));
+    a.tick(1_000).unwrap();
     a.app.storage.delete_session(s7, "test").unwrap();
     a.tick(1_000).unwrap();
     assert_eq!(a.app.work.desired(), Desired::Nothing);
+    // The cause is `Deleted`, a photographer action: its `set` takes over.
+    assert_eq!(
+        shape(&sent(&a)).last().cloned(),
+        Some(set(true, "null", None))
+    );
 }
 
 #[test]
@@ -357,13 +364,13 @@ pub(crate) fn publish(a: &TestApp, session: i64) {
 
 #[test]
 fn mg3_c3b_a_publish_commit_makes_it_published_item_work() {
-    let a = configured();
+    let a = launched();
     let (s7, _) = session(&a, "PSMT-01", None);
     report(&a, Some(s7));
     a.app.work.input().unwrap();
     assert_eq!(a.app.work.desired(), task(s7, "PSMT-01"));
+    a.tick(1_000).unwrap();
     publish(&a, s7);
-    a.app.work.input().unwrap();
     a.tick(0).unwrap();
     assert_eq!(
         a.app.work.desired(),
@@ -371,6 +378,11 @@ fn mg3_c3b_a_publish_commit_makes_it_published_item_work() {
             session_id: s7,
             item: item_ref("PSMT-01", None, None),
         }
+    );
+    // Not a photographer action: the `set` does not take over.
+    assert_eq!(
+        shape(&sent(&a)).last().cloned(),
+        Some(set(false, "non_task", Some("PSMT-01")))
     );
 }
 
@@ -591,7 +603,7 @@ fn mg3_c5a_off_sends_nothing() {
 
 #[test]
 fn mg3_c5b_the_item_reference_is_built_now() {
-    let a = configured();
+    let a = launched();
     let (s7, item) = session(&a, "PSMT-01", None);
     db(&a)
         .execute(
@@ -612,5 +624,11 @@ fn mg3_c5b_the_item_reference_is_built_now() {
                 sku: Some("PSMT-01".into()),
             },
         }
+    );
+    a.tick(0).unwrap();
+    let body = sent(&a).last().unwrap().body.clone();
+    assert_eq!(
+        body["activity"]["item"],
+        serde_json::json!({"itemId": "itm_1", "sku": "PSMT-01"})
     );
 }
