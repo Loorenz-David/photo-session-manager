@@ -67,10 +67,10 @@ registry at planning.
    and are skipped by auto-advance.
 4. A press on the tape **writes the current step's field at once** (owner design comment 2026-12-11: "placing the
    measurement is placing the measurement on the field"); the reading types itself in during the **review pause**, a fixed
-   **0.5 s** (owner design comment 2026-12-11: "let's standardize it to .5"; not a setting), then the run advances to the next empty step. The
+   **1 s** (owner design comments 2026-12-11: first "standardize it to .5", then "let's make it 1 second"; not a setting), then the run advances to the next empty step. The
    pause has no visible timer: the reading **types itself into the field** digit by digit (owner design comment
    2026-12-11) and the focus moves on when the pause ends. Retaking is mostly done by choosing the row again ("if
-   the user wants to tap again to retake it can go back on the interface easily"); a second press inside the 0.5 s
+   the user wants to tap again to retake it can go back on the interface easily"); a second press inside the 1 s
    still follows the dimension's rule (item 5).
 5. **A second press during the review pause** does what the dimension says (owner 2026-12-11, card MT3): **Retake**
    (the default) replaces the value just taken and restarts the pause; **Next** fills the next step (or the next
