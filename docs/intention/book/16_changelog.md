@@ -676,7 +676,8 @@ session's photos; Mac: back to the session), never blocked. Tape status and batt
 menu (drawer on the phone) with Reconnect tape, the home for later options. The review pause has no visible timer: the reading types
 itself in quickly (about 60 ms a digit) and the next empty dimension opens a fixed 0.8 s after the press (no longer a
 setting); the drawing sits in a square
-frame (1:1 illustrations).
+frame (1:1 illustrations). On the Mac the measuring panel is a popup over the session with the phone's sequence,
+Properties → Dimensions.
 
 E1. **2026-12-06 — Shaper: chapter 08D Dimension illustrator drafted (COLLABORATING).** From the owner's description
 and the proposal the owner accepted. One Dimension guide per item type becomes the single home of "which dimensions,

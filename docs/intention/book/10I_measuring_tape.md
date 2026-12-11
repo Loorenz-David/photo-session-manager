@@ -58,7 +58,11 @@ registry at planning.
    once. The menu is the home for further options later. When the tape needs attention the three-dot button carries
    a small mark, and a press that is refused says why where the value would appear.
 2. On the Mac, the product form and the Dimensions strip show a **tape button** (placement: the design). Pressing it
-   opens the measuring panel for **this item** and arms a run. On the phone, the item drawer's **Fill item
+   opens the measuring panel for **this item** and arms a run. On the Mac the panel is a **popup** over the session
+   (not the whole window; owner design comment 2026-12-11) with the same sequence as the phone: **Properties** (the
+   fields that choose the set and the list counts, "Continue to measure") → **Dimensions** (the square drawing beside
+   the list, Done at its end). Its header holds the item type with the SKU below, the back arrow (Dimensions →
+   Properties), the three-dot menu and a close button; closing keeps every reading already written. On the phone, the item drawer's **Fill item
    properties** (10J LV-D17) shows the properties that choose the item's set and the measuring (§The phone).
 3. The panel shows the current step large ("**1/4 — Height**"), the latest reading, what is already stored for each
    step, and the item's illustration (or the guide's reference drawing) with the current dimension's line
