@@ -1,6 +1,8 @@
 # 09D — Manager: finding items and the photographer's time
 
-**Status: DRAFT** (shaped 2026-12-11 from Manager's published contract; 8 owner cards open, §16).
+**Status: COLLABORATING** (shaped 2026-12-11 from Manager's published contract; cards 1–8 answered the same day,
+§16; waits for the owner's design of the header time indicator and the "In Manager" search group (card 7), the live
+read-only check (§14) and card 9).
 Owner David Loorenz. Shaper Claude. Branch `feature/manager-integration` (worktree
 `../Photo-Session-Manager-manager`).
 
@@ -232,15 +234,46 @@ run; "15:00 wrong item" = §8.
 
 ## 14. Evidence owed
 
-- A live run against a real Manager before merge (card 8): every scripted step of M-MG1, a completion, a 401, a
-  `changed_in_manager`. Manager is built and tested but not deployed (every path answers 404 today).
+Manager is **live** (owner, 2026-12-11; the contract's "not deployed" line is out of date). Owed, in
+`docs/intention/evidence/manager_api.md` (written by the check):
+- **Read-only check now** (card 8): `GET /photography/workers`, `GET /photography/pause-reasons`, item search with
+  `q` (hits, `truncated`, a value under 3 characters → 422), `GET /photography/items/status` for one item of each
+  kind (`open`, `addable`, `unavailable` where they exist), `GET /photography/workers/{id}/activity`, a wrong key → 401
+  body. These reads change nothing in Manager. The key is read from the Keychain, never pasted into chat or files.
+- **Writes** (activity, completion, correction) only as card 9 decides: they create real time records.
 
 ## 15. Changelog (this chapter; mirrored in chapter 16)
 
 1. 2026-12-11 — Shaped from Manager's contract v2 and story. Grounded in the active-session rule, the New session
    search, local-item publish and the secrets port. DRAFT with owner cards 1–8.
+2. 2026-12-11 — Owner: cards 1–7 as recommended ("1-7 yes recommendation is the correct approach"): a "Who's
+   shooting?" picker in the header remembered across launches (1); time follows the active session, the Sessions page
+   stops it (2); idle pause after 10 min (editable) and on lock/sleep, resumed by the next action (3); published = this
+   Mac published it or its shop product already had photos, archived/shop-only items as published-item work (4); a
+   Manager pick becomes a local item with barcode = article number written at first publish and the type proposed from
+   the category (5); H1 covers the shop, Manager calls are confirmed by the action causing them (6); Settings → Manager
+   from the Settings kit, the owner designs the header indicator and the search group (7). Card 8: Manager is **live
+   now**; the owner provides the key for a check. New card 9 (live writes). Backfill stays a non-goal (§11, not
+   objected). Status COLLABORATING.
 
-## 16. ⚠ OWNER DECISIONS REQUIRED (8)
+## 16. ⚠ OWNER DECISIONS REQUIRED (1: card 9; cards 1–8 answered 2026-12-11)
+
+Answers: cards 1–7 = the recommendation; card 8 = Manager is live, checked with the owner's key (§14).
+
+**Card 9 — May the live check write to Manager?**
+*Story.* Reads change nothing. A test of time tracking starts and pauses a real Photography step and books minutes to
+a real person; a test completion closes a real step and may set a task back to READY. Done on a real piece, a
+colleague would see it move.
+*Branches.* (a) Reads only; writes are checked first in the studio with the finished app. (b) Writes too, on one test
+item you name, booked to you, then corrected with "time inaccurate". (c) Writes in a separate test workspace, if
+Manager has one (its own key).
+*Recommendation.* (c) if it exists, else (b): the activity rules are the riskiest part and deserve one real run
+before the studio relies on them.
+*On silence.* Reads only; the gate holds for writes.
+*Trace.* §14, M-MG1–M-MG4.
+
+---
+The cards as presented on 2026-12-11 (answered):
 
 **Card 1 — Who is the photographer on a Mac?**
 *Story.* Manager books time to a person, but Session Manager has no logins. If the work Mac always says "David" and
@@ -309,7 +342,7 @@ say in their look.
 *On silence.* The gate holds.
 *Trace.* §4, §5, §6.4.
 
-**Card 8 — How do we check against the real Manager?**
+**Card 8 — How do we check against the real Manager?** (answered: Manager is live; key provided for a check)
 *Story.* Manager is built but not deployed: every path answers "Not Found". Our tests use a fake Manager; without one
 real run, a misread field could surface only on the first studio day.
 *Branches.* (a) Run Manager's backend locally on the dev Mac with a test workspace and key for a live check before

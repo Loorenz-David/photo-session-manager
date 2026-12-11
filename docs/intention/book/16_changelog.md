@@ -847,3 +847,9 @@ publication with an accurate-time mark, and a later correction (contract v2 and 
 Manager hits join the New session search, a durable outbox written in the publish's own transaction, Photography never
 blocked by Manager. DRAFT with eight owner cards (photographer per Mac, the active-session rule, idle pauses, what
 "published" means, items picked from Manager, H1's reach, design, a live check against a local Manager).
+
+E28. **2026-12-11 — Owner: 09D cards 1–8 answered** ("1-7 yes recommendation is the correct approach"; "8 it is now
+live, i can provide the api key"). Cards 1–7 as recommended (header photographer picker; time follows the active
+session; idle pause; "published" from local facts; Manager picks become local items with the barcode; H1 covers the
+shop only; the owner designs the header indicator and the search group). Manager is live: a read-only check with the
+owner's key is next; new card 9 asks whether the check may write. 09D COLLABORATING until the design and card 9.
