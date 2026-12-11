@@ -284,6 +284,24 @@ async fn guide<T: Send + 'static>(
     .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
 }
 
+/// A successful Settings write tells the illustrator which item type to scan next turn.
+async fn guide_save<T: Send + 'static>(
+    state: &State<'_, AppState>,
+    op: impl FnOnce(&DimensionGuideService<'_>) -> psm_core::Result<T> + Send + 'static,
+    item_type: impl FnOnce(&T) -> &str + Send + 'static,
+) -> Result<T, CommandError> {
+    let app = state.handles().map_err(CommandError::from)?;
+    let api = app.illustrator.clone().ok_or_else(unavailable)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let result =
+            op(&DimensionGuideService::new(app.store.as_ref())).map_err(CommandError::from)?;
+        api.guide_saved(item_type(&result));
+        Ok(result)
+    })
+    .await
+    .map_err(|e| CommandError::from(psm_core::Error::InvalidData(e.to_string())))?
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn dimension_guide_get(
@@ -313,10 +331,13 @@ pub async fn dimension_guide_dimension_add(
     item_type: String,
     attribute_key: String,
 ) -> Result<DimensionGuideDto, CommandError> {
-    guide(&state, move |s| {
-        s.dimension_add(&item_type, &attribute_key).map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.dimension_add(&item_type, &attribute_key),
+        |result| &result.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -328,11 +349,13 @@ pub async fn dimension_guide_dimension_update(
     hint: Option<String>,
     required: bool,
 ) -> Result<DimensionGuideDto, CommandError> {
-    guide(&state, move |s| {
-        s.dimension_update(id.0, label, hint, required)
-            .map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.dimension_update(id.0, label, hint, required),
+        |result| &result.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 /// LC4 (CR34): the dimension shows another field; everything else of it stays, no drawing is
@@ -344,10 +367,13 @@ pub async fn dimension_guide_dimension_field(
     id: CommandId,
     attribute_key: String,
 ) -> Result<DimensionGuideDto, CommandError> {
-    guide(&state, move |s| {
-        s.dimension_field(id.0, &attribute_key).map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.dimension_field(id.0, &attribute_key),
+        |result| &result.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 /// LC4 (CR34): a set's own dimension shows another field.
@@ -359,11 +385,13 @@ pub async fn dimension_guide_set_dimension_field(
     id: CommandId,
     attribute_key: String,
 ) -> Result<GuideSetViewDto, CommandError> {
-    guide(&state, move |s| {
-        s.set_dimension_field(set_id.0, id.0, &attribute_key)
-            .map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.set_dimension_field(set_id.0, id.0, &attribute_key),
+        |result| &result.guide.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 /// The names of the views whose lines use the dimension.
@@ -382,7 +410,13 @@ pub async fn dimension_guide_dimension_remove(
     state: State<'_, AppState>,
     id: CommandId,
 ) -> Result<DimensionGuideDto, CommandError> {
-    guide(&state, move |s| s.dimension_remove(id.0).map(Into::into)).await
+    guide_save(
+        &state,
+        move |s| s.dimension_remove(id.0),
+        |result| &result.item_type,
+    )
+    .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -393,10 +427,13 @@ pub async fn dimension_guide_dimensions_reorder(
     ids: Vec<CommandId>,
 ) -> Result<DimensionGuideDto, CommandError> {
     let ids: Vec<i64> = ids.into_iter().map(|id| id.0).collect();
-    guide(&state, move |s| {
-        s.dimensions_reorder(&item_type, &ids).map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.dimensions_reorder(&item_type, &ids),
+        |result| &result.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -408,16 +445,20 @@ pub async fn dimension_guide_view_add(
     container_id: Option<CommandId>,
     detail_of: Option<CommandId>,
 ) -> Result<DimensionGuideDto, CommandError> {
-    guide(&state, move |s| {
-        s.view_add(
-            &item_type,
-            &name,
-            container_id.map(|c| c.0),
-            detail_of.map(|d| d.0),
-        )
-        .map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| {
+            s.view_add(
+                &item_type,
+                &name,
+                container_id.map(|c| c.0),
+                detail_of.map(|d| d.0),
+            )
+        },
+        |result| &result.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -428,11 +469,13 @@ pub async fn dimension_guide_view_update(
     name: String,
     container_id: Option<CommandId>,
 ) -> Result<DimensionGuideDto, CommandError> {
-    guide(&state, move |s| {
-        s.view_update(id.0, &name, container_id.map(|c| c.0))
-            .map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.view_update(id.0, &name, container_id.map(|c| c.0)),
+        |result| &result.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -441,7 +484,13 @@ pub async fn dimension_guide_view_remove(
     state: State<'_, AppState>,
     id: CommandId,
 ) -> Result<DimensionGuideDto, CommandError> {
-    guide(&state, move |s| s.view_remove(id.0).map(Into::into)).await
+    guide_save(
+        &state,
+        move |s| s.view_remove(id.0),
+        |result| &result.item_type,
+    )
+    .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -452,10 +501,13 @@ pub async fn dimension_guide_views_reorder(
     ids: Vec<CommandId>,
 ) -> Result<DimensionGuideDto, CommandError> {
     let ids: Vec<i64> = ids.into_iter().map(|id| id.0).collect();
-    guide(&state, move |s| {
-        s.views_reorder(&item_type, &ids).map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.views_reorder(&item_type, &ids),
+        |result| &result.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 /// Adds the dimension's line to the view; `spec` is the line's rule as JSON text.
@@ -466,10 +518,13 @@ pub async fn dimension_guide_line_add(
     view_id: CommandId,
     dimension_id: CommandId,
 ) -> Result<DimensionGuideDto, CommandError> {
-    guide(&state, move |s| {
-        s.line_add(view_id.0, dimension_id.0).map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.line_add(view_id.0, dimension_id.0),
+        |result| &result.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -480,10 +535,13 @@ pub async fn dimension_guide_line_sum_add(
     dimension_ids: Vec<CommandId>,
 ) -> Result<DimensionGuideDto, CommandError> {
     let ids: Vec<i64> = dimension_ids.into_iter().map(|id| id.0).collect();
-    guide(&state, move |s| {
-        s.line_sum_add(view_id.0, &ids).map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.line_sum_add(view_id.0, &ids),
+        |result| &result.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 /// Adds or edits the dimension's line in the view.
@@ -497,10 +555,13 @@ pub async fn dimension_guide_line_set(
 ) -> Result<DimensionGuideDto, CommandError> {
     let spec: GuideLineSpec = serde_json::from_str(&spec)
         .map_err(|e| CommandError::from(psm_core::Error::InvalidValue(e.to_string())))?;
-    guide(&state, move |s| {
-        s.line_set(view_id.0, dimension_id.0, spec).map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.line_set(view_id.0, dimension_id.0, spec),
+        |result| &result.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -509,7 +570,13 @@ pub async fn dimension_guide_line_remove(
     state: State<'_, AppState>,
     id: CommandId,
 ) -> Result<DimensionGuideDto, CommandError> {
-    guide(&state, move |s| s.line_remove(id.0).map(Into::into)).await
+    guide_save(
+        &state,
+        move |s| s.line_remove(id.0),
+        |result| &result.item_type,
+    )
+    .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -518,10 +585,13 @@ pub async fn dimension_guide_reference_remove(
     state: State<'_, AppState>,
     view_id: CommandId,
 ) -> Result<DimensionGuideDto, CommandError> {
-    guide(&state, move |s| {
-        s.reference_remove(view_id.0).map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.reference_remove(view_id.0),
+        |result| &result.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 // ---- IC2: the guide's set differences (GS.3, GS.9; §4.6 amended) ------------------------------
@@ -550,10 +620,13 @@ pub async fn dimension_guide_set_leave_out(
     id: CommandId,
 ) -> Result<GuideSetViewDto, CommandError> {
     let entity = entity_of(&entity)?;
-    guide(&state, move |s| {
-        s.set_leave_out(set_id.0, entity, id.0).map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.set_leave_out(set_id.0, entity, id.0),
+        |result| &result.guide.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 /// Bring back / "Use the Original's": the set's change of the entry is cleared.
@@ -566,10 +639,13 @@ pub async fn dimension_guide_set_restore(
     id: CommandId,
 ) -> Result<GuideSetViewDto, CommandError> {
     let entity = entity_of(&entity)?;
-    guide(&state, move |s| {
-        s.set_restore(set_id.0, entity, id.0).map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.set_restore(set_id.0, entity, id.0),
+        |result| &result.guide.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -579,11 +655,13 @@ pub async fn dimension_guide_set_dimension_add(
     set_id: CommandId,
     attribute_key: String,
 ) -> Result<GuideSetViewDto, CommandError> {
-    guide(&state, move |s| {
-        s.set_dimension_add(set_id.0, &attribute_key)
-            .map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.set_dimension_add(set_id.0, &attribute_key),
+        |result| &result.guide.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -595,16 +673,20 @@ pub async fn dimension_guide_set_view_add(
     container_id: Option<CommandId>,
     detail_of: Option<CommandId>,
 ) -> Result<GuideSetViewDto, CommandError> {
-    guide(&state, move |s| {
-        s.set_view_add(
-            set_id.0,
-            &name,
-            container_id.map(|c| c.0),
-            detail_of.map(|d| d.0),
-        )
-        .map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| {
+            s.set_view_add(
+                set_id.0,
+                &name,
+                container_id.map(|c| c.0),
+                detail_of.map(|d| d.0),
+            )
+        },
+        |result| &result.guide.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -616,11 +698,13 @@ pub async fn dimension_guide_set_view_update(
     name: String,
     container_id: Option<CommandId>,
 ) -> Result<GuideSetViewDto, CommandError> {
-    guide(&state, move |s| {
-        s.set_view_update(set_id.0, view_id.0, &name, container_id.map(|c| c.0))
-            .map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.set_view_update(set_id.0, view_id.0, &name, container_id.map(|c| c.0)),
+        |result| &result.guide.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -631,11 +715,13 @@ pub async fn dimension_guide_set_line_add(
     view_id: CommandId,
     dimension_id: CommandId,
 ) -> Result<GuideSetViewDto, CommandError> {
-    guide(&state, move |s| {
-        s.set_line_add(set_id.0, view_id.0, dimension_id.0)
-            .map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.set_line_add(set_id.0, view_id.0, dimension_id.0),
+        |result| &result.guide.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 #[tauri::command]
@@ -647,11 +733,13 @@ pub async fn dimension_guide_set_line_sum_add(
     dimension_ids: Vec<CommandId>,
 ) -> Result<GuideSetViewDto, CommandError> {
     let ids: Vec<i64> = dimension_ids.into_iter().map(|id| id.0).collect();
-    guide(&state, move |s| {
-        s.set_line_sum_add(set_id.0, view_id.0, &ids)
-            .map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.set_line_sum_add(set_id.0, view_id.0, &ids),
+        |result| &result.guide.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 /// `spec` is the line's rule (`GuideLineSpec`) as JSON text.
@@ -666,11 +754,13 @@ pub async fn dimension_guide_set_line_set(
 ) -> Result<GuideSetViewDto, CommandError> {
     let spec: GuideLineSpec = serde_json::from_str(&spec)
         .map_err(|e| CommandError::from(psm_core::Error::InvalidValue(e.to_string())))?;
-    guide(&state, move |s| {
-        s.set_line_set(set_id.0, view_id.0, dimension_id.0, spec)
-            .map(Into::into)
-    })
+    guide_save(
+        &state,
+        move |s| s.set_line_set(set_id.0, view_id.0, dimension_id.0, spec),
+        |result| &result.guide.item_type,
+    )
     .await
+    .map(Into::into)
 }
 
 /// GS.9: the shots a view can be drawn from, grouped by set (Original first, then the sets in

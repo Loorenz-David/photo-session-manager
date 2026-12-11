@@ -1518,6 +1518,7 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   `illustration_taps` (one per photo, with the photo's composition revision), queues a `correct` run (it counts toward
   the day's corrections), is used by every later run of that photo while the revision is the same, and is deleted by
   the next cut-out after a framing save; the card carries the valid tap as `piece_tap`.
+- **Settings saves reach drawings** (CR41): every successful Dimensions guide save calls `IllustratorApi::guide_saved` with its item type. `IllustratorLive.guide_saved` collects types until the next runner turn, which uses the `items_item_type` index to add every session of those types to the normal scan. This gives each session the same scan as at start-up.
 - **The set in use changes** (IC2 GS.7, `actions.rs::redraw_lines`): each illustration keeps `lines_snapshot` (its
   view's effective lines at its last compose; `''` before IC2 = equal, filled at the next compose). On a scan, a view
   whose shot changed goes out of date (DI5.6); a view whose lines changed has them placed again on the stored drawing

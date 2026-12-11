@@ -143,6 +143,7 @@ pub fn ensure_illustrator_tables(conn: &Connection) -> rusqlite::Result<()> {
             photo_id INTEGER PRIMARY KEY, x REAL NOT NULL, y REAL NOT NULL,
             composition_rev INTEGER NOT NULL, tapped_at INTEGER NOT NULL
         );
+        CREATE INDEX IF NOT EXISTS items_item_type ON items(item_type);
         CREATE INDEX IF NOT EXISTS illustrations_view ON illustrations(view_id);
         CREATE INDEX IF NOT EXISTS illustrations_webp ON illustrations(webp_sha);
         CREATE INDEX IF NOT EXISTS illustration_drawings_session ON illustration_drawings(session_id);

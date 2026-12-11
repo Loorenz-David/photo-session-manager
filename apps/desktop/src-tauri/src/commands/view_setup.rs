@@ -780,6 +780,7 @@ pub async fn view_draft_confirm(
             .and_then(|v| v["rule"].as_str().map(str::to_owned))
             .unwrap_or_default();
         let confirmed = service.draft_confirm(id.0, spec)?;
+        api.guide_saved(&confirmed.guide.item_type);
         emit_confirmation(&row, confirmed.line_id, &rule);
         app.events.emit(AppEvent::GuideDraftsChanged {
             view_id: row.view_id,
@@ -810,6 +811,7 @@ pub async fn view_line_move(
             a.into(),
             b.into(),
         )?;
+        api.guide_saved(&confirmed.guide.item_type);
         app.events
             .emit(AppEvent::GuideDraftsChanged { view_id: view_id.0 });
         Ok::<_, psm_core::Error>(confirmed.into())

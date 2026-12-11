@@ -573,6 +573,10 @@ impl crate::illustrator::api::IllustratorApi for ResearchService {
         self.illustrator_noted(session_id);
     }
 
+    fn guide_saved(&self, item_type: &str) {
+        self.illustrator_guide_saved(item_type);
+    }
+
     fn settings(&self) -> crate::illustrator::config::IllustratorSettings {
         self.illustrator_settings()
     }

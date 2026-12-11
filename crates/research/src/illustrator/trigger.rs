@@ -27,6 +27,7 @@ use crate::{
 #[derive(Debug, Default)]
 pub struct IllustratorLive {
     pub noted: HashMap<i64, i64>,
+    pub guide_saved: BTreeSet<String>,
     pub quiet: HashMap<(i64, i64), i64>,
     pub scanned_once: bool,
     pub shape_seen: Option<ExportShape>,
@@ -63,6 +64,13 @@ impl ResearchService {
         if let Ok(mut state) = self.state.lock() {
             let noted = state.illustrator.noted.entry(session_id).or_insert(at_ms);
             *noted = (*noted).min(at_ms);
+        }
+    }
+
+    /// A saved guide notes all sessions of its item type on the next turn (LN2).
+    pub fn illustrator_guide_saved(&self, item_type: &str) {
+        if let Ok(mut state) = self.state.lock() {
+            state.illustrator.guide_saved.insert(item_type.to_owned());
         }
     }
 
@@ -164,7 +172,7 @@ impl ResearchService {
     pub fn illustrator_scan(&self) -> Result<()> {
         let now = self.clock.now_ms();
         let shape = self.illustrator_settings().export.shape;
-        let (noted, timers, first) = {
+        let (noted, saved_types, timers, first) = {
             let mut state = self
                 .state
                 .lock()
@@ -179,10 +187,24 @@ impl ResearchService {
             live.shape_seen = Some(shape);
             live.scanned_once = true;
             let noted = std::mem::take(&mut live.noted);
+            let saved_types = std::mem::take(&mut live.guide_saved);
             let timers: BTreeSet<i64> = live.quiet.keys().map(|(s, _)| *s).collect();
-            (noted, timers, first)
+            (noted, saved_types, timers, first)
         };
         let mut sessions: BTreeSet<i64> = noted.keys().copied().chain(timers).collect();
+        for item_type in saved_types {
+            let ids: Vec<i64> = self.store.research_transaction(|tx| {
+                let mut stmt = tx.conn().prepare(
+                    "SELECT s.id FROM sessions s JOIN items i ON i.id=s.item_id WHERE i.item_type=?1 ORDER BY s.id"
+                ).map_err(store::db)?;
+                stmt.query_map(params![item_type], |r| r.get(0))
+                    .map_err(store::db)?
+                    .collect::<rusqlite::Result<Vec<i64>>>()
+                    .map_err(store::db)
+            })?;
+            tracing::info!(target: LOG, "illustrator.guide_saved item_type={item_type:?} sessions={}", ids.len());
+            sessions.extend(ids);
+        }
         if first {
             let all: Vec<i64> = self.store.research_transaction(|tx| {
                 let mut stmt = tx

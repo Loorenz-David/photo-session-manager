@@ -6622,6 +6622,7 @@ mod cr28_tests {
 mod va3a_command_tests {
     use super::*;
     use psm_core::domain::dimension_guide::{ExampleSource, ExampleState, ViewExample};
+    use psm_core::ports::store::Store;
     use psm_research::illustrator::{
         api::{IllustrationsView, IllustratorApi, KeepResult, PlaceView, StyleExample},
         config::IllustratorSettings,
@@ -6633,6 +6634,13 @@ mod va3a_command_tests {
     use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
     use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
     use tauri::webview::InvokeRequest;
+
+    use psm_core::domain::attribute::{AttributeGroup, CoreType, Definition};
+    use psm_core::services::{
+        dimension_guide::DimensionGuideService, template_rules::TemplateRulesService,
+        templates::TemplatesService,
+    };
+    use psm_infra::imaging::ImageOpsImpl;
 
     struct LogWriter(Arc<Mutex<Vec<u8>>>);
     impl std::io::Write for LogWriter {
@@ -6649,6 +6657,8 @@ mod va3a_command_tests {
     struct BlockingFinish {
         release: Mutex<mpsc::Receiver<()>>,
         finished: Mutex<bool>,
+        saved: Mutex<Vec<String>>,
+        line_moved: Mutex<Option<psm_core::domain::dimension_guide::Confirmed>>,
     }
     fn row(state: ExampleState) -> ViewExample {
         ViewExample {
@@ -6775,7 +6785,12 @@ mod va3a_command_tests {
             _: psm_core::domain::dimension_guide::SetupEnd,
             _: psm_core::domain::dimension_guide::SetupEnd,
         ) -> psm_core::Result<psm_core::domain::dimension_guide::Confirmed> {
-            unimplemented!()
+            Ok(self
+                .line_moved
+                .lock()
+                .unwrap()
+                .clone()
+                .expect("canned line move"))
         }
         fn example_path(&self, _: i64, _: i64) -> psm_core::Result<Option<PathBuf>> {
             unimplemented!()
@@ -6891,6 +6906,9 @@ mod va3a_command_tests {
             unimplemented!()
         }
         fn noted(&self, _: i64) {}
+        fn guide_saved(&self, item_type: &str) {
+            self.saved.lock().unwrap().push(item_type.to_owned());
+        }
         fn settings(&self) -> IllustratorSettings {
             unimplemented!()
         }
@@ -6944,6 +6962,8 @@ mod va3a_command_tests {
         let fake = Arc::new(BlockingFinish {
             release: Mutex::new(wait),
             finished: Mutex::new(false),
+            saved: Mutex::new(vec![]),
+            line_moved: Mutex::new(None),
         });
         let events = a.events.clone();
         let psm_testkit::TestApp {
@@ -6985,6 +7005,8 @@ mod va3a_command_tests {
         let fake = Arc::new(BlockingFinish {
             release: Mutex::new(wait),
             finished: Mutex::new(false),
+            saved: Mutex::new(vec![]),
+            line_moved: Mutex::new(None),
         });
         let events = a.events.clone();
         let psm_testkit::TestApp {
@@ -7136,6 +7158,8 @@ mod va3a_command_tests {
                 app.illustrator = Some(Arc::new(BlockingFinish {
                     release: Mutex::new(mpsc::channel().1),
                     finished: Mutex::new(false),
+                    saved: Mutex::new(vec![]),
+                    line_moved: Mutex::new(None),
                 }));
                 let tauri_app = mock_builder()
                     .manage(AppState::new(app))
@@ -7251,5 +7275,340 @@ mod va3a_command_tests {
                 "{command}"
             );
         }
+    }
+    struct GuideIds {
+        front: i64,
+        width: i64,
+        height: i64,
+        set: i64,
+        shot2: i64,
+    }
+    fn guide_world(
+        f: impl FnOnce(&tauri::WebviewWindow<tauri::test::MockRuntime>, &Arc<BlockingFinish>, GuideIds),
+    ) {
+        let a = psm_testkit::TestApp::new().unwrap();
+        let defs: Vec<Definition> = ["width", "height", "depth", "extension", "extra"]
+            .into_iter().map(|name| Definition {
+                integration: "shopify".into(), key: format!("custom.{name}"), label: name.into(),
+                core_type: CoreType::Dimension, choices: vec![],
+                validations: json!({"unit_lengths_dmm":{"CENTIMETERS":100},"unit_names":{"cm":"CENTIMETERS"}}),
+                group: AttributeGroup::Details, description: None, writable: true,
+            }).collect();
+        a.store()
+            .transaction(&mut |tx| tx.replace_attribute_definitions("shopify", &defs))
+            .unwrap();
+        let templates = TemplatesService::new(
+            a.store(),
+            a.clock.as_ref(),
+            &ImageOpsImpl,
+            a.app.paths.root.join("templates"),
+        );
+        let t = templates.create("Sideboards").unwrap();
+        let t = templates.container_add(t.id, None).unwrap();
+        let t = templates.container_add(t.id, None).unwrap();
+        let shot2 = t.containers[1].id;
+        let rules = TemplateRulesService::new(
+            a.store(),
+            a.clock.as_ref(),
+            &ImageOpsImpl,
+            a.app.paths.root.join("templates"),
+            Some("shopify"),
+        );
+        let set = rules.rule_add(t.id).unwrap()[0].id;
+        let g = DimensionGuideService::new(a.store());
+        g.dimension_add("Sideboards", "custom.width").unwrap();
+        g.dimension_add("Sideboards", "custom.height").unwrap();
+        let guide = g
+            .view_add("Sideboards", "Front", Some(t.containers[0].id), None)
+            .unwrap();
+        let ids = GuideIds {
+            front: guide.views[0].id,
+            width: guide.dimensions[0].id,
+            height: guide.dimensions[1].id,
+            set,
+            shot2,
+        };
+        let (release, wait) = mpsc::channel();
+        drop(release);
+        let fake = Arc::new(BlockingFinish {
+            release: Mutex::new(wait),
+            finished: Mutex::new(false),
+            saved: Mutex::new(vec![]),
+            line_moved: Mutex::new(None),
+        });
+        let psm_testkit::TestApp {
+            dir: _dir, mut app, ..
+        } = a;
+        app.illustrator = Some(fake.clone());
+        let tauri_app = mock_builder()
+            .manage(AppState::new(app))
+            .invoke_handler(tauri::generate_handler![
+                commands::dimension_guide::dimension_guide_get,
+                commands::dimension_guide::dimension_guide_fields,
+                commands::dimension_guide::dimension_guide_dimension_usage,
+                commands::dimension_guide::dimension_guide_set_get,
+                commands::dimension_guide::dimension_guide_shots,
+                commands::dimension_guide::dimension_guide_dimension_add,
+                commands::dimension_guide::dimension_guide_dimension_update,
+                commands::dimension_guide::dimension_guide_dimension_field,
+                commands::dimension_guide::dimension_guide_dimension_remove,
+                commands::dimension_guide::dimension_guide_dimensions_reorder,
+                commands::dimension_guide::dimension_guide_view_add,
+                commands::dimension_guide::dimension_guide_view_update,
+                commands::dimension_guide::dimension_guide_view_remove,
+                commands::dimension_guide::dimension_guide_views_reorder,
+                commands::dimension_guide::dimension_guide_line_add,
+                commands::dimension_guide::dimension_guide_line_sum_add,
+                commands::dimension_guide::dimension_guide_line_set,
+                commands::dimension_guide::dimension_guide_line_remove,
+                commands::dimension_guide::dimension_guide_reference_remove,
+                commands::dimension_guide::dimension_guide_set_dimension_field,
+                commands::dimension_guide::dimension_guide_set_leave_out,
+                commands::dimension_guide::dimension_guide_set_restore,
+                commands::dimension_guide::dimension_guide_set_dimension_add,
+                commands::dimension_guide::dimension_guide_set_view_add,
+                commands::dimension_guide::dimension_guide_set_view_update,
+                commands::dimension_guide::dimension_guide_set_line_add,
+                commands::dimension_guide::dimension_guide_set_line_sum_add,
+                commands::dimension_guide::dimension_guide_set_line_set,
+                commands::view_setup::view_draft_confirm,
+                commands::view_setup::view_line_move,
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+            .build()
+            .unwrap();
+        f(&w, &fake, ids);
+    }
+    fn saved_call(
+        w: &tauri::WebviewWindow<tauri::test::MockRuntime>,
+        fake: &Arc<BlockingFinish>,
+        cmd: &str,
+        args: Value,
+    ) -> Value {
+        let before = fake.saved.lock().unwrap().len();
+        let answer = call(w, cmd, args).unwrap_or_else(|e| panic!("{cmd}: {e}"));
+        assert_eq!(
+            &fake.saved.lock().unwrap()[before..],
+            &["Sideboards"],
+            "{cmd}"
+        );
+        answer
+    }
+    #[test]
+    fn cr41_c2a_each_original_save_notifies() {
+        guide_world(|w, fake, i| {
+            let get = |cmd, args| saved_call(w, fake, cmd, args);
+            let depth = get(
+                "dimension_guide_dimension_add",
+                json!({"itemType":"Sideboards","attributeKey":"custom.depth"}),
+            )["dimensions"][2]["id"]
+                .as_i64()
+                .unwrap();
+            get(
+                "dimension_guide_dimension_update",
+                json!({"id":i.width,"label":"Wide","hint":null,"required":true}),
+            );
+            get(
+                "dimension_guide_dimension_field",
+                json!({"id":depth,"attributeKey":"custom.extra"}),
+            );
+            get(
+                "dimension_guide_dimensions_reorder",
+                json!({"itemType":"Sideboards","ids":[i.height,i.width,depth]}),
+            );
+            let back = get("dimension_guide_view_add", json!({"itemType":"Sideboards","name":"Back","containerId":i.shot2,"detailOf":null}))["views"][1]["id"].as_i64().unwrap();
+            get(
+                "dimension_guide_view_update",
+                json!({"id":i.front,"name":"Front side","containerId":i.shot2}),
+            );
+            get("dimension_guide_view_remove", json!({"id":back}));
+            get(
+                "dimension_guide_views_reorder",
+                json!({"itemType":"Sideboards","ids":[i.front]}),
+            );
+            let lines =
+                call(w, "dimension_guide_get", json!({"itemType":"Sideboards"})).unwrap()["lines"]
+                    .as_array()
+                    .unwrap()
+                    .clone();
+            let width_line = lines
+                .iter()
+                .find(|l| l["view_id"] == i.front && l["dimension_id"] == i.width)
+                .unwrap()["id"]
+                .as_i64()
+                .unwrap();
+            get("dimension_guide_line_remove", json!({"id":width_line}));
+            get(
+                "dimension_guide_line_add",
+                json!({"viewId":i.front,"dimensionId":i.width}),
+            );
+            get(
+                "dimension_guide_line_sum_add",
+                json!({"viewId":i.front,"dimensionIds":[i.width,i.height]}),
+            );
+            let spec =
+                serde_json::to_string(&psm_core::domain::dimension_guide::GuideLineSpec::extent(
+                    psm_core::domain::dimension_guide::LineSide::Top,
+                ))
+                .unwrap();
+            get(
+                "dimension_guide_line_set",
+                json!({"viewId":i.front,"dimensionId":i.width,"spec":spec}),
+            );
+            get(
+                "dimension_guide_reference_remove",
+                json!({"viewId":i.front}),
+            );
+            get("dimension_guide_dimension_remove", json!({"id":depth}));
+            assert_eq!(fake.saved.lock().unwrap().len(), 14);
+        });
+    }
+    #[test]
+    fn cr41_c2b_each_set_save_notifies() {
+        guide_world(|w, fake, i| {
+            let get = |cmd, args| saved_call(w, fake, cmd, args);
+            let added = get(
+                "dimension_guide_set_dimension_add",
+                json!({"setId":i.set,"attributeKey":"custom.extension"}),
+            )["guide"]["dimensions"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap()["id"]
+                .as_i64()
+                .unwrap();
+            get(
+                "dimension_guide_set_dimension_field",
+                json!({"setId":i.set,"id":added,"attributeKey":"custom.extra"}),
+            );
+            get(
+                "dimension_guide_set_leave_out",
+                json!({"setId":i.set,"entity":"dimension","id":i.height}),
+            );
+            get(
+                "dimension_guide_set_restore",
+                json!({"setId":i.set,"entity":"dimension","id":i.height}),
+            );
+            let wide = get(
+                "dimension_guide_set_view_add",
+                json!({"setId":i.set,"name":"Wide front","containerId":i.shot2,"detailOf":null}),
+            )["guide"]["views"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap()["id"]
+                .as_i64()
+                .unwrap();
+            get(
+                "dimension_guide_set_view_update",
+                json!({"setId":i.set,"viewId":wide,"name":"Wide front side","containerId":i.shot2}),
+            );
+            get(
+                "dimension_guide_set_line_add",
+                json!({"setId":i.set,"viewId":i.front,"dimensionId":added}),
+            );
+            get(
+                "dimension_guide_set_line_sum_add",
+                json!({"setId":i.set,"viewId":i.front,"dimensionIds":[i.width,i.height]}),
+            );
+            let spec =
+                serde_json::to_string(&psm_core::domain::dimension_guide::GuideLineSpec::extent(
+                    psm_core::domain::dimension_guide::LineSide::Top,
+                ))
+                .unwrap();
+            get(
+                "dimension_guide_set_line_set",
+                json!({"setId":i.set,"viewId":i.front,"dimensionId":added,"spec":spec}),
+            );
+            assert_eq!(fake.saved.lock().unwrap().len(), 9);
+        });
+    }
+    #[test]
+    fn cr41_c2d_reads_and_refused_saves_note_nothing() {
+        guide_world(|w, fake, i| {
+            for (cmd, args) in [
+                ("dimension_guide_get", json!({"itemType":"Sideboards"})),
+                ("dimension_guide_fields", json!({})),
+                ("dimension_guide_dimension_usage", json!({"id":i.width})),
+                (
+                    "dimension_guide_set_get",
+                    json!({"itemType":"Sideboards","setId":i.set}),
+                ),
+                ("dimension_guide_shots", json!({"itemType":"Sideboards"})),
+            ] {
+                call(w, cmd, args).unwrap_or_else(|e| panic!("{cmd}: {e}"));
+            }
+            let mut spec = psm_core::domain::dimension_guide::GuideLineSpec::extent(
+                psm_core::domain::dimension_guide::LineSide::Right,
+            );
+            spec.row = 0;
+            let error = call(w,"dimension_guide_line_set",json!({"viewId":i.front,"dimensionId":i.width,"spec":serde_json::to_string(&spec).unwrap()})).unwrap_err();
+            assert_eq!(error["code"], "line_place_taken");
+            let error = call(w, "dimension_guide_line_remove", json!({"id":999999})).unwrap_err();
+            assert_eq!(error["code"], "not_found");
+            assert!(fake.saved.lock().unwrap().is_empty());
+        });
+    }
+    #[test]
+    fn cr41_c2c_assistant_saves_notify() {
+        use psm_core::domain::dimension_guide::{
+            Confirmed, DraftKind, DraftState, LinePlacement, LineSide, NewDraft, SetupEnd,
+        };
+        guide_world(|w, fake, i| {
+            let app = w.state::<AppState>();
+            let handles = app.handles().unwrap();
+            let service = DimensionGuideService::new(handles.store.as_ref());
+            let a = SetupEnd {
+                x: 0.1,
+                y: 0.2,
+                words: None,
+            };
+            let b = SetupEnd {
+                x: 0.9,
+                y: 0.2,
+                words: None,
+            };
+            let line_id = service
+                .get("Sideboards")
+                .unwrap()
+                .lines
+                .iter()
+                .find(|l| l.view_id == i.front && l.dimension_id == i.width)
+                .unwrap()
+                .id;
+            let mut draft = service
+                .draft_add(NewDraft {
+                    view_id: i.front,
+                    set_id: None,
+                    line_id: Some(line_id),
+                    dimension_id: Some(i.width),
+                    sum_of: vec![],
+                    kind: DraftKind::Single,
+                    placement: LinePlacement::Across,
+                    side: LineSide::Bottom,
+                    beside: false,
+                    a: a.clone(),
+                    b: b.clone(),
+                    part: None,
+                })
+                .unwrap();
+            draft.state = DraftState::Unplaced;
+            handles.store.guide_draft_put(&draft).unwrap();
+            saved_call(w, fake, "view_draft_confirm", json!({"id":draft.id}));
+            *fake.line_moved.lock().unwrap() = Some(Confirmed {
+                guide: service.get("Sideboards").unwrap(),
+                set_view: None,
+                line_id,
+            });
+            saved_call(
+                w,
+                fake,
+                "view_line_move",
+                json!({"viewId":i.front,"setId":null,"dimensionId":i.width,"a":{"x":0.1,"y":0.2,"words":null},"b":{"x":0.9,"y":0.2,"words":null}}),
+            );
+            assert_eq!(&*fake.saved.lock().unwrap(), &["Sideboards", "Sideboards"]);
+        });
     }
 }

@@ -229,5 +229,6 @@ pub trait IllustratorApi: Send + Sync {
     fn reference_render(&self, view_id: i64, highlight: Option<i64>) -> Result<PathBuf>;
     /// A session's photos, values or placement may have changed (the wiring's value events).
     fn noted(&self, session_id: i64);
+    fn guide_saved(&self, item_type: &str);
     fn settings(&self) -> IllustratorSettings;
 }
