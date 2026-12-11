@@ -2,8 +2,8 @@
 
 **Status: RATIFIED** (owner David Loorenz, 2026-12-11: "local it is. approved"; chapter 16 entry E31). Cards 1–9
 answered (§16); read-only live check done, live writes against a local Manager (§14). Mechanism inventory done
-2026-12-11 (§10A, chapter 16 E32): contracts MC-MG8…MC-MG16, resolutions R-MG1…R-MG8 for ratification, owner card I1
-open (§16).
+2026-12-11 (§10A, chapter 16 E32): contracts MC-MG8…MC-MG16; resolutions R-MG1…R-MG8 ratified and card I1 answered (b)
+the same day (E33, R48). Planning next.
 Owner David Loorenz. Shaper Claude. Branch `feature/manager-integration` (worktree
 `../Photo-Session-Manager-manager`).
 
@@ -199,9 +199,11 @@ here once its shop product has photos (card 4).
   or partial run writes none (contract §7 scenario 9).
 - The row holds: worker (the photographer chosen when the publish was confirmed), item reference, the last
   `photographyRef` Manager gave for this item, `markTimeInaccurate`, session id.
-- **`markTimeInaccurate` = true** unless Manager accepted task work on this item from this Mac at least once
-  (any applied answer to a task-work `set` naming it) — i.e. the work was booked as published-item work, untracked,
-  or done before this chapter (contract §7 "Accurate time").
+- **`markTimeInaccurate`** (card I1 = b, owner 2026-12-11): the mark is sent **only for a step this publish closes
+  and that holds no real time**, never for time recorded earlier: just before delivering, the sender reads the item's
+  status; the completion carries `markTimeInaccurate: true` only when a Photography step is `open`, its `stepState` is
+  `pending` (never worked by anyone) and no task work on the item was accepted from this Mac; otherwise `false`
+  (MC-MG13 §3).
 - A backend sender delivers rows in order, one at a time (`X-Beyo-Activity: background`, never waking Manager), with
   backoff (1 s doubling, capped at 10 min), across restarts, until a **final answer**. When a delivery finds Manager
   asleep (§6.7), the sender waits instead for the next call that Manager answers, or for the start of Manager's
@@ -402,11 +404,23 @@ read's commit, the bring-back commit and every change of tracked session. Manage
    records nothing.
 2. **Stored `photographyRef`** per item: the most recent non-null `photographyRef` of a 200 about that item: accepted
    task work, item status `open`, a completion answer or a correction answer. Never shown or interpreted.
-3. **Frozen into the completion row** at the publish commit: `photographyRef` = the stored one, or null;
-   `markTimeInaccurate` = no accepted task work is recorded for the item (§7 as ratified). Manager applies the mark
+3. **Frozen into the completion row** at the publish commit: `photographyRef` = the stored one, or null, and
+   `untracked` = no accepted task work is recorded for the item. Why the mark is not frozen: Manager applies the mark
    even when it answers `already_completed`, to the latest completed step when no reference is sent (Manager
-   `complete_photography.py`; probe P2): a republish from a Mac that never tracked the item marks real, tracked time as
-   inaccurate. Owner card I1 decides whether that stays.
+   `complete_photography.py`; probe P2), so a republish from a Mac that never tracked the item would mark real,
+   tracked time. **Card I1 = (b), owner 2026-12-11; how (R-MG9, shaper, from Manager's code):** a separate
+   `mark-time-inaccurate` after the completion cannot carry it out, because Manager refuses a step that was never
+   worked on with `NO_RECORDED_TIME` (`mark_photography_time_inaccurate.py`: no WORKING record), and those zero-time
+   steps are the ones the mark exists for; only the completion itself marks them (`mark_closing_record_inaccurate`).
+   So at delivery the sender first reads `GET /photography/items/status` (item reference of the row; `background`;
+   never wakes; an asleep or failed read is retried like the delivery), then sends the completion with
+   `markTimeInaccurate: true` **iff** `status` is `open`, `stepState` is `pending` and `untracked`; with
+   `photographyRef` = the status answer's reference when `open`, else the row's stored one. Any other status → `false`.
+   A step that anyone worked on (`working` / `paused`: this Mac, the other Mac, Manager's own app) holds real minutes
+   and is never marked by a publish; the correction (§8) remains for those. Known window: a step completed in Manager
+   between the status read and the completion is answered `already_completed` and the mark (if sent) applies to that
+   pending, never-worked step, which is still a zero-time step. Probe owed in the plan: on a local Manager, a pending
+   step completed with the mark is marked; a paused one completed without is not.
 4. **Correction** (§8): the stored reference; `user`; may wake; a 5xx is retried with the same body while its dialog
    waits.
 
@@ -476,7 +490,7 @@ appears in `settings.json`, an event, the window, an error text or a log. Every 
 | **M-MG11** | MC-MG12, MC-MG13 | A failure injected after the row's insert leaves neither the row nor `published_at`; held rows do not block; an asleep answer at night waits until 07:00 / 10:00 Stockholm (DST days included) or the next Manager answer; accepted task work is recorded only from a 200 owned by this instance whose `current` is task work for that session. | lost completions; night knocking; wrong accurate-time marks |
 | **M-MG12** | MC-MG14, MC-MG16 | Item references omit empty and over-128 values; a fold happens exactly under its rule (enumerated SKU / barcode / contradiction / two-hit rows); each call carries the table's header and wakes only where the table says; the key never reaches the wake address, a redirect, a log, an event or the window; a preview's bytes never reach the disk. | duplicate or wrong items; a leaked key; a cached preview |
 
-### Resolutions for ratification (inventory, 2026-12-11)
+### Resolutions (inventory, 2026-12-11; ratified by the owner the same day: "eight calls are fine")
 
 - **R-MG1** — Card 4 books an open archived or shop-only item as published-item work, while §2 and §6.1 say time
   follows "the active session", which for those items never moves (10H). Resolved for card 4: the tracker follows the
@@ -511,7 +525,7 @@ appears in `settings.json`, an event, the window, an error text or a log. Every 
 | ID | Source | Measured true when | Guards |
 |---|---|---|---|
 | **M-MG1** | §6.1–6.2, MC-MG1 | For every sequence of photographer actions in the scripted day (open A, switch B, back to A, publish A, keep working, Sessions page, quit), each taken after the previous call was answered, Manager's fake receives exactly one `set` per change of the desired activity (MC-MG11), naming the right item and kind, never a nothing between two items, and nothing else but heartbeats; changes made while a `set` is in flight lead to at most one further `set`, naming the state current when the sender is free. *(Reworded by the inventory, E32.)* | time on the wrong item, on two items, or on none |
-| **M-MG2** | §7, MC-MG4 | Every successful publish (first, republish, selection, changes-only) leaves exactly one completion row committed with it, a failed or cancelled one none; a row is delivered across a restart and a network loss until a final answer, and `markTimeInaccurate` is true exactly when no task work on the item was accepted ("accepted" as MC-MG13 defines it; owner card I1 may change this row). *(Reworded, E32.)* | lost completions; completions for failed publishes; Manager learning zero-minute photography |
+| **M-MG2** | §7, MC-MG4 | Every successful publish (first, republish, selection, changes-only) leaves exactly one completion row committed with it, a failed or cancelled one none; a row is delivered across a restart and a network loss until a final answer, and the completion carries `markTimeInaccurate: true` exactly when the status read at delivery shows an `open`, `pending` step and no task work on the item was accepted from this Mac (MC-MG13 §3), so a republish never marks a step that holds recorded time. *(Reworded, E32; card I1, E33.)* | lost completions; completions for failed publishes; Manager learning zero-minute photography |
 | **M-MG3** | §6.3–6.5, MC-MG2, MC-MG3 | A new instance per launch; sequences strictly increase; a timed-out `set` is re-sent with the same body and sequence and a pending one is dropped when a newer `set` exists; failed heartbeats are not replayed; `takeOver` is true exactly on photographer actions (MC-MG11's cause list) and never on a `set` sent more than 60 s after the action. *(Reworded, E32.)* | double application; a forgotten Mac pulling time back |
 | **M-MG4** | §6.4 | Each answer in §6.4's table (including `ended` by reason, `INSTANCE_SUPERSEDED`, `NO_PHOTOGRAPHY_TASK`/`ITEM_NOT_FOUND` fallback) leads to its stated next call or no call, and its indicator state; `changed_in_manager` is never followed by a `set` without a photographer action. | silently undoing a manager's pause; lost time on items Manager lacks |
 | **M-MG5** | §1, §4 | With no key, a 401, a 404 `Not Found`, or no network: the capture, search (shop and Mac) and publish behaviour tests give the same outcomes as with the Manager integration absent, none of those operations waits on a Manager answer, and the indicator says why tracking is off. *(Reworded, E32.)* | photography blocked by Manager |
@@ -601,10 +615,14 @@ Macs as one photographer and for switching the photographer on one Mac (card 1).
    (`evidence/manager_api.md`): a late takeover retry from a superseded instance takes the time back (P1); a republish
    without a reference marks a tracked step inaccurate (P2). Resolutions R-MG1…R-MG8 listed for ratification; owner
    card I1 open. Status stays RATIFIED (no material semantic change).
+7. 2026-12-11 — Owner: card I1 = (b) ("about card I1: b"); R-MG1…R-MG8 ratified ("eight calls are fine"). Carried out
+   as R-MG9 (MC-MG13 §3): the inventory's two-call note fails on never-worked steps (`NO_RECORDED_TIME`, Manager's
+   code), so the sender reads the item status first and puts the mark on the completion only for an open, pending
+   step on an item this Mac never tracked. M-MG2 reworded in §12 and chapter 14.
 
-## 16. ⚠ OWNER DECISIONS REQUIRED (1: card I1, mechanism inventory 2026-12-11; cards 1–9 answered 2026-12-11)
+## 16. ⚠ OWNER DECISIONS REQUIRED (0; card I1 answered (b) 2026-12-11, R-MG1…R-MG8 ratified; cards 1–9 answered 2026-12-11)
 
-**Card I1 — When a piece is republished, may Session Manager mark Manager's photo time as wrong?**
+**Card I1 — When a piece is republished, may Session Manager mark Manager's photo time as wrong?** (answered (b), owner 2026-12-11; carried out as MC-MG13 §3)
 *Story.* You shoot the armchair on the studio Mac; Manager books 40 real minutes, and the first publish closes the
 step. Weeks later the work Mac fixes a typo and republishes. That Mac never tracked the armchair, so today's rule
 sends "time inaccurate", and Manager marks your 40 minutes as wrong; the armchair's cost falls back to the typical

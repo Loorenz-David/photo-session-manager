@@ -881,3 +881,9 @@ test can decide them (intent unchanged). Probes on a local Manager (Manager's si
 dropped afterwards): a late takeover retry from a superseded instance takes the time back; a republish without a
 reference marks a tracked step inaccurate. Resolutions R-MG1…R-MG8 for the owner's ratification; owner card I1 open
 (what a republish may mark). No material semantic change: 09D stays RATIFIED.
+
+E33. **2026-12-11 — Owner: 09D card I1 = (b), inventory resolutions ratified** ("about card I1: b"; "eight calls are
+fine"). A publish never marks Manager time that was recorded; only a step it closes that was never worked on, for an
+item this Mac never tracked, is marked. Carried out as R-MG9 (09D MC-MG13 §3): the sender reads the item status and
+puts the mark on the completion itself, because Manager refuses a separate mark on a never-worked step
+(`NO_RECORDED_TIME`). M-MG2 reworded. Decision R48. Planning next.
