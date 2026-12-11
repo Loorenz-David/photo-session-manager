@@ -853,3 +853,11 @@ live, i can provide the api key"). Cards 1–7 as recommended (header photograph
 session; idle pause; "published" from local facts; Manager picks become local items with the barcode; H1 covers the
 shop only; the owner designs the header indicator and the search group). Manager is live: a read-only check with the
 owner's key is next; new card 9 asks whether the check may write. 09D COLLABORATING until the design and card 9.
+
+E29. **2026-12-11 — Owner: Manager's wake addendum, design and test items** (09D §4, §6.7, §14). The owner added
+`SESSION_MANAGER_WAKE_AND_ACTIVITY_v1_20261211.md` (Manager's server sleeps outside its hours; an activity header on
+every call; one shared wake flow; no timed calls; the outbox never wakes). Card 7 revised: no Claude Design, the
+Settings layout and kit, minimal and modern, new parts made reusable in the kit. Card 9: the owner creates five test
+items `PSMT-01…05` and a test worker for the live write check. The read-only live check passed
+(`evidence/manager_api.md`). Shaper's resolutions: the launch reconciliation never wakes; the outbox waits for
+Manager's hours when it is asleep. 09D READY_FOR_RATIFICATION.

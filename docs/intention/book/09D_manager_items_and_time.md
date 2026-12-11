@@ -1,14 +1,16 @@
 # 09D — Manager: finding items and the photographer's time
 
-**Status: COLLABORATING** (shaped 2026-12-11 from Manager's published contract; cards 1–8 answered the same day,
-§16; waits for the owner's design of the header time indicator and the "In Manager" search group (card 7), the live
-read-only check (§14) and card 9).
+**Status: READY_FOR_RATIFICATION** (shaped 2026-12-11 from Manager's published contract and its wake addendum; cards
+1–9 answered the same day, §16; the read-only live check done, `evidence/manager_api.md`; waits for the owner's
+ratification).
 Owner David Loorenz. Shaper Claude. Branch `feature/manager-integration` (worktree
 `../Photo-Session-Manager-manager`).
 
 Source of the external contract: `docs/integration-manager-application/` (Manager owner, published 2026-12-11):
 `SESSION_MANAGER_INTEGRATION_v2_20261211.md` (**the contract**, never edited; a change ships as v3) and
-`SESSION_MANAGER_INTEGRATION_STORY_20261211.md` (a day in the studio, explanatory). That contract is the authority on
+`SESSION_MANAGER_INTEGRATION_STORY_20261211.md` (a day in the studio, explanatory), and the addendum
+`SESSION_MANAGER_WAKE_AND_ACTIVITY_v1_20261211.md` (**"wake §n"**: Manager's server sleeps; the `X-Beyo-Activity`
+header and the wake flow; it changes nothing in the contract). That contract is the authority on
 Manager's API; this chapter is the authority on what Session Manager does with it. Where this chapter quotes the API
 it names the contract section as "contract §n".
 
@@ -62,15 +64,22 @@ costs. Until now a piece could only be photographed after Manager had created it
 ## 4. Connection and settings
 
 **Settings → Manager** (a new page in the Settings shell, 08E):
-- **Server address** (https only; base `…/api/v1`).
+- **Server address**, prefilled `https://api-manager.beyoworkaroundtheclock.com` (https only; calls go to `…/api/v1`),
+  and the **wake address**, prefilled `https://manager.beyoworkaroundtheclock.com` (wake §3.1; never sent the key).
 - **API key**, pasted by the owner, stored in the Keychain, shown masked; never logged, never sent to the window.
-- **Test connection**: reads `GET /photography/workers`; answers "Connected", "Key refused" (401), "Manager is not
-  ready yet" (404 `Not Found` body, contract §2), or the network error.
+- **Test connection**: reads `GET /photography/workers` (`background`); answers "Connected", "Key refused" (401),
+  "Manager is not ready yet" (404 `Not Found` body, contract §2), "Starting Manager…" (asleep: the owner is waiting,
+  so it wakes, §6.7), or the network error.
 - **Photographers**: who may be named as the photographer on this Mac, each linked to a Manager worker from
   `GET /photography/workers` (username shown). See card 1 for how the person shooting is chosen.
 - **Published-item work is booked as**: one pause reason picked from `GET /photography/pause-reasons` (the list for
   the selected photographer). Stored as its id; the name is shown.
 - **Time tracking on/off** (on once a key, a photographer and a reason are set).
+- **Look** (card 7, owner 2026-12-11): the page is composed from the Settings kit (`components/settings-kit/`:
+  `PageHeader`, `FormGrid`, `ItemList`, `QuietSelect`/`FieldSelect`, `Switch`, `Segmented`, buttons, `SaveStatus`,
+  `Dialog`), minimal and modern; no Claude Design. A part the kit lacks (e.g. a status pill or a masked secret field)
+  is added **to the kit**, generic and reusable, never page-local. The header time indicator and the "In Manager"
+  search group reuse the same kit parts and tokens.
 
 With no key, the page says "Not connected"; the rest of the app behaves exactly as before this chapter. A 401 at any
 time turns tracking off with "Manager refused the key", logs it once, retries nothing (contract §3), and Settings
@@ -138,22 +147,48 @@ A small **time indicator** in the header (design: card 7) shows the tracking sta
 | 409 `NO_PHOTOGRAPHY_TASK`, 404 `ITEM_NOT_FOUND` on task work | "Tracking · <SKU> · no Photography task" | the same `set` as published-item work with every identifier (contract §6.3 step 2, scenario 12) |
 | 409 `ITEM_REF_CONFLICT` / `ITEM_AMBIGUOUS` | "Tracking · <SKU> · Manager can't tell which item" | published-item work **without** an item, described as `photographing <sku or barcode>` (time kept, no item guessed); logged for the owner to fix the identifiers |
 | 422 `WORKER_*`, `PAUSE_REASON_INVALID`, 404 `WORKER_NOT_FOUND`, 401 | "Time tracking unavailable · Settings" | tracking off until Settings changes |
-| network error, timeout, 5xx | "Time tracking offline" | retries the same body and sequence (1, 2, 4 … 30 s); a newer `set` replaces a pending retry |
-| 404 `Not Found` (route not deployed) | "Manager is not ready yet" | no retry loop; checks again at the next state change or after 15 min |
+| other 5xx; the wake flow failed or gave up | "Time tracking offline" | retries the same body and sequence (1, 2, 4 … 30 s) while the session stays active; a newer `set` replaces a pending retry |
+| 404 `Not Found` (route not deployed) | "Manager is not ready yet" | no retry loop and no timer; tries again at the next state change |
+| 502 / 503 / 504, connection error, 15 s timeout | "Starting Manager… time tracking starts when it is ready" | the wake flow (§6.7), then the same body and sequence |
 
 ### 6.5 Launch, quit, crash
 
 - Each launch makes a new `instanceId` (UUID); the sequence starts at 1 and lives in memory.
-- On launch, `GET` the activity: whatever it says, send a `set` of §6.1's state (normally nothing; `takeOver: false`).
-  A `current` left from a crash is thereby stopped; `INSTANCE_SUPERSEDED` (another Mac owns it) is shown, not fought.
+- On launch, `GET` the activity (`user`): whatever it says, send a `set` of §6.1's state (normally nothing;
+  `takeOver: false`). A `current` left from a crash is thereby stopped; `INSTANCE_SUPERSEDED` (another Mac owns it) is
+  shown, not fought. **This launch reconciliation never wakes Manager**: asleep means its sweeper already stopped any
+  left-over time (Manager sleeps only after 30 quiet minutes), and nobody is waiting; the first `set` the photographer
+  causes does the work instead (shaper's resolution: stricter than wake §3.3, avoids night-time wake alerts, wake §4).
 - Normal quit: `set` nothing, waiting at most 2 s; a crash is covered by Manager's 3-minute sweeper.
 - Mac sleep stops heartbeats like a crash; on wake the next heartbeat or `set` recovers per §6.4.
 
-### 6.6 Several Macs
+### 6.6 Several Macs (and several photographers)
 
 Each Mac is one instance. The last place the photographer acted wins (contract §6.6); the other shows "Continued on
 another device". Publication knowledge (card 4) is per Mac: a piece published on the other Mac is known as published
 here once its shop product has photos (card 4).
+
+### 6.7 Manager asleep, and the activity header (wake addendum)
+
+- **Every call carries `X-Beyo-Activity`** (wake §2.1): `user` on every activity `set` and heartbeat, on search,
+  item status, the launch `GET`, Settings' worker and reason lists, and a correction the photographer pressed;
+  `background` on outbox deliveries and on Test connection. Always explicit, never the default.
+- **No timed calls** (wake §2.3): the only repeating calls are heartbeats while an activity runs, status checks while
+  a wake runs, and the outbox's backoff (§7). No keep-alive, refresh, prefetch or scheduled health check.
+- **Asleep** = 502/503/504 (body not parsed) or a connection error or 15 s timeout on a call. 200/401/404/409/422 are
+  never "asleep".
+- **Who may wake**: a `set`, a heartbeat, a search, an item status, Test connection, a correction the photographer
+  pressed. **Never** the outbox, never the launch reconciliation (§6.5).
+- **The wake flow** is one per app (all waiting calls share it), in the backend: `POST /system/wake`, then
+  `GET /system/status` every `retry_after_seconds` while `STARTING`; `SLEEPING` → wake again; `READY` → retry each
+  waiting call with its same body and sequence, up to 3 times 3 s apart on a 502; `FAILED` → stop, "Manager couldn't
+  start · Try again" (with `needs_operator`: "contact the Manager admin"); 15 minutes without `READY` → "Manager is
+  taking too long to start"; 429 or 5xx/timeout from the wake service → wait 5 s and continue; 403/404 → stop with a
+  settings error; an unknown `version` or `state` → "Manager unavailable". The flow stops when nobody waits (session
+  left, app quit). No heartbeats while it runs. A retried `set` answering `stale_ignored` is success; a newer `set`
+  replaces an older waiting one.
+- The indicator shows the phase in words (wake §3.4 labels). Photography continues throughout; time starts when the
+  `set` lands after `READY` (Manager's clock).
 
 ## 7. Completion after publication
 
@@ -166,8 +201,11 @@ here once its shop product has photos (card 4).
 - **`markTimeInaccurate` = true** unless Manager accepted task work on this item from this Mac at least once
   (any applied answer to a task-work `set` naming it) — i.e. the work was booked as published-item work, untracked,
   or done before this chapter (contract §7 "Accurate time").
-- A backend sender delivers rows in order, one at a time, with backoff (1 s doubling, capped at 10 min), across
-  restarts, until a **final answer**: 200 (`completed` / `already_completed`), or `NO_PHOTOGRAPHY_TASK`,
+- A backend sender delivers rows in order, one at a time (`X-Beyo-Activity: background`, never waking Manager), with
+  backoff (1 s doubling, capped at 10 min), across restarts, until a **final answer**. When a delivery finds Manager
+  asleep (§6.7), the sender waits instead for the next call that Manager answers, or for the start of Manager's
+  always-awake hours (Mon–Fri 07:00, Sat–Sun 10:00, Europe/Stockholm; wake §1), whichever comes first, so a sleeping
+  Manager is not knocked on all night. Final answers: 200 (`completed` / `already_completed`), or `NO_PHOTOGRAPHY_TASK`,
   `STEP_NOT_OPEN`, `ITEM_NOT_FOUND` (done, nothing to complete); `PHOTOGRAPHY_REF_MISMATCH` → resent once without the
   reference; 401/422/`WORKER_NOT_FOUND`/ref conflicts → **held** with the reason, shown in Settings → Manager and
   Health, resent when Settings changes. Rows are kept 30 days after their final answer for support.
@@ -205,13 +243,17 @@ tracking is confirmed by the action that causes it**, and a completion rides on 
 - **MC-MG6 — The transitional surface.** Only the item reference (`itemId`, `sku`, `barcode`) crosses from the item
   supplier into the work tracker; no Manager response is stored as a session asset.
 
+- **MC-MG7 — Waking.** At most one wake flow exists per app; only the calls §6.7 names may join it; a call that joined
+  is retried with its original body and sequence, unless a newer `set` replaced it; the flow ends on `READY`,
+  `FAILED`, 15 minutes, or nobody waiting.
+
 ## 11. Scope ladder (proposal)
 
 | Must ship | Only if cheap | Deferred / non-goals |
 |---|---|---|
 | Settings → Manager (address, key, test, photographers, reason, on/off) | Item status before opening (contract §5.4): a line in the session header "Photography step waiting / will be added / no task" | Central Domain as a supplier (later; replaces Manager search) |
 | Manager hits in New session search; picking one | Manager's category → item type mapping table in Settings (beyond same-name) | Writing Manager's upholstery into a form field |
-| Activity: set, heartbeat, answers, indicator, launch/quit, several Macs | Health row for the outbox and the tracker | **Backfill**: completions for items published before this chapter (proposed non-goal: each republish completes them; say if you want a one-time run) |
+| Activity: set, heartbeat, answers, indicator, launch/quit, several Macs; the activity header and the wake flow | Health row for the outbox and the tracker | **Backfill**: completions for items published before this chapter (proposed non-goal: each republish completes them; say if you want a one-time run) |
 | Completion outbox with `markTimeInaccurate` | | Any time computed or shown from our clock; Manager's task/step states in the UI |
 | "Time on this item was wrong…" | | The measuring tape and shooting templates: untouched (contract §11) |
 
@@ -225,6 +267,7 @@ tracking is confirmed by the action that causes it**, and a completion rides on 
 | **M-MG4** | §6.4 | Each answer in §6.4's table (including `ended` by reason, `INSTANCE_SUPERSEDED`, `NO_PHOTOGRAPHY_TASK`/`ITEM_NOT_FOUND` fallback) leads to its stated next call or no call, and its indicator state; `changed_in_manager` is never followed by a `set` without a photographer action. | silently undoing a manager's pause; lost time on items Manager lacks |
 | **M-MG5** | §1, §4 | With no key, a 401, a 404 `Not Found`, or no network: capture, search (shop and Mac), and publish behave and pass exactly as without this chapter, and the indicator says why tracking is off. | photography blocked by Manager |
 | **M-MG6** | §5, MC-MG6 | A Manager hit appears from 3 characters, folds into a matching shop/Mac row, and picking it makes an item with the hit's SKU, barcode = article number and the Manager link; the preview photo is never written to disk; the key never appears in a log, an event or the window. | duplicate items; leaked key; a transitional API woven into the app |
+| **M-MG7** | §6.7 | Against stubbed answers (wake §5's table, every row): a 502/504 or timeout on a `set`, heartbeat or search starts exactly one shared wake flow and the waiting calls are retried with their same body and sequence after `READY`; the outbox and the launch reconciliation never wake; `FAILED`, 15 minutes, 429, unknown `version` behave as §6.7; every call carries the right `X-Beyo-Activity`; after `activity: null` an open app makes zero calls to Manager for an hour. | Manager sleeping mid-session; night wake storms; time lost after a wake |
 
 ## 13. Owner's day, as Session Manager sees it
 
@@ -234,13 +277,30 @@ run; "15:00 wrong item" = §8.
 
 ## 14. Evidence owed
 
-Manager is **live** (owner, 2026-12-11; the contract's "not deployed" line is out of date). Owed, in
-`docs/intention/evidence/manager_api.md` (written by the check):
-- **Read-only check now** (card 8): `GET /photography/workers`, `GET /photography/pause-reasons`, item search with
+Manager is **live** (owner, 2026-12-11; the contract's "not deployed" line is out of date).
+- **Read-only check: done 2026-12-11** (`docs/intention/evidence/manager_api.md`): every read answered as the contract
+  says. Its list, for the record: `GET /photography/workers`, `GET /photography/pause-reasons`, item search with
   `q` (hits, `truncated`, a value under 3 characters → 422), `GET /photography/items/status` for one item of each
   kind (`open`, `addable`, `unavailable` where they exist), `GET /photography/workers/{id}/activity`, a wrong key → 401
   body. These reads change nothing in Manager. The key is read from the Keychain, never pasted into chat or files.
-- **Writes** (activity, completion, correction) only as card 9 decides: they create real time records.
+- **Live writes: owed before merge**, on the owner's test items and test worker (card 9, §14.1); a stubbed wake
+  (wake §5) in the suite, because production cannot be put to sleep on demand.
+
+### 14.1 Test items for the live write check (card 9)
+
+The owner creates in Manager (2026-12-11 answer: "I can create test tasks with test items"):
+| SKU | Article number | Set up in Manager | Checks |
+|---|---|---|---|
+| `PSMT-01` | `PSMA-01` | Category Armchair (seat), an upholstery; a task whose **only** open step is a Photography step, pending | `open`; start, heartbeat, leave, switch, resume; completion → task READY; published-item work after; completion again → `already_completed`; correction → `marked`, again `already_marked`; the owner pauses the step in Manager once → `changed_in_manager` |
+| `PSMT-02` | `PSMA-02` | A wood category; a task in READY, all steps done, no Photography step | `addable`; task work adds a step and reopens the task (`started`); completion → READY again |
+| `PSMT-03` | `PSMA-03` | No category; a task still in work with another open step (e.g. restoration), no Photography step | `addable`; null category; completion leaves the task in work |
+| `PSMT-04` | `PSMA-04` | An item with **no** task (or only a closed one) | `unavailable`; task work → `NO_PHOTOGRAPHY_TASK` → published-item work; completion → `NO_PHOTOGRAPHY_TASK` |
+| `PSMT-05` | `PSMA-05` | A task with a Photography step, pending, never started; not touched otherwise | correction → `NO_RECORDED_TIME` |
+
+Not created: `PSMT-99` (an item Manager lacks → `ITEM_NOT_FOUND` → published-item work). `PSMT-01` with `PSMA-02`
+gives `ITEM_REF_CONFLICT`. A **test worker** in the Photography section (e.g. username `psm-test`), allowed the pause
+reason chosen for published-item work, receives all the time, so no real timeline moves; the check ends with
+`activity: null` and a correction on every item that got minutes.
 
 ## 15. Changelog (this chapter; mirrored in chapter 16)
 
@@ -255,12 +315,21 @@ Manager is **live** (owner, 2026-12-11; the contract's "not deployed" line is ou
    from the Settings kit, the owner designs the header indicator and the search group (7). Card 8: Manager is **live
    now**; the owner provides the key for a check. New card 9 (live writes). Backfill stays a non-goal (§11, not
    objected). Status COLLABORATING.
+3. 2026-12-11 — Owner: the wake addendum `SESSION_MANAGER_WAKE_AND_ACTIVITY_v1_20261211.md` added to the sources
+   (§6.7 new: activity header, no timed calls, one shared wake flow, the outbox and launch never wake; §4 addresses;
+   §6.4 the 15-minute recheck removed; §7 the sender waits for Manager's hours; M-MG7). Card 7 revised: no Claude
+   Design; the Settings layout and kit, minimal and modern, new parts added to the kit for reuse. Card 9: test items
+   created by the owner (§14.1, five items and a test worker). Read-only live check done (evidence
+   `manager_api.md`). Shaper's resolutions, for the ratification surface: launch reconciliation never wakes (§6.5),
+   the outbox waits for Manager's hours when asleep (§7). Status READY_FOR_RATIFICATION.
 
-## 16. ⚠ OWNER DECISIONS REQUIRED (1: card 9; cards 1–8 answered 2026-12-11)
+## 16. ⚠ OWNER DECISIONS REQUIRED (0; cards 1–9 answered 2026-12-11)
 
-Answers: cards 1–7 = the recommendation; card 8 = Manager is live, checked with the owner's key (§14).
+Answers: cards 1–6 = the recommendation; card 7 = no Claude Design, the Settings layout and kit, minimal and modern,
+new parts reusable (§4); card 8 = Manager is live, read-only check done (§14); card 9 = the owner's test items and a
+test worker (§14.1).
 
-**Card 9 — May the live check write to Manager?**
+**Card 9 — May the live check write to Manager?** (answered: on test items the owner creates, §14.1)
 *Story.* Reads change nothing. A test of time tracking starts and pauses a real Photography step and books minutes to
 a real person; a test completion closes a real step and may set a task back to READY. Done on a real piece, a
 colleague would see it move.
