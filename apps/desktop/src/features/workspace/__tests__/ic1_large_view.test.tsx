@@ -220,7 +220,7 @@ afterEach(() => {
 });
 
 function illustrations() { return { needs_approval:true, item_type:'Chair', cards:[{
-  illustration_id:21, view_id:1, name:'Front', shot:1, detail_of:null, state:'to_check', approved:false,
+  illustration_id:21, view_id:1, name:'Front', shot:1, detail_of:null, state:'to_check', approved:false, approved_by_publish:false,
   reason:null, webp_path:'/drawings/front.webp', other_attempt:false, unplaced:[], corrections_today:0,
   max_corrections:5, source_photo_id:1, style_note:null,
 } satisfies IllustrationCard]}; }

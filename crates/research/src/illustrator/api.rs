@@ -30,6 +30,8 @@ pub struct IllustrationCard {
     /// for its source photo is queued or running.
     pub state: String,
     pub approved: bool,
+    /// True only for a currently approved drawing approved by a publish confirmation.
+    pub approved_by_publish: bool,
     pub reason: Option<String>,
     pub webp_path: Option<PathBuf>,
     /// "Use other attempt" is possible (the drawing kept a second attempt).

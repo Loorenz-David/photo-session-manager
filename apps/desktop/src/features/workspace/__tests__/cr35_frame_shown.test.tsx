@@ -5,7 +5,7 @@ import type { IllustrationCard } from '@/services/illustrations';
 vi.mock('@/services/illustrations', () => ({ illustrationUrl: (path: string) => path }));
 import { DimensionCard, type DimensionHandlers } from '../DimensionCard';
 import { DimensionStage } from '../DimensionStage';
-const card: IllustrationCard = { illustration_id: 21, view_id: 1, name: 'Front', shot: 1, detail_of: null, state: 'to_check', approved: false, reason: null, webp_path: '/drawing.webp', other_attempt: false, unplaced: [], corrections_today: 0, max_corrections: 5, source_photo_id: 11, style_note: null, captions: [] };
+const card: IllustrationCard = { illustration_id: 21, view_id: 1, name: 'Front', shot: 1, detail_of: null, state: 'to_check', approved: false, approved_by_publish: false, reason: null, webp_path: '/drawing.webp', other_attempt: false, unplaced: [], corrections_today: 0, max_corrections: 5, source_photo_id: 11, style_note: null, captions: [] };
 const handlers: DimensionHandlers = { sessionId: 7, needsApproval: true, busy: false, run: () => undefined, onRemove: () => undefined, reload: () => undefined, onPlace: () => undefined, onKeep: () => undefined };
 afterEach(cleanup);
 it('cr35_c10a_card_image_owns_checker', () => { render(<DimensionCard card={card} handlers={handlers} onOpen={() => undefined} />); expect(screen.getByAltText('Front drawing')).toHaveClass('checker'); expect(screen.getByRole('button',{name:'Open Front'})).not.toHaveClass('checker'); });

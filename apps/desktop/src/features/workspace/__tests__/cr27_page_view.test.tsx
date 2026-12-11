@@ -61,7 +61,7 @@ const panelTile = (id: number) => document.querySelector<HTMLElement>(`.photo-pa
 const press = (key: string, init: KeyboardEventInit = {}) => act(() => { fireEvent.keyDown(window, { key, ...init }); });
 
 const strip: IllustrationCard = {
-  illustration_id: 21, view_id: 1, name: 'Front', shot: 1, detail_of: null, state: 'to_check', approved: false, reason: null,
+  illustration_id: 21, view_id: 1, name: 'Front', shot: 1, detail_of: null, state: 'to_check', approved: false, approved_by_publish: false, reason: null,
   webp_path: '/data/illustrations/ab/ab12.webp', other_attempt: false, unplaced: [], corrections_today: 0, max_corrections: 3,
   source_photo_id: null, style_note: null,
 };

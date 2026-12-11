@@ -891,9 +891,18 @@ impl ResearchService {
         };
         let guide = self.guide_of_session(session_id)?;
         empty.item_type = guide.item_type.clone();
-        let (rows, open, drawings, taps) = self.store.research_transaction(|tx| {
+        let (rows, open, drawings, taps, approved_by) = self.store.research_transaction(|tx| {
             let conn = tx.conn();
             let rows = store::illustrations(conn, session_id)?;
+            let approved_by: HashMap<i64, Option<String>> = {
+                let mut stmt = conn
+                    .prepare("SELECT id,approved_by FROM illustrations WHERE session_id=?1")
+                    .map_err(db)?;
+                stmt.query_map([session_id], |r| Ok((r.get(0)?, r.get(1)?)))
+                    .map_err(db)?
+                    .collect::<rusqlite::Result<_>>()
+                    .map_err(db)?
+            };
             let mut drawings = HashMap::new();
             for row in &rows {
                 if let Some(id) = row.drawing_id
@@ -904,7 +913,13 @@ impl ResearchService {
             }
             // TP3: the valid taps of the session's photos (a stale one is not shown).
             let taps = store::session_piece_taps(conn, session_id)?;
-            Ok((rows, open_runs(conn, Some(session_id))?, drawings, taps))
+            Ok((
+                rows,
+                open_runs(conn, Some(session_id))?,
+                drawings,
+                taps,
+                approved_by,
+            ))
         })?;
         if guide.views.is_empty() && rows.is_empty() {
             return Ok(empty);
@@ -995,6 +1010,10 @@ impl ResearchService {
                 detail_of: view.detail_of,
                 state,
                 approved: row.is_some_and(|r| r.approved),
+                approved_by_publish: row.is_some_and(|r| {
+                    r.approved
+                        && approved_by.get(&r.id).and_then(Option::as_deref) == Some("publish")
+                }),
                 reason: row.and_then(|r| r.reason.clone()),
                 webp_path: row
                     .and_then(|r| r.webp_sha.as_deref())

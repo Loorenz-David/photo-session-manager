@@ -15,7 +15,7 @@ import { DimensionStage } from '../DimensionStage';
 const base: IllustrationCard = {
   illustration_id: 21, view_id: 3, name: 'Front', shot: 1, detail_of: null,
   state: 'needs_points', reason: 'Show where "Leg gap" goes', webp_path: '/w.webp',
-  approved: false, other_attempt: false, unplaced: ['Leg gap'], corrections_today: 0,
+  approved: false, approved_by_publish: false, other_attempt: false, unplaced: ['Leg gap'], corrections_today: 0,
   max_corrections: 5, source_photo_id: 11, style_note: null, captions: [],
 };
 const handlers: DimensionHandlers = {

@@ -1952,6 +1952,7 @@ export type IllustrationCardDto_Deserialize = {
 	 */
 	state: string,
 	approved: boolean,
+	approved_by_publish: boolean,
 	reason?: string | null,
 	/**  The drawing's WebP file (shown through the asset protocol). */
 	webp_path?: string | null,
@@ -1992,6 +1993,7 @@ export type IllustrationCardDto_Serialize = {
 	 */
 	state: string,
 	approved: boolean,
+	approved_by_publish: boolean,
 	reason: string | null,
 	/**  The drawing's WebP file (shown through the asset protocol). */
 	webp_path: string | null,

@@ -61,6 +61,7 @@ pub struct IllustrationCardDto {
     /// `removed`.
     pub state: String,
     pub approved: bool,
+    pub approved_by_publish: bool,
     pub reason: Option<String>,
     /// The drawing's WebP file (shown through the asset protocol).
     pub webp_path: Option<String>,
@@ -117,6 +118,7 @@ impl From<IllustrationCard> for IllustrationCardDto {
             detail_of: c.detail_of,
             state: c.state,
             approved: c.approved,
+            approved_by_publish: c.approved_by_publish,
             reason: c.reason,
             webp_path: c.webp_path.map(|p| p.to_string_lossy().into_owned()),
             other_attempt: c.other_attempt,
@@ -579,6 +581,7 @@ mod cr37_tests {
             detail_of: None,
             state: "needs_points".into(),
             approved: false,
+            approved_by_publish: false,
             reason: None,
             webp_path: None,
             other_attempt: false,

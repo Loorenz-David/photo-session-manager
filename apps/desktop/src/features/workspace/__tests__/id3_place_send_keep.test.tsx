@@ -39,7 +39,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); });
 
 function card(partial: Partial<IllustrationCard>): IllustrationCard {
   return {
-    illustration_id: 22, view_id: 2, name: 'Side', shot: 2, detail_of: null, state: 'to_check', approved: false, reason: null, webp_path: '/data/illustrations/cd/cd34.webp',
+    illustration_id: 22, view_id: 2, name: 'Side', shot: 2, detail_of: null, state: 'to_check', approved: false, approved_by_publish: false, reason: null, webp_path: '/data/illustrations/cd/cd34.webp',
     other_attempt: false, unplaced: [], corrections_today: 2, max_corrections: 5, source_photo_id: 12, style_note: null, ...partial,
   };
 }

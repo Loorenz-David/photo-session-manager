@@ -72,7 +72,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); window.l
 
 function card(partial: Partial<IllustrationCard>): IllustrationCard {
   return {
-    illustration_id: 21, view_id: 1, name: 'Front', shot: 1, detail_of: null, state: 'to_check', approved: false, reason: null, webp_path: '/data/illustrations/ab/p1.webp',
+    illustration_id: 21, view_id: 1, name: 'Front', shot: 1, detail_of: null, state: 'to_check', approved: false, approved_by_publish: false, reason: null, webp_path: '/data/illustrations/ab/p1.webp',
     other_attempt: false, unplaced: [], corrections_today: 0, max_corrections: 5, source_photo_id: 11, style_note: null, ...partial,
   };
 }

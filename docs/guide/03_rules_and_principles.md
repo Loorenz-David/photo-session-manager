@@ -234,7 +234,9 @@ Reads are the other half of the instant standard: actions show at the tap (above
 - **A line with nothing to draw never blocks a drawing** (E22, book `08D` §22): a line whose measurement has no value (a sum: any member) or that is left out is not asked, not drawn and never makes a drawing Needs points; its value coming later places it (rule lines with no call, a call line by one place run); "Not on this piece" is only for a measurement that is not required, kept until its guide line changes; publishing never looks at it.
 - **Example lines (VA5a).** A ready view example lets the `example` call place its lines on a new piece after spots. Human points take precedence over model points, then rule placement. Model ends are accepted only on the piece outline; an unusable answer leaves the line asking for points. A line the call did not find is asked again only when that line's own spec (its ends or their words) changes, never because another line of its view was edited (XC.4, VA5b). Try on writes its result only to the render cache, never to the piece's drawing or illustration row.
 - Every illustrator call goes through the call gateway (`CallGateway::call`), never a provider directly; no run writes or
-  removes `human` points (DI2.7); a needs-check drawing becomes sendable only by Approve.
+  removes `human` points (DI2.7). A drawing reaches the shop only through an approval: by hand, or by the publish
+  confirmation, which approves in its own transaction exactly what it freezes (E25, book `08D` §25; CR42). Needs points,
+  drawing, out of date, failed and removed are never approved by publishing.
 - **A line's side may be Beside the part** (E23, book `08D` §23; CR39): decided per piece by the app from where the
   line's ends landed (a whole-piece line from where the piece reaches furthest), the fallback in the middle fifth,
   never with a call; kept with the ends; a switch never asks again and never touches a published drawing.

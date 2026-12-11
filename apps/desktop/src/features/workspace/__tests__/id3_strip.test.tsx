@@ -35,7 +35,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 function card(partial: Partial<IllustrationCard>): IllustrationCard {
   return {
-    illustration_id: null, view_id: 1, name: 'Front', shot: 1, detail_of: null, state: 'waiting', approved: false, reason: null, webp_path: null,
+    illustration_id: null, view_id: 1, name: 'Front', shot: 1, detail_of: null, state: 'waiting', approved: false, approved_by_publish: false, reason: null, webp_path: null,
     other_attempt: false, unplaced: [], corrections_today: 0, max_corrections: 5, source_photo_id: null, style_note: null, ...partial,
   };
 }

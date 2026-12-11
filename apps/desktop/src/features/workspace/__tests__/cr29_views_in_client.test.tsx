@@ -98,7 +98,7 @@ const photosOf = (sessionId: number) => [photo(sessionId * 100 + 1, sessionId), 
 const strip = (names: string[]): IllustrationsView => ({
   needs_approval: true, item_type: 'Sideboards',
   cards: names.map((name, index) => ({
-    illustration_id: 20 + index, view_id: index + 1, name, shot: index + 1, detail_of: null, state: 'to_check', approved: false, reason: null,
+    illustration_id: 20 + index, view_id: index + 1, name, shot: index + 1, detail_of: null, state: 'to_check', approved: false, approved_by_publish: false, reason: null,
     webp_path: `/data/illustrations/${name}.webp`, other_attempt: false, unplaced: [], corrections_today: 0, max_corrections: 5, source_photo_id: null, style_note: null,
   } as IllustrationCard)),
 });

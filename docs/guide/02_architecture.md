@@ -765,13 +765,16 @@ Progress event `export_progress{done,total,state}`; `state=waiting` while Captur
    it shows through, its status is `derive_status` as for any row.
 2b. **Dimension drawings (ID4, master plan illustrator §5 PB).** Only while
    `integration.dimension_illustrations_key` is set (the adapter's `dimension_illustrations_key()`; the
-   wiring hands `PublishService::set_drawings` the illustrator's `needs_approval` and WebP folder).
+   wiring hands `PublishService::set_drawings` the illustrator's WebP folder).
    The adapter maps that key, when it is a `list.file_reference`, to `media_list` in group
    `dimensions` (no form step; the session's Dimensions strip is its editor); health says
    `dimension_drawings_field_missing` / `_not_file_list` otherwise, and Settings → Shopify shows the
    status pill (`dimension_drawings_field_status`). `preview` counts `drawings_sent` /
-   `drawings_not_checked` (`mechanisms/illustrations.rs` `sendable` / `not_checked`, PB.1); `confirm`
-   freezes `publish_items.frozen_illustrations` (`[{illustration_id, webp_sha}]`, guide view order). The
+   `drawings_approved_now` / `drawings_flagged_now` / `drawings_not_ready`
+   (`mechanisms/illustrations.rs` `sendable` / `not_ready`, PA1). `confirm` approves each kept drawing
+   in its transaction (`StoreTx::illustrations_approve_for_publish`, `approved_by='publish'`) and freezes
+   `publish_items.frozen_illustrations` (`[{illustration_id, webp_sha}]`, guide view order). After commit it emits
+   `IllustrationsChanged` and logs `publish.drawings_approved`. The
    `upload` step, after the condition photos and also for a details-only item, sends each frozen drawing
    without a `ready` link one after the other: `staged_uploads_create_as(.., Webp)` with
    `upload_name::illustration_stem` (`<folder key>-dim-<NN>-<12 hex>.webp`), PUT, `file_create_many`,
@@ -1495,6 +1498,7 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
   the set rows on it; `rule_delete` deletes the set's guide rows and its added views' illustrations in the same write.
 - **Illustrations** (research crate, `illustrator/`): tables `illustration_drawings` (one per (session, source photo):
   the drawing PNG and an other attempt, check outcome) and `illustrations` (one per (session, view): state, approved,
+  `approved_by` (`hand` or `publish`, read only while approved; older NULL means hand),
   geometry, human points, values snapshot, WebP, and `not_on_piece`: the Not on this piece marks, `{line id: the line's
   entry}`, CR37), files under `<data>/illustrations/<sha[..2]>/<sha>.{png,webp}` and
   renders in `<data>/illustrations/render/`.

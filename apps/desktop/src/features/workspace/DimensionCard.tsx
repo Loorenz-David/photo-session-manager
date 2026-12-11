@@ -28,7 +28,7 @@ const LABEL: Record<DimensionAction, string> = {
 
 /** The state's pill (08D §7.1); none while waiting, drawing or removed. `IllustrationState` is the engine's list. */
 export function pillOf(card: IllustrationCard): { text: string; tone: 'review' | 'ok' | 'idle' | 'bad' } | null {
-  if (card.approved && (card.state === 'to_check' || card.state === 'needs_check')) return { text: 'Approved', tone: 'ok' };
+  if (card.approved && (card.state === 'to_check' || card.state === 'needs_check')) return { text: card.approved_by_publish ? 'Approved by publishing' : 'Approved', tone: 'ok' };
   switch (card.state) {
     case 'needs_points': return { text: 'Needs points', tone: 'review' };
     case 'needs_check': return { text: 'Needs check', tone: 'review' };
@@ -63,7 +63,7 @@ export function actionsOf(card: IllustrationCard, needsApproval: boolean): Dimen
   if (id === null) return [];
   switch (card.state) {
     case 'needs_points': return card.offer_not_on_piece ? ['place', 'not_on_piece', 'remove'] : ['place', 'remove'];
-    // A drawing that did not pass its check is never published without Approve, even with approval off.
+    // Both hand and publishing approvals can be undone here.
     case 'needs_check': return [card.approved ? 'unapprove' : 'approve', ...(card.other_attempt ? ['use_other' as const] : []), 'send_back', 'redraw', 'remove'];
     case 'to_check': return [...(card.approved ? ['unapprove' as const] : needsApproval ? ['approve' as const] : []), 'place', 'send_back', 'redraw', 'remove', 'keep'];
     case 'out_of_date':
@@ -116,7 +116,7 @@ export function LeftOutLines({ card, handlers }: { card: IllustrationCard; handl
 export function DimensionPill({ card }: { card: IllustrationCard }) {
   const pill = pillOf(card);
   if (!pill) return null;
-  return <span className="dimension-pill" data-tone={pill.tone}>{pill.text === 'Approved' && <Check aria-hidden />}{pill.text}</span>;
+  return <span className="dimension-pill" data-tone={pill.tone}>{card.approved && <Check aria-hidden />}{pill.text}</span>;
 }
 
 export function ProgressDots() {

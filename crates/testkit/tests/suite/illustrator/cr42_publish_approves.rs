@@ -2,9 +2,11 @@
 use super::id4_publish::{setup, three_views};
 use psm_core::{
     Error,
+    domain::attribute::Provenance,
     domain::publish::{FrozenIllustration, ShownSuggestions},
 };
 use rusqlite::Connection;
+use serde_json::json;
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Default)]
@@ -210,4 +212,56 @@ fn cr42_c6e_publish_makes_no_research_call() {
     let before = call_count();
     p.publish();
     assert_eq!(call_count(), before);
+}
+
+fn card(p: &super::id4_publish::Pub, i: usize) -> psm_research::illustrator::api::IllustrationCard {
+    p.api()
+        .list(p.session)
+        .unwrap()
+        .cards
+        .into_iter()
+        .find(|c| c.view_id == p.views[i])
+        .unwrap()
+}
+
+#[test]
+fn cr42_c8a_card_reports_the_confirmation_approval() {
+    let p = three_views();
+    p.confirm();
+    assert!(card(&p, 1).approved);
+    assert!(card(&p, 1).approved_by_publish);
+    for i in [0, 2] {
+        assert!(card(&p, i).approved);
+        assert!(!card(&p, i).approved_by_publish);
+    }
+}
+
+#[test]
+fn cr42_c8b_hand_approval_after_unapprove() {
+    let p = three_views();
+    p.confirm();
+    p.api().unapprove(p.id(1)).unwrap();
+    p.api().approve(p.id(1)).unwrap();
+    assert!(card(&p, 1).approved);
+    assert!(!card(&p, 1).approved_by_publish);
+    assert_eq!(by(&p, 1).1.as_deref(), Some("hand"));
+}
+
+#[test]
+fn cr42_c8c_no_call_redraw_preserves_approval_origin() {
+    let p = three_views();
+    p.confirm();
+    let before = p.webp_sha(1);
+    p.a.attributes(Some("shopify"))
+        .set_value(
+            p.item,
+            "custom.height",
+            json!({"value":"80","unit":"CENTIMETERS"}),
+            Provenance::Human,
+        )
+        .unwrap();
+    p.research_tick(0);
+    assert_ne!(p.webp_sha(1), before);
+    assert!(card(&p, 1).approved);
+    assert!(card(&p, 1).approved_by_publish);
 }
