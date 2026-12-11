@@ -15,7 +15,7 @@ pub fn unlinked_description(barcode: Option<&str>, sku: &str) -> String { format
  #[test] fn mg1_c1c_length() { let r=item_ref(&format!("  {}  ", "S".repeat(128)), Some(&"A".repeat(129)), None); assert_eq!(r.barcode,None); assert_eq!(r.sku,Some("S".repeat(128))); }
  #[test] fn mg1_c2a_search() { assert_eq!(search_text("ab"),None); assert_eq!(search_text("  abc "),Some("abc")); assert_eq!(search_text(&"a".repeat(128)).map(str::len),Some(128)); assert_eq!(search_text(&"a".repeat(129)),None); }
  #[test] fn mg1_c3a_retry() { assert_eq!((1..=8).map(set_retry_delay_s).collect::<Vec<_>>(),[1,2,4,8,16,30,30,30]); }
- #[test] fn mg1_c3b_outbox() { assert_eq!((1..=11).map(outbox_backoff_ms).collect::<Vec<_>>(),[1000,2000,4000,8000,16000,32000,64000,128000,256000,512000,600000]); }
+ #[test] fn mg1_c3b_outbox() { assert_eq!((1..=11).map(outbox_backoff_ms).collect::<Vec<_>>(),[1000,2000,4000,8000,16000,32000,64000,128000,256000,512000,600000]); assert_eq!(outbox_backoff_ms(12),600000); }
  #[test] fn mg1_c4a_barcode() { assert_eq!(unlinked_description(Some("PSMA-01"),"PSMT-01"),"photographing PSMA-01"); }
  #[test] fn mg1_c4b_sku() { assert_eq!(unlinked_description(None,"PSMT-01"),"photographing PSMT-01"); assert_eq!(unlinked_description(Some("  "),"PSMT-01"),"photographing PSMT-01"); }
  #[test] fn mg1_c4c_no_wire_words() { let source=[include_str!("../domain/work.rs"),include_str!("../ports/work.rs"),include_str!("work.rs")].join("\n"); for (a,b) in [("item","Id"),("article","Number"),("X-","Beyo"),("X-API-","KEY"),("photography_","task"),("non_","task"),("PHOTOGRAPHY","_"),("INSTANCE_","SUPERSEDED"),("beyoworkaround","theclock")] { let word=format!("{a}{b}"); assert!(!source.contains(&word),"{word}"); } }
