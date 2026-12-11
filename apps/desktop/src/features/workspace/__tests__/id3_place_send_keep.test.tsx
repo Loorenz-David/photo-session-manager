@@ -116,6 +116,7 @@ it('id3_c23b_two_clicks_place_end_1_then_end_2', async () => {
   expect(position(handle(group, 1))).toEqual(['70%', '41%']);
   expect(position(handle(group, 2))).toEqual(['70%', '92%']);
   expect(illustrationPointsSet).not.toHaveBeenCalled();
+  vi.mocked(illustrationPointsGet).mockResolvedValue(place([line({ a: { x: 0.7, y: 0.41 }, b: { x: 0.7, y: 0.92 }, origin: 'human' })]));
   fireEvent.click(within(group).getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(illustrationPointsSet).toHaveBeenCalledTimes(1));
   expect(illustrationPointsSet).toHaveBeenCalledWith(22, 5, { x: 0.7, y: 0.41 }, { x: 0.7, y: 0.92 });

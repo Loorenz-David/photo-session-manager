@@ -1550,7 +1550,10 @@ height is the mean of its two ends; As published draws a legacy Across gap at it
     change photos; while open it holds back the workspace's other keys (A, C, ⌫, Space, F, I) and Esc closes it.
     `PlacePoints.tsx` works on the drawing layer alone (`illustration_points_get`: the delivered WebP has a margin, the
     stored points do not) and maps the pointer with the pure `toNormalised`. `illustration_points_get` lists a part's
-    stored human points even while its parts line is unplaced (CR43). `SendBackPopover.tsx` and
+    stored human points even while its parts line is unplaced (CR43). The drawing, lines and handles share one
+    `.place-frame` at `shownRect`, the same rect `toNormalised` maps into, measured again on resize. After a store,
+    Done reads the points again and stays open once on the first line or part without a place (CR43).
+    `SendBackPopover.tsx` and
     `KeepAsGuideDialog.tsx` are the two remaining actions. CR37: a Needs points card whose asked line's measurement is
     not required has a third button, Not on this piece; a left-out line shows "<name> is left out · Show it again" under
     the card's words and in the large view's notes (`LeftOutLines`). IC4: Place points lists every line of the view by name

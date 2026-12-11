@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useWindowQuery, windowClient } from '@/lib/query/client';
 import { qk } from '@/lib/query/keys';
 import { reads } from '@/lib/query/reads';
@@ -15,14 +15,18 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
  * `illustration_points_set` takes). The drawing is shown whole inside `box` (letterboxed when the box has another
  * shape); a position outside the drawing lands on its nearest edge.
  */
-export function toNormalised(clientX: number, clientY: number, box: Box, natural: { width: number; height: number }): Point {
-  if (box.width <= 0 || box.height <= 0 || natural.width <= 0 || natural.height <= 0) return { x: 0, y: 0 };
+export function shownRect(box: { width: number; height: number }, natural: { width: number; height: number }): Box {
+  if (box.width <= 0 || box.height <= 0 || natural.width <= 0 || natural.height <= 0) return { left: 0, top: 0, width: 0, height: 0 };
   const scale = Math.min(box.width / natural.width, box.height / natural.height);
   const width = natural.width * scale;
   const height = natural.height * scale;
-  const left = box.left + (box.width - width) / 2;
-  const top = box.top + (box.height - height) / 2;
-  return { x: clamp((clientX - left) / width), y: clamp((clientY - top) / height) };
+  return { left: (box.width - width) / 2, top: (box.height - height) / 2, width, height };
+}
+
+export function toNormalised(clientX: number, clientY: number, box: Box, natural: { width: number; height: number }): Point {
+  const rect = shownRect(box, natural);
+  if (rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 };
+  return { x: clamp((clientX - box.left - rect.left) / rect.width), y: clamp((clientY - box.top - rect.top) / rect.height) };
 }
 
 /** The line as it is drawn between its ends: a straight line keeps its side's axis, an aligned one joins the ends. */
@@ -67,7 +71,19 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
   const [showing, setShowing] = useState<'drawing' | 'photo'>('drawing');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [told, setTold] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [frame, setFrame] = useState<Box>({ left: 0, top: 0, width: 0, height: 0 });
   const surface = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = surface.current;
+    if (!node || !view) return;
+    const measure = () => setFrame(shownRect(node.getBoundingClientRect(), view));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [view?.width, view?.height, !!view]);
   const dragging = useRef<End | null>(null);
   const dragged = useRef(false);
 
@@ -139,16 +155,27 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
     setBusy(true);
     setError(null);
     try {
+      const storedKeys: string[] = [];
       for (const stored of view.lines) {
-        const moved = draft[keyOf(stored)];
+        const key = keyOf(stored);
+        const moved = draft[key];
         if (!moved || !moved.a || !moved.b || (same(moved.a, stored.a) && same(moved.b, stored.b))) continue;
-        // LC8 (c): a part's points name the part.
         if (stored.part) await illustrationPointsSet(id, stored.line_id, stored.part, moved.a, moved.b);
         else await illustrationPointsSet(id, stored.line_id, moved.a, moved.b);
+        storedKeys.push(key);
       }
-      // QC7: the stored points changed; the key is read at the next open.
-      void windowClient().invalidateQueries({ queryKey: qk.points(id), exact: true, refetchType: 'none' });
-      onDone();
+      if (storedKeys.length === 0 || told) { onDone(); return; }
+      const fresh = await windowClient().fetchQuery({ ...reads.points(id), staleTime: 0 });
+      const missing = fresh.lines.filter(shown => !shown.a || !shown.b);
+      if (missing.length === 0) { onDone(); return; }
+      setDraft(all => Object.fromEntries(Object.entries(all).filter(([key]) => !storedKeys.includes(key))));
+      setPicked(keyOf(missing[0]));
+      setClicked(missing[0].a ? 'b' : 'a');
+      setStatus(missing.length === 1
+        ? `Saved. ${missing[0].name} still needs its points.`
+        : `Saved. ${missing[0].name} and ${missing.length - 1} more still need their points.`);
+      setTold(true);
+      setBusy(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : (cause as { message?: string }).message ?? String(cause));
       setBusy(false);
@@ -201,7 +228,8 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
         {photo && <img src={photoUrl} alt={`${card.name} photo`} />}
         {/* The drawing stays mounted under the photo so the ends keep their place. */}
         {view && (
-          <div ref={surface} className="place-surface" hidden={photo} style={{ aspectRatio: `${view.width} / ${view.height}` }} onClick={onSurfaceClick}>
+          <div ref={surface} className="place-surface" hidden={photo} onClick={onSurfaceClick}>
+            <div className="place-frame" style={{ left: `${frame.left}px`, top: `${frame.top}px`, width: `${frame.width}px`, height: `${frame.height}px` }}>
             <img src={illustrationUrl(view.drawing_path)} alt={`${card.name} drawing`} draggable={false} />
             <svg className="place-lines" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
               {lines.filter(shown => keyOf(shown) !== picked).map(shown => {
@@ -218,12 +246,14 @@ export function PlacePoints({ card, photoUrl, onCancel, onDone }: PlacePointsPro
                   onMouseDown={event => { event.preventDefault(); event.currentTarget.focus(); dragging.current = end; dragged.current = false; }} />
               );
             })}
+            </div>
           </div>
         )}
         {!view && !error && <p className="dimension-stage-empty" role="status">Loading…</p>}
       </div>
       <div className="dimension-stage-notes">
         <p>Drag the two ends, or click where each end goes.</p>
+        {status && <p role="status">{status}</p>}
         {error && <p role="alert">{error}</p>}
       </div>
       <div className="dimension-stage-actions">
