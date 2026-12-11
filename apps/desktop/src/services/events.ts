@@ -85,6 +85,11 @@ export async function onFileDrop(handler: (event: FileDropEvent) => void): Promi
   });
 }
 
+/** MG1 (09D): `work_changed`: the Manager settings, the connection or who is shooting changed (no payload). */
+export async function onWorkChanged(handler: () => void): Promise<UnlistenFn> {
+  return listen('work_changed', () => handler());
+}
+
 /** C1: `conversations_changed {toasts, more}`: the conversations copy, a read mark or the Pricing connection changed. */
 export type ConversationsChanged = { toasts: { conversation_id: string; text: string }[]; more: number };
 export async function onConversationsChanged(handler: (event: ConversationsChanged) => void): Promise<UnlistenFn> {

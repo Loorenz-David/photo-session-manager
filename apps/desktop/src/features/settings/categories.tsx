@@ -9,6 +9,7 @@ export const CATEGORIES: { id: SettingsSection; label: string }[] = [
   { id: 'export-and-previews', label: 'Export and previews' },
   { id: 'shopify', label: 'Shopify' },
   { id: 'pricing', label: 'Pricing' },
+  { id: 'manager', label: 'Manager' },
   { id: 'storage', label: 'Storage' },
   { id: 'research', label: 'Research' },
   { id: 'writer', label: 'Writer' },

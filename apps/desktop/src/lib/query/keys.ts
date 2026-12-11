@@ -143,4 +143,8 @@ export const qk = {
   writerNote: (sessionId: number) => ['writer', 'note', sessionId] as const,
   /** The research overview's key when no session is asked (nothing is read). */
   noOverview: () => ['research', 'overview', 'none'] as const,
+
+  // MG2 — Manager (book 09D). Every key starts with `'work'`: `work_changed` marks the whole prefix changed.
+  /** Settings → Manager: the addresses, the photographers, who is shooting, the connection (never the key). */
+  workSettings: () => ['work', 'settings'] as const,
 };

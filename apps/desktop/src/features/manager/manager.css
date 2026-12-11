@@ -1,0 +1,10 @@
+/* MG2 (09D card 7): Settings → Manager. Layout only; every colour, radius and shadow is the kit's or a token. */
+.mg-page .sk-form-grid { grid-template-columns: 148px minmax(0, 1fr); }
+.mg-page .sk-page-column { gap: 20px; }
+.mg-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mg-field-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mg-field-narrow { width: 72px; flex: none; }
+.mg-note { margin: 0; font-size: 12px; color: var(--muted); }
+.mg-field .sk-page-alert { margin: 0; font-size: 12px; }
+.mg-people { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mg-people-add { display: flex; align-items: center; gap: 8px; padding-left: 8px; min-height: 28px; }

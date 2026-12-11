@@ -23,12 +23,13 @@
  * | (CR30) `camera_status_changed` | `cameraStatus()` | written (the message is the whole status) |
  * | (CR30) `history_changed {s, undo, redo}` | `history(s)` when kept | written (the message is the session's whole undo/redo state) |
  * | (CR30) `camera_fingerprint_pending {fingerprint, replace}` | `fingerprint()` | written (the message is the whole pending fingerprint) |
+ * | (MG2) `work_changed` | every kept key under `['work']` (`workSettings()`) | marked changed; read again now where shown, else when shown |
  *
  * A key is read again only when it was read before (it has its query function); a key only ever written is left as it is.
  */
 import type { QueryKey } from '@tanstack/react-query';
 import type { UnlistenFn } from '@tauri-apps/api/event';
-import { onCameraStatus, onFingerprintPending, onConversationsChanged, onLabelsChanged, onPictureReady, onResearchChanged, onSessionsChanged, type LabelsChanged, type PictureReady } from '@/services/events';
+import { onCameraStatus, onFingerprintPending, onConversationsChanged, onLabelsChanged, onPictureReady, onResearchChanged, onSessionsChanged, onWorkChanged, type LabelsChanged, type PictureReady } from '@/services/events';
 import type { CameraStatus } from '@/services/camera';
 import { onHistoryChanged } from '@/services/history';
 import { onPublishProgress } from '@/services/publish';
@@ -321,6 +322,8 @@ export function ensureWindowBridge(): void {
     // CR30 (QC3): AI spending: read now while shown, else when it is shown again.
     void windowClient().invalidateQueries({ queryKey: qk.spending(), exact: true, refetchType: 'active' });
   }));
+  // MG2 (09D §4, card 1): Manager's settings, connection or photographer changed: every kept `['work']` key.
+  subscribe(() => onWorkChanged(() => { void windowClient().invalidateQueries({ queryKey: ['work'] }); }));
   stops.push(onAnyRevision(sessionId => {
     detailsChanged(sessionId);
     sessionChanged(sessionId);

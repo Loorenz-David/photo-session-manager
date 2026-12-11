@@ -111,6 +111,7 @@ export const CLASSES: ClassTable = {
   ],
   EVENT: [
     'onGuideExampleChanged', 'onGuideDraftsChanged',
+    'onWorkChanged', // MG2: `work_changed` (the `['work']` keys)
     'onSessionsChanged', 'onSessionRev', 'onResearchChanged', 'onCameraStatus', 'onCaptureNotTaken', 'onPhoneOpenedSession', 'onFingerprintPending',
     'onWorkspaceEvents', 'onPhotoAdded', 'onFileDrop', 'onConversationsChanged', 'onLabelsChanged', 'onPictureReady', 'onBringBack',
     'onExportProgress', 'onHistoryChanged', 'onEditMenu', 'onIllustrationsChanged', 'onPublishProgress', 'onOpenAiReview', 'onSearchEvents',

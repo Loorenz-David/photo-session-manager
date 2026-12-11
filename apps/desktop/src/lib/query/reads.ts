@@ -36,6 +36,7 @@ import { getForm, getPreset, listDefinitions, type Form, type Group } from '@/se
 import { itemStockGet, stockDefaultGet, stockLocations } from '@/services/stock';
 import { getAppPaths, getHealth } from '@/services/health';
 import { lensResults, researchMatches, savedPages, sourceField } from '@/services/search';
+import { workSettingsGet } from '@/services/work';
 import { windowClient } from './client';
 import { qk } from './keys';
 import { revisioned } from './revisions';
@@ -204,6 +205,8 @@ export const reads = {
   itemTypes: (active: boolean) => queryOptions({ queryKey: qk.itemTypes(active), queryFn: () => listItemTypes() }),
   /** ID4: the dimension drawings field's status in the shop. */
   drawingsField: () => queryOptions({ queryKey: qk.drawingsField(), queryFn: async () => unwrap(await commands.dimensionDrawingsFieldStatus()) }),
+  /** MG2: Settings → Manager and the header's "Who's shooting?" (never the key: only whether one is stored). */
+  workSettings: () => queryOptions({ queryKey: qk.workSettings(), queryFn: () => workSettingsGet() }),
 };
 
 /**
