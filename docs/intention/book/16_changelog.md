@@ -838,3 +838,12 @@ were drawn above the taps (the drawing letterboxed in its frame, the stored poin
 on reopening (a part was listed as placed only once every part was), and Done closed without saying Extension 2 was
 still missing. Now: handles follow the drawing as shown, a stored part shows as placed, Done stays open on what is
 missing and says so, and the Settings crossing note names lines by their names, not field keys. Fixed as CR43.
+
+E27. **2026-12-11 — Owner: the Manager integration (draft)** (new chapter 09D). Manager (the owner's operations app)
+published its side: item search by SKU or article number (transitional, until Central Domain), the photographer's
+current activity (one state-setting call, heartbeats, several instances), completion after every successful
+publication with an accurate-time mark, and a later correction (contract v2 and story in
+`docs/integration-manager-application/`, never edited here). Shaped against the repo: time follows the active session,
+Manager hits join the New session search, a durable outbox written in the publish's own transaction, Photography never
+blocked by Manager. DRAFT with eight owner cards (photographer per Mac, the active-session rule, idle pauses, what
+"published" means, items picked from Manager, H1's reach, design, a live check against a local Manager).
