@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR43 — Place points with parts, and the crossing note's names (changelog E26, defects)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-11, codex: 19/19 boundary rows tested; U1/U2 checkpoints 5b3bd6ab, 7d1d07c8; build, clippy, fmt, typecheck and UI suite green; documented Vision and process-isolation Rust failures.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/CR42_publish_approves_drawings.md`: APPROVED on branch `feature/settings-kit`.)
@@ -339,3 +339,10 @@ On the work Mac, with its real data.
    "Extensions and Width + Extensions cross on the example drawing. …", never `measurements.…`.
 
 ## Review log
+
+### Implement r1 — 2026-12-11 (codex)
+- Built PX2/PX4 in U1: the points view shows stored human ends of each part even while its line is unplaced; one `place::line_name` with field labels names example and Try on lines and their readers. Built PX1/PX3 in U2: the drawing, SVG and handles share a measured `.place-frame` that follows resize; a Done that stores points reads again, stays open once on the first missing line or part, and says what remains.
+- Assumptions: used the existing part-list order as the missing order; kept a half-placed draft while dropping drafts just stored; a second Done closes whether or not it stores another point, as §26 rule 3 says. No change to placement or storage semantics.
+- Declared re-derivations: `cr38_c3b` expected `ill.width`, now expects `Width`; `id3_c23b`'s later fake read now returns its stored human ends, with the same one-store-and-close outcome. `cr40`'s `ready_table_example` became `pub(crate)`. No other existing test needed a name or Done re-derivation.
+- Deviations: the bare root `npm test` in the closing list found no root `package.json`; ran it in `apps/desktop`, where the npm package and all 2,125 tests live. The full Rust suite failed only on the documented three Vision model-load tests and five `cr18_smooth_updates` process-isolation tests; a targeted `cr18_c6a` rerun reproduced its process cleanup assertion. No product deviation.
+- Unit checkpoints: `5b3bd6ab` (U1), `7d1d07c8` (U2).
