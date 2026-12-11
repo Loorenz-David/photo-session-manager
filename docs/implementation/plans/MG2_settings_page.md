@@ -9,7 +9,7 @@ implementer: fable
 ---
 # MG2 — Settings → Manager and "Who's shooting?" (book `09D` §4, card 1, card 7; master plan §4.6, §4.9)
 
-**Tracker:** IMPLEMENTED (2026-12-11, fable, implement r1: U1 `e182f23d`, U2 `edee640d`, U3 `7e22055a`; 24 rows → 24 tests (kit 6, page 13, picker 5); closing gate green on `7e22055a`: build, typecheck, `npm test` 298 files / 2149 tests; no Rust file changed; one undeclared re-derivation (`t1_settings_drawer` category list); not tried in the running app; handoff_MG2_settings_page_implement_r1.md)
+**Tracker:** APPROVED (2026-12-11, opus, review r1 APPROVED_WITH_NOTES: perimeter = the 25 declared paths over `e182f23d^..7e22055a` + close commit; Review mode green (vitest 88 files / 578 tests, typecheck); implementer's closing stamp stands; all 24 rows have a boundary test that fails on a wrong outcome; H1–H8 hold, no component receives a key value, kit parts name nothing of Manager; no assumption contradicts 09D; 7 backlog notes in `backlog_manager/MG2_settings_page.md`; handoff_MG2_settings_page_review_r1.md)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of the plan named there.)
@@ -264,3 +264,40 @@ covered by C2, C5, C6). C8(b) makes the pick's own answer never arrive, so the b
 - MG1's backlog note stands and is visible here: a save of another Settings page rebuilds the App and the pill falls
   back to `Not tested yet`.
 
+
+### Review r1 (2026-12-11, Opus 5.5, `pipeline-reviewer`) — APPROVED_WITH_NOTES
+**Gate.** Tracker read `IMPLEMENTED`; checkpoints `e182f23d`, `edee640d`, `7e22055a` and the close `023ccedf` in `git log`.
+**Perimeter.** `git diff --stat e182f23d^ 7e22055a` = 25 paths, equal to the handoff's declared list (plan + handoff in
+the close commit). The one path outside the plan's lists, `t1_settings_drawer.test.tsx`, is a disclosed re-derivation of
+the same kind the plan declares (one name added to a pinned category list); accepted, noted as a plan lesson.
+**Checks (Review mode, run once).** `npx vitest run src/components/settings-kit src/features/manager src/features/settings
+src/features/shell src/lib/query` → 88 files, 578 tests passed; `npm run typecheck` clean. The implementer's closing
+stamp (build, typecheck, `npm test` 298 / 2149) stands.
+**Verified correct (by reading the production code, then the row's test).**
+- C1–C2: `StatusPill` is the `role="status"` element with `data-tone`, the spinner only for `busy`, `detail` outside the
+  status; `SecretField` has no value prop, renders eight dots and no input when `stored`, a `type="password"` input
+  otherwise, clears its draft before `onSave`, Esc cancels, `Remove key` goes through the kit `Dialog`. Each test pins
+  the exact text, tone, call list or absence of an input, so a wrong outcome fails.
+- C3–C7: the `manager` category sits after `pricing` in `CATEGORIES`; `SettingsPage` hides `LegacyPages` and mounts
+  `ManagerPage`. The page reads `reads.workSettings()` (`['work','settings']`), saves each field with one exact patch,
+  shows refusals under their field with the typed text kept, maps the five test answers to §4.9's texts and tones, asks
+  the workers only on `Add photographer` and filters the chosen ones out, asks the reasons for `current ?? first`, gates
+  the switch exactly as `WorkService::save` does (`key_stored && current && pause_reason`), checks idle 1–120 before
+  sending, shows the off reason under the pill. Tests assert exact call lists (`toEqual([[patch]])`), exact texts and
+  tones, and C7(c) counts all 10 buttons, both selects, the switch and the one pill against kit classes.
+- C8–C10: `PhotographerPicker` is a kit `Menu` in both `Header` variants before `CameraDot`, items = photographers +
+  `Nobody`, renders nothing without photographers; C8(b) never resolves the pick, so only the bridge's `work_changed`
+  → `invalidateQueries(['work'])` can change the button. `onWorkChanged` is in `CLASSES.EVENT`.
+- Review-mode reads: `features/manager/manager.css` is layout only (no colour, radius or shadow); the new `kit.css`
+  rules use tokens and radii the kit already uses (`999px`, `50%`); `StatusPill` and `SecretField` name nothing of
+  Manager; no component receives a key value (the page passes `stored={key_stored}` only).
+- H1–H8: no external write beyond the settings the owner saves (Manager's lists are reads); no core, Tauri or Rust
+  change; no live service in the suite (`@/services/work` mocked); fixture key `mk-1` is made-up.
+- Guide 02, 03, 04 updated for the changed area.
+**Assumptions.** None contradicts 09D. Assumption 1 (the switch needs a photographer *picked as shooting*) follows the
+plan's mirror rule and MG1's backend; it reorders the try-out (narrative uses the handoff's order). Assumption 4 (reasons
+also re-asked on a person's step: key added, photographer changed, a connected test) keeps "never on a timer".
+**Notes (7, `backlog_manager/MG2_settings_page.md`).** Local `tested` copy can contradict a later status; the switch
+hint does not point to the header pick; a refused field value is sent twice (Enter then blur); photographer rows are
+dead buttons; plan missed the `t1_settings_drawer` re-derivation; "Nobody" in the header turns tracking off (MG1 note,
+now one click away); never seen in the running app.
