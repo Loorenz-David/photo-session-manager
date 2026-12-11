@@ -12,3 +12,4 @@ pub mod storage;
 pub mod store;
 pub mod system;
 pub mod trash;
+pub mod work;
