@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # CR41 — Saved lines reach drawings without a restart (a defect; no book change)
 
-**Tracker:** IMPLEMENTED (2026-12-11, codex: 10 boundary rows passed; unit gate 55 testkit + 9 desktop + 70 research; closing gate has only the documented Vision and sandbox process-test failures.)
+**Tracker:** APPROVED (2026-12-11, opus: review r1 APPROVED_WITH_NOTES; perimeter = the handoff's 12 declared paths across `4d5521d6`, `614f2ab7`, no extra or missing path; Review-mode commands green (testkit cr41_ + cr32_query_plans 28, desktop va3a_command_tests 9), fmt clean; all 10 rows have a boundary test that fails on a wrong outcome; Review-mode reading checks hold (23 saves on `guide_save`, 5 reads on `guide`, notice only after `Ok`, scan/redraw/PD1 untouched, nothing added to `ALLOWED`); implementer's full-suite stamp stands; H1–H8 hold; 3 notes in `backlog_corrections/CR41_lines_reach_drawings.md`.)
 
 (This line is the milestone's tracker row. Sessions change only this line of this file. The gate for `depends_on` is
 the Tracker line of `plans/CR40_cut_at_crossings.md`: APPROVED on branch `feature/settings-kit`.)
@@ -202,3 +202,41 @@ Saved Dimensions guides now notify the illustrator with their item type after ea
 **Assumptions.** A typed `guide_save` closure extracts `DimensionGuide.item_type` or `GuideSetView.guide.item_type` before DTO conversion; this keeps the command thin and preserves the existing response. Saved types use the turn's current timestamp when merged with existing noted sessions, as LN2 specifies. The Wide fixture gets an Extension value so moving its line changes the actual WebP.
 
 **Deviations / observations.** No product behavior deviates. The full suite's three Apple Vision tests fail because the system model file cannot load; five `cr18_smooth_updates` process tests fail under sandbox process restrictions (including `/bin/ps: operation not permitted`). These are the plan's documented baseline groups. Clippy initially flagged one complex test return type; a type alias fixed it, and targeted clippy passed. The architecture graph MCP service reported this repo's changed paths as missing, so no graph delta was written to that mismatched workspace.
+
+### 2026-12-11 — review r1 (opus): APPROVED_WITH_NOTES
+**Verified correct.**
+- Perimeter: `git diff --stat 4d5521d6^ 614f2ab7` = the handoff's 12 declared paths; no extra or missing path. The
+  second checkpoint touches the new test file only (type alias for clippy).
+- Checks (Review mode, once, on HEAD `803fc160`, clean tree): `cargo test -p psm-testkit --test suite --
+  illustrator::cr41_ cr32_query_plans::` 28 passed; `cargo test -p psm-desktop --lib va3a_command_tests` 9 passed;
+  `cargo fmt --all -- --check` clean. Implementer's full-suite stamp stands (only the documented Vision and
+  `cr18_smooth_updates` sandbox failures; clippy re-run on the only crate the follow-up commit touched).
+- LN1: all 28 commands of `commands/dimension_guide.rs` read: the 5 reads (`_get`, `_fields`, `_dimension_usage`,
+  `_set_get`, `_shots`) keep `guide`; the 23 saves use `guide_save`, which calls `guide_saved` only after `op` returned
+  `Ok` (the `?` returns first), with `DimensionGuide.item_type` (14 Original) or `GuideSetView.guide.item_type` (9 set).
+  `guide_save` keeps `guide`'s `research_unavailable` refusal without the illustrator. `view_draft_confirm` and
+  `view_line_move` call `guide_saved(&confirmed.guide.item_type)` after the save's `?`.
+- LN2/LN3: `guide_saved` is taken with `noted` under the same lock (`mem::take`), each type's sessions joined into the
+  turn's `BTreeSet` (a session noted by type, event and timer is scanned once), `noted_at` = `now` for them, one log
+  line per type with the Debug-quoted type. Item types match exactly on both sides (`for_session` reads the guide by
+  `items.item_type`), so the lookup selects the sessions whose guide was saved.
+- LN4/LN5: index `items_item_type` added in `ensure_illustrator_tables`; `cr32_query_plans` passes with no `ALLOWED`
+  change. `scan_session`, `redraw_lines`, `redraw_values`, `redraw_shape` (`actions.rs` not in the diff) and the PD1
+  checks are unchanged.
+- Rows: C1(a) observes the WebP, state, approval, snapshot, both log lines and the call/run counts at the wired turn;
+  C1(b) the `sessions=2` count excludes the Benches item; C1(c) compares (state, approved, webp, snapshot) and the
+  call/run/`session_changes` counts against a restarted world; C1(d) the set's effective lines; C1(e) one type line and
+  one redraw line with the last save's snapshot; C1(f) unchanged without the notice, redrawn with it. C2(a)/(b) assert
+  per command that exactly `["Sideboards"]` was appended (a command left on `guide` fails); C2(c) both assistant saves;
+  C2(d) reads and two refused saves (`line_place_taken`, `not_found`) leave `saved` empty. Each fails on a wrong
+  outcome; none is coupled to internals (the over-engineering test holds).
+- Hard constraints: H1 no external write; H4 the notice is in memory and a crash falls back to the start-up full scan;
+  H7/H8 the commands only pass the item type, research decides what to scan. Guide files (02, 03, 04) updated.
+- Assumptions: none contradicts the book (item type read before the DTO; `noted_at` = now as LN2 says; the Wide
+  fixture's Extension value is a test detail).
+
+**Findings.** None blocking.
+
+**Notes** (`backlog_corrections/CR41_lines_reach_drawings.md`): a failed per-type lookup drops the turn's taken
+notices (same pattern as the existing first-turn lookup); `IllustratorApi::guide_saved` lacks a doc comment; the
+archgraph delta was not written (MCP workspace mismatch).
