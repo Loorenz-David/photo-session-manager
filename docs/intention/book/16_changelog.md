@@ -642,6 +642,30 @@ the photo as stored, never refused for that. A set condition on a measured field
 converting the typed numbers when the unit changes. The Sideboards set did not apply because its second condition
 (height under 70 cm) was false for a 76 cm sideboard: correct behaviour, explained to the owner.
 
+D34. **2026-12-11 — Owner: 10I resumed with the tape and REEKON's SDK in hand (cards MT1–MT6).** MT1: the tape fills
+the fields of the Dimension guide (08D): decimal fields in cm, lists of decimals, legacy Dimension fields; never text.
+MT2: "round values to full [numbers] and always round up, so 10.25 cm rounds to 11 cm" (tape readings; typed values as
+typed, shaper). MT3: a second press during the review pause follows a per-dimension setting, Retake (default) or Next
+("I could double tap round tables for depth and width, or extensions which measure the same … but a double tap on a
+square table on width is certainly a retake"). Lists are measured one entry per press ("i want the system to remain
+general and configurable"). MT4: no keyboard mode ("it takes control over the device keyboard"); SDK Rev 1.5 received.
+MT5: REEKON allows publishing the adapter. MT6: the phone's Fill item properties page measures in this build ("it is
+practical to use the phone for treating an item"); one run, two views. Shaper from the SDK: readings are integer µm
+(MC-MT1); the T1M does not mark synced readings, so readings in the sync window (until 2 s of quiet) are stored and
+fill nothing; repeats by device_id + uuid ignored; the draft's default measuring order dropped (the guide is the one
+home). Open: MT7 (how many entries a list step takes), MT8 (round and square tables of one item type), and the
+owner's design for desktop and phone before ratification. Evidence `reekon_t1m.md` S1–S20.
+
+D35. **2026-12-11 — Owner: cards MT7, MT8 and the phone page (10I).** The phone's Fill item properties page holds the
+properties that choose the item's set ("the form fields for the other item properties needed to classify a product
+for a shooting template") and the measuring. MT7: a list's number of entries comes from its count field, filled in
+advance ("the shooting template asks how many extensions, the user places two … then moves to measuring"); the
+dimension names its count field in Settings › Dimensions. Asked whether the tape has a next button: the SDK reports
+only saved readings, so Next/Back/Retake are on screen. MT8: "the user creates a shooting template for dining tables
+that have shape of rectangular and one for circle": round and square tables are sets (10G §11), and a set of the
+Dimension guide (08D §16 item 6) may change a dimension's second press and count field. No card open; ratification
+waits for the owner's desktop and phone design.
+
 E1. **2026-12-06 — Shaper: chapter 08D Dimension illustrator drafted (COLLABORATING).** From the owner's description
 and the proposal the owner accepted. One Dimension guide per item type becomes the single home of "which dimensions,
 where" for the illustrator and the tape (10I's measuring order = the guide's order); code draws every line and
