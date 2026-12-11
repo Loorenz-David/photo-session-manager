@@ -545,7 +545,8 @@ fn mg3_c4c_the_fact_is_backfilled_once() {
 
 #[test]
 fn mg3_c5a_off_sends_nothing() {
-    let cases: [(&str, fn(&TestApp), OffReason); 4] = [
+    type Case = (&'static str, fn(&TestApp), OffReason);
+    let cases: [Case; 4] = [
         (
             "switched off",
             |a| {

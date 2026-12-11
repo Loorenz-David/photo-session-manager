@@ -107,11 +107,13 @@ pub struct WorkView {
     pub photographer: Option<Photographer>,
 }
 
-/// The settings and whether a key is stored, read once and kept until a save changes them.
+/// The settings and whether a key is stored, read once and kept until a save changes them. The
+/// key's presence is read only when it decides something (a photographer and a pause reason are
+/// set, or a `set` nothing is owed): an app without Manager settings never reads the Keychain.
 #[derive(Debug, Clone)]
 pub(super) struct Cached {
     pub settings: WorkSettings,
-    pub key: bool,
+    pub key: Option<bool>,
 }
 
 /// The tracked item's facts as last read (what D was computed from).
@@ -210,7 +212,7 @@ struct Send {
 
 enum Step {
     Launch,
-    Send(Send),
+    Send(Box<Send>),
 }
 
 /// The process's tracker memory (master plan §5 TK.4): created once per launch by `WorkRuntime`
@@ -343,16 +345,28 @@ impl WorkService {
         }
         let cached = Cached {
             settings: self.config()?,
-            key: self.key_stored()?,
+            key: None,
         };
         inner.cached = Some(cached.clone());
         Ok(cached)
     }
 
+    /// Whether a key is stored, read once (with the settings' memory) when first asked.
+    fn key(&self, inner: &mut Inner) -> Result<bool> {
+        if let Some(key) = self.cached(inner)?.key {
+            return Ok(key);
+        }
+        let key = self.key_stored()?;
+        if let Some(cached) = inner.cached.as_mut() {
+            cached.key = Some(key);
+        }
+        Ok(key)
+    }
+
     /// MC-MG11 §1: missing configuration first, then an answer's refusal, then the switch.
     fn off_reason(&self, inner: &mut Inner) -> Result<Option<OffReason>> {
-        let Cached { settings, key } = self.cached(inner)?;
-        if !key || settings.current.is_none() || settings.pause_reason.is_none() {
+        let settings = self.cached(inner)?.settings;
+        if settings.current.is_none() || settings.pause_reason.is_none() || !self.key(inner)? {
             return Ok(Some(OffReason::NotConfigured));
         }
         if let Some(reason) = inner.answer_off {
@@ -796,7 +810,7 @@ impl WorkService {
             return Ok(Some(Step::Launch));
         }
         if let Some((worker, cause)) = inner.farewell.take() {
-            let key = self.cached(inner)?.key;
+            let key = self.key(inner)?;
             let latched = inner.latch.is_some() && cause != Cause::Photographer;
             if key && !latched {
                 let want = Want::nothing(worker);
@@ -807,11 +821,11 @@ impl WorkService {
                     req.sequence,
                     cause.as_str()
                 );
-                return Ok(Some(Step::Send(Send {
+                return Ok(Some(Step::Send(Box::new(Send {
                     req,
                     want,
                     kind: Kind::Farewell,
-                })));
+                }))));
             }
         }
         let Some(want) = self.want(inner)?.filter(|_| !off) else {
@@ -834,12 +848,12 @@ impl WorkService {
             }
             inner.latch = None;
             inner.causes.insert(Cause::Continue);
-            return Ok(Some(Step::Send(self.new_set(
+            return Ok(Some(Step::Send(Box::new(self.new_set(
                 inner,
                 want,
                 Some(true),
                 Kind::Set,
-            ))));
+            )))));
         }
         if let Some(pending) = inner.pending.clone() {
             if !pending.want.same(&want) {
@@ -852,24 +866,29 @@ impl WorkService {
                 inner.pending = None;
                 inner.causes.clear();
                 inner.causes.insert(Cause::Recovery);
-                return Ok(Some(Step::Send(self.new_set(
+                return Ok(Some(Step::Send(Box::new(self.new_set(
                     inner,
                     want,
                     Some(false),
                     Kind::Set,
-                ))));
+                )))));
             } else if mono >= pending.retry_at {
-                return Ok(Some(Step::Send(Send {
+                return Ok(Some(Step::Send(Box::new(Send {
                     req: pending.req,
                     want: pending.want,
                     kind: Kind::Set,
-                })));
+                }))));
             } else {
                 return Ok(None);
             }
         }
         if inner.last_built.as_ref().is_none_or(|b| !b.same(&want)) {
-            return Ok(Some(Step::Send(self.new_set(inner, want, None, Kind::Set))));
+            return Ok(Some(Step::Send(Box::new(self.new_set(
+                inner,
+                want,
+                None,
+                Kind::Set,
+            )))));
         }
         inner.causes.clear();
         inner.carry_take_over = false;
@@ -880,11 +899,11 @@ impl WorkService {
         if let Some(applied) = inner.applied.clone().filter(|_| due) {
             let req = self.build(inner, &applied, Intent::Heartbeat, false);
             tracing::info!(target: "psm::work", "work.heartbeat seq={}", req.sequence);
-            return Ok(Some(Step::Send(Send {
+            return Ok(Some(Step::Send(Box::new(Send {
                 req,
                 want: applied,
                 kind: Kind::Heartbeat,
-            })));
+            }))));
         }
         Ok(None)
     }
@@ -1151,7 +1170,7 @@ impl WorkService {
         match step {
             None => Ok(()),
             Some(Step::Launch) => self.launch(),
-            Some(Step::Send(send)) => self.send(send),
+            Some(Step::Send(send)) => self.send(*send),
         }
     }
 

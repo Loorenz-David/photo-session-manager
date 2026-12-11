@@ -292,7 +292,8 @@ fn mg3_c14a_superseded_holds() {
 
 #[test]
 fn mg3_c14b_what_clears_superseded() {
-    let cases: [(&str, fn(&TestApp, i64), bool); 4] = [
+    type Case = (&'static str, fn(&TestApp, i64), bool);
+    let cases: [Case; 4] = [
         (
             "track here",
             |a, _| a.app.work.continue_here().unwrap(),
@@ -605,7 +606,8 @@ fn mg3_c17a_accepted_task_work_is_recorded() {
 
 #[test]
 fn mg3_c17b_what_records_nothing() {
-    let cases: [(&str, fn(&str, i64) -> FakeAnswer); 4] = [
+    type Case = (&'static str, fn(&str, i64) -> FakeAnswer);
+    let cases: [Case; 4] = [
         ("another instance", |_, s| {
             reply(
                 "started",
@@ -654,7 +656,8 @@ fn mg3_c18a_the_photographer_change_pair() {
     a.tick(60_000).unwrap();
     a.tick(60_000).unwrap();
     let calls = sent_since(&a, from);
-    let who: Vec<(&str, (String, bool, String, Option<String>))> = calls
+    type Shape = (String, bool, String, Option<String>);
+    let who: Vec<(&str, Shape)> = calls
         .iter()
         .zip(shape(&calls))
         .map(|(c, s)| (c.worker.as_str(), s))

@@ -8,7 +8,7 @@ blocked_on: none
 ---
 # MG3 — The activity tracker (book `09D` §6.1–§6.6, MC-MG1–MC-MG3, MC-MG5, MC-MG8–MC-MG11, MC-MG13 §1–§2; M-MG1, M-MG3, M-MG4, M-MG5, M-MG8–M-MG10)
 
-**Tracker:** NOT_STARTED
+**Tracker:** IMPLEMENTED (2026-12-12, codex (run on Claude Opus), units U1 `d816d82f` · U2 `85acf1c5` · U3 `5a0508fe` · U4 `97bad952`: the activity tracker (inputs, D, one sender, every 09D §6.4 answer, launch/quit, the lanes, phone hooks, screen lock, the window's two reports, `work_state`); handoff_MG3_activity_tracker_implement_r1.md)
 
 > **Resume note (orchestrator, 2026-12-12).** The first implement session was cut off by a usage limit
 > during Unit 4. Units 1–3 are done and checkpointed: U1 `d816d82f`, U2 `85acf1c5`, U3 `5a0508fe`
@@ -358,3 +358,35 @@ on, **Who's shooting?** = `psm-test`):
 6. Quit the app with Cmd-Q: `read` shows nothing running.
 
 ## Review log
+
+### 2026-12-12 — implement r1 (Claude Opus via the runner; resumed after a usage-limit cut-off during U4)
+**Built.** U1 inputs and D (the tracked session from the window's reports and the phone's actions, idle by `mono`,
+published? from local facts, the write-once `shop_pictures_at` with its one-time backfill, `work_items`); U2 the sender
+(one request in flight, one sequence per instance, coalescing without a timer, `takeOver` from the folded causes,
+retries of the stored request, the 60 s takeover window, heartbeats); U3 every answer of 09D §6.4 (latches, fallbacks,
+Off answers, accepted task work, the photographer pair, switching off); U4 launch reconciliation, the `work` quit step,
+the activity lane (250 ms, `run_startup` only), the phone hooks, the screen-lock/sleep observers, `work_state` /
+`work_target_report` / `work_input` / `work_continue`, WR.1 in `useCaptureTarget`, `useWorkInput`, the guide.
+**Assumptions.** (1) The launch reconciliation runs as the activity lane's first tick after the window's first report
+or 5 s from the tracker's creation (the tracker's per-process memory holds `launched`), instead of a separate
+`WorkService::start` call from `open_with_adapter_bind`; same outcome, one place that sends. (2) The activity lane is a
+per-App thread (started in `App::build` with `run_startup`, joined within `BACKGROUND_JOIN_BOUND` in `shutdown`, like
+the conversations lane); the tracker's own lane lock keeps two Apps' threads from interleaving across a rebuild. (3) The
+quit `set` waits for a lane call already in flight (one request in flight, MC-MG11 §2), still bounded by the 2 s deadline.
+(4) C24(a)'s comparison app is `TestApp::with_fake_shop()` (the base of `with_manager()`; `TestApp::new()` has no shop
+to publish to), and the steps run publish → capture → search (the publish helper renders only its own Main photo).
+(5) C25(a) is tested at the command layer (`commands/work.rs`, the IPC), which shows both the event count and
+`work_state`'s DTO. (6) `ended · completed` is remembered like a fallback (per item and item reference) so the next
+`set` names the item as published-item work.
+**Deviations.** `crates/infra/src/sqlite/session_delete.rs` (not in the plan's file lists): `work_items` added to the
+item tables deleted with the session's item, as `master_plan_manager.md` §4.4 requires; without it a deleted session left
+a `work_items` row naming a deleted item id. `mg3_answers.rs` exposes three helpers (`refusal`, `tracking_a`,
+`stopped_in_manager`) to `mg3_lifecycle.rs`.
+**Closing gate fixes.** The full suite found `p50…c5e_no_support_does_not_read_keychain_secrets` red since U1 (every
+`TestApp::tick` runs the tracker, which read the Keychain to learn whether a key is stored): the key's presence is now
+read only when it decides something (a photographer and a pause reason are set, or a `set` nothing is owed), so an app
+without Manager settings never reads the Keychain. Clippy: `Step::Send` boxed; four test type aliases.
+**Stamp.** `npm run build` ✓ · `cargo test --workspace` 1 failure (p50 c5e, above) → fixed, `manager::` + `p50…` re-run
+green (113) · `cargo clippy --workspace --all-targets -- -D warnings` ✓ · `cargo fmt --all -- --check` ✓ ·
+`npm run typecheck` ✓ · `npm test` 301 files / 2153 tests ✓.
+
