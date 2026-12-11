@@ -728,6 +728,13 @@ pub trait Store: Send + Sync {
     // Work tracking (book 09D; master plan §4.4).
     /// One read: what the tracker needs about the session (`None` when the session row is gone).
     fn work_facts(&self, session_id: i64) -> Result<Option<crate::domain::work::WorkFacts>>;
+    /// MC-MG13 §1–§2: the item's accepted task work and stored work reference, if any.
+    fn work_item(&self, item_id: i64) -> Result<Option<crate::domain::work::WorkItem>>;
+    /// MC-MG13 §1: accepted task work at `at` (first kept, last moved); a non-null `work_ref`
+    /// becomes the stored one (§2). Never cleared but with the item's session.
+    fn record_task_work(&self, item_id: i64, at: i64, work_ref: Option<&str>) -> Result<()>;
+    /// MC-MG13 §2: the most recent non-null work reference of a 200 about the item.
+    fn set_work_ref(&self, item_id: i64, work_ref: &str, at: i64) -> Result<()>;
     /// MC-H1.4, one transaction: each `(media_id, url, bytes)` updates that picture's URL (a
     /// `None` URL stores the empty string: gone) and, when given, its size.
     fn update_remote_urls(

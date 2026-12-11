@@ -227,6 +227,14 @@ impl Tracker {
     pub fn instance_id(&self) -> &str {
         &self.instance_id
     }
+
+    /// The process opened at `mono` (kept from the first call).
+    pub(super) fn opened_at(&self, mono: Instant) {
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner.opened.is_none() {
+            inner.opened = Some(mono);
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -918,6 +926,8 @@ impl WorkService {
         inner.answer_off = Some(reason);
         inner.pending = None;
         inner.applied = None;
+        // What Manager holds is unknown: the first `set` after the next save names D.
+        inner.last_built = None;
         if !inner.off_logged.contains(&reason) {
             inner.off_logged.push(reason);
             tracing::info!(target: "psm::work", "work.off reason={}", off_label(reason));
@@ -971,6 +981,15 @@ impl WorkService {
         let ours =
             answer.state.owner_instance_id.as_deref() == Some(self.tracker.instance_id.as_str());
         let current = answer.state.current.as_ref();
+        // MC-MG13 §1: accepted task work on the request's item (its session named back).
+        if let (true, Some(c), Some(item_id)) = (ours, current, send.want.item_id)
+            && c.kind == WorkKind::Task
+            && c.session_ref.is_some()
+            && c.session_ref == send.req.session_ref
+        {
+            self.store
+                .record_task_work(item_id, self.clock.now_ms(), c.work_ref.as_deref())?;
+        }
         if answer.applied == Applied::Ended {
             inner.applied = None;
             match answer.state.ended {

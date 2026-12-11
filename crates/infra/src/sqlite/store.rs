@@ -4906,6 +4906,48 @@ impl Store for SqliteStore {
         .optional()
         .map_err(db)
     }
+    fn work_item(&self, item_id: i64) -> Result<Option<psm_core::domain::work::WorkItem>> {
+        let conn = self.locked()?;
+        conn.query_row(
+            "SELECT task_first_at, task_last_at, work_ref, work_ref_at FROM work_items WHERE item_id=?1",
+            [item_id],
+            |r| {
+                Ok(psm_core::domain::work::WorkItem {
+                    item_id,
+                    task_first_at: r.get(0)?,
+                    task_last_at: r.get(1)?,
+                    work_ref: r.get(2)?,
+                    work_ref_at: r.get(3)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(db)
+    }
+    fn record_task_work(&self, item_id: i64, at: i64, work_ref: Option<&str>) -> Result<()> {
+        let conn = self.locked()?;
+        conn.execute(
+            "INSERT INTO work_items(item_id, task_first_at, task_last_at, work_ref, work_ref_at) \
+             VALUES (?1, ?2, ?2, ?3, CASE WHEN ?3 IS NULL THEN NULL ELSE ?2 END) \
+             ON CONFLICT(item_id) DO UPDATE SET \
+               task_first_at=COALESCE(task_first_at, ?2), task_last_at=?2, \
+               work_ref=COALESCE(?3, work_ref), \
+               work_ref_at=CASE WHEN ?3 IS NULL THEN work_ref_at ELSE ?2 END",
+            params![item_id, at, work_ref],
+        )
+        .map_err(db)?;
+        Ok(())
+    }
+    fn set_work_ref(&self, item_id: i64, work_ref: &str, at: i64) -> Result<()> {
+        let conn = self.locked()?;
+        conn.execute(
+            "INSERT INTO work_items(item_id, work_ref, work_ref_at) VALUES (?1, ?2, ?3) \
+             ON CONFLICT(item_id) DO UPDATE SET work_ref=?2, work_ref_at=?3",
+            params![item_id, work_ref, at],
+        )
+        .map_err(db)?;
+        Ok(())
+    }
     fn update_remote_urls(
         &self,
         item_id: i64,

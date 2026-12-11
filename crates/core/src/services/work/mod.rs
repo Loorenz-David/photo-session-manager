@@ -155,6 +155,8 @@ pub struct WorkServiceParts {
 
 impl WorkService {
     pub fn new(parts: WorkServiceParts) -> Self {
+        // The launch's 5 s (09D §6.5) count from the process's first service.
+        parts.memory.opened_at(parts.clock.mono());
         Self {
             slot: parts.slot,
             secrets: parts.secrets,
