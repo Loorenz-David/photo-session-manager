@@ -666,9 +666,8 @@ mod u2 {
         let log = turn(&s);
         assert_redrawn(&s, before, &log);
     }
-    fn published_world(
-        restart: bool,
-    ) -> ((String, bool, Option<String>, String), (i64, usize, i64)) {
+    type PublishedOutcome = ((String, bool, Option<String>, String), (i64, usize, i64));
+    fn published_world(restart: bool) -> PublishedOutcome {
         let mut s = settled("120");
         s.a.app
             .publish
