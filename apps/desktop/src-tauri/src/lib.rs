@@ -2,6 +2,7 @@
 mod a12_tests;
 mod alerts;
 mod commands;
+mod screen_lock;
 pub mod search_window;
 mod state;
 
@@ -3502,6 +3503,10 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::work::work_workers,
         commands::work::work_pause_reasons,
         commands::work::work_photographer_set,
+        commands::work::work_state,
+        commands::work::work_target_report,
+        commands::work::work_input,
+        commands::work::work_continue,
         commands::labels::labels_status,
         commands::labels::labels_list,
         commands::labels::labels_summary,
@@ -3760,6 +3765,17 @@ pub fn run() {
             // `asset_scope_dirs` are readable (QP4 v9: one list, so a new picture folder cannot be forgotten).
             for dir in scope {
                 handle.asset_protocol_scope().allow_directory(dir, true)?;
+            }
+            // MG3 (MC-MG9 §2): a locked screen or a sleeping Mac is idle at once.
+            {
+                let app_handle = handle.handle().clone();
+                screen_lock::install(move || {
+                    if let Ok(handles) = app_handle.state::<AppState>().handles()
+                        && let Err(error) = handles.work.idle_now()
+                    {
+                        tracing::warn!(target: "psm::work", %error, "work.idle not recorded");
+                    }
+                });
             }
             if let Some(window) = handle.get_webview_window("main") {
                 let app_handle = handle.handle().clone();

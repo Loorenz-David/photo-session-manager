@@ -9,6 +9,7 @@ import {
   type PhotographerDto,
   type WorkSettingsDto_Serialize,
   type WorkSettingsPatchDto_Deserialize,
+  type WorkStateDto_Serialize,
   type WorkTestDto_Serialize,
 } from './bindings';
 import { unwrap } from './sessions';
@@ -18,6 +19,7 @@ export type WorkSettingsPatch = WorkSettingsPatchDto_Deserialize;
 export type WorkTest = WorkTestDto_Serialize;
 export type ManagerPhotographer = PhotographerDto;
 export type ManagerPauseReason = PauseReasonDto;
+export type WorkState = WorkStateDto_Serialize;
 
 export async function workSettingsGet(): Promise<WorkSettings> {
   return unwrap(await commands.workSettingsGet());
@@ -42,4 +44,21 @@ export async function workPauseReasons(workerId: string): Promise<ManagerPauseRe
 }
 export async function workPhotographerSet(workerId: string | null): Promise<WorkSettings> {
   return unwrap(await commands.workPhotographerSet(workerId));
+}
+
+/** MG3: what the time indicator shows (a READ, key `['work','state']`; `work_changed` marks it changed). */
+export async function workState(): Promise<WorkState> {
+  return unwrap(await commands.workState());
+}
+/** MG3 (WR.1): the window's own capture target (`null`: none or Unassigned). Only recorded; nothing waits on Manager. */
+export async function workTargetReport(sessionId: number | null): Promise<void> {
+  unwrap(await commands.workTargetReport(sessionId));
+}
+/** MG3 (WR.2): the photographer touched the window (a key, a pointer or the wheel). */
+export async function workInput(): Promise<void> {
+  unwrap(await commands.workInput());
+}
+/** MG3: Continue (stopped in Manager) or Track here (continued on another device); one command (D3). */
+export async function workContinue(): Promise<void> {
+  unwrap(await commands.workContinue());
 }

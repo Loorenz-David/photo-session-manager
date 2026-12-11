@@ -486,9 +486,11 @@ wrapper `services/search.ts`. Saved pages:
    exit hook (`RunEvent::Exit` in `psm_desktop_lib::run`).
 2. The exit hook runs nothing before `quit::run` has started its **hard deadline** (a detached thread: at `QUIT_HARD_MS`
    = 6 s it logs `app.quit forced after_ms=<n>` and calls `quit::end_process` = `logging::flush()` then `libc::_exit(0)`).
-3. `quit::app_steps` = `"phone"` (`PhoneServer::stop`) and `"camera"` (the App's handles are resolved **inside** the
-   step, because a settings save can hold the App's lock, then `camera_runtime.shutdown()`: the helper gets `quit`, and
-   is killed after `quit_grace`). They run side by side; `run` waits at most `QUIT_CLEAN_MS` = 4 s, logs
+3. `quit::app_steps` = `"phone"` (`PhoneServer::stop`), `"work"` (MG3, MC-MG11 §10: `WorkService::quit(WORK_QUIT_MS
+   = 2000)`: retries and heartbeats are abandoned; if an activity is applied and no latch holds, one `set` nothing
+   (`takeOver: false`, `user`, never waking, never retried) waits at most 2 s) and `"camera"` (`camera_runtime.shutdown()`:
+   the helper gets `quit`, and is killed after `quit_grace`). The App's handles are resolved **inside** the first step
+   that needs them, once (a settings save can hold the App's lock). They run side by side; `run` waits at most `QUIT_CLEAN_MS` = 4 s, logs
    `app.quit clean=<bool> ms=<n> left=<names|->` and returns; the hook flushes the log and returns to Tauri.
 4. A step still running at the clean bound keeps running until the process ends (nothing waits for it); the helper then
    sees the end of its stdin. An end at any point is safe by H4.
@@ -520,6 +522,11 @@ actions both sides call: the Mac's `sessions_page`, `session_activate` (`open(h,
 then `session_switch::leave` (not `instant::arrange`, whose memory is the Mac's). A **phone-origin** action that switched
 emits `AppEvent::PhoneOpenedSession {session_id}` (open → `Some`, leave/finish → `None`); a Mac-origin one never does.
 One action, one switch: the other side follows from the event or the answer, never by switching again.
+**The time tracker hears both (MG3, MC-MG8 §1, §3; WR.1).** The window's `useCaptureTarget` (`App.tsx`) reports each
+change of its own target with `work_target_report` (session 1 and none as `null`; the first value after mount too)
+**before** the activatable gate, so an archived or shop-only item on screen is reported although it never becomes the
+capture folder; the follow branch (`marked.target === target`, a phone's switch) reports nothing, because the phone's
+action already told the tracker (`tell_the_mac` → `work.target(…, Cause::Phone)`).
 **Starting from the phone (CR24 SX8–SX10).** The same module holds the item actions the Mac's New session dialog calls
 (`items_search` → `search_items`, `items_search_shop` → `search_shop`, `items_next_sku` → `next_sku`, `item_types_list`
 → `item_types`, `item_adopt` / `item_refresh` → `adopt` / `refresh` (SH1's `item_pick`), `item_create` → `create_item`,
@@ -893,6 +900,8 @@ while it is blocked, no shop read until `published_seq` changes (then the block 
 again). Persisted, so a relaunch does not ask again. Any other failed read keeps `VERIFY_RETRY` (900 s).
 
 ### Remote items (book `10H`; master plan `master_plan_archive.md` §4, §5 MC-H3, MC-H5; H1)
+**The shop-pictures fact (MG3, MC-MG10 (c)).** `item_retention.shop_pictures_at` is written once, by the first-open read (`ensure_record`) that found pictures; Refresh, bring back, clearing and SKU edits never clear it. The work tracker's published? reads it (an adopted item with shop pictures is published-item work).
+
 An item is **remote** when its pictures are only in the shop: **archived** (`item_retention.cleared_at` set) or
 **shop-only** (adopted from the search, linked, its session has no photo row, and its first read found pictures).
 `mechanisms::remote::remote_state(RemoteInput)` is the one rule (`Store::remote_input(session_id)` reads its input in
@@ -1118,6 +1127,35 @@ of that folder (`variant_background` → `resync_folder`).
 - **Local Manager:** `tools/manager_local/run.sh up|read|sleep|key|check` starts an isolated Manager from Manager's
   own simulator machinery (own database `psm_local_manager`, own key in `~/.psm-local-manager/key`, a wake stub),
   seeded with 09D §14.1's `PSMT-01…05`; Manager's repository is never edited.
+- **The activity tracker (MG3; 09D §6.1–§6.6, MC-MG8–MC-MG11, MC-MG13 §1–§2):** `services/work/tracker.rs`. Its memory
+  (`Tracker`) belongs to the process (`WorkRuntime.tracker`, shared by every `WorkService` a rebuild makes).
+  - *Inputs* (each only records and recomputes D; nothing sends from a command, TK.3): `target(session, Cause::Window |
+    Cause::Phone)` (the tracked session, MC-MG8: the window's own capture target or a phone `open`/`leave`/`finish`/
+    `start`, in arrival order; session 1 and none track no item; never `Store::active_session_id`), `input()` (window),
+    `phone_action()` (any non-read phone request, `phone/routes.rs` `action_by` and the capture route),
+    `photo_committed(session)` (an `EventHub` observer on `PhotoAdded`, `work::PhotoSignal`; only for the tracked
+    item), `idle_now()` (`apps/desktop/src-tauri/src/screen_lock.rs`: screen locked, Mac going to sleep),
+    `continue_here()` (Continue / Track here). Idle starts true at launch; idle by `idle_minutes` against `mono`.
+  - *D* (`mechanisms::work::desired`): `Off(reason)` · `Nothing` · `Task` · `Published` (published? from local facts:
+    `published_at`, `cleared_at`, `restored_at`, the write-once `shop_pictures_at`; `Pending` while a linked item's
+    first read is queued reports nothing). A tracked session whose row is gone becomes none (`Cause::Deleted`).
+  - *The sender* (MC-MG11 §2–§7): one request in flight; one sequence counter per instance from 1; coalescing without a
+    timer (a change while a `set` is in flight leads to one `set` naming D when free); `takeOver` = any photographer
+    cause folded since the last `set` (`Window`, `Phone`, `LeftIdle`, `Continue`, `Photographer`, `Deleted`,
+    `SwitchOff`); a failed `set` (5xx other than 502–504; interim until MG4 also asleep) is retried with its stored
+    request at +1, 2, 4, 8, 16, 30 s; a `takeOver` `set` unanswered 60 s after it was built is replaced by a new one with
+    `takeOver: false`; heartbeats 60 s after the last request while an activity is applied (a failed one is dropped).
+  - *Answers* (09D §6.4, one `match`): `TrackerState` (13 kinds; `work_state`, `WorkChanged` only on a change);
+    latches `StoppedInManager` (`ended · changed_in_manager`) and `Superseded` (409) hold every request until Continue,
+    a target change or a photographer change; fallbacks per (item, item reference): no task → `non_task` with the pause
+    reason and the item; can't tell which item → `non_task` without the item; Off answers (401, worker, reason, invalid
+    request) last until the next save of Settings → Manager; accepted task work is stored in `work_items`.
+  - *Launch* (§6.5): the first tick after the window's first report or 5 s: `GET` the activity (`user`), then one `set`
+    of D (`takeOver: false`); never wakes, never retried. *Photographer change* (§9): `set` nothing for the old worker,
+    then D for the new. *Switching off*: one `set` nothing.
+  - *The activity lane* (TK.2): `work::start_activity_lane` in `App::build` (only with `run_startup`) ticks
+    `WorkService::tick` every 250 ms; joined in `shutdown` within `BACKGROUND_JOIN_BOUND`. Tests tick it through
+    `TestApp::tick`.
 
 ### Price labels (book `09C`; contracts ACC, MC-L3, MC-L4 in `docs/implementation/master_plan_labels.md` §5; L1)
 - **Port and vocabulary:** `crates/core/src/domain/label.rs` (label state, access, list, plan and run vocabulary,
@@ -1636,7 +1674,7 @@ kept at an exposure, at most 24 h) · `previews/remote/<item id>/cover-<12 hex o
 `photo_places` gain `shot_bound`, `shot_container_id`; table `phone_pairings`; CR14 `ensure_quick_pictures` — table
 `quick_pictures (exposure_id PK, file, width, height, seq, age_ms, created_at)`, its files in `<data>/quick/`; CR16
 `ensure_held_framings` — table `held_framings (exposure_id PK, values_json, revision, photo_id, photo_revision,
-updated_at)`, QF1) (`SqliteStore::migrations()`); numbering is sequential, files are append-only (a new change = `014_*.sql` + a new `M::up(include_str!)` line in `sqlite/store.rs`). Tables: master plan §6.5 (+ 008 `raw_state.settings_fingerprint`, 009 `publish_items.frozen_item_type`/`item_links.item_type_base`, 010 `item_retention`/`archived_images`, 011 `item_stock`/`publish_item_stock`, 012 `photo_denials`, 013 `attribute_saved_values`/`item_remote_titles`, 014 `shooting_templates`/`template_containers`, 015 `photo_places`, 016 container labels, 017 `session_changes` (A10: one row per counted change with its `kind` arrival/editor/app/auto and the `seq` it produced; read by `published_changes` for "Changed after publishing", pruned when a publish completes), 018 `saved_pages`, 019 `conversation_sync`/`conversations`/`conversation_messages`/`conversation_outbox` (C1; no session, item or photo column, so Delete session never touches them), 020 `item_retention.restored_at`/`remote_checked_at` and `archived_images.bytes` (H1: the record of remote pictures; `ALTER TABLE … ADD COLUMN`, so the `p27` rewind test drops them); 014, 015, 017 and 019 use `CREATE TABLE IF NOT EXISTS`, names in `master_plan_templates.md` §4) |
+updated_at)`, QF1) (`SqliteStore::migrations()`); numbering is sequential, files are append-only (a new change = `014_*.sql` + a new `M::up(include_str!)` line in `sqlite/store.rs`). Tables: master plan §6.5 (+ 008 `raw_state.settings_fingerprint`, 009 `publish_items.frozen_item_type`/`item_links.item_type_base`, 010 `item_retention`/`archived_images`, 011 `item_stock`/`publish_item_stock`, 012 `photo_denials`, 013 `attribute_saved_values`/`item_remote_titles`, 014 `shooting_templates`/`template_containers`, 015 `photo_places`, 016 container labels, 017 `session_changes` (A10: one row per counted change with its `kind` arrival/editor/app/auto and the `seq` it produced; read by `published_changes` for "Changed after publishing", pruned when a publish completes), 018 `saved_pages`, 019 `conversation_sync`/`conversations`/`conversation_messages`/`conversation_outbox` (C1; no session, item or photo column, so Delete session never touches them), 020 `item_retention.restored_at`/`remote_checked_at` and `archived_images.bytes` (H1: the record of remote pictures; `ALTER TABLE … ADD COLUMN`, so the `p27` rewind test drops them); MG3's ensure step `ensure_work_tables` (`sqlite/ensure.rs`): `item_retention.shop_pictures_at` (the write-once shop-pictures fact, set only by the first-open read that found pictures, `set_remote_record(…, first_read: true)`; backfilled once from `remote_checked_at` when the column is added) and `work_items(item_id, task_first_at, task_last_at, work_ref, work_ref_at)` (accepted task work, MC-MG13; deleted with the session by `session_delete`); 014, 015, 017 and 019 use `CREATE TABLE IF NOT EXISTS`, names in `master_plan_templates.md` §4) |
 | `settings.json` (`psm_infra::settings_file::Settings`; keys master plan §6.8) | `camera {receiver_port, passive_port_start, passive_port_end, auto_take_back}`, `document_id`, `preview_recipe`, `master_recipe`, `output_format {long_edge, quality}`, `style_name`, `default_shape`, `export_folder`, `preview_delay_s`, `theme`, `sku_prefix`, `integration {kind, shop_domain, api_version, client_id, client_secret, condition_photos_key}`, `storage {min_free_gb, retention_days_after_publish}`, `export {prepare_masters}`, `commerce {inventory_default}`, `research` (an opaque slot; shape in §Research), `conversations {server, sound, banner}` (C1; read live through `ConversationSettingsSlot`, the default server stored as none, never rebuilds the App), `phone {enabled, port}` (LV2; never rebuilds the App). A file that does not parse never stops the app (health `settings_invalid`) |
 | Keychain (`infra/keychain.rs`; names in `domain/camera.rs::secrets`) | service `com.loorenz.sessionmanager.camera`, accounts `access-auth-user`, `access-auth-password`, `ftp-password`, the three `research-*-key` accounts (§Research), and `conversations-api-key` (C1: the Pricing key, registered for log redaction on `set` and on the first read). What research redacts and the export looks for (`integrations::research_secret_values`): the three `research-*-key` accounts plus the client secret, nothing of the camera's (A9: the short FTP code turned up by chance in records and image headers). Shopify client id/secret: `settings.json` only; access token: memory only |
 | `settings` table | app state, not user config (`mechanisms_version`, `active_session_id`, spool dedupe keys) |

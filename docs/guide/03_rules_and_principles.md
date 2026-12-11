@@ -16,6 +16,24 @@ Each rule names its source. When a rule here and the source disagree, the source
 
 **Manager (book `09D` MC-MG16, H7; MG1):** Manager's key is sent only as `X-API-KEY`, only to the configured server address (never to the wake address, never with a redirect: the transport uses `Policy::none()`), and never appears in `settings.json`, a log, an event, an error text or the window. Contract words (`itemId`, `articleNumber`, `photography_task`, the refusal codes, `X-Beyo-Activity`) live only in `crates/integrations/src/work/manager/` (`wire.rs`; headers in `mod.rs`); core holds none (`mg1_c4c`). Tests run on `FakeManager` and never call production Manager or its wake service; live checks go to the local Manager (`tools/manager_local/`).
 
+**The photographer's time (book `09D` §6, MC-MG8–MC-MG11; M-MG1, M-MG3, M-MG5, M-MG9, M-MG10; MG3):**
+- **Time follows the screen, not the camera target.** The tracked session is the window's own capture target or the
+  phone's last switch (in arrival order); the tracker never reads `Store::active_session_id` (an archived item on screen
+  is tracked although Capture One never switches to it).
+- **One activity sender, no debounce timer.** One request in flight; changes made meanwhile end in one `set` naming the
+  state current when the sender is free; nothing in `services/work/` sleeps or owns a timer (waits are instants compared
+  at tick time).
+- **`takeOver` only from photographer actions** (window target, phone action, leaving idle, Continue / Track here, a new
+  photographer, deleting the tracked session, switching off); launch, publish, idle, first reads, recoveries and
+  settings saves never take over. A latch (stopped in Manager, continued on another device) holds every request until a
+  photographer acts.
+- **Launch and quit never wake Manager** (no wake call, no retry); quit sends at most one `set` nothing and waits at most
+  2 s.
+- **The shop-pictures fact is write-once** (`item_retention.shop_pictures_at`): only the first-open read sets it, nothing
+  clears it.
+- **Manager off changes nothing else** (M-MG5): no key, a refused key, an undeployed route or no network never alters
+  capture, search or publish, and no command waits on Manager (the input commands only record; the activity lane sends).
+
 ## 10H invariants M-H1–M-H5 (book `10H` §9; `docs/implementation/master_plan_archive.md` §5)
 | # | Rule | Where it bites in code |
 |---|---|---|

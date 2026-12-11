@@ -128,29 +128,66 @@ pub fn run(
     report
 }
 
-/// QT3: the app's steps, `"phone"` (the phone server stops listening) and `"camera"` (the App's
-/// handles are resolved inside the step, then the camera runtime shuts down: the helper gets
-/// `quit`, and is killed after its grace).
+/// MC-MG11 §10: the work tracker's quit `set` waits at most this long.
+pub const WORK_QUIT_MS: u64 = 2000;
+
+/// QT3: the app's steps, `"phone"` (the phone server stops listening), `"work"` (MG3: the work
+/// tracker's quit, at most one `set` nothing within [`WORK_QUIT_MS`], MC-MG11 §10) and `"camera"`
+/// (the camera runtime shuts down: the helper gets `quit`, and is killed after its grace). The
+/// App's handles are resolved inside the first step that needs them, once.
 pub fn app_steps(
     handles: impl FnOnce() -> Option<AppHandles> + Send + 'static,
     phone: Option<Arc<PhoneServer>>,
 ) -> Vec<QuitStep> {
-    let mut steps = Vec::with_capacity(2);
+    let resolve = Arc::new(Resolved::new(handles));
+    let mut steps = Vec::with_capacity(3);
     if let Some(server) = phone {
         steps.push(QuitStep {
             name: "phone",
             run: Box::new(move || server.stop()),
         });
     }
+    let work = resolve.clone();
+    steps.push(QuitStep {
+        name: "work",
+        run: Box::new(move || {
+            if let Some(handles) = work.get() {
+                handles.work.quit(WORK_QUIT_MS);
+            }
+        }),
+    });
     steps.push(QuitStep {
         name: "camera",
         run: Box::new(move || {
-            if let Some(handles) = handles() {
+            if let Some(handles) = resolve.get() {
                 handles.camera_runtime.shutdown();
             }
         }),
     });
     steps
+}
+
+type Resolve = Box<dyn FnOnce() -> Option<AppHandles> + Send>;
+
+/// The App's handles, resolved by the first step that asks (the others wait for that one).
+struct Resolved {
+    state: std::sync::Mutex<(Option<Resolve>, Option<AppHandles>)>,
+}
+
+impl Resolved {
+    fn new(handles: impl FnOnce() -> Option<AppHandles> + Send + 'static) -> Self {
+        Self {
+            state: std::sync::Mutex::new((Some(Box::new(handles)), None)),
+        }
+    }
+
+    fn get(&self) -> Option<AppHandles> {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(resolve) = state.0.take() {
+            state.1 = resolve();
+        }
+        state.1.clone()
+    }
 }
 
 /// QT3: the forced end. Flushes the log, then ends the process at once (`_exit`: exit handlers of
@@ -235,6 +272,12 @@ mod tests {
                 flag.store(true, Ordering::SeqCst);
             }),
         }
+    }
+
+    #[test]
+    fn mg3_c20c_the_quit_has_a_work_step() {
+        let names: Vec<&str> = app_steps(|| None, None).iter().map(|s| s.name).collect();
+        assert_eq!(names, vec!["work", "camera"]);
     }
 
     #[test]

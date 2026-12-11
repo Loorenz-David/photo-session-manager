@@ -4,7 +4,7 @@
 //! on anything but its own call.
 pub mod tracker;
 
-pub use tracker::{Cause, Tracker};
+pub use tracker::{Cause, Tracker, WorkView};
 
 use crate::{
     Error, Result,

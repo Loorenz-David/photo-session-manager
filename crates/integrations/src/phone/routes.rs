@@ -374,6 +374,14 @@ where
     action_by(shared, route, headers, query, None, move |h, _, _| f(h)).await
 }
 
+/// MG3 (MC-MG9 §1 (b)): records a paired phone's action as an activity signal (it only records:
+/// the work tracker's lane sends).
+fn phone_signal(handles: &AppHandles) {
+    if let Err(error) = handles.work.phone_action() {
+        tracing::warn!(target: "psm::work", %error, "work.phone signal not recorded");
+    }
+}
+
 /// SX7 (CR23): the `outcome=` of a remembered outcome (`ok` or `refused:<code>`).
 fn outcome_text(outcome: &Outcome) -> String {
     match outcome {
@@ -423,6 +431,8 @@ where
             Ok(pairing) => pairing,
             Err(e) => return (None, false, refused(&e), NO_VIEW),
         };
+        // MG3 (MC-MG9 §1 (b), D6): a phone action is the photographer at work.
+        phone_signal(&handles);
         crate::phone::ws::ensure_fed(&shared, &handles);
         let id = match request {
             Ok(id) => id,
@@ -762,6 +772,8 @@ async fn capture(
             Ok(pairing) => pairing,
             Err(e) => return (None, false, refused(&e)),
         };
+        // MG3 (MC-MG9 §1 (b), D6): the shutter is an action too.
+        phone_signal(&handles);
         let id = match request {
             Ok(id) => id,
             Err(e) => return (Some(pairing.id), false, refused(&e)),

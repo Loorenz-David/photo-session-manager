@@ -23,7 +23,7 @@
  * | (CR30) `camera_status_changed` | `cameraStatus()` | written (the message is the whole status) |
  * | (CR30) `history_changed {s, undo, redo}` | `history(s)` when kept | written (the message is the session's whole undo/redo state) |
  * | (CR30) `camera_fingerprint_pending {fingerprint, replace}` | `fingerprint()` | written (the message is the whole pending fingerprint) |
- * | (MG2) `work_changed` | every kept key under `['work']` (`workSettings()`) | marked changed; read again now where shown, else when shown |
+ * | (MG2) `work_changed` | every kept key under `['work']` (`workSettings()`, MG3 `workState()`) | marked changed; read again now where shown, else when shown |
  *
  * A key is read again only when it was read before (it has its query function); a key only ever written is left as it is.
  */

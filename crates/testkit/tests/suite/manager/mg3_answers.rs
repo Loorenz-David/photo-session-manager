@@ -67,7 +67,7 @@ fn current(kind: &str, session_ref: &str, work_ref: Option<&str>) -> Json {
         "sessionRef": session_ref})
 }
 
-fn refusal(status: u16, code: &str) -> FakeAnswer {
+pub(crate) fn refusal(status: u16, code: &str) -> FakeAnswer {
     FakeAnswer::Reply(
         status,
         json!({"ok": false, "error": format!("{code}: refused")}),
@@ -83,7 +83,7 @@ fn tracking(sku: &str, kind: WorkKind, note: Option<TrackNote>) -> TrackerState 
 }
 
 /// A launched app tracking Task `PSMT-01` (applied): (app, session).
-fn tracking_a() -> (TestApp, i64) {
+pub(crate) fn tracking_a() -> (TestApp, i64) {
     let a = launched();
     let (s7, _) = session(&a, "PSMT-01", None);
     a.app.work.input().unwrap();
@@ -202,7 +202,7 @@ fn mg3_c13a_connection_lost_resumes() {
 }
 
 /// Tracking Task `PSMT-01`, then stopped in Manager (`ended` · `changed_in_manager`).
-fn stopped_in_manager() -> (TestApp, i64) {
+pub(crate) fn stopped_in_manager() -> (TestApp, i64) {
     let (a, s7) = tracking_a();
     a.fake_manager().end(WORKER_A, "changed_in_manager");
     a.tick(60_000).unwrap();

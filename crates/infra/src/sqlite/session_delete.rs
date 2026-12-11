@@ -371,6 +371,8 @@ pub fn delete_session_rows(tx: &Transaction<'_>, session_id: i64) -> Result<Dele
             "item_retention",
             "archived_images",
             "saved_pages",
+            // MG3 (`master_plan_manager.md` §4.4): the item's accepted task work.
+            "work_items",
         ] {
             tx.execute(&format!("DELETE FROM {table} WHERE item_id=?1"), [item_id])
                 .map_err(db)?;

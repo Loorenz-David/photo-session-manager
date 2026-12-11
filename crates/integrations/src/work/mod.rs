@@ -208,6 +208,26 @@ pub fn build_work(parts: WorkParts) -> Arc<WorkService> {
     }))
 }
 
+/// Master plan §5 TK.2: the activity lane's turn.
+pub const ACTIVITY_TICK: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// TK.2: the activity lane, one thread per App started only with the startup work; it ticks the
+/// tracker every [`ACTIVITY_TICK`] until `stop` (the tracker's own lane keeps two Apps' threads
+/// from interleaving across a rebuild).
+pub fn start_activity_lane(
+    stop: Arc<std::sync::atomic::AtomicBool>,
+    work: Arc<WorkService>,
+) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+            if let Err(error) = work.tick() {
+                tracing::warn!(target: "psm::work", %error, "work.tick deferred");
+            }
+            std::thread::sleep(ACTIVITY_TICK);
+        }
+    })
+}
+
 /// MC-MG9 §1 (c): a photo row committed to the tracked session's item is an activity signal
 /// (an observer on the app's event hub; it only records the signal).
 pub struct PhotoSignal(pub Arc<WorkService>);

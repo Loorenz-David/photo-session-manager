@@ -100,6 +100,13 @@ impl Cause {
     }
 }
 
+/// `work_state`'s answer (master plan §4.6 `WorkStateDto`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkView {
+    pub state: TrackerState,
+    pub photographer: Option<Photographer>,
+}
+
 /// The settings and whether a key is stored, read once and kept until a save changes them.
 #[derive(Debug, Clone)]
 pub(super) struct Cached {
@@ -547,6 +554,21 @@ impl WorkService {
         self.inner().state.clone()
     }
 
+    /// `work_state`: what the indicator shows and who is shooting on this Mac (§4.6).
+    pub fn view(&self) -> Result<WorkView> {
+        let mut inner = self.inner();
+        let settings = self.cached(&mut inner)?.settings;
+        let photographer = settings
+            .current
+            .as_ref()
+            .and_then(|c| settings.photographers.iter().find(|p| &p.worker_id == c))
+            .cloned();
+        Ok(WorkView {
+            state: inner.state.clone(),
+            photographer,
+        })
+    }
+
     /// The worker something non-null was last reported for (MC-MG11 §1, §9).
     fn reported_worker(inner: &Inner) -> Option<String> {
         let built = inner
@@ -597,7 +619,7 @@ impl WorkService {
     }
 
     /// What the indicator shows now (master plan §4.1).
-    fn view(inner: &Inner) -> TrackerState {
+    fn shown(inner: &Inner) -> TrackerState {
         if let Desired::Off(reason) = inner.desired {
             return TrackerState::Off(reason);
         }
@@ -632,7 +654,7 @@ impl WorkService {
 
     /// Releases the memory and emits `WorkChanged` when what the indicator shows changed.
     fn settle(&self, mut inner: std::sync::MutexGuard<'_, Inner>) {
-        let view = Self::view(&inner);
+        let view = Self::shown(&inner);
         let changed = view != inner.state;
         inner.state = view;
         drop(inner);

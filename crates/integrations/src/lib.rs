@@ -175,6 +175,9 @@ pub struct App {
     conversations_background: Option<thread::JoinHandle<()>>,
     /// H1: `RemoteItems::run_pending`, sleeping 250 ms when idle or waiting for the call budget.
     remote_background: Option<thread::JoinHandle<()>>,
+    /// MG3 (master plan §5 TK.2): the work tracker's activity lane (`WorkService::tick` every
+    /// 250 ms).
+    work_background: Option<thread::JoinHandle<()>>,
     /// KV1 (CR28): the views of every unpublished session, kept ready.
     pub kept: Arc<kept::KeptViews>,
     /// DB4 (CR32): `db-housekeeping`, started after the kept views when `run_startup`.
@@ -1344,6 +1347,9 @@ impl App {
         });
         // MG3 (MC-MG9 §1 (c)): a new photo of the tracked item is an activity signal.
         events.observe(Arc::new(work::PhotoSignal(work.clone())));
+        // MG3 (TK.2): the activity lane, only with the startup work.
+        let work_background =
+            run_startup.then(|| work::start_activity_lane(stop.clone(), work.clone()));
         // L1: the labels service over the same adapter, told by the conversations service.
         let labels = labels::build_service(labels::ServiceParts {
             conversations: conversations.clone(),
@@ -1450,6 +1456,7 @@ impl App {
             research_background,
             conversations_background,
             remote_background,
+            work_background,
             kept,
             housekeeping_background: None,
         };
@@ -1591,6 +1598,17 @@ impl App {
             // C1 (master plan §4 Service): a thread inside a request (up to 20 s) is not waited
             // for; it leaves after its apply, and the lane keeps it from interleaving with the
             // next App's thread.
+            let end = std::time::Instant::now() + BACKGROUND_JOIN_BOUND;
+            while !bg.is_finished() && std::time::Instant::now() < end {
+                thread::sleep(Duration::from_millis(5));
+            }
+            if bg.is_finished() {
+                let _ = bg.join();
+            }
+        }
+        if let Some(bg) = self.work_background.take() {
+            // MG3: a thread inside an activity call (up to 15 s) is not waited for longer than
+            // the bound; it leaves after the call (it checks `stop` first).
             let end = std::time::Instant::now() + BACKGROUND_JOIN_BOUND;
             while !bg.is_finished() && std::time::Instant::now() < end {
                 thread::sleep(Duration::from_millis(5));

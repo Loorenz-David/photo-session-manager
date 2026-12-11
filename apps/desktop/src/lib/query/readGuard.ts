@@ -41,6 +41,7 @@ export const CLASSES: ClassTable = {
     // CR30·U4: a read QC8's list missed (the "What research saw" note, `ProductNote`); read through `lib/query` too.
     'writerNote',
     'workSettingsGet', // MG1: Settings → Manager (key `['work','settings']`)
+    'workState', // MG3: the time indicator's state (key `['work','state']`)
   ],
   ON_DEMAND: [
     'viewExampleRender',
@@ -69,6 +70,7 @@ export const CLASSES: ClassTable = {
     'conversationsSettingsSave', 'conversationsKeySet', 'conversationMarkRead', 'conversationReply', 'conversationRetry', 'conversationDiscard',
     'conversationMarkAnswered',
     'workSettingsSave', 'workKeySet', 'workKeyClear', 'workPhotographerSet', // MG1: Settings → Manager
+    'workTargetReport', 'workInput', 'workContinue', // MG3: the window's two reports (WR), Continue / Track here
     'dimensionGuideDimensionAdd', 'dimensionGuideDimensionUpdate', 'dimensionGuideDimensionRemove', 'dimensionGuideDimensionsReorder',
     'dimensionGuideViewAdd', 'dimensionGuideViewUpdate', 'dimensionGuideViewRemove', 'dimensionGuideViewsReorder', 'dimensionGuideLineAdd',
     'dimensionGuideLineSet', 'dimensionGuideLineRemove', 'dimensionGuideReferenceRemove', 'dimensionGuideSetLeaveOut', 'dimensionGuideSetRestore',

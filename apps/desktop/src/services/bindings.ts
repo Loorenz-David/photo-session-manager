@@ -360,6 +360,17 @@ export const commands = {
 	workWorkers: () => typedError<PhotographerDto[], CommandError>(__TAURI_INVOKE("work_workers")),
 	workPauseReasons: (workerId: string) => typedError<PauseReasonDto[], CommandError>(__TAURI_INVOKE("work_pause_reasons", { workerId })),
 	workPhotographerSet: (workerId: string | null) => typedError<WorkSettingsDto_Serialize, CommandError>(__TAURI_INVOKE("work_photographer_set", { workerId })),
+	/**  `work_state`: what the time indicator shows. */
+	workState: () => typedError<WorkStateDto_Serialize, CommandError>(__TAURI_INVOKE("work_state")),
+	/**
+	 *  `work_target_report` (WR.1): the window's own capture target (`null`: none, or Unassigned).
+	 *  It only records the input; the activity lane sends (TK.3).
+	 */
+	workTargetReport: (sessionId: CommandId | null) => typedError<null, CommandError>(__TAURI_INVOKE("work_target_report", { sessionId })),
+	/**  `work_input` (WR.2): a key-down, pointer-down or wheel event in the window. */
+	workInput: () => typedError<null, CommandError>(__TAURI_INVOKE("work_input")),
+	/**  `work_continue`: Continue (stopped in Manager) or Track here (superseded); D3. */
+	workContinue: () => typedError<null, CommandError>(__TAURI_INVOKE("work_continue")),
 	/**
 	 *  The label markers of `session_ids` (in that order), with the labels access. `refresh` asks
 	 *  Pricing for products without a fresh answer; without it only what this Mac already knows is
@@ -4654,6 +4665,51 @@ export type WorkSettingsPatchDto_Serialize = {
 	current: string | null,
 	pause_reason: PauseReasonDto | null,
 	idle_minutes: number | null,
+};
+
+/**  What the time indicator shows (master plan §4.1, §4.6; MG5 draws it). */
+export type WorkStateDto = WorkStateDto_Serialize | WorkStateDto_Deserialize;
+
+/**  What the time indicator shows (master plan §4.1, §4.6; MG5 draws it). */
+export type WorkStateDto_Deserialize = {
+	/**
+	 *  `off`, `idle`, `tracking`, `resumed`, `stopped_in_manager`, `superseded`, `offline`,
+	 *  `not_ready`, `waking`, `wake_failed`, `wake_too_long`, `wake_refused`, `unavailable`.
+	 */
+	state: string,
+	sku?: string | null,
+	/**  `task` or `published` (tracking only). */
+	kind?: string | null,
+	/**
+	 *  Tracking: `no_task` or `cannot_tell`; off: why (`disabled`, `not_configured`,
+	 *  `key_refused`, `worker_refused`, `reason_refused`, `invalid_request`).
+	 */
+	note?: string | null,
+	/**  Waking (MG4): `database`, `server`, `application`, `health_check`. */
+	phase?: string | null,
+	needs_operator: boolean,
+	photographer?: PhotographerDto | null,
+};
+
+/**  What the time indicator shows (master plan §4.1, §4.6; MG5 draws it). */
+export type WorkStateDto_Serialize = {
+	/**
+	 *  `off`, `idle`, `tracking`, `resumed`, `stopped_in_manager`, `superseded`, `offline`,
+	 *  `not_ready`, `waking`, `wake_failed`, `wake_too_long`, `wake_refused`, `unavailable`.
+	 */
+	state: string,
+	sku: string | null,
+	/**  `task` or `published` (tracking only). */
+	kind: string | null,
+	/**
+	 *  Tracking: `no_task` or `cannot_tell`; off: why (`disabled`, `not_configured`,
+	 *  `key_refused`, `worker_refused`, `reason_refused`, `invalid_request`).
+	 */
+	note: string | null,
+	/**  Waking (MG4): `database`, `server`, `application`, `health_check`. */
+	phase: string | null,
+	needs_operator: boolean,
+	photographer: PhotographerDto | null,
 };
 
 export type WorkTestDto = WorkTestDto_Serialize | WorkTestDto_Deserialize;

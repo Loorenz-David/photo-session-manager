@@ -1,11 +1,15 @@
 //! MG1 (book 09D §4; master plan §4.6): the Settings → Manager commands. Thin (H8): each calls
 //! `WorkService` inside `spawn_blocking`. The key goes in and never comes back out: the window
 //! only learns whether one is stored.
-use crate::{commands::items::CommandError, state::AppState};
+use crate::{
+    commands::items::{CommandError, CommandId},
+    state::AppState,
+};
 use psm_core::{
-    domain::work::{PauseReasonChoice, Photographer},
+    domain::work::{PauseReasonChoice, Photographer, TrackNote, TrackerState, WakePhase, WorkKind},
     services::work::{
-        Connection, TestResult, WorkConnection, WorkSettingsPatch, WorkSettingsView, WorkTest,
+        Cause, Connection, TestResult, WorkConnection, WorkSettingsPatch, WorkSettingsView,
+        WorkTest, WorkView,
     },
 };
 use psm_integrations::AppHandles;
@@ -335,6 +339,124 @@ pub async fn work_photographer_set(
     .await
 }
 
+/// What the time indicator shows (master plan §4.1, §4.6; MG5 draws it).
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct WorkStateDto {
+    /// `off`, `idle`, `tracking`, `resumed`, `stopped_in_manager`, `superseded`, `offline`,
+    /// `not_ready`, `waking`, `wake_failed`, `wake_too_long`, `wake_refused`, `unavailable`.
+    pub state: String,
+    pub sku: Option<String>,
+    /// `task` or `published` (tracking only).
+    pub kind: Option<String>,
+    /// Tracking: `no_task` or `cannot_tell`; off: why (`disabled`, `not_configured`,
+    /// `key_refused`, `worker_refused`, `reason_refused`, `invalid_request`).
+    pub note: Option<String>,
+    /// Waking (MG4): `database`, `server`, `application`, `health_check`.
+    pub phase: Option<String>,
+    pub needs_operator: bool,
+    pub photographer: Option<PhotographerDto>,
+}
+
+/// A unit enum's serde name in snake case (`KeyRefused` → `key_refused`).
+fn snake_of(value: impl Serialize) -> Option<String> {
+    serde_json::to_value(value)
+        .ok()
+        .and_then(|v| v.as_str().map(snake))
+}
+
+impl From<WorkView> for WorkStateDto {
+    fn from(v: WorkView) -> Self {
+        let mut dto = Self {
+            state: String::new(),
+            sku: None,
+            kind: None,
+            note: None,
+            phase: None,
+            needs_operator: false,
+            photographer: v.photographer.map(Into::into),
+        };
+        let phase = |p: Option<WakePhase>| p.and_then(snake_of);
+        dto.state = match v.state {
+            TrackerState::Off(reason) => {
+                dto.note = snake_of(reason);
+                "off"
+            }
+            TrackerState::Idle => "idle",
+            TrackerState::Tracking { sku, kind, note } => {
+                dto.sku = Some(sku);
+                dto.kind = Some(
+                    match kind {
+                        WorkKind::Task => "task",
+                        WorkKind::Published => "published",
+                    }
+                    .into(),
+                );
+                dto.note = note.map(|n| {
+                    match n {
+                        TrackNote::NoTask => "no_task",
+                        TrackNote::CannotTell => "cannot_tell",
+                    }
+                    .into()
+                });
+                "tracking"
+            }
+            TrackerState::Resumed => "resumed",
+            TrackerState::StoppedInManager => "stopped_in_manager",
+            TrackerState::Superseded => "superseded",
+            TrackerState::Offline => "offline",
+            TrackerState::NotReady => "not_ready",
+            TrackerState::Waking { phase: p } => {
+                dto.phase = phase(p);
+                "waking"
+            }
+            TrackerState::WakeFailed { needs_operator } => {
+                dto.needs_operator = needs_operator;
+                "wake_failed"
+            }
+            TrackerState::WakeTooLong => "wake_too_long",
+            TrackerState::WakeRefused => "wake_refused",
+            TrackerState::Unavailable => "unavailable",
+        }
+        .into();
+        dto
+    }
+}
+
+/// `work_state`: what the time indicator shows.
+#[tauri::command]
+#[specta::specta]
+pub async fn work_state(state: State<'_, AppState>) -> Result<WorkStateDto, CommandError> {
+    blocking(state, |app| app.work.view().map(Into::into)).await
+}
+
+/// `work_target_report` (WR.1): the window's own capture target (`null`: none, or Unassigned).
+/// It only records the input; the activity lane sends (TK.3).
+#[tauri::command]
+#[specta::specta]
+pub async fn work_target_report(
+    state: State<'_, AppState>,
+    session_id: Option<CommandId>,
+) -> Result<(), CommandError> {
+    blocking(state, move |app| {
+        app.work.target(session_id.map(|id| id.0), Cause::Window)
+    })
+    .await
+}
+
+/// `work_input` (WR.2): a key-down, pointer-down or wheel event in the window.
+#[tauri::command]
+#[specta::specta]
+pub async fn work_input(state: State<'_, AppState>) -> Result<(), CommandError> {
+    blocking(state, |app| app.work.input()).await
+}
+
+/// `work_continue`: Continue (stopped in Manager) or Track here (superseded); D3.
+#[tauri::command]
+#[specta::specta]
+pub async fn work_continue(state: State<'_, AppState>) -> Result<(), CommandError> {
+    blocking(state, |app| app.work.continue_here()).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -351,5 +473,217 @@ mod tests {
             .unwrap()
             .into();
         assert_eq!(untouched.current, None);
+    }
+
+    /// MG3·U4 (`plans/MG3_activity_tracker.md` C24(b), C25(a)): the tracker's commands through
+    /// the IPC, over `TestApp::with_manager()` behind a transport that can be made slow.
+    mod mg3 {
+        use crate::{commands, state::AppState};
+        use psm_core::{
+            domain::work::{PauseReasonChoice, Photographer},
+            services::work::WorkSettingsPatch,
+        };
+        use psm_integrations::work::manager::transport::{
+            HttpCall, HttpReply, ManagerHttp, NetError,
+        };
+        use psm_testkit::fake_manager::{
+            FakeManager, MANAGER_KEY, REASON, REASON_NAME, SERVER, WAKE, WORKER_A, WORKER_A_NAME,
+        };
+        use serde_json::{Value, json};
+        use std::{
+            sync::{
+                Arc,
+                atomic::{AtomicBool, Ordering},
+            },
+            time::{Duration, Instant},
+        };
+        use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
+        use tauri::{
+            ipc::{CallbackFn, InvokeBody, InvokeResponseBody},
+            webview::InvokeRequest,
+        };
+
+        type W = tauri::WebviewWindow<tauri::test::MockRuntime>;
+
+        /// The fake Manager, each call taking 2 s once `slow` is set.
+        struct Slow {
+            fake: Arc<FakeManager>,
+            slow: AtomicBool,
+        }
+
+        impl ManagerHttp for Slow {
+            fn send(&self, req: HttpCall) -> Result<HttpReply, NetError> {
+                if self.slow.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_secs(2));
+                }
+                self.fake.send(req)
+            }
+        }
+
+        fn call(w: &W, cmd: &str, args: Value) -> Result<Value, Value> {
+            get_ipc_response(
+                w,
+                InvokeRequest {
+                    cmd: cmd.into(),
+                    callback: CallbackFn(0),
+                    error: CallbackFn(1),
+                    url: "tauri://localhost".parse().unwrap(),
+                    body: InvokeBody::Json(args),
+                    headers: Default::default(),
+                    invoke_key: INVOKE_KEY.to_string(),
+                },
+            )
+            .map(|body| match body {
+                InvokeResponseBody::Json(s) => serde_json::from_str(&s).unwrap(),
+                InvokeResponseBody::Raw(_) => panic!("raw"),
+            })
+        }
+
+        struct Setup {
+            _dir: tempfile::TempDir,
+            _app: tauri::App<tauri::test::MockRuntime>,
+            w: W,
+            work: Arc<psm_core::services::work::WorkService>,
+            clock: Arc<psm_testkit::clock::ManualClock>,
+            events: Arc<psm_testkit::test_app::CollectingEventSink>,
+            transport: Arc<Slow>,
+            session: i64,
+        }
+
+        /// Configured (key, `wrk-a`, the reason, on), launched (09D §6.5), one local item
+        /// `PSMT-01` with its session.
+        fn setup() -> Setup {
+            let mut a = psm_testkit::TestApp::with_manager().unwrap();
+            let transport = Arc::new(Slow {
+                fake: a.manager.clone().unwrap(),
+                slow: AtomicBool::new(false),
+            });
+            psm_integrations::work::with_test_manager(&a.app.paths, transport.clone());
+            a.kill_and_restart().unwrap();
+            a.app.work.key_set(MANAGER_KEY).unwrap();
+            a.app
+                .work
+                .save(WorkSettingsPatch {
+                    server: Some(SERVER.into()),
+                    wake_server: Some(WAKE.into()),
+                    photographers: Some(vec![Photographer {
+                        worker_id: WORKER_A.into(),
+                        username: WORKER_A_NAME.into(),
+                    }]),
+                    current: Some(Some(WORKER_A.into())),
+                    pause_reason: Some(Some(PauseReasonChoice {
+                        id: REASON.into(),
+                        name: REASON_NAME.into(),
+                    })),
+                    enabled: Some(true),
+                    ..Default::default()
+                })
+                .unwrap();
+            a.tick(5_000).unwrap();
+            let (_, dto) = a
+                .items()
+                .create_local("PSMT-01", "PSMT-01 title", "Chair", None)
+                .unwrap();
+            let psm_testkit::TestApp {
+                dir,
+                app,
+                clock,
+                events,
+                ..
+            } = a;
+            let work = app.work.clone();
+            let tauri_app = mock_builder()
+                .manage(AppState::new(app))
+                .invoke_handler(tauri::generate_handler![
+                    commands::work::work_state,
+                    commands::work::work_target_report,
+                    commands::work::work_input,
+                    commands::work::work_continue,
+                ])
+                .build(mock_context(noop_assets()))
+                .unwrap();
+            let w = tauri::WebviewWindowBuilder::new(&tauri_app, "main", Default::default())
+                .build()
+                .unwrap();
+            Setup {
+                _dir: dir,
+                _app: tauri_app,
+                w,
+                work,
+                clock,
+                events,
+                transport,
+                session: dto.session.id,
+            }
+        }
+
+        #[test]
+        fn mg3_c24b_nothing_waits_on_manager() {
+            let s = setup();
+            call(&s.w, "work_input", json!({})).unwrap();
+            call(&s.w, "work_target_report", json!({"sessionId": s.session})).unwrap();
+            s.transport.slow.store(true, Ordering::SeqCst);
+            // The lane is inside a 2 s call while the window reports.
+            let work = s.work.clone();
+            let lane = std::thread::spawn(move || work.tick());
+            std::thread::sleep(Duration::from_millis(100));
+            for (cmd, args) in [
+                ("work_target_report", json!({"sessionId": null})),
+                ("work_input", json!({})),
+                ("work_continue", json!({})),
+            ] {
+                let started = Instant::now();
+                call(&s.w, cmd, args).unwrap();
+                let took = started.elapsed();
+                assert!(took < Duration::from_millis(50), "{cmd} took {took:?}");
+            }
+            assert!(!lane.is_finished(), "the lane was still in its call");
+            lane.join().unwrap().unwrap();
+        }
+
+        #[test]
+        fn mg3_c25a_state_and_event() {
+            let s = setup();
+            let changed = || {
+                s.events
+                    .0
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .filter(|e| matches!(e, psm_core::events::AppEvent::WorkChanged))
+                    .count()
+            };
+            call(&s.w, "work_input", json!({})).unwrap();
+            call(&s.w, "work_target_report", json!({"sessionId": s.session})).unwrap();
+            let before = changed();
+            s.clock.advance(1_000);
+            s.work.tick().unwrap();
+            assert_eq!(changed(), before + 1, "one event after `started`");
+            assert_eq!(
+                call(&s.w, "work_state", json!({})).unwrap(),
+                json!({
+                    "state": "tracking",
+                    "sku": "PSMT-01",
+                    "kind": "task",
+                    "note": null,
+                    "phase": null,
+                    "needs_operator": false,
+                    "photographer": {"worker_id": WORKER_A, "username": WORKER_A_NAME},
+                })
+            );
+            s.clock.advance(60_000);
+            s.work.tick().unwrap();
+            let last = s.transport.fake.calls().last().cloned().unwrap();
+            assert_eq!(
+                last.body.unwrap()["intent"],
+                "heartbeat",
+                "the heartbeat went out"
+            );
+            assert_eq!(changed(), before + 1, "none after an unchanged heartbeat");
+            assert_eq!(
+                call(&s.w, "work_state", json!({})).unwrap()["state"],
+                "tracking"
+            );
+        }
     }
 }
