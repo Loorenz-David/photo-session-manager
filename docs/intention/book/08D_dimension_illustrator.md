@@ -29,7 +29,7 @@ package reusable in other apps.
 | # | Constraint | Why |
 |---|---|---|
 | HD1 | **No number and no dimension line is ever drawn by a model.** Lines, ticks and numbers are drawn by code from the item's field values at render time. | A wrong number on a dimension drawing is a false claim to a buyer; image models invent text. |
-| HD2 | **The drawing is checked against the photo.** Every styled drawing gets one **drawing check**: a model compares it with the photo and lists missing parts, invented parts and shape differences (MC-DI3). A drawing with any finding is marked **needs check** with the findings as the reason and is never published until the photographer approves it, **even when approval is turned off**. | Hallucinated parts (an extra leg, an invented handle) destroy the trust the drawing is for. Live test: the check caught an erased leg and an invented handle; the cutout-based checks flagged 12 of 15 correct drawings. |
+| HD2 | **The drawing is checked against the photo.** Every styled drawing gets one **drawing check**: a model compares it with the photo and lists missing parts, invented parts and shape differences (MC-DI3). A drawing with any finding is marked **needs check** with the findings as the reason and is never published until the photographer approves it, **even when approval is turned off**. *(Amended by §25, E25: confirming the publish is that approval.)* | Hallucinated parts (an extra leg, an invented handle) destroy the trust the drawing is for. Live test: the check caught an erased leg and an invented handle; the cutout-based checks flagged 12 of 15 correct drawings. |
 | HD3 | **Points the photographer set are never moved by an automatic run.** Only the photographer (Reset points) removes them. | A checked placement must stay checked (HA1's spirit). |
 | HD4 | Images leave the Mac only through the research call gateway: recorded, counted toward the same day cap, exported, never a RAW or a `deleted` photo (HA3, HA6, MC-A5, MC-A9). | One budget, one record. |
 | HD5 | With no key, no network or no integration, everything else works; the illustrator says why it does not run. A code-drawn illustration needs no key and no network. | H6, HA4. |
@@ -173,7 +173,7 @@ line (the other lines are drawn); publishing is not blocked (owner 2026-12-06: "
       WebP. The styled drawing is colour-reduced first (≤ 16 colours; its anti-aliasing noise made 250–800 KB files
       in the live test against 15–59 KB for clean code drawings); target ≤ 150 KB at 1600 px (delegated detail).
 4. **Delivered.** The card appears in the **Dimensions** strip with its state (§7.1). If `needs_approval` is on,
-   it waits for Approve.
+   it waits for Approve, or for the publish confirmation, which approves it (§25).
 5. **Values change.** Any change of a dimension field shown on an illustration (typed, accepted suggestion, tape,
    undo) redraws **only the line layer**, with no model call, within a second. An approved illustration stays
    approved (its drawing did not change).
@@ -703,7 +703,35 @@ spacing", **no circle or other mark**.
 4. Drawings change only in how they are drawn: unpublished drawings are recomposed once without a call; published
    ones are not touched (as §20 rule 4).
 
+## 25. Confirming the publish approves the drawings (owner 2026-12-11, changelog E25)
+
+The owner cannot spend time approving each drawing. Decided (2026-12-11): approval is also derived from an action
+the owner already takes, the **publish confirmation**: "i can approve it manually (as today) or if i forget, it will be
+approved when i approve the ai publisher step". Asked which step that is: the Publish window (not the writer's
+Accept). Asked about drawings the check flagged: **approve them too**, knowing a drawing with a missing or invented
+part can then reach the shop without a look.
+
+1. **Approve by hand stays** as today (§7.1), at any time before the publish.
+2. **Confirming the publish approves every ready drawing.** When the owner confirms the Publish window of a session,
+   each of its drawings that is **to check** or **needs check** is approved (the same approved state as by hand:
+   Unapprove still works, a later redraw resets it as §6.6) and is sent in that publish. This **amends HD2 and M-DI2**:
+   a needs-check drawing is no longer kept out until the photographer's own Approve; confirming the publish is that
+   approval. A details-only publish (10H) approves and sends the same way.
+3. **The window says so before the confirmation.** Its drawings line names how many drawings confirming will approve
+   and how many of those the check flagged (words delegated, in the spirit of "Dimension drawings: 2 sent, 1 approved
+   by this publish (flagged by the check)"); the **Check** button stays, so a look is one click away but never
+   required.
+4. **Not approved by publishing:** a drawing that is still drawing, waiting, needs points (a line still has no
+   place; it cannot be approved by hand either), out of date, failed or removed. It is left out as today and the line
+   says how many are not ready.
+5. Nothing else changes: approved drawings are sent as today; with `needs_approval` off every delivered drawing is
+   sent and needs-check ones now too (rule 2); no call is made; the approval is written when the owner confirms, so a
+   publish that stops later and resumes (H4) sends them without asking again.
+
 ## Changelog (this chapter; mirrored in chapter 16)
+- **E25 (2026-12-11, owner: no time to approve each drawing).** §25: confirming the Publish window approves every
+  drawing that is to check or needs check and sends it (amends HD2, M-DI2); approving by hand stays; the window says how
+  many it will approve and how many the check flagged; drawings that need points or are not ready are left out.
 - **E24 (2026-12-10, owner testing coffee tables).** §24: where a guide line crosses another line it is cut with a small
   gap (no mark); the longer of two crossing guide lines is cut; dimension lines and numbers never; the owner places
   the lines (no automatic move); Settings points out crossings, shooting never asks.

@@ -823,3 +823,11 @@ guide line crossed both Shelf height guide lines. After a sample: avoiding a cro
 line ("just the spacing", no circle); the longer of two crossing guide lines is cut, dimension lines and numbers never;
 Settings (example drawing, Try on) points out crossings with a suggestion, shooting never asks; unpublished drawings
 recomposed once without a call. Ratified with the decision.
+
+E25. **2026-12-11 — Owner (no time to approve each drawing): confirming the publish approves the drawings** (08D §25).
+Approving by hand stays; when the owner confirms a session's Publish window, every drawing that is to check or needs
+check is approved and sent in that publish. Asked: the step is the Publish window (not the writer's Accept), and
+drawings the check flagged are approved too (amends HD2, M-DI2). The window says how many it will approve and how many
+the check flagged, with Check one click away; drawings that need points or are not ready are left out as today.
+Ratified with the decision. Same day, a defect found while answering the owner: a view's lines saved in Settings
+reached existing drawings only after the app was restarted or the session changed (§6, GS.7); fixed as CR41.
